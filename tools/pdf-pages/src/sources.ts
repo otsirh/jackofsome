@@ -1,4 +1,4 @@
-import { fileType, isWordFile } from '@handy/kit';
+import { fileType, freeCanvas, isWordFile } from '@handy/kit';
 import { openDocument, OpenError } from '@handy/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { SourceData } from './engine/assemble.ts';
@@ -61,20 +61,22 @@ async function readImage(file: File): Promise<Source> {
     const bitmap = await createImageBitmap(file);
     const scale = Math.min(1, LONGEST_SIDE / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const width = (canvas.width = Math.max(1, Math.round(bitmap.width * scale)));
+    const height = (canvas.height = Math.max(1, Math.round(bitmap.height * scale)));
     const context = canvas.getContext('2d')!;
     context.fillStyle = '#fff'; // JPEG has no transparency.
-    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillRect(0, 0, width, height);
     context.imageSmoothingQuality = 'high';
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, width, height);
     bitmap.close();
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+    // Photos come many at a time, and each would hold its canvas until the browser got round to it.
+    freeCanvas(canvas);
     if (!blob) throw new Error('The browser could not encode the image');
     const url = URL.createObjectURL(blob);
     return {
       id: crypto.randomUUID(), kind: 'image', name: file.name, pageCount: 1, url, close: () => URL.revokeObjectURL(url),
-      data: { kind: 'image', bytes: new Uint8Array(await blob.arrayBuffer()), width: canvas.width, height: canvas.height },
+      data: { kind: 'image', bytes: new Uint8Array(await blob.arrayBuffer()), width, height },
     };
   } catch (error) {
     throw new AddError('image', { cause: error });

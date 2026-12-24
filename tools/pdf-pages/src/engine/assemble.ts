@@ -3,19 +3,13 @@ import {
   type PDFObject,
 } from '@cantoo/pdf-lib';
 import { Copier } from './copy.ts';
-import type { Page } from './pages.ts';
+import { SourceError, type Page } from './pages.ts';
+import { usedResources } from './resources.ts';
 
 export type SourceData =
   | { kind: 'pdf'; bytes: Uint8Array; password: string }
   /** JPEG bytes, already the right way up. */
   | { kind: 'image'; bytes: Uint8Array; width: number; height: number };
-
-/** Names the file that could not be used, so the user knows which one to leave out. */
-export class SourceError extends Error {
-  constructor(readonly source: string, options: ErrorOptions) {
-    super(`Cannot read source ${source}`, options);
-  }
-}
 
 const A4 = [595.28, 841.89] as const;
 const name = PDFName.of;
@@ -81,8 +75,11 @@ function copyPages(doc: PDFDocument, result: PDFDocument, indexes: number[], for
 
   const copies = chosen.map((page, position) => {
     const leaf = PDFPageLeaf.fromMapWithContext(new Map(), result.context);
+    // Before anything is copied: what the page never uses must not be reached at all.
+    const resources = usedResources(page.node);
+    if (resources) leaf.set(RESOURCES, copier.copy(resources));
     for (const [key, value] of page.node.entries()) {
-      if (!LEFT_BEHIND.has(key)) leaf.set(key, copier.copy(value));
+      if (!LEFT_BEHIND.has(key) && !leaf.has(key)) leaf.set(key, copier.copy(value));
     }
     for (const key of INHERITED) {
       const value = page.node.getInheritableAttribute(key);
@@ -99,9 +96,10 @@ function copyPages(doc: PDFDocument, result: PDFDocument, indexes: number[], for
   return copies;
 }
 
-/** Threads and accessibility structure run through the whole document and lead to other pages. */
-const LEFT_BEHIND = new Set(['Parent', 'Annots', 'B', 'StructParents'].map(name));
-const INHERITED = ['Resources', 'MediaBox', 'CropBox', 'Rotate'].map(name);
+/** Threads, accessibility structure and the parts of a print run go through the whole document and lead to other pages. */
+const LEFT_BEHIND = new Set(['Parent', 'Annots', 'B', 'StructParents', 'DPart'].map(name));
+const RESOURCES = name('Resources');
+const INHERITED = [RESOURCES, ...['MediaBox', 'CropBox', 'Rotate'].map(name)];
 
 // ---------------------------------------------------------------- annotations
 
@@ -281,7 +279,11 @@ interface Layers {
   off: PDFObject[];
 }
 
-/** Without this list readers would show layers that are switched off in the original. */
+/**
+ * Without this list readers would show layers that are switched off in the
+ * original. Only the layers that the copied pages are drawn on are listed:
+ * the name of a layer says what is on it, also when its pages were deleted.
+ */
 function copyLayers(doc: PDFDocument, copier: Copier, layers: Layers): void {
   const properties = doc.catalog.lookup(name('OCProperties'));
   if (!(properties instanceof PDFDict)) return;
@@ -293,9 +295,13 @@ function copyLayers(doc: PDFDocument, copier: Copier, layers: Layers): void {
   const settings = properties.lookup(name('D'));
   const on = refs(settings, 'ON');
   const startsOff = settings instanceof PDFDict && settings.lookup(name('BaseState')) === name('OFF');
-  const off = startsOff ? all.filter((layer) => !on.includes(layer)) : refs(settings, 'OFF');
-  layers.all.push(...all.map((layer) => copier.copy(layer)));
-  layers.off.push(...off.map((layer) => copier.copy(layer)));
+  const off = new Set(startsOff ? all.filter((layer) => !on.includes(layer)) : refs(settings, 'OFF'));
+  for (const layer of new Set(all)) {
+    const copy = copier.copyOf(layer);
+    if (!copy) continue;
+    layers.all.push(copy);
+    if (off.has(layer)) layers.off.push(copy);
+  }
 }
 
 function addLayers(result: PDFDocument, { all, off }: Layers): void {

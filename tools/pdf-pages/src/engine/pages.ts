@@ -1,5 +1,12 @@
 export type Turn = 0 | 90 | 180 | 270;
 
+/** Names the file that could not be used, so the user knows which one to leave out. */
+export class SourceError extends Error {
+  constructor(readonly source: string, options: ErrorOptions) {
+    super(`Cannot read source ${source}`, options);
+  }
+}
+
 /** One page of the result: which page of which file, and how far the user turned it. */
 export interface Page {
   id: string;

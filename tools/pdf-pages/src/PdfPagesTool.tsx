@@ -1,8 +1,11 @@
-import { baseName, downloadBytes, Dropzone, useHistory, useMessages, usePastedFile, useUnsavedGuard, type ToolProps } from '@handy/kit';
+import {
+  baseName, downloadBytes, Dropzone, hasCommandKey, historyShortcut, shortcutLetter, useHistory, useMessages, usePastedFile,
+  useUnsavedGuard,
+  type ToolProps,
+} from '@handy/kit';
 import { PasswordDialog } from '@handy/pdf';
 import { useEffect, useRef, useState } from 'react';
-import { assemble, SourceError } from './engine/assemble.ts';
-import { movePages, turnPages, type Page } from './engine/pages.ts';
+import { movePages, SourceError, turnPages, type Page } from './engine/pages.ts';
 import { Icon } from './Icon.tsx';
 import { messages } from './messages.ts';
 import css from './pdf-pages.module.css';
@@ -11,6 +14,8 @@ import { Tile } from './Tile.tsx';
 import { useReorder } from './useReorder.ts';
 
 const ACCEPT = ['application/pdf', 'image/*'];
+/** Writing the file takes a library that looking at pages does not, so it is fetched apart. */
+const loadEngine = () => import('./engine/assemble.ts');
 const NONE: ReadonlySet<string> = new Set();
 
 export default function PdfPagesTool({ initialFiles }: ToolProps) {
@@ -112,10 +117,17 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
 
   // -------------------------------------------------------------- download
 
+  const hasPages = pages.length > 0;
+  useEffect(() => {
+    // Ahead of time, so that the download does not wait for it. If this fails, the download asks again.
+    if (hasPages) loadEngine().catch(() => {});
+  }, [hasPages]);
+
   const download = async () => {
     setSaving(true);
     setProblem(null);
     try {
+      const { assemble } = await loadEngine();
       const data = new Map([...sources].map(([id, source]) => [id, source.data]));
       const bytes = await assemble(data, pages);
       downloadBytes(bytes, `${baseName(sources.get(pages[0]!.source)!.name)}-pages.pdf`, 'application/pdf');
@@ -135,10 +147,10 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   useEffect(() => {
     onKey.current = (event) => {
       if ((event.target as HTMLElement).closest('input, dialog') || pages.length + Number(history.canUndo) === 0) return;
-      const command = event.metaKey || event.ctrlKey;
-      if (command && event.code === 'KeyZ') (event.shiftKey ? history.redo : history.undo)();
-      else if (command && event.code === 'KeyA') setSelection(new Set(pages.map((page) => page.id)));
-      else if (command) return;
+      const turn = historyShortcut(event);
+      if (turn) history[turn]();
+      else if (hasCommandKey(event) && shortcutLetter(event) === 'a') setSelection(new Set(pages.map((page) => page.id)));
+      else if (event.metaKey || event.ctrlKey || event.altKey) return;
       else if (selected.length > 0 && (event.key === 'Delete' || event.key === 'Backspace')) remove(selection);
       else if (selected.length > 0 && event.key === 'Escape') setSelection(NONE);
       else return;

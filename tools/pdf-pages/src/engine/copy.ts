@@ -24,6 +24,11 @@ export class Copier {
     for (const [source, target] of pages) this.copied.set(source, target);
   }
 
+  /** Where something went, if anything that was copied led to it. */
+  copyOf(ref: PDFRef): PDFRef | undefined {
+    return this.copied.get(ref);
+  }
+
   copy(object: PDFObject): PDFObject {
     const result = this.convert(object);
     // A list instead of recursion: long chains of references would overflow the stack.

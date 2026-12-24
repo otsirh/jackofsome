@@ -75,6 +75,8 @@ export function useReorder(onDrop: (ids: ReadonlySet<string>, before: number) =>
 
     const onMove = (move: PointerEvent) => {
       if (move.pointerId !== pointerId) return;
+      // The button was let go where the page could not see it, over another window for one.
+      if (move.pointerType === 'mouse' && (move.buttons & 1) === 0) return finish();
       [x, y] = [move.clientX, move.clientY];
       if (current) return update();
       if (Math.hypot(x - clientX, y - clientY) < 6) return;

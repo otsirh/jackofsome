@@ -1,8 +1,11 @@
-import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, decodePDFRawStream, type PDFPage } from '@cantoo/pdf-lib';
+import {
+  degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFString, decodePDFRawStream,
+  type PDFContext, type PDFObject, type PDFPage,
+} from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { expect, test } from 'vitest';
-import { assemble, SourceError, type SourceData } from '../src/engine/assemble.ts';
-import { movePages, turnPages, type Page, type Turn } from '../src/engine/pages.ts';
+import { describe, expect, test } from 'vitest';
+import { assemble, type SourceData } from '../src/engine/assemble.ts';
+import { movePages, SourceError, turnPages, type Page, type Turn } from '../src/engine/pages.ts';
 
 const n = PDFName.of;
 const page = (source: string, index: number, turn: Turn = 0): Page => ({ id: `${source}${index}`, source, index, turn });
@@ -19,6 +22,18 @@ const withText = (doc: PDFDocument, ...texts: string[]): PDFPage[] =>
     added.drawText(text, { x: 20, y: 200 });
     return added;
   });
+
+/** A page with content written by hand, and resources that other pages may share. */
+function drawn(doc: PDFDocument, content: string, resources: PDFObject): PDFPage {
+  const added = doc.addPage([300, 400]);
+  added.node.set(n('Contents'), doc.context.register(doc.context.flateStream(content)));
+  added.node.set(n('Resources'), resources);
+  return added;
+}
+/** A drawing kept in the file, for pages to show by name. */
+const drawing = (doc: PDFDocument, content: string, extra: Parameters<PDFContext['stream']>[1] = {}) =>
+  doc.context.register(doc.context.stream(content, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 100, 100], ...extra }));
+const resourceNames = (added: PDFPage, kind: string) => added.node.Resources()!.lookup(n(kind), PDFDict).keys().map((key) => key.decodeText());
 
 async function texts(bytes: Uint8Array): Promise<string[]> {
   const doc = await getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
@@ -119,14 +134,140 @@ test('files with a password can be merged', async () => {
   expect(await texts(result)).toEqual(['LOCKED']);
 });
 
-test('layers that are off stay off', async () => {
-  const source = await make((doc) => {
-    withText(doc, 'x');
-    const layer = doc.context.register(doc.context.obj({ Type: 'OCG', Name: n('hidden') }));
-    doc.catalog.set(n('OCProperties'), doc.context.obj({ OCGs: [layer], D: { OFF: [layer] } }));
+describe('resources that pages share', () => {
+  const keptOnly = async (build: (doc: PDFDocument) => void) => {
+    const result = await assemble(new Map([['a', pdf(await make(build))]]), [page('a', 0)]);
+    return { all: await everything(result), first: (await PDFDocument.load(result)).getPage(0) };
+  };
+
+  test('a page takes only what it draws from a list that all pages have', async () => {
+    const { all, first } = await keptOnly((doc) => {
+      const shared = doc.context.register(doc.context.obj({
+        XObject: { Kept: drawing(doc, '0 0 9 9 re f % KEEPDRAWING'), Gone: drawing(doc, '0 0 9 9 re f % SECRETDRAWING') },
+        ExtGState: { Faint: { CA: 0.5 }, Fainter: { CA: 0.25 } },
+        // Stands in for plain colours without ever being named.
+        ColorSpace: { DefaultRGB: ['CalRGB', { WhitePoint: [1, 1, 1] }] },
+      }));
+      drawn(doc, 'q /Faint gs /Kept Do Q', shared);
+      drawn(doc, 'q /Fainter gs /Gone Do Q', shared);
+    });
+    expect(contains(all, 'KEEPDRAWING')).toBe(true);
+    expect(contains(all, 'SECRETDRAWING')).toBe(false);
+    expect(resourceNames(first, 'XObject')).toEqual(['Kept']);
+    expect(resourceNames(first, 'ExtGState')).toEqual(['Faint']);
+    expect(resourceNames(first, 'ColorSpace')).toEqual(['DefaultRGB']);
   });
-  const doc = await PDFDocument.load(await assemble(new Map([['a', pdf(source)]]), [page('a', 0)]));
-  expect(doc.catalog.lookup(n('OCProperties'), PDFDict).lookup(n('D'), PDFDict).lookup(n('OFF'), PDFArray).size()).toBe(1);
+
+  test('also when the list is kept above the pages', async () => {
+    const { all, first } = await keptOnly((doc) => {
+      const shared = doc.context.obj({ XObject: { Kept: drawing(doc, '% KEEPDRAWING'), Gone: drawing(doc, '% SECRETDRAWING') } });
+      for (const added of [drawn(doc, '/Kept Do', shared), drawn(doc, '/Gone Do', shared)]) added.node.delete(n('Resources'));
+      doc.catalog.Pages().set(n('Resources'), shared);
+    });
+    expect(contains(all, 'SECRETDRAWING')).toBe(false);
+    expect(resourceNames(first, 'XObject')).toEqual(['Kept']);
+  });
+
+  test('what a drawing asks the page for stays, whether or not it has a list of its own', async () => {
+    const { all, first } = await keptOnly((doc) => {
+      const font = () => doc.context.register(doc.context.obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica' }));
+      const shared = doc.context.register(doc.context.obj({
+        XObject: {
+          // As files were written before drawings could have resources.
+          Old: drawing(doc, '/Inner Do BT /F1 9 Tf ET'),
+          Inner: drawing(doc, '% INNERDRAWING'),
+          // Some readers turn to the page for what a drawing's own list lacks.
+          New: drawing(doc, '/Lacking Do', { Resources: {} }),
+          Lacking: drawing(doc, '% LACKINGDRAWING'),
+          Gone: drawing(doc, '% SECRETDRAWING'),
+        },
+        Font: { F1: font(), F2: font() },
+      }));
+      drawn(doc, '/Old Do /New Do', shared);
+      drawn(doc, '/Gone Do BT /F2 9 Tf ET', shared);
+    });
+    for (const text of ['INNERDRAWING', 'LACKINGDRAWING']) expect(contains(all, text)).toBe(true);
+    expect(contains(all, 'SECRETDRAWING')).toBe(false);
+    expect(resourceNames(first, 'XObject').sort()).toEqual(['Inner', 'Lacking', 'New', 'Old']);
+    expect(resourceNames(first, 'Font')).toEqual(['F1']);
+  });
+
+  test('names are found however they are spelled', async () => {
+    const { first } = await keptOnly((doc) => {
+      const shared = doc.context.register(doc.context.obj({
+        XObject: { Kept: drawing(doc, ''), 'Two words': drawing(doc, ''), 'A/B': drawing(doc, ''), Gone: drawing(doc, '') },
+      }));
+      // #70 is a p. Names end at brackets and slashes too, not only at spaces.
+      drawn(doc, '[/Ke#70t Do]/Two#20words Do/A#2fB Do', shared);
+      drawn(doc, '/Gone Do', shared);
+    });
+    expect(resourceNames(first, 'XObject').sort()).toEqual(['A/B', 'Kept', 'Two words']);
+  });
+
+  test('a page whose content cannot be read keeps its whole list', async () => {
+    const source = await make((doc) => {
+      const shared = doc.context.register(doc.context.obj({ XObject: { Kept: drawing(doc, ''), Other: drawing(doc, '') } }));
+      // Packed in a way that only a reader of pictures would know.
+      drawn(doc, '', shared).node.set(n('Contents'), doc.context.register(doc.context.stream('/Kept Do', { Filter: 'JPXDecode' })));
+      drawn(doc, '/Other Do', shared);
+    });
+    const doc = await PDFDocument.load(await assemble(new Map([['a', pdf(source)]]), [page('a', 0)]));
+    expect(resourceNames(doc.getPage(0), 'XObject').sort()).toEqual(['Kept', 'Other']);
+  });
+
+  test('pages that share nothing more than they use still share it', async () => {
+    const source = await make((doc) => {
+      const shared = doc.context.register(doc.context.obj({ XObject: { Logo: drawing(doc, '% LOGO') } }));
+      drawn(doc, '/Logo Do', shared);
+      drawn(doc, '/Logo Do', shared);
+    });
+    const doc = await PDFDocument.load(await assemble(new Map([['a', pdf(source)]]), [page('a', 1), page('a', 0)]));
+    expect(doc.getPage(0).node.get(n('Resources'))).toBe(doc.getPage(1).node.get(n('Resources')));
+  });
+});
+
+describe('layers', () => {
+  const layer = (doc: PDFDocument, title: string) => doc.context.register(doc.context.obj({ Type: 'OCG', Name: PDFString.of(title) }));
+  const onLayer = '/OC /L1 BDC 0 0 9 9 re f EMC';
+  const layersOf = (doc: PDFDocument) => {
+    const properties = doc.catalog.lookup(n('OCProperties'), PDFDict);
+    const count = (list: PDFObject | undefined) => (list instanceof PDFArray ? list.size() : 0);
+    return { all: count(properties.lookup(n('OCGs'))), off: count(properties.lookup(n('D'), PDFDict).lookup(n('OFF'))) };
+  };
+
+  test('layers that are off stay off', async () => {
+    const source = await make((doc) => {
+      const hidden = layer(doc, 'hidden');
+      drawn(doc, onLayer, doc.context.obj({ Properties: { L1: hidden } }));
+      doc.catalog.set(n('OCProperties'), doc.context.obj({ OCGs: [hidden], D: { OFF: [hidden] } }));
+    });
+    const doc = await PDFDocument.load(await assemble(new Map([['a', pdf(source)]]), [page('a', 0)]));
+    expect(layersOf(doc)).toEqual({ all: 1, off: 1 });
+  });
+
+  test('a layer that only deleted pages are drawn on is left out, name and all', async () => {
+    const source = await make((doc) => {
+      const [kept, secret] = [layer(doc, 'KEPTLAYER'), layer(doc, 'SECRETLAYER')];
+      drawn(doc, onLayer, doc.context.obj({ Properties: { L1: kept } }));
+      drawn(doc, onLayer, doc.context.obj({ Properties: { L1: secret } }));
+      doc.catalog.set(n('OCProperties'), doc.context.obj({ OCGs: [kept, secret], D: { OFF: [secret] } }));
+    });
+    const result = await assemble(new Map([['a', pdf(source)]]), [page('a', 0)]);
+    const all = await everything(result);
+    expect(contains(all, 'KEPTLAYER')).toBe(true);
+    expect(contains(all, 'SECRETLAYER')).toBe(false);
+    expect(layersOf(await PDFDocument.load(result))).toEqual({ all: 1, off: 0 });
+  });
+
+  test('a file with layers that no kept page is drawn on gets no list of them', async () => {
+    const source = await make((doc) => {
+      withText(doc, 'x');
+      doc.catalog.set(n('OCProperties'), doc.context.obj({ OCGs: [layer(doc, 'SECRETLAYER')], D: {} }));
+    });
+    const result = await assemble(new Map([['a', pdf(source)]]), [page('a', 0)]);
+    expect(contains(await everything(result), 'SECRETLAYER')).toBe(false);
+    expect((await PDFDocument.load(result)).catalog.has(n('OCProperties'))).toBe(false);
+  });
 });
 
 test('a photo becomes an A4 page that fits it', async () => {
