@@ -1,0 +1,196 @@
+import { baseName, downloadBytes, historyShortcut, useHistory, useMessages, useUnsavedGuard } from '@handy/kit';
+import { ACTUAL_SIZE, PageCanvas, useZoom, visibleCenter } from '@handy/pdf';
+import { useEffect, useRef, useState } from 'react';
+import { moveWithin, type Box, type Rect } from './boxes.ts';
+import { Icon } from './Icon.tsx';
+import { messages } from './messages.ts';
+import type { OpenedPdf } from './open.ts';
+import { Outcome } from './Outcome.tsx';
+import { PageLayer } from './PageLayer.tsx';
+import css from './pdf-redact.module.css';
+import type { Progress, Saved } from './save.ts';
+
+/** What the button puts on the page, in CSS pixels: at any zoom, large enough for a finger to take hold of. */
+const NEW_BOX = { width: 170, height: 36 };
+
+export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }) {
+  const t = useMessages(messages);
+  const boxes = useHistory<Box[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const chosen = boxes.present.find((box) => box.id === selected);
+
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  /** The file that was made last, and the boxes it was made with. */
+  const [result, setResult] = useState<(Saved & { boxes: Box[] }) | null>(null);
+  const [downloaded, setDownloaded] = useState(boxes.present);
+  const upToDate = result?.boxes === boxes.present;
+
+  const dirty = boxes.present.length > 0 && boxes.present !== downloaded;
+  useUnsavedGuard(dirty, t.unsaved);
+
+  const viewer = useRef<HTMLDivElement>(null);
+  const pageElements = useRef<(HTMLDivElement | null)[]>([]);
+  const { scale, zoomBy, zoomFit } = useZoom(viewer, Math.max(...pdf.pages.map((page) => page.width)));
+
+  // ------------------------------------------------------------------ boxes
+
+  /** A new box takes the keyboard, so that the arrows and Delete are for it. */
+  const toFocus = useRef<string | null>(null);
+  useEffect(() => {
+    if (!toFocus.current) return;
+    viewer.current!.querySelector<HTMLElement>(`[data-box="${toFocus.current}"]`)?.focus({ preventScroll: true });
+    toFocus.current = null;
+  }, [boxes.present]);
+
+  const add = (page: number, rect: Rect) => {
+    const id = crypto.randomUUID();
+    boxes.set((present) => [...present, { ...rect, id, page }]);
+    setSelected(id);
+    toFocus.current = id;
+  };
+  const change = (id: string, rect: Rect, live: boolean) => {
+    const apply = (present: Box[]) => present.map((box) => (box.id === id ? { ...box, ...rect } : box));
+    if (live) boxes.replace(apply);
+    else boxes.set(apply);
+  };
+  const remove = (id: string) => {
+    boxes.set((present) => present.filter((box) => box.id !== id));
+    setSelected(null);
+  };
+  /** For a finger or a keyboard, which cannot drag one out as a mouse does. */
+  const addInView = () => {
+    const { page, x, y } = visibleCenter(viewer.current!, pageElements.current, scale);
+    const size = pdf.pages[page]!;
+    const width = Math.min(NEW_BOX.width / scale, size.width);
+    const height = Math.min(NEW_BOX.height / scale, size.height);
+    add(page, moveWithin({ x: x - width / 2, y: y - height / 2, width, height }, 0, 0, size));
+  };
+
+  // ------------------------------------------------------------------- file
+
+  const deliver = (saved: Saved, made: Box[]) => {
+    downloadBytes(saved.bytes, saved.named ? 'redacted.pdf' : `${baseName(pdf.fileName)}-redacted.pdf`, 'application/pdf');
+    setDownloaded(made);
+  };
+  const download = async () => {
+    const current = boxes.present;
+    setProblem(null);
+    setResult(null);
+    setProgress({ page: 1, pages: new Set(current.map((box) => box.page)).size });
+    try {
+      // Loaded on demand: looking at a file and drawing boxes on it does not need the PDF writer.
+      const { save, CanvasLimitError, ReadBackError, UnreadablePagesError } = await import('./save.ts');
+      try {
+        const saved = await save(pdf, current, setProgress);
+        setResult({ ...saved, boxes: current });
+        // With the same text still to be read elsewhere, the person decides first.
+        if (saved.leftovers.length === 0) deliver(saved, current);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (error) {
+        if (error instanceof UnreadablePagesError) setProblem(t.unreadable(error.pages.map((page) => page + 1).join(', ')));
+        else if (error instanceof CanvasLimitError) setProblem(t.noRoom);
+        else if (error instanceof ReadBackError) setProblem(t.misread);
+        else throw error;
+      }
+    } catch (error) {
+      console.error(error);
+      setProblem(t.saveFailed);
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  // -------------------------------------------------------------- shortcuts
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.target as HTMLElement).closest('input, textarea, select, dialog')) return;
+      const step = historyShortcut(event);
+      if (step) {
+        event.preventDefault();
+        if (step === 'undo') boxes.undo();
+        else boxes.redo();
+      } else if (event.key === 'Escape') {
+        setSelected(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [boxes.redo, boxes.undo]);
+
+  // ----------------------------------------------------------------- render
+
+  const working = progress === 'checking' ? t.checking : progress && t.redacting(progress.page, progress.pages);
+
+  return (
+    <main className={css.editor}>
+      <div className={css.toolbar} role="toolbar" aria-label={pdf.fileName}>
+        <div className={css.group}>
+          <button type="button" className="btn" title={t.box} onClick={addInView}><Icon name="box" />{t.box}</button>
+          <button type="button" className="btn" aria-label={t.remove} title={t.remove} disabled={!chosen} onClick={() => chosen && remove(chosen.id)}><Icon name="remove" /></button>
+        </div>
+        <div className={css.group}>
+          <button type="button" className="btn" aria-label={t.undo} title={t.undo} disabled={!boxes.canUndo} onClick={boxes.undo}><Icon name="undo" /></button>
+          <button type="button" className="btn" aria-label={t.redo} title={t.redo} disabled={!boxes.canRedo} onClick={boxes.redo}><Icon name="redo" /></button>
+        </div>
+        <div className={css.group}>
+          <button type="button" className="btn" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomBy(1 / 1.2)}><Icon name="minus" /></button>
+          <button type="button" className={css.zoom} title={t.zoomFit} onClick={zoomFit}>{Math.round((scale / ACTUAL_SIZE) * 100)}%</button>
+          <button type="button" className="btn" aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoomBy(1.2)}><Icon name="plus" /></button>
+        </div>
+        <div className={`${css.group} ${css.finish}`}>
+          <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.otherFile}</button>
+          <button type="button" className="btn btn-primary" disabled={boxes.present.length === 0 || progress !== null} onClick={() => void download()}>
+            <Icon name="download" />{working ?? t.download}
+          </button>
+        </div>
+      </div>
+
+      <div className={css.messages}>
+        {problem && <p className="error" role="alert">{problem}</p>}
+        {/* A list of places still to cover stays while they are being covered. "Checked" is only true of the boxes it was said of. */}
+        {result && (upToDate || result.leftovers.length > 0) && (
+          <Outcome
+            result={result}
+            onDownload={upToDate && downloaded !== result.boxes ? () => deliver(result, result.boxes) : null}
+            onShow={(page) => pageElements.current[page]?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          />
+        )}
+        {pdf.digitallySigned && <p className="notice">{t.digitallySigned}</p>}
+        {pdf.password && <p className="notice">{t.unlocked}</p>}
+        <p>{t.pictures}</p>
+        <p className={css.hint}>{t.hint}</p>
+      </div>
+
+      <div className={css.viewer} ref={viewer}>
+        {pdf.pages.map((size, page) => {
+          const own = boxes.present.filter((box) => box.page === page);
+          return (
+            <div
+              key={page}
+              ref={(element) => void (pageElements.current[page] = element)}
+              className={css.page}
+              role="region"
+              aria-label={t.page(page + 1)}
+              style={{ width: size.width * scale, height: size.height * scale }}
+            >
+              {own.length > 0 && <span className={css.badge}>{t.becomesPicture}</span>}
+              <PageCanvas doc={pdf.doc} page={page} scale={scale} className={css.canvas} />
+              <PageLayer
+                size={size}
+                scale={scale}
+                boxes={own}
+                selected={selected}
+                onSelect={setSelected}
+                onAdd={(rect) => add(page, rect)}
+                onChange={change}
+                onRemove={remove}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </main>
+  );
+}

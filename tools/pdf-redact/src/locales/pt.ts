@@ -1,0 +1,56 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  dropTitle: 'Solte um PDF aqui',
+  choose: 'Escolher PDF',
+  local: 'O arquivo fica no seu navegador. Ele nunca é enviado.',
+  why: 'Uma tarja preta desenhada sobre o texto não o remove: o texto continua no arquivo e ainda pode ser copiado. Aqui, cada página marcada é redesenhada como imagem, e não sobra nada embaixo das tarjas.',
+  opening: 'Abrindo…',
+  openErrors: {
+    invalid: 'Não dá para abrir este arquivo como PDF. Pode estar danificado ou ser outro tipo de arquivo.',
+    word: 'Este é um arquivo do Word. Abra no Word, Pages ou Documentos Google, salve como PDF e solte aqui.',
+    xfa: 'Este é um formulário XFA, que só o Adobe Reader abre. Imprima-o em PDF por lá e tente com o novo arquivo.',
+  },
+
+  box: 'Tarja',
+  remove: 'Excluir',
+  resize: 'Redimensionar',
+  undo: 'Desfazer',
+  redo: 'Refazer',
+  zoomIn: 'Aumentar zoom',
+  zoomOut: 'Diminuir zoom',
+  zoomFit: 'Ajustar à largura',
+  otherFile: 'Outro arquivo',
+  download: 'Baixar PDF',
+  redacting: (page: number, pages: number) => `Página ${page} de ${pages}…`,
+  checking: 'Verificando…',
+  page: (n: number) => `Página ${n}`,
+  becomesPicture: 'Vira imagem',
+
+  hint: 'Arraste sobre o que precisa sumir. Em tela sensível ao toque, primeiro toque e segure, ou toque em “Tarja” e leve-a até o lugar.',
+  pictures: 'Uma página com tarja é salva como imagem: o texto dela não pode mais ser selecionado nem pesquisado. As páginas sem tarja ficam como estão.',
+
+  digitallySigned: 'Este arquivo tem assinatura digital. No novo arquivo ela não é mais válida.',
+  unlocked: 'O arquivo baixado não terá senha. Cuidado para quem você envia.',
+  unreadable: (pages: string) => `A página ${pages} não pode ser lida por inteiro, então não dá para saber ao certo o que ela carrega. Coloque uma tarja nela também, mesmo pequena e em um canto vazio: assim ela também vira imagem.`,
+  noRoom: 'O navegador ficou sem memória ao desenhar uma página. Feche outras abas e tente de novo.',
+  misread: 'O navegador não devolveu a página como foi desenhada, por isso nada foi salvo. Se ele perguntar se este site pode usar os dados de imagem do canvas, permita e tente de novo: alguns navegadores protegem esses dados para não serem reconhecidos. Se não perguntar, feche outras abas e tente de novo.',
+  saveFailed: 'Não foi possível salvar o arquivo. Suas tarjas continuam aqui. Tente de novo.',
+  unsaved: 'Há tarjas que não foram baixadas. Descartar?',
+
+  done: 'Baixado e verificado',
+  nowPictures: (count: number) => (count === 1 ? '1 página agora é uma imagem, sem nada embaixo das tarjas.' : `${count} páginas agora são imagens, sem nada embaixo das tarjas.`),
+  searched: 'O novo arquivo foi pesquisado em busca do texto que estava embaixo das tarjas. Ele não está mais lá:',
+  nothingToSearch: 'Não havia texto embaixo das tarjas para pesquisar: a página é digitalizada ou as tarjas cobrem apenas imagens.',
+  renamed: 'O nome do arquivo continha o que você cobriu, por isso o novo arquivo tem outro nome.',
+  blind: 'Não dá para pesquisar texto dentro de imagens e páginas digitalizadas. Confira essas por conta própria.',
+  dropped: 'O novo arquivo não leva o título, o autor, os marcadores nem os anexos do original. As páginas sem tarja mantêm tudo o que tinham, inclusive comentários e campos preenchidos.',
+
+  stillThere: 'O mesmo texto também está em outros lugares',
+  stillThereWhy: 'Não sobrou nada embaixo das tarjas. Mas o que você cobriu também está escrito em outros lugares, onde ainda pode ser lido:',
+  outOfSight: 'no arquivo, onde nenhuma página mostra',
+  stillThereNext: 'Cubra lá também e baixe de novo.',
+  downloadAnyway: 'Baixar como está',
+};
+
+export default texts;

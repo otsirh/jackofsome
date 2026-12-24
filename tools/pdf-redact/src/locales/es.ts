@@ -1,0 +1,56 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  dropTitle: 'Suelta un PDF aquí',
+  choose: 'Elegir PDF',
+  local: 'El archivo se queda en tu navegador. Nunca se sube.',
+  why: 'Un recuadro negro dibujado sobre el texto no lo elimina: el texto sigue en el archivo y se puede copiar. Aquí cada página que marcas se vuelve a dibujar como imagen, así que debajo de los recuadros no queda nada.',
+  opening: 'Abriendo…',
+  openErrors: {
+    invalid: 'Este archivo no se puede abrir como PDF. Puede estar dañado o ser otro tipo de archivo.',
+    word: 'Es un archivo de Word. Ábrelo en Word, Pages o Google Docs, guárdalo como PDF y suéltalo aquí.',
+    xfa: 'Es un formulario XFA, que solo se abre con Adobe Reader. Imprímelo como PDF desde allí y prueba con el archivo nuevo.',
+  },
+
+  box: 'Recuadro',
+  remove: 'Eliminar',
+  resize: 'Cambiar tamaño',
+  undo: 'Deshacer',
+  redo: 'Rehacer',
+  zoomIn: 'Acercar',
+  zoomOut: 'Alejar',
+  zoomFit: 'Ajustar al ancho',
+  otherFile: 'Otro archivo',
+  download: 'Descargar PDF',
+  redacting: (page: number, pages: number) => `Página ${page} de ${pages}…`,
+  checking: 'Comprobando…',
+  page: (n: number) => `Página ${n}`,
+  becomesPicture: 'Pasa a ser imagen',
+
+  hint: 'Arrastra sobre lo que debe desaparecer. En una pantalla táctil, mantén pulsado primero o toca «Recuadro» y muévelo a su sitio.',
+  pictures: 'Una página con recuadro se guarda como imagen: su texto ya no se puede seleccionar ni buscar. Las páginas sin recuadro se quedan como están.',
+
+  digitallySigned: 'Este archivo tiene una firma digital. En el archivo nuevo ya no es válida.',
+  unlocked: 'El archivo descargado no tendrá contraseña. Ten cuidado a quién se lo envías.',
+  unreadable: (pages: string) => `La página ${pages} no se puede leer por completo, así que no es seguro qué lleva consigo. Ponle también un recuadro, aunque sea pequeño y en un hueco vacío: así también pasa a ser imagen.`,
+  noRoom: 'El navegador se quedó sin memoria al dibujar una página. Cierra otras pestañas e inténtalo de nuevo.',
+  misread: 'El navegador no devolvió la página tal como se dibujó, así que no se guardó nada. Si pregunta si este sitio puede usar los datos de imagen del lienzo (canvas), permítelo e inténtalo de nuevo: algunos navegadores los protegen para que no se les reconozca. Si no pregunta, cierra otras pestañas e inténtalo de nuevo.',
+  saveFailed: 'No se pudo guardar el archivo. Tus recuadros siguen aquí. Inténtalo de nuevo.',
+  unsaved: 'Tienes recuadros que no has descargado. ¿Descartarlos?',
+
+  done: 'Descargado y comprobado',
+  nowPictures: (count: number) => (count === 1 ? '1 página es ahora una imagen y no hay nada debajo de sus recuadros.' : `${count} páginas son ahora imágenes y no hay nada debajo de sus recuadros.`),
+  searched: 'Se buscó en el archivo nuevo el texto que había debajo de los recuadros. Ya no está:',
+  nothingToSearch: 'Debajo de los recuadros no había texto que buscar: la página es un escaneo o los recuadros solo tapan imágenes.',
+  renamed: 'El nombre del archivo contenía lo que has tapado, así que el archivo nuevo tiene otro nombre.',
+  blind: 'En las imágenes y las páginas escaneadas no se puede buscar texto. Revísalas tú.',
+  dropped: 'El archivo nuevo no incluye el título, el autor, los marcadores ni los archivos adjuntos del original. Las páginas sin recuadro conservan todo lo que tenían, incluidos los comentarios y los campos rellenados.',
+
+  stillThere: 'El mismo texto está también en otros sitios',
+  stillThereWhy: 'Debajo de los recuadros ya no queda nada. Pero lo que has tapado también está escrito en otros lugares, donde aún se puede leer:',
+  outOfSight: 'en el archivo, donde ninguna página lo muestra',
+  stillThereNext: 'Tápalo también allí y descarga de nuevo.',
+  downloadAnyway: 'Descargar tal como está',
+};
+
+export default texts;

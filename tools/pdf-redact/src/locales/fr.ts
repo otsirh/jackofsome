@@ -1,0 +1,56 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  dropTitle: 'Déposez un PDF ici',
+  choose: 'Choisir un PDF',
+  local: 'Le fichier reste dans votre navigateur. Il n’est jamais envoyé.',
+  why: 'Un rectangle noir dessiné sur du texte ne le supprime pas : le texte reste dans le fichier et peut toujours être copié. Ici, chaque page que vous marquez est redessinée sous forme d’image : il ne reste rien sous les rectangles.',
+  opening: 'Ouverture…',
+  openErrors: {
+    invalid: 'Impossible d’ouvrir ce fichier en tant que PDF. Il est peut-être endommagé ou d’un autre type.',
+    word: 'C’est un fichier Word. Ouvrez-le dans Word, Pages ou Google Docs, enregistrez-le en PDF et déposez-le ici.',
+    xfa: 'C’est un formulaire XFA, que seul Adobe Reader peut ouvrir. Imprimez-le en PDF depuis celui-ci et essayez le nouveau fichier.',
+  },
+
+  box: 'Rectangle',
+  remove: 'Supprimer',
+  resize: 'Redimensionner',
+  undo: 'Annuler',
+  redo: 'Rétablir',
+  zoomIn: 'Zoom avant',
+  zoomOut: 'Zoom arrière',
+  zoomFit: 'Ajuster à la largeur',
+  otherFile: 'Autre fichier',
+  download: 'Télécharger le PDF',
+  redacting: (page: number, pages: number) => `Page ${page} sur ${pages}…`,
+  checking: 'Vérification…',
+  page: (n: number) => `Page ${n}`,
+  becomesPicture: 'Devient une image',
+
+  hint: 'Faites glisser sur ce qui doit disparaître. Sur un écran tactile, appuyez d’abord longuement, ou touchez « Rectangle » puis déplacez-le au bon endroit.',
+  pictures: 'Une page avec un rectangle est enregistrée sous forme d’image : son texte ne peut plus être sélectionné ni recherché. Les pages sans rectangle restent telles quelles.',
+
+  digitallySigned: 'Ce fichier a une signature numérique. Elle n’est plus valide dans le nouveau fichier.',
+  unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',
+  unreadable: (pages: string) => `La page ${pages} ne peut pas être lue entièrement : on ne sait donc pas ce qu’elle emporte avec elle. Placez-y aussi un rectangle, même petit et dans un endroit vide : elle deviendra alors une image elle aussi.`,
+  noRoom: 'Le navigateur a manqué de mémoire en dessinant une page. Fermez d’autres onglets et réessayez.',
+  misread: 'Le navigateur n’a pas rendu la page telle qu’elle a été dessinée, donc rien n’a été enregistré. S’il demande si ce site peut utiliser les données d’image du canevas (canvas), autorisez-le et réessayez : certains navigateurs les protègent pour ne pas être reconnus. S’il ne demande rien, fermez d’autres onglets et réessayez.',
+  saveFailed: 'Impossible d’enregistrer le fichier. Vos rectangles sont toujours là. Réessayez.',
+  unsaved: 'Vous avez des rectangles non téléchargés. Les abandonner ?',
+
+  done: 'Téléchargé et vérifié',
+  nowPictures: (count: number) => (count === 1 ? '1 page est désormais une image, sans rien sous ses rectangles.' : `${count} pages sont désormais des images, sans rien sous leurs rectangles.`),
+  searched: 'Le texte qui se trouvait sous les rectangles a été recherché dans le nouveau fichier. Il n’y est plus :',
+  nothingToSearch: 'Il n’y avait pas de texte à rechercher sous les rectangles : la page est un scan, ou les rectangles ne couvrent que des images.',
+  renamed: 'Le nom du fichier contenait ce que vous avez couvert : le nouveau fichier porte donc un autre nom.',
+  blind: 'Le texte contenu dans les images et les pages scannées ne peut pas être recherché. Vérifiez-les vous-même.',
+  dropped: 'Le nouveau fichier ne reprend ni le titre, ni l’auteur, ni les signets, ni les pièces jointes de l’original. Les pages sans rectangle gardent tout ce qu’elles contenaient, y compris les commentaires et les champs remplis.',
+
+  stillThere: 'Le même texte figure aussi ailleurs',
+  stillThereWhy: 'Il ne reste rien sous les rectangles. Mais ce que vous avez couvert est aussi écrit ailleurs, où il reste lisible :',
+  outOfSight: 'dans le fichier, à un endroit qu’aucune page n’affiche',
+  stillThereNext: 'Couvrez-le là aussi, puis téléchargez de nouveau.',
+  downloadAnyway: 'Télécharger tel quel',
+};
+
+export default texts;

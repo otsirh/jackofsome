@@ -1,0 +1,61 @@
+import { plural } from '@handy/kit';
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  dropTitle: 'Trage un PDF aici',
+  choose: 'Alege un PDF',
+  local: 'Fișierul rămâne în browserul tău. Nu este încărcat nicăieri.',
+  why: 'Un dreptunghi negru desenat peste text nu îl șterge: textul rămâne în fișier și poate fi copiat în continuare. Aici, fiecare pagină marcată este redesenată ca imagine, așa că sub dreptunghiuri nu mai rămâne nimic.',
+  opening: 'Se deschide…',
+  openErrors: {
+    invalid: 'Acest fișier nu poate fi deschis ca PDF. Poate fi deteriorat sau un alt tip de fișier.',
+    word: 'Acesta este un fișier Word. Deschide-l în Word, Pages sau Google Docs, salvează-l ca PDF și trage-l aici.',
+    xfa: 'Acesta este un formular XFA, pe care îl deschide doar Adobe Reader. Tipărește-l de acolo în PDF și încearcă fișierul nou.',
+  },
+
+  box: 'Dreptunghi',
+  remove: 'Șterge',
+  resize: 'Redimensionează',
+  undo: 'Anulează',
+  redo: 'Refă',
+  zoomIn: 'Mărește',
+  zoomOut: 'Micșorează',
+  zoomFit: 'Potrivește la lățime',
+  otherFile: 'Alt fișier',
+  download: 'Descarcă PDF',
+  redacting: (page: number, pages: number) => `Pagina ${page} din ${pages}…`,
+  checking: 'Se verifică…',
+  page: (n: number) => `Pagina ${n}`,
+  becomesPicture: 'Devine imagine',
+
+  hint: 'Trage peste ce trebuie să dispară. Pe un ecran tactil, ține mai întâi apăsat sau atinge „Dreptunghi” și mută-l la locul lui.',
+  pictures: 'O pagină cu dreptunghi este salvată ca imagine: textul ei nu mai poate fi selectat sau căutat. Paginile fără dreptunghi rămân așa cum sunt.',
+
+  digitallySigned: 'Fișierul are o semnătură digitală. În fișierul nou, ea nu mai este validă.',
+  unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',
+  unreadable: (pages: string) => `Pagina ${pages} nu poate fi citită în întregime, așa că nu se știe sigur ce duce cu ea. Pune un dreptunghi și pe ea, chiar și unul mic într-un loc gol: atunci devine și ea imagine.`,
+  noRoom: 'Browserul a rămas fără memorie în timp ce desena o pagină. Închide alte file și încearcă din nou.',
+  misread: 'Browserul nu a dat înapoi pagina așa cum a fost desenată, așa că nu s-a salvat nimic. Dacă întreabă dacă acest site poate folosi datele de imagine canvas, permite și încearcă din nou: unele browsere protejează aceste date ca să nu poată fi recunoscute. Dacă nu întreabă, închide alte file și încearcă din nou.',
+  saveFailed: 'Fișierul nu a putut fi salvat. Dreptunghiurile sunt încă aici. Încearcă din nou.',
+  unsaved: 'Ai dreptunghiuri nedescărcate. Renunți la ele?',
+
+  done: 'Descărcat și verificat',
+  nowPictures: (count: number) => plural('ro', count, {
+    one: `${count} pagină este acum imagine și sub dreptunghiurile ei nu mai este nimic.`,
+    few: `${count} pagini sunt acum imagini și sub dreptunghiurile lor nu mai este nimic.`,
+    other: `${count} de pagini sunt acum imagini și sub dreptunghiurile lor nu mai este nimic.`,
+  }),
+  searched: 'În fișierul nou a fost căutat textul care era sub dreptunghiuri. Nu mai este acolo:',
+  nothingToSearch: 'Sub dreptunghiuri nu era text de căutat: pagina este scanată sau dreptunghiurile acoperă doar imagini.',
+  renamed: 'Numele fișierului conținea ce ai acoperit, așa că fișierul nou are alt nume.',
+  blind: 'Textul din imagini și din paginile scanate nu poate fi căutat. Verifică-le tu.',
+  dropped: 'Fișierul nou nu preia titlul, autorul, marcajele și fișierele atașate din original. Paginile fără dreptunghi păstrează tot ce aveau, inclusiv comentariile și câmpurile completate.',
+
+  stillThere: 'Același text mai apare și în alte locuri',
+  stillThereWhy: 'Sub dreptunghiuri nu a mai rămas nimic. Dar ce ai acoperit este scris și în altă parte, unde încă se poate citi:',
+  outOfSight: 'în fișier, într-un loc pe care nu îl arată nicio pagină',
+  stillThereNext: 'Acoperă-l și acolo și descarcă din nou.',
+  downloadAnyway: 'Descarcă așa cum este',
+};
+
+export default texts;

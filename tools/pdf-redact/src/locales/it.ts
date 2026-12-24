@@ -1,0 +1,56 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  dropTitle: 'Trascina qui un PDF',
+  choose: 'Scegli un PDF',
+  local: 'Il file resta nel tuo browser. Non viene mai caricato.',
+  why: 'Un riquadro nero disegnato sopra il testo non lo elimina: il testo resta nel file e si può ancora copiare. Qui ogni pagina che segni viene ridisegnata come immagine, così sotto i riquadri non resta nulla.',
+  opening: 'Apertura…',
+  openErrors: {
+    invalid: 'Questo file non si può aprire come PDF. Potrebbe essere danneggiato o di un altro tipo.',
+    word: 'Questo è un file Word. Aprilo in Word, Pages o Google Docs, salvalo come PDF e trascinalo qui.',
+    xfa: 'Questo è un modulo XFA, che si apre solo con Adobe Reader. Stampalo da lì come PDF e prova con il nuovo file.',
+  },
+
+  box: 'Riquadro',
+  remove: 'Elimina',
+  resize: 'Ridimensiona',
+  undo: 'Annulla',
+  redo: 'Ripristina',
+  zoomIn: 'Ingrandisci',
+  zoomOut: 'Riduci',
+  zoomFit: 'Adatta alla larghezza',
+  otherFile: 'Altro file',
+  download: 'Scarica PDF',
+  redacting: (page: number, pages: number) => `Pagina ${page} di ${pages}…`,
+  checking: 'Verifica…',
+  page: (n: number) => `Pagina ${n}`,
+  becomesPicture: 'Diventa un’immagine',
+
+  hint: 'Trascina su ciò che deve sparire. Su uno schermo touch tieni prima premuto, oppure tocca «Riquadro» e spostalo al suo posto.',
+  pictures: 'Una pagina con un riquadro viene salvata come immagine: il suo testo non si può più selezionare né cercare. Le pagine senza riquadro restano come sono.',
+
+  digitallySigned: 'Questo file ha una firma digitale. Nel nuovo file non è più valida.',
+  unlocked: 'Il file scaricato non avrà password. Fai attenzione a chi lo mandi.',
+  unreadable: (pages: string) => `La pagina ${pages} non si può leggere per intero, quindi non è certo che cosa porti con sé. Metti un riquadro anche lì, anche piccolo e in un punto vuoto: così diventa un’immagine anche lei.`,
+  noRoom: 'Il browser ha esaurito la memoria mentre disegnava una pagina. Chiudi altre schede e riprova.',
+  misread: 'Il browser non ha restituito la pagina così com’era stata disegnata, quindi non è stato salvato nulla. Se chiede se questo sito può usare i dati immagine del canvas, consentilo e riprova: alcuni browser li proteggono per non farsi riconoscere. Se non lo chiede, chiudi altre schede e riprova.',
+  saveFailed: 'Impossibile salvare il file. I tuoi riquadri sono ancora qui. Riprova.',
+  unsaved: 'Hai riquadri non scaricati. Vuoi eliminarli?',
+
+  done: 'Scaricato e verificato',
+  nowPictures: (count: number) => (count === 1 ? '1 pagina ora è un’immagine e sotto i suoi riquadri non c’è nulla.' : `${count} pagine ora sono immagini e sotto i loro riquadri non c’è nulla.`),
+  searched: 'Nel nuovo file è stato cercato il testo che era sotto i riquadri. Non c’è più:',
+  nothingToSearch: 'Sotto i riquadri non c’era testo da cercare: la pagina è una scansione, oppure i riquadri coprono solo immagini.',
+  renamed: 'Il nome del file conteneva ciò che hai coperto, quindi il nuovo file ha un altro nome.',
+  blind: 'Il testo dentro le immagini e le pagine scansionate non si può cercare. Controllale tu.',
+  dropped: 'Il nuovo file non riporta titolo, autore, segnalibri e allegati dell’originale. Le pagine senza riquadro conservano tutto ciò che avevano, compresi i commenti e i campi compilati.',
+
+  stillThere: 'Lo stesso testo c’è anche altrove',
+  stillThereWhy: 'Sotto i riquadri non resta nulla. Ma ciò che hai coperto è scritto anche altrove, dove si legge ancora:',
+  outOfSight: 'nel file, dove nessuna pagina lo mostra',
+  stillThereNext: 'Coprilo anche lì e scarica di nuovo.',
+  downloadAnyway: 'Scarica così com’è',
+};
+
+export default texts;
