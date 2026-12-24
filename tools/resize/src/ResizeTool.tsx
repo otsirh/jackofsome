@@ -1,0 +1,302 @@
+import { canEncode, IMAGE_PICKER, type OutputType, type Size } from '@handy/image';
+import { downloadBlob, Dropzone, fileType, toolStorage, useLang, useMessages, usePastedFile, useSettled, type ToolProps } from '@handy/kit';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { convert, type Settings } from './convert.ts';
+import { Icon } from './Icon.tsx';
+import { messages } from './messages.ts';
+import { outputName, uniqueNames } from './names.ts';
+import { formatBytes, formatChange, parseNumber, unitName, UNITS, type Unit } from './numbers.ts';
+import css from './resize.module.css';
+import { zip } from './zip.ts';
+
+const FORMATS = { 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WebP' } as const satisfies Record<OutputType, string>;
+const TYPES = Object.keys(FORMATS) as OutputType[];
+
+/** The limits as typed. Kept as text, so that a half-typed number is not corrected under the fingers. */
+interface Form {
+  type: OutputType;
+  bytes: string;
+  unit: Unit;
+  side: string;
+}
+
+const storage = toolStorage('resize');
+
+/** What was asked for last time is most likely wanted again. */
+function savedForm(): Form {
+  let saved: Partial<Form> = {};
+  try {
+    saved = JSON.parse(storage.get('form') ?? '{}') as Partial<Form>;
+  } catch {
+    // Not ours, or damaged: start afresh.
+  }
+  return {
+    type: TYPES.includes(saved.type!) ? saved.type! : 'image/jpeg',
+    bytes: typeof saved.bytes === 'string' ? saved.bytes : '',
+    unit: saved.unit === 'kb' ? 'kb' : 'mb',
+    side: typeof saved.side === 'string' ? saved.side : '',
+  };
+}
+
+/** Shown in a limit left empty. Understood in every language, and as short as a number. */
+const NO_LIMIT = '∞';
+/** No file is asked to be smaller than this: a picture of a single dot takes about as much. */
+const LEAST_BYTES = 1000;
+
+interface Item {
+  id: string;
+  file: File;
+  /** Address of the small picture, once the image has been opened. */
+  preview: string | null;
+  original: Size | null;
+  /** The settings that the outcome below is for. */
+  doneFor: string | null;
+  result: { blob: Blob; size: Size } | null;
+  failure: 'open' | 'tooLarge' | null;
+}
+
+export default function ResizeTool({ initialFiles }: ToolProps) {
+  const t = useMessages(messages);
+  const lang = useLang();
+  const [form, setForm] = useState(savedForm);
+  const [items, setItems] = useState<Item[]>(() => initialFiles.map(newItem));
+  const [packing, setPacking] = useState(false);
+  const [packingFailed, setPackingFailed] = useState(false);
+  const [over, setOver] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const id = useId();
+
+  const change = (part: Partial<Form>) => {
+    const next = { ...form, ...part };
+    setForm(next);
+    storage.set('form', JSON.stringify(next));
+  };
+  const [writesWebp, setWritesWebp] = useState(true);
+  useEffect(() => {
+    void canEncode('image/webp').then(setWritesWebp);
+  }, []);
+  const type = form.type === 'image/webp' && !writesWebp ? 'image/jpeg' : form.type;
+
+  const bytes = parseNumber(form.bytes, lang);
+  const side = parseNumber(form.side, lang, true);
+  // Typing 1500 passes through 1, 15 and 150, and none of those should start any work.
+  const limits = useSettled(useMemo(() => ({
+    maxBytes: bytes === null ? null : Math.max(LEAST_BYTES, Math.round(bytes * UNITS[form.unit])),
+    maxSide: side === null ? null : Math.max(1, Math.round(side)),
+  }), [bytes, side, form.unit]), 500);
+  const settings = useMemo<Settings>(() => ({ type, ...limits }), [type, limits]);
+  const key = JSON.stringify(settings);
+
+  // ------------------------------------------------------------------ files
+
+  const addFiles = (files: File[]) => setItems((list) => [...list, ...files.map(newItem)]);
+  usePastedFile((file) => addFiles([file]));
+
+  const previews = useRef(new Set<string>());
+  const forget = (address: string | null) => {
+    if (!address) return;
+    URL.revokeObjectURL(address);
+    previews.current.delete(address);
+  };
+  useEffect(() => {
+    const addresses = previews.current;
+    return () => addresses.forEach((address) => URL.revokeObjectURL(address));
+  }, []);
+
+  const remove = (item: Item) => {
+    forget(item.preview);
+    setItems((list) => list.filter((other) => other.id !== item.id));
+  };
+
+  // One image at a time, in order: each takes memory for all of its pixels while it is worked on.
+  // That includes one given up halfway, which is why the next waits for it to let go.
+  const queue = useRef(Promise.resolve());
+  const pending = items.find((item) => item.doneFor !== key) ?? null;
+  useEffect(() => {
+    if (!pending) return;
+    // Given up when the settings change or the image is removed before it is ready.
+    const stop = new AbortController();
+    const { id, file } = pending;
+    const finish = (outcome: Partial<Item>) =>
+      setItems((list) => list.map((item) => (item.id === id ? { ...item, result: null, failure: null, ...outcome, doneFor: key } : item)));
+    const work = queue.current.then(() => convert(file, settings, !pending.preview, stop.signal));
+    queue.current = work.then(() => {}, () => {});
+    work.then(
+      ({ original, preview, result }) => {
+        if (stop.signal.aborted) return;
+        const address = preview && URL.createObjectURL(preview);
+        if (address) previews.current.add(address);
+        finish({ original, result, failure: result ? null : 'tooLarge', ...(address && { preview: address }) });
+      },
+      (error: unknown) => {
+        if (stop.signal.aborted) return;
+        console.error(error);
+        finish({ failure: 'open' });
+      },
+    );
+    return () => stop.abort();
+    // The image itself and the settings do not change without one of these two changing.
+  }, [pending?.id, key]);
+
+  // -------------------------------------------------------------- download
+
+  const done = items.filter((item) => item.doneFor === key && item.result);
+  const nameOf = (item: Item) => outputName(item.file.name, settings.type);
+  const downloadAll = async () => {
+    setPackingFailed(false);
+    if (done.length === 1) return downloadBlob(done[0]!.result!.blob, nameOf(done[0]!));
+    setPacking(true);
+    try {
+      const names = uniqueNames(done.map(nameOf));
+      downloadBlob(await zip(done.map((item, index) => ({ name: names[index]!, blob: item.result!.blob }))), 'images.zip');
+    } catch (error) {
+      console.error(error);
+      setPackingFailed(true);
+    } finally {
+      setPacking(false);
+    }
+  };
+
+  // ---------------------------------------------------------------- render
+
+  if (items.length === 0) {
+    return (
+      <main className={css.start}>
+        <Dropzone accept={IMAGE_PICKER} title={t.dropTitle} action={t.choose} onFiles={addFiles}>
+          <p className={css.muted}>{t.local}</p>
+        </Dropzone>
+      </main>
+    );
+  }
+
+  const before = done.reduce((sum, item) => sum + item.file.size, 0);
+  const after = done.reduce((sum, item) => sum + item.result!.blob.size, 0);
+  return (
+    <main
+      className={css.tool} data-over={over || undefined}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setOver(false);
+        addFiles([...event.dataTransfer.files]);
+      }}
+    >
+      <div className={css.toolbar}>
+        <div className={css.options}>
+          <div className={css.group} role="group" aria-label={t.format}>
+            {TYPES.filter((option) => option !== 'image/webp' || writesWebp).map((option) => (
+              <button key={option} type="button" className="btn" aria-pressed={type === option} onClick={() => change({ type: option })}>{FORMATS[option]}</button>
+            ))}
+          </div>
+          <div className={css.field}>
+            <label id={`${id}-bytes-label`} htmlFor={`${id}-bytes`}>{t.maxBytes}</label>
+            <input
+              id={`${id}-bytes`} type="text" inputMode="decimal" autoComplete="off" size={6} placeholder={NO_LIMIT}
+              value={form.bytes} aria-invalid={(form.bytes.trim() !== '' && bytes === null) || undefined}
+              onChange={(event) => change({ bytes: event.target.value })}
+            />
+            <select aria-labelledby={`${id}-bytes-label`} value={form.unit} onChange={(event) => change({ unit: event.target.value as Unit })}>
+              {(Object.keys(UNITS) as Unit[]).map((unit) => <option key={unit} value={unit}>{unitName(unit, lang)}</option>)}
+            </select>
+          </div>
+          <div className={css.field}>
+            <label htmlFor={`${id}-side`}>{t.maxSide}</label>
+            <input
+              id={`${id}-side`} type="text" inputMode="numeric" autoComplete="off" size={6} placeholder={NO_LIMIT}
+              value={form.side} aria-invalid={(form.side.trim() !== '' && side === null) || undefined} aria-describedby={`${id}-pixels`}
+              onChange={(event) => change({ side: event.target.value })}
+            />
+            <span id={`${id}-pixels`}>{t.pixels}</span>
+          </div>
+        </div>
+        <div className={css.finish}>
+          {done.length > 0 && (
+            <p className={css.total} role="status">
+              <span>{formatBytes(before, lang)}</span><Icon name="becomes" /><strong>{formatBytes(after, lang)}</strong>
+            </p>
+          )}
+          <button type="button" className={`btn ${css.add}`} title={t.add} aria-label={t.add} onClick={() => input.current!.click()}>
+            <Icon name="add" /><span>{t.add}</span>
+          </button>
+          <button type="button" className="btn btn-primary" disabled={packing || pending !== null || done.length === 0} onClick={() => void downloadAll()}>
+            {packing ? t.packing : items.length === 1 ? t.download : t.downloadAll}
+          </button>
+        </div>
+      </div>
+
+      {packingFailed && <p className={`error ${css.problem}`} role="alert">{t.failures.packing}</p>}
+
+      <ul className={css.list}>
+        {items.map((item) => {
+          const ready = item.doneFor === key;
+          const { name } = item.file;
+          const kind = FORMAT_NAMES[fileType(item.file)];
+          const growth = ready && item.result ? item.result.blob.size / item.file.size - 1 : 0;
+          const resized = item.result && (item.result.size.width !== item.original?.width || item.result.size.height !== item.original.height);
+          return (
+            <li key={item.id} className={css.row}>
+              <span className={css.preview}>{item.preview && <img src={item.preview} alt="" />}</span>
+              <div className={css.about}>
+                <p className={css.name} title={name}><bdi>{name}</bdi></p>
+                <p className={css.facts}>
+                  <span>{formatBytes(item.file.size, lang)}</span>
+                  {item.original && <span dir="ltr">{item.original.width} × {item.original.height}</span>}
+                  {kind && <span>{kind}</span>}
+                </p>
+                {ready && item.result ? (
+                  <p className={`${css.facts} ${css.result}`}>
+                    <Icon name="becomes" />
+                    <strong>{formatBytes(item.result.blob.size, lang)}</strong>
+                    {resized && <span dir="ltr">{item.result.size.width} × {item.result.size.height}</span>}
+                    <span>{FORMATS[settings.type]}</span>
+                    <span dir="ltr" className={growth > 0 ? css.grew : css.shrank}>{formatChange(growth, lang)}</span>
+                  </p>
+                ) : ready && item.failure ? (
+                  <p className="error" role="alert">{t.failures[item.failure]}</p>
+                ) : (
+                  <p className={css.muted} role="status">{item === pending ? t.working : t.waiting}</p>
+                )}
+                {kind === 'GIF' && <p className={css.muted}>{t.still}</p>}
+              </div>
+              <div className={css.actions}>
+                {items.length > 1 && (
+                  <button
+                    type="button" className="btn" title={t.download} aria-label={`${t.download}: ${name}`} disabled={!(ready && item.result)}
+                    onClick={() => downloadBlob(item.result!.blob, nameOf(item))}
+                  >
+                    <Icon name="download" /><span>{t.download}</span>
+                  </button>
+                )}
+                <button type="button" className={css.remove} title={t.remove} aria-label={`${t.remove}: ${name}`} onClick={() => remove(item)}><Icon name="remove" /></button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <p className={css.note}>{t.clean}</p>
+
+      <input
+        ref={input} type="file" hidden multiple accept={IMAGE_PICKER.join(',')}
+        onChange={(event) => {
+          addFiles([...(event.target.files ?? [])]);
+          event.target.value = '';
+        }}
+      />
+    </main>
+  );
+}
+
+function newItem(file: File): Item {
+  return { id: crypto.randomUUID(), file, preview: null, original: null, doneFor: null, result: null, failure: null };
+}
+
+/** What people call the formats, rather than what the files are registered as. */
+const FORMAT_NAMES: Record<string, string> = {
+  ...FORMATS, 'image/gif': 'GIF', 'image/avif': 'AVIF', 'image/bmp': 'BMP', 'image/heic': 'HEIC', 'image/heif': 'HEIF',
+};

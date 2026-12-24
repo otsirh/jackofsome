@@ -1,7 +1,11 @@
 import type { Lang } from './i18n.ts';
 
 export function downloadBytes(bytes: Uint8Array, fileName: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }));
+  downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }), fileName);
+}
+
+export function downloadBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
@@ -80,7 +84,15 @@ const EXTENSION_TYPES: Record<string, string> = {
   txt: 'text/plain',
   md: 'text/markdown',
   csv: 'text/csv',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  avif: 'image/avif',
+  bmp: 'image/bmp',
   heic: 'image/heic',
+  heif: 'image/heif',
   doc: 'application/msword',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };
@@ -91,9 +103,18 @@ export function isWordFile(file: File): boolean {
 }
 
 /**
+ * What a file picker should offer for these MIME types: the types themselves, and the extensions
+ * known for them. A system that has never heard of a type, as Windows often has not of HEIC,
+ * would otherwise hide those files.
+ */
+export function pickerAccept(types: string[]): string[] {
+  return [...types, ...Object.entries(EXTENSION_TYPES).filter(([, type]) => types.includes(type)).map(([extension]) => `.${extension}`)];
+}
+
+/**
  * The file's MIME type. An extension we know says more than the system does:
  * some systems report no type, and Windows calls a .csv file an Excel one.
  */
-export function fileType(file: File): string {
+export function fileType(file: Pick<File, 'name' | 'type'>): string {
   return EXTENSION_TYPES[file.name.split('.').pop()?.toLowerCase() ?? ''] ?? file.type;
 }

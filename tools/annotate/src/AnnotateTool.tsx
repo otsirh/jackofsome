@@ -1,4 +1,5 @@
-import { Dropzone, useMessages, usePastedFile, type ToolProps } from '@handy/kit';
+import { IMAGE_PICKER, openImage } from '@handy/image';
+import { Dropzone, fileType, useMessages, usePastedFile, type ToolProps } from '@handy/kit';
 import { useEffect, useRef, useState } from 'react';
 import css from './annotate.module.css';
 import { Annotator } from './Annotator.tsx';
@@ -20,10 +21,10 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
   const open = async (file: Blob, name: string) => {
     if (dirty.current && !window.confirm(t.unsaved)) return;
     try {
-      const bitmap = await createImageBitmap(file);
+      const bitmap = await openImage(file);
       dirty.current = false;
       setProblem(null);
-      setImage({ name, type: file.type, bitmap });
+      setImage({ name, type: fileType({ name, type: file.type }), bitmap });
     } catch (error) {
       console.error(error);
       setProblem('openFailed');
@@ -69,7 +70,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
   }
   return (
     <main className={css.start}>
-      <Dropzone accept={['image/*']} title={t.dropTitle} action={t.choose} onFile={(file) => void open(file, file.name)}>
+      <Dropzone accept={IMAGE_PICKER} title={t.dropTitle} action={t.choose} onFile={(file) => void open(file, file.name)}>
         <button type="button" className="btn" onClick={() => void pasteFromClipboard()}>{t.paste}</button>
         <p className={css.muted}>{t.local}</p>
         {problem && <p className="error" role="alert">{t[problem]}</p>}

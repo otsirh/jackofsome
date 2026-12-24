@@ -1,3 +1,5 @@
+import { openImage } from '@handy/image';
+
 /** A signature as a tightly cropped, transparent PNG. */
 export interface Signature {
   src: string;
@@ -78,7 +80,7 @@ export function signatureFromText(text: string, font: string, color: string): Si
 
 /** Throws if the browser cannot decode the file as an image. */
 export async function signatureFromPhoto(file: File, removeBackground: boolean): Promise<Signature | null> {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await openImage(file);
   const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
   const { canvas, context } = createCanvas(bitmap.width * scale, bitmap.height * scale);
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);

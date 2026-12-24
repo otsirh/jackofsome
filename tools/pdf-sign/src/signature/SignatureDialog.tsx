@@ -1,3 +1,4 @@
+import { IMAGE_PICKER } from '@handy/image';
 import { Dialog, useMessages } from '@handy/kit';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
@@ -64,7 +65,7 @@ export function SignatureDialog({ remembered, onDone, onClose }: Props) {
               }}
             >
               {photo.signature ? <img src={photo.signature.src} alt={t.signatureItem} /> : <span>{t.choosePhoto}</span>}
-              <input type="file" accept="image/*" onChange={(event) => photo.setFile(event.target.files?.[0] ?? null)} />
+              <input type="file" accept={IMAGE_PICKER.join()} onChange={(event) => photo.setFile(event.target.files?.[0] ?? null)} />
             </label>
             {photo.failed ? <p className="error" role="alert">{t.photoFailed}</p> : <p className={css.muted}>{t.photoHint}</p>}
             <label className={css.checkLabel}>

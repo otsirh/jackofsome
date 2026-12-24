@@ -1,3 +1,4 @@
+import { drawScaled, encode, fitWithin, openImage } from '@handy/image';
 import { fileType, freeCanvas, isWordFile } from '@handy/kit';
 import { openDocument, OpenError } from '@handy/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -58,18 +59,11 @@ const LONGEST_SIDE = 2200;
 /** Redrawing turns the photo the right way up, makes it smaller and drops the camera's data, such as location. */
 async function readImage(file: File): Promise<Source> {
   try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, LONGEST_SIDE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    const width = (canvas.width = Math.max(1, Math.round(bitmap.width * scale)));
-    const height = (canvas.height = Math.max(1, Math.round(bitmap.height * scale)));
-    const context = canvas.getContext('2d')!;
-    context.fillStyle = '#fff'; // JPEG has no transparency.
-    context.fillRect(0, 0, width, height);
-    context.imageSmoothingQuality = 'high';
-    context.drawImage(bitmap, 0, 0, width, height);
+    const bitmap = await openImage(file);
+    const { width, height } = fitWithin(bitmap, LONGEST_SIDE);
+    const canvas = drawScaled(bitmap, { width, height }, '#fff'); // JPEG has no transparency.
     bitmap.close();
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+    const blob = await encode(canvas, 'image/jpeg', 0.88);
     // Photos come many at a time, and each would hold its canvas until the browser got round to it.
     freeCanvas(canvas);
     if (!blob) throw new Error('The browser could not encode the image');

@@ -1,0 +1,43 @@
+import type { Localized } from '@handy/kit';
+
+export const name: Localized<string> = {
+  bg: 'Смали и преобразувай снимки',
+  en: 'Resize and convert images',
+  de: 'Bilder verkleinern & umwandeln',
+  es: 'Reducir y convertir imágenes',
+  fr: 'Réduire et convertir des images',
+  it: 'Riduci e converti immagini',
+  pl: 'Zmniejsz i konwertuj obrazy',
+  pt: 'Reduzir e converter imagens',
+  ro: 'Micșorează și convertește imagini',
+  tr: 'Görselleri küçült ve dönüştür',
+  el: 'Σμίκρυνση και μετατροπή εικόνων',
+  ru: 'Уменьшить и преобразовать фото',
+  uk: 'Зменшити й перетворити фото',
+  ar: 'تصغير الصور وتحويلها',
+  hi: 'इमेज छोटी करें और बदलें',
+  zh: '压缩与转换图片',
+  ja: '画像の縮小と変換',
+  ko: '이미지 줄이기 및 변환',
+};
+
+export const description: Localized<string> = {
+  bg: 'Смали снимки до зададен размер или ги превърни в JPG, PNG или WebP, включително HEIC от iPhone.',
+  en: 'Shrink photos to a size limit or turn them into JPG, PNG or WebP, including HEIC from an iPhone.',
+  de: 'Fotos bis zu einer Größengrenze verkleinern oder in JPG, PNG oder WebP umwandeln, auch HEIC vom iPhone.',
+  es: 'Reduce fotos hasta un límite de tamaño o conviértelas a JPG, PNG o WebP, incluido el HEIC del iPhone.',
+  fr: 'Réduisez des photos sous une taille limite ou convertissez-les en JPG, PNG ou WebP, y compris le HEIC de l’iPhone.',
+  it: 'Riduci le foto entro un limite di peso o convertile in JPG, PNG o WebP, compreso l’HEIC dell’iPhone.',
+  pl: 'Zmniejsz zdjęcia do limitu rozmiaru albo zamień je na JPG, PNG lub WebP, także HEIC z iPhone’a.',
+  pt: 'Reduza fotos até um limite de tamanho ou converta para JPG, PNG ou WebP, inclusive HEIC do iPhone.',
+  ro: 'Micșorează fotografii până la o limită de mărime sau convertește-le în JPG, PNG ori WebP, inclusiv HEIC de pe iPhone.',
+  tr: 'Fotoğrafları bir boyut sınırına kadar küçültün veya JPG, PNG ya da WebP’ye dönüştürün; iPhone’un HEIC dosyaları dahil.',
+  el: 'Μίκρυνε φωτογραφίες ως ένα όριο μεγέθους ή μετάτρεψέ τες σε JPG, PNG ή WebP, ακόμη και HEIC από iPhone.',
+  ru: 'Уменьшайте фото до нужного размера или преобразуйте в JPG, PNG или WebP, включая HEIC с iPhone.',
+  uk: 'Зменшуйте фото до потрібного розміру або перетворюйте на JPG, PNG чи WebP, зокрема HEIC з iPhone.',
+  ar: 'تصغير الصور إلى حجم محدد أو تحويلها إلى JPG أو PNG أو WebP، ومنها صور HEIC من iPhone.',
+  hi: 'फ़ोटो को तय साइज़ तक छोटा करें या JPG, PNG या WebP में बदलें, iPhone की HEIC फ़ोटो भी।',
+  zh: '将照片压缩到指定大小，或转换为 JPG、PNG、WebP，也支持 iPhone 的 HEIC。',
+  ja: '写真を指定サイズまで小さくしたり、JPG・PNG・WebPに変換したりできます。iPhoneのHEICにも対応。',
+  ko: '사진을 원하는 용량으로 줄이거나 JPG, PNG, WebP로 바꿔 보세요. iPhone의 HEIC도 열 수 있어요.',
+};

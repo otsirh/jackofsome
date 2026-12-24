@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",
+    "@handy/image": "*",
     "@handy/kit": "*",
     "@handy/pdf": "*",
     "pdfjs-dist": "^6.5.438"

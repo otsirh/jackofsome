@@ -1,0 +1,12 @@
+{
+  "name": "@handy/resize",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@handy/image": "*",
+    "@handy/kit": "*"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  }
+}

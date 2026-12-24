@@ -13,6 +13,7 @@
     "@expo-google-fonts/noto-sans-jp": "^0.4.4",
     "@expo-google-fonts/noto-sans-kr": "^0.4.4",
     "@expo-google-fonts/noto-sans-sc": "^0.4.4",
+    "@handy/image": "*",
     "@handy/kit": "*",
     "@handy/pdf": "*",
     "bidi-js": "^1.1.0",

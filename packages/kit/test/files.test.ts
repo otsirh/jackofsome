@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { fileType, isWordFile, NotTextError, readText } from '../src/files.ts';
+import { fileType, isWordFile, NotTextError, pickerAccept, readText } from '../src/files.ts';
 
 const file = (bytes: number[], name = 'a.txt') => new File([new Uint8Array(bytes)], name);
 
@@ -42,7 +42,15 @@ test('the type comes from an extension we know, whatever the system says', () =>
   expect(fileType(file([], 'DATA.JSON'))).toBe('application/json');
   expect(fileType(new File([], 'export.csv', { type: 'application/vnd.ms-excel' }))).toBe('text/csv');
   expect(fileType(new File([], 'снимка.png', { type: 'image/png' }))).toBe('image/png');
+  // Windows knows HEIC photos only as files.
+  expect(fileType(new File([], 'IMG_0042.HEIC', { type: 'application/octet-stream' }))).toBe('image/heic');
+  expect(fileType(new File([], 'data.bin', { type: 'application/octet-stream' }))).toBe('application/octet-stream');
   expect(fileType(file([], 'no extension'))).toBe('');
   expect(isWordFile(file([], 'заявление.doc'))).toBe(true);
   expect(isWordFile(file([], 'заявление.pdf'))).toBe(false);
+});
+
+test('a file picker is told the extensions too, for systems that do not know the type', () => {
+  expect(pickerAccept(['application/pdf', 'image/heic', 'image/jpeg'])).toEqual(['application/pdf', 'image/heic', 'image/jpeg', '.pdf', '.jpg', '.jpeg', '.heic']);
+  expect(pickerAccept(['video/mp4'])).toEqual(['video/mp4']);
 });

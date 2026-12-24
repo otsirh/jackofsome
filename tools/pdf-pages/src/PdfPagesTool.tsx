@@ -1,3 +1,4 @@
+import { IMAGE_PICKER } from '@handy/image';
 import {
   baseName, downloadBytes, Dropzone, hasCommandKey, historyShortcut, shortcutLetter, useHistory, useMessages, usePastedFile,
   useUnsavedGuard,
@@ -13,7 +14,7 @@ import { AddError, readSource, type AddFailure, type Source } from './sources.ts
 import { Tile } from './Tile.tsx';
 import { useReorder } from './useReorder.ts';
 
-const ACCEPT = ['application/pdf', 'image/*'];
+const ACCEPT = ['application/pdf', ...IMAGE_PICKER];
 /** Writing the file takes a library that looking at pages does not, so it is fetched apart. */
 const loadEngine = () => import('./engine/assemble.ts');
 const NONE: ReadonlySet<string> = new Set();

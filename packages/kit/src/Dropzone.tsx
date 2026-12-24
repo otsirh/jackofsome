@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 
 interface Props {
-  /** MIME types for the file picker. Dropped files are passed on unchecked. */
+  /** What the file picker offers: MIME types and extensions. Dropped files are passed on unchecked. */
   accept: string[];
   onFile?: (file: File) => void;
   /** Instead of `onFile`, where several files at once make sense. */

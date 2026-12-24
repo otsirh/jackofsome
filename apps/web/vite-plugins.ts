@@ -88,3 +88,18 @@ export function contentSecurityPolicy(): Plugin {
     },
   };
 }
+
+/**
+ * The HEIC decoder's loader also runs under Node and asks for Node's own modules there.
+ * A browser never reaches that code, so it gets nothing in their place, and the build
+ * has no reason to warn that they are missing.
+ */
+export function withoutNodeModules(packageName: string): Plugin {
+  const NOTHING = '\0handy-nothing';
+  return {
+    name: 'handy-without-node-modules',
+    enforce: 'pre',
+    resolveId: (id, importer) => (importer?.includes(`/node_modules/${packageName}/`) && ['fs', 'path', 'crypto'].includes(id) ? NOTHING : null),
+    load: (id) => (id === NOTHING ? 'export default {};' : null),
+  };
+}

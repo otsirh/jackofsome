@@ -290,7 +290,8 @@ export function Annotator({ image, onDirty, onClose }: Props) {
   const download = async () => {
     setProblem(null);
     try {
-      const type = image.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+      // A photo stays a photo: as a PNG it would be many times heavier.
+      const type = ['image/jpeg', 'image/heic', 'image/heif'].includes(image.type) ? 'image/jpeg' : 'image/png';
       const blob = await renderImage(bitmap, scene.shapes, view, type);
       downloadBytes(new Uint8Array(await blob.arrayBuffer()), `${baseName(image.name)}-marked.${type === 'image/jpeg' ? 'jpg' : 'png'}`, type);
       setSaved(scene);

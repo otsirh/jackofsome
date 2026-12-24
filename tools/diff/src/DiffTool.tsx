@@ -1,5 +1,5 @@
-import { TextPane, useMessages, type ToolProps } from '@handy/kit';
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { TextPane, useMessages, useSettled, type ToolProps } from '@handy/kit';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { compare, fold, type Line, type Row, type Section } from './compare.ts';
 import css from './diff.module.css';
 import { messages } from './messages.ts';
@@ -140,13 +140,4 @@ function Code({ line, side }: { line: Line | null; side: 'added' | 'removed' | n
       {line.parts.map((part, index) => (part.changed ? <Mark key={index}>{part.text}</Mark> : part.text))}
     </td>
   );
-}
-
-function useSettled<T>(value: T, delay: number): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return settled;
 }

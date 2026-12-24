@@ -1,5 +1,5 @@
 import {
-  direction, Dropzone, fileType, isLang, isWordFile, LangContext, LANGS, loadLanguage, toolStorage, useLang, useMessages,
+  direction, Dropzone, fileType, isLang, isWordFile, LangContext, LANGS, loadLanguage, pickerAccept, toolStorage, useLang, useMessages,
   usePastedFile,
   type Lang, type ToolManifest, type ToolProps,
 } from '@handy/kit';
@@ -91,7 +91,7 @@ export function Home() {
     <main className="home">
       <h1>{t.headline}</h1>
       <p className="home-lead">{t.lead}</p>
-      <Dropzone accept={[...new Set(tools.flatMap((tool) => tool.accepts))]} onFiles={open} title={t.drop} action={t.choose}>
+      <Dropzone accept={pickerAccept([...new Set(tools.flatMap((tool) => tool.accepts))])} onFiles={open} title={t.drop} action={t.choose}>
         {problem && <p className="error" role="alert">{t[problem]}</p>}
         {choice && (
           <div className="home-choice" role="alert">

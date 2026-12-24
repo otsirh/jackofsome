@@ -1,0 +1,12 @@
+{
+  "name": "@handy/image",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types.ts"
+  },
+  "dependencies": {
+    "libheif-js": "^1.23.7"
+  }
+}
