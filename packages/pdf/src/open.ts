@@ -19,15 +19,7 @@ export interface OpenDocument {
 
 /** Opens a PDF for reading and drawing. Every failure is an OpenError. */
 export async function openDocument(bytes: Uint8Array, password = ''): Promise<OpenDocument> {
-  const asset = (folder: string) => toolAssetUrl('pdf', `${folder}/`);
-  const task = pdfjs.getDocument({
-    data: bytes.slice(), // The worker takes ownership of the buffer it is given.
-    password,
-    cMapUrl: asset('cmaps'),
-    standardFontDataUrl: asset('standard_fonts'),
-    wasmUrl: asset('wasm'),
-    iccUrl: asset('iccs'),
-  });
+  const task = load(bytes, password, true);
   try {
     const doc = await task.promise;
     if (doc.isPureXfa) throw new OpenError('xfa');
@@ -38,6 +30,26 @@ export async function openDocument(bytes: Uint8Array, password = ''): Promise<Op
     if (error instanceof pdfjs.PasswordException) {
       throw new OpenError(password ? 'wrong-password' : 'password', { cause: error });
     }
-    throw new OpenError('invalid', { cause: error });
+    // pdf.js reads an XFA form only in a file that is nothing else, and some of them it cannot
+    // take. A file that opens once the form is left alone is such a form, and not a damaged file.
+    const plain = load(bytes, password, false);
+    const opens = await plain.promise.then(() => true, () => false);
+    void plain.destroy();
+    throw new OpenError(opens ? 'xfa' : 'invalid', { cause: error });
   }
+}
+
+function load(bytes: Uint8Array, password: string, enableXfa: boolean): pdfjs.PDFDocumentLoadingTask {
+  const asset = (folder: string) => toolAssetUrl('pdf', `${folder}/`);
+  return pdfjs.getDocument({
+    data: bytes.slice(), // The worker takes ownership of the buffer it is given.
+    password,
+    // Without this pdf.js never says that a file is an XFA form, and draws the
+    // "Please wait…" page such files carry for readers that cannot open them.
+    enableXfa,
+    cMapUrl: asset('cmaps'),
+    standardFontDataUrl: asset('standard_fonts'),
+    wasmUrl: asset('wasm'),
+    iccUrl: asset('iccs'),
+  });
 }
