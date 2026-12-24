@@ -60,3 +60,24 @@ test('large files stay fast, and hopeless ones give up', () => {
   const shuffled = lines.map((_, index) => lines[(index * 7919) % lines.length]!);
   expect(compare(lines.join('\n'), shuffled.join('\n'), exact, 50)).toBeNull();
 });
+
+test('a block of very many lines is taken in whole', () => {
+  const lines = Array.from({ length: 300_000 }, (_, index) => `ред ${index}`);
+  const result = compare(lines.join('\n'), 'нещо съвсем друго', exact)!;
+  expect(result).toMatchObject({ removed: 300_000, added: 1, changed: 0 });
+  expect(result.rows).toHaveLength(300_001);
+});
+
+test('a long line with its words in another order does not hold up the page', () => {
+  const words = Array.from({ length: 12_000 }, (_, index) => `дума${index}`);
+  const left = words.join(' ');
+  const right = words.map((_, index) => words[(index * 7919) % words.length]!).join(' ');
+  const start = performance.now();
+  const { rows } = compare(`начало\n${left}\nкрай`, `начало\n${right}\nкрай`, exact, 100)!;
+  expect(performance.now() - start).toBeLessThan(1000);
+  // Without the detail, but as the edit it is, and with nothing lost.
+  expect(rows.map((row) => row.kind)).toEqual(['same', 'changed', 'same']);
+  expect(text(rows[1]!.left)).toBe(left);
+  expect(text(rows[1]!.right)).toBe(right);
+  expect(marked(rows[1]!.right)).toEqual([right]);
+});

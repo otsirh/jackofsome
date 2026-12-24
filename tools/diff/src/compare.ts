@@ -30,45 +30,46 @@ export interface Comparison {
   changed: number;
 }
 
-/** Null when the texts are so large and different that comparing would freeze the page. */
+/**
+ * Null when the texts are so large and different that comparing would freeze
+ * the page. Time that runs out later costs only detail: the lines that changed
+ * are still found, but no longer matched up or compared word by word.
+ */
 export function compare(left: string, right: string, options: CompareOptions, timeout = 2000): Comparison | null {
+  const deadline = performance.now() + timeout;
   const a = splitLines(left);
   const b = splitLines(right);
   const keys = (lines: string[]) => lines.map((line) => normalize(line, options));
   const changes = diffArrays(keys(a), keys(b), { timeout });
   if (!changes) return null;
 
+  // Rows are added one at a time throughout: a block can have more lines than a call takes arguments.
   const rows: Row[] = [];
   let i = 0;
   let j = 0;
-  let removed: string[] = [];
-  let added: string[] = [];
-  const flush = () => {
-    rows.push(...alignBlock(removed, added, i - removed.length, j - added.length, options));
-    removed = [];
-    added = [];
+  let blockA = 0;
+  let blockB = 0;
+  const closeBlock = () => {
+    if (i > blockA || j > blockB) alignBlock(rows, a.slice(blockA, i), b.slice(blockB, j), blockA, blockB, options, deadline);
   };
   for (const change of changes) {
     const { length } = change.value;
-    if (change.removed) {
-      removed.push(...a.slice(i, i + length));
-      i += length;
-    } else if (change.added) {
-      added.push(...b.slice(j, j + length));
-      j += length;
-    } else {
-      flush();
-      for (let index = 0; index < length; index++) {
+    if (change.removed) i += length;
+    else if (change.added) j += length;
+    else {
+      closeBlock();
+      for (let index = 0; index < length; index++, i++, j++) {
         rows.push({ kind: 'same', left: plain(a[i]!, i), right: plain(b[j]!, j) });
-        i++;
-        j++;
       }
+      blockA = i;
+      blockB = j;
     }
   }
-  flush();
+  closeBlock();
 
-  const count = (kind: Row['kind']) => rows.filter((row) => row.kind === kind).length;
-  return { rows, added: count('added'), removed: count('removed'), changed: count('changed') };
+  const counts = { same: 0, changed: 0, added: 0, removed: 0 };
+  for (const row of rows) counts[row.kind]++;
+  return { rows, added: counts.added, removed: counts.removed, changed: counts.changed };
 }
 
 function splitLines(text: string): string[] {
@@ -94,17 +95,18 @@ const SIMILAR = 0.4;
 /** Above this many line pairs, matching by similarity costs more than it helps. */
 const MAX_PAIRS = 10_000;
 
-/** Pairs up the lines of a changed block that are edits of each other, keeping their order. */
-function alignBlock(a: string[], b: string[], startA: number, startB: number, options: CompareOptions): Row[] {
-  const pairs = a.length * b.length <= MAX_PAIRS ? bestPairs(a, b, options) : [];
-  const rows: Row[] = [];
+/** Adds the rows of a changed block, pairing up the lines that are edits of each other and keeping their order. */
+function alignBlock(
+  rows: Row[], a: string[], b: string[], startA: number, startB: number, options: CompareOptions, deadline: number,
+): void {
+  const pairs = a.length * b.length <= MAX_PAIRS && performance.now() < deadline ? bestPairs(a, b, options) : [];
   let i = 0;
   let j = 0;
   for (const [pairA, pairB] of [...pairs, [a.length, b.length] as const]) {
     for (; i < pairA; i++) rows.push({ kind: 'removed', left: plain(a[i]!, startA + i), right: null });
     for (; j < pairB; j++) rows.push({ kind: 'added', left: null, right: plain(b[j]!, startB + j) });
     if (i === a.length && j === b.length) break;
-    const [left, right] = compareWords(a[i]!, b[j]!, options);
+    const [left, right] = compareWords(a[i]!, b[j]!, options, deadline);
     rows.push({
       kind: 'changed',
       left: { number: startA + i + 1, parts: left },
@@ -113,7 +115,6 @@ function alignBlock(a: string[], b: string[], startA: number, startB: number, op
     i++;
     j++;
   }
-  return rows;
 }
 
 /** The in-order pairing with the highest total similarity. */
@@ -174,13 +175,17 @@ function tokenize(line: string): string[] {
   return line.match(/[\p{L}\p{M}\p{N}_]+|\s+|[^\p{L}\p{M}\p{N}_\s]/gu) ?? [];
 }
 
-function compareWords(left: string, right: string, options: CompareOptions): [Part[], Part[]] {
+function compareWords(left: string, right: string, options: CompareOptions, deadline: number): [Part[], Part[]] {
   const a = tokenize(left);
   const b = tokenize(right);
   const key = (token: string) => {
     if (options.ignoreSpaces && token.trim() === '') return ' ';
     return options.ignoreCase ? token.toLowerCase() : token;
   };
+  // Long lines with the same words in another order take time that grows with the square of their length.
+  const time = deadline - performance.now();
+  const changes = time > 0 ? diffArrays(a.map(key), b.map(key), { timeout: time }) : undefined;
+  if (!changes) return [[{ text: left, changed: true }], [{ text: right, changed: true }]];
   const partsA: Part[] = [];
   const partsB: Part[] = [];
   const push = (parts: Part[], text: string, changed: boolean) => {
@@ -191,7 +196,7 @@ function compareWords(left: string, right: string, options: CompareOptions): [Pa
   };
   let i = 0;
   let j = 0;
-  for (const change of diffArrays(a.map(key), b.map(key))) {
+  for (const change of changes) {
     const { length } = change.value;
     if (!change.added) {
       push(partsA, a.slice(i, i + length).join(''), change.removed);
