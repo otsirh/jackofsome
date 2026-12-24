@@ -14,6 +14,7 @@ const texts: Texts = {
   crashed: 'حدث خلل. يُرجى إعادة تحميل الصفحة والمحاولة مجددًا.',
   notFound: 'هذه الصفحة غير موجودة.',
   home: 'العودة إلى البداية',
+  language: 'اللغة',
 };
 
 export default texts;

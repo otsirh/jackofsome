@@ -14,6 +14,7 @@ const texts: Texts = {
   crashed: 'Κάτι χάλασε. Φόρτωσε ξανά τη σελίδα και δοκίμασε πάλι.',
   notFound: 'Δεν υπάρχει τέτοια σελίδα.',
   home: 'Στην αρχή',
+  language: 'Γλώσσα',
 };
 
 export default texts;

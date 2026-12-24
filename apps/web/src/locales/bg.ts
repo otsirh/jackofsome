@@ -14,6 +14,7 @@ const texts: Texts = {
   crashed: 'Нещо се счупи. Презареди страницата и опитай пак.',
   notFound: 'Няма такава страница.',
   home: 'Към началото',
+  language: 'Език',
 };
 
 export default texts;

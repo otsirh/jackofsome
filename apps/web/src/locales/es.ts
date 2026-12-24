@@ -14,6 +14,7 @@ const texts: Texts = {
   crashed: 'Algo falló. Recarga la página e inténtalo de nuevo.',
   notFound: 'Esta página no existe.',
   home: 'Volver al inicio',
+  language: 'Idioma',
 };
 
 export default texts;

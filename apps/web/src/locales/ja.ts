@@ -14,6 +14,7 @@ const texts: Texts = {
   crashed: '問題が発生しました。ページを再読み込みして、もう一度お試しください。',
   notFound: 'ページが見つかりません。',
   home: 'ホームに戻る',
+  language: '言語',
 };
 
 export default texts;

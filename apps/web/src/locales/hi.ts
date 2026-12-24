@@ -14,6 +14,7 @@ const texts: Texts = {
   crashed: 'कुछ गड़बड़ हो गई। पेज रीलोड करें और फिर से कोशिश करें।',
   notFound: 'ऐसा कोई पेज नहीं है।',
   home: 'शुरुआत पर वापस जाएँ',
+  language: 'भाषा',
 };
 
 export default texts;

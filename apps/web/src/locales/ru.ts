@@ -14,6 +14,7 @@ const texts: Texts = {
   crashed: 'Что-то сломалось. Обновите страницу и попробуйте снова.',
   notFound: 'Такой страницы нет.',
   home: 'На главную',
+  language: 'Язык',
 };
 
 export default texts;

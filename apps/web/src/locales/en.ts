@@ -13,6 +13,7 @@ const texts = {
   crashed: 'Something broke. Reload the page and try again.',
   notFound: 'There is no such page.',
   home: 'Back to start',
+  language: 'Language',
 };
 
 export type Texts = typeof texts;

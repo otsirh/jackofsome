@@ -18,6 +18,7 @@ const texts: Texts = {
   crashed: 'Ceva s-a stricat. Reîncarcă pagina și încearcă din nou.',
   notFound: 'Această pagină nu există.',
   home: 'Înapoi la început',
+  language: 'Limbă',
 };
 
 export default texts;

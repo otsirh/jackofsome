@@ -14,6 +14,7 @@ const texts: Texts = {
   crashed: 'Bir şeyler ters gitti. Sayfayı yenileyip tekrar deneyin.',
   notFound: 'Böyle bir sayfa yok.',
   home: 'Başa dön',
+  language: 'Dil',
 };
 
 export default texts;

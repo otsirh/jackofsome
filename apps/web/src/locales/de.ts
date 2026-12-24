@@ -14,6 +14,7 @@ const texts: Texts = {
   crashed: 'Etwas ist schiefgelaufen. Lade die Seite neu und versuche es noch einmal.',
   notFound: 'Diese Seite gibt es nicht.',
   home: 'Zur Startseite',
+  language: 'Sprache',
 };
 
 export default texts;

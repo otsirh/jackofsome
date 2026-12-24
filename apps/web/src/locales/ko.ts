@@ -14,6 +14,7 @@ const texts: Texts = {
   crashed: '문제가 생겼어요. 페이지를 새로고침한 다음 다시 시도해 주세요.',
   notFound: '그런 페이지는 없어요.',
   home: '처음으로',
+  language: '언어',
 };
 
 export default texts;

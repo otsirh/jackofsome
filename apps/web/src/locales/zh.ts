@@ -14,6 +14,7 @@ const texts: Texts = {
   crashed: '出了点问题。请重新加载页面后再试。',
   notFound: '没有这个页面。',
   home: '返回首页',
+  language: '语言',
 };
 
 export default texts;

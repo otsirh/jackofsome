@@ -1,8 +1,9 @@
 import {
-  direction, Dropzone, fileType, isLang, isWordFile, LangContext, LANGS, toolStorage, useLang, useMessages, usePastedFile,
+  direction, Dropzone, fileType, isLang, isWordFile, LangContext, LANGS, loadLanguage, toolStorage, useLang, useMessages,
+  usePastedFile,
   type Lang, type ToolManifest, type ToolProps,
 } from '@handy/kit';
-import { lazy, Suspense, useEffect, useLayoutEffect, useState, useTransition, type ComponentType, type CSSProperties } from 'react';
+import { lazy, Suspense, use, useEffect, useLayoutEffect, useState, useTransition, type ComponentType, type CSSProperties } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router';
 import { messages } from './messages.ts';
 import { tools } from './registry.ts';
@@ -23,12 +24,14 @@ function initialLang(): Lang {
 
 export function Shell() {
   const [lang, setLang] = useState(initialLang);
+  const t = use(messages.get(lang));
   // The old texts stay on screen until the new ones are here.
   const [, startTransition] = useTransition();
   useLayoutEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = direction(lang);
   }, [lang]);
+  useEffect(ignoreStrayFiles, []);
 
   return (
     <LangContext value={lang}>
@@ -37,11 +40,14 @@ export function Shell() {
         <label className="shell-lang">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18" /></svg>
           <select
-            aria-label="Language" value={lang}
+            aria-label={t.language} value={lang}
             onChange={(event) => {
               const next = event.target.value as Lang;
-              storage.set('lang', next);
-              startTransition(() => setLang(next));
+              // The texts come first. If they cannot be fetched, the page stays as it is, with the work in it.
+              loadLanguage(next).then(() => {
+                storage.set('lang', next);
+                startTransition(() => setLang(next));
+              }, console.error);
             }}
           >
             {Object.entries(LANGS).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
@@ -119,7 +125,12 @@ export function Home() {
 const loaded = new Map<string, ComponentType<ToolProps>>();
 function toolComponent(tool: ToolManifest): ComponentType<ToolProps> {
   let component = loaded.get(tool.id);
-  if (!component) loaded.set(tool.id, (component = lazy(tool.load)));
+  if (!component) {
+    const load = tool.load();
+    // A load that failed is forgotten, so that the next visit to the tool tries again.
+    load.catch(() => setTimeout(() => loaded.delete(tool.id), 3000));
+    loaded.set(tool.id, (component = lazy(() => load)));
+  }
   return component;
 }
 
@@ -150,6 +161,26 @@ export function NotFound() {
 export function Crash() {
   const t = useMessages(messages);
   return <p className="shell-message error" role="alert">{t.crashed}</p>;
+}
+
+/**
+ * A file dropped beside its target would replace the page with itself, and
+ * take unsaved work with it. Whatever no drop target claimed is turned away.
+ */
+function ignoreStrayFiles() {
+  const ignore = (event: DragEvent) => {
+    if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return;
+    // A file picker takes dropped files by itself.
+    if (event.target instanceof HTMLInputElement && event.target.type === 'file') return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'none';
+  };
+  window.addEventListener('dragover', ignore);
+  window.addEventListener('drop', ignore);
+  return () => {
+    window.removeEventListener('dragover', ignore);
+    window.removeEventListener('drop', ignore);
+  };
 }
 
 function accent(tool: ToolManifest) {

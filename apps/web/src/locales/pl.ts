@@ -14,6 +14,7 @@ const texts: Texts = {
   crashed: 'Coś się popsuło. Odśwież stronę i spróbuj ponownie.',
   notFound: 'Nie ma takiej strony.',
   home: 'Wróć na początek',
+  language: 'Język',
 };
 
 export default texts;
