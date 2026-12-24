@@ -1,0 +1,80 @@
+import type { PDFPageProxy } from 'pdfjs-dist';
+import type { FieldValue, Matrix, PageInfo, Rect, Widget } from './types.ts';
+
+/** The parts of a pdf.js widget annotation we rely on; its own types say `any`. */
+interface PdfjsWidget {
+  id: string;
+  subtype: string;
+  fieldType: 'Tx' | 'Btn' | 'Ch' | 'Sig' | null;
+  fieldName: string;
+  fieldValue: string | string[] | null;
+  alternativeText: string;
+  rect: number[];
+  readOnly: boolean;
+  hidden: boolean;
+  multiLine?: boolean;
+  maxLen?: number;
+  comb?: boolean;
+  textAlignment?: number | null;
+  defaultAppearanceData?: { fontSize: number };
+  checkBox?: boolean;
+  radioButton?: boolean;
+  exportValue?: string;
+  buttonValue?: string | null;
+  options?: { exportValue: string | null; displayValue: string | null }[];
+  multiSelect?: boolean;
+}
+
+/** Reads a page's size and adds its form widgets and their current values. */
+export async function readPage(
+  page: PDFPageProxy,
+  index: number,
+  widgets: Widget[],
+  values: Record<string, FieldValue>,
+): Promise<PageInfo> {
+  const viewport = page.getViewport({ scale: 1 });
+
+  for (const data of (await page.getAnnotations()) as PdfjsWidget[]) {
+    if (data.subtype !== 'Widget' || data.hidden || !data.fieldName) continue;
+    const [left, bottom, right, top] = data.rect as [number, number, number, number];
+    const [x1, y1] = viewport.convertToViewportPoint(left, bottom) as [number, number];
+    const [x2, y2] = viewport.convertToViewportPoint(right, top) as [number, number];
+    const rect: Rect = { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
+    if (rect.width < 1 || rect.height < 1) continue;
+    // pdf.js draws these into the page itself, so an input on top would show them twice.
+    if (data.readOnly && (data.fieldType === 'Tx' || data.fieldType === 'Btn')) continue;
+    const field = data.fieldName;
+    const base = { id: data.id, field, label: data.alternativeText || field, page: index, rect, readOnly: data.readOnly };
+
+    if (data.fieldType === 'Tx') {
+      widgets.push({
+        ...base,
+        kind: 'text',
+        multiline: data.multiLine ?? false,
+        maxLength: data.maxLen ?? 0,
+        comb: data.comb ?? false,
+        fontSize: data.defaultAppearanceData?.fontSize ?? 0,
+        align: (['left', 'center', 'right'] as const)[data.textAlignment ?? 0] ?? 'left',
+      });
+      values[field] ??= typeof data.fieldValue === 'string' ? data.fieldValue : '';
+    } else if (data.checkBox || data.radioButton) {
+      const onValue = (data.checkBox ? data.exportValue : data.buttonValue) ?? '';
+      widgets.push({ ...base, kind: data.checkBox ? 'checkbox' : 'radio', onValue });
+      const isOn = onValue !== '' && data.fieldValue === onValue;
+      values[field] ||= isOn ? data.id : '';
+    } else if (data.fieldType === 'Ch') {
+      const options = (data.options ?? []).map(({ exportValue, displayValue }) => ({
+        value: exportValue ?? displayValue ?? '',
+        label: displayValue ?? exportValue ?? '',
+      }));
+      widgets.push({ ...base, kind: 'choice', multiple: data.multiSelect ?? false, options });
+      const current = Array.isArray(data.fieldValue) ? data.fieldValue : [];
+      // Some writers store the visible label instead of the option's value.
+      values[field] ??= current.map((value) => options.find((option) => option.value === value || option.label === value)?.value ?? value);
+    } else if (data.fieldType === 'Sig') {
+      widgets.push({ ...base, kind: 'signature' });
+    }
+  }
+
+  return { width: viewport.width, height: viewport.height, transform: viewport.transform as Matrix };
+}

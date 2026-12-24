@@ -1,0 +1,53 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#e9edf0, #14181b);
+  --surface: light-dark(#ffffff, #1f2529);
+  --sunken: light-dark(#d9dfe4, #0d1012);
+  --line: light-dark(#c3ccd3, #38424a);
+  --ink: light-dark(#14202a, #e8edf0);
+  --muted: light-dark(#51616e, #9dabb5);
+  --danger: light-dark(#b3261e, #ff9b91);
+  --notice: light-dark(#fff3d1, #3a3015);
+  --accent: #2146c7;
+  --accent-text: light-dark(var(--accent), color-mix(in oklab, var(--accent), white 55%));
+  --radius: 8px;
+  --font: 'Golos Text Variable', system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--font); }
+h1, h2, p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.btn:hover { border-color: var(--muted); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn[aria-pressed='true'], .btn[aria-selected='true'] {
+  background: color-mix(in oklab, var(--accent) 16%, var(--surface)); border-color: var(--accent-text); color: var(--accent-text);
+}
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { background: color-mix(in oklab, var(--accent), black 15%); }
+.btn-large { min-height: 52px; padding: 0 28px; font-size: 18px; }
+
+.dropzone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+  min-height: 300px; padding: 32px 20px; text-align: center;
+  background: var(--surface); border: 2px dashed var(--line); border-radius: 14px;
+}
+.dropzone-over { border-color: var(--accent-text); background: color-mix(in oklab, var(--accent) 10%, var(--surface)); }
+.dropzone-title { font-size: 20px; font-weight: 500; }
+
+.dialog {
+  width: min(560px, calc(100vw - 24px)); padding: 20px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+}
+.dialog::backdrop { background: rgb(8 14 20 / .55); }
+.dialog h2 { font-size: 20px; margin-bottom: 14px; }
+
+.notice { padding: 10px 14px; border-radius: var(--radius); background: var(--notice); }
+.error { color: var(--danger); font-weight: 500; }

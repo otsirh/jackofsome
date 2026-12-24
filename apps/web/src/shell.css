@@ -1,0 +1,24 @@
+#root { min-height: 100dvh; display: flex; flex-direction: column; }
+.shell-header { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 20px; flex: none; }
+.shell-logo { font-size: 18px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); text-decoration: none; }
+.shell-lang { min-height: 40px; padding: 0 8px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.shell-lang:hover { color: var(--ink); }
+.shell-message { padding: 64px 20px; text-align: center; }
+
+.home { width: 100%; max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
+.home h1 { font-size: clamp(32px, 6vw, 52px); font-weight: 700; line-height: 1.08; letter-spacing: -.03em; text-wrap: balance; }
+.home-lead { max-width: 58ch; margin: 16px 0 32px; font-size: 18px; color: var(--muted); }
+.home h2 { margin: 48px 0 12px; font-size: 20px; }
+.home-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.home-tools a {
+  /* Re-declared so it picks up this tool's --accent. */
+  --accent-text: light-dark(var(--accent), color-mix(in oklab, var(--accent), white 55%));
+  display: flex; gap: 14px; height: 100%; padding: 16px; color: inherit; text-decoration: none;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+}
+.home-tools a:hover { border-color: var(--accent-text); }
+.home-tools svg { flex: none; width: 48px; height: 48px; padding: 11px; border-radius: 11px; background: var(--accent); fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.home-tools strong { display: block; font-weight: 600; }
+.home-tools a > span > span { color: var(--muted); }
+
+.tool { --accent-text: light-dark(var(--accent), color-mix(in oklab, var(--accent), white 55%)); flex: 1; display: flex; flex-direction: column; min-height: 0; }

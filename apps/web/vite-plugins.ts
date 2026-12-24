@@ -1,0 +1,78 @@
+import { cpSync, createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, normalize, resolve, sep } from 'node:path';
+import type { Plugin } from 'vite';
+
+const ROOT = resolve(import.meta.dirname, '../..');
+const PREFIX = '/tool-assets/';
+
+/** `<tool id>/<name>` → folder on disk, from `handy.assets` in every tool's package.json. */
+function collectAssets(): Map<string, string> {
+  const assets = new Map<string, string>();
+  for (const id of readdirSync(join(ROOT, 'tools'))) {
+    const packageFile = join(ROOT, 'tools', id, 'package.json');
+    if (!existsSync(packageFile)) continue;
+    const declared: Record<string, string> = JSON.parse(readFileSync(packageFile, 'utf8')).handy?.assets ?? {};
+    for (const [name, source] of Object.entries(declared)) {
+      const folder = [join(ROOT, 'tools', id, 'node_modules', source), join(ROOT, 'node_modules', source)].find(existsSync);
+      if (!folder) throw new Error(`Tool "${id}" declares a missing asset folder: ${source}`);
+      assets.set(`${id}/${name}`, folder);
+    }
+  }
+  return assets;
+}
+
+/** Serves tools' static files (wasm, character maps…) from our own origin, in dev and in the build. */
+export function toolAssets(): Plugin {
+  const assets = collectAssets();
+  let outDir = '';
+  return {
+    name: 'handy-tool-assets',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const path = decodeURIComponent((request.url ?? '').split('?')[0]!);
+        if (!path.startsWith(PREFIX)) return next();
+        const [id, name, ...rest] = path.slice(PREFIX.length).split('/');
+        const folder = assets.get(`${id}/${name}`);
+        const file = folder && normalize(join(folder, ...rest));
+        if (!file || !file.startsWith(folder + sep) || !existsSync(file) || !statSync(file).isFile()) {
+          response.statusCode = 404;
+          return response.end();
+        }
+        if (file.endsWith('.wasm')) response.setHeader('Content-Type', 'application/wasm');
+        createReadStream(file).pipe(response);
+      });
+    },
+    writeBundle() {
+      for (const [target, folder] of assets) cpSync(folder, join(outDir, PREFIX, target), { recursive: true });
+    },
+  };
+}
+
+/**
+ * Turns "your files never leave the browser" from a promise into a rule: the
+ * built page cannot connect to, or load anything from, another origin.
+ */
+export function contentSecurityPolicy(): Plugin {
+  const policy = [
+    "default-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data: blob:",
+    "connect-src 'self' data: blob:",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'none'",
+  ].join('; ');
+  return {
+    name: 'handy-csp',
+    apply: 'build',
+    transformIndexHtml: () => [
+      { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: policy }, injectTo: 'head-prepend' },
+    ],
+  };
+}

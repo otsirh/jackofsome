@@ -1,0 +1,86 @@
+import { useMessages } from '@handy/kit';
+import type { CSSProperties } from 'react';
+import { fieldFontSize } from '../engine/text.ts';
+import type { ButtonWidget, FieldValue, Widget } from '../engine/types.ts';
+import { messages } from '../messages.ts';
+import css from '../pdf-sign.module.css';
+
+interface Props {
+  widget: Widget;
+  value: FieldValue;
+  /** The widget named by the value of a checkbox or radio field. */
+  chosen: ButtonWidget | undefined;
+  scale: number;
+  onChange: (value: FieldValue) => void;
+  onSign: () => void;
+}
+
+export function FormField({ widget, value, chosen, scale, onChange, onSign }: Props) {
+  const t = useMessages(messages);
+  const { rect, label, readOnly } = widget;
+  const style: CSSProperties = {
+    left: rect.x * scale,
+    top: rect.y * scale,
+    width: rect.width * scale,
+    height: rect.height * scale,
+  };
+  const common = { className: css.formField, 'aria-label': label, title: label, disabled: readOnly };
+
+  if (widget.kind === 'signature') {
+    return <button type="button" {...common} className={css.signField} style={style} onClick={onSign}><span>{t.signHere}</span></button>;
+  }
+
+  if (widget.kind === 'text') {
+    const size = fieldFontSize(widget) * scale;
+    const text = {
+      ...common,
+      value: value as string,
+      maxLength: widget.maxLength || undefined,
+      onChange: (event: { target: { value: string } }) => onChange(event.target.value),
+    };
+    Object.assign(style, { fontSize: size, textAlign: widget.align });
+    if (widget.multiline) return <textarea {...text} style={style} />;
+    if (widget.comb) {
+      // One cell per character: a monospaced advance equal to the cell width.
+      const cell = style.width as number / widget.maxLength;
+      Object.assign(style, { fontFamily: 'monospace', letterSpacing: `calc(${cell}px - 1ch)`, paddingLeft: `calc(${cell / 2}px - .5ch)`, paddingRight: 0, textAlign: 'left' });
+    }
+    return <input type="text" autoComplete="off" {...text} style={style} />;
+  }
+
+  if (widget.kind === 'choice') {
+    style.fontSize = Math.min(12, rect.height * 0.65) * scale;
+    const selected = value as string[];
+    if (widget.multiple) {
+      return (
+        <select
+          multiple {...common} style={{ ...style, fontSize: 11 * scale }} value={selected}
+          onChange={(event) => onChange([...event.target.selectedOptions].map((option) => option.value))}
+        >
+          {widget.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      );
+    }
+    return (
+      <select {...common} style={style} value={selected[0] ?? ''} onChange={(event) => onChange(event.target.value ? [event.target.value] : [])}>
+        {!widget.options.some((option) => option.value === '') && <option value="" />}
+        {widget.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    );
+  }
+
+  const on = chosen?.id === widget.id || (widget.kind === 'checkbox' && chosen?.onValue === widget.onValue);
+  return (
+    <input
+      {...common}
+      type={widget.kind}
+      // Radio groups are switched by our state, not by the browser's name grouping.
+      checked={on}
+      style={style}
+      data-round={widget.kind === 'radio' || undefined}
+      onChange={() => onChange(on ? '' : widget.id)}
+      // Browsers do not report a click on a radio that is already on; it clears the choice.
+      onClick={widget.kind === 'radio' && on ? () => onChange('') : undefined}
+    />
+  );
+}

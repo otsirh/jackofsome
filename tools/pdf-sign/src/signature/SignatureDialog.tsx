@@ -1,0 +1,207 @@
+import { Dialog, useMessages } from '@handy/kit';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
+import { messages } from '../messages.ts';
+import css from '../pdf-sign.module.css';
+import { paintStrokes, signatureFromPhoto, signatureFromStrokes, signatureFromText, type Signature, type Stroke } from './image.ts';
+
+const COLORS = { blue: '#1c3296', black: '#111418' } as const;
+type Color = keyof typeof COLORS;
+type Mode = 'draw' | 'type' | 'photo';
+
+interface Props {
+  remembered: boolean;
+  onDone: (signature: Signature, remember: boolean) => void;
+  onClose: () => void;
+}
+
+export function SignatureDialog({ remembered, onDone, onClose }: Props) {
+  const t = useMessages(messages);
+  const [mode, setMode] = useState<Mode>('draw');
+  const [color, setColor] = useState<Color>('blue');
+  const [remember, setRemember] = useState(remembered);
+  const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const [name, setName] = useState('');
+  const [font, setFont] = useState<string>(SIGNATURE_FONTS[0]);
+  const photo = usePhoto();
+
+  const ready = { draw: strokes.length > 0, type: name.trim() !== '', photo: photo.signature !== null }[mode];
+  const finish = async () => {
+    let signature = photo.signature;
+    if (mode === 'draw') signature = signatureFromStrokes(strokes, COLORS[color]);
+    if (mode === 'type') {
+      await loadFont(font);
+      signature = signatureFromText(name, font, COLORS[color]);
+    }
+    if (signature) onDone(signature, remember);
+  };
+
+  return (
+    <Dialog title={t.signatureTitle} onClose={onClose}>
+      <div className={css.row} role="tablist">
+        {(['draw', 'type', 'photo'] as const).map((value) => (
+          <button key={value} type="button" role="tab" className="btn" aria-selected={mode === value} onClick={() => setMode(value)}>
+            {t[value]}
+          </button>
+        ))}
+      </div>
+
+      <div className={css.signatureBody}>
+        {mode === 'draw' && <DrawPad strokes={strokes} onChange={setStrokes} color={COLORS[color]} hint={t.drawHint} />}
+        {mode === 'type' && (
+          <TypePad name={name} onName={setName} font={font} onFont={setFont} color={COLORS[color]} label={t.yourName} />
+        )}
+        {mode === 'photo' && (
+          <>
+            <label className={css.photo}>
+              {photo.signature ? <img src={photo.signature.src} alt={t.signatureItem} /> : <span>{t.choosePhoto}</span>}
+              <input type="file" accept="image/*" onChange={(event) => photo.setFile(event.target.files?.[0] ?? null)} />
+            </label>
+            {photo.failed ? <p className="error" role="alert">{t.photoFailed}</p> : <p className={css.muted}>{t.photoHint}</p>}
+            <label className={css.checkLabel}>
+              <input type="checkbox" checked={photo.clean} onChange={(event) => photo.setClean(event.target.checked)} />
+              {t.removeBackground}
+            </label>
+          </>
+        )}
+        {mode !== 'photo' && (
+          <div className={css.row}>
+            {(['blue', 'black'] as const).map((value) => (
+              <button key={value} type="button" className="btn" aria-pressed={color === value} onClick={() => setColor(value)}>
+                <span className={css.swatch} style={{ background: COLORS[value] }} />
+                {t[value]}
+              </button>
+            ))}
+            {mode === 'draw' && (
+              <button type="button" className="btn" disabled={strokes.length === 0} onClick={() => setStrokes([])}>{t.clear}</button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <label className={css.checkLabel}>
+        <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+        {t.remember}
+      </label>
+      <div className={css.dialogActions}>
+        <button type="button" className="btn" onClick={onClose}>{t.cancel}</button>
+        <button type="button" className="btn btn-primary" disabled={!ready} onClick={() => void finish()}>{t.place}</button>
+      </div>
+    </Dialog>
+  );
+}
+
+function DrawPad({ strokes, onChange, color, hint }: {
+  strokes: Stroke[];
+  onChange: (strokes: Stroke[]) => void;
+  color: string;
+  hint: string;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const current = useRef<Stroke | null>(null);
+
+  const paint = () => {
+    const element = canvas.current;
+    if (!element) return;
+    const context = element.getContext('2d')!;
+    const ratio = window.devicePixelRatio || 1;
+    element.width = element.clientWidth * ratio;
+    element.height = element.clientHeight * ratio;
+    context.scale(ratio, ratio);
+    paintStrokes(context, current.current ? [...strokes, current.current] : strokes, color);
+  };
+  useLayoutEffect(paint);
+
+  const point = (event: { clientX: number; clientY: number }) => {
+    const box = canvas.current!.getBoundingClientRect();
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
+  };
+  const finish = () => {
+    if (!current.current) return;
+    const stroke = current.current;
+    current.current = null;
+    onChange([...strokes, stroke]);
+  };
+
+  return (
+    <div className={css.pad}>
+      {strokes.length === 0 && <span className={css.padHint}>{hint}</span>}
+      <canvas
+        ref={canvas}
+        aria-label={hint}
+        onPointerDown={(event) => {
+          if (event.button !== 0 || current.current) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          current.current = [point(event)];
+          paint();
+        }}
+        onPointerMove={(event) => {
+          if (!current.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+          const samples = event.nativeEvent.getCoalescedEvents?.() ?? [];
+          current.current.push(...(samples.length > 0 ? samples : [event.nativeEvent]).map(point));
+          paint();
+        }}
+        onPointerUp={finish}
+        onPointerCancel={finish}
+      />
+    </div>
+  );
+}
+
+function TypePad({ name, onName, font, onFont, color, label }: {
+  name: string;
+  onName: (name: string) => void;
+  font: string;
+  onFont: (font: string) => void;
+  color: string;
+  label: string;
+}) {
+  useEffect(() => {
+    for (const family of SIGNATURE_FONTS) void loadFont(family);
+  }, []);
+
+  return (
+    <>
+      <label className={css.field}>
+        {label}
+        <input autoFocus value={name} maxLength={60} onChange={(event) => onName(event.target.value)} />
+      </label>
+      <div className={css.typed}>
+        {SIGNATURE_FONTS.map((family) => (
+          <button key={family} type="button" className="btn" aria-pressed={font === family} onClick={() => onFont(family)}>
+            <span style={{ fontFamily: `"${family}"`, color }}>{name.trim() || label}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function usePhoto() {
+  const [file, setFile] = useState<File | null>(null);
+  const [clean, setClean] = useState(true);
+  const [signature, setSignature] = useState<Signature | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!file) return;
+    let stale = false;
+    signatureFromPhoto(file, clean).then(
+      (result) => {
+        if (stale) return;
+        setSignature(result);
+        setFailed(result === null);
+      },
+      () => {
+        if (stale) return;
+        setSignature(null);
+        setFailed(true);
+      },
+    );
+    return () => {
+      stale = true;
+    };
+  }, [file, clean]);
+
+  return { signature, failed, clean, setClean, setFile };
+}

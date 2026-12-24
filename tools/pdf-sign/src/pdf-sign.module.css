@@ -1,0 +1,91 @@
+.start { width: 100%; max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
+.center { padding: 64px 20px; text-align: center; }
+.muted { color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Editor */
+.editor { flex: 1; display: flex; flex-direction: column; }
+.toolbar {
+  position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
+  padding: 10px 20px; background: var(--surface); border-block: 1px solid var(--line);
+}
+.group { display: flex; align-items: center; gap: 6px; }
+.finish { margin-left: auto; gap: 14px; }
+.toolbar :global(.btn) { min-width: 40px; padding: 0 10px; }
+.link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
+.zoom { width: 56px; min-height: 40px; padding: 0; border: 0; background: none; font-variant-numeric: tabular-nums; cursor: pointer; }
+.messages { display: grid; gap: 8px; justify-items: center; padding: 12px 20px 0; background: var(--sunken); }
+.hint { color: var(--muted); text-align: center; }
+
+.viewer { flex: 1; display: flex; flex-direction: column; align-items: safe center; gap: 20px; padding: 16px 16px 80px; overflow-x: auto; background: var(--sunken); }
+/* The document is paper: it stays white, with dark text, in either theme. */
+.page { position: relative; flex: none; background: #fff; color: #000; color-scheme: light; box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
+.canvas, .layer { position: absolute; inset: 0; }
+.canvas canvas { display: block; width: 100%; height: 100%; }
+.layer[data-tool='text'] { cursor: text; }
+.layer[data-tool='check'], .layer[data-tool='cross'], .layer[data-tool='date'] { cursor: crosshair; }
+
+/* Form fields */
+.formField, .signField { position: absolute; margin: 0; border: 0; border-radius: 0; outline: 1px solid rgb(33 70 199 / .35); color: #000; }
+.formField { padding: 0 2px; background: #e6ecff; font-family: inherit; line-height: 1.2; resize: none; }
+textarea.formField { padding: 2px; }
+.formField:hover, .signField:hover { outline-color: #2146c7; }
+.formField:focus-visible, .signField:focus-visible { outline: 2px solid #2146c7; outline-offset: 0; }
+.formField:disabled { background: transparent; outline: 0; opacity: 1; color: #000; }
+input.formField[type='checkbox'], input.formField[type='radio'] { appearance: none; padding: 0; cursor: pointer; }
+input.formField[data-round] { border-radius: 50%; }
+input.formField[type='checkbox']:checked {
+  background: #e6ecff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round'%3E%3Cpath d='M5 13l5 5L19 6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+input.formField[type='radio']:checked { background: radial-gradient(circle, #000 42%, #e6ecff 46%); }
+.signField { display: flex; align-items: flex-start; padding: 0; background: none; outline: 1.5px dashed #a86f00; cursor: pointer; }
+/* A corner tag, so a signature already drawn in the page stays readable. */
+.signField span { padding: 3px 6px; background: #ffd65c; font: 600 12px/1 var(--font); white-space: nowrap; }
+
+/* Placed items */
+.item { position: absolute; cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; }
+.item:hover { outline: 1px dashed #2146c7; outline-offset: 2px; }
+.item[data-selected] { z-index: 2; outline: 1.5px solid #2146c7; outline-offset: 2px; }
+.item > svg, .item > img { display: block; width: 100%; height: 100%; }
+.itemText { display: block; min-width: 1ch; white-space: pre; }
+.handle { position: absolute; right: -11px; bottom: -11px; width: 20px; height: 20px; border: 3px solid #fff; border-radius: 50%; background: #2146c7; box-shadow: 0 0 0 1px #2146c7; cursor: nwse-resize; touch-action: none; }
+.itemTools { position: absolute; left: -2px; bottom: calc(100% + 8px); display: flex; background: #14202a; border-radius: 8px; cursor: default; }
+.itemTools[data-below] { bottom: auto; top: calc(100% + 14px); }
+.itemTools button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+.itemTools button:focus-visible { outline-color: #fff; outline-offset: -4px; }
+.draft { position: absolute; z-index: 3; outline: 1.5px solid #2146c7; outline-offset: 2px; }
+.draft .itemText { visibility: hidden; min-width: 3ch; }
+.draft textarea { position: absolute; inset: 0; width: calc(100% + 1ch); height: 100%; padding: 0; border: 0; outline: 0; background: none; font: inherit; color: inherit; white-space: pre; overflow: hidden; resize: none; }
+
+/* Dialogs */
+.field { display: grid; gap: 6px; font-weight: 500; }
+.field input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.checkLabel { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+.checkLabel input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.dialogActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.signatureBody { display: grid; gap: 12px; margin: 14px 0 8px; }
+/* Signatures end up on white paper, so they are made on white too. */
+.pad, .photo, .typed button { background: #fff; color: #51616e; color-scheme: light; }
+.pad { position: relative; height: 200px; border: 1px solid var(--line); border-radius: var(--radius); }
+.pad::after { content: ''; position: absolute; left: 24px; right: 24px; bottom: 48px; border-bottom: 1px solid #c3ccd3; pointer-events: none; }
+.pad canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+.padHint { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 20px 20px; text-align: center; pointer-events: none; }
+.swatch { width: 14px; height: 14px; border-radius: 50%; }
+.typed { display: grid; gap: 8px; }
+.typed button { min-height: 72px; overflow: hidden; }
+.typed button[aria-pressed='true'] { background: #fff; outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.typed span { font-size: 38px; line-height: 1.3; }
+.photo { display: grid; place-items: center; height: 200px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--radius); text-decoration: underline; cursor: pointer; }
+.photo:focus-within { outline: 2px solid var(--accent-text); }
+.photo img { max-width: 100%; max-height: 174px; }
+.photo input { position: absolute; opacity: 0; pointer-events: none; }
+
+@media (max-width: 1180px) {
+  .toolLabel { display: none; }
+}
+@media (max-width: 640px) {
+  .toolbar { padding: 8px 10px; gap: 8px; }
+  .toolLabelKeep { display: none; }
+  /* Two rows at most. Tapping the logo also leads to another file. */
+  .zoom, .finish .link { display: none; }
+}
