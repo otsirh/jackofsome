@@ -1,4 +1,4 @@
-import { toolAssetUrl } from '@handy/kit';
+import { toolAssetUrl, underPagePolicy } from '@handy/kit';
 // The legacy build. The default one needs a browser from the last few months and fails in any older one.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
@@ -14,19 +14,6 @@ export class OpenError extends Error {
 export interface OpenDocument {
   doc: pdfjs.PDFDocumentProxy;
   close: () => void;
-}
-
-/**
- * The worker is what reads a stranger's file, so the page's Content-Security-Policy
- * has to hold there too. A worker started straight from its file follows only the
- * policy that file was served with, and a static host may send none. Started from
- * a script made in the page, it inherits the page's.
- */
-function startWorkersUnderPagePolicy(): void {
-  if (pdfjs.GlobalWorkerOptions.workerSrc) return;
-  const source = new URL(workerUrl, document.baseURI).href;
-  const starter = new Blob([`import ${JSON.stringify(source)};`], { type: 'text/javascript' });
-  pdfjs.GlobalWorkerOptions.workerSrc = URL.createObjectURL(starter);
 }
 
 /** Opens a PDF for reading and drawing. Every failure is an OpenError. */
@@ -52,7 +39,8 @@ export async function openDocument(bytes: Uint8Array, password = ''): Promise<Op
 }
 
 function load(bytes: Uint8Array, password: string, enableXfa: boolean): pdfjs.PDFDocumentLoadingTask {
-  startWorkersUnderPagePolicy();
+  // The worker is what reads a stranger's file, so the page's policy has to hold there too.
+  pdfjs.GlobalWorkerOptions.workerSrc = underPagePolicy(workerUrl);
   const asset = (folder: string) => toolAssetUrl('pdf', `${folder}/`);
   return pdfjs.getDocument({
     data: bytes.slice(), // The worker takes ownership of the buffer it is given.

@@ -1,10 +1,11 @@
 import factory from 'libheif-js/libheif-wasm/libheif.js';
-import wasmUrl from 'libheif-js/libheif-wasm/libheif.wasm?url';
 import { heicColorSpace } from './sniff.ts';
 
 export interface Request {
   id: number;
   bytes: ArrayBuffer;
+  /** The full address of libheif's program. The worker has none of its own to find it from. */
+  wasm: string;
 }
 export type Reply = { id: number; bitmap: ImageBitmap } | { id: number; error: string };
 
@@ -24,8 +25,8 @@ interface Libheif {
 let loading: Promise<Libheif> | null = null;
 
 /** The build starts at once when handed the program, so it is fetched first. */
-function load(): Promise<Libheif> {
-  loading ??= fetch(wasmUrl).then(async (response) => {
+function load(wasm: string): Promise<Libheif> {
+  loading ??= fetch(wasm).then(async (response) => {
     if (!response.ok) throw new Error(`libheif request failed: ${response.status}`);
     return factory({ wasmBinary: await response.arrayBuffer() }) as unknown as Libheif;
   });
@@ -53,10 +54,10 @@ async function decode(libheif: Libheif, bytes: Uint8Array): Promise<ImageBitmap>
   }
 }
 
-self.onmessage = async ({ data: { id, bytes } }: MessageEvent<Request>) => {
+self.onmessage = async ({ data: { id, bytes, wasm } }: MessageEvent<Request>) => {
   let reply: Reply;
   try {
-    reply = { id, bitmap: await decode(await load(), new Uint8Array(bytes)) };
+    reply = { id, bitmap: await decode(await load(wasm), new Uint8Array(bytes)) };
   } catch (error) {
     reply = { id, error: error instanceof Error ? error.message : String(error) };
   }

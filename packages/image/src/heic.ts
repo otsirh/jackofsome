@@ -1,4 +1,7 @@
+import { underPagePolicy } from '@handy/kit';
+import wasmUrl from 'libheif-js/libheif-wasm/libheif.wasm?url';
 import type { Reply, Request } from './heic.worker.ts';
+import workerUrl from './heic.worker.ts?worker&url';
 
 /** How long the worker is kept after its last file. Letting it go also frees the memory libheif grew into. */
 const IDLE = 20_000;
@@ -9,7 +12,8 @@ let lastId = 0;
 const waiting = new Map<number, { resolve: (bitmap: ImageBitmap) => void; reject: (error: Error) => void }>();
 
 function start(): Worker {
-  const created = new Worker(new URL('./heic.worker.ts', import.meta.url), { type: 'module' });
+  // The worker is what reads a stranger's file, so the page's policy has to hold there too.
+  const created = new Worker(underPagePolicy(workerUrl), { type: 'module' });
   created.onmessage = ({ data }: MessageEvent<Reply>) => {
     const request = waiting.get(data.id);
     if ('error' in data) request?.reject(new Error(data.error));
@@ -38,7 +42,7 @@ export async function decodeHeic(file: Blob): Promise<ImageBitmap> {
   try {
     return await new Promise<ImageBitmap>((resolve, reject) => {
       waiting.set(id, { resolve, reject });
-      worker!.postMessage({ id, bytes } satisfies Request, [bytes]);
+      worker!.postMessage({ id, bytes, wasm: new URL(wasmUrl, document.baseURI).href } satisfies Request, [bytes]);
     });
   } finally {
     waiting.delete(id);
