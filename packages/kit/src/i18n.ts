@@ -45,13 +45,32 @@ export interface Messages<T> {
 export function defineMessages<T>(files: Record<string, () => Promise<{ default: T }>>): Messages<T> {
   const loaded = new Map<Lang, Promise<T>>();
   const load = async (lang: Lang) => (await files[`./locales/${lang}.ts`]!()).default;
-  return {
+  const messages: Messages<T> = {
     get(lang) {
+      inUse.add(messages);
       let texts = loaded.get(lang);
-      if (!texts) loaded.set(lang, (texts = load(lang)));
+      if (!texts) {
+        loaded.set(lang, (texts = load(lang)));
+        // A load that failed is forgotten, so that a later visit tries again. Not at once:
+        // React asks again the moment a load fails, and would go round in circles.
+        texts.catch(() => setTimeout(() => loaded.delete(lang), RETRY_AFTER));
+      }
       return texts;
     },
   };
+  return messages;
+}
+
+const RETRY_AFTER = 3000;
+/** The texts something on the page has asked for. */
+const inUse = new Set<Messages<unknown>>();
+
+/**
+ * Fetches a language for everything that is in use. Switching to a language
+ * whose texts cannot be fetched would take the page down, and unsaved work with it.
+ */
+export function loadLanguage(lang: Lang): Promise<unknown> {
+  return Promise.all([...inUse].map((messages) => messages.get(lang)));
 }
 
 /** Suspends until the texts are here. */
@@ -61,5 +80,9 @@ export function useMessages<T>(messages: Messages<T>): T {
 
 /** Picks the word form for a number by the rules of the language, for example 1 страница, 2 страницы, 5 страниц. */
 export function plural(lang: Lang, count: number, forms: Partial<Record<Intl.LDMLPluralRule, string>> & { other: string }): string {
-  return forms[new Intl.PluralRules(lang).select(count)] ?? forms.other;
+  let rules = pluralRules.get(lang);
+  if (!rules) pluralRules.set(lang, (rules = new Intl.PluralRules(lang)));
+  return forms[rules.select(count)] ?? forms.other;
 }
+
+const pluralRules = new Map<Lang, Intl.PluralRules>();

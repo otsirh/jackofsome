@@ -1,6 +1,6 @@
-import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { readText } from './files.ts';
-import { useMessages } from './i18n.ts';
+import { useLang, useMessages } from './i18n.ts';
 import { messages } from './messages.ts';
 
 interface Props {
@@ -8,13 +8,16 @@ interface Props {
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
+  /** A file to start with, read as if it had been dropped on the pane. */
+  file?: File | null;
   inputRef?: Ref<HTMLTextAreaElement>;
   children?: ReactNode;
 }
 
 /** A text box that text can be typed or pasted into, or a file dropped on. */
-export function TextPane({ label, placeholder, value, onChange, inputRef, children }: Props) {
+export function TextPane({ label, placeholder, value, onChange, file, inputRef, children }: Props) {
   const t = useMessages(messages);
+  const lang = useLang();
   const id = useId();
   const picker = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -24,9 +27,14 @@ export function TextPane({ label, placeholder, value, onChange, inputRef, childr
     setFailed(false);
     onChange(text);
   };
-  const open = (file: File | undefined) => {
-    if (file) readText(file).then(change, () => setFailed(true));
+  const open = (opened: File | undefined) => {
+    if (opened) readText(opened, lang).then(change, () => setFailed(true));
   };
+  // Only when the file is given: a new language must not bring it back over what was typed since.
+  const openGiven = useEffectEvent(open);
+  useEffect(() => {
+    if (file) openGiven(file);
+  }, [file]);
 
   return (
     <section

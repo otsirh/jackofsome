@@ -2,7 +2,13 @@ import { useEffect, useState } from 'react';
 import { useMessages } from './i18n.ts';
 import { messages } from './messages.ts';
 
-export function CopyButton({ text, label }: { text: string; label?: string }) {
+interface Props {
+  /** A function when the text takes work to make: it is then made only if it is asked for. */
+  text: string | (() => string);
+  label?: string;
+}
+
+export function CopyButton({ text, label }: Props) {
   const t = useMessages(messages);
   const [result, setResult] = useState<'copied' | 'copyFailed' | null>(null);
   useEffect(() => {
@@ -11,11 +17,18 @@ export function CopyButton({ text, label }: { text: string; label?: string }) {
     return () => clearTimeout(timer);
   }, [result]);
 
+  const copy = async () => {
+    try {
+      // Missing altogether on a page that was not served securely.
+      await navigator.clipboard.writeText(typeof text === 'function' ? text() : text);
+      setResult('copied');
+    } catch {
+      setResult('copyFailed');
+    }
+  };
+
   return (
-    <button
-      type="button" className="btn" aria-live="polite"
-      onClick={() => navigator.clipboard.writeText(text).then(() => setResult('copied'), () => setResult('copyFailed'))}
-    >
+    <button type="button" className="btn" aria-live="polite" onClick={() => void copy()}>
       {result ? t[result] : (label ?? t.copy)}
     </button>
   );

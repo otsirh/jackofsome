@@ -1,4 +1,4 @@
-import { CopyButton, downloadBytes, readText, TextPane, useMessages, type ToolProps } from '@handy/kit';
+import { CopyButton, downloadBytes, TextPane, useMessages, type ToolProps } from '@handy/kit';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import css from './json.module.css';
 import { messages } from './messages.ts';
@@ -11,10 +11,6 @@ export default function JsonTool({ initialFile }: ToolProps) {
   const t = useMessages(messages);
   const [source, setSource] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    if (initialFile) readText(initialFile).then(setSource, console.error);
-  }, [initialFile]);
 
   const settled = useDeferredValue(source);
   const result = useMemo(() => parseJson(settled), [settled]);
@@ -29,7 +25,7 @@ export default function JsonTool({ initialFile }: ToolProps) {
 
   return (
     <main className={css.tool}>
-      <TextPane label={t.input} placeholder={t.placeholder} value={source} onChange={setSource} inputRef={input} />
+      <TextPane label={t.input} placeholder={t.placeholder} value={source} onChange={setSource} file={initialFile} inputRef={input} />
       <section className={css.result} aria-live="polite">
         {result.ok ? (
           <Result node={result.node} duplicateKeys={result.duplicateKeys} />
@@ -53,8 +49,10 @@ function Result({ node, duplicateKeys }: { node: JsonNode; duplicateKeys: string
   const [view, setView] = useState<View>('tree');
   const [selection, setSelection] = useState<Selection | null>(null);
   useEffect(() => setSelection(null), [node]);
-  // The tree copies and downloads as formatted text.
-  const text = useMemo(() => printJson(node, view === 'minified' ? '' : '  '), [node, view]);
+  const indent = view === 'minified' ? '' : '  ';
+  const shown = useMemo(() => (view === 'tree' ? null : printJson(node, indent)), [node, view, indent]);
+  // The tree copies and downloads as formatted text, which is written out only when that is asked for.
+  const text = () => shown ?? printJson(node, indent);
 
   return (
     <>
@@ -66,7 +64,7 @@ function Result({ node, duplicateKeys }: { node: JsonNode; duplicateKeys: string
         </div>
         <div className={css.group}>
           <CopyButton text={text} />
-          <button type="button" className="btn" onClick={() => downloadBytes(new TextEncoder().encode(text), 'data.json', 'application/json')}>{t.download}</button>
+          <button type="button" className="btn" onClick={() => downloadBytes(new TextEncoder().encode(text()), 'data.json', 'application/json')}>{t.download}</button>
         </div>
       </div>
       {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}>{t.duplicates(duplicateKeys.slice(0, 10).join(', '))}</p>}
@@ -78,7 +76,7 @@ function Result({ node, duplicateKeys }: { node: JsonNode; duplicateKeys: string
               {selection.path && <CopyButton key={`path ${selection.path}`} text={selection.path} label={t.copyPath} />}
               <CopyButton
                 key={`value ${selection.path}`} label={t.copyValue}
-                text={selection.node.kind === 'string' ? selection.node.value : printJson(selection.node, '  ')}
+                text={() => (selection.node.kind === 'string' ? selection.node.value : printJson(selection.node, '  '))}
               />
             </div>
           )}
@@ -87,7 +85,7 @@ function Result({ node, duplicateKeys }: { node: JsonNode; duplicateKeys: string
           </ul>
         </>
       ) : (
-        <pre className={css.text} data-wrap={view === 'minified' || undefined} tabIndex={0}>{text}</pre>
+        <pre className={css.text} data-wrap={view === 'minified' || undefined} tabIndex={0}>{shown}</pre>
       )}
       <p className={css.valid}>{t.valid}</p>
     </>

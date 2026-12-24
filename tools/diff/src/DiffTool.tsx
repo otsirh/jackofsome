@@ -1,4 +1,4 @@
-import { readText, TextPane, useMessages, type ToolProps } from '@handy/kit';
+import { TextPane, useMessages, type ToolProps } from '@handy/kit';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { compare, fold, type Line, type Row, type Section } from './compare.ts';
 import css from './diff.module.css';
@@ -13,10 +13,6 @@ export default function DiffTool({ initialFile }: ToolProps) {
   const [ignoreCase, setIgnoreCase] = useState(false);
   const [ignoreSpaces, setIgnoreSpaces] = useState(false);
   const [split, setSplit] = useState(() => !window.matchMedia(NARROW).matches);
-
-  useEffect(() => {
-    if (initialFile) readText(initialFile).then(setLeft, console.error);
-  }, [initialFile]);
 
   // Typing stays smooth: the comparison follows once the text settles.
   const input = useSettled(useMemo(() => ({ left, right }), [left, right]), 200);
@@ -38,7 +34,7 @@ export default function DiffTool({ initialFile }: ToolProps) {
   return (
     <main className={css.tool}>
       <div className={css.inputs}>
-        <TextPane label={t.left} placeholder={t.placeholder} value={left} onChange={setLeft} />
+        <TextPane label={t.left} placeholder={t.placeholder} value={left} onChange={setLeft} file={initialFile} />
         <TextPane label={t.right} placeholder={t.placeholder} value={right} onChange={setRight} />
       </div>
 
@@ -107,9 +103,9 @@ function SplitRow({ row }: { row: Row }) {
   const changed = row.kind !== 'same';
   return (
     <tr>
-      <Number line={row.left} />
+      <LineNumber line={row.left} />
       <Code line={row.left} side={changed ? 'removed' : null} />
-      <Number line={row.right} />
+      <LineNumber line={row.right} />
       <Code line={row.right} side={changed ? 'added' : null} />
     </tr>
   );
@@ -117,17 +113,17 @@ function SplitRow({ row }: { row: Row }) {
 
 function UnifiedRow({ row }: { row: Row }) {
   if (row.kind === 'same') {
-    return <tr><Number line={row.left} /><Number line={row.right} /><Code line={row.right} side={null} /></tr>;
+    return <tr><LineNumber line={row.left} /><LineNumber line={row.right} /><Code line={row.right} side={null} /></tr>;
   }
   return (
     <>
-      {row.left && <tr><Number line={row.left} /><Number line={null} /><Code line={row.left} side="removed" /></tr>}
-      {row.right && <tr><Number line={null} /><Number line={row.right} /><Code line={row.right} side="added" /></tr>}
+      {row.left && <tr><LineNumber line={row.left} /><LineNumber line={null} /><Code line={row.left} side="removed" /></tr>}
+      {row.right && <tr><LineNumber line={null} /><LineNumber line={row.right} /><Code line={row.right} side="added" /></tr>}
     </>
   );
 }
 
-function Number({ line }: { line: Line | null }) {
+function LineNumber({ line }: { line: Line | null }) {
   return <td className={css.number}>{line?.number}</td>;
 }
 
