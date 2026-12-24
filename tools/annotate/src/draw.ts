@@ -1,3 +1,4 @@
+import { freeCanvas } from '@handy/kit';
 import { arrowHead, fontSize, LINE_HEIGHT, stepRadius, type ArrowShape, type Rect, type Shape, type TextShape } from './shapes.ts';
 
 /** One drawing routine for the screen and for the saved image, so they cannot differ. */
@@ -151,8 +152,13 @@ export async function renderImage(image: ImageBitmap, shapes: Shape[], view: Rec
   const canvas = document.createElement('canvas');
   canvas.width = view.width;
   canvas.height = view.height;
-  drawScene(canvas.getContext('2d')!, image, shapes, view);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.92));
-  if (!blob) throw new Error('The browser could not encode the image');
-  return blob;
+  try {
+    drawScene(canvas.getContext('2d')!, image, shapes, view);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.92));
+    if (!blob) throw new Error('The browser could not encode the image');
+    return blob;
+  } finally {
+    // As large as the photo itself, and made again for every copy and download.
+    freeCanvas(canvas);
+  }
 }

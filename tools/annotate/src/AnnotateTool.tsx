@@ -30,6 +30,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
     }
   };
   usePastedFile((file) => void open(file, file.name));
+  useFreed(image?.bitmap ?? null);
   useEffect(() => {
     if (initialFile) void open(initialFile, initialFile.name);
     // Only the file the tool was opened with; later ones arrive by other ways.
@@ -75,6 +76,25 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
       </Dropzone>
     </main>
   );
+}
+
+/** Frees an image once it is off the screen. A photo takes tens of megabytes, and a phone has few to spare. */
+function useFreed(bitmap: ImageBitmap | null): void {
+  const shown = useRef<ImageBitmap | null>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    const previous = shown.current;
+    shown.current = bitmap;
+    if (previous !== bitmap) previous?.close();
+  }, [bitmap]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      // Not at once: while developing, React takes a component down and puts it straight back.
+      setTimeout(() => mounted.current || shown.current?.close());
+    };
+  }, []);
 }
 
 const ids = new WeakMap<ImageBitmap, number>();

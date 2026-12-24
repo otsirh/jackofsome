@@ -1,5 +1,5 @@
-import { baseName, downloadBytes, useHistory, useMessages, useUnsavedGuard } from '@handy/kit';
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { baseName, downloadBytes, hasCommandKey, historyShortcut, shortcutLetter, useHistory, useMessages, useUnsavedGuard } from '@handy/kit';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import css from './annotate.module.css';
 import type { OpenedImage } from './AnnotateTool.tsx';
 import { contrast, drawScene, FONT, fontOf, measureText, renderImage } from './draw.ts';
@@ -37,7 +37,8 @@ type Gesture =
   | { kind: 'place'; shape: StepShape | TextShape }
   | { kind: 'draw'; start: Point; shape: Shape }
   | { kind: 'crop'; start: Point }
-  | { kind: 'move'; start: Point; from: Shape; moved: boolean }
+  /** `wasSelected`: before this press, which selects it. */
+  | { kind: 'move'; start: Point; from: Shape; moved: boolean; wasSelected: boolean }
   | { kind: 'handle'; index: number; from: Shape; moved: boolean };
 
 interface Props {
@@ -49,7 +50,8 @@ interface Props {
 export function Annotator({ image, onDirty, onClose }: Props) {
   const t = useMessages(messages);
   const { bitmap } = image;
-  const full: Rect = { x: 0, y: 0, width: bitmap.width, height: bitmap.height };
+  // The same from one render to the next: the picture is drawn again only when what it shows changes.
+  const full = useMemo<Rect>(() => ({ x: 0, y: 0, width: bitmap.width, height: bitmap.height }), [bitmap]);
   // Fixed when the image opens: turning the phone must not change sizes already in use.
   const [unit] = useState(() => sizeUnit(bitmap.width, bitmap.height));
 
@@ -66,6 +68,8 @@ export function Annotator({ image, onDirty, onClose }: Props) {
   const [preview, setPreview] = useState<Shape | null>(null);
   const [cropping, setCropping] = useState<Rect | null>(null);
   const [draft, setDraft] = useState<TextShape | null>(null);
+  /** A text box can say it is done twice: on a click elsewhere, and again as it leaves the page. */
+  const draftClosed = useRef(false);
   const gesture = useRef<Gesture | null>(null);
 
   const [saved, setSaved] = useState(scene);
@@ -90,10 +94,16 @@ export function Annotator({ image, onDirty, onClose }: Props) {
   useLayoutEffect(() => {
     const element = canvas.current!;
     const ratio = Math.min(window.devicePixelRatio || 1, 1 / scale > 1 ? 1 / scale : 1);
-    element.width = Math.round(view.width * scale * ratio);
-    element.height = Math.round(view.height * scale * ratio);
+    const width = Math.round(view.width * scale * ratio);
+    const height = Math.round(view.height * scale * ratio);
+    // Only when it changes: setting the size, even to the same one, makes the browser start the canvas afresh.
+    if (element.width !== width || element.height !== height) {
+      element.width = width;
+      element.height = height;
+    }
     const context = element.getContext('2d')!;
-    context.scale(element.width / view.width, element.height / view.height);
+    context.setTransform(width / view.width, 0, 0, height / view.height, 0, 0);
+    context.clearRect(0, 0, view.width, view.height);
     const visible = scene.shapes.filter((shape) => shape.id !== draft?.id);
     drawScene(context, bitmap, preview ? [...visible, preview] : visible, view);
   }, [bitmap, scene, view, preview, draft?.id, scale, fontReady]);
@@ -115,10 +125,17 @@ export function Annotator({ image, onDirty, onClose }: Props) {
     setSelectedId(null);
   };
 
-  const commitDraft = () => {
-    if (!draft) return;
+  const openDraft = (shape: TextShape) => {
+    draftClosed.current = false;
+    setSelectedId(null);
+    setDraft(shape);
+  };
+  /** Ends typing. Without `keep` the text is thrown away, also one that was there before. */
+  const closeDraft = (keep: boolean) => {
+    if (!draft || draftClosed.current) return;
+    draftClosed.current = true;
     const original = scene.shapes.find((shape) => shape.id === draft.id);
-    const text = draft.text.trimEnd();
+    const text = keep ? draft.text.trimEnd() : '';
     setDraft(null);
     if (text.trim() === '') {
       if (original) remove(draft.id);
@@ -156,7 +173,7 @@ export function Annotator({ image, onDirty, onClose }: Props) {
   const onPointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
     if (event.button !== 0 || gesture.current) return;
     // Clicking away from a text only finishes it.
-    if (draft) return commitDraft();
+    if (draft) return closeDraft(true);
     const point = position(event);
     const reach = tolerance(event);
     const begin = (next: Gesture) => {
@@ -174,7 +191,7 @@ export function Annotator({ image, onDirty, onClose }: Props) {
       : tool === 'select' ? shapeAt(candidates, point, reach, measureText)
       : candidates.findLast((shape) => (tool !== 'text' || shape.kind === 'text') && touches(shape, point, reach, measureText)) ?? null;
     if (hit) {
-      begin({ kind: 'move', start: point, from: hit, moved: false });
+      begin({ kind: 'move', start: point, from: hit, moved: false, wasSelected: hit.id === selectedId });
       setSelectedId(hit.id);
       return;
     }
@@ -223,7 +240,7 @@ export function Annotator({ image, onDirty, onClose }: Props) {
     gesture.current = null;
     if (!current) return;
     if (current.kind === 'place') {
-      if (current.shape.kind === 'text') return setDraft(current.shape);
+      if (current.shape.kind === 'text') return openDraft(current.shape);
       add(current.shape);
       setSelectedId(current.shape.id);
     } else if (current.kind === 'crop') {
@@ -244,9 +261,9 @@ export function Annotator({ image, onDirty, onClose }: Props) {
       if (Math.max(area.width, area.height) * scale < 5) return;
       add(shape);
       if (shape.kind !== 'pen') setSelectedId(shape.id);
-    } else if (current.kind === 'move' && !current.moved && current.from.kind === 'text' && (tool === 'text' || current.from.id === selectedId)) {
-      setSelectedId(null);
-      setDraft(current.from);
+    } else if (current.kind === 'move' && !current.moved && current.from.kind === 'text' && (tool === 'text' || current.wasSelected)) {
+      // With the arrow, the first click on a text selects it, to move, recolour or delete, and the next one opens it.
+      openDraft(current.from);
     }
   };
   const onPointerCancel = () => {
@@ -288,14 +305,16 @@ export function Annotator({ image, onDirty, onClose }: Props) {
   const onKey = useRef<(event: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     onKey.current = (event) => {
-      if ((event.target as HTMLElement).closest('input, textarea, dialog')) return;
-      const command = event.metaKey || event.ctrlKey;
+      // Nothing changes under a drag that is still going on.
+      if ((event.target as HTMLElement).closest('input, textarea, dialog') || gesture.current) return;
       const step = (event.shiftKey ? 10 : 1) / scale;
       const arrows: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
       const arrow = arrows[event.key];
-      if (command && event.code === 'KeyZ') (event.shiftKey ? history.redo : history.undo)();
-      else if (command && event.code === 'KeyC' && !window.getSelection()?.toString()) void copy();
-      else if (command) return;
+      const turn = historyShortcut(event);
+      if (turn) history[turn]();
+      else if (hasCommandKey(event) && shortcutLetter(event) === 'c' && !window.getSelection()?.toString()) void copy();
+      // The rest of these belong to the browser, such as Alt with an arrow for going back.
+      else if (event.metaKey || event.ctrlKey || event.altKey) return;
       else if (selected && (event.key === 'Delete' || event.key === 'Backspace')) remove(selected.id);
       else if (selected && arrow) update(moveBy(selected, ...arrow), event.repeat);
       else if (event.key === 'Escape') setSelectedId(null);
@@ -314,10 +333,11 @@ export function Annotator({ image, onDirty, onClose }: Props) {
   const toScreen = (rect: Rect) => ({
     left: (rect.x - view.x) * scale, top: (rect.y - view.y) * scale, width: rect.width * scale, height: rect.height * scale,
   });
-  const usesStyle = selected ? selected.kind !== 'hide' : tool !== 'hide' && tool !== 'crop' && tool !== 'select';
+  const styled = draft ?? selected;
+  const usesStyle = styled ? styled.kind !== 'hide' : tool !== 'hide' && tool !== 'crop' && tool !== 'select';
 
   return (
-    <div className={css.editor}>
+    <main className={css.editor}>
       <div className={css.toolbar} role="toolbar">
         <div className={css.tools}>
           {TOOLS.map((name) => (
@@ -356,7 +376,14 @@ export function Annotator({ image, onDirty, onClose }: Props) {
         <div className={css.group}>
           <button type="button" className="btn" aria-label={t.undo} title={t.undo} disabled={!history.canUndo} onClick={history.undo}><Icon name="undo" /></button>
           <button type="button" className="btn" aria-label={t.redo} title={t.redo} disabled={!history.canRedo} onClick={history.redo}><Icon name="redo" /></button>
-          <button type="button" className="btn" aria-label={t.remove} title={t.remove} disabled={!selected} onClick={() => selected && remove(selected.id)}><Icon name="remove" /></button>
+          <button
+            type="button" className="btn" aria-label={t.remove} title={t.remove} disabled={!selected && !draft}
+            // Keeps a text box open until the click, which then throws the text away.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => (draft ? closeDraft(false) : selected && remove(selected.id))}
+          >
+            <Icon name="remove" />
+          </button>
         </div>
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.other}</button>
@@ -379,6 +406,8 @@ export function Annotator({ image, onDirty, onClose }: Props) {
               // Otherwise the browser takes focus back from a text box that has just opened.
               onMouseDown={(event) => event.preventDefault()}
               onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}
+              // Comes after every drag, also one whose end never arrived, which would leave the canvas deaf.
+              onLostPointerCapture={onPointerCancel}
             />
             {selected && !preview && (
               <>
@@ -392,13 +421,13 @@ export function Annotator({ image, onDirty, onClose }: Props) {
             {draft && (
               <TextBox
                 key={draft.id} draft={draft} scale={scale} style={toScreen(bounds(draft, measureText))} label={t.tools.text}
-                onChange={(text) => setDraft({ ...draft, text })} onDone={commitDraft}
+                onChange={(text) => setDraft({ ...draft, text })} onDone={() => closeDraft(true)}
               />
             )}
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
