@@ -57,6 +57,11 @@ export function toolAssets(): Plugin {
 /**
  * Turns "your files never leave the browser" from a promise into a rule: the
  * built page cannot connect to, or load anything from, another origin.
+ *
+ * The tag in the page works on any host, but only for the page and for workers
+ * that inherit its policy (see `packages/pdf/src/open.ts`). The same policy is
+ * also written to `_headers`, which Netlify and Cloudflare Pages send as response
+ * headers. A header covers every file, and only a header can refuse framing.
  */
 export function contentSecurityPolicy(): Plugin {
   const policy = [
@@ -77,5 +82,9 @@ export function contentSecurityPolicy(): Plugin {
     transformIndexHtml: () => [
       { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: policy }, injectTo: 'head-prepend' },
     ],
+    generateBundle() {
+      const source = `/*\n  Content-Security-Policy: ${policy}; frame-ancestors 'none'\n`;
+      this.emitFile({ type: 'asset', fileName: '_headers', source });
+    },
   };
 }
