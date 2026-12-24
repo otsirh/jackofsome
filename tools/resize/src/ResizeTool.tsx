@@ -1,11 +1,14 @@
 import { canEncode, IMAGE_PICKER, type OutputType, type Size } from '@handy/image';
-import { downloadBlob, Dropzone, fileType, toolStorage, useLang, useMessages, usePastedFile, useSettled, type ToolProps } from '@handy/kit';
+import {
+  downloadBlob, Dropzone, fileType, formatBytes, formatChange, parseNumber, toolStorage, unitName, UNITS, useLang, useMessages, usePastedFile,
+  useSettled,
+  type ToolProps, type Unit,
+} from '@handy/kit';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { convert, type Settings } from './convert.ts';
 import { Icon } from './Icon.tsx';
 import { messages } from './messages.ts';
 import { outputName, uniqueNames } from './names.ts';
-import { formatBytes, formatChange, parseNumber, unitName, UNITS, type Unit } from './numbers.ts';
 import css from './resize.module.css';
 import { zip } from './zip.ts';
 

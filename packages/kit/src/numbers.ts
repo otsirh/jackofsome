@@ -1,4 +1,4 @@
-import type { Lang } from '@handy/kit';
+import type { Lang } from './i18n.ts';
 
 export const UNITS = { kb: 1e3, mb: 1e6 } as const;
 export type Unit = keyof typeof UNITS;

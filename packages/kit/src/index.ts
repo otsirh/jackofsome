@@ -3,6 +3,7 @@ export * from './files.ts';
 export * from './canvas.ts';
 export * from './worker.ts';
 export * from './i18n.ts';
+export * from './numbers.ts';
 export * from './storage.ts';
 export * from './guard.ts';
 export * from './keys.ts';
