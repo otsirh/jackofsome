@@ -1,0 +1,11 @@
+{
+  "name": "@handy/annotate",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@handy/kit": "*"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  }
+}
