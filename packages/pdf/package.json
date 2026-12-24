@@ -1,0 +1,23 @@
+{
+  "name": "@handy/pdf",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "handy": {
+    "assets": {
+      "cmaps": "pdfjs-dist/cmaps",
+      "standard_fonts": "pdfjs-dist/standard_fonts",
+      "wasm": "pdfjs-dist/wasm",
+      "iccs": "pdfjs-dist/iccs"
+    }
+  },
+  "dependencies": {
+    "@handy/kit": "*",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  }
+}

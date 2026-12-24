@@ -1,0 +1,52 @@
+.start { width: 100%; max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
+.muted { color: var(--muted); }
+.failures { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; text-align: center; overflow-wrap: anywhere; }
+
+.editor { flex: 1; display: flex; flex-direction: column; background: var(--sunken); }
+.editor[data-over] { outline: 3px dashed var(--accent-text); outline-offset: -3px; }
+.toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 57px; padding: 8px 20px; background: var(--surface); border-block: 1px solid var(--line); }
+.group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.count { padding-inline-end: 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.download { margin-inline-start: auto; }
+.messages { display: grid; gap: 8px; justify-items: center; padding: 14px 20px 0; text-align: center; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 20px 16px; width: 100%; max-width: 1500px; margin: 0 auto; padding: 16px 20px 80px; list-style: none; }
+.tile { position: relative; min-width: 0; }
+.tile[data-dragged] { opacity: .35; }
+/* Where the dragged pages would land. */
+.tile[data-drop]::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: -10px; width: 4px; border-radius: 2px; background: var(--accent-text); }
+.tile[data-drop='after']::before { inset-inline: auto -10px; }
+
+.sheet { position: relative; display: block; width: 100%; padding: 10px; border: 2px solid transparent; border-radius: 12px; background: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sheet:hover { background: color-mix(in oklab, var(--ink) 7%, transparent); }
+.tile[data-selected] .sheet { border-color: var(--accent-text); background: color-mix(in oklab, var(--accent) 14%, transparent); }
+.thumbnail { display: grid; place-items: center; width: 100%; aspect-ratio: 1; transition: rotate .15s; }
+.thumbnail > * { max-width: 100%; max-height: 100%; background: #fff; box-shadow: 0 1px 5px rgb(0 0 0 / .35); }
+/* A grid row grows with its content, which would defeat the limits above. */
+.thumbnail { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.check { position: absolute; top: 8px; inset-inline-start: 8px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; }
+
+.caption { display: flex; gap: 8px; justify-content: center; padding: 4px 6px 0; }
+.caption span { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.actions { display: flex; justify-content: center; }
+.actions button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--muted); cursor: pointer; }
+.actions button:hover:enabled { background: color-mix(in oklab, var(--ink) 9%, transparent); color: var(--ink); }
+.actions button:disabled { opacity: .3; cursor: default; }
+[dir='rtl'] :is([data-icon='earlier'], [data-icon='later']) { scale: -1 1; }
+
+.ghost { position: fixed; z-index: 20; padding: 8px 14px; border-radius: 99px; background: var(--accent); color: #fff; font-weight: 500; white-space: nowrap; pointer-events: none; translate: 14px 14px; box-shadow: 0 4px 16px rgb(0 0 0 / .35); }
+
+@media (max-width: 760px) {
+  /* Adding and downloading first, then a row of icons. */
+  .toolbar { padding: 6px 10px; gap: 6px; }
+  .group { display: contents; }
+  .group > *, .group span { order: 2; }
+  .download { order: 1; }
+  .group :global(.btn) { padding: 0 10px; }
+  .group :global(.btn) > span, .count, .keep:disabled { display: none; }
+  .keep { flex-basis: 100%; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; padding-inline: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thumbnail { transition: none; }
+}

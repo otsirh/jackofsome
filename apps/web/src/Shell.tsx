@@ -10,10 +10,10 @@ import { tools } from './registry.ts';
 const storage = toolStorage('shell');
 
 /**
- * A file on its way from the home page to a tool. Kept in memory on purpose:
+ * Files on their way from the home page to a tool. Kept in memory on purpose:
  * router state would leave the user's document in the browser's history.
  */
-let handoff: File | null = null;
+let handoff: File[] = [];
 
 function initialLang(): Lang {
   const saved = storage.get('lang');
@@ -53,24 +53,44 @@ export function Home() {
   const lang = useLang();
   const t = useMessages(messages);
   const navigate = useNavigate();
-  const [problem, setProblem] = useState<'word' | 'unsupported' | null>(null);
+  const [problem, setProblem] = useState<'word' | 'unsupported' | 'unsupportedTogether' | null>(null);
   useTitle('handythings');
 
-  const open = (file: File) => {
-    const tool = tools.find((candidate) => candidate.accepts.includes(fileType(file)));
-    if (!tool) return setProblem(isWordFile(file) ? 'word' : 'unsupported');
-    handoff = file;
+  /** Files that more than one tool can open: the user decides. */
+  const [choice, setChoice] = useState<{ files: File[]; tools: ToolManifest[] } | null>(null);
+
+  const start = (tool: ToolManifest, files: File[]) => {
+    handoff = files;
     navigate(`/${tool.id}`);
   };
+  const open = (files: File[]) => {
+    setChoice(null);
+    setProblem(null);
+    const list = files.length > 1 ? 'acceptsMany' : 'accepts';
+    const able = tools.filter((tool) => files.every((file) => tool[list]?.includes(fileType(file))));
+    if (able.length === 1) start(able[0]!, files);
+    else if (able.length > 1) setChoice({ files, tools: able });
+    else setProblem(files.some(isWordFile) ? 'word' : files.length > 1 ? 'unsupportedTogether' : 'unsupported');
+  };
 
-  usePastedFile(open);
+  usePastedFile((file) => open([file]));
 
   return (
     <main className="home">
       <h1>{t.headline}</h1>
       <p className="home-lead">{t.lead}</p>
-      <Dropzone accept={[...new Set(tools.flatMap((tool) => tool.accepts))]} onFile={open} title={t.drop} action={t.choose}>
+      <Dropzone accept={[...new Set(tools.flatMap((tool) => tool.accepts))]} onFiles={open} title={t.drop} action={t.choose}>
         {problem && <p className="error" role="alert">{t[problem]}</p>}
+        {choice && (
+          <div className="home-choice" role="alert">
+            <p>{t.which(choice.files[0]!.name, choice.files.length)}</p>
+            {choice.tools.map((tool) => (
+              <button key={tool.id} type="button" className="btn btn-primary" style={accent(tool)} onClick={() => start(tool, choice.files)}>
+                {tool.name[lang]}
+              </button>
+            ))}
+          </div>
+        )}
       </Dropzone>
       <h2>{t.tools}</h2>
       <ul className="home-tools">
@@ -100,9 +120,9 @@ function toolComponent(tool: ToolManifest): ComponentType<ToolProps> {
 export function ToolPage({ tool }: { tool: ToolManifest }) {
   const lang = useLang();
   const t = useMessages(messages);
-  const [file] = useState(() => handoff);
+  const [files] = useState(() => handoff);
   useEffect(() => {
-    handoff = null;
+    handoff = [];
   }, []);
   const Tool = toolComponent(tool);
   useTitle(`${tool.name[lang]} · handythings`);
@@ -110,7 +130,7 @@ export function ToolPage({ tool }: { tool: ToolManifest }) {
   return (
     <div className="tool" style={accent(tool)}>
       <Suspense fallback={<p className="shell-message">{t.loading}</p>}>
-        <Tool initialFile={file} />
+        <Tool initialFile={files[0] ?? null} initialFiles={files} />
       </Suspense>
     </div>
   );

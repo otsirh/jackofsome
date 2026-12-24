@@ -83,7 +83,7 @@ export function SignatureDialog({ remembered, onDone, onClose }: Props) {
         <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
         {t.remember}
       </label>
-      <div className={css.dialogActions}>
+      <div className="dialog-actions">
         <button type="button" className="btn" onClick={onClose}>{t.cancel}</button>
         <button type="button" className="btn btn-primary" disabled={!ready} onClick={() => void finish()}>{t.place}</button>
       </div>
@@ -162,7 +162,7 @@ function TypePad({ name, onName, font, onFont, color, label }: {
 
   return (
     <>
-      <label className={css.field}>
+      <label className="dialog-field">
         {label}
         <input autoFocus value={name} maxLength={60} onChange={(event) => onName(event.target.value)} />
       </label>

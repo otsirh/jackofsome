@@ -1,7 +1,8 @@
-import { Dialog, Dropzone, isWordFile, useMessages, type ToolProps } from '@handy/kit';
+import { Dropzone, isWordFile, useMessages, type ToolProps } from '@handy/kit';
+import { OpenError, PasswordDialog } from '@handy/pdf';
 import { useEffect, useState } from 'react';
 import { Editor } from './editor/Editor.tsx';
-import { OpenError, openPdf, type OpenedPdf } from './engine/open.ts';
+import { openPdf, type OpenedPdf } from './engine/open.ts';
 import { messages } from './messages.ts';
 import css from './pdf-sign.module.css';
 
@@ -66,25 +67,10 @@ export default function PdfSignTool({ initialFile }: ToolProps) {
         {state.step === 'choose' && state.error && <p className="error" role="alert">{t.openErrors[state.error]}</p>}
       </Dropzone>
       {state.step === 'password' && (
-        <Dialog title={t.passwordTitle} onClose={reset}>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              const password = String(new FormData(event.currentTarget).get('password'));
-              if (password) setRequest({ file: state.file, password });
-            }}
-          >
-            <label className={css.field}>
-              {t.password}
-              <input name="password" type="password" autoFocus autoComplete="off" />
-            </label>
-            {state.wrong && <p className="error" role="alert">{t.wrongPassword}</p>}
-            <div className={css.dialogActions}>
-              <button type="button" className="btn" onClick={reset}>{t.cancel}</button>
-              <button type="submit" className="btn btn-primary">{t.open}</button>
-            </div>
-          </form>
-        </Dialog>
+        <PasswordDialog
+          fileName={state.file.name} wrong={state.wrong} onCancel={reset}
+          onPassword={(password) => setRequest({ file: state.file, password })}
+        />
       )}
     </main>
   );

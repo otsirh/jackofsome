@@ -1,0 +1,50 @@
+import { useMessages } from '@handy/kit';
+import type { PointerEvent } from 'react';
+import type { Page } from './engine/pages.ts';
+import { Icon } from './Icon.tsx';
+import { messages } from './messages.ts';
+import css from './pdf-pages.module.css';
+import type { Source } from './sources.ts';
+import { Thumbnail } from './Thumbnail.tsx';
+
+interface Props {
+  page: Page;
+  source: Source;
+  number: number;
+  last: boolean;
+  selected: boolean;
+  dragged: boolean;
+  /** The dragged pages would land on this side. */
+  drop: 'before' | 'after' | undefined;
+  onPointerDown: (event: PointerEvent) => void;
+  onSelect: (range: boolean) => void;
+  onRotate: () => void;
+  onRemove: () => void;
+  onMove: (by: -1 | 1) => void;
+}
+
+export function Tile({ page, source, number, last, selected, dragged, drop, onPointerDown, onSelect, onRotate, onRemove, onMove }: Props) {
+  const t = useMessages(messages);
+  const origin = source.pageCount > 1 ? t.from(source.name, page.index + 1) : source.name;
+  const action = (label: string) => ({ type: 'button' as const, title: label, 'aria-label': `${label}: ${t.page(number)}` });
+  return (
+    <li className={css.tile} data-selected={selected || undefined} data-dragged={dragged || undefined} data-drop={drop}>
+      <button
+        type="button" className={css.sheet} aria-pressed={selected} aria-label={`${t.page(number)}. ${origin}`}
+        onPointerDown={onPointerDown} onClick={(event) => onSelect(event.shiftKey)}
+        // Holding a finger would open the browser's menu for the picture.
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        <Thumbnail source={source} index={page.index} turn={page.turn} />
+        {selected && <span className={css.check}><Icon name="check" /></span>}
+      </button>
+      <p className={css.caption}><strong>{number}</strong> <span title={origin} dir="auto">{origin}</span></p>
+      <div className={css.actions}>
+        <button {...action(t.earlier)} disabled={number === 1} onClick={() => onMove(-1)}><Icon name="earlier" /></button>
+        <button {...action(t.rotate)} onClick={onRotate}><Icon name="rotate" /></button>
+        <button {...action(t.remove)} onClick={onRemove}><Icon name="remove" /></button>
+        <button {...action(t.later)} disabled={last} onClick={() => onMove(1)}><Icon name="later" /></button>
+      </div>
+    </li>
+  );
+}

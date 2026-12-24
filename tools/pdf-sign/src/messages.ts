@@ -11,10 +11,6 @@ export const messages = defineMessages({
       word: 'Това е Word файл. Отвори го в Word, Pages или Google Docs, запази го като PDF и го пусни тук.',
       xfa: 'Този формуляр е във формат XFA, който се отваря само с Adobe Reader. Принтирай го от там като PDF и опитай с новия файл.',
     },
-    passwordTitle: 'Файлът е защитен с парола',
-    password: 'Парола',
-    wrongPassword: 'Грешна парола. Опитай пак.',
-    open: 'Отвори',
     cancel: 'Отказ',
 
     select: 'Избери',
@@ -81,10 +77,6 @@ export const messages = defineMessages({
       word: 'This is a Word file. Open it in Word, Pages or Google Docs, save it as a PDF and drop it here.',
       xfa: 'This is an XFA form, which only Adobe Reader can open. Print it to PDF from there and try the new file.',
     },
-    passwordTitle: 'This file is password protected',
-    password: 'Password',
-    wrongPassword: 'Wrong password. Try again.',
-    open: 'Open',
     cancel: 'Cancel',
 
     select: 'Select',

@@ -16,6 +16,8 @@ export interface ToolManifest {
   accent: string;
   /** MIME types the tool can open. Files dropped on the home page are routed by these. */
   accepts: string[];
+  /** The same for several files dropped together, if the tool can take them. */
+  acceptsMany?: string[];
   /** Loaded only when the tool is opened, so tools do not weigh on each other. */
   load: () => Promise<{ default: ComponentType<ToolProps> }>;
 }
@@ -23,13 +25,15 @@ export interface ToolManifest {
 export interface ToolProps {
   /** Set when the user arrived by dropping a file on the home page. */
   initialFile: File | null;
+  /** All of them. More than one only for tools with `acceptsMany`. */
+  initialFiles: File[];
 }
 
 export function defineTool(manifest: ToolManifest): ToolManifest {
   return manifest;
 }
 
-/** URL of a static asset a tool declared under `handy.assets` in its package.json. */
-export function toolAssetUrl(toolId: string, path: string): string {
-  return new URL(`${import.meta.env.BASE_URL}tool-assets/${toolId}/${path}`, document.baseURI).href;
+/** URL of a static asset that a tool or a package, named by its folder, declared under `handy.assets` in its package.json. */
+export function toolAssetUrl(owner: string, path: string): string {
+  return new URL(`${import.meta.env.BASE_URL}tool-assets/${owner}/${path}`, document.baseURI).href;
 }

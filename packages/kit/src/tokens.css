@@ -49,6 +49,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .dialog::backdrop { background: rgb(8 14 20 / .55); }
 .dialog h2 { font-size: 20px; margin-bottom: 14px; }
+.dialog-file { margin-bottom: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.dialog-field { display: grid; gap: 6px; font-weight: 500; }
+.dialog-field input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
 .notice { padding: 10px 14px; border-radius: var(--radius); background: var(--notice); }
 .error { color: var(--danger); font-weight: 500; }

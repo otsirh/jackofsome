@@ -8,6 +8,8 @@
 .home { width: 100%; max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
 .home h1 { font-size: clamp(32px, 6vw, 52px); font-weight: 700; line-height: 1.08; letter-spacing: -.03em; text-wrap: balance; }
 .home-lead { max-width: 58ch; margin: 16px 0 32px; font-size: 18px; color: var(--muted); }
+.home-choice { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.home-choice p { flex-basis: 100%; font-weight: 500; overflow-wrap: anywhere; }
 .home h2 { margin: 48px 0 12px; font-size: 20px; }
 .home-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .home-tools a {

@@ -1,20 +1,21 @@
 import { cpSync, createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, normalize, resolve, sep } from 'node:path';
+import { basename, join, normalize, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const PREFIX = '/tool-assets/';
 
-/** `<tool id>/<name>` → folder on disk, from `handy.assets` in every tool's package.json. */
+/** `<folder>/<name>` → folder on disk, from `handy.assets` in every tool's and package's package.json. */
 function collectAssets(): Map<string, string> {
   const assets = new Map<string, string>();
-  for (const id of readdirSync(join(ROOT, 'tools'))) {
-    const packageFile = join(ROOT, 'tools', id, 'package.json');
+  for (const home of ['tools', 'packages'].flatMap((parent) => readdirSync(join(ROOT, parent)).map((id) => join(ROOT, parent, id)))) {
+    const packageFile = join(home, 'package.json');
     if (!existsSync(packageFile)) continue;
+    const id = basename(home);
     const declared: Record<string, string> = JSON.parse(readFileSync(packageFile, 'utf8')).handy?.assets ?? {};
     for (const [name, source] of Object.entries(declared)) {
-      const folder = [join(ROOT, 'tools', id, 'node_modules', source), join(ROOT, 'node_modules', source)].find(existsSync);
-      if (!folder) throw new Error(`Tool "${id}" declares a missing asset folder: ${source}`);
+      const folder = [join(home, 'node_modules', source), join(ROOT, 'node_modules', source)].find(existsSync);
+      if (!folder) throw new Error(`"${id}" declares a missing asset folder: ${source}`);
       assets.set(`${id}/${name}`, folder);
     }
   }

@@ -2,14 +2,6 @@
   "name": "@handy/pdf-sign",
   "private": true,
   "type": "module",
-  "handy": {
-    "assets": {
-      "cmaps": "pdfjs-dist/cmaps",
-      "standard_fonts": "pdfjs-dist/standard_fonts",
-      "wasm": "pdfjs-dist/wasm",
-      "iccs": "pdfjs-dist/iccs"
-    }
-  },
   "dependencies": {
     "@cantoo/fontkit": "^2.0.12",
     "@cantoo/pdf-lib": "^2.11.1",
@@ -17,6 +9,7 @@
     "@expo-google-fonts/caveat": "^0.4.2",
     "@expo-google-fonts/marck-script": "^0.4.1",
     "@handy/kit": "*",
+    "@handy/pdf": "*",
     "pdfjs-dist": "^6.5.438"
   },
   "peerDependencies": {

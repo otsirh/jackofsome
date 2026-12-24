@@ -58,11 +58,8 @@ input.formField[type='radio']:checked { background: radial-gradient(circle, #000
 .draft textarea { position: absolute; inset: 0; width: calc(100% + 1ch); height: 100%; padding: 0; border: 0; outline: 0; background: none; font: inherit; color: inherit; white-space: pre; overflow: hidden; resize: none; }
 
 /* Dialogs */
-.field { display: grid; gap: 6px; font-weight: 500; }
-.field input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .checkLabel { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
 .checkLabel input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
-.dialogActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .signatureBody { display: grid; gap: 12px; margin: 14px 0 8px; }
 /* Signatures end up on white paper, so they are made on white too. */
 .pad, .photo, .typed button { background: #fff; color: #51616e; color-scheme: light; }

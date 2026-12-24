@@ -1,0 +1,14 @@
+{
+  "name": "@handy/pdf-pages",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
+    "@handy/kit": "*",
+    "@handy/pdf": "*",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
+  }
+}
