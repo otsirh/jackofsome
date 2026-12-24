@@ -1,7 +1,8 @@
-import { useMessages } from '@handy/kit';
+import { useLang, useMessages } from '@handy/kit';
 import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { MARK_GRID, MARK_PATHS, MARK_STROKE } from '../engine/text.ts';
 import type { Item } from '../engine/types.ts';
+import { documentFontFamily } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import { Icon } from './Icon.tsx';
@@ -23,6 +24,7 @@ const DRAG_THRESHOLD = 3;
 
 export function PlacedItem({ item, scale, selected, onSelect, onChange, onRemove, onEdit }: Props) {
   const t = useMessages(messages);
+  const lang = useLang();
   const drag = useRef<{ x: number; y: number; item: Item; moved: boolean; resize: boolean; wasSelected: boolean } | null>(null);
 
   const start = (event: PointerEvent, resize: boolean) => {
@@ -81,6 +83,7 @@ export function PlacedItem({ item, scale, selected, onSelect, onChange, onRemove
   if (item.kind === 'text') {
     label = item.text;
     style.fontSize = item.size * scale;
+    style.fontFamily = documentFontFamily(item.text, lang);
     body = <span className={css.itemText}>{item.text}</span>;
   } else if (item.kind === 'mark') {
     label = t[item.mark];

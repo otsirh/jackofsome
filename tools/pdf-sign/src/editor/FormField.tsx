@@ -1,7 +1,8 @@
-import { useMessages } from '@handy/kit';
+import { useLang, useMessages } from '@handy/kit';
 import type { CSSProperties } from 'react';
 import { fieldFontSize } from '../engine/text.ts';
 import type { ButtonWidget, FieldValue, Widget } from '../engine/types.ts';
+import { documentFontFamily } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 
@@ -17,6 +18,7 @@ interface Props {
 
 export function FormField({ widget, value, chosen, scale, onChange, onSign }: Props) {
   const t = useMessages(messages);
+  const lang = useLang();
   const { rect, label, readOnly } = widget;
   const style: CSSProperties = {
     left: rect.x * scale,
@@ -38,19 +40,20 @@ export function FormField({ widget, value, chosen, scale, onChange, onSign }: Pr
       maxLength: widget.maxLength || undefined,
       onChange: (event: { target: { value: string } }) => onChange(event.target.value),
     };
-    Object.assign(style, { fontSize: size, textAlign: widget.align });
-    if (widget.multiline) return <textarea {...text} style={style} />;
+    Object.assign(style, { fontSize: size, textAlign: widget.align, fontFamily: documentFontFamily(text.value, lang) });
+    if (widget.multiline) return <textarea dir="auto" {...text} style={style} />;
     if (widget.comb) {
       // One cell per character: a monospaced advance equal to the cell width.
       const cell = style.width as number / widget.maxLength;
       Object.assign(style, { fontFamily: 'monospace', letterSpacing: `calc(${cell}px - 1ch)`, paddingLeft: `calc(${cell / 2}px - .5ch)`, paddingRight: 0, textAlign: 'left' });
     }
-    return <input type="text" autoComplete="off" {...text} style={style} />;
+    return <input type="text" autoComplete="off" dir={widget.comb ? undefined : 'auto'} {...text} style={style} />;
   }
 
   if (widget.kind === 'choice') {
     style.fontSize = Math.min(12, rect.height * 0.65) * scale;
     const selected = value as string[];
+    style.fontFamily = documentFontFamily(widget.options.map((option) => option.label).join(' '), lang);
     if (widget.multiple) {
       return (
         <select

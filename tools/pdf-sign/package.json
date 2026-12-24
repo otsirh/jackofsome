@@ -8,8 +8,14 @@
     "@expo-google-fonts/arimo": "^0.4.3",
     "@expo-google-fonts/caveat": "^0.4.2",
     "@expo-google-fonts/marck-script": "^0.4.1",
+    "@expo-google-fonts/noto-sans-arabic": "^0.4.3",
+    "@expo-google-fonts/noto-sans-devanagari": "^0.4.2",
+    "@expo-google-fonts/noto-sans-jp": "^0.4.4",
+    "@expo-google-fonts/noto-sans-kr": "^0.4.4",
+    "@expo-google-fonts/noto-sans-sc": "^0.4.4",
     "@handy/kit": "*",
     "@handy/pdf": "*",
+    "bidi-js": "^1.1.0",
     "pdfjs-dist": "^6.5.438"
   },
   "peerDependencies": {

@@ -1,11 +1,14 @@
 import {
-  concatTransformationMatrix, LineCapStyle, PDFBool, PDFCheckBox, PDFDocument, PDFDropdown, PDFHexString, PDFName,
-  PDFOptionList, PDFRadioGroup, PDFRef, PDFTextField, popGraphicsState, pushGraphicsState, rgb,
+  beginText, concatTransformationMatrix, endText, LineCapStyle, moveText, PDFBool, PDFCheckBox, PDFDocument,
+  PDFDropdown, PDFHexString, PDFName, PDFOptionList, PDFRadioGroup, PDFRef, PDFTextField, popGraphicsState,
+  pushGraphicsState, rgb, setFillingRgbColor,
   type PDFField, type PDFFont, type PDFImage,
 } from '@cantoo/pdf-lib';
-import fontkit from '@cantoo/fontkit';
+import { updateFieldAppearances } from './field-text.ts';
 import { invert, multiply } from './geometry.ts';
+import type { FontId } from './scripts.ts';
 import { BASELINE, fieldFontSize, LINE_HEIGHT, MARK_GRID, MARK_PATHS, MARK_STROKE } from './text.ts';
+import { TextWriter } from './writer.ts';
 import type { ButtonWidget, ChoiceWidget, FieldValue, FieldValues, Item, PageInfo, TextWidget, Widget } from './types.ts';
 
 export interface ExportInput {
@@ -16,11 +19,13 @@ export interface ExportInput {
   /** Only the fields the user changed; the rest of the file is left alone. */
   changes: FieldValues;
   items: Item[];
-  /** TrueType bytes. The PDF built-in fonts have no Cyrillic, so one is always embedded. */
-  font: Uint8Array;
+  /** TrueType bytes. The PDF built-in fonts have no Cyrillic, so the base font is always embedded; the others when needed. */
+  loadFont: (id: FontId) => Promise<Uint8Array>;
+  /** Language of the interface; it settles how characters shared by Chinese, Japanese and Korean look. */
+  lang: string;
 }
 
-/** The font cannot draw these, so exporting would silently lose them. */
+/** No font can draw these, so exporting would silently lose them. */
 export class UnsupportedCharactersError extends Error {
   constructor(readonly characters: string[]) {
     super(`Unsupported characters: ${characters.join(' ')}`);
@@ -31,17 +36,17 @@ const INK = rgb(0, 0, 0);
 
 export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   const doc = await PDFDocument.load(input.bytes, { password: input.password, updateMetadata: false });
-  doc.registerFontkit(fontkit);
-  const font = await doc.embedFont(input.font, { subset: true });
+  const writer = await TextWriter.create(doc, input.loadFont, input.lang);
 
-  assertSupported(font, input);
-  fillFields(doc, font, input.widgets, input.changes);
-  await drawItems(doc, font, input.pages, input.items);
+  const unknown = await writer.prepare(writtenTexts(input));
+  if (unknown.length > 0) throw new UnsupportedCharactersError(unknown);
+  await fillFields(doc, writer, input.widgets, input.changes);
+  await drawItems(doc, writer, input.pages, input.items);
 
   return doc.save({ updateFieldAppearances: false });
 }
 
-function assertSupported(font: PDFFont, { widgets, changes, items }: ExportInput): void {
+function writtenTexts({ widgets, changes, items }: ExportInput): string[] {
   const texts = items.map((item) => (item.kind === 'text' ? item.text : ''));
   for (const widget of widgets) {
     const value = changes[widget.field];
@@ -49,14 +54,12 @@ function assertSupported(font: PDFFont, { widgets, changes, items }: ExportInput
     if (widget.kind === 'text') texts.push(value as string);
     if (widget.kind === 'choice') texts.push(...chosenLabels(widget, value));
   }
-  const known = new Set(font.getCharacterSet());
-  const unknown = new Set([...texts.join('')].filter((char) => !/[\n\r\t]/.test(char) && !known.has(char.codePointAt(0)!)));
-  if (unknown.size > 0) throw new UnsupportedCharactersError([...unknown]);
+  return texts;
 }
 
 // ---------------------------------------------------------------- form fields
 
-function fillFields(doc: PDFDocument, font: PDFFont, widgets: Widget[], changes: FieldValues): void {
+async function fillFields(doc: PDFDocument, writer: TextWriter, widgets: Widget[], changes: FieldValues): Promise<void> {
   if (Object.keys(changes).length === 0) return;
   const form = doc.getForm();
   const fields = form.getFields();
@@ -65,9 +68,9 @@ function fillFields(doc: PDFDocument, font: PDFFont, widgets: Widget[], changes:
     const own = widgets.filter((widget) => widget.field === name);
     for (const field of fields.filter((candidate) => candidate.getName() === name)) {
       if (field instanceof PDFTextField) {
-        fillText(field, font, own[0] as TextWidget, value as string);
+        await fillText(field, writer, own[0] as TextWidget, value as string);
       } else if (field instanceof PDFDropdown || field instanceof PDFOptionList) {
-        fillChoice(field, font, own[0] as ChoiceWidget, value);
+        await fillChoice(field, writer, own[0] as ChoiceWidget, value);
       } else if (field instanceof PDFCheckBox || field instanceof PDFRadioGroup) {
         fillButton(doc, field, own as ButtonWidget[], value as string);
       }
@@ -81,14 +84,14 @@ function fillFields(doc: PDFDocument, font: PDFFont, widgets: Widget[], changes:
     for (const field of fields) {
       if (changes[field.getName()] !== undefined) continue;
       if (field instanceof PDFTextField || field instanceof PDFDropdown || field instanceof PDFOptionList) {
-        field.updateAppearances(font);
+        await updateFieldAppearances(field, writer);
       }
     }
     form.acroForm.dict.delete(flag);
   }
 }
 
-function fillText(field: PDFTextField, font: PDFFont, widget: TextWidget, value: string): void {
+async function fillText(field: PDFTextField, writer: TextWriter, widget: TextWidget, value: string): Promise<void> {
   if (field.isRichFormatted()) field.disableRichFormatting();
   const text = value.replaceAll('\t', '    ');
   field.setText(text);
@@ -96,13 +99,15 @@ function fillText(field: PDFTextField, font: PDFFont, widget: TextWidget, value:
   let size = fieldFontSize(widget);
   if (widget.fontSize === 0 && !widget.multiline && !widget.comb) {
     const room = widget.rect.width - 6;
-    size = Math.max(4, Math.min(size, (size * room) / Math.max(1, font.widthOfTextAtSize(text, size))));
+    size = Math.max(4, Math.min(size, (size * room) / Math.max(1, writer.layout(text).width * size)));
   }
   setFontSize(field, size);
-  field.updateAppearances(font);
+  await updateFieldAppearances(field, writer);
 }
 
-function fillChoice(field: PDFDropdown | PDFOptionList, font: PDFFont, widget: ChoiceWidget, value: FieldValue): void {
+async function fillChoice(
+  field: PDFDropdown | PDFOptionList, writer: TextWriter, widget: ChoiceWidget, value: FieldValue,
+): Promise<void> {
   const chosen = value as string[];
   if (chosen.length === 0) {
     field.clear();
@@ -111,7 +116,7 @@ function fillChoice(field: PDFDropdown | PDFOptionList, font: PDFFont, widget: C
     field.select(chosenLabels(widget, value));
   }
   if (field instanceof PDFDropdown) setFontSize(field, Math.min(12, Math.max(4, widget.rect.height * 0.65)), true);
-  field.updateAppearances(font);
+  await updateFieldAppearances(field, writer);
   const stored = chosen.map((option) => PDFHexString.fromText(option));
   if (stored.length > 0) {
     field.acroField.dict.set(PDFName.of('V'), stored.length === 1 ? stored[0]! : field.doc.context.obj(stored));
@@ -155,13 +160,19 @@ function fillButton(doc: PDFDocument, field: PDFCheckBox | PDFRadioGroup, own: B
 
 // --------------------------------------------------------------- placed items
 
-async function drawItems(doc: PDFDocument, font: PDFFont, pages: PageInfo[], items: Item[]): Promise<void> {
+async function drawItems(doc: PDFDocument, writer: TextWriter, pages: PageInfo[], items: Item[]): Promise<void> {
   const images = new Map<string, PDFImage>();
 
   for (const [index, info] of pages.entries()) {
     const own = items.filter((item) => item.page === index);
     if (own.length === 0) continue;
     const page = doc.getPage(index);
+    const keys = new Map<PDFFont, string>();
+    const fontKey = (font: PDFFont) => {
+      let key = keys.get(font);
+      if (!key) keys.set(font, (key = page.node.newFontDictionary(font.name, font.ref).toString()));
+      return key;
+    };
 
     // From here on, draw in view space with y pointing up, whatever the page's
     // rotation, crop box or unit size.
@@ -172,11 +183,18 @@ async function drawItems(doc: PDFDocument, font: PDFFont, pages: PageInfo[], ite
     for (const item of own) {
       const top = info.height - item.y;
       if (item.kind === 'text') {
-        const lines = item.text.replaceAll('\t', '    ').split(/\r?\n/);
+        const lines = item.text.replaceAll('\t', '    ').split(/\r?\n/).map((line) => writer.layout(line, item.text));
+        const width = Math.max(...lines.map((line) => line.width));
         for (const [row, line] of lines.entries()) {
-          if (line === '') continue;
+          if (line.runs.length === 0) continue;
+          // Lines that start from the right share their right edge, as on the screen.
+          const x = item.x + (line.rtl ? (width - line.width) * item.size : 0);
           const y = top - (row * LINE_HEIGHT + BASELINE) * item.size;
-          page.drawText(line, { x: item.x, y, size: item.size, font, color: INK });
+          page.pushOperators(
+            pushGraphicsState(), setFillingRgbColor(0, 0, 0), beginText(), moveText(x, y),
+            ...writer.show(line, item.size, fontKey),
+            endText(), popGraphicsState(),
+          );
         }
       } else if (item.kind === 'mark') {
         page.drawSvgPath(MARK_PATHS[item.mark], {

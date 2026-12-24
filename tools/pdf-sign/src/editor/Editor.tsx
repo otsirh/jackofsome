@@ -4,7 +4,7 @@ import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
 import type { OpenedPdf } from '../engine/open.ts';
 import { BASELINE, LINE_HEIGHT } from '../engine/text.ts';
 import type { ButtonWidget, FieldValues, Item, Rect, TextItem, Widget } from '../engine/types.ts';
-import { DOCUMENT_FONT, documentFontBytes, loadFont } from '../fonts.ts';
+import { documentFontBytes, documentFontFamily, registerDocumentFonts } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import type { Signature } from '../signature/image.ts';
@@ -49,7 +49,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   const dirty = items.present !== saved.items || changes !== saved.changes || Boolean(draft?.text.trim());
   useUnsavedGuard(dirty, t.unsaved);
-  useEffect(() => void loadFont(DOCUMENT_FONT), []);
+  useEffect(registerDocumentFonts, []);
 
   const blanks = useBlanks(pdf);
 
@@ -150,7 +150,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       // Loaded on demand: opening and filling a file does not need the PDF writer.
       const { exportPdf, UnsupportedCharactersError } = await import('../engine/export.ts');
       try {
-        const bytes = await exportPdf({ ...pdf, ...current, font: await documentFontBytes() });
+        const bytes = await exportPdf({ ...pdf, ...current, loadFont: documentFontBytes, lang });
         const suffix = current.items.some((item) => item.kind === 'image') ? 'signed' : 'filled';
         downloadBytes(bytes, `${baseName(pdf.fileName)}-${suffix}.pdf`, 'application/pdf');
         setSaved(current);
@@ -267,7 +267,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             <div
               className={css.layer}
               data-tool={tool}
-              style={{ fontFamily: `"${DOCUMENT_FONT}", Arial, sans-serif`, lineHeight: LINE_HEIGHT }}
+              style={{ fontFamily: documentFontFamily('', lang), lineHeight: LINE_HEIGHT }}
               onClick={(event) => clickPage(event, page)}
             >
               {pdf.widgets.filter((widget) => widget.page === page).map(renderField)}

@@ -7,12 +7,21 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
 import { exportPdf, UnsupportedCharactersError, type ExportInput } from '../src/engine/export.ts';
 import { readPage } from '../src/engine/read.ts';
+import { startsRight, wrapWide, type FontId } from '../src/engine/scripts.ts';
 import { ASCENT, BASELINE, DESCENT, LINE_HEIGHT } from '../src/engine/text.ts';
 import type { FieldValues, Item, PageInfo, Widget } from '../src/engine/types.ts';
+import { TextWriter } from '../src/engine/writer.ts';
 
 const require = createRequire(import.meta.url);
-const fontPath = require.resolve('@expo-google-fonts/arimo/400Regular/Arimo_400Regular.ttf');
-const font = new Uint8Array(readFileSync(fontPath));
+const FONT_FILES: Record<FontId, string> = {
+  base: 'arimo/400Regular/Arimo_400Regular.ttf',
+  arabic: 'noto-sans-arabic/400Regular/NotoSansArabic_400Regular.ttf',
+  devanagari: 'noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf',
+  sc: 'noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf',
+  jp: 'noto-sans-jp/400Regular/NotoSansJP_400Regular.ttf',
+  kr: 'noto-sans-kr/400Regular/NotoSansKR_400Regular.ttf',
+};
+const fontBytes = (id: FontId) => new Uint8Array(readFileSync(require.resolve(`@expo-google-fonts/${FONT_FILES[id]}`)));
 const standardFontDataUrl = join(dirname(require.resolve('pdfjs-dist/package.json')), 'standard_fonts/');
 const PIXEL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -28,11 +37,16 @@ async function read(bytes: Uint8Array, password = '') {
   return { doc, pages, widgets, values };
 }
 
-async function run(bytes: Uint8Array, changes: FieldValues, items: Item[] = [], password = '') {
+async function run(bytes: Uint8Array, changes: FieldValues, items: Item[] = [], password = '', lang = 'en') {
   const { pages, widgets } = await read(bytes, password);
-  const input: ExportInput = { bytes, password, pages, widgets, changes, items, font };
+  const loaded: FontId[] = [];
+  const loadFont = async (id: FontId) => {
+    loaded.push(id);
+    return fontBytes(id);
+  };
+  const input: ExportInput = { bytes, password, pages, widgets, changes, items, loadFont, lang };
   const result = await exportPdf(input);
-  return { bytes: result, ...(await read(result)) };
+  return { bytes: result, loaded, ...(await read(result)) };
 }
 
 /** Text on a page with the position of its baseline in view space. */
@@ -194,7 +208,127 @@ test('characters the font cannot draw are reported, not lost', async () => {
 });
 
 test('the shared text metrics are the ones in the font', () => {
-  const parsed = (fontkit as unknown as { create(data: Uint8Array): Record<string, number> }).create(font);
+  const parsed = (fontkit as unknown as { create(data: Uint8Array): Record<string, number> }).create(fontBytes('base'));
   expect(parsed.ascent! / parsed.unitsPerEm!).toBeCloseTo(ASCENT, 2);
   expect(-parsed.descent! / parsed.unitsPerEm!).toBeCloseTo(DESCENT, 2);
+});
+
+describe('scripts other than Latin, Cyrillic and Greek', () => {
+  const place = (text: string): Item[] => [{ id: '1', page: 0, kind: 'text', x: 50, y: 50, size: 20, text }];
+  const blank = async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    return doc.save();
+  };
+  const read = async (text: string, lang = 'en') => {
+    const result = await run(await blank(), {}, place(text), '', lang);
+    return { ...result, text: (await textOn(result.bytes)).map((item) => item.text).join('') };
+  };
+
+  test.each([
+    ['中文测试', ['base', 'sc']],
+    ['日本語のテスト', ['base', 'jp']],
+    ['한국어 테스트', ['base', 'kr']],
+    ['السلام عليكم', ['base', 'arabic']],
+    ['नमस्ते', ['base', 'devanagari']],
+    ['Обикновен текст 12', ['base']],
+  ])('%s fetches only the fonts it needs', async (text, fonts) => {
+    const result = await read(text);
+    expect(result.loaded).toEqual(fonts);
+    expect(result.bytes.length).toBeLessThan(60_000);
+  });
+
+  test.each(['中文测试', '日本語のテスト', '한국어 테스트', 'हिन्दी में क्षत्रिय र्कि'])('%s can be found as written', async (text) => {
+    expect((await read(text)).text).toBe(text.replaceAll(' ', ''));
+  });
+
+  test('the interface language picks the look of shared characters, unless the text tells', async () => {
+    expect((await read('東京', 'ja')).loaded).toEqual(['base', 'jp']);
+    expect((await read('東京', 'zh')).loaded).toEqual(['base', 'sc']);
+    expect((await read('東京の', 'zh')).loaded).toEqual(['base', 'jp']);
+  });
+
+  test('a field takes several scripts, and shows them', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    doc.getForm().createTextField('name').addToPage(page, { x: 50, y: 700, width: 300, height: 20 });
+    const result = await run(await doc.save(), { name: 'Иван 王伟 Kim 김' });
+    expect(result.values.name).toBe('Иван 王伟 Kim 김');
+    expect((await drawnFieldText(result.bytes)).replaceAll(' ', '')).toBe('Иван王伟Kim김');
+  });
+
+  test('long Chinese text wraps inside a multi-line field', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    const field = doc.getForm().createTextField('note');
+    field.enableMultiline();
+    field.addToPage(page, { x: 50, y: 500, width: 100, height: 200 });
+    field.setFontSize(11);
+    const result = await run(await doc.save(), { note: '这是一段很长的文字需要自动换行才能完整显示' });
+    expect(result.values.note).toBe('这是一段很长的文字需要自动换行才能完整显示');
+    const flat = await PDFDocument.load(result.bytes);
+    flat.getForm().flatten({ updateFieldAppearances: false });
+    const lines = await textOn(await flat.save());
+    expect(new Set(lines.map((line) => Math.round(line.y))).size).toBeGreaterThan(2);
+  });
+});
+
+describe('text layout', () => {
+  const writer = async (...texts: string[]) => {
+    const created = await TextWriter.create(await PDFDocument.create(), async (id) => fontBytes(id), 'en');
+    await created.prepare(texts);
+    return created;
+  };
+  const seen = async (text: string) => {
+    const line = (await writer(text)).layout(text);
+    return line.runs.map((run) => String.fromCodePoint(...run.glyphs.flatMap((glyph) => glyph.codePoints))).join('');
+  };
+
+  test('digits keep their order inside Arabic, and brackets are mirrored', async () => {
+    expect(await seen('رقم 123')).toBe('123 مقر');
+    expect(await seen('رقم ١٢٣')).toBe('١٢٣ مقر');
+    expect(await seen('ب (ج)')).toBe('(ج) ب');
+    expect(await seen('שלום abc')).toBe('abc םולש');
+    expect(await seen('abc שלום def')).toBe('abc םולש def');
+  });
+
+  test('Arabic letters take their joined forms', async () => {
+    const created = await writer('ب');
+    expect(created.layout('ببب').width).toBeLessThan(created.layout('ب').width * 2.5);
+  });
+
+  test('a vowel mark is drawn above the doubling mark, however it was typed', async () => {
+    for (const text of ['م\u064e\u0651', 'م\u0651\u064e']) {
+      const [run] = (await writer(text)).layout(text).runs;
+      const height = (code: number) => run!.positions[run!.glyphs.findIndex((glyph) => glyph.codePoints.includes(code))]!.yOffset;
+      expect(run!.glyphs.map((glyph) => glyph.codePoints[0])).toEqual([0x64e, 0x651, 0x645]);
+      expect(height(0x64e)).toBeGreaterThan(0);
+    }
+  });
+
+  test('Hindi signs that are drawn before their letter still read after it', async () => {
+    const text = 'नकि';
+    const [run] = (await writer(text)).layout(text).runs;
+    expect(run!.glyphs.map((glyph) => glyph.codePoints)).toEqual([[0x928], [0x915], [0x93f]]);
+  });
+
+  test('direction marks are dropped, not reported', async () => {
+    const created = await writer();
+    expect(await created.prepare(['a\u200eb'])).toEqual([]);
+    expect(created.layout('a\u200eb').width).toBeCloseTo(created.layout('ab').width, 3);
+  });
+
+  test('direction follows the first letter', () => {
+    expect(startsRight('12. سلام')).toBe(true);
+    expect(startsRight('Да سلام')).toBe(false);
+    expect(startsRight('')).toBe(false);
+  });
+
+  test('wide text breaks between characters, but not before a full stop', () => {
+    const wrap = (text: string, most: number) => wrapWide(text, (line) => [...line].length <= most).split('\n');
+    expect(wrap('一二三四五六七', 3)).toEqual(['一二三', '四五六', '七']);
+    expect(wrap('一二三。四', 3)).toEqual(['一二', '三。四']);
+    expect(wrap('一二 abcd', 5)).toEqual(['一二', 'abcd']);
+    expect(wrap('обикновен текст', 3)).toEqual(['обикновен текст']);
+  });
 });
