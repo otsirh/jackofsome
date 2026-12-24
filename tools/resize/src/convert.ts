@@ -1,4 +1,4 @@
-import { drawScaled, encode, fitWithin, openImage, releaseCanvas, type OutputType, type Size } from '@handy/image';
+import { CanvasLimitError, drawScaled, encode, fitWithin, openImage, releaseCanvas, safeSize, type OutputType, type Size } from '@handy/image';
 import { fileType } from '@handy/kit';
 import { fitBytes } from './fit.ts';
 
@@ -13,11 +13,11 @@ export interface Converted {
   original: Size;
   /** A small JPEG to show in the list, if one was asked for. */
   preview: Blob | null;
-  /** Null when the browser could not write the picture: it has more pixels than a canvas here can hold. */
+  /** Null when the browser could not write the picture, even at a size that every browser has room for. */
   result: { blob: Blob; size: Size } | null;
+  /** The result is smaller than was asked for, because this browser has no room for more. */
+  capped: boolean;
 }
-
-class TooLargeError extends Error {}
 
 /** Longest side of the picture in the list: three screen pixels for each of its 64. */
 const PREVIEW = 192;
@@ -34,26 +34,43 @@ export async function convert(file: File, settings: Settings, withPreview: boole
   const versions = renderer(bitmap, type, signal);
   try {
     const original = { width: bitmap.width, height: bitmap.height };
-    let preview: Blob | null = null;
-    if (withPreview) {
-      const canvas = drawScaled(bitmap, fitWithin(original, PREVIEW), '#fff');
-      preview = await encode(canvas, 'image/jpeg', 0.8);
-      releaseCanvas(canvas);
-    }
+    const preview = withPreview ? await thumbnail(bitmap, original) : null;
 
     const lossy = type !== 'image/png';
-    const result = await fitBytes(settings.maxSide ? fitWithin(original, settings.maxSide) : original, lossy, {
+    const fit = (size: Size) => fitBytes(size, lossy, {
       hard: settings.maxBytes ?? undefined,
       // Saved again in the format it came in, a picture should not come out heavier.
       soft: lossy && fileType(file) === type ? file.size : undefined,
     }, versions.render).catch((error: unknown) => {
-      if (error instanceof TooLargeError) return null;
+      if (error instanceof CanvasLimitError) return null;
       throw error;
     });
-    return { original, preview, result };
+
+    const wanted = settings.maxSide ? fitWithin(original, settings.maxSide) : original;
+    let result = await fit(wanted);
+    let capped = false;
+    // A phone's browser holds fewer pixels than its camera takes. Rather than give up, save as many as any browser holds.
+    const safe = safeSize(wanted);
+    if (!result && safe.width * safe.height < wanted.width * wanted.height) {
+      result = await fit(safe);
+      // A byte limit may have made it smaller still, and then that limit is why, as it would be anywhere.
+      capped = result?.size.width === safe.width && result.size.height === safe.height;
+    }
+    return { original, preview, result, capped };
   } finally {
     versions.release();
     bitmap.close();
+  }
+}
+
+async function thumbnail(bitmap: ImageBitmap, original: Size): Promise<Blob | null> {
+  try {
+    const canvas = drawScaled(bitmap, fitWithin(original, PREVIEW), '#fff');
+    const blob = await encode(canvas, 'image/jpeg', 0.8);
+    releaseCanvas(canvas);
+    return blob;
+  } catch {
+    return null; // The list does without it.
   }
 }
 
@@ -73,7 +90,7 @@ function renderer(bitmap: ImageBitmap, type: OutputType, signal: AbortSignal) {
         canvas = drawScaled(bitmap, size, type === 'image/jpeg' ? '#fff' : undefined); // JPEG has no transparency.
       }
       const blob = await encode(canvas, type, quality);
-      if (!blob) throw new TooLargeError();
+      if (!blob) throw new CanvasLimitError();
       return blob;
     },
   };

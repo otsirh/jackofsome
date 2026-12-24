@@ -20,6 +20,7 @@ const texts: Texts = {
     tooLarge: 'Ten obraz jest za duży dla tej przeglądarki. Ustaw mniejszy limit dłuższego boku.',
     packing: 'Nie udało się spakować plików razem. Pobierz je pojedynczo.',
   },
+  capped: 'Ta przeglądarka nie ma miejsca na tak duży obraz, dlatego wyszedł mniejszy.',
   still: 'Animacja staje się nieruchomym obrazem.',
   clean: 'Nowe pliki nie zawierają niczego z aparatu, na przykład miejsca zrobienia zdjęcia.',
 };

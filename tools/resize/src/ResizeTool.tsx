@@ -52,6 +52,8 @@ interface Item {
   /** The settings that the outcome below is for. */
   doneFor: string | null;
   result: { blob: Blob; size: Size } | null;
+  /** The browser had no room for the size asked for, and the result is smaller. */
+  capped: boolean;
   failure: 'open' | 'tooLarge' | null;
 }
 
@@ -118,15 +120,15 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
     const stop = new AbortController();
     const { id, file } = pending;
     const finish = (outcome: Partial<Item>) =>
-      setItems((list) => list.map((item) => (item.id === id ? { ...item, result: null, failure: null, ...outcome, doneFor: key } : item)));
+      setItems((list) => list.map((item) => (item.id === id ? { ...item, result: null, capped: false, failure: null, ...outcome, doneFor: key } : item)));
     const work = queue.current.then(() => convert(file, settings, !pending.preview, stop.signal));
     queue.current = work.then(() => {}, () => {});
     work.then(
-      ({ original, preview, result }) => {
+      ({ original, preview, result, capped }) => {
         if (stop.signal.aborted) return;
         const address = preview && URL.createObjectURL(preview);
         if (address) previews.current.add(address);
-        finish({ original, result, failure: result ? null : 'tooLarge', ...(address && { preview: address }) });
+        finish({ original, result, capped, failure: result ? null : 'tooLarge', ...(address && { preview: address }) });
       },
       (error: unknown) => {
         if (stop.signal.aborted) return;
@@ -262,6 +264,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
                 ) : (
                   <p className={css.muted} role="status">{item === pending ? t.working : t.waiting}</p>
                 )}
+                {ready && item.capped && <p className={css.muted}>{t.capped}</p>}
                 {kind === 'GIF' && <p className={css.muted}>{t.still}</p>}
               </div>
               <div className={css.actions}>
@@ -293,7 +296,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
 }
 
 function newItem(file: File): Item {
-  return { id: crypto.randomUUID(), file, preview: null, original: null, doneFor: null, result: null, failure: null };
+  return { id: crypto.randomUUID(), file, preview: null, original: null, doneFor: null, result: null, capped: false, failure: null };
 }
 
 /** What people call the formats, rather than what the files are registered as. */

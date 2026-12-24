@@ -20,6 +20,7 @@ const texts: Texts = {
     tooLarge: 'Esta imagem é grande demais para este navegador. Defina um limite menor para o lado maior.',
     packing: 'Não foi possível juntar os arquivos. Baixe um por um.',
   },
+  capped: 'Este navegador não tem espaço para uma imagem tão grande, por isso ela saiu menor.',
   still: 'Uma animação vira uma imagem estática.',
   clean: 'Os novos arquivos não levam nada da câmera, como o local onde a foto foi tirada.',
 };
