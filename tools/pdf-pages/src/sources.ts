@@ -1,6 +1,6 @@
 import { fileType, freeCanvas, isWordFile } from '@handy/kit';
 import { openDocument, OpenError } from '@handy/pdf';
-import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { SourceData } from './engine/assemble.ts';
 
 interface Common {

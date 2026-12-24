@@ -1,4 +1,4 @@
-import type { PDFPageProxy } from 'pdfjs-dist';
+import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { FieldValue, Matrix, PageInfo, Rect, Widget } from './types.ts';
 
 /** The parts of a pdf.js widget annotation we rely on; its own types say `any`. */

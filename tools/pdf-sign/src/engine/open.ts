@@ -1,5 +1,5 @@
 import { openDocument, OpenError } from '@handy/pdf';
-import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { readPage } from './read.ts';
 import type { FieldValues, PageInfo, Widget } from './types.ts';
 
