@@ -492,4 +492,29 @@ describe('a locked file', () => {
     expect((await PDFDocument.load(result.file)).isEncrypted).toBe(false);
     expect(Buffer.from(result.file).toString('latin1')).not.toContain('/Encrypt');
   });
+
+  // What a program built on this library makes of a locked file. Every reader opens it, and the
+  // library takes it for locked, by the old list of contents that was written into it again.
+  test.each([[''], ['secret']])('unlocked by another program that left the lock "%s" written in it, is worked on as the open file it is', async (password) => {
+    const locked = await PDFDocument.create();
+    locked.setTitle('Still named');
+    locked.addPage(A4).drawText('Locked away', { x: 40, y: 780 });
+    scan(locked, 2);
+    locked.encrypt({ ownerPassword: 'owner', userPassword: password });
+    const unlocked = await PDFDocument.load(await locked.save(), { password, updateMetadata: false });
+    const source = await unlocked.save({ updateFieldAppearances: false });
+    await expect(PDFDocument.load(source)).rejects.toThrow('encrypted');
+    expect(await texts(source)).toEqual(['Locked away', '', '']);
+    // Taken for locked it does not open, with no password that there is.
+    await expect(load(source, password)).rejects.toThrow();
+
+    const result = await run(source, 800_000, codec().recode);
+    expect(result.size).toBeLessThanOrEqual(800_000);
+    expect(result.recoded).toBe(2);
+    expect(await texts(result.file)).toEqual(['Locked away', '', '']);
+    const made = await PDFDocument.load(result.file);
+    expect(made.isEncrypted).toBe(false);
+    expect(made.getTitle()).toBe('Still named');
+    expect(Buffer.from(result.file).toString('latin1')).not.toContain('/Encrypt');
+  });
 });

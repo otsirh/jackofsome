@@ -88,7 +88,7 @@ export interface Run extends Outcome {
   passes: Progress[];
 }
 
-export async function run(bytes: Uint8Array, limit: number, recode: Recode, more: Partial<Options> & { password?: string } = {}): Promise<Run> {
+export async function run(bytes: Uint8Array, limit: number, recode: Recode, more: Partial<Options> & { password?: string | null } = {}): Promise<Run> {
   const passes: Progress[] = [];
   const outcome = await compress(await load(bytes.slice(), more.password), bytes.length, {
     limit, recode, ...more, onProgress: (progress) => (passes[progress.attempt - 1] = progress),

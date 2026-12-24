@@ -40,11 +40,22 @@ export interface Outcome {
 
 /**
  * Opens a file for `compress`. The bytes are copied, so the caller can let go of them at
- * once. A file may be locked without a password, hence an empty one instead of none.
+ * once. The password is null for a file that is not locked, and empty for one that is locked
+ * only against changes. Which of the two it is, the caller asks a reader. The library cannot
+ * be asked: it goes by every list of contents in the file, also by an old one that a program
+ * left in when it unlocked the file, and so takes such a file for locked.
  */
-export function load(bytes: Uint8Array, password = ''): Promise<PDFDocument> {
-  // Read in one go. In steps, a browser makes a tab in the background wait a second after each.
-  return PDFDocument.load(bytes, { password, updateMetadata: false, parseSpeed: ParseSpeeds.Fastest });
+export async function load(bytes: Uint8Array, password: string | null = null): Promise<PDFDocument> {
+  const doc = await PDFDocument.load(bytes, {
+    password: password ?? undefined,
+    ignoreEncryption: password === null,
+    updateMetadata: false,
+    // Read in one go. In steps, a browser makes a tab in the background wait a second after each.
+    parseSpeed: ParseSpeeds.Fastest,
+  });
+  // What the old list said is not passed on: the new file would say that it is locked, and nothing in it is.
+  if (password === null) delete doc.context.trailerInfo.Encrypt;
+  return doc;
 }
 
 /** Written whole and anew, in one go for the same reason. Form fields are left to look as they do. */
