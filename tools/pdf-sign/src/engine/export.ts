@@ -1,10 +1,11 @@
 import {
-  beginText, concatTransformationMatrix, endText, LineCapStyle, moveText, PDFBool, PDFCheckBox, PDFDocument,
-  PDFDropdown, PDFHexString, PDFName, PDFOptionList, PDFRadioGroup, PDFRef, PDFTextField, popGraphicsState,
-  pushGraphicsState, rgb, setFillingRgbColor,
-  type PDFField, type PDFFont, type PDFImage,
+  beginText, concatTransformationMatrix, drawCheckMark, drawEllipse, endText, LineCapStyle, moveText, PDFBool, PDFCheckBox, PDFDict,
+  PDFDocument, PDFDropdown, PDFHexString, PDFName, PDFRadioGroup, PDFTextField, popGraphicsState, pushGraphicsState,
+  rgb, setFillingRgbColor,
+  type PDFFont, type PDFImage, type PDFOperator, type PDFOptionList, type PDFWidgetAnnotation,
 } from '@cantoo/pdf-lib';
 import { updateFieldAppearances } from './field-text.ts';
+import { findFields, settleInherited, widgetDict, type FormField } from './fields.ts';
 import { invert, multiply } from './geometry.ts';
 import type { FontId } from './scripts.ts';
 import { BASELINE, fieldFontSize, LINE_HEIGHT, MARK_GRID, MARK_PATHS, MARK_STROKE } from './text.ts';
@@ -60,41 +61,57 @@ function writtenTexts({ widgets, changes, items }: ExportInput): string[] {
 // ---------------------------------------------------------------- form fields
 
 async function fillFields(doc: PDFDocument, writer: TextWriter, widgets: Widget[], changes: FieldValues): Promise<void> {
-  if (Object.keys(changes).length === 0) return;
-  const form = doc.getForm();
-  const fields = form.getFields();
+  const changed = widgets.filter((widget) => changes[widget.field] !== undefined);
+  if (changed.length === 0) return;
+  const { all, holders } = findFields(doc, changed);
+  const filled = new Set<FormField>();
 
-  for (const [name, value] of Object.entries(changes)) {
-    const own = widgets.filter((widget) => widget.field === name);
-    for (const field of fields.filter((candidate) => candidate.getName() === name)) {
+  for (const [name, fields] of holders) {
+    const value = changes[name]!;
+    const own = changed.filter((widget) => widget.field === name);
+    for (const field of fields) {
       if (field instanceof PDFTextField) {
-        await fillText(field, writer, own[0] as TextWidget, value as string);
-      } else if (field instanceof PDFDropdown || field instanceof PDFOptionList) {
-        await fillChoice(field, writer, own[0] as ChoiceWidget, value);
+        const widget = own.find((candidate) => candidate.kind === 'text');
+        if (!widget || typeof value !== 'string') continue;
+        await fillText(field, writer, widget, value);
       } else if (field instanceof PDFCheckBox || field instanceof PDFRadioGroup) {
-        fillButton(doc, field, own as ButtonWidget[], value as string);
+        if (typeof value !== 'string') continue;
+        fillButton(doc, field, own.filter(isButton), value);
+      } else {
+        const widget = own.find((candidate) => candidate.kind === 'choice');
+        if (!widget || typeof value === 'string') continue;
+        await fillChoice(field, writer, widget, value);
       }
+      filled.add(field);
     }
+    // Better no file than one that quietly lacks what was typed.
+    if (![...fields].some((field) => filled.has(field))) throw new Error(`The file has no field to hold "${name}"`);
   }
 
   // With this flag on, readers discard our appearances and draw their own, often
   // in a font without Cyrillic. Fields we did not touch then need appearances too.
+  const form = doc.getForm().acroForm.dict;
   const flag = PDFName.of('NeedAppearances');
-  if (form.acroForm.dict.lookup(flag) === PDFBool.True) {
-    for (const field of fields) {
-      if (changes[field.getName()] !== undefined) continue;
-      if (field instanceof PDFTextField || field instanceof PDFDropdown || field instanceof PDFOptionList) {
-        await updateFieldAppearances(field, writer);
-      }
+  if (form.lookup(flag) === PDFBool.True) {
+    for (const field of all) {
+      if (filled.has(field) || field instanceof PDFCheckBox || field instanceof PDFRadioGroup) continue;
+      settleInherited(field);
+      await updateFieldAppearances(field, writer);
     }
-    form.acroForm.dict.delete(flag);
+    form.delete(flag);
   }
 }
 
+const isButton = (widget: Widget): widget is ButtonWidget => widget.kind === 'checkbox' || widget.kind === 'radio';
+
 async function fillText(field: PDFTextField, writer: TextWriter, widget: TextWidget, value: string): Promise<void> {
+  settleInherited(field);
   if (field.isRichFormatted()) field.disableRichFormatting();
-  const text = value.replaceAll('\t', '    ');
-  field.setText(text);
+  // A tab is drawn as four spaces. Where the form counts characters, it may take the place of only one.
+  const text = value.replaceAll('\t', field.getMaxLength() === undefined ? '    ' : ' ');
+  // Not setText(): it refuses a value longer than the field allows, and a file can come with one.
+  if (text) field.acroField.setValue(PDFHexString.fromText(text));
+  else field.acroField.removeValue();
 
   let size = fieldFontSize(widget);
   if (widget.fontSize === 0 && !widget.multiline && !widget.comb) {
@@ -106,14 +123,14 @@ async function fillText(field: PDFTextField, writer: TextWriter, widget: TextWid
 }
 
 async function fillChoice(
-  field: PDFDropdown | PDFOptionList, writer: TextWriter, widget: ChoiceWidget, value: FieldValue,
+  field: PDFDropdown | PDFOptionList, writer: TextWriter, widget: ChoiceWidget, chosen: string[],
 ): Promise<void> {
-  const chosen = value as string[];
+  settleInherited(field);
   if (chosen.length === 0) {
     field.clear();
   } else {
     // pdf-lib draws, and stores, the labels. The stored value must be the option's own value.
-    field.select(chosenLabels(widget, value));
+    field.select(chosenLabels(widget, chosen));
   }
   if (field instanceof PDFDropdown) setFontSize(field, Math.min(12, Math.max(4, widget.rect.height * 0.65)), true);
   await updateFieldAppearances(field, writer);
@@ -127,7 +144,7 @@ function chosenLabels(widget: ChoiceWidget, value: FieldValue): string[] {
   return (value as string[]).map((chosen) => widget.options.find((option) => option.value === chosen)?.label ?? chosen);
 }
 
-function setFontSize(field: PDFField, size: number, onlyIfAutomatic = false): void {
+function setFontSize(field: FormField, size: number, onlyIfAutomatic = false): void {
   const { acroField } = field;
   const appearance = acroField.getDefaultAppearance();
   const current = appearance?.match(/\/\S+\s+([\d.]+)\s+Tf/);
@@ -138,24 +155,75 @@ function setFontSize(field: PDFField, size: number, onlyIfAutomatic = false): vo
 }
 
 /**
- * Switches the appearance states that are already in the file. pdf-lib's own
- * check() and select() assume one "on" state per field, but forms often
- * use same-named checkboxes with different values as a one-of-many choice.
+ * Switches the appearance states that are in the file. pdf-lib's own check()
+ * and select() assume one "on" state per field, but forms often use same-named
+ * checkboxes with different values as a one-of-many choice.
  */
 function fillButton(doc: PDFDocument, field: PDFCheckBox | PDFRadioGroup, own: ButtonWidget[], chosenId: string): void {
-  const off = PDFName.of('Off');
   const targets = field.acroField.getWidgets();
+  const shown = new Map(own.map((widget) => [widgetDict(doc, widget), widget]));
   const chosen = own.find((widget) => widget.id === chosenId);
-  let on = off;
-  if (chosen) {
-    const reference = /^(\d+)R(\d*)$/.exec(chosen.id);
-    const dict = reference && doc.context.lookup(PDFRef.of(Number(reference[1]), Number(reference[2] || 0)));
-    const target = targets.find((candidate) => candidate.dict === dict);
-    // One field can be split over several objects; the chosen widget is then in another one.
-    if (target) on = target.getOnValue() ?? PDFName.of(chosen.onValue || 'Yes');
-  }
+  // Checkboxes that stand for the same value are ticked together, as on the screen.
+  const wanted = (target: PDFWidgetAnnotation) => {
+    const widget = shown.get(target.dict);
+    return widget !== undefined && chosen !== undefined
+      && (widget === chosen || (widget.kind === 'checkbox' && widget.onValue === chosen.onValue));
+  };
+  // One field can be split over several objects; the chosen widget may be in another one.
+  const first = targets.find((target) => shown.get(target.dict) === chosen) ?? targets.find(wanted);
+  const round = field instanceof PDFRadioGroup;
+  const on = first ? onState(first) ?? addOnState(doc, first, newState(targets, first, round ? '' : chosen!.onValue), round) : OFF;
   field.acroField.dict.set(PDFName.of('V'), on);
-  for (const target of targets) target.setAppearanceState(on !== off && target.getOnValue() === on ? on : off);
+  for (const target of targets) {
+    const state = onState(target);
+    if (first && (state === on || wanted(target))) target.setAppearanceState(state ?? addOnState(doc, target, on, round));
+    else target.setAppearanceState(OFF);
+  }
+}
+
+const OFF = PDFName.of('Off');
+
+/** The name of the state in which a box is on: the one it has a drawing for. */
+function onState(target: PDFWidgetAnnotation): PDFName | undefined {
+  return drawnStates(target)?.keys().find((name) => name !== OFF);
+}
+
+function drawnStates(target: PDFWidgetAnnotation): PDFDict | undefined {
+  const appearances = target.dict.lookup(PDFName.of('AP'));
+  const normal = appearances instanceof PDFDict ? appearances.lookup(PDFName.of('N')) : undefined;
+  return normal instanceof PDFDict ? normal : undefined;
+}
+
+/** A name for a state the file lacks: the box's value, or for a radio button, which has none, one of its own. */
+function newState(targets: PDFWidgetAnnotation[], target: PDFWidgetAnnotation, value: string): PDFName {
+  if (/^[\w-]+$/.test(value)) return PDFName.of(value);
+  const taken = new Set(targets.map(onState));
+  for (let index = targets.indexOf(target); ; index++) {
+    const name = PDFName.of(String(index));
+    if (!taken.has(name)) return name;
+  }
+}
+
+/**
+ * A file can give a box nothing to show when it is on. Readers then show it
+ * empty, whatever its value says, so it gets a tick, or a dot if it is round.
+ */
+function addOnState(doc: PDFDocument, target: PDFWidgetAnnotation, name: PDFName, round: boolean): PDFName {
+  const { context } = doc;
+  const box = target.getRectangle();
+  const width = Math.abs(box.width);
+  const height = Math.abs(box.height);
+  const size = Math.min(width, height) / 2;
+  const centre = { x: width / 2, y: height / 2, color: INK };
+  const mark = round
+    ? drawEllipse({ ...centre, xScale: size / 2, yScale: size / 2, borderColor: undefined, borderWidth: 0 })
+    : drawCheckMark({ ...centre, size, thickness: 1.5 });
+  const state = (operators: PDFOperator[]) => context.register(context.formXObject(operators, { BBox: context.obj([0, 0, width, height]) }));
+
+  let states = drawnStates(target);
+  if (!states) target.setNormalAppearance((states = context.obj({ Off: state([]) })));
+  states.set(name, state(mark));
+  return name;
 }
 
 // --------------------------------------------------------------- placed items

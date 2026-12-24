@@ -30,7 +30,8 @@ export function SignatureDialog({ remembered, onDone, onClose }: Props) {
     let signature = photo.signature;
     if (mode === 'draw') signature = signatureFromStrokes(strokes, COLORS[color]);
     if (mode === 'type') {
-      await loadFont(font);
+      // If the font cannot be fetched, the name is drawn as the buttons show it: in a font the browser has.
+      await loadFont(font).catch(() => {});
       signature = signatureFromText(name, font, COLORS[color]);
     }
     if (signature) onDone(signature, remember);
@@ -53,7 +54,15 @@ export function SignatureDialog({ remembered, onDone, onClose }: Props) {
         )}
         {mode === 'photo' && (
           <>
-            <label className={css.photo}>
+            <label
+              className={css.photo}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {
+                event.preventDefault();
+                const dropped = event.dataTransfer.files[0];
+                if (dropped) photo.setFile(dropped);
+              }}
+            >
               {photo.signature ? <img src={photo.signature.src} alt={t.signatureItem} /> : <span>{t.choosePhoto}</span>}
               <input type="file" accept="image/*" onChange={(event) => photo.setFile(event.target.files?.[0] ?? null)} />
             </label>
@@ -114,7 +123,11 @@ function DrawPad({ strokes, onChange, color, hint }: {
 
   const point = (event: { clientX: number; clientY: number }) => {
     const box = canvas.current!.getBoundingClientRect();
-    return { x: event.clientX - box.left, y: event.clientY - box.top };
+    // The pad follows the pointer beyond its edges too. The line stops at the edge, so the signature is what the pad shows.
+    return {
+      x: Math.min(box.width, Math.max(0, event.clientX - box.left)),
+      y: Math.min(box.height, Math.max(0, event.clientY - box.top)),
+    };
   };
   const finish = () => {
     if (!current.current) return;

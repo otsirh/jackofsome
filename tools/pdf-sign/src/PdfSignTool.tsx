@@ -1,4 +1,4 @@
-import { Dropzone, isWordFile, useMessages, type ToolProps } from '@handy/kit';
+import { Dropzone, isWordFile, useMessages, usePastedFile, type ToolProps } from '@handy/kit';
 import { OpenError, PasswordDialog } from '@handy/pdf';
 import { useEffect, useState } from 'react';
 import { Editor } from './editor/Editor.tsx';
@@ -51,6 +51,11 @@ export default function PdfSignTool({ initialFile }: ToolProps) {
     setRequest(null);
     setState({ step: 'choose' });
   };
+  const choose = (file: File) => (isWordFile(file) ? setState({ step: 'choose', error: 'word' }) : setRequest({ file, password: '' }));
+  // Only while nothing is open: a paste must not take the place of a document that is being filled in.
+  usePastedFile((file) => {
+    if (state.step === 'choose') choose(file);
+  });
 
   if (state.step === 'edit') return <Editor pdf={state.pdf} onClose={reset} />;
   if (state.step === 'opening') return <p className={css.center}>{t.opening}</p>;
@@ -61,7 +66,7 @@ export default function PdfSignTool({ initialFile }: ToolProps) {
         accept={['application/pdf']}
         title={t.dropTitle}
         action={t.choose}
-        onFile={(file) => (isWordFile(file) ? setState({ step: 'choose', error: 'word' }) : setRequest({ file, password: '' }))}
+        onFile={choose}
       >
         <p className={css.muted}>{t.local}</p>
         {state.step === 'choose' && state.error && <p className="error" role="alert">{t.openErrors[state.error]}</p>}

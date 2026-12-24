@@ -47,9 +47,14 @@ export function paintStrokes(context: CanvasRenderingContext2D, strokes: Stroke[
 export function signatureFromStrokes(strokes: Stroke[], color: string): Signature | null {
   const points = strokes.flat();
   if (points.length === 0) return null;
-  const width = Math.max(...points.map((point) => point.x)) + 4;
-  const height = Math.max(...points.map((point) => point.y)) + 4;
-  const { canvas, context } = createCanvas(width * OUTPUT_SCALE, height * OUTPUT_SCALE);
+  // Not Math.max(...points): a long scribble has more of them than a call takes arguments.
+  let width = 0;
+  let height = 0;
+  for (const point of points) {
+    width = Math.max(width, point.x);
+    height = Math.max(height, point.y);
+  }
+  const { canvas, context } = createCanvas((width + 4) * OUTPUT_SCALE, (height + 4) * OUTPUT_SCALE);
   context.scale(OUTPUT_SCALE, OUTPUT_SCALE);
   paintStrokes(context, strokes, color);
   return crop(canvas, context);

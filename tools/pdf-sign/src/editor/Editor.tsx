@@ -1,4 +1,4 @@
-import { baseName, downloadBytes, useHistory, useLang, useMessages, useUnsavedGuard } from '@handy/kit';
+import { baseName, downloadBytes, historyShortcut, useHistory, useLang, useMessages, useUnsavedGuard } from '@handy/kit';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
 import type { OpenedPdf } from '../engine/open.ts';
@@ -172,10 +172,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
       if (target.closest('input, textarea, select, dialog')) return;
-      if ((event.metaKey || event.ctrlKey) && event.code === 'KeyZ') {
+      const step = historyShortcut(event);
+      if (step) {
         event.preventDefault();
-        if (event.shiftKey) items.redo();
-        else items.undo();
+        if (step === 'undo') items.undo();
+        else items.redo();
       } else if (event.key === 'Escape') {
         setSelected(null);
         setTool('select');
@@ -213,7 +214,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const hint = tool === 'select' && hasFields && items.present.length === 0 ? t.hints.fields : t.hints[tool];
 
   return (
-    <div className={css.editor}>
+    <main className={css.editor}>
       <div className={css.toolbar} role="toolbar" aria-label={pdf.fileName}>
         <div className={css.group}>
           {TOOLS.map((name) => (
@@ -319,7 +320,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           }}
         />
       )}
-    </div>
+    </main>
   );
 }
 

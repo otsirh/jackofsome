@@ -46,12 +46,16 @@ export async function updateFieldAppearances(field: PDFTextField | PDFDropdown |
     field.updateAppearances(writer.base, (own, widget) => {
       let source = own;
       const size = Number(/([\d.]+)\s+Tf/.exec(widget.getDefaultAppearance() ?? own.acroField.getDefaultAppearance() ?? '')?.[1]);
+      const draw = (text: string) => {
+        source = Object.create(own, { getText: { value: () => text } }) as PDFTextField;
+      };
       if (own.isMultiline() && size > 0) {
         const { width, height } = widget.getRectangle();
         const turned = (widget.getAppearanceCharacteristics()?.getRotation() ?? 0) % 180 !== 0;
         const room = (turned ? height : width) - ((widget.getBorderStyle()?.getWidth() ?? 0) + 1) * 2;
-        const text = wrapWide(context, (line) => writer.layout(line, context).width * size < room);
-        source = Object.create(own, { getText: { value: () => text } }) as PDFTextField;
+        draw(wrapWide(context, (line) => writer.layout(line, context).width * size < room));
+      } else if (own.isCombed()) {
+        draw(fitCells(context, own.getMaxLength() ?? 0));
       }
       return rewrite(defaultTextFieldAppearanceProvider(source, widget, font) as PDFOperator[]);
     });
@@ -68,4 +72,18 @@ export async function updateFieldAppearances(field: PDFTextField | PDFDropdown |
     const fonts = stream.dict.lookup(PDFName.of('Resources'), PDFDict).lookup(PDFName.of('Font'), PDFDict);
     for (const [name, { ref }] of used) fonts.set(PDFName.of(name), ref);
   }
+}
+
+/**
+ * A comb has a cell for each character the field allows, and pdf-lib refuses
+ * to draw a value that needs more. A file can come with one; the cells then
+ * show what fits. pdf-lib counts a tab as four characters, so it becomes one.
+ */
+function fitCells(text: string, cells: number): string {
+  let fit = '';
+  for (const character of text.replace(/[\t\u0085\u2028\u2029]/g, ' ')) {
+    if (fit.length + character.length > cells) break;
+    fit += character;
+  }
+  return fit;
 }

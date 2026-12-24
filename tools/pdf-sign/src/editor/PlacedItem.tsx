@@ -25,13 +25,13 @@ const DRAG_THRESHOLD = 3;
 export function PlacedItem({ item, scale, selected, onSelect, onChange, onRemove, onEdit }: Props) {
   const t = useMessages(messages);
   const lang = useLang();
-  const drag = useRef<{ x: number; y: number; item: Item; moved: boolean; resize: boolean; wasSelected: boolean } | null>(null);
+  const drag = useRef<{ x: number; y: number; item: Item; moved: boolean; resize: boolean } | null>(null);
 
   const start = (event: PointerEvent, resize: boolean) => {
     if (event.button !== 0) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { x: event.clientX, y: event.clientY, item, moved: false, resize, wasSelected: selected };
+    drag.current = { x: event.clientX, y: event.clientY, item, moved: false, resize };
     onSelect();
   };
   const move = (event: PointerEvent) => {

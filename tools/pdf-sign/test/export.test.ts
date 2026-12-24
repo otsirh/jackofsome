@@ -1,4 +1,7 @@
-import { degrees, PDFBool, PDFDocument, PDFHexString, PDFName, type PDFDict } from '@cantoo/pdf-lib';
+import {
+  decodePDFRawStream, degrees, PDFBool, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString,
+  type PDFDict, type PDFPage, type PDFRawStream, type PDFTextField,
+} from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -141,6 +144,51 @@ describe('form fields', () => {
     expect(await appearanceStates(result.bytes, 'answer')).toEqual(['Off', 'No']);
   });
 
+  test('checkboxes that stand for the same value are ticked together', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    const box = doc.getForm().createCheckBox('answer');
+    for (const [index, widget] of [50, 90, 130].entries()) {
+      box.addToPage(page, { x: widget, y: 700, width: 12, height: 12 });
+      // Each widget has a state of its own; the field's list says what the states stand for.
+      const states = (box.acroField.getWidgets()[index]!.dict.lookup(PDFName.of('AP')) as PDFDict).lookup(PDFName.of('N')) as PDFDict;
+      states.set(PDFName.of(String(index)), states.get(PDFName.of('Yes'))!);
+      states.delete(PDFName.of('Yes'));
+    }
+    box.acroField.dict.set(PDFName.of('Opt'), doc.context.obj(['да', 'не', 'да'].map((value) => PDFHexString.fromText(value))));
+    const bytes = await doc.save({ updateFieldAppearances: false });
+    const shown = (await read(bytes)).widgets;
+    expect(shown.map((widget) => 'onValue' in widget && widget.onValue)).toEqual(['да', 'не', 'да']);
+
+    const result = await run(bytes, { answer: shown[2]!.id });
+    expect(await appearanceStates(result.bytes, 'answer')).toEqual(['0', 'Off', '2']);
+    expect(await appearanceStates((await run(result.bytes, { answer: shown[1]!.id })).bytes, 'answer')).toEqual(['Off', '1', 'Off']);
+  });
+
+  test('a box with nothing to show when it is on gets a mark, and keeps its value', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    const box = doc.getForm().createCheckBox('agree');
+    box.addToPage(page, { x: 50, y: 700, width: 12, height: 12 });
+    const group = doc.getForm().createRadioGroup('sex');
+    group.addOptionToPage('мъж', page, { x: 50, y: 650, width: 12, height: 12 });
+    group.addOptionToPage('жена', page, { x: 90, y: 650, width: 12, height: 12 });
+    for (const widget of [...box.acroField.getWidgets(), ...group.acroField.getWidgets()]) {
+      widget.dict.delete(PDFName.of('AP'));
+      widget.dict.delete(PDFName.of('AS'));
+    }
+    const bytes = await doc.save({ updateFieldAppearances: false });
+    const [agree, man, woman] = (await read(bytes)).widgets.map((widget) => widget.id);
+
+    const first = await run(bytes, { agree: agree!, sex: woman! });
+    expect(first.values).toEqual({ agree, sex: woman });
+    const second = await run(first.bytes, { agree: '', sex: man! });
+    expect(second.values).toEqual({ agree: '', sex: man });
+    const states = await appearanceStates(second.bytes, 'sex');
+    expect(states[0]).not.toBe('Off');
+    expect(states[1]).toBe('Off');
+  });
+
   test('a dropdown stores the option value and draws its label', async () => {
     const doc = await PDFDocument.create();
     const page = doc.addPage();
@@ -152,6 +200,133 @@ describe('form fields', () => {
 
     expect(result.values.city).toEqual(['VAR']);
     expect(await drawnFieldText(result.bytes)).toContain('Варна');
+  });
+});
+
+describe('forms that are not built by the book', () => {
+  /** A page with a text field called "name", for a test to break. */
+  const broken = async (breakIt: (doc: PDFDocument, field: PDFTextField, page: PDFPage) => void) => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    const field = doc.getForm().createTextField('name');
+    field.addToPage(page, { x: 50, y: 700, width: 200, height: 20 });
+    breakIt(doc, field, page);
+    return doc.save({ updateFieldAppearances: false });
+  };
+  const listedFields = async (bytes: Uint8Array) => (await PDFDocument.load(bytes)).getForm().getFields().map((field) => field.getName());
+  /** The drawing instructions of the field's widget. */
+  const appearance = async (bytes: Uint8Array) => {
+    const [widget] = (await PDFDocument.load(bytes)).getForm().getTextField('name').acroField.getWidgets();
+    return new TextDecoder('latin1').decode(decodePDFRawStream(widget!.getAppearances()!.normal as PDFRawStream).decode());
+  };
+
+  test.each<[string, Parameters<typeof broken>[0]]>([
+    ['the form does not list', (doc, field) => {
+      const { Fields } = doc.getForm().acroForm.normalizedEntries();
+      Fields.remove(Fields.indexOf(field.ref)!);
+    }],
+    ['of a file with no form at all', (doc) => doc.catalog.delete(PDFName.of('AcroForm'))],
+  ])('a field %s is filled, and joins the form', async (_, breakIt) => {
+    const bytes = await broken(breakIt);
+    expect((await read(bytes)).widgets.map((widget) => widget.field)).toEqual(['name']);
+
+    const result = await run(bytes, { name: 'Иван' });
+    expect(result.values.name).toBe('Иван');
+    expect(await listedFields(result.bytes)).toEqual(['name']);
+    expect(await drawnFieldText(result.bytes)).toContain('Иван');
+  });
+
+  test('a field under a parent with no name is found', async () => {
+    const bytes = await broken((doc, field) => {
+      const parent = doc.context.register(doc.context.obj({ Kids: [field.ref] }));
+      field.acroField.dict.set(PDFName.of('Parent'), parent);
+      const { Fields } = doc.getForm().acroForm.normalizedEntries();
+      Fields.set(Fields.indexOf(field.ref)!, parent);
+    });
+    expect((await run(bytes, { name: 'Иван' })).values.name).toBe('Иван');
+  });
+
+  test.each<[string, Parameters<typeof broken>[0]]>([
+    ['an entry of the form that leads nowhere', (doc) => doc.getForm().acroForm.addField(PDFRef.of(9999))],
+    ['a container that holds nothing', (doc) => doc.getForm().acroForm.addField(doc.context.register(doc.context.obj({ T: PDFString.of('group'), Kids: [] })))],
+    ['a parent that is not there', (_, field) => field.acroField.dict.set(PDFName.of('Parent'), PDFRef.of(9999))],
+    ['a kid that is not there', (_, field) => field.acroField.Kids()!.push(PDFRef.of(9999))],
+  ])('%s does not stop the form from being filled', async (_, breakIt) => {
+    expect((await run(await broken(breakIt), { name: 'Иван' })).values.name).toBe('Иван');
+  });
+
+  test('a widget its field does not list is drawn too', async () => {
+    const bytes = await broken((_, field, page) => {
+      field.addToPage(page, { x: 50, y: 600, width: 200, height: 20 });
+      field.acroField.Kids()!.remove(1);
+    });
+    const result = await run(bytes, { name: 'Иван' });
+    expect((await drawnFieldText(result.bytes)).match(/Иван/g)).toHaveLength(2);
+  });
+
+  test('what was typed into a field the file does not have is reported, not dropped', async () => {
+    const bytes = await broken(() => {});
+    const { pages, widgets } = await read(bytes);
+    const ghost: Widget = { ...widgets[0]!, id: 'annot_p0_1', field: 'ghost' };
+    const input: ExportInput = {
+      bytes, password: '', pages, widgets: [ghost], changes: { ghost: 'Иван' }, items: [], loadFont: async (id) => fontBytes(id), lang: 'en',
+    };
+    await expect(exportPdf(input)).rejects.toThrow('ghost');
+  });
+
+  test('a tab fits a field that counts its characters', async () => {
+    const bytes = await broken((_, field) => field.setMaxLength(5));
+    expect((await run(bytes, { name: 'ab\tcd' })).values.name).toBe('ab cd');
+  });
+
+  test('a value that was already longer than the field allows can be edited', async () => {
+    const bytes = await broken((_, field) => {
+      field.acroField.dict.set(PDFName.of('V'), PDFHexString.fromText('ABCDEFGH'));
+      field.acroField.dict.set(PDFName.of('MaxLen'), PDFNumber.of(5));
+    });
+    expect((await run(bytes, { name: 'ABCDEFG' })).values.name).toBe('ABCDEFG');
+  });
+
+  test('a comb shows as many characters as it has cells, and keeps them all', async () => {
+    const bytes = await broken((_, field) => {
+      field.setMaxLength(4);
+      field.enableCombing();
+      field.acroField.dict.set(PDFName.of('V'), PDFHexString.fromText('ABCDEF'));
+    });
+    const result = await run(bytes, { name: 'ABCDEX' });
+    expect(result.values.name).toBe('ABCDEX');
+    expect((await drawnFieldText(result.bytes)).replaceAll(' ', '')).toBe('ABCD');
+  });
+
+  test('the colour, and the limit that makes a comb, can come from above the field', async () => {
+    const bytes = await broken((doc, field) => {
+      const { dict } = field.acroField;
+      dict.delete(PDFName.of('DA'));
+      dict.set(PDFName.of('Ff'), PDFNumber.of(1 << 24));
+      const form = doc.getForm().acroForm;
+      form.dict.set(PDFName.of('DA'), PDFString.of('/Helv 9 Tf 0 0 1 rg'));
+      const parent = doc.context.register(doc.context.obj({ T: PDFString.of('group'), Kids: [field.ref], MaxLen: 8 }));
+      dict.set(PDFName.of('Parent'), parent);
+      const { Fields } = form.normalizedEntries();
+      Fields.set(Fields.indexOf(field.ref)!, parent);
+    });
+    const result = await run(bytes, { 'group.name': 'Иван' });
+    expect(result.values['group.name']).toBe('Иван');
+    const flat = await PDFDocument.load(result.bytes);
+    const drawn = flat.getForm().getTextField('group.name');
+    expect(drawn.acroField.getDefaultAppearance()).toMatch(/^0 0 1 rg/);
+    expect(drawn.isCombed()).toBe(true);
+    // One cell for each letter: four pieces of text, not one word.
+    flat.getForm().flatten({ updateFieldAppearances: false });
+    expect((await textOn(await flat.save())).map((item) => item.text)).toEqual(['И', 'в', 'а', 'н']);
+  });
+
+  test('the colour of the text is kept', async () => {
+    const bytes = await broken((doc, field) => {
+      field.acroField.dict.delete(PDFName.of('DA'));
+      doc.getForm().acroForm.dict.set(PDFName.of('DA'), PDFString.of('/Helv 9 Tf 0 0 1 rg'));
+    });
+    expect(await appearance((await run(bytes, { name: 'Иван' })).bytes)).toContain('0 0 1 rg');
   });
 });
 
