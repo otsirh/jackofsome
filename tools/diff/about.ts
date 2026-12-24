@@ -1,0 +1,43 @@
+import type { Localized } from '@handy/kit';
+
+export const name: Localized<string> = {
+  bg: 'Сравни текстове',
+  en: 'Compare texts',
+  de: 'Texte vergleichen',
+  es: 'Comparar textos',
+  fr: 'Comparer des textes',
+  it: 'Confronta testi',
+  pl: 'Porównaj teksty',
+  pt: 'Comparar textos',
+  ro: 'Compară texte',
+  tr: 'Metinleri karşılaştır',
+  el: 'Σύγκριση κειμένων',
+  ru: 'Сравнение текстов',
+  uk: 'Порівняння текстів',
+  ar: 'مقارنة النصوص',
+  hi: 'टेक्स्ट की तुलना करें',
+  zh: '文本对比',
+  ja: 'テキスト比較',
+  ko: '텍스트 비교',
+};
+
+export const description: Localized<string> = {
+  bg: 'Виж какво точно се е променило между две версии.',
+  en: 'See exactly what changed between two versions.',
+  de: 'Sieh genau, was sich zwischen zwei Versionen geändert hat.',
+  es: 'Mira exactamente qué cambió entre dos versiones.',
+  fr: 'Voyez exactement ce qui a changé entre deux versions.',
+  it: 'Scopri esattamente cosa è cambiato tra due versioni.',
+  pl: 'Zobacz dokładnie, co się zmieniło między dwiema wersjami.',
+  pt: 'Veja exatamente o que mudou entre duas versões.',
+  ro: 'Vezi exact ce s-a schimbat între două versiuni.',
+  tr: 'İki sürüm arasında tam olarak neyin değiştiğini görün.',
+  el: 'Δες τι ακριβώς άλλαξε ανάμεσα σε δύο εκδόσεις.',
+  ru: 'Узнайте, что именно изменилось между двумя версиями.',
+  uk: 'Побачте, що саме змінилося між двома версіями.',
+  ar: 'اعرف ما الذي تغيّر بالضبط بين نسختين.',
+  hi: 'देखें कि दो वर्शन के बीच ठीक-ठीक क्या बदला है।',
+  zh: '清楚查看两个版本之间改了什么。',
+  ja: '2つのバージョンの変更点が正確にわかります。',
+  ko: '두 버전 사이에 무엇이 바뀌었는지 정확히 확인하세요.',
+};

@@ -1,0 +1,41 @@
+const texts = {
+
+  input: 'JSON',
+  placeholder: 'Paste JSON or drop a file here',
+  tree: 'Tree',
+  formatted: 'Formatted',
+  minified: 'One line',
+  download: 'Download',
+  copyPath: 'Copy path',
+  copyValue: 'Copy value',
+  empty: 'The formatted JSON will appear here.',
+  valid: 'Valid JSON',
+  duplicates: (keys: string) => `Keys repeated within one object: ${keys}. Most programs keep only the last value.`,
+  where: (line: number, column: number) => `Line ${line}, column ${column}`,
+  show: 'Show in text',
+  more: (count: number) => `Show ${count} more`,
+  count: { object: (n: number) => (n === 1 ? '1 key' : `${n} keys`), array: (n: number) => (n === 1 ? '1 item' : `${n} items`) },
+  expand: 'Expand',
+  collapse: 'Collapse',
+  root: 'everything',
+  problems: {
+    empty: () => '',
+    'unexpected-end': () => 'The text ends before the JSON does. A closing bracket or a value is missing.',
+    unexpected: (found: string) => `“${found}” cannot be here.`,
+    'trailing-comma': () => 'There is an extra comma after the last item.',
+    'missing-comma': () => 'A comma is missing before this point.',
+    'missing-colon': () => 'A colon is missing between the key and its value.',
+    'single-quotes': (found: string) => `The quote mark ${found} does not work in JSON. It needs a straight double quote: "`,
+    'unquoted-key': () => 'The key must be in double quotes.',
+    comment: () => 'JSON cannot contain comments.',
+    'unclosed-string': () => 'This text has no closing quote on the same line.',
+    'control-character': () => 'The text contains a tab or another invisible character. Write it as \\t or similar.',
+    'bad-escape': () => 'Invalid combination after \\. A backslash itself is written \\\\.',
+    'bad-number': () => 'This number is not written correctly.',
+    'extra-content': () => 'There is more text after the end of the JSON.',
+    'too-deep': () => 'This is nested too deeply to be shown here.',
+  },
+};
+
+export type Texts = typeof texts;
+export default texts;

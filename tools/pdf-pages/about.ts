@@ -1,0 +1,43 @@
+import type { Localized } from '@handy/kit';
+
+export const name: Localized<string> = {
+  bg: 'Подреди PDF страници',
+  en: 'Organize PDF pages',
+  de: 'PDF-Seiten ordnen',
+  es: 'Organizar páginas PDF',
+  fr: 'Organiser des pages PDF',
+  it: 'Organizza pagine PDF',
+  pl: 'Uporządkuj strony PDF',
+  pt: 'Organizar páginas PDF',
+  ro: 'Organizează pagini PDF',
+  tr: 'PDF sayfalarını düzenle',
+  el: 'Οργάνωση σελίδων PDF',
+  ru: 'Страницы PDF',
+  uk: 'Сторінки PDF',
+  ar: 'تنظيم صفحات PDF',
+  hi: 'PDF पेज व्यवस्थित करें',
+  zh: '整理 PDF 页面',
+  ja: 'PDFページを整理',
+  ko: 'PDF 페이지 정리',
+};
+
+export const description: Localized<string> = {
+  bg: 'Слей файлове, размести, завърти или изтрий страници, или направи PDF от снимки.',
+  en: 'Merge files, reorder, rotate or delete pages, or turn photos into a PDF.',
+  de: 'Dateien zusammenfügen, Seiten ordnen, drehen oder löschen oder aus Fotos ein PDF machen.',
+  es: 'Une archivos, reordena, gira o elimina páginas, o convierte fotos en un PDF.',
+  fr: 'Fusionnez des fichiers, réorganisez, pivotez ou supprimez des pages, ou créez un PDF à partir de photos.',
+  it: 'Unisci file, riordina, ruota o elimina pagine, o crea un PDF dalle foto.',
+  pl: 'Łącz pliki, zmieniaj kolejność, obracaj i usuwaj strony albo zrób PDF ze zdjęć.',
+  pt: 'Junte arquivos, reordene, gire ou exclua páginas, ou transforme fotos em PDF.',
+  ro: 'Unește fișiere, reordonează, rotește sau șterge pagini, ori fă un PDF din fotografii.',
+  tr: 'Dosyaları birleştirin, sayfaları sıralayın, döndürün, silin veya fotoğraflardan PDF yapın.',
+  el: 'Συγχώνευσε αρχεία, αναδιάταξε, περίστρεψε ή διάγραψε σελίδες ή κάνε φωτογραφίες PDF.',
+  ru: 'Объединяйте файлы, меняйте порядок, поворачивайте и удаляйте страницы или сделайте PDF из фото.',
+  uk: 'Об’єднуйте файли, змінюйте порядок, повертайте й видаляйте сторінки або зробіть PDF із фото.',
+  ar: 'دمج الملفات وإعادة ترتيب الصفحات وتدويرها وحذفها، أو تحويل الصور إلى PDF.',
+  hi: 'फ़ाइलें जोड़ें, पेज का क्रम बदलें, घुमाएँ या हटाएँ, या फ़ोटो से PDF बनाएँ।',
+  zh: '合并文件，调整顺序、旋转或删除页面，或将照片转为 PDF。',
+  ja: 'ファイルの結合、ページの並べ替え・回転・削除、写真のPDF化ができます。',
+  ko: '파일을 합치고, 페이지 순서를 바꾸거나 회전·삭제하고, 사진을 PDF로 만드세요.',
+};

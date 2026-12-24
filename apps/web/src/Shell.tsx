@@ -1,8 +1,8 @@
 import {
-  Dropzone, fileType, isWordFile, LangContext, toolStorage, useLang, useMessages, usePastedFile,
+  direction, Dropzone, fileType, isLang, isWordFile, LangContext, LANGS, toolStorage, useLang, useMessages, usePastedFile,
   type Lang, type ToolManifest, type ToolProps,
 } from '@handy/kit';
-import { lazy, Suspense, useEffect, useState, type ComponentType, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, useTransition, type ComponentType, type CSSProperties } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router';
 import { messages } from './messages.ts';
 import { tools } from './registry.ts';
@@ -17,34 +17,40 @@ let handoff: File[] = [];
 
 function initialLang(): Lang {
   const saved = storage.get('lang');
-  if (saved === 'bg' || saved === 'en') return saved;
-  return navigator.language.toLowerCase().startsWith('bg') ? 'bg' : 'en';
+  if (isLang(saved)) return saved;
+  return navigator.languages.map((tag) => tag.toLowerCase().split('-')[0]).find(isLang) ?? 'en';
 }
 
 export function Shell() {
   const [lang, setLang] = useState(initialLang);
-  useEffect(() => {
+  // The old texts stay on screen until the new ones are here.
+  const [, startTransition] = useTransition();
+  useLayoutEffect(() => {
     document.documentElement.lang = lang;
+    document.documentElement.dir = direction(lang);
   }, [lang]);
 
-  const other: Lang = lang === 'bg' ? 'en' : 'bg';
   return (
     <LangContext value={lang}>
       <header className="shell-header">
         <Link to="/" className="shell-logo">handythings</Link>
-        <button
-          type="button"
-          className="shell-lang"
-          lang={other}
-          onClick={() => {
-            storage.set('lang', other);
-            setLang(other);
-          }}
-        >
-          {other === 'en' ? 'English' : 'Български'}
-        </button>
+        <label className="shell-lang">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18" /></svg>
+          <select
+            aria-label="Language" value={lang}
+            onChange={(event) => {
+              const next = event.target.value as Lang;
+              storage.set('lang', next);
+              startTransition(() => setLang(next));
+            }}
+          >
+            {Object.entries(LANGS).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
+          </select>
+        </label>
       </header>
-      <Outlet />
+      <Suspense>
+        <Outlet />
+      </Suspense>
     </LangContext>
   );
 }

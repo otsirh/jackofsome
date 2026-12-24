@@ -1,0 +1,41 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  input: 'JSON',
+  placeholder: 'Постави JSON или пусни файл тук',
+  tree: 'Дърво',
+  formatted: 'Подреден',
+  minified: 'На един ред',
+  download: 'Свали',
+  copyPath: 'Копирай пътя',
+  copyValue: 'Копирай стойността',
+  empty: 'Тук ще се появи подреденият JSON.',
+  valid: 'Валиден JSON',
+  duplicates: (keys: string) => `Повтарящи се ключове в един обект: ${keys}. Повечето програми пазят само последната стойност.`,
+  where: (line: number, column: number) => `Ред ${line}, позиция ${column}`,
+  show: 'Покажи в текста',
+  more: (count: number) => `Покажи още ${count}`,
+  count: { object: (n: number) => (n === 1 ? '1 ключ' : `${n} ключа`), array: (n: number) => (n === 1 ? '1 елемент' : `${n} елемента`) },
+  expand: 'Отвори',
+  collapse: 'Затвори',
+  root: 'цялото',
+  problems: {
+    empty: () => '',
+    'unexpected-end': () => 'Текстът свършва преди края на JSON-а. Липсва затваряща скоба или стойност.',
+    unexpected: (found: string) => `Тук не може да има „${found}“.`,
+    'trailing-comma': () => 'Излишна запетая след последния елемент.',
+    'missing-comma': () => 'Липсва запетая преди това място.',
+    'missing-colon': () => 'Липсва двоеточие между ключа и стойността.',
+    'single-quotes': (found: string) => `Кавичката ${found} не става за JSON. Нужна е права двойна кавичка: "`,
+    'unquoted-key': () => 'Ключът трябва да е в двойни кавички.',
+    comment: () => 'В JSON не може да има коментари.',
+    'unclosed-string': () => 'Този текст няма затваряща кавичка на същия ред.',
+    'control-character': () => 'В текста има таб или друг невидим знак. Запиши го като \\t или подобно.',
+    'bad-escape': () => 'Невалидна комбинация след \\. Самата наклонена черта се пише \\\\.',
+    'bad-number': () => 'Това число не е записано правилно.',
+    'extra-content': () => 'Има още текст след края на JSON-а.',
+    'too-deep': () => 'Вложен е на твърде много нива, за да се покаже тук.',
+  },
+};
+
+export default texts;

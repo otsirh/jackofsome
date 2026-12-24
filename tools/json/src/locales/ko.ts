@@ -1,0 +1,41 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  input: 'JSON',
+  placeholder: 'JSON을 붙여넣거나 파일을 놓으세요',
+  tree: '트리',
+  formatted: '정렬됨',
+  minified: '한 줄',
+  download: '다운로드',
+  copyPath: '경로 복사',
+  copyValue: '값 복사',
+  empty: '정렬된 JSON이 여기에 표시돼요.',
+  valid: '올바른 JSON',
+  duplicates: (keys: string) => `한 객체 안에서 중복된 키: ${keys}. 대부분의 프로그램은 마지막 값만 유지해요.`,
+  where: (line: number, column: number) => `${line}행 ${column}열`,
+  show: '텍스트에서 보기',
+  more: (count: number) => `${count}개 더 보기`,
+  count: { object: (n: number) => `키 ${n}개`, array: (n: number) => `항목 ${n}개` },
+  expand: '펼치기',
+  collapse: '접기',
+  root: '전체',
+  problems: {
+    empty: () => '',
+    'unexpected-end': () => 'JSON이 끝나기 전에 텍스트가 끝났어요. 닫는 괄호나 값이 빠졌어요.',
+    unexpected: (found: string) => `여기에 올 수 없는 내용이에요: “${found}”`,
+    'trailing-comma': () => '마지막 항목 뒤에 쉼표가 하나 더 있어요.',
+    'missing-comma': () => '이 지점 앞에 쉼표가 빠졌어요.',
+    'missing-colon': () => '키와 값 사이에 콜론이 빠졌어요.',
+    'single-quotes': (found: string) => `JSON에서 쓸 수 없는 따옴표예요: ${found} 곧은 큰따옴표를 사용해야 해요: "`,
+    'unquoted-key': () => '키는 큰따옴표로 감싸야 해요.',
+    comment: () => 'JSON에는 주석을 넣을 수 없어요.',
+    'unclosed-string': () => '이 텍스트는 같은 줄에 닫는 따옴표가 없어요.',
+    'control-character': () => '텍스트에 탭 같은 보이지 않는 문자가 있어요. \\t처럼 적어 주세요.',
+    'bad-escape': () => '\\ 뒤의 조합이 올바르지 않아요. 백슬래시 자체는 \\\\로 적어요.',
+    'bad-number': () => '숫자 형식이 올바르지 않아요.',
+    'extra-content': () => 'JSON이 끝난 뒤에 텍스트가 더 있어요.',
+    'too-deep': () => '너무 깊게 중첩되어 여기에 표시할 수 없어요.',
+  },
+};
+
+export default texts;

@@ -1,0 +1,41 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  input: 'JSON',
+  placeholder: 'यहाँ JSON पेस्ट करें या फ़ाइल छोड़ें',
+  tree: 'ट्री',
+  formatted: 'फ़ॉर्मैट किया हुआ',
+  minified: 'एक लाइन',
+  download: 'डाउनलोड करें',
+  copyPath: 'पाथ कॉपी करें',
+  copyValue: 'वैल्यू कॉपी करें',
+  empty: 'फ़ॉर्मैट किया हुआ JSON यहाँ दिखेगा।',
+  valid: 'सही JSON',
+  duplicates: (keys: string) => `एक ही ऑब्जेक्ट में दोहराई गई कुंजियाँ: ${keys}। ज़्यादातर प्रोग्राम सिर्फ़ आख़िरी वैल्यू रखते हैं।`,
+  where: (line: number, column: number) => `लाइन ${line}, कॉलम ${column}`,
+  show: 'टेक्स्ट में दिखाएँ',
+  more: (count: number) => `${count} और दिखाएँ`,
+  count: { object: (n: number) => (n === 1 ? '1 कुंजी' : `${n} कुंजियाँ`), array: (n: number) => (n === 1 ? '1 आइटम' : `${n} आइटम`) },
+  expand: 'खोलें',
+  collapse: 'समेटें',
+  root: 'सब कुछ',
+  problems: {
+    empty: () => '',
+    'unexpected-end': () => 'JSON पूरा होने से पहले ही टेक्स्ट ख़त्म हो गया। कोई बंद करने वाला ब्रैकेट या वैल्यू छूट गई है।',
+    unexpected: (found: string) => `“${found}” यहाँ नहीं आ सकता।`,
+    'trailing-comma': () => 'आख़िरी आइटम के बाद एक अतिरिक्त कॉमा है।',
+    'missing-comma': () => 'इस जगह से पहले एक कॉमा छूट गया है।',
+    'missing-colon': () => 'कुंजी और उसकी वैल्यू के बीच कोलन छूट गया है।',
+    'single-quotes': (found: string) => `उद्धरण चिह्न ${found} JSON में काम नहीं करता। यहाँ सीधा डबल कोट चाहिए: "`,
+    'unquoted-key': () => 'कुंजी डबल कोट में होनी चाहिए।',
+    comment: () => 'JSON में कमेंट नहीं हो सकते।',
+    'unclosed-string': () => 'इस टेक्स्ट का बंद करने वाला कोट उसी लाइन में नहीं है।',
+    'control-character': () => 'टेक्स्ट में टैब या कोई और अदृश्य वर्ण है। उसे \\t या इसी तरह लिखें।',
+    'bad-escape': () => '\\ के बाद अमान्य संयोजन है। बैकस्लैश ख़ुद \\\\ लिखा जाता है।',
+    'bad-number': () => 'यह संख्या सही तरह से नहीं लिखी गई है।',
+    'extra-content': () => 'JSON ख़त्म होने के बाद और टेक्स्ट है।',
+    'too-deep': () => 'यह इतनी गहराई तक नेस्ट किया गया है कि यहाँ दिखाया नहीं जा सकता।',
+  },
+};
+
+export default texts;

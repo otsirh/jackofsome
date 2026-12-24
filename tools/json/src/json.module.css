@@ -41,3 +41,6 @@ button.toggle { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .toggle svg { transition: none; }
 }
+
+/* JSON reads left to right in every language. */
+.tree, .text, .excerpt, .selection code { direction: ltr; }

@@ -1,11 +1,7 @@
 import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { readText } from './files.ts';
-import { defineMessages, useMessages } from './i18n.ts';
-
-const messages = defineMessages({
-  bg: { open: 'Отвори файл', clear: 'Изчисти', notText: 'Този файл не е текстов.' },
-  en: { open: 'Open file', clear: 'Clear', notText: 'This is not a text file.' },
-});
+import { useMessages } from './i18n.ts';
+import { messages } from './messages.ts';
 
 interface Props {
   label: string;
@@ -53,7 +49,7 @@ export function TextPane({ label, placeholder, value, onChange, inputRef, childr
       <header>
         <label htmlFor={id}>{label}</label>
         {value !== '' && <button type="button" className="btn btn-quiet" onClick={() => change('')}>{t.clear}</button>}
-        <button type="button" className="btn btn-quiet" onClick={() => picker.current?.click()}>{t.open}</button>
+        <button type="button" className="btn btn-quiet" onClick={() => picker.current?.click()}>{t.openFile}</button>
         <input
           ref={picker} type="file" hidden
           onChange={(event) => {

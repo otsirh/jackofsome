@@ -1,0 +1,41 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  input: 'JSON',
+  placeholder: 'Pega JSON o suelta un archivo aquí',
+  tree: 'Árbol',
+  formatted: 'Con formato',
+  minified: 'Una línea',
+  download: 'Descargar',
+  copyPath: 'Copiar ruta',
+  copyValue: 'Copiar valor',
+  empty: 'Aquí aparecerá el JSON con formato.',
+  valid: 'JSON válido',
+  duplicates: (keys: string) => `Claves repetidas en un mismo objeto: ${keys}. La mayoría de los programas solo conservan el último valor.`,
+  where: (line: number, column: number) => `Línea ${line}, columna ${column}`,
+  show: 'Ver en el texto',
+  more: (count: number) => `Mostrar ${count} más`,
+  count: { object: (n: number) => (n === 1 ? '1 clave' : `${n} claves`), array: (n: number) => (n === 1 ? '1 elemento' : `${n} elementos`) },
+  expand: 'Expandir',
+  collapse: 'Contraer',
+  root: 'todo',
+  problems: {
+    empty: () => '',
+    'unexpected-end': () => 'El texto termina antes que el JSON. Falta un corchete o llave de cierre, o un valor.',
+    unexpected: (found: string) => `“${found}” no puede ir aquí.`,
+    'trailing-comma': () => 'Sobra una coma después del último elemento.',
+    'missing-comma': () => 'Falta una coma antes de este punto.',
+    'missing-colon': () => 'Faltan los dos puntos entre la clave y su valor.',
+    'single-quotes': (found: string) => `La comilla ${found} no sirve en JSON. Se necesita una comilla doble recta: "`,
+    'unquoted-key': () => 'La clave debe ir entre comillas dobles.',
+    comment: () => 'JSON no admite comentarios.',
+    'unclosed-string': () => 'A este texto le falta la comilla de cierre en la misma línea.',
+    'control-character': () => 'El texto contiene una tabulación u otro carácter invisible. Escríbelo como \\t o similar.',
+    'bad-escape': () => 'Combinación no válida después de \\. La propia barra invertida se escribe \\\\.',
+    'bad-number': () => 'Este número no está bien escrito.',
+    'extra-content': () => 'Hay más texto después del final del JSON.',
+    'too-deep': () => 'Hay demasiados niveles anidados para mostrarlo aquí.',
+  },
+};
+
+export default texts;

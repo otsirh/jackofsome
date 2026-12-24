@@ -1,0 +1,19 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  headline: 'Suelta un archivo y listo',
+  lead: 'Sin instalar nada, sin cuenta y sin pagar. Los archivos se procesan en tu navegador y nunca se suben.',
+  drop: 'Suelta archivos aquí',
+  choose: 'Elegir archivos',
+  word: 'Los archivos de Word aún no se pueden abrir aquí. Ábrelo en Word, Pages o Google Docs, guárdalo como PDF y suéltalo de nuevo.',
+  unsupported: 'Todavía no hay una herramienta para este tipo de archivo.',
+  unsupportedTogether: 'Ninguna herramienta puede abrir estos archivos juntos. Prueba uno por uno.',
+  which: (name: string, count: number) => (count > 1 ? `¿Qué hacemos con estos ${count} archivos?` : `¿Qué hacemos con ${name}?`),
+  tools: 'Herramientas',
+  loading: 'Cargando…',
+  crashed: 'Algo falló. Recarga la página e inténtalo de nuevo.',
+  notFound: 'Esta página no existe.',
+  home: 'Volver al inicio',
+};
+
+export default texts;

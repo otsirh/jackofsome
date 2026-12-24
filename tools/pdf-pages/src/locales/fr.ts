@@ -1,0 +1,40 @@
+import type { Texts } from './en.ts';
+import { plural } from '@handy/kit';
+
+const texts: Texts = {
+  dropTitle: 'Déposez des PDF et des photos ici',
+  choose: 'Choisir des fichiers',
+  local: 'Les fichiers restent dans votre navigateur. Ils ne sont jamais envoyés.',
+  opening: 'Ouverture…',
+  failures: {
+    word: 'C’est un fichier Word. Enregistrez-le en PDF et ajoutez-le à nouveau.',
+    xfa: 'Seul Adobe Reader peut ouvrir ce formulaire. Imprimez-le en PDF depuis celui-ci et ajoutez le nouveau fichier.',
+    invalid: 'Impossible de l’ouvrir en tant que PDF. Il est peut-être endommagé ou d’un autre type.',
+    image: 'Ce navigateur ne peut pas ouvrir cette image. Essayez un JPG ou un PNG.',
+  },
+  add: 'Ajouter',
+  selectAll: 'Tout sélectionner',
+  selectNone: 'Désélectionner',
+  selected: (count: number) => `Sélection : ${count}`,
+  rotate: 'Pivoter',
+  remove: 'Supprimer',
+  keep: 'Garder la sélection',
+  undo: 'Annuler',
+  redo: 'Rétablir',
+  download: 'Télécharger le PDF',
+  saving: 'Enregistrement…',
+  hint: 'Faites glisser les pages pour les réorganiser. Sur téléphone, appuyez longuement, puis faites glisser.',
+  empty: 'Il ne reste aucune page.',
+  page: (number: number) => `Page ${number}`,
+  from: (name: string, page: number) => `${name}, p. ${page}`,
+  earlier: 'Avancer',
+  later: 'Reculer',
+  dragging: (count: number) => plural('fr', count, { one: `${count} page`, other: `${count} pages` }),
+  digitallySigned: 'L’un des fichiers a une signature numérique. Elle reste visible dans le nouveau fichier, mais n’est plus valide.',
+  unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',
+  saveFailed: 'Impossible d’enregistrer le fichier. Vos pages sont toujours là.',
+  sourceFailed: (name: string) => `${name} est endommagé et ne peut pas être inclus. Supprimez ses pages et réessayez.`,
+  unsaved: 'Vos pages n’ont pas été téléchargées. Les abandonner ?',
+};
+
+export default texts;

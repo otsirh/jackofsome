@@ -1,0 +1,41 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  input: 'JSON',
+  placeholder: '在此粘贴 JSON 或拖入文件',
+  tree: '树状',
+  formatted: '格式化',
+  minified: '单行',
+  download: '下载',
+  copyPath: '拷贝路径',
+  copyValue: '拷贝值',
+  empty: '格式化后的 JSON 将显示在这里。',
+  valid: 'JSON 有效',
+  duplicates: (keys: string) => `同一对象中有重复的键：${keys}。大多数程序只保留最后一个值。`,
+  where: (line: number, column: number) => `第 ${line} 行，第 ${column} 列`,
+  show: '在文本中显示',
+  more: (count: number) => `再显示 ${count} 项`,
+  count: { object: (n: number) => `${n} 个键`, array: (n: number) => `${n} 项` },
+  expand: '展开',
+  collapse: '收起',
+  root: '全部',
+  problems: {
+    empty: () => '',
+    'unexpected-end': () => '文本在 JSON 结束前就中断了。缺少右括号或某个值。',
+    unexpected: (found: string) => `此处不能出现“${found}”。`,
+    'trailing-comma': () => '最后一项后面多了一个逗号。',
+    'missing-comma': () => '此处之前缺少逗号。',
+    'missing-colon': () => '键和值之间缺少冒号。',
+    'single-quotes': (found: string) => `JSON 中不能使用引号 ${found}，需要使用英文直双引号："`,
+    'unquoted-key': () => '键必须放在双引号中。',
+    comment: () => 'JSON 不能包含注释。',
+    'unclosed-string': () => '这段文本在同一行内缺少结束引号。',
+    'control-character': () => '文本中包含制表符或其他不可见字符。请写成 \\t 等形式。',
+    'bad-escape': () => '\\ 后面的组合无效。反斜杠本身应写作 \\\\。',
+    'bad-number': () => '这个数字的写法不正确。',
+    'extra-content': () => 'JSON 结束后还有多余的文本。',
+    'too-deep': () => '嵌套层级太深，无法在此显示。',
+  },
+};
+
+export default texts;

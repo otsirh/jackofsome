@@ -9,19 +9,19 @@
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
 .controls label { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
 .controls input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
-.views { display: flex; gap: 6px; margin-left: auto; }
+.views { display: flex; gap: 6px; margin-inline-start: auto; }
 .status { font-size: 18px; font-weight: 500; }
 
 .scroller { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .scroller table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 14px/1.6 var(--mono); }
-.scroller td { padding: 1px 10px 1px 26px; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
-.scroller td.number { width: 56px; padding: 1px 8px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; }
+.scroller td { padding-block: 1px; padding-inline: 26px 10px; unicode-bidi: plaintext; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.scroller td.number { width: 56px; padding: 1px 8px; color: var(--muted); text-align: end; font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; }
 .numberColumn { width: 56px; }
 .unified col:nth-child(2) { width: 56px; }
 .unified col:nth-child(3) { width: auto; }
-.split td:nth-child(3) { border-left: 1px solid var(--line); }
+.split td:nth-child(3) { border-inline-start: 1px solid var(--line); }
 .scroller td.none { background: var(--bg); }
-.sign { float: left; width: 16px; margin-left: -16px; color: var(--muted); user-select: none; -webkit-user-select: none; }
+.sign { float: inline-start; width: 16px; margin-inline-start: -16px; color: var(--muted); user-select: none; -webkit-user-select: none; }
 .added { background: var(--added); }
 .removed { background: var(--removed); }
 .added ins, .removed del { text-decoration: none; border-radius: 3px; }
@@ -35,7 +35,7 @@
 @media (max-width: 760px) {
   .tool { padding-inline: 12px; }
   .inputs { grid-template-columns: 1fr; }
-  .views { margin-left: 0; }
+  .views { margin-inline-start: 0; }
   .numberColumn, .unified col:nth-child(2) { width: 40px; }
   .scroller td.number { padding-inline: 4px; }
 }

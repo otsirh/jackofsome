@@ -1,0 +1,43 @@
+import type { Localized } from '@handy/kit';
+
+export const name: Localized<string> = {
+  bg: 'Подреди и провери JSON',
+  en: 'Format and check JSON',
+  de: 'JSON formatieren & prüfen',
+  es: 'Formatear y validar JSON',
+  fr: 'Formater et vérifier du JSON',
+  it: 'Formatta e verifica JSON',
+  pl: 'Formatuj i sprawdź JSON',
+  pt: 'Formatar e validar JSON',
+  ro: 'Formatează și verifică JSON',
+  tr: 'JSON biçimlendir ve denetle',
+  el: 'Μορφοποίηση και έλεγχος JSON',
+  ru: 'Форматирование и проверка JSON',
+  uk: 'Форматування й перевірка JSON',
+  ar: 'تنسيق JSON وفحصه',
+  hi: 'JSON फ़ॉर्मैट करें और जाँचें',
+  zh: 'JSON 格式化与校验',
+  ja: 'JSONの整形とチェック',
+  ko: 'JSON 정렬 및 검사',
+};
+
+export const description: Localized<string> = {
+  bg: 'Разгледай JSON като дърво, подреди го или намери къде е счупен.',
+  en: 'Browse JSON as a tree, format it, or find where it is broken.',
+  de: 'JSON als Baum ansehen, formatieren oder den Fehler finden.',
+  es: 'Explora JSON como árbol, dale formato o encuentra dónde está roto.',
+  fr: 'Parcourez le JSON en arborescence, formatez-le ou trouvez où il est cassé.',
+  it: 'Esplora il JSON ad albero, formattalo o trova dove è rotto.',
+  pl: 'Przeglądaj JSON jako drzewo, formatuj go lub znajdź błąd.',
+  pt: 'Navegue pelo JSON em árvore, formate ou descubra onde está o erro.',
+  ro: 'Explorează JSON ca arbore, formatează-l sau găsește unde e greșit.',
+  tr: 'JSON’u ağaç olarak inceleyin, biçimlendirin veya hatanın yerini bulun.',
+  el: 'Περιηγήσου στο JSON ως δέντρο, μορφοποίησέ το ή βρες πού είναι το λάθος.',
+  ru: 'Просматривайте JSON деревом, форматируйте его или находите, где ошибка.',
+  uk: 'Переглядайте JSON деревом, форматуйте його або знаходьте, де помилка.',
+  ar: 'تصفّح JSON على هيئة شجرة، أو نسّقه، أو اعثر على موضع الخلل فيه.',
+  hi: 'JSON को ट्री की तरह देखें, फ़ॉर्मैट करें या पता लगाएँ कि गड़बड़ कहाँ है।',
+  zh: '以树状浏览 JSON、格式化，或找出错误位置。',
+  ja: 'JSONをツリー表示したり、整形したり、エラーの場所を見つけたりできます。',
+  ko: 'JSON을 트리로 살펴보고, 보기 좋게 정렬하거나, 오류 위치를 찾아보세요.',
+};

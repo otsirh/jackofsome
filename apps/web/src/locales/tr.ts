@@ -1,0 +1,19 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  headline: 'Dosyayı bırakın, işiniz bitsin',
+  lead: 'Kurulum yok, hesap yok, ödeme yok. Dosyalar tarayıcınızda işlenir ve hiçbir yere yüklenmez.',
+  drop: 'Dosyaları buraya bırakın',
+  choose: 'Dosya seç',
+  word: 'Word dosyaları henüz burada açılamıyor. Dosyayı Word, Pages veya Google Dokümanlar’da açın, PDF olarak kaydedip tekrar bırakın.',
+  unsupported: 'Bu dosya türü için henüz bir araç yok.',
+  unsupportedTogether: 'Hiçbir araç bu dosyaları birlikte açamıyor. Tek tek deneyin.',
+  which: (name: string, count: number) => (count > 1 ? `Bu ${count} dosyayla ne yapalım?` : `“${name}” dosyasıyla ne yapalım?`),
+  tools: 'Araçlar',
+  loading: 'Yükleniyor…',
+  crashed: 'Bir şeyler ters gitti. Sayfayı yenileyip tekrar deneyin.',
+  notFound: 'Böyle bir sayfa yok.',
+  home: 'Başa dön',
+};
+
+export default texts;

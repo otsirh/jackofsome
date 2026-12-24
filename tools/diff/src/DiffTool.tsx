@@ -1,56 +1,8 @@
-import { defineMessages, readText, TextPane, useMessages, type ToolProps } from '@handy/kit';
+import { readText, TextPane, useMessages, type ToolProps } from '@handy/kit';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { compare, fold, type Line, type Row, type Section } from './compare.ts';
 import css from './diff.module.css';
-
-const messages = defineMessages({
-  bg: {
-    left: 'Стара версия',
-    right: 'Нова версия',
-    placeholder: 'Постави текст или пусни файл тук',
-    swap: 'Размени ги',
-    ignoreCase: 'Без разлика в главни и малки букви',
-    ignoreSpaces: 'Без разлика в интервалите',
-    split: 'Един до друг',
-    unified: 'Един под друг',
-    empty: 'Сложи текст и от двете страни, за да видиш разликите.',
-    identical: 'Текстовете са напълно еднакви.',
-    equivalent: 'Няма разлики за показване. Текстовете се различават само по края на редовете или по нещата, които си избрал да пропуснеш.',
-    tooDifferent: 'Текстовете са твърде големи и различни, за да се сравнят тук. Опитай с по-малка част от тях.',
-    summary: (changed: number, added: number, removed: number) =>
-      [
-        changed && `${changed} ${changed === 1 ? 'променен ред' : 'променени реда'}`,
-        added && `${added} ${added === 1 ? 'добавен' : 'добавени'}`,
-        removed && `${removed} ${removed === 1 ? 'премахнат' : 'премахнати'}`,
-      ].filter(Boolean).join(', '),
-    folded: (count: number) => `Покажи още ${count} еднакви реда`,
-    more: (count: number) => `Покажи още ${count} реда`,
-    kinds: { changed: 'Променен', added: 'Добавен', removed: 'Премахнат' },
-  },
-  en: {
-    left: 'Old version',
-    right: 'New version',
-    placeholder: 'Paste text or drop a file here',
-    swap: 'Swap',
-    ignoreCase: 'Ignore upper and lower case',
-    ignoreSpaces: 'Ignore spaces',
-    split: 'Side by side',
-    unified: 'One column',
-    empty: 'Put text on both sides to see the differences.',
-    identical: 'The texts are exactly the same.',
-    equivalent: 'No differences to show. The texts differ only in line endings or in what you chose to ignore.',
-    tooDifferent: 'The texts are too large and too different to compare here. Try a smaller part of them.',
-    summary: (changed: number, added: number, removed: number) =>
-      [
-        changed && `${changed} ${changed === 1 ? 'line' : 'lines'} changed`,
-        added && `${added} added`,
-        removed && `${removed} removed`,
-      ].filter(Boolean).join(', '),
-    folded: (count: number) => `Show ${count} more unchanged lines`,
-    more: (count: number) => `Show ${count} more lines`,
-    kinds: { changed: 'Changed', added: 'Added', removed: 'Removed' },
-  },
-});
+import { messages } from './messages.ts';
 
 const NARROW = '(max-width: 760px)';
 

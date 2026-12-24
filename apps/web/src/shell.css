@@ -1,8 +1,11 @@
 #root { min-height: 100dvh; display: flex; flex-direction: column; }
 .shell-header { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 20px; flex: none; }
 .shell-logo { font-size: 18px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); text-decoration: none; }
-.shell-lang { min-height: 40px; padding: 0 8px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.shell-lang { display: flex; align-items: center; gap: 2px; color: var(--muted); }
 .shell-lang:hover { color: var(--ink); }
+.shell-lang svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.shell-lang select { min-height: 40px; padding: 0 4px; border: 0; border-radius: var(--radius); background: none; cursor: pointer; }
+.shell-lang option { background: var(--surface); color: var(--ink); }
 .shell-message { padding: 64px 20px; text-align: center; }
 
 .home { width: 100%; max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
@@ -24,3 +27,6 @@
 .home-tools a > span > span { color: var(--muted); }
 
 .tool { --accent-text: light-dark(var(--accent), color-mix(in oklab, var(--accent), white 55%)); flex: 1; display: flex; flex-direction: column; min-height: 0; }
+
+/* Arabic letters join, and spacing would pull them apart. */
+[dir='rtl'] :is(h1, .shell-logo) { letter-spacing: 0; }

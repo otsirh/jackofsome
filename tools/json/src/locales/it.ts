@@ -1,0 +1,41 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  input: 'JSON',
+  placeholder: 'Incolla del JSON o trascina qui un file',
+  tree: 'Albero',
+  formatted: 'Formattato',
+  minified: 'Una riga',
+  download: 'Scarica',
+  copyPath: 'Copia percorso',
+  copyValue: 'Copia valore',
+  empty: 'Qui comparirà il JSON formattato.',
+  valid: 'JSON valido',
+  duplicates: (keys: string) => `Chiavi ripetute nello stesso oggetto: ${keys}. La maggior parte dei programmi tiene solo l’ultimo valore.`,
+  where: (line: number, column: number) => `Riga ${line}, colonna ${column}`,
+  show: 'Mostra nel testo',
+  more: (count: number) => `Mostra altri ${count}`,
+  count: { object: (n: number) => (n === 1 ? '1 chiave' : `${n} chiavi`), array: (n: number) => (n === 1 ? '1 elemento' : `${n} elementi`) },
+  expand: 'Espandi',
+  collapse: 'Comprimi',
+  root: 'tutto',
+  problems: {
+    empty: () => '',
+    'unexpected-end': () => 'Il testo finisce prima del JSON. Manca una parentesi di chiusura o un valore.',
+    unexpected: (found: string) => `“${found}” non può stare qui.`,
+    'trailing-comma': () => 'C’è una virgola in più dopo l’ultimo elemento.',
+    'missing-comma': () => 'Manca una virgola prima di questo punto.',
+    'missing-colon': () => 'Mancano i due punti tra la chiave e il valore.',
+    'single-quotes': (found: string) => `L’apice o virgoletta ${found} non va bene in JSON. Servono le virgolette doppie dritte: "`,
+    'unquoted-key': () => 'La chiave deve essere tra virgolette doppie.',
+    comment: () => 'JSON non può contenere commenti.',
+    'unclosed-string': () => 'A questo testo mancano le virgolette di chiusura sulla stessa riga.',
+    'control-character': () => 'Il testo contiene una tabulazione o un altro carattere invisibile. Scrivilo come \\t o simile.',
+    'bad-escape': () => 'Combinazione non valida dopo \\. La barra rovesciata stessa si scrive \\\\.',
+    'bad-number': () => 'Questo numero non è scritto correttamente.',
+    'extra-content': () => 'C’è altro testo dopo la fine del JSON.',
+    'too-deep': () => 'I livelli annidati sono troppi per mostrarlo qui.',
+  },
+};
+
+export default texts;

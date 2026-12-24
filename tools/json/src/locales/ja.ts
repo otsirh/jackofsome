@@ -1,0 +1,41 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  input: 'JSON',
+  placeholder: 'JSONを貼り付けるか、ファイルをドロップ',
+  tree: 'ツリー',
+  formatted: '整形',
+  minified: '1行',
+  download: 'ダウンロード',
+  copyPath: 'パスをコピー',
+  copyValue: '値をコピー',
+  empty: '整形されたJSONがここに表示されます。',
+  valid: '有効なJSON',
+  duplicates: (keys: string) => `同じオブジェクト内で重複しているキー：${keys}。ほとんどのプログラムは最後の値だけを保持します。`,
+  where: (line: number, column: number) => `${line}行目、${column}列目`,
+  show: 'テキストで表示',
+  more: (count: number) => `さらに${count}件を表示`,
+  count: { object: (n: number) => `${n}個のキー`, array: (n: number) => `${n}件` },
+  expand: '展開',
+  collapse: '折りたたむ',
+  root: 'すべて',
+  problems: {
+    empty: () => '',
+    'unexpected-end': () => 'JSONが完結する前にテキストが終わっています。閉じ括弧か値が不足しています。',
+    unexpected: (found: string) => `ここに「${found}」は使えません。`,
+    'trailing-comma': () => '最後の項目の後に余分なカンマがあります。',
+    'missing-comma': () => 'この位置の前にカンマがありません。',
+    'missing-colon': () => 'キーと値の間にコロンがありません。',
+    'single-quotes': (found: string) => `引用符 ${found} はJSONでは使えません。半角のダブルクォート " が必要です。`,
+    'unquoted-key': () => 'キーはダブルクォートで囲む必要があります。',
+    comment: () => 'JSONにはコメントを書けません。',
+    'unclosed-string': () => 'このテキストには、同じ行内に閉じ引用符がありません。',
+    'control-character': () => 'テキストにタブなどの見えない文字が含まれています。\\t のように記述してください。',
+    'bad-escape': () => '\\ の後の組み合わせが無効です。バックスラッシュ自体は \\\\ と書きます。',
+    'bad-number': () => 'この数値の書き方が正しくありません。',
+    'extra-content': () => 'JSONの終わりの後に余分なテキストがあります。',
+    'too-deep': () => 'ネストが深すぎるため、ここでは表示できません。',
+  },
+};
+
+export default texts;

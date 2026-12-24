@@ -1,0 +1,41 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  input: 'JSON',
+  placeholder: 'JSON einfügen oder Datei hier ablegen',
+  tree: 'Baum',
+  formatted: 'Formatiert',
+  minified: 'Eine Zeile',
+  download: 'Herunterladen',
+  copyPath: 'Pfad kopieren',
+  copyValue: 'Wert kopieren',
+  empty: 'Hier erscheint das formatierte JSON.',
+  valid: 'Gültiges JSON',
+  duplicates: (keys: string) => `Mehrfach vorhandene Schlüssel in einem Objekt: ${keys}. Die meisten Programme behalten nur den letzten Wert.`,
+  where: (line: number, column: number) => `Zeile ${line}, Spalte ${column}`,
+  show: 'Im Text zeigen',
+  more: (count: number) => `${count} weitere anzeigen`,
+  count: { object: (n: number) => `${n} Schlüssel`, array: (n: number) => (n === 1 ? '1 Element' : `${n} Elemente`) },
+  expand: 'Ausklappen',
+  collapse: 'Einklappen',
+  root: 'alles',
+  problems: {
+    empty: () => '',
+    'unexpected-end': () => 'Der Text endet vor dem Ende des JSON. Eine schließende Klammer oder ein Wert fehlt.',
+    unexpected: (found: string) => `„${found}“ kann hier nicht stehen.`,
+    'trailing-comma': () => 'Nach dem letzten Element steht ein Komma zu viel.',
+    'missing-comma': () => 'Vor dieser Stelle fehlt ein Komma.',
+    'missing-colon': () => 'Zwischen Schlüssel und Wert fehlt ein Doppelpunkt.',
+    'single-quotes': (found: string) => `Das Anführungszeichen ${found} funktioniert in JSON nicht. Nötig ist ein gerades doppeltes Anführungszeichen: "`,
+    'unquoted-key': () => 'Der Schlüssel muss in doppelten Anführungszeichen stehen.',
+    comment: () => 'JSON darf keine Kommentare enthalten.',
+    'unclosed-string': () => 'Diesem Text fehlt das schließende Anführungszeichen in derselben Zeile.',
+    'control-character': () => 'Der Text enthält einen Tabulator oder ein anderes unsichtbares Zeichen. Schreibe es als \\t oder ähnlich.',
+    'bad-escape': () => 'Ungültige Kombination nach \\. Ein Backslash selbst wird als \\\\ geschrieben.',
+    'bad-number': () => 'Diese Zahl ist nicht richtig geschrieben.',
+    'extra-content': () => 'Nach dem Ende des JSON folgt noch Text.',
+    'too-deep': () => 'Zu tief verschachtelt, um hier angezeigt zu werden.',
+  },
+};
+
+export default texts;

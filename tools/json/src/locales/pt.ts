@@ -1,0 +1,41 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  input: 'JSON',
+  placeholder: 'Cole um JSON ou solte um arquivo aqui',
+  tree: 'Árvore',
+  formatted: 'Formatado',
+  minified: 'Uma linha',
+  download: 'Baixar',
+  copyPath: 'Copiar caminho',
+  copyValue: 'Copiar valor',
+  empty: 'O JSON formatado vai aparecer aqui.',
+  valid: 'JSON válido',
+  duplicates: (keys: string) => `Chaves repetidas no mesmo objeto: ${keys}. A maioria dos programas mantém só o último valor.`,
+  where: (line: number, column: number) => `Linha ${line}, coluna ${column}`,
+  show: 'Mostrar no texto',
+  more: (count: number) => `Mostrar mais ${count}`,
+  count: { object: (n: number) => (n === 1 ? '1 chave' : `${n} chaves`), array: (n: number) => (n === 1 ? '1 item' : `${n} itens`) },
+  expand: 'Expandir',
+  collapse: 'Recolher',
+  root: 'tudo',
+  problems: {
+    empty: () => '',
+    'unexpected-end': () => 'O texto acaba antes do fim do JSON. Falta um colchete, uma chave ou um valor.',
+    unexpected: (found: string) => `“${found}” não pode estar aqui.`,
+    'trailing-comma': () => 'Há uma vírgula sobrando depois do último item.',
+    'missing-comma': () => 'Falta uma vírgula antes deste ponto.',
+    'missing-colon': () => 'Falta dois-pontos entre a chave e o valor.',
+    'single-quotes': (found: string) => `A aspa ${found} não funciona em JSON. Use aspas duplas retas: "`,
+    'unquoted-key': () => 'A chave precisa estar entre aspas duplas.',
+    comment: () => 'JSON não pode ter comentários.',
+    'unclosed-string': () => 'Este texto não tem aspas de fechamento na mesma linha.',
+    'control-character': () => 'O texto contém uma tabulação ou outro caractere invisível. Escreva como \\t ou parecido.',
+    'bad-escape': () => 'Combinação inválida depois de \\. A própria barra invertida se escreve \\\\.',
+    'bad-number': () => 'Este número não está escrito corretamente.',
+    'extra-content': () => 'Há mais texto depois do fim do JSON.',
+    'too-deep': () => 'Os níveis são profundos demais para mostrar aqui.',
+  },
+};
+
+export default texts;

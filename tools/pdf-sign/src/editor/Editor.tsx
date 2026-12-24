@@ -1,4 +1,4 @@
-import { baseName, downloadBytes, useHistory, useMessages, useUnsavedGuard } from '@handy/kit';
+import { baseName, downloadBytes, useHistory, useLang, useMessages, useUnsavedGuard } from '@handy/kit';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
 import type { OpenedPdf } from '../engine/open.ts';
@@ -11,6 +11,7 @@ import type { Signature } from '../signature/image.ts';
 import { SignatureDialog } from '../signature/SignatureDialog.tsx';
 import { loadSignature, saveSignature } from '../signature/store.ts';
 import { FormField } from './FormField.tsx';
+import { today } from './today.ts';
 import { Icon, type IconName } from './Icon.tsx';
 import { PageCanvas } from './PageCanvas.tsx';
 import { PlacedItem, type ItemChange } from './PlacedItem.tsx';
@@ -29,6 +30,7 @@ type SignTarget = { page: number; rect: Rect } | null;
 
 export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }) {
   const t = useMessages(messages);
+  const lang = useLang();
   const hasFields = useMemo(() => pdf.widgets.some((widget) => !widget.readOnly && widget.kind !== 'signature'), [pdf]);
   const [tool, setTool] = useState<Tool>(hasFields ? 'select' : 'text');
 
@@ -101,7 +103,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     // Elsewhere the click marks the middle of the letters.
     const baseline = line ? line.baseline : y + 0.3 * size;
     const item: TextItem = { id, page, kind: 'text', x: line?.x ?? x, y: baseline - BASELINE * size, size, text: '' };
-    if (tool === 'date') add({ ...item, text: today() });
+    if (tool === 'date') add({ ...item, text: today(lang) });
     else {
       setSelected(null);
       setDraft(item);
@@ -397,10 +399,4 @@ function covers(item: Item, { page, rect }: Widget): boolean {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
-}
-
-function today(): string {
-  const now = new Date();
-  const two = (value: number) => String(value).padStart(2, '0');
-  return `${two(now.getDate())}.${two(now.getMonth() + 1)}.${now.getFullYear()}`;
 }

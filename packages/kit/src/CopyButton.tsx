@@ -1,14 +1,10 @@
 import { useEffect, useState } from 'react';
-import { defineMessages, useMessages } from './i18n.ts';
-
-const messages = defineMessages({
-  bg: { copy: 'Копирай', copied: 'Копирано', failed: 'Не се копира' },
-  en: { copy: 'Copy', copied: 'Copied', failed: 'Could not copy' },
-});
+import { useMessages } from './i18n.ts';
+import { messages } from './messages.ts';
 
 export function CopyButton({ text, label }: { text: string; label?: string }) {
   const t = useMessages(messages);
-  const [result, setResult] = useState<'copied' | 'failed' | null>(null);
+  const [result, setResult] = useState<'copied' | 'copyFailed' | null>(null);
   useEffect(() => {
     if (!result) return;
     const timer = setTimeout(() => setResult(null), 2000);
@@ -18,7 +14,7 @@ export function CopyButton({ text, label }: { text: string; label?: string }) {
   return (
     <button
       type="button" className="btn" aria-live="polite"
-      onClick={() => navigator.clipboard.writeText(text).then(() => setResult('copied'), () => setResult('failed'))}
+      onClick={() => navigator.clipboard.writeText(text).then(() => setResult('copied'), () => setResult('copyFailed'))}
     >
       {result ? t[result] : (label ?? t.copy)}
     </button>

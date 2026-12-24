@@ -1,0 +1,43 @@
+import type { Localized } from '@handy/kit';
+
+export const name: Localized<string> = {
+  bg: 'Попълни и подпиши PDF',
+  en: 'Fill and sign PDF',
+  de: 'PDF ausfüllen und signieren',
+  es: 'Rellenar y firmar PDF',
+  fr: 'Remplir et signer un PDF',
+  it: 'Compila e firma PDF',
+  pl: 'Wypełnij i podpisz PDF',
+  pt: 'Preencher e assinar PDF',
+  ro: 'Completează și semnează PDF',
+  tr: 'PDF doldur ve imzala',
+  el: 'Συμπλήρωση και υπογραφή PDF',
+  ru: 'Заполнить и подписать PDF',
+  uk: 'Заповнити й підписати PDF',
+  ar: 'تعبئة PDF وتوقيعه',
+  hi: 'PDF भरें और साइन करें',
+  zh: '填写并签署 PDF',
+  ja: 'PDFに入力して署名',
+  ko: 'PDF 작성 및 서명',
+};
+
+export const description: Localized<string> = {
+  bg: 'Попълни формуляр, сложи подпис и свали готовия файл.',
+  en: 'Fill in a form, add your signature and download the result.',
+  de: 'Formular ausfüllen, Unterschrift einfügen und Ergebnis herunterladen.',
+  es: 'Rellena un formulario, agrega tu firma y descarga el resultado.',
+  fr: 'Remplissez un formulaire, ajoutez votre signature et téléchargez le résultat.',
+  it: 'Compila un modulo, aggiungi la tua firma e scarica il risultato.',
+  pl: 'Wypełnij formularz, dodaj podpis i pobierz gotowy plik.',
+  pt: 'Preencha um formulário, adicione sua assinatura e baixe o resultado.',
+  ro: 'Completează un formular, adaugă semnătura și descarcă rezultatul.',
+  tr: 'Formu doldurun, imzanızı ekleyin ve sonucu indirin.',
+  el: 'Συμπλήρωσε μια φόρμα, βάλε την υπογραφή σου και κατέβασε το αποτέλεσμα.',
+  ru: 'Заполните форму, добавьте подпись и скачайте результат.',
+  uk: 'Заповніть форму, додайте підпис і завантажте результат.',
+  ar: 'املأ النموذج وأضِف توقيعك ونزّل النتيجة.',
+  hi: 'फ़ॉर्म भरें, अपने हस्ताक्षर जोड़ें और तैयार फ़ाइल डाउनलोड करें।',
+  zh: '填写表单、添加签名，然后下载成品。',
+  ja: 'フォームに入力し、署名を追加して、完成したファイルをダウンロードできます。',
+  ko: '양식을 작성하고 서명을 추가한 다음 완성된 파일을 다운로드하세요.',
+};

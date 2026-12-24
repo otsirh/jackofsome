@@ -1,0 +1,19 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  headline: '파일을 놓으면 바로 해결',
+  lead: '설치도, 계정도, 결제도 필요 없어요. 파일은 브라우저 안에서 처리되며 절대 업로드되지 않아요.',
+  drop: '여기에 파일 놓기',
+  choose: '파일 선택',
+  word: 'Word 파일은 아직 여기에서 열 수 없어요. Word, Pages 또는 Google Docs에서 열어 PDF로 저장한 다음 다시 놓아 주세요.',
+  unsupported: '이런 종류의 파일을 위한 도구는 아직 없어요.',
+  unsupportedTogether: '이 파일들을 함께 열 수 있는 도구가 없어요. 하나씩 시도해 보세요.',
+  which: (name: string, count: number) => (count > 1 ? `파일 ${count}개로 무엇을 할까요?` : `${name} 파일로 무엇을 할까요?`),
+  tools: '도구',
+  loading: '불러오는 중…',
+  crashed: '문제가 생겼어요. 페이지를 새로고침한 다음 다시 시도해 주세요.',
+  notFound: '그런 페이지는 없어요.',
+  home: '처음으로',
+};
+
+export default texts;

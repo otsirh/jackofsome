@@ -1,0 +1,43 @@
+import type { Localized } from '@handy/kit';
+
+export const name: Localized<string> = {
+  bg: 'Отбележи върху снимка',
+  en: 'Mark up an image',
+  de: 'Bild markieren',
+  es: 'Anotar una imagen',
+  fr: 'Annoter une image',
+  it: 'Annota un’immagine',
+  pl: 'Oznacz obraz',
+  pt: 'Marcar imagem',
+  ro: 'Adnotează o imagine',
+  tr: 'Görsel işaretle',
+  el: 'Σημειώσεις σε εικόνα',
+  ru: 'Пометки на изображении',
+  uk: 'Позначки на зображенні',
+  ar: 'التعليق على صورة',
+  hi: 'इमेज पर निशान लगाएँ',
+  zh: '标注图片',
+  ja: '画像に書き込み',
+  ko: '이미지에 표시하기',
+};
+
+export const description: Localized<string> = {
+  bg: 'Сложи стрелки, рамки, текст и номера върху снимка или скрийншот, или скрий лични данни.',
+  en: 'Add arrows, boxes, text and numbers to a photo or screenshot, or hide private details.',
+  de: 'Pfeile, Rahmen, Text und Nummern auf Foto oder Screenshot setzen oder Privates verdecken.',
+  es: 'Agrega flechas, recuadros, texto y números a una foto o captura, u oculta datos privados.',
+  fr: 'Ajoutez flèches, cadres, texte et numéros à une photo ou capture, ou masquez des données privées.',
+  it: 'Aggiungi frecce, riquadri, testo e numeri a foto o screenshot, o nascondi dati privati.',
+  pl: 'Dodaj strzałki, ramki, tekst i numery na zdjęciu lub zrzucie ekranu albo ukryj prywatne dane.',
+  pt: 'Adicione setas, caixas, texto e números a uma foto ou captura de tela, ou oculte dados pessoais.',
+  ro: 'Adaugă săgeți, chenare, text și numere pe o fotografie sau captură de ecran, ori ascunde date private.',
+  tr: 'Fotoğrafa veya ekran görüntüsüne ok, kutu, metin ve numara ekleyin ya da özel bilgileri gizleyin.',
+  el: 'Πρόσθεσε βέλη, πλαίσια, κείμενο και αριθμούς σε φωτογραφία ή στιγμιότυπο ή κρύψε προσωπικά στοιχεία.',
+  ru: 'Добавляйте стрелки, рамки, текст и номера на фото или скриншот или скрывайте личные данные.',
+  uk: 'Додавайте стрілки, рамки, текст і номери на фото чи знімок екрана або приховуйте особисті дані.',
+  ar: 'إضافة أسهم ومربعات ونص وأرقام إلى صورة أو لقطة شاشة، أو إخفاء البيانات الخاصة.',
+  hi: 'फ़ोटो या स्क्रीनशॉट पर तीर, बॉक्स, टेक्स्ट और नंबर जोड़ें, या निजी जानकारी छिपाएँ।',
+  zh: '在照片或截图上添加箭头、方框、文字和编号，或遮盖隐私信息。',
+  ja: '写真やスクリーンショットに矢印、枠、テキスト、番号を追加したり、個人情報を隠したりできます。',
+  ko: '사진이나 스크린샷에 화살표, 상자, 텍스트, 번호를 넣거나 개인 정보를 가려 보세요.',
+};

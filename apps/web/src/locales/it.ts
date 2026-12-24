@@ -1,0 +1,19 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  headline: 'Trascina un file ed è fatta',
+  lead: 'Niente da installare, nessun account, nessun pagamento. I file vengono elaborati nel tuo browser e non vengono mai caricati.',
+  drop: 'Trascina qui i file',
+  choose: 'Scegli file',
+  word: 'I file Word non si possono ancora aprire qui. Aprilo in Word, Pages o Google Docs, salvalo come PDF e trascinalo di nuovo.',
+  unsupported: 'Non c’è ancora uno strumento per questo tipo di file.',
+  unsupportedTogether: 'Nessuno strumento può aprire questi file insieme. Provali uno alla volta.',
+  which: (name: string, count: number) => (count > 1 ? `Cosa facciamo con questi ${count} file?` : `Cosa facciamo con ${name}?`),
+  tools: 'Strumenti',
+  loading: 'Caricamento…',
+  crashed: 'Qualcosa è andato storto. Ricarica la pagina e riprova.',
+  notFound: 'Questa pagina non esiste.',
+  home: 'Torna all’inizio',
+};
+
+export default texts;

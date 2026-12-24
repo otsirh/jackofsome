@@ -12,7 +12,7 @@
 .group { display: flex; align-items: center; gap: 6px; }
 .group > :global(.btn) { min-width: 40px; padding: 0 10px; }
 .group[data-off] { opacity: .35; pointer-events: none; }
-.finish { margin-left: auto; gap: 10px; }
+.finish { margin-inline-start: auto; gap: 10px; }
 .finish > :global(.btn) { padding: 0 16px; }
 .link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
 
@@ -23,7 +23,7 @@
 .size:hover { background: var(--bg); }
 .size[aria-pressed='true'] { border-color: var(--accent-text); }
 .size span { width: 20px; border-radius: 9px; background: var(--ink); }
-.color:last-of-type { margin-right: 8px; }
+.color:last-of-type { margin-inline-end: 8px; }
 
 .messages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 16px; min-height: 56px; padding: 8px 20px; background: var(--sunken); text-align: center; }
 .messages :global(.error) { flex-basis: 100%; }
@@ -51,6 +51,9 @@
   .tools { display: contents; }
   .style { order: 1; }
   .finish { order: 2; width: 100%; }
-  .finish .link { margin-right: auto; }
+  .finish .link { margin-inline-end: auto; }
   .stage { padding-inline: 10px; }
 }
+
+/* Positions on the image are measured from the left in every language. */
+.picture { direction: ltr; }

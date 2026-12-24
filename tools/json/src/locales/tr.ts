@@ -1,0 +1,41 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  input: 'JSON',
+  placeholder: 'JSON yapıştırın veya buraya dosya bırakın',
+  tree: 'Ağaç',
+  formatted: 'Biçimli',
+  minified: 'Tek satır',
+  download: 'İndir',
+  copyPath: 'Yolu kopyala',
+  copyValue: 'Değeri kopyala',
+  empty: 'Biçimlendirilmiş JSON burada görünecek.',
+  valid: 'Geçerli JSON',
+  duplicates: (keys: string) => `Aynı nesnede tekrarlanan anahtarlar: ${keys}. Çoğu program yalnızca son değeri tutar.`,
+  where: (line: number, column: number) => `Satır ${line}, sütun ${column}`,
+  show: 'Metinde göster',
+  more: (count: number) => `${count} tane daha göster`,
+  count: { object: (n: number) => `${n} anahtar`, array: (n: number) => `${n} öğe` },
+  expand: 'Genişlet',
+  collapse: 'Daralt',
+  root: 'tümü',
+  problems: {
+    empty: () => '',
+    'unexpected-end': () => 'Metin, JSON tamamlanmadan bitiyor. Bir kapatma parantezi veya değer eksik.',
+    unexpected: (found: string) => `“${found}” burada olamaz.`,
+    'trailing-comma': () => 'Son öğeden sonra fazladan bir virgül var.',
+    'missing-comma': () => 'Bu noktadan önce bir virgül eksik.',
+    'missing-colon': () => 'Anahtar ile değeri arasında iki nokta eksik.',
+    'single-quotes': (found: string) => `${found} tırnak işareti JSON’da geçersiz. Düz çift tırnak gerekir: "`,
+    'unquoted-key': () => 'Anahtar çift tırnak içinde olmalı.',
+    comment: () => 'JSON yorum içeremez.',
+    'unclosed-string': () => 'Bu metnin aynı satırda kapatma tırnağı yok.',
+    'control-character': () => 'Metinde sekme veya başka bir görünmez karakter var. Bunu \\t veya benzeri şekilde yazın.',
+    'bad-escape': () => '\\ işaretinden sonra geçersiz bir ifade var. Ters eğik çizginin kendisi \\\\ olarak yazılır.',
+    'bad-number': () => 'Bu sayı doğru yazılmamış.',
+    'extra-content': () => 'JSON bittikten sonra fazladan metin var.',
+    'too-deep': () => 'İç içe yapı burada gösterilemeyecek kadar derin.',
+  },
+};
+
+export default texts;

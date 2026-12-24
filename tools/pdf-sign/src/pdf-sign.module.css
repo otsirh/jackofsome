@@ -10,7 +10,7 @@
   padding: 10px 20px; background: var(--surface); border-block: 1px solid var(--line);
 }
 .group { display: flex; align-items: center; gap: 6px; }
-.finish { margin-left: auto; gap: 14px; }
+.finish { margin-inline-start: auto; gap: 14px; }
 .toolbar :global(.btn) { min-width: 40px; padding: 0 10px; }
 .link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
 .zoom { width: 56px; min-height: 40px; padding: 0; border: 0; background: none; font-variant-numeric: tabular-nums; cursor: pointer; }
@@ -86,3 +86,6 @@ input.formField[type='radio']:checked { background: radial-gradient(circle, #000
   /* Two rows at most. Tapping the logo also leads to another file. */
   .zoom, .finish .link { display: none; }
 }
+
+/* Positions on the page are measured from the left in every language. */
+.page { direction: ltr; }

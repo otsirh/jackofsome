@@ -1,0 +1,27 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  left: 'Eski sürüm',
+  right: 'Yeni sürüm',
+  placeholder: 'Metin yapıştırın veya buraya dosya bırakın',
+  swap: 'Yer değiştir',
+  ignoreCase: 'Büyük/küçük harfi yok say',
+  ignoreSpaces: 'Boşlukları yok say',
+  split: 'Yan yana',
+  unified: 'Tek sütun',
+  empty: 'Farkları görmek için iki tarafa da metin ekleyin.',
+  identical: 'Metinler tamamen aynı.',
+  equivalent: 'Gösterilecek fark yok. Metinler yalnızca satır sonlarında veya yok saymayı seçtiğiniz şeylerde farklı.',
+  tooDifferent: 'Metinler burada karşılaştırılamayacak kadar büyük ve farklı. Daha küçük bir bölümle deneyin.',
+  summary: (changed: number, added: number, removed: number) =>
+    [
+      changed && `${changed} satır değişti`,
+      added && `${added} eklendi`,
+      removed && `${removed} silindi`,
+    ].filter(Boolean).join(', '),
+  folded: (count: number) => `${count} değişmemiş satır daha göster`,
+  more: (count: number) => `${count} satır daha göster`,
+  kinds: { changed: 'Değişti', added: 'Eklendi', removed: 'Silindi' },
+};
+
+export default texts;

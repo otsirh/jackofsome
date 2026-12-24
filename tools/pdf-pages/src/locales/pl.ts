@@ -1,0 +1,40 @@
+import { plural } from '@handy/kit';
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  dropTitle: 'Upuść tu pliki PDF i zdjęcia',
+  choose: 'Wybierz pliki',
+  local: 'Pliki zostają w Twojej przeglądarce. Nigdzie nie są wysyłane.',
+  opening: 'Otwieranie…',
+  failures: {
+    word: 'To plik Word. Zapisz go jako PDF i dodaj ponownie.',
+    xfa: 'Ten formularz otworzy tylko Adobe Reader. Wydrukuj go tam do PDF i dodaj nowy plik.',
+    invalid: 'Nie można go otworzyć jako PDF. Może być uszkodzony lub to inny rodzaj pliku.',
+    image: 'Ta przeglądarka nie może otworzyć tego obrazu. Spróbuj JPG lub PNG.',
+  },
+  add: 'Dodaj pliki',
+  selectAll: 'Zaznacz wszystko',
+  selectNone: 'Odznacz wszystko',
+  selected: (count: number) => `Zaznaczone: ${count}`,
+  rotate: 'Obróć',
+  remove: 'Usuń',
+  keep: 'Zostaw tylko zaznaczone',
+  undo: 'Cofnij',
+  redo: 'Ponów',
+  download: 'Pobierz PDF',
+  saving: 'Zapisywanie…',
+  hint: 'Przeciągaj strony, aby zmienić kolejność. Na telefonie przytrzymaj, potem przeciągnij.',
+  empty: 'Nie ma już żadnych stron.',
+  page: (number: number) => `Strona ${number}`,
+  from: (name: string, page: number) => `${name}, s. ${page}`,
+  earlier: 'Przesuń wcześniej',
+  later: 'Przesuń dalej',
+  dragging: (count: number) => plural('pl', count, { one: `${count} strona`, few: `${count} strony`, many: `${count} stron`, other: `${count} strony` }),
+  digitallySigned: 'Jeden z plików ma podpis cyfrowy. Będzie widoczny w nowym pliku, ale straci ważność.',
+  unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',
+  saveFailed: 'Nie udało się zapisać pliku. Twoje strony nadal tu są.',
+  sourceFailed: (name: string) => `Plik ${name} jest uszkodzony i nie można go dołączyć. Usuń jego strony i spróbuj ponownie.`,
+  unsaved: 'Twoje strony nie zostały pobrane. Odrzucić je?',
+};
+
+export default texts;
