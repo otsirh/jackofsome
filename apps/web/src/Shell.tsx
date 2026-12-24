@@ -1,5 +1,5 @@
 import {
-  Dropzone, fileType, LangContext, toolStorage, useLang, useMessages,
+  Dropzone, fileType, isWordFile, LangContext, toolStorage, useLang, useMessages, usePastedFile,
   type Lang, type ToolManifest, type ToolProps,
 } from '@handy/kit';
 import { lazy, Suspense, useEffect, useState, type ComponentType, type CSSProperties } from 'react';
@@ -53,23 +53,24 @@ export function Home() {
   const lang = useLang();
   const t = useMessages(messages);
   const navigate = useNavigate();
-  const [unsupported, setUnsupported] = useState(false);
+  const [problem, setProblem] = useState<'word' | 'unsupported' | null>(null);
   useTitle('handythings');
 
   const open = (file: File) => {
     const tool = tools.find((candidate) => candidate.accepts.includes(fileType(file)));
-    setUnsupported(!tool);
-    if (!tool) return;
+    if (!tool) return setProblem(isWordFile(file) ? 'word' : 'unsupported');
     handoff = file;
     navigate(`/${tool.id}`);
   };
+
+  usePastedFile(open);
 
   return (
     <main className="home">
       <h1>{t.headline}</h1>
       <p className="home-lead">{t.lead}</p>
       <Dropzone accept={[...new Set(tools.flatMap((tool) => tool.accepts))]} onFile={open} title={t.drop} action={t.choose}>
-        {unsupported && <p className="error" role="alert">{t.unsupported}</p>}
+        {problem && <p className="error" role="alert">{t[problem]}</p>}
       </Dropzone>
       <h2>{t.tools}</h2>
       <ul className="home-tools">

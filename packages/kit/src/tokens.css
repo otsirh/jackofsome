@@ -11,6 +11,7 @@
   --accent: #2146c7;
   --accent-text: light-dark(var(--accent), color-mix(in oklab, var(--accent), white 55%));
   --radius: 8px;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --font: 'Golos Text Variable', system-ui, sans-serif;
 }
 
@@ -51,3 +52,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .notice { padding: 10px 14px; border-radius: var(--radius); background: var(--notice); }
 .error { color: var(--danger); font-weight: 500; }
+
+.text-pane { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.text-pane-over { border-color: var(--accent-text); outline: 2px solid var(--accent-text); }
+.text-pane header { display: flex; align-items: center; gap: 4px; min-height: 48px; padding: 4px 4px 4px 14px; border-bottom: 1px solid var(--line); }
+.text-pane header label { flex: 1; font-weight: 500; }
+.text-pane textarea { flex: 1; min-height: 220px; width: 100%; padding: 12px 14px; border: 0; background: none; font: 14px/1.6 var(--mono); tab-size: 4; resize: vertical; }
+.text-pane textarea:focus-visible { outline-offset: -2px; }
+.text-pane .error { padding: 0 14px 12px; }
+
+.btn-quiet { padding: 0 10px; border-color: transparent; background: none; color: var(--accent-text); }

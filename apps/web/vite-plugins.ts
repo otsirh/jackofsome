@@ -31,6 +31,8 @@ export function toolAssets(): Plugin {
       outDir = resolve(config.root, config.build.outDir);
     },
     configureServer(server) {
+      // Outside Vite's root, so without this a new tool would need a restart to show up.
+      server.watcher.add(join(ROOT, 'tools'));
       server.middlewares.use((request, response, next) => {
         const path = decodeURIComponent((request.url ?? '').split('?')[0]!);
         if (!path.startsWith(PREFIX)) return next();

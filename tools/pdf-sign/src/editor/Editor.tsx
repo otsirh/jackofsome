@@ -1,5 +1,6 @@
-import { baseName, downloadBytes, useMessages, useUnsavedGuard } from '@handy/kit';
+import { baseName, downloadBytes, useHistory, useMessages, useUnsavedGuard } from '@handy/kit';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
 import type { OpenedPdf } from '../engine/open.ts';
 import { BASELINE, LINE_HEIGHT } from '../engine/text.ts';
 import type { ButtonWidget, FieldValues, Item, Rect, TextItem, Widget } from '../engine/types.ts';
@@ -14,7 +15,6 @@ import { Icon, type IconName } from './Icon.tsx';
 import { PageCanvas } from './PageCanvas.tsx';
 import { PlacedItem, type ItemChange } from './PlacedItem.tsx';
 import { TextDraft } from './TextDraft.tsx';
-import { useHistory } from './useHistory.ts';
 
 const TOOLS = ['select', 'text', 'check', 'cross', 'date'] as const satisfies IconName[];
 type Tool = (typeof TOOLS)[number];
@@ -48,6 +48,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const dirty = items.present !== saved.items || changes !== saved.changes || Boolean(draft?.text.trim());
   useUnsavedGuard(dirty, t.unsaved);
   useEffect(() => void loadFont(DOCUMENT_FONT), []);
+
+  const blanks = useBlanks(pdf);
 
   const viewer = useRef<HTMLDivElement>(null);
   const pageElements = useRef<(HTMLDivElement | null)[]>([]);
@@ -93,9 +95,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       add({ id, page, kind: 'mark', mark: tool, x: x - MARK_SIZE / 2, y: y - MARK_SIZE / 2, size: MARK_SIZE });
       return;
     }
-    // The click marks the line to write on, a little below the middle of the letters.
-    const top = y - (BASELINE - 0.3) * textSize;
-    const item: TextItem = { id, page, kind: 'text', x, y: top, size: textSize, text: '' };
+    const line = snapToBlank(blanks.current[page] ?? [], x, y);
+    // On a printed line, no larger than the form's own text, so it fits the gap.
+    const size = line ? Math.min(textSize, Math.max(5, Math.round(line.size))) : textSize;
+    // Elsewhere the click marks the middle of the letters.
+    const baseline = line ? line.baseline : y + 0.3 * size;
+    const item: TextItem = { id, page, kind: 'text', x: line?.x ?? x, y: baseline - BASELINE * size, size, text: '' };
     if (tool === 'date') add({ ...item, text: today() });
     else {
       setSelected(null);
@@ -314,6 +319,32 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       )}
     </div>
   );
+}
+
+/** The printed lines of every page, found in the background after opening. */
+function useBlanks(pdf: OpenedPdf) {
+  const blanks = useRef<Blank[][]>([]);
+  useEffect(() => {
+    let stale = false;
+    const context = document.createElement('canvas').getContext('2d')!;
+    const measure = (text: string, family: string) => {
+      context.font = `100px ${family}`;
+      return context.measureText(text).width;
+    };
+    void (async () => {
+      for (let page = 0; page < pdf.pages.length && !stale; page++) {
+        blanks.current[page] = await findBlanks(await pdf.doc.getPage(page + 1), measure);
+      }
+    })().catch((error: unknown) => {
+      // Without them text goes exactly where the user clicks.
+      if (!stale) console.error(error);
+    });
+    return () => {
+      stale = true;
+      blanks.current = [];
+    };
+  }, [pdf]);
+  return blanks;
 }
 
 /** Pages fit the available width until the user zooms. */

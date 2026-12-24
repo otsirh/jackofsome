@@ -1,4 +1,4 @@
-import { Dialog, Dropzone, useMessages, type ToolProps } from '@handy/kit';
+import { Dialog, Dropzone, isWordFile, useMessages, type ToolProps } from '@handy/kit';
 import { useEffect, useState } from 'react';
 import { Editor } from './editor/Editor.tsx';
 import { OpenError, openPdf, type OpenedPdf } from './engine/open.ts';
@@ -6,7 +6,7 @@ import { messages } from './messages.ts';
 import css from './pdf-sign.module.css';
 
 type State =
-  | { step: 'choose'; error?: 'invalid' | 'xfa' }
+  | { step: 'choose'; error?: 'invalid' | 'word' | 'xfa' }
   | { step: 'opening' }
   | { step: 'password'; file: File; wrong: boolean }
   | { step: 'edit'; pdf: OpenedPdf };
@@ -60,7 +60,7 @@ export default function PdfSignTool({ initialFile }: ToolProps) {
         accept={['application/pdf']}
         title={t.dropTitle}
         action={t.choose}
-        onFile={(file) => setRequest({ file, password: '' })}
+        onFile={(file) => (isWordFile(file) ? setState({ step: 'choose', error: 'word' }) : setRequest({ file, password: '' }))}
       >
         <p className={css.muted}>{t.local}</p>
         {state.step === 'choose' && state.error && <p className="error" role="alert">{t.openErrors[state.error]}</p>}
