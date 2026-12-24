@@ -1,0 +1,39 @@
+import type { Texts } from './en.ts';
+import { plural } from '@handy/kit';
+
+const texts: Texts = {
+  dropTitle: 'Trage un PDF aici',
+  choose: 'Alege un PDF',
+  local: 'Fișierul rămâne în browserul tău. Nu este încărcat nicăieri.',
+  opening: 'Se deschide…',
+  failures: {
+    word: 'Acesta este un fișier Word. Salvează-l ca PDF și adaugă-l din nou.',
+    xfa: 'Acest formular se deschide doar cu Adobe Reader. Tipărește-l de acolo în PDF și adaugă fișierul nou.',
+    invalid: 'Nu poate fi deschis ca PDF. Poate fi deteriorat sau un alt tip de fișier.',
+  },
+  limit: 'Fișier până la',
+  other: 'Alt fișier',
+  download: 'Descarcă',
+  pages: (count: number) => plural('ro', count, { one: `${count} pagină`, few: `${count} pagini`, other: `${count} de pagini` }),
+  askLimit: 'Scrie cât de mare poate fi fișierul.',
+  already: 'Fișierul este deja destul de mic.',
+  working: 'Se lucrează…',
+  progress: (attempt: number, picture: number, pictures: number) => `Încercarea ${attempt}: imaginea ${picture} din ${pictures}`,
+  recoded: (count: number) => plural('ro', count, {
+    one: `${count} imagine a fost salvată din nou, mai mică.`,
+    few: `${count} imagini au fost salvate din nou, mai mici.`,
+    other: `${count} de imagini au fost salvate din nou, mai mici.`,
+  }),
+  lossless: 'Nu s-a pierdut nimic: fișierul a fost doar salvat mai compact.',
+  short: (limit: string) => `Nu se poate ajunge la ${limit}. Mai mic de atât nu se poate.`,
+  cannot: 'Acest fișier nu poate fi micșorat.',
+  rest: (size: string) => `${size} din fișier sunt text, fonturi, desene și imagini de tipuri care rămân neschimbate.`,
+  floor: 'Imaginile sunt cât de mici le face acest instrument. Și mai mici, iar scrisul mărunt din ele nu s-ar mai putea citi.',
+  gaveUp: 'Unele imagini nu au putut fi salvate din nou: poate browserul nu are destulă memorie sau protecția lui împotriva urmăririi îl împiedică. Încearcă în alt browser sau pe un calculator.',
+  failed: 'Fișierul nu a putut fi micșorat. Poate fi deteriorat.',
+  digitallySigned: 'Acest fișier are semnătură digitală. Rămâne vizibilă în fișierul nou, dar nu mai e validă.',
+  unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',
+  kept: 'Textul rămâne text: poate fi căutat și copiat în continuare. Doar imaginile din fișier sunt salvate din nou, cu mai puțini pixeli și ceva mai puțin fin.',
+};
+
+export default texts;

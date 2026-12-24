@@ -1,0 +1,34 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  dropTitle: 'Suelta un PDF aquí',
+  choose: 'Elegir PDF',
+  local: 'El archivo se queda en tu navegador. Nunca se sube.',
+  opening: 'Abriendo…',
+  failures: {
+    word: 'Es un archivo de Word. Guárdalo como PDF y agrégalo de nuevo.',
+    xfa: 'Este formulario solo se abre con Adobe Reader. Imprímelo como PDF desde allí y agrega el archivo nuevo.',
+    invalid: 'No se puede abrir como PDF. Puede estar dañado o ser otro tipo de archivo.',
+  },
+  limit: 'Archivo de hasta',
+  other: 'Otro archivo',
+  download: 'Descargar',
+  pages: (count: number) => (count === 1 ? '1 página' : `${count} páginas`),
+  askLimit: 'Escribe el tamaño máximo que puede tener el archivo.',
+  already: 'El archivo ya es lo bastante pequeño.',
+  working: 'Procesando…',
+  progress: (attempt: number, picture: number, pictures: number) => `Intento ${attempt}: imagen ${picture} de ${pictures}`,
+  recoded: (count: number) => (count === 1 ? '1 imagen se guardó de nuevo, más pequeña.' : `${count} imágenes se guardaron de nuevo, más pequeñas.`),
+  lossless: 'No se perdió nada: el archivo solo se guardó de forma más compacta.',
+  short: (limit: string) => `No puede bajar hasta ${limit}. Esto es lo más pequeño que se puede hacer.`,
+  cannot: 'Este archivo no se puede hacer más pequeño.',
+  rest: (size: string) => `${size} del archivo son texto, fuentes, dibujos e imágenes de tipos que no se tocan.`,
+  floor: 'Las imágenes ya son tan pequeñas como las deja esta herramienta. Más pequeñas, y la letra menuda dejaría de leerse.',
+  gaveUp: 'Algunas imágenes no se pudieron guardar de nuevo: puede que al navegador le falte memoria o que su protección contra el rastreo lo impida. Prueba con otro navegador o en un ordenador.',
+  failed: 'No se pudo reducir el archivo. Puede estar dañado.',
+  digitallySigned: 'Este archivo tiene firma digital. Seguirá visible en el archivo nuevo, pero ya no será válida.',
+  unlocked: 'El archivo descargado no tendrá contraseña. Ten cuidado a quién se lo envías.',
+  kept: 'El texto sigue siendo texto: se puede buscar y copiar. Solo se guardan de nuevo las imágenes del archivo, con menos píxeles y un poco menos de detalle.',
+};
+
+export default texts;

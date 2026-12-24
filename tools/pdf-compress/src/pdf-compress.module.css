@@ -1,0 +1,33 @@
+.start { width: 100%; max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
+.muted { color: var(--muted); }
+
+.tool { flex: 1; display: flex; flex-direction: column; background: var(--sunken); }
+.tool[data-over] { outline: 3px dashed var(--accent-text); outline-offset: -3px; }
+.toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; min-height: 57px; padding: 8px 20px; background: var(--surface); border-block: 1px solid var(--line); }
+.field { display: flex; align-items: center; gap: 8px; }
+.field input, .field select { min-height: 40px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.field input { padding: 0 10px; font-variant-numeric: tabular-nums; }
+.field input[aria-invalid] { border-color: var(--danger); }
+.field select { padding: 0 6px; cursor: pointer; }
+.finish { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px; margin-inline-start: auto; }
+
+.card, .messages { width: calc(100% - 40px); max-width: 720px; margin-inline: auto; }
+.card { display: grid; gap: 4px; margin-top: 20px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.facts { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.result { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-top: 6px; font-size: 22px; font-variant-numeric: tabular-nums; }
+.result strong { font-weight: 600; }
+.result svg { color: var(--muted); }
+.shrank { color: var(--accent-text); font-weight: 500; }
+.card :global(.notice) { margin-top: 6px; }
+.working { display: grid; gap: 8px; margin-top: 6px; }
+.working progress { width: 100%; height: 6px; accent-color: var(--accent); }
+.messages { display: grid; gap: 10px; margin-top: 14px; margin-bottom: 80px; }
+[dir='rtl'] [data-icon='becomes'] { scale: -1 1; }
+
+@media (max-width: 760px) {
+  .toolbar { padding-inline: 12px; }
+  .finish { flex: 1; }
+  .finish :global(.btn-primary) { flex: 1; }
+  .card, .messages { width: calc(100% - 24px); }
+}

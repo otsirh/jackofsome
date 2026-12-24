@@ -1,0 +1,35 @@
+import type { Texts } from './en.ts';
+import { plural } from '@handy/kit';
+
+const texts: Texts = {
+  dropTitle: 'Déposez un PDF ici',
+  choose: 'Choisir un PDF',
+  local: 'Le fichier reste dans votre navigateur. Il n’est jamais envoyé.',
+  opening: 'Ouverture…',
+  failures: {
+    word: 'C’est un fichier Word. Enregistrez-le en PDF et ajoutez-le à nouveau.',
+    xfa: 'Seul Adobe Reader peut ouvrir ce formulaire. Imprimez-le en PDF depuis celui-ci et ajoutez le nouveau fichier.',
+    invalid: 'Impossible de l’ouvrir en tant que PDF. Il est peut-être endommagé ou d’un autre type.',
+  },
+  limit: 'Fichier jusqu’à',
+  other: 'Autre fichier',
+  download: 'Télécharger',
+  pages: (count: number) => plural('fr', count, { one: `${count} page`, other: `${count} pages` }),
+  askLimit: 'Indiquez la taille maximale que le fichier peut avoir.',
+  already: 'Le fichier est déjà assez petit.',
+  working: 'En cours…',
+  progress: (attempt: number, picture: number, pictures: number) => `Essai ${attempt} : image ${picture} sur ${pictures}`,
+  recoded: (count: number) => plural('fr', count, { one: `${count} image a été enregistrée à nouveau, en plus petit.`, other: `${count} images ont été enregistrées à nouveau, en plus petit.` }),
+  lossless: 'Rien n’a été perdu : le fichier a seulement été enregistré de façon plus compacte.',
+  short: (limit: string) => `Impossible de descendre jusqu’à ${limit}. C’est le plus petit que l’on puisse obtenir.`,
+  cannot: 'Ce fichier ne peut pas être réduit.',
+  rest: (size: string) => `${size} du fichier sont du texte, des polices, des dessins et des images de types qui restent tels quels.`,
+  floor: 'Les images sont aussi petites que cet outil les rend. Plus petites encore, les petits caractères ne seraient plus lisibles.',
+  gaveUp: 'Certaines images n’ont pas pu être enregistrées à nouveau : le navigateur manque peut-être de mémoire, ou sa protection contre le pistage l’en empêche. Essayez un autre navigateur ou un ordinateur.',
+  failed: 'Le fichier n’a pas pu être réduit. Il est peut-être endommagé.',
+  digitallySigned: 'Ce fichier a une signature numérique. Elle reste visible dans le nouveau fichier, mais n’est plus valide.',
+  unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',
+  kept: 'Le texte reste du texte : on peut toujours y chercher et le copier. Seules les images du fichier sont enregistrées à nouveau, avec moins de pixels et un peu moins de finesse.',
+};
+
+export default texts;

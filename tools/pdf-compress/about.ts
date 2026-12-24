@@ -1,0 +1,43 @@
+import type { Localized } from '@handy/kit';
+
+export const name: Localized<string> = {
+  bg: 'Смали PDF',
+  en: 'Compress PDF',
+  de: 'PDF verkleinern',
+  es: 'Comprimir PDF',
+  fr: 'Compresser un PDF',
+  it: 'Comprimi PDF',
+  pl: 'Zmniejsz PDF',
+  pt: 'Comprimir PDF',
+  ro: 'Comprimă PDF',
+  tr: 'PDF küçült',
+  el: 'Συμπίεση PDF',
+  ru: 'Сжать PDF',
+  uk: 'Стиснути PDF',
+  ar: 'ضغط PDF',
+  hi: 'PDF छोटा करें',
+  zh: '压缩 PDF',
+  ja: 'PDFを圧縮',
+  ko: 'PDF 용량 줄이기',
+};
+
+export const description: Localized<string> = {
+  bg: 'Смали PDF до зададена граница, например до 2 MB за портал. Текстът остава текст.',
+  en: 'Make a PDF fit a size limit, such as 2 MB for an upload form. Text stays text.',
+  de: 'Bring ein PDF unter eine Größengrenze, etwa 2 MB für ein Upload-Formular. Text bleibt Text.',
+  es: 'Haz que un PDF quepa en un límite de tamaño, como 2 MB para un formulario en línea. El texto sigue siendo texto.',
+  fr: 'Faites tenir un PDF sous une taille limite, par exemple 2 Mo pour un formulaire en ligne. Le texte reste du texte.',
+  it: 'Fai rientrare un PDF in un limite di dimensione, ad esempio 2 MB per un modulo online. Il testo resta testo.',
+  pl: 'Zmieść PDF w limicie rozmiaru, np. 2 MB dla formularza online. Tekst pozostaje tekstem.',
+  pt: 'Faça um PDF caber em um limite de tamanho, como 2 MB para um formulário online. O texto continua sendo texto.',
+  ro: 'Fă un PDF să încapă într-o limită de mărime, de exemplu 2 MB pentru un formular online. Textul rămâne text.',
+  tr: 'PDF’i bir boyut sınırına sığdırın, örneğin çevrimiçi bir form için 2 MB. Metin, metin olarak kalır.',
+  el: 'Κάνε ένα PDF να χωρά σε όριο μεγέθους, π.χ. 2 MB για μια ηλεκτρονική φόρμα. Το κείμενο μένει κείμενο.',
+  ru: 'Уменьшите PDF до нужного размера, например до 2 МБ для онлайн-формы. Текст остаётся текстом.',
+  uk: 'Зменште PDF до потрібного розміру, наприклад до 2 МБ для онлайн-форми. Текст залишається текстом.',
+  ar: 'تصغير ملف PDF إلى حدّ معيّن للحجم، مثل 2 ميغابايت لنموذج على الإنترنت. يبقى النص نصًّا.',
+  hi: 'PDF को तय सीमा में लाएँ, जैसे ऑनलाइन फ़ॉर्म के लिए 2 MB। टेक्स्ट, टेक्स्ट ही रहता है।',
+  zh: '把 PDF 压到指定大小以内，例如上传表单要求的 2 MB。文字仍是文字。',
+  ja: 'PDFを指定のサイズ以内に収めます（例：アップロードフォームの上限2 MB）。文字は文字のまま残ります。',
+  ko: 'PDF를 정해진 용량 이하로 줄이세요. 예: 업로드 양식의 2MB 제한. 글자는 글자로 남아요.',
+};

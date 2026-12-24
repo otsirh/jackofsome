@@ -1,0 +1,272 @@
+import {
+  baseName, downloadBytes, Dropzone, formatBytes, formatChange, isWordFile, parseNumber, toolStorage, unitName, UNITS, useLang, useMessages, usePastedFile,
+  useSettled,
+  type ToolProps, type Unit,
+} from '@handy/kit';
+import { OpenError, PasswordDialog } from '@handy/pdf';
+import { useEffect, useId, useRef, useState } from 'react';
+import { recode } from './codec.ts';
+import type { Outcome, Progress } from './engine/compress.ts';
+import { Icon } from './Icon.tsx';
+import { messages } from './messages.ts';
+import { check, type Opened } from './open.ts';
+import css from './pdf-compress.module.css';
+
+const ACCEPT = ['application/pdf'];
+/** Writing a PDF anew takes a library that the first screen does without, so it is fetched apart. */
+const loadEngine = () => import('./engine/compress.ts');
+
+/** The limit as typed. Kept as text, so that a half-typed number is not corrected under the fingers. */
+interface Form {
+  bytes: string;
+  unit: Unit;
+}
+
+const storage = toolStorage('pdf-compress');
+
+/** A portal's limit is the same the next time its form is filled in. */
+function savedForm(): Form {
+  let saved: Partial<Form> = {};
+  try {
+    saved = JSON.parse(storage.get('form') ?? '{}') as Partial<Form>;
+  } catch {
+    // Not ours, or damaged: start afresh.
+  }
+  return { bytes: typeof saved.bytes === 'string' ? saved.bytes : '', unit: saved.unit === 'kb' ? 'kb' : 'mb' };
+}
+
+/** No file is asked to be smaller than this: an empty page takes about as much. */
+const LEAST_BYTES = 1000;
+
+type State =
+  | { step: 'choose'; failure?: 'word' | 'xfa' | 'invalid' }
+  | { step: 'opening' }
+  | { step: 'password'; file: File; wrong: boolean }
+  | { step: 'ready'; opened: Opened };
+
+interface Result {
+  /** The file and the limit that this is the outcome for. */
+  opened: Opened;
+  limit: number;
+  /** Null if the work failed. */
+  outcome: Outcome | null;
+}
+
+export default function PdfCompressTool({ initialFile }: ToolProps) {
+  const t = useMessages(messages);
+  const lang = useLang();
+  const [form, setForm] = useState(savedForm);
+  const [state, setState] = useState<State>(initialFile ? { step: 'opening' } : { step: 'choose' });
+  const [request, setRequest] = useState<{ file: File; password: string } | null>(initialFile && { file: initialFile, password: '' });
+  const [result, setResult] = useState<Result | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [over, setOver] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const id = useId();
+
+  const change = (part: Partial<Form>) => {
+    const next = { ...form, ...part };
+    setForm(next);
+    storage.set('form', JSON.stringify(next));
+  };
+
+  // ------------------------------------------------------------------- file
+
+  useEffect(() => {
+    if (!request) return;
+    let stale = false;
+    // The file before it is let go of at once, with what was made of it: this is the one that is wanted now.
+    setState({ step: 'opening' });
+    setResult(null);
+    // Ahead of time, so that the work does not wait for it. If this fails, the work asks again.
+    loadEngine().catch(() => {});
+    check(request.file, request.password).then(
+      (opened) => stale || setState({ step: 'ready', opened }),
+      (error: unknown) => {
+        if (stale) return;
+        const reason = error instanceof OpenError ? error.reason : 'invalid';
+        if (reason === 'password' || reason === 'wrong-password') {
+          setState({ step: 'password', file: request.file, wrong: reason === 'wrong-password' });
+        } else {
+          console.error(error);
+          setState({ step: 'choose', failure: reason });
+        }
+      },
+    );
+    return () => {
+      stale = true;
+    };
+  }, [request]);
+
+  const reset = (failure?: 'word') => {
+    setRequest(null);
+    setState({ step: 'choose', failure });
+  };
+  const choose = (file: File) => (isWordFile(file) ? reset('word') : setRequest({ file, password: '' }));
+  usePastedFile(choose);
+
+  // ------------------------------------------------------------------- work
+
+  const opened = state.step === 'ready' ? state.opened : null;
+  const typed = parseNumber(form.bytes, lang);
+  // Typing 1500 passes through 1, 15 and 150, and none of those should start any work.
+  const limit = useSettled(typed === null ? null : Math.max(LEAST_BYTES, Math.round(typed * UNITS[form.unit])), 500);
+  const size = opened?.file.size ?? 0;
+  /** The size to get the file under. Null while there is nothing to do: no limit yet, or a file that is within it as it is. */
+  const goal = opened && limit !== null && size > limit ? limit : null;
+  const done = result && result.opened === opened && result.limit === goal ? result : null;
+  // What is made is not made again, however often React sets the effect up anew.
+  const due = goal !== null && !done;
+
+  // One run at a time: a run given up halfway holds its memory until it notices, and the next waits for that.
+  const queue = useRef(Promise.resolve());
+  useEffect(() => {
+    if (!opened || goal === null || !due) return;
+    // Given up when the limit changes or another file comes before it is ready.
+    const stop = new AbortController();
+    const { file, password } = opened;
+    setProgress(null);
+    // What was made for another limit is not kept while this one is worked on.
+    setResult(null);
+    const work = queue.current.then(async () => {
+      stop.signal.throwIfAborted();
+      const { compress, load } = await loadEngine();
+      const doc = await load(new Uint8Array(await file.arrayBuffer()), password);
+      return compress(doc, file.size, { limit: goal, recode, signal: stop.signal, onProgress: (now) => stop.signal.aborted || setProgress(now) });
+    });
+    queue.current = work.then(() => {}, () => {});
+    work.then(
+      (outcome) => stop.signal.aborted || setResult({ opened, limit: goal, outcome }),
+      (error: unknown) => {
+        if (stop.signal.aborted) return;
+        console.error(error);
+        setResult({ opened, limit: goal, outcome: null });
+      },
+    );
+    return () => stop.abort();
+  }, [opened, goal, due]);
+
+  // ----------------------------------------------------------------- render
+
+  if (!opened) {
+    return (
+      <main className={css.start}>
+        <Dropzone accept={ACCEPT} title={state.step === 'opening' ? t.opening : t.dropTitle} action={t.choose} onFile={choose}>
+          <p className={css.muted}>{t.local}</p>
+          {state.step === 'choose' && state.failure && <p className="error" role="alert">{t.failures[state.failure]}</p>}
+        </Dropzone>
+        {state.step === 'password' && (
+          <PasswordDialog
+            fileName={state.file.name} wrong={state.wrong} onCancel={() => reset()}
+            onPassword={(password) => setRequest({ file: state.file, password })}
+          />
+        )}
+      </main>
+    );
+  }
+
+  const made = done?.outcome?.bytes ?? null;
+  const { name } = opened.file;
+  return (
+    <main
+      className={css.tool} data-over={over || undefined}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setOver(false);
+        const file = event.dataTransfer.files[0];
+        if (file) choose(file);
+      }}
+    >
+      <div className={css.toolbar}>
+        <div className={css.field}>
+          <label id={`${id}-label`} htmlFor={`${id}-limit`}>{t.limit}</label>
+          <input
+            id={`${id}-limit`} type="text" inputMode="decimal" autoComplete="off" size={6} autoFocus={form.bytes === ''}
+            value={form.bytes} aria-invalid={(form.bytes.trim() !== '' && typed === null) || undefined}
+            onChange={(event) => change({ bytes: event.target.value })}
+          />
+          <select aria-labelledby={`${id}-label`} value={form.unit} onChange={(event) => change({ unit: event.target.value as Unit })}>
+            {(Object.keys(UNITS) as Unit[]).map((unit) => <option key={unit} value={unit}>{unitName(unit, lang)}</option>)}
+          </select>
+        </div>
+        <div className={css.finish}>
+          <button type="button" className="btn" onClick={() => input.current!.click()}>{t.other}</button>
+          <button
+            type="button" className="btn btn-primary" disabled={!made}
+            onClick={() => downloadBytes(made!, `${baseName(name)}-small.pdf`, 'application/pdf')}
+          >
+            {t.download}
+          </button>
+        </div>
+      </div>
+
+      <section className={css.card}>
+        <p className={css.name} title={name}><bdi>{name}</bdi></p>
+        <p className={css.facts}>
+          <span>{formatBytes(size, lang)}</span>
+          <span>{t.pages(opened.pages)}</span>
+        </p>
+        {limit === null ? (
+          <p className={css.muted}>{t.askLimit}</p>
+        ) : goal === null ? (
+          <p role="status">{t.already}</p>
+        ) : !done ? (
+          <div className={css.working} role="status">
+            <p className={css.muted}>{progress ? t.progress(progress.attempt, progress.picture, progress.pictures) : t.working}</p>
+            <progress max={progress?.pictures ?? 1} value={progress ? progress.picture - 1 : undefined} />
+          </div>
+        ) : !done.outcome ? (
+          <p className="error" role="alert">{t.failed}</p>
+        ) : (
+          <Verdict outcome={done.outcome} size={size} limit={done.limit} />
+        )}
+      </section>
+
+      <div className={css.messages}>
+        {made && opened.digitallySigned && <p className="notice">{t.digitallySigned}</p>}
+        {made && opened.password && <p className="notice">{t.unlocked}</p>}
+        <p className={css.muted}>{t.kept}</p>
+      </div>
+      <input
+        ref={input} type="file" hidden accept={ACCEPT.join(',')}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) choose(file);
+        }}
+      />
+    </main>
+  );
+}
+
+/** What came of it: how small the file got, and if that is not small enough, why. */
+function Verdict({ outcome, size, limit }: { outcome: Outcome; size: number; limit: number }) {
+  const t = useMessages(messages);
+  const lang = useLang();
+  const after = outcome.bytes?.length ?? size;
+  // Text, fonts and drawings alone may take more than the limit. Otherwise the pictures have given all they can, or all that the browser managed.
+  const why = outcome.rest > limit ? t.rest(formatBytes(Math.min(outcome.rest, after), lang)) : outcome.failed > 0 ? t.gaveUp : t.floor;
+  return (
+    <>
+      {outcome.bytes && (
+        <p className={css.result} role="status">
+          <Icon name="becomes" />
+          <strong>{formatBytes(after, lang)}</strong>
+          <span dir="ltr" className={css.shrank}>{formatChange(after / size - 1, lang)}</span>
+        </p>
+      )}
+      {after <= limit ? (
+        <p className={css.muted}>{outcome.recoded > 0 ? t.recoded(outcome.recoded) : t.lossless}</p>
+      ) : (
+        <p className="notice" role="status">{outcome.bytes ? t.short(formatBytes(limit, lang)) : t.cannot} {why}</p>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,172 @@
+import { ParseSpeeds, PDFDocument } from '@cantoo/pdf-lib';
+import { readJpeg, withoutNotes } from './jpeg.ts';
+import { densityOf, levels, sizeAt, type Level } from './levels.ts';
+import { findPictures, pixelsOf, withJpeg, type Picture, type Pixels } from './pictures.ts';
+import { shownSizes } from './shown.ts';
+import { sweep } from './sweep.ts';
+
+/**
+ * Makes a JPEG of a picture at a size and a quality, with as many samples a pixel as it came
+ * with. Null if it cannot. A result smaller than asked for is taken as it comes.
+ */
+export type Recode = (pixels: Pixels, size: { width: number; height: number }, quality: number) => Promise<Uint8Array | null>;
+
+export interface Progress {
+  /** Which pass over the pictures this is, from 1. Each tries another level. */
+  attempt: number;
+  /** The picture being worked on, from 1, and how many there are. */
+  picture: number;
+  pictures: number;
+}
+
+export interface Options {
+  /** Bytes the new file should fit in. */
+  limit: number;
+  recode: Recode;
+  signal?: AbortSignal;
+  onProgress?: (progress: Progress) => void;
+}
+
+export interface Outcome {
+  /** The new file. Null if none could be made that is smaller than the original. */
+  bytes: Uint8Array | null;
+  /** How many pictures in it were stored again, with some loss. */
+  recoded: number;
+  /** How many pictures of a kind that can be stored again were not, because that went wrong: the browser may be short of memory. */
+  failed: number;
+  /** Bytes of everything that is never touched: text, fonts, drawings, pictures of other kinds. */
+  rest: number;
+}
+
+/**
+ * Opens a file for `compress`. The bytes are copied, so the caller can let go of them at
+ * once. A file may be locked without a password, hence an empty one instead of none.
+ */
+export function load(bytes: Uint8Array, password = ''): Promise<PDFDocument> {
+  // Read in one go. In steps, a browser makes a tab in the background wait a second after each.
+  return PDFDocument.load(bytes, { password, updateMetadata: false, parseSpeed: ParseSpeeds.Fastest });
+}
+
+/** Written whole and anew, in one go for the same reason. Form fields are left to look as they do. */
+const save = (doc: PDFDocument) => doc.save({ rewrite: true, updateFieldAppearances: false, objectsPerTick: Infinity });
+
+/** What a step down the levels usually leaves of the pictures. */
+const STEP = 0.8;
+/** A file this close under the limit is not worth another pass to get closer. */
+const NEAR = 0.8;
+/** After this many passes the search settles for what fits, if anything does by then. */
+const PASSES = 5;
+/**
+ * A picture is stored again, and loses a little, only if that gains something: a level as fine
+ * as the picture already is gives back about the same bytes, and those are not worth any loss.
+ */
+const GAIN = 0.95;
+
+/**
+ * Makes the file fit in `limit` bytes by storing its pictures again, smaller and more roughly,
+ * and only as much as the limit asks for. Text, fonts and drawings stay as they are, so the
+ * limit may be out of reach: then what comes back is the smallest file this can make.
+ * `original` is the size of the file that `doc` was opened from. The document is changed.
+ */
+export async function compress(doc: PDFDocument, original: number, options: Options): Promise<Outcome> {
+  sweep(doc);
+  // Old programs pack a file loosely. Written anew it is often a good deal smaller with nothing lost.
+  const plain = await save(doc);
+  const pictures = findPictures(doc);
+  const stored = pictures.reduce((sum, picture) => sum + picture.stream.contents.length, 0);
+  const rest = plain.length - stored;
+  if (plain.length <= options.limit || pictures.length === 0) return { bytes: plain.length < original ? plain : null, recoded: 0, failed: 0, rest };
+  // Not waited for here, so that the file written above is let go of while the pictures are worked on.
+  return search(doc, pictures, original, rest, options);
+}
+
+interface Attempt {
+  /** The file, if the pass was finished. */
+  bytes: Uint8Array | null;
+  /** Its size: measured if the pass was finished, and otherwise guessed from the pictures it got to. */
+  size: number;
+  /** What the level makes of the pictures, guessed likewise. Also of those left as they were for gaining too little. */
+  made: number;
+  recoded: number;
+  failed: number;
+}
+
+/** Finds the mildest level at which the file fits, or settles for the harshest. */
+async function search(doc: PDFDocument, pictures: Picture[], original: number, rest: number, { limit, recode, signal, onProgress }: Options): Promise<Outcome> {
+  const shown = shownSizes(doc);
+  const density = new Map(pictures.map((picture) => [picture, densityOf(picture, shown.get(picture.ref))]));
+  const ladder = levels(Math.max(...density.values()));
+  // The largest first: they show soonest that a level is not enough.
+  pictures.sort((a, b) => b.stream.contents.length - a.stream.contents.length);
+  const stored = pictures.reduce((sum, picture) => sum + picture.stream.contents.length, 0);
+
+  /** The picture as a JPEG at a level. Null if that went wrong. */
+  const again = async (picture: Picture, level: Level) => {
+    const pixels = pixelsOf(picture);
+    const jpeg = pixels && (await recode(pixels, sizeAt(picture, density.get(picture)!, level.density), level.quality));
+    const made = jpeg && readJpeg(jpeg);
+    if (!made || made.components !== picture.components || made.width > picture.width || made.height > picture.height) return null;
+    return { bytes: withoutNotes(jpeg), width: made.width, height: made.height };
+  };
+
+  let passes = 0;
+  /** One pass over the pictures. Given up as soon as the level proves too mild, unless told to go on to the end. */
+  const attempt = async (level: Level, toTheEnd: boolean): Promise<Attempt> => {
+    passes++;
+    let size = rest;
+    let made = 0;
+    let seen = 0;
+    let recoded = 0;
+    let failed = 0;
+    for (const [index, picture] of pictures.entries()) {
+      signal?.throwIfAborted();
+      onProgress?.({ attempt: passes, picture: index + 1, pictures: pictures.length });
+      const jpeg = await again(picture, level);
+      if (!jpeg) failed++;
+      const smaller = jpeg && jpeg.bytes.length <= picture.stream.contents.length * GAIN ? withJpeg(doc, picture, jpeg.bytes, jpeg.width, jpeg.height) : null;
+      // Every picture is set, also to what it was, since an earlier pass may have left its own here.
+      doc.context.assign(picture.ref, smaller ?? picture.stream);
+      if (smaller) recoded++;
+      size += (smaller ?? picture.stream).contents.length;
+      made += (jpeg?.bytes ?? picture.stream.contents).length;
+      seen += picture.stream.contents.length;
+      // The pictures not reached are taken to shrink as much as the ones before them.
+      if (!toTheEnd && size > limit) return { bytes: null, recoded, failed, size: rest + ((size - rest) * stored) / seen, made: (made * stored) / seen };
+    }
+    signal?.throwIfAborted();
+    const bytes = await save(doc);
+    return { bytes, recoded, failed, size: bytes.length, made };
+  };
+
+  // What the limit leaves for the pictures. With nothing left, only the harshest level is worth a pass.
+  const room = limit - rest;
+  // The middle of what counts as close, so that a guess a little off either way still lands there.
+  const aim = (room * (1 + NEAR)) / 2;
+  let tooMild = -1;
+  let enough = ladder.length;
+  let best: Attempt | null = null;
+  /** The pass before: with this one it shows what a step does to the pictures of this file. */
+  let before: { level: number; made: number } | null = null;
+  for (let level = room > 0 ? 0 : ladder.length - 1; ;) {
+    const last = level === ladder.length - 1;
+    const tried = await attempt(ladder[level]!, last);
+    if (tried.bytes && tried.size <= limit) [enough, best] = [level, tried];
+    else tooMild = level;
+    if (last) best ??= tried;
+    // Done when the levels next to this one are known, or the file is close under the limit, or it has taken long enough.
+    if (enough - tooMild <= 1 || (best && (best.size >= limit * NEAR || passes >= PASSES))) break;
+    // What a step leaves of the pictures, going by the last two passes, and how many steps away that puts the aim.
+    // By what the levels made, not by what was kept: a level too mild to gain anything still shows where the next ones lead.
+    const now = { level, made: tried.made };
+    const step = before ? (now.made / before.made) ** (1 / (now.level - before.level)) : STEP;
+    const guess = level + Math.round(Math.log(aim / now.made) / Math.log(step));
+    before = now;
+    // A pass given up early only guesses its size, so two passes may show what no step does. Then, and when
+    // the guesses have gone on for long, it is the middle of the levels still open: that is sure to end.
+    const lost = !(step > 0.5 && step < 0.95) || passes >= PASSES * 2;
+    // Never a level that is already known.
+    level = lost ? Math.ceil((tooMild + enough) / 2) : Math.min(enough - 1, Math.max(tooMild + 1, guess));
+  }
+  const { bytes, recoded, failed } = best!;
+  return bytes && bytes.length < original ? { bytes, recoded, failed, rest } : { bytes: null, recoded: 0, failed, rest };
+}

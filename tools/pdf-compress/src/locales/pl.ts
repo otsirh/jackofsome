@@ -1,0 +1,40 @@
+import type { Texts } from './en.ts';
+import { plural } from '@handy/kit';
+
+const texts: Texts = {
+  dropTitle: 'Upuść tu plik PDF',
+  choose: 'Wybierz PDF',
+  local: 'Plik zostaje w Twojej przeglądarce. Nigdzie nie jest wysyłany.',
+  opening: 'Otwieranie…',
+  failures: {
+    word: 'To plik Word. Zapisz go jako PDF i dodaj ponownie.',
+    xfa: 'Ten formularz otworzy tylko Adobe Reader. Wydrukuj go tam do PDF i dodaj nowy plik.',
+    invalid: 'Nie można go otworzyć jako PDF. Może być uszkodzony lub to inny rodzaj pliku.',
+  },
+  limit: 'Plik do',
+  other: 'Inny plik',
+  download: 'Pobierz',
+  pages: (count: number) => plural('pl', count, { one: `${count} strona`, few: `${count} strony`, many: `${count} stron`, other: `${count} strony` }),
+  askLimit: 'Wpisz, jak duży może być plik.',
+  already: 'Plik jest już wystarczająco mały.',
+  working: 'Przetwarzanie…',
+  progress: (attempt: number, picture: number, pictures: number) => `Próba ${attempt}: obraz ${picture} z ${pictures}`,
+  recoded: (count: number) => plural('pl', count, {
+    one: `Zapisano na nowo ${count} obraz, w mniejszym rozmiarze.`,
+    few: `Zapisano na nowo ${count} obrazy, w mniejszym rozmiarze.`,
+    many: `Zapisano na nowo ${count} obrazów, w mniejszym rozmiarze.`,
+    other: `Zapisano na nowo ${count} obrazu, w mniejszym rozmiarze.`,
+  }),
+  lossless: 'Nic nie utracono: plik został tylko zapisany w bardziej zwartej postaci.',
+  short: (limit: string) => `Nie da się zejść do ${limit}. Mniejszy już nie będzie.`,
+  cannot: 'Tego pliku nie da się zmniejszyć.',
+  rest: (size: string) => `${size} pliku to tekst, czcionki, rysunki i obrazy takich rodzajów, które zostają bez zmian.`,
+  floor: 'Obrazy są już tak małe, jak robi je to narzędzie. Jeszcze mniejsze – i drobnego druku nie dałoby się przeczytać.',
+  gaveUp: 'Niektórych obrazów nie udało się zapisać na nowo: przeglądarce może brakować pamięci albo przeszkadza jej ochrona przed śledzeniem. Spróbuj w innej przeglądarce lub na komputerze.',
+  failed: 'Nie udało się zmniejszyć pliku. Może być uszkodzony.',
+  digitallySigned: 'Ten plik ma podpis cyfrowy. Będzie widoczny w nowym pliku, ale straci ważność.',
+  unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',
+  kept: 'Tekst pozostaje tekstem: nadal można go przeszukiwać i kopiować. Na nowo zapisywane są tylko obrazy w pliku – z mniejszą liczbą pikseli i nieco mniej dokładnie.',
+};
+
+export default texts;

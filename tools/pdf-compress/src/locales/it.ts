@@ -1,0 +1,34 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  dropTitle: 'Trascina qui un PDF',
+  choose: 'Scegli un PDF',
+  local: 'Il file resta nel tuo browser. Non viene mai caricato.',
+  opening: 'Apertura…',
+  failures: {
+    word: 'Questo è un file Word. Salvalo come PDF e aggiungilo di nuovo.',
+    xfa: 'Solo Adobe Reader può aprire questo modulo. Stampalo da lì come PDF e aggiungi il nuovo file.',
+    invalid: 'Non si può aprire come PDF. Potrebbe essere danneggiato o di un altro tipo.',
+  },
+  limit: 'File fino a',
+  other: 'Altro file',
+  download: 'Scarica',
+  pages: (count: number) => (count === 1 ? '1 pagina' : `${count} pagine`),
+  askLimit: 'Scrivi la dimensione massima che il file può avere.',
+  already: 'Il file è già abbastanza piccolo.',
+  working: 'In corso…',
+  progress: (attempt: number, picture: number, pictures: number) => `Tentativo ${attempt}: immagine ${picture} di ${pictures}`,
+  recoded: (count: number) => (count === 1 ? '1 immagine è stata salvata di nuovo, più piccola.' : `${count} immagini sono state salvate di nuovo, più piccole.`),
+  lossless: 'Non si è perso nulla: il file è stato solo salvato in modo più compatto.',
+  short: (limit: string) => `Non si riesce a scendere fino a ${limit}. Più piccolo di così non si può.`,
+  cannot: 'Questo file non può essere ridotto.',
+  rest: (size: string) => `${size} del file sono testo, caratteri, disegni e immagini di tipi che restano come sono.`,
+  floor: 'Le immagini sono piccole quanto questo strumento le rende. Ancora più piccole, e i caratteri minuti non si leggerebbero più.',
+  gaveUp: 'Alcune immagini non si sono potute salvare di nuovo: forse al browser manca memoria, oppure la sua protezione dal tracciamento lo impedisce. Prova con un altro browser o su un computer.',
+  failed: 'Non è stato possibile ridurre il file. Potrebbe essere danneggiato.',
+  digitallySigned: 'Questo file ha una firma digitale. Resta visibile nel nuovo file, ma non è più valida.',
+  unlocked: 'Il file scaricato non avrà password. Fai attenzione a chi lo mandi.',
+  kept: 'Il testo resta testo: si può ancora cercare e copiare. Solo le immagini del file vengono salvate di nuovo, con meno pixel e un po’ meno dettaglio.',
+};
+
+export default texts;
