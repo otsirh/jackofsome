@@ -1,3 +1,5 @@
+import { freeCanvas } from '@handy/kit';
+
 export interface Size {
   width: number;
   height: number;
@@ -53,12 +55,12 @@ export function drawScaled(image: ImageBitmap, size: Size, background?: string):
   try {
     for (const half of halvings(image, size)) {
       const canvas = draw(source, half);
-      if (source instanceof HTMLCanvasElement) releaseCanvas(source);
+      if (source instanceof HTMLCanvasElement) freeCanvas(source);
       source = canvas;
     }
     return draw(source, size, background);
   } finally {
-    if (source instanceof HTMLCanvasElement) releaseCanvas(source);
+    if (source instanceof HTMLCanvasElement) freeCanvas(source);
   }
 }
 
@@ -84,14 +86,9 @@ function draw(source: ImageBitmap | HTMLCanvasElement, size: Size, background?: 
     context.drawImage(source, 0, 0, width, height);
     return canvas;
   } catch (error) {
-    releaseCanvas(canvas);
+    freeCanvas(canvas);
     throw new CanvasLimitError('The browser cannot draw a picture this large', { cause: error });
   }
-}
-
-/** Gives the memory back now. Safari on a phone otherwise runs out of it after a few large canvases. */
-export function releaseCanvas(canvas: HTMLCanvasElement): void {
-  canvas.width = canvas.height = 0;
 }
 
 export type OutputType = 'image/jpeg' | 'image/png' | 'image/webp';

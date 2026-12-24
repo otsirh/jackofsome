@@ -1,5 +1,5 @@
-import { CanvasLimitError, drawScaled, encode, fitWithin, openImage, releaseCanvas, safeSize, type OutputType, type Size } from '@handy/image';
-import { fileType } from '@handy/kit';
+import { CanvasLimitError, drawScaled, encode, fitWithin, openImage, safeSize, type OutputType, type Size } from '@handy/image';
+import { fileType, freeCanvas } from '@handy/kit';
 import { fitBytes } from './fit.ts';
 
 export interface Settings {
@@ -67,7 +67,7 @@ async function thumbnail(bitmap: ImageBitmap, original: Size): Promise<Blob | nu
   try {
     const canvas = drawScaled(bitmap, fitWithin(original, PREVIEW), '#fff');
     const blob = await encode(canvas, 'image/jpeg', 0.8);
-    releaseCanvas(canvas);
+    freeCanvas(canvas);
     return blob;
   } catch {
     return null; // The list does without it.
@@ -78,7 +78,7 @@ async function thumbnail(bitmap: ImageBitmap, original: Size): Promise<Blob | nu
 function renderer(bitmap: ImageBitmap, type: OutputType, signal: AbortSignal) {
   let canvas: HTMLCanvasElement | null = null;
   const release = () => {
-    if (canvas) releaseCanvas(canvas);
+    if (canvas) freeCanvas(canvas);
     canvas = null;
   };
   return {

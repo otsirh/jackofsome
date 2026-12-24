@@ -7,6 +7,7 @@
     "./types": "./src/types.ts"
   },
   "dependencies": {
+    "@handy/kit": "*",
     "libheif-js": "^1.23.7"
   }
 }
