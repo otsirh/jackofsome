@@ -1,7 +1,6 @@
 import { freeCanvas } from '@handy/kit';
 import { AnnotationMode, type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { useEffect, useRef, useState } from 'react';
-import css from '../pdf-sign.module.css';
 
 /** Phones refuse to allocate larger canvases. */
 const MAX_PIXELS = 16_000_000;
@@ -10,11 +9,16 @@ interface Props {
   doc: PDFDocumentProxy;
   /** Zero-based. */
   page: number;
+  /** CSS pixels for a PDF point. */
   scale: number;
+  /** False leaves the form fields out, for a tool that puts real inputs on top of them. */
+  fields?: boolean;
+  /** For the holder. The tool gives it its place and size, and stretches the canvas inside over it. */
+  className?: string;
 }
 
-/** Draws the page itself. Form fields are left out: they are real inputs on top. */
-export function PageCanvas({ doc, page, scale }: Props) {
+/** Draws a page of an open document, and only while it is near the screen. */
+export function PageCanvas({ doc, page, scale, fields = true, className }: Props) {
   const holder = useRef<HTMLDivElement>(null);
   const drawn = useRef<PDFPageProxy | null>(null);
   const [near, setNear] = useState(false);
@@ -53,7 +57,7 @@ export function PageCanvas({ doc, page, scale }: Props) {
       const canvas = document.createElement('canvas');
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
-      task = proxy.render({ canvas, viewport, annotationMode: AnnotationMode.ENABLE_FORMS });
+      task = proxy.render({ canvas, viewport, annotationMode: fields ? AnnotationMode.ENABLE : AnnotationMode.ENABLE_FORMS });
       await task.promise.finally(() => {
         if (stale) freeCanvas(canvas);
       });
@@ -66,9 +70,9 @@ export function PageCanvas({ doc, page, scale }: Props) {
       stale = true;
       task?.cancel();
     };
-  }, [doc, page, scale, near]);
+  }, [doc, page, scale, fields, near]);
 
-  return <div ref={holder} className={css.canvas} />;
+  return <div ref={holder} className={className} />;
 }
 
 /** Puts a canvas in the holder, or takes out the one that is there. */
