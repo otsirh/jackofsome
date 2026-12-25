@@ -45,6 +45,9 @@ function mix(parts: (readonly [Color, weight: number])[]): Color {
   return solid ? [Math.round(sum[0] / sum[3]), Math.round(sum[1] / sum[3]), Math.round(sum[2] / sum[3]), solid] : NOTHING;
 }
 
+/** One colour on top of another, which shows as far as the first one lets it through. */
+const lay = ([red, green, blue, solid]: Color, below: Color) => mix([[[red, green, blue, 255], solid / 255], [below, 1 - solid / 255]]);
+
 /**
  * A page in a browser with room for this many pixels on a canvas. A larger one takes drawing without a word and
  * stays empty, and a file is written of it all the same.
@@ -153,8 +156,8 @@ export function pageWithRoomFor(room: number) {
       this.draw(area, (below, part, x, y) => {
         const [red, green, blue, solid] = colorAt(x, y);
         const on = (value: number, under: number) => (globalCompositeOperation === 'multiply' ? value * (1 - (below[3] / 255) * (1 - under / 255)) : value);
-        const amount = (solid / 255) * globalAlpha * part;
-        return mix([[[on(red, below[0]), on(green, below[1]), on(blue, below[2]), 255], amount], [below, 1 - amount]]);
+        const drawn: Color = [on(red, below[0]), on(green, below[1]), on(blue, below[2]), solid * globalAlpha * part];
+        return globalCompositeOperation === 'destination-over' ? lay(below, drawn) : lay(drawn, below);
       });
     }
     fillRect(...area: Four) {
@@ -205,8 +208,11 @@ export function pageWithRoomFor(room: number) {
       inPage.delete(this);
     }
 
+    /** Of an area as large as a photo it hands over only one pixel in so many. To work out all of them would take minutes. */
     getImageData(left: number, top: number, width: number, height: number) {
-      const pixels = Array.from({ length: width * height }, (_, at) => this.at(left + (at % width), top + Math.floor(at / width)));
+      const step = Math.ceil((width * height) / 2 ** 14);
+      const [across, down] = [Math.ceil(width / step), Math.ceil(height / step)];
+      const pixels = Array.from({ length: across * down }, (_, at) => this.at(left + (at % across) * step, top + Math.floor(at / across) * step));
       return { data: Uint8ClampedArray.from(pixels.flat()) };
     }
     toBlob(done: (file: Blob) => void, type: string) {

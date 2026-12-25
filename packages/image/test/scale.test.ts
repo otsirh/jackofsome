@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { ReadBackError } from '../src/readback.ts';
-import { CanvasLimitError, drawCanvas, drawScaled, encode, fitWithin, halvings, safeSize, sizeThatFits } from '../src/scale.ts';
+import { CanvasLimitError, drawCanvas, drawScaled, encode, fitWithin, halvings, isSeeThrough, safeSize, sizeThatFits, type Size } from '../src/scale.ts';
 import { pageIn } from './page.ts';
 
 afterEach(() => void vi.unstubAllGlobals());
@@ -102,6 +102,45 @@ test('nothing is left on the canvas of the pixel that was tried', () => {
   pageIn(faithful);
   const canvas = drawCanvas({ width: 50, height: 40 }, () => {});
   expect([...canvas.getContext('2d')!.getImageData(49, 39, 1, 1).data]).toEqual([0, 0, 0, 0]);
+});
+
+/** A canvas of this size, as solid at every pixel as this says, and how many pixels were read from it at a time. */
+function drawing({ width, height }: Size, solid: (x: number, y: number) => number) {
+  const read: number[] = [];
+  const getImageData = (_left: number, top: number, across: number, down: number) => {
+    read.push(across * down);
+    const data = new Uint8ClampedArray(across * down * 4);
+    for (let at = 0; at < across * down; at++) data[at * 4 + 3] = solid(at % across, top + Math.floor(at / across));
+    return { data };
+  };
+  return { context: { canvas: { width, height }, getImageData } as unknown as CanvasRenderingContext2D, read };
+}
+
+test('one pixel is enough to make a picture see-through, wherever it is', () => {
+  pageIn(faithful);
+  // So wide that every two rows are read by themselves, and the last one alone.
+  const size = { width: 2 ** 19, height: 5 };
+  expect(isSeeThrough(drawing(size, () => 255).context)).toBe(false);
+  for (const [left, top] of [[0, 0], [2 ** 19 - 1, 1], [1000, 2], [0, 3], [2 ** 19 - 1, 4]] as const) {
+    expect(isSeeThrough(drawing(size, (x, y) => (x === left && y === top ? 128 : 255)).context), `at ${left}, ${top}`).toBe(true);
+  }
+});
+
+test('the noise that a browser adds to what a page reads back does not', () => {
+  pageIn(faithful);
+  const size = { width: 400, height: 300 };
+  // Safari, guarding against fingerprinting, takes up to three steps off a solid pixel.
+  expect(isSeeThrough(drawing(size, (x) => 255 - (x % 4)).context)).toBe(false);
+  expect(isSeeThrough(drawing(size, () => 251).context)).toBe(true);
+});
+
+test('to find that out, no second picture as large as the first has to fit in memory', () => {
+  pageIn(faithful);
+  // A photo of twelve megapixels.
+  const { context, read } = drawing({ width: 4032, height: 3024 }, () => 255);
+  isSeeThrough(context);
+  expect(Math.max(...read)).toBeLessThan((4032 * 3024) / 10);
+  expect(read.reduce((sum, pixels) => sum + pixels)).toBe(4032 * 3024);
 });
 
 test('a canvas on the screen gets every pixel it asks for, or a safe size where there is no room for them', () => {

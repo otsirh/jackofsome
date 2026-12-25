@@ -1,4 +1,4 @@
-import { CanvasLimitError, drawCanvas, encode, safeSize, type OutputType, type Size } from '@jackofsome/image';
+import { CanvasLimitError, drawCanvas, encode, isSeeThrough, safeSize, type OutputType, type Size } from '@jackofsome/image';
 import { freeCanvas, inPage } from '@jackofsome/kit';
 import { drawCover, drawPicture, lookAt } from './cover.ts';
 import { arrowHead, fontSize, LINE_HEIGHT, stepRadius, type ArrowShape, type Rect, type Shape, type TextShape } from './shapes.ts';
@@ -130,13 +130,22 @@ export function contrast(color: string): string {
 /**
  * The finished image: at full resolution, or if the browser has no room for that, `capped` at a size that every
  * browser has room for. Drawn from scratch, so it carries no camera or location data.
+ * A JPEG has no transparency. If anything in the finished image is see-through, it is a PNG instead, as its `blob` says.
  * Rejects with `CanvasLimitError` if there is no room even for the smaller one.
  */
 export async function renderImage(image: ImageBitmap, shapes: Shape[], view: Rect, type: OutputType): Promise<{ blob: Blob; capped: boolean }> {
   const render = async (size: Size): Promise<Blob> => {
     const canvas = drawCanvas(size, (context) => inPage(context.canvas, () => drawScene(context, image, shapes, view, 'high')));
     try {
-      const blob = await encode(canvas, type, 0.92);
+      const context = canvas.getContext('2d')!;
+      const format = type === 'image/jpeg' && isSeeThrough(context) ? 'image/png' : type;
+      if (format === 'image/jpeg') {
+        // What is all but solid would still come out darker, because in place of nothing a JPEG has black.
+        context.globalCompositeOperation = 'destination-over';
+        context.fillStyle = 'rgb(255 255 255)';
+        context.fillRect(0, 0, size.width, size.height);
+      }
+      const blob = await encode(canvas, format, 0.92);
       if (!blob) throw new CanvasLimitError('The browser cannot write a picture this large');
       return blob;
     } finally {

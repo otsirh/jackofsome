@@ -3,6 +3,7 @@ import type { TestFile } from '../files.ts';
 import { cameraNotes, type CameraNotes } from './camera.ts';
 import { joinBytes, latin1, u32 } from './bytes.ts';
 import { displayP3 } from './displayP3.ts';
+import { encodeHeic } from './heic.ts';
 import { encodeJpeg } from './jpeg.ts';
 
 /**
@@ -21,6 +22,11 @@ export interface JpegOptions extends PictureOptions, CameraNotes {
   quality?: number;
   /** One channel of grey instead of three of colour. The colours painted have to be grey. */
   gray?: boolean;
+}
+
+export interface HeicOptions {
+  /** The file says how solid each pixel is although all of them are, as many a screenshot does. Where one is not, it always says so. */
+  layer?: boolean;
 }
 
 export function png(name: string, width: number, height: number, paint: Paint = '#ffffff', { displayP3: isP3 = false }: PictureOptions = {}): TestFile {
@@ -59,6 +65,13 @@ export function jpeg(name: string, width: number, height: number, paint: Paint =
   // The profile fits in one piece of one.
   if (isP3) segments.push([0xe2, joinBytes(latin1('ICC_PROFILE\0'), [1, 1], displayP3())]);
   return { name, bytes: encodeJpeg(stored, storedWidth, storedHeight, { quality, gray, segments }) };
+}
+
+/** A photo as an iPhone stores it. Its sides are even. */
+export function heic(name: string, width: number, height: number, paint: Paint = '#ffffff', { layer = false }: HeicOptions = {}): TestFile {
+  const pixels = paintPixels(width, height, paint);
+  const isSolid = pixels.every((value, at) => at % 4 < 3 || value === 255);
+  return { name, bytes: encodeHeic(pixels, width, height, layer || !isSolid) };
 }
 
 /** From a picture as it is seen to the one that a camera held this way would have stored. */

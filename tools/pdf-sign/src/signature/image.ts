@@ -89,12 +89,16 @@ export async function signatureFromPhoto(file: File, removeBackground: boolean):
   const { canvas, context } = createCanvas(bitmap.width * scale, bitmap.height * scale);
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  if (removeBackground) paperToTransparent(context);
+  if (removeBackground) {
+    const image = readPixels(context);
+    paperToTransparent(image);
+    context.putImageData(image, 0, 0);
+  }
   return crop(canvas, context);
 }
 
-function paperToTransparent(context: CanvasRenderingContext2D): void {
-  const image = readPixels(context);
+/** Takes the paper away from around the ink, if there is any. */
+export function paperToTransparent(image: ImageData): void {
   const { data } = image;
   const brightness = (index: number) => data[index]! * 0.299 + data[index + 1]! * 0.587 + data[index + 2]! * 0.114;
 
@@ -104,6 +108,7 @@ function paperToTransparent(context: CanvasRenderingContext2D): void {
     if (data[index + 3]! > 0) histogram[Math.round(brightness(index))]!++;
   }
   const paper = histogram.indexOf(Math.max(...histogram));
+  if (isInkAlone(image, paper)) return;
 
   // Fully clear just below the paper's brightness, fully solid at half of it.
   const clear = paper * 0.82;
@@ -112,24 +117,42 @@ function paperToTransparent(context: CanvasRenderingContext2D): void {
     const opacity = Math.min(1, Math.max(0, (clear - brightness(index)) / Math.max(1, clear - solid)));
     data[index + 3] = data[index + 3]! * opacity;
   }
-  context.putImageData(image, 0, 0);
 }
 
-function crop(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D): Signature | null {
-  const { width, height } = canvas;
-  const { data } = readPixels(context);
-  let left = width, top = height, right = -1, bottom = -1;
+/**
+ * Whether there is only ink in the picture, and no paper: other programs save a signature like that, and an iPhone can lift
+ * one out of a photo. What there is most of is then the ink itself, and it would be taken away. Paper is light. The ink of
+ * a pen may be too, but its strokes fill little of the place that they take up. A sheet that was cut out together with
+ * them fills most of it, and still about half if it lies aslant.
+ */
+function isInkAlone(image: ImageData, mostCommon: number): boolean {
+  const { width, height, count } = drawnPart(image);
+  // With nothing missing around it, it is a photo, and has paper however dark it is.
+  if (count === image.width * image.height) return false;
+  // Where it looks like strokes, a lighter shade can be ink too.
+  return mostCommon < (count < 0.45 * width * height ? 150 : 100);
+}
+
+/** The smallest box around everything that can be seen, and how many pixels in it can. */
+function drawnPart({ data, width, height }: ImageData) {
+  let left = width, top = height, right = -1, bottom = -1, count = 0;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       if (data[(y * width + x) * 4 + 3]! < 24) continue;
+      count++;
       if (x < left) left = x;
       if (x > right) right = x;
       if (y < top) top = y;
       if (y > bottom) bottom = y;
     }
   }
-  if (right < 0) return null;
-  const result = createCanvas(right - left + 1, bottom - top + 1);
+  return { left, top, width: right - left + 1, height: bottom - top + 1, count };
+}
+
+function crop(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D): Signature | null {
+  const { left, top, width, height, count } = drawnPart(readPixels(context));
+  if (count === 0) return null;
+  const result = createCanvas(width, height);
   result.context.drawImage(canvas, -left, -top);
   return { src: toPngUrl(result.canvas), width: result.canvas.width, height: result.canvas.height };
 }

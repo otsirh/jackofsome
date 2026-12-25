@@ -1,5 +1,5 @@
 import { freeCanvas } from '@jackofsome/kit';
-import { assertReadsBack } from './readback.ts';
+import { assertReadsBack, HAIR } from './readback.ts';
 
 export interface Size {
   width: number;
@@ -153,17 +153,32 @@ export function canEncode(type: OutputType): Promise<boolean> {
 }
 
 /**
- * Every pixel of a canvas, a row after another: red, green, blue and how solid it is.
+ * Every pixel of a canvas, or of so many `rows` of it from `top` on, a row after another: red, green, blue and how solid it is.
  * Throws `ReadBackError` if they would not be the ones drawn, and `CanvasLimitError` if there is no room for them.
  */
-export function readPixels(context: CanvasRenderingContext2D): ImageData {
+export function readPixels(context: CanvasRenderingContext2D, top = 0, rows = context.canvas.height - top): ImageData {
   assertReadsBack();
-  const { width, height } = context.canvas;
   try {
-    return context.getImageData(0, 0, width, height);
+    return context.getImageData(0, top, context.canvas.width, rows);
   } catch (error) {
     throw new CanvasLimitError('No room to read the picture back', { cause: error });
   }
+}
+
+/**
+ * Whether what is behind a canvas would show through it anywhere. Only the pixels say so: many a file has room for
+ * that, and is solid all the same. Throws like `readPixels`.
+ */
+export function isSeeThrough(context: CanvasRenderingContext2D): boolean {
+  const { width, height } = context.canvas;
+  // Four megabytes at a time. All at once would take as much memory again as the picture itself, and a phone may not have it.
+  const rows = Math.ceil(2 ** 20 / width);
+  const solid = 255 - HAIR;
+  for (let top = 0; top < height; top += rows) {
+    const { data } = readPixels(context, top, Math.min(rows, height - top));
+    for (let at = 3; at < data.length; at += 4) if (data[at]! < solid) return true;
+  }
+  return false;
 }
 
 /** The canvas as a PNG inside an address, for a picture that is kept as text. Throws `ReadBackError` like the rest. */

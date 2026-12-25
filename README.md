@@ -90,6 +90,11 @@ gives a size that works in every browser. The check runs at every size, so that 
 come out empty too. For a canvas on the screen, `sizeThatFits()` gives the requested size, or the safe one if there
 is no room.
 
+A JPEG has no transparency, and where an image has nothing, the browser writes black. So an image that can be
+see-through gets white under it before it is saved as a JPEG. Whether anything in it is see-through, `isSeeThrough()`
+tells from its pixels. The kind of file does not say: a screenshot in HEIC often has a layer for transparency and is
+solid everywhere.
+
 Some browsers alter what a page reads back from its canvas, so that the page cannot use it to identify the computer.
 So a canvas is read only with `encode()`, `readPixels()` and `toPngUrl()`, and they first ask `readsBack()`
 (`readback.ts`): it draws two colors and looks at whether the same ones come back. A test makes sure that no tool
@@ -212,7 +217,8 @@ test('a page is turned', async ({ page, site }) => {
 - **A test looks inside what comes out,** and not only at whether something came out: `readPdf()`, `readZip()`,
   `readCameraNotes()`, and `looks`, which gives a picture or a page of a PDF pixel by pixel as the browser shows it.
 - **Files are made in the test:** `pdf()` from a short description, `rawPdf()` object by object for a damaged or an odd
-  one, also locked with a password in the old ways, `png()` and `jpeg()` of any size, turn, colors and camera notes.
+  one, also locked with a password in the old ways, `png()` and `jpeg()` of any size, turn, colors and camera notes,
+  `heic()` with transparency or without.
 - **It waits for what a person would wait for,** and never for a while. A test that passes only sometimes is a mistake to
   be found, so nothing is tried a second time.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
@@ -319,6 +325,9 @@ signature sometimes has to, but not go past it: the file ends there, and the res
 holds for texts, marks and signatures alike, however they are moved or resized. Dragged, an item belongs to the page
 under the pointer, or to the nearest one in sight. A text that is typed up to the edge moves away from it, and one
 that is larger than the page gets smaller letters.
+From a photo of a signature, the paper is taken away (`signature/image.ts`): it is whatever brightness the photo has
+most of. A signature that comes without paper, saved by another program or lifted out of a photo on an iPhone, stays as
+it is.
 Before anything is drawn on a page, `engine/settle.ts` closes what the page's own drawing leaves open: a
 transformation, a clip, a hidden layer. Readers show such a page all the same, so nobody notices until something is
 added, and that then comes out somewhere else, in another size, or not at all. A page that closes everything itself
@@ -489,6 +498,11 @@ menu or the one that a browser translates into. 直 is written one way in Japan 
 even Arabic gets another font. A canvas has its language from the page, and outside of it none. So the one for the
 finished file is put into the page, out of sight, while it is drawn (`inPage` in the kit), and so are the one that
 measures text and, in pdf-sign, the one for a typed signature.
+
+A photo (JPEG or HEIC) is saved as a JPEG, because as a PNG it would be many times heavier, and any other image as a
+PNG. But an iPhone writes HEIC files with nothing around their subject, when a person lifts it out of a photo. So a
+photo too is saved as a PNG if anything in the finished image is see-through. If that part is cropped away or hidden,
+it is a JPEG again. The clipboard always gets a PNG.
 
 If the browser has no room for the image at full size, it is downloaded and copied scaled down to a size that works in
 every browser, with the marks in their places, and the tool says so. If there is no room for that one either, there is
