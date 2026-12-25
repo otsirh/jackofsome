@@ -189,6 +189,12 @@ The chosen language also decides how a text file that is not UTF-8 is read: in t
 Keyboard shortcuts are recognized by the letter the key types, and on a layout without Latin letters by the key's
 position (`packages/kit/src/keys.ts`). So Ctrl+Z works on both a German and a Bulgarian keyboard.
 
+A key pressed in a field is for that field: the arrows in the language menu choose a language, and do not move what is
+selected on the page. So whoever listens for keys on the window first asks `belongsToField()`, in the same file. A menu
+and a check box have no undo of their own, and leave Ctrl+Z to the page. In pdf-sign those of the form do not, because
+its history does not know what is filled in there. Who gets which key is written down as a table in
+`packages/kit/test/keys.test.ts`. As long as a dialog is open, the page behind it gets none.
+
 Japanese, Chinese and Korean are typed with an input method. While it is at work, Escape takes a suggestion back and
 Enter accepts it, and neither of them is for the page. So whoever acts on a key in a text box first asks
 `belongsToInputMethod()`, in the same file. Measured on 2026-12-25: Firefox 162 calls such a key `Process`. Safari's

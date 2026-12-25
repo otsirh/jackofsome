@@ -1,6 +1,6 @@
 import {
-  bringIntoView, downloadBytes, forgetFailures, historyShortcut, keepAsking, LoadError, loadOnce, newFileName, Trouble, useHistory, useLang,
-  useMessages, useUnsavedGuard,
+  belongsToField, bringIntoView, downloadBytes, forgetFailures, historyShortcut, keepAsking, LoadError, loadOnce, newFileName, Trouble,
+  useHistory, useLang, useMessages, useUnsavedGuard,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, useZoom, visibleCenter, visiblePart } from '@jackofsome/pdf';
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -237,8 +237,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (target.closest('input, textarea, select, dialog')) return;
+      // What is filled into the form is not in this history. Ctrl+Z there would leave it, and take back a mark instead.
+      if (belongsToField(event) || (event.target as HTMLElement).closest(`.${css.formField}`)) return;
       const step = historyShortcut(event);
       if (step) {
         event.preventDefault();

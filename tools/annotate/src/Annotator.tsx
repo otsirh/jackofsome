@@ -1,7 +1,7 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
-  belongsToInputMethod, bringIntoView, downloadBytes, hasCommandKey, historyShortcut, newFileName, shortcutLetter, useHistory, useMessages,
-  useUnsavedGuard,
+  belongsToField, belongsToInputMethod, bringIntoView, downloadBytes, hasCommandKey, historyShortcut, newFileName, shortcutLetter, useHistory,
+  useMessages, useUnsavedGuard,
 } from '@jackofsome/kit';
 import {
   useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type PointerEvent, type RefObject,
@@ -334,7 +334,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   useEffect(() => {
     onKey.current = (event) => {
       // Nothing changes under a drag that is still going on.
-      if ((event.target as HTMLElement).closest('input, textarea, dialog') || gesture.current) return;
+      if (belongsToField(event) || gesture.current) return;
       const step = (event.shiftKey ? 10 : 1) / scale;
       const arrows: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
       const arrow = arrows[event.key];

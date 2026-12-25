@@ -41,3 +41,28 @@ const TAKEN = 229;
 export function belongsToInputMethod(event: Pick<KeyboardEvent, 'isComposing' | 'keyCode'>): boolean {
   return event.isComposing || event.keyCode === TAKEN;
 }
+
+/** The inputs with no text in them. All the others are typed into, also those for a number or a date. */
+const WITHOUT_TEXT = ['checkbox', 'radio', 'range', 'color', 'file', 'image', 'button', 'submit', 'reset'];
+
+/**
+ * Whether a key press is for the field that has the focus, and not for the page. Whoever listens for keys on the window
+ * asks this first.
+ *
+ * What is typed into keeps every key: it has a cursor, and an undo of its own. A menu, a check box and their like have
+ * neither, so Ctrl+Z is for the page there, and so is Escape where there is nothing to close. All other keys they keep,
+ * also those they have no use for: whoever presses Delete in a menu does not mean what is selected on the page.
+ *
+ * As long as a dialog is open, nothing is for the page behind it. The focus alone does not say so: a button that switches
+ * itself off when it is pressed loses it, and then the keys go to the page, although the dialog is still there.
+ */
+export function belongsToField(event: Pressed & Pick<KeyboardEvent, 'target'>): boolean {
+  if (document.querySelector('dialog[open]')) return true;
+  const { tagName, type, isContentEditable } = event.target as HTMLInputElement;
+  if (tagName === 'TEXTAREA' || isContentEditable || (tagName === 'INPUT' && !WITHOUT_TEXT.includes(type))) return true;
+  if (tagName !== 'INPUT' && tagName !== 'SELECT') return false;
+  const letter = hasCommandKey(event) ? shortcutLetter(event) : '';
+  // Of these, only a list for several can be selected whole, and only a menu has something to close.
+  if (letter !== '') return letter === 'a' && type === 'select-multiple';
+  return event.key !== 'Escape' || type === 'select-one';
+}

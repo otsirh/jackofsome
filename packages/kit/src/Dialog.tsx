@@ -25,6 +25,8 @@ export function Dialog({ title, onClose, children }: Props) {
       className="dialog"
       aria-label={title}
       onCancel={(event) => {
+        // A field for files fires `cancel` too, when its picker is closed without a choice, and that one bubbles up to here.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onClose();
       }}

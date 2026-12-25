@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { belongsToInputMethod, hasCommandKey, historyShortcut, shortcutLetter } from '../src/keys.ts';
+import { afterEach, expect, test, vi } from 'vitest';
+import { belongsToField, belongsToInputMethod, hasCommandKey, historyShortcut, shortcutLetter } from '../src/keys.ts';
 
 const press = (key: string, code: string, held: Partial<Record<'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey', boolean>> = {}) => ({
   key, code, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...held,
@@ -54,4 +54,72 @@ test('a key belongs to the input method that takes it', () => {
 test('the next key is for the page again', () => {
   expect(belongsToInputMethod({ keyCode: 27, isComposing: false })).toBe(false);
   expect(belongsToInputMethod({ keyCode: 13, isComposing: false })).toBe(false);
+});
+
+/** What the function asks of the page: whether a dialog is open. */
+const showPage = ({ dialog }: { dialog: boolean }) =>
+  vi.stubGlobal('document', { querySelector: (selector: string) => (dialog && selector === 'dialog[open]' ? {} : null) });
+afterEach(() => vi.unstubAllGlobals());
+
+/** What has the focus. */
+const element = (tagName: string, type = '', isContentEditable = false) => ({ tagName, type, isContentEditable }) as HTMLInputElement;
+const inputs = (...types: string[]) => types.map((type) => element('INPUT', type));
+
+/** With Ctrl, and with the key that a Mac has for it. */
+const command = (key: string, code: string, shiftKey = false) => [press(key, code, { ctrlKey: true, shiftKey }), press(key, code, { metaKey: true, shiftKey })];
+const alone = (...keys: string[]) => keys.map((key) => press(key, key));
+/** The keys that the editors listen for. */
+const EDITING = {
+  undo: [...command('z', 'KeyZ'), ...command('Z', 'KeyZ', true), ...command('y', 'KeyY'), ...command('я', 'KeyZ')],
+  copy: command('c', 'KeyC'),
+  all: command('a', 'KeyA'),
+  remove: alone('Delete', 'Backspace'),
+  arrows: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].flatMap((key) => [press(key, key), press(key, key, { shiftKey: true })]),
+  escape: alone('Escape'),
+};
+type Whose = Record<keyof typeof EDITING, 'field' | 'page'>;
+
+function expectWhose(focus: HTMLInputElement[], whose: Whose): void {
+  for (const target of focus) {
+    for (const [name, keys] of Object.entries(EDITING)) {
+      for (const key of keys) {
+        const about = `${target.tagName} ${target.type}: ${JSON.stringify(key)}`;
+        expect(belongsToField({ ...key, target }) ? 'field' : 'page', about).toBe(whose[name as keyof Whose]);
+      }
+    }
+  }
+}
+
+test('who gets a key depends on what has the focus', () => {
+  showPage({ dialog: false });
+  const [F, P] = ['field', 'page'] as const;
+  const typedInto = [
+    element('TEXTAREA', 'textarea'), element('DIV', undefined, true),
+    ...inputs('text', 'search', 'password', 'email', 'url', 'tel', 'number', 'date', 'time', 'datetime-local', 'month', 'week'),
+  ];
+  const pressed = inputs('checkbox', 'radio', 'range', 'color', 'file', 'image', 'button', 'submit', 'reset');
+  const noField = [element('BUTTON', 'button'), element('A'), element('DIV'), element('BODY')];
+
+  // It has a cursor, and an undo of its own.
+  expectWhose(typedInto,                              { undo: F, copy: F, all: F, remove: F, arrows: F, escape: F });
+  // It has neither. But whoever presses Delete there does not mean what is selected on the page.
+  expectWhose([element('SELECT', 'select-one')],      { undo: P, copy: P, all: P, remove: F, arrows: F, escape: F });
+  expectWhose([element('SELECT', 'select-multiple')], { undo: P, copy: P, all: F, remove: F, arrows: F, escape: P });
+  expectWhose(pressed,                                { undo: P, copy: P, all: P, remove: F, arrows: F, escape: P });
+  // The focus stays on a button that was clicked, and what is selected is still to be moved and deleted.
+  expectWhose(noField,                                { undo: P, copy: P, all: P, remove: P, arrows: P, escape: P });
+});
+
+test('a field keeps the keys that press it and choose in it', () => {
+  showPage({ dialog: false });
+  for (const target of [element('TEXTAREA', 'textarea'), element('SELECT', 'select-one'), ...inputs('text', 'checkbox', 'radio')]) {
+    for (const key of alone(' ', 'Enter', 'b', 'Home', 'End', 'PageDown')) expect(belongsToField({ ...key, target }), `${target.type}: ${key.key}`).toBe(true);
+  }
+});
+
+test('as long as a dialog is open, no key is for the page behind it', () => {
+  showPage({ dialog: true });
+  for (const target of [element('BUTTON', 'button'), element('DIALOG'), element('BODY')]) {
+    for (const key of Object.values(EDITING).flat()) expect(belongsToField({ ...key, target }), `${target.tagName}: ${JSON.stringify(key)}`).toBe(true);
+  }
 });

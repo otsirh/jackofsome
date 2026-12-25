@@ -1,6 +1,6 @@
 import { IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  downloadBytes, Dropzone, hasCommandKey, historyShortcut, newFileName, shortcutLetter, useHistory, useMessages, usePageFiles,
+  belongsToField, downloadBytes, Dropzone, hasCommandKey, historyShortcut, newFileName, shortcutLetter, useHistory, useMessages, usePageFiles,
   useUnsavedGuard,
   type History, type ToolProps,
 } from '@jackofsome/kit';
@@ -163,7 +163,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const onKey = useRef<(event: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     onKey.current = (event) => {
-      if ((event.target as HTMLElement).closest('input, dialog') || blank) return;
+      if (belongsToField(event) || blank) return;
       const turn = historyShortcut(event);
       if (turn) history[turn]();
       else if (hasCommandKey(event) && shortcutLetter(event) === 'a') setSelection(new Set(pages.map((page) => page.id)));

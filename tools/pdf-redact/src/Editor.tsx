@@ -1,5 +1,5 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
-import { downloadBytes, historyShortcut, newFileName, useHistory, useMessages, useUnsavedGuard } from '@jackofsome/kit';
+import { belongsToField, downloadBytes, historyShortcut, newFileName, useHistory, useMessages, useUnsavedGuard } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import { moveWithin, type Box, type Rect } from './boxes.ts';
@@ -138,7 +138,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.target as HTMLElement).closest('input, textarea, select, dialog')) return;
+      if (belongsToField(event)) return;
       const step = historyShortcut(event);
       if (step) {
         event.preventDefault();
