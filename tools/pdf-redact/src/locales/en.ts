@@ -48,6 +48,9 @@ const texts = {
   stillThereWhy: 'Nothing is left under the boxes. But what you covered is also written elsewhere, and there it can still be read:',
   outOfSight: 'in the file, where no page shows it',
   stillThereNext: 'Cover it there as well and download again.',
+  coverThere: 'Cover it there too',
+  coveredThere: (count: number) => `Boxes added: ${count}. Take a look and download again.`,
+  noneAdded: 'No boxes were added. If any of it is still uncovered, cover it by hand and download again.',
   downloadAnyway: 'Download as it is',
 };
 

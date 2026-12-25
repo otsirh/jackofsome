@@ -50,6 +50,9 @@ const texts: Texts = {
   stillThereWhy: 'Não sobrou nada embaixo das tarjas. Mas o que você cobriu também está escrito em outros lugares, onde ainda pode ser lido:',
   outOfSight: 'no arquivo, onde nenhuma página mostra',
   stillThereNext: 'Cubra lá também e baixe de novo.',
+  coverThere: 'Cobrir lá também',
+  coveredThere: (count: number) => `Tarjas adicionadas: ${count}. Confira o resultado e baixe de novo.`,
+  noneAdded: 'Nenhuma tarja foi adicionada. Se algo ainda estiver descoberto, cubra à mão e baixe de novo.',
   downloadAnyway: 'Baixar como está',
 };
 

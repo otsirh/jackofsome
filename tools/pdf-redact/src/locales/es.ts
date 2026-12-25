@@ -50,6 +50,9 @@ const texts: Texts = {
   stillThereWhy: 'Debajo de los recuadros ya no queda nada. Pero lo que has tapado también está escrito en otros lugares, donde aún se puede leer:',
   outOfSight: 'en el archivo, donde ninguna página lo muestra',
   stillThereNext: 'Tápalo también allí y descarga de nuevo.',
+  coverThere: 'Tapar también allí',
+  coveredThere: (count: number) => `Recuadros añadidos: ${count}. Revisa el resultado y descarga de nuevo.`,
+  noneAdded: 'No se añadió ningún recuadro. Si algo sigue sin tapar, tápalo a mano y descarga de nuevo.',
   downloadAnyway: 'Descargar tal como está',
 };
 

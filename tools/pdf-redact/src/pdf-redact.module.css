@@ -34,6 +34,8 @@
 .found li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .words { padding: 2px 8px; border-radius: 6px; background: var(--sunken); font: 14px/1.6 var(--mono); overflow-wrap: anywhere; }
 .outcome[data-kind='warning'] .words { background: var(--surface); }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choices:empty { display: none; }
 
 .viewer { flex: 1; display: flex; flex-direction: column; align-items: safe center; gap: 30px; padding: 30px 16px 80px; overflow-x: auto; background: var(--sunken); }
 /* The document is paper: it stays white, with dark text, in either theme. */

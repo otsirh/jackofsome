@@ -50,6 +50,9 @@ const texts: Texts = {
   stillThereWhy: 'Sotto i riquadri non resta nulla. Ma ciò che hai coperto è scritto anche altrove, dove si legge ancora:',
   outOfSight: 'nel file, dove nessuna pagina lo mostra',
   stillThereNext: 'Coprilo anche lì e scarica di nuovo.',
+  coverThere: 'Copri anche lì',
+  coveredThere: (count: number) => `Riquadri aggiunti: ${count}. Controlla il risultato e scarica di nuovo.`,
+  noneAdded: 'Nessun riquadro aggiunto. Se qualcosa è ancora scoperto, coprilo a mano e scarica di nuovo.',
   downloadAnyway: 'Scarica così com’è',
 };
 

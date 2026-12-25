@@ -56,6 +56,9 @@ const texts: Texts = {
   stillThereWhy: 'Pod prostokątami nie zostało nic. Ale to, co zakryto, jest zapisane także gdzie indziej i tam nadal da się to przeczytać:',
   outOfSight: 'w pliku, w miejscu, którego nie pokazuje żadna strona',
   stillThereNext: 'Zakryj to także tam i pobierz ponownie.',
+  coverThere: 'Zakryj także tam',
+  coveredThere: (count: number) => `Dodane prostokąty: ${count}. Sprawdź wynik i pobierz ponownie.`,
+  noneAdded: 'Nie dodano żadnych prostokątów. Jeśli coś jest jeszcze odkryte, zakryj to ręcznie i pobierz ponownie.',
   downloadAnyway: 'Pobierz bez zmian',
 };
 

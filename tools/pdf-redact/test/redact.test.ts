@@ -5,17 +5,18 @@ import {
 import { inflateSync } from 'node:zlib';
 import { getDocument, OPS, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
-import type { Rect } from '../src/boxes.ts';
+import type { Cover, Rect } from '../src/boxes.ts';
 import { check, named } from '../src/engine/check.ts';
-import { textOf } from '../src/engine/hidden.ts';
+import { textOf, tidy } from '../src/engine/hidden.ts';
+import { lettersOf } from '../src/engine/letters.ts';
 import { blacken, packed, ReadBackError } from '../src/engine/pixels.ts';
 import { isLocked, redact, UnreadablePagesError, type Picture } from '../src/engine/redact.ts';
+import { repeatsOf } from '../src/engine/repeats.ts';
 
 const n = PDFName.of;
 const [WIDTH, HEIGHT, SIZE, LEFT, TOP, LINE] = [300, 400, 10, 20, 40, 20];
 /** In Courier every letter is as wide as the next, so a box can be put over exactly the words it should cover. */
 const ADVANCE = SIZE * 0.6;
-const measure = (text: string) => text.length;
 
 /** The smallest valid JPEG header is enough: only its size is read here. A real picture is drawn in the browser. */
 const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 10, 0, 20, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xd9]);
@@ -40,6 +41,25 @@ function over(lines: string[], words: string): Rect {
 const annotate = (page: PDFPage, annotation: Parameters<PDFContext['stream']>[1]) =>
   page.node.addAnnot(page.doc.context.register(page.doc.context.obj({ Type: 'Annot', Rect: [0, 0, 9, 9], ...annotation })));
 
+type Fonts = (context: PDFContext) => Record<string, Parameters<PDFContext['obj']>[0]>;
+/** A page 400 high, drawn by these operators in Courier 10, where every letter is 6 wide. */
+async function drawn(operators: string, { fonts = () => ({}), more = () => ({}) }: { fonts?: Fonts; more?: Fonts } = {}): Promise<PDFPageProxy> {
+  const doc = await PDFDocument.create();
+  const { context } = doc;
+  const courier = { Type: 'Font', Subtype: 'Type1', BaseFont: 'Courier' };
+  const { node } = doc.addPage([WIDTH, HEIGHT]);
+  node.set(n('Resources'), context.obj({ Font: { F1: courier, ...fonts(context) }, ...more(context) }));
+  node.set(n('Contents'), context.register(context.stream(operators)));
+  return (await open(await doc.save())).getPage(1);
+}
+/** For the page above, a font F2 like the other, whose letters a, b, c… say these texts. */
+function saying(...says: string[]): { fonts: Fonts } {
+  const hex = (text: string) => Array.from({ length: text.length }, (_, index) => text.charCodeAt(index).toString(16).padStart(4, '0')).join('');
+  const lines = says.map((text, index) => `<${(0x61 + index).toString(16)}> <${hex(text)}>`);
+  const codes = `1 begincodespacerange <00> <ff> endcodespacerange ${lines.length} beginbfchar ${lines.join(' ')} endbfchar`;
+  return { fonts: (context) => ({ F2: { Type: 'Font', Subtype: 'Type1', BaseFont: 'Courier', ToUnicode: context.register(context.stream(codes)) } }) };
+}
+
 const open = (bytes: Uint8Array, password = ''): Promise<PDFDocumentProxy> => getDocument({ data: bytes.slice(), password, verbosity: 0 }).promise;
 /** The pages as the reader names them, which is how the tool says which ones it showed. */
 const refsOf = (doc: PDFDocumentProxy) => Promise.all(Array.from({ length: doc.numPages }, async (_, index) => (await doc.getPage(index + 1)).ref));
@@ -50,12 +70,12 @@ const texts = (doc: PDFDocumentProxy): Promise<string[]> =>
   }));
 
 /** What the tool does with a file and its boxes: reads what is under them, makes the new file, and checks it. */
-async function run(source: Uint8Array, boxes: Map<number, Rect[]>, password = '') {
+async function run(source: Uint8Array, boxes: Map<number, Cover[]>, password = '') {
   const original = await open(source, password);
   const hidden: string[] = [];
   const shown = new Map<number, string>();
   for (const [index, rects] of boxes) {
-    const text = await textOf(await original.getPage(index + 1), rects, measure);
+    const text = await textOf(await original.getPage(index + 1), rects);
     hidden.push(...text.hidden);
     shown.set(index, text.shown);
   }
@@ -436,11 +456,123 @@ describe('what cannot be done safely is not done', () => {
   });
 });
 
+describe('where the letters are', () => {
+  /** The letters and where the middle of each is, from the left and from the top. It is 3.5 above the line. */
+  const middles = async (page: PDFPageProxy) =>
+    (await lettersOf(page)).filter(({ text }) => text.trim()).map(({ text, rect }) => [
+      text, Number((rect.x + rect.width / 2).toFixed(2)), Number((rect.y + rect.height / 2).toFixed(2)),
+    ]);
+
+  // Worked out by hand from the rules of the format, not from what pdf.js makes of it.
+  test.each([
+    ['one after another', 'BT /F1 10 Tf 20 300 Td (abc) Tj ET', [['a', 23, 96.5], ['b', 29, 96.5], ['c', 35, 96.5]]],
+    ['pulled together and apart', 'BT /F1 10 Tf 20 300 Td [(a) -500 (b) 100 (c)] TJ ET', [['a', 23, 96.5], ['b', 34, 96.5], ['c', 39, 96.5]]],
+    ['spaced out', 'BT /F1 10 Tf 2 Tc 5 Tw 20 300 Td (a bc) Tj ET', [['a', 23, 96.5], ['b', 44, 96.5], ['c', 52, 96.5]]],
+    ['squeezed', 'BT /F1 10 Tf 50 Tz 2 Tc 20 300 Td [(ab) -500 (c)] TJ ET', [['a', 21.5, 96.5], ['b', 25.5, 96.5], ['c', 32, 96.5]]],
+    ['raised', 'BT /F1 10 Tf 20 300 Td (a) Tj 4 Ts (b) Tj 0 Ts (c) Tj ET', [['a', 23, 96.5], ['b', 29, 92.5], ['c', 35, 96.5]]],
+    ['on the next line', "BT /F1 10 Tf 12 TL 20 300 Td (a) Tj T* (b) Tj (c) ' 1 2 (d) \" 5 -20 TD (e) Tj T* (f) Tj ET",
+      [['a', 23, 96.5], ['b', 23, 108.5], ['c', 23, 120.5], ['d', 23, 132.5], ['e', 28, 152.5], ['f', 28, 172.5]]],
+    ['put with a matrix, and then moved', 'BT /F1 10 Tf 2 0 0 2 20 300 Tm (a) Tj 10 0 Td (b) Tj ET BT 20 200 Td (c) Tj ET', [['a', 26, 93], ['b', 46, 93], ['c', 23, 196.5]]],
+    ['on a line that runs up the page', 'BT /F1 10 Tf 0 1 -1 0 100 100 Tm (ab) Tj ET', [['a', 96.5, 297], ['b', 96.5, 291]]],
+    ['in a font of a size below zero', 'BT /F1 -10 Tf 100 300 Td (ab) Tj ET', [['a', 97, 103.5], ['b', 91, 103.5]]],
+    ['on moved and scaled paper', 'q 2 0 0 2 10 -300 cm BT /F1 10 Tf 20 300 Td (a) Tj ET Q BT /F1 10 Tf 20 300 Td (b) Tj ET', [['a', 56, 93], ['b', 23, 96.5]]],
+    ['after what is outside the page', 'BT /F1 10 Tf -500 300 Td (off) Tj 520 0 Td (ab) Tj 800 0 Td (off) Tj -800 -12 Td (c) Tj ET', [['a', 23, 96.5], ['b', 29, 96.5], ['c', 23, 108.5]]],
+  ])('%s', async (_, operators, expected) => {
+    expect(await middles(await drawn(operators))).toEqual(expected);
+  });
+
+  test('in a form that is drawn on the page, and with a font that comes with other settings', async () => {
+    const page = await drawn('q 1 0 0 1 10 0 cm /Form Do Q /State gs BT 20 200 Td (b) Tj ET', {
+      more: (context) => {
+        const font = context.register(context.obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'Courier' }));
+        const form = { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, WIDTH, HEIGHT], Matrix: [1, 0, 0, 1, 100, 0], Resources: { Font: { F1: font } } };
+        return {
+          XObject: { Form: context.register(context.stream('BT /F1 10 Tf 20 300 Td (a) Tj ET', form)) },
+          ExtGState: { State: { Font: [font, 10] } },
+        };
+      },
+    });
+    expect(await middles(page)).toEqual([['a', 133, 96.5], ['b', 23, 196.5]]);
+  });
+
+  test('by the widths of the font itself, however wide its letters are', async () => {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.TimesRoman);
+    doc.addPage([WIDTH, HEIGHT]).drawText('WWWWWWWW iiiiiiii', { x: 20, y: 300, size: 10, font });
+    const letters = await middles(await (await open(await doc.save())).getPage(1));
+    const middle = (index: number, width: number) => 20 + font.widthOfTextAtSize('WWWWWWWW iiiiiiii'.slice(0, index), 10) + width / 2;
+    expect(letters[7]).toEqual(['W', Number(middle(7, 9.44).toFixed(2)), 96.5]);
+    expect(letters[8]).toEqual(['i', Number(middle(9, 2.78).toFixed(2)), 96.5]);
+  });
+
+  test('in text that runs from right to left, in the order it is read', async () => {
+    // As it looks on paper, with the number after the word and to the left of it. The number itself runs from left to right.
+    const letters = await middles(await drawn('BT /F2 10 Tf 20 300 Td (efghe dcba) Tj ET', saying('ש', 'ל', 'ו', 'ם', '1', '2', '/', '3')));
+    expect(letters).toEqual([
+      ['ש', 77, 96.5], ['ל', 71, 96.5], ['ו', 65, 96.5], ['ם', 59, 96.5],
+      ['1', 23, 96.5], ['2', 29, 96.5], ['/', 35, 96.5], ['3', 41, 96.5], ['1', 47, 96.5],
+    ]);
+  });
+
+  test('in a line that has a word from right to left in it', async () => {
+    // A name with an address for mail in angle brackets. pdf.js leaves the brackets out.
+    const says = saying('ש', 'ל', 'ו', 'ם', '<', 'x', '@', 'y', 'z', '.', 'k', 'm', '>');
+    expect(await middles(await drawn('BT /F2 10 Tf 20 300 Td (dcba efghijklm) Tj 0 -20 Td (f) Tj ET', says))).toEqual([
+      ['ש', 41, 96.5], ['ל', 35, 96.5], ['ו', 29, 96.5], ['ם', 23, 96.5],
+      ['x', 59, 96.5], ['@', 65, 96.5], ['y', 71, 96.5], ['z', 77, 96.5], ['.', 83, 96.5], ['k', 89, 96.5], ['m', 95, 96.5],
+      ['x', 23, 116.5],
+    ]);
+  });
+
+  test('where one letter of the page is two of the text', async () => {
+    // "ﬁ" as a single letter, and "عربي", which reads from right to left and has its last two letters drawn as one.
+    const page = await drawn('BT /F2 10 Tf 20 300 Td (abc) Tj 0 -20 Td (fed) Tj ET', saying('o', 'ﬁ', 'x', 'ع', 'ر', 'ﰊ'));
+    expect(await middles(page)).toEqual([['o', 23, 96.5], ['fi', 29, 96.5], ['x', 35, 96.5], ['ع', 35, 116.5], ['ر', 29, 116.5], ['بي', 23, 116.5]]);
+  });
+
+  test('with more room for marks that are drawn on their own, or one over another', async () => {
+    // A Thai letter, the same with two marks over it, a mark alone, and a letter that has only one.
+    const page = await drawn('BT /F2 10 Tf 20 300 Td (abcd) Tj ET', saying('น', 'นี้', '้', 'й'));
+    expect((await lettersOf(page)).map(({ text, rect: { y, height } }) => [text, y, height])).toEqual([
+      ['น', 90, 13], ['น', 87.5, 16], ['ี', 87.5, 16], ['้', 87.5, 16], ['้', 87.5, 16], ['й', 90, 13],
+    ]);
+  });
+
+  test('in a column that runs down', async () => {
+    const page = await drawn('BT /F2 10 Tf 100 300 Td <00610062> Tj ET', {
+      fonts: (context) => {
+        const down = { Type: 'Font', Subtype: 'CIDFontType2', BaseFont: 'Column', CIDSystemInfo: { Registry: PDFString.of('Adobe'), Ordering: PDFString.of('Identity'), Supplement: 0 }, DW: 1000 };
+        const said = context.register(context.stream('1 begincodespacerange <0000> <ffff> endcodespacerange 2 beginbfchar <0061> <4e2d> <0062> <6587> endbfchar'));
+        return { F2: { Type: 'Font', Subtype: 'Type0', BaseFont: 'Column', Encoding: 'Identity-V', DescendantFonts: [context.register(context.obj(down))], ToUnicode: said } };
+      },
+    });
+    expect(await middles(page)).toEqual([['中', 100, 105], ['文', 100, 115]]);
+  });
+
+  test('in the middle of what the page shows of them, at its edge', async () => {
+    // Half of the first letter is to the left of the page, and most of the second line is above it.
+    const page = await drawn('BT /F1 10 Tf -3 300 Td (ab) Tj 23 98 Td (c) Tj ET');
+    const letters = (await lettersOf(page)).filter(({ text }) => text.trim());
+    expect(letters.map(({ rect }) => rect)).toEqual([
+      { x: 0, y: 90, width: 4.5, height: 13 }, { x: 1.5, y: 90, width: 9, height: 13 }, { x: 18.5, y: 0, width: 9, height: 5 },
+    ]);
+  });
+
+  test('as near as can be told, should pdf.js draw something else than it reads', async () => {
+    const page = await drawn('BT /F1 10 Tf 20 300 Td (ab c) Tj ET');
+    const silent = {
+      getTextContent: page.getTextContent.bind(page), getViewport: page.getViewport.bind(page),
+      getOperatorList: () => Promise.resolve({ fnArray: [], argsArray: [] }),
+    } as unknown as PDFPageProxy;
+    expect(await middles(silent)).toEqual([['a', 24, 96.5], ['b', 32, 96.5], ['c', 40, 96.5]]);
+  });
+});
+
 describe('the text under the boxes', () => {
   const lines = ['Maria Petrova, EGN 8501011234,', 'ul. Shipka 12, Sofia 1000', 'IBAN BG80 BNBG 9661 1020 3456 78'];
   const read = async (boxes: Rect[], build: (page: PDFPage) => void = () => {}) => {
     const source = await make((doc, font) => build(write(doc, font, ...lines)));
-    return (await textOf(await (await open(source)).getPage(1), boxes, measure)).hidden;
+    return (await textOf(await (await open(source)).getPage(1), boxes)).hidden;
   };
 
   test('is only the letters they cover', async () => {
@@ -470,12 +602,12 @@ describe('the text under the boxes', () => {
     const [x2, y2] = viewport.convertToViewportPoint(start + 10 * ADVANCE, HEIGHT - TOP + SIZE) as [number, number];
     const box = { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
     expect(viewport.width).toBe(HEIGHT);
-    expect((await textOf(page, [box], measure)).hidden).toEqual(['8501011234']);
+    expect((await textOf(page, [box])).hidden).toEqual(['8501011234']);
   });
 
   test('is apart from what the page still shows', async () => {
     const source = await make((doc, font) => void write(doc, font, ...lines));
-    const { hidden, shown } = await textOf(await (await open(source)).getPage(1), [over(lines, '8501011234')], measure);
+    const { hidden, shown } = await textOf(await (await open(source)).getPage(1), [over(lines, '8501011234')]);
     expect(hidden).toEqual(['8501011234']);
     // What stood on either side of a box does not run together.
     expect(shown.replace(/\s/g, '')).toBe(lines.join('').replace(/\s/g, '').replace('8501011234', '\0'));
@@ -494,9 +626,152 @@ describe('the text under the boxes', () => {
     expect(await read([{ x: 0, y: 270, width: 21, height: 11 }], build)).toEqual([]);
   });
 
+  test('is known already where a box was put over a text that was found', async () => {
+    const lines = ['the contract of Maria', 'Petrova, EGN 8501011234'];
+    const page = await (await open(await make((doc, font) => void write(doc, font, ...lines)))).getPage(1);
+    const placed = [over(lines, 'Maria'), over(lines, 'Petrova')].map((box) => ({ ...box, says: 'Maria Petrova' }));
+    // Not "Maria" and "Petrova", which may well stand elsewhere on their own.
+    const { hidden, shown } = await textOf(page, [...placed, over(lines, '8501011234')]);
+    expect(hidden).toEqual(['Maria Petrova', '8501011234']);
+    expect(shown.replace(/[\s\0]+/g, ' ')).toBe('the contract of , EGN ');
+  });
+
+  test('keeps the marks that belong to its letters', () => {
+    expect(tidy(' «सोनी», ')).toBe('सोनी');
+    expect(tidy('- Сергей.'.normalize('NFD'))).toBe('Сергей'.normalize('NFD'));
+  });
+
   test('includes where a link under a box leads', async () => {
     const build = (page: PDFPage) => annotate(page, { Subtype: 'Link', Rect: [20, 100, 120, 120], A: { S: 'URI', URI: PDFString.of('mailto:maria@example.com') } });
     expect(await read([{ x: 30, y: 285, width: 20, height: 10 }], build)).toEqual(['mailto:maria@example.com']);
+  });
+});
+
+describe('the boxes over the same text elsewhere', () => {
+  /** What they are for a page with these lines, and what the page says apart by whether they hide it. */
+  const repeats = async (lines: string[], sought: string[], boxes: Rect[] = [], build: (page: PDFPage) => void = () => {}) => {
+    const page = await (await open(await make((doc, font) => build(write(doc, font, ...lines))))).getPage(1);
+    const found = await repeatsOf(page, sought, boxes);
+    return { found, ...await textOf(page, [...boxes, ...found]) };
+  };
+
+  test('are over exactly the letters of it, however it is written', async () => {
+    const lines = ['Signed by: MARIA  PETROVA, Sofia', 'account BG80 BNBG 9661 1020 3456 78 in leva', 'BG80BNBG96611020345678', 'nothing here'];
+    const { found, shown } = await repeats(lines, ['Maria Petrova', 'BG80BNBG96611020345678']);
+    expect(shown.replace(/[\s\0]+/g, ' ')).toBe('Signed by: , Sofia account in leva nothing here');
+    // With a little room on every side: for tails and accents, and for letters that lean out of their own width.
+    const place = (words: string, says: string) => {
+      const { x, y, width, height } = over(lines, words);
+      return { x: x - 1.5, y, width: width + 3, height, says };
+    };
+    expect(found).toEqual([
+      place('BG80 BNBG 9661 1020 3456 78', 'BG80BNBG96611020345678'), place('BG80BNBG96611020345678', 'BG80BNBG96611020345678'),
+      place('MARIA  PETROVA', 'Maria Petrova'),
+    ]);
+  });
+
+  test('are in their place after letters that are spelled in two halves', async () => {
+    // The bold and italic letters that some programs write formulas and headings with.
+    const page = await drawn('BT /F2 10 Tf 20 300 Td (abab) Tj /F1 10 Tf 30 0 Td (EGN 8501011234) Tj ET', saying('𝐀', '𝑏'));
+    expect(await repeatsOf(page, ['8501011234'], [])).toEqual([{ x: 72.5, y: 90, width: 63, height: 13, says: '8501011234' }]);
+    expect(await repeatsOf(page, ['ABAB'], [])).toEqual([{ x: 18.5, y: 90, width: 27, height: 13, says: 'ABAB' }]);
+  });
+
+  test('are one for each line that it runs over', async () => {
+    const { found, shown } = await repeats(['the contract of Maria', 'Petrova from Sofia'], ['Maria Petrova']);
+    expect(shown.replace(/[\s\0]+/g, ' ')).toBe('the contract of from Sofia');
+    expect(found.map(({ y }) => y)).toEqual([TOP - SIZE, TOP + LINE - SIZE]);
+  });
+
+  test('are not put twice, nor where one is already', async () => {
+    const lines = ['Maria Petrova, EGN 8501011234', 'Maria Petrova'];
+    // The number is a part of the longer text, which is looked for first.
+    expect((await repeats(lines, ['8501011234', 'EGN 8501011234'])).found.map(({ says }) => says)).toEqual(['EGN 8501011234']);
+    const { found } = await repeats(lines, ['Maria Petrova'], [over(lines, 'Maria Petrova')]);
+    expect(found.map(({ y }) => y)).toEqual([TOP + LINE - SIZE]);
+    // One that hides only a part of it is not enough.
+    expect((await repeats(lines.slice(0, 1), ['Maria Petrova'], [over(lines, 'Maria')])).found).toHaveLength(1);
+  });
+
+  test('are on the page as it is shown, also when it is turned', async () => {
+    const lines = ['EGN 8501011234 of Maria'];
+    const { found, shown } = await repeats(lines, ['8501011234'], [], (page) => page.setRotation(degrees(90)));
+    expect(shown.replace(/[\s\0]+/g, ' ')).toBe('EGN of Maria');
+    const straight = over(lines, '8501011234');
+    expect(found).toEqual([{ x: HEIGHT - straight.y - 13, y: straight.x - 1.5, width: 13, height: straight.width + 3, says: '8501011234' }]);
+  });
+
+  test('do not hide half a page for a line that runs across it', async () => {
+    // Who a copy was made for is often written like this over every page.
+    const { found, shown } = await repeats([], ['Maria Petrova'], [], (page) =>
+      page.drawText('copy for Maria Petrova only', { x: 60, y: 100, size: 20, font: page.doc.embedStandardFont(StandardFonts.Courier), rotate: degrees(45) }));
+    expect(shown.replace(/[\s\0]+/g, ' ')).toBe('copy for only');
+    expect(found.length).toBeGreaterThan(5);
+    for (const { width, height } of found) expect(Math.max(width, height)).toBeLessThan(45);
+  });
+
+  test('are over the whole of a field or a note that says it', async () => {
+    const build = (page: PDFPage) => {
+      const field = page.doc.getForm().createTextField('person');
+      field.setText('Maria Petrova, Sofia');
+      field.addToPage(page, { x: 20, y: 100, width: 100, height: 20, borderWidth: 0 });
+      annotate(page, { Subtype: 'Square', Rect: [200, 100, 220, 120], Contents: PDFString.of('ask Maria\nPetrova') });
+      // Filled in, but not to be seen.
+      annotate(page, { Subtype: 'Widget', FT: 'Tx', T: PDFString.of('hidden'), V: PDFString.of('Maria Petrova'), F: 2, Rect: [0, 0, 0, 0] });
+      // And one that is not on the page at all. Any box will do, since a picture of the page has no notes.
+      annotate(page, { Subtype: 'FreeText', Rect: [900, 900, 950, 950], Contents: PDFString.of('Maria Petrova') });
+    };
+    const { found, shown } = await repeats(['a form'], ['Maria Petrova'], [], build);
+    const says = 'Maria Petrova';
+    expect(found.sort((a, b) => b.width - a.width || a.x - b.x)).toEqual([
+      { x: 18, y: 278, width: 104, height: 24, says }, { x: 198, y: 278, width: 24, height: 24, says },
+      { x: 0, y: HEIGHT - 4, width: 4, height: 4, says }, { x: WIDTH - 4, y: 0, width: 4, height: 4, says },
+    ]);
+    expect(shown.replace(/[\s\0]+/g, ' ').trim()).toBe('a form');
+  });
+
+  test('stay on the page, and are enough for what it shows of a text at its edge', async () => {
+    const { found, shown } = await repeats([], ['8501011234'], [], (page) =>
+      page.drawText('8501011234', { x: 0, y: HEIGHT - 2, size: SIZE, font: page.doc.embedStandardFont(StandardFonts.Courier) }));
+    expect(found).toEqual([{ x: 0, y: 0, width: 61.5, height: 5, says: '8501011234' }]);
+    expect(shown.replace(/[\s\0]/g, '')).toBe('');
+  });
+
+  test('are none when it is not there', async () => {
+    expect((await repeats(['Maria Ivanova', 'EGN 8501011235'], ['Maria Petrova', '8501011234'])).found).toEqual([]);
+  });
+
+  test('leave nothing for the check to find', async () => {
+    const lines = ['Maria Petrova, EGN 8501011234', 'mail: maria@example.com'];
+    const source = await make((doc, font) => {
+      write(doc, font, ...lines, 'Below: Maria', 'Petrova');
+      write(doc, font, 'KEEPTEXT');
+      write(doc, font, 'EGN 850101 1234 of MARIA PETROVA', 'and Maria Petrova once more').setRotation(degrees(270));
+      const form = write(doc, font, 'a form');
+      const field = doc.getForm().createTextField('person');
+      field.setText('Maria Petrova');
+      field.addToPage(form, { x: 20, y: 100, width: 100, height: 20 });
+      annotate(write(doc, font, 'contacts'), { Subtype: 'Link', Rect: [20, 100, 120, 120], A: { S: 'URI', URI: PDFString.of('mailto:maria@example.com') } });
+      annotate(write(doc, font, 'a note'), { Subtype: 'Text', Contents: PDFString.of('call 8501011234') });
+    });
+    const boxes = new Map<number, Cover[]>([[0, ['Maria Petrova', '8501011234', 'maria@example.com'].map((words) => over(lines, words))]]);
+    const { leftovers } = await run(source, boxes);
+    expect(leftovers).toEqual([
+      { text: 'Maria Petrova', pages: [0, 2, 3] }, { text: '8501011234', pages: [2, 5] }, { text: 'maria@example.com', pages: [4] },
+    ]);
+
+    // What the button does: on every page that was named, boxes over all that was found.
+    const original = await open(source);
+    for (const index of new Set(leftovers.flatMap(({ pages }) => pages))) {
+      const own = boxes.get(index) ?? [];
+      boxes.set(index, [...own, ...await repeatsOf(await original.getPage(index + 1), leftovers.map(({ text }) => text), own)]);
+    }
+    const second = await run(source, boxes);
+    expect(new Set(second.hidden)).toEqual(new Set(['Maria Petrova', '8501011234', 'maria@example.com']));
+    expect(second.leftovers).toEqual([]);
+    expect(await texts(second.result)).toEqual(['', 'KEEPTEXT', '', '', '', '']);
+    const after = await everything(second.bytes);
+    for (const text of ['Maria', 'Petrova', '8501011234', 'example.com']) expect(has(after, text)).toBe(false);
   });
 });
 
@@ -521,6 +796,18 @@ describe('the check of the finished file', () => {
     const { hidden, leftovers } = await run(source, new Map([[0, [over(first, 'EGN 8501011234, Sofia')]]]));
     expect(hidden).toEqual(['EGN 8501011234, Sofia']);
     expect(leftovers).toEqual([{ text: '8501011234', pages: [1] }]);
+  });
+
+  test('finds the number in a line also where the whole line is', async () => {
+    // It may stand there once more on its own, and a box over the line would leave that one.
+    const source = await make((doc, font) => {
+      write(doc, font, ...first);
+      write(doc, font, ...first, 'and once more: 8501011234');
+    });
+    const { leftovers } = await run(source, new Map([[0, [over(first, 'EGN 8501011234')]]]));
+    expect(leftovers).toEqual([{ text: 'EGN 8501011234', pages: [1] }, { text: '8501011234', pages: [1] }]);
+    const found = await repeatsOf(await (await open(source)).getPage(2), leftovers.map(({ text }) => text), []);
+    expect(found.map(({ says, y }) => [says, y])).toEqual([['EGN 8501011234', TOP - SIZE], ['8501011234', TOP + LINE - SIZE]]);
   });
 
   test('looks at what form fields and notes say', async () => {
@@ -566,6 +853,19 @@ describe('the check of the finished file', () => {
     expect((await run(source, new Map([[0, both], [1, [over(['Maria Petrova'], 'Maria Petrova')]]]))).leftovers).toEqual([{ text: 'Maria Petrova', pages: [0] }]);
   });
 
+  test('tells the page of a note or a field that is not to be seen, and does not take it for seen in a picture', async () => {
+    const source = await make((doc, font) => {
+      const hidden = { F: 2, Rect: [20, 100, 120, 120] as number[] };
+      annotate(write(doc, font, ...first), { Subtype: 'Widget', FT: 'Tx', T: PDFString.of('person'), V: PDFString.of('Maria Petrova'), ...hidden });
+      annotate(write(doc, font, 'a note'), { Subtype: 'FreeText', Contents: PDFString.of('call 8501011234'), ...hidden });
+    });
+    const boxes = new Map([[0, [over(first, 'Maria Petrova'), over(first, '8501011234')]]]);
+    const { leftovers, bytes } = await run(source, boxes);
+    expect(leftovers).toEqual([{ text: '8501011234', pages: [1] }]);
+    // The hidden field of the first page went away with the page.
+    expect(has(await everything(bytes), 'Petrova')).toBe(false);
+  });
+
   test('finds where a link leads', async () => {
     const lines = ['write to maria@example.com'];
     const source = await make((doc, font) => {
@@ -584,6 +884,21 @@ describe('the check of the finished file', () => {
     const { hidden, leftovers } = await run(source, new Map([[0, [over(first, 'EGN')]]]));
     expect(hidden).toEqual(['EGN']);
     expect(leftovers).toEqual([]);
+  });
+
+  test('takes a letter for the same letter however it is spelled', async () => {
+    // Written as one, and as a letter with its mark after it, as a Mac spells the names of files.
+    const [whole, apart] = ['Николай Йорданов'.normalize('NFC'), 'Николай Йорданов'.normalize('NFD')];
+    expect(whole).not.toBe(apart);
+    const doc = await PDFDocument.create();
+    doc.addPage([WIDTH, HEIGHT]);
+    doc.setTitle(`Договор с ${apart}`);
+    const bytes = await doc.save();
+    expect(await check(bytes, await open(bytes), [whole], new Map())).toEqual([{ text: whole, pages: [] }]);
+    expect(named(`${apart}.pdf`, [whole])).toBe(true);
+    // And a mark does not make a short word long enough to go by.
+    expect(named('той.pdf', ['той'])).toBe(false);
+    expect(named('ΓΙΩΡΓΟΣ ΠΑΠΑΣ.pdf', ['Γιωργος Παπας'])).toBe(true);
   });
 
   test('says when the name of the file gives it away', () => {

@@ -1,8 +1,9 @@
 import { openDocument } from '@handy/pdf';
-import type { Box, Rect } from './boxes.ts';
+import type { Box } from './boxes.ts';
 import { check, named, type Leftover } from './engine/check.ts';
-import { textOf, type Measure } from './engine/hidden.ts';
+import { textOf } from './engine/hidden.ts';
 import { redact, type Picture } from './engine/redact.ts';
+import { repeatsOf } from './engine/repeats.ts';
 import type { OpenedPdf } from './open.ts';
 import { pictureOf } from './render.ts';
 
@@ -22,30 +23,30 @@ export interface Saved {
   named: boolean;
 }
 
-/** Which page of how many is being drawn, and then the look through the finished file. */
-export type Progress = { page: number; pages: number } | 'checking';
+/** Which page of how many is being worked on. */
+export interface PageOf {
+  page: number;
+  pages: number;
+}
+
+/** The page that is being drawn, and then the look through the finished file. */
+export type Progress = PageOf | 'checking';
 
 /** The new file, already checked: with a picture in place of every page that has a box. */
 export async function save(pdf: OpenedPdf, boxes: Box[], progress: (now: Progress) => void): Promise<Saved> {
-  const byPage = new Map<number, Rect[]>();
+  const byPage = new Map<number, Box[]>();
   for (const box of boxes) byPage.set(box.page, [...(byPage.get(box.page) ?? []), box]);
-
-  const context = document.createElement('canvas').getContext('2d')!;
-  const measure: Measure = (text, family) => {
-    context.font = `100px ${family}`;
-    return context.measureText(text).width;
-  };
 
   const pictures = new Map<number, Picture>();
   const hidden = new Set<string>();
   const shown = new Map<number, string>();
-  for (const [index, rects] of byPage) {
+  for (const [index, own] of byPage) {
     progress({ page: pictures.size + 1, pages: byPage.size });
     const page = await pdf.doc.getPage(index + 1);
-    const text = await textOf(page, rects, measure);
+    const text = await textOf(page, own);
     text.hidden.forEach((line) => hidden.add(line));
     shown.set(index, text.shown);
-    pictures.set(index, await pictureOf(page, rects));
+    pictures.set(index, await pictureOf(page, own));
     // pdf.js keeps what it decoded for a page until it is told to let go. A page on screen stays as it is.
     page.cleanup();
   }
@@ -60,4 +61,19 @@ export async function save(pdf: OpenedPdf, boxes: Box[], progress: (now: Progres
   } finally {
     close();
   }
+}
+
+/** Boxes over what the check has found, on every page where it is still to be read. */
+export async function coverLeftovers(pdf: OpenedPdf, leftovers: Leftover[], boxes: Box[], progress: (now: PageOf) => void): Promise<Box[]> {
+  const texts = leftovers.map(({ text }) => text);
+  const pages = [...new Set(leftovers.flatMap((leftover) => leftover.pages))];
+  const added: Box[] = [];
+  for (const [index, number] of pages.entries()) {
+    progress({ page: index + 1, pages: pages.length });
+    const page = await pdf.doc.getPage(number + 1);
+    const repeats = await repeatsOf(page, texts, boxes.filter((box) => box.page === number));
+    added.push(...repeats.map((repeat) => ({ ...repeat, id: crypto.randomUUID(), page: number })));
+    page.cleanup();
+  }
+  return added;
 }

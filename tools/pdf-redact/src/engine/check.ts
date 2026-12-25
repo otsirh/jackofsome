@@ -27,8 +27,9 @@ export async function check(bytes: Uint8Array, doc: PDFDocumentProxy, hidden: st
   const pages = new Map<string, number[]>();
   for (let index = 0; index < doc.numPages; index++) {
     const page = await doc.getPage(index + 1);
-    const { items } = await page.getTextContent();
-    const annotations = (await page.getAnnotations()) as object[];
+    // In the same way as the text under the boxes was read. Letters that pdf.js takes apart itself, it may put in another order.
+    const { items } = await page.getTextContent({ disableNormalization: true });
+    const annotations = (await page.getAnnotations({ intent: 'any' })) as object[];
     page.cleanup();
     let said = [...items.map((item) => ('str' in item ? item.str : '')), ...annotations.flatMap(annotationTexts)].join('\n');
     const shown = redacted.get(index);
@@ -42,9 +43,7 @@ export async function check(bytes: Uint8Array, doc: PDFDocumentProxy, hidden: st
 
   const unseen = new Map([...sought].filter(([key]) => !pages.has(key)));
   const buried = unseen.size > 0 ? await inBytes(bytes, unseen) : new Set<string>();
-  const left = [...sought].filter(([key]) => pages.has(key) || buried.has(key)).map(([key, text]) => ({ text, pages: pages.get(key) ?? [] }));
-  // A number found together with the line it stood in is said once.
-  return left.filter((one) => !left.some((other) => other !== one && other.text.includes(one.text) && String(other.pages) === String(one.pages)));
+  return [...sought].filter(([key]) => pages.has(key) || buried.has(key)).map(([key, text]) => ({ text, pages: pages.get(key) ?? [] }));
 }
 
 /**
@@ -55,7 +54,7 @@ export function named(fileName: string, hidden: string[]): boolean {
   // A name is written with whatever its program allows between the words.
   const plain = (text: string) => squeeze(text).replace(/[^\p{L}\p{N}]/gu, '');
   const name = plain(fileName);
-  return [...terms(hidden).values()].map(plain).some((key) => key.length >= SHORTEST && name.includes(key));
+  return [...terms(hidden).values()].map(plain).some((key) => lettersIn(key) >= SHORTEST && name.includes(key));
 }
 
 /** What to look for, by how it is compared: each line from under the boxes, and the long numbers in it on their own. */
@@ -63,7 +62,7 @@ function terms(hidden: string[]): Map<string, string> {
   const sought = new Map<string, string>();
   const add = (text: string) => {
     const key = squeeze(text);
-    if (key.length >= SHORTEST && !sought.has(key)) sought.set(key, text);
+    if (lettersIn(key) >= SHORTEST && !sought.has(key)) sought.set(key, text);
   };
   for (const line of hidden) {
     add(line);
@@ -75,8 +74,14 @@ function terms(hidden: string[]): Map<string, string> {
   return sought;
 }
 
-/** The same text is the same however it is spaced and whichever case it is in. */
-const squeeze = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+/**
+ * The same text is the same however it is spaced and whichever case it is in. Letters are taken apart
+ * and not put together ("й" is "и" and its mark), and the Greek "ς" is any "σ", so that a text comes out
+ * the same whether it is taken whole or a letter at a time.
+ */
+export const squeeze = (text: string) => text.normalize('NFKD').toLowerCase().replace(/ς/g, 'σ').replace(/\s+/g, '');
+/** How long a squeezed text is as people count, with its letters put together again. */
+const lettersIn = (key: string) => key.normalize('NFC').length;
 
 const name = PDFName.of;
 const hex = (text: string) => Array.from(text, (char) => char.charCodeAt(0).toString(16).padStart(2, '0')).join('');
@@ -105,7 +110,7 @@ async function inBytes(bytes: Uint8Array, sought: ReadonlyMap<string, string>): 
       // The way a description of the document is written.
       const described = squeeze(new TextDecoder().decode(content));
       for (const [key, text] of sought) {
-        if (key.length < SHORTEST_IN_BYTES) continue;
+        if (lettersIn(key) < SHORTEST_IN_BYTES) continue;
         // Letters are as often spelled out by their numbers.
         if (drawn.includes(key) || drawn.includes(hex(text.replace(/\s+/g, ''))) || described.includes(key)) found.add(key);
       }
