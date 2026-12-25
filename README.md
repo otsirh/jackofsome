@@ -92,14 +92,36 @@ to `load()`, never what was typed: otherwise a file could open and then refuse t
 The list is `LANGS` in `packages/kit/src/i18n.ts`. Every tool and package keeps its texts in `src/locales/`, one file
 per language, and only the chosen one is downloaded. The source is `en.ts`, and TypeScript does not accept a
 translation of a different shape. A new language: a line in `LANGS` and a file in every `locales` folder. `npm test`
-says what is missing and whether a translation loses a number or a name. Arabic is laid out from right to left
-(`direction()`), so the CSS uses `inline-start` and `inline-end` instead of `left` and `right`.
+says what is missing and whether a translation loses a number or a name. The few texts that are needed before a
+language is here, or when it does not come, are in the first file in all languages: `about.ts` of each tool and
+`apps/web/src/builtIn.ts`. Arabic is laid out from right to left (`direction()`), so the CSS uses `inline-start` and
+`inline-end` instead of `left` and `right`.
 
 The chosen language also decides how a text file that is not UTF-8 is read: in the old encoding of that language
 (`readText` in `packages/kit/src/files.ts`), for example Windows-1251 for Bulgarian.
 
 Keyboard shortcuts are recognized by the letter the key types, and on a layout without Latin letters by the key's
 position (`packages/kit/src/keys.ts`). So Ctrl+Z works on both a German and a Bulgarian keyboard.
+
+### When a file of the site does not arrive
+
+A train, a hotel network or a deploy while the page is open: a file of the site itself may not come. `loadOnce()` and
+`loadLanguage()` from `@jackofsome/kit` then ask for the home page to find out why (`packages/kit/src/loading.ts`):
+
+- Nothing answers: there is no connection. The page says so, and tries again by itself until there is one.
+- The home page starts with another script: there is a new version of the site, and the files of the old one are gone.
+  Only a new page helps, so there is a button for it.
+- The site answers as before: the file is asked for once more, and then there is a "Try again" button.
+
+What is left is a mistake in the code. The messages are in `apps/web/src/Trouble.tsx`. The page never reloads by itself:
+that could take unsaved work with it, or go round in circles. If a language does not come, the page stays in the old
+one, with the work in it.
+
+In the build, `apps/web/src/preload.ts` takes the place of the code that Vite puts around every `import()`: a part of
+the site starts only when all of its files are here. Measured in the browsers themselves, on 2026-12-25: when a script
+does not come that another one imports, Safari does not ask for it again until the page is reloaded. When the home page
+comes in its place, which is how the host answers for a missing file, Safari takes that for the script even after a
+reload. So a script that has failed once is fetched past the browser's caches.
 
 ### Deployment
 

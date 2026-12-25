@@ -1,12 +1,14 @@
 import {
-  direction, Dropzone, fileType, isLang, isWordFile, LangContext, LANGS, loadLanguage, pickerAccept, toolStorage, useLang, useMessages,
-  usePastedFile,
-  type Lang, type ToolManifest, type ToolProps,
+  direction, Dropzone, fileType, isLang, isWordFile, LangContext, LANGS, loadLanguage, loadOnce, pickerAccept, toolStorage, useLang,
+  useMessages, usePastedFile,
+  type Lang, type ToolManifest,
 } from '@jackofsome/kit';
-import { lazy, Suspense, use, useEffect, useLayoutEffect, useState, useTransition, type ComponentType, type CSSProperties } from 'react';
-import { Link, Outlet, useNavigate } from 'react-router';
+import { startTransition, Suspense, use, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router';
+import { builtIn } from './builtIn.ts';
 import { messages } from './messages.ts';
 import { tools } from './registry.ts';
+import { Safe, Trouble, TroublePage } from './Trouble.tsx';
 
 const storage = toolStorage('shell');
 
@@ -22,42 +24,101 @@ function initialLang(): Lang {
   return navigator.languages.map((tag) => tag.toLowerCase().split('-')[0]).find(isLang) ?? 'en';
 }
 
+/** Holds the language. It needs nothing that is still to be fetched, so it stands whatever happens to the rest. */
 export function Shell() {
   const [lang, setLang] = useState(initialLang);
-  const t = use(messages.get(lang));
-  // The old texts stay on screen until the new ones are here.
-  const [, startTransition] = useTransition();
   useLayoutEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = direction(lang);
   }, [lang]);
   useEffect(ignoreStrayFiles, []);
 
+  const change = (next: Lang) => {
+    storage.set('lang', next);
+    setLang(next);
+  };
   return (
     <LangContext value={lang}>
-      <header className="shell-header">
-        <Link to="/" className="shell-logo">jackofsome</Link>
-        <label className="shell-lang">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18" /></svg>
-          <select
-            aria-label={t.language} value={lang}
-            onChange={(event) => {
-              const next = event.target.value as Lang;
-              // The texts come first. If they cannot be fetched, the page stays as it is, with the work in it.
-              loadLanguage(next).then(() => {
-                storage.set('lang', next);
-                startTransition(() => setLang(next));
-              }, console.error);
+      <Safe
+        header={(reset) => (
+          <Header
+            lang={lang}
+            onChoose={(next) => {
+              // There is nothing open that could be lost, and in another language the page may well be had.
+              change(next);
+              reset();
             }}
-          >
-            {Object.entries(LANGS).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
-          </select>
-        </label>
-      </header>
-      <Suspense>
-        <Outlet />
-      </Suspense>
+          />
+        )}
+      >
+        <Page onChange={change} />
+      </Safe>
     </LangContext>
+  );
+}
+
+function Page({ onChange }: { onChange: (lang: Lang) => void }) {
+  const lang = useLang();
+  const t = useMessages(messages);
+  const { pathname } = useLocation();
+  const chosen = useRef(lang);
+  /** The language that was chosen, until it is here. `error` says what keeps it. */
+  const [awaited, setAwaited] = useState<{ lang: Lang; error?: unknown } | null>(null);
+
+  const arrived = (next: Lang) => {
+    // Another one may have been chosen in the meantime.
+    if (chosen.current !== next) return;
+    // The old texts stay on screen until the new ones are here.
+    startTransition(() => {
+      onChange(next);
+      setAwaited(null);
+    });
+  };
+  const choose = (next: Lang) => {
+    chosen.current = next;
+    setAwaited({ lang: next });
+    // The texts come first. If they cannot be fetched, the page stays as it is, with the work in it.
+    loadLanguage(next).then(() => arrived(next), (error: unknown) => {
+      console.error(error);
+      if (chosen.current === next) setAwaited({ lang: next, error });
+    });
+  };
+
+  return (
+    <>
+      <Header lang={awaited?.lang ?? lang} onChoose={choose} />
+      {awaited?.error !== undefined && (
+        <div className="notice shell-notice">
+          <Trouble
+            key={awaited.lang} error={awaited.error} intro={t.notYet} caution={t.saveFirst} onArrived={() => arrived(awaited.lang)}
+            reload={() => {
+              storage.set('lang', awaited.lang);
+              location.reload();
+            }}
+          />
+        </div>
+      )}
+      <Safe key={pathname}>
+        <Suspense>
+          <Outlet />
+        </Suspense>
+      </Safe>
+    </>
+  );
+}
+
+function Header({ lang, onChoose }: { lang: Lang; onChoose: (lang: Lang) => void }) {
+  const t = builtIn[useLang()];
+  return (
+    <header className="shell-header">
+      <Link to="/" className="shell-logo">jackofsome</Link>
+      <label className="shell-lang">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18" /></svg>
+        <select aria-label={t.language} value={lang} onChange={(event) => onChoose(event.target.value as Lang)}>
+          {Object.entries(LANGS).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
+        </select>
+      </label>
+    </header>
   );
 }
 
@@ -122,17 +183,7 @@ export function Home() {
   );
 }
 
-const loaded = new Map<string, ComponentType<ToolProps>>();
-function toolComponent(tool: ToolManifest): ComponentType<ToolProps> {
-  let component = loaded.get(tool.id);
-  if (!component) {
-    const load = tool.load();
-    // A load that failed is forgotten, so that the next visit to the tool tries again.
-    load.catch(() => setTimeout(() => loaded.delete(tool.id), 3000));
-    loaded.set(tool.id, (component = lazy(() => load)));
-  }
-  return component;
-}
+const codeOf = loadOnce((tool: ToolManifest) => tool.load());
 
 export function ToolPage({ tool }: { tool: ToolManifest }) {
   const lang = useLang();
@@ -141,16 +192,23 @@ export function ToolPage({ tool }: { tool: ToolManifest }) {
   useEffect(() => {
     handoff = [];
   }, []);
-  const Tool = toolComponent(tool);
   useTitle(`${tool.name[lang]} · jackofsome`);
 
   return (
     <div className="tool" style={accent(tool)}>
-      <Suspense fallback={<p className="shell-message">{t.loading}</p>}>
-        <Tool initialFile={files[0] ?? null} initialFiles={files} />
-      </Suspense>
+      {/* In here, so that the files from the home page are still at hand if the tool arrives only at the second try. */}
+      <Safe>
+        <Suspense fallback={<p className="shell-message">{t.loading}</p>}>
+          <Tool tool={tool} files={files} />
+        </Suspense>
+      </Safe>
     </div>
   );
+}
+
+function Tool({ tool, files }: { tool: ToolManifest; files: File[] }) {
+  const { default: Component } = use(codeOf(tool));
+  return <Component initialFile={files[0] ?? null} initialFiles={files} />;
 }
 
 export function NotFound() {
@@ -158,9 +216,9 @@ export function NotFound() {
   return <p className="shell-message">{t.notFound} <Link to="/">{t.home}</Link></p>;
 }
 
-export function Crash() {
-  const t = useMessages(messages);
-  return <p className="shell-message error" role="alert">{t.crashed}</p>;
+/** For what goes wrong in `Shell` itself, where not even the language is known. */
+export function LastResort() {
+  return <LangContext value={initialLang()}><TroublePage error={null} onArrived={() => {}} /></LangContext>;
 }
 
 /**

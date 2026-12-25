@@ -10,10 +10,10 @@ const texts = {
   which: (name: string, count: number) => (count > 1 ? `What should we do with these ${count} files?` : `What should we do with ${name}?`),
   tools: 'Tools',
   loading: 'Loading…',
-  crashed: 'Something broke. Reload the page and try again.',
   notFound: 'There is no such page.',
   home: 'Back to start',
-  language: 'Language',
+  notYet: 'The language has not changed yet.',
+  saveFirst: 'If you are working on something, save it before you reload.',
 };
 
 export type Texts = typeof texts;

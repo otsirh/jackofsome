@@ -11,10 +11,10 @@ const texts: Texts = {
   which: (name: string, count: number) => (count > 1 ? `Bu ${count} dosyayla ne yapalım?` : `“${name}” dosyasıyla ne yapalım?`),
   tools: 'Araçlar',
   loading: 'Yükleniyor…',
-  crashed: 'Bir şeyler ters gitti. Sayfayı yenileyip tekrar deneyin.',
   notFound: 'Böyle bir sayfa yok.',
   home: 'Başa dön',
-  language: 'Dil',
+  notYet: 'Dil henüz değişmedi.',
+  saveFirst: 'Üzerinde çalıştığınız bir şey varsa yenilemeden önce kaydedin.',
 };
 
 export default texts;

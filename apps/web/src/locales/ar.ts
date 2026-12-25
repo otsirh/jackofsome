@@ -11,10 +11,10 @@ const texts: Texts = {
   which: (name: string, count: number) => (count > 1 ? `ماذا نفعل بهذه الملفات (${count})؟` : `ماذا نفعل بالملف ${name}؟`),
   tools: 'الأدوات',
   loading: 'جارٍ التحميل…',
-  crashed: 'حدث خلل. يُرجى إعادة تحميل الصفحة والمحاولة مجددًا.',
   notFound: 'هذه الصفحة غير موجودة.',
   home: 'العودة إلى البداية',
-  language: 'اللغة',
+  notYet: 'لم تتغيّر اللغة بعد.',
+  saveFirst: 'إذا كنت تعمل على شيء ما، فيُرجى حفظه قبل إعادة التحميل.',
 };
 
 export default texts;

@@ -1,4 +1,5 @@
 import { createContext, use } from 'react';
+import { attempt, forgetFailures, loadOnce } from './loading.ts';
 
 /** Every language, by its own name. A new one needs a file in each `locales` folder; a test lists what is missing. */
 export const LANGS = {
@@ -46,28 +47,19 @@ export interface Messages<T> {
  * these: fetched only once they are needed, they might not come, and take the tool down with the work in it.
  */
 export function defineMessages<T>(files: Record<string, () => Promise<{ default: T }>>, ...along: Messages<unknown>[]): Messages<T> {
-  const loaded = new Map<Lang, Promise<T>>();
-  const load = async (lang: Lang) => {
+  const load = loadOnce(async (lang: Lang) => {
     const [texts] = await Promise.all([files[`./locales/${lang}.ts`]!(), ...along.map((messages) => messages.get(lang))]);
     return texts.default;
-  };
+  });
   const messages: Messages<T> = {
     get(lang) {
       inUse.add(messages);
-      let texts = loaded.get(lang);
-      if (!texts) {
-        loaded.set(lang, (texts = load(lang)));
-        // A load that failed is forgotten, so that a later visit tries again. Not at once:
-        // React asks again the moment a load fails, and would go round in circles.
-        texts.catch(() => setTimeout(() => loaded.delete(lang), RETRY_AFTER));
-      }
-      return texts;
+      return load(lang);
     },
   };
   return messages;
 }
 
-const RETRY_AFTER = 3000;
 /** The texts something on the page has asked for. */
 const inUse = new Set<Messages<unknown>>();
 
@@ -76,7 +68,8 @@ const inUse = new Set<Messages<unknown>>();
  * whose texts cannot be fetched would take the page down, and unsaved work with it.
  */
 export function loadLanguage(lang: Lang): Promise<unknown> {
-  return Promise.all([...inUse].map((messages) => messages.get(lang)));
+  forgetFailures();
+  return attempt(() => Promise.all([...inUse].map((messages) => messages.get(lang))), () => loadLanguage(lang));
 }
 
 /** Suspends until the texts are here. */

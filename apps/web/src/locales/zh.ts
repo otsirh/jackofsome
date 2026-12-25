@@ -11,10 +11,10 @@ const texts: Texts = {
   which: (name: string, count: number) => (count > 1 ? `要如何处理这 ${count} 个文件？` : `要如何处理 ${name}？`),
   tools: '工具',
   loading: '正在加载…',
-  crashed: '出了点问题。请重新加载页面后再试。',
   notFound: '没有这个页面。',
   home: '返回首页',
-  language: '语言',
+  notYet: '语言尚未切换。',
+  saveFirst: '如果你正在处理文件，请在重新加载前保存。',
 };
 
 export default texts;

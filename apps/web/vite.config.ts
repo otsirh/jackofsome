@@ -1,12 +1,12 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { contentSecurityPolicy, toolAssets, withoutNodeModules } from './vite-plugins.ts';
+import { contentSecurityPolicy, toolAssets, wholeParts, withoutNodeModules } from './vite-plugins.ts';
 
 // Several checkouts can run side by side: whoever starts the server hands it a free port.
 const port = Number(process.env.PORT) || undefined;
 
 export default defineConfig({
-  plugins: [react(), toolAssets(), contentSecurityPolicy()],
+  plugins: [react(), toolAssets(), contentSecurityPolicy(), wholeParts()],
   worker: { plugins: () => [withoutNodeModules('libheif-js')] },
   build: {
     target: 'es2023',

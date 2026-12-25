@@ -11,10 +11,10 @@ const texts: Texts = {
   which: (name: string, count: number) => (count > 1 ? `Que faire de ces ${count} fichiers ?` : `Que faire de ${name} ?`),
   tools: 'Outils',
   loading: 'Chargement…',
-  crashed: 'Un problème est survenu. Rechargez la page et réessayez.',
   notFound: 'Cette page n’existe pas.',
   home: 'Retour à l’accueil',
-  language: 'Langue',
+  notYet: 'La langue n’a pas encore changé.',
+  saveFirst: 'Si vous travaillez sur quelque chose, enregistrez-le avant de recharger.',
 };
 
 export default texts;

@@ -11,10 +11,10 @@ const texts: Texts = {
   which: (name: string, count: number) => (count > 1 ? `Какво да направим с тези ${count} файла?` : `Какво да направим с ${name}?`),
   tools: 'Инструменти',
   loading: 'Зареждане…',
-  crashed: 'Нещо се счупи. Презареди страницата и опитай пак.',
   notFound: 'Няма такава страница.',
   home: 'Към началото',
-  language: 'Език',
+  notYet: 'Езикът още не е сменен.',
+  saveFirst: 'Ако работиш по нещо, запази го, преди да презаредиш.',
 };
 
 export default texts;

@@ -91,6 +91,27 @@ export function contentSecurityPolicy(): Plugin {
 }
 
 /**
+ * Puts `src/preload.ts` in the place of the code that Vite wraps around every `import()` in the build. The file says why.
+ * Vite has no setting for it. If a new version of Vite asks for that code by another name, the build stops here.
+ */
+export function wholeParts(): Plugin {
+  let replaced = false;
+  return {
+    name: 'jackofsome-whole-parts',
+    apply: 'build',
+    enforce: 'pre',
+    resolveId(id) {
+      if (id !== '\0vite/preload-helper.js') return null;
+      replaced = true;
+      return join(import.meta.dirname, 'src/preload.ts');
+    },
+    buildEnd(error) {
+      if (!error && !replaced) this.error('Vite no longer asks for its preload helper by the name in wholeParts().');
+    },
+  };
+}
+
+/**
  * The HEIC decoder's loader also runs under Node and asks for Node's own modules there.
  * A browser never reaches that code, so it gets nothing in their place, and the build
  * has no reason to warn that they are missing.

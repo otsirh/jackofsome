@@ -15,10 +15,10 @@ const texts: Texts = {
       : `Ce facem cu ${name}?`,
   tools: 'Instrumente',
   loading: 'Se încarcă…',
-  crashed: 'Ceva s-a stricat. Reîncarcă pagina și încearcă din nou.',
   notFound: 'Această pagină nu există.',
   home: 'Înapoi la început',
-  language: 'Limbă',
+  notYet: 'Limba nu s-a schimbat încă.',
+  saveFirst: 'Dacă lucrezi la ceva, salvează înainte de a reîncărca.',
 };
 
 export default texts;

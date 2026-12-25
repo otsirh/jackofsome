@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { defineMessages, loadLanguage, plural } from '../src/i18n.ts';
+import { LoadError } from '../src/loading.ts';
 
 const texts = (value: string) => async () => ({ default: value });
 
@@ -52,6 +53,20 @@ test('texts that could not be fetched are asked for again, but not at once', asy
   } finally {
     vi.useRealTimers();
   }
+});
+
+test('a language that could not be fetched is asked for at once when it is chosen again', async () => {
+  let online = false;
+  const bulgarian = async () => {
+    if (!online) throw new Error('offline');
+    return { default: 'Здравей' };
+  };
+  const messages = defineMessages({ './locales/en.ts': texts('Hello'), './locales/bg.ts': bulgarian });
+  await messages.get('en');
+  await expect(loadLanguage('bg')).rejects.toBeInstanceOf(LoadError);
+  online = true;
+  await loadLanguage('bg');
+  await expect(messages.get('bg')).resolves.toBe('Здравей');
 });
 
 test('word forms follow the rules of the language', () => {
