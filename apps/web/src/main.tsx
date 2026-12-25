@@ -5,6 +5,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { Home, LastResort, NotFound, Shell, ToolPage } from './Shell.tsx';
+import { keepChanges } from './keepChanges.ts';
 import { tools } from './registry.ts';
 
 const router = createBrowserRouter(
@@ -29,6 +30,8 @@ const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]
 router.subscribe(({ location }) => {
   if (canonical) canonical.href = new URL(location.pathname, canonical.href).href;
 });
+
+keepChanges();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
