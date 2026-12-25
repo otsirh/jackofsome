@@ -1,5 +1,6 @@
 import { baseName, downloadBytes, historyShortcut, useHistory, useLang, useMessages, useUnsavedGuard } from '@handy/kit';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { ACTUAL_SIZE, PageCanvas, useZoom, visibleCenter } from '@handy/pdf';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
 import type { OpenedPdf } from '../engine/open.ts';
 import { BASELINE, LINE_HEIGHT } from '../engine/text.ts';
@@ -13,15 +14,12 @@ import { loadSignature, saveSignature } from '../signature/store.ts';
 import { FormField } from './FormField.tsx';
 import { today } from './today.ts';
 import { Icon, type IconName } from './Icon.tsx';
-import { PageCanvas } from './PageCanvas.tsx';
 import { PlacedItem, type ItemChange } from './PlacedItem.tsx';
 import { TextDraft } from './TextDraft.tsx';
 
 const TOOLS = ['select', 'text', 'check', 'cross', 'date'] as const satisfies IconName[];
 type Tool = (typeof TOOLS)[number];
 
-/** CSS pixels per PDF point at 100%. */
-const ACTUAL_SIZE = 96 / 72;
 const MARK_SIZE = 14;
 const SIGNATURE_WIDTH = 150;
 
@@ -55,7 +53,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   const viewer = useRef<HTMLDivElement>(null);
   const pageElements = useRef<(HTMLDivElement | null)[]>([]);
-  const { scale, zoomBy, zoomFit } = useZoom(viewer, pdf);
+  const { scale, zoomBy, zoomFit } = useZoom(viewer, Math.max(...pdf.pages.map((page) => page.width)));
 
   // ------------------------------------------------------------------ items
 
@@ -264,7 +262,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             aria-label={t.page(page + 1)}
             style={{ width: info.width * scale, height: info.height * scale }}
           >
-            <PageCanvas doc={pdf.doc} page={page} scale={scale} />
+            {/* The form fields are real inputs on top, so the page is drawn without them. */}
+            <PageCanvas doc={pdf.doc} page={page} scale={scale} fields={false} className={css.canvas} />
             <div
               className={css.layer}
               data-tool={tool}
@@ -348,46 +347,6 @@ function useBlanks(pdf: OpenedPdf) {
     };
   }, [pdf]);
   return blanks;
-}
-
-/** Pages fit the available width until the user zooms. */
-function useZoom(viewer: React.RefObject<HTMLDivElement | null>, pdf: OpenedPdf) {
-  const [fit, setFit] = useState(ACTUAL_SIZE);
-  const [chosen, setChosen] = useState<number | null>(null);
-  const widest = Math.max(...pdf.pages.map((page) => page.width));
-
-  useLayoutEffect(() => {
-    const element = viewer.current!;
-    const measure = () => setFit(clamp((element.clientWidth - 32) / widest, 0.2, ACTUAL_SIZE * 1.25));
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    measure();
-    return () => observer.disconnect();
-  }, [viewer, widest]);
-
-  const scale = chosen ?? fit;
-  return {
-    scale,
-    zoomBy: (factor: number) => setChosen(clamp(scale * factor, 0.2, 6)),
-    zoomFit: () => setChosen(null),
-  };
-}
-
-/** The point of the document in the middle of the visible area. */
-function visibleCenter(viewer: HTMLElement, pages: (HTMLElement | null)[], scale: number) {
-  const view = viewer.getBoundingClientRect();
-  const top = Math.max(view.top, 0);
-  const bottom = Math.min(view.bottom, window.innerHeight);
-  const x = view.left + view.width / 2;
-  const y = (top + bottom) / 2;
-  let best = { page: 0, x: 0, y: 0, distance: Infinity };
-  pages.forEach((element, page) => {
-    if (!element) return;
-    const box = element.getBoundingClientRect();
-    const distance = Math.max(box.top - y, y - box.bottom, 0);
-    if (distance < best.distance) best = { page, x: (x - box.left) / scale, y: (y - box.top) / scale, distance };
-  });
-  return best;
 }
 
 /** Whether a placed signature sits on a signature field. */

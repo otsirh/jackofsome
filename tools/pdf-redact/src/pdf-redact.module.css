@@ -1,0 +1,77 @@
+.start { width: 100%; max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
+.center { padding: 64px 20px; text-align: center; }
+.muted { color: var(--muted); }
+.why { max-width: 640px; margin: 24px auto 0; color: var(--muted); text-align: center; }
+
+/* Editor */
+.editor { flex: 1; display: flex; flex-direction: column; }
+.toolbar {
+  position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
+  padding: 10px 20px; background: var(--surface); border-block: 1px solid var(--line);
+}
+.group { display: flex; align-items: center; gap: 6px; }
+.finish { margin-inline-start: auto; gap: 14px; }
+.toolbar :global(.btn) { min-width: 40px; padding: 0 10px; }
+.link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
+.zoom { width: 56px; min-height: 40px; padding: 0; border: 0; background: none; font-variant-numeric: tabular-nums; cursor: pointer; }
+.messages { display: grid; gap: 8px; justify-items: center; padding: 12px 20px 0; background: var(--sunken); }
+.messages > p { max-width: 760px; text-align: center; }
+.hint { color: var(--muted); }
+
+/* What the look through the finished file found */
+.outcome { display: grid; gap: 8px; width: 100%; max-width: 760px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.outcome h2 { display: flex; align-items: center; gap: 8px; font-size: 18px; }
+.outcome[data-kind='done'] h2 { color: light-dark(#17692d, #86d99a); }
+.outcome[data-kind='warning'] { border-color: transparent; background: var(--notice); }
+.sought, .found { margin: 0; padding: 0; list-style: none; }
+.sought { display: flex; flex-wrap: wrap; gap: 6px; max-height: 140px; overflow-y: auto; }
+/*
+ * A heading that stands on every page of a long file is found on every one of them. The list then
+ * scrolls, so that the document under it stays in reach. The padding is room for the focus ring of
+ * a button at its edge.
+ */
+.found { display: grid; gap: 8px; max-height: min(40vh, 260px); margin: -4px; padding: 4px; overflow-y: auto; }
+.found li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.words { padding: 2px 8px; border-radius: 6px; background: var(--sunken); font: 14px/1.6 var(--mono); overflow-wrap: anywhere; }
+.outcome[data-kind='warning'] .words { background: var(--surface); }
+
+.viewer { flex: 1; display: flex; flex-direction: column; align-items: safe center; gap: 30px; padding: 30px 16px 80px; overflow-x: auto; background: var(--sunken); }
+/* The document is paper: it stays white, with dark text, in either theme. */
+.page { --mark: #0d8bff; position: relative; flex: none; background: #fff; color: #000; color-scheme: light; box-shadow: 0 1px 4px rgb(0 0 0 / .25); scroll-margin-top: 140px; }
+.canvas, .layer { position: absolute; inset: 0; }
+.canvas canvas { display: block; width: 100%; height: 100%; }
+/* Sits on top of the page, in the gap above it. */
+.badge { position: absolute; bottom: 100%; left: 0; padding: 0 8px; border-radius: 6px 6px 0 0; background: #000; color: #fff; font-size: 12px; line-height: 20px; white-space: nowrap; }
+
+/* A finger that rests on the page is about to draw, not to select text or call up a menu. */
+.layer { cursor: crosshair; touch-action: pan-x pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* As black as in the finished file, so the page looks the way it will be sent. */
+.box { position: absolute; background: #000; cursor: move; }
+.box:hover, .box:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+.box[data-selected] { z-index: 2; outline: 2px solid var(--mark); outline-offset: 1px; touch-action: none; }
+/* While it is on the move it shows what it is about to cover. */
+.box[data-moving], .draft { background: rgb(0 0 0 / .45); }
+.draft { position: absolute; z-index: 3; outline: 2px solid var(--mark); box-shadow: 0 0 0 6px rgb(13 139 255 / .25); pointer-events: none; }
+.handle { position: absolute; width: 16px; height: 16px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 1px var(--mark); touch-action: none; }
+.handle[data-corner='0'] { left: -9px; top: -9px; cursor: nwse-resize; }
+.handle[data-corner='1'] { right: -9px; top: -9px; cursor: nesw-resize; }
+.handle[data-corner='2'] { right: -9px; bottom: -9px; cursor: nwse-resize; }
+.handle[data-corner='3'] { left: -9px; bottom: -9px; cursor: nesw-resize; }
+/*
+ * A finger needs more to land on than the eye needs to see, and a small box would be all handles: it is
+ * taken hold of a little way around it as well. Not so a mouse, which has to be able to start the next
+ * box right beside this one.
+ */
+@media (pointer: coarse) {
+  .box[data-selected]::before { content: ''; position: absolute; inset: -12px; }
+  .handle::after { content: ''; position: absolute; inset: -10px; }
+}
+
+@media (max-width: 640px) {
+  .toolbar { padding: 8px 10px; gap: 8px; }
+  /* Two rows at most. Tapping the logo also leads to another file. */
+  .zoom, .finish .link { display: none; }
+}
+
+/* Positions on the page are measured from the left in every language. */
+.page { direction: ltr; }

@@ -1,0 +1,56 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  dropTitle: 'PDF hier ablegen',
+  choose: 'PDF wählen',
+  local: 'Die Datei bleibt in deinem Browser. Sie wird nie hochgeladen.',
+  why: 'Ein schwarzer Balken über dem Text entfernt ihn nicht: Der Text bleibt in der Datei und lässt sich weiter kopieren. Hier wird jede markierte Seite als Bild neu gezeichnet, sodass unter den Balken nichts übrig bleibt.',
+  opening: 'Wird geöffnet…',
+  openErrors: {
+    invalid: 'Diese Datei lässt sich nicht als PDF öffnen. Vielleicht ist sie beschädigt oder ein anderer Dateityp.',
+    word: 'Das ist eine Word-Datei. Öffne sie in Word, Pages oder Google Docs, speichere sie als PDF und lege sie hier ab.',
+    xfa: 'Das ist ein XFA-Formular, das nur Adobe Reader öffnen kann. Drucke es dort als PDF und probiere die neue Datei.',
+  },
+
+  box: 'Balken',
+  remove: 'Löschen',
+  resize: 'Größe ändern',
+  undo: 'Widerrufen',
+  redo: 'Wiederholen',
+  zoomIn: 'Vergrößern',
+  zoomOut: 'Verkleinern',
+  zoomFit: 'An Breite anpassen',
+  otherFile: 'Andere Datei',
+  download: 'PDF laden',
+  redacting: (page: number, pages: number) => `Seite ${page} von ${pages}…`,
+  checking: 'Wird geprüft…',
+  page: (n: number) => `Seite ${n}`,
+  becomesPicture: 'Wird zum Bild',
+
+  hint: 'Ziehe über das, was verschwinden soll. Auf einem Touchscreen erst gedrückt halten oder auf „Balken“ tippen und ihn an die richtige Stelle schieben.',
+  pictures: 'Eine Seite mit Balken wird als Bild gespeichert: Ihr Text lässt sich nicht mehr markieren oder durchsuchen. Seiten ohne Balken bleiben, wie sie sind.',
+
+  digitallySigned: 'Diese Datei ist digital signiert. In der neuen Datei ist die Signatur nicht mehr gültig.',
+  unlocked: 'Die heruntergeladene Datei hat kein Passwort. Pass auf, wem du sie schickst.',
+  unreadable: (pages: string) => `Seite ${pages} lässt sich nicht vollständig lesen, daher ist unklar, was sie mit sich trägt. Setze auch dort einen Balken, selbst einen kleinen an einer leeren Stelle: Dann wird auch sie zum Bild.`,
+  noRoom: 'Dem Browser ist beim Zeichnen einer Seite der Speicher ausgegangen. Schließe andere Tabs und versuche es erneut.',
+  misread: 'Der Browser hat die Seite nicht so zurückgegeben, wie sie gezeichnet wurde, deshalb wurde nichts gespeichert. Wenn er fragt, ob diese Website Canvas-Bilddaten verwenden darf, erlaube es und versuche es erneut: Manche Browser schützen diese Daten, um nicht wiedererkannt zu werden. Wenn er nicht fragt, schließe andere Tabs und versuche es erneut.',
+  saveFailed: 'Die Datei konnte nicht gespeichert werden. Deine Balken sind noch da. Versuche es erneut.',
+  unsaved: 'Du hast Balken, die nicht heruntergeladen sind. Verwerfen?',
+
+  done: 'Heruntergeladen und geprüft',
+  nowPictures: (count: number) => (count === 1 ? '1 Seite ist jetzt ein Bild, unter ihren Balken ist nichts mehr.' : `${count} Seiten sind jetzt Bilder, unter ihren Balken ist nichts mehr.`),
+  searched: 'Die neue Datei wurde nach dem Text durchsucht, der unter den Balken stand. Er ist nicht mehr da:',
+  nothingToSearch: 'Unter den Balken stand kein Text, nach dem sich suchen ließe: Die Seite ist ein Scan, oder die Balken verdecken nur Bilder.',
+  renamed: 'Der Dateiname enthielt das Verdeckte, deshalb hat die neue Datei einen anderen Namen.',
+  blind: 'Text in Bildern und gescannten Seiten lässt sich nicht durchsuchen. Sieh diese selbst durch.',
+  dropped: 'Titel, Autor, Lesezeichen und angehängte Dateien des Originals sind in der neuen Datei nicht enthalten. Seiten ohne Balken behalten alles, auch Kommentare und ausgefüllte Felder.',
+
+  stillThere: 'Derselbe Text steht noch an anderen Stellen',
+  stillThereWhy: 'Unter den Balken ist nichts mehr. Aber das Verdeckte steht auch anderswo und ist dort weiter lesbar:',
+  outOfSight: 'in der Datei, an einer Stelle, die keine Seite zeigt',
+  stillThereNext: 'Verdecke es auch dort und lade die Datei erneut.',
+  downloadAnyway: 'So herunterladen',
+};
+
+export default texts;

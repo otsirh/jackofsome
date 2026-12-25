@@ -1,0 +1,43 @@
+import type { Localized } from '@handy/kit';
+
+export const name: Localized<string> = {
+  bg: 'Заличи в PDF',
+  en: 'Redact PDF',
+  de: 'PDF schwärzen',
+  es: 'Censurar PDF',
+  fr: 'Caviarder un PDF',
+  it: 'Oscura PDF',
+  pl: 'Zaczernij dane w PDF',
+  pt: 'Ocultar dados no PDF',
+  ro: 'Ascunde date în PDF',
+  tr: 'PDF’te bilgi karart',
+  el: 'Απόκρυψη στοιχείων σε PDF',
+  ru: 'Скрыть данные в PDF',
+  uk: 'Приховати дані в PDF',
+  ar: 'حجب بيانات في PDF',
+  hi: 'PDF में जानकारी छिपाएँ',
+  zh: '涂黑 PDF 内容',
+  ja: 'PDFを黒塗り',
+  ko: 'PDF 정보 가리기',
+};
+
+export const description: Localized<string> = {
+  bg: 'Скрий ЕГН, сметка или адрес така, че наистина да ги няма във файла.',
+  en: 'Black out a name, number or address so that it is really gone from the file.',
+  de: 'Namen, Nummern oder Adressen so schwärzen, dass sie wirklich aus der Datei verschwinden.',
+  es: 'Tapa un nombre, un número o una dirección para que desaparezcan de verdad del archivo.',
+  fr: 'Masquez un nom, un numéro ou une adresse pour qu’ils disparaissent vraiment du fichier.',
+  it: 'Copri un nome, un numero o un indirizzo in modo che spariscano davvero dal file.',
+  pl: 'Zakryj nazwisko, numer lub adres tak, żeby naprawdę zniknęły z pliku.',
+  pt: 'Cubra um nome, um número ou um endereço para que sumam de verdade do arquivo.',
+  ro: 'Acoperă un nume, un număr sau o adresă astfel încât să dispară cu adevărat din fișier.',
+  tr: 'Bir adı, numarayı veya adresi dosyadan gerçekten silinecek şekilde kapatın.',
+  el: 'Κάλυψε ένα όνομα, έναν αριθμό ή μια διεύθυνση ώστε να χαθούν πραγματικά από το αρχείο.',
+  ru: 'Закройте имя, номер или адрес так, чтобы их действительно не осталось в файле.',
+  uk: 'Закрийте ім’я, номер або адресу так, щоб їх справді не залишилося у файлі.',
+  ar: 'غطِّ اسمًا أو رقمًا أو عنوانًا ليختفي فعلًا من الملف.',
+  hi: 'नाम, नंबर या पता ऐसे ढकें कि वह फ़ाइल से सचमुच हट जाए।',
+  zh: '遮住姓名、号码或地址，让它们真正从文件中消失。',
+  ja: '名前や番号、住所を黒く塗りつぶし、ファイルから完全に消します。',
+  ko: '이름, 번호, 주소를 가려 파일에서 완전히 지우세요.',
+};

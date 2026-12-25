@@ -1,0 +1,62 @@
+import { plural } from '@handy/kit';
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  dropTitle: 'Upuść tu plik PDF',
+  choose: 'Wybierz PDF',
+  local: 'Plik zostaje w Twojej przeglądarce. Nigdzie nie jest wysyłany.',
+  why: 'Czarny prostokąt narysowany na tekście go nie usuwa: tekst zostaje w pliku i nadal można go skopiować. Tutaj każda zaznaczona strona jest rysowana od nowa jako obraz, więc pod prostokątami nie zostaje nic.',
+  opening: 'Otwieranie…',
+  openErrors: {
+    invalid: 'Tego pliku nie można otworzyć jako PDF. Może być uszkodzony lub to inny rodzaj pliku.',
+    word: 'To plik Word. Otwórz go w programie Word, Pages lub Dokumentach Google, zapisz jako PDF i upuść tutaj.',
+    xfa: 'To formularz XFA, który otworzy tylko Adobe Reader. Wydrukuj go tam do PDF i spróbuj z nowym plikiem.',
+  },
+
+  box: 'Prostokąt',
+  remove: 'Usuń',
+  resize: 'Zmień rozmiar',
+  undo: 'Cofnij',
+  redo: 'Ponów',
+  zoomIn: 'Powiększ',
+  zoomOut: 'Pomniejsz',
+  zoomFit: 'Dopasuj szerokość',
+  otherFile: 'Inny plik',
+  download: 'Pobierz PDF',
+  redacting: (page: number, pages: number) => `Strona ${page} z ${pages}…`,
+  checking: 'Sprawdzanie…',
+  page: (n: number) => `Strona ${n}`,
+  becomesPicture: 'Stanie się obrazem',
+
+  hint: 'Przeciągnij po tym, co ma zniknąć. Na ekranie dotykowym najpierw przytrzymaj palec albo dotknij „Prostokąt” i przesuń go na miejsce.',
+  pictures: 'Strona z prostokątem jest zapisywana jako obraz: jej tekstu nie da się już zaznaczyć ani przeszukać. Strony bez prostokąta zostają bez zmian.',
+
+  digitallySigned: 'Ten plik ma podpis cyfrowy. W nowym pliku nie jest on już ważny.',
+  unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',
+  unreadable: (pages: string) => `Strony ${pages} nie da się odczytać w całości, więc nie wiadomo na pewno, co ze sobą niesie. Umieść prostokąt także na niej, choćby mały i w pustym miejscu: wtedy też stanie się obrazem.`,
+  noRoom: 'Przeglądarce zabrakło pamięci podczas rysowania strony. Zamknij inne karty i spróbuj ponownie.',
+  misread: 'Przeglądarka nie oddała strony w takiej postaci, w jakiej została narysowana, więc nic nie zapisano. Jeśli pyta, czy ta witryna może używać danych obrazu canvas, zezwól i spróbuj ponownie: niektóre przeglądarki chronią te dane, żeby nie dało się ich rozpoznać. Jeśli nie pyta, zamknij inne karty i spróbuj ponownie.',
+  saveFailed: 'Nie udało się zapisać pliku. Twoje prostokąty nadal tu są. Spróbuj ponownie.',
+  unsaved: 'Masz niepobrane prostokąty. Odrzucić je?',
+
+  done: 'Pobrano i sprawdzono',
+  nowPictures: (count: number) => plural('pl', count, {
+    one: `${count} strona jest teraz obrazem i pod jej prostokątami nie ma nic.`,
+    few: `${count} strony są teraz obrazami i pod ich prostokątami nie ma nic.`,
+    many: `${count} stron jest teraz obrazami i pod ich prostokątami nie ma nic.`,
+    other: `${count} strony są teraz obrazami i pod ich prostokątami nie ma nic.`,
+  }),
+  searched: 'W nowym pliku wyszukano tekst, który był pod prostokątami. Nie ma go:',
+  nothingToSearch: 'Pod prostokątami nie było tekstu do wyszukania: strona jest skanem albo prostokąty zakrywają tylko obrazy.',
+  renamed: 'Nazwa pliku zawierała to, co zakryto, dlatego nowy plik ma inną nazwę.',
+  blind: 'Tekstu w obrazach i na zeskanowanych stronach nie da się wyszukać. Przejrzyj je samodzielnie.',
+  dropped: 'Nowy plik nie zawiera tytułu, autora, zakładek ani załączników z oryginału. Strony bez prostokąta zachowują wszystko, co miały, także komentarze i wypełnione pola.',
+
+  stillThere: 'Ten sam tekst jest też w innych miejscach',
+  stillThereWhy: 'Pod prostokątami nie zostało nic. Ale to, co zakryto, jest zapisane także gdzie indziej i tam nadal da się to przeczytać:',
+  outOfSight: 'w pliku, w miejscu, którego nie pokazuje żadna strona',
+  stillThereNext: 'Zakryj to także tam i pobierz ponownie.',
+  downloadAnyway: 'Pobierz bez zmian',
+};
+
+export default texts;

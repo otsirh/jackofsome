@@ -1,0 +1,56 @@
+import type { Texts } from './en.ts';
+
+const texts: Texts = {
+  dropTitle: '将 PDF 拖到这里',
+  choose: '选择 PDF',
+  local: '文件只留在你的浏览器中，绝不会上传。',
+  why: '在文字上画一个黑块并不能删除它：文字仍留在文件里，照样可以复制。在这里，每个加了黑块的页面都会重新绘制成图片，黑块下面什么都不会留下。',
+  opening: '正在打开…',
+  openErrors: {
+    invalid: '无法将此文件作为 PDF 打开。它可能已损坏，或者是其他类型的文件。',
+    word: '这是 Word 文件。请在 Word、Pages 或 Google Docs 中打开，存为 PDF 后拖到这里。',
+    xfa: '这是 XFA 表单，只能用 Adobe Reader 打开。请在其中打印为 PDF，再试试新文件。',
+  },
+
+  box: '黑块',
+  remove: '删除',
+  resize: '调整大小',
+  undo: '撤销',
+  redo: '重做',
+  zoomIn: '放大',
+  zoomOut: '缩小',
+  zoomFit: '适合宽度',
+  otherFile: '换一个文件',
+  download: '下载 PDF',
+  redacting: (page: number, pages: number) => `第 ${page} 页，共 ${pages} 页…`,
+  checking: '正在检查…',
+  page: (n: number) => `第 ${n} 页`,
+  becomesPicture: '将变成图片',
+
+  hint: '在需要消失的内容上拖动。在触摸屏上请先长按，或轻点“黑块”再把它移到位。',
+  pictures: '带黑块的页面会存为图片：其中的文字将无法再选中或搜索。没有黑块的页面保持原样。',
+
+  digitallySigned: '此文件带有数字签名。在新文件中该签名不再有效。',
+  unlocked: '下载的文件将不带密码。发送给他人时请注意。',
+  unreadable: (pages: string) => `第 ${pages} 页无法完整读取，因此不能确定它还带着什么。请在这一页也加一个黑块，哪怕只是在空白处加一个小的：这样它也会变成图片。`,
+  noRoom: '浏览器在绘制页面时内存不足。请关闭其他标签页后重试。',
+  misread: '浏览器没有按绘制的样子交回页面，所以什么都没有保存。如果它询问是否允许此网站使用画布（canvas）图像数据，请允许后重试：有些浏览器会保护这些数据，以免被识别。如果没有询问，请关闭其他标签页后重试。',
+  saveFailed: '无法存储文件。你的黑块仍然保留。请重试。',
+  unsaved: '你有尚未下载的黑块。要放弃吗？',
+
+  done: '已下载并检查',
+  nowPictures: (count: number) => `${count} 页现在是图片，黑块下面什么都没有。`,
+  searched: '已在新文件中搜索原先位于黑块下面的文字，没有找到：',
+  nothingToSearch: '黑块下面没有可搜索的文字：页面是扫描件，或者黑块只遮住了图片。',
+  renamed: '文件名中含有你遮住的内容，因此新文件用了另一个名称。',
+  blind: '图片和扫描页面中的文字无法搜索，请自行查看这些内容。',
+  dropped: '新文件不包含原文件的标题、作者、书签和附件。没有黑块的页面保留原有的一切，包括批注和已填写的表单域。',
+
+  stillThere: '同样的文字在其他地方也有',
+  stillThereWhy: '黑块下面已经什么都没有了。但你遮住的内容在别处也写着，在那里仍然可以读到：',
+  outOfSight: '在文件中任何页面都不显示的位置',
+  stillThereNext: '把那里也遮住，然后重新下载。',
+  downloadAnyway: '按现状下载',
+};
+
+export default texts;

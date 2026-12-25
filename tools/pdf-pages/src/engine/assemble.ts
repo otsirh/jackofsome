@@ -1,10 +1,6 @@
-import {
-  degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFPage, PDFPageLeaf, PDFRef, PDFString,
-  type PDFObject,
-} from '@cantoo/pdf-lib';
-import { Copier } from './copy.ts';
+import { degrees, PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
+import { PageCopier } from '@handy/pdf/copy';
 import { SourceError, type Page } from './pages.ts';
-import { usedResources } from './resources.ts';
 
 export type SourceData =
   | { kind: 'pdf'; bytes: Uint8Array; password: string }
@@ -12,13 +8,11 @@ export type SourceData =
   | { kind: 'image'; bytes: Uint8Array; width: number; height: number };
 
 const A4 = [595.28, 841.89] as const;
-const name = PDFName.of;
 
 /** Builds a new PDF from the chosen pages, in this order. Nothing from any other page gets into it. */
 export async function assemble(sources: ReadonlyMap<string, SourceData>, pages: Page[]): Promise<Uint8Array> {
   const result = await PDFDocument.create();
-  const forms = new FormMerger(result);
-  const layers: Layers = { all: [], off: [] };
+  const copier = new PageCopier(result);
   const ready = new Map<Page, PDFPage>();
 
   for (const id of new Set(pages.map((page) => page.source))) {
@@ -27,7 +21,7 @@ export async function assemble(sources: ReadonlyMap<string, SourceData>, pages: 
     const own = pages.filter((page) => page.source === id);
     try {
       const doc = await PDFDocument.load(source.bytes, { password: source.password, updateMetadata: false });
-      const copies = copyPages(doc, result, own.map((page) => page.index), forms, layers);
+      const copies = copier.copy(doc, own.map((page) => page.index));
       own.forEach((page, index) => ready.set(page, copies[index]!));
     } catch (error) {
       throw new SourceError(id, { cause: error });
@@ -51,260 +45,6 @@ export async function assemble(sources: ReadonlyMap<string, SourceData>, pages: 
     page!.setRotation(degrees((((own + choice.turn) % 360) + 360) % 360));
   }
 
-  forms.finish();
-  addLayers(result, layers);
+  copier.finish();
   return result.save({ updateFieldAppearances: false });
-}
-
-function copyPages(doc: PDFDocument, result: PDFDocument, indexes: number[], forms: FormMerger, layers: Layers): PDFPage[] {
-  const all = doc.getPages();
-  const chosen = indexes.map((index) => {
-    const page = all[index];
-    if (!page) throw new Error(`Page ${index + 1} is missing`);
-    return page;
-  });
-  const targets = new Map(chosen.map((page) => [page.ref, result.context.nextRef()]));
-  const copier = new Copier(doc.context, result.context, targets);
-  const destinations = readDestinations(doc);
-  const fields = new Set<PDFRef>();
-
-  // First everything is put in order in the source, which is thrown away
-  // afterwards, so that copying does not reach for anything that must stay behind.
-  const annotations = chosen.map((page) => keepAnnotations(doc, page.node, targets, destinations, fields));
-  const roots = pruneFields(doc, fields);
-
-  const copies = chosen.map((page, position) => {
-    const leaf = PDFPageLeaf.fromMapWithContext(new Map(), result.context);
-    // Before anything is copied: what the page never uses must not be reached at all.
-    const resources = usedResources(page.node);
-    if (resources) leaf.set(RESOURCES, copier.copy(resources));
-    for (const [key, value] of page.node.entries()) {
-      if (!LEFT_BEHIND.has(key) && !leaf.has(key)) leaf.set(key, copier.copy(value));
-    }
-    for (const key of INHERITED) {
-      const value = page.node.getInheritableAttribute(key);
-      if (value && !leaf.has(key)) leaf.set(key, copier.copy(value));
-    }
-    if (annotations[position]!.length > 0) leaf.set(name('Annots'), copier.copy(doc.context.obj(annotations[position]!)));
-    const ref = targets.get(page.ref)!;
-    result.context.assign(ref, leaf);
-    return PDFPage.of(leaf, ref, result);
-  });
-
-  forms.add(doc, copier, roots);
-  copyLayers(doc, copier, layers);
-  return copies;
-}
-
-/** Threads, accessibility structure and the parts of a print run go through the whole document and lead to other pages. */
-const LEFT_BEHIND = new Set(['Parent', 'Annots', 'B', 'StructParents', 'DPart'].map(name));
-const RESOURCES = name('Resources');
-const INHERITED = [RESOURCES, ...['MediaBox', 'CropBox', 'Rotate'].map(name)];
-
-// ---------------------------------------------------------------- annotations
-
-function keepAnnotations(
-  doc: PDFDocument, page: PDFPageLeaf, targets: ReadonlyMap<PDFRef, PDFRef>, destinations: ReadonlyMap<string, PDFObject>, fields: Set<PDFRef>,
-): PDFRef[] {
-  const kept: PDFRef[] = [];
-  for (const entry of page.Annots()?.asArray() ?? []) {
-    const dict = doc.context.lookup(entry);
-    if (!(dict instanceof PDFDict)) continue;
-    const ref = entry instanceof PDFRef ? entry : doc.context.register(dict);
-    const kind = dict.lookup(name('Subtype'));
-
-    if (kind === name('Link') && !fixLink(doc, dict, targets, destinations)) continue;
-    if (kind === name('Widget')) {
-      if (inherited(dict, 'FT') === name('Sig') && inherited(dict, 'V')) {
-        // A digital signature covers the whole original file, so here it can only be broken.
-        // What it looks like stays, as a plain picture.
-        if (!dict.has(name('AP'))) continue;
-        dict.set(name('Subtype'), name('Stamp'));
-        for (const key of ['Parent', 'FT', 'T', 'V', 'Lock', 'SV', 'MK']) dict.delete(name(key));
-      } else {
-        fields.add(ref);
-      }
-    }
-    kept.push(ref);
-  }
-  return kept;
-}
-
-function inherited(field: PDFDict, key: string): PDFObject | undefined {
-  let dict: PDFObject | undefined = field;
-  for (let level = 0; dict instanceof PDFDict && level < 50; level++) {
-    const value = dict.lookup(name(key));
-    if (value) return value;
-    dict = dict.lookup(name('Parent'));
-  }
-  return undefined;
-}
-
-/** Points a link inside the document straight at its page. False if that page was left out. */
-function fixLink(doc: PDFDocument, link: PDFDict, targets: ReadonlyMap<PDFRef, PDFRef>, destinations: ReadonlyMap<string, PDFObject>): boolean {
-  const action = link.lookup(name('A'));
-  const jumps = action instanceof PDFDict && action.lookup(name('S')) === name('GoTo');
-  let destination = link.lookup(name('Dest')) ?? (jumps ? action.lookup(name('D')) : undefined);
-  if (!destination) return true; // A web address or something else.
-  if (destination instanceof PDFName || destination instanceof PDFString || destination instanceof PDFHexString) {
-    destination = destinations.get(destination.decodeText());
-  }
-  if (destination instanceof PDFDict) destination = destination.lookup(name('D'));
-  if (!(destination instanceof PDFArray) || destination.size() === 0) return false;
-
-  let page = destination.get(0);
-  if (page instanceof PDFNumber) page = doc.getPages()[page.asNumber()]?.ref ?? page;
-  if (!(page instanceof PDFRef) || !targets.has(page)) return false;
-  link.set(name('Dest'), doc.context.obj([page, ...destination.asArray().slice(1)]));
-  if (jumps) link.delete(name('A'));
-  return true;
-}
-
-/** Named places in the document, which links often use instead of pages. */
-function readDestinations(doc: PDFDocument): Map<string, PDFObject> {
-  const found = new Map<string, PDFObject>();
-  const old = doc.catalog.lookup(name('Dests'));
-  if (old instanceof PDFDict) for (const key of old.keys()) found.set(key.decodeText(), old.lookup(key)!);
-
-  const names = doc.catalog.lookup(name('Names'));
-  const open: PDFObject[] = [];
-  const seen = new Set<PDFObject>();
-  const root = names instanceof PDFDict && names.lookup(name('Dests'));
-  if (root) open.push(root);
-  for (let node = open.pop(); node; node = open.pop()) {
-    if (!(node instanceof PDFDict) || seen.has(node)) continue;
-    seen.add(node);
-    const kids = node.lookup(name('Kids'));
-    if (kids instanceof PDFArray) for (let index = 0; index < kids.size(); index++) open.push(kids.lookup(index)!);
-    const pairs = node.lookup(name('Names'));
-    if (!(pairs instanceof PDFArray)) continue;
-    for (let index = 0; index + 1 < pairs.size(); index += 2) {
-      const key = pairs.lookup(index);
-      const value = pairs.lookup(index + 1);
-      if ((key instanceof PDFString || key instanceof PDFHexString) && value) found.set(key.decodeText(), value);
-    }
-  }
-  return found;
-}
-
-// ---------------------------------------------------------------- form fields
-
-/** Cuts from the field tree everything without a widget on a chosen page. Returns the top fields left. */
-function pruneFields(doc: PDFDocument, widgets: ReadonlySet<PDFRef>): PDFRef[] {
-  const { context } = doc;
-  const roots = new Set<PDFRef>();
-  for (const widget of widgets) {
-    let ref = widget;
-    for (let level = 0; level < 50; level++) {
-      const parent = (context.lookup(ref) as PDFDict).get(name('Parent'));
-      if (!(parent instanceof PDFRef) || !(context.lookup(parent) instanceof PDFDict)) break;
-      ref = parent;
-    }
-    roots.add(ref);
-  }
-  const seen = new Set<PDFRef>();
-  const prune = (ref: PDFRef): boolean => {
-    if (widgets.has(ref)) return true;
-    if (seen.has(ref)) return false;
-    seen.add(ref);
-    const field = context.lookup(ref);
-    const kids = field instanceof PDFDict && field.lookup(name('Kids'));
-    if (!(kids instanceof PDFArray)) return false;
-    const kept = kids.asArray().filter((kid): kid is PDFRef => kid instanceof PDFRef && prune(kid));
-    (field as PDFDict).set(name('Kids'), context.obj(kept));
-    return kept.length > 0;
-  };
-  return [...roots].filter(prune);
-}
-
-/** Keeps forms fillable. Fields with the same name in two files must not become one field. */
-class FormMerger {
-  private readonly fields: PDFRef[] = [];
-  private readonly names = new Set<string>();
-  private readonly resources: PDFDict;
-  private needAppearances = false;
-
-  constructor(private readonly result: PDFDocument) {
-    this.resources = result.context.obj({});
-  }
-
-  add(doc: PDFDocument, copier: Copier, roots: PDFRef[]): void {
-    if (roots.length === 0) return;
-    const form = doc.catalog.lookup(name('AcroForm'));
-    const settings = form instanceof PDFDict ? form : doc.context.obj({});
-
-    for (const root of roots) {
-      const ref = copier.copy(root) as PDFRef;
-      const field = this.result.context.lookup(ref, PDFDict);
-      // Settings for the whole form move to its fields, since the other file has its own.
-      for (const key of [name('DA'), name('Q')]) {
-        const value = settings.get(key);
-        if (value && !field.has(key)) field.set(key, copier.copy(value));
-      }
-      const title = field.lookup(name('T'));
-      if (title instanceof PDFString || title instanceof PDFHexString) {
-        const original = title.decodeText();
-        let unique = original;
-        for (let count = 2; this.names.has(unique); count++) unique = `${original}_${count}`;
-        this.names.add(unique);
-        if (unique !== original) field.set(name('T'), PDFHexString.fromText(unique));
-      }
-      this.fields.push(ref);
-    }
-
-    this.needAppearances ||= String(settings.lookup(name('NeedAppearances'))) === 'true';
-    const resources = settings.lookup(name('DR'));
-    if (!(resources instanceof PDFDict)) return;
-    for (const category of resources.keys()) {
-      const entries = resources.lookup(category);
-      if (!(entries instanceof PDFDict)) continue;
-      if (!this.resources.has(category)) this.resources.set(category, this.result.context.obj({}));
-      const merged = this.resources.lookup(category, PDFDict);
-      for (const [key, value] of entries.entries()) if (!merged.has(key)) merged.set(key, copier.copy(value));
-    }
-  }
-
-  finish(): void {
-    if (this.fields.length === 0) return;
-    const form = this.result.context.obj({ Fields: this.fields, DR: this.resources });
-    if (this.needAppearances) form.set(name('NeedAppearances'), this.result.context.obj(true));
-    this.result.catalog.set(name('AcroForm'), this.result.context.register(form));
-  }
-}
-
-// --------------------------------------------------------------------- layers
-
-interface Layers {
-  all: PDFObject[];
-  off: PDFObject[];
-}
-
-/**
- * Without this list readers would show layers that are switched off in the
- * original. Only the layers that the copied pages are drawn on are listed:
- * the name of a layer says what is on it, also when its pages were deleted.
- */
-function copyLayers(doc: PDFDocument, copier: Copier, layers: Layers): void {
-  const properties = doc.catalog.lookup(name('OCProperties'));
-  if (!(properties instanceof PDFDict)) return;
-  const refs = (owner: PDFObject | undefined, key: string) => {
-    const list = owner instanceof PDFDict && owner.lookup(name(key));
-    return list instanceof PDFArray ? list.asArray().filter((item) => item instanceof PDFRef) : [];
-  };
-  const all = refs(properties, 'OCGs');
-  const settings = properties.lookup(name('D'));
-  const on = refs(settings, 'ON');
-  const startsOff = settings instanceof PDFDict && settings.lookup(name('BaseState')) === name('OFF');
-  const off = new Set(startsOff ? all.filter((layer) => !on.includes(layer)) : refs(settings, 'OFF'));
-  for (const layer of new Set(all)) {
-    const copy = copier.copyOf(layer);
-    if (!copy) continue;
-    layers.all.push(copy);
-    if (off.has(layer)) layers.off.push(copy);
-  }
-}
-
-function addLayers(result: PDFDocument, { all, off }: Layers): void {
-  if (all.length === 0) return;
-  result.catalog.set(name('OCProperties'), result.context.obj({ OCGs: all, D: { Order: all, OFF: off } }));
 }

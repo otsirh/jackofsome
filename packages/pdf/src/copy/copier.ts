@@ -3,6 +3,13 @@ import {
   type PDFContext, type PDFObject,
 } from '@cantoo/pdf-lib';
 
+const TYPE = PDFName.of('Type');
+/**
+ * Some writers' pages are not recognised as such while parsing. The structure
+ * for screen readers describes every page of the document, the deleted ones too.
+ */
+const WHOLE_DOCUMENT = new Set<PDFObject | undefined>(['Page', 'StructTreeRoot', 'StructElem'].map(PDFName.of));
+
 /**
  * Copies objects, and everything they refer to, into another document.
  *
@@ -20,6 +27,8 @@ export class Copier {
     private readonly to: PDFContext,
     /** Pages to keep, and where each one goes. */
     pages: ReadonlyMap<PDFRef, PDFRef>,
+    /** What else belongs to the pages that are left out. A reference to any of it becomes null too. */
+    private readonly leftOut: ReadonlySet<PDFRef>,
   ) {
     for (const [source, target] of pages) this.copied.set(source, target);
   }
@@ -59,10 +68,10 @@ export class Copier {
   private reference(ref: PDFRef): PDFObject {
     const known = this.copied.get(ref);
     if (known) return known;
+    if (this.leftOut.has(ref)) return PDFNull;
     const target = this.from.lookup(ref);
     if (!target || target instanceof PDFPageLeaf || target instanceof PDFPageTree || target instanceof PDFCatalog) return PDFNull;
-    // Some writers' pages are not recognised as such while parsing.
-    if (target instanceof PDFDict && target.lookup(PDFName.of('Type')) === PDFName.of('Page')) return PDFNull;
+    if (target instanceof PDFDict && WHOLE_DOCUMENT.has(target.lookup(TYPE))) return PDFNull;
     const copy = this.to.nextRef();
     this.copied.set(ref, copy);
     this.pending.push([ref, copy]);
