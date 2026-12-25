@@ -1,0 +1,154 @@
+import { LoadError, loadOnce, toolAssetUrl } from '@jackofsome/kit';
+import { PDFWorker, type PDFDocumentLoadingTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import { untilHere } from './waiting.ts';
+
+/** Files of the site by their address. Null is one that has to be done without. */
+type Files = Record<string, ArrayBuffer | null>;
+/** What the page and its worker tell each other, beside the messages of pdf.js. */
+type FromPage = { atOnce: Files } | { file: number; bytes: ArrayBuffer | null };
+type FromWorker = { file: number; url: string };
+
+/** Where pdf.js finds the files that only some documents need. */
+export const folders = () => ({
+  cMapUrl: toolAssetUrl('pdf', 'cmaps/'),
+  standardFontDataUrl: toolAssetUrl('pdf', 'standard_fonts/'),
+  wasmUrl: toolAssetUrl('pdf', 'wasm/'),
+  iccUrl: toolAssetUrl('pdf', 'iccs/'),
+});
+
+/**
+ * Runs in the worker, ahead of pdf.js. If a file of the site does not arrive, pdf.js leaves out the letters or the picture
+ * that needed it, for as long as the document is open, and tells nobody. So it is made to ask the page, which answers
+ * once it has the file. This goes to the worker as text, so it can use nothing from outside.
+ */
+function askThePage(): void {
+  const asked = new Map<number, (bytes: ArrayBuffer | null) => void>();
+  let atOnce: Files = {};
+  self.addEventListener('message', ({ data }: MessageEvent<FromPage>) => {
+    if ('atOnce' in data) atOnce = data.atOnce;
+    if (!('file' in data)) return;
+    asked.get(data.file)?.(data.bytes);
+    asked.delete(data.file);
+  });
+  let last = 0;
+  self.fetch = (url) =>
+    new Promise((resolve) => {
+      asked.set(++last, (bytes) => resolve({ ok: bytes !== null, bytes: async () => new Uint8Array(bytes!) } as Response));
+      self.postMessage({ file: last, url });
+    });
+  // What has to do with colours it wants at once, and nothing in the worker can wait like that for the page.
+  self.XMLHttpRequest = class {
+    response: ArrayBuffer | null = null;
+    open(_: string, url: string) {
+      this.response = atOnce[url] ?? null;
+    }
+    send() {}
+  } as unknown as typeof XMLHttpRequest;
+}
+
+const tried = new Set<string>();
+/** A file of the site. It is kept: the next document needs the same ones, and the connection may be gone by then. */
+const siteFile = loadOnce(async (url: string): Promise<ArrayBuffer> => {
+  // The last time something else may have come in its place, and the browser may have kept that.
+  const cache = tried.has(url) ? 'reload' : 'default';
+  tried.add(url);
+  const response = await fetch(url, { cache });
+  if (!response.ok || response.headers.get('Content-Type')?.startsWith('text/html')) throw new Error(`${url} did not arrive`);
+  return response.arrayBuffer();
+});
+
+/** The same, or null if the site answers and just this file never comes. Some networks let no WebAssembly through. */
+const siteFileOrNone = (url: string) =>
+  siteFile(url).catch((error: unknown) => {
+    if (error instanceof LoadError && error.reason === 'failed') return null;
+    throw error;
+  });
+
+/** What pdf.js has asked for. */
+async function fileFor(url: string): Promise<ArrayBuffer | null> {
+  if (!url.endsWith('.wasm')) return siteFile(url);
+  // Some browsers run no WebAssembly either.
+  const program = typeof WebAssembly === 'undefined' ? null : await siteFileOrNone(url);
+  // pdf.js then takes a script that does the same, and gets that by itself. So the browser has to have it by then.
+  if (!program) await siteFile(url.replace('.wasm', '_nowasm_fallback.js'));
+  return program;
+}
+
+/** What every worker starts with. Once this is here, further documents need nothing more to open. */
+const start = loadOnce(async (_: void) => {
+  const { wasmUrl, iccUrl } = folders();
+  const colours = [`${wasmUrl}qcms_bg.wasm`, `${iccUrl}CGATS001Compat-v2-micro.icc`];
+  const [script, ...files] = await Promise.all([siteFile(workerUrl), ...colours.map(siteFileOrNone)]);
+  // The worker is what reads a stranger's file. Started from a script made in the page, it is under the page's policy.
+  const address = URL.createObjectURL(new Blob([`(${askThePage})();\n`, script], { type: 'text/javascript' }));
+  return { address, atOnce: Object.fromEntries(colours.map((url, index) => [url, files[index]!])) };
+});
+
+/** The only two of the standard fonts that pdf.js asks for by itself. Forms draw their ticks with them. */
+const SIGNS = ['FoxitDingbats.pfb', 'FoxitSymbol.pfb'];
+
+/** What starts a name in a PDF. */
+const SLASH = '/'.charCodeAt(0);
+/** Pictures packed in these ways take a decoder, which is a file of its own. */
+const DECODERS = { JPXDecode: 'openjpeg.wasm', JBIG2Decode: 'jbig2.wasm', CCITTFaxDecode: 'jbig2.wasm' };
+
+/** The decoders that a file will need. What says how a picture is packed is never packed itself. */
+export function decodersFor(bytes: Uint8Array): Set<string> {
+  const needed = new Set<string>();
+  const names = Object.entries(DECODERS).map(([name, decoder]) => ({ codes: new TextEncoder().encode(name), decoder }));
+  for (let slash = bytes.indexOf(SLASH); slash >= 0; slash = bytes.indexOf(SLASH, slash + 1)) {
+    for (const { codes, decoder } of names) {
+      if (codes.every((code, index) => bytes[slash + 1 + index] === code)) needed.add(decoder);
+    }
+  }
+  return needed;
+}
+
+export interface OwnWorker {
+  worker: PDFWorker;
+  /** Closes the document, and ends the worker with it. */
+  end: (task: PDFDocumentLoadingTask) => Promise<void>;
+}
+
+/** A worker for one document. If its files are not here yet, this waits for them, as the document does later for its own. */
+export async function startWorker(bytes: Uint8Array): Promise<OwnWorker> {
+  const { address, atOnce } = await untilHere(() => start());
+  // Ahead of time: by the time a page that needs them is looked at, or the file is saved, the connection may be gone.
+  const { standardFontDataUrl, wasmUrl } = folders();
+  const ahead = [...SIGNS.map((name) => standardFontDataUrl + name), ...[...decodersFor(bytes)].map((name) => wasmUrl + name)];
+  for (const url of ahead) fileFor(url).catch(() => {});
+
+  const port = new Worker(address, { type: 'module' });
+  const tell = (message: FromPage) => port.postMessage(message);
+  tell({ atOnce });
+  // pdf.js speaks up as soon as it runs. If it cannot, it has nobody listen for that in a worker that it did not start.
+  await new Promise<void>((resolve, reject) => {
+    port.addEventListener('message', () => resolve(), { once: true });
+    port.addEventListener('error', ({ message }) => reject(new Error(message || 'The worker of pdf.js does not run')), { once: true });
+  }).catch((error: unknown) => {
+    port.terminate();
+    throw error;
+  });
+
+  const closing = new AbortController();
+  port.addEventListener('message', ({ data }: MessageEvent<FromWorker>) => {
+    if (!('file' in data)) return;
+    const { file, url } = data;
+    // pdf.js does not close a document before each of its questions has an answer.
+    untilHere(() => fileFor(url), closing.signal).then((bytes) => tell({ file, bytes }), () => tell({ file, bytes: null }));
+  });
+  const worker = PDFWorker.create({ port });
+  return {
+    worker,
+    async end(task) {
+      closing.abort();
+      try {
+        await task.destroy();
+      } finally {
+        worker.destroy();
+        port.terminate();
+      }
+    },
+  };
+}

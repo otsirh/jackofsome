@@ -34,6 +34,7 @@ const texts: Texts = {
   digitallySigned: 'Este archivo tiene una firma digital. En el archivo nuevo ya no es válida.',
   unlocked: 'El archivo descargado no tendrá contraseña. Ten cuidado a quién se lo envías.',
   unreadable: (pages: string) => `La página ${pages} no se puede leer por completo, así que no es seguro qué lleva consigo. Ponle también un recuadro, aunque sea pequeño y en un hueco vacío: así también pasa a ser imagen.`,
+  undrawn: (page: number) => `El archivo no se guardó. La página ${page} no se puede mostrar completa aquí, y una parte de ella se habría perdido. Imprime el documento como PDF desde otro programa y prueba con el archivo nuevo.`,
   noRoom: 'El navegador se quedó sin memoria al dibujar una página. Cierra otras pestañas e inténtalo de nuevo.',
   saveFailed: 'No se pudo guardar el archivo. Tus recuadros siguen aquí. Inténtalo de nuevo.',
   unsaved: 'Tienes recuadros que no has descargado. ¿Descartarlos?',

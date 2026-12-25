@@ -34,6 +34,7 @@ const texts: Texts = {
   digitallySigned: 'Ce fichier a une signature numérique. Elle n’est plus valide dans le nouveau fichier.',
   unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',
   unreadable: (pages: string) => `La page ${pages} ne peut pas être lue entièrement : on ne sait donc pas ce qu’elle emporte avec elle. Placez-y aussi un rectangle, même petit et dans un endroit vide : elle deviendra alors une image elle aussi.`,
+  undrawn: (page: number) => `Le fichier n’a pas été enregistré. La page ${page} ne peut pas être affichée en entier ici, et une partie de son contenu aurait été perdue. Imprimez le document en PDF depuis un autre programme et essayez le nouveau fichier.`,
   noRoom: 'Le navigateur a manqué de mémoire en dessinant une page. Fermez d’autres onglets et réessayez.',
   saveFailed: 'Impossible d’enregistrer le fichier. Vos rectangles sont toujours là. Réessayez.',
   unsaved: 'Vous avez des rectangles non téléchargés. Les abandonner ?',

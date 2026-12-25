@@ -1,0 +1,33 @@
+import { OPS, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+
+export interface Drawing {
+  /**
+   * Resolves when the page is drawn, to whether all of it is: a picture that pdf.js cannot read, it leaves out without a word.
+   * Rejects if the page cannot be drawn.
+   */
+  whole: Promise<boolean>;
+  cancel: () => void;
+}
+
+/** Draws a page. If a file of the site is missing for it, this goes on once the file is here. */
+export function draw(page: PDFPageProxy, how: Parameters<PDFPageProxy['render']>[0]): Drawing {
+  let whole = true;
+  const task = page.render({
+    ...how,
+    // Asked before each step. A step of its own waits for a picture, wherever that is drawn, in a pattern or a letter too.
+    // pdf.js comes back to it when the picture is here, or null in its place.
+    operationsFilter: (index, { fnArray, argsArray }) => {
+      if (fnArray[index] === OPS.dependency) {
+        for (const id of argsArray[index] as string[]) {
+          const here = id.startsWith('g_') ? page.commonObjs : page.objs;
+          if (here.has(id) && here.get(id) === null) whole = false;
+        }
+      }
+      return true;
+    },
+  });
+  // Where pdf.js cannot read what lies on the page, such as its fields, it stops halfway and calls the page drawn. It says
+  // so only when it is asked for those.
+  const drawn = Promise.all([task.promise, page.getAnnotations()]);
+  return { whole: drawn.then(() => whole), cancel: () => task.cancel() };
+}

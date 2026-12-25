@@ -35,6 +35,7 @@ const texts: Texts = {
   digitallySigned: 'Ten plik ma podpis cyfrowy. W nowym pliku nie jest on już ważny.',
   unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',
   unreadable: (pages: string) => `Strony ${pages} nie da się odczytać w całości, więc nie wiadomo na pewno, co ze sobą niesie. Umieść prostokąt także na niej, choćby mały i w pustym miejscu: wtedy też stanie się obrazem.`,
+  undrawn: (page: number) => `Plik nie został zapisany. Strony ${page} nie można tu pokazać w całości i część jej treści by przepadła. Wydrukuj dokument do PDF z innego programu i spróbuj z nowym plikiem.`,
   noRoom: 'Przeglądarce zabrakło pamięci podczas rysowania strony. Zamknij inne karty i spróbuj ponownie.',
   saveFailed: 'Nie udało się zapisać pliku. Twoje prostokąty nadal tu są. Spróbuj ponownie.',
   unsaved: 'Masz niepobrane prostokąty. Odrzucić je?',

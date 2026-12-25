@@ -1,0 +1,29 @@
+import { u16, u32 } from './bytes.ts';
+import { stream, type Stream } from './rawPdf.ts';
+
+/** For `rawPdf()`: a fax, 192 by 64 pixels, which is white with a black bar down its middle third. */
+export function fax(): Stream {
+  // White for 64 pixels, black for 64 and white to the end. Every further line says that it is like the one above it.
+  const bits = `001 11011 00110101 0000001111 0000110111 1 ${'111'.repeat(63)} ${'000000000001'.repeat(2)}`.replaceAll(' ', '');
+  const bytes = bits.match(/.{1,8}/g)!.map((byte) => parseInt(byte.padEnd(8, '0'), 2));
+  return picture(Uint8Array.from(bytes), 192, 'CCITTFaxDecode /DecodeParms << /K -1 /Columns 192 /Rows 64 >>', 1);
+}
+
+/** For `rawPdf()`: a JPEG 2000, 64 by 64 pixels. It says nothing of any part of the picture, so all of it is `#808080`. */
+export function jpeg2000(): Stream {
+  const marker = (code: number, ...body: number[]) => [0xff, code, ...u16(body.length + 2), ...body];
+  const area = [64, 64, 0, 0].flatMap(u32);
+  const size = marker(0x51, ...u16(0), ...area, ...area, ...u16(1), 7, 1, 1);
+  const coding = [...marker(0x52, 0, 0, ...u16(1), 0, 0, 4, 4, 0, 1), ...marker(0x5c, 0x40, 0x40)];
+  const part = [...marker(0x90, ...u16(0), ...u32(15), 0, 1), 0xff, 0x93, 0];
+  return picture(Uint8Array.of(0xff, 0x4f, ...size, ...coding, ...part, 0xff, 0xd9), 64, 'JPXDecode', 8);
+}
+
+/** For `rawPdf()`: says that it is a JPEG 2000, and is nothing of the kind. */
+export const brokenPicture = (): Stream => picture(new Uint8Array(64), 64, 'JPXDecode', 8);
+
+/** For a page of `rawPdf()`, among its shadings: one of the two circles is smaller than nothing. Browsers refuse to draw it, and pdf.js then gives up the page. */
+export const brokenGradient = '<< /ShadingType 3 /ColorSpace /DeviceGray /Coords [0 0 -10 100 100 50] /Function << /FunctionType 2 /Domain [0 1] /N 1 >> >>';
+
+const picture = (bytes: Uint8Array, width: number, filter: string, bits: number): Stream =>
+  stream(bytes, `/Type /XObject /Subtype /Image /Width ${width} /Height 64 /ColorSpace /DeviceGray /BitsPerComponent ${bits} /Filter /${filter}`);

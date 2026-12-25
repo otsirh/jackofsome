@@ -1,5 +1,5 @@
 import { Dropzone, useMessages, type ToolProps } from '@jackofsome/kit';
-import { OpenError, PasswordDialog } from '@jackofsome/pdf';
+import { MissingNotice, OpenError, PasswordDialog } from '@jackofsome/pdf';
 import { useEffect, useState } from 'react';
 import { Editor } from './Editor.tsx';
 import { messages } from './messages.ts';
@@ -69,6 +69,7 @@ export default function PdfRedactTool({ initialFile }: ToolProps) {
           onPassword={(password) => setRequest({ file: state.file, password })}
         />
       )}
+      <MissingNotice />
     </main>
   );
 }

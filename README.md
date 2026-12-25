@@ -34,7 +34,8 @@ The rules that keep it simple:
 3. **Files never leave the browser.** There is no server, and the Content-Security-Policy in the finished build
    forbids connections to other origins (`apps/web/vite-plugins.ts`). A tool that really needs the network has to
    change this explicitly. A worker started directly from a file does not inherit the page's policy, so it is
-   started with `underPagePolicy()` from `@jackofsome/kit`.
+   started with `underPagePolicy()` from `@jackofsome/kit`. The one of pdf.js is put together in the page for the same
+   reason (`packages/pdf/src/worker.ts`).
 4. **The home page hands out the work.** A dropped file goes to the tool whose `accepts` takes it. If there is more
    than one, the person chooses. Several files at once are routed by `acceptsMany`, and by `atMost` where a tool takes
    only so many. A name may say nothing, or something wrong, so `realType()` in `packages/kit/src/files.ts` looks at
@@ -230,6 +231,21 @@ All of this is in the first script. If that one does not come, or the browser is
 After ten seconds it says so by itself, in all languages one under another (`apps/web/waiting.ts`): the build puts the
 text into the style of every page.
 
+pdf.js asks for some of its files only when a page needs them: the letters of Chinese, Japanese and Korean fonts that
+are not in the document, the signs that forms draw their ticks with, the decoders for scans in JPEG 2000, JBIG2 and fax.
+If one of them does not come, it leaves out the letters or the picture for as long as the document is open, and tells
+nobody. So its worker is made to ask the page, which answers when it has the file (`packages/pdf/src/worker.ts`).
+Whatever needs the document then waits: opening it, drawing a page, the check of pdf-redact. So does whatever needs a
+part of the tool itself, such as the one that makes the new file, when it is fetched with `untilHere()`. Meanwhile the
+page says that it cannot be shown whole yet, and `MissingNotice` says why and asks again. A tool that opens PDFs has it
+on every screen where it opens or shows them. Only saving in pdf-sign does not wait but starts anew when all is here,
+since what is written meanwhile belongs in the file too. It has a message of its own, and `MissingNotice` makes room for
+it, as for any other that `Trouble` shows.
+
+What a document will need is fetched as soon as it is opened, so that the work can be finished without a connection: the
+worker, which pdf-redact starts anew for its check, what converts colors, the signs, and the decoders for the kinds of
+scans that are in the file. The tables for the letters are 1.6 MB together, so each is left for when it is needed.
+
 ### Browser tests
 
 `npm run e2e` builds the site and uses it the way a person does, in Chromium, in Firefox, in WebKit, which is the engine
@@ -272,6 +288,8 @@ test('a page is turned', async ({ page, site }) => {
 - **Files are made in the test:** `pdf()` from a short description, `rawPdf()` object by object for a damaged or an odd
   one, with `rawPages()` for what is ordinary in it, also locked with a password in the old ways, `png()` and `jpeg()` of
   any size, turn, colors and camera notes, `heic()` with transparency or without.
+- **Files of the site get lost in the test:** with `loseFiles()` they get no answer, the home page comes in their place,
+  or a new version of the site has taken them away. Without any connection there is `context.setOffline()`.
 - **It waits for what a person would wait for,** and never for a while. A test that passes only sometimes is a mistake to
   be found, so nothing is tried a second time.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
@@ -534,6 +552,11 @@ Limitations:
 - The title, the author and the rest of the metadata, the table of contents (bookmarks), files attached without a mark on
   a page, the document's scripts and the structure for screen readers are not carried over. An electronic signature stays
   only as a picture, without the signer's certificate. A file with a password is downloaded without the password.
+- pdf.js leaves out a picture that it cannot read, and stops halfway if it cannot read what lies on the page, such as a
+  field whose name is no text. It does not say so. The page on the screen then has a note, and if it has to become a
+  picture, the file is not saved, or something would be lost without a word (`draw()` in `packages/pdf`). Two kinds of
+  pictures it leaves out without a trace, so there is no note for them: a stencil, which is a picture in a single color,
+  and a small picture that is written into the drawing of the page.
 - Pages without a box carry everything that is on them: comments, files attached with a mark, filled-in fields, invisible
   text from recognition (OCR), text outside the visible part of the page. A font shared with a redacted page stays: it
   holds the shapes of the letters used, not the text.

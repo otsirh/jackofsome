@@ -1,4 +1,4 @@
-import { expect, jpeg, test, type Page } from '@jackofsome/e2e';
+import { expect, jpeg, loseFiles, test, type Page } from '@jackofsome/e2e';
 
 const FAILED = 'Part of the site did not load. Check the connection and try again.';
 const UPDATED = 'There is a new version of the site. Reload the page to open it.';
@@ -6,13 +6,6 @@ const OFFLINE = 'There is no connection. We will try again as soon as it is back
 
 /** What comes in place of a file: nothing, or a page, as from a hotel network or a host that answers everything with the home page. */
 const WAYS = ['no answer', 'the home page'] as const;
-
-/** Loses files on their way to the page. What it returns lets them through again. */
-async function lose(page: Page, files: RegExp, instead: (typeof WAYS)[number]): Promise<() => Promise<void>> {
-  const home = await homePage(page);
-  await page.route(files, (route) => (instead === 'no answer' ? route.abort() : route.fulfill({ contentType: 'text/html', body: home })));
-  return () => page.unroute(files);
-}
 
 const homePage = async (page: Page) => (await page.request.get('/')).text();
 
@@ -34,13 +27,13 @@ for (const [lang, instead, says, again, placeholder] of [
 ] as const) {
   test(`a first visit whose texts do not come says so in its own language all the same: ${lang}, ${instead}`, async ({ page, site }) => {
     const loads = countLoads(page);
-    const letThrough = await lose(page, new RegExp(`/assets/${lang}-`), instead);
+    const letThrough = await loseFiles(page, new RegExp(`/assets/${lang}-`), instead);
     // This also makes sure that the page is in the language, and laid out in its direction.
     await site.open('/json', { lang });
     await expect(page.getByRole('alert')).toHaveText(says);
     await expect(page.getByRole('button')).toHaveText([again]);
 
-    await letThrough();
+    letThrough();
     await page.getByRole('button').click();
     await expect(page.getByPlaceholder(placeholder)).toBeVisible();
     await expect(page).toHaveURL('/json');
@@ -59,12 +52,12 @@ for (const [part, files, ways] of [
     test(`a dropped file waits for a tool without its ${part}, and opens in it at the next try: ${instead}`, async ({ page, site, browserName }) => {
       await site.open('/');
       await site.drop(jpeg('photo.jpg', 40, 30));
-      const letThrough = await lose(page, files, instead);
+      const letThrough = await loseFiles(page, files, instead);
       await page.getByRole('button', { name: 'Resize and convert images' }).click();
       await expect(page.getByRole('alert')).toHaveText(FAILED);
       await expect(page.getByRole('button')).toHaveText(['Try again']);
 
-      await letThrough();
+      letThrough();
       await page.getByRole('button', { name: 'Try again' }).click();
       if (browserName === 'webkit' && part === 'shared code' && instead === 'the home page') {
         // Safari has taken the home page for the script, and does not ask again until the page is loaded anew. That costs the file.
@@ -109,13 +102,13 @@ test('a language that does not come takes nothing away, and is there at the next
   await site.open('/json');
   const typed = page.getByRole('textbox');
   await typed.fill('{"kept": 1}');
-  const letThrough = await lose(page, /\/assets\/de-/, 'the home page');
+  const letThrough = await loseFiles(page, /\/assets\/de-/, 'the home page');
   await site.languageMenu.selectOption('de');
   await expect(page.getByRole('alert')).toHaveText(`The language has not changed yet. ${FAILED}`);
   await expect(page.getByText('Valid JSON')).toBeVisible();
   await expect(typed).toHaveValue('{"kept": 1}');
 
-  await letThrough();
+  letThrough();
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('Gültiges JSON')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -128,11 +121,11 @@ test('without a connection the page says so, and goes on by itself as soon as th
   const said = page.getByRole('alert');
 
   // The browser does not notice the end of a tunnel, so the page itself looks every few seconds.
-  const letThrough = await lose(page, /./, 'no answer');
+  const letThrough = await loseFiles(page, /./, 'no answer');
   await page.getByRole('link', { name: 'Compare texts' }).click();
   await expect(said).toHaveText(OFFLINE);
   await expect(page.getByRole('button')).toHaveText(['Try again']);
-  await letThrough();
+  letThrough();
   await page.clock.runFor('00:05');
   await expect(page.getByRole('textbox')).toHaveCount(2);
 

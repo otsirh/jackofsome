@@ -4,7 +4,7 @@ import {
   useUnsavedGuard,
   type History, type ToolProps,
 } from '@jackofsome/kit';
-import { PasswordDialog } from '@jackofsome/pdf';
+import { MissingNotice, PasswordDialog, untilHere, useMissing } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import { hasUnsaved, movePages, SourceError, turnPages, type Page } from './engine/pages.ts';
 import { Icon } from './Icon.tsx';
@@ -33,6 +33,8 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const anchor = useRef<string | null>(null);
 
   const [opening, setOpening] = useState(0);
+  /** A file of the site did not arrive, and opening goes on only when it does. */
+  const held = useMissing() !== null;
   const [failures, setFailures] = useState<{ name: string; reason: AddFailure }[]>([]);
   /** Photos to add once the browser lets the page read what it draws. */
   const [refused, setRefused] = useState<File[]>([]);
@@ -143,7 +145,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     setSaving(true);
     setProblem(null);
     try {
-      const { assemble } = await loadEngine();
+      const { assemble } = await untilHere(loadEngine, signal);
       const data = new Map([...sources].map(([id, source]) => [id, source.data]));
       const bytes = await assemble(data, pages, signal);
       downloadBytes(bytes, newFileName(sources.get(pages[0]!.source)!.name, '-pages.pdf'), 'application/pdf', pages);
@@ -206,6 +208,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
           {failureList}
         </Dropzone>
         {dialog}
+        <MissingNotice />
       </main>
     );
   }
@@ -237,7 +240,8 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
             {t.keep}
           </button>
         </div>
-        <button type="button" className={`btn btn-primary ${css.download}`} disabled={saving || opening > 0 || pages.length === 0} onClick={() => void download()}>
+        {/* Not with half of the files, but a lost connection does not keep anybody from what is here. */}
+        <button type="button" className={`btn btn-primary ${css.download}`} disabled={saving || (opening > 0 && !held) || pages.length === 0} onClick={() => void download()}>
           {saving ? t.saving : t.download}
         </button>
       </div>
@@ -275,6 +279,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         }}
       />
       {dialog}
+      <MissingNotice />
     </main>
   );
 }

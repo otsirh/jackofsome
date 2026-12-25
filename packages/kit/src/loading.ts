@@ -58,7 +58,7 @@ export function loadOnce<K, T>(load: (key: K) => Promise<T>, { inEveryVersion = 
  * Loads something made of files of the site. If one of them does not arrive, it finds out why and rejects with a
  * `LoadError`, which carries `again`. A mistake in the code comes out as it is.
  */
-export async function attempt<T>(load: () => Promise<T>, again: () => Promise<T>, inEveryVersion = false): Promise<T> {
+export async function attempt<T>(load: () => Promise<T>, again: () => Promise<unknown>, inEveryVersion = false): Promise<T> {
   try {
     return await load();
   } catch (error) {

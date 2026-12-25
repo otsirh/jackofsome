@@ -34,6 +34,7 @@ const texts: Texts = {
   digitallySigned: 'Bu dosyada dijital imza var. Yeni dosyada imza artık geçerli değildir.',
   unlocked: 'İndirilen dosyada parola olmayacak. Kime gönderdiğinize dikkat edin.',
   unreadable: (pages: string) => `Sayfa ${pages} tam olarak okunamıyor, bu yüzden yanında ne taşıdığı kesin değil. Ona da bir kutu koyun; boş bir yerde küçük bir kutu da olur: o zaman o da resme dönüşür.`,
+  undrawn: (page: number) => `Dosya kaydedilmedi. Sayfa ${page} burada tam olarak gösterilemiyor ve bir kısmı kaybolacaktı. Belgeyi başka bir programdan PDF olarak yazdırıp yeni dosyayı deneyin.`,
   noRoom: 'Tarayıcının bir sayfayı çizerken belleği yetmedi. Diğer sekmeleri kapatıp tekrar deneyin.',
   saveFailed: 'Dosya kaydedilemedi. Kutularınız hâlâ burada. Tekrar deneyin.',
   unsaved: 'İndirmediğiniz kutular var. Silinsin mi?',

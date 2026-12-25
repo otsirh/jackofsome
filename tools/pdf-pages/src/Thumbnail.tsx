@@ -1,5 +1,5 @@
 import { freeCanvas } from '@jackofsome/kit';
-import type { RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { draw, PageNote, type Drawing, type Shown } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import type { Turn } from './engine/pages.ts';
 import css from './pdf-pages.module.css';
@@ -12,6 +12,8 @@ const SIZE = 200;
 export function Thumbnail({ source, index, turn }: { source: Source; index: number; turn: Turn }) {
   const holder = useRef<HTMLSpanElement>(null);
   const [near, setNear] = useState(false);
+  /** Of a PDF. A photo is read when it is opened. */
+  const [shown, setShown] = useState<Shown | null>(null);
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => setNear(entry!.isIntersecting), { rootMargin: '800px 0px' });
     observer.observe(holder.current!);
@@ -25,7 +27,10 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
 
   useEffect(() => {
     const element = holder.current!;
-    if (!near) return empty(element);
+    if (!near) {
+      setShown(null);
+      return empty(element);
+    }
     if (source.kind === 'image') {
       const image = new Image();
       image.src = source.url;
@@ -33,7 +38,7 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
       image.draggable = false;
       return element.replaceChildren(image);
     }
-    let task: RenderTask | null = null;
+    let drawing: Drawing | null = null;
     let stale = false;
     void (async () => {
       const page = await source.doc.getPage(index + 1);
@@ -43,24 +48,29 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
       const canvas = document.createElement('canvas');
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
-      task = page.render({ canvas, viewport });
-      try {
-        await task.promise;
-      } finally {
-        // The small picture is all that is needed of the page. What it took to draw it is let go.
-        page.cleanup();
-      }
-      if (!stale) element.replaceChildren(canvas);
+      drawing = draw(page, { canvas, viewport });
+      // The small picture is all that is needed of the page. What it took to draw it is let go.
+      const whole = await drawing.whole.finally(() => page.cleanup());
+      if (stale) return;
+      element.replaceChildren(canvas);
+      setShown(whole ? 'whole' : 'part');
     })().catch((error: unknown) => {
-      if (!stale) console.error(error);
+      if (stale) return;
+      console.error(error);
+      setShown('nothing');
     });
     return () => {
       stale = true;
-      task?.cancel();
+      drawing?.cancel();
     };
   }, [source, index, near]);
 
-  return <span ref={holder} className={css.thumbnail} style={{ rotate: `${angle}deg` }} />;
+  return (
+    <>
+      <span ref={holder} className={css.thumbnail} style={{ rotate: `${angle}deg` }} />
+      {near && source.kind === 'pdf' && <PageNote shown={shown} />}
+    </>
+  );
 }
 
 function empty(element: HTMLElement): void {

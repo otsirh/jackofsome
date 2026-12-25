@@ -34,6 +34,7 @@ const texts: Texts = {
   digitallySigned: 'Diese Datei ist digital signiert. In der neuen Datei ist die Signatur nicht mehr gültig.',
   unlocked: 'Die heruntergeladene Datei hat kein Passwort. Pass auf, wem du sie schickst.',
   unreadable: (pages: string) => `Seite ${pages} lässt sich nicht vollständig lesen, daher ist unklar, was sie mit sich trägt. Setze auch dort einen Balken, selbst einen kleinen an einer leeren Stelle: Dann wird auch sie zum Bild.`,
+  undrawn: (page: number) => `Die Datei wurde nicht gespeichert. Seite ${page} lässt sich hier nicht vollständig anzeigen, und ein Teil davon wäre verloren gegangen. Drucke das Dokument in einem anderen Programm als PDF und probiere die neue Datei.`,
   noRoom: 'Dem Browser ist beim Zeichnen einer Seite der Speicher ausgegangen. Schließe andere Tabs und versuche es erneut.',
   saveFailed: 'Die Datei konnte nicht gespeichert werden. Deine Balken sind noch da. Versuche es erneut.',
   unsaved: 'Du hast Balken, die nicht heruntergeladen sind. Verwerfen?',

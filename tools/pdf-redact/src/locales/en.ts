@@ -32,6 +32,7 @@ const texts = {
   digitallySigned: 'This file has a digital signature. It is no longer valid in the new file.',
   unlocked: 'The downloaded file will not have a password. Be careful who you send it to.',
   unreadable: (pages: string) => `Page ${pages} cannot be read in full, so it is not certain what it carries with it. Put a box on it as well, even a small one in an empty spot: then it becomes a picture too.`,
+  undrawn: (page: number) => `The file was not saved. Page ${page} cannot be shown whole here, and something on it would have been lost. Print the document to PDF from another program and try the new file.`,
   noRoom: 'The browser ran out of memory while drawing a page. Close other tabs and try again.',
   saveFailed: 'The file could not be saved. Your boxes are still here. Try again.',
   unsaved: 'You have boxes you have not downloaded. Discard them?',

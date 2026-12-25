@@ -63,6 +63,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .notice p + p { margin-top: 6px; }
 .notice .btn { margin-top: 10px; }
 .notice .btn:not(:last-child) { margin-inline-end: 8px; }
+/* What is said for as long as it lasts, wherever the person is in a long document. Not beside another message about a file of the site that is missing: that one says more, and one is enough. */
+.notice-afloat { position: fixed; z-index: 20; inset-inline: 16px; bottom: 16px; width: fit-content; max-width: 760px; margin-inline: auto; box-shadow: 0 4px 16px rgb(0 0 0 / .35); }
+body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none; }
+/* Lies on a page of a document, which has a place of its own on the screen. */
+.page-note { position: absolute; inset-inline: 0; top: 0; padding: 4px 8px; background: var(--notice); color: var(--ink); font-size: 13px; text-align: center; }
 .error { color: var(--danger); font-weight: 500; }
 .trouble { animation: trouble .5s; }
 @keyframes trouble { from { opacity: 0; } }

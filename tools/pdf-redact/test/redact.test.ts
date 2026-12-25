@@ -4,8 +4,8 @@ import {
 } from '@cantoo/pdf-lib';
 import { CanvasLimitError } from '@jackofsome/image';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { getDocument, OPS, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { describe, expect, test } from 'vitest';
+import { getDocument, OPS, VerbosityLevel, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { describe, expect, test, vi } from 'vitest';
 import type { Cover, Rect } from '../src/boxes.ts';
 import { check, named } from '../src/engine/check.ts';
 import { textOf, tidy } from '../src/engine/hidden.ts';
@@ -1098,5 +1098,16 @@ describe('the check of the finished file', () => {
     expect(await planted((doc) => stream(doc, 'BT <38353031303131323334> Tj ET'))).toEqual(number);
     expect(await planted((doc) => stream(doc, '<rdf:li>Мария: 8501011234</rdf:li>'))).toEqual(number);
     expect(await planted(() => {})).toEqual([]);
+  });
+
+  test('takes the pictures out so that the reader has nothing to complain of', async () => {
+    const source = await make((doc, font) => void write(doc, font, 'Maria Petrova'));
+    const { bytes, result } = await run(source, new Map([[0, [over(['Maria Petrova'], 'Maria')]]]));
+    const complain = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const aloud = async (bytes: Uint8Array) => ({ doc: await getDocument({ data: bytes.slice(), verbosity: VerbosityLevel.WARNINGS }).promise, close: () => {} });
+    await check(bytes, result, ['Maria'], new Map(), aloud);
+    const said = complain.mock.calls.flat();
+    complain.mockRestore();
+    expect(said).toEqual([]);
   });
 });

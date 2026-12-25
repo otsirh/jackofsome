@@ -1,8 +1,8 @@
-import { isWordType, realType, toolAssetUrl, underPagePolicy } from '@jackofsome/kit';
+import { isWordType, realType } from '@jackofsome/kit';
 // The legacy build. The default one needs a browser from the last few months and fails in any older one.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { spellings } from './password.ts';
+import { folders, startWorker } from './worker.ts';
 
 export type OpenFailure = 'password' | 'wrong-password' | 'xfa' | 'no-pages' | 'word' | 'invalid';
 
@@ -38,11 +38,14 @@ export async function openFile(file: File, typed = ''): Promise<OpenDocument & {
   }
 }
 
-/** Opens a PDF for reading and drawing. Every failure is an OpenError. */
+/**
+ * Opens a PDF for reading and drawing. What is wrong with the file comes out as an OpenError. If it is a file of the site
+ * that is missing, this waits for it, and so does whatever is asked of the document later. See `untilHere`.
+ */
 export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenDocument> {
   const untried = spellings(typed);
   let password = untried.shift()!;
-  const task = load(bytes, password, true);
+  const { task, close } = await load(bytes, password, true);
   // The worker keeps the file while it asks for another password, so only the password is sent again.
   task.onPassword = (answer: (password: string | Error) => void) => {
     const next = untried.shift();
@@ -54,18 +57,18 @@ export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenD
     const doc = await task.promise;
     if (doc.isPureXfa) throw new OpenError('xfa');
     if (!(await hasPages(doc))) throw new OpenError('no-pages');
-    return { doc, password: (await isLocked(doc)) ? password : null, close: () => void task.destroy() };
+    return { doc, password: (await isLocked(doc)) ? password : null, close };
   } catch (error) {
-    void task.destroy();
+    close();
     if (error instanceof OpenError) throw error;
     if (error instanceof pdfjs.PasswordException) {
       throw new OpenError(typed ? 'wrong-password' : 'password', { cause: error });
     }
     // pdf.js reads an XFA form only in a file that is nothing else, and some of them it cannot
     // take. A file that opens once the form is left alone is such a form, and not a damaged file.
-    const plain = load(bytes, password, false);
-    const opens = await plain.promise.then(() => true, () => false);
-    void plain.destroy();
+    const plain = await load(bytes, password, false);
+    const opens = await plain.task.promise.then(() => true, () => false);
+    plain.close();
     throw new OpenError(opens ? 'xfa' : 'invalid', { cause: error });
   }
 }
@@ -89,19 +92,17 @@ async function isLocked(doc: pdfjs.PDFDocumentProxy): Promise<boolean> {
   }
 }
 
-function load(bytes: Uint8Array, password: string, enableXfa: boolean): pdfjs.PDFDocumentLoadingTask {
-  // The worker is what reads a stranger's file, so the page's policy has to hold there too.
-  pdfjs.GlobalWorkerOptions.workerSrc = underPagePolicy(workerUrl);
-  const asset = (folder: string) => toolAssetUrl('pdf', `${folder}/`);
-  return pdfjs.getDocument({
+async function load(bytes: Uint8Array, password: string, enableXfa: boolean): Promise<{ task: pdfjs.PDFDocumentLoadingTask; close: () => void }> {
+  // Where there are no workers, as in the unit tests, pdf.js does all of its work right here.
+  const own = typeof Worker === 'undefined' ? null : await startWorker(bytes);
+  const task = pdfjs.getDocument({
+    ...folders(),
+    worker: own?.worker,
     data: bytes.slice(), // The worker takes ownership of the buffer it is given.
     password,
     // Without this pdf.js never says that a file is an XFA form, and draws the
     // "Please wait…" page such files carry for readers that cannot open them.
     enableXfa,
-    cMapUrl: asset('cmaps'),
-    standardFontDataUrl: asset('standard_fonts'),
-    wasmUrl: asset('wasm'),
-    iccUrl: asset('iccs'),
   });
+  return { task, close: () => void (own ? own.end(task) : task.destroy()) };
 }

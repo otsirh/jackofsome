@@ -2,7 +2,7 @@ import {
   belongsToField, bringIntoView, downloadBytes, forgetFailures, historyShortcut, keepAsking, LoadError, loadOnce, newFileName, Trouble,
   useHistory, useLang, useMessages, useUnsavedGuard,
 } from '@jackofsome/kit';
-import { ACTUAL_SIZE, PageCanvas, pageAt, useZoom, visibleCenter, visiblePart } from '@jackofsome/pdf';
+import { ACTUAL_SIZE, MissingNotice, PageCanvas, pageAt, useZoom, visibleCenter, visiblePart } from '@jackofsome/pdf';
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
 import { writtenTexts } from '../engine/needed.ts';
@@ -198,6 +198,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     try {
       const { exportPdf, LeftOutError, PictureError, UnsupportedCharactersError } = await loadExport();
       const handOver = (bytes: Uint8Array) => {
+        // Writing a long one takes a while, and the person may have left it meanwhile.
+        if (!viewer.current) return;
         const suffix = current.items.some((item) => item.kind === 'image') ? 'signed' : 'filled';
         downloadBytes(bytes, newFileName(pdf.fileName, `-${suffix}.pdf`), 'application/pdf');
       };
@@ -391,6 +393,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           </div>
         ))}
       </div>
+      <MissingNotice />
 
       {signing && (
         <SignatureDialog

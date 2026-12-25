@@ -9,6 +9,7 @@ import { pictureOf } from './render.ts';
 
 export { CanvasLimitError } from '@jackofsome/image';
 export { UnreadablePagesError } from './engine/redact.ts';
+export { UndrawnError } from './render.ts';
 
 export interface Saved extends Checked {
   bytes: Uint8Array;
@@ -52,11 +53,12 @@ export async function save(pdf: OpenedPdf, boxes: Box[], progress: (now: Progres
     progress({ page: pictures.size + 1, pages: byPage.size + others.length });
     const own = byPage.get(index) ?? [];
     const page = await pdf.doc.getPage(index + 1);
+    // The picture first. A page that cannot be drawn often cannot be read either, and only this says which page it is.
+    pictures.set(index, await pictureOf(page, own));
     const text = await textOf(page, own);
     text.hidden.forEach((line) => hidden.add(line));
     text.besides.forEach((word) => besides.add(word));
     shown.set(index, text.shown);
-    pictures.set(index, await pictureOf(page, own));
     // pdf.js keeps what it decoded for a page until it is told to let go. A page on screen stays as it is.
     page.cleanup();
   }

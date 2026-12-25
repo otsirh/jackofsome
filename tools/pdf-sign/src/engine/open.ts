@@ -1,4 +1,4 @@
-import { openDocument, OpenError, openFile } from '@jackofsome/pdf';
+import { openDocument, OpenError, openFile, untilHere } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { drawnAnew, readPage } from './read.ts';
 import type { ButtonWidget, FieldValue, FieldValues, PageInfo, Widget, WrittenField } from './types.ts';
@@ -23,7 +23,7 @@ export interface OpenedPdf {
 }
 
 /** Seldom needed, and it takes a library of its own, so it is fetched only then. */
-const closerLook = () => import('./closer-look.ts');
+const closerLook = () => untilHere(() => import('./closer-look.ts'));
 
 export async function openPdf(file: File, typed = ''): Promise<OpenedPdf> {
   const { password, ...opened } = await openFile(file, typed);

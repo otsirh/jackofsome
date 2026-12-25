@@ -4,7 +4,7 @@ import {
   usePageFiles, useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
-import { OpenError, PasswordDialog } from '@jackofsome/pdf';
+import { MissingNotice, OpenError, PasswordDialog, untilHere } from '@jackofsome/pdf';
 import { useEffect, useId, useRef, useState } from 'react';
 import { recode } from './codec.ts';
 import type { Outcome, Progress } from './engine/compress.ts';
@@ -136,7 +136,7 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
     setResult(null);
     const work = queue.current.then(async () => {
       stop.signal.throwIfAborted();
-      const { compress, load } = await loadEngine();
+      const { compress, load } = await untilHere(loadEngine, stop.signal);
       const doc = await load(new Uint8Array(await file.arrayBuffer()), password);
       return compress(doc, file.size, { limit: goal, recode, signal: stop.signal, onProgress: (now) => stop.signal.aborted || setProgress(now) });
     });
@@ -167,6 +167,7 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
             onPassword={(password) => setRequest({ file: state.file, password })}
           />
         )}
+        <MissingNotice />
       </main>
     );
   }
@@ -242,6 +243,7 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
           take(files);
         }}
       />
+      <MissingNotice />
     </main>
   );
 }

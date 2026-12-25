@@ -122,7 +122,9 @@ async function unfolded(doc: PDFDocument): Promise<Uint8Array> {
   for (const [ref, object] of context.enumerateIndirectObjects()) {
     if (!(object instanceof PDFRawStream)) continue;
     if (isPicture(object)) {
-      // A reader of text does not look at them, and they are most of the file.
+      // A reader of text does not look at them, and they are most of the file. What is empty is not packed either, or
+      // the reader would complain of it.
+      for (const packing of ['Filter', 'DecodeParms']) object.dict.delete(name(packing));
       context.assign(ref, PDFRawStream.of(object.dict, new Uint8Array()));
     } else if (object.dict.has(name('BBox'))) {
       object.dict.set(name('Subtype'), name('Form'));

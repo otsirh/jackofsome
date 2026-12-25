@@ -1,6 +1,6 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import { belongsToField, downloadBytes, historyShortcut, newFileName, useHistory, useMessages, useUnsavedGuard } from '@jackofsome/kit';
-import { ACTUAL_SIZE, PageCanvas, useZoom, visibleCenter } from '@jackofsome/pdf';
+import { ACTUAL_SIZE, MissingNotice, PageCanvas, untilHere, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import { moveWithin, type Box, type Rect } from './boxes.ts';
 import { Icon } from './Icon.tsx';
@@ -86,6 +86,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   }, []);
 
   const deliver = (saved: Saved, made: Box[]) => {
+    // Saving may have waited long for a file of the site, and whoever asked for it has left by now.
+    if (!viewer.current) return;
     downloadBytes(saved.bytes, saved.named ? 'redacted.pdf' : newFileName(pdf.fileName, '-redacted.pdf'), 'application/pdf', made);
     setDownloaded(made);
   };
@@ -96,7 +98,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     setResult(null);
     setProgress({ page: 1, pages: new Set(current.map((box) => box.page)).size });
     try {
-      const { save, CanvasLimitError, UnreadablePagesError } = await loadSave();
+      const { save, CanvasLimitError, UndrawnError, UnreadablePagesError } = await untilHere(loadSave);
       try {
         const saved = await save(pdf, current, setProgress);
         setResult({ ...saved, boxes: current });
@@ -105,6 +107,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (error) {
         if (error instanceof UnreadablePagesError) setProblem(t.unreadable(error.pages.map((page) => page + 1).join(', ')));
+        else if (error instanceof UndrawnError) setProblem(t.undrawn(error.page));
         else if (error instanceof CanvasLimitError) setProblem(t.noRoom);
         else if (error instanceof ReadBackError) setRefused(true);
         else throw error;
@@ -228,6 +231,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           );
         })}
       </div>
+      <MissingNotice />
     </main>
   );
 }

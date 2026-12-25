@@ -35,6 +35,7 @@ const texts: Texts = {
   digitallySigned: 'Fișierul are o semnătură digitală. În fișierul nou, ea nu mai este validă.',
   unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',
   unreadable: (pages: string) => `Pagina ${pages} nu poate fi citită în întregime, așa că nu se știe sigur ce duce cu ea. Pune un dreptunghi și pe ea, chiar și unul mic într-un loc gol: atunci devine și ea imagine.`,
+  undrawn: (page: number) => `Fișierul nu a fost salvat. Pagina ${page} nu poate fi afișată aici în întregime, iar o parte din ea s-ar fi pierdut. Tipărește documentul în PDF din alt program și încearcă fișierul nou.`,
   noRoom: 'Browserul a rămas fără memorie în timp ce desena o pagină. Închide alte file și încearcă din nou.',
   saveFailed: 'Fișierul nu a putut fi salvat. Dreptunghiurile sunt încă aici. Încearcă din nou.',
   unsaved: 'Ai dreptunghiuri nedescărcate. Renunți la ele?',
