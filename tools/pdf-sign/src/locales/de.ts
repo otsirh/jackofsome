@@ -27,6 +27,7 @@ const texts: Texts = {
   zoomFit: 'An Breite anpassen',
   download: 'PDF laden',
   preparing: 'Wird vorbereitet…',
+  loadingFont: 'Schrift wird geladen…',
   otherFile: 'Andere Datei',
   page: (n: number) => `Seite ${n}`,
   smaller: 'Kleiner',
@@ -50,6 +51,8 @@ const texts: Texts = {
   unsupported: (chars: string) => `Diese Zeichen können nicht ins PDF geschrieben werden: ${chars}. Entferne sie und versuche es erneut.`,
   exportFailed: 'Die Datei konnte nicht gespeichert werden. Deine Änderungen sind noch da. Versuche es erneut.',
   leftOut: (fields: string) => `Die Datei wurde ohne deine Eingaben in diesen Feldern heruntergeladen: ${fields}. Fülle sie mit einem anderen Programm aus, bevor du die Datei verschickst.`,
+  notSaved: 'Die Datei wurde noch nicht gespeichert. Deine Änderungen sind noch da.',
+  reloadLoses: 'Beim Neuladen gehen deine Änderungen verloren.',
   unsaved: 'Du hast Änderungen, die nicht heruntergeladen sind. Verwerfen?',
 
   signatureTitle: 'Deine Unterschrift',

@@ -27,6 +27,7 @@ const texts: Texts = {
   zoomFit: '幅に合わせる',
   download: 'PDFをダウンロード',
   preparing: '準備中…',
+  loadingFont: 'フォントを読み込み中…',
   otherFile: '別のファイル',
   page: (n: number) => `${n}ページ`,
   smaller: '小さく',
@@ -50,6 +51,8 @@ const texts: Texts = {
   unsupported: (chars: string) => `次の文字はPDFに書き込めません：${chars}。削除してから、もう一度お試しください。`,
   exportFailed: 'ファイルを保存できませんでした。変更内容は残っています。もう一度お試しください。',
   leftOut: (fields: string) => `次の欄に入力した内容は、ダウンロードしたファイルに入っていません：${fields}。ファイルを送る前に、別のアプリで記入してください。`,
+  notSaved: 'ファイルはまだ保存されていません。変更内容は残っています。',
+  reloadLoses: '再読み込みすると、変更内容は失われます。',
   unsaved: 'ダウンロードしていない変更があります。破棄しますか？',
 
   signatureTitle: 'あなたの署名',

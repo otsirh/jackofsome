@@ -4,6 +4,8 @@ export * from './canvas.ts';
 export * from './bringIntoView.ts';
 export * from './worker.ts';
 export * from './loading.ts';
+export * from './builtIn.ts';
+export * from './Trouble.tsx';
 export * from './i18n.ts';
 export * from './numbers.ts';
 export * from './storage.ts';

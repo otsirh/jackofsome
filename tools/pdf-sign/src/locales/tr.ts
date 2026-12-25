@@ -27,6 +27,7 @@ const texts: Texts = {
   zoomFit: 'Genişliğe sığdır',
   download: 'PDF indir',
   preparing: 'Hazırlanıyor…',
+  loadingFont: 'Yazı tipi yükleniyor…',
   otherFile: 'Başka dosya',
   page: (n: number) => `Sayfa ${n}`,
   smaller: 'Küçült',
@@ -50,6 +51,8 @@ const texts: Texts = {
   unsupported: (chars: string) => `Şu karakterler PDF dosyasına yazılamıyor: ${chars}. Bunları silip tekrar deneyin.`,
   exportFailed: 'Dosya kaydedilemedi. Değişiklikleriniz hâlâ burada. Tekrar deneyin.',
   leftOut: (fields: string) => `Dosya, şu alanlara girdikleriniz olmadan indirildi: ${fields}. Dosyayı göndermeden önce bu alanları başka bir programla doldurun.`,
+  notSaved: 'Dosya henüz kaydedilmedi. Değişiklikleriniz hâlâ burada.',
+  reloadLoses: 'Sayfayı yenilerseniz değişiklikleriniz kaybolur.',
   unsaved: 'İndirmediğiniz değişiklikler var. Silinsin mi?',
 
   signatureTitle: 'İmzanız',

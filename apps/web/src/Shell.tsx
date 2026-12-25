@@ -1,14 +1,14 @@
 import {
-  bringIntoView, direction, Dropzone, isLang, LangContext, LANGS, loadLanguage, loadOnce, TakenContext, toolStorage, useLang, useMessages, useSettled,
+  bringIntoView, builtIn, direction, Dropzone, isLang, LangContext, LANGS, loadLanguage, loadOnce, TakenContext, toolStorage, Trouble, useLang,
+  useMessages, useSettled,
   type Lang, type ToolManifest,
 } from '@jackofsome/kit';
 import { startTransition, Suspense, use, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
-import { builtIn } from './builtIn.ts';
 import { handOut, type Answer } from './handOut.ts';
 import { messages } from './messages.ts';
 import { tools } from './registry.ts';
-import { Safe, Trouble, TroublePage } from './Trouble.tsx';
+import { Safe, TroublePage } from './Trouble.tsx';
 
 const storage = toolStorage('shell');
 

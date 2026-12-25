@@ -22,8 +22,11 @@ export function forgetFailures(): void {
   for (const forget of failures) forget();
 }
 
-/** Loads a thing when it is first asked for, and keeps it. See `attempt` for what happens when it does not arrive. */
-export function loadOnce<K, T>(load: (key: K) => Promise<T>): (key: K) => Promise<T> {
+/**
+ * Loads a thing when it is first asked for, and keeps it. See `attempt` for what happens when it does not arrive.
+ * `inEveryVersion` is for a file that a deploy does not take away, such as a font.
+ */
+export function loadOnce<K, T>(load: (key: K) => Promise<T>, { inEveryVersion = false } = {}): (key: K) => Promise<T> {
   const loads = new Map<K, Promise<T>>();
   const again = (key: K) => {
     forgetFailures();
@@ -32,7 +35,7 @@ export function loadOnce<K, T>(load: (key: K) => Promise<T>): (key: K) => Promis
   const get = (key: K): Promise<T> => {
     const known = loads.get(key);
     if (known) return known;
-    const loading = attempt(() => load(key), () => again(key));
+    const loading = attempt(() => load(key), () => again(key), inEveryVersion);
     loads.set(key, loading);
     // A load that failed is forgotten, so that a later visit tries again. Not at once:
     // React asks again the moment a load fails, and would go round in circles.
@@ -55,13 +58,14 @@ export function loadOnce<K, T>(load: (key: K) => Promise<T>): (key: K) => Promis
  * Loads something made of files of the site. If one of them does not arrive, it finds out why and rejects with a
  * `LoadError`, which carries `again`. A mistake in the code comes out as it is.
  */
-export async function attempt<T>(load: () => Promise<T>, again: () => Promise<T>): Promise<T> {
+export async function attempt<T>(load: () => Promise<T>, again: () => Promise<T>, inEveryVersion = false): Promise<T> {
   try {
     return await load();
   } catch (error) {
     // A load inside this one has failed, and knows why.
     if (error instanceof LoadError) throw new LoadError(error.reason, again, { cause: error });
-    const reason = await whyMissing();
+    const found = await whyMissing();
+    const reason = found === 'updated' && inEveryVersion ? 'failed' : found;
     if (reason === 'failed') {
       try {
         // The site answers, so whatever got lost on the way may well arrive now.
@@ -73,6 +77,41 @@ export async function attempt<T>(load: () => Promise<T>, again: () => Promise<T>
     }
     throw new LoadError(reason, again, { cause: error });
   }
+}
+
+/**
+ * For what will be needed later, while the person is still at work. It is asked for now, and if it does not arrive,
+ * again and again, ever more seldom: a browser does not notice every connection that comes back.
+ * Returns the way to stop, for when nobody needs it any more.
+ */
+export function keepAsking(load: () => Promise<unknown>, onArrived?: () => void): () => void {
+  let stopped = false;
+  let pause = 5000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stopWaiting = () => {
+    clearTimeout(timer);
+    window.removeEventListener('online', ask);
+  };
+  const ask = async () => {
+    stopWaiting();
+    try {
+      await load();
+    } catch (error) {
+      // What has arrived and is broken stays so, however often it is asked for.
+      if (stopped || !(error instanceof LoadError)) return;
+      load = error.again;
+      timer = setTimeout(ask, pause);
+      window.addEventListener('online', ask);
+      pause = Math.min(2 * pause, 60_000);
+      return;
+    }
+    if (!stopped) onArrived?.();
+  };
+  void ask();
+  return () => {
+    stopped = true;
+    stopWaiting();
+  };
 }
 
 /** The script that the site starts with. It holds the names of all the others, so each version has another one. */

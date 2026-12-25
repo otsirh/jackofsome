@@ -27,6 +27,7 @@ const texts: Texts = {
   zoomFit: 'Dopasuj szerokość',
   download: 'Pobierz PDF',
   preparing: 'Przygotowywanie…',
+  loadingFont: 'Wczytywanie czcionki…',
   otherFile: 'Inny plik',
   page: (n: number) => `Strona ${n}`,
   smaller: 'Mniejszy',
@@ -50,6 +51,8 @@ const texts: Texts = {
   unsupported: (chars: string) => `Tych znaków nie da się zapisać w PDF: ${chars}. Usuń je i spróbuj ponownie.`,
   exportFailed: 'Nie udało się zapisać pliku. Twoje zmiany nadal tu są. Spróbuj ponownie.',
   leftOut: (fields: string) => `Plik został pobrany bez tego, co wpisano w tych polach: ${fields}. Wypełnij je w innym programie, zanim wyślesz plik.`,
+  notSaved: 'Plik nie został jeszcze zapisany. Twoje zmiany nadal tu są.',
+  reloadLoses: 'Po odświeżeniu Twoje zmiany przepadną.',
   unsaved: 'Masz niepobrane zmiany. Odrzucić je?',
 
   signatureTitle: 'Twój podpis',

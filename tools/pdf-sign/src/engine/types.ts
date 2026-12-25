@@ -50,6 +50,8 @@ export interface ButtonWidget extends WidgetBase {
 
 export interface ChoiceWidget extends WidgetBase {
   kind: 'choice';
+  /** The options stand one below the other. A dropdown shows only the one that is chosen. */
+  list: boolean;
   multiple: boolean;
   options: { value: string; label: string }[];
 }
@@ -66,6 +68,14 @@ export type Widget = TextWidget | ButtonWidget | ChoiceWidget | SignatureWidget;
  */
 export type FieldValue = string | string[];
 export type FieldValues = Readonly<Record<string, FieldValue>>;
+
+/** What a field shows in the file as it came, also one that cannot be seen or filled in. */
+export interface WrittenField {
+  name: string;
+  texts: string[];
+  /** Whether the file itself has the drawing of it. Known only of text fields. */
+  drawn?: boolean;
+}
 
 interface ItemBase {
   id: string;

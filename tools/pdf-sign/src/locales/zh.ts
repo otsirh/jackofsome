@@ -27,6 +27,7 @@ const texts: Texts = {
   zoomFit: '适合宽度',
   download: '下载 PDF',
   preparing: '正在准备…',
+  loadingFont: '正在加载字体…',
   otherFile: '换一个文件',
   page: (n: number) => `第 ${n} 页`,
   smaller: '调小',
@@ -50,6 +51,8 @@ const texts: Texts = {
   unsupported: (chars: string) => `以下字符无法写入 PDF：${chars}。请删除后重试。`,
   exportFailed: '无法存储文件。你的修改仍然保留。请重试。',
   leftOut: (fields: string) => `下载的文件中缺少你在以下字段填写的内容：${fields}。请先用其他程序填好，再发送文件。`,
+  notSaved: '文件尚未存储。你的修改仍然保留。',
+  reloadLoses: '重新加载后，你的修改将会丢失。',
   unsaved: '你有尚未下载的修改。要放弃吗？',
 
   signatureTitle: '你的签名',

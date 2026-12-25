@@ -28,6 +28,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .btn:hover { border-color: var(--muted); }
 .btn:disabled { opacity: .45; cursor: default; }
+/* Busy with what it was pressed for. */
+.btn[aria-disabled='true'] { opacity: .45; cursor: progress; }
 .btn[aria-pressed='true'], .btn[aria-selected='true'] {
   background: color-mix(in oklab, var(--accent) 16%, var(--surface)); border-color: var(--accent-text); color: var(--accent-text);
 }
@@ -60,7 +62,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .notice p { max-width: 760px; }
 .notice p + p { margin-top: 6px; }
 .notice .btn { margin-top: 10px; }
+.notice .btn:not(:last-child) { margin-inline-end: 8px; }
 .error { color: var(--danger); font-weight: 500; }
+.trouble { animation: trouble .5s; }
+@keyframes trouble { from { opacity: 0; } }
 
 .text-pane { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .text-pane-over { border-color: var(--accent-text); outline: 2px solid var(--accent-text); }

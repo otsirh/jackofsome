@@ -27,6 +27,7 @@ const texts: Texts = {
   zoomFit: 'ملاءمة العرض',
   download: 'تنزيل PDF',
   preparing: 'جارٍ التحضير…',
+  loadingFont: 'جارٍ تحميل الخط…',
   otherFile: 'ملف آخر',
   page: (n: number) => `الصفحة ${n}`,
   smaller: 'أصغر',
@@ -50,6 +51,8 @@ const texts: Texts = {
   unsupported: (chars: string) => `لا يمكن كتابة هذه الأحرف في ملف PDF: ${chars}. يُرجى حذفها والمحاولة مجددًا.`,
   exportFailed: 'تعذّر حفظ الملف. تغييراتك لا تزال هنا. يُرجى المحاولة مجددًا.',
   leftOut: (fields: string) => `تم تنزيل الملف من دون ما أدخلته في هذه الحقول: ${fields}. يُرجى ملؤها ببرنامج آخر قبل إرسال الملف.`,
+  notSaved: 'لم يُحفظ الملف بعد. تغييراتك لا تزال هنا.',
+  reloadLoses: 'ستفقد تغييراتك عند إعادة التحميل.',
   unsaved: 'لديك تغييرات لم تُنزَّل. هل تريد تجاهلها؟',
 
   signatureTitle: 'توقيعك',

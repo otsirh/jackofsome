@@ -1,7 +1,7 @@
 import { openDocument, OpenError, openFile } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { readPage } from './read.ts';
-import type { ButtonWidget, FieldValue, FieldValues, PageInfo, Widget } from './types.ts';
+import { drawnAnew, readPage } from './read.ts';
+import type { ButtonWidget, FieldValue, FieldValues, PageInfo, Widget, WrittenField } from './types.ts';
 
 export interface OpenedPdf {
   fileName: string;
@@ -13,6 +13,8 @@ export interface OpenedPdf {
   pages: PageInfo[];
   widgets: Widget[];
   values: FieldValues;
+  /** What is drawn anew in the file as soon as a field is changed. */
+  redrawn: WrittenField[];
   /** It carries digital signatures, which any change invalidates. */
   digitallySigned: boolean;
   /** Some fields are computed by scripts, which are not run here. */
@@ -49,11 +51,14 @@ async function read(doc: PDFDocumentProxy) {
   const pages: PageInfo[] = [];
   const widgets: Widget[] = [];
   const values: Record<string, FieldValue> = {};
+  const written: WrittenField[] = [];
   for (let index = 0; index < doc.numPages; index++) {
-    pages.push(await readPage(await doc.getPage(index + 1), index, widgets, values));
+    pages.push(await readPage(await doc.getPage(index + 1), index, widgets, values, written));
   }
   const [signatures, calculated] = await Promise.all([doc.getSignatures(), doc.getCalculationOrderIds()]);
-  return { pages, widgets, values, digitallySigned: Boolean(signatures?.length), hasCalculations: Boolean(calculated?.length) };
+  return {
+    pages, widgets, values, redrawn: drawnAnew(written), digitallySigned: Boolean(signatures?.length), hasCalculations: Boolean(calculated?.length),
+  };
 }
 
 /**

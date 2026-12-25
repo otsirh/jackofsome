@@ -27,6 +27,7 @@ const texts: Texts = {
   zoomFit: 'Ajustar al ancho',
   download: 'Descargar PDF',
   preparing: 'Preparando…',
+  loadingFont: 'Cargando la fuente…',
   otherFile: 'Otro archivo',
   page: (n: number) => `Página ${n}`,
   smaller: 'Más pequeño',
@@ -50,6 +51,8 @@ const texts: Texts = {
   unsupported: (chars: string) => `Estos caracteres no se pueden escribir en el PDF: ${chars}. Quítalos e inténtalo de nuevo.`,
   exportFailed: 'No se pudo guardar el archivo. Tus cambios siguen aquí. Inténtalo de nuevo.',
   leftOut: (fields: string) => `El archivo se descargó sin lo que pusiste en estos campos: ${fields}. Rellénalos con otro programa antes de enviar el archivo.`,
+  notSaved: 'El archivo aún no se ha guardado. Tus cambios siguen aquí.',
+  reloadLoses: 'Al recargar se perderán tus cambios.',
   unsaved: 'Tienes cambios que no has descargado. ¿Descartarlos?',
 
   signatureTitle: 'Tu firma',

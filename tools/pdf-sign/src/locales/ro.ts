@@ -27,6 +27,7 @@ const texts: Texts = {
   zoomFit: 'Potrivește la lățime',
   download: 'Descarcă PDF',
   preparing: 'Se pregătește…',
+  loadingFont: 'Se încarcă fontul…',
   otherFile: 'Alt fișier',
   page: (n: number) => `Pagina ${n}`,
   smaller: 'Mai mic',
@@ -50,6 +51,8 @@ const texts: Texts = {
   unsupported: (chars: string) => `Aceste caractere nu pot fi scrise în PDF: ${chars}. Elimină-le și încearcă din nou.`,
   exportFailed: 'Fișierul nu a putut fi salvat. Modificările sunt încă aici. Încearcă din nou.',
   leftOut: (fields: string) => `Fișierul a fost descărcat fără ce ai completat în aceste câmpuri: ${fields}. Completează-le cu alt program înainte să trimiți fișierul.`,
+  notSaved: 'Fișierul nu a fost încă salvat. Modificările sunt tot aici.',
+  reloadLoses: 'La reîncărcare, modificările tale se vor pierde.',
   unsaved: 'Ai modificări nedescărcate. Renunți la ele?',
 
   signatureTitle: 'Semnătura ta',

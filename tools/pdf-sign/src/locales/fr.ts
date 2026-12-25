@@ -27,6 +27,7 @@ const texts: Texts = {
   zoomFit: 'Ajuster à la largeur',
   download: 'Télécharger le PDF',
   preparing: 'Préparation…',
+  loadingFont: 'Chargement de la police…',
   otherFile: 'Autre fichier',
   page: (n: number) => `Page ${n}`,
   smaller: 'Plus petit',
@@ -50,6 +51,8 @@ const texts: Texts = {
   unsupported: (chars: string) => `Ces caractères ne peuvent pas être écrits dans le PDF : ${chars}. Supprimez-les et réessayez.`,
   exportFailed: 'Impossible d’enregistrer le fichier. Vos modifications sont toujours là. Réessayez.',
   leftOut: (fields: string) => `Le fichier a été téléchargé sans ce que vous avez saisi dans ces champs : ${fields}. Remplissez-les avec un autre logiciel avant d’envoyer le fichier.`,
+  notSaved: 'Le fichier n’est pas encore enregistré. Vos modifications sont toujours là.',
+  reloadLoses: 'Vos modifications seront perdues si vous rechargez la page.',
   unsaved: 'Vous avez des modifications non téléchargées. Les abandonner ?',
 
   signatureTitle: 'Votre signature',

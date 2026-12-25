@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { loadOnce, LoadError } from '../src/loading.ts';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { keepAsking, loadOnce, LoadError } from '../src/loading.ts';
 
 const FIRST_SCRIPT = '/assets/index-old.js';
 const homePage = (script: string) => new Response(`<!doctype html><script type="module" crossorigin src="${script}"></script>`);
@@ -53,6 +53,15 @@ test('a home page that starts with another script is a new version of the site',
   expect(await reasonOf(loadOnce(load)('json'))).toBe('updated');
   // The file is gone for good. There is no use in asking for it again.
   expect(load).toHaveBeenCalledTimes(1);
+});
+
+test('a file that every version of the site has does not go away with the old one', async () => {
+  site = () => homePage('/assets/index-new.js');
+  let lost = 1;
+  const get = loadOnce(async () => (lost-- > 0 ? missing() : 'font'), { inEveryVersion: true });
+  await expect(get('arabic')).resolves.toBe('font');
+  // A new page would help no more than asking again, and would take the work here with it.
+  expect(await reasonOf(loadOnce(missing, { inEveryVersion: true })('arabic'))).toBe('failed');
 });
 
 test('a script that a browser extension has put into the page is not a version of the site', async () => {
@@ -112,4 +121,87 @@ test('a second attempt that arrives is kept, however long the first one is over'
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe('what will be needed later', () => {
+  let page: EventTarget;
+  let arrives: boolean;
+  const fetchCode = vi.fn(async (_name: string) => (arrives ? 'code' : missing()));
+  /** A new one for each test, that has loaded nothing yet. */
+  let load: () => Promise<string>;
+  const arrived = vi.fn();
+  const pass = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    page = new EventTarget();
+    vi.stubGlobal('window', page);
+    site = () => Promise.reject(new TypeError('Failed to fetch'));
+    arrives = false;
+    const get = loadOnce(fetchCode);
+    load = () => get('json');
+    fetchCode.mockClear();
+    arrived.mockClear();
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  test('is asked for again when the connection is back, and then no more', async () => {
+    keepAsking(load, arrived);
+    await pass(1);
+    expect(fetchCode).toHaveBeenCalledTimes(1);
+    expect(arrived).not.toHaveBeenCalled();
+
+    arrives = true;
+    page.dispatchEvent(new Event('online'));
+    await pass(0);
+    expect(fetchCode).toHaveBeenCalledTimes(2);
+    expect(arrived).toHaveBeenCalledTimes(1);
+
+    page.dispatchEvent(new Event('online'));
+    await pass(3600);
+    expect(fetchCode).toHaveBeenCalledTimes(2);
+  });
+
+  test('is asked for from time to time, and ever more seldom, because a browser does not notice every connection', async () => {
+    keepAsking(load, arrived);
+    const times = [];
+    for (let second = 0; second < 300; second++) {
+      const before = fetchCode.mock.calls.length;
+      await pass(second === 0 ? 0 : 1);
+      if (fetchCode.mock.calls.length > before) times.push(second);
+    }
+    expect(times).toEqual([5, 15, 35, 75, 135, 195, 255]);
+    arrives = true;
+    await pass(60);
+    expect(arrived).toHaveBeenCalledTimes(1);
+  });
+
+  test('is not asked for any more once nobody needs it', async () => {
+    const stop = keepAsking(load, arrived);
+    await pass(1);
+    stop();
+    arrives = true;
+    page.dispatchEvent(new Event('online'));
+    await pass(3600);
+    expect(fetchCode).toHaveBeenCalledTimes(1);
+    expect(arrived).not.toHaveBeenCalled();
+  });
+
+  test('is of no interest if it comes when nobody needs it any more', async () => {
+    arrives = true;
+    keepAsking(load, arrived)();
+    await pass(3600);
+    expect(arrived).not.toHaveBeenCalled();
+  });
+
+  test('is not asked for again if it is here and broken', async () => {
+    const mistake = new TypeError('undefined is not a function');
+    fetchCode.mockRejectedValueOnce(mistake).mockRejectedValueOnce(mistake);
+    site = () => homePage(FIRST_SCRIPT);
+    arrives = true;
+    keepAsking(load, arrived);
+    await pass(3600);
+    expect(fetchCode).toHaveBeenCalledTimes(2);
+    expect(arrived).not.toHaveBeenCalled();
+  });
 });

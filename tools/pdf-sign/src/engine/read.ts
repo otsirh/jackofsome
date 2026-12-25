@@ -1,6 +1,6 @@
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { isComb } from './text.ts';
-import type { ButtonWidget, FieldValue, Matrix, PageInfo, Rect, Widget } from './types.ts';
+import type { ButtonWidget, FieldValue, Matrix, PageInfo, Rect, Widget, WrittenField } from './types.ts';
 
 /** The parts of a pdf.js widget annotation we rely on; its own types say `any`. */
 interface PdfjsWidget {
@@ -14,6 +14,8 @@ interface PdfjsWidget {
   rect: number[];
   readOnly: boolean;
   hidden: boolean;
+  hasAppearance: boolean;
+  textContent?: string[];
   multiLine?: boolean;
   maxLen?: number;
   comb?: boolean;
@@ -24,22 +26,36 @@ interface PdfjsWidget {
   exportValue?: string;
   buttonValue?: string | null;
   options?: { exportValue: string | null; displayValue: string | null }[];
+  combo?: boolean;
   multiSelect?: boolean;
 }
 
 const RADIOS_IN_UNISON = 1 << 25;
 
-/** Reads a page's size and adds its form widgets and their current values. */
+/** Reads a page's size and adds its form widgets, their current values, and what is written in all of its fields. */
 export async function readPage(
   page: PDFPageProxy,
   index: number,
   widgets: Widget[],
   values: Record<string, FieldValue>,
+  written: WrittenField[] = [],
 ): Promise<PageInfo> {
   const viewport = page.getViewport({ scale: 1 });
 
   for (const data of (await page.getAnnotations()) as PdfjsWidget[]) {
-    if (data.subtype !== 'Widget' || data.hidden || !data.fieldName) continue;
+    if (data.subtype !== 'Widget' || !data.fieldName) continue;
+    const stored = [data.fieldValue ?? []].flat();
+    const options = (data.options ?? []).map(({ exportValue, displayValue }) => ({
+      value: exportValue ?? displayValue ?? '',
+      label: displayValue ?? exportValue ?? '',
+    }));
+    if (data.fieldType === 'Tx' && data.fieldValue) {
+      written.push({ name: data.fieldName, texts: stored, drawn: !data.hasAppearance || data.textContent !== undefined });
+    } else if (data.fieldType === 'Ch') {
+      const shown = stored.map((value) => options.find((option) => option.value === value)?.label ?? value);
+      written.push({ name: data.fieldName, texts: data.combo ? shown : [options.map(({ label }) => label).join('\n')] });
+    }
+    if (data.hidden) continue;
     const [left, bottom, right, top] = data.rect as [number, number, number, number];
     const [x1, y1] = viewport.convertToViewportPoint(left, bottom) as [number, number];
     const [x2, y2] = viewport.convertToViewportPoint(right, top) as [number, number];
@@ -69,11 +85,7 @@ export async function readPage(
       const holdsValue = onValue !== '' && data.fieldValue === onValue;
       values[field] ||= holdsValue ? data.id : '';
     } else if (data.fieldType === 'Ch') {
-      const options = (data.options ?? []).map(({ exportValue, displayValue }) => ({
-        value: exportValue ?? displayValue ?? '',
-        label: displayValue ?? exportValue ?? '',
-      }));
-      widgets.push({ ...base, kind: 'choice', multiple: data.multiSelect ?? false, options });
+      widgets.push({ ...base, kind: 'choice', list: !data.combo, multiple: data.multiSelect ?? false, options });
       const current = Array.isArray(data.fieldValue) ? data.fieldValue : [];
       // Some writers store the visible label instead of the option's value.
       values[field] ??= current.map((value) => options.find((option) => option.value === value || option.label === value)?.value ?? value);
@@ -102,3 +114,11 @@ function keyOf({ fieldName, fieldType }: PdfjsWidget, widgets: Widget[], values:
 export function isOn(button: ButtonWidget, chosen: ButtonWidget | undefined): boolean {
   return button.id === chosen?.id || (button.inUnison && button.onValue === chosen?.onValue);
 }
+
+/**
+ * The fields that the export draws anew as soon as one of them is changed: all of them, if the file leaves that to
+ * whoever opens it (NeedAppearances). pdf.js does not say so, but it shows. In such a file it does not look at the
+ * drawings of the text fields, and in any other it tells what text is in them.
+ */
+export const drawnAnew = (written: WrittenField[]): WrittenField[] =>
+  written.some(({ drawn }) => drawn === false) && !written.some(({ drawn }) => drawn) ? written : [];

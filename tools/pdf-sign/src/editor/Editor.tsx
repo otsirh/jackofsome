@@ -1,11 +1,15 @@
-import { bringIntoView, downloadBytes, historyShortcut, newFileName, useHistory, useLang, useMessages, useUnsavedGuard } from '@jackofsome/kit';
+import {
+  bringIntoView, downloadBytes, forgetFailures, historyShortcut, keepAsking, LoadError, loadOnce, newFileName, Trouble, useHistory, useLang,
+  useMessages, useUnsavedGuard,
+} from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, useZoom, visibleCenter, visiblePart } from '@jackofsome/pdf';
-import { useEffect, useMemo, useReducer, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
+import { writtenTexts } from '../engine/needed.ts';
 import type { OpenedPdf } from '../engine/open.ts';
 import { BASELINE, LINE_HEIGHT } from '../engine/text.ts';
 import type { ButtonWidget, FieldValues, Item, Rect, TextItem, Widget } from '../engine/types.ts';
-import { documentFontBytes, documentFontFamily, registerDocumentFonts, textWidth } from '../fonts.ts';
+import { documentFontBytes, documentFontFamily, documentFonts, textWidth, useDocumentFonts } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import type { Signature } from '../signature/image.ts';
@@ -22,7 +26,7 @@ import { TextDraft } from './TextDraft.tsx';
  * Writing the file takes a library that looking at it does not, so it is fetched apart. Still, it is
  * fetched ahead of time: a new version of the site takes the old files away, and the work here with them.
  */
-const loadExport = () => import('../engine/export.ts');
+const loadExport = loadOnce((_: void) => import('../engine/export.ts'));
 
 const TOOLS = ['select', 'text', 'check', 'cross', 'date'] as const satisfies IconName[];
 type Tool = (typeof TOOLS)[number];
@@ -53,10 +57,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const [saved, setSaved] = useState<{ items: Item[]; changes: FieldValues }>({ items: items.present, changes });
   const [exporting, setExporting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  /** Something that the file needs did not arrive. Every time is a new message, so each has a key. */
+  const [trouble, setTrouble] = useState<{ error: LoadError; key: string } | null>(null);
 
   const dirty = items.present !== saved.items || changes !== saved.changes || Boolean(draft?.text.trim());
   useUnsavedGuard(dirty, t.unsaved);
-  useEffect(registerDocumentFonts, []);
 
   const blanks = useBlanks(pdf);
 
@@ -74,11 +79,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const place = <T extends Item>(item: T): T =>
     keepOnPage(item, pdf.pages[item.page]!, (line, text) => textWidth(line, documentFontFamily(text, lang)));
   const placed = items.present.map(place);
+  /** What the file gets if it is saved now, with the text that is still being typed. */
+  const written = draft ? [...items.present.filter(({ id }) => id !== draft.id), draft] : items.present;
   // Until a font has come, another one stands in for it, and a text can be narrower than it will be.
-  const [, placeAgain] = useReducer((times: number) => times + 1, 0);
-  useEffect(() => {
-    if (document.fonts.status === 'loading') void document.fonts.ready.then(placeAgain);
-  }, [items.present, draft, lang]);
+  const fontsMissing = useDocumentFonts(writtenTexts(pdf, written, changes), lang);
 
   const add = (item: Item) => {
     items.set((present) => [...present, item]);
@@ -183,15 +187,14 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   // ----------------------------------------------------------------- export
 
-  useEffect(() => {
-    // If this fails, the download asks again.
-    loadExport().catch(() => {});
-  }, []);
+  useEffect(() => keepAsking(loadExport), []);
 
   const download = async () => {
-    const current = { items: items.present, changes };
+    const current = { items: written, changes };
     setExporting(true);
     setProblem(null);
+    setTrouble(null);
+    forgetFailures();
     try {
       const { exportPdf, LeftOutError, PictureError, UnsupportedCharactersError } = await loadExport();
       const handOver = (bytes: Uint8Array) => {
@@ -200,7 +203,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       };
       try {
         // Only with the fonts here are the texts as wide as they will be in the file.
-        await document.fonts.ready;
+        await documentFonts(writtenTexts(pdf, current.items, changes), lang);
+        // A large one can take minutes, and the person may have left the file by then.
+        if (!viewer.current) return;
         handOver(await exportPdf({ ...pdf, ...current, items: current.items.map(place), loadFont: documentFontBytes, lang }));
         setSaved(current);
       } catch (error) {
@@ -221,7 +226,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       }
     } catch (error) {
       console.error(error);
-      setProblem(t.exportFailed);
+      if (error instanceof LoadError) setTrouble({ error, key: crypto.randomUUID() });
+      else setProblem(t.exportFailed);
     } finally {
       setExporting(false);
     }
@@ -304,13 +310,18 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.otherFile}</button>
           <button type="button" className="btn btn-primary" disabled={exporting} onClick={() => void download()}>
-            <Icon name="download" />{exporting ? t.preparing : t.download}
+            <Icon name="download" />{!exporting ? t.download : fontsMissing ? t.loadingFont : t.preparing}
           </button>
         </div>
       </div>
 
       <div className={css.messages}>
         {problem && <p className="error" role="alert" ref={bringIntoView}>{problem}</p>}
+        {trouble && (
+          <div key={trouble.key} className="notice" ref={bringIntoView}>
+            <Trouble error={trouble.error} intro={t.notSaved} caution={t.reloadLoses} onArrived={() => void download()} />
+          </div>
+        )}
         {pdf.digitallySigned && <p className="notice">{t.digitallySigned}</p>}
         {pdf.password && <p className="notice">{t.unlocked}</p>}
         {pdf.hasCalculations && <p className="notice">{t.calculations}</p>}

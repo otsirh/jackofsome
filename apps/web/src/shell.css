@@ -10,10 +10,6 @@
 .shell-trouble p { max-width: 44ch; margin-inline: auto; font-size: 18px; text-wrap: balance; }
 .shell-trouble .btn { margin: 20px 5px 0; }
 .shell-notice { margin: 0 20px 12px; overflow-wrap: anywhere; }
-.shell-notice .btn { margin-inline-end: 8px; }
-:is(.shell-trouble, .shell-notice) p { animation: shell-answer .5s; }
-:is(.shell-trouble, .shell-notice) [aria-disabled='true'] { opacity: .45; cursor: progress; }
-@keyframes shell-answer { from { opacity: 0; } }
 
 .home { width: 100%; max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
 .home h1 { font-size: clamp(32px, 6vw, 52px); font-weight: 700; line-height: 1.08; letter-spacing: -.03em; text-wrap: balance; }

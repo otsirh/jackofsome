@@ -6,7 +6,11 @@ import devanagariUrl from '@expo-google-fonts/noto-sans-devanagari/400Regular/No
 import jpUrl from '@expo-google-fonts/noto-sans-jp/400Regular/NotoSansJP_400Regular.ttf?url';
 import krUrl from '@expo-google-fonts/noto-sans-kr/400Regular/NotoSansKR_400Regular.ttf?url';
 import scUrl from '@expo-google-fonts/noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf?url';
+import { keepAsking, loadOnce } from '@jackofsome/kit';
+import { useEffect, useReducer } from 'react';
+import { missingFonts } from './engine/needed.ts';
 import { FONT_RANGES, fontOrder, type FontId } from './engine/scripts.ts';
+import { charactersOf } from './engine/truetype.ts';
 
 /** The fonts written into the PDF. The editor shows text in the same files. */
 const documentUrls: Record<FontId, string> = {
@@ -26,24 +30,53 @@ export function textWidth(text: string, family: string): number {
   return context.measureText(text).width / 100;
 }
 
-let registered = false;
+/** The document fonts that have arrived, each with the characters it has. */
+const here = new Map<FontId, ReadonlySet<number>>();
+/** Those that have not come once, or have come as something else. */
+const doubtful = new Set<FontId>();
 
-/** The base font is fetched now; the browser fetches the others once a character needs them. */
-export function registerDocumentFonts(): void {
-  if (registered) return;
-  registered = true;
-  for (const [id, url] of Object.entries(documentUrls) as [FontId, string][]) {
-    const unicodeRange = id === 'base' ? undefined : FONT_RANGES[id];
-    const face = new FontFace(documentFamily(id), `url(${JSON.stringify(url)})`, unicodeRange ? { unicodeRange } : {});
+/**
+ * A font as it goes into the PDF. From then on the screen shows text in it too. It is given to the browser for that,
+ * and not left to it: a browser would fetch it once more, and also for text that never gets into the file.
+ */
+export const documentFontBytes = loadOnce(async (id: FontId) => {
+  try {
+    // What a browser has kept of a wrong answer, it would give again.
+    const answer = await fetch(documentUrls[id], { cache: doubtful.has(id) ? 'reload' : 'default' });
+    const bytes = new Uint8Array(await answer.arrayBuffer());
+    here.set(id, charactersOf(bytes));
+    const face = new FontFace(documentFamily(id), bytes, id === 'base' ? {} : { unicodeRange: FONT_RANGES[id] });
+    // Some browsers are set to take no fonts from pages. The text on the screen is then in another one, and the file is right.
+    face.loaded.catch(() => {});
     document.fonts.add(face);
-    if (id === 'base') face.load().catch(() => {});
+    return bytes;
+  } catch (error) {
+    doubtful.add(id);
+    throw error;
   }
+}, { inEveryVersion: true });
+
+/** Resolves when every font that these texts need is here. */
+export async function documentFonts(texts: string[], lang: string): Promise<void> {
+  const missing = missingFonts(texts, lang, here);
+  if (missing.length === 0) return;
+  await Promise.all(missing.map(documentFontBytes));
+  // One that has arrived may lack a character, and then the next one is needed too.
+  return documentFonts(texts, lang);
 }
 
-export async function documentFontBytes(id: FontId): Promise<Uint8Array> {
-  const response = await fetch(documentUrls[id]);
-  if (!response.ok) throw new Error(`Font request failed: ${response.status}`);
-  return new Uint8Array(await response.arrayBuffer());
+/**
+ * Fetches the fonts that these texts need while the person is still at work, and draws anew what is on the screen when
+ * one arrives. Returns whether there are any still to come.
+ */
+export function useDocumentFonts(texts: string[], lang: string): boolean {
+  const [, arrived] = useReducer((times: number) => times + 1, 0);
+  const missing = missingFonts(texts, lang, here);
+  useEffect(() => {
+    const stops = missing.map((id) => keepAsking(() => documentFontBytes(id), arrived));
+    return () => stops.forEach((stop) => stop());
+  }, [missing.join()]);
+  return missing.length > 0;
 }
 
 export const SIGNATURE_FONTS = ['Jackofsome Marck Script', 'Jackofsome Caveat'] as const;

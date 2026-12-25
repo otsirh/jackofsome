@@ -27,9 +27,10 @@ The rules that keep it simple:
 
 1. **Tools do not know about each other.** They import only from `@jackofsome/kit`. If two tools need the same
    code, it becomes a package in `packages/`, like `packages/pdf` and `packages/image`.
-2. **Each tool loads only when it is opened.** The hundredth does not slow down the first. Code that a tool needs
-   later, such as the one that writes the file, is fetched as soon as there is something to save: a deploy removes the
-   old files, and whoever is working at that moment must still be able to save.
+2. **Each tool loads only when it is opened.** The hundredth does not slow down the first. What a tool needs later,
+   such as the code that writes the file and the fonts that go into it, is fetched as soon as the need is known: a
+   deploy removes the old files, a train goes into a tunnel, and whoever is working at that moment must still be able
+   to save.
 3. **Files never leave the browser.** There is no server, and the Content-Security-Policy in the finished build
    forbids connections to other origins (`apps/web/vite-plugins.ts`). A tool that really needs the network has to
    change this explicitly. A worker started directly from a file does not inherit the page's policy, so it is
@@ -152,8 +153,8 @@ per language, and only the chosen one is downloaded. The source is `en.ts`, and 
 translation of a different shape. A new language: a line in `LANGS` and a file in every `locales` folder. `npm test`
 says what is missing and whether a translation loses a number or a name. The few texts that are needed before a
 language is here, or when it does not come, are in the first file in all languages: `about.ts` of each tool and
-`apps/web/src/builtIn.ts`. Arabic is laid out from right to left (`direction()`), so the CSS uses `inline-start` and
-`inline-end` instead of `left` and `right`. What the language calls the units of a limit goes into
+`packages/kit/src/builtIn.ts`. Arabic is laid out from right to left (`direction()`), so the CSS uses `inline-start`
+and `inline-end` instead of `left` and `right`. What the language calls the units of a limit goes into
 `packages/kit/src/numbers.ts`, and `npm test` says if it is not there.
 
 A tool that shows something of a package, such as `PasswordDialog`, passes the texts of that package to
@@ -181,12 +182,16 @@ A train, a hotel network or a deploy while the page is open: a file of the site 
 
 - Nothing answers: there is no connection. The page says so, and tries again by itself until there is one.
 - The home page starts with another script: there is a new version of the site, and the files of the old one are gone.
-  Only a new page helps, so there is a button for it.
+  Only a new page helps, so there is a button for it. A font keeps its address from one version to the next, so it is
+  loaded with `inEveryVersion`, and nobody is sent away from their work because of it.
 - The site answers as before: the file is asked for once more, and then there is a "Try again" button.
 
-What is left is a mistake in the code. The messages are in `apps/web/src/Trouble.tsx`. The page never reloads by itself:
-that could take unsaved work with it, or go round in circles. If a language does not come, the page stays in the old
-one, with the work in it.
+What is left is a mistake in the code. `Trouble` from `@jackofsome/kit` shows the message, in the shell and in the
+tools, and goes on with the work as soon as the file is here. The page never reloads by itself: that could take unsaved
+work with it, or go round in circles. If a language does not come, the page stays in the old one, with the work in it.
+
+`keepAsking()` is for what is only going to be needed later. If it does not come, it is asked for again and again, ever
+more seldom, and nobody is told, because nothing is missing yet. The message is for when the person gets there first.
 
 In the build, `apps/web/src/preload.ts` takes the place of the code that Vite puts around every `import()`: a part of
 the site starts only when all of its files are here. Measured in the browsers themselves, on 2026-12-25: when a script
@@ -336,6 +341,10 @@ The Arimo font is embedded because the standard PDF fonts have no Cyrillic. Arab
 Korean have Noto Sans fonts: each is downloaded only when such a character appears in the text (the Chinese one is
 about 10 MB), and only the characters used go into the file. Which font is for what is in `engine/scripts.ts`, shared
 by the screen and the file.
+A font is fetched once for both (`fonts.ts`), at the first character that needs it: when the file is saved, the
+connection may be gone. `engine/needed.ts` tells which fonts the file will take. What was in a field before counts only
+if the field is drawn anew, and is shown in a font of the system until then. If the person is faster than the network,
+the button says that the font is still coming.
 `engine/writer.ts` lays out the lines: direction, joining of letters and the exact place of every character.
 On a click on a row of dots or dashes, the text aligns to it (`engine/blanks.ts`). This does not apply to scanned
 documents or to lines drawn as graphics: there the text lands exactly where you click.

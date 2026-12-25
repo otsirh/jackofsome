@@ -27,6 +27,7 @@ const texts: Texts = {
   zoomFit: '너비에 맞춤',
   download: 'PDF 다운로드',
   preparing: '준비 중…',
+  loadingFont: '글꼴 불러오는 중…',
   otherFile: '다른 파일',
   page: (n: number) => `${n}페이지`,
   smaller: '작게',
@@ -50,6 +51,8 @@ const texts: Texts = {
   unsupported: (chars: string) => `PDF에 쓸 수 없는 문자가 있어요: ${chars}. 해당 문자를 지우고 다시 시도해 주세요.`,
   exportFailed: '파일을 저장할 수 없어요. 변경 사항은 그대로 남아 있어요. 다시 시도해 주세요.',
   leftOut: (fields: string) => `다운로드한 파일에는 다음 입력란에 채운 내용이 빠져 있어요: ${fields}. 파일을 보내기 전에 다른 프로그램에서 채워 주세요.`,
+  notSaved: '파일이 아직 저장되지 않았어요. 변경 사항은 그대로 남아 있어요.',
+  reloadLoses: '새로고침하면 변경 사항이 사라져요.',
   unsaved: '다운로드하지 않은 변경 사항이 있어요. 버릴까요?',
 
   signatureTitle: '내 서명',

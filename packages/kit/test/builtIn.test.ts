@@ -1,6 +1,6 @@
-import { LANGS } from '@jackofsome/kit';
 import { expect, test } from 'vitest';
 import { builtIn } from '../src/builtIn.ts';
+import { LANGS } from '../src/i18n.ts';
 
 test.each(Object.keys(LANGS))('what the site says when nothing can be fetched is there in %s', (lang) => {
   const texts = builtIn[lang as keyof typeof LANGS];

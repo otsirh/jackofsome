@@ -1,4 +1,4 @@
-import type { Localized } from '@jackofsome/kit';
+import type { Localized } from './i18n.ts';
 
 interface Texts {
   offline: string;
