@@ -11,8 +11,12 @@ export type SourceData =
 
 const A4 = [595.28, 841.89] as const;
 
-/** Builds a new PDF from the chosen pages, in this order. Nothing from any other page gets into it. */
-export async function assemble(sources: ReadonlyMap<string, SourceData>, pages: Page[]): Promise<Uint8Array> {
+/**
+ * Builds a new PDF from the chosen pages, in this order. Nothing from any other page gets into it.
+ * Once the signal is aborted, it rejects with the signal's reason as soon as pdf-lib lets go of what it is doing.
+ */
+export async function assemble(sources: ReadonlyMap<string, SourceData>, pages: Page[], signal?: AbortSignal): Promise<Uint8Array> {
+  signal?.throwIfAborted();
   const result = await PDFDocument.create();
   const copier = new PageCopier(result);
   const ready = new Map<Page, PDFPage>();
@@ -23,9 +27,11 @@ export async function assemble(sources: ReadonlyMap<string, SourceData>, pages: 
     const own = pages.filter((page) => page.source === id);
     try {
       const doc = await load(source.bytes, source.password);
+      signal?.throwIfAborted();
       const copies = copier.copy(doc, own.map((page) => page.index));
       own.forEach((page, index) => ready.set(page, copies[index]!));
     } catch (error) {
+      signal?.throwIfAborted();
       throw new SourceError(id, { cause: error });
     }
   }
@@ -48,5 +54,7 @@ export async function assemble(sources: ReadonlyMap<string, SourceData>, pages: 
   }
 
   copier.finish();
-  return result.save({ updateFieldAppearances: false });
+  const bytes = await result.save({ updateFieldAppearances: false });
+  signal?.throwIfAborted();
+  return bytes;
 }

@@ -280,10 +280,11 @@ describe('layers', () => {
   });
 });
 
+/** The smallest valid JPEG header is enough: only its size is read here. */
+const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 10, 0, 20, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xd9]);
+
 test('a photo becomes an A4 page that fits it', async () => {
-  // The smallest valid JPEG header is enough: only its size is read here.
-  const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 10, 0, 20, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xd9]);
-  const result = await assemble(new Map([['i', { kind: 'image', bytes: jpeg, width: 20, height: 10 } as const]]), [page('i', 0, 90)]);
+  const result = await assemble(new Map([['i', { kind: 'image', bytes: JPEG, width: 20, height: 10 } as const]]), [page('i', 0, 90)]);
   const added = (await PDFDocument.load(result)).getPage(0);
   expect(added.getWidth()).toBeCloseTo(841.89);
   expect(added.getRotation().angle).toBe(90);
@@ -293,6 +294,37 @@ test('a broken file is named', async () => {
   const error = await assemble(new Map([['bad', pdf(new Uint8Array([1, 2, 3]))]]), [page('bad', 0)]).catch((caught: unknown) => caught);
   expect(error).toBeInstanceOf(SourceError);
   expect((error as SourceError).source).toBe('bad');
+});
+
+describe('when whoever asked for the file has left', () => {
+  /** A file that notes when it is reached for, and may be the moment of leaving. */
+  const watched = (read: string[], id: string, data: SourceData, onRead?: () => void): SourceData => ({
+    ...data,
+    get bytes() {
+      read.push(id);
+      onRead?.();
+      return data.bytes;
+    },
+  });
+  const pages = [page('a', 0), page('b', 0)];
+
+  test('no other file is read', async () => {
+    const source = pdf(await make((doc) => void withText(doc, 'text')));
+    const stop = new AbortController();
+    const read: string[] = [];
+    const sources = new Map([['a', watched(read, 'a', source, () => stop.abort())], ['b', watched(read, 'b', source)]]);
+    await expect(assemble(sources, pages, stop.signal)).rejects.toThrow(/abort/i);
+    expect(read).toEqual(['a']);
+    await expect(assemble(sources, pages, stop.signal)).rejects.toThrow(/abort/i);
+    expect(read).toEqual(['a']);
+  });
+
+  test('nothing comes out, however far it had got', async () => {
+    const stop = new AbortController();
+    const photo = watched([], 'b', { kind: 'image', bytes: JPEG, width: 20, height: 10 }, () => stop.abort());
+    const sources = new Map([['a', pdf(await make((doc) => void withText(doc, 'text')))], ['b', photo]]);
+    await expect(assemble(sources, pages, stop.signal)).rejects.toThrow(/abort/i);
+  });
 });
 
 test('moving and turning', () => {

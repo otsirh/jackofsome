@@ -1,33 +1,50 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useReducer } from 'react';
 
-interface History<T> {
+export interface History<T> {
   past: T[];
   present: T;
+  /** What was undone and can be redone, the next one first. */
   future: T[];
 }
 
-/** Undoable state. `replace` changes the present without adding an undo step, for drags in progress. */
+type Change<T> = (state: T) => T;
+export type HistoryStep<T> = { kind: 'undo' | 'redo' } | { kind: 'set' | 'replace' | 'insert' | 'rebase'; change: Change<T> };
+
+/** The history one step later. Apart from the hook, so that it can be tested without a page. */
+export function advance<T>(history: History<T>, step: HistoryStep<T>): History<T> {
+  const { past, present, future } = history;
+  switch (step.kind) {
+    case 'undo':
+      return past.length === 0 ? history : { past: past.slice(0, -1), present: past.at(-1)!, future: [present, ...future] };
+    case 'redo':
+      return future.length === 0 ? history : { past: [...past, present], present: future[0]!, future: future.slice(1) };
+    case 'set':
+      return { past: [...past, present], present: step.change(present), future: [] };
+    case 'replace':
+      return { ...history, present: step.change(present) };
+    case 'insert':
+      return { past: [...past, present], present: step.change(present), future: future.map(step.change) };
+    case 'rebase':
+      return { past: past.map(step.change), present: step.change(present), future: future.map(step.change) };
+  }
+}
+
+/**
+ * Undoable state. `replace` changes the present without adding an undo step, for drags in progress.
+ *
+ * `insert` and `rebase` are for what comes in by itself, such as a file that takes a while to open. Meanwhile
+ * other things may have been done and undone, so what can be redone stays, and gets it too. `insert` is a step
+ * to undo. `rebase` is not: it changes what the work starts from, as if it had been so before the first step.
+ */
 export function useHistory<T>(initial: T) {
-  const [history, setHistory] = useState<History<T>>({ past: [], present: initial, future: [] });
+  const [history, take] = useReducer(advance<T>, { past: [], present: initial, future: [] });
 
-  const set = useCallback((change: (present: T) => T) => {
-    setHistory(({ past, present }) => ({ past: [...past, present], present: change(present), future: [] }));
-  }, []);
-  const replace = useCallback((change: (present: T) => T) => {
-    setHistory((current) => ({ ...current, present: change(current.present) }));
-  }, []);
-  const undo = useCallback(() => {
-    setHistory((current) => {
-      const { past, present, future } = current;
-      return past.length === 0 ? current : { past: past.slice(0, -1), present: past.at(-1)!, future: [present, ...future] };
-    });
-  }, []);
-  const redo = useCallback(() => {
-    setHistory((current) => {
-      const { past, present, future } = current;
-      return future.length === 0 ? current : { past: [...past, present], present: future[0]!, future: future.slice(1) };
-    });
-  }, []);
+  const set = useCallback((change: Change<T>) => take({ kind: 'set', change }), []);
+  const replace = useCallback((change: Change<T>) => take({ kind: 'replace', change }), []);
+  const insert = useCallback((change: Change<T>) => take({ kind: 'insert', change }), []);
+  const rebase = useCallback((change: Change<T>) => take({ kind: 'rebase', change }), []);
+  const undo = useCallback(() => take({ kind: 'undo' }), []);
+  const redo = useCallback(() => take({ kind: 'redo' }), []);
 
-  return { present: history.present, canUndo: history.past.length > 0, canRedo: history.future.length > 0, set, replace, undo, redo };
+  return { ...history, canUndo: history.past.length > 0, canRedo: history.future.length > 0, set, replace, insert, rebase, undo, redo };
 }

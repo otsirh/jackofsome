@@ -2,11 +2,11 @@ import { IMAGE_PICKER, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
   baseName, downloadBytes, Dropzone, hasCommandKey, historyShortcut, shortcutLetter, useHistory, useMessages, usePastedFile,
   useUnsavedGuard,
-  type ToolProps,
+  type History, type ToolProps,
 } from '@jackofsome/kit';
 import { PasswordDialog } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
-import { movePages, SourceError, turnPages, type Page } from './engine/pages.ts';
+import { hasUnsaved, movePages, SourceError, turnPages, type Page } from './engine/pages.ts';
 import { Icon } from './Icon.tsx';
 import { messages } from './messages.ts';
 import css from './pdf-pages.module.css';
@@ -23,6 +23,8 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
   const history = useHistory<Page[]>([]);
   const pages = history.present;
+  /** Nothing has been opened yet. */
+  const blank = pages.length === 0 && !history.canUndo;
   /** Kept even when all their pages are deleted, because undo can bring those back. */
   const [sources] = useState(() => new Map<string, Source>());
   const [selection, setSelection] = useState(NONE);
@@ -35,12 +37,15 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const [refused, setRefused] = useState<File[]>([]);
   const [question, setQuestion] = useState<{ name: string; wrong: boolean; answer: (password: string | null) => void } | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<Page[]>(pages);
+  /** Stops the making of the file, once whoever asked for it has left. */
+  const making = useRef<AbortController>(null);
+  /** Where the history was when the last file was made. */
+  const [saved, setSaved] = useState<History<Page[]>>(history);
   const [problem, setProblem] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
-  useUnsavedGuard(pages !== saved && pages.length > 0, t.unsaved);
+  useUnsavedGuard(hasUnsaved(history, saved), t.unsaved);
 
   // ------------------------------------------------------------------ files
 
@@ -48,6 +53,8 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   /** Files are opened one after another, so they stay in order and passwords are asked one at a time. */
   const queue = useRef(Promise.resolve());
   const addFiles = (files: File[]) => {
+    // The files the work starts from are not a step to undo. A file added to them is.
+    const bring = blank ? history.rebase : history.insert;
     setFailures([]);
     setRefused([]);
     setOpening((count) => count + files.length);
@@ -66,7 +73,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
           if (!alive.current) return source.close();
           sources.set(source.id, source);
           const added = Array.from({ length: source.pageCount }, (_, index): Page => ({ id: `${source.id}:${index}`, source: source.id, index, turn: 0 }));
-          history.set((present) => [...present, ...added]);
+          bring((present) => [...present, ...added]);
         } catch (error) {
           if (error instanceof ReadBackError) return setRefused((list) => [...list, file]);
           console.error(error);
@@ -87,6 +94,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     started.current = true;
     return () => {
       alive.current = false;
+      making.current?.abort();
       for (const source of sources.values()) source.close();
       sources.clear();
     };
@@ -96,12 +104,14 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   // ------------------------------------------------------------------ pages
 
   const selected = pages.filter((page) => selection.has(page.id));
-  const change = (next: Page[]) => {
-    if (next !== pages) history.set(() => next);
+  /** Works on the pages as they are by then: a file may have come in since these were drawn. */
+  const change = (apply: (present: Page[]) => Page[]) => {
+    if (apply(pages) !== pages) history.set(apply);
   };
-  const rotate = (ids: ReadonlySet<string>) => change(turnPages(pages, ids));
+  const rotate = (ids: ReadonlySet<string>) => change((present) => turnPages(present, ids));
+  const move = (ids: ReadonlySet<string>, before: number) => change((present) => movePages(present, ids, before));
   const remove = (ids: ReadonlySet<string>) => {
-    change(pages.filter((page) => !ids.has(page.id)));
+    change((present) => present.filter((page) => !ids.has(page.id)));
     setSelection(NONE);
   };
 
@@ -118,7 +128,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     setSelection(next);
   };
 
-  const { grid, drag, startDrag, justDragged } = useReorder((ids, before) => change(movePages(pages, ids, before)));
+  const { grid, drag, startDrag, justDragged } = useReorder(move);
 
   // -------------------------------------------------------------- download
 
@@ -129,15 +139,17 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   }, [hasPages]);
 
   const download = async () => {
+    const { signal } = (making.current = new AbortController());
     setSaving(true);
     setProblem(null);
     try {
       const { assemble } = await loadEngine();
       const data = new Map([...sources].map(([id, source]) => [id, source.data]));
-      const bytes = await assemble(data, pages);
+      const bytes = await assemble(data, pages, signal);
       downloadBytes(bytes, `${baseName(sources.get(pages[0]!.source)!.name)}-pages.pdf`, 'application/pdf');
-      setSaved(pages);
+      setSaved(history);
     } catch (error) {
+      if (signal.aborted) return;
       console.error(error);
       const broken = error instanceof SourceError && sources.get(error.source);
       setProblem(broken ? t.sourceFailed(broken.name) : t.saveFailed);
@@ -151,7 +163,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const onKey = useRef<(event: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     onKey.current = (event) => {
-      if ((event.target as HTMLElement).closest('input, dialog') || pages.length + Number(history.canUndo) === 0) return;
+      if ((event.target as HTMLElement).closest('input, dialog') || blank) return;
       const turn = historyShortcut(event);
       if (turn) history[turn]();
       else if (hasCommandKey(event) && shortcutLetter(event) === 'a') setSelection(new Set(pages.map((page) => page.id)));
@@ -185,7 +197,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     <PasswordDialog key={question.name} fileName={question.name} wrong={question.wrong} onPassword={question.answer} onCancel={() => question.answer(null)} />
   );
 
-  if (pages.length === 0 && !history.canUndo) {
+  if (blank) {
     return (
       <main className={css.start}>
         <Dropzone accept={ACCEPT} title={opening > 0 ? t.opening : t.dropTitle} action={t.choose} onFiles={addFiles}>
@@ -235,10 +247,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
           <button type="button" className="btn" title={t.remove} aria-label={t.remove} disabled={none} onClick={() => remove(selection)}><Icon name="remove" /><span>{t.remove}</span></button>
           <button
             type="button" className={`btn ${css.keep}`} disabled={none || selected.length === pages.length}
-            onClick={() => {
-              change(selected);
-              setSelection(NONE);
-            }}
+            onClick={() => remove(new Set(pages.filter((page) => !selection.has(page.id)).map((page) => page.id)))}
           >
             {t.keep}
           </button>
@@ -266,7 +275,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
             onSelect={(range) => !justDragged() && select(page.id, range)}
             onRotate={() => rotate(new Set([page.id]))}
             onRemove={() => remove(new Set([page.id]))}
-            onMove={(by) => change(movePages(pages, new Set([page.id]), by < 0 ? index - 1 : index + 2))}
+            onMove={(by) => move(new Set([page.id]), by < 0 ? index - 1 : index + 2)}
           />
         ))}
       </ul>
