@@ -27,5 +27,6 @@ test('a box at the foot of a very long page is where it was drawn, and nothing o
   const rows = (from: number, to: number) => saved.part({ x: 0, y: Math.ceil(from), width: WIDTH, height: Math.floor(to) - Math.ceil(from) });
   expect(rows(box.y + box.height + within, HEIGHT), 'below the box').toLookLike('#ffffff');
   expect(rows(HEIGHT - 100, box.y - within), 'above the box').toLookLike('#ffffff');
-  expect(saved.find('#000000', 60)).toBeNear(box, within);
+  // It comes out a little larger than it was drawn.
+  expect(saved.find('#000000', 60)).toBeNear({ x: box.x - 1.5, y: box.y - 1.5, width: box.width + 3, height: box.height + 3 }, within);
 });

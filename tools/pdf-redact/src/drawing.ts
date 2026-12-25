@@ -1,0 +1,230 @@
+import { CanvasLimitError } from '@jackofsome/image';
+import { draw, type Drawing } from '@jackofsome/pdf';
+import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import type { Rect, Size } from './boxes.ts';
+import { common, isEmpty, uncovered, type Area } from './engine/pixels.ts';
+import { pixelsUnder, SPARE, type Raster } from './engine/raster.ts';
+import { isSmaller, REACH, reachIn, reachOf, type Reach } from './engine/reach.ts';
+
+/** The page cannot be drawn, or not all of it: a picture on it cannot be read. It would be lost, and nobody would notice. */
+export class UndrawnError extends Error {
+  /** As people count them. */
+  constructor(readonly page: number) {
+    super(`Page ${page} cannot be drawn whole`);
+  }
+}
+
+/** Where pdf.js gets the canvases that it needs for itself. */
+interface CanvasFactory {
+  create(width: number, height: number): { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D };
+}
+
+/** A piece of a picture on a canvas. */
+interface Piece {
+  place: Area;
+  /** How far a dot of it can show from where it is in the picture. */
+  reach: Reach;
+  /** How far the whole of it may be from where the page has it. */
+  moved: number;
+}
+
+/** A pattern that pdf.js has made from a canvas. */
+interface Pattern {
+  /** As large as that canvas. */
+  size: Area;
+  reach: Reach;
+  /** One cell after another, and not only the one. */
+  isRepeated: boolean;
+  /** Where it puts the canvas, before the transform of the moment. */
+  matrix: DOMMatrix;
+}
+
+/** How much larger a box may become for the sake of a picture, in pixels: about a point. Any more would take the letter next to it as well. */
+const MOST = 3;
+
+/** And for the sake of a pattern, which there is no other way to draw: as much as the space between two words. */
+const MOST_FOR_PATTERN = 8;
+
+/**
+ * Draws a page from edge to edge of a canvas. For each box it gives back how much larger that has to be, in pixels, so that
+ * nothing beside it depends on what is under it.
+ *
+ * A picture seldom has the pixels of the page, and is made larger or smaller to fit. The browser then mixes the ones that lie
+ * next to each other, and along the edge of a box some of them are under it. This happens more than once: pdf.js halves a
+ * picture with many more pixels than the page, over and over, before it puts it there, and draws a stencil or the cell of a
+ * pattern on a canvas of its own first. So this looks on whenever something goes from one canvas to another, counts how far
+ * from its place a dot can be by then (`engine/reach.ts`), and makes each box as large as what lies along its edge asks for.
+ * A scan with the usual 150 to 600 dots an inch asks for up to a pixel and a half more than a box gets anyway.
+ */
+export async function drawPage(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: Raster, boxes: Rect[]): Promise<number[]> {
+  const spares = await drawOnce(page, canvas, raster, boxes, false);
+  // Only a very coarse picture that is to be smooth asks for so much. It is drawn once more, with every dot for itself.
+  return spares.every((spare) => spare <= MOST) ? spares : drawOnce(page, canvas, raster, boxes, true);
+}
+
+async function drawOnce(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: Raster, boxes: Rect[], isCoarseSharp: boolean): Promise<number[]> {
+  const { drawImage, createPattern } = CanvasRenderingContext2D.prototype;
+  const sheet: Area = { left: 0, top: 0, right: raster.width, bottom: raster.height };
+  const spares = boxes.map(() => SPARE);
+  const areas = boxes.map((box) => pixelsUnder(box, raster, SPARE));
+  // What is under the boxes with all of it cannot show beside them, and must not count: their size would tell something about it.
+  const boxesOn = (place: Area) => {
+    const seen = common(place, sheet);
+    const near = areas.flatMap((area, index) => (isEmpty(common(area, seen)) ? [] : index));
+    return uncovered(seen, near.map((index) => areas[index]!)).length > 0 ? near : [];
+  };
+  /** What is on the canvases that pdf.js makes for itself, by the place of each piece. */
+  const pieces = new WeakMap<object, Map<string, Piece>>();
+  const piecesOn = (canvas: object) => [...(pieces.get(canvas)?.values() ?? [])];
+  const patterns = new WeakMap<object, Pattern>();
+
+  const watch = (context: CanvasRenderingContext2D, isPage: boolean) => {
+    const add = ({ place, reach: [across, down], moved }: Piece) => {
+      if (isPage) {
+        // The middle of the first pixel beside a box is half a pixel away from it.
+        for (const index of boxesOn(place)) spares[index] = Math.max(spares[index]!, across + moved - 0.5, down + moved - 0.5);
+        return;
+      }
+      const own = pieces.get(context.canvas) ?? new Map<string, Piece>();
+      const key = Object.values(place).join();
+      const before = own.get(key);
+      own.set(key, before ? { place, reach: [Math.max(before.reach[0], across), Math.max(before.reach[1], down)], moved: Math.max(before.moved, moved) } : { place, reach: [across, down], moved });
+      pieces.set(context.canvas, own);
+    };
+
+    context.drawImage = (image: CanvasImageSource, ...at: number[]) => {
+      const size = 'displayWidth' in image ? { width: image.displayWidth, height: image.displayHeight } : (image as HTMLCanvasElement | ImageBitmap);
+      const { from, matrix, isStraight, isOnPixels, isCopy } = placed(context, size, at);
+      const found = piecesOn(image);
+
+      let coming: Piece[];
+      if (at.length === 8 && !isCopy) {
+        // Of a picture pdf.js always names the part that it draws, even if that is all of it. If it comes from a canvas, it was
+        // halved there. It is put on whole pixels, up to half of one from its place, unless it is turned. A stencil first gets
+        // a size in whole pixels, on a canvas of its own, and then a place on the page, so its far edge can be a whole one off.
+        coming = [{ place: from, reach: found.length > 0 ? most(found) : reachIn(size), moved: isPage ? (isStraight ? 0.5 : 0) : 1 }];
+      } else {
+        coming = found.map(settled);
+        // Pixel on pixel is how pdf.js puts together what it has drawn on several canvases. Otherwise the letters and lines there count too.
+        if (!isCopy) coming.push({ place: from, reach: [REACH, REACH], moved: 0 });
+      }
+
+      const isSmooth = context.imageSmoothingEnabled;
+      const arrive = (isSmooth: boolean) => coming.map(({ place, reach, moved }) => ({ place: placeOf(place, matrix), reach: reachOf(reach, { matrix, isSmooth, isOnPixels }), moved }));
+      let arrived = arrive(isSmooth);
+      if (isCoarseSharp && isSmooth && !isSmaller(matrix) && arrived.some(({ place, reach, moved }) => Math.max(...reach) + moved - 0.5 > MOST && (!isPage || boxesOn(place).length > 0))) {
+        arrived = arrive(false);
+        context.imageSmoothingEnabled = false;
+      }
+      arrived.forEach(add);
+      drawImage.apply(context, [image, ...at] as unknown as Parameters<typeof drawImage>);
+      context.imageSmoothingEnabled = isSmooth;
+    };
+
+    context.createPattern = (image, repetition) => {
+      const pattern = createPattern.call(context, image, repetition);
+      if (!pattern || !image) return pattern;
+      const { width, height } = image as HTMLCanvasElement;
+      const isRepeated = repetition === 'repeat';
+      // In a cell that is repeated there can be anything. The rest are colours that run into one another, which pdf.js paints
+      // there dot by dot, each up to a whole one from its place.
+      const [across, down] = isRepeated ? most(piecesOn(image).map(settled)) : [1, 1];
+      const known: Pattern = { size: { left: 0, top: 0, right: width, bottom: height }, reach: isRepeated ? [Math.max(across, REACH), Math.max(down, REACH)] : [across, down], isRepeated, matrix: new DOMMatrix() };
+      patterns.set(pattern, known);
+      const { setTransform } = pattern;
+      pattern.setTransform = (matrix) => {
+        known.matrix = DOMMatrix.fromMatrix(matrix);
+        setTransform.call(pattern, matrix);
+      };
+      return pattern;
+    };
+
+    /** Something is painted, and if it is with a pattern, that comes onto this canvas, anywhere between the pixels. */
+    const paint = (style: string | CanvasGradient | CanvasPattern) => {
+      const pattern = typeof style === 'string' ? undefined : patterns.get(style);
+      if (!pattern) return;
+      const matrix = context.getTransform().multiply(pattern.matrix);
+      const [across, down] = reachOf(pattern.reach, { matrix, isSmooth: true, isOnPixels: false });
+      // One cell after another goes on for as long as something is painted, and that does not say how large it is.
+      const place = pattern.isRepeated ? { left: 0, top: 0, right: context.canvas.width, bottom: context.canvas.height } : placeOf(pattern.size, matrix);
+      // pdf.js draws it as fine as the page, unless it is stretched one way, and even three times are not too many here.
+      add({ place, reach: [Math.min(across, MOST_FOR_PATTERN + 0.5), Math.min(down, MOST_FOR_PATTERN + 0.5)], moved: 0 });
+    };
+    for (const name of ['fill', 'fillRect', 'fillText', 'stroke', 'strokeText'] as const) {
+      const work = CanvasRenderingContext2D.prototype[name] as (...how: unknown[]) => void;
+      context[name] = (...how: unknown[]) => {
+        paint(name.startsWith('fill') ? context.fillStyle : context.strokeStyle);
+        work.apply(context, how);
+      };
+    }
+  };
+
+  canvas.width = raster.width;
+  canvas.height = raster.height;
+  // pdf.js gets this same one when it asks. It would ask for one that is not see-through, on which some systems draw
+  // letters with coloured edges for the dots of a screen, and those reach a pixel further.
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new CanvasLimitError('No room for another canvas');
+  watch(context, true);
+
+  // A place of its own to get canvases from. Everything else that is drawn shares one, and that may be a page for the
+  // screen at the same time. pdf.js asks for it as soon as it is told to draw.
+  const transport = page._transport;
+  const shared = transport.canvasFactory;
+  const factory: CanvasFactory = new shared.constructor({});
+  const { create } = factory;
+  let hasBegun = false;
+  factory.create = (width, height) => {
+    const made = create.call(factory, width, height);
+    // A page with something see-through on it is drawn on a canvas like its own, which pdf.js makes before all else.
+    watch(made.context, !hasBegun);
+    return made;
+  };
+  let drawing: Drawing;
+  try {
+    transport.canvasFactory = factory;
+    drawing = draw(page, {
+      canvas,
+      viewport: page.getViewport({ scale: 1 }),
+      transform: [raster.across, 0, 0, raster.down, 0, 0],
+      // Not on white. A page that says how colours are to blend is drawn on a canvas that is see-through, and rounds differently
+      // there: something that blends, under a box, would show in the last digit of every pale colour on the page.
+      background: 'transparent',
+      operationsFilter: () => (hasBegun = true),
+    });
+  } finally {
+    transport.canvasFactory = shared;
+  }
+  const isWhole = await drawing.whole.catch((error: unknown) => {
+    console.error(error);
+    return false;
+  });
+  if (!isWhole) throw new UndrawnError(page.pageNumber);
+  return spares;
+}
+
+/** How something of this size comes to a canvas, from what `drawImage` is called with after it. */
+function placed(context: CanvasRenderingContext2D, { width, height }: Size, at: number[]) {
+  const [left, top, fromWidth, fromHeight, x, y, toWidth, toHeight] = (
+    at.length === 8 ? at : [0, 0, width, height, at[0], at[1], at[2] ?? width, at[3] ?? height]
+  ) as [number, number, number, number, number, number, number, number];
+  const from: Area = { left, top, right: left + fromWidth, bottom: top + fromHeight };
+  const matrix = context.getTransform().translate(x, y).scale(toWidth / fromWidth, toHeight / fromHeight).translate(-left, -top);
+  const { a, b, c, d } = matrix;
+  const isStraight = (b === 0 && c === 0) || (a === 0 && d === 0);
+  const isOnPixels = isStraight && Object.values(placeOf(from, matrix)).every(Number.isInteger);
+  return { from, matrix, isStraight, isOnPixels, isCopy: isOnPixels && Math.abs(a + b) === 1 && Math.abs(c + d) === 1 };
+}
+
+/** The upright rectangle around an area once it is drawn. */
+function placeOf({ left, top, right, bottom }: Area, { a, b, c, d, e, f }: DOMMatrix): Area {
+  const corners = [[left, top], [right, top], [left, bottom], [right, bottom]] as const;
+  // The numbers themselves are a little off, and a millionth of a pixel is nothing that could be seen.
+  const xs = corners.map(([x, y]) => Math.round((a * x + c * y + e) * 1e6) / 1e6);
+  const ys = corners.map(([x, y]) => Math.round((b * x + d * y + f) * 1e6) / 1e6);
+  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+}
+
+/** The same, once it is no longer the picture that is drawn but the canvas that it is on. */
+const settled = ({ place, reach: [across, down], moved }: Piece): Piece => ({ place, reach: [across + moved, down + moved], moved: 0 });
+const most = (pieces: Piece[]): Reach => pieces.reduce<Reach>(([across, down], { reach }) => [Math.max(across, reach[0]), Math.max(down, reach[1])], [-Infinity, -Infinity]);

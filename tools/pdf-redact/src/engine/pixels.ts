@@ -1,11 +1,31 @@
 import { CanvasLimitError, HAIR } from '@jackofsome/image';
 
-/** Whole pixels of a picture: from `left` and `top` up to `right` and `bottom`, without those. */
+/** Pixels of a picture: from `left` and `top` up to `right` and `bottom`, without those. */
 export interface Area {
   left: number;
   top: number;
   right: number;
   bottom: number;
+}
+
+export const isEmpty = ({ left, top, right, bottom }: Area) => left >= right || top >= bottom;
+
+/** What two areas share. */
+export const common = (one: Area, other: Area): Area => ({
+  left: Math.max(one.left, other.left),
+  top: Math.max(one.top, other.top),
+  right: Math.min(one.right, other.right),
+  bottom: Math.min(one.bottom, other.bottom),
+});
+
+/** What is left of an area without all that the others cover, in as many pieces as it takes. */
+export function uncovered(area: Area, others: Area[]): Area[] {
+  return others.reduce((pieces, other) => pieces.flatMap((piece) => {
+    const { left, top, right, bottom } = common(piece, other);
+    if (isEmpty({ left, top, right, bottom })) return piece;
+    const around = [{ ...piece, bottom: top }, { ...piece, top: bottom }, { left: piece.left, top, right: left, bottom }, { left: right, top, right: piece.right, bottom }];
+    return around.filter((part) => !isEmpty(part));
+  }), [area]);
 }
 
 /**

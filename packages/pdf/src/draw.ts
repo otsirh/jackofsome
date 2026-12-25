@@ -16,14 +16,15 @@ export function draw(page: PDFPageProxy, how: Parameters<PDFPageProxy['render']>
     ...how,
     // Asked before each step. A step of its own waits for a picture, wherever that is drawn, in a pattern or a letter too.
     // pdf.js comes back to it when the picture is here, or null in its place.
-    operationsFilter: (index, { fnArray, argsArray }) => {
+    operationsFilter: (index, operations) => {
+      const { fnArray, argsArray } = operations;
       if (fnArray[index] === OPS.dependency) {
         for (const id of argsArray[index] as string[]) {
           const here = id.startsWith('g_') ? page.commonObjs : page.objs;
           if (here.has(id) && here.get(id) === null) whole = false;
         }
       }
-      return true;
+      return how.operationsFilter?.(index, operations) ?? true;
     },
   });
   // Where pdf.js cannot read what lies on the page, such as its fields, it stops halfway and calls the page drawn. It says

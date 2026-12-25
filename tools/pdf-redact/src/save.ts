@@ -9,7 +9,7 @@ import { pictureOf } from './render.ts';
 
 export { CanvasLimitError } from '@jackofsome/image';
 export { UnreadablePagesError } from './engine/redact.ts';
-export { UndrawnError } from './render.ts';
+export { UndrawnError } from './drawing.ts';
 
 export interface Saved extends Checked {
   bytes: Uint8Array;

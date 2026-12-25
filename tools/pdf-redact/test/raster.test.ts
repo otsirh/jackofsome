@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Rect, Size } from '../src/boxes.ts';
-import { pixelsUnder, rasterOf } from '../src/engine/raster.ts';
+import { pixelsUnder, rasterOf, SPARE } from '../src/engine/raster.ts';
 
 /** From less than a letter to the longest page there can be, in points, and in between sizes that come out in no whole number of pixels. */
 const SIDES = [0.3, 3, 7.77, 58.1, 164.41, 390, 595.28, 841.89, 1700.79, 3370.4, 9000.3, 14_400];
@@ -15,20 +15,24 @@ function boxesOn({ width, height }: Size): Rect[] {
 }
 
 describe('a box covers all that it was drawn over', () => {
-  test('on a page of any size, and never more than a pixel besides', () => {
+  test('and a little more than a pixel on each side, on a page of any size, but less than two and a half', () => {
+    // The numbers themselves are rounded, by far less than a millionth of a pixel.
+    const [least, most] = [1.35 - 1e-6, 2.35 + 1e-6];
     for (const page of PAGES) {
       const raster = rasterOf(page);
+      // The picture takes the place of the page, from edge to edge, so this is where its pixels come to lie. In points.
+      const [pixelAcross, pixelDown] = [page.width / raster.width, page.height / raster.height];
       for (const box of boxesOn(page)) {
-        const { left, top, right, bottom } = pixelsUnder(box, raster);
-        // The picture takes the place of the page, from edge to edge, so this is where its pixels come to lie. In points.
-        const [pixelAcross, pixelDown] = [page.width / raster.width, page.height / raster.height];
-        const [beforeX, beforeY] = [box.x - left * pixelAcross, box.y - top * pixelDown];
-        const afterX = right * pixelAcross - Math.min(page.width, box.x + box.width);
-        const afterY = bottom * pixelDown - Math.min(page.height, box.y + box.height);
-        const least = Math.min(beforeX, beforeY, afterX, afterY);
-        const most = Math.max(beforeX / pixelAcross, beforeY / pixelDown, afterX / pixelAcross, afterY / pixelDown);
-        // A hundred millionth of a point is what the numbers themselves are rounded by.
-        if (least < -1e-8 || most > 1 + 1e-6) expect.fail(`${JSON.stringify(box)} on ${JSON.stringify(page)}: ${JSON.stringify({ least, most })}`);
+        const { left, top, right, bottom } = pixelsUnder(box, raster, SPARE);
+        // How far the black goes beyond each side of the box, in pixels. Past the edge of the page there is nothing to cover.
+        const beyond = {
+          left: left === 0 ? null : box.x / pixelAcross - left,
+          top: top === 0 ? null : box.y / pixelDown - top,
+          right: right === raster.width ? null : right - (box.x + box.width) / pixelAcross,
+          bottom: bottom === raster.height ? null : bottom - (box.y + box.height) / pixelDown,
+        };
+        const isWrong = Object.values(beyond).some((by) => by !== null && !(by >= least && by <= most));
+        if (isWrong) expect.fail(`${JSON.stringify(box)} on ${JSON.stringify(page)}: ${JSON.stringify(beyond)}`);
       }
     }
   });

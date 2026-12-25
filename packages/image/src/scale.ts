@@ -19,7 +19,8 @@ export function fitWithin({ width, height }: Size, longest: number): Size {
 const SAFE_AREA = 4096 * 4096;
 const SAFE_SIDE = 16_383;
 
-const isSafe = ({ width, height }: Size) => Math.max(width, height) <= SAFE_SIDE && width * height <= SAFE_AREA;
+/** Whether every browser can draw a picture of this size. */
+export const isSafe = ({ width, height }: Size) => Math.max(width, height) <= SAFE_SIDE && width * height <= SAFE_AREA;
 
 /** The same proportions, small enough to be drawn and written everywhere. */
 export function safeSize(size: Size): Size {

@@ -29,11 +29,11 @@ async function isWhole(place: 'page' | 'pattern' | 'letter', isBroken: boolean):
 }
 
 /** What comes of drawing the only page of a document. */
-async function drawn(doc: PDFDocument): Promise<boolean> {
+async function drawn(doc: PDFDocument, operationsFilter?: () => boolean): Promise<boolean> {
   const opened = await getDocument({ data: await doc.save(), verbosity: 0 }).promise;
   const page = await opened.getPage(1);
   const { canvas } = (opened.canvasFactory as { create: (width: number, height: number) => { canvas: HTMLCanvasElement } }).create(100, 100);
-  return draw(page, { canvas, viewport: page.getViewport({ scale: 1 }) }).whole;
+  return draw(page, { canvas, viewport: page.getViewport({ scale: 1 }), operationsFilter }).whole;
 }
 
 test.each(['page', 'pattern', 'letter'] as const)('a picture that cannot be read is told of, also in a %s', async (place) => {
@@ -49,4 +49,12 @@ test('a page that pdf.js gives up in the middle is not taken for drawn', async (
   doc.addPage([100, 100]).node.set(PDFName.of('Annots'), context.obj([field]));
   doc.catalog.set(PDFName.of('AcroForm'), context.obj({ Fields: [field] }));
   await expect(drawn(doc)).rejects.toThrow();
+});
+
+test('whoever has a page drawn is asked before each step too, and can leave it out', async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage([100, 100]).drawRectangle({ width: 50, height: 50 });
+  const steps: boolean[] = [];
+  expect(await drawn(doc, () => steps.push(true) > 1)).toBe(true);
+  expect(steps.length).toBeGreaterThan(1);
 });

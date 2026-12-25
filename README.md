@@ -642,6 +642,14 @@ A box lies exactly on what it was drawn over, on a page of any size, and covers 
 and its boxes are measured by the same two scales, one across and one down (`engine/raster.ts`): both sides of the
 picture are in whole pixels, so the two are seldom quite the same, and on a long page that adds up.
 
+Nor does anything beside the box tell what is under it: two pages that differ only there give the same file to the byte.
+That does not come by itself. A scan has other pixels than the page and is made larger or smaller to fit, and the browser
+then mixes the ones that lie next to each other. A letter is drawn a little bolder than its outline. So along the edge of
+a box there would be traces, too faint to see, but enough to tell one digit from another. A box therefore comes out larger
+than it was drawn, by one to two and a half pixels (less than a point), and on a picture by as much more as its pixels are
+mixed on the way, which is seldom more than a point: `drawing.ts` looks on while pdf.js draws and counts it
+(`engine/reach.ts`).
+
 The new file is a new document (`engine/redact.ts`), not the original with pages swapped. So there is no way for it to
 keep the old page, an earlier version of the file, or something that nothing refers to any more. Pages without a box
 go through the shared copying from `packages/pdf`, the same as in pdf-pages, and stay text. What programs keep in them for
@@ -696,6 +704,10 @@ Limitations:
   400 KB, depending on how dense the text is and whether there is color; as JPEG it would be two to three times heavier
   and with blurred letter edges. A scanned page or a photo stays JPEG, about half a megabyte. So the file may come out
   larger than the original.
+- A scan that was saved as a JPEG keeps its dots in blocks of 8 by 8 or 16 by 16, and ink leaves faint marks all over its
+  block. Where a box ends in the middle of one, those in the rest of it are a part of the original picture, and stay.
+- A very coarse picture (fewer than about 35 dots per inch) that the file wants smooth comes out in squares if there is a
+  box on it. Smooth, it would be mixed from so far away that the box would have to cover the letters next to it.
 - The light noise that some browsers add when a canvas is read (see "Images") stays in the page's picture. Under the
   box, exact black is written.
 - The title, the author and the rest of the metadata, the table of contents (bookmarks), files attached without a mark on
@@ -747,7 +759,8 @@ Limitations:
   long flourish from a handwriting font may stick out. On a scanned page with recognized text (OCR), the boxes land
   where that text is, not where the letter is in the picture. So the tool says how many boxes it has placed and asks
   for them to be looked over. Every page with such a box also becomes a picture.
-- The width of the box hints at how long the hidden text is.
+- The width of the box hints at how long the hidden text is. And how much larger it came out than it was drawn can hint
+  at a cropped picture or a repeated pattern under it.
 - A page without a box whose content cannot be read stops the work, because it is not clear what it carries. The tool
   says which one it is, and with a box on it, it becomes a picture too.
 - The new file is made only if pdf.js (which shows the pages) and pdf-lib (which writes the file) find the same pages
