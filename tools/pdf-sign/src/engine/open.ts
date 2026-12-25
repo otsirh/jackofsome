@@ -7,7 +7,8 @@ export interface OpenedPdf {
   fileName: string;
   /** The untouched original. The export starts from it, not from what is on screen. */
   bytes: Uint8Array;
-  password: string;
+  /** Null if the file is not locked. Empty if it is locked only against changes and opens without one. */
+  password: string | null;
   doc: PDFDocumentProxy;
   pages: PageInfo[];
   widgets: Widget[];
@@ -19,9 +20,9 @@ export interface OpenedPdf {
   close: () => void;
 }
 
-export async function openPdf(file: File, password = ''): Promise<OpenedPdf> {
+export async function openPdf(file: File, typed = ''): Promise<OpenedPdf> {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const { doc, close } = await openDocument(bytes, password);
+  const { doc, password, close } = await openDocument(bytes, typed);
   try {
     const pages: PageInfo[] = [];
     const widgets: Widget[] = [];

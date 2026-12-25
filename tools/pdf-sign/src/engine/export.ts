@@ -1,9 +1,10 @@
 import {
   beginText, concatTransformationMatrix, drawCheckMark, drawEllipse, endText, LineCapStyle, moveText, PDFBool, PDFCheckBox, PDFDict,
-  PDFDocument, PDFDropdown, PDFHexString, PDFName, PDFRadioGroup, PDFTextField, popGraphicsState, pushGraphicsState,
+  PDFDropdown, PDFHexString, PDFName, PDFRadioGroup, PDFTextField, popGraphicsState, pushGraphicsState,
   rgb, setFillingRgbColor,
-  type PDFFont, type PDFImage, type PDFOperator, type PDFOptionList, type PDFWidgetAnnotation,
+  type PDFDocument, type PDFFont, type PDFImage, type PDFOperator, type PDFOptionList, type PDFWidgetAnnotation,
 } from '@cantoo/pdf-lib';
+import { load, save } from '@handy/pdf/write';
 import { updateFieldAppearances } from './field-text.ts';
 import { findFields, settleInherited, widgetDict, type FormField } from './fields.ts';
 import { invert, multiply } from './geometry.ts';
@@ -14,7 +15,8 @@ import type { ButtonWidget, ChoiceWidget, FieldValue, FieldValues, Item, PageInf
 
 export interface ExportInput {
   bytes: Uint8Array;
-  password: string;
+  /** Null if the file is not locked, as `openDocument` tells. */
+  password: string | null;
   pages: PageInfo[];
   widgets: Widget[];
   /** Only the fields the user changed; the rest of the file is left alone. */
@@ -36,7 +38,7 @@ export class UnsupportedCharactersError extends Error {
 const INK = rgb(0, 0, 0);
 
 export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(input.bytes, { password: input.password, updateMetadata: false });
+  const doc = await load(input.bytes, input.password);
   const writer = await TextWriter.create(doc, input.loadFont, input.lang);
 
   const unknown = await writer.prepare(writtenTexts(input));
@@ -44,7 +46,7 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   await fillFields(doc, writer, input.widgets, input.changes);
   await drawItems(doc, writer, input.pages, input.items);
 
-  return doc.save({ updateFieldAppearances: false });
+  return save(doc);
 }
 
 function writtenTexts({ widgets, changes, items }: ExportInput): string[] {

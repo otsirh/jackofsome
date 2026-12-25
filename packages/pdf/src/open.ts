@@ -13,6 +13,11 @@ export class OpenError extends Error {
 
 export interface OpenDocument {
   doc: pdfjs.PDFDocumentProxy;
+  /**
+   * The password that unlocked the file. Empty if it is locked only against changes and opens
+   * without one, null if it is not locked. This is what `load` from `@handy/pdf/write` is to be given.
+   */
+  password: string | null;
   close: () => void;
 }
 
@@ -22,7 +27,7 @@ export async function openDocument(bytes: Uint8Array, password = ''): Promise<Op
   try {
     const doc = await task.promise;
     if (doc.isPureXfa) throw new OpenError('xfa');
-    return { doc, close: () => void task.destroy() };
+    return { doc, password: (await isLocked(doc)) ? password : null, close: () => void task.destroy() };
   } catch (error) {
     void task.destroy();
     if (error instanceof OpenError) throw error;
@@ -35,6 +40,16 @@ export async function openDocument(bytes: Uint8Array, password = ''): Promise<Op
     const opens = await plain.promise.then(() => true, () => false);
     void plain.destroy();
     throw new OpenError(opens ? 'xfa' : 'invalid', { cause: error });
+  }
+}
+
+async function isLocked(doc: pdfjs.PDFDocumentProxy): Promise<boolean> {
+  try {
+    const { info } = await doc.getMetadata();
+    return Boolean((info as { EncryptFilterName?: string | null }).EncryptFilterName);
+  } catch {
+    // An open file taken for locked can still be worked on. A locked one taken for open would come out garbled.
+    return true;
   }
 }
 

@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./write": "./src/write.ts"
   },
   "handy": {
     "assets": {
@@ -14,6 +15,7 @@
     }
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
     "@handy/kit": "*",
     "pdfjs-dist": "^6.5.438"
   },

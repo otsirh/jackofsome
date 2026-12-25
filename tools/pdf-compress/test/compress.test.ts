@@ -290,6 +290,23 @@ describe('the limit', () => {
     expect((await texts(result.file)).slice(0, 2)).toEqual(['Line 0', 'Line 1']);
   });
 
+  test('what a page that was taken out left in the file is not carried along, and that may be enough', async () => {
+    const source = await make((doc) => {
+      scan(doc, 3);
+      // The page goes, and its picture stays in the file with nothing pointing to it.
+      doc.removePage(1);
+    });
+    expect(source.length).toBeGreaterThan(4_500_000);
+
+    const { recode, calls } = codec();
+    const result = await run(source, 3_100_000, recode);
+    expect(result.size).toBeLessThan(3_010_000);
+    // The limit is met without a pixel lost.
+    expect(result).toMatchObject({ recoded: 0, failed: 0 });
+    expect(calls).toEqual([]);
+    for (const index of [0, 1]) expect((await shownOn(result.file, 'Im0', index)).contents).toEqual((await shownOn(source, 'Im0', index)).contents);
+  });
+
   test('the search settles after a few passes, even when nothing it tries helps', async () => {
     const source = await make((doc) => scan(doc, 4));
     // Fewer pixels buy nothing here, so no level tells the search where the limit lies.
