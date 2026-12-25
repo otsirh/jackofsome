@@ -13,6 +13,7 @@ const texts: Texts = {
     invalid: 'يتعذّر فتحه كملف PDF. قد يكون تالفًا أو من نوع آخر.',
   },
   limit: 'حجم الملف حتى',
+  unreadable: (example: string) => `تتعذّر قراءة هذه القيمة. اكتبها هكذا: ${example}.`,
   other: 'ملف آخر',
   download: 'تنزيل',
   pages: (count: number) => plural('ar', count, { zero: `${count} صفحة`, one: `${count} صفحة`, two: `${count} صفحتان`, few: `${count} صفحات`, many: `${count} صفحة`, other: `${count} صفحة` }),

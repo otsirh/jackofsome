@@ -8,6 +8,7 @@ const texts: Texts = {
   maxBytes: 'Файл до',
   maxSide: 'Дълга страна до',
   pixels: 'px',
+  unreadable: (example: string) => `Този размер не може да се разчете. Напиши го така: ${example}.`,
   add: 'Добави снимки',
   download: 'Свали',
   downloadAll: 'Свали всички',

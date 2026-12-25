@@ -12,6 +12,7 @@ const texts: Texts = {
     invalid: 'Não dá para abrir como PDF. Pode estar danificado ou ser outro tipo de arquivo.',
   },
   limit: 'Arquivo de até',
+  unreadable: (example: string) => `Não deu para entender este tamanho. Digite assim: ${example}.`,
   other: 'Outro arquivo',
   download: 'Baixar',
   pages: (count: number) => (count === 1 ? '1 página' : `${count} páginas`),

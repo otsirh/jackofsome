@@ -1,10 +1,10 @@
 import { canEncode, CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice, type OutputType, type Size } from '@jackofsome/image';
 import {
-  downloadBlob, Dropzone, fileType, formatBytes, formatChange, parseNumber, toolStorage, unitName, UNITS, useLang, useMessages, usePastedFile,
+  downloadBlob, Dropzone, fileType, formatBytes, formatChange, parseLimit, splitUnit, toolStorage, unitName, UNITS, useLang, useMessages, usePastedFile,
   useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { convert, type Settings } from './convert.ts';
 import { Icon } from './Icon.tsx';
 import { messages } from './messages.ts';
@@ -87,14 +87,19 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   }, []);
   const type = form.type === 'image/webp' && !writesWebp ? 'image/jpeg' : form.type;
 
-  const bytes = parseNumber(form.bytes, lang);
-  const side = parseNumber(form.side, lang, true);
+  // A unit typed with the number is the one that counts, and the list shows it.
+  const { number, unit = form.unit } = splitUnit(form.bytes, 'kb', 'mb');
+  const bytes = parseLimit(number, lang);
+  const side = parseLimit(splitUnit(form.side, 'px').number, lang, true);
+  const typedBytes = typeof bytes === 'number' ? Math.max(LEAST_BYTES, Math.round(bytes * UNITS[unit])) : bytes;
+  const typedSide = typeof side === 'number' ? Math.max(1, Math.round(side)) : side;
   // Typing 1500 passes through 1, 15 and 150, and none of those should start any work.
-  const limits = useSettled(useMemo(() => ({
-    maxBytes: bytes === null ? null : Math.max(LEAST_BYTES, Math.round(bytes * UNITS[form.unit])),
-    maxSide: side === null ? null : Math.max(1, Math.round(side)),
-  }), [bytes, side, form.unit]), 500);
-  const settings = useMemo<Settings>(() => ({ type, ...limits }), [type, limits]);
+  const maxBytes = useSettled(typedBytes, 500);
+  const maxSide = useSettled(typedSide, 500);
+  /** What is ready was made for other limits than those in the fields now, so it is not handed over. */
+  const typing = maxBytes !== typedBytes || maxSide !== typedSide;
+  /** Null while a limit cannot be read. Nothing is made then, because a file made without the limit would pass for one that keeps it. */
+  const settings: Settings | null = maxBytes === 'unreadable' || maxSide === 'unreadable' ? null : { type, maxBytes, maxSide };
   const key = JSON.stringify(settings);
 
   // ------------------------------------------------------------------ files
@@ -121,9 +126,9 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   // One image at a time, in order: each takes memory for all of its pixels while it is worked on.
   // That includes one given up halfway, which is why the next waits for it to let go.
   const queue = useRef(Promise.resolve());
-  const pending = refused ? null : items.find((item) => item.doneFor !== key) ?? null;
+  const pending = refused || !settings ? null : items.find((item) => item.doneFor !== key) ?? null;
   useEffect(() => {
-    if (!pending) return;
+    if (!pending || !settings) return;
     // Given up when the settings change or the image is removed before it is ready.
     const stop = new AbortController();
     const { id, file } = pending;
@@ -152,7 +157,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   // -------------------------------------------------------------- download
 
   const done = items.filter((item) => item.doneFor === key && item.result);
-  const nameOf = (item: Item) => outputName(item.file.name, settings.type);
+  const nameOf = (item: Item) => outputName(item.file.name, type);
   const downloadAll = async () => {
     setPackingFailed(false);
     if (done.length === 1) return downloadBlob(done[0]!.result!.blob, nameOf(done[0]!));
@@ -180,6 +185,11 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
     );
   }
 
+  // Somebody who has typed "1 5" may be on the way to 1 500. So this is said once the typing stops, and taken back at once.
+  const unreadable = {
+    bytes: maxBytes === 'unreadable' && typedBytes === 'unreadable',
+    side: maxSide === 'unreadable' && typedSide === 'unreadable',
+  };
   const before = done.reduce((sum, item) => sum + item.file.size, 0);
   const after = done.reduce((sum, item) => sum + item.result!.blob.size, 0);
   return (
@@ -209,21 +219,30 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
             <label id={`${id}-bytes-label`} htmlFor={`${id}-bytes`}>{t.maxBytes}</label>
             <input
               id={`${id}-bytes`} type="text" inputMode="decimal" autoComplete="off" size={6} placeholder={NO_LIMIT}
-              value={form.bytes} aria-invalid={(form.bytes.trim() !== '' && bytes === null) || undefined}
-              onChange={(event) => change({ bytes: event.target.value })}
+              value={form.bytes} aria-invalid={unreadable.bytes || undefined} aria-describedby={unreadable.bytes ? `${id}-bytes-problem` : undefined}
+              onChange={(event) => change({ bytes: event.target.value, unit })}
             />
-            <select aria-labelledby={`${id}-bytes-label`} value={form.unit} onChange={(event) => change({ unit: event.target.value as Unit })}>
-              {(Object.keys(UNITS) as Unit[]).map((unit) => <option key={unit} value={unit}>{unitName(unit, lang)}</option>)}
+            <select aria-labelledby={`${id}-bytes-label`} value={unit} onChange={(event) => change({ bytes: number, unit: event.target.value as Unit })}>
+              {(Object.keys(UNITS) as Unit[]).map((option) => <option key={option} value={option}>{unitName(option, lang)}</option>)}
             </select>
+            {unreadable.bytes && (
+              <p id={`${id}-bytes-problem`} className={`error ${css.unreadable}`} role="alert">
+                {t.unreadable(formatBytes(1_500_000, lang).replace(' ', '\u00a0'))}
+              </p>
+            )}
           </div>
           <div className={css.field}>
             <label htmlFor={`${id}-side`}>{t.maxSide}</label>
             <input
               id={`${id}-side`} type="text" inputMode="numeric" autoComplete="off" size={6} placeholder={NO_LIMIT}
-              value={form.side} aria-invalid={(form.side.trim() !== '' && side === null) || undefined} aria-describedby={`${id}-pixels`}
+              value={form.side} aria-invalid={unreadable.side || undefined}
+              aria-describedby={unreadable.side ? `${id}-pixels ${id}-side-problem` : `${id}-pixels`}
               onChange={(event) => change({ side: event.target.value })}
             />
             <span id={`${id}-pixels`}>{t.pixels}</span>
+            {unreadable.side && (
+              <p id={`${id}-side-problem`} className={`error ${css.unreadable}`} role="alert">{t.unreadable(`1600\u00a0${t.pixels}`)}</p>
+            )}
           </div>
         </div>
         <div className={css.finish}>
@@ -235,7 +254,10 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
           <button type="button" className={`btn ${css.add}`} title={t.add} aria-label={t.add} onClick={() => input.current!.click()}>
             <Icon name="add" /><span>{t.add}</span>
           </button>
-          <button type="button" className="btn btn-primary" disabled={packing || pending !== null || done.length === 0} onClick={() => void downloadAll()}>
+          <button
+            type="button" className="btn btn-primary" disabled={packing || typing || pending !== null || done.length === 0}
+            onClick={() => void downloadAll()}
+          >
             {packing ? t.packing : items.length === 1 ? t.download : t.downloadAll}
           </button>
         </div>
@@ -266,7 +288,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
                     <Icon name="becomes" />
                     <strong>{formatBytes(item.result.blob.size, lang)}</strong>
                     {resized && <span dir="ltr">{item.result.size.width} × {item.result.size.height}</span>}
-                    <span>{FORMATS[settings.type]}</span>
+                    <span>{FORMATS[type]}</span>
                     <span dir="ltr" className={growth > 0 ? css.grew : css.shrank}>{formatChange(growth, lang)}</span>
                   </p>
                 ) : ready && item.failure ? (
@@ -280,7 +302,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
               <div className={css.actions}>
                 {items.length > 1 && (
                   <button
-                    type="button" className="btn" title={t.download} aria-label={`${t.download}: ${name}`} disabled={!(ready && item.result)}
+                    type="button" className="btn" title={t.download} aria-label={`${t.download}: ${name}`} disabled={typing || !(ready && item.result)}
                     onClick={() => downloadBlob(item.result!.blob, nameOf(item))}
                   >
                     <Icon name="download" /><span>{t.download}</span>

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { LANGS, type Lang } from '../src/i18n.ts';
-import { formatBytes, formatChange, parseNumber, unitName } from '../src/numbers.ts';
+import { formatBytes, formatChange, parseLimit, parseNumber, splitUnit, UNITS, unitName, type Unit } from '../src/numbers.ts';
 
 const langs = Object.keys(LANGS) as Lang[];
 
@@ -188,5 +188,135 @@ test('what one language writes is the same number in every other, unless it can 
       // A count cannot be read in two ways.
       everywhere({ [format(Math.ceil(value))]: Math.ceil(value) }, true);
     }
+  }
+});
+
+/** The units as people type them beside what `Intl` writes, small and capital letters mixed. */
+const TYPED: Record<Unit, string[]> = {
+  kb: [
+    'kb', 'KB', 'k', 'K', 'KiB', 'kByte', 'KBytes', 'Ko', 'KO', 'Kio', 'koctets', 'kilo-octets', 'kilos', 'quilos', 'quilobytes', 'kilobaiți', 'kilobajtow',
+    'Кб', 'к', 'кб.', 'КиБ', 'КіБ', 'Кбайт', 'Кбайта', 'килобайтов', 'кило', 'кила', 'κιλομπάιτ',
+    'ك.ب.', 'كب', 'ك', 'كيلو', 'كيلو بايت', 'केबी', 'कि.बा.', 'किलो', 'キロ', '킬로',
+  ],
+  mb: [
+    'mb', 'Mb', 'm', 'M', 'MiB', 'MByte', 'Mbytes', 'mo', 'MO', 'Mio', 'Moctets', 'méga-octets', 'megaoctets', 'megaocteți', 'mega', 'megas', 'Méga', 'megs',
+    'MBs', 'Мб', 'м', 'мб.', 'МиБ', 'Мбайт', 'Мбайтів', 'мегабайтов', 'мегабайти', 'мега', 'мег', 'μεγαμπάιτ', 'μέγα',
+    'م.ب.', 'مب', 'م', 'ميجا', 'ميجابايت', 'ميغا بايت', 'एमबी', 'मे.बा.', 'मेगा', '兆', 'メガ', '메가',
+  ],
+};
+
+/** The words for pixels in every language, in the forms that stand after a number. */
+const PIXELS: Record<Lang, string[]> = {
+  bg: ['пиксел', 'пиксела', 'пиксели', 'пкс'], en: ['pixel', 'pixels'], de: ['Pixel'], es: ['píxel', 'píxeles', 'pixeles'], fr: ['pixel', 'pixels'],
+  it: ['pixel'], pl: ['piksel', 'piksele', 'pikseli', 'piksela'], pt: ['pixel', 'pixels', 'píxeis'], ro: ['pixel', 'pixeli', 'de pixeli'], tr: ['piksel'],
+  el: ['πίξελ', 'εικονοστοιχεία'], ru: ['пиксель', 'пикселя', 'пикселей', 'пкс'], uk: ['піксель', 'пікселя', 'пікселі', 'пікселів', 'пкс'],
+  ar: ['بكسل', 'بيكسل'], hi: ['पिक्सेल', 'पिक्सल'], zh: ['像素'], ja: ['ピクセル'], ko: ['픽셀'],
+};
+
+test('a size can be typed together with its unit', () => {
+  const sizes: Record<string, [number: string, unit: Unit]> = {
+    '2 MB': ['2', 'mb'], '500kb': ['500', 'kb'], '500 KB': ['500', 'kb'], '2M': ['2', 'mb'], '1,5 МБ': ['1,5', 'mb'], '500 кБ': ['500', 'kb'],
+    '2 Mo': ['2', 'mb'], '500 Ko': ['500', 'kb'], '2 م.ب': ['2', 'mb'], '٢٫٥ م.ب': ['٢٫٥', 'mb'], '２ＭＢ': ['２', 'mb'], '1 500.5 kB': ['1 500.5', 'kb'],
+    // What cannot be seen comes along when a size is copied, and so does the end of its sentence.
+    ' 2\u00a0MB. ': ['2', 'mb'], '\u200f2\u00a0م.ب\u200f': ['\u200f2', 'mb'],
+  };
+  for (const [text, [number, unit]] of Object.entries(sizes)) expect(splitUnit(text, 'kb', 'mb'), text).toEqual({ number, unit });
+});
+
+test.each(langs)('the units are understood as %s writes them, short and in words, small and in capitals', (lang) => {
+  for (const [unit, name] of [['kb', 'kilobyte'], ['mb', 'megabyte']] as const) {
+    for (const unitDisplay of ['short', 'narrow', 'long'] as const) {
+      const format = new Intl.NumberFormat(lang, { style: 'unit', unit: name, unitDisplay, numberingSystem: 'latn' });
+      // In words the unit changes with the number.
+      for (const value of [0, 1, 2, 3, 5, 11, 21, 100, 1.5]) {
+        const parts = format.formatToParts(value);
+        const number = parts.filter((part) => part.type !== 'unit' && part.type !== 'literal').map((part) => part.value).join('');
+        const text = parts.map((part) => part.value).join('');
+        for (const written of [text, text.toLocaleUpperCase(lang), text.toLocaleLowerCase(lang)]) {
+          expect(splitUnit(written, 'kb', 'mb'), written).toEqual({ number, unit });
+        }
+      }
+    }
+  }
+});
+
+test.each(langs)('a size that the site shows in %s can be typed back', (lang) => {
+  for (const bytes of [1_000, 4_520, 9_949, 478_312, 999_500, 1_500_000, 5_240_000, 1_234_567_890]) {
+    const shown = formatBytes(bytes, lang);
+    const { number, unit } = splitUnit(shown, 'kb', 'mb');
+    expect(formatBytes(parseNumber(number, lang)! * UNITS[unit!], lang), shown).toBe(shown);
+  }
+});
+
+test('the units are also understood as people type them', () => {
+  for (const unit of ['kb', 'mb'] as const) {
+    for (const name of TYPED[unit]) for (const text of [`2 ${name}`, `2${name}`]) expect(splitUnit(text, 'kb', 'mb'), text).toEqual({ number: '2', unit });
+  }
+});
+
+test('a unit in letters that only look the same is the same unit', () => {
+  // Latin, Cyrillic and Greek. On the screen nobody can tell which of them were typed.
+  for (const b of ['B', 'В', 'Β']) {
+    for (const k of ['K', 'К', 'Κ']) expect(splitUnit(`2 ${k}${b}`, 'kb', 'mb').unit).toBe('kb');
+    for (const m of ['M', 'М', 'Μ']) expect(splitUnit(`2 ${m}${b}`, 'kb', 'mb').unit).toBe('mb');
+  }
+  expect(splitUnit('2 Мо', 'kb', 'mb').unit).toBe('mb');
+  expect(splitUnit('1200 рх', 'px').unit).toBe('px');
+});
+
+test('a unit typed letter by letter is never taken for the other one on the way', () => {
+  for (const unit of ['kb', 'mb'] as const) {
+    for (const name of [...TYPED[unit], ...langs.map((lang) => unitName(unit, lang))]) {
+      const letters = [...name];
+      for (let count = 1; count < letters.length; count++) {
+        const typed = `2 ${letters.slice(0, count).join('')}`;
+        expect([unit, undefined], typed).toContain(splitUnit(typed, 'kb', 'mb').unit);
+      }
+    }
+  }
+});
+
+test('a side can be typed together with its pixels', () => {
+  for (const name of ['px', 'PX', 'px.', ...langs.flatMap((lang) => PIXELS[lang])]) {
+    for (const text of [`1200 ${name}`, `1200${name}`]) expect(splitUnit(text, 'px'), text).toEqual({ number: '1200', unit: 'px' });
+  }
+});
+
+test('what is no unit of the field stays with the number, which then cannot be read', () => {
+  const sizes = [
+    // Units that the field does not offer, and those of something else.
+    '2 GB', '2 Go', '2 ГБ', '500 B', '500 bytes', '500 o', '500 байта', '2 TB', '2 Mbit', '2 kbit', '2 мегабита', '2 Mbps', '2 MB/s',
+    '1200 px', '2 mm', '2 min', '2 ms', '5 km', '5 kg', '5 к.с.', '2 млн', '2 meters', '2 метра',
+    // More than one size, or something else than a size.
+    '2 MB 500 kB', '2 MB 500', '2 MB+', '2 MB or 3 MB', '2 megabytes or less', '2 K M', '2 x', 'max 2 MB', '1e3', 'abc',
+    // A unit of nothing.
+    'MB', ' MB', '.MB', '\u200fMB',
+  ];
+  for (const text of sizes) expect(splitUnit(text, 'kb', 'mb'), text).toEqual({ number: text });
+  for (const text of ['1200 MB', '1200 p', '1200 cm', '1200 dpi', '1200 x 800', '1200 px 800', '1200 px/cm', '4K', 'px']) {
+    expect(splitUnit(text, 'px'), text).toEqual({ number: text });
+  }
+  for (const text of [...sizes, '1200 px']) expect(parseNumber(splitUnit(text, 'kb', 'mb').number, 'en'), text).toBeNull();
+});
+
+test('a number without a unit stays as it was typed', () => {
+  for (const text of ['', '  ', '2', ' 1,5 ', '1 500', '٢٫٥', '-3', '∞']) expect(splitUnit(text, 'kb', 'mb')).toEqual({ number: text });
+});
+
+test('nothing typed means no limit, and what cannot be read does not', () => {
+  for (const lang of langs) {
+    // A mark that cannot be seen may be left behind when the number it came with is deleted.
+    for (const text of ['', '  ', '\u00a0', '\u200f', ' \u200e ']) expect(parseLimit(text, lang)).toBeNull();
+    for (const text of ['1 5', '2 GB', 'MB', 'abc', '0', '-3', '∞', '9'.repeat(400)]) expect(parseLimit(text, lang), text).toBe('unreadable');
+    expect(parseLimit('1.5', lang)).toBe(1.5);
+    expect(parseLimit('1,600', lang, true)).toBe(1600);
+  }
+});
+
+test('a long text pasted into a field for a limit does not hold up the page either', () => {
+  for (const text of ['1', '1 ', 'k', 'MB', 'mega', 'pixel', 'é', '. ', '\u200f', ' ']) {
+    const long = `1${text.repeat(200_000)}`;
+    for (const end of ['', '!']) expect(splitUnit(long + end, 'kb', 'mb').unit).toBeUndefined();
+    expect(splitUnit(`${long}!`, 'px').unit).toBeUndefined();
   }
 });

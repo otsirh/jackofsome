@@ -8,6 +8,7 @@ const texts: Texts = {
   maxBytes: '文件不超过',
   maxSide: '长边不超过',
   pixels: '像素',
+  unreadable: (example: string) => `无法识别这个数值。请这样输入：${example}。`,
   add: '添加图片',
   download: '下载',
   downloadAll: '全部下载',

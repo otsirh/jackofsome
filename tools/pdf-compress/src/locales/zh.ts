@@ -12,6 +12,7 @@ const texts: Texts = {
     invalid: '无法作为 PDF 打开。文件可能已损坏，或者是其他类型的文件。',
   },
   limit: '文件不超过',
+  unreadable: (example: string) => `无法识别这个数值。请这样输入：${example}。`,
   other: '换一个文件',
   download: '下载',
   pages: (count: number) => `${count} 页`,

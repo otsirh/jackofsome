@@ -13,6 +13,7 @@ const texts: Texts = {
     invalid: 'Impossible de l’ouvrir en tant que PDF. Il est peut-être endommagé ou d’un autre type.',
   },
   limit: 'Fichier jusqu’à',
+  unreadable: (example: string) => `Impossible de lire cette taille. Écrivez-la ainsi : ${example}.`,
   other: 'Autre fichier',
   download: 'Télécharger',
   pages: (count: number) => plural('fr', count, { one: `${count} page`, other: `${count} pages` }),

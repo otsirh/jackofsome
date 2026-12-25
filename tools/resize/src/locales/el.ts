@@ -8,6 +8,7 @@ const texts: Texts = {
   maxBytes: 'Αρχείο έως',
   maxSide: 'Μεγάλη πλευρά έως',
   pixels: 'px',
+  unreadable: (example: string) => `Αυτό το μέγεθος δεν διαβάζεται. Γράψε το έτσι: ${example}.`,
   add: 'Προσθήκη εικόνων',
   download: 'Λήψη',
   downloadAll: 'Λήψη όλων',

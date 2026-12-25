@@ -131,7 +131,8 @@ translation of a different shape. A new language: a line in `LANGS` and a file i
 says what is missing and whether a translation loses a number or a name. The few texts that are needed before a
 language is here, or when it does not come, are in the first file in all languages: `about.ts` of each tool and
 `apps/web/src/builtIn.ts`. Arabic is laid out from right to left (`direction()`), so the CSS uses `inline-start` and
-`inline-end` instead of `left` and `right`.
+`inline-end` instead of `left` and `right`. What the language calls the units of a limit goes into
+`packages/kit/src/numbers.ts`, and `npm test` says if it is not there.
 
 The chosen language also decides how a text file that is not UTF-8 is read: in the old encoding of that language
 (`readText` in `packages/kit/src/files.ts`), for example Windows-1251 for Bulgarian.
@@ -428,6 +429,12 @@ its own format, an image never comes out heavier than the original. Images are p
 takes up memory for all of its pixels. Several finished images are downloaded in one ZIP, which `zip.ts` writes itself
 and without compression: the images are already compressed.
 
+A limit can be typed together with its unit, as any of the languages writes it: "2 MB", "500 кБ", "1200 px". The list
+beside the field then shows which unit was understood. Only the units that the form itself offers count (`splitUnit()`
+in `packages/kit/src/numbers.ts`). A limit that cannot be read, such as "2 GB" or "1 5", is answered in words under the
+field, and until it is put right nothing is made or handed over: a file made without the limit would pass for one that
+keeps it.
+
 Limitations:
 
 - The new files do not carry the camera's data: neither the location nor the date the photo was taken.
@@ -478,6 +485,8 @@ with this particular file. Two or three passes are usually enough. The search st
 and no more than a fifth below it, when it is known that the neighboring gentler step is not enough, or after five
 passes, if by then there is a file under the limit. An image is replaced only if the new one is at least a twentieth
 lighter: a step that is no coarser than the image itself gives back almost the same bytes and is not worth the loss.
+
+The limit itself is typed and read as in [resize](#resize-scale-down-and-convert-images).
 
 Limitations:
 

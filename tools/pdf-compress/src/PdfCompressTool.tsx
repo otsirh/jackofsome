@@ -1,7 +1,7 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  downloadBytes, Dropzone, formatBytes, formatChange, isWordFile, newFileName, parseNumber, toolStorage, unitName, UNITS, useLang, useMessages, usePastedFile,
-  useSettled,
+  downloadBytes, Dropzone, formatBytes, formatChange, isWordFile, newFileName, parseLimit, splitUnit, toolStorage, unitName, UNITS, useLang, useMessages,
+  usePastedFile, useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { OpenError, PasswordDialog } from '@jackofsome/pdf';
@@ -111,12 +111,15 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
   // ------------------------------------------------------------------- work
 
   const opened = state.step === 'ready' ? state.opened : null;
-  const typed = parseNumber(form.bytes, lang);
+  // A unit typed with the number is the one that counts, and the list shows it.
+  const { number, unit = form.unit } = splitUnit(form.bytes, 'kb', 'mb');
+  const bytes = parseLimit(number, lang);
+  const typed = typeof bytes === 'number' ? Math.max(LEAST_BYTES, Math.round(bytes * UNITS[unit])) : bytes;
   // Typing 1500 passes through 1, 15 and 150, and none of those should start any work.
-  const limit = useSettled(typed === null ? null : Math.max(LEAST_BYTES, Math.round(typed * UNITS[form.unit])), 500);
+  const limit = useSettled(typed, 500);
   const size = opened?.file.size ?? 0;
   /** The size to get the file under. Null while there is nothing to do: no limit yet, or a file that is within it as it is. */
-  const goal = opened && limit !== null && size > limit ? limit : null;
+  const goal = opened && typeof limit === 'number' && size > limit ? limit : null;
   const done = result && result.opened === opened && result.limit === goal ? result : null;
   // What is made is not made again, however often React sets the effect up anew.
   const due = goal !== null && !done;
@@ -170,6 +173,8 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
 
   const made = done?.outcome?.bytes ?? null;
   const { name } = opened.file;
+  // Somebody who has typed "1 5" may be on the way to 1 500. So this is said once the typing stops, and taken back at once.
+  const unreadable = limit === 'unreadable' && typed === 'unreadable';
   return (
     <main
       className={css.tool} data-over={over || undefined}
@@ -192,17 +197,22 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
           <label id={`${id}-label`} htmlFor={`${id}-limit`}>{t.limit}</label>
           <input
             id={`${id}-limit`} type="text" inputMode="decimal" autoComplete="off" size={6} autoFocus={form.bytes === ''}
-            value={form.bytes} aria-invalid={(form.bytes.trim() !== '' && typed === null) || undefined}
-            onChange={(event) => change({ bytes: event.target.value })}
+            value={form.bytes} aria-invalid={unreadable || undefined} aria-describedby={unreadable ? `${id}-problem` : undefined}
+            onChange={(event) => change({ bytes: event.target.value, unit })}
           />
-          <select aria-labelledby={`${id}-label`} value={form.unit} onChange={(event) => change({ unit: event.target.value as Unit })}>
-            {(Object.keys(UNITS) as Unit[]).map((unit) => <option key={unit} value={unit}>{unitName(unit, lang)}</option>)}
+          <select aria-labelledby={`${id}-label`} value={unit} onChange={(event) => change({ bytes: number, unit: event.target.value as Unit })}>
+            {(Object.keys(UNITS) as Unit[]).map((option) => <option key={option} value={option}>{unitName(option, lang)}</option>)}
           </select>
+          {unreadable && (
+            <p id={`${id}-problem`} className={`error ${css.unreadable}`} role="alert">
+              {t.unreadable(formatBytes(1_500_000, lang).replace(' ', '\u00a0'))}
+            </p>
+          )}
         </div>
         <div className={css.finish}>
           <button type="button" className="btn" onClick={() => input.current!.click()}>{t.other}</button>
           <button
-            type="button" className="btn btn-primary" disabled={!made}
+            type="button" className="btn btn-primary" disabled={!made || limit !== typed}
             onClick={() => downloadBytes(made!, newFileName(name, '-small.pdf'), 'application/pdf')}
           >
             {t.download}
@@ -216,7 +226,7 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
           <span>{formatBytes(size, lang)}</span>
           <span>{t.pages(opened.pages)}</span>
         </p>
-        {limit === null ? (
+        {typeof limit !== 'number' ? (
           <p className={css.muted}>{t.askLimit}</p>
         ) : goal === null ? (
           <p role="status">{t.already}</p>

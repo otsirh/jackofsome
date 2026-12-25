@@ -12,6 +12,7 @@ const texts: Texts = {
     invalid: 'यह PDF के रूप में नहीं खुल सकती। हो सकता है यह ख़राब हो या किसी और तरह की फ़ाइल हो।',
   },
   limit: 'फ़ाइल अधिकतम',
+  unreadable: (example: string) => `यह आकार पढ़ा नहीं जा सका। इसे ऐसे लिखें: ${example}।`,
   other: 'दूसरी फ़ाइल',
   download: 'डाउनलोड करें',
   pages: (count: number) => `${count} पेज`,

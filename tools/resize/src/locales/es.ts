@@ -8,6 +8,7 @@ const texts: Texts = {
   maxBytes: 'Archivo de hasta',
   maxSide: 'Lado largo de hasta',
   pixels: 'px',
+  unreadable: (example: string) => `No se entiende este tamaño. Escríbelo así: ${example}.`,
   add: 'Agregar imágenes',
   download: 'Descargar',
   downloadAll: 'Descargar todo',

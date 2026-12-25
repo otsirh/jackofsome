@@ -71,6 +71,48 @@ export function parseNumber(text: string, lang: Lang, whole = false): number | n
   return value > 0 && value < Infinity ? value : null;
 }
 
+/**
+ * How people write the units, in all languages of the site at once: they type the one they are used to, or copy it from
+ * the form that sets the limit, whatever language the site is in. Letters that only look the same count as the same,
+ * because on the screen nobody can tell them apart: the МВ of a Cyrillic keyboard, the ΜΒ of a Greek one.
+ * (İ is what Turkish makes of an i in capitals.)
+ */
+const KILO = '[kкκك]|k[iİ]los?|quilos?|кил[оа]|кіло|κιλο|كيلو|किलो|कि|के|キロ|킬로|千(?=字节)';
+const MEGA = '[mмμم]|m[eé]ga?s?|мега?|μ[εέ]γα|مي[غجق]ا|मेगा|मे|एम|メガ|메가|兆';
+/** Many leave it out, as in 2M. A word may have any ending, because in most languages it changes with the number. */
+const BYTE = '[iіи]?(?:bs?|[бвβoоο])|ب|बी|बा|(?:by[tțţ]|ba[ijy][tțţ]|octe[tțţ]|байт|μπ[αά][ιϊΐ]τ|بايت|बाइट|字节|バイト|바이트)[\\p{L}\\p{M}]*';
+const PIXEL = '[pрρ][xхχ]|(?:p[ií](?:x|ks)|п[иі]?кс|π[ιί]ξ|εικονοστοιχ|بي?كسل|पिक्स|像素|ピクセル|픽셀)[\\p{L}\\p{M}]*';
+
+/** Romanian puts a word between a number from 20 on and what it counts: 500 de kilobyți. */
+const named = (name: string) => new RegExp(`^(?:de )?(?:${name})$`, 'iu');
+const UNIT_NAMES = {
+  kb: named(`(?:${KILO})(?:[ -]?(?:${BYTE}))?`),
+  mb: named(`(?:${MEGA})(?:[ -]?(?:${BYTE}))?`),
+  px: named(PIXEL),
+};
+
+/**
+ * Takes the unit off a number typed together with it, such as "2 MB", "500kb" or "1,5 МБ", if it is one of `units`.
+ * What is left is for `parseNumber`, which reads numbers only. With any other unit the text stays whole.
+ */
+export function splitUnit<U extends keyof typeof UNIT_NAMES>(text: string, ...units: U[]): { number: string; unit?: U } {
+  const [number] = /^\P{L}*/u.exec(text)!;
+  // Full-width letters become plain ones, and the points of "م.ب" and "мб." do not matter.
+  const name = text.slice(number.length).normalize('NFKC').replace(/[\p{Default_Ignorable_Code_Point}.]/gu, '').trim();
+  const unit = units.find((unit) => UNIT_NAMES[unit].test(name));
+  return unit && /\p{Nd}/u.test(number) ? { number: number.trim(), unit } : { number: text };
+}
+
+/**
+ * The number in a field for a limit. Null if nothing is typed: there is no limit then. That must never be mixed up with
+ * a limit that cannot be read, or a file made without any would pass for one that keeps it.
+ */
+export function parseLimit(text: string, lang: Lang, whole = false): number | null | 'unreadable' {
+  // What cannot be seen may stay behind when the rest is deleted.
+  if (/^[\s\p{Default_Ignorable_Code_Point}]*$/u.test(text)) return null;
+  return parseNumber(text, lang, whole) ?? 'unreadable';
+}
+
 /** How much heavier or lighter the new file is, for example −74%. */
 export const formatChange = (part: number, lang: Lang): string =>
   new Intl.NumberFormat(lang, { style: 'percent', signDisplay: 'exceptZero', numberingSystem: 'latn' }).format(part);

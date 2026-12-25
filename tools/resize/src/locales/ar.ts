@@ -8,6 +8,7 @@ const texts: Texts = {
   maxBytes: 'حجم الملف حتى',
   maxSide: 'الضلع الأطول حتى',
   pixels: 'بكسل',
+  unreadable: (example: string) => `تتعذّر قراءة هذه القيمة. اكتبها هكذا: ${example}.`,
   add: 'إضافة صور',
   download: 'تنزيل',
   downloadAll: 'تنزيل الكل',

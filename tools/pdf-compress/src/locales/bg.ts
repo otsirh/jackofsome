@@ -12,6 +12,7 @@ const texts: Texts = {
     invalid: 'Не може да се отвори като PDF. Може да е повреден или да е друг вид файл.',
   },
   limit: 'Файл до',
+  unreadable: (example: string) => `Този размер не може да се разчете. Напиши го така: ${example}.`,
   other: 'Друг файл',
   download: 'Свали',
   pages: (count: number) => (count === 1 ? '1 страница' : `${count} страници`),

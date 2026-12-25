@@ -12,6 +12,7 @@ const texts: Texts = {
     invalid: 'PDF로 열 수 없어요. 손상되었거나 다른 종류의 파일일 수 있어요.',
   },
   limit: '파일 크기 최대',
+  unreadable: (example: string) => `크기를 알아볼 수 없어요. ${example}처럼 입력해 주세요.`,
   other: '다른 파일',
   download: '다운로드',
   pages: (count: number) => `${count}페이지`,

@@ -13,6 +13,7 @@ const texts: Texts = {
     invalid: 'Не открывается как PDF. Возможно, файл повреждён или это файл другого типа.',
   },
   limit: 'Файл до',
+  unreadable: (example: string) => `Размер не удалось распознать. Укажите его так: ${example}.`,
   other: 'Другой файл',
   download: 'Скачать',
   pages: (count: number) => plural('ru', count, { one: `${count} страница`, few: `${count} страницы`, many: `${count} страниц`, other: `${count} страницы` }),

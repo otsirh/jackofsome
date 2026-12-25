@@ -8,6 +8,7 @@ const texts: Texts = {
   maxBytes: 'ファイルサイズの上限',
   maxSide: '長辺の上限',
   pixels: 'px',
+  unreadable: (example: string) => `サイズを読み取れません。「${example}」のように入力してください。`,
   add: '画像を追加',
   download: 'ダウンロード',
   downloadAll: 'すべてダウンロード',

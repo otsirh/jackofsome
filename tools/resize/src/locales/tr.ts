@@ -8,6 +8,7 @@ const texts: Texts = {
   maxBytes: 'Dosya boyutu en fazla',
   maxSide: 'Uzun kenar en fazla',
   pixels: 'px',
+  unreadable: (example: string) => `Bu boyut okunamadı. Şöyle yazın: ${example}.`,
   add: 'Görsel ekle',
   download: 'İndir',
   downloadAll: 'Tümünü indir',

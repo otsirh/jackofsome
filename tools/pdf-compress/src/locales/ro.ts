@@ -13,6 +13,7 @@ const texts: Texts = {
     invalid: 'Nu poate fi deschis ca PDF. Poate fi deteriorat sau un alt tip de fișier.',
   },
   limit: 'Fișier până la',
+  unreadable: (example: string) => `Această dimensiune nu poate fi citită. Scrie-o așa: ${example}.`,
   other: 'Alt fișier',
   download: 'Descarcă',
   pages: (count: number) => plural('ro', count, { one: `${count} pagină`, few: `${count} pagini`, other: `${count} de pagini` }),

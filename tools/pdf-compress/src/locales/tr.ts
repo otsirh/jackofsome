@@ -12,6 +12,7 @@ const texts: Texts = {
     invalid: 'PDF olarak açılamıyor. Hasarlı veya farklı türde bir dosya olabilir.',
   },
   limit: 'Dosya boyutu en fazla',
+  unreadable: (example: string) => `Bu boyut okunamadı. Şöyle yazın: ${example}.`,
   other: 'Başka dosya',
   download: 'İndir',
   pages: (count: number) => `${count} sayfa`,

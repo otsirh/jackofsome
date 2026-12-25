@@ -12,6 +12,7 @@ const texts: Texts = {
     invalid: 'Δεν ανοίγει ως PDF. Ίσως είναι κατεστραμμένο ή άλλου είδους αρχείο.',
   },
   limit: 'Αρχείο έως',
+  unreadable: (example: string) => `Αυτό το μέγεθος δεν διαβάζεται. Γράψε το έτσι: ${example}.`,
   other: 'Άλλο αρχείο',
   download: 'Λήψη',
   pages: (count: number) => (count === 1 ? '1 σελίδα' : `${count} σελίδες`),

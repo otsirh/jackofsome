@@ -8,6 +8,7 @@ const texts: Texts = {
   maxBytes: 'फ़ाइल अधिकतम',
   maxSide: 'लंबा किनारा अधिकतम',
   pixels: 'पिक्सेल',
+  unreadable: (example: string) => `यह आकार पढ़ा नहीं जा सका। इसे ऐसे लिखें: ${example}।`,
   add: 'इमेज जोड़ें',
   download: 'डाउनलोड करें',
   downloadAll: 'सभी डाउनलोड करें',

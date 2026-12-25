@@ -10,6 +10,7 @@ const texts = {
     invalid: 'It cannot be opened as a PDF. It may be damaged or a different kind of file.',
   },
   limit: 'File up to',
+  unreadable: (example: string) => `This size cannot be read. Type it like this: ${example}.`,
   other: 'Another file',
   download: 'Download',
   pages: (count: number) => (count === 1 ? '1 page' : `${count} pages`),
