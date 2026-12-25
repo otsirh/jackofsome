@@ -1,318 +1,325 @@
 # jackofsome
 
-Малки уеб инструменти за досадни задачи. Без инсталиране, без регистрация, без плащане.
+Small web tools for tedious tasks. Nothing to install, no sign-up, no payment.
 
 ```bash
 npm install
 npm run dev
 ```
 
-`npm test` пуска тестовете, `npm run build` прави статичен сайт в `apps/web/dist`.
+`npm test` runs the tests, `npm run build` makes a static site in `apps/web/dist`.
 
-## Архитектура
+## Architecture
 
 ```
-apps/web/          Обвивката: начална страница, адреси, език. Не знае нищо за PDF.
-packages/kit/      Общото: договорът ToolManifest, стилове, диалог, файлове, преводи, storage.
-packages/pdf/      Отваряне на PDF, парола, запис, рисуване на страница, копиране на страници. Общо за PDF инструментите.
-packages/image/    Отваряне на снимки, включително HEIC, смаляване и запис. Общо за инструментите със снимки.
-tools/<id>/        По една папка на инструмент. Всичко негово е вътре.
-  manifest.ts      Име, икона, цвят, кои файлове приема и как се зарежда.
+apps/web/          The shell: home page, addresses, language. Knows nothing about PDF.
+packages/kit/      Shared: the ToolManifest contract, styles, dialog, files, translations, storage.
+packages/pdf/      Opening a PDF, passwords, saving, drawing a page, copying pages. Shared by the PDF tools.
+packages/image/    Opening images, including HEIC, scaling down and saving. Shared by the image tools.
+tools/<id>/        One folder per tool. Everything that belongs to it is inside.
+  manifest.ts      Name, icon, color, which files it accepts and how it loads.
 ```
 
-Правилата, които я държат проста:
+The rules that keep it simple:
 
-1. **Инструментите не се познават помежду си.** Импортират само от `@jackofsome/kit`. Ако два
-   инструмента имат нужда от един и същ код, той става пакет в `packages/`, както `packages/pdf` и `packages/image`.
-2. **Всеки инструмент се зарежда чак когато бъде отворен.** Стотният не забавя първия.
-3. **Файловете не напускат браузъра.** Няма сървър, а Content-Security-Policy в готовия билд
-   забранява връзки към чужди адреси (`apps/web/vite-plugins.ts`). Инструмент, който
-   наистина има нужда от мрежа, трябва да промени това изрично. Worker, пуснат направо от
-   файл, не наследява политиката на страницата, затова се пуска с `underPagePolicy()` от `@jackofsome/kit`.
-4. **Началната страница разпределя.** Пуснат файл отива при инструмента, чийто `accepts` го приема.
-   Ако са повече от един, човекът избира. Няколко файла наведнъж отиват по `acceptsMany`.
+1. **Tools do not know about each other.** They import only from `@jackofsome/kit`. If two tools need the same
+   code, it becomes a package in `packages/`, like `packages/pdf` and `packages/image`.
+2. **Each tool loads only when it is opened.** The hundredth does not slow down the first.
+3. **Files never leave the browser.** There is no server, and the Content-Security-Policy in the finished build
+   forbids connections to other origins (`apps/web/vite-plugins.ts`). A tool that really needs the network has to
+   change this explicitly. A worker started directly from a file does not inherit the page's policy, so it is
+   started with `underPagePolicy()` from `@jackofsome/kit`.
+4. **The home page hands out the work.** A dropped file goes to the tool whose `accepts` takes it. If there is more
+   than one, the person chooses. Several files at once are routed by `acceptsMany`.
 
-### Нов инструмент
+### A new tool
 
-1. Папка `tools/<id>/` с `package.json` (име `@jackofsome/<id>`) и `manifest.ts`. Полето `id` трябва да съвпада с папката.
-2. React компонент като `default` export, който приема `ToolProps`.
-3. Името и описанието на всички езици са в `about.ts`, а текстовете на екрана в `src/locales/<език>.ts`.
+1. A folder `tools/<id>/` with `package.json` (named `@jackofsome/<id>`) and `manifest.ts`. The `id` field must match the folder.
+2. A React component as the `default` export, taking `ToolProps`.
+3. The name and description in all languages are in `about.ts`, and the on-screen texts in `src/locales/<language>.ts`.
 4. `npm install`.
 
-Адресът `/<id>` и картата на началната страница се появяват сами. Статични файлове от npm пакети
-(wasm и подобни) се описват в `jackofsome.assets` в `package.json` и се достъпват с `toolAssetUrl()`.
+The address `/<id>` and the card on the home page appear by themselves. Static files from npm packages (wasm and the
+like) are declared in `jackofsome.assets` in `package.json` and reached with `toolAssetUrl()`.
 
-### Снимки
+### Images
 
-Инструментите отварят снимки с `openImage()` от `packages/image`. Каквото браузърът чете сам, го чете той.
-HEIC от iPhone чете само Safari, затова за останалите има декодер: libheif, компилиран до WebAssembly. Той работи
-в отделен worker, под политиката на страницата (правило 3), и се тегли (около 1,5 MB) чак когато се появи такъв
-файл. Снимките от iPhone са в Display P3 и `sniff.ts` го разпознава по самия файл. Иначе цветовете излизат по-бледи.
+The tools open images with `openImage()` from `packages/image`. Whatever the browser can read, the browser reads.
+Only Safari reads HEIC from an iPhone, so the others get a decoder: libheif, compiled to WebAssembly. It runs in a
+separate worker, under the page's policy (rule 3), and is downloaded (about 1.5 MB) only when such a file shows up.
+iPhone photos are in Display P3, and `sniff.ts` recognizes that from the file itself. Otherwise the colors come out paler.
 
-Рисуването и записването са в `scale.ts`. Браузърът ограничава колко голяма снимка побира (Safari на по-стар
-iPhone: 4096 × 4096 пиксела общо), но над лимита не дава грешка: платното остава празно, а Chrome записва само
-частта от WebP, която се побира в 16 383 пиксела на страна. Затова `drawCanvas()`, през което минава и
-`drawScaled()`, проверява дали платното наистина държи пиксели, `encode()` отказва снимка, която форматът не
-побира, а `safeSize()` дава размер, който минава във всеки браузър. Проверката е при всеки размер, за да не излезе
-празен и вторият, по-малък опит. За платно на екрана `sizeThatFits()` дава искания размер, а ако няма място,
-безопасния.
+Drawing and saving are in `scale.ts`. The browser limits how large an image it can hold (Safari on an older iPhone:
+4096 × 4096 pixels in total), but going over the limit gives no error: the canvas stays empty, and Chrome saves only
+the part of a WebP that fits in 16,383 pixels per side. So `drawCanvas()`, which `drawScaled()` goes through as well,
+checks that the canvas really holds pixels, `encode()` refuses an image that the format cannot fit, and `safeSize()`
+gives a size that works in every browser. The check runs at every size, so that the second, smaller attempt does not
+come out empty too. For a canvas on the screen, `sizeThatFits()` gives the requested size, or the safe one if there
+is no room.
 
-Някои браузъри променят това, което страница чете от платното си, за да не може по него да разпознае компютъра.
-Затова платно се чете само с `encode()`, `readPixels()` и `toPngUrl()`, а те първо питат `readsBack()`
-(`readback.ts`): тя рисува два цвята и гледа дали се връщат същите. Тест пази никой инструмент да не чете направо.
-Мерено е в самите браузъри, на 25.12.2026:
+Some browsers alter what a page reads back from its canvas, so that the page cannot use it to identify the computer.
+So a canvas is read only with `encode()`, `readPixels()` and `toPngUrl()`, and they first ask `readsBack()`
+(`readback.ts`): it draws two colors and looks at whether the same ones come back. A test makes sure that no tool
+reads directly. Measured in the browsers themselves, on 2026-12-25:
 
-- Лек шум, до 3 стъпки от 255, минава: на снимка не се вижда. Brave мести цветовете с 1, а двигателят на Safari със
-  защитата от частен прозорец с до 3. Firefox 162 в строг и в частен режим не променя нищо. По-старият му шум,
-  включен нарочно, мести с до 3.
-- Firefox с `privacy.resistFingerprinting` връща случайни пиксели, докато човекът не разреши четенето. С тази
-  настройка идва и Tor Browser, но в него не е пробвано. Тогава функциите спират с `ReadBackError`, а инструментът
-  показва `ReadBackNotice`: какво да се разреши и бутон „Опитай пак“. Firefox пита човека сам, но само ако четенето
-  е в самото щракване, затова бутонът първо чете. Иначе се показва само малка икона с картинка в началото на
-  адресната лента.
+- Light noise, up to 3 steps out of 255, is let through: it cannot be seen in a photo. Brave shifts colors by 1, and
+  Safari's engine with the private window protection by up to 3. Firefox 162 changes nothing in strict or in private
+  mode. Its older noise, turned on deliberately, shifts by up to 3.
+- Firefox with `privacy.resistFingerprinting` returns random pixels until the person allows the reading. Tor Browser
+  ships with this setting too, but it has not been tried there. The functions then stop with `ReadBackError`, and the
+  tool shows `ReadBackNotice`: what to allow, and a "Try again" button. Firefox asks the person itself, but only if
+  the reading happens in the click itself, so the button reads first. Otherwise only a small picture icon appears at
+  the start of the address bar.
 
-Инструмент, който записва нарисувано, показва `ReadBackNotice` при `ReadBackError` и дава `imageMessages` като втори
-аргумент на `defineMessages()`, за да се изтегли съобщението заедно с неговите текстове.
+A tool that saves something it has drawn shows `ReadBackNotice` on `ReadBackError` and passes `imageMessages` as the
+second argument of `defineMessages()`, so that the message is downloaded together with the tool's own texts.
 
-libheif е под LGPL-3.0 и е единствената зависимост с такъв лиценз. В готовия сайт е непроменен и стои в
-собствени файлове (`heic.worker-*.js` и `libheif-*.wasm`), отделно от нашия код.
+libheif is under LGPL-3.0 and is the only dependency with such a license. In the finished site it is unmodified and
+sits in files of its own (`heic.worker-*.js` and `libheif-*.wasm`), separate from our code.
 
-### Езици
+### Languages
 
-Списъкът е `LANGS` в `packages/kit/src/i18n.ts`. Всеки инструмент и пакет държи текстовете си в `src/locales/`, по
-един файл на език, и се тегли само избраният. Източникът е `en.ts`, а TypeScript не приема превод с друга форма.
-Нов език: ред в `LANGS` и файл във всяка папка `locales`. `npm test` казва какво липсва и дали някой превод
-губи число или име. Арабският се подрежда отдясно наляво (`direction()`), затова в CSS се ползват `inline-start` и
-`inline-end` вместо `left` и `right`.
+The list is `LANGS` in `packages/kit/src/i18n.ts`. Every tool and package keeps its texts in `src/locales/`, one file
+per language, and only the chosen one is downloaded. The source is `en.ts`, and TypeScript does not accept a
+translation of a different shape. A new language: a line in `LANGS` and a file in every `locales` folder. `npm test`
+says what is missing and whether a translation loses a number or a name. Arabic is laid out from right to left
+(`direction()`), so the CSS uses `inline-start` and `inline-end` instead of `left` and `right`.
 
-Избраният език решава и как се чете текстов файл, който не е UTF-8: в старата кодировка на този език
-(`readText` в `packages/kit/src/files.ts`), например Windows-1251 за български.
+The chosen language also decides how a text file that is not UTF-8 is read: in the old encoding of that language
+(`readText` in `packages/kit/src/files.ts`), for example Windows-1251 for Bulgarian.
 
-Клавишните комбинации се разпознават по буквата, която клавишът пише, а при подредба без латиница по мястото му
-(`packages/kit/src/keys.ts`). Така Ctrl+Z работи и на немска, и на българска клавиатура.
+Keyboard shortcuts are recognized by the letter the key types, and on a layout without Latin letters by the key's
+position (`packages/kit/src/keys.ts`). So Ctrl+Z works on both a German and a Bulgarian keyboard.
 
-### Качване
+### Deployment
 
-Сайтът е на https://jackofsome.com, като статични файлове в Cloudflare Workers, без код на сървъра. Настройката е в
-`wrangler.jsonc`, заедно с домейна.
+The site is meant for https://jackofsome.com, as static files on Cloudflare Workers, with no code on the server. The
+setup is in `wrangler.jsonc`, together with the domain.
 
 ```bash
 npm run deploy
 ```
 
-Командата пуска тестовете, прави билда и го качва. Ключът за Cloudflare стои в `.env` в главната папка, като
-`CLOUDFLARE_API_TOKEN=...`. Файлът не влиза в git.
+The command runs the tests, makes the build and uploads it. The Cloudflare key is in `.env` in the root folder, as
+`CLOUDFLARE_API_TOKEN=...`. The file does not go into git.
 
-`dist` върви и на всеки друг статичен хостинг. Единственото изискване: непознатите адреси да връщат
-`index.html`, за да работи директно отваряне на `/pdf-sign`.
+`dist` runs on any other static host too. The only requirement: unknown addresses must return `index.html`, so that
+opening `/pdf-sign` directly works.
 
-Билдът записва и `_headers`. Cloudflare и Netlify го четат сами и пращат същата политика като
-HTTP header, който освен това забранява вграждането на сайта в чужда страница. На друг хостинг
-същият header се задава в неговите настройки.
+The build also writes `_headers`. Cloudflare and Netlify read it themselves and send the same policy as an HTTP
+header, which also forbids embedding the site in someone else's page. On another host, the same header is set in that
+host's settings.
 
-## Инструменти
+## Tools
 
-### pdf-sign: попълни и подпиши PDF
+### pdf-sign: fill in and sign a PDF
 
-pdf.js показва страниците и чете полетата, pdf-lib записва промените в оригиналния файл. Отварянето с pdf-lib е в
-`packages/pdf/src/write.ts`, общо за всички PDF инструменти. Там е и записът, общ с pdf-compress.
-Шрифтът Arimo се вгражда, защото стандартните PDF шрифтове нямат кирилица. За арабски, хинди, китайски, японски и
-корейски има шрифтове Noto Sans: всеки се тегли само когато в текста се появи такъв знак (китайският е около 10 MB),
-а във файла влизат само използваните знаци. Кой шрифт за какво е, е в `engine/scripts.ts`, общо за екрана и за файла.
-`engine/writer.ts` подрежда редовете: посока, свързване на буквите и точно място на всеки знак.
-При клик върху ред от точки или тирета текстът се подравнява по него (`engine/blanks.ts`). Това не важи за
-сканирани документи и за линии, нарисувани като графика: там текстът застава точно където кликнеш.
-Координатите навсякъде са спрямо страницата, както я вижда човек. Само `engine/export.ts` ги превръща в PDF координати.
-Полетата на формуляра се намират от `engine/fields.ts`, а не от готовото обхождане на pdf-lib: то отказва целия
-формуляр заради едно счупено място (поле извън списъка, връзка към нищо, поле без вид). Така се попълват и
-формуляри, които не са направени по правилата, а всяко поле на екрана се записва в своето поле във файла.
+pdf.js shows the pages and reads the fields, pdf-lib writes the changes into the original file. Opening with pdf-lib
+is in `packages/pdf/src/write.ts`, shared by all PDF tools. Saving is there too, shared with pdf-compress.
+The Arimo font is embedded because the standard PDF fonts have no Cyrillic. Arabic, Hindi, Chinese, Japanese and
+Korean have Noto Sans fonts: each is downloaded only when such a character appears in the text (the Chinese one is
+about 10 MB), and only the characters used go into the file. Which font is for what is in `engine/scripts.ts`, shared
+by the screen and the file.
+`engine/writer.ts` lays out the lines: direction, joining of letters and the exact place of every character.
+On a click on a row of dots or dashes, the text aligns to it (`engine/blanks.ts`). This does not apply to scanned
+documents or to lines drawn as graphics: there the text lands exactly where you click.
+Coordinates everywhere are relative to the page as a person sees it. Only `engine/export.ts` turns them into PDF
+coordinates.
+Form fields are found by `engine/fields.ts` rather than by pdf-lib's own traversal, which refuses the whole form
+because of one broken spot (a field outside the list, a reference to nothing, a field without an appearance). This
+way, forms that were not made by the rules can be filled in too, and every field on the screen is written to its own
+field in the file.
 
-Ограничения:
+Limitations:
 
-- Подписът е изображение, не електронен подпис (КЕП).
-- XFA формуляри не се отварят, а автоматичните изчисления във формуляри не се изпълняват. И за двете има съобщение.
-- Word файлове не се отварят. Трябва първо да се запазят като PDF, и инструментът го казва.
-- Файл с парола се сваля без парола.
-- Може да се пише на всички езици от менюто, както и на иврит, персийски, урду и маратхи. За знак, който шрифтовете нямат
-  (например емоджи), инструментът казва кой е.
-- Китайски, японски и корейски йероглифи с общ код се рисуват според останалия текст, а после според езика на сайта.
-- Арабският текст се вижда правилно навсякъде, но при копиране от готовия файл някои програми добавят излишни знаци.
+- The signature is an image, not an electronic signature (such as a qualified one).
+- XFA forms do not open, and automatic calculations in forms do not run. There is a message for both.
+- Word files do not open. They have to be saved as PDF first, and the tool says so.
+- A file with a password is downloaded without the password.
+- You can write in all the languages in the menu, as well as in Hebrew, Persian, Urdu and Marathi. For a character
+  that the fonts do not have (an emoji, for example), the tool says which one it is.
+- Chinese, Japanese and Korean characters that share a code are drawn according to the rest of the text, and after
+  that according to the site's language.
+- Arabic text looks right everywhere, but when it is copied from the finished file, some programs add extra characters.
 
-Примерен формуляр за проби: `node tools/pdf-sign/test/make-sample.ts sample.pdf`
+A sample form for trying things out: `node tools/pdf-sign/test/make-sample.ts sample.pdf`
 
-### pdf-pages: подреди PDF страници
+### pdf-pages: arrange PDF pages
 
-Слива PDF файлове и снимки (и HEIC), размества, върти и трие страници. Новият файл се сглобява в `engine/assemble.ts`
-със собствено копиране (`packages/pdf/src/copy/`, общо с pdf-redact). Готовото копиране на pdf-lib следва връзките
-между страниците и изтрита страница може да остане скрита във файла. Тук препратка към неизбрана страница става
-празна, а тест пази това. Много програми дават на всички страници общ списък с ресурси. От него страницата взима
-само това, което рисува (`copy/resources.ts`), иначе картинките на изтритите страници щяха да останат във файла.
-По същата причина се пренасят само слоевете, върху които има нещо от запазените страници.
-Полетата на формулярите остават за попълване, вътрешните връзки водят към новото място на страницата.
+Merges PDF files and images (HEIC too), and moves, rotates and deletes pages. The new file is put together in
+`engine/assemble.ts` with copying of our own (`packages/pdf/src/copy/`, shared with pdf-redact). pdf-lib's own copying
+follows the links between pages, and a deleted page can stay hidden in the file. Here a reference to a page that was
+not chosen becomes empty, and a test guards this. Many programs give all pages one shared list of resources. From it
+the page takes only what it draws (`copy/resources.ts`), otherwise the pictures of the deleted pages would stay in the
+file. For the same reason, only the layers that hold something from the kept pages are carried over.
+Form fields can still be filled in, and internal links lead to the page's new place.
 
-Ограничения:
+Limitations:
 
-- Съдържанието (bookmarks), прикачените към документа файлове и структурата за екранни четци не се пренасят.
-- Електронен подпис остава само като картинка, защото важи за целия оригинален файл.
-- Снимките се смаляват до 2200 пиксела по дългата страна и застават на лист A4.
+- The table of contents (bookmarks), files attached to the document and the structure for screen readers are not
+  carried over.
+- An electronic signature stays only as a picture, because it is valid for the whole original file.
+- Images are scaled down to 2200 pixels on the long side and placed on an A4 sheet.
 
-### pdf-redact: заличи в PDF
+### pdf-redact: redact a PDF
 
-Човекът тегли черни карета върху това, което трябва да изчезне. Каре, нарисувано върху текста, не стига: текстът
-остава във файла и се копира. Затова всяка страница с каре се прерисува като картинка (`render.ts`): pdf.js я рисува
-на платно, каретата се запълват с плътно черно и страницата се заменя със снимката. Така под карето няма скрит
-текст, а само черни пиксели. Цветът е плътен по същата причина като в annotate: размазаното понякога се възстановява.
-Преди записа картинката се прочита обратно от платното и всеки пиксел под каре се проверява, че е черен
-(`engine/pixels.ts`): браузър без памет може да приеме рисуването и да не запази нищо от него.
+The person drags black boxes over what has to disappear. A box drawn on top of the text is not enough: the text stays
+in the file and can be copied. So every page with a box is redrawn as a picture (`render.ts`): pdf.js draws it on a
+canvas, the boxes are filled with solid black and the page is replaced by the picture. This way there is no hidden
+text under the box, only black pixels. The color is solid for the same reason as in annotate: what is blurred can
+sometimes be recovered. Before saving, the picture is read back from the canvas and every pixel under a box is checked
+to be black (`engine/pixels.ts`): a browser that is out of memory may accept the drawing and keep nothing of it.
 
-Новият файл е нов документ (`engine/redact.ts`), а не оригиналът с подменени страници. Така в него няма как да
-останат старата страница, предишна версия на файла или нещо, към което вече нищо не води. Страниците без каре
-минават през общото копиране от `packages/pdf`, същото като в pdf-pages, и остават текст.
+The new file is a new document (`engine/redact.ts`), not the original with pages swapped. So there is no way for it to
+keep the old page, an earlier version of the file, or something that nothing refers to any more. Pages without a box
+go through the shared copying from `packages/pdf`, the same as in pdf-pages, and stay text.
 
-Накрая инструментът отваря готовия файл и търси в него (`engine/check.ts`) текста, който е бил под каретата
-(`engine/hidden.ts`), и показва какво е търсил. Ако същият текст го има и другаде (на друга страница, в поле, в
-коментар), файлът не се сваля сам: човекът вижда къде е и може да го закрие и там, на ръка или с един бутон,
-който слага карета върху всички намерени места (`engine/repeats.ts`). Ако и името на файла го съдържа, новият
-файл се казва `redacted.pdf`.
+At the end the tool opens the finished file and searches it (`engine/check.ts`) for the text that was under the boxes
+(`engine/hidden.ts`), and shows what it searched for. If the same text is somewhere else too (on another page, in a
+field, in a comment), the file does not download by itself: the person sees where it is and can cover it there too, by
+hand or with one button that puts boxes over all the places found (`engine/repeats.ts`). If the file's name contains
+it as well, the new file is called `redacted.pdf`.
 
-Къде точно стои всяка буква, се смята от операциите, с които се рисува страницата (`engine/letters.ts`): pdf.js
-дава текста на парчета и казва само къде започва всяко и колко е дълго. По тези места се разбира какво има под
-едно каре и къде да застане ново. Бутонът чете страницата и сравнява текста по същия начин като проверката,
-затова намира всичко, което и тя е намерила.
+Where exactly each letter stands is computed from the operations that draw the page (`engine/letters.ts`): pdf.js
+gives the text in pieces and says only where each one starts and how long it is. These positions tell what is under a
+box and where to put a new one. The button reads the page and compares the text in the same way as the check, so it
+finds everything that the check found.
 
-Ограничения:
+Limitations:
 
-- Страница с каре става картинка с 200 точки на инч, като от офис скенер: текстът ѝ вече не се избира и не се
-  търси, а връзките, коментарите и полетата ѝ изчезват. Страниците без каре остават както са.
-- Картинката се записва без загуба (самите пиксели, сиви или цветни, свити с deflate), когато така е по-лека, и
-  като JPEG иначе. Страница с текст на бял фон е от първите и тежи от няколко десетки до около 400 KB според това
-  колко е гъст текстът и има ли цвят; като JPEG щеше да е два-три пъти по-тежка и с размазани ръбове на буквите.
-  Сканирана страница или снимка остава JPEG, около половин мегабайт. Затова файлът може да излезе по-голям от
-  оригинала.
-- Лекият шум, който някои браузъри добавят при четене от платно (виж „Снимки“), остава в картинката на страницата.
-  Под карето се записва точно черно.
-- Не се пренасят заглавието, авторът и останалите метаданни, съдържанието (bookmarks), прикачените файлове,
-  скриптовете на документа и структурата за екранни четци. Електронен подпис остава само като картинка, без
-  сертификата на подписалия. Файл с парола се сваля без парола.
-- Страниците без каре носят всичко свое: коментари, попълнени полета, невидим текст от разпознаване (OCR), текст
-  извън видимата част на страницата. Шрифт, общ със заличена страница, остава: в него са формите на използваните
-  букви, не текстът.
-- Проверката търси всеки ред под каретата, а отделно дългите числа и имейл адресите в него, без да гледа
-  интервалите и дали буквите са малки или главни. Чете текста на страниците, полетата, коментарите и адресите на
-  връзките, а за това, което не се вижда на никоя страница, низовете и потоците във файла. Не вижда текст в
-  картинка (сканирана страница). Извън видимата част на страница и в печат намира текста само ако е записан
-  направо с букви, а не с номера на знаци от шрифта, както обикновено е кирилицата. Ред на арабски или иврит може
-  да се покаже с думите в реда, в който са във файла, тоест обърнати; търсенето не зависи от това.
-- Буква се брои за закрита, когато под карето е средата ѝ. Самото заличаване не зависи от това: то е в пикселите.
-- Бутонът за другите места закрива текста така, както е показан: за „Мария Петрова“ няма да намери „М. Петрова“.
-  Около буквите оставя запас, мерен по формата им в документи на над трийсет езика, но дълга заврънкулка от
-  ръкописен шрифт може да се подаде. В сканирана страница с разпознат текст (OCR) каретата застават където е той,
-  а не където е буквата на снимката. Затова инструментът казва колко карета е сложил и моли да се прегледат. Всяка
-  страница с такова каре също става картинка.
-- Ширината на карето подсказва колко дълго е скритото.
-- Страница без каре, чието съдържание не може да се прочете, спира работата, защото не е ясно какво носи със себе
-  си. Инструментът казва коя е, и с каре върху нея и тя става картинка.
-- Новият файл се прави само ако pdf.js (който показва страниците) и pdf-lib (който пише файла) намират в оригинала
-  едни и същи страници в един и същи ред. В повреден файл може да не е така и тогава инструментът отказва.
-- Докато файлът се прави, разделът трябва да остане на екрана: в скрит раздел браузърът спира рисуването и
-  работата чака.
+- A page with a box becomes a picture at 200 dots per inch, as from an office scanner: its text can no longer be
+  selected or searched, and its links, comments and fields disappear. Pages without a box stay as they are.
+- The picture is saved without loss (the pixels themselves, gray or color, packed with deflate) when that is lighter,
+  and as JPEG otherwise. A page of text on a white background is of the first kind and weighs from a few dozen to about
+  400 KB, depending on how dense the text is and whether there is color; as JPEG it would be two to three times heavier
+  and with blurred letter edges. A scanned page or a photo stays JPEG, about half a megabyte. So the file may come out
+  larger than the original.
+- The light noise that some browsers add when a canvas is read (see "Images") stays in the page's picture. Under the
+  box, exact black is written.
+- The title, the author and the rest of the metadata, the table of contents (bookmarks), attached files, the
+  document's scripts and the structure for screen readers are not carried over. An electronic signature stays only as
+  a picture, without the signer's certificate. A file with a password is downloaded without the password.
+- Pages without a box carry everything of theirs: comments, filled-in fields, invisible text from recognition (OCR),
+  text outside the visible part of the page. A font shared with a redacted page stays: it holds the shapes of the
+  letters used, not the text.
+- The check searches for every line under the boxes, and separately for the long numbers and email addresses in it,
+  ignoring spaces and letter case. It reads the text of the pages, the fields, the comments and the link addresses,
+  and, for what is not visible on any page, the strings and streams in the file. It does not see text in a picture (a
+  scanned page). Outside the visible part of a page, and in a stamp, it finds the text only if it is written directly
+  as letters and not as glyph numbers from the font, as Cyrillic usually is. A line in Arabic or Hebrew may be shown
+  with its words in the order they have in the file, that is, reversed; the search does not depend on this.
+- A letter counts as covered when its middle is under the box. The redaction itself does not depend on this: it is in
+  the pixels.
+- The button for the other places covers the text as it is shown: for "Maria Petrova" it will not find "M. Petrova".
+  It leaves a margin around the letters, measured from their shapes in documents in more than thirty languages, but a
+  long flourish from a handwriting font may stick out. On a scanned page with recognized text (OCR), the boxes land
+  where that text is, not where the letter is in the picture. So the tool says how many boxes it has placed and asks
+  for them to be looked over. Every page with such a box also becomes a picture.
+- The width of the box hints at how long the hidden text is.
+- A page without a box whose content cannot be read stops the work, because it is not clear what it carries. The tool
+  says which one it is, and with a box on it, it becomes a picture too.
+- The new file is made only if pdf.js (which shows the pages) and pdf-lib (which writes the file) find the same pages
+  in the same order in the original. In a damaged file this may not be so, and then the tool refuses.
+- While the file is being made, the tab has to stay on the screen: in a hidden tab the browser stops drawing and the
+  work waits.
 
-### diff: сравни текстове
+### diff: compare texts
 
-Сравнява ред по ред, а в променените редове маркира само различните думи. `compare.ts` пази реда и
-сдвоява редовете по прилика, затова вмъкнат ред не разбърква сравнението под него.
+Compares line by line, and in the changed lines marks only the words that differ. `compare.ts` keeps the order and
+pairs lines by similarity, so an inserted line does not upset the comparison below it.
 
-### json: подреди и провери JSON
+### json: format and check JSON
 
-Има собствен парсер (`parse.ts`) вместо `JSON.parse`: казва къде и защо текстът е счупен, пази числата
-точно както са написани (`JSON.parse` закръгля дългите) и предупреждава за повтарящи се ключове.
+Has its own parser (`parse.ts`) instead of `JSON.parse`: it says where and why the text is broken, keeps numbers
+exactly as they are written (`JSON.parse` rounds the long ones) and warns about repeated keys.
 
-### annotate: отбележи върху снимка
+### annotate: mark up an image
 
-Всяко отбелязване е обект (`shapes.ts`) с координати в пиксели на оригиналната снимка. `draw.ts` рисува
-и екрана, и готовия файл, затова двете не могат да се разминат. „Скрий“ закрива с един плътен цвят, а не с
-размазване: от размазан текст понякога може да се възстанови оригиналът. Готовият файл се рисува наново и не
-носи данни от камерата, например местоположение. HEIC снимки се отварят във всеки браузър (виж „Снимки“ по-горе).
+Every mark is an object (`shapes.ts`) with coordinates in pixels of the original image. `draw.ts` draws both the
+screen and the finished file, so the two cannot differ. "Hide" covers with one solid color, not with a blur: the
+original can sometimes be recovered from blurred text. The finished file is drawn anew and carries no data from the
+camera, such as the location. HEIC images open in every browser (see "Images" above).
 
-Ако браузърът няма място за снимката в пълния ѝ размер, тя се сваля и копира смалена до размер, който минава във
-всеки браузър, с отбелязаното по местата си, и инструментът го казва. Ако и за нея няма място, има грешка, а не
-празен файл. Изрязана част, която се побира, излиза в пълния си размер. По същата причина много дълъг скрийншот
-може да се вижда по-неясно, докато се отбелязва: иначе редакторът щеше да стои празен или да се срине.
+If the browser has no room for the image at full size, it is downloaded and copied scaled down to a size that works in
+every browser, with the marks in their places, and the tool says so. If there is no room for that one either, there is
+an error and not an empty file. A cropped part that fits comes out at full size. For the same reason, a very long
+screenshot may look less sharp while it is being marked up: otherwise the editor would stay empty or crash.
 
-### resize: смали и преобразувай снимки
+### resize: scale down and convert images
 
-Превръща снимки в JPG, PNG или WebP и ги смалява до зададен размер на файла или до зададена дълга страна.
-Когато файлът трябва да се побере в лимит, `fit.ts` първо сваля качеството, но само докато не започне да личи,
-и чак после размерите: голяма снимка с малко по-ниско качество пази повече от малка с високо. Запазена отново в
-собствения си формат, снимката не излиза по-тежка от оригинала. Снимките се обработват една по една, защото всяка
-заема памет за всичките си пиксели. Няколко готови снимки се свалят в един ZIP, който `zip.ts` пише сам и без
-компресия: снимките вече са компресирани.
+Turns images into JPG, PNG or WebP and shrinks them to a given file size or to a given long side.
+When the file has to fit a limit, `fit.ts` lowers the quality first, but only until it starts to show, and only then
+the dimensions: a large image at slightly lower quality keeps more than a small one at high quality. Saved again in
+its own format, an image never comes out heavier than the original. Images are processed one at a time, because each
+takes up memory for all of its pixels. Several finished images are downloaded in one ZIP, which `zip.ts` writes itself
+and without compression: the images are already compressed.
 
-Ограничения:
+Limitations:
 
-- Новите файлове не носят данните от камерата: нито местоположението, нито датата на заснемане.
-- От анимация (GIF, анимиран WebP) остава само първият кадър.
-- Цветовете стават sRGB. Снимка в Display P3 губи най-наситените си цветове.
-- Размерите са в хиляди, не в 1024: 1 MB е 1 000 000 байта. Така файлът се побира и където лимитът се брои по другия начин.
-- WebP се предлага само ако браузърът може да го записва.
-- Браузърът ограничава колко голяма снимка може да запише (Safari на по-стар iPhone: около 16 мегапиксела; WebP:
-  16 383 пиксела на страна). По-голяма снимка излиза смалена до размер, който минава във всеки браузър, и на реда ѝ
-  пише защо.
+- The new files do not carry the camera's data: neither the location nor the date the photo was taken.
+- Of an animation (GIF, animated WebP), only the first frame remains.
+- Colors become sRGB. An image in Display P3 loses its most saturated colors.
+- Sizes are in thousands, not in 1024s: 1 MB is 1,000,000 bytes. This way the file also fits where the limit is counted
+  the other way.
+- WebP is offered only if the browser can save it.
+- The browser limits how large an image it can save (Safari on an older iPhone: about 16 megapixels; WebP: 16,383
+  pixels per side). A larger image comes out scaled down to a size that works in every browser, and its row says why.
 
-### pdf-compress: смали PDF
+### pdf-compress: make a PDF smaller
 
-Човек задава граница („до 2 MB“), а инструментът сам намира най-меките настройки, с които файлът се побира в нея.
-Наново се записват само снимките във файла. Текстът, шрифтовете и чертежите остават каквито са, затова текстът пак
-се търси и копира. Най-напред целият файл се записва наново без никаква загуба (`engine/compress.ts`): старите
-програми пакетират хлабаво и понякога само това стига. Записът е общ с pdf-sign (`packages/pdf/src/write.ts`) и
-преди него се изхвърля всичко, към което документът вече не сочи: снимките на страници, извадени с друга програма,
-и остатъците от предишни версии на файла. Никой четец не ги показва, но заемат място.
+The person sets a limit ("up to 2 MB"), and the tool finds by itself the gentlest settings with which the file fits
+it. Only the images in the file are saved anew. The text, fonts and drawings stay as they are, so the text can still be
+searched and copied. First the whole file is written anew without any loss (`engine/compress.ts`): older programs pack
+loosely, and sometimes this alone is enough. The saving is shared with pdf-sign (`packages/pdf/src/write.ts`), and
+before it everything the document no longer refers to is thrown away: the images of pages taken out with another
+program, and the remains of earlier versions of the file. No reader shows them, but they take up space.
 
-Сред тези остатъци е и старият списък на обектите на заключен файл, в който пише, че файлът е заключен. Остане ли
-в отключения, всеки четец отваря файла, а pdf-lib го взима за заключен и отказва. Нашите файлове не го носят, но
-други програми правят такива. Затова всички PDF инструменти питат pdf.js дали файлът е заключен
-(`packages/pdf/src/open.ts`), а не pdf-lib.
+Among these remains is the old list of objects of a locked file, which says that the file is locked. If it stays in the
+unlocked one, every reader opens the file, but pdf-lib takes it for locked and refuses. Our files do not carry it, but
+other programs make such files. So all PDF tools ask pdf.js whether the file is locked (`packages/pdf/src/open.ts`),
+and not pdf-lib.
 
-Кои снимки са безопасни, решава `engine/pictures.ts`: JPEG или Flate, с 8 бита на цвят, в сиво или в RGB.
-Останалото не се пипа: маски и снимки, през които се вижда друга, CMYK и други мастила за печат, палитри, черно-бели
-сканове (CCITT, JBIG2), JPEG 2000. Цветовото пространство на снимката не се сменя, затова сивите снимки се записват
-със собствен JPEG кодер (`engine/gray.ts`): браузърът пише JPEG само в цвят. Браузърът също обръща снимката според
-бележката от камерата и преправя цветовете ѝ според профила в самия JPEG. В PDF и двете не важат, затова тези
-бележки се махат, преди браузърът да види снимката (`engine/jpeg.ts`).
+Which images are safe is decided by `engine/pictures.ts`: JPEG or Flate, with 8 bits per color, in gray or in RGB.
+The rest is not touched: masks and images through which another one shows, CMYK and other printing inks, palettes,
+black-and-white scans (CCITT, JBIG2), JPEG 2000. The image's color space is not changed, so gray images are saved with
+a JPEG encoder of our own (`engine/gray.ts`): the browser writes JPEG only in color. The browser also rotates the image
+according to the camera's note and converts its colors according to the profile in the JPEG itself. In a PDF neither of
+these applies, so those notes are removed before the browser sees the image (`engine/jpeg.ts`).
 
-Колко пиксела трябват на една снимка, зависи от това колко голяма се показва. `engine/shown.ts` обхожда
-съдържанието на страниците и мери всяка снимка спрямо лист, широк колкото Letter и висок колкото A4, на който
-страницата ѝ се побира. Размерът на страницата във файла не е мярка: телефонът прави страницата голяма колкото
-снимката, понякога над метър.
+How many pixels an image needs depends on how large it is shown. `engine/shown.ts` walks through the content of the
+pages and measures each image against a sheet as wide as Letter and as tall as A4, onto which its page is fitted. The
+page size in the file is no measure: a phone makes the page as large as the photo, sometimes over a meter.
 
-Настройките са наредени като стълба (`engine/levels.ts`). Първо пада качеството, от 0,9 до 0,6 при най-много
-300 пиксела на инч, и чак после пикселите, до 72 на инч: както при `resize`, голяма снимка с малко по-ниско качество
-пази повече от малка с високо. Търси се най-мекото стъпало, с което файлът се побира. За всяко стъпало, което се
-пробва, снимките се минават по веднъж, а минаването се прекъсва, щом се види, че стъпалото не стига. Кое да е
-следващото, се смята по последните две минавания: те показват колко сваля едно стъпало при точно този файл.
-Обикновено стигат две-три минавания. Търсенето спира, щом файлът е под границата и на не повече от една пета под
-нея, щом се знае, че съседното по-меко стъпало не стига, или след пет минавания, ако дотогава има файл под
-границата. Снимка се сменя само ако новата е поне с една двайсета по-лека: стъпало, което не е по-грубо от самата
-снимка, връща почти същите байтове и не си струва загубата.
+The settings are arranged as a ladder (`engine/levels.ts`). First the quality falls, from 0.9 to 0.6 at no more than
+300 pixels per inch, and only then the pixels, down to 72 per inch: as in `resize`, a large image at slightly lower
+quality keeps more than a small one at high quality. The search is for the gentlest step with which the file fits. For
+each step that is tried, the images are gone through once, and the pass is cut short as soon as it is clear that the
+step is not enough. Which step comes next is computed from the last two passes: they show how much one step takes off
+with this particular file. Two or three passes are usually enough. The search stops when the file is under the limit
+and no more than a fifth below it, when it is known that the neighboring gentler step is not enough, or after five
+passes, if by then there is a file under the limit. An image is replaced only if the new one is at least a twentieth
+lighter: a step that is no coarser than the image itself gives back almost the same bytes and is not worth the loss.
 
-Ограничения:
+Limitations:
 
-- Ако файлът е голям заради текст, шрифтове или чертежи, границата може да не се стигне. Тогава инструментът дава
-  най-малкото, което става, и казва колко от файла не зависи от снимките. По-голям от оригинала файл не дава никога.
-- Под 72 пиксела на инч и качество 0,6 не слиза: дребният текст в скан спира да се чете.
-- Голям плакат се мери като лист и снимките му излизат по-груби, отколкото му трябват за печат в пълния размер.
-- Снимка, която не се рисува направо на страница (в бележка, в шарка), се смята за показана на цял лист.
-- Снимките губят бележките от камерата и собствения си цветови профил в JPEG. Профилът, записан в самия PDF, остава.
-- Файл с парола се сваля без парола. Електронният подпис остава видим, но вече не е валиден. И за двете има съобщение.
-- PDF/A: файл по PDF/A-1 се записва без object streams, както стандартът иска (pdf-lib го прави сам), но дали
-  резултатът още отговаря на стандарта, не е проверявано с валидатор.
-- XFA формуляри и Word файлове не се отварят, с един файл наведнъж.
-- Размерите са в хиляди, не в 1024, както при `resize`.
-- Памет: в началото файлът се държи два пъти (прочетен и записан наново без загуба), после веднъж. Отделно всяка
-  снимка, докато се смалява, стои разпакована по 4 байта на пиксел, и то няколко пъти: страница A4 на 300 dpi иска
-  100–200 MB, колкото и малък да е файлът. Скан от 60 MB с 40 такива страници стигна 300 MB. Това е измерено на
-  компютър и извън браузър, а за телефон е сметка: там много голям скан може да не мине. Снимка, за която паметта
-  не стигне, остава каквато е, и инструментът казва, че не е успял с всички.
-- Работи в самата страница, без worker. Докато върви голям скан, екранът отговаря със закъснение: около половин
-  секунда на компютър, повече на телефон.
-- Докато табът е на заден план, браузърът записва снимките много бавно, около секунда на снимка.
+- If the file is large because of text, fonts or drawings, the limit may not be reached. The tool then gives the
+  smallest it can and says how much of the file does not depend on the images. It never gives a file larger than the
+  original.
+- It does not go below 72 pixels per inch and quality 0.6: small text in a scan stops being readable.
+- A large poster is measured as a sheet, and its images come out coarser than it needs for printing at full size.
+- An image that is not drawn directly on a page (in a note, in a pattern) is taken as shown on a whole sheet.
+- Images lose the camera's notes and their own color profile in the JPEG. The profile written in the PDF itself stays.
+- A file with a password is downloaded without the password. The electronic signature stays visible, but is no longer
+  valid. There is a message for both.
+- PDF/A: a PDF/A-1 file is saved without object streams, as the standard requires (pdf-lib does this itself), but
+  whether the result still conforms to the standard has not been checked with a validator.
+- XFA forms and Word files do not open, and it works with one file at a time.
+- Sizes are in thousands, not in 1024s, as in `resize`.
+- Memory: at the start the file is held twice (as read, and written anew without loss), later once. Separately, each
+  image, while it is being scaled down, sits unpacked at 4 bytes per pixel, and several times over: an A4 page at 300
+  dpi takes 100–200 MB, however small the file is. A 60 MB scan with 40 such pages reached 300 MB. This was measured on
+  a computer and outside a browser, and for a phone it is an estimate: a very large scan may not get through there. An
+  image for which there is not enough memory stays as it is, and the tool says that it did not manage all of them.
+- It works in the page itself, without a worker. While a large scan is being processed, the screen responds with a
+  delay: about half a second on a computer, more on a phone.
+- While the tab is in the background, the browser saves the images very slowly, about a second per image.
