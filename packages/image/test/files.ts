@@ -247,16 +247,21 @@ const chunk = (type: string, ...content: Part[]) => {
   return join(u32(body.length - 4), body, u32(crc32(body)));
 };
 
-/** Noise in three colours, packed into chunks of this size. `after` goes behind the picture, in front of the end. */
-export function png({ size = 1000, after = [] as Uint8Array[] } = {}): Uint8Array<ArrayBuffer> {
+/** Noise in three colours, packed into chunks of this size. `before` goes in front of the picture, and `after` behind it, in front of the end. */
+export function png({ size = 1000, before = [] as Uint8Array[], after = [] as Uint8Array[] } = {}): Uint8Array<ArrayBuffer> {
   const [width, height] = [40, 30];
   const packed = deflateSync(join(...Array.from({ length: height }, (_, y) => join([0], noise(width * 3, y + 1)))));
   const parts = Array.from({ length: Math.ceil(packed.length / size) }, (_, index) => chunk('IDAT', packed.subarray(index * size, (index + 1) * size)));
-  return join([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], chunk('IHDR', u32(width), u32(height), [8, 2, 0, 0, 0]), ...parts, ...after, chunk('IEND'));
+  return join([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], chunk('IHDR', u32(width), u32(height), [8, 2, 0, 0, 0]), ...before, ...parts, ...after, chunk('IEND'));
 }
 
+/** What a PNG that moves says in front of its picture: how many frames there will be. */
+export const pngFrames = (count: number) => chunk('acTL', u32(count), u32(0));
+/** The place and the time of a frame. In front of the picture it makes that the first one. */
+export const pngFrameHead = () => chunk('fcTL', zeros(26));
 /** A second frame, for a PNG that moves. */
-export const pngFrame = () => join(chunk('fcTL', zeros(26)), chunk('fdAT', u32(1), noise(300)));
+export const pngFrame = () => join(pngFrameHead(), chunk('fdAT', u32(1), noise(300)));
+export const pngRemark = (text: string) => chunk('tEXt', 'Comment', [0], text);
 
 // -------------------------------------------------------------------- GIF
 
@@ -396,3 +401,14 @@ export function heif(brands: string[], primary: number, items: Item[], { wide = 
   const head = ftyp(...brands);
   return join(head, meta(head.length + meta(0).length + 8), box('mdat', ...outside.map(({ data }) => data)));
 }
+
+/**
+ * The film in a HEIC or an AVIF that moves, laid out as Apple's encoder does it, with a track for each of these numbers
+ * of frames. The frames themselves are elsewhere in the file.
+ */
+export const film = (...tracks: number[]) => box('moov', box('mvhd', VERSION, zeros(96)), ...tracks.map((frames) => box(
+  'trak', box('tkhd', VERSION, zeros(80)), box('mdia', box('mdhd', VERSION, zeros(20)), box('hdlr', VERSION, zeros(4), 'pict', zeros(13)), box(
+    'minf', box('vmhd', VERSION, zeros(8)),
+    box('stbl', box('stsd', VERSION, u32(0)), box('stts', VERSION, u32(1), u32(frames), u32(40)), box('stsz', VERSION, u32(0), u32(frames), ...Array.from({ length: frames }, () => u32(400)))),
+  )),
+)));

@@ -52,6 +52,8 @@ interface Item {
   /** Address of the small picture, once the image has been opened. */
   preview: string | null;
   original: Size | null;
+  /** The picture in the file moves, and only a still one comes out. */
+  animated: boolean;
   /** The settings that the outcome below is for. */
   doneFor: string | null;
   result: { blob: Blob; size: Size } | null;
@@ -130,11 +132,11 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
     const work = queue.current.then(() => convert(file, settings, !pending.preview, stop.signal));
     queue.current = work.then(() => {}, () => {});
     work.then(
-      ({ original, preview, result, capped }) => {
+      ({ original, animated, preview, result, capped }) => {
         if (stop.signal.aborted) return;
         const address = preview && URL.createObjectURL(preview);
         if (address) previews.current.add(address);
-        finish({ original, result, capped, failure: result ? null : 'tooLarge', ...(address && { preview: address }) });
+        finish({ original, animated, result, capped, failure: result ? null : 'tooLarge', ...(address && { preview: address }) });
       },
       (error: unknown) => {
         if (stop.signal.aborted) return;
@@ -273,7 +275,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
                   <p className={css.muted} role="status">{item === pending ? t.working : t.waiting}</p>
                 )}
                 {ready && item.capped && <p className={css.muted}>{t.capped}</p>}
-                {kind === 'GIF' && <p className={css.muted}>{t.still}</p>}
+                {item.animated && <p className={css.muted}>{t.still}</p>}
               </div>
               <div className={css.actions}>
                 {items.length > 1 && (
@@ -304,7 +306,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
 }
 
 function newItem(file: File): Item {
-  return { id: crypto.randomUUID(), file, preview: null, original: null, doneFor: null, result: null, capped: false, failure: null };
+  return { id: crypto.randomUUID(), file, preview: null, original: null, animated: false, doneFor: null, result: null, capped: false, failure: null };
 }
 
 /** What people call the formats, rather than what the files are registered as. */

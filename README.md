@@ -73,6 +73,11 @@ no longer than reading the file. One without it is followed block by block, as a
 bytes from a missing half. Two things cannot be told: a BMP or a WebP that was filled up with zeros to its full length,
 and damage in the middle of a file that has its end.
 
+Of an animated image, only the first frame is opened. `resize` says so, because its file takes the place of one that
+moved. The other tools do not: on a page, or under marks, a still image is what a person expects. Whether an image moves
+is told by counting its frames (`isAnimated()` in `sniff.ts`), and not by its format or by what the file calls itself:
+many a GIF holds a single image, and so can a HEIC or an AVIF that says it is a sequence.
+
 Drawing and saving are in `scale.ts`. The browser limits how large an image it can hold (Safari on an older iPhone:
 4096 × 4096 pixels in total), but going over the limit gives no error: the canvas stays empty, and Chrome saves only
 the part of a WebP that fits in 16,383 pixels per side. So `drawCanvas()`, which `drawScaled()` goes through as well,
@@ -396,7 +401,7 @@ and without compression: the images are already compressed.
 Limitations:
 
 - The new files do not carry the camera's data: neither the location nor the date the photo was taken.
-- Of an animation (GIF, animated WebP), only the first frame remains.
+- Of an animation (GIF, PNG, WebP, AVIF or HEIC), only the first frame remains, and its row says so.
 - Colors become sRGB. An image in Display P3 loses its most saturated colors.
 - Sizes are in thousands, not in 1024s: 1 MB is 1,000,000 bytes. This way the file also fits where the limit is counted
   the other way.

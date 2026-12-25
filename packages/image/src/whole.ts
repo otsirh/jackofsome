@@ -1,5 +1,5 @@
 import { contentEnd, wholeJpeg } from './jpeg.ts';
-import { heifLengths, letters } from './sniff.ts';
+import { afterGifPieces, gifColors, heifLengths, letters } from './sniff.ts';
 
 /** What a file lacks: some of its picture, or only something after that, which some browsers ask for and others do not. */
 type Lack = 'picture' | 'rest' | null;
@@ -47,17 +47,12 @@ async function lackOfPng(bytes: Uint8Array<ArrayBuffer>, view: DataView): Promis
 
 /** A GIF is a row of blocks. The pixels of a frame are in pieces of up to 255 bytes, each after a byte of length, and a length of zero closes them. */
 function lackOfGif(bytes: Uint8Array, view: DataView): Lack {
-  const afterPieces = (at: number) => {
-    while (bytes[at]) at += bytes[at]! + 1;
-    return at + 1;
-  };
-  const colors = (flags: number) => (flags & 0x80 ? 3 * (2 << (flags & 7)) : 0);
-  let at = 13 + colors(bytes[10]!);
-  while (bytes[at] === 0x21) at = afterPieces(at + 2);
+  let at = 13 + gifColors(bytes[10]!);
+  while (bytes[at] === 0x21) at = afterGifPieces(bytes, at + 2);
   if (at + 11 > bytes.length || at >= contentEnd(bytes)) return 'picture';
   if (bytes[at] !== 0x2c) return null;
-  const pieces = at + 10 + colors(bytes[at + 9]!);
-  const end = afterPieces(pieces + 1);
+  const pieces = at + 10 + gifColors(bytes[at + 9]!);
+  const end = afterGifPieces(bytes, pieces + 1);
   // After the first frame, the one that is shown, comes another block, the byte that ends the file, or nothing more.
   if (end === bytes.length || [0x21, 0x2c, 0x3b].includes(bytes[end]!)) return null;
   // Zeros and rubbish can stand there as well, after half a frame or after all of it. Then its pixels have to be counted.

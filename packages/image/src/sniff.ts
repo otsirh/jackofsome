@@ -1,5 +1,5 @@
 /**
- * What can be told about a HEIC or AVIF file from its bytes alone. Both are a tree of boxes:
+ * What can be told about a picture file from its bytes alone. HEIC, AVIF and films are a tree of boxes:
  * four bytes of size, four letters of type, then the content, which may be more boxes.
  */
 
@@ -137,6 +137,87 @@ export function heifLengths(bytes: Uint8Array, written: number): { picture: numb
   }
   // The list may be as empty as what comes after it.
   return lengths.picture > 0 ? lengths : untold;
+}
+
+/**
+ * Whether there is more than one frame of the picture to see, so that it moves. The frames are counted, because neither
+ * the format nor what a file calls itself tells: many a GIF has a single one, and so can a HEIC or an AVIF that says it
+ * is a film. An AVIF that does not say so may move in Safari all the same.
+ */
+export function isAnimated(bytes: Uint8Array): boolean {
+  if (bytes.length < 16) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const start = letters(view, 0);
+  if (start === '\x89PNG') return framesOfPng(view) > 1;
+  if (start === 'GIF8') return framesOfGif(bytes) > 1;
+  if (start === 'RIFF' && letters(view, 8) === 'WEBP') return framesOfWebp(view) > 1;
+  return framesOfFilm(view) > 1;
+}
+
+/** Browsers show as many frames of a PNG as it announces in front of its picture, and no more than there are. */
+function framesOfPng(view: DataView): number {
+  let [announced, there] = [0, 0];
+  // The content of a chunk stands after its length and its type, and before a check sum: four bytes each.
+  for (let at = 8; at + 12 <= view.byteLength; at += 12 + view.getUint32(at)) {
+    const type = letters(view, at + 4);
+    if (type === 'acTL') announced = view.getUint32(at + 8);
+    if (type === 'fcTL') there++;
+    if (type === 'IDAT' && announced === 0) break;
+  }
+  return Math.min(announced, there);
+}
+
+/** A GIF is a row of frames and remarks. Browsers stop at anything else. */
+function framesOfGif(bytes: Uint8Array): number {
+  let frames = 0;
+  for (let at = 13 + gifColors(bytes[10]!); ;) {
+    if (bytes[at] === 0x21) {
+      at = afterGifPieces(bytes, at + 2);
+    } else if (bytes[at] === 0x2c) {
+      at = afterGifPieces(bytes, at + 11 + gifColors(bytes[at + 9]!));
+      frames++;
+    } else {
+      return frames;
+    }
+  }
+}
+
+/** How many bytes the colours of a GIF take, or those of one of its frames. The flags in front of them tell. */
+export const gifColors = (flags: number) => (flags & 0x80 ? 3 * (2 << (flags & 7)) : 0);
+
+/**
+ * The pixels of a frame, or what a remark says, are in pieces of up to 255 bytes, each after a byte of length.
+ * A length of zero closes them, and this is the place after it.
+ */
+export function afterGifPieces(bytes: Uint8Array, at: number): number {
+  while (bytes[at]) at += bytes[at]! + 1;
+  return at + 1;
+}
+
+/** A WebP that moves has a flag for it too. Where that and the frames disagree no browser opens the file, so the frames are enough. */
+function framesOfWebp(view: DataView): number {
+  let frames = 0;
+  for (let at = 12; at + 8 <= view.byteLength;) {
+    if (letters(view, at) === 'ANMF') frames++;
+    const size = view.getUint32(at + 4, true);
+    at += 8 + size + (size & 1);
+  }
+  return frames;
+}
+
+/**
+ * The film stands beside the picture of a HEIC or an AVIF, or is all there is.
+ * One that is see-through has a second track for that, with as many frames again.
+ */
+function framesOfFilm(view: DataView): number {
+  const film = child(view, { type: '', from: 0, to: view.byteLength }, 'moov');
+  let frames = 0;
+  for (const track of film ? boxes(view, film.from, film.to) : []) {
+    const sizes = ['mdia', 'minf', 'stbl', 'stsz'].reduce<Box | undefined>((box, type) => child(view, box, type), track);
+    // How many frames there are comes after a version and the size of a frame, which is there if all have the same.
+    if (sizes && sizes.from + 12 <= sizes.to) frames = Math.max(frames, view.getUint32(sizes.from + 8));
+  }
+  return frames;
 }
 
 /**

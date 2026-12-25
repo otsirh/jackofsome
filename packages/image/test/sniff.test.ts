@@ -1,6 +1,8 @@
-import { expect, test } from 'vitest';
-import { heicColorSpace, isHeic } from '../src/sniff.ts';
-import { box, ftyp, join, u16, u32, VERSION } from './files.ts';
+import { describe, expect, test } from 'vitest';
+import { heicColorSpace, isAnimated, isHeic } from '../src/sniff.ts';
+import {
+  bmp, box, dice, film, ftyp, gif, gifFrame, heif, jpeg, join, noise, png, pngFrame, pngFrameHead, pngFrames, pngRemark, u16, u32, VERSION, webp, zeros,
+} from './files.ts';
 
 const fixed = (value: number) => u32(Math.round(value * 65536) >>> 0);
 
@@ -79,4 +81,78 @@ test('a view into a larger buffer is read from where it starts', () => {
   const padded = join([9, 9, 9, 9, 9], whole, [9, 9]);
   expect(heicColorSpace(padded.subarray(5, 5 + whole.length))).toBe('display-p3');
   expect(isHeic(padded.subarray(5, 5 + 32))).toBe(true);
+  expect(isAnimated(join([9, 9, 9, 9, 9], gif(gifFrame(1), gifFrame(2))).subarray(5))).toBe(true);
+});
+
+const gifRemark = join([0x21, 0xfe, 5], 'hello', [0]);
+/** Has a program show the frames over and over, and says nothing of how many there are. */
+const gifRepeat = join([0x21, 0xff, 11], 'NETSCAPE2.0', [3, 1, 0, 0, 0]);
+/** A frame that brings its own four colours, where the others go by those of the whole file. */
+const gifFrameInColors = (seed: number) => join(gifFrame(seed).subarray(0, 17), [0x81], noise(12, seed), gifFrame(seed).subarray(18));
+
+/** Files with a picture in them, of these brands, and whatever else stands behind it. */
+const avif = (brands: string[], ...rest: Uint8Array[]) => join(heif(brands, 1, [{ id: 1, data: noise(400) }]), ...rest);
+const AVIF = ['avif', 'mif1', 'miaf'];
+const MOVING_AVIF = ['avis', 'avif', 'msf1', 'mif1', 'miaf'];
+const MOVING_HEIC = ['msf1', 'mif1', 'hevc', 'heic'];
+
+const MOVING: [string, Uint8Array][] = [
+  ['a GIF', gif(gifFrame(1), gifFrame(2))],
+  ['a GIF with a remark between its frames', gif(gifRepeat, gifFrame(1), gifRemark, gifFrame(2))],
+  ['a GIF whose frames have colours of their own', gif(gifFrameInColors(1), gifFrameInColors(2))],
+  ['a PNG', png({ before: [pngFrames(2), pngFrameHead()], after: [pngFrame()] })],
+  ['a PNG with a long remark before it says so', png({ before: [pngRemark('a'.repeat(5000)), pngFrames(2), pngFrameHead()], after: [pngFrame()] })],
+  ['a PNG whose picture is not one of the frames', png({ before: [pngFrames(2)], after: [pngFrame(), pngFrame()] })],
+  ['a PNG that has fewer frames than it says', png({ before: [pngFrames(9), pngFrameHead()], after: [pngFrame()] })],
+  ['a WebP', webp(['VP8X', noise(10)], ['ANIM', noise(6)], ['ANMF', noise(501)], ['ANMF', noise(500)])],
+  ['an AVIF', avif(MOVING_AVIF, film(2))],
+  // Safari has it move, and other browsers do not.
+  ['an AVIF that does not say so in front', avif(AVIF, film(2))],
+  ['an AVIF with nothing but the film in it', join(ftyp('avis', 'msf1'), film(2), box('mdat', noise(800)))],
+  ['an AVIF with a track of something else behind that of the frames', avif(MOVING_AVIF, film(2, 1))],
+  ['a HEIC', avif(MOVING_HEIC, film(3))],
+];
+
+test.each(MOVING)('%s moves if there is more than one frame of it to see', (_, bytes) => expect(isAnimated(bytes)).toBe(true));
+
+describe('what has a single picture to show stands still', () => {
+  test.each<[string, Uint8Array]>([
+    ['a GIF', gif(gifFrame())],
+    ['a GIF that asks to be repeated', gif(gifRepeat, gifFrame(), gifRemark)],
+    ['a GIF with a frame after its end', join(gif(gifFrame(1)), gifFrame(2))],
+    ['a GIF with a frame after rubbish', gif(gifFrame(1), zeros(1), gifFrame(2))],
+    ['a PNG', png()],
+    ['a PNG that is a film of one frame', png({ before: [pngFrames(1), pngFrameHead()] })],
+    ['a PNG with a frame more than the one it announces', png({ before: [pngFrames(1), pngFrameHead()], after: [pngFrame()] })],
+    ['a PNG with fewer frames than the two it announces', png({ before: [pngFrames(2), pngFrameHead()] })],
+    ['a PNG that announces its frames too late, after the picture', png({ after: [pngFrames(2), pngFrame(), pngFrame()] })],
+    ['a WebP', webp(['VP8 ', noise(1000)])],
+    ['a WebP that is a film of one frame', webp(['VP8X', noise(10)], ['ANIM', noise(6)], ['ANMF', noise(500)])],
+    ['an AVIF', avif(AVIF)],
+    ['an AVIF that is a film of one frame', avif(MOVING_AVIF, film(1))],
+    ['an AVIF that is a film of one frame, with a second track for how see-through it is', avif(MOVING_AVIF, film(1, 1))],
+    ['a HEIC that is a film of one frame, as Apple makes them too', avif(MOVING_HEIC, film(1))],
+    ['a HEIC with several pictures', heif(['heic', 'mif1'], 1, [1, 2, 3].map((id) => ({ id, data: noise(400, id) })))],
+    ['a JPEG, even with the short film after it that some phones take along', join(jpeg(), ftyp('mp42'), film(50))],
+    ['a BMP', bmp()],
+    ['no picture at all', join('this is no picture, and there is no film in it either')],
+    ['an empty file', zeros(0)],
+  ])('%s', (_, bytes) => expect(isAnimated(bytes)).toBe(false));
+});
+
+test('counting the frames of a damaged file does not stop the picture from opening', () => {
+  const next = dice(3);
+  for (const [name, whole] of MOVING) {
+    const cut = Array.from(whole, (_, length) => whole.subarray(0, length));
+    const changed = Array.from({ length: 200 }, () => {
+      const bytes = whole.slice();
+      for (let left = 1 + next(4); left > 0; left--) bytes[next(bytes.length)] = next(256);
+      return bytes;
+    });
+    // Asked for all of them at once. One by one, the asking takes far longer than the counting.
+    expect(() => [...cut, ...changed].forEach((bytes) => isAnimated(bytes)), name).not.toThrow();
+  }
+  // A list of frames that ends, and the file with it, before it says how many there are.
+  const untold = ['stsz', 'stbl', 'minf', 'mdia', 'trak', 'moov'].reduce((inner, type) => box(type, inner), zeros(4));
+  expect(isAnimated(join(ftyp('avis', 'msf1'), untold))).toBe(false);
 });

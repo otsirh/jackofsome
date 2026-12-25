@@ -1,4 +1,4 @@
-import { CanvasLimitError, drawScaled, encode, fitWithin, openImage, safeSize, type OutputType, type Size } from '@jackofsome/image';
+import { CanvasLimitError, drawScaled, encode, fitWithin, isAnimated, openImage, safeSize, type OutputType, type Size } from '@jackofsome/image';
 import { fileType, freeCanvas } from '@jackofsome/kit';
 import { fitBytes } from './fit.ts';
 
@@ -11,6 +11,8 @@ export interface Settings {
 
 export interface Converted {
   original: Size;
+  /** The picture in the file moves. The result does not: it is the first frame. */
+  animated: boolean;
   /** A small JPEG to show in the list, if one was asked for. */
   preview: Blob | null;
   /** Null when the browser could not write the picture, even at a size that every browser has room for. */
@@ -29,6 +31,8 @@ const PREVIEW = 192;
  */
 export async function convert(file: File, settings: Settings, withPreview: boolean, signal: AbortSignal): Promise<Converted> {
   signal.throwIfAborted();
+  // Read before it is opened: from then on all of its pixels are in memory, and there may be no room for the file as well.
+  const animated = isAnimated(new Uint8Array(await file.arrayBuffer()));
   const bitmap = await openImage(file);
   const { type } = settings;
   const versions = renderer(bitmap, type, signal);
@@ -56,7 +60,7 @@ export async function convert(file: File, settings: Settings, withPreview: boole
       // A byte limit may have made it smaller still, and then that limit is why, as it would be anywhere.
       capped = result?.size.width === safe.width && result.size.height === safe.height;
     }
-    return { original, preview, result, capped };
+    return { original, animated, preview, result, capped };
   } finally {
     versions.release();
     bitmap.close();
