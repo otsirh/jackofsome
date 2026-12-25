@@ -160,7 +160,7 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
         </Dropzone>
         {state.step === 'password' && (
           <PasswordDialog
-            fileName={state.file.name} wrong={state.wrong} onCancel={() => reset()}
+            file={state.file} wrong={state.wrong} onCancel={() => reset()}
             onPassword={(password) => setRequest({ file: state.file, password })}
           />
         )}

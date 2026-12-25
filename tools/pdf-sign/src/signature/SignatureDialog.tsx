@@ -78,7 +78,7 @@ export function SignatureDialog({ remembered, onDone, onClose }: Props) {
             {photo.problem === 'refused' ? <ReadBackNotice onRetry={photo.retry} />
               : photo.problem === 'failed' ? <p className="error" role="alert">{t.photoFailed}</p>
               : <p className={css.muted}>{t.photoHint}</p>}
-            <label className={css.checkLabel}>
+            <label className="dialog-check">
               <input type="checkbox" checked={photo.clean} onChange={(event) => photo.setClean(event.target.checked)} />
               {t.removeBackground}
             </label>
@@ -100,7 +100,7 @@ export function SignatureDialog({ remembered, onDone, onClose }: Props) {
         {mode !== 'photo' && refused && <ReadBackNotice onRetry={() => void finish()} />}
       </div>
 
-      <label className={css.checkLabel}>
+      <label className="dialog-check">
         <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
         {t.remember}
       </label>

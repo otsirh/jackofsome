@@ -35,7 +35,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const [failures, setFailures] = useState<{ name: string; reason: AddFailure }[]>([]);
   /** Photos to add once the browser lets the page read what it draws. */
   const [refused, setRefused] = useState<File[]>([]);
-  const [question, setQuestion] = useState<{ name: string; wrong: boolean; answer: (password: string | null) => void } | null>(null);
+  const [question, setQuestion] = useState<{ file: File; wrong: boolean; answer: (password: string | null) => void } | null>(null);
   const [saving, setSaving] = useState(false);
   /** Stops the making of the file, once whoever asked for it has left. */
   const making = useRef<AbortController>(null);
@@ -62,12 +62,12 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       queue.current = queue.current.then(async () => {
         if (!alive.current) return;
         try {
-          const source = await readSource(file, (name, wrong) => new Promise((resolve) => {
+          const source = await readSource(file, (_, wrong) => new Promise((resolve) => {
             const answer = (password: string | null) => {
               setQuestion(null);
               resolve(password);
             };
-            setQuestion({ name, wrong, answer });
+            setQuestion({ file, wrong, answer });
           }));
           if (!source) return;
           if (!alive.current) return source.close();
@@ -194,7 +194,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     </ul>
   );
   const dialog = question && (
-    <PasswordDialog key={question.name} fileName={question.name} wrong={question.wrong} onPassword={question.answer} onCancel={() => question.answer(null)} />
+    <PasswordDialog key={question.file.name} file={question.file} wrong={question.wrong} onPassword={question.answer} onCancel={() => question.answer(null)} />
   );
 
   if (blank) {

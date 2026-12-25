@@ -60,8 +60,6 @@ input.formField[type='radio']:checked { background: radial-gradient(circle, #000
 .draft[data-right] textarea { left: -1ch; }
 
 /* Dialogs */
-.checkLabel { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
-.checkLabel input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .signatureBody { display: grid; gap: 12px; margin: 14px 0 8px; }
 /* Signatures end up on white paper, so they are made on white too. */
 .pad, .photo, .typed button { background: #fff; color: #51616e; color-scheme: light; }

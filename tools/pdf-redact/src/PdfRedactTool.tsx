@@ -69,7 +69,7 @@ export default function PdfRedactTool({ initialFile }: ToolProps) {
       <p className={css.why}>{t.why}</p>
       {state.step === 'password' && (
         <PasswordDialog
-          fileName={state.file.name} wrong={state.wrong} onCancel={reset}
+          file={state.file} wrong={state.wrong} onCancel={reset}
           onPassword={(password) => setRequest({ file: state.file, password })}
         />
       )}

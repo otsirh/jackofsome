@@ -87,6 +87,11 @@ So before `openDocument()` calls a password wrong, it tries every way that `pack
 it gives back the one that opened the file, in a form that both libraries take for the same bytes. That is what goes
 to `load()`, never what was typed: otherwise a file could open and then refuse to be saved.
 
+The password stays hidden until the person asks to see it. That is not only for slips of the finger: in a password
+field macOS allows Latin keyboards only, so `парола` can be pasted there but not typed. Measured in Safari's engine on
+macOS 27, on 2026-12-25: the other keyboards come back as soon as the field shows its text. Chromium, Brave and Firefox
+contain the same system calls, but there it has not been tried.
+
 ### Languages
 
 The list is `LANGS` in `packages/kit/src/i18n.ts`. Every tool and package keeps its texts in `src/locales/`, one file
