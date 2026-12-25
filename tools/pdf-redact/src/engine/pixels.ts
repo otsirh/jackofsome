@@ -1,3 +1,5 @@
+import { CanvasLimitError, HAIR } from '@handy/image';
+
 /** Whole pixels of a picture: from `left` and `top` up to `right` and `bottom`, without those. */
 export interface Area {
   left: number;
@@ -7,28 +9,16 @@ export interface Area {
 }
 
 /**
- * Some browsers change what a page reads back from a canvas by a hair, so that it cannot tell one
- * computer from another by it: Brave and Firefox the last bit or two of a colour here and there,
- * Safari up to three steps at an edge, of how solid a pixel is too. A pixel this near to black and
- * to solid is black, and one whose red, green and blue are this near to each other is gray.
- */
-const HAIR = 3;
-
-/**
- * What the browser read back from the canvas is not what was drawn on it. Out of memory, a browser
- * may keep nothing of a drawing without a word. And some hand a page other pixels than its own.
- */
-export class ReadBackError extends Error {}
-
-/**
- * Makes sure the boxes came back as black as they were drawn, and leaves them black to the last bit.
+ * Makes sure the boxes came back as black as they were drawn, give or take the hair that some browsers
+ * add, and leaves them black to the last bit. Out of memory, a browser may keep nothing of a drawing
+ * without a word, and then this throws `CanvasLimitError`.
  * `data` is the picture as it was read back: red, green, blue and how solid, a row after another.
  */
 export function blacken(data: Uint8ClampedArray, width: number, boxes: Area[]): void {
   for (const { left, top, right, bottom } of boxes) {
     for (let y = top; y < bottom; y++) {
       for (let at = (y * width + left) * 4; at < (y * width + right) * 4; at += 4) {
-        if (data[at]! > HAIR || data[at + 1]! > HAIR || data[at + 2]! > HAIR || data[at + 3]! < 255 - HAIR) throw new ReadBackError('A box did not come back black');
+        if (data[at]! > HAIR || data[at + 1]! > HAIR || data[at + 2]! > HAIR || data[at + 3]! < 255 - HAIR) throw new CanvasLimitError('A box did not come back black');
         // Whatever hair was added on the way back, what is saved under a box is black and nothing else.
         data[at] = data[at + 1] = data[at + 2] = 0;
       }
@@ -43,6 +33,7 @@ export function blacken(data: Uint8ClampedArray, width: number, boxes: Area[]): 
  */
 export async function packed(data: Uint8ClampedArray, limit = Infinity): Promise<{ bytes: Uint8Array; gray: boolean } | null> {
   if (typeof CompressionStream === 'undefined') return null;
+  // Red, green and blue this near to each other are gray that a browser has added its hair to.
   let gray = true;
   for (let at = 0; gray && at < data.length; at += 4) {
     gray = Math.max(data[at]!, data[at + 1]!, data[at + 2]!) - Math.min(data[at]!, data[at + 1]!, data[at + 2]!) <= HAIR;

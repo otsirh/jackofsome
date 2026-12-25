@@ -29,7 +29,7 @@ const texts: Texts = {
   cannot: 'Acest fișier nu poate fi micșorat.',
   rest: (size: string) => `${size} din fișier sunt text, fonturi, desene și imagini de tipuri care rămân neschimbate.`,
   floor: 'Imaginile sunt cât de mici le face acest instrument. Și mai mici, iar scrisul mărunt din ele nu s-ar mai putea citi.',
-  gaveUp: 'Unele imagini nu au putut fi salvate din nou: poate browserul nu are destulă memorie sau protecția lui împotriva urmăririi îl împiedică. Încearcă în alt browser sau pe un calculator.',
+  gaveUp: 'Unele imagini nu au putut fi salvate din nou: poate browserul nu are destulă memorie. Încearcă în alt browser sau pe un calculator.',
   failed: 'Fișierul nu a putut fi micșorat. Poate fi deteriorat.',
   digitallySigned: 'Acest fișier are semnătură digitală. Rămâne vizibilă în fișierul nou, dar nu mai e validă.',
   unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',

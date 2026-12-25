@@ -2,13 +2,14 @@ import {
   degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, StandardFonts, decodePDFRawStream,
   type PDFContext, type PDFFont, type PDFPage,
 } from '@cantoo/pdf-lib';
+import { CanvasLimitError } from '@handy/image';
 import { inflateSync } from 'node:zlib';
 import { getDocument, OPS, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
 import type { Rect } from '../src/boxes.ts';
 import { check, named } from '../src/engine/check.ts';
 import { textOf } from '../src/engine/hidden.ts';
-import { blacken, packed, ReadBackError } from '../src/engine/pixels.ts';
+import { blacken, packed } from '../src/engine/pixels.ts';
 import { isLocked, redact, UnreadablePagesError, type Picture } from '../src/engine/redact.ts';
 
 const n = PDFName.of;
@@ -182,8 +183,8 @@ describe('a box is saved only if it came back black', () => {
   test('anything else stops the save: the browser did not keep what was drawn', () => {
     // Gray, white, see-through, and black that lets what is under it show.
     for (const lost of [[4, 0, 0], [255, 255, 255], [0, 0, 0, 0], [0, 0, 0, 251]]) {
-      expect(() => blacken(picture([0, 0, 0], lost), 3, box)).toThrow(ReadBackError);
-      expect(() => blacken(picture(lost, [0, 0, 0]), 3, box)).toThrow(ReadBackError);
+      expect(() => blacken(picture([0, 0, 0], lost), 3, box)).toThrow(CanvasLimitError);
+      expect(() => blacken(picture(lost, [0, 0, 0]), 3, box)).toThrow(CanvasLimitError);
     }
   });
 

@@ -1,4 +1,4 @@
-import { CanvasLimitError, drawScaled, encode, safeSize, type Size } from '@handy/image';
+import { CanvasLimitError, drawScaled, encode, ReadBackError, readPixels, safeSize, type Size } from '@handy/image';
 import { freeCanvas } from '@handy/kit';
 import type { Recode } from './engine/compress.ts';
 import { encodeGray } from './engine/gray.ts';
@@ -7,7 +7,8 @@ import type { Pixels } from './engine/pictures.ts';
 /**
  * Stores a picture again with what the browser has: its JPEG reader, its canvas for making
  * pictures smaller, and its JPEG writer for colour. Whatever goes wrong, the answer is null
- * and the picture stays as it is in the file.
+ * and the picture stays as it is in the file. Only `ReadBackError` is passed on: no picture
+ * can be stored again then, and the person can do something about it.
  */
 export const recode: Recode = async (pixels, size, quality) => {
   // Grey samples that keep their size need no drawing at all.
@@ -16,7 +17,6 @@ export const recode: Recode = async (pixels, size, quality) => {
     await breath();
     return encodeGray(pixels.bytes, size.width, size.height, quality);
   }
-  if (!readsBack()) return null;
   let bitmap: ImageBitmap | null = null;
   let canvas: HTMLCanvasElement | null = null;
   try {
@@ -31,11 +31,12 @@ export const recode: Recode = async (pixels, size, quality) => {
       return blob && new Uint8Array(await blob.arrayBuffer());
     }
     // A browser writes JPEGs in colour only. Grey is drawn as equal parts of red, green and blue, so any one of them is the grey.
-    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    const { data } = readPixels(canvas.getContext('2d')!);
     const gray = new Uint8Array(canvas.width * canvas.height);
     for (let at = 0; at < gray.length; at++) gray[at] = data[at * 4]!;
     return encodeGray(gray, canvas.width, canvas.height, quality);
   } catch (error) {
+    if (error instanceof ReadBackError) throw error;
     console.error(error);
     return null;
   } finally {
@@ -57,25 +58,6 @@ function breath(): Promise<void> {
     };
     port2.postMessage(null);
   });
-}
-
-/**
- * Whether the browser lets a page read what it has drawn. Some hand it noise instead, so that
- * it cannot tell one computer from another by it, and a picture made of that would be noise too.
- * Asked every time, since the user can allow the reading at any moment.
- */
-function readsBack(): boolean {
-  const colour = [40, 120, 200, 255];
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 4;
-  const context = canvas.getContext('2d');
-  if (!context) return false;
-  context.fillStyle = `rgb(${colour.slice(0, 3).join()})`;
-  context.fillRect(0, 0, 4, 4);
-  // A little off is a milder guard against the same, and does a picture no harm.
-  const truthful = context.getImageData(0, 0, 4, 4).data.every((value, at) => Math.abs(value - colour[at % 4]!) <= 4);
-  freeCanvas(canvas);
-  return truthful;
 }
 
 function open({ form, bytes, width, height, components }: Pixels): Promise<ImageBitmap> {

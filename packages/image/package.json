@@ -9,5 +9,8 @@
   "dependencies": {
     "@handy/kit": "*",
     "libheif-js": "^1.23.7"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
   }
 }

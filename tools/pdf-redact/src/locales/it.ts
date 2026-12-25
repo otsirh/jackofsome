@@ -34,7 +34,6 @@ const texts: Texts = {
   unlocked: 'Il file scaricato non avrà password. Fai attenzione a chi lo mandi.',
   unreadable: (pages: string) => `La pagina ${pages} non si può leggere per intero, quindi non è certo che cosa porti con sé. Metti un riquadro anche lì, anche piccolo e in un punto vuoto: così diventa un’immagine anche lei.`,
   noRoom: 'Il browser ha esaurito la memoria mentre disegnava una pagina. Chiudi altre schede e riprova.',
-  misread: 'Il browser non ha restituito la pagina così com’era stata disegnata, quindi non è stato salvato nulla. Se chiede se questo sito può usare i dati immagine del canvas, consentilo e riprova: alcuni browser li proteggono per non farsi riconoscere. Se non lo chiede, chiudi altre schede e riprova.',
   saveFailed: 'Impossibile salvare il file. I tuoi riquadri sono ancora qui. Riprova.',
   unsaved: 'Hai riquadri non scaricati. Vuoi eliminarli?',
 

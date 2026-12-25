@@ -24,7 +24,7 @@ const texts: Texts = {
   cannot: 'Este arquivo não pode ficar menor.',
   rest: (size: string) => `${size} do arquivo são texto, fontes, desenhos e imagens de tipos que ficam como estão.`,
   floor: 'As imagens já estão tão pequenas quanto esta ferramenta as deixa. Menores que isso, e as letras miúdas não dariam mais para ler.',
-  gaveUp: 'Algumas imagens não puderam ser salvas de novo: talvez falte memória ao navegador, ou a proteção dele contra rastreamento esteja atrapalhando. Tente em outro navegador ou em um computador.',
+  gaveUp: 'Algumas imagens não puderam ser salvas de novo: talvez falte memória ao navegador. Tente em outro navegador ou em um computador.',
   failed: 'Não deu para reduzir o arquivo. Ele pode estar danificado.',
   digitallySigned: 'Este arquivo tem assinatura digital. Ela continua visível no novo arquivo, mas deixa de ser válida.',
   unlocked: 'O arquivo baixado não terá senha. Cuidado para quem você envia.',

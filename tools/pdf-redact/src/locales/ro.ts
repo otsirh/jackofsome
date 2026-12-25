@@ -35,7 +35,6 @@ const texts: Texts = {
   unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',
   unreadable: (pages: string) => `Pagina ${pages} nu poate fi citită în întregime, așa că nu se știe sigur ce duce cu ea. Pune un dreptunghi și pe ea, chiar și unul mic într-un loc gol: atunci devine și ea imagine.`,
   noRoom: 'Browserul a rămas fără memorie în timp ce desena o pagină. Închide alte file și încearcă din nou.',
-  misread: 'Browserul nu a dat înapoi pagina așa cum a fost desenată, așa că nu s-a salvat nimic. Dacă întreabă dacă acest site poate folosi datele de imagine canvas, permite și încearcă din nou: unele browsere protejează aceste date ca să nu poată fi recunoscute. Dacă nu întreabă, închide alte file și încearcă din nou.',
   saveFailed: 'Fișierul nu a putut fi salvat. Dreptunghiurile sunt încă aici. Încearcă din nou.',
   unsaved: 'Ai dreptunghiuri nedescărcate. Renunți la ele?',
 

@@ -41,10 +41,16 @@ export interface Messages<T> {
 /**
  * The texts of one tool or package, from `import.meta.glob('./locales/*.ts')`.
  * Only the language in use is downloaded.
+ *
+ * `along` are the texts of what a package shows in the middle of the work. They come together with
+ * these: fetched only once they are needed, they might not come, and take the tool down with the work in it.
  */
-export function defineMessages<T>(files: Record<string, () => Promise<{ default: T }>>): Messages<T> {
+export function defineMessages<T>(files: Record<string, () => Promise<{ default: T }>>, ...along: Messages<unknown>[]): Messages<T> {
   const loaded = new Map<Lang, Promise<T>>();
-  const load = async (lang: Lang) => (await files[`./locales/${lang}.ts`]!()).default;
+  const load = async (lang: Lang) => {
+    const [texts] = await Promise.all([files[`./locales/${lang}.ts`]!(), ...along.map((messages) => messages.get(lang))]);
+    return texts.default;
+  };
   const messages: Messages<T> = {
     get(lang) {
       inUse.add(messages);

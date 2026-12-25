@@ -34,7 +34,6 @@ const texts: Texts = {
   unlocked: 'El archivo descargado no tendrá contraseña. Ten cuidado a quién se lo envías.',
   unreadable: (pages: string) => `La página ${pages} no se puede leer por completo, así que no es seguro qué lleva consigo. Ponle también un recuadro, aunque sea pequeño y en un hueco vacío: así también pasa a ser imagen.`,
   noRoom: 'El navegador se quedó sin memoria al dibujar una página. Cierra otras pestañas e inténtalo de nuevo.',
-  misread: 'El navegador no devolvió la página tal como se dibujó, así que no se guardó nada. Si pregunta si este sitio puede usar los datos de imagen del lienzo (canvas), permítelo e inténtalo de nuevo: algunos navegadores los protegen para que no se les reconozca. Si no pregunta, cierra otras pestañas e inténtalo de nuevo.',
   saveFailed: 'No se pudo guardar el archivo. Tus recuadros siguen aquí. Inténtalo de nuevo.',
   unsaved: 'Tienes recuadros que no has descargado. ¿Descartarlos?',
 

@@ -26,7 +26,8 @@
 .color:last-of-type { margin-inline-end: 8px; }
 
 .messages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 16px; min-height: 56px; padding: 8px 20px; background: var(--sunken); text-align: center; }
-.messages :global(.error) { flex-basis: 100%; }
+.messages :global(.error), .refused { flex-basis: 100%; }
+.refused { display: grid; justify-items: center; margin-bottom: 8px; }
 .stage { flex: 1; padding: 0 20px 48px; background: var(--sunken); }
 .frame { width: 100%; }
 .picture { position: relative; margin: 0 auto; box-shadow: 0 1px 6px rgb(0 0 0 / .35); }

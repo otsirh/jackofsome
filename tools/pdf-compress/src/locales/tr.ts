@@ -24,7 +24,7 @@ const texts: Texts = {
   cannot: 'Bu dosya küçültülemiyor.',
   rest: (size: string) => `Dosyanın ${size} kadarı metin, yazı tipi, çizim ve olduğu gibi bırakılan türden görseller.`,
   floor: 'Görseller bu aracın yaptığı en küçük boyutta. Daha da küçülürse içlerindeki küçük yazılar okunmaz olur.',
-  gaveUp: 'Bazı görseller yeniden kaydedilemedi: tarayıcının belleği yetmiyor olabilir ya da izlemeye karşı koruması engel oluyor olabilir. Başka bir tarayıcıda veya bilgisayarda deneyin.',
+  gaveUp: 'Bazı görseller yeniden kaydedilemedi: tarayıcının belleği yetmiyor olabilir. Başka bir tarayıcıda veya bilgisayarda deneyin.',
   failed: 'Dosya küçültülemedi. Hasarlı olabilir.',
   digitallySigned: 'Bu dosyada dijital imza var. İmza yeni dosyada görünür ama artık geçerli olmaz.',
   unlocked: 'İndirilen dosyada parola olmayacak. Kime gönderdiğinize dikkat edin.',

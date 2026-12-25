@@ -1,3 +1,4 @@
+import { encode, ReadBackError, readPixels, type OutputType } from '@handy/image';
 import { freeCanvas } from '@handy/kit';
 import { arrowHead, fontSize, LINE_HEIGHT, stepRadius, type ArrowShape, type Rect, type Shape, type TextShape } from './shapes.ts';
 
@@ -136,7 +137,14 @@ function averageColor(image: ImageBitmap, area: Rect): [number, number, number] 
   }
   sampling.clearRect(0, 0, SAMPLE, SAMPLE);
   sampling.drawImage(image, area.x, area.y, Math.max(1, area.width), Math.max(1, area.height), 0, 0, SAMPLE, SAMPLE);
-  const { data } = sampling.getImageData(0, 0, SAMPLE, SAMPLE);
+  let data;
+  try {
+    data = readPixels(sampling).data;
+  } catch (error) {
+    // Seen on the screen only: while the browser refuses this, no finished image is made.
+    if (error instanceof ReadBackError) return [128, 128, 128];
+    throw error;
+  }
   const total = [0, 0, 0];
   let weight = 0;
   for (let index = 0; index < data.length; index += 4) {
@@ -148,13 +156,13 @@ function averageColor(image: ImageBitmap, area: Rect): [number, number, number] 
 }
 
 /** The finished image at full resolution. Drawn from scratch, so it carries no camera or location data. */
-export async function renderImage(image: ImageBitmap, shapes: Shape[], view: Rect, type: string): Promise<Blob> {
+export async function renderImage(image: ImageBitmap, shapes: Shape[], view: Rect, type: OutputType): Promise<Blob> {
   const canvas = document.createElement('canvas');
   canvas.width = view.width;
   canvas.height = view.height;
   try {
     drawScene(canvas.getContext('2d')!, image, shapes, view);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.92));
+    const blob = await encode(canvas, type, 0.92);
     if (!blob) throw new Error('The browser could not encode the image');
     return blob;
   } finally {

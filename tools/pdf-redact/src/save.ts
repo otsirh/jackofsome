@@ -8,7 +8,6 @@ import { pictureOf } from './render.ts';
 
 export { CanvasLimitError } from '@handy/image';
 export { UnreadablePagesError } from './engine/redact.ts';
-export { ReadBackError } from './engine/pixels.ts';
 
 export interface Saved {
   bytes: Uint8Array;

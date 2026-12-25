@@ -25,7 +25,7 @@ const texts: Texts = {
   cannot: 'Ce fichier ne peut pas être réduit.',
   rest: (size: string) => `${size} du fichier sont du texte, des polices, des dessins et des images de types qui restent tels quels.`,
   floor: 'Les images sont aussi petites que cet outil les rend. Plus petites encore, les petits caractères ne seraient plus lisibles.',
-  gaveUp: 'Certaines images n’ont pas pu être enregistrées à nouveau : le navigateur manque peut-être de mémoire, ou sa protection contre le pistage l’en empêche. Essayez un autre navigateur ou un ordinateur.',
+  gaveUp: 'Certaines images n’ont pas pu être enregistrées à nouveau : le navigateur manque peut-être de mémoire. Essayez un autre navigateur ou un ordinateur.',
   failed: 'Le fichier n’a pas pu être réduit. Il est peut-être endommagé.',
   digitallySigned: 'Ce fichier a une signature numérique. Elle reste visible dans le nouveau fichier, mais n’est plus valide.',
   unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',

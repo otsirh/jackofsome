@@ -18,6 +18,19 @@ test('a language is fetched for everything in use before the page turns to it', 
   expect(asked).toEqual(['used']);
 });
 
+test('the texts that a tool brings along are fetched with its own, in every language it turns to', async () => {
+  const asked: string[] = [];
+  const shared = defineMessages(Object.fromEntries((['en', 'bg'] as const).map((lang) => [`./locales/${lang}.ts`, async () => {
+    asked.push(lang);
+    return { default: 'shared' };
+  }])));
+  const tool = defineMessages({ './locales/en.ts': texts('Hello'), './locales/bg.ts': texts('Здравей') }, shared);
+  await expect(tool.get('en')).resolves.toBe('Hello');
+  expect(asked).toEqual(['en']);
+  await loadLanguage('bg');
+  expect(asked).toEqual(['en', 'bg']);
+});
+
 test('texts that could not be fetched are asked for again, but not at once', async () => {
   vi.useFakeTimers();
   try {

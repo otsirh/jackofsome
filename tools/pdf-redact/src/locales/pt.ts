@@ -34,7 +34,6 @@ const texts: Texts = {
   unlocked: 'O arquivo baixado não terá senha. Cuidado para quem você envia.',
   unreadable: (pages: string) => `A página ${pages} não pode ser lida por inteiro, então não dá para saber ao certo o que ela carrega. Coloque uma tarja nela também, mesmo pequena e em um canto vazio: assim ela também vira imagem.`,
   noRoom: 'O navegador ficou sem memória ao desenhar uma página. Feche outras abas e tente de novo.',
-  misread: 'O navegador não devolveu a página como foi desenhada, por isso nada foi salvo. Se ele perguntar se este site pode usar os dados de imagem do canvas, permita e tente de novo: alguns navegadores protegem esses dados para não serem reconhecidos. Se não perguntar, feche outras abas e tente de novo.',
   saveFailed: 'Não foi possível salvar o arquivo. Suas tarjas continuam aqui. Tente de novo.',
   unsaved: 'Há tarjas que não foram baixadas. Descartar?',
 

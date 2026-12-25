@@ -55,6 +55,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
 .notice { padding: 10px 14px; border-radius: var(--radius); background: var(--notice); }
+.notice p { max-width: 760px; }
+.notice p + p { margin-top: 6px; }
+.notice .btn { margin-top: 10px; }
 .error { color: var(--danger); font-weight: 500; }
 
 .text-pane { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }

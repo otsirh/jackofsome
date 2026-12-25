@@ -1,3 +1,4 @@
+import { ReadBackError, ReadBackNotice } from '@handy/image';
 import { baseName, downloadBytes, hasCommandKey, historyShortcut, shortcutLetter, useHistory, useMessages, useUnsavedGuard } from '@handy/kit';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import css from './annotate.module.css';
@@ -75,6 +76,8 @@ export function Annotator({ image, onDirty, onClose }: Props) {
   const [saved, setSaved] = useState(scene);
   const [copied, setCopied] = useState(false);
   const [problem, setProblem] = useState<'copyFailed' | 'downloadFailed' | null>(null);
+  /** What to try again once the browser lets the page read what it has drawn. */
+  const [refused, setRefused] = useState<'copy' | 'download' | null>(null);
 
   const dirty = scene !== saved || Boolean(draft?.text.trim());
   useUnsavedGuard(dirty, t.unsaved);
@@ -106,7 +109,8 @@ export function Annotator({ image, onDirty, onClose }: Props) {
     context.clearRect(0, 0, view.width, view.height);
     const visible = scene.shapes.filter((shape) => shape.id !== draft?.id);
     drawScene(context, bitmap, preview ? [...visible, preview] : visible, view);
-  }, [bitmap, scene, view, preview, draft?.id, scale, fontReady]);
+    // Drawn again also when the page may read the image after all: what hides and highlights takes its colour from there.
+  }, [bitmap, scene, view, preview, draft?.id, scale, fontReady, refused]);
 
   // ------------------------------------------------------------------ shapes
 
@@ -276,19 +280,25 @@ export function Annotator({ image, onDirty, onClose }: Props) {
 
   const copy = async () => {
     setProblem(null);
+    setRefused(null);
+    const picture = renderImage(bitmap, scene.shapes, view, 'image/png');
     try {
       // Safari needs the promise itself, inside the click.
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': renderImage(bitmap, scene.shapes, view, 'image/png') })]);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': picture })]);
       setSaved(scene);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (error) {
-      console.error(error);
+      // The clipboard does not say why it was left without a picture. The picture does.
+      const reason = await picture.then(() => error, (cause: unknown) => cause);
+      if (reason instanceof ReadBackError) return setRefused('copy');
+      console.error(reason);
       setProblem('copyFailed');
     }
   };
   const download = async () => {
     setProblem(null);
+    setRefused(null);
     try {
       // A photo stays a photo: as a PNG it would be many times heavier.
       const type = ['image/jpeg', 'image/heic', 'image/heif'].includes(image.type) ? 'image/jpeg' : 'image/png';
@@ -296,6 +306,7 @@ export function Annotator({ image, onDirty, onClose }: Props) {
       downloadBytes(new Uint8Array(await blob.arrayBuffer()), `${baseName(image.name)}-marked.${type === 'image/jpeg' ? 'jpg' : 'png'}`, type);
       setSaved(scene);
     } catch (error) {
+      if (error instanceof ReadBackError) return setRefused('download');
       console.error(error);
       setProblem('downloadFailed');
     }
@@ -395,6 +406,7 @@ export function Annotator({ image, onDirty, onClose }: Props) {
 
       <div className={css.messages}>
         {problem && <p className="error" role="alert">{t[problem]}</p>}
+        {refused && <div className={css.refused}><ReadBackNotice onRetry={() => void (refused === 'copy' ? copy() : download())} /></div>}
         <p className={css.muted} aria-live="polite">{t.hints[tool]}</p>
         {scene.crop && <button type="button" className={css.link} onClick={() => setCrop(null)}>{t.uncrop}</button>}
       </div>

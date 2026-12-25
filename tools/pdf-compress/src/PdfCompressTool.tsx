@@ -1,3 +1,4 @@
+import { ReadBackError, ReadBackNotice } from '@handy/image';
 import {
   baseName, downloadBytes, Dropzone, formatBytes, formatChange, isWordFile, parseNumber, toolStorage, unitName, UNITS, useLang, useMessages, usePastedFile,
   useSettled,
@@ -50,6 +51,8 @@ interface Result {
   limit: number;
   /** Null if the work failed. */
   outcome: Outcome | null;
+  /** It failed because the browser does not let the page read what it draws. */
+  refused?: boolean;
 }
 
 export default function PdfCompressTool({ initialFile }: ToolProps) {
@@ -140,7 +143,7 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
       (error: unknown) => {
         if (stop.signal.aborted) return;
         console.error(error);
-        setResult({ opened, limit: goal, outcome: null });
+        setResult({ opened, limit: goal, outcome: null, refused: error instanceof ReadBackError });
       },
     );
     return () => stop.abort();
@@ -222,6 +225,8 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
             <p className={css.muted}>{progress ? t.progress(progress.attempt, progress.picture, progress.pictures) : t.working}</p>
             <progress max={progress?.pictures ?? 1} value={progress ? progress.picture - 1 : undefined} />
           </div>
+        ) : done.refused ? (
+          <ReadBackNotice onRetry={() => setResult(null)} />
         ) : !done.outcome ? (
           <p className="error" role="alert">{t.failed}</p>
         ) : (

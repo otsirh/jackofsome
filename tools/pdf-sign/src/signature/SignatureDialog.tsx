@@ -1,4 +1,4 @@
-import { IMAGE_PICKER } from '@handy/image';
+import { IMAGE_PICKER, ReadBackError, ReadBackNotice } from '@handy/image';
 import { Dialog, useMessages } from '@handy/kit';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
@@ -25,15 +25,23 @@ export function SignatureDialog({ remembered, onDone, onClose }: Props) {
   const [name, setName] = useState('');
   const [font, setFont] = useState<string>(SIGNATURE_FONTS[0]);
   const photo = usePhoto();
+  /** The browser does not let the page read the signature that it drew. */
+  const [refused, setRefused] = useState(false);
 
   const ready = { draw: strokes.length > 0, type: name.trim() !== '', photo: photo.signature !== null }[mode];
   const finish = async () => {
+    setRefused(false);
     let signature = photo.signature;
-    if (mode === 'draw') signature = signatureFromStrokes(strokes, COLORS[color]);
-    if (mode === 'type') {
-      // If the font cannot be fetched, the name is drawn as the buttons show it: in a font the browser has.
-      await loadFont(font).catch(() => {});
-      signature = signatureFromText(name, font, COLORS[color]);
+    try {
+      if (mode === 'draw') signature = signatureFromStrokes(strokes, COLORS[color]);
+      if (mode === 'type') {
+        // If the font cannot be fetched, the name is drawn as the buttons show it: in a font the browser has.
+        await loadFont(font).catch(() => {});
+        signature = signatureFromText(name, font, COLORS[color]);
+      }
+    } catch (error) {
+      if (!(error instanceof ReadBackError)) throw error;
+      return setRefused(true);
     }
     if (signature) onDone(signature, remember);
   };
@@ -67,7 +75,9 @@ export function SignatureDialog({ remembered, onDone, onClose }: Props) {
               {photo.signature ? <img src={photo.signature.src} alt={t.signatureItem} /> : <span>{t.choosePhoto}</span>}
               <input type="file" accept={IMAGE_PICKER.join()} onChange={(event) => photo.setFile(event.target.files?.[0] ?? null)} />
             </label>
-            {photo.failed ? <p className="error" role="alert">{t.photoFailed}</p> : <p className={css.muted}>{t.photoHint}</p>}
+            {photo.problem === 'refused' ? <ReadBackNotice onRetry={photo.retry} />
+              : photo.problem === 'failed' ? <p className="error" role="alert">{t.photoFailed}</p>
+              : <p className={css.muted}>{t.photoHint}</p>}
             <label className={css.checkLabel}>
               <input type="checkbox" checked={photo.clean} onChange={(event) => photo.setClean(event.target.checked)} />
               {t.removeBackground}
@@ -87,6 +97,7 @@ export function SignatureDialog({ remembered, onDone, onClose }: Props) {
             )}
           </div>
         )}
+        {mode !== 'photo' && refused && <ReadBackNotice onRetry={() => void finish()} />}
       </div>
 
       <label className={css.checkLabel}>
@@ -195,7 +206,9 @@ function usePhoto() {
   const [file, setFile] = useState<File | null>(null);
   const [clean, setClean] = useState(true);
   const [signature, setSignature] = useState<Signature | null>(null);
-  const [failed, setFailed] = useState(false);
+  /** Refused: the browser does not let the page read the photo that it drew. */
+  const [problem, setProblem] = useState<'failed' | 'refused' | null>(null);
+  const [attempt, setAttempt] = useState(1);
 
   useEffect(() => {
     if (!file) return;
@@ -204,18 +217,18 @@ function usePhoto() {
       (result) => {
         if (stale) return;
         setSignature(result);
-        setFailed(result === null);
+        setProblem(result ? null : 'failed');
       },
-      () => {
+      (error: unknown) => {
         if (stale) return;
         setSignature(null);
-        setFailed(true);
+        setProblem(error instanceof ReadBackError ? 'refused' : 'failed');
       },
     );
     return () => {
       stale = true;
     };
-  }, [file, clean]);
+  }, [file, clean, attempt]);
 
-  return { signature, failed, clean, setClean, setFile };
+  return { signature, problem, clean, setClean, setFile, retry: () => setAttempt(attempt + 1) };
 }

@@ -1,4 +1,4 @@
-import { IMAGE_PICKER } from '@handy/image';
+import { IMAGE_PICKER, ReadBackError, ReadBackNotice } from '@handy/image';
 import {
   baseName, downloadBytes, Dropzone, hasCommandKey, historyShortcut, shortcutLetter, useHistory, useMessages, usePastedFile,
   useUnsavedGuard,
@@ -31,6 +31,8 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
 
   const [opening, setOpening] = useState(0);
   const [failures, setFailures] = useState<{ name: string; reason: AddFailure }[]>([]);
+  /** Photos to add once the browser lets the page read what it draws. */
+  const [refused, setRefused] = useState<File[]>([]);
   const [question, setQuestion] = useState<{ name: string; wrong: boolean; answer: (password: string | null) => void } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<Page[]>(pages);
@@ -47,6 +49,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const queue = useRef(Promise.resolve());
   const addFiles = (files: File[]) => {
     setFailures([]);
+    setRefused([]);
     setOpening((count) => count + files.length);
     for (const file of files) {
       queue.current = queue.current.then(async () => {
@@ -65,6 +68,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
           const added = Array.from({ length: source.pageCount }, (_, index): Page => ({ id: `${source.id}:${index}`, source: source.id, index, turn: 0 }));
           history.set((present) => [...present, ...added]);
         } catch (error) {
+          if (error instanceof ReadBackError) return setRefused((list) => [...list, file]);
           console.error(error);
           const reason = error instanceof AddError ? error.reason : 'invalid';
           setFailures((list) => [...list, { name: file.name, reason }]);
@@ -171,6 +175,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     used.some((source) => source.kind === 'pdf' && source.digitallySigned) && t.digitallySigned,
     used.some((source) => source.data.kind === 'pdf' && source.data.password) && t.unlocked,
   ].filter((notice) => notice !== false);
+  const refusal = refused.length > 0 && <ReadBackNotice onRetry={() => addFiles(refused)} />;
   const failureList = failures.length > 0 && (
     <ul className={css.failures} role="alert">
       {failures.map(({ name, reason }, index) => <li key={index} className="error"><strong>{name}:</strong> {t.failures[reason]}</li>)}
@@ -185,6 +190,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       <main className={css.start}>
         <Dropzone accept={ACCEPT} title={opening > 0 ? t.opening : t.dropTitle} action={t.choose} onFiles={addFiles}>
           <p className={css.muted}>{t.local}</p>
+          {refusal}
           {failureList}
         </Dropzone>
         {dialog}
@@ -243,6 +249,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       </div>
 
       <div className={css.messages}>
+        {refusal}
         {failureList}
         {problem && <p className="error" role="alert">{problem}</p>}
         {notices.map((notice) => <p key={notice} className="notice">{notice}</p>)}

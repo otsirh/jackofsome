@@ -1,4 +1,4 @@
-import { CanvasLimitError, encode, safeSize } from '@handy/image';
+import { assertReadsBack, CanvasLimitError, encode, readPixels, safeSize } from '@handy/image';
 import { freeCanvas } from '@handy/kit';
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Rect } from './boxes.ts';
@@ -29,6 +29,8 @@ export async function pictureOf(page: PDFPageProxy, boxes: Rect[]): Promise<Pict
     // In memory and not on the graphics card, as pdf.js keeps its own: the picture is read back below.
     const context = flat.getContext('2d', { willReadFrequently: true });
     if (!context) throw new CanvasLimitError('No room for another canvas');
+    // On some pages pdf.js reads back what it has drawn so far and draws with that.
+    assertReadsBack();
     await page.render({ canvas: drawn, viewport: page.getViewport({ scale: size.width / width }) }).promise;
 
     // pdf.js leaves its canvas the way the page left it: clipped, turned or see-through, for all
@@ -46,7 +48,7 @@ export async function pictureOf(page: PDFPageProxy, boxes: Rect[]): Promise<Pict
     }));
     for (const { left, top, right, bottom } of covered) context.fillRect(left, top, right - left, bottom - top);
 
-    const data = read(context, size);
+    const { data } = readPixels(context);
     blacken(data, size.width, covered);
     const jpeg = await encode(flat, 'image/jpeg', QUALITY);
     if (!jpeg) throw new CanvasLimitError('The browser could not write the picture');
@@ -57,14 +59,5 @@ export async function pictureOf(page: PDFPageProxy, boxes: Rect[]): Promise<Pict
   } finally {
     freeCanvas(drawn);
     freeCanvas(flat);
-  }
-}
-
-/** Every pixel of the canvas: red, green, blue and how solid it is. */
-function read(context: CanvasRenderingContext2D, { width, height }: { width: number; height: number }): Uint8ClampedArray {
-  try {
-    return context.getImageData(0, 0, width, height).data;
-  } catch (error) {
-    throw new CanvasLimitError('No room to read the picture back', { cause: error });
   }
 }

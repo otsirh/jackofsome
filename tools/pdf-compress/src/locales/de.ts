@@ -24,7 +24,7 @@ const texts: Texts = {
   cannot: 'Diese Datei lässt sich nicht verkleinern.',
   rest: (size: string) => `${size} der Datei sind Text, Schriften, Zeichnungen und Bilder von Arten, die unverändert bleiben.`,
   floor: 'Kleiner macht dieses Werkzeug die Bilder nicht. Noch kleiner, und Kleingedrucktes darin wäre nicht mehr lesbar.',
-  gaveUp: 'Einige Bilder ließen sich nicht neu speichern: Vielleicht fehlt dem Browser Speicher, oder sein Schutz vor Tracking steht im Weg. Ein anderer Browser oder ein Computer schafft es vielleicht.',
+  gaveUp: 'Einige Bilder ließen sich nicht neu speichern: Vielleicht fehlt dem Browser Speicher. Ein anderer Browser oder ein Computer schafft es vielleicht.',
   failed: 'Die Datei ließ sich nicht verkleinern. Vielleicht ist sie beschädigt.',
   digitallySigned: 'Diese Datei ist digital signiert. Die Signatur bleibt in der neuen Datei sichtbar, ist aber nicht mehr gültig.',
   unlocked: 'Die heruntergeladene Datei hat kein Passwort. Pass auf, wem du sie schickst.',

@@ -1,4 +1,4 @@
-import { canEncode, IMAGE_PICKER, type OutputType, type Size } from '@handy/image';
+import { canEncode, IMAGE_PICKER, ReadBackError, ReadBackNotice, type OutputType, type Size } from '@handy/image';
 import {
   downloadBlob, Dropzone, fileType, formatBytes, formatChange, parseNumber, toolStorage, unitName, UNITS, useLang, useMessages, usePastedFile,
   useSettled,
@@ -67,6 +67,8 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   const [items, setItems] = useState<Item[]>(() => initialFiles.map(newItem));
   const [packing, setPacking] = useState(false);
   const [packingFailed, setPackingFailed] = useState(false);
+  /** The browser does not let the page read what it draws. Nothing is worked on until the person has it try again. */
+  const [refused, setRefused] = useState(false);
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
@@ -116,7 +118,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   // One image at a time, in order: each takes memory for all of its pixels while it is worked on.
   // That includes one given up halfway, which is why the next waits for it to let go.
   const queue = useRef(Promise.resolve());
-  const pending = items.find((item) => item.doneFor !== key) ?? null;
+  const pending = refused ? null : items.find((item) => item.doneFor !== key) ?? null;
   useEffect(() => {
     if (!pending) return;
     // Given up when the settings change or the image is removed before it is ready.
@@ -135,6 +137,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
       },
       (error: unknown) => {
         if (stop.signal.aborted) return;
+        if (error instanceof ReadBackError) return setRefused(true);
         console.error(error);
         finish({ failure: 'open' });
       },
@@ -236,6 +239,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
       </div>
 
       {packingFailed && <p className={`error ${css.problem}`} role="alert">{t.failures.packing}</p>}
+      {refused && <div className={css.refused}><ReadBackNotice onRetry={() => setRefused(false)} /></div>}
 
       <ul className={css.list}>
         {items.map((item) => {

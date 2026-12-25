@@ -35,7 +35,6 @@ const texts: Texts = {
   unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',
   unreadable: (pages: string) => `Strony ${pages} nie da się odczytać w całości, więc nie wiadomo na pewno, co ze sobą niesie. Umieść prostokąt także na niej, choćby mały i w pustym miejscu: wtedy też stanie się obrazem.`,
   noRoom: 'Przeglądarce zabrakło pamięci podczas rysowania strony. Zamknij inne karty i spróbuj ponownie.',
-  misread: 'Przeglądarka nie oddała strony w takiej postaci, w jakiej została narysowana, więc nic nie zapisano. Jeśli pyta, czy ta witryna może używać danych obrazu canvas, zezwól i spróbuj ponownie: niektóre przeglądarki chronią te dane, żeby nie dało się ich rozpoznać. Jeśli nie pyta, zamknij inne karty i spróbuj ponownie.',
   saveFailed: 'Nie udało się zapisać pliku. Twoje prostokąty nadal tu są. Spróbuj ponownie.',
   unsaved: 'Masz niepobrane prostokąty. Odrzucić je?',
 

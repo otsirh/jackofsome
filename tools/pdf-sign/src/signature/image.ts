@@ -1,4 +1,4 @@
-import { openImage } from '@handy/image';
+import { openImage, readPixels, toPngUrl } from '@handy/image';
 
 /** A signature as a tightly cropped, transparent PNG. */
 export interface Signature {
@@ -85,12 +85,12 @@ export async function signatureFromPhoto(file: File, removeBackground: boolean):
   const { canvas, context } = createCanvas(bitmap.width * scale, bitmap.height * scale);
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  if (removeBackground) paperToTransparent(canvas, context);
+  if (removeBackground) paperToTransparent(context);
   return crop(canvas, context);
 }
 
-function paperToTransparent(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D): void {
-  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+function paperToTransparent(context: CanvasRenderingContext2D): void {
+  const image = readPixels(context);
   const { data } = image;
   const brightness = (index: number) => data[index]! * 0.299 + data[index + 1]! * 0.587 + data[index + 2]! * 0.114;
 
@@ -113,7 +113,7 @@ function paperToTransparent(canvas: HTMLCanvasElement, context: CanvasRenderingC
 
 function crop(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D): Signature | null {
   const { width, height } = canvas;
-  const { data } = context.getImageData(0, 0, width, height);
+  const { data } = readPixels(context);
   let left = width, top = height, right = -1, bottom = -1;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -127,5 +127,5 @@ function crop(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D): Sig
   if (right < 0) return null;
   const result = createCanvas(right - left + 1, bottom - top + 1);
   result.context.drawImage(canvas, -left, -top);
-  return { src: result.canvas.toDataURL('image/png'), width: result.canvas.width, height: result.canvas.height };
+  return { src: toPngUrl(result.canvas), width: result.canvas.width, height: result.canvas.height };
 }

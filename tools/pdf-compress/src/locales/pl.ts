@@ -30,7 +30,7 @@ const texts: Texts = {
   cannot: 'Tego pliku nie da się zmniejszyć.',
   rest: (size: string) => `${size} pliku to tekst, czcionki, rysunki i obrazy takich rodzajów, które zostają bez zmian.`,
   floor: 'Obrazy są już tak małe, jak robi je to narzędzie. Jeszcze mniejsze – i drobnego druku nie dałoby się przeczytać.',
-  gaveUp: 'Niektórych obrazów nie udało się zapisać na nowo: przeglądarce może brakować pamięci albo przeszkadza jej ochrona przed śledzeniem. Spróbuj w innej przeglądarce lub na komputerze.',
+  gaveUp: 'Niektórych obrazów nie udało się zapisać na nowo: przeglądarce może brakować pamięci. Spróbuj w innej przeglądarce lub na komputerze.',
   failed: 'Nie udało się zmniejszyć pliku. Może być uszkodzony.',
   digitallySigned: 'Ten plik ma podpis cyfrowy. Będzie widoczny w nowym pliku, ale straci ważność.',
   unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',

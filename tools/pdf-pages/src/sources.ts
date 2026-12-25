@@ -1,4 +1,4 @@
-import { drawScaled, encode, fitWithin, openImage } from '@handy/image';
+import { drawScaled, encode, fitWithin, openImage, ReadBackError } from '@handy/image';
 import { fileType, freeCanvas, isWordFile } from '@handy/kit';
 import { openDocument, OpenError } from '@handy/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -63,9 +63,8 @@ async function readImage(file: File): Promise<Source> {
     const { width, height } = fitWithin(bitmap, LONGEST_SIDE);
     const canvas = drawScaled(bitmap, { width, height }, '#fff'); // JPEG has no transparency.
     bitmap.close();
-    const blob = await encode(canvas, 'image/jpeg', 0.88);
     // Photos come many at a time, and each would hold its canvas until the browser got round to it.
-    freeCanvas(canvas);
+    const blob = await encode(canvas, 'image/jpeg', 0.88).finally(() => freeCanvas(canvas));
     if (!blob) throw new Error('The browser could not encode the image');
     const url = URL.createObjectURL(blob);
     return {
@@ -73,6 +72,7 @@ async function readImage(file: File): Promise<Source> {
       data: { kind: 'image', bytes: new Uint8Array(await blob.arrayBuffer()), width, height },
     };
   } catch (error) {
+    if (error instanceof ReadBackError) throw error;
     throw new AddError('image', { cause: error });
   }
 }

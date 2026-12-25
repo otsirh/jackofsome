@@ -34,7 +34,6 @@ const texts: Texts = {
   unlocked: 'İndirilen dosyada parola olmayacak. Kime gönderdiğinize dikkat edin.',
   unreadable: (pages: string) => `Sayfa ${pages} tam olarak okunamıyor, bu yüzden yanında ne taşıdığı kesin değil. Ona da bir kutu koyun; boş bir yerde küçük bir kutu da olur: o zaman o da resme dönüşür.`,
   noRoom: 'Tarayıcının bir sayfayı çizerken belleği yetmedi. Diğer sekmeleri kapatıp tekrar deneyin.',
-  misread: 'Tarayıcı sayfayı çizildiği gibi geri vermedi, bu yüzden hiçbir şey kaydedilmedi. Bu sitenin tuval (canvas) görüntü verilerini kullanıp kullanamayacağını sorarsa izin verip tekrar deneyin: bazı tarayıcılar tanınmamak için bu verileri korur. Sormuyorsa diğer sekmeleri kapatıp tekrar deneyin.',
   saveFailed: 'Dosya kaydedilemedi. Kutularınız hâlâ burada. Tekrar deneyin.',
   unsaved: 'İndirmediğiniz kutular var. Silinsin mi?',
 

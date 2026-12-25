@@ -34,7 +34,6 @@ const texts: Texts = {
   unlocked: 'Die heruntergeladene Datei hat kein Passwort. Pass auf, wem du sie schickst.',
   unreadable: (pages: string) => `Seite ${pages} lässt sich nicht vollständig lesen, daher ist unklar, was sie mit sich trägt. Setze auch dort einen Balken, selbst einen kleinen an einer leeren Stelle: Dann wird auch sie zum Bild.`,
   noRoom: 'Dem Browser ist beim Zeichnen einer Seite der Speicher ausgegangen. Schließe andere Tabs und versuche es erneut.',
-  misread: 'Der Browser hat die Seite nicht so zurückgegeben, wie sie gezeichnet wurde, deshalb wurde nichts gespeichert. Wenn er fragt, ob diese Website Canvas-Bilddaten verwenden darf, erlaube es und versuche es erneut: Manche Browser schützen diese Daten, um nicht wiedererkannt zu werden. Wenn er nicht fragt, schließe andere Tabs und versuche es erneut.',
   saveFailed: 'Die Datei konnte nicht gespeichert werden. Deine Balken sind noch da. Versuche es erneut.',
   unsaved: 'Du hast Balken, die nicht heruntergeladen sind. Verwerfen?',
 

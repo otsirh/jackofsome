@@ -34,7 +34,6 @@ const texts: Texts = {
   unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',
   unreadable: (pages: string) => `La page ${pages} ne peut pas être lue entièrement : on ne sait donc pas ce qu’elle emporte avec elle. Placez-y aussi un rectangle, même petit et dans un endroit vide : elle deviendra alors une image elle aussi.`,
   noRoom: 'Le navigateur a manqué de mémoire en dessinant une page. Fermez d’autres onglets et réessayez.',
-  misread: 'Le navigateur n’a pas rendu la page telle qu’elle a été dessinée, donc rien n’a été enregistré. S’il demande si ce site peut utiliser les données d’image du canevas (canvas), autorisez-le et réessayez : certains navigateurs les protègent pour ne pas être reconnus. S’il ne demande rien, fermez d’autres onglets et réessayez.',
   saveFailed: 'Impossible d’enregistrer le fichier. Vos rectangles sont toujours là. Réessayez.',
   unsaved: 'Vous avez des rectangles non téléchargés. Les abandonner ?',
 

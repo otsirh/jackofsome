@@ -1,3 +1,4 @@
+import { ReadBackError, ReadBackNotice } from '@handy/image';
 import { baseName, downloadBytes, historyShortcut, useHistory, useMessages, useUnsavedGuard } from '@handy/kit';
 import { ACTUAL_SIZE, PageCanvas, useZoom, visibleCenter } from '@handy/pdf';
 import { useEffect, useRef, useState } from 'react';
@@ -21,6 +22,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   const [progress, setProgress] = useState<Progress | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** The browser does not let the page read what it draws. */
+  const [refused, setRefused] = useState(false);
   /** The file that was made last, and the boxes it was made with. */
   const [result, setResult] = useState<(Saved & { boxes: Box[] }) | null>(null);
   const [downloaded, setDownloaded] = useState(boxes.present);
@@ -76,11 +79,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const download = async () => {
     const current = boxes.present;
     setProblem(null);
+    setRefused(false);
     setResult(null);
     setProgress({ page: 1, pages: new Set(current.map((box) => box.page)).size });
     try {
       // Loaded on demand: looking at a file and drawing boxes on it does not need the PDF writer.
-      const { save, CanvasLimitError, ReadBackError, UnreadablePagesError } = await import('./save.ts');
+      const { save, CanvasLimitError, UnreadablePagesError } = await import('./save.ts');
       try {
         const saved = await save(pdf, current, setProgress);
         setResult({ ...saved, boxes: current });
@@ -90,7 +94,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       } catch (error) {
         if (error instanceof UnreadablePagesError) setProblem(t.unreadable(error.pages.map((page) => page + 1).join(', ')));
         else if (error instanceof CanvasLimitError) setProblem(t.noRoom);
-        else if (error instanceof ReadBackError) setProblem(t.misread);
+        else if (error instanceof ReadBackError) setRefused(true);
         else throw error;
       }
     } catch (error) {
@@ -149,6 +153,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
       <div className={css.messages}>
         {problem && <p className="error" role="alert">{problem}</p>}
+        {refused && <ReadBackNotice onRetry={() => void download()} />}
         {/* A list of places still to cover stays while they are being covered. "Checked" is only true of the boxes it was said of. */}
         {result && (upToDate || result.leftovers.length > 0) && (
           <Outcome

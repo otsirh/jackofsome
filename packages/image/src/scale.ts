@@ -1,4 +1,5 @@
 import { freeCanvas } from '@handy/kit';
+import { assertReadsBack } from './readback.ts';
 
 export interface Size {
   width: number;
@@ -99,10 +100,15 @@ const LONGEST: Record<OutputType, number> = { 'image/jpeg': 65_500, 'image/png':
 
 /**
  * Null when the browser cannot do it: the canvas is larger than it or the format can hold,
- * or it does not write this format.
+ * or it does not write this format. Rejects with `ReadBackError` rather than write other pixels than the ones drawn.
  */
-export function encode(canvas: HTMLCanvasElement, type: OutputType, quality?: number): Promise<Blob | null> {
-  if (Math.max(canvas.width, canvas.height) > LONGEST[type]) return Promise.resolve(null);
+export async function encode(canvas: HTMLCanvasElement, type: OutputType, quality?: number): Promise<Blob | null> {
+  if (Math.max(canvas.width, canvas.height) > LONGEST[type]) return null;
+  assertReadsBack();
+  return write(canvas, type, quality);
+}
+
+function write(canvas: HTMLCanvasElement, type: OutputType, quality?: number): Promise<Blob | null> {
   // Asked for a format it does not write, a browser quietly writes PNG.
   return new Promise<Blob | null>((resolve) => canvas.toBlob((blob) => resolve(blob?.type === type ? blob : null), type, quality))
     .catch(() => null); // Refusing by throwing means the same.
@@ -116,7 +122,28 @@ export function canEncode(type: OutputType): Promise<boolean> {
   if (!answer) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
-    writable.set(type, (answer = encode(canvas, type).then(Boolean)));
+    // Not `encode`: a browser that writes the wrong pixels still writes the format.
+    writable.set(type, (answer = write(canvas, type).then(Boolean)));
   }
   return answer;
+}
+
+/**
+ * Every pixel of a canvas, a row after another: red, green, blue and how solid it is.
+ * Throws `ReadBackError` if they would not be the ones drawn, and `CanvasLimitError` if there is no room for them.
+ */
+export function readPixels(context: CanvasRenderingContext2D): ImageData {
+  assertReadsBack();
+  const { width, height } = context.canvas;
+  try {
+    return context.getImageData(0, 0, width, height);
+  } catch (error) {
+    throw new CanvasLimitError('No room to read the picture back', { cause: error });
+  }
+}
+
+/** The canvas as a PNG inside an address, for a picture that is kept as text. Throws `ReadBackError` like the rest. */
+export function toPngUrl(canvas: HTMLCanvasElement): string {
+  assertReadsBack();
+  return canvas.toDataURL('image/png');
 }
