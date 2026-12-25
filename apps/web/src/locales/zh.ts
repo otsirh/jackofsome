@@ -6,6 +6,8 @@ const texts: Texts = {
   drop: '将文件拖到这里',
   choose: '选择文件',
   word: '这里暂时无法打开 Word 文件。请在 Word、Pages 或 Google Docs 中打开，存为 PDF 后再拖进来。',
+  office: '暂时还没有处理这类文件的工具。请在创建它的程序中打开，存为 PDF 后再拖进来。',
+  image: '暂时还没有处理这类图片的工具。请在其他程序中打开，存为 PDF、JPG 或 PNG 后再拖进来。',
   unsupported: '暂时还没有处理这类文件的工具。',
   unsupportedTogether: '没有工具能同时打开这些文件。请逐个尝试。',
   which: (name: string, count: number) => (count > 1 ? `要如何处理这 ${count} 个文件？` : `要如何处理 ${name}？`),

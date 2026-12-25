@@ -5,6 +5,8 @@ const texts = {
   drop: 'Drop files here',
   choose: 'Choose files',
   word: 'Word files cannot be opened here yet. Open it in Word, Pages or Google Docs, save it as a PDF and drop it again.',
+  office: 'There is no tool for this kind of file yet. Open it in the program it was made with, save it as a PDF and drop it again.',
+  image: 'There is no tool for this kind of image yet. Open it in another program, save it as a PDF, JPG or PNG and drop it again.',
   unsupported: 'There is no tool for this kind of file yet.',
   unsupportedTogether: 'No tool can open these files together. Try them one at a time.',
   which: (name: string, count: number) => (count > 1 ? `What should we do with these ${count} files?` : `What should we do with ${name}?`),

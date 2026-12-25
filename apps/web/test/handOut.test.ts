@@ -1,0 +1,99 @@
+import { describe, expect, test } from 'vitest';
+import { handOut } from '../src/handOut.ts';
+
+/** A file that begins like this. Each character is one byte. */
+const file = (name: string, start = 'x', type = '') => new File([Uint8Array.from(start, (character) => character.charCodeAt(0))], name, { type, lastModified: 1_000_000 });
+/** The home page's answer: the tools that take the files, or why none does. */
+async function answer(...files: File[]) {
+  const { tools, problem } = await handOut(files);
+  return tools.length > 0 ? tools.map(({ id }) => id).sort() : problem;
+}
+
+const PDF = '%PDF-1.7\n%\xe2\xe3\xcf\xd3\n';
+const PNG = '\x89PNG\r\n\x1a\n\0\0\0\rIHDR';
+const JPEG = '\xff\xd8\xff\xe0\0\x10JFIF\0';
+const TIFF = 'II*\0\x08\0\0\0';
+const WORD = `PK\x03\x04${'\0'.repeat(22)}\x11\0\0\0word/document.xml`;
+const PDF_TOOLS = ['pdf-compress', 'pdf-pages', 'pdf-redact', 'pdf-sign'];
+const IMAGE_TOOLS = ['annotate', 'resize'];
+
+test('what was known by its name goes where it always went', async () => {
+  expect(await answer(file('a.pdf', PDF))).toEqual(PDF_TOOLS);
+  expect(await answer(file('a.PDF'))).toEqual(PDF_TOOLS);
+  expect(await answer(file('a.png', PNG))).toEqual(IMAGE_TOOLS);
+  expect(await answer(file('a.heic'))).toEqual(IMAGE_TOOLS);
+  expect(await answer(file('a.txt'))).toEqual(['diff']);
+  expect(await answer(file('a.csv', 'a,b', 'application/vnd.ms-excel'))).toEqual(['diff']);
+  expect(await answer(file('a.json', '{}'))).toEqual(['json']);
+  expect(await answer(file('a.pdf', PDF), file('b.pdf', PDF), file('c.png', PNG))).toEqual(['pdf-pages']);
+  expect(await answer(file('a.png', PNG), file('b.heic'))).toEqual(['pdf-pages', 'resize']);
+});
+
+test('two texts of any kind are compared, and three are too many', async () => {
+  expect(await answer(file('a.txt'), file('b.txt'))).toEqual(['diff']);
+  expect(await answer(file('a.txt'), file('b.md'))).toEqual(['diff']);
+  expect(await answer(file('a.json', '{"a":1}'), file('b.json', '{"a":2}'))).toEqual(['diff']);
+  expect(await answer(file('a.yaml', 'a: 1'), file('answer', '{"a":1}'))).toEqual(['diff']);
+  expect(await answer(file('a.txt'), file('b.txt'), file('c.txt'))).toEqual({ reason: 'unsupportedTogether' });
+});
+
+test('any text is taken where texts are compared, and any JSON where JSON is read', async () => {
+  for (const name of ['a.xml', 'a.html', 'a.yaml', 'a.log', 'a.srt', 'a.tsv', 'a.ini', 'a.py', 'README', 'a.jsonl']) {
+    expect(await answer(file(name)), name).toEqual(['diff']);
+  }
+  expect(await answer(file('a.ts', 'export {};', 'video/mp2t'))).toEqual(['diff']);
+  expect(await answer(file('map.geojson', '{"type":"Feature"}', 'application/geo+json'))).toEqual(['json']);
+});
+
+test('a name that says nothing, or something wrong, does not keep a file from its tools', async () => {
+  expect(await answer(file('scan', PDF))).toEqual(PDF_TOOLS);
+  expect(await answer(file('document.bin', PDF, 'application/octet-stream'))).toEqual(PDF_TOOLS);
+  expect(await answer(file('photo', JPEG))).toEqual(IMAGE_TOOLS);
+  expect(await answer(file('a.txt', PDF, 'text/plain'))).toEqual(PDF_TOOLS);
+  expect(await answer(file('a.docx', PDF))).toEqual(PDF_TOOLS);
+  expect(await answer(file('a.pdf', PNG, 'application/pdf'))).toEqual(IMAGE_TOOLS);
+  expect(await answer(file('a.tiff', JPEG, 'image/tiff'))).toEqual(IMAGE_TOOLS);
+  // Safari opens it, and the others say that they cannot.
+  expect(await answer(file('a.jpg', TIFF, 'image/jpeg'))).toEqual(IMAGE_TOOLS);
+  expect(await answer(file('a.pdf', PDF), file('b.pdf', PNG))).toEqual(['pdf-pages']);
+});
+
+describe('what the tools are given', () => {
+  test('a file with a name that says nothing brings along what was found inside', async () => {
+    const { files } = await handOut([file('photo', JPEG)]);
+    expect(files.map(({ name, type, size, lastModified }) => ({ name, type, size, lastModified }))).toEqual([
+      { name: 'photo', type: 'image/jpeg', size: JPEG.length, lastModified: 1_000_000 },
+    ]);
+  });
+
+  test('any other file is handed over as it came', async () => {
+    const given = [file('a.pdf', PDF), file('b.png', PNG)];
+    const { files } = await handOut(given);
+    expect(files[0]).toBe(given[0]);
+    expect(files[1]).toBe(given[1]);
+  });
+});
+
+test('what nothing here opens comes with advice, if there is any', async () => {
+  expect(await answer(file('a.docx', WORD))).toEqual({ reason: 'word' });
+  for (const name of ['a.xls', 'a.xlsx', 'a.ppt', 'a.pptx', 'a.odt', 'a.ods', 'a.odp', 'a.rtf', 'a.pages', 'a.numbers', 'a.key']) {
+    expect(await answer(file(name)), name).toEqual({ reason: 'office' });
+  }
+  for (const name of ['a.tif', 'a.tiff', 'a.jxl', 'a.svg']) expect(await answer(file(name)), name).toEqual({ reason: 'image' });
+  expect(await answer(file('IMG_0042.CR2', TIFF, 'image/x-canon-cr2'))).toEqual({ reason: 'image' });
+  expect(await answer(file('drawing.psd', '8BPS\0\x01', 'image/vnd.adobe.photoshop'))).toEqual({ reason: 'image' });
+  // Giving a file another name does not turn it into a PDF.
+  expect(await answer(file('letter.pdf', WORD, 'application/pdf'))).toEqual({ reason: 'word' });
+
+  expect(await answer(file('film.mp4', '\0\0\0\x18ftypisom', 'video/mp4'))).toEqual({ reason: 'unsupported' });
+  expect(await answer(file('photos.zip', 'PK\x03\x04\x14\0', 'application/zip'))).toEqual({ reason: 'unsupported' });
+  expect(await answer(file('a.constructor', '\0'))).toEqual({ reason: 'unsupported' });
+});
+
+test('of several files, the one that stands in the way is named', async () => {
+  expect(await answer(file('a.pdf', PDF), file('b.docx', WORD))).toEqual({ reason: 'word', name: 'b.docx' });
+  expect(await answer(file('a.png', PNG), file('b.tiff', TIFF), file('c.xlsx'))).toEqual({ reason: 'image', name: 'b.tiff' });
+  // Each of them could be opened alone.
+  expect(await answer(file('a.pdf', PDF), file('b.txt'))).toEqual({ reason: 'unsupportedTogether' });
+  expect(await answer(file('a.png', PNG), file('film.mp4', '\0', 'video/mp4'))).toEqual({ reason: 'unsupportedTogether' });
+});

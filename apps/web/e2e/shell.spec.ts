@@ -4,7 +4,8 @@ import { expect, jpeg, pdf, test, textFile, type TestFile } from '@jackofsome/e2
 
 const photo = jpeg('photo.jpg', 40, 30);
 const contract = await pdf('contract.pdf', ['Contract']);
-const unknown = textFile('mystery.xyz', '?');
+/** Not even a text, which could be compared with another one. */
+const unknown: TestFile = { name: 'mystery.xyz', bytes: Uint8Array.of(0, 1, 2) };
 
 test('every tool has a card on the home page, which opens it', async ({ page, site }) => {
   await site.open('/');

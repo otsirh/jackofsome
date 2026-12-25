@@ -1,5 +1,5 @@
 import { CutOffError, drawScaled, encode, fitWithin, openImage, ReadBackError } from '@jackofsome/image';
-import { fileType, freeCanvas, isWordFile } from '@jackofsome/kit';
+import { freeCanvas, isWordType, realType } from '@jackofsome/kit';
 import { openDocument, OpenError } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { SourceData } from './engine/assemble.ts';
@@ -30,8 +30,9 @@ export type AskPassword = (name: string, wrong: boolean) => Promise<string | nul
 
 /** Null when the user cancelled the password. */
 export async function readSource(file: File, askPassword: AskPassword): Promise<Source | null> {
-  if (isWordFile(file)) throw new AddError('word');
-  if (fileType(file).startsWith('image/')) return readImage(file);
+  const type = await realType(file);
+  if (isWordType(type)) throw new AddError('word');
+  if (type.startsWith('image/')) return readImage(file);
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   let typed = '';

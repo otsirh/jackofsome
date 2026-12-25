@@ -32,3 +32,13 @@ test('a locked file is added with all of its pages once the password is right', 
   source!.close();
   expect(source).toMatchObject({ name: 'export.pdf', kind: 'pdf', pageCount: 3, data: { password: 'secret' } });
 });
+
+test('a file is taken for what it is, and not for what it is called', async () => {
+  const add = (name: string, ...content: BlobPart[]) => readSource(new File(content, name), async () => null);
+  const source = await add('contract.docx', await file(2));
+  source!.close();
+  expect(source).toMatchObject({ name: 'contract.docx', kind: 'pdf', pageCount: 2 });
+  // Pictures open only in a browser. That one was tried is enough here.
+  await expect(add('scan.pdf', Uint8Array.of(0x89), 'PNG\r\n')).rejects.toMatchObject({ reason: 'image' });
+  await expect(add('letter.pdf', 'PK\x03\x04', new Uint8Array(26), 'word/document.xml')).rejects.toMatchObject({ reason: 'word' });
+});

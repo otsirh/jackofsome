@@ -1,5 +1,5 @@
-import { afterEach, expect, test, vi } from 'vitest';
-import { fileType, isWordFile, newFileName, NotTextError, pickerAccept, readText } from '../src/files.ts';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { fileType, isWordFile, newFileName, NotTextError, readText, realType } from '../src/files.ts';
 
 const file = (bytes: number[], name = 'a.txt') => new File([new Uint8Array(bytes)], name);
 const bytesIn = (text: string) => new TextEncoder().encode(text).length;
@@ -119,7 +119,153 @@ test('the type comes from an extension we know, whatever the system says', () =>
   expect(isWordFile(file([], 'заявление.pdf'))).toBe(false);
 });
 
-test('a file picker is told the extensions too, for systems that do not know the type', () => {
-  expect(pickerAccept(['application/pdf', 'image/heic', 'image/jpeg'])).toEqual(['application/pdf', 'image/heic', 'image/jpeg', '.pdf', '.jpg', '.jpeg', '.heic']);
-  expect(pickerAccept(['video/mp4'])).toEqual(['video/mp4']);
+test('only what follows a dot is an extension, and only one from the list is known', () => {
+  for (const name of ['pages', 'numbers', 'key', 'pdf', 'a.constructor', 'a.toString', '.']) expect(fileType(file([], name)), name).toBe('');
+});
+
+describe('what a file really is', () => {
+  /** A file that begins like this. Each character is one byte. */
+  const starting = (start: string, name: string, type = '') => new File([Uint8Array.from(start, (character) => character.charCodeAt(0))], name, { type });
+  /** One part of a ZIP file, with the heading that stands before its content. */
+  const part = (name: string, content = '\xb5\x91\x01') => `PK\x03\x04\x14\0\x06\0\x08\0${'\0'.repeat(16)}${String.fromCharCode(name.length)}\0\0\0${name}${content}`;
+  const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const PNG = '\x89PNG\r\n\x1a\n\0\0\0\rIHDR';
+  const JPEG = '\xff\xd8\xff\xe0\0\x10JFIF\0';
+  const TIFF = 'II*\0\x08\0\0\0';
+  const WORD = part('[Content_Types].xml') + part('_rels/.rels') + part('word/document.xml');
+  const OLD_WORD = `\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1${'\0'.repeat(16)}`;
+
+  const STARTS: Record<string, [start: string, type: string]> = {
+    PDF: ['%PDF-1.7\n%\xe2\xe3\xcf\xd3\n1 0 obj', 'application/pdf'],
+    'PDF after an empty line': ['\r\n%PDF-1.4\n1 0 obj', 'application/pdf'],
+    'PDF after a mark of UTF-8': ['\xef\xbb\xbf%PDF-1.4\n1 0 obj', 'application/pdf'],
+    PNG: [PNG, 'image/png'],
+    JPEG: [JPEG, 'image/jpeg'],
+    GIF: ['GIF89a\x01\0\x01\0', 'image/gif'],
+    WebP: ['RIFF\x24\n\0\0WEBPVP8 ', 'image/webp'],
+    BMP: ['BM\x46\n\0\0\0\0\0\0\x36\0\0\0\x28\0', 'image/bmp'],
+    AVIF: ['\0\0\0\x20ftypavif\0\0\0\0mif1', 'image/avif'],
+    'AVIF that says so only after the general name': ['\0\0\0\x20ftypmif1\0\0\0\0mif1miafavif', 'image/avif'],
+    'a photo from an iPhone': ['\0\0\0\x24ftypheic\0\0\0\0mif1', 'image/heic'],
+    'a photo from a camera with HEVC': ['\0\0\0\x1cftypmif1\0\0\0\0mif1heix', 'image/heic'],
+    RTF: ['{\\rtf1\\ansi\\ansicpg1251 x}', 'application/rtf'],
+    Word: [WORD, docx],
+    'Word from Google Docs': [part('word/numbering.xml') + part('word/settings.xml'), docx],
+    Excel: [part('[Content_Types].xml') + part('_rels/.rels') + part('xl/workbook.xml'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    PowerPoint: [part('[Content_Types].xml') + part('_rels/.rels') + part('ppt/presentation.xml'), 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+    'an old Office document': [OLD_WORD, 'application/x-ole-storage'],
+    'a document from LibreOffice': [part('mimetype', 'application/vnd.oasis.opendocument.spreadsheet') + part('content.xml'), 'application/vnd.oasis.opendocument.text'],
+    'TIFF from a scanner': [TIFF, 'image/tiff'],
+    'TIFF from a Mac': ['MM\0*\0\0\0\x08', 'image/tiff'],
+  };
+
+  test.each(Object.entries(STARTS))('%s is known without a name that says so', async (_, [start, type]) => {
+    // The last three are what browsers and mail programs make of a good name.
+    for (const name of ['scan', 'document.bin', 'scan.pdf (1)', 'scan.pdf.download', 'scan.pdf ']) {
+      expect(await realType(starting(start, name)), name).toBe(type);
+    }
+    expect(await realType(starting(start, 'scan', 'application/octet-stream'))).toBe(type);
+  });
+
+  test.each(Object.entries(STARTS))('%s is known under a name that says something else', async (_, [start, type]) => {
+    for (const [name, claimed] of [['notes.txt', 'text/plain'], ['data.json', 'application/json'], ['contract.pdf', 'application/pdf']]) {
+      expect(await realType(starting(start, name!, claimed)), name).toBe(type);
+    }
+  });
+
+  test('a picture that can be opened is known under the name of one that cannot', async () => {
+    expect(await realType(starting(JPEG, 'scan.tiff', 'image/tiff'))).toBe('image/jpeg');
+    expect(await realType(starting(PNG, 'logo.svg', 'image/svg+xml'))).toBe('image/png');
+  });
+
+  test('a TIFF under the name of another picture is taken for that one: Safari opens it under any name', async () => {
+    expect(await realType(starting(TIFF, 'photo.jpg', 'image/jpeg'))).toBe('image/jpeg');
+    // Photos as the camera's sensor saw them are TIFF files too.
+    expect(await realType(starting(TIFF, 'IMG_0042.CR2', 'image/x-canon-cr2'))).toBe('image/x-canon-cr2');
+    expect(await realType(starting(TIFF, 'IMG_0042.CR2'))).toBe('image/tiff');
+  });
+
+  test('of an office document the name tells more than how it begins', async () => {
+    expect(await realType(starting(OLD_WORD, 'letter.doc', 'application/msword'))).toBe('application/msword');
+    expect(await realType(starting(OLD_WORD, 'table.xls'))).toBe('application/vnd.ms-excel');
+    // Some programs write such a file and call it a Word one.
+    expect(await realType(starting(STARTS.RTF![0], 'letter.doc'))).toBe('application/msword');
+    expect(await realType(starting(part('mimetype', 'application/vnd.oasis.opendocument.text'), 'table.ods'))).toBe('application/vnd.oasis.opendocument.spreadsheet');
+  });
+
+  test.each([
+    ['page.html', 'text/html', '<!doctype html>\n<p>x</p>'],
+    ['feed.xml', 'text/xml', '\xef\xbb\xbf<?xml version="1.0"?>\n<a/>'],
+    ['config.yaml', '', 'a: 1\nb:\n  - 2\n'],
+    ['film.srt', 'application/x-subrip', '1\r\n00:00:01,000 --> 00:00:02,000\r\nHi\r\n'],
+    ['table.tsv', 'text/tab-separated-values', 'a\tb\n'],
+    ['settings.ini', '', '[1]\r\na=1\r\n'],
+    ['quotes', '', '"One", said the other.\n'],
+    ['Cargo.lock', '', '[[package]]\nname = "a"\n'],
+    ['server.log', '', '[2026-12-25 10:00:00] \x1b[32mstarted\x1b[0m\n'],
+    // Systems take it for a film.
+    ['code.ts', 'video/mp2t', 'export const a = { b: 1 };\n'],
+    ['Makefile', '', 'all:\n\techo\n'],
+    ['template', '', '{% if a %}\n{ a: 1 }\n{% endif %}'],
+    ['README', '', '\xcf\xf0\xe8\xe2\xe5\xf2'], // Windows-1251
+    ['export', '', '\xff\xfe\x1f\x04\n\0'], // UTF-16
+    ['events.jsonl', '', '{"a":1}\n{"a":2}\n'],
+    ['events.ndjson', 'application/x-ndjson', '{"a":1}\n'],
+    // Not one JSON, but one on each line. Many logs are written like that.
+    ['app.log', '', '{"level":"info"}\r\n{"level":"warn"}\r\n'],
+  ])('%s is text', async (name, type, content) => {
+    expect(await realType(starting(content, name, type))).toBe('text/plain');
+  });
+
+  test.each([
+    ['map.geojson', 'application/geo+json', '{"type":"Feature"}'],
+    ['notebook.ipynb', '', '{\n "cells": []\n}\n'],
+    ['answer', '', '\xef\xbb\xbf[\n  {"a": 1},\n  {"a": 2}\n]\n'],
+    ['empty.webmanifest', '', '{}'],
+    ['names', '', '["one", "two"]'],
+    // Where it is broken is for the tool to say.
+    ['broken', '', '{"a": 1,}'],
+    ['cut-off', '', '{\n  "a": {\n    "b": '],
+    ['one-line.map', '', `{"version":3,"mappings":"${'AAAA;'.repeat(2000)}"}`],
+  ])('%s is JSON', async (name, type, content) => {
+    expect(await realType(starting(content, name, type))).toBe('application/json');
+  });
+
+  test('text under a name that says something else proves nothing, and the tool for that kind says what is wrong', async () => {
+    expect(await realType(starting('<!doctype html><title>Log in</title>', 'invoice.pdf', 'application/pdf'))).toBe('application/pdf');
+    expect(await realType(starting('Not found', 'photo.jpg', 'image/jpeg'))).toBe('image/jpeg');
+    expect(await realType(starting('Not found', 'photo.jfif', 'image/jpeg'))).toBe('image/jpeg');
+    // Pictures written as text are pictures all the same.
+    expect(await realType(starting('<svg xmlns="http://www.w3.org/2000/svg"/>', 'logo.svg'))).toBe('image/svg+xml');
+    expect(await realType(starting('%!PS-Adobe-3.0 EPSF-3.0\n', 'logo.eps', 'application/postscript'))).toBe('image/x-eps');
+    expect(await realType(starting('{"a":1}\n{"a":2}\n', 'data.json'))).toBe('application/json');
+    expect(await realType(starting('{"a":1}', 'answer.txt'))).toBe('text/plain');
+  });
+
+  test('of what it does not know it says what the system says', async () => {
+    expect(await realType(starting('\0\0\0\x18ftypisom\0\0\0\0', 'film.mp4', 'video/mp4'))).toBe('video/mp4');
+    expect(await realType(starting(part('photos/password/1.jpg'), 'photos.zip', 'application/zip'))).toBe('application/zip');
+    expect(await realType(starting('\x01\x02\x03', 'data.bin'))).toBe('');
+    expect(await realType(starting('', 'empty'))).toBe('');
+    expect(await realType(starting('', 'empty.png'))).toBe('image/png');
+    expect(await realType(starting('\0', 'a.constructor'))).toBe('');
+  });
+
+  test('where nothing can be read, as from a folder, the name is all there is', async () => {
+    const unreadable = (name: string) => Object.assign(new File([], name), {
+      slice: () => ({ arrayBuffer: () => Promise.reject(new DOMException('', 'NotReadableError')) }),
+    });
+    expect(await realType(unreadable('scan.pdf'))).toBe('application/pdf');
+    expect(await realType(unreadable('Letter.pages'))).toBe('application/vnd.apple.pages');
+    expect(await realType(unreadable('Photos'))).toBe('');
+  });
+
+  test('a long file is not read whole', async () => {
+    const long = new File([starting(JPEG, ''), new Uint8Array(100_000)], 'photo');
+    const whole = vi.spyOn(long, 'arrayBuffer');
+    const part = vi.spyOn(long, 'slice');
+    expect(await realType(long)).toBe('image/jpeg');
+    expect(whole).not.toHaveBeenCalled();
+    expect(part.mock.calls).toEqual([[0, 4096]]);
+  });
 });

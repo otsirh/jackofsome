@@ -18,6 +18,8 @@ export interface ToolManifest {
   accepts: string[];
   /** The same for several files dropped together, if the tool can take them. */
   acceptsMany?: string[];
+  /** How many files that can be, where it is not any number. */
+  atMost?: number;
   /** Loaded only when the tool is opened, so tools do not weigh on each other. */
   load: () => Promise<{ default: ComponentType<ToolProps> }>;
 }

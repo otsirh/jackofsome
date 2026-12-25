@@ -34,7 +34,9 @@ The rules that keep it simple:
    change this explicitly. A worker started directly from a file does not inherit the page's policy, so it is
    started with `underPagePolicy()` from `@jackofsome/kit`.
 4. **The home page hands out the work.** A dropped file goes to the tool whose `accepts` takes it. If there is more
-   than one, the person chooses. Several files at once are routed by `acceptsMany`.
+   than one, the person chooses. Several files at once are routed by `acceptsMany`, and by `atMost` where a tool takes
+   only so many. A name may say nothing, or something wrong, so `realType()` in `packages/kit/src/files.ts` looks at
+   how the file begins. Text that is of no other kind, such as a log or source code, counts as `text/plain`.
 
 ### A new tool
 
@@ -365,6 +367,8 @@ Limitations:
 
 Compares line by line, and in the changed lines marks only the words that differ. `compare.ts` keeps the order and
 pairs lines by similarity, so an inserted line does not upset the comparison below it.
+Of two files dropped together on the home page, `order.ts` takes one for the old version: by the names, if they say so
+(`old` and `new`, `v1` and `v2`, a date), and otherwise by the dates of change.
 
 ### json: format and check JSON
 

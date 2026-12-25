@@ -6,6 +6,8 @@ const texts: Texts = {
   drop: 'Trascina qui i file',
   choose: 'Scegli file',
   word: 'I file Word non si possono ancora aprire qui. Aprilo in Word, Pages o Google Docs, salvalo come PDF e trascinalo di nuovo.',
+  office: 'Non c’è ancora uno strumento per questo tipo di file. Aprilo nel programma con cui è stato creato, salvalo come PDF e trascinalo di nuovo.',
+  image: 'Non c’è ancora uno strumento per questo tipo di immagine. Aprila in un altro programma, salvala come PDF, JPG o PNG e trascinala di nuovo.',
   unsupported: 'Non c’è ancora uno strumento per questo tipo di file.',
   unsupportedTogether: 'Nessuno strumento può aprire questi file insieme. Provali uno alla volta.',
   which: (name: string, count: number) => (count > 1 ? `Cosa facciamo con questi ${count} file?` : `Cosa facciamo con ${name}?`),

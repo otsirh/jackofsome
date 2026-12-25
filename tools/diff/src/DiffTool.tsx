@@ -3,11 +3,13 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { compare, fold, type Line, type Row, type Section } from './compare.ts';
 import css from './diff.module.css';
 import { messages } from './messages.ts';
+import { olderFirst } from './order.ts';
 
 const NARROW = '(max-width: 760px)';
 
-export default function DiffTool({ initialFile }: ToolProps) {
+export default function DiffTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
+  const [older, newer] = olderFirst(initialFiles);
   const [left, setLeft] = useState('');
   const [right, setRight] = useState('');
   const [ignoreCase, setIgnoreCase] = useState(false);
@@ -34,8 +36,8 @@ export default function DiffTool({ initialFile }: ToolProps) {
   return (
     <main className={css.tool}>
       <div className={css.inputs}>
-        <TextPane label={t.left} placeholder={t.placeholder} value={left} onChange={setLeft} file={initialFile} />
-        <TextPane label={t.right} placeholder={t.placeholder} value={right} onChange={setRight} />
+        <TextPane label={t.left} placeholder={t.placeholder} value={left} onChange={setLeft} file={older} />
+        <TextPane label={t.right} placeholder={t.placeholder} value={right} onChange={setRight} file={newer} />
       </div>
 
       <div className={css.controls}>

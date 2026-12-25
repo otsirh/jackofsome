@@ -7,6 +7,8 @@ const texts: Texts = {
   drop: 'Trage fișierele aici',
   choose: 'Alege fișiere',
   word: 'Fișierele Word nu pot fi deschise încă aici. Deschide-l în Word, Pages sau Google Docs, salvează-l ca PDF și trage-l din nou.',
+  office: 'Încă nu există un instrument pentru acest tip de fișier. Deschide-l în programul în care a fost creat, salvează-l ca PDF și trage-l din nou.',
+  image: 'Încă nu există un instrument pentru acest tip de imagine. Deschide-o în alt program, salveaz-o ca PDF, JPG sau PNG și trage-o din nou.',
   unsupported: 'Încă nu există un instrument pentru acest tip de fișier.',
   unsupportedTogether: 'Niciun instrument nu poate deschide aceste fișiere împreună. Încearcă pe rând.',
   which: (name: string, count: number) =>

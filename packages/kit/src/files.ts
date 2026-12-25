@@ -125,6 +125,9 @@ function baseName(fileName: string): string {
 const EXTENSION_TYPES: Record<string, string> = {
   pdf: 'application/pdf',
   json: 'application/json',
+  // A JSON on each line, which makes no JSON of the whole.
+  jsonl: 'text/plain',
+  ndjson: 'text/plain',
   txt: 'text/plain',
   md: 'text/markdown',
   csv: 'text/csv',
@@ -137,28 +140,109 @@ const EXTENSION_TYPES: Record<string, string> = {
   bmp: 'image/bmp',
   heic: 'image/heic',
   heif: 'image/heif',
+  svg: 'image/svg+xml',
+  eps: 'image/x-eps',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+  jxl: 'image/jxl',
+};
+
+/** Documents of office programs. No tool opens them, but every one of these programs can save as PDF. */
+const OFFICE_TYPES = {
   doc: 'application/msword',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  odt: 'application/vnd.oasis.opendocument.text',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  odp: 'application/vnd.oasis.opendocument.presentation',
+  rtf: 'application/rtf',
+  pages: 'application/vnd.apple.pages',
+  numbers: 'application/vnd.apple.numbers',
+  key: 'application/vnd.apple.keynote',
 };
+/** What Word, Excel and PowerPoint wrote until 2007. They begin alike, so only the name tells them apart. */
+const OLD_OFFICE = 'application/x-ole-storage';
+
+const KNOWN_TYPES: Record<string, string> = { ...EXTENSION_TYPES, ...OFFICE_TYPES };
+
+export const isWordType = (type: string) => type === OFFICE_TYPES.doc || type === OFFICE_TYPES.docx;
+export const isOfficeType = (type: string) => type === OLD_OFFICE || Object.values(OFFICE_TYPES).includes(type);
 
 /** Many official forms are Word files, so tools that need a PDF can say what to do. */
 export function isWordFile(file: File): boolean {
-  return [EXTENSION_TYPES.doc, EXTENSION_TYPES.docx].includes(fileType(file));
+  return isWordType(fileType(file));
 }
 
 /**
- * What a file picker should offer for these MIME types: the types themselves, and the extensions
- * known for them. A system that has never heard of a type, as Windows often has not of HEIC,
- * would otherwise hide those files.
- */
-export function pickerAccept(types: string[]): string[] {
-  return [...types, ...Object.entries(EXTENSION_TYPES).filter(([, type]) => types.includes(type)).map(([extension]) => `.${extension}`)];
-}
-
-/**
- * The file's MIME type. An extension we know says more than the system does:
+ * The file's MIME type, by its name. An extension we know says more than the system does:
  * some systems report no type, and Windows calls a .csv file an Excel one.
  */
 export function fileType(file: Pick<File, 'name' | 'type'>): string {
-  return EXTENSION_TYPES[file.name.split('.').pop()?.toLowerCase() ?? ''] ?? file.type;
+  const extension = file.name.toLowerCase().match(/\.([^.]+)$/)?.[1] ?? '';
+  return Object.hasOwn(KNOWN_TYPES, extension) ? KNOWN_TYPES[extension]! : file.type;
+}
+
+/** How files begin. Each character stands for one byte. */
+const STARTS: [start: RegExp, type: string][] = [
+  [/^(\xef\xbb\xbf)?\s*%PDF-/, 'application/pdf'],
+  [/^\x89PNG\r\n/, 'image/png'],
+  [/^\xff\xd8\xff/, 'image/jpeg'],
+  [/^GIF8[79]a/, 'image/gif'],
+  [/^RIFF.{4}WEBP/s, 'image/webp'],
+  [/^BM.{4}\0{4}/s, 'image/bmp'],
+  // Its own name may come only after the general ones, `mif1` or `msf1`, that a HEIC file can begin with too.
+  [/^.{4}ftyp(m[is]f1(.{4}){1,9})?avi[fs]/s, 'image/avif'],
+  [/^.{4}ftyp(hei[cmsx]|hev[cmsx]|mif1|msf1)/s, 'image/heic'],
+  [/^(II\*\0|MM\0\*)/, 'image/tiff'],
+  [/^\{\\rtf/, OFFICE_TYPES.rtf],
+  [/^\xd0\xcf\x11\xe0/, OLD_OFFICE],
+  [/^PK\x03\x04.{26}mimetypeapplication\/vnd\.oasis/s, OFFICE_TYPES.odt],
+  // A ZIP file with the folder of one of these programs in it.
+  [/PK\x03\x04.{26}word\//s, OFFICE_TYPES.docx],
+  [/PK\x03\x04.{26}xl\//s, OFFICE_TYPES.xlsx],
+  [/PK\x03\x04.{26}ppt\//s, OFFICE_TYPES.pptx],
+];
+/** How many bytes are read for that. In a file from Word its folder comes up after some two thousand. */
+const HEAD = 4096;
+/** Either the mark of UTF-16 at the start, or no control bytes but those that some texts have: tabs, line ends, colours in a log. */
+const TEXT = /^(\xff\xfe|\xfe\xff)|^[^\0-\x08\x0e-\x1a\x1c-\x1f]+$/;
+
+/**
+ * What a file really is. Names say nothing (`scan`, `document.bin`) or something wrong (a PDF called .txt), so the
+ * way the file begins comes first. Text alone proves little: if the name or the system says something we know, that
+ * stands. A web page saved as .pdf goes to a PDF tool, which can say what is wrong with it.
+ */
+export async function realType(file: File): Promise<string> {
+  const claimed = fileType(file);
+  // Nothing can be read from a folder, or from a file that is no longer there. The name is all there is then.
+  const head = await file.slice(0, HEAD).arrayBuffer().then((bytes) => String.fromCharCode(...new Uint8Array(bytes)), () => '');
+  const found = STARTS.find(([start]) => start.test(head))?.[1];
+  if (found) return tellsMore(claimed, found) ? claimed : found;
+  if (Object.values(KNOWN_TYPES).includes(claimed) || !TEXT.test(head)) return claimed;
+  return isJson(head) ? 'application/json' : 'text/plain';
+}
+
+/**
+ * Office documents begin alike, and so do TIFF files and the raw photos of many cameras. Among those the name tells
+ * more. A TIFF called .jpg is left to the tools too: Safari opens it.
+ */
+const tellsMore = (claimed: string, found: string) =>
+  (isOfficeType(found) && isOfficeType(claimed)) || (found === 'image/tiff' && claimed.startsWith('image/'));
+
+/** Whether a text begins as JSON does. It may be broken further on: where, is for a tool to say. */
+function isJson(head: string): boolean {
+  const text = head.replace(/^\xef\xbb\xbf/, '').trim();
+  if (!/^(\[\s*)*(\{\s*["}]|\[\s*["\]])/.test(text)) return false;
+  const end = text.indexOf('\n');
+  if (end < 0) return true;
+  try {
+    // A whole JSON on the first line, and more after it: there is one on each line, as in many logs.
+    JSON.parse(text.slice(0, end));
+    return false;
+  } catch {
+    return true;
+  }
 }

@@ -6,6 +6,8 @@ const texts: Texts = {
   drop: 'Upuść pliki tutaj',
   choose: 'Wybierz pliki',
   word: 'Plików Word nie można tu jeszcze otworzyć. Otwórz go w programie Word, Pages lub Dokumentach Google, zapisz jako PDF i upuść ponownie.',
+  office: 'Nie ma jeszcze narzędzia do tego rodzaju plików. Otwórz plik w programie, w którym powstał, zapisz go jako PDF i upuść ponownie.',
+  image: 'Nie ma jeszcze narzędzia do tego rodzaju obrazów. Otwórz obraz w innym programie, zapisz go jako PDF, JPG lub PNG i upuść ponownie.',
   unsupported: 'Nie ma jeszcze narzędzia do tego rodzaju plików.',
   unsupportedTogether: 'Żadne narzędzie nie otworzy tych plików razem. Spróbuj po jednym.',
   which: (name: string, count: number) => (count > 1 ? `Co zrobić z tymi ${count} plikami?` : `Co zrobić z plikiem ${name}?`),

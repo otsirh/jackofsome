@@ -1,6 +1,7 @@
-import { expect, test, textFile, type OpenOptions } from '@jackofsome/e2e';
+import { expect, test, type OpenOptions, type TestFile } from '@jackofsome/e2e';
 
-const UNKNOWN = textFile('mystery.xyz', '?');
+/** Not even a text, which could be compared with another one. */
+const UNKNOWN: TestFile = { name: 'mystery.xyz', bytes: Uint8Array.of(0, 1, 2) };
 const ANSWER = 'There is no tool for this kind of file yet.';
 
 test('a page opens in the language and the colours asked for', async ({ page, site }) => {

@@ -1,8 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react';
 
 interface Props {
-  /** What the file picker offers: MIME types and extensions. Dropped files are passed on unchecked. */
-  accept: string[];
+  /** What the file picker offers: MIME types and extensions. Without it, any file. Dropped files are passed on unchecked. */
+  accept?: string[];
   onFile?: (file: File) => void;
   /** Instead of `onFile`, where several files at once make sense. */
   onFiles?: (files: File[]) => void;
@@ -46,7 +46,7 @@ export function Dropzone({ accept, onFile, onFiles, title, action, children }: P
         type="file"
         hidden
         multiple={Boolean(onFiles)}
-        accept={accept.join(',')}
+        accept={accept?.join(',')}
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];
           event.target.value = '';

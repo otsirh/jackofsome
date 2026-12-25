@@ -6,6 +6,8 @@ const texts: Texts = {
   drop: '여기에 파일 놓기',
   choose: '파일 선택',
   word: 'Word 파일은 아직 여기에서 열 수 없어요. Word, Pages 또는 Google Docs에서 열어 PDF로 저장한 다음 다시 놓아 주세요.',
+  office: '이런 종류의 파일을 위한 도구는 아직 없어요. 파일을 만든 프로그램에서 열어 PDF로 저장한 다음 다시 놓아 주세요.',
+  image: '이런 종류의 이미지를 위한 도구는 아직 없어요. 다른 프로그램에서 열어 PDF, JPG 또는 PNG로 저장한 다음 다시 놓아 주세요.',
   unsupported: '이런 종류의 파일을 위한 도구는 아직 없어요.',
   unsupportedTogether: '이 파일들을 함께 열 수 있는 도구가 없어요. 하나씩 시도해 보세요.',
   which: (name: string, count: number) => (count > 1 ? `파일 ${count}개로 무엇을 할까요?` : `${name} 파일로 무엇을 할까요?`),

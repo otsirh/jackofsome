@@ -1,11 +1,11 @@
 import {
-  direction, Dropzone, fileType, isLang, isWordFile, LangContext, LANGS, loadLanguage, loadOnce, pickerAccept, toolStorage, useLang,
-  useMessages, usePastedFile,
+  direction, Dropzone, isLang, LangContext, LANGS, loadLanguage, loadOnce, toolStorage, useLang, useMessages, usePastedFile, useSettled,
   type Lang, type ToolManifest,
 } from '@jackofsome/kit';
 import { startTransition, Suspense, use, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { builtIn } from './builtIn.ts';
+import { handOut, type Answer } from './handOut.ts';
 import { messages } from './messages.ts';
 import { tools } from './registry.ts';
 import { Safe, Trouble, TroublePage } from './Trouble.tsx';
@@ -126,25 +126,36 @@ export function Home() {
   const lang = useLang();
   const t = useMessages(messages);
   const navigate = useNavigate();
-  const [problem, setProblem] = useState<'word' | 'unsupported' | 'unsupportedTogether' | null>(null);
   useTitle('jackofsome');
 
-  /** Files that more than one tool can open: the user decides. */
-  const [choice, setChoice] = useState<{ files: File[]; tools: ToolManifest[] } | null>(null);
+  const [dropped, setDropped] = useState<File[]>([]);
+  /** Null as long as the dropped files are being looked into. */
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const looking = dropped.length > 0 && !answer;
+  // It is over at once, unless a file has to come from iCloud or a network drive first.
+  const slow = useSettled(looking, 400) && looking;
 
   const start = (tool: ToolManifest, files: File[]) => {
     handoff = files;
     navigate(`/${tool.id}`);
   };
   const open = (files: File[]) => {
-    setChoice(null);
-    setProblem(null);
-    const list = files.length > 1 ? 'acceptsMany' : 'accepts';
-    const able = tools.filter((tool) => files.every((file) => tool[list]?.includes(fileType(file))));
-    if (able.length === 1) start(able[0]!, files);
-    else if (able.length > 1) setChoice({ files, tools: able });
-    else setProblem(files.some(isWordFile) ? 'word' : files.length > 1 ? 'unsupportedTogether' : 'unsupported');
+    setAnswer(null);
+    setDropped(files);
   };
+  useEffect(() => {
+    if (dropped.length === 0) return;
+    let stale = false;
+    handOut(dropped).then((next) => {
+      // Other files may have been dropped in the meantime, or a tool opened from the list below.
+      if (stale) return;
+      if (next.tools.length === 1) start(next.tools[0]!, next.files);
+      else setAnswer(next);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [dropped]);
 
   usePastedFile((file) => open([file]));
 
@@ -152,13 +163,18 @@ export function Home() {
     <main className="home">
       <h1>{t.headline}</h1>
       <p className="home-lead">{t.lead}</p>
-      <Dropzone accept={pickerAccept([...new Set(tools.flatMap((tool) => tool.accepts))])} onFiles={open} title={t.drop} action={t.choose}>
-        {problem && <p className="error" role="alert">{t[problem]}</p>}
-        {choice && (
+      <Dropzone onFiles={open} title={slow ? t.loading : t.drop} action={t.choose}>
+        {answer?.problem && (
+          <p className="error" role="alert">
+            {answer.problem.name && <strong>{answer.problem.name}: </strong>}
+            {t[answer.problem.reason]}
+          </p>
+        )}
+        {answer && answer.tools.length > 0 && (
           <div className="home-choice" role="alert">
-            <p>{t.which(choice.files[0]!.name, choice.files.length)}</p>
-            {choice.tools.map((tool) => (
-              <button key={tool.id} type="button" className="btn btn-primary" style={accent(tool)} onClick={() => start(tool, choice.files)}>
+            <p>{t.which(answer.files[0]!.name, answer.files.length)}</p>
+            {answer.tools.map((tool) => (
+              <button key={tool.id} type="button" className="btn btn-primary" style={accent(tool)} onClick={() => start(tool, answer.files)}>
                 {tool.name[lang]}
               </button>
             ))}
