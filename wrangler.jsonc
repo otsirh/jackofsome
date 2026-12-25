@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jackofsome",
+  "compatibility_date": "2026-12-25",
+  // Files only, no code on the server: what the tools open never leaves the browser.
+  "assets": {
+    "directory": "./apps/web/dist",
+    // The page itself reads the address, so /pdf-sign has to answer with index.html.
+    "not_found_handling": "single-page-application"
+  },
+  "routes": [{ "pattern": "jackofsome.com", "custom_domain": true }],
+  // One public address, the domain.
+  "workers_dev": false,
+  "preview_urls": false
+}

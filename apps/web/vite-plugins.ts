@@ -60,7 +60,7 @@ export function toolAssets(): Plugin {
  *
  * The tag in the page works on any host, but only for the page and for workers
  * that inherit its policy (see `underPagePolicy` in `packages/kit`). The same
- * policy is also written to `_headers`, which Netlify and Cloudflare Pages send
+ * policy is also written to `_headers`, which Netlify and Cloudflare send
  * as response headers. A header covers every file, and only a header can refuse
  * framing.
  */
