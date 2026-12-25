@@ -5,8 +5,9 @@
 import { execFile } from 'node:child_process';
 import { globSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { create, type Font } from '@cantoo/fontkit';
 import { likeCloudflare, readConfig } from '@jackofsome/e2e/cloudflare';
 import { LANGS, type Localized } from '@jackofsome/kit';
 import sharp from 'sharp';
@@ -153,7 +154,7 @@ test('a file that is not there is asked for again', async () => {
 });
 
 test('a page is asked for every time', async () => {
-  for (const address of [...pages, '/robots.txt', '/sitemap.xml', '/manifest.webmanifest', '/icon.svg', '/favicon.ico']) {
+  for (const address of [...pages, '/licenses.txt', '/robots.txt', '/sitemap.xml', '/manifest.webmanifest', '/icon.svg', '/favicon.ico']) {
     const answer = await ask(address);
     expect(answer.status, address).toBe(200);
     expect(answer.headers.get('Cache-Control'), address).toBe('public, max-age=0, must-revalidate');
@@ -224,4 +225,47 @@ test('a page that stays empty can say so in every language', async () => {
     const { html } = await read(address);
     for (const text of Object.values(waiting)) expect(html).toContain(text);
   }
+});
+
+test('the site says whose work it holds, and under which licenses', async () => {
+  const answer = await ask('/licenses.txt');
+  expect(answer.status).toBe(200);
+  // Without this a browser may show some of the names wrong, such as "Björn Ottosson".
+  expect(answer.headers.get('Content-Type')).toBe('text/plain; charset=utf-8');
+  const list = await answer.text();
+  const installed = (name: string) => JSON.parse(readFileSync(join(ROOT, 'node_modules', name, 'package.json'), 'utf8'));
+  // Everything that the site's own code asks for.
+  const needed = globSync('{apps/web,packages/{image,kit,pdf},tools/*}/package.json', { cwd: ROOT }).flatMap((file) =>
+    Object.keys(JSON.parse(readFileSync(join(ROOT, file), 'utf8')).dependencies ?? {}).filter((name) => !name.startsWith('@jackofsome/')),
+  );
+  expect(needed).toEqual(expect.arrayContaining(['react', 'pdfjs-dist', 'libheif-js', '@fontsource-variable/golos-text']));
+  for (const name of needed) expect(list).toContain(`\n${name} ${installed(name).version} (`);
+  // The licenses that have to be there from the first word to the last.
+  for (const file of ['pdfjs-dist/LICENSE', 'pdfjs-dist/standard_fonts/LICENSE_LIBERATION', 'libheif-js/libheif-wasm/LICENSE', '@fontsource-variable/golos-text/LICENSE']) {
+    expect(list, file).toContain(readFileSync(join(ROOT, 'node_modules', file), 'utf8').trim());
+  }
+  // The package promises to have the first two numbers of the library in it. About libde265 it says nothing.
+  const [major, minor] = installed('libheif-js').version.split('.');
+  expect(list).toMatch(new RegExp(`with libheif ${major}\\.${minor}\\.\\d+ and libde265 \\d+\\.\\d+\\.\\d+\\.\n`));
+});
+
+test('every font in the site is in the list of licenses, by the notice that it carries inside', async () => {
+  // A font and its license do not always write the same thing alike: the years, the marks, "Name" and "Names".
+  const plain = (text: string) => text.replaceAll(/copyright|\(c\)|\bnames?\b|[\d©&,.'"-]/gi, '').replaceAll(/\s+/g, ' ').trim();
+  const list = plain(await (await ask('/licenses.txt')).text());
+  const fonts = globSync('**/*.{ttf,woff2}', { cwd: dist });
+  expect(fonts.length).toBeGreaterThan(10);
+  for (const file of fonts) expect(list, file).toContain(plain((create(readFileSync(join(dist, file))) as Font).copyright!));
+});
+
+test('the files that the list of licenses names are there, just as they came', async () => {
+  const list = await (await ask('/licenses.txt')).text();
+  const named = [...list.matchAll(/(?:tool-)?assets\/\S*\*\S*\.\w+/g)].map(([pattern]) => pattern);
+  expect(named).toEqual(['assets/libheif-*.wasm', 'assets/heic.worker-*.js', 'tool-assets/*/pdf/standard_fonts/LiberationSans-*.ttf']);
+  const [library, script, fonts] = named.map((pattern) => globSync(pattern, { cwd: dist }));
+  expect([library!.length, script!.length, fonts!.length]).toEqual([1, 1, 4]);
+  // That nothing was changed in them is what the list says, and what the LGPL asks about first.
+  const packages = join(ROOT, 'node_modules');
+  expect(readFileSync(join(dist, library![0]!)).equals(readFileSync(join(packages, 'libheif-js/libheif-wasm/libheif.wasm')))).toBe(true);
+  for (const font of fonts!) expect(readFileSync(join(dist, font)).equals(readFileSync(join(packages, 'pdfjs-dist/standard_fonts', basename(font))))).toBe(true);
 });

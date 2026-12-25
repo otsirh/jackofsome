@@ -18,6 +18,7 @@ const texts: Texts = {
   home: '처음으로',
   notYet: '언어가 아직 바뀌지 않았어요.',
   saveFirst: '작업 중인 것이 있다면 새로고침하기 전에 저장해 주세요.',
+  licenses: '오픈소스 라이선스',
 };
 
 export default texts;

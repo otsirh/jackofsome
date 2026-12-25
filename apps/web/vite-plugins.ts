@@ -34,7 +34,7 @@ function fingerprint(folders: Map<string, string>): string {
   return hash.digest('hex').slice(0, 8);
 }
 
-const assets = collectAssets();
+export const assets = collectAssets();
 /**
  * Where they are on the site. The name comes from their content, as Vite does it with its own files: so a browser can
  * keep them, and a page from before a deploy never gets the new ones for its old code.

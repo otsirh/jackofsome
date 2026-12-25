@@ -18,6 +18,7 @@ const texts: Texts = {
   home: '返回首页',
   notYet: '语言尚未切换。',
   saveFirst: '如果你正在处理文件，请在重新加载前保存。',
+  licenses: '开源许可',
 };
 
 export default texts;

@@ -19,6 +19,7 @@ const texts: Texts = {
   home: 'Retour à l’accueil',
   notYet: 'La langue n’a pas encore changé.',
   saveFirst: 'Si vous travaillez sur quelque chose, enregistrez-le avant de recharger.',
+  licenses: 'Licences open source',
 };
 
 export default texts;

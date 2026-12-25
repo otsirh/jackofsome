@@ -19,6 +19,7 @@ const texts: Texts = {
   home: 'На головну',
   notYet: 'Мова поки не змінилася.',
   saveFirst: 'Якщо ви над чимось працюєте, збережіть це перед оновленням.',
+  licenses: 'Ліцензії відкритого ПЗ',
 };
 
 export default texts;

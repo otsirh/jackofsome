@@ -195,6 +195,8 @@ export function Home() {
           </li>
         ))}
       </ul>
+      {/* The build writes this file, and the browser shows it by itself. It is not a page of the site. */}
+      <p className="home-licenses"><a href={`${import.meta.env.BASE_URL}licenses.txt`}>{t.licenses}</a></p>
     </main>
   );
 }

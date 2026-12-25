@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { licenses } from './licenses.ts';
 import { pages } from './pages.ts';
 import { headers, toolAssets, wholeParts, withoutNodeModules } from './vite-plugins.ts';
 
@@ -7,8 +8,8 @@ import { headers, toolAssets, wholeParts, withoutNodeModules } from './vite-plug
 const port = Number(process.env.PORT) || undefined;
 
 export default defineConfig({
-  plugins: [react(), toolAssets(), headers(), pages(), wholeParts()],
-  worker: { plugins: () => [withoutNodeModules('libheif-js')] },
+  plugins: [react(), toolAssets(), headers(), pages(), licenses(), wholeParts()],
+  worker: { plugins: () => [withoutNodeModules('libheif-js'), licenses()] },
   build: {
     target: 'es2023',
     // pdf.js and pdf-lib are large, and only the PDF tools load them.

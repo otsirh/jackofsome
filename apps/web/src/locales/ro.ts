@@ -23,6 +23,7 @@ const texts: Texts = {
   home: 'Înapoi la început',
   notYet: 'Limba nu s-a schimbat încă.',
   saveFirst: 'Dacă lucrezi la ceva, salvează înainte de a reîncărca.',
+  licenses: 'Licențe open source',
 };
 
 export default texts;

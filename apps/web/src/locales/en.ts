@@ -18,6 +18,7 @@ const texts = {
   home: 'Back to start',
   notYet: 'The language has not changed yet.',
   saveFirst: 'If you are working on something, save it before you reload.',
+  licenses: 'Open-source licenses',
 };
 
 export type Texts = typeof texts;

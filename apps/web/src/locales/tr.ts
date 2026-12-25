@@ -19,6 +19,7 @@ const texts: Texts = {
   home: 'Başa dön',
   notYet: 'Dil henüz değişmedi.',
   saveFirst: 'Üzerinde çalıştığınız bir şey varsa yenilemeden önce kaydedin.',
+  licenses: 'Açık kaynak lisansları',
 };
 
 export default texts;

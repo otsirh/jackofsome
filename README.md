@@ -152,8 +152,9 @@ reads directly. Measured in the browsers themselves, on 2026-12-25:
 A tool that saves something it has drawn shows `ReadBackNotice` on `ReadBackError`, and one that opens images shows the
 text `cutOff` on `CutOffError`. The texts of both are in `imageMessages` (see "Languages").
 
-libheif is under LGPL-3.0 and is the only dependency with such a license. In the finished site it is unmodified and
-sits in files of its own (`heic.worker-*.js` and `libheif-*.wasm`), separate from our code.
+libheif is under LGPL-3.0, and so is libde265 inside it. That license wants anyone to be able to put another version of
+the library in the place of this one. So in the finished site it is unmodified and in a file of its own,
+`libheif-*.wasm`. Only the script that loads it stands together with a little of our code, in `heic.worker-*.js`.
 
 ### Locked PDF files
 
@@ -359,6 +360,13 @@ would need an address for each of them.
 The icon is `apps/web/public/icon.svg`. Phones, previews of links and older browsers do not take a drawing, so the
 build makes pictures of it. `minimal-ui` in `manifest.webmanifest` is for whoever opens the site from a home screen: it
 asks for a window with a button for reloading, and after a deploy the site may need one.
+
+### Licenses
+
+`licenses.txt` says whose work goes out with the site besides our own, with the notices and the licenses that ask to go
+along, and the home page has a link to it. The build writes it from what is really in the site: the scripts, the workers,
+the fonts and what is only copied (`apps/web/licenses.ts`). A package without a license that is known there stops the
+build, and so does one that asks for more than to go along, until somebody has read what it asks for.
 
 ### Headers
 

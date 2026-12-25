@@ -18,6 +18,7 @@ const texts: Texts = {
   home: 'ホームに戻る',
   notYet: '言語はまだ切り替わっていません。',
   saveFirst: '作業中のものがあれば、再読み込みする前に保存してください。',
+  licenses: 'オープンソースライセンス',
 };
 
 export default texts;
