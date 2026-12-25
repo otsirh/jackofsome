@@ -1,0 +1,28 @@
+version: 2
+
+# Once a month and at most three pull requests: the actions, the packages, and apart from them the packages with a new
+# major version, which may need some work and should not hold up the others. Nothing is younger than a week, because a
+# version that somebody has tampered with is mostly found within days.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      packages:
+        patterns: ['*']
+        update-types: [minor, patch]
+      major-versions:
+        patterns: ['*']
+        update-types: [major]

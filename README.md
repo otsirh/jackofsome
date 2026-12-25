@@ -18,6 +18,7 @@ packages/kit/      Shared: the ToolManifest contract, styles, dialog, files, tra
 packages/pdf/      Opening a PDF, passwords, saving, drawing, copying and reading pages. Shared by the PDF tools.
 packages/image/    Opening images, including HEIC, scaling down and saving. Shared by the image tools.
 packages/e2e/      What the browser tests are written with. Not a part of the site.
+packages/deploy/   What uploads the site, and checks that it is live. Not a part of the site.
 tools/<id>/        One folder per tool. Everything that belongs to it is inside.
   manifest.ts      Name, icon, color, which files it accepts and how it loads.
 ```
@@ -213,13 +214,33 @@ test('a page is turned', async ({ page, site }) => {
 The site is at https://jackofsome.com, as static files on Cloudflare Workers, with no code on the server. The setup is
 in `wrangler.jsonc`, together with the domain.
 
-Every push to `main` deploys by itself: GitHub runs the tests, makes the build, tries it in the browsers and uploads it
-(`.github/workflows/deploy.yml`). If a test fails, the site stays as it was, and what the browser tests saw can be
-downloaded from the page of that run for a while. The key it uses is the repository secret
-`CLOUDFLARE_API_TOKEN`: the Cloudflare token "jackofsome GitHub deploy", which can only upload Workers and attach them
-to this domain.
+Every push to `main` deploys by itself (`.github/workflows/deploy.yml`), in two jobs. `build` makes the site, stores it
+and runs all the tests, those in the browsers on what was stored. `deploy` uploads what was stored, and then checks that
+https://jackofsome.com answers with it. If anything fails before the upload, the site stays as it was. What the browser
+tests saw can be downloaded from the page of that run for a while.
 
-`npm run deploy` does the same from a computer, with a Cloudflare key in `CLOUDFLARE_API_TOKEN`.
+A pull request goes only through `build`, and so does any other branch that is started by hand: Actions → Deploy → Run
+workflow. This is how to try a change in the browsers on Linux without touching the site.
+
+The key to the site is the secret `CLOUDFLARE_API_TOKEN`: the Cloudflare token "jackofsome GitHub deploy", which can
+only upload Workers and attach them to this domain. Whoever has it can put another site in the place of this one. So the
+workflow keeps to these rules, and the tests in `packages/deploy` fail when a change breaks one of them:
+
+- **Only one step sees the key,** and nothing runs beside it that the upload does not need. The build and the tests run
+  the code of all our packages, so they are in the other job. `deploy` installs only wrangler, which has a package of
+  its own for that, `packages/deploy`.
+- **What is uploaded is what was tested.** The site is stored before the first test starts. GitHub lets nobody change
+  what is stored, and both jobs ask for it by its number.
+- **All code is named exactly:** the actions by their commit, because a tag can be moved to other code, and the packages
+  by the lock file, with their checksums. Their install scripts do not run. Once a month Dependabot proposes newer
+  versions (`.github/dependabot.yml`), and its pull requests are tested like any other. Whether a commit really is the
+  version written behind it, `git ls-remote https://github.com/actions/checkout v7.0.1` tells.
+
+On GitHub the key belongs in the environment `production` (Settings → Environments), with `main` as the only branch that
+may use it. As a secret of the whole repository it works too, but then a changed workflow on any branch can read it.
+
+`npm run deploy` tests and uploads from a computer, with a Cloudflare key in `CLOUDFLARE_API_TOKEN`. There everything
+that runs can see the key, so it is only for when GitHub cannot do it.
 
 Two things are set in Cloudflare for the domain, not here: `www.jackofsome.com` redirects to the main address, and
 "Always Use HTTPS" is on.

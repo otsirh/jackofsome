@@ -1,46 +1,99 @@
 name: Deploy
 
+# Only main goes live. A pull request, or another branch that is started by hand, gets the same tests and ends there.
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# One at a time, in order, so that an older version never lands on top of a newer one.
+# On main one at a time, because of two side by side the older version could be the last to land. Elsewhere only the
+# newest run counts, and it stops the one before it.
 concurrency:
-  group: deploy
-  cancel-in-progress: false
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# Actions are named by their commit, because a tag can be moved to other code. Dependabot renews the commit and the
+# version behind it together. The tests in packages/deploy watch over this file.
 jobs:
-  deploy:
+  # Runs the code of all our packages, so it never sees the key.
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      site: ${{ steps.site.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npm test
+      # On Linux only esbuild and workerd have an install script. Both work without it: their programs come as packages.
+      - run: npm ci --ignore-scripts
+      # Did the registry sign these packages? The run also stops when npm or sigstore does not answer. A check that lets
+      # everything through when it cannot ask is none, and waiting does no harm: the site stays as it was.
+      - run: npm audit signatures
       - run: npm run build
-      - run: npx playwright install --with-deps chromium firefox webkit
-      # In real browsers, and with the very files that are uploaded below.
+      # Stored before the first test starts, because nobody can change it after that. The browsers try the site as it
+      # comes back from there, and the other job uploads the same one. Both ask for it by its number.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: site
+        with:
+          name: site
+          path: apps/web/dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.site.outputs.artifact-id }}
+          path: stored-site
+      - run: npm test
+      # Not cached, on Playwright's advice: it takes about as long, and Linux needs some packages of its own anyway.
+      - run: node_modules/.bin/playwright install --with-deps --only-shell chromium firefox webkit
       - run: npm run e2e
         env:
-          E2E_SITE: apps/web/dist
-      - uses: actions/upload-artifact@v7
+          E2E_SITE: stored-site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: failed-browser-tests
           path: test-results
           if-no-files-found: ignore
-      # Only this step sees the key.
-      - run: npx wrangler deploy
+
+  # The only job with the key, so it does nothing but upload. README says where the key belongs ("Deployment").
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://jackofsome.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # Only wrangler. Without --legacy-peer-deps npm adds vitest, because a part of wrangler can work together with it.
+      - run: npm ci --ignore-scripts --legacy-peer-deps --workspace @jackofsome/deploy
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.site }}
+          path: apps/web/dist
+      # Without a number, everything that is stored would have come, each thing in a folder of its own.
+      - run: test -f apps/web/dist/index.html
+      # Not with npx: if this wrangler were missing, it would look for another one in the registry.
+      - run: node_modules/.bin/wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      - run: node packages/deploy/src/live.ts https://jackofsome.com apps/web/dist
