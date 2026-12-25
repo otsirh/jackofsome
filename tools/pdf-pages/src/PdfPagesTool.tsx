@@ -1,4 +1,4 @@
-import { IMAGE_PICKER, ReadBackError, ReadBackNotice } from '@jackofsome/image';
+import { IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
   baseName, downloadBytes, Dropzone, hasCommandKey, historyShortcut, shortcutLetter, useHistory, useMessages, usePastedFile,
   useUnsavedGuard,
@@ -21,6 +21,7 @@ const NONE: ReadonlySet<string> = new Set();
 
 export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
+  const { cutOff } = useMessages(imageMessages);
   const history = useHistory<Page[]>([]);
   const pages = history.present;
   /** Nothing has been opened yet. */
@@ -190,7 +191,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const refusal = refused.length > 0 && <ReadBackNotice onRetry={() => addFiles(refused)} />;
   const failureList = failures.length > 0 && (
     <ul className={css.failures} role="alert">
-      {failures.map(({ name, reason }, index) => <li key={index} className="error"><strong>{name}:</strong> {t.failures[reason]}</li>)}
+      {failures.map(({ name, reason }, index) => <li key={index} className="error"><strong>{name}:</strong> {reason === 'cutOff' ? cutOff : t.failures[reason]}</li>)}
     </ul>
   );
   const dialog = question && (

@@ -1,4 +1,4 @@
-import { IMAGE_PICKER, openImage } from '@jackofsome/image';
+import { CutOffError, IMAGE_PICKER, imageMessages, openImage } from '@jackofsome/image';
 import { Dropzone, fileType, useMessages, usePastedFile, type ToolProps } from '@jackofsome/kit';
 import { useEffect, useRef, useState } from 'react';
 import css from './annotate.module.css';
@@ -13,8 +13,9 @@ export interface OpenedImage {
 
 export default function AnnotateTool({ initialFile }: ToolProps) {
   const t = useMessages(messages);
+  const { cutOff } = useMessages(imageMessages);
   const [image, setImage] = useState<OpenedImage | null>(null);
-  const [problem, setProblem] = useState<'openFailed' | 'nothingToPaste' | null>(null);
+  const [problem, setProblem] = useState<'openFailed' | 'cutOff' | 'nothingToPaste' | null>(null);
   /** Set by the editor: whether replacing the image would lose work. */
   const dirty = useRef(false);
 
@@ -27,7 +28,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
       setImage({ name, type: fileType({ name, type: file.type }), bitmap });
     } catch (error) {
       console.error(error);
-      setProblem('openFailed');
+      setProblem(error instanceof CutOffError ? 'cutOff' : 'openFailed');
     }
   };
   usePastedFile((file) => void open(file, file.name));
@@ -52,7 +53,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
   if (image) {
     return (
       <>
-        {problem && <p className={`error ${css.problem}`} role="alert">{t[problem]}</p>}
+        {problem && <p className={`error ${css.problem}`} role="alert">{problem === 'cutOff' ? cutOff : t[problem]}</p>}
         <Annotator
           // A new image starts with a clean editor.
           key={`${image.name}:${bitmapId(image.bitmap)}`}
@@ -73,7 +74,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
       <Dropzone accept={IMAGE_PICKER} title={t.dropTitle} action={t.choose} onFile={(file) => void open(file, file.name)}>
         <button type="button" className="btn" onClick={() => void pasteFromClipboard()}>{t.paste}</button>
         <p className={css.muted}>{t.local}</p>
-        {problem && <p className="error" role="alert">{t[problem]}</p>}
+        {problem && <p className="error" role="alert">{problem === 'cutOff' ? cutOff : t[problem]}</p>}
       </Dropzone>
     </main>
   );

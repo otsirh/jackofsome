@@ -1,28 +1,37 @@
 import { decodePDFRawStream, PDFName, PDFNumber, type PDFDict, type PDFRawStream } from '@cantoo/pdf-lib';
 
-/**
- * The samples of a picture that is stored without loss: a byte each, row by row. Null when
- * they are packed in a way this does not read, or some are missing.
- */
-export function readSamples(stream: PDFRawStream, parms: PDFDict | undefined, width: number, height: number, components: number): Uint8Array | null {
+/** The way in which rows were changed to pack better, by its number in the PDF: 1 for none. Null for one that is not read here. */
+export function predictorOf(parms: PDFDict | undefined, width: number, components: number): number | null {
   const setting = (key: string, missing: number) => {
     const value = parms?.lookup(PDFName.of(key));
     return value instanceof PDFNumber ? value.asNumber() : missing;
   };
-  const row = width * components;
   const predictor = setting('Predictor', 1);
+  if (predictor === 1) return predictor;
   // What the predictor was told about the rows has to be what the picture says about itself.
-  if (predictor > 1 && (setting('Colors', 1) !== components || setting('BitsPerComponent', 8) !== 8 || setting('Columns', 1) !== width)) return null;
+  const fits = setting('Colors', 1) === components && setting('BitsPerComponent', 8) === 8 && setting('Columns', 1) === width;
+  return fits && (predictor === 2 || predictor >= 10) ? predictor : null;
+}
+
+/**
+ * The samples of a picture that is stored without loss: a byte each, row by row. Null when
+ * they are packed in a way this does not read, or some are missing. Throws when there is no room for them.
+ */
+export function readSamples(stream: PDFRawStream, parms: PDFDict | undefined, width: number, height: number, components: number): Uint8Array | null {
+  const row = width * components;
+  const predictor = predictorOf(parms, width, components);
+  if (predictor === null) return null;
 
   let bytes: Uint8Array | null;
   try {
     bytes = decodePDFRawStream(stream).decode();
-  } catch {
+  } catch (error) {
+    // The library finds fault with the packing in plain errors. Any other comes from the browser, which has no room for the samples.
+    if (error instanceof RangeError || !(error instanceof Error)) throw error;
     return null;
   }
   if (predictor === 2) bytes = fromDifferences(bytes, row, components);
   else if (predictor >= 10) bytes = fromGuesses(bytes, row, components, height);
-  else if (predictor !== 1) return null;
   return bytes && bytes.length >= row * height ? bytes.subarray(0, row * height) : null;
 }
 

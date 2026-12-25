@@ -27,6 +27,7 @@ const texts: Texts = {
   rest: (size: string) => `${size} du fichier sont du texte, des polices, des dessins et des images de types qui restent tels quels.`,
   floor: 'Les images sont aussi petites que cet outil les rend. Plus petites encore, les petits caractères ne seraient plus lisibles.',
   gaveUp: 'Certaines images n’ont pas pu être enregistrées à nouveau : le navigateur manque peut-être de mémoire. Essayez un autre navigateur ou un ordinateur.',
+  broken: (count: number) => plural('fr', count, { one: `${count} image du fichier est incomplète ou endommagée, elle est donc restée telle quelle.`, other: `${count} images du fichier sont incomplètes ou endommagées, elles sont donc restées telles quelles.` }),
   failed: 'Le fichier n’a pas pu être réduit. Il est peut-être endommagé.',
   digitallySigned: 'Ce fichier a une signature numérique. Elle reste visible dans le nouveau fichier, mais n’est plus valide.',
   unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',

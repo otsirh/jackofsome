@@ -26,6 +26,7 @@ const texts: Texts = {
   rest: (size: string) => `${size} do arquivo são texto, fontes, desenhos e imagens de tipos que ficam como estão.`,
   floor: 'As imagens já estão tão pequenas quanto esta ferramenta as deixa. Menores que isso, e as letras miúdas não dariam mais para ler.',
   gaveUp: 'Algumas imagens não puderam ser salvas de novo: talvez falte memória ao navegador. Tente em outro navegador ou em um computador.',
+  broken: (count: number) => (count === 1 ? '1 imagem do arquivo está incompleta ou danificada, por isso ficou como estava.' : `${count} imagens do arquivo estão incompletas ou danificadas, por isso ficaram como estavam.`),
   failed: 'Não deu para reduzir o arquivo. Ele pode estar danificado.',
   digitallySigned: 'Este arquivo tem assinatura digital. Ela continua visível no novo arquivo, mas deixa de ser válida.',
   unlocked: 'O arquivo baixado não terá senha. Cuidado para quem você envia.',

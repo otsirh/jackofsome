@@ -5,7 +5,7 @@ import {
 // @ts-expect-error The decoders come without types.
 import { JpegImage } from 'pdfjs-dist/legacy/image_decoders/pdf.image_decoders.mjs';
 import { deflateSync } from 'node:zlib';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { compress, load, type Recode } from '../src/engine/compress.ts';
 import { encodeGray } from '../src/engine/gray.ts';
 import { BEST, COARSEST, FLOOR } from '../src/engine/levels.ts';
@@ -133,6 +133,10 @@ test('pictures of any kind it does not know for safe are left alone, byte for by
     TwiceWrapped: (doc) => jpeg(doc, 800, 600, 50_005, { Filter: ['ASCIIHexDecode', 'DCTDecode'] }),
     OtherSizeInside: (doc) => picture(doc, fakeJpeg(640, 480, 3, 50_006), { Width: 800, Height: 600, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }),
     GreyInside: (doc) => picture(doc, fakeJpeg(800, 600, 1, 50_007), { Width: 800, Height: 600, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }),
+    // Its rows are packed as if each sample were a pixel. Any reader makes sense of that, and nothing is wrong with the picture.
+    RowsToldOtherwise: (doc) => picture(doc, flat(30_100, 14), {
+      Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', DecodeParms: { Predictor: 15, Colors: 1, Columns: 300 },
+    }),
     NotAJpeg: (doc) => picture(doc, noise(50_008, 11), { Width: 800, Height: 600, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }),
     Tiny: (doc) => jpeg(doc, 64, 64, 3000),
     // Says which parts of the next one show. On its own it is a plain grey picture.
@@ -151,7 +155,7 @@ test('pictures of any kind it does not know for safe are left alone, byte for by
   const { recode, calls } = codec();
   const result = await run(source, 1, recode);
 
-  expect(result.recoded).toBe(1);
+  expect(result).toMatchObject({ recoded: 1, failed: 0, broken: 0 });
   expect((await shownOn(result.file, 'Known')).contents.length).toBeLessThan(100_000);
   // Only the one picture ever reached the codec.
   expect(calls.length).toBe(result.passes.length);
@@ -186,6 +190,74 @@ test('what the codec cannot make, or makes wrongly, is left as it was', async ()
   for (const name of ['Refused', 'WrongKind', 'Grown', 'Rubbish']) {
     expect((await shownOn(result.file, name)).contents, name).toEqual((await shownOn(source, name)).contents);
   }
+});
+
+describe('a picture that there is no room to unpack', () => {
+  afterEach(() => void vi.unstubAllGlobals());
+
+  // The samples are unpacked into an array that doubles until they fit, and put back from the guesses in another one.
+  test.each([['into', 1 << 18], ['out of', 500 * 400]])('is left as it was, and is not called damaged: %s guesses', async (_, tooMuch) => {
+    const guessed = noise(501 * 400).map((byte, at) => (at % 501 === 0 ? 0 : byte));
+    const bytes = new Uint8Array(deflateSync(guessed));
+    const source = await make((doc) => {
+      const large = picture(doc, bytes, {
+        Width: 500, Height: 400, ColorSpace: 'DeviceGray', Filter: 'FlateDecode', DecodeParms: { Predictor: 15, Columns: 500 },
+      });
+      page(doc, A4, 'q 595 0 0 842 0 0 cm /Large Do /Fine Do Q', { Large: large, Fine: jpeg(doc, 2000, 1500, 600_000) });
+    });
+    vi.stubGlobal('Uint8Array', new Proxy(Uint8Array, {
+      construct(array, args) {
+        if (args[0] === tooMuch) throw new RangeError('Array buffer allocation failed');
+        return Reflect.construct(array, args) as Uint8Array;
+      },
+    }));
+    const result = await run(source, 1, codec().recode);
+
+    expect(result).toMatchObject({ recoded: 1, failed: 1, broken: 0 });
+    expect((await shownOn(result.file, 'Large')).contents).toEqual(bytes);
+  });
+});
+
+describe('a picture that is not whole', () => {
+  const [width, height] = [500, 400];
+  const photo = encodeGray(noise(width * height), width, height, 0.8);
+  const samples = noise(width * height, 2);
+  /** A file with this picture on a page, and a whole one next to it. */
+  const withPicture = (bytes: Uint8Array, filter: 'DCTDecode' | 'FlateDecode') => make((doc) => {
+    const odd = picture(doc, bytes, { Width: width, Height: height, ColorSpace: 'DeviceGray', Filter: filter });
+    page(doc, A4, 'q 595 0 0 842 0 0 cm /Odd Do /Fine Do Q', { Odd: odd, Fine: jpeg(doc, 2000, 1500, 600_000) });
+  });
+
+  // Every reader shows what there is of it. A browser may make a black one of it, and that must not take its place.
+  test.each<[string, Uint8Array, 'DCTDecode' | 'FlateDecode']>([
+    ['a JPEG that was cut off', photo.subarray(0, photo.length / 2), 'DCTDecode'],
+    ['a JPEG that lacks its last bytes', photo.subarray(0, -5), 'DCTDecode'],
+    ['a JPEG that is empty from the middle on', photo.map((byte, at) => (at < photo.length / 2 ? byte : 0)), 'DCTDecode'],
+    ['too few samples', new Uint8Array(deflateSync(samples.subarray(0, samples.length / 2))), 'FlateDecode'],
+    ['samples whose packing was cut off', new Uint8Array(deflateSync(samples).subarray(0, 50_000)), 'FlateDecode'],
+  ])('%s stays byte for byte as it is, and is counted apart from those that the browser could not make', async (_, bytes, filter) => {
+    const source = await withPicture(bytes, filter);
+    const { recode, calls } = codec();
+    const result = await run(source, 1, recode);
+
+    expect(result).toMatchObject({ recoded: 1, failed: 0, broken: 1 });
+    expect((await shownOn(result.file, 'Odd')).contents).toEqual(bytes);
+    expect((await shownOn(result.file, 'Fine')).contents.length).toBeLessThan(100_000);
+    expect(calls.filter(({ components }) => components === 1)).toEqual([]);
+  });
+
+  test('a JPEG that lacks only the marker of its end is whole, and is handed over with it', async () => {
+    const source = await withPicture(photo.subarray(0, -2), 'DCTDecode');
+    const given: Uint8Array[] = [];
+    const { recode } = codec();
+    const result = await run(source, 1, (pixels, size, quality) => {
+      if (pixels.components === 1) given.push(pixels.bytes);
+      return recode(pixels, size, quality);
+    });
+
+    expect(result).toMatchObject({ recoded: 2, failed: 0, broken: 0 });
+    expect(given[0]).toEqual(photo);
+  });
 });
 
 // ------------------------------------------------------------- the limit

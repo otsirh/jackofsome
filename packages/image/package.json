@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./jpeg": "./src/jpeg.ts",
     "./types": "./src/types.ts"
   },
   "dependencies": {

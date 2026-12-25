@@ -1,7 +1,4 @@
-/**
- * What can be told about a JPEG from its bytes. It is a row of segments: two bytes
- * of marker, two of length, then the content, up to where the picture data starts.
- */
+import { DATA, isFrame, segments } from '@jackofsome/image/jpeg';
 
 export interface JpegInfo {
   width: number;
@@ -10,44 +7,15 @@ export interface JpegInfo {
   components: number;
 }
 
-const START = 0xd8;
-const DATA = 0xda;
 /** Baseline, extended and progressive: the three ways of storing a picture that every browser reads. */
 const READABLE = [0xc0, 0xc1, 0xc2];
-/** Every marker that describes the picture's frame, in a readable way or not. */
-const isFrame = (marker: number) => marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
 /**
  * Notes from the camera and from programs, a colour profile, a comment. The two left out of this
  * are read with the picture itself: JFIF, and Adobe's note on how the colours are stored.
  */
 const isNote = (marker: number) => (marker >= 0xe1 && marker <= 0xed) || marker === 0xef || marker === 0xfe;
 
-interface Segment {
-  marker: number;
-  from: number;
-  to: number;
-}
-
-/** The segments up to and including the one that opens the picture data. */
-function* segments(bytes: Uint8Array): Generator<Segment> {
-  if (bytes[0] !== 0xff || bytes[1] !== START) return;
-  for (let at = 2; at + 4 <= bytes.length;) {
-    if (bytes[at] !== 0xff) return;
-    const marker = bytes[at + 1]!;
-    // Any number of these may stand before a marker.
-    if (marker === 0xff) {
-      at++;
-      continue;
-    }
-    const to = at + 2 + ((bytes[at + 2]! << 8) | bytes[at + 3]!);
-    if (to < at + 4 || to > bytes.length) return;
-    yield { marker, from: at, to };
-    if (marker === DATA) return;
-    at = to;
-  }
-}
-
-/** Null for anything but a whole JPEG of eight bits a sample, stored in a way that browsers read. */
+/** Null for anything but a JPEG of eight bits a sample, stored in a way that browsers read. Whether all of its data is there is not looked at. */
 export function readJpeg(bytes: Uint8Array): JpegInfo | null {
   let info: JpegInfo | null = null;
   for (const { marker, from, to } of segments(bytes)) {

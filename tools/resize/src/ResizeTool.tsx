@@ -1,4 +1,4 @@
-import { canEncode, IMAGE_PICKER, ReadBackError, ReadBackNotice, type OutputType, type Size } from '@jackofsome/image';
+import { canEncode, CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice, type OutputType, type Size } from '@jackofsome/image';
 import {
   downloadBlob, Dropzone, fileType, formatBytes, formatChange, parseNumber, toolStorage, unitName, UNITS, useLang, useMessages, usePastedFile,
   useSettled,
@@ -57,11 +57,12 @@ interface Item {
   result: { blob: Blob; size: Size } | null;
   /** The browser had no room for the size asked for, and the result is smaller. */
   capped: boolean;
-  failure: 'open' | 'tooLarge' | null;
+  failure: 'open' | 'cutOff' | 'tooLarge' | null;
 }
 
 export default function ResizeTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
+  const { cutOff } = useMessages(imageMessages);
   const lang = useLang();
   const [form, setForm] = useState(savedForm);
   const [items, setItems] = useState<Item[]>(() => initialFiles.map(newItem));
@@ -139,7 +140,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
         if (stop.signal.aborted) return;
         if (error instanceof ReadBackError) return setRefused(true);
         console.error(error);
-        finish({ failure: 'open' });
+        finish({ failure: error instanceof CutOffError ? 'cutOff' : 'open' });
       },
     );
     return () => stop.abort();
@@ -267,7 +268,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
                     <span dir="ltr" className={growth > 0 ? css.grew : css.shrank}>{formatChange(growth, lang)}</span>
                   </p>
                 ) : ready && item.failure ? (
-                  <p className="error" role="alert">{t.failures[item.failure]}</p>
+                  <p className="error" role="alert">{item.failure === 'cutOff' ? cutOff : t.failures[item.failure]}</p>
                 ) : (
                   <p className={css.muted} role="status">{item === pending ? t.working : t.waiting}</p>
                 )}

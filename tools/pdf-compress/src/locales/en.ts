@@ -24,6 +24,7 @@ const texts = {
   rest: (size: string) => `${size} of the file is text, fonts, drawings and pictures of kinds that are left as they are.`,
   floor: 'The pictures are as small as they are made here. Any smaller, and small print in them could no longer be read.',
   gaveUp: 'Some pictures could not be saved again: the browser may be short of memory. Another browser or a computer may do better.',
+  broken: (count: number) => (count === 1 ? '1 picture in the file is incomplete or damaged, so it was left as it is.' : `${count} pictures in the file are incomplete or damaged, so they were left as they are.`),
   failed: 'The file could not be made smaller. It may be damaged.',
   digitallySigned: 'This file has a digital signature. It stays visible in the new file but is no longer valid.',
   unlocked: 'The downloaded file will not have a password. Be careful who you send it to.',

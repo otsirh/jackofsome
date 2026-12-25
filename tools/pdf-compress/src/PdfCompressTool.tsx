@@ -256,8 +256,12 @@ function Verdict({ outcome, size, limit }: { outcome: Outcome; size: number; lim
   const t = useMessages(messages);
   const lang = useLang();
   const after = outcome.bytes?.length ?? size;
-  // Text, fonts and drawings alone may take more than the limit. Otherwise the pictures have given all they can, or all that the browser managed.
-  const why = outcome.rest > limit ? t.rest(formatBytes(Math.min(outcome.rest, after), lang)) : outcome.failed > 0 ? t.gaveUp : t.floor;
+  // Text, fonts and drawings alone may take more than the limit. Otherwise the pictures have given all they can, or all that
+  // the browser managed, or some of them were not whole to begin with.
+  const why = outcome.rest > limit ? t.rest(formatBytes(Math.min(outcome.rest, after), lang))
+    : outcome.failed > 0 ? t.gaveUp
+    : outcome.broken > 0 ? t.broken(outcome.broken)
+    : t.floor;
   return (
     <>
       {outcome.bytes && (

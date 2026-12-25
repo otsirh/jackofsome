@@ -34,6 +34,8 @@ export interface Outcome {
   recoded: number;
   /** How many pictures of a kind that can be stored again were not, because that went wrong: the browser may be short of memory. */
   failed: number;
+  /** How many others were not because they are not whole: they were cut off or damaged before they came into the file. */
+  broken: number;
   /** Bytes of everything that is never touched: text, fonts, drawings, pictures of other kinds. */
   rest: number;
 }
@@ -75,7 +77,7 @@ export async function compress(doc: PDFDocument, original: number, options: Opti
   const pictures = findPictures(doc);
   const stored = pictures.reduce((sum, picture) => sum + picture.stream.contents.length, 0);
   const rest = plain.length - stored;
-  if (plain.length <= options.limit || pictures.length === 0) return { bytes: plain.length < original ? plain : null, recoded: 0, failed: 0, rest };
+  if (plain.length <= options.limit || pictures.length === 0) return { bytes: plain.length < original ? plain : null, recoded: 0, failed: 0, broken: 0, rest };
   // Not waited for here, so that the file written above is let go of while the pictures are worked on.
   return search(doc, pictures, original, rest, options);
 }
@@ -89,6 +91,7 @@ interface Attempt {
   made: number;
   recoded: number;
   failed: number;
+  broken: number;
 }
 
 /** Finds the mildest level at which the file fits, or settles for the harshest. */
@@ -100,12 +103,19 @@ async function search(doc: PDFDocument, pictures: Picture[], original: number, r
   pictures.sort((a, b) => b.stream.contents.length - a.stream.contents.length);
   const stored = pictures.reduce((sum, picture) => sum + picture.stream.contents.length, 0);
 
-  /** The picture as a JPEG at a level. Null if that went wrong. */
+  /** The picture as a JPEG at a level, or why there is none. */
   const again = async (picture: Picture, level: Level) => {
-    const pixels = pixelsOf(picture);
-    const jpeg = pixels && (await recode(pixels, sizeAt(picture, density.get(picture)!, level.density), level.quality));
+    let pixels: Pixels | null;
+    try {
+      pixels = pixelsOf(picture);
+    } catch {
+      // There is no room to unpack them in. The next picture may be smaller.
+      return 'failed';
+    }
+    if (!pixels) return 'broken';
+    const jpeg = await recode(pixels, sizeAt(picture, density.get(picture)!, level.density), level.quality);
     const made = jpeg && readJpeg(jpeg);
-    if (!made || made.components !== picture.components || made.width > picture.width || made.height > picture.height) return null;
+    if (!made || made.components !== picture.components || made.width > picture.width || made.height > picture.height) return 'failed';
     return { bytes: withoutNotes(jpeg), width: made.width, height: made.height };
   };
 
@@ -118,11 +128,14 @@ async function search(doc: PDFDocument, pictures: Picture[], original: number, r
     let seen = 0;
     let recoded = 0;
     let failed = 0;
+    let broken = 0;
     for (const [index, picture] of pictures.entries()) {
       signal?.throwIfAborted();
       onProgress?.({ attempt: passes, picture: index + 1, pictures: pictures.length });
-      const jpeg = await again(picture, level);
-      if (!jpeg) failed++;
+      const result = await again(picture, level);
+      if (result === 'failed') failed++;
+      if (result === 'broken') broken++;
+      const jpeg = typeof result === 'string' ? null : result;
       const smaller = jpeg && jpeg.bytes.length <= picture.stream.contents.length * GAIN ? withJpeg(doc, picture, jpeg.bytes, jpeg.width, jpeg.height) : null;
       // Every picture is set, also to what it was, since an earlier pass may have left its own here.
       doc.context.assign(picture.ref, smaller ?? picture.stream);
@@ -131,11 +144,11 @@ async function search(doc: PDFDocument, pictures: Picture[], original: number, r
       made += (jpeg?.bytes ?? picture.stream.contents).length;
       seen += picture.stream.contents.length;
       // The pictures not reached are taken to shrink as much as the ones before them.
-      if (!toTheEnd && size > limit) return { bytes: null, recoded, failed, size: rest + ((size - rest) * stored) / seen, made: (made * stored) / seen };
+      if (!toTheEnd && size > limit) return { bytes: null, recoded, failed, broken, size: rest + ((size - rest) * stored) / seen, made: (made * stored) / seen };
     }
     signal?.throwIfAborted();
     const bytes = await save(doc);
-    return { bytes, recoded, failed, size: bytes.length, made };
+    return { bytes, recoded, failed, broken, size: bytes.length, made };
   };
 
   // What the limit leaves for the pictures. With nothing left, only the harshest level is worth a pass.
@@ -167,6 +180,6 @@ async function search(doc: PDFDocument, pictures: Picture[], original: number, r
     // Never a level that is already known.
     level = lost ? Math.ceil((tooMild + enough) / 2) : Math.min(enough - 1, Math.max(tooMild + 1, guess));
   }
-  const { bytes, recoded, failed } = best!;
-  return bytes && bytes.length < original ? { bytes, recoded, failed, rest } : { bytes: null, recoded: 0, failed, rest };
+  const { bytes, recoded, failed, broken } = best!;
+  return bytes && bytes.length < original ? { bytes, recoded, failed, broken, rest } : { bytes: null, recoded: 0, failed, broken, rest };
 }

@@ -1,4 +1,4 @@
-import { drawScaled, encode, fitWithin, openImage, ReadBackError } from '@jackofsome/image';
+import { CutOffError, drawScaled, encode, fitWithin, openImage, ReadBackError } from '@jackofsome/image';
 import { fileType, freeCanvas, isWordFile } from '@jackofsome/kit';
 import { openDocument, OpenError } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -17,7 +17,7 @@ export type Source = Common & (
   | { kind: 'image'; url: string }
 );
 
-export type AddFailure = 'word' | 'xfa' | 'no-pages' | 'invalid' | 'image';
+export type AddFailure = 'word' | 'xfa' | 'no-pages' | 'invalid' | 'image' | 'cutOff';
 
 export class AddError extends Error {
   constructor(readonly reason: AddFailure, options?: ErrorOptions) {
@@ -73,6 +73,6 @@ async function readImage(file: File): Promise<Source> {
     };
   } catch (error) {
     if (error instanceof ReadBackError) throw error;
-    throw new AddError('image', { cause: error });
+    throw new AddError(error instanceof CutOffError ? 'cutOff' : 'image', { cause: error });
   }
 }

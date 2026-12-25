@@ -1,6 +1,7 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { wholeJpeg } from '@jackofsome/image/jpeg';
 import { readJpeg, withoutNotes } from './jpeg.ts';
-import { readSamples } from './samples.ts';
+import { predictorOf, readSamples } from './samples.ts';
 
 const name = PDFName.of;
 
@@ -74,7 +75,7 @@ function storedAs({ stream, width, height, components }: Omit<Picture, 'ref'>): 
   const filter = single(dict.lookup(name('Filter')));
   const parms = single(dict.lookup(name('DecodeParms')));
   if (parms !== undefined && !(parms instanceof PDFDict)) return null;
-  if (filter === name('FlateDecode')) return { form: 'samples', parms };
+  if (filter === name('FlateDecode')) return predictorOf(parms, width, components) === null ? null : { form: 'samples', parms };
   if (filter !== name('DCTDecode')) return null;
   // The file may say how the JPEG's colours are stored, where a browser would only guess.
   if (parms?.has(name('ColorTransform'))) return null;
@@ -82,14 +83,18 @@ function storedAs({ stream, width, height, components }: Omit<Picture, 'ref'>): 
   return jpeg?.width === width && jpeg.height === height && jpeg.components === components ? { form: 'jpeg', parms } : null;
 }
 
-/** The picture's pixels, unpacked afresh on every call. Null if this time they cannot be read. */
+/**
+ * The picture's pixels, unpacked afresh on every call. Null if they are damaged or some are missing. A reader shows the
+ * rest, but a browser may make a black picture of it, and nothing would be right in the place of the original.
+ * Throws if there is no room for them.
+ */
 export function pixelsOf(picture: Picture): Pixels | null {
   const stored = storedAs(picture);
   if (!stored) return null;
   const { stream, width, height, components } = picture;
+  const bytes = stored.form === 'jpeg' ? wholeJpeg(stream.contents) : readSamples(stream, stored.parms, width, height, components);
   // A browser reads the notes in a JPEG and acts on them, which a PDF reader never does.
-  const bytes = stored.form === 'jpeg' ? withoutNotes(stream.contents) : readSamples(stream, stored.parms, width, height, components);
-  return bytes && { width, height, components, form: stored.form, bytes };
+  return bytes && { width, height, components, form: stored.form, bytes: stored.form === 'jpeg' ? withoutNotes(bytes) : bytes };
 }
 
 /** The same picture with other pixels in it. Everything else the file says about it stays. */

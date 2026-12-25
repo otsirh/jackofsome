@@ -1,5 +1,5 @@
 /**
- * What can be told about a HEIC file from its bytes alone. HEIC is a tree of boxes:
+ * What can be told about a HEIC or AVIF file from its bytes alone. Both are a tree of boxes:
  * four bytes of size, four letters of type, then the content, which may be more boxes.
  */
 
@@ -10,7 +10,7 @@ interface Box {
   to: number;
 }
 
-const letters = (view: DataView, at: number) => String.fromCharCode(view.getUint8(at), view.getUint8(at + 1), view.getUint8(at + 2), view.getUint8(at + 3));
+export const letters = (view: DataView, at: number) => String.fromCharCode(view.getUint8(at), view.getUint8(at + 1), view.getUint8(at + 2), view.getUint8(at + 3));
 
 function* boxes(view: DataView, from: number, to: number): Generator<Box> {
   for (let at = from; at + 8 <= to;) {
@@ -41,20 +41,102 @@ const HEVC_BRANDS = ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'he
 const ANY_BRANDS = ['mif1', 'msf1'];
 const AVIF_BRANDS = ['avif', 'avis'];
 
+/** Which kinds of file a file that starts with these bytes says it is. None if it is not made of boxes. */
+function brandsOf(head: Uint8Array): string[] {
+  if (head.length < 12) return [];
+  const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
+  if (letters(view, 4) !== 'ftyp') return [];
+  const end = Math.min(head.length, view.getUint32(0));
+  const brands = [letters(view, 8)];
+  // Four bytes of version stand between the main brand and the others.
+  for (let at = 16; at + 4 <= end; at += 4) brands.push(letters(view, at));
+  return brands;
+}
+
 /**
  * Whether a file that starts with these bytes is a HEIC image. The content is asked,
  * because many systems report no type at all for such files.
  */
 export function isHeic(head: Uint8Array): boolean {
-  if (head.length < 12) return false;
-  const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
-  if (letters(view, 4) !== 'ftyp') return false;
-  const end = Math.min(head.length, view.getUint32(0));
-  const brands = [letters(view, 8)];
-  // Four bytes of version stand between the main brand and the others.
-  for (let at = 16; at + 4 <= end; at += 4) brands.push(letters(view, at));
+  const brands = brandsOf(head);
   const has = (list: string[]) => brands.some((brand) => list.includes(brand));
   return has(HEVC_BRANDS) || (has(ANY_BRANDS) && !has(AVIF_BRANDS));
+}
+
+/** The names by which a layer says that it holds how see-through the picture is, in HEIC and in AVIF. */
+const SEE_THROUGH = ['urn:mpeg:hevc:2015:auxid:1\0', 'urn:mpeg:mpegB:cicp:systems:auxiliary:alpha\0'];
+
+/**
+ * How long a HEIC or AVIF file has to be for its main picture to be in it, and for everything in it. The picture may be
+ * put together from tiles, as in every iPhone photo, and a see-through one has a layer more: without any of them
+ * a browser shows none of it or a hole. What else there may be, a small copy, a second picture, a layer for bright
+ * screens, none of them asks for. Null for a file of another kind.
+ * Only so many of the bytes are taken to be `written`. Infinite if they end before the file tells.
+ */
+export function heifLengths(bytes: Uint8Array, written: number): { picture: number; all: number } | null {
+  if (!brandsOf(bytes).some((brand) => [...HEVC_BRANDS, ...ANY_BRANDS, ...AVIF_BRANDS].includes(brand))) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const file: Box = { type: '', from: 0, to: written };
+  const untold = { picture: Infinity, all: Infinity };
+  const meta = child(view, file, 'meta');
+  // A file of moving pictures alone has another box in its place.
+  if (!meta) return child(view, file, 'moov') ? null : untold;
+
+  let at = 0;
+  /** The next number, in as many bytes as this. */
+  const read = (size: number) => {
+    let value = 0;
+    for (; size > 0; size--) value = value * 256 + (bytes[at++] ?? 0);
+    return value;
+  };
+  /** Goes to a box, past its version, and returns that. */
+  const open = (box: Box) => {
+    at = box.from;
+    return read(4) >>> 24;
+  };
+
+  const [main, references, places] = ['pitm', 'iref', 'iloc'].map((type) => child(view, meta, type, 4));
+  if (!main || !places) return null;
+  const parts = new Set([read(open(main) === 0 ? 2 : 4)]);
+  if (references) {
+    const size = open(references) === 0 ? 2 : 4;
+    const links = [...boxes(view, at, references.to)].map(({ type, from }) => {
+      at = from;
+      return { type, by: read(size), to: Array.from({ length: read(2) }, () => read(size)) };
+    });
+    const properties = child(view, child(view, meta, 'iprp', 4), 'ipco');
+    const seeThrough = properties !== undefined && [...boxes(view, properties.from, properties.to)].some(
+      ({ type, from, to }) => type === 'auxC' && SEE_THROUGH.includes(new TextDecoder().decode(bytes.subarray(from + 4, to))),
+    );
+    // This goes on over those that are added on the way: a layer may be made of tiles too.
+    for (const part of parts) {
+      for (const { type, by, to } of links) {
+        if (type === 'dimg' && by === part) for (const tile of to) parts.add(tile);
+        if (type === 'auxl' && seeThrough && to.includes(part)) parts.add(by);
+      }
+    }
+  }
+
+  const lengths = { picture: 0, all: 0 };
+  const version = open(places);
+  const sizes = [read(1), read(1)].flatMap((two) => [two >> 4, two & 15]);
+  for (let left = read(version < 2 ? 2 : 4); left > 0 && at < places.to; left--) {
+    const item = read(version < 2 ? 2 : 4);
+    // How its place is meant: in the file, or for a few small items among these descriptions, which come long before the end anyway.
+    read(version > 0 ? 4 : 2);
+    const base = read(sizes[2]!);
+    for (let pieces = read(2); pieces > 0 && at < places.to; pieces--) {
+      if (version > 0) read(sizes[3]!);
+      const start = base + read(sizes[0]!);
+      const length = read(sizes[1]!);
+      // Without a length it goes on to the end of the file.
+      const end = length > 0 ? start + length : bytes.length;
+      lengths.all = Math.max(lengths.all, end);
+      if (parts.has(item)) lengths.picture = Math.max(lengths.picture, end);
+    }
+  }
+  // The list may be as empty as what comes after it.
+  return lengths.picture > 0 ? lengths : untold;
 }
 
 /**

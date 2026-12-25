@@ -51,6 +51,16 @@ Only Safari reads HEIC from an iPhone, so the others get a decoder: libheif, com
 separate worker, under the page's policy (rule 3), and is downloaded (about 1.5 MB) only when such a file shows up.
 iPhone photos are in Display P3, and `sniff.ts` recognizes that from the file itself. Otherwise the colors come out paler.
 
+A file may be cut off: a download or a copy that stopped half-way. No browser says so. Measured on 2026-12-25 with half
+a JPEG: Chrome refuses it without a reason, Firefox leaves the missing part white, and in Safari's engine the whole
+image comes out black. So `openImage()` first finds out from the bytes whether the image is all there (`whole.ts`), and
+stops with `CutOffError` if it is not. What is missing only after the image is no reason to refuse it: the later frames
+of an animation, the second image in a HEIC, the end marker of a JPEG. That marker is put back (`jpeg.ts`), because
+without it some browsers lose the last rows and others refuse the file. For a photo that has the marker, all this takes
+no longer than reading the file. One without it is followed block by block, as a decoder does it, to tell two missing
+bytes from a missing half. Two things cannot be told: a BMP or a WebP that was filled up with zeros to its full length,
+and damage in the middle of a file that has its end.
+
 Drawing and saving are in `scale.ts`. The browser limits how large an image it can hold (Safari on an older iPhone:
 4096 × 4096 pixels in total), but going over the limit gives no error: the canvas stays empty, and Chrome saves only
 the part of a WebP that fits in 16,383 pixels per side. So `drawCanvas()`, which `drawScaled()` goes through as well,
@@ -73,8 +83,9 @@ reads directly. Measured in the browsers themselves, on 2026-12-25:
   the reading happens in the click itself, so the button reads first. Otherwise only a small picture icon appears at
   the start of the address bar.
 
-A tool that saves something it has drawn shows `ReadBackNotice` on `ReadBackError` and passes `imageMessages` as the
-second argument of `defineMessages()`, so that the message is downloaded together with the tool's own texts.
+A tool that saves something it has drawn shows `ReadBackNotice` on `ReadBackError`, and one that opens images shows the
+text `cutOff` on `CutOffError`. Both are in `imageMessages`, which the tool passes as the second argument of
+`defineMessages()`, so that they are downloaded together with its own texts.
 
 libheif is under LGPL-3.0 and is the only dependency with such a license. In the finished site it is unmodified and
 sits in files of its own (`heic.worker-*.js` and `libheif-*.wasm`), separate from our code.
@@ -335,6 +346,11 @@ black-and-white scans (CCITT, JBIG2), JPEG 2000. The image's color space is not 
 a JPEG encoder of our own (`engine/gray.ts`): the browser writes JPEG only in color. The browser also rotates the image
 according to the camera's note and converts its colors according to the profile in the JPEG itself. In a PDF neither of
 these applies, so those notes are removed before the browser sees the image (`engine/jpeg.ts`).
+
+An image that is not whole stays as it is too: a JPEG that was cut off, or fewer samples than its size calls for. A PDF
+reader shows the part that is there, but a browser may make a black image of it (see [Images](#images)). These are
+counted apart from the ones that the browser could not manage, and if the limit is not reached, the tool says how many
+they are.
 
 How many pixels an image needs depends on how large it is shown. `engine/shown.ts` walks through the content of the
 pages and measures each image against a sheet as wide as Letter and as tall as A4, onto which its page is fitted. The

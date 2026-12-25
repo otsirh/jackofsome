@@ -32,6 +32,12 @@ const texts: Texts = {
   rest: (size: string) => `${size} pliku to tekst, czcionki, rysunki i obrazy takich rodzajów, które zostają bez zmian.`,
   floor: 'Obrazy są już tak małe, jak robi je to narzędzie. Jeszcze mniejsze – i drobnego druku nie dałoby się przeczytać.',
   gaveUp: 'Niektórych obrazów nie udało się zapisać na nowo: przeglądarce może brakować pamięci. Spróbuj w innej przeglądarce lub na komputerze.',
+  broken: (count: number) => plural('pl', count, {
+    one: `${count} obraz w pliku jest niekompletny lub uszkodzony, więc pozostał bez zmian.`,
+    few: `${count} obrazy w pliku są niekompletne lub uszkodzone, więc pozostały bez zmian.`,
+    many: `${count} obrazów w pliku jest niekompletnych lub uszkodzonych, więc pozostały bez zmian.`,
+    other: `${count} obrazu w pliku jest niekompletne lub uszkodzone, więc pozostało bez zmian.`,
+  }),
   failed: 'Nie udało się zmniejszyć pliku. Może być uszkodzony.',
   digitallySigned: 'Ten plik ma podpis cyfrowy. Będzie widoczny w nowym pliku, ale straci ważność.',
   unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',

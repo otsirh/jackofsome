@@ -1,4 +1,4 @@
-import { IMAGE_PICKER, ReadBackError, ReadBackNotice } from '@jackofsome/image';
+import { CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import { Dialog, useMessages } from '@jackofsome/kit';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
@@ -18,6 +18,7 @@ interface Props {
 
 export function SignatureDialog({ remembered, onDone, onClose }: Props) {
   const t = useMessages(messages);
+  const { cutOff } = useMessages(imageMessages);
   const [mode, setMode] = useState<Mode>('draw');
   const [color, setColor] = useState<Color>('blue');
   const [remember, setRemember] = useState(remembered);
@@ -76,7 +77,7 @@ export function SignatureDialog({ remembered, onDone, onClose }: Props) {
               <input type="file" accept={IMAGE_PICKER.join()} onChange={(event) => photo.setFile(event.target.files?.[0] ?? null)} />
             </label>
             {photo.problem === 'refused' ? <ReadBackNotice onRetry={photo.retry} />
-              : photo.problem === 'failed' ? <p className="error" role="alert">{t.photoFailed}</p>
+              : photo.problem ? <p className="error" role="alert">{photo.problem === 'cutOff' ? cutOff : t.photoFailed}</p>
               : <p className={css.muted}>{t.photoHint}</p>}
             <label className="dialog-check">
               <input type="checkbox" checked={photo.clean} onChange={(event) => photo.setClean(event.target.checked)} />
@@ -207,7 +208,7 @@ function usePhoto() {
   const [clean, setClean] = useState(true);
   const [signature, setSignature] = useState<Signature | null>(null);
   /** Refused: the browser does not let the page read the photo that it drew. */
-  const [problem, setProblem] = useState<'failed' | 'refused' | null>(null);
+  const [problem, setProblem] = useState<'failed' | 'cutOff' | 'refused' | null>(null);
   const [attempt, setAttempt] = useState(1);
 
   useEffect(() => {
@@ -222,7 +223,7 @@ function usePhoto() {
       (error: unknown) => {
         if (stale) return;
         setSignature(null);
-        setProblem(error instanceof ReadBackError ? 'refused' : 'failed');
+        setProblem(error instanceof ReadBackError ? 'refused' : error instanceof CutOffError ? 'cutOff' : 'failed');
       },
     );
     return () => {

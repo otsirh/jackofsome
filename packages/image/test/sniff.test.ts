@@ -1,30 +1,9 @@
 import { expect, test } from 'vitest';
 import { heicColorSpace, isHeic } from '../src/sniff.ts';
+import { box, ftyp, join, u16, u32, VERSION } from './files.ts';
 
-type Part = string | number[] | Uint8Array;
-
-function join(...parts: Part[]): Uint8Array {
-  const chunks = parts.map((part) => (typeof part === 'string' ? new TextEncoder().encode(part) : Uint8Array.from(part)));
-  const bytes = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
-  let at = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, at);
-    at += chunk.length;
-  }
-  return bytes;
-}
-
-const u16 = (value: number) => [value >> 8, value & 255];
-const u32 = (value: number) => [value >>> 24, (value >> 16) & 255, (value >> 8) & 255, value & 255];
 const fixed = (value: number) => u32(Math.round(value * 65536) >>> 0);
 
-function box(type: string, ...content: Part[]): Uint8Array {
-  const body = join(...content);
-  return join(u32(body.length + 8), type, body);
-}
-
-const ftyp = (...brands: string[]) => box('ftyp', brands[0]!, u32(0), ...brands.slice(1));
-const VERSION = u32(0);
 /** A file whose image has these properties, laid out as a phone lays it out. */
 const heic = (...properties: Uint8Array[]) =>
   join(ftyp('heic', 'mif1', 'heic'), box('meta', VERSION, box('hdlr', VERSION, 'pict'), box('iprp', box('ipco', ...properties), box('ipma', VERSION))), box('mdat', [1, 2, 3]));
