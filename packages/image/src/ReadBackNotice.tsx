@@ -1,5 +1,5 @@
 import { bringIntoView, useMessages } from '@jackofsome/kit';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 import { imageMessages } from './messages.ts';
 import { readsBack } from './readback.ts';
 
@@ -9,12 +9,7 @@ interface Props {
 }
 
 /** Says why there is no result, and what to allow in the browser to get one. */
-export function ReadBackNotice(props: Props) {
-  // The texts have come with the tool's own, but React waits a moment even so. Without this the whole tool would blink.
-  return <Suspense><Notice {...props} /></Suspense>;
-}
-
-function Notice({ onRetry }: Props) {
+export function ReadBackNotice({ onRetry }: Props) {
   const t = useMessages(imageMessages);
   const [still, setStill] = useState(false);
   return (

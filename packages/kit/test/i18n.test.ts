@@ -1,5 +1,7 @@
+import { createElement, Suspense } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
-import { defineMessages, loadLanguage, plural } from '../src/i18n.ts';
+import { defineMessages, loadLanguage, plural, useMessages } from '../src/i18n.ts';
 import { LoadError } from '../src/loading.ts';
 
 const texts = (value: string) => async () => ({ default: value });
@@ -30,6 +32,29 @@ test('the texts that a tool brings along are fetched with its own, in every lang
   expect(asked).toEqual(['en']);
   await loadLanguage('bg');
   expect(asked).toEqual(['en', 'bg']);
+});
+
+test('a tool that is opened while a language is on its way has it as well by the time the page turns to it', async () => {
+  let arrive = () => {};
+  const slow = new Promise<{ default: string }>((resolve) => (arrive = () => resolve({ default: 'Здравей' })));
+  const page = defineMessages({ './locales/en.ts': texts('Hello'), './locales/bg.ts': () => slow });
+  const fetched = vi.fn(texts('Инструмент'));
+  const tool = defineMessages({ './locales/en.ts': texts('Tool'), './locales/bg.ts': fetched });
+  await page.get('en');
+  const language = loadLanguage('bg');
+  await tool.get('en');
+  arrive();
+  await language;
+  expect(fetched).toHaveBeenCalledOnce();
+});
+
+test('a dialog whose texts are here opens at once, and does not take the tool off the screen for a moment', async () => {
+  const messages = defineMessages({ './locales/en.ts': texts('Your signature'), './locales/bg.ts': texts('Твоят подпис') });
+  // The tool has had them fetched, but nothing that is on the screen shows them yet.
+  await messages.get('en');
+  const Dialog = () => useMessages(messages);
+  const tool = createElement(Suspense, { fallback: 'nothing' }, 'the work, and over it: ', createElement(Dialog));
+  expect(renderToStaticMarkup(tool)).toBe('the work, and over it: Your signature');
 });
 
 test('texts that could not be fetched are asked for again, but not at once', async () => {

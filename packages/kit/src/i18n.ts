@@ -43,8 +43,8 @@ export interface Messages<T> {
  * The texts of one tool or package, from `import.meta.glob('./locales/*.ts')`.
  * Only the language in use is downloaded.
  *
- * `along` are the texts of what a package shows in the middle of the work. They come together with
- * these: fetched only once they are needed, they might not come, and take the tool down with the work in it.
+ * `along` are the texts of every package that the tool shows something of, such as a dialog. They come together with
+ * these: fetched only once the dialog opens, they might not come, and take the tool down with the work in it.
  */
 export function defineMessages<T>(files: Record<string, () => Promise<{ default: T }>>, ...along: Messages<unknown>[]): Messages<T> {
   const load = loadOnce(async (lang: Lang) => {
@@ -69,7 +69,13 @@ const inUse = new Set<Messages<unknown>>();
  */
 export function loadLanguage(lang: Lang): Promise<unknown> {
   forgetFailures();
-  return attempt(() => Promise.all([...inUse].map((messages) => messages.get(lang))), () => loadLanguage(lang));
+  return attempt(async () => {
+    // Until nothing is missing: while the first ones are on their way, the person may open a tool and start working in it.
+    for (let here = 0; here < inUse.size;) {
+      here = inUse.size;
+      await Promise.all([...inUse].map((messages) => messages.get(lang)));
+    }
+  }, () => loadLanguage(lang));
 }
 
 /** Suspends until the texts are here. */

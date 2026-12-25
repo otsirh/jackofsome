@@ -110,8 +110,7 @@ reads directly. Measured in the browsers themselves, on 2026-12-25:
   the start of the address bar.
 
 A tool that saves something it has drawn shows `ReadBackNotice` on `ReadBackError`, and one that opens images shows the
-text `cutOff` on `CutOffError`. Both are in `imageMessages`, which the tool passes as the second argument of
-`defineMessages()`, so that they are downloaded together with its own texts.
+text `cutOff` on `CutOffError`. The texts of both are in `imageMessages` (see "Languages").
 
 libheif is under LGPL-3.0 and is the only dependency with such a license. In the finished site it is unmodified and
 sits in files of its own (`heic.worker-*.js` and `libheif-*.wasm`), separate from our code.
@@ -139,6 +138,11 @@ language is here, or when it does not come, are in the first file in all languag
 `apps/web/src/builtIn.ts`. Arabic is laid out from right to left (`direction()`), so the CSS uses `inline-start` and
 `inline-end` instead of `left` and `right`. What the language calls the units of a limit goes into
 `packages/kit/src/numbers.ts`, and `npm test` says if it is not there.
+
+A tool that shows something of a package, such as `PasswordDialog`, passes the texts of that package to
+`defineMessages()` after its own: `pdfMessages`, `imageMessages`, `kitMessages`. So they are all here before anybody
+starts to work. Fetched only once the dialog opens, they would take the whole tool off the screen until they are here,
+and for good if they do not come. `npm test` says which ones a tool has left out.
 
 The chosen language also decides how a text file that is not UTF-8 is read: in the old encoding of that language
 (`readText` in `packages/kit/src/files.ts`), for example Windows-1251 for Bulgarian.

@@ -40,7 +40,9 @@ export function loadOnce<K, T>(load: (key: K) => Promise<T>): (key: K) => Promis
       failures.delete(forget);
       if (loads.get(key) === loading) loads.delete(key);
     };
-    loading.catch(() => {
+    // `use()` looks for these two fields. Without them it takes even what has long been here for something that is still
+    // to come, and a dialog that opens in the middle of the work has the whole tool off the screen for a moment.
+    loading.then((value) => Object.assign(loading, { status: 'fulfilled', value }), () => {
       failures.add(forget);
       setTimeout(forget, RETRY_AFTER);
     });
