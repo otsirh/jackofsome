@@ -190,6 +190,17 @@ describe('a page carries what is under a box on another one', () => {
     expect(await stamped(2)).toEqual([1]);
   });
 
+  test('if the look of a field there asks for it in the list of the form', async () => {
+    expect(await carriers((doc) => {
+      const Im = picture(doc);
+      draw(doc, part(0), { XObject: { Im } });
+      const look = stream(doc, part(1), { Type: 'XObject', Subtype: 'Form', BBox: WHOLE });
+      const field = doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Widget', Rect: WHOLE, FT: 'Tx', T: PDFString.of('name'), AP: { N: look } }));
+      draw(doc, '').node.addAnnot(field);
+      doc.catalog.set(n('AcroForm'), doc.context.obj({ Fields: [field], DR: { XObject: { Im } } }));
+    })).toEqual([1]);
+  });
+
   test('if it takes it along, and nobody can say whether it shows it', async () => {
     const both = (content: string) => carriers((doc) => {
       const Im = picture(doc);
@@ -266,6 +277,20 @@ describe('a page stays as it is', () => {
       const resources = { XObject: { Im0: picture(doc), Im1: picture(doc, 1), Im2: picture(doc, 2) } };
       for (const index of [0, 1, 2]) draw(doc, part(1, `Im${index}`), resources);
     })).toEqual([]);
+  });
+
+  test('if it has the same box to tick, and that is not ticked there', async () => {
+    const ticked = (...states: string[]) => carriers((doc) => {
+      // The list with the pictures of all pages makes sure that this page is looked at more closely.
+      const resources = { XObject: { Im0: picture(doc), Im1: picture(doc, 1) } };
+      const N = { Yes: form(doc, '0 0 10 10 re f'), Off: form(doc, '0 0 10 10 re S') };
+      for (const [index, AS] of states.entries()) {
+        const box = doc.context.obj({ Type: 'Annot', Subtype: 'Widget', FT: 'Btn', Rect: [50, 50, 60, 60], AS, AP: { N } });
+        draw(doc, part(1, `Im${index}`), resources).node.addAnnot(doc.context.register(box));
+      }
+    });
+    expect(await ticked('Yes', 'Off')).toEqual([]);
+    expect(await ticked('Yes', 'Yes')).toEqual([]);
   });
 
   test('whatever is wrong with the page that has the box', async () => {

@@ -8,6 +8,8 @@ import {
  * stream readers show all that comes before the damage, and with `upToDamage` that is the answer.
  */
 export function unpacked(stream: PDFObject | undefined, { upToDamage = false } = {}): Uint8Array {
+  // As in some blank pages: nothing was packed, and is said to be. Readers do not ask how, and see nothing.
+  if (stream instanceof PDFRawStream && stream.contents.length === 0) return new Uint8Array();
   if (!(stream instanceof PDFRawStream) || isPredicted(stream)) throw new Error('This content cannot be read');
   let decoder: { buffer?: Uint8Array; decode(): Uint8Array } | undefined;
   try {

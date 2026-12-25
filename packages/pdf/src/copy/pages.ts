@@ -1,10 +1,10 @@
 import {
-  PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFPage, PDFPageLeaf, PDFRef, PDFString,
+  PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFPage, PDFPageLeaf, PDFRawStream, PDFRef, PDFString,
   type PDFDocument, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { Copier } from './copier.ts';
 import { duplicate, inherited } from './duplicate.ts';
-import { usedResources } from './resources.ts';
+import { UsedResources } from './resources.ts';
 
 const name = PDFName.of;
 
@@ -51,7 +51,7 @@ export class PageCopier {
 
     // First everything is put in order in the source, which is thrown away
     // afterwards, so that copying does not reach for anything that must stay behind.
-    const leftOut = annotationsAndFields(doc);
+    const leftOut = ownedElsewhere(doc);
     const annotations = chosen.map((page) => keepAnnotations(doc, page.node, targets, destinations, fields));
     const roots = pruneFields(doc, fields);
     // What is kept comes along, with the fields it hangs on.
@@ -63,24 +63,32 @@ export class PageCopier {
         ref = above instanceof PDFDict ? above.get(name('Parent')) : undefined;
       }
     }
+    // What no page asks for must not be reached at all. A field leads to its boxes on other pages, so all of
+    // the lists are cut down before anything is copied.
+    const form = doc.catalog.lookup(name('AcroForm'));
+    const used = new UsedResources(roots.length > 0 && form instanceof PDFDict ? form : undefined);
+    const notes = annotations.map((refs) => refs.map((ref) => doc.context.lookup(ref, PDFDict)));
+    const uses = chosen.map((page, position) => used.on(page.node, notes[position]!));
+    used.cut();
+    // A button may switch layers that nothing is drawn on but what stays behind.
+    const layers = layersIn(doc);
+    if (layers.length > 0 && uses.every(({ isRead }) => isRead)) {
+      const drawnOn = layersOf([...notes.flat(), ...uses.flatMap(({ objects }) => [...objects])]);
+      for (const layer of layers) if (!drawnOn.has(doc.context.lookup(layer))) leftOut.add(layer);
+    }
     const copier = new Copier(doc.context, result.context, targets, leftOut);
 
     const copies = chosen.map((page, position) => {
       const leaf = PDFPageLeaf.fromMapWithContext(new Map([[name('Type'), name('Page')]]), result.context);
       const ref = targets.get(page.ref)!;
       const copy = PDFPage.of(leaf, ref, result);
-      // Before anything is copied: what the page never uses must not be reached at all.
-      let resources: PDFDict | undefined;
-      try {
-        resources = usedResources(page.node);
-      } catch {
-        this.unread.push(copy);
-      }
+      const { resources, isRead } = uses[position]!;
+      if (!isRead) this.unread.push(copy);
       if (resources) leaf.set(RESOURCES, copier.copy(resources, RESOURCES));
       leaf.set(ROTATE, PDFNumber.of(shownRotation(page.node)));
       for (const key of TAKEN) {
         const value = INHERITED.has(key) ? page.node.getInheritableAttribute(key) : page.node.get(key);
-        if (value && !leaf.has(key)) leaf.set(key, copier.copy(value, key));
+        if (value) leaf.set(key, copier.copy(value, key));
       }
       if (annotations[position]!.length > 0) leaf.set(name('Annots'), copier.copy(doc.context.obj(annotations[position]!)));
       result.context.assign(ref, leaf);
@@ -104,7 +112,8 @@ const ROTATE = name('Rotate');
 
 /**
  * What goes along with a page: the entries of the standard (ISO 32000-2, table 31) that say what it shows, how it is
- * printed and what it does on the screen. How far it is turned and what annotations it has are put in order on their own.
+ * printed and what it does on the screen. What it draws with, how far it is turned and what annotations it has are put in
+ * order on their own.
  *
  * Everything else stays behind, also what some program or a later standard may add, because nobody can say what is in it.
  * Of the entries in that table these are
@@ -117,21 +126,19 @@ const ROTATE = name('Rotate');
  *   (`StructParents`), the parts of a print run (`DPart`), the plates that one sheet is printed from (`SeparationInfo`).
  */
 const TAKEN = [
-  RESOURCES, ...[
-    'Contents', 'Group',
-    // How large the sheet is, what of it is shown and where it is cut.
-    'MediaBox', 'CropBox', 'BleedBox', 'TrimBox', 'ArtBox', 'UserUnit',
-    // The press that its colours are meant for.
-    'OutputIntents',
-    // In what order one goes from field to field, and what a form does when the page is opened.
-    'Tabs', 'AA',
-    // In a presentation: how long the page stays, how it comes in, and what appears on it step by step.
-    'Dur', 'Trans', 'PresSteps',
-    // The scale of a plan or a map, for measuring on it.
-    'VP',
-  ].map(name),
-];
-const INHERITED = new Set([RESOURCES, ...['MediaBox', 'CropBox'].map(name)]);
+  'Contents', 'Group',
+  // How large the sheet is, what of it is shown and where it is cut.
+  'MediaBox', 'CropBox', 'BleedBox', 'TrimBox', 'ArtBox', 'UserUnit',
+  // The press that its colours are meant for.
+  'OutputIntents',
+  // In what order one goes from field to field, and what a form does when the page is opened.
+  'Tabs', 'AA',
+  // In a presentation: how long the page stays, how it comes in, and what appears on it step by step.
+  'Dur', 'Trans', 'PresSteps',
+  // The scale of a plan or a map, for measuring on it.
+  'VP',
+].map(name);
+const INHERITED = new Set(['MediaBox', 'CropBox'].map(name));
 
 // ------------------------------------------------------------------- rotation
 
@@ -185,26 +192,37 @@ function keepAnnotations(
 }
 
 /**
- * Every annotation and every form field of the document. Those of the pages
- * that stay behind are not listed anywhere in the new file, but a button on a
- * chosen page may still point at them, to clear them or to send what they hold.
+ * All that belongs to one page or to the whole document, so that no page brings it along because something on it leads
+ * there: a button that clears the fields of another page or goes to an article, an answer to a note that was removed.
  */
-function annotationsAndFields(doc: PDFDocument): Set<PDFRef> {
+function ownedElsewhere(doc: PDFDocument): Set<PDFRef> {
+  const { catalog, context } = doc;
+  const form = catalog.lookup(name('AcroForm'));
+  // A page may not say that it is one. That it is in the list of the pages is enough.
+  const pages = reachedFrom(doc, [catalog.get(name('Pages'))], 'Kids');
+  const onPages = (key: string) => [...pages].map((page) => context.lookup(page, PDFDict).get(name(key)));
+  return new Set([
+    ...pages,
+    // The fields above a note and below another field, and the note that one answers.
+    ...reachedFrom(doc, [form instanceof PDFDict ? form.get(name('Fields')) : undefined, ...onPages('Annots')], 'Parent', 'Kids', 'IRT'),
+    // An article and its parts, which go on from page to page: the first of them, its article, and the parts next to it.
+    ...reachedFrom(doc, [catalog.get(name('Threads')), ...onPages('B')], 'F', 'T', 'N', 'V'),
+  ]);
+}
+
+/** The dictionaries among these objects and in these lists, and all those that they lead to by any of these entries. */
+function reachedFrom({ context }: PDFDocument, open: (PDFObject | undefined)[], ...keys: string[]): Set<PDFRef> {
   const found = new Set<PDFRef>();
-  const open: PDFObject[] = doc.getPages().flatMap((page) => page.node.Annots()?.asArray() ?? []);
-  const form = doc.catalog.lookup(name('AcroForm'));
-  const fields = form instanceof PDFDict && form.lookup(name('Fields'));
-  if (fields instanceof PDFArray) open.push(...fields.asArray());
-  for (let ref = open.pop(); ref; ref = open.pop()) {
-    if (!(ref instanceof PDFRef) || found.has(ref)) continue;
-    const dict = doc.context.lookup(ref);
-    if (!(dict instanceof PDFDict)) continue;
-    found.add(ref);
-    // The fields above a widget, and those below a field.
-    const parent = dict.get(name('Parent'));
-    const kids = dict.lookup(name('Kids'));
-    if (parent) open.push(parent);
-    if (kids instanceof PDFArray) open.push(...kids.asArray());
+  const met = new Set<PDFObject>();
+  while (open.length > 0) {
+    const next = open.pop();
+    if (!next || met.has(next)) continue;
+    met.add(next);
+    const object = context.lookup(next);
+    if (object instanceof PDFArray) open.push(...object.asArray());
+    if (!(object instanceof PDFDict)) continue;
+    if (next instanceof PDFRef) found.add(next);
+    open.push(...keys.map((key) => object.get(name(key))));
   }
   return found;
 }
@@ -280,11 +298,36 @@ function pruneFields(doc: PDFDocument, widgets: ReadonlySet<PDFRef>): PDFRef[] {
     const kids = field instanceof PDFDict && field.lookup(name('Kids'));
     if (!(kids instanceof PDFArray)) return false;
     const kept = kids.asArray().filter((kid): kid is PDFRef => kid instanceof PDFRef && prune(kid));
+    if (kept.length < kids.size()) forgetButtons(field as PDFDict, kids, new Set(kept));
     (field as PDFDict).set(name('Kids'), context.obj(kept));
     return kept.length > 0;
   };
   return [...roots].filter(prune);
 }
+
+/** A group of buttons says what each of them stands for, by the place that it has among them, and which one is chosen. */
+function forgetButtons(group: PDFDict, buttons: PDFArray, kept: ReadonlySet<PDFObject>): void {
+  if (inherited(group, 'FT') !== name('Btn')) return;
+  const values = group.lookup(name('Opt'));
+  /** What the group says if one of these is chosen: the name of how that button looks then, or what it stands for. */
+  const saidFor = (isKept: boolean) => new Set(buttons.asArray().flatMap((button, index) => {
+    if (kept.has(button) !== isKept) return [];
+    const dict = group.context.lookup(button);
+    const looks = dict instanceof PDFDict ? dict.lookup(name('AP')) : undefined;
+    const normal = looks instanceof PDFDict ? looks.lookup(name('N')) : undefined;
+    const states = normal instanceof PDFDict ? normal.keys() : [];
+    return [...states, values instanceof PDFArray && index < values.size() ? values.lookup(index) : undefined].map(textIn);
+  }));
+  const [ofKept, ofOthers] = [saidFor(true).add('Off'), saidFor(false)];
+  for (const key of ['V', 'DV'].map(name)) {
+    const chosen = textIn(group.lookup(key));
+    if (chosen !== undefined && ofOthers.has(chosen) && !ofKept.has(chosen)) group.set(key, name('Off'));
+  }
+  if (values instanceof PDFArray) group.set(name('Opt'), group.context.obj(values.asArray().filter((_, index) => kept.has(buttons.get(index)))));
+}
+
+const textIn = (object: PDFObject | undefined): string | undefined =>
+  object instanceof PDFName || object instanceof PDFString || object instanceof PDFHexString ? object.decodeText() : undefined;
 
 /** Keeps forms fillable. Fields with the same name in two files must not become one field. */
 class FormMerger {
@@ -348,6 +391,31 @@ interface Layers {
   off: PDFObject[];
 }
 
+/** All the layers of the document. */
+function layersIn(doc: PDFDocument): PDFRef[] {
+  const properties = doc.catalog.lookup(name('OCProperties'));
+  const all = properties instanceof PDFDict && properties.lookup(name('OCGs'));
+  return all instanceof PDFArray ? all.asArray().filter((layer) => layer instanceof PDFRef) : [];
+}
+
+/**
+ * What of all this is drawn on, and the layers among that. Something may be on one layer, or be there
+ * by whether all or any of several are.
+ */
+function layersOf(objects: PDFObject[]): Set<PDFObject | undefined> {
+  const found = new Set<PDFObject | undefined>();
+  const open: (PDFObject | undefined)[] = objects;
+  while (open.length > 0) {
+    const object = open.pop();
+    if (found.has(object)) continue;
+    found.add(object);
+    const dict = object instanceof PDFRawStream ? object.dict : object;
+    if (dict instanceof PDFDict) open.push(...['OC', 'OCGs', 'VE'].map((key) => dict.lookup(name(key))));
+    else if (dict instanceof PDFArray) open.push(...dict.asArray().map((_, index) => dict.lookup(index)));
+  }
+  return found;
+}
+
 /**
  * Without this list readers would show layers that are switched off in the
  * original. Only the layers that the copied pages are drawn on are listed:
@@ -360,7 +428,7 @@ function copyLayers(doc: PDFDocument, copier: Copier, layers: Layers): void {
     const list = owner instanceof PDFDict && owner.lookup(name(key));
     return list instanceof PDFArray ? list.asArray().filter((item) => item instanceof PDFRef) : [];
   };
-  const all = refs(properties, 'OCGs');
+  const all = layersIn(doc);
   const settings = properties.lookup(name('D'));
   const on = refs(settings, 'ON');
   const startsOff = settings instanceof PDFDict && settings.lookup(name('BaseState')) === name('OFF');

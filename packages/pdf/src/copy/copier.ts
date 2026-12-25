@@ -27,6 +27,8 @@ const NOT_SHOWN = new Set([
   'OPI', 'Ref', 'PTEX.FileName', 'PTEX.InfoDict',
   // Other pictures for the same place, for a printer to choose from. Nobody has seen what is on them.
   'Alternates',
+  // Where a button goes in the structure for screen readers or among the parts of a print run. Both are left behind, and lead to all pages.
+  'SD', 'Dp',
 ].map(name));
 
 /**

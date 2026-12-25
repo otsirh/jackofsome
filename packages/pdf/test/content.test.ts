@@ -109,6 +109,10 @@ describe('unpacking', async () => {
     for (const upToDamage of [false, true]) expect(() => unpacked(context.stream(packed, entries), { upToDamage })).toThrow();
   });
 
+  test('finds nothing in an empty stream, however it is said to be packed', () => {
+    for (const Filter of ['FlateDecode', 'Whatever']) expect(unpacked(context.stream(bytes(''), { Filter }))).toHaveLength(0);
+  });
+
   test('refuses what is no stream', () => {
     for (const object of [undefined, context.obj({}), context.obj([])]) expect(() => unpacked(object, { upToDamage: true })).toThrow();
   });

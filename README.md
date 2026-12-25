@@ -436,9 +436,12 @@ A sample form for trying things out: `node tools/pdf-sign/test/make-sample.ts sa
 Merges PDF files and images (HEIC too), and moves, rotates and deletes pages. The new file is put together in
 `engine/assemble.ts` with copying of our own (`packages/pdf/src/copy/`, shared with pdf-redact). pdf-lib's own copying
 follows the links between pages, and a deleted page can stay hidden in the file. Here a reference to a page that was
-not chosen becomes empty, and a test guards this. Many programs give all pages one shared list of resources. From it
-the page takes only what it draws (`copy/resources.ts`), otherwise the pictures of the deleted pages would stay in the
-file. For the same reason, only the layers that hold something from the kept pages are carried over.
+not chosen becomes empty. Many programs give one list of resources to all pages, and the same one to the drawings on
+them, to notes and to the form. Of each such list only what the kept pages draw is taken (`copy/resources.ts`),
+otherwise the pictures of the deleted pages would stay in the file. For the same reason the layers on which only deleted
+pages draw something are left out, and so are the articles that go on from page to page, and what a button on a deleted
+page stands for in its group. `packages/pdf/test/left-out.test.ts` guards all this with documents made at random, in
+which everything has a word of its own: the new file must have those of the kept pages, and no others.
 Form fields can still be filled in, and internal links lead to the page's new place. A page that a file lists in
 several places comes out as that many pages, for each to be turned by itself (`copy/duplicate.ts`, shared with
 pdf-sign).
@@ -458,6 +461,7 @@ Limitations:
 - An electronic signature stays only as a picture, because it is valid for the whole original file.
 - What several pages draw is in the file once, and each of them brings along all of it. If a website saved a page as one
   tall picture cut into several, every page that is kept still has the parts on the deleted ones, out of sight.
+- What a button does goes along as it is written. If its script names a field of a deleted page, the name stays.
 - Images are scaled down to 2200 pixels on the long side and placed on an A4 sheet.
 
 ### pdf-redact: redact a PDF

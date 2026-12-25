@@ -1,7 +1,7 @@
 import { PDFDict, PDFName, PDFRawStream, type PDFDocument, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
 import { contentsOf, drawnOn, inside, isPicture, lookOf, notesOf, paints, resourcesOf, type Drawn, type Limit } from './drawn.ts';
 import { at, corners, holds, inverse, isEmpty, moved, overlap, times, type Box, type Matrix } from './geometry.ts';
-import { usedResources } from './resources.ts';
+import { UsedResources, valuesOf, withParents } from './resources.ts';
 
 export type { Box };
 
@@ -29,16 +29,16 @@ export function carriersOf(doc: PDFDocument, boxes: ReadonlyMap<number, readonly
   const hidden = new Hidden();
   // Only what is under a box matters. If no other page has any of it, none of them has to be read.
   for (const [index, own] of boxes) for (const part of partsUnder(pages[index]!, own)) hidden.add(part);
+  const catalogForm = doc.catalog.lookup(name('AcroForm'));
+  const form = catalogForm instanceof PDFDict ? catalogForm : undefined;
+  const used = new UsedResources(form);
   return kept.filter((index) => {
     const page = pages[index]!;
     // Most pages have none of it, or show all that they have, as with a letterhead or a logo.
-    if (showsAll(page, hidden.on(page, resourcesOf(page)))) return false;
-    try {
-      // What the page never draws stays behind.
-      return !showsAll(page, hidden.on(page, usedResources(page) ?? resourcesOf(page)));
-    } catch {
-      return false; // Then it cannot be kept as it is in any case, and the copying says so.
-    }
+    if (showsAll(page, hidden.on(page, form))) return false;
+    // What the page never draws stays behind. If it cannot be read, it cannot be kept as it is in any case, and the copying says so.
+    const { objects, isRead } = used.on(page, notesOf(page), looksOf);
+    return isRead && !showsAll(page, hidden.among(objects));
   });
 }
 
@@ -167,17 +167,23 @@ class Hidden {
     this.byLength.set(length, [...(this.byLength.get(length) ?? []), object]);
   }
 
-  /** What of it a page brings along with this list, as the objects that this page has of it. */
-  on(page: PDFPageLeaf, resources: PDFDict | undefined): Part[] {
+  /** What of it is on a page, in its list or in that of the form, whether the page draws that or not. */
+  on(page: PDFPageLeaf, form: PDFDict | undefined): Part[] {
+    const resources = resourcesOf(page);
     const lists = KINDS.map((kind) => resources?.lookup(kind));
-    return [...ownedBy(page).flatMap((object) => this.below(object)), ...lists.flatMap((list) => this.once(list, () => valuesOf(list).flatMap((object) => this.below(object))))];
+    return [...[...ownedBy(page), form].flatMap((object) => this.below(object)), ...lists.flatMap((list) => this.once(list, () => valuesOf(list).flatMap((object) => this.below(object))))];
+  }
+
+  /** What of it these are. */
+  among(objects: Iterable<PDFObject>): Part[] {
+    return [...objects].flatMap((object) => (object instanceof PDFRawStream ? this.partsIn(object) : []));
   }
 
   private below(object: PDFObject | undefined): Part[] {
-    return this.once(object, () => [...streamsBelow(object)].flatMap((stream) => this.partsIn(stream)));
+    return this.once(object, () => this.among(streamsBelow(object)));
   }
 
-  /** A program may have saved the same thing once more for every page that draws it. */
+  /** The parts of one object, or of others with the same bytes: a program may have saved a picture once more for every page that draws it. */
   private partsIn(object: PDFRawStream): Part[] {
     const { contents } = object;
     const same = (this.byLength.get(contents.length) ?? []).filter((other) => other === object || contents.every((byte, index) => byte === other.contents[index]));
@@ -192,17 +198,14 @@ class Hidden {
   }
 }
 
-/**
- * What a page has besides its list: its content, and how its notes look. The looks of a box to tick in its other states are
- * only what any such box brings along.
- */
-const ownedBy = (page: PDFPageLeaf): (PDFObject | undefined)[] =>
-  [...contentsOf(page), ...notesOf(page).flatMap((note) => [lookOf(note), ...['AP', 'MK'].flatMap((key) => valuesOf(note.lookup(name(key))))])];
+/** What a page has besides its list: its content, how its notes look, and the fields that they belong to. */
+const ownedBy = (page: PDFPageLeaf): (PDFObject | undefined)[] => [...contentsOf(page), ...notesOf(page).flatMap((note) => [...looksOf(note), ...withParents(note)])];
 
-const valuesOf = (object: PDFObject | undefined): (PDFObject | undefined)[] => (object instanceof PDFDict ? object.keys().map((key) => object.lookup(key)) : []);
+/** The drawings of a note. How a box to tick looks in its other states is only what any such box brings along. */
+const looksOf = (note: PDFDict): (PDFObject | undefined)[] => [lookOf(note), ...['AP', 'MK'].flatMap((key) => valuesOf(note.lookup(name(key)))), note.lookup(name('RO'))];
 
-/** The entries that lead from a list, a drawing or a picture to others of them, and the kinds of what is in a list. */
-const LEADS = ['Resources', 'SMask', 'Mask', 'G'].map(name);
+/** The entries that lead from a list, a drawing, a picture or a field to others of them, and the kinds of what is in a list. */
+const LEADS = ['Resources', 'DR', 'SMask', 'Mask', 'G'].map(name);
 const KINDS = ['XObject', 'Pattern', 'ExtGState', 'Font'].map(name);
 
 /** This and all the pictures, drawings and patterns below it, however deep. */

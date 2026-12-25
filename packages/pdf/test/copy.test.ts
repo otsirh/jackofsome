@@ -249,7 +249,7 @@ describe('what programs keep in a file for themselves stays behind', () => {
         ColorSpace: { Inks: ['DeviceN', names, 'DeviceRGB', { FunctionType: 2, N: 1 }, { Colorants: inks }] },
         Properties: named((name) => ({ ActualText: PDFString.of(`SAID${name}`), ...hung(doc, 'SECRET') })),
       }));
-      const page = drawn(doc, `${names.map((name) => `/${name} Do`).join(' ')} /Inks cs`, resources);
+      const page = drawn(doc, `${names.map((name) => `/${name} Do BT /${name} 9 Tf ET /Span /${name} BDC EMC`).join(' ')} /Inks cs`, resources);
       annotate(page, { Subtype: 'Widget', FT: 'Btn', T: PDFString.of('country'), AS: 'AF', AP: { N: named((name) => drawing(doc, `TICKED${name}`)) } });
     });
     const { saved, all } = await keep(source, [0]);
