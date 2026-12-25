@@ -3,13 +3,15 @@ import {
   type PDFContext, type PDFField, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { deflateSync } from 'node:zlib';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { duplicate } from '../src/copy/duplicate.ts';
 import { PageCopier } from '../src/copy/pages.ts';
 
 // What the copying does for whole pages is tested where it is used the most: tools/pdf-pages/test/assemble.test.ts.
 
 const n = PDFName.of;
+
+afterEach(() => void vi.useRealTimers());
 
 async function make(build: (doc: PDFDocument) => void): Promise<PDFDocument> {
   const doc = await PDFDocument.create();
@@ -206,6 +208,8 @@ describe('what programs keep in a file for themselves stays behind', () => {
   };
 
   test('and from a drawing, a picture, a font, a note or a field nothing that is only hung on it', async () => {
+    // The time is written into the file, so another second would make it another file, sometimes a byte longer.
+    vi.setSystemTime(0);
     const file = (hang: (doc: PDFDocument, word: string) => Dict) => make((doc) => {
       const { context } = doc;
       const picture = stream(doc, 'a pixel', { Type: 'XObject', Subtype: 'Image', Width: 1, Height: 1, ...hang(doc, 'SECRETPICTURE') });
@@ -231,8 +235,7 @@ describe('what programs keep in a file for themselves stays behind', () => {
     const { all } = await keep(source, [0]);
     expect(secretsIn(all)).toEqual([]);
     // The new file is the one that would have come out had none of it ever been there.
-    const undated = (whole: string) => whole.replace(/\(d:\d+z?\)/g, '');
-    expect(undated(all)).toBe(undated((await keep(await file(() => ({})), [0])).all));
+    expect(all).toBe((await keep(await file(() => ({})), [0])).all);
   });
 
   test('but what a person only gave such a name is kept', async () => {
