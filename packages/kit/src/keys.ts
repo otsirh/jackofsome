@@ -27,3 +27,17 @@ export function historyShortcut(event: Pressed): 'undo' | 'redo' | null {
   // On a Mac ⌘Y is the browser's: it opens the history.
   return letter === 'y' && !event.metaKey && !event.shiftKey ? 'redo' : null;
 }
+
+/** The key code that stands for any key an input method has taken. */
+const TAKEN = 229;
+
+/**
+ * Whether a key press is for the input method, with which Japanese, Chinese and Korean are typed, and not for the page:
+ * there Escape takes a suggestion back and Enter accepts it. Whoever acts on a key in a text box asks this first.
+ *
+ * `isComposing` alone is not enough: Safari ends the composition before the page hears of the key that did it. And it is
+ * asked on `keydown`, because on the way up that key looks like any other.
+ */
+export function belongsToInputMethod(event: Pick<KeyboardEvent, 'isComposing' | 'keyCode'>): boolean {
+  return event.isComposing || event.keyCode === TAKEN;
+}

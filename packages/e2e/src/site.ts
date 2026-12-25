@@ -22,6 +22,9 @@ export type Place = [x: number, y: number];
 
 /** What a person does with the site, whichever tool is open. */
 export class Site {
+  /** What an input method shows in a text box and the person has not accepted yet. */
+  private composed = '';
+
   constructor(private readonly page: Page, private readonly guard: Guard) {}
 
   /** Opens an address, such as `/resize`, waits for the tool, and makes sure that it came in the language and the colours asked for. */
@@ -137,6 +140,30 @@ export class Site {
     await this.page.evaluate(comeToRest);
   }
 
+  /**
+   * Presses a key for an input method, which is how Japanese, Chinese and Korean are typed. `letters` is what stands in
+   * the text box after it, until the next key. Enter accepts them, and with none left the input method is done as well.
+   * Chromium lets a test do this for real. In the others the text and the events are made by hand, the way each of
+   * them was measured to tell a page: Firefox 162 and Safari's engine in macOS 27, on 2026-12-25.
+   */
+  async compose(key: string, letters: string): Promise<void> {
+    const field = this.page.locator('input:focus, textarea:focus');
+    const engine = this.page.context().browser()!.browserType().name();
+    const isOver = key === 'Enter' || letters === '';
+    if (engine === 'chromium') {
+      await field.waitFor();
+      const browser = await this.page.context().newCDPSession(this.page);
+      await browser.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, windowsVirtualKeyCode: TAKEN });
+      if (key === 'Enter') await browser.send('Input.insertText', { text: letters });
+      else await browser.send('Input.imeSetComposition', { text: letters, selectionStart: letters.length, selectionEnd: letters.length });
+      await browser.detach();
+    } else {
+      await field.evaluate(composeByHand, { key, letters, before: this.composed, isOver, isSafari: engine === 'webkit', keyCode: TAKEN });
+    }
+    this.composed = isOver ? '' : letters;
+    await this.page.keyboard.up(key);
+  }
+
   /** Clicks a button, or does something else, and returns the file that the browser saves because of it. */
   async download(action: Locator | (() => Promise<unknown>)): Promise<TestFile> {
     // Waits longer than a click does: a large file can take its time on a busy computer.
@@ -209,6 +236,33 @@ function comeToRest(): Promise<void> {
     };
     nextFrame();
   });
+}
+
+/** The key code by which every browser says that an input method has taken a key. */
+const TAKEN = 229;
+
+interface Composing {
+  key: string;
+  letters: string;
+  before: string;
+  isOver: boolean;
+  isSafari: boolean;
+  keyCode: number;
+}
+
+/** Runs in the page. In Safari the input method does its work before the page hears of the key, and in Firefox after. */
+function composeByHand(element: Element, { key, letters, before, isOver, isSafari, keyCode }: Composing): void {
+  const field = element as HTMLInputElement | HTMLTextAreaElement;
+  const press = (name: string, isComposing: boolean) =>
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: name, keyCode, isComposing, bubbles: true, cancelable: true }));
+  const tell = (type: string, data: string) => field.dispatchEvent(new CompositionEvent(type, { data, bubbles: true }));
+  if (!isSafari) press('Process', before !== '');
+  if (before === '') tell('compositionstart', '');
+  const end = field.selectionEnd!;
+  field.setSelectionRange(end - before.length, end);
+  document.execCommand(letters === '' ? 'delete' : 'insertText', false, letters);
+  if (isOver) tell('compositionend', letters);
+  if (isSafari) press(key, !isOver);
 }
 
 interface PageLooks {

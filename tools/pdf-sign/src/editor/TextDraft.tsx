@@ -1,4 +1,4 @@
-import { useLang, useMessages } from '@jackofsome/kit';
+import { belongsToInputMethod, useLang, useMessages } from '@jackofsome/kit';
 import { useEffect, useRef } from 'react';
 import { startsRight } from '../engine/scripts.ts';
 import type { TextItem } from '../engine/types.ts';
@@ -45,7 +45,7 @@ export function TextDraft({ draft, scale, onType, onResize, onCommit, onRemove }
         onChange={(event) => onType(event.target.value)}
         onBlur={onCommit}
         onKeyDown={(event) => {
-          if (event.key === 'Escape') event.currentTarget.blur();
+          if (event.key === 'Escape' && !belongsToInputMethod(event.nativeEvent)) event.currentTarget.blur();
         }}
       />
       <ItemTools below={draft.y * scale < 56} onResize={onResize} onRemove={onRemove} />

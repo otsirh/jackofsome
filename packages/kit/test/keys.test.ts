@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { hasCommandKey, historyShortcut, shortcutLetter } from '../src/keys.ts';
+import { belongsToInputMethod, hasCommandKey, historyShortcut, shortcutLetter } from '../src/keys.ts';
 
 const press = (key: string, code: string, held: Partial<Record<'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey', boolean>> = {}) => ({
   key, code, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...held,
@@ -40,4 +40,18 @@ test('what is not a shortcut is left alone', () => {
   expect(historyShortcut(press('ż', 'KeyZ', { ctrlKey: true, altKey: true }))).toBeNull();
   expect(hasCommandKey(press('a', 'KeyA', { ctrlKey: true, altKey: true }))).toBe(false);
   expect(hasCommandKey(press('a', 'KeyA', { metaKey: true }))).toBe(true);
+});
+
+test('a key belongs to the input method that takes it', () => {
+  // Every browser, in the middle of the work. Chromium and Firefox also when the key ends it.
+  expect(belongsToInputMethod({ keyCode: 229, isComposing: true })).toBe(true);
+  // Safari has ended it by the time the page hears of the key.
+  expect(belongsToInputMethod({ keyCode: 229, isComposing: false })).toBe(true);
+  // The browser says that the work goes on, although it names the key as usual.
+  expect(belongsToInputMethod({ keyCode: 27, isComposing: true })).toBe(true);
+});
+
+test('the next key is for the page again', () => {
+  expect(belongsToInputMethod({ keyCode: 27, isComposing: false })).toBe(false);
+  expect(belongsToInputMethod({ keyCode: 13, isComposing: false })).toBe(false);
 });

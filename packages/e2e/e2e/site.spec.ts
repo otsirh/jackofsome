@@ -72,6 +72,42 @@ test('text on its own is not taken for a file', async ({ page, site }) => {
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
+test('an input method writes in a text box, and the page hears of its keys as from a real one', async ({ page, site, browserName }) => {
+  await page.setContent('<textarea></textarea>');
+  const box = page.locator('textarea');
+  await box.focus();
+  const events = await page.evaluateHandle(() => {
+    const seen: string[] = [];
+    document.addEventListener('keydown', ({ key, keyCode, isComposing }) => seen.push(`${key} ${keyCode}${isComposing ? ' composing' : ''}`));
+    document.addEventListener('compositionstart', () => seen.push('start'));
+    document.addEventListener('compositionend', ({ data }) => seen.push(`end "${data}"`));
+    return seen;
+  });
+  const shown: string[] = [];
+  for (const [key, letters] of [['n', 'に'], ['z', '二'], ['Escape', 'に'], ['z', '二'], ['Enter', '二'], ['g', 'ご'], ['Escape', '']] as const) {
+    await site.compose(key, letters);
+    shown.push(await box.inputValue());
+  }
+  expect(shown).toEqual(['に', '二', 'に', '二', '二', '二ご', '二']);
+  expect(await events.jsonValue()).toEqual({
+    chromium: [
+      'n 229', 'start', 'z 229 composing', 'Escape 229 composing', 'z 229 composing', 'Enter 229 composing', 'end "二"',
+      'g 229', 'start', 'Escape 229 composing', 'end ""',
+    ],
+    firefox: [
+      'Process 229', 'start', 'Process 229 composing', 'Process 229 composing', 'Process 229 composing', 'Process 229 composing', 'end "二"',
+      'Process 229', 'start', 'Process 229 composing', 'end ""',
+    ],
+    webkit: [
+      'start', 'n 229 composing', 'z 229 composing', 'Escape 229 composing', 'z 229 composing', 'end "二"', 'Enter 229',
+      'start', 'g 229 composing', 'end ""', 'Escape 229',
+    ],
+  }[browserName]);
+  // The next key is a plain one again.
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveValue('二\n');
+});
+
 test('text that is hard to read is found in both languages and both schemes', { tag: '@accessibility' }, async ({ page, site }) => {
   await site.open('/', { lang: 'bg' });
   await page.locator('h1').evaluate((heading) => (heading.style.color = 'light-dark(#c8c8c8, #404040)'));

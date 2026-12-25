@@ -1,5 +1,8 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
-import { bringIntoView, downloadBytes, hasCommandKey, historyShortcut, newFileName, shortcutLetter, useHistory, useMessages, useUnsavedGuard } from '@jackofsome/kit';
+import {
+  belongsToInputMethod, bringIntoView, downloadBytes, hasCommandKey, historyShortcut, newFileName, shortcutLetter, useHistory, useMessages,
+  useUnsavedGuard,
+} from '@jackofsome/kit';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import css from './annotate.module.css';
 import type { OpenedImage } from './AnnotateTool.tsx';
@@ -477,7 +480,9 @@ function TextBox({ draft, scale, style, label, onChange, onDone }: {
       }}
       onChange={(event) => onChange(event.target.value)}
       onBlur={onDone}
-      onKeyDown={(event) => event.key === 'Escape' && event.currentTarget.blur()}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !belongsToInputMethod(event.nativeEvent)) event.currentTarget.blur();
+      }}
     />
   );
 }

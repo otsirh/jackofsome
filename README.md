@@ -140,6 +140,13 @@ The chosen language also decides how a text file that is not UTF-8 is read: in t
 Keyboard shortcuts are recognized by the letter the key types, and on a layout without Latin letters by the key's
 position (`packages/kit/src/keys.ts`). So Ctrl+Z works on both a German and a Bulgarian keyboard.
 
+Japanese, Chinese and Korean are typed with an input method. While it is at work, Escape takes a suggestion back and
+Enter accepts it, and neither of them is for the page. So whoever acts on a key in a text box first asks
+`belongsToInputMethod()`, in the same file. Measured on 2026-12-25: Firefox 162 calls such a key `Process`. Safari's
+engine in macOS 27 gives its usual name, and when the key ends the composition, the page hears of it only after that:
+`isComposing` is false by then, and only the key code tells. The dialogs that the browser itself closes, and the forms
+that it sends, leave these keys alone, in Chromium too. In a browser test, `site.compose()` types with an input method.
+
 ### When a file of the site does not arrive
 
 A train, a hotel network or a deploy while the page is open: a file of the site itself may not come. `loadOnce()` and
