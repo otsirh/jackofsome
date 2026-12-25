@@ -25,7 +25,7 @@ export interface ToolManifest {
 }
 
 export interface ToolProps {
-  /** Set when the user arrived by dropping a file on the home page. */
+  /** Set when there was a file before there was the tool: dropped on the home page, or while the tool was loading. */
   initialFile: File | null;
   /** All of them. More than one only for tools with `acceptsMany`. */
   initialFiles: File[];

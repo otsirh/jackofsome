@@ -66,6 +66,11 @@ says for itself what it still takes: `resize` and `pdf-pages` add the files, `pd
 
 A tool that has room for one file takes the first of several (`atMost`), and the shell says above it which one that was.
 
+Of files that come one after another the last one counts: nobody should have to wait until the wrong one is open. So the
+box stays on the screen while a file is being opened, and a file that is ready later than the one that came after it
+takes the place of nothing. Each tool sees to that itself, and for as long as its code is still loading, the shell does
+(`Loading` in `Shell.tsx`).
+
 Whatever nobody takes, the shell turns away, files as well as links (`ignoreStrayDrops()` in `Shell.tsx`): left to
 itself, a browser opens them, in a new tab or in place of the page. Only text fields still take text and links.
 

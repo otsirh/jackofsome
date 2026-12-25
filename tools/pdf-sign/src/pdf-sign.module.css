@@ -1,5 +1,4 @@
 .start { width: 100%; max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
-.center { padding: 64px 20px; text-align: center; }
 .muted { color: var(--muted); }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 

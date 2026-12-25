@@ -96,6 +96,15 @@ export class Site {
   }
 
   /**
+   * Holds back the next file that the page reads, as if it first had to come from iCloud or a network drive. What this
+   * returns lets the file go, and is done once the page has read it and has had time to draw what it made of it.
+   */
+  async holdNextFile(): Promise<() => Promise<void>> {
+    const letGo = await this.page.evaluateHandle(holdNextRead);
+    return () => letGo.evaluate((letGo) => letGo());
+  }
+
+  /**
    * Clicks a place on a picture or on a page of a document. `width` is how wide that is in its own measure, the
    * pixels of the picture or the points of the page, and the place is in the same. Left out, both are as on the screen.
    */
@@ -221,6 +230,27 @@ async function onScreen(area: Locator, [x, y]: Place, width?: number): Promise<{
   const box = (await area.boundingBox())!;
   const scale = width === undefined ? 1 : box.width / width;
   return { x: x * scale, y: y * scale };
+}
+
+/** Runs in the page. */
+function holdNextRead(): () => Promise<void> {
+  const { arrayBuffer } = Blob.prototype;
+  let open = () => {};
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  const read = new Promise<void>((done) => {
+    Blob.prototype.arrayBuffer = async function () {
+      Blob.prototype.arrayBuffer = arrayBuffer;
+      await gate;
+      const bytes = await arrayBuffer.call(this);
+      done();
+      return bytes;
+    };
+  });
+  return async () => {
+    open();
+    await read;
+    await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+  };
 }
 
 /** Runs in the page. What a finger scrolls is moved outside the page's own thread, which hears of it some frames later. */

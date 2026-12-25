@@ -18,17 +18,21 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
   const [problem, setProblem] = useState<'openFailed' | 'cutOff' | 'nothingToPaste' | null>(null);
   /** Set by the editor: whether replacing the image would lose work. */
   const dirty = useRef(false);
+  /** The image that was given last. One before it may take longer to open, and is not wanted any more. */
+  const wanted = useRef<Blob>(null);
 
   const open = async (file: Blob, name: string) => {
+    wanted.current = file;
     try {
       const type = await realType(new File([file], name, { type: file.type }));
       const bitmap = await openImage(file);
       // Only now: an image that does not open takes the place of nothing, and there may be more to lose by the time it does.
-      if (dirty.current && !window.confirm(t.unsaved)) return bitmap.close();
+      if (wanted.current !== file || (dirty.current && !window.confirm(t.unsaved))) return bitmap.close();
       dirty.current = false;
       setProblem(null);
       setImage({ name, type, bitmap });
     } catch (error) {
+      if (wanted.current !== file) return;
       console.error(error);
       setProblem(error instanceof CutOffError ? 'cutOff' : 'openFailed');
     }
@@ -37,6 +41,10 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
   useFreed(image?.bitmap ?? null);
   useEffect(() => {
     if (initialFile) void open(initialFile, initialFile.name);
+    return () => {
+      // Whoever has left is not asked about an image that comes after that.
+      wanted.current = null;
+    };
     // Only the file the tool was opened with; later ones arrive by other ways.
   }, [initialFile]);
 

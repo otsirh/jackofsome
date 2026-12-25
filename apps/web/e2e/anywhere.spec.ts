@@ -126,31 +126,60 @@ test('where files are added, all of them are taken from anywhere on the page, dr
   }
 });
 
+const expectOnly = (page: Page, { name }: TestFile) =>
+  expect(page.getByRole('alert')).toHaveText(`Only one file at a time can be opened here. Everything but ${name} was left out.`);
+
 test('a tool for one file says which of several it took', async ({ page, site }) => {
-  const answer = page.getByRole('alert');
-  const expectOnly = ({ name }: TestFile) => expect(answer).toHaveText(`Only one file at a time can be opened here. Everything but ${name} was left out.`);
   await site.open('/json');
   await site.drop([data, notes], box(page));
-  await expectOnly(data);
+  await expectOnly(page, data);
 
   await site.open('/annotate');
   await site.drop([photo, picture]);
-  await expectOnly(photo);
+  await expectOnly(page, photo);
   // The same with one open.
   await expect(download(page)).toBeVisible();
   await site.paste([picture, photo]);
-  await expectOnly(picture);
+  await expectOnly(page, picture);
 
   await site.open('/pdf-compress');
   await site.drop(contract);
   await expect(page.getByText('contract.pdf', { exact: true })).toBeVisible();
   await site.drop([annex, contract], page.getByRole('main'));
-  await expectOnly(annex);
+  await expectOnly(page, annex);
   await expect(page.getByText('annex.pdf', { exact: true })).toBeVisible();
   // It is said until a file comes alone, by whatever way.
   await site.pick(contract, page.getByRole('button', { name: 'Another file' }));
   await expect(page.getByText('contract.pdf', { exact: true })).toBeVisible();
-  await expect(answer).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('a file that comes while the tool is still on its way is for the tool as well', async ({ page, site }) => {
+  /** Drops a photo on the home page and chooses a tool, whose code takes until `letThrough`. */
+  const choose = async (name: string, code: string) => {
+    let letThrough = () => {};
+    const gate = new Promise<void>((resolve) => (letThrough = resolve));
+    await page.route(`**/assets/${code}-*.js`, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await site.open('/');
+    await site.drop(photo);
+    await page.getByRole('button', { name }).click();
+    await expect(page.getByText('Loading…')).toBeVisible();
+    return letThrough;
+  };
+  const openImage = await choose('Mark up an image', 'AnnotateTool');
+  await site.drop([picture, photo], beside(page));
+  await expectOnly(page, picture);
+  openImage();
+  expect((await site.download(download(page))).name).toBe('picture-marked.jpg');
+
+  // Where files are added, it does not take the place of the one before it.
+  const openImages = await choose('Resize and convert images', 'ResizeTool');
+  await site.paste(picture);
+  openImages();
+  await expect(page.getByRole('listitem')).toContainText(['photo.jpg', 'picture.jpg']);
 });
 
 test('a file dropped far down the page brings the answer into view', async ({ page, site }) => {

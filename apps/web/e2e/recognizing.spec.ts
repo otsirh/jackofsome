@@ -49,52 +49,26 @@ test('a file that no tool opens comes with advice, and is named if there are oth
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
-/** The next file is not read until `letGo`, as when it first has to come from iCloud or a network drive. */
-function holdNextFile(page: Page) {
-  return page.evaluateHandle(() => {
-    const { arrayBuffer } = Blob.prototype;
-    let open = () => {};
-    const gate = new Promise<void>((resolve) => (open = resolve));
-    const read = new Promise<void>((done) => {
-      Blob.prototype.arrayBuffer = async function () {
-        Blob.prototype.arrayBuffer = arrayBuffer;
-        await gate;
-        const bytes = await arrayBuffer.call(this);
-        done();
-        return bytes;
-      };
-    });
-    return {
-      /** Done when the page has read the file, and has drawn whatever it made of it. */
-      async letGo() {
-        open();
-        await read;
-        await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
-      },
-    };
-  });
-}
-
 test('what was dropped last counts, however long the file before it takes', async ({ page, site }) => {
   await site.open('/');
-  const first = await holdNextFile(page);
+  const letGo = await site.holdNextFile();
   await site.drop(contract);
   await expect(page.getByText('Loading…')).toBeVisible();
   await site.drop(photo);
   await expect(page.getByRole('alert')).toContainText('What should we do with photo.jpg?');
   await expect(page.getByText('Drop files here')).toBeVisible();
 
-  await first.evaluate(({ letGo }) => letGo());
+  await letGo();
   await expect(page.getByRole('alert')).toContainText('What should we do with photo.jpg?');
 });
 
 test('a file that is read late does not take the person away from another tool', async ({ page, site }) => {
   await site.open('/');
-  const file = await holdNextFile(page);
+  const letGo = await site.holdNextFile();
   await site.drop(textFile('notes.txt', 'a'));
   await page.getByRole('link', { name: 'Resize and convert images' }).click();
   await expect(page).toHaveTitle('Resize and convert images · jackofsome');
 
-  await file.evaluate(({ letGo }) => letGo());
+  await letGo();
   await expect(page).toHaveTitle('Resize and convert images · jackofsome');
 });

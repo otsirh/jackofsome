@@ -30,13 +30,20 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
   const box = useRef<HTMLElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [failed, setFailed] = useState(false);
+  /** The file that the box waits for. What was given before it, or before something was typed, is not wanted any more. */
+  const awaited = useRef<File>(null);
 
   const change = (text: string) => {
     setFailed(false);
     onChange(text);
   };
   const open = (opened: File | undefined) => {
-    if (opened) readText(opened, lang, { keepLineEnds }).then(change, () => setFailed(true));
+    if (!opened) return;
+    awaited.current = opened;
+    readText(opened, lang, { keepLineEnds }).then(
+      (text) => awaited.current === opened && change(text),
+      () => awaited.current === opened && setFailed(true),
+    );
   };
   // Only when the file is given: a new language must not bring it back over what was typed since.
   const openGiven = useEffectEvent(open);
@@ -62,7 +69,10 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
       <textarea
         ref={inputRef} id={id} value={value} placeholder={placeholder}
         spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off"
-        onChange={(event) => change(event.target.value)}
+        onChange={(event) => {
+          awaited.current = null;
+          change(event.target.value);
+        }}
       />
       {failed && <p className="error" role="alert">{t.notText}</p>}
       {children}

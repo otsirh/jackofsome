@@ -1,9 +1,11 @@
 import {
   bringIntoView, builtIn, direction, Dropzone, isLang, LangContext, LANGS, loadLanguage, loadOnce, TakenContext, toolStorage, Trouble, useLang,
-  useMessages, useSettled,
+  useMessages, usePageFiles, useSettled,
   type Lang, type ToolManifest,
 } from '@jackofsome/kit';
-import { startTransition, Suspense, use, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  startTransition, Suspense, use, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction,
+} from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { handOut, type Answer } from './handOut.ts';
 import { messages } from './messages.ts';
@@ -202,7 +204,7 @@ const codeOf = loadOnce((tool: ToolManifest) => tool.load());
 export function ToolPage({ tool }: { tool: ToolManifest }) {
   const lang = useLang();
   const t = useMessages(messages);
-  const [files] = useState(() => handoff);
+  const [files, setFiles] = useState(() => handoff);
   useEffect(() => {
     handoff = [];
   }, []);
@@ -219,14 +221,23 @@ export function ToolPage({ tool }: { tool: ToolManifest }) {
       )}
       {/* In here, so that the files from the home page are still at hand if the tool arrives only at the second try. */}
       <Safe>
-        <Suspense fallback={<p className="shell-message">{t.loading}</p>}>
-          <TakenContext value={setTaken}>
+        <TakenContext value={setTaken}>
+          <Suspense fallback={<Loading tool={tool} setFiles={setFiles} />}>
             <Tool tool={tool} files={files} />
-          </TakenContext>
-        </Suspense>
+          </Suspense>
+        </TakenContext>
       </Safe>
     </div>
   );
+}
+
+/** In place of a tool until its code is here. What is dropped or pasted in the meantime is for the tool as well. */
+function Loading({ tool, setFiles }: { tool: ToolManifest; setFiles: Dispatch<SetStateAction<File[]>> }) {
+  const t = useMessages(messages);
+  const atMost = tool.acceptsMany ? tool.atMost ?? Infinity : 1;
+  // Where there is no room for all of them, those that came last are the ones that are meant.
+  usePageFiles((files) => setFiles((before) => [...before, ...files].slice(-atMost)), { atMost });
+  return <p className="shell-message">{t.loading}</p>;
 }
 
 function Tool({ tool, files }: { tool: ToolManifest; files: File[] }) {

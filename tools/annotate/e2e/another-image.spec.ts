@@ -41,19 +41,12 @@ test('marks made while another image is on its way are not lost, nor for an imag
   await site.open('/annotate');
   await site.drop(shot);
   await expect(undo(page)).toBeVisible();
-  // As with a large photo from an iPhone, which takes some seconds.
-  const letGo = await page.evaluateHandle(() => {
-    const { createImageBitmap } = window;
-    let open = () => {};
-    const gate = new Promise<void>((resolve) => (open = resolve));
-    window.createImageBitmap = async (...image: [ImageBitmapSource]) => gate.then(() => createImageBitmap(...image));
-    return () => open();
-  });
+  const letGo = await site.holdNextFile();
   await site.drop(other, beside(page));
   await page.getByRole('button', { name: 'Box' }).click();
   await site.drag(page.getByRole('img', { name: 'Image with annotations' }), [100, 100], [300, 200], WIDTH);
   const asked = questions(page, false);
-  await letGo.evaluate((letGo) => letGo());
+  await letGo();
   await expect.poll(() => asked).toEqual([QUESTION]);
   await expect(undo(page)).toBeEnabled();
 
@@ -62,6 +55,44 @@ test('marks made while another image is on its way are not lost, nor for an imag
   await expect(page.getByRole('alert')).toHaveText('This browser cannot open that image. Try a PNG or JPG.');
   expect(asked).toEqual([QUESTION]);
   await expect(undo(page)).toBeEnabled();
+});
+
+test('an image that comes too late takes the place of nothing, and nobody is asked about it', async ({ page, site }) => {
+  await site.open('/annotate');
+  // As soon as an image is not wanted, it is let go of: a photo takes tens of megabytes.
+  const freed = await page.evaluateHandle(() => {
+    const freed = { count: 0 };
+    const { close } = ImageBitmap.prototype;
+    ImageBitmap.prototype.close = function () {
+      freed.count++;
+      close.call(this);
+    };
+    return freed;
+  });
+  const expectFreed = (count: number) => expect.poll(async () => (await freed.jsonValue()).count).toBe(count);
+
+  const late = [await site.holdNextFile()];
+  await site.drop(textFile('broken.png', 'x'));
+  late.push(await site.holdNextFile());
+  await site.drop(shot);
+  await site.drop(other);
+  await expect(undo(page)).toBeVisible();
+  for (const letGo of late) await letGo();
+  await expectFreed(1);
+  expect((await site.download(page.getByRole('button', { name: 'Download' }))).name).toBe('other-marked.png');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Box' }).click();
+  await site.drag(page.getByRole('img', { name: 'Image with annotations' }), [100, 100], [300, 200], WIDTH);
+  const letGo = await site.holdNextFile();
+  await site.drop(shot, beside(page));
+  const asked = questions(page, true);
+  await beside(page).click();
+  await expect(page).toHaveTitle('jackofsome');
+  await letGo();
+  await expectFreed(3);
+  // Only whether to leave.
+  expect(asked).toEqual([QUESTION]);
 });
 
 test('a photo called .png is saved as the photo it is', async ({ page, site }) => {
