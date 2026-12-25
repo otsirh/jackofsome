@@ -1,13 +1,14 @@
 import {
-  decodePDFRawStream, degrees, PDFBool, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString,
+  decodePDFRawStream, degrees, PDFBool, PDFDocument, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRef, PDFString,
   type PDFDict, type PDFPage, type PDFRawStream, type PDFTextField,
 } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { describe, expect, test } from 'vitest';
+import { deflateSync } from 'node:zlib';
+import { getDocument, Util } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { beforeAll, describe, expect, test } from 'vitest';
 import { exportPdf, UnsupportedCharactersError, type ExportInput } from '../src/engine/export.ts';
 import { readPage } from '../src/engine/read.ts';
 import { startsRight, wrapWide, type FontId } from '../src/engine/scripts.ts';
@@ -52,7 +53,7 @@ async function run(bytes: Uint8Array, changes: FieldValues, items: Item[] = [], 
   return { bytes: result, loaded, ...(await read(result)) };
 }
 
-/** Text on a page with the position of its baseline in view space. */
+/** Text on a page with the position of its baseline and its size in view space. */
 async function textOn(bytes: Uint8Array, pageNumber = 1) {
   const { doc } = await read(bytes);
   const page = await doc.getPage(pageNumber);
@@ -60,9 +61,22 @@ async function textOn(bytes: Uint8Array, pageNumber = 1) {
   const { items } = await page.getTextContent();
   return items.flatMap((item) => {
     if (!('str' in item) || item.str.trim() === '') return [];
-    const [x, y] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]) as [number, number];
-    return [{ text: item.str, x, y }];
+    const [, , leaning, upright, x, y] = Util.transform(viewport.transform, item.transform) as [number, number, number, number, number, number];
+    return [{ text: item.str, x, y, size: Math.hypot(leaning, upright) }];
   });
+}
+
+/** What the first page looks like, with a pixel for each point. */
+async function drawn(bytes: Uint8Array): Promise<ImageData> {
+  const { doc } = await read(bytes);
+  const page = await doc.getPage(1);
+  const viewport = page.getViewport({ scale: 1 });
+  const { canvas, context } = (doc.canvasFactory as CanvasMaker).create(viewport.width, viewport.height);
+  await page.render({ canvas, viewport }).promise;
+  return context.getImageData(0, 0, canvas.width, canvas.height);
+}
+interface CanvasMaker {
+  create(width: number, height: number): { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D };
 }
 
 /** What a reader draws for the form fields: flatten them into the page and read the text. */
@@ -358,6 +372,125 @@ describe('placed items', () => {
     const result = await run(await doc.save(), {}, [{ id: '1', page: 1, kind: 'text', x: 9, y: 9, size: 12, text: 'Тук' }]);
     expect(await textOn(result.bytes, 1)).toEqual([]);
     expect((await textOn(result.bytes, 2))[0]!.text).toBe('Тук');
+  });
+
+  test('do not go on another page that has the same list of parts for its content', async () => {
+    const doc = await PDFDocument.create();
+    const { context } = doc;
+    const parts = context.register(context.obj([context.register(context.stream('0 0 9 9 re f'))]));
+    for (const page of [doc.addPage(), doc.addPage()]) page.node.set(PDFName.of('Contents'), parts);
+    const result = await run(await doc.save(), {}, [{ id: '1', page: 0, kind: 'text', x: 9, y: 9, size: 12, text: 'Тук' }]);
+    expect((await textOn(result.bytes, 1))[0]!.text).toBe('Тук');
+    expect(await textOn(result.bytes, 2)).toEqual([]);
+  });
+});
+
+describe('items on a page whose own drawing is not closed, or closed too often', () => {
+  const n = PDFName.of;
+  /** Drawing commands as they are, or packed. */
+  type Part = string | { bytes: Uint8Array; filter: string };
+
+  /** A small page with this content. */
+  async function file(parts: Part[], change: (page: PDFPage, parts: PDFRef[]) => void = () => {}): Promise<Uint8Array> {
+    const doc = await PDFDocument.create();
+    const { context } = doc;
+    const page = doc.addPage([300, 200]);
+    const hidden = context.register(context.obj({ Type: 'OCG', Name: PDFString.of('Hidden') }));
+    doc.catalog.set(n('OCProperties'), context.obj({ OCGs: [hidden], D: { OFF: [hidden] } }));
+    page.node.set(n('Resources'), context.obj({
+      Font: { F1: { Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica' } },
+      ExtGState: { Faint: { ca: 0.1, CA: 0.1, BM: 'Multiply' } },
+      Properties: { Hidden: hidden },
+    }));
+    const streams = parts.map((part) => context.register(typeof part === 'string' ? context.stream(part) : context.stream(part.bytes, { Filter: part.filter })));
+    page.node.set(n('Contents'), streams.length === 1 ? streams[0]! : context.obj(streams));
+    change(page, streams);
+    return doc.save();
+  }
+  const packed = (content: string): Part => ({ bytes: deflateSync(Buffer.from(content, 'latin1')), filter: 'FlateDecode' });
+
+  // The mark is drawn as a path, so it would take along one that the page has left.
+  const items: Item[] = [
+    { id: '1', page: 0, kind: 'mark', mark: 'check', x: 70, y: 118, size: 16 },
+    { id: '2', page: 0, kind: 'text', x: 100, y: 120, size: 12, text: 'Here' },
+    { id: '3', page: 0, kind: 'image', src: PIXEL, x: 135, y: 118, width: 30, height: 16 },
+  ];
+  const isOnItems = (x: number, y: number) => x >= 65 && x < 170 && y >= 113 && y < 139;
+  const sign = async (bytes: Uint8Array) => (await run(bytes, {}, items, null)).bytes;
+  /** The text on the page, with its place and its size to a tenth of a point. */
+  const texts = async (bytes: Uint8Array) =>
+    (await textOn(bytes)).map(({ text, x, y, size }) => [text, ...[x, y, size].map((value) => Math.round(value * 10) / 10)]);
+  const HERE = ['Here', 100, Math.round((120 + BASELINE * 12) * 10) / 10, 12];
+
+  /** How much two drawings of the page differ, where the items are or everywhere else. */
+  const differing = (one: ImageData, other: ImageData, onItems: boolean) => one.data.filter((value, at) =>
+    value !== other.data[at] && isOnItems((at >> 2) % one.width, Math.floor((at >> 2) / one.width)) === onItems).length;
+  let onEmptyPage: ImageData;
+  beforeAll(async () => {
+    onEmptyPage = await drawn(await sign(await file([])));
+  });
+
+  const HALF = '0.5 0 0 0.5 0 0 cm';
+  const TEXT = 'BT /F1 40 Tf 40 300 Td (page) Tj ET';
+  const PICTURE = '20 0 0 20 400 40 cm BI /W 9 /H 1 /BPC 8 /CS /G ID';
+
+  test.each<[string, Part[], Parameters<typeof file>[1]?]>([
+    ['nothing left open', [`q ${HALF} ${TEXT} Q`]],
+    ['q without Q', [`${HALF} q ${TEXT}`]],
+    ['three q and one Q', [`${HALF} q q q ${TEXT} Q`]],
+    ['Q without q, then a transformation', [`Q ${HALF} ${TEXT}`]],
+    ['Q without q, but not at the start', [`q ${HALF} ${TEXT} Q Q ${HALF}`]],
+    ['a transformation, then Q without q', [`${HALF} Q ${TEXT}`]],
+    ['Q without q, then q without Q', [`${HALF} Q q ${TEXT}`]],
+    ['BT without ET', [`${HALF} q BT /F1 40 Tf 40 300 Td (page) Tj`]],
+    ['BT without ET, with its text as a clip', [`${HALF} q BT /F1 40 Tf 7 Tr 40 300 Td (page) Tj`]],
+    ['marked content without its end', [`/Span BMC ${HALF} q ${TEXT}`]],
+    ['a hidden layer without its end', [`q ${HALF} ${TEXT} Q /OC /Hidden BDC BT /F1 9 Tf 20 20 Td (hidden) Tj ET`]],
+    ['a clip', [`0 0 90 200 re W n q q ${HALF} ${TEXT} Q`]],
+    ['colour, transparency and a blend mode', [`1 g 1 G /Faint gs q q ${HALF} ${TEXT} Q`]],
+    ['the way text is set', [`3 Tr 9 Tc 9 Tw 200 Tz 9 Ts q q ${HALF} ${TEXT} Q`]],
+    ['a path that is not painted', [`q ${HALF} ${TEXT} Q 5 w 20 20 m 250 20 l`]],
+    ['a clip that is not finished', [`${HALF} q ${TEXT} 0 0 90 90 re W`]],
+    ['Q in a text, a name, a list and a comment', [`${HALF} q q q q q /Q MP /Span << /Q [ (Q) <51> ] >> BDC EMC % Q\n${TEXT} BT /F1 9 Tf 40 40 Td (Q \\) Q ( Q ) Q) Tj ET`]],
+    ['Q in the data of a small picture', [`${HALF} q q ${PICTURE} Q Q q ( Q\nEI Q ${TEXT}`]],
+    ['EI and Q in the data of a small picture', [`${HALF} q q ${PICTURE} \xffEI \xff Q Q\nEI Q ${TEXT}`]],
+    ['a small picture without its end', [`${HALF} q ${TEXT} q ${PICTURE} abcde`]],
+    ['a text without its end', [`${HALF} q ${TEXT} BT (Q Q`]],
+    ['a text in hex digits without its end', [`${HALF} q ${TEXT} BT <5151`]],
+    ['a list without its end', [`${HALF} q ${TEXT} BT [ (Q) 5`]],
+    ['a dictionary without its end', [`${HALF} q ${TEXT} /Span << /MCID 0`]],
+    ['a comment at the very end', [`${HALF} q ${TEXT} % Q`]],
+    ['numbers at the very end', [`${HALF} q ${TEXT} 0.5 0 0 0.5 0 0`]],
+    ['several parts', [HALF, 'q BT /F1 40 Tf 40', '300 Td (page) Tj', 'ET']],
+    ['several parts, each the end of a word', [`${HALF} q`, 'q', 'Q', TEXT]],
+    ['several parts with Q without q', ['q', 'Q', 'Q', HALF, TEXT]],
+    ['packed content', [packed(`${HALF} q ${TEXT}`)]],
+    ['a part that is damaged from the start', [`${HALF} q`, { bytes: Buffer.from('damaged'), filter: 'FlateDecode' }, TEXT]],
+    ['a part that is damaged further on', [{ bytes: deflateSync(Buffer.from(`${HALF} q ${TEXT} q 1 0 0 RG 40 40 m 90 90 l S`)).subarray(0, -16), filter: 'FlateDecode' }, TEXT]],
+    ['a part packed in a way nobody knows', [{ bytes: Buffer.from('?'), filter: 'Whatever' }]],
+    ['parts that are not there', [`${HALF} q`, TEXT], (page, [first, second]) => page.node.set(n('Contents'), page.doc.context.obj([first!, PDFRef.of(999), null, second!]))],
+    ['a list of parts that is kept apart', [`${HALF} q`, TEXT], ({ node, doc }) => node.set(n('Contents'), doc.context.register(node.Contents()!))],
+    ['no content', [], ({ node }) => node.delete(n('Contents'))],
+    ['no parts', []],
+    ['content that is null', [], ({ node }) => node.set(n('Contents'), PDFNull)],
+    ['content that is not there', [], ({ node }) => node.set(n('Contents'), PDFRef.of(999))],
+    ['empty content', ['']],
+  ])('%s', async (_, parts, change) => {
+    const bytes = await file(parts, change);
+    const signed = await sign(bytes);
+    expect(await texts(signed)).toEqual([...await texts(bytes), HERE]);
+
+    // The items look as they do on an empty page, and all around them the page looks as it did.
+    const look = await drawn(signed);
+    expect(differing(look, onEmptyPage, true)).toBe(0);
+    expect(differing(look, await drawn(bytes), false)).toBe(0);
+
+    const turned = await file(parts, (page, streams) => {
+      change?.(page, streams);
+      page.setCropBox(20, 10, 260, 180);
+      page.setRotation(degrees(90));
+    });
+    expect(await texts(await sign(turned))).toEqual([...await texts(turned), HERE]);
   });
 });
 

@@ -14,7 +14,7 @@ npm run dev
 ```
 apps/web/          The shell: home page, addresses, language. Knows nothing about PDF.
 packages/kit/      Shared: the ToolManifest contract, styles, dialog, files, translations, storage.
-packages/pdf/      Opening a PDF, passwords, saving, drawing a page, copying pages. Shared by the PDF tools.
+packages/pdf/      Opening a PDF, passwords, saving, drawing, copying and reading pages. Shared by the PDF tools.
 packages/image/    Opening images, including HEIC, scaling down and saving. Shared by the image tools.
 tools/<id>/        One folder per tool. Everything that belongs to it is inside.
   manifest.ts      Name, icon, color, which files it accepts and how it loads.
@@ -160,6 +160,11 @@ On a click on a row of dots or dashes, the text aligns to it (`engine/blanks.ts`
 documents or to lines drawn as graphics: there the text lands exactly where you click.
 Coordinates everywhere are relative to the page as a person sees it. Only `engine/export.ts` turns them into PDF
 coordinates.
+Before anything is drawn on a page, `engine/settle.ts` closes what the page's own drawing leaves open: a
+transformation, a clip, a hidden layer. Readers show such a page all the same, so nobody notices until something is
+added, and that then comes out somewhere else, in another size, or not at all. A page that closes everything itself
+keeps its content as it is stored. So does one whose content pdf-lib cannot unpack: it is taken for well made. The
+drawing commands are read by `packages/pdf/src/content.ts`, shared with pdf-compress.
 Form fields are found by `engine/fields.ts` rather than by pdf-lib's own traversal, which refuses the whole form
 because of one broken spot (a field outside the list, a reference to nothing, a field without an appearance). This
 way, forms that were not made by the rules can be filled in too, and every field on the screen is written to its own

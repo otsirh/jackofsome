@@ -2,6 +2,7 @@ import {
   PDFArray, PDFDict, PDFDocument, PDFName, PDFNull, PDFPage, PDFRawStream, PDFStream, PDFString, decodePDFRawStream,
   type PDFContext, type PDFObject,
 } from '@cantoo/pdf-lib';
+import { deflateSync } from 'node:zlib';
 import { expect, test } from 'vitest';
 import { PageCopier } from '../src/copy/pages.ts';
 
@@ -138,4 +139,17 @@ test('pages whose content cannot be read are named', async () => {
     drawn(doc, '').node.set(n('Contents'), doc.context.register(doc.context.stream('0 0 9 9 re f', { Filter: 'JPXDecode' })));
   });
   expect((await keep(source, [0, 1])).unread).toEqual([1]);
+});
+
+test('content stored as differences from a guess is not taken for commands', async () => {
+  const source = await make((doc) => {
+    // In rows of four, each byte is stored as its distance from the one above it. pdf-lib unpacks the distances only.
+    const content = Buffer.from('/Kept Do');
+    const stored = deflateSync(Uint8Array.from([2, ...content.subarray(0, 4), 2, ...content.subarray(4).map((byte, at) => byte - content[at]!)]));
+    const page = drawn(doc, '', doc.context.obj({ XObject: { Kept: drawing(doc, '% KEPTDRAWING') } }));
+    page.node.set(n('Contents'), doc.context.register(doc.context.stream(stored, { Filter: 'FlateDecode', DecodeParms: { Predictor: 12, Columns: 4 } })));
+  });
+  const { all, unread } = await keep(source, [0]);
+  expect(has(all, 'KEPTDRAWING')).toBe(true);
+  expect(unread).toEqual([0]);
 });

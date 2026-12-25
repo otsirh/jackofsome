@@ -1,0 +1,99 @@
+import { decodePDFRawStream, PDFArray, PDFDocument, PDFName, PDFNull, PDFRef, type PDFPage, type PDFRawStream } from '@cantoo/pdf-lib';
+import { describe, expect, test } from 'vitest';
+import { closed, settle } from '../src/engine/settle.ts';
+
+// What the finished file looks like for each of these is tested in export.test.ts.
+
+const n = PDFName.of;
+const bytes = (text: string) => new Uint8Array(Buffer.from(text, 'latin1'));
+const text = (content: Uint8Array) => Buffer.from(content).toString('latin1');
+
+describe('content', () => {
+  test.each([
+    'q 1 0 0 1 5 5 cm q Q Q',
+    'q BT /P <</MCID 0>> BDC (Q) Tj EMC ET Q\n',
+    '0 0 9 9 re W n 0 0 m 9 9 l S 0 0 m 9 9 l 9 0 l h f* q Q',
+    'BX /P BMC EMC EX q 9 0 0 9 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID Q\nEI Q\n',
+    // Read by everyone as if they were not there, wherever the content stands.
+    'ET EMC EX n f',
+    // A text does not hold another one, so one ET ends both.
+    'BT BT ET',
+    '',
+  ])('that closes what it opens is the same: %s', (content) => {
+    const given = bytes(content);
+    expect(closed(given)).toBe(given);
+  });
+
+  test.each([
+    ['q q Q', 'q q Q\nQ\n'],
+    // The last one opened is the first one closed.
+    ['q BX /P BMC BT /P BMC', 'q BX /P BMC BT /P BMC\nEMC ET EMC EX Q\n'],
+    ['q BT q Q Q', 'q BT q Q Q\nET\n'],
+    ['q BT BT', 'q BT BT\nET Q\n'],
+    // A path is one thing, however many commands add to it.
+    ['q 0 0 m 9 9 l 9 0 l h W*', 'q 0 0 m 9 9 l 9 0 l h W*\nn Q\n'],
+    ['0 0 9 9 re q 5 5 l Q', '0 0 9 9 re q 5 5 l Q\nn\n'],
+  ])('that leaves something open gets it closed: %s', (content, result) => {
+    expect(text(closed(bytes(content)))).toBe(result);
+  });
+
+  test.each([
+    // With the numbers before it, or they would be the first ones of the next command.
+    ['Q 2 0 0 2 0 0 cm', '  2 0 0 2 0 0 cm\n\n'],
+    ['q Q 7 7 Q 5 w q', 'q Q       5 w q\nQ\n'],
+    ['q % Q\nQ (Q) Tj Q', 'q % Q\nQ (Q) Tj  \n\n'],
+  ])('that closes what it did not open does not any more: %s', (content, result) => {
+    expect(text(closed(bytes(content)))).toBe(result);
+  });
+
+  test.each([
+    ['q f (Q', 'q f\nQ\n'], ['q f <51', 'q f\nQ\n'], ['f [ (a) 5', 'f\n\n'], ['q f /P << /MCID 0', 'q f\nQ\n'],
+    ['f % the end', 'f\n\n'], ['f % the end\n', 'f\n\n'], ['f 5 5', 'f\n\n'], ['f BI /W 1', 'f\n\n'], ['q f BI /W 9 /H 9 ID a Q', 'q f\nQ\n'],
+  ])('ends with its last command: %s', (content, result) => {
+    expect(text(closed(bytes(content)))).toBe(result);
+  });
+});
+
+describe('a page', () => {
+  async function made(...contents: string[]): Promise<{ page: PDFPage; parts: PDFRef[] }> {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    const parts = contents.map((content) => doc.context.register(doc.context.flateStream(content)));
+    page.node.set(n('Contents'), doc.context.obj(parts));
+    return { page, parts };
+  }
+  const partsOf = ({ node }: PDFPage) => node.lookup(n('Contents'), PDFArray).asArray();
+  const contentsOf = (page: PDFPage) => partsOf(page).map((part) => text(decodePDFRawStream(page.doc.context.lookup(part) as PDFRawStream).decode()));
+
+  test('that closes what it opens keeps its content as it is stored', async () => {
+    const { page, parts } = await made('q', 'Q');
+    settle(page.node);
+    expect(partsOf(page)).toEqual(parts);
+  });
+
+  test('gets its content written anew if something is left open', async () => {
+    const { page } = await made('q', '5 w');
+    settle(page.node);
+    expect(contentsOf(page)).toEqual(['q\n5 w\nQ\n']);
+  });
+
+  test('loses the parts that are not there', async () => {
+    const { page, parts } = await made('q', 'Q');
+    page.node.set(n('Contents'), page.doc.context.obj([parts[0]!, PDFRef.of(999), PDFNull, parts[1]!]));
+    settle(page.node);
+    expect(partsOf(page)).toEqual(parts);
+    for (const nothing of [PDFNull, PDFRef.of(999), page.doc.context.obj({})]) {
+      page.node.set(n('Contents'), nothing);
+      settle(page.node);
+      expect(partsOf(page)).toEqual([]);
+    }
+  });
+
+  test('is taken for well made if its content cannot be read', async () => {
+    const { page, parts } = await made('q');
+    parts.push(page.doc.context.register(page.doc.context.stream('?', { Filter: 'Whatever' })));
+    page.node.set(n('Contents'), page.doc.context.obj(parts));
+    settle(page.node);
+    expect(partsOf(page)).toEqual(parts);
+  });
+});

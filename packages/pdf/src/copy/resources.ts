@@ -1,4 +1,5 @@
-import { decodePDFRawStream, PDFArray, PDFDict, PDFName, PDFRawStream, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFRawStream, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
+import { unpacked } from '../content.ts';
 
 const name = PDFName.of;
 const RESOURCES = name('Resources');
@@ -67,8 +68,7 @@ function usedNames(page: PDFPageLeaf, resources: PDFDict): { used: Set<string>; 
   const add = (stream: PDFObject | undefined) => {
     if (!stream || read.has(stream)) return;
     read.add(stream);
-    if (!(stream instanceof PDFRawStream)) throw new Error('This content cannot be read');
-    for (const found of namesIn(decodePDFRawStream(stream).decode())) used.add(found);
+    for (const found of namesIn(unpacked(stream))) used.add(found);
   };
 
   const contents = page.Contents();

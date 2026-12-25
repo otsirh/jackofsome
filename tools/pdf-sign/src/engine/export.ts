@@ -9,6 +9,7 @@ import { updateFieldAppearances } from './field-text.ts';
 import { findFields, settleInherited, widgetDict, type FormField } from './fields.ts';
 import { invert, multiply } from './geometry.ts';
 import type { FontId } from './scripts.ts';
+import { settle } from './settle.ts';
 import { BASELINE, fieldFontSize, LINE_HEIGHT, MARK_GRID, MARK_PATHS, MARK_STROKE } from './text.ts';
 import { TextWriter } from './writer.ts';
 import type { ButtonWidget, ChoiceWidget, FieldValue, FieldValues, Item, PageInfo, TextWidget, Widget } from './types.ts';
@@ -237,6 +238,7 @@ async function drawItems(doc: PDFDocument, writer: TextWriter, pages: PageInfo[]
     const own = items.filter((item) => item.page === index);
     if (own.length === 0) continue;
     const page = doc.getPage(index);
+    settle(page.node);
     const keys = new Map<PDFFont, string>();
     const fontKey = (font: PDFFont) => {
       let key = keys.get(font);
