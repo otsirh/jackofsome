@@ -716,17 +716,56 @@ unlocked one, every reader opens the file, but pdf-lib takes it for locked and r
 other programs make such files. So all PDF tools ask pdf.js whether the file is locked (`packages/pdf/src/open.ts`),
 and not pdf-lib.
 
-Which images are safe is decided by `engine/pictures.ts`: JPEG or Flate, with 8 bits per color, in gray or in RGB.
-The rest is not touched: masks and images through which another one shows, CMYK and other printing inks, palettes,
-black-and-white scans (CCITT, JBIG2), JPEG 2000. The image's color space is not changed, so gray images are saved with
-a JPEG encoder of our own (`engine/gray.ts`): the browser writes JPEG only in color. The browser also rotates the image
-according to the camera's note and converts its colors according to the profile in the JPEG itself. In a PDF neither of
-these applies, so those notes are removed before the browser sees the image (`engine/jpeg.ts`).
+Which images are saved anew is decided by `engine/pictures.ts`: those in gray, in RGB or in the four inks of a printer
+(CMYK), also through an ICC profile or calibrated (`CalGray`, `CalRGB`), and those that pick such colors from a
+palette. They may be a JPEG, or packed without loss: with Flate, LZW or RunLength, written in letters, in several of
+these ways one after the other, or not at all. Their samples may have 2, 4, 8 or 16 bits. What each sample stands for is
+worked out in `engine/colors.ts`. The new image holds bytes in the same color space, or in the one of its palette, so
+its colors mean what they meant before. The browser writes JPEG only in RGB, so gray images and inks are saved with an
+encoder of our own (`engine/encode.ts`). It would also read a JPEG in inks as RGB, by its own idea of the inks, so these
+are read by the decoder of pdf.js, and so are masks that are JPEGs. It is several times as large as the rest of the
+engine and is fetched only for a file that needs it (`engine/decode.ts`). The browser also rotates the image according
+to the camera's note and converts its colors according to the profile in the JPEG itself. In a PDF neither of these
+applies, so those notes are removed before the browser sees the image (`engine/jpeg.ts`).
+
+Of an image seen through a mask, each pixel counts for as much as it shows when the image is scaled down
+(`engine/shrink.ts`), and the parts that are not seen get the colors next to them. They are usually black, and that
+would come out as a dark rim around what is seen. The mask itself is not touched. If it is packed as CCITT, JBIG2 or
+JPEG 2000, it is not read either, and the image is scaled like one without a mask. Where another color was mixed into
+the image beforehand (`Matte`), the reader takes it out again by the mask, pixel by pixel. So such an image keeps the
+color and all its pixels, and only its quality falls.
+
+An image has to look the same as before in every reader, and readers do not agree on everything. Every way of storing
+samples that is taken here was drawn before and after by the readers of Firefox (pdf.js), Chrome (PDFium) and macOS
+(Preview, Safari), on 2026-12-25 with Chromium 158 and macOS 27. Where one of them goes its own way, a new image could
+look the same as the old one only in the others, so the original stays:
+
+- a `Decode` that is too short, takes only a part of the range or reverses only some of the colors;
+- reversed samples of 2 or 4 bits, which macOS misreads in gray, and a palette asked in any other way than the usual;
+- samples of 4 or 16 bits that are stored as differences (the TIFF predictor);
+- `CalRGB` in a palette, reversed or with 2 bits. Chrome heeds the calibration there, but not in plain bytes, which are
+  what a new image holds;
+- a soft mask (`SMask`) of another size than its image, unless the image is a JPEG already. macOS draws such a mask as
+  it is, but gives that of a JPEG only as many pixels as the JPEG has. In a scanned page the letters may be cut out in a
+  mask that is much finer than the colors behind them, and nobody could read them any more. For the same reason the edge
+  of a cut-out gets softer there along with an image that loses pixels.
+
+These stay as they are too:
+
+- Images with 1 bit per pixel: scans in black and white (CCITT, JBIG2), stencils, masks. They are nothing but edges,
+  which JPEG is worst at, and they take little space already.
+- JPEG 2000. It describes its colors inside itself, of the browsers only Safari can read it on its own, and there is
+  less to gain: at the same size it is closer to the original than a JPEG.
+- Images in which one color is made see-through (`Mask` with a list): no color comes back from a JPEG exactly.
+- Lab and special inks (`Separation`, `DeviceN`), a JPEG for which the PDF says how its colors are stored
+  (`ColorTransform`), samples of 2 bits that are stored as differences, and images written among the drawing commands of
+  a page. They are rare or small, and have not been tried.
 
 An image that is not whole stays as it is too: a JPEG that was cut off, or fewer samples than its size calls for. A PDF
-reader shows the part that is there, but a browser may make a black image of it (see [Images](#images)). These are
-counted apart from the ones that the browser could not manage, and if the limit is not reached, the tool says how many
-they are.
+reader shows the part that is there, but a browser may make a black image of it (see [Images](#images)). The same goes
+for an image whose mask is not whole, and for samples that point past the end of their palette, which Chrome shows black
+and others in its last color. These are counted apart from the ones that the browser could not manage, and if the limit
+is not reached, the tool says how many they are.
 
 How many pixels an image needs depends on how large it is shown. `engine/shown.ts` walks through the content of the
 pages and measures each image against a sheet as wide as Letter and as tall as A4, onto which its page is fitted. The
@@ -764,6 +803,8 @@ Limitations:
   dpi takes 100–200 MB, however small the file is. A 60 MB scan with 40 such pages reached 300 MB. This was measured on
   a computer and outside a browser, and for a phone it is an estimate: a very large scan may not get through there. An
   image for which there is not enough memory stays as it is, and the tool says that it did not manage all of them.
+- A JPEG has room for about 65,500 pixels along a side. A longer image, such as a scan of an endless roll of paper,
+  loses those above that along this side even at the mildest setting.
 - It works in the page itself, without a worker. While a large scan is being processed, the screen responds with a
-  delay: about half a second on a computer, more on a phone.
+  delay: about half a second on a computer, two seconds if the scan is in inks, and more on a phone.
 - While the tab is in the background, the browser saves the images very slowly, about a second per image.

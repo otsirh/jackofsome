@@ -4,7 +4,7 @@ import { compress, load, type Options, type Outcome, type Progress, type Recode 
 
 export const n = PDFName.of;
 /** What goes into a dictionary, written the short way. */
-type Entries = NonNullable<Parameters<PDFContext['stream']>[1]>;
+export type Entries = NonNullable<Parameters<PDFContext['stream']>[1]>;
 
 /** A file made on the spot, saved the loose way old programs save. */
 export async function make(build: (doc: PDFDocument) => void | Promise<void>): Promise<Uint8Array> {
@@ -32,6 +32,52 @@ export function fakeJpeg(width: number, height: number, components: number, leng
   bytes.set(head);
   bytes.set([0xff, 0xd9], bytes.length - 2);
   return bytes;
+}
+
+/** Bytes that do not pack: what a photo or a font looks like to the file. */
+export function noise(length: number, seed = 1): Uint8Array {
+  return new Uint8Array(length).map(() => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 24);
+}
+
+/** What a PNG writer does to rows: each byte becomes how far it is from a guess, with the way of guessing in front of the row. */
+export function guessed(samples: Uint8Array, row: number, step: number, ways: number[]): Uint8Array {
+  const out = new Uint8Array(samples.length + samples.length / row);
+  for (let y = 0; y < samples.length / row; y++) {
+    const way = ways[y % ways.length]!;
+    out[y * (row + 1)] = way;
+    for (let x = 0; x < row; x++) {
+      const left = x >= step ? samples[y * row + x - step]! : 0;
+      const above = y > 0 ? samples[(y - 1) * row + x]! : 0;
+      const corner = x >= step && y > 0 ? samples[(y - 1) * row + x - step]! : 0;
+      const paeth = () => {
+        const [a, b, c] = [Math.abs(above - corner), Math.abs(left - corner), Math.abs(left + above - 2 * corner)];
+        return a <= b && a <= c ? left : b <= c ? above : corner;
+      };
+      const guess = [0, left, above, Math.floor((left + above) / 2), paeth()][way]!;
+      out[y * (row + 1) + 1 + x] = samples[y * row + x]! - guess;
+    }
+  }
+  return out;
+}
+
+/** Four bytes as five letters, the way PostScript keeps its files readable. */
+export function ascii85(bytes: Uint8Array): Uint8Array {
+  let text = '';
+  for (let at = 0; at < bytes.length; at += 4) {
+    const some = [...bytes.subarray(at, at + 4)];
+    let value = [0, 1, 2, 3].reduce((sum, index) => sum * 256 + (some[index] ?? 0), 0);
+    let letters = '';
+    for (let index = 0; index < 5; index++, value = Math.floor(value / 85)) letters = String.fromCharCode(33 + (value % 85)) + letters;
+    text += value === 0 && some.length === 4 && letters === '!!!!!' ? 'z' : letters.slice(0, some.length + 1);
+  }
+  return new TextEncoder().encode(`${text}~>`);
+}
+
+/** The packing of old programs, without ever using what it remembers: every byte as a code of nine bits. */
+export function lzw(bytes: Uint8Array): Uint8Array {
+  const codes = [...bytes].flatMap((byte, at) => (at % 200 === 0 ? [256, byte] : [byte]));
+  const bits = [...codes, 257].map((code) => code.toString(2).padStart(9, '0')).join('');
+  return Uint8Array.from(bits.match(/.{1,8}/g)!, (eight) => parseInt(eight.padEnd(8, '0'), 2));
 }
 
 /** A picture kept in the file, for pages to show by name. */

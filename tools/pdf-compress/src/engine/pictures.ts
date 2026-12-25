@@ -1,7 +1,9 @@
-import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFNull, PDFNumber, PDFRawStream, PDFRef, PDFStream, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 import { wholeJpeg } from '@jackofsome/image/jpeg';
-import { readJpeg, withoutNotes } from './jpeg.ts';
-import { predictorOf, readSamples } from './samples.ts';
+import { untilHere } from '@jackofsome/pdf';
+import { colorsOf, inBytes, isReversed, samplesPerPixel, type Colors, type Components } from './colors.ts';
+import { readJpeg, withoutNotes, type JpegInfo } from './jpeg.ts';
+import { predictorOf, readSamples, unpack } from './samples.ts';
 
 const name = PDFName.of;
 
@@ -12,27 +14,63 @@ export interface Picture {
   stream: PDFRawStream;
   width: number;
   height: number;
-  /** Samples a pixel: one for grey, three for colour. */
-  components: 1 | 3;
+  /** Samples a pixel: one for grey, three for colour, four for the inks of a press. */
+  components: Components;
+  /** Its samples, if they are packed without loss. Otherwise it is a JPEG. */
+  packed: Packed | null;
+  /** The picture that says which parts of this one show, if there is one that can be read here. */
+  mask: Mask | null;
+  /**
+   * Whether it has to keep every pixel, and gets smaller only by losing quality. Another colour has been mixed into it already. Most readers
+   * take that out again by the mask, pixel by pixel, and macOS never does. So the colours have to stay mixed as they are.
+   */
+  rigid: boolean;
 }
 
 /** A picture's pixels, in the form they are handed over for storing again. */
 export interface Pixels {
   width: number;
   height: number;
-  components: 1 | 3;
-  /** A whole JPEG, or the bare samples row by row. */
+  components: Components;
+  /** A whole JPEG, or the bare samples row by row, a byte each. Inks always come as samples. */
   form: 'jpeg' | 'samples';
   bytes: Uint8Array;
+  mask?: Solidity;
+}
+
+/** How solid each part of a picture is: 255 where nothing behind it shows, 0 where it is not seen itself. Its size may be another one than the picture's. */
+export interface Solidity {
+  width: number;
+  height: number;
+  bytes: Uint8Array;
+}
+
+/** Samples that are packed, and what it takes to read them. */
+interface Packed {
+  stream: PDFRawStream;
+  /** Only a mask is read out of a JPEG in this way. */
+  isJpeg: boolean;
+  parms: PDFDict | undefined;
+  width: number;
+  height: number;
+  colors: Colors;
+}
+
+interface Mask extends Packed {
+  /** Whether its samples say what is hidden, not what shows. */
+  hides: boolean;
 }
 
 /** A smaller picture gives back too little to be worth any loss. */
 const WORTH_IT = 4096;
 
+/** The ways of packing that give back every byte as it was. */
+const LOSSLESS: PDFObject[] = ['FlateDecode', 'LZWDecode', 'RunLengthDecode', 'ASCII85Decode', 'ASCIIHexDecode'].map(name);
+
 /**
- * The pictures that are safe to store again. Left out is everything whose samples do not mean
- * plain grey or colour, or that something else in the file depends on bit for bit:
- * masks, see-through parts, inks for a press, palettes, scans in black and white only.
+ * The pictures that are safe to store again. Left out is everything whose samples do not mean plain grey, plain colour
+ * or the four inks of a press, everything that a JPEG would only make worse, like a scan in black and white only, and
+ * what something else in the file depends on bit for bit: masks, and pictures in which one colour is to be see-through.
  */
 export function findPictures(doc: PDFDocument): Picture[] {
   const images = doc.context.enumerateIndirectObjects().filter(
@@ -49,94 +87,167 @@ export function findPictures(doc: PDFDocument): Picture[] {
 
   const pictures: Picture[] = [];
   for (const [ref, stream] of images) {
-    const { dict } = stream;
-    const number = (key: string) => {
-      const value = dict.lookup(name(key));
-      return value instanceof PDFNumber ? value.asNumber() : NaN;
-    };
-    const [width, height] = [number('Width'), number('Height')];
-    const components = samplesPerPixel(dict.lookup(name('ColorSpace')));
-    if (masks.has(ref) || stream.contents.length < WORTH_IT || components === null) continue;
-    const usable = width >= 1 && height >= 1 && number('BitsPerComponent') === 8
-      && String(dict.lookup(name('ImageMask'))) !== 'true'
-      // A list here names colours that are to be see-through, and no colour comes back from a JPEG exactly.
-      && !(dict.lookup(name('Mask')) instanceof PDFArray)
-      && !isBlended(dict.lookup(name('SMask')))
-      && isPlain(dict.lookup(name('Decode')));
-    if (!usable) continue;
-    if (storedAs({ stream, width, height, components })) pictures.push({ ref, stream, width, height, components });
+    if (masks.has(ref) || stream.contents.length < WORTH_IT) continue;
+    const picture = pictureIn(stream);
+    if (picture) pictures.push({ ref, stream, ...picture });
   }
   return pictures;
 }
 
-/** How the pixels are stored, if that is a way that can be read here: as a JPEG, or packed without loss. */
-function storedAs({ stream, width, height, components }: Omit<Picture, 'ref'>): { form: Pixels['form']; parms: PDFDict | undefined } | null {
+/** What it takes to read the picture, or null if it is to be left alone. */
+function pictureIn(stream: PDFRawStream): Omit<Picture, 'ref' | 'stream'> | null {
   const { dict } = stream;
-  const filter = single(dict.lookup(name('Filter')));
-  const parms = single(dict.lookup(name('DecodeParms')));
-  if (parms !== undefined && !(parms instanceof PDFDict)) return null;
-  if (filter === name('FlateDecode')) return predictorOf(parms, width, components) === null ? null : { form: 'samples', parms };
-  if (filter !== name('DCTDecode')) return null;
+  if (isStencil(dict)) return null;
+  // A list here names colours that are to be see-through, and no colour comes back from a JPEG exactly.
+  if (dict.lookup(name('Mask')) instanceof PDFArray) return null;
+  const { width, height, bits } = measures(dict);
+  const space = dict.lookup(name('ColorSpace'));
+  const soft = dict.lookup(name('SMask'));
+  const rigid = soft instanceof PDFStream && soft.dict.has(name('Matte'));
+
+  let components: Components | null;
+  let packed: Packed | null = null;
+  if (packingOf(dict)?.isJpeg) {
+    components = samplesPerPixel(space);
+    if (bits !== 8 || !components || isReversed(dict.lookup(name('Decode')), components) === null) return null;
+    let jpeg: JpegInfo | null = null;
+    try {
+      jpeg = readJpeg(jpegIn(stream) ?? new Uint8Array());
+    } catch {
+      // There is no room even to look at it.
+    }
+    if (jpeg?.width !== width || jpeg.height !== height || jpeg.components !== components) return null;
+  } else {
+    // Two shades are edges and nothing else, which is what a JPEG is worst at.
+    packed = bits > 1 ? packedIn(stream, space, bits) : null;
+    if (!packed) return null;
+    const { reversed, palette } = packed.colors;
+    // Reversed greys of less than a byte are other shades in macOS than everywhere else, and no new picture would look the same as the old in both.
+    if (reversed && bits < 8) return null;
+    // The colour mixed into it is told in the terms of the palette, which the new picture has none of.
+    if (rigid && palette) return null;
+    // macOS draws a soft mask as sharp as it is, but gives that of a JPEG only as many pixels as the JPEG has. In a scanned page the letters may be cut
+    // out in a mask that is finer than the colours behind them, and could no longer be read there.
+    const mask = soft instanceof PDFStream && measures(soft.dict);
+    if (mask && (mask.width !== width || mask.height !== height)) return null;
+    components = packed.colors.components;
+  }
+  return { width, height, components, packed, mask: maskOf(dict), rigid };
+}
+
+/** Whether it holds no colours, but the places at which one is painted. */
+const isStencil = (dict: PDFDict) => String(dict.lookup(name('ImageMask'))) === 'true';
+
+function measures(dict: PDFDict): { width: number; height: number; bits: number } {
+  const [width, height, bits] = ['Width', 'Height', 'BitsPerComponent'].map((key) => {
+    const value = dict.lookup(name(key));
+    return value instanceof PDFNumber && Number.isInteger(value.asNumber()) ? value.asNumber() : NaN;
+  }) as [number, number, number];
+  return { width, height, bits };
+}
+
+/** How a stream is packed, with the settings for what is unpacked last. Null for ways that are not read here. */
+function packingOf(dict: PDFDict): { isJpeg: boolean; parms: PDFDict | undefined } | null {
+  // What it holds is in another file then, and what is here does not count.
+  if (dict.has(name('F'))) return null;
+  const filters = listed(dict.lookup(name('Filter')));
+  const settings = listed(dict.lookup(name('DecodeParms'))).map((value) => (value === PDFNull ? undefined : value));
+  if (settings.some((value) => value !== undefined && !(value instanceof PDFDict))) return null;
+  const parms = settings[filters.length - 1] as PDFDict | undefined;
+  const isJpeg = filters.at(-1) === name('DCTDecode');
   // The file may say how the JPEG's colours are stored, where a browser would only guess.
-  if (parms?.has(name('ColorTransform'))) return null;
-  const jpeg = readJpeg(stream.contents);
-  return jpeg?.width === width && jpeg.height === height && jpeg.components === components ? { form: 'jpeg', parms } : null;
+  if (isJpeg && parms?.has(name('ColorTransform'))) return null;
+  // The guesses of rows are undone at the very end only.
+  if (settings.slice(0, filters.length - 1).some((value) => value instanceof PDFDict && value.has(name('Predictor')))) return null;
+  return filters.slice(0, isJpeg ? -1 : undefined).every((filter) => LOSSLESS.includes(filter!)) ? { isJpeg, parms } : null;
+}
+
+/** A filter and its settings may stand alone or as a list. */
+function listed(value: PDFObject | undefined): (PDFObject | undefined)[] {
+  return value instanceof PDFArray ? value.asArray().map((_, index) => value.lookup(index)) : value === undefined ? [] : [value];
+}
+
+/** The JPEG that a stream holds, out of all that it is packed in besides. Null if that is damaged. Throws when there is no room for it. */
+function jpegIn({ dict, contents }: PDFRawStream): Uint8Array | null {
+  const filters = listed(dict.lookup(name('Filter')));
+  if (filters.length === 1) return contents;
+  const outer = dict.clone();
+  outer.set(name('Filter'), dict.context.obj(filters.slice(0, -1) as PDFName[]));
+  return unpack(PDFRawStream.of(outer, contents));
+}
+
+function packedIn(stream: PDFRawStream, space: PDFObject | undefined, bits: number): Packed | null {
+  const { width, height } = measures(stream.dict);
+  const packing = packingOf(stream.dict);
+  const colors = colorsOf(space, stream.dict.lookup(name('Decode')), bits);
+  if (!(width >= 1 && height >= 1) || !packing || !colors) return null;
+  const { isJpeg, parms } = packing;
+  return (isJpeg ? bits !== 8 : predictorOf(parms, width, colors.stored, bits) === null) ? null : { stream, isJpeg, parms, width, height, colors };
+}
+
+/** What says which parts of a picture show, and how much. Null if nothing does, or nothing that can be read here. */
+function maskOf(dict: PDFDict): Mask | null {
+  // Of the two, the soft one counts if both are there.
+  const [soft, hard] = [dict.lookup(name('SMask')), dict.lookup(name('Mask'))];
+  if (soft instanceof PDFRawStream) {
+    const packed = packedIn(soft, soft.dict.lookup(name('ColorSpace')), measures(soft.dict).bits);
+    return packed?.colors.components === 1 ? { ...packed, hides: false } : null;
+  }
+  if (!(hard instanceof PDFRawStream) || !isStencil(hard.dict)) return null;
+  const packed = packedIn(hard, name('DeviceGray'), 1);
+  return packed && { ...packed, hides: true };
+}
+
+/** The JPEG that a stream holds, if it is whole. */
+function wholeIn(stream: PDFRawStream): Uint8Array | null {
+  const jpeg = jpegIn(stream);
+  return jpeg && wholeJpeg(jpeg);
+}
+
+/** What reads the samples of a JPEG is several times as large as all the rest, and few files need it. So it is fetched only then. */
+const decoder = (signal?: AbortSignal) => untilHere(() => import('./decode.ts'), signal);
+
+/** The samples, a byte each. Null if some are missing or damaged. */
+async function samplesOf({ stream, isJpeg, parms, width, height, colors }: Packed, signal?: AbortSignal): Promise<Uint8Array | null> {
+  const jpeg = isJpeg ? wholeIn(stream) : null;
+  const samples = isJpeg
+    ? jpeg && (await decoder(signal)).samplesIn(jpeg, width, height, colors.stored)
+    : readSamples(stream, parms, width, height, colors.stored, colors.bits);
+  return samples && inBytes(samples, width, height, colors);
 }
 
 /**
  * The picture's pixels, unpacked afresh on every call. Null if they are damaged or some are missing. A reader shows the
  * rest, but a browser may make a black picture of it, and nothing would be right in the place of the original.
- * Throws if there is no room for them.
+ * Throws if there is no room for them, or when `signal` gives up while what reads a JPEG is still on its way.
  */
-export function pixelsOf(picture: Picture): Pixels | null {
-  const stored = storedAs(picture);
-  if (!stored) return null;
-  const { stream, width, height, components } = picture;
-  const bytes = stored.form === 'jpeg' ? wholeJpeg(stream.contents) : readSamples(stream, stored.parms, width, height, components);
+export async function pixelsOf({ stream, width, height, components, packed, mask, rigid }: Picture, signal?: AbortSignal): Promise<Pixels | null> {
+  let solidity: Solidity | undefined;
+  if (mask) {
+    const bytes = await samplesOf(mask, signal);
+    if (!bytes) return null;
+    // How solid a pixel is counts only where several become one.
+    if (!rigid) solidity = { width: mask.width, height: mask.height, bytes: mask.hides ? bytes.map((value) => 255 - value) : bytes };
+  }
+  const jpeg = packed ? null : wholeIn(stream);
   // A browser reads the notes in a JPEG and acts on them, which a PDF reader never does.
-  return bytes && { width, height, components, form: stored.form, bytes: stored.form === 'jpeg' ? withoutNotes(bytes) : bytes };
+  if (jpeg && components !== 4) return { width, height, components, form: 'jpeg', bytes: withoutNotes(jpeg), mask: solidity };
+  const bytes = packed ? await samplesOf(packed, signal) : jpeg && (await decoder(signal)).samplesIn(jpeg, width, height, components);
+  return bytes && { width, height, components, form: 'samples', bytes, mask: solidity };
 }
 
 /** The same picture with other pixels in it. Everything else the file says about it stays. */
-export function withJpeg(doc: PDFDocument, picture: Picture, jpeg: Uint8Array, width: number, height: number): PDFRawStream {
-  const dict = picture.stream.dict.clone(doc.context);
+export function withJpeg(doc: PDFDocument, { stream, packed }: Picture, jpeg: Uint8Array, width: number, height: number): PDFRawStream {
+  const dict = stream.dict.clone(doc.context);
   dict.set(name('Filter'), name('DCTDecode'));
   dict.delete(name('DecodeParms'));
   dict.set(name('Width'), PDFNumber.of(width));
   dict.set(name('Height'), PDFNumber.of(height));
+  if (packed) {
+    // The new samples are what the old ones stood for.
+    dict.set(name('BitsPerComponent'), PDFNumber.of(8));
+    dict.delete(name('Decode'));
+    if (packed.colors.palette) dict.set(name('ColorSpace'), packed.colors.palette);
+  }
   return PDFRawStream.of(dict, jpeg);
-}
-
-/** A filter and its settings may stand alone or as a list of one. Longer lists come back as they are. */
-function single(value: PDFObject | undefined): PDFObject | undefined {
-  return value instanceof PDFArray && value.size() === 1 ? value.lookup(0) : value;
-}
-
-/**
- * One for a colour space of greys, three for one of red, green and blue, null for any other.
- * The space itself is never changed: the new JPEG holds the same kind of samples as the old picture.
- */
-function samplesPerPixel(space: PDFObject | undefined): 1 | 3 | null {
-  if (space === name('DeviceGray')) return 1;
-  if (space === name('DeviceRGB')) return 3;
-  if (!(space instanceof PDFArray)) return null;
-  const kind = space.lookup(0);
-  if (kind === name('CalGray')) return 1;
-  if (kind === name('CalRGB')) return 3;
-  if (kind !== name('ICCBased')) return null;
-  const profile = space.lookup(1);
-  const count = profile instanceof PDFStream ? profile.dict.lookup(name('N')) : undefined;
-  const samples = count instanceof PDFNumber ? count.asNumber() : 0;
-  return samples === 1 || samples === 3 ? samples : null;
-}
-
-/** Whether the see-through part was already mixed into the colours, which a JPEG's loss would undo unevenly. */
-function isBlended(mask: PDFObject | undefined): boolean {
-  return mask instanceof PDFStream && mask.dict.has(name('Matte'));
-}
-
-/** Whether samples mean what they usually do: nothing is said, or zero to one is said for each. */
-function isPlain(decode: PDFObject | undefined): boolean {
-  if (decode === undefined) return true;
-  return decode instanceof PDFArray && decode.asArray().every((value, index) => value instanceof PDFNumber && value.asNumber() === index % 2);
 }

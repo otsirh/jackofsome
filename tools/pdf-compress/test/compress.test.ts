@@ -1,5 +1,5 @@
 import {
-  concatTransformationMatrix, decodePDFRawStream, drawObject, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFRawStream, PDFRef, PDFStream, popGraphicsState, pushGraphicsState,
+  concatTransformationMatrix, decodePDFRawStream, drawObject, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFRawStream, PDFRef, PDFStream, PDFString, popGraphicsState, pushGraphicsState,
   type PDFPage,
 } from '@cantoo/pdf-lib';
 // @ts-expect-error The decoders come without types.
@@ -7,14 +7,9 @@ import { JpegImage } from 'pdfjs-dist/legacy/image_decoders/pdf.image_decoders.m
 import { deflateSync } from 'node:zlib';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { compress, load, type Recode } from '../src/engine/compress.ts';
-import { encodeGray } from '../src/engine/gray.ts';
+import { encodeJpeg } from '../src/engine/encode.ts';
 import { BEST, COARSEST, FLOOR } from '../src/engine/levels.ts';
-import { codec, fakeJpeg, jpeg, make, n, numberOf, page, picture, run, scan, shownOn, texts } from './helpers.ts';
-
-/** Bytes that do not pack: what a photo or a font looks like to the file. */
-function noise(length: number, seed = 1): Uint8Array {
-  return new Uint8Array(length).map(() => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 24);
-}
+import { codec, fakeJpeg, jpeg, make, n, noise, numberOf, page, picture, run, scan, shownOn, texts } from './helpers.ts';
 
 /** Shows a picture on a page that was drawn with the library's own tools. Returns the name it got. */
 function show(added: PDFPage, ref: PDFRef, [x, y, width, height]: [number, number, number, number]): string {
@@ -105,45 +100,92 @@ describe('the file never comes out larger', () => {
 
 test('pictures of any kind it does not know for safe are left alone, byte for byte', async () => {
   const flat = (length: number, seed: number) => deflateSync(noise(length, seed));
+  const palette = (base: string | PDFArray, colors: number, bytes: number) => ['Indexed', base, colors - 1, PDFHexString.of('0a'.repeat(bytes))];
+  const spot = ['Separation', 'Gold', 'DeviceRGB', { FunctionType: 2, Domain: [0, 1], C0: [1, 1, 1], C1: [0.8, 0.6, 0], N: 1 }];
   const kinds: Record<string, (doc: PDFDocument) => PDFRef> = {
-    Cmyk: (doc) => picture(doc, fakeJpeg(800, 600, 4, 50_000), { Width: 800, Height: 600, ColorSpace: 'DeviceCMYK', Filter: 'DCTDecode' }),
-    IccCmyk: (doc) => {
-      const profile = doc.context.register(doc.context.stream(noise(300), { N: 4 }));
-      return picture(doc, fakeJpeg(800, 600, 4, 50_001), { Width: 800, Height: 600, ColorSpace: ['ICCBased', profile], Filter: 'DCTDecode' });
-    },
-    Palette: (doc) => picture(doc, flat(10_000, 2), {
-      Width: 100, Height: 100, ColorSpace: ['Indexed', 'DeviceRGB', 255, PDFHexString.of('0a'.repeat(768))], Filter: 'FlateDecode',
-    }),
     Lab: (doc) => picture(doc, flat(30_000, 3), { Width: 100, Height: 100, ColorSpace: ['Lab', { WhitePoint: [0.95, 1, 1.09] }], Filter: 'FlateDecode' }),
-    Spot: (doc) => picture(doc, flat(10_000, 4), {
+    // The file says of its profile how far the samples run, and not from zero to one as those of red, green and blue do.
+    LabByAProfile: (doc) => picture(doc, flat(30_000, 40), {
       Width: 100, Height: 100, Filter: 'FlateDecode',
-      ColorSpace: ['Separation', 'Gold', 'DeviceRGB', { FunctionType: 2, Domain: [0, 1], C0: [1, 1, 1], C1: [0.8, 0.6, 0], N: 1 }],
+      ColorSpace: ['ICCBased', doc.context.register(doc.context.stream(noise(500, 41), { N: 3, Range: [0, 100, -128, 127, -128, 127] }))],
     }),
+    Spot: (doc) => picture(doc, flat(10_000, 4), { Width: 100, Height: 100, Filter: 'FlateDecode', ColorSpace: spot }),
+    SpotPalette: (doc) => picture(doc, flat(10_000, 15), { Width: 100, Height: 100, Filter: 'FlateDecode', ColorSpace: palette(doc.context.obj(spot), 256, 256) }),
+    // Colours are missing in its palette, and readers do not agree on what to show for them.
+    ShortPalette: (doc) => picture(doc, flat(10_000, 16), { Width: 100, Height: 100, Filter: 'FlateDecode', ColorSpace: palette('DeviceRGB', 256, 700) }),
+    // In brackets, that may also be one of a locked file, out of which backslashes are lost.
+    LongPalette: (doc) => picture(doc, flat(10_000, 25), { Width: 100, Height: 100, Filter: 'FlateDecode', ColorSpace: ['Indexed', 'DeviceRGB', 255, PDFString.of('a'.repeat(769))] }),
+    OddlyAskedPalette: (doc) => picture(doc, flat(10_000, 17), {
+      Width: 100, Height: 100, Filter: 'FlateDecode', ColorSpace: palette('DeviceRGB', 256, 768), Decode: [0, 100],
+    }),
+    ReversedPalette: (doc) => picture(doc, flat(10_000, 26), {
+      Width: 100, Height: 100, Filter: 'FlateDecode', ColorSpace: palette('DeviceRGB', 256, 768), Decode: [255, 0],
+    }),
+    PaletteInAJpeg: (doc) => picture(doc, fakeJpeg(800, 600, 1, 50_010), { Width: 800, Height: 600, ColorSpace: palette('DeviceRGB', 256, 768), Filter: 'DCTDecode' }),
     Stencil: (doc) => picture(doc, noise(20_000, 5), {
       Width: 1700, Height: 2200, ImageMask: true, BitsPerComponent: 1, Filter: 'CCITTFaxDecode', DecodeParms: { K: -1, Columns: 1700 },
     }),
     Jbig2: (doc) => picture(doc, noise(20_000, 6), { Width: 1700, Height: 2200, ColorSpace: 'DeviceGray', BitsPerComponent: 1, Filter: 'JBIG2Decode' }),
     Jpx: (doc) => picture(doc, noise(20_000, 7), { Width: 800, Height: 600, ColorSpace: 'DeviceRGB', Filter: 'JPXDecode' }),
-    Lzw: (doc) => picture(doc, noise(20_000, 8), { Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'LZWDecode' }),
     BlackAndWhite: (doc) => picture(doc, flat(10_000, 9), { Width: 400, Height: 200, ColorSpace: 'DeviceGray', BitsPerComponent: 1, Filter: 'FlateDecode' }),
-    Deep: (doc) => picture(doc, flat(60_000, 10), { Width: 100, Height: 100, ColorSpace: 'DeviceRGB', BitsPerComponent: 16, Filter: 'FlateDecode' }),
-    Negative: (doc) => jpeg(doc, 800, 600, 50_002, { Decode: [1, 0, 1, 0, 1, 0] }),
+    TwoShades: (doc) => picture(doc, flat(10_000, 18), { Width: 400, Height: 200, ColorSpace: palette('DeviceRGB', 2, 6), BitsPerComponent: 1, Filter: 'FlateDecode' }),
+    // Its loss would come out three times as large.
+    Stretched: (doc) => jpeg(doc, 800, 600, 50_002, { Decode: [-1, 2, -1, 2, -1, 2] }),
+    // Chrome shows these three in the colours of the space, and plain bytes, as in a JPEG, as if it were any space.
+    CalibratedPalette: (doc) => picture(doc, flat(10_000, 36), {
+      Width: 100, Height: 100, Filter: 'FlateDecode', ColorSpace: palette(doc.context.obj(['CalRGB', { WhitePoint: [0.95, 1, 1.09], Gamma: [2.2, 2.2, 2.2] }]), 256, 768),
+    }),
+    CalibratedAndReversed: (doc) => picture(doc, flat(30_000, 37), {
+      Width: 100, Height: 100, Filter: 'FlateDecode', ColorSpace: ['CalRGB', { WhitePoint: [0.95, 1, 1.09] }], Decode: [1, 0, 1, 0, 1, 0],
+    }),
+    CalibratedAndSmall: (doc) => picture(doc, flat(15_000, 38), {
+      Width: 200, Height: 100, Filter: 'FlateDecode', ColorSpace: ['CalRGB', { WhitePoint: [0.95, 1, 1.09] }], BitsPerComponent: 2,
+    }),
+    // The next six look different in macOS and in pdf.js. Whichever is right, a new picture could look like the old one in only one of them.
+    PartOfTheWay: (doc) => picture(doc, flat(30_000, 27), { Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', Decode: [0.2, 0.9, 0, 1, 0, 1] }),
+    SaidTooShortly: (doc) => picture(doc, flat(30_000, 31), { Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', Decode: [0, 1] }),
+    OneReversed: (doc) => picture(doc, flat(80_000, 28), { Width: 100, Height: 100, ColorSpace: 'DeviceCMYK', BitsPerComponent: 16, Filter: 'FlateDecode', Decode: [0, 1, 1, 0, 0, 1, 1, 0] }),
+    ReversedHalfBytes: (doc) => picture(doc, flat(5000, 29), { Width: 100, Height: 100, ColorSpace: 'DeviceGray', BitsPerComponent: 4, Filter: 'FlateDecode', Decode: [1, 0] }),
+    HalfBytesApart: (doc) => picture(doc, flat(5000, 20), {
+      Width: 100, Height: 100, ColorSpace: 'DeviceGray', BitsPerComponent: 4, Filter: 'FlateDecode', DecodeParms: { Predictor: 2, BitsPerComponent: 4, Columns: 100 },
+    }),
+    TwoBytesApart: (doc) => picture(doc, flat(60_000, 30), {
+      Width: 100, Height: 100, ColorSpace: 'DeviceRGB', BitsPerComponent: 16, Filter: 'FlateDecode', DecodeParms: { Predictor: 2, BitsPerComponent: 16, Colors: 3, Columns: 100 },
+    }),
     ColourKeyed: (doc) => jpeg(doc, 800, 600, 50_003, { Mask: [250, 255, 250, 255, 250, 255] }),
     ToldHowToRead: (doc) => jpeg(doc, 800, 600, 50_004, { DecodeParms: { ColorTransform: 0 } }),
-    TwiceWrapped: (doc) => jpeg(doc, 800, 600, 50_005, { Filter: ['ASCIIHexDecode', 'DCTDecode'] }),
     OtherSizeInside: (doc) => picture(doc, fakeJpeg(640, 480, 3, 50_006), { Width: 800, Height: 600, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }),
     GreyInside: (doc) => picture(doc, fakeJpeg(800, 600, 1, 50_007), { Width: 800, Height: 600, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }),
     // Its rows are packed as if each sample were a pixel. Any reader makes sense of that, and nothing is wrong with the picture.
     RowsToldOtherwise: (doc) => picture(doc, flat(30_100, 14), {
       Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', DecodeParms: { Predictor: 15, Colors: 1, Columns: 300 },
     }),
+    // The guesses are not about the samples here, but about what they are packed in.
+    GuessedOutside: (doc) => picture(doc, flat(30_100, 19), {
+      Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: ['FlateDecode', 'FlateDecode'], DecodeParms: [{ Predictor: 15, Colors: 3, Columns: 100 }, null],
+    }),
+    // PNG has ways of guessing with the numbers from 10 to 15.
+    GuessedInNoKnownWay: (doc) => picture(doc, flat(30_100, 39), {
+      Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', DecodeParms: { Predictor: 16, Colors: 3, Columns: 100 },
+    }),
+    InAnotherFile: (doc) => jpeg(doc, 800, 600, 50_011, { F: PDFString.of('photo.jpg') }),
     NotAJpeg: (doc) => picture(doc, noise(50_008, 11), { Width: 800, Height: 600, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }),
     Tiny: (doc) => jpeg(doc, 64, 64, 3000),
     // Says which parts of the next one show. On its own it is a plain grey picture.
     Mask: (doc) => picture(doc, flat(40_000, 12), { Width: 200, Height: 200, ColorSpace: 'DeviceGray', Filter: 'FlateDecode' }),
-    // Its colours were mixed with a backdrop already, where it is see-through.
-    Blended: (doc) => jpeg(doc, 800, 600, 50_009, {
-      SMask: picture(doc, flat(40_000, 13), { Width: 200, Height: 200, ColorSpace: 'DeviceGray', Filter: 'FlateDecode', Matte: [1, 1, 1] }),
+    // Letters may be cut out in a mask that is finer than what is behind them. macOS gives the soft mask of a JPEG only as many pixels as the JPEG has.
+    FinerMask: (doc) => picture(doc, flat(30_000, 32), {
+      Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode',
+      SMask: picture(doc, flat(40_000, 33), { Width: 200, Height: 200, ColorSpace: 'DeviceGray', Filter: 'FlateDecode' }),
+    }),
+    CoarserMask: (doc) => picture(doc, flat(30_000, 34), {
+      Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode',
+      SMask: picture(doc, flat(5000, 35), { Width: 100, Height: 50, ColorSpace: 'DeviceGray', Filter: 'FlateDecode' }),
+    }),
+    // Another colour has been mixed into it already, and the mask names that one by its place in the palette.
+    MixedPalette: (doc) => picture(doc, flat(10_000, 21), {
+      Width: 100, Height: 100, ColorSpace: palette('DeviceRGB', 256, 768), Filter: 'FlateDecode',
+      SMask: picture(doc, flat(10_000, 22), { Width: 100, Height: 100, ColorSpace: 'DeviceGray', Filter: 'FlateDecode', Matte: [0] }),
     }),
   };
   const names = Object.keys(kinds);
@@ -220,7 +262,7 @@ describe('a picture that there is no room to unpack', () => {
 
 describe('a picture that is not whole', () => {
   const [width, height] = [500, 400];
-  const photo = encodeGray(noise(width * height), width, height, 0.8);
+  const photo = encodeJpeg(noise(width * height), width, height, 1, 0.8);
   const samples = noise(width * height, 2);
   /** A file with this picture on a page, and a whole one next to it. */
   const withPicture = (bytes: Uint8Array, filter: 'DCTDecode' | 'FlateDecode') => make((doc) => {
@@ -511,7 +553,7 @@ test('a grey picture stored without loss becomes a grey JPEG in the same colour 
   const real: Recode = async (pixels, size, quality) => {
     seen.push(`${pixels.form} ${pixels.components}`);
     expect(pixels.bytes).toEqual(samples);
-    return encodeGray(shrunk(size), size.width, size.height, quality);
+    return encodeJpeg(shrunk(size), size.width, size.height, 1, quality);
   };
   const result = await run(source, 12_000, real);
   const after = await shownOn(result.file, 'Im0');

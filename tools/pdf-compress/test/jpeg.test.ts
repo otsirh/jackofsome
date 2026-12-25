@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { encodeGray } from '../src/engine/gray.ts';
+import { encodeJpeg } from '../src/engine/encode.ts';
 import { readJpeg, withoutNotes } from '../src/engine/jpeg.ts';
 import { fakeJpeg } from './helpers.ts';
 
@@ -18,7 +18,7 @@ function markers(jpeg: Uint8Array): number[] {
 test('a JPEG says its size and how many samples a pixel has', () => {
   expect(readJpeg(fakeJpeg(640, 480, 3, 500))).toEqual({ width: 640, height: 480, components: 3 });
   expect(readJpeg(fakeJpeg(4032, 3024, 4, 500))).toEqual({ width: 4032, height: 3024, components: 4 });
-  expect(readJpeg(encodeGray(new Uint8Array(20 * 10), 20, 10, 0.8))).toEqual({ width: 20, height: 10, components: 1 });
+  expect(readJpeg(encodeJpeg(new Uint8Array(20 * 10), 20, 10, 1, 0.8))).toEqual({ width: 20, height: 10, components: 1 });
 });
 
 test('anything a browser could not read as a JPEG is turned away', () => {

@@ -1,4 +1,5 @@
-import { expect, grain, jpeg, loseFiles, pdf, test } from '@jackofsome/e2e';
+import { expect, grain, jpeg, loseFiles, pdf, rawPages, rawPdf, stream, test } from '@jackofsome/e2e';
+import { encodeJpeg } from '../src/engine/encode.ts';
 
 test('a part of the site that did not come is not taken for a damaged file, and the work goes on once it is here', async ({ page, site, browserName }) => {
   if (browserName === 'chromium') site.expectError(/^console\.error: Failed to load resource/);
@@ -12,6 +13,28 @@ test('a part of the site that did not come is not taken for a damaged file, and 
   await page.getByRole('textbox', { name: 'File up to' }).fill('300');
   await expect(page.getByRole('alert')).toHaveText('Part of the site did not load. Check the connection and try again.');
 
+  bringBack();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('1 picture was saved again, smaller.')).toBeVisible();
+  await expect(page.getByRole('alert')).toBeHidden();
+});
+
+test('what reads photos in inks is fetched only for a file that holds one, and waited for', async ({ page, site, browserName }) => {
+  if (browserName === 'chromium') site.expectError(/^console\.error: Failed to load resource/);
+  const withPhoto = (space: string, side: number, bytes: Uint8Array) => rawPdf('photo.pdf', {
+    ...rawPages(['']),
+    3: '<< /XObject << /Photo 6 0 R >> >>',
+    5: stream('q 500 0 0 500 40 300 cm /Photo Do Q'),
+    6: stream(bytes, `/Type /XObject /Subtype /Image /Width ${side} /Height ${side} /ColorSpace /${space} /BitsPerComponent 8 /Filter /DCTDecode`),
+  });
+  const noise = new Uint8Array(400 * 400 * 4).map((_, at) => (at * at * 7) % 251);
+  await site.open('/pdf-compress', { storage: { 'jackofsome:pdf-compress:form': '{"bytes":"300","unit":"kb"}' } });
+  const bringBack = await loseFiles(page, /\/assets\/decode-/, 'no answer');
+  await site.drop(withPhoto('DeviceRGB', 800, jpeg('photo.jpg', 800, 800, grain, { quality: 0.95 }).bytes));
+  await expect(page.getByText('1 picture was saved again, smaller.')).toBeVisible();
+
+  await site.drop(withPhoto('DeviceCMYK', 400, encodeJpeg(noise, 400, 400, 4, 0.9)), page.getByRole('main'));
+  await expect(page.getByRole('alert')).toHaveText('Part of the site did not load. Check the connection and try again.');
   bringBack();
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('1 picture was saved again, smaller.')).toBeVisible();

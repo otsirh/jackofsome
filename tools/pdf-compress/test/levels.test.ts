@@ -46,4 +46,11 @@ test('a picture loses pixels down to the density asked for, and never gains any'
   expect(sizeAt(scan, 300, 300)).toEqual({ width: 2480, height: 3508 });
   expect(sizeAt(scan, 300, 600)).toEqual({ width: 2480, height: 3508 });
   expect(sizeAt(sized(3, 2000), 3000, 1)).toEqual({ width: 1, height: 1 });
+  expect(sizeAt({ ...scan, rigid: true }, 300, 150)).toEqual({ width: 2480, height: 3508 });
+});
+
+test('a side longer than a JPEG can have gets as long as it may, and the other one stays', () => {
+  const log = sized(1700, 80_000);
+  expect(sizeAt(log, 200, 200)).toEqual({ width: 1700, height: 65_500 });
+  expect(sizeAt(log, 200, 100)).toEqual({ width: 850, height: 40_000 });
 });

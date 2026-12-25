@@ -1,17 +1,36 @@
 /**
- * Writes a grey picture as a JPEG. A browser only writes colour ones, and a grey picture
- * saved in colour would no longer match the colour space its PDF names for it.
+ * Writes grey pictures, and pictures in the inks of a press, as JPEGs. A browser only writes those in red, green and
+ * blue, and any other picture saved like that would no longer match the colour space its PDF names for it.
  *
  * Baseline JPEG with the tables the standard itself suggests (Annex K): the picture is cut
  * into blocks of 8 by 8, each block is turned into 64 frequencies, the fine ones are stored
  * coarsely, and what is left is written with short codes for what comes up often.
  */
 
-/** How coarsely each frequency is stored at quality 50, row by row from the coarsest. */
+/** How coarsely each frequency is stored at quality 50, row by row from the coarsest: first for light and dark, then for colour, where the eye sees less. */
 const COARSENESS = [
-  16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62,
-  18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99,
+  [
+    16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62,
+    18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99,
+  ],
+  [17, 18, 24, 47, 99, 99, 99, 99, 18, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99, 99, 99, 47, 66, ...Array<number>(38).fill(99)],
 ];
+/**
+ * What is stored of a pixel in cyan, magenta, yellow and black: how bright the first three are together, how blue and how
+ * red, and the black as it is. Each is a sum: so many times each ink, and a last number that puts the middle at zero.
+ * Adobe's own programs store inks like this. It takes a third less room than the inks themselves.
+ */
+const MIXTURES = [
+  [-0.299, -0.587, -0.114, 0, 127],
+  [0.168736, 0.331264, -0.5, 0, 0],
+  [-0.5, 0.418688, 0.081312, 0, 0],
+  [0, 0, 0, 1, -128],
+] as const;
+/** Which of the two ways of coarseness each of them gets. */
+const TABLE_OF = [0, 1, 1, 0] as const;
+/** The note by which readers know that inks are stored as above, by the 2 at its end. */
+const ADOBE = [...'Adobe'].map((char) => char.charCodeAt(0)).concat(0, 100, 0, 0, 0, 0, 2);
+
 /** The order in which the frequencies of a block are written: in a zigzag from the coarsest to the finest. */
 const ZIGZAG = [
   0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28,
@@ -58,7 +77,15 @@ const SCALES = [1, 1.387039845, 1.306562965, 1.175875602, 1, 0.785694958, 0.5411
  * Nakajima, as in libjpeg's jfdctflt.c). The results come out scaled, which `SCALES` undoes.
  */
 function frequencies(block: Float64Array, from: number, step: number): void {
-  const [a, b, c, d, e, f, g, h] = [0, 1, 2, 3, 4, 5, 6, 7].map((index) => from + index * step) as [number, number, number, number, number, number, number, number];
+  // One by one, and not as a list: a page goes through here millions of times.
+  const a = from;
+  const b = a + step;
+  const c = b + step;
+  const d = c + step;
+  const e = d + step;
+  const f = e + step;
+  const g = f + step;
+  const h = g + step;
   const sum07 = block[a]! + block[h]!;
   const difference07 = block[a]! - block[h]!;
   const sum16 = block[b]! + block[g]!;
@@ -128,55 +155,66 @@ class Bits {
 }
 
 /**
- * A JPEG of grey samples, one byte each, row by row. `quality` runs from 0 to 1 and means
- * what it does to libjpeg, and so to the browsers built on it.
+ * A JPEG of grey samples or of inks, a byte each, row by row: one or four `components` a pixel.
+ * `quality` runs from 0 to 1 and means what it does to libjpeg, and so to the browsers built on it.
  */
-export function encodeGray(samples: Uint8Array, width: number, height: number, quality: number): Uint8Array {
+export function encodeJpeg(samples: Uint8Array, width: number, height: number, components: 1 | 4, quality: number): Uint8Array {
   const percent = Math.min(100, Math.max(1, Math.round(quality * 100)));
   const scale = percent < 50 ? 5000 / percent : 200 - 2 * percent;
-  const coarseness = COARSENESS.map((value) => Math.min(255, Math.max(1, Math.floor((value * scale + 50) / 100))));
-  const divisors = coarseness.map((value, index) => 1 / (value * SCALES[index >> 3]! * SCALES[index & 7]! * 8));
+  const coarseness = COARSENESS.slice(0, components === 1 ? 1 : 2).map((table) => table.map((value) => Math.min(255, Math.max(1, Math.floor((value * scale + 50) / 100)))));
+  const divisors = coarseness.map((table) => table.map((value, index) => 1 / (value * SCALES[index >> 3]! * SCALES[index & 7]! * 8)));
 
   const out = new Bits();
   const marker = (code: number, content: number[]) => {
     for (const byte of [0xff, code, (content.length + 2) >> 8, (content.length + 2) & 0xff, ...content]) out.byte(byte);
   };
+  const parts = Array.from({ length: components }, (_, part) => part);
   out.byte(0xff);
   out.byte(0xd8);
-  marker(0xdb, [0, ...ZIGZAG.map((index) => coarseness[index]!)]);
-  marker(0xc0, [8, height >> 8, height & 0xff, width >> 8, width & 0xff, 1, 1, 0x11, 0]);
+  if (components === 4) marker(0xee, ADOBE);
+  marker(0xdb, coarseness.flatMap((table, number) => [number, ...ZIGZAG.map((index) => table[index]!)]));
+  marker(0xc0, [8, height >> 8, height & 0xff, width >> 8, width & 0xff, components, ...parts.flatMap((part) => [part + 1, 0x11, TABLE_OF[part]!])]);
   marker(0xc4, [0x00, ...FIRST_COUNTS, ...FIRST_VALUES]);
   marker(0xc4, [0x10, ...REST_COUNTS, ...REST_VALUES]);
-  marker(0xda, [1, 1, 0x00, 0, 63, 0]);
+  marker(0xda, [components, ...parts.flatMap((part) => [part + 1, 0x00]), 0, 63, 0]);
 
   const block = new Float64Array(64);
   const levels = new Int32Array(64);
-  let previous = 0;
+  const previous = new Int32Array(components);
   for (let top = 0; top < height; top += 8) {
     for (let left = 0; left < width; left += 8) {
-      // Past the right and bottom edges the last pixel is repeated.
-      for (let y = 0; y < 8; y++) {
-        const row = Math.min(top + y, height - 1) * width;
-        for (let x = 0; x < 8; x++) block[y * 8 + x] = samples[row + Math.min(left + x, width - 1)]! - 128;
-      }
-      for (let row = 0; row < 8; row++) frequencies(block, row * 8, 1);
-      for (let column = 0; column < 8; column++) frequencies(block, column, 8);
-      for (let index = 0; index < 64; index++) levels[index] = Math.round(block[ZIGZAG[index]!]! * divisors[ZIGZAG[index]!]!);
-
-      // The first frequency is the block's average, written as its difference from the block before.
-      writeNumber(out, FIRST, 0, levels[0]! - previous);
-      previous = levels[0]!;
-      let zeros = 0;
-      for (let index = 1; index < 64; index++) {
-        if (levels[index] === 0) {
-          zeros++;
-          continue;
+      for (const part of parts) {
+        const mixture = MIXTURES[part]!;
+        const divisor = divisors[TABLE_OF[part]!]!;
+        // Past the right and bottom edges the last pixel is repeated.
+        for (let y = 0; y < 8; y++) {
+          const row = Math.min(top + y, height - 1) * width;
+          for (let x = 0; x < 8; x++) {
+            const at = (row + Math.min(left + x, width - 1)) * components;
+            block[y * 8 + x] = components === 1
+              ? samples[at]! - 128
+              : mixture[0] * samples[at]! + mixture[1] * samples[at + 1]! + mixture[2] * samples[at + 2]! + mixture[3] * samples[at + 3]! + mixture[4];
+          }
         }
-        for (; zeros > 15; zeros -= 16) out.write(REST.code[0xf0]!, REST.length[0xf0]!);
-        writeNumber(out, REST, zeros << 4, levels[index]!);
-        zeros = 0;
+        for (let row = 0; row < 8; row++) frequencies(block, row * 8, 1);
+        for (let column = 0; column < 8; column++) frequencies(block, column, 8);
+        for (let index = 0; index < 64; index++) levels[index] = Math.round(block[ZIGZAG[index]!]! * divisor[ZIGZAG[index]!]!);
+
+        // The first frequency is the block's average, written as its difference from the block before.
+        writeNumber(out, FIRST, 0, levels[0]! - previous[part]!);
+        previous[part] = levels[0]!;
+        let zeros = 0;
+        for (let index = 1; index < 64; index++) {
+          if (levels[index] === 0) {
+            zeros++;
+            continue;
+          }
+          for (; zeros > 15; zeros -= 16) out.write(REST.code[0xf0]!, REST.length[0xf0]!);
+          writeNumber(out, REST, zeros << 4, levels[index]!);
+          zeros = 0;
+        }
+        if (zeros > 0) out.write(REST.code[0]!, REST.length[0]!);
       }
-      if (zeros > 0) out.write(REST.code[0]!, REST.length[0]!);
     }
   }
   out.finish();

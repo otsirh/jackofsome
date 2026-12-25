@@ -102,20 +102,22 @@ async function search(doc: PDFDocument, pictures: Picture[], original: number, r
   // The largest first: they show soonest that a level is not enough.
   pictures.sort((a, b) => b.stream.contents.length - a.stream.contents.length);
   const stored = pictures.reduce((sum, picture) => sum + picture.stream.contents.length, 0);
+  const objects = doc.context.enumerateIndirectObjects();
 
   /** The picture as a JPEG at a level, or why there is none. */
   const again = async (picture: Picture, level: Level) => {
     let pixels: Pixels | null;
     try {
-      pixels = pixelsOf(picture);
+      pixels = await pixelsOf(picture, signal);
     } catch {
-      // There is no room to unpack them in. The next picture may be smaller.
+      // There is no room to unpack them in, and the next picture may be smaller. Or the work was given up, which is noticed before that one.
       return 'failed';
     }
     if (!pixels) return 'broken';
     const jpeg = await recode(pixels, sizeAt(picture, density.get(picture)!, level.density), level.quality);
     const made = jpeg && readJpeg(jpeg);
     if (!made || made.components !== picture.components || made.width > picture.width || made.height > picture.height) return 'failed';
+    if (picture.rigid && (made.width < picture.width || made.height < picture.height)) return 'failed';
     return { bytes: withoutNotes(jpeg), width: made.width, height: made.height };
   };
 
@@ -129,6 +131,8 @@ async function search(doc: PDFDocument, pictures: Picture[], original: number, r
     let recoded = 0;
     let failed = 0;
     let broken = 0;
+    // An earlier pass may have left its own pictures here, and thrown away what only the old ones need, such as a palette.
+    for (const [ref, object] of objects) doc.context.assign(ref, object);
     for (const [index, picture] of pictures.entries()) {
       signal?.throwIfAborted();
       onProgress?.({ attempt: passes, picture: index + 1, pictures: pictures.length });
@@ -137,9 +141,10 @@ async function search(doc: PDFDocument, pictures: Picture[], original: number, r
       if (result === 'broken') broken++;
       const jpeg = typeof result === 'string' ? null : result;
       const smaller = jpeg && jpeg.bytes.length <= picture.stream.contents.length * GAIN ? withJpeg(doc, picture, jpeg.bytes, jpeg.width, jpeg.height) : null;
-      // Every picture is set, also to what it was, since an earlier pass may have left its own here.
-      doc.context.assign(picture.ref, smaller ?? picture.stream);
-      if (smaller) recoded++;
+      if (smaller) {
+        doc.context.assign(picture.ref, smaller);
+        recoded++;
+      }
       size += (smaller ?? picture.stream).contents.length;
       made += (jpeg?.bytes ?? picture.stream.contents).length;
       seen += picture.stream.contents.length;

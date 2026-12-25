@@ -16,6 +16,8 @@ export const FLOOR = 0.6;
 export const FINEST = 300;
 /** With fewer than this, small print on a scanned page can no longer be read. */
 export const COARSEST = 72;
+/** More pixels than this along one side do not fit into a JPEG, or not into one that every program reads. */
+const LONGEST = 65_500;
 
 /** In how many steps the quality goes from the best to the floor. */
 const QUALITY_STEPS = 4;
@@ -45,8 +47,12 @@ export function densityOf({ width, height }: Picture, shown: Shown | undefined):
   return Math.min(width / shown.width, height / shown.height);
 }
 
-/** The size at which a picture of this density has no more pixels to an inch than `most`. It never grows. */
-export function sizeAt({ width, height }: Picture, density: number, most: number): { width: number; height: number } {
-  const scale = Math.min(1, most / density);
-  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+/**
+ * The size at which a picture of this density has no more pixels to an inch than `most`. It never grows, and a rigid one keeps its size.
+ * A page stretches a picture to its own measures, so a side that is too long for a JPEG can have fewer pixels alone.
+ */
+export function sizeAt({ width, height, rigid }: Picture, density: number, most: number): { width: number; height: number } {
+  const scale = rigid ? 1 : Math.min(1, most / density);
+  const side = (pixels: number) => Math.min(LONGEST, Math.max(1, Math.round(pixels * scale)));
+  return { width: side(width), height: side(height) };
 }
