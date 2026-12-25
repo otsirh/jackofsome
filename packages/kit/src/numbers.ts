@@ -31,24 +31,44 @@ function thousandsMark(lang: Lang): string {
 }
 
 /**
- * A positive number as people type it: with a comma or a point, with thousands set apart,
- * and in the digits of their own keyboard, be it Arabic, Persian, Hindi or full-width
- * Japanese. Null if it is not one. `whole` is for counts, where a comma or a point before
- * three digits can only be setting thousands apart.
+ * What can stand before the decimals: digits with nothing between them, or in groups of three with
+ * the same mark between all of them, or as India sets them apart, with commas: only the last group
+ * has three digits, and the ones before it two. The first may always be shorter.
+ */
+const WHOLE_PART = /^(?:\d*|[1-9]\d{0,2}([ ,.\u066b])\d{3}(?:\1\d{3})*|[1-9]\d?,(?:\d\d,)+\d{3})$/;
+
+/**
+ * A positive number as people type it or copy it from elsewhere, also in the digits of an Arabic,
+ * Persian, Hindi or full-width Japanese keyboard. Null if it is not one, or too large to count with.
+ *
+ * The marks in it say how to read it, and they say the same in every language:
+ * - A space, an apostrophe and the Arabic ٬ only ever set thousands apart.
+ * - The last comma, point or Arabic ٫ stands before the decimals, as in 1,234.5 and 1.234,5. If the
+ *   same mark comes earlier too, all of them set thousands apart, as in 1,234,567.
+ * - Thousands are set apart in groups of three, or as in India, 12,34,567. A mark in any other place
+ *   cannot do that: the comma in 12,34 can only stand before decimals, and 1,2,3 is no number.
+ *
+ * This leaves only the likes of 1,500 to be read in two ways, and there the language decides: it is
+ * fifteen hundred where a comma sets thousands apart, as in English, and one and a half where it does
+ * not. `whole` is for counts, where nobody types decimals: there it is always fifteen hundred.
  */
 export function parseNumber(text: string, lang: Lang, whole = false): number | null {
-  let plain = text.trim()
+  const plain = text
+    // What cannot be seen comes along when a number is copied, such as the direction mark before an Arabic price.
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
+    .trim()
     .replace(NATIVE_DIGITS, (digit) => String(digit.charCodeAt(0) - DIGIT_ZEROS.findLast((zero) => zero <= digit.charCodeAt(0))!))
-    .replace(/(?<=\d)[\s'’\u066c](?=\d{3})/g, '')
-    .replace(/[\u066b\uff0e]/g, '.')
-    .replace(/\uff0c/g, ',');
-  // "1,500" is fifteen hundred where a comma sets thousands apart, as in English, and one and a half where it does not.
-  const marks = whole ? ',.' : thousandsMark(lang);
-  if (marks && new RegExp(`^[1-9]\\d{0,2}([${marks}]\\d{3})+$`).test(plain)) plain = plain.replace(/[,.]/g, '');
-  plain = plain.replace(',', '.');
-  if (!/^(\d+\.?\d*|\.\d+)$/.test(plain)) return null;
-  const value = Number(plain);
-  return value > 0 ? value : null;
+    .replace(/[\s'’\u066c]/g, ' ')
+    // The comma and the point that Arabic, Chinese and Japanese keyboards have in their place.
+    .replace(/[\u060c\u3001\uff0c]/g, ',')
+    .replace(/[\u3002\uff0e]/g, '.');
+  const [, before = '', mark = '', after = ''] = /^(.*)([,.\u066b])(\d*)$/.exec(plain) ?? [];
+  const asDecimals = mark !== '' && !before.includes(mark) && WHOLE_PART.test(before);
+  const asThousands = WHOLE_PART.test(plain) && (!asDecimals || whole || mark === thousandsMark(lang));
+  if (!asDecimals && !asThousands) return null;
+  const [integer, decimals] = asThousands ? [plain, ''] : [before, after];
+  const value = Number(`${integer.replace(/\D/g, '')}.${decimals}`);
+  return value > 0 && value < Infinity ? value : null;
 }
 
 /** How much heavier or lighter the new file is, for example −74%. */

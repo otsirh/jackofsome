@@ -1,8 +1,29 @@
 import { expect, test } from 'vitest';
+import { LANGS, type Lang } from '../src/i18n.ts';
 import { formatBytes, formatChange, parseNumber, unitName } from '../src/numbers.ts';
+
+const langs = Object.keys(LANGS) as Lang[];
 
 /** Languages put different kinds of space between a number and its unit. */
 const plain = (text: string) => text.replace(/\s/g, ' ');
+
+/** Expects each text to be read as its number, whatever the language. */
+function everywhere(readings: Record<string, number | null>, whole = false) {
+  for (const [text, value] of Object.entries(readings)) {
+    for (const lang of langs) expect(parseNumber(text, lang, whole), `${text} in ${lang}`).toBe(value);
+  }
+}
+
+/** Up to twelve digits and up to three decimals, with every length as likely. The same numbers on every run. */
+function someNumbers(count: number): number[] {
+  let seed = 1;
+  const dice = (below: number) => {
+    seed = (seed * 1103515245 + 12345) % 2 ** 31;
+    return (seed >> 16) % below;
+  };
+  const digits = (length: number) => Array.from({ length }, () => dice(10)).join('');
+  return Array.from({ length: count }, () => Number(`${digits(1 + dice(12))}.${digits(dice(4))}`)).filter((value) => value > 0);
+}
 
 test('sizes are short, in thousands, and written the way the language writes them', () => {
   expect(formatBytes(478_312, 'en')).toBe('478 kB');
@@ -55,11 +76,44 @@ test('thousands set apart are read as the language reads them', () => {
   expect(parseNumber('0.500', 'de')).toBe(0.5);
 });
 
+test('only 1,500 and 1.500 can be read in two ways, and there the language decides', () => {
+  const reads = (text: string, value: number) => langs.filter((lang) => parseNumber(text, lang) === value).join(' ');
+  expect(reads('1,500', 1500)).toBe('en ar hi zh ja ko');
+  expect(reads('1,500', 1.5)).toBe('bg de es fr it pl pt ro tr el ru uk');
+  expect(reads('1.500', 1500)).toBe('de es it pt ro tr el');
+  expect(reads('1.500', 1.5)).toBe('bg en fr pl ru uk ar hi zh ja ko');
+});
+
+test('of two different marks the last one stands before the decimals, whatever the language', () => {
+  everywhere({
+    '1,234.5': 1234.5, '1.234,5': 1234.5, '1 234,5': 1234.5, '1 234.5': 1234.5, "1'234.5": 1234.5, '1’234,5': 1234.5,
+    '1,234,567.89': 1234567.89, '1.234.567,89': 1234567.89, '1 234 567,89': 1234567.89, '1’234’567.89': 1234567.89,
+    '1,234.567': 1234.567, '1.234,567': 1234.567, '1 234,567': 1234.567,
+    '1,234.': 1234,
+  });
+});
+
+test('a mark that comes more than once sets thousands apart, whatever the language', () => {
+  everywhere({ '1,234,567': 1234567, '1.234.567': 1234567, '1 234 567': 1234567, '12,345,678,901': 12345678901 });
+});
+
+test('a mark that cannot set thousands apart stands before the decimals, whatever the language', () => {
+  everywhere({
+    '1,5': 1.5, '12,34': 12.34, '1,2345': 1.2345, '1234,567': 1234.567, '0,500': 0.5,
+    '1.5': 1.5, '12.34': 12.34, '1.2345': 1.2345, '1234.567': 1234.567, '0.500': 0.5,
+  });
+});
+
+test('thousands can be set apart as in India', () => {
+  everywhere({ '1,00,000': 100000, '12,34,567': 1234567, '1,23,45,678.9': 12345678.9, '१२,३४,५६७.८९': 1234567.89 });
+});
+
 test('a count of pixels has no fraction to confuse with thousands', () => {
   expect(parseNumber('1600', 'bg', true)).toBe(1600);
   expect(parseNumber('1,600', 'bg', true)).toBe(1600);
   expect(parseNumber('1.600', 'en', true)).toBe(1600);
   expect(parseNumber('12 000', 'fr', true)).toBe(12000);
+  everywhere({ '1,600': 1600, '1.600': 1600, '١٫٦٠٠': 1600, '١،٦٠٠': 1600, '1,00,000': 100000, '1,234.5': 1234.5, '12,5': 12.5 }, true);
 });
 
 test('digits of other scripts are understood', () => {
@@ -71,6 +125,68 @@ test('digits of other scripts are understood', () => {
   expect(parseNumber('１．５', 'ja')).toBe(1.5);
 });
 
+test('the comma and the point of other keyboards are a comma and a point', () => {
+  everywhere({ '٢،٥': 2.5, '١٬٢٣٤،٥': 1234.5, '１，２３４．５': 1234.5, '１、２３４。５': 1234.5, '１’２３４．５': 1234.5, '१ २३४,५': 1234.5 });
+  expect(parseNumber('١،٥٠٠', 'ar')).toBe(1500);
+  expect(parseNumber('1，500', 'zh')).toBe(1500);
+  expect(parseNumber('1、500', 'ja')).toBe(1500);
+  expect(parseNumber('1،500', 'fr')).toBe(1.5);
+});
+
+test('Arabic has a mark for thousands and one for decimals, and neither is taken for the other', () => {
+  everywhere({ '١٬٥٠٠': 1500, '١٫٥٠٠': 1.5, '١٬٢٣٤٫٥': 1234.5, '۱٬۲۳۴٬۵۶۷٫۸۹': 1234567.89 });
+});
+
+test('spaces of every kind and marks that cannot be seen come along when a number is copied', () => {
+  for (const space of [' ', '\u00a0', '\u2007', '\u2009', '\u202f', '\u3000']) everywhere({ [`${space}1${space}234${space}567,5${space}`]: 1234567.5 });
+  // This is how an Arabic price begins. Others say which way the text runs, or where a line may break.
+  everywhere({ '\u200f١٬٥٠٠٫٥٠': 1500.5, '\u202a1,234.5\u202c': 1234.5, '1,\u200b234,\u200b567': 1234567 });
+});
+
 test('what is not a positive number is no limit at all', () => {
   for (const text of ['', '  ', 'abc', '0', '0,0', '-3', '1e3', '2 MB', '1,2,3', '1..5', '٫']) expect(parseNumber(text, 'en')).toBeNull();
+  const none = [
+    '-5', '−5', '-1,234.5', '∞', '1.2.3.4', '0.000', ',', '1_000', '1/2', '10²', '12:30', '12.05.2024',
+    // Set apart in the wrong place, or with more than one kind of mark. India has its groups of two only with commas.
+    '1,234,56', '1,23,4', '12,34.5', '1234,567.8', '1234,567,890', '0,123,456', '123,45,678', '12.34.567', '12 34 567',
+    '1 5', '1 5000', '1’23', '1  500', '1,234 567', '1 234.567,8', '1.234,567.8',
+    // There is one place for decimals, and nothing is set apart in them.
+    '1,234.5.6', '1.234,5,6', '0.123 456',
+    // Larger than a number can be, and too small to be told from nothing.
+    '9'.repeat(400), `1${',000'.repeat(200)}`, `0.${'0'.repeat(400)}1`,
+  ];
+  const readings = Object.fromEntries(none.map((text) => [text, null]));
+  everywhere(readings);
+  everywhere(readings, true);
+});
+
+test('a long text pasted by mistake does not hold up the page', () => {
+  for (const text of ['1', '1 ', '1.5 ', ',00', ',000', ' ']) expect(parseNumber(`1${text.repeat(200_000)}x`, 'en')).toBeNull();
+});
+
+/** The digits that a language may be written with beside the Latin ones. */
+const OWN_DIGITS: Partial<Record<Lang, string[]>> = { ar: ['arab', 'arabext'], hi: ['deva'], zh: ['fullwide'], ja: ['fullwide'], ko: ['fullwide'] };
+
+test.each(langs)('what is written in %s is read back as the same number', (lang) => {
+  const numbers = someNumbers(200);
+  for (const numberingSystem of ['latn', ...(OWN_DIGITS[lang] ?? [])]) {
+    // Some languages set thousands apart only from ten thousand on, and decimals may be written out to the last zero.
+    for (const style of [{}, { useGrouping: 'always' }, { useGrouping: false }, { minimumFractionDigits: 3 }] as const) {
+      const { format } = new Intl.NumberFormat(lang, { numberingSystem, ...style });
+      for (const value of numbers) expect(parseNumber(format(value), lang), format(value)).toBe(value);
+    }
+  }
+});
+
+test('what one language writes is the same number in every other, unless it can be read in two ways', () => {
+  const numbers = someNumbers(40);
+  // Countries that share a language may write numbers each in its own way.
+  for (const locale of [...langs, 'ar-EG', 'ar-MA', 'de-AT', 'de-CH', 'en-IN', 'en-ZA', 'es-MX', 'fr-CH', 'pt-PT', 'fa']) {
+    const { format } = new Intl.NumberFormat(locale);
+    for (const value of numbers) {
+      if (!/^\d{1,3}[,.]\d{3}$/.test(format(value))) everywhere({ [format(value)]: value });
+      // A count cannot be read in two ways.
+      everywhere({ [format(Math.ceil(value))]: Math.ceil(value) }, true);
+    }
+  }
 });
