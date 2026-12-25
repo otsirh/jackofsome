@@ -24,7 +24,9 @@ The rules that keep it simple:
 
 1. **Tools do not know about each other.** They import only from `@jackofsome/kit`. If two tools need the same
    code, it becomes a package in `packages/`, like `packages/pdf` and `packages/image`.
-2. **Each tool loads only when it is opened.** The hundredth does not slow down the first.
+2. **Each tool loads only when it is opened.** The hundredth does not slow down the first. Code that a tool needs
+   later, such as the one that writes the file, is fetched as soon as there is something to save: a deploy removes the
+   old files, and whoever is working at that moment must still be able to save.
 3. **Files never leave the browser.** There is no server, and the Content-Security-Policy in the finished build
    forbids connections to other origins (`apps/web/vite-plugins.ts`). A tool that really needs the network has to
    change this explicitly. A worker started directly from a file does not inherit the page's policy, so it is

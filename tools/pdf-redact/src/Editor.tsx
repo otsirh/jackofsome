@@ -11,6 +11,12 @@ import { PageLayer } from './PageLayer.tsx';
 import css from './pdf-redact.module.css';
 import type { PageOf, Progress, Saved } from './save.ts';
 
+/**
+ * Writing the file takes a library that looking at it does not, so it is fetched apart. Still, it is
+ * fetched ahead of time: a new version of the site takes the old files away, and the work here with them.
+ */
+const loadSave = () => import('./save.ts');
+
 /** What the button puts on the page, in CSS pixels: at any zoom, large enough for a finger to take hold of. */
 const NEW_BOX = { width: 170, height: 36 };
 
@@ -74,6 +80,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   // ------------------------------------------------------------------- file
 
+  useEffect(() => {
+    // If this fails, the download asks again.
+    loadSave().catch(() => {});
+  }, []);
+
   const deliver = (saved: Saved, made: Box[]) => {
     downloadBytes(saved.bytes, saved.named ? 'redacted.pdf' : `${baseName(pdf.fileName)}-redacted.pdf`, 'application/pdf');
     setDownloaded(made);
@@ -85,8 +96,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     setResult(null);
     setProgress({ page: 1, pages: new Set(current.map((box) => box.page)).size });
     try {
-      // Loaded on demand: looking at a file and drawing boxes on it does not need the PDF writer.
-      const { save, CanvasLimitError, UnreadablePagesError } = await import('./save.ts');
+      const { save, CanvasLimitError, UnreadablePagesError } = await loadSave();
       try {
         const saved = await save(pdf, current, setProgress);
         setResult({ ...saved, boxes: current });
@@ -111,7 +121,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const coverFound = async ({ leftovers }: Saved) => {
     setProblem(null);
     try {
-      const { coverLeftovers } = await import('./save.ts');
+      const { coverLeftovers } = await loadSave();
       const added = await coverLeftovers(pdf, leftovers, boxes.present, setCovering);
       if (added.length === 0) return setProblem(t.noneAdded);
       boxes.set((present) => [...present, ...added]);

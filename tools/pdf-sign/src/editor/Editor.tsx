@@ -17,6 +17,12 @@ import { Icon, type IconName } from './Icon.tsx';
 import { PlacedItem, type ItemChange } from './PlacedItem.tsx';
 import { TextDraft } from './TextDraft.tsx';
 
+/**
+ * Writing the file takes a library that looking at it does not, so it is fetched apart. Still, it is
+ * fetched ahead of time: a new version of the site takes the old files away, and the work here with them.
+ */
+const loadExport = () => import('../engine/export.ts');
+
 const TOOLS = ['select', 'text', 'check', 'cross', 'date'] as const satisfies IconName[];
 type Tool = (typeof TOOLS)[number];
 
@@ -140,13 +146,17 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   // ----------------------------------------------------------------- export
 
+  useEffect(() => {
+    // If this fails, the download asks again.
+    loadExport().catch(() => {});
+  }, []);
+
   const download = async () => {
     const current = { items: items.present, changes };
     setExporting(true);
     setProblem(null);
     try {
-      // Loaded on demand: opening and filling a file does not need the PDF writer.
-      const { exportPdf, UnsupportedCharactersError } = await import('../engine/export.ts');
+      const { exportPdf, UnsupportedCharactersError } = await loadExport();
       try {
         const bytes = await exportPdf({ ...pdf, ...current, loadFont: documentFontBytes, lang });
         const suffix = current.items.some((item) => item.kind === 'image') ? 'signed' : 'filled';
