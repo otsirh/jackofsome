@@ -10,13 +10,14 @@ import { ItemTools } from './PlacedItem.tsx';
 interface Props {
   draft: TextItem;
   scale: number;
-  onChange: (change: Partial<TextItem>) => void;
+  onType: (text: string) => void;
+  onResize: (larger: boolean) => void;
   onCommit: () => void;
   onRemove: () => void;
 }
 
 /** Text while it is being typed. It becomes an item once the user is done. */
-export function TextDraft({ draft, scale, onChange, onCommit, onRemove }: Props) {
+export function TextDraft({ draft, scale, onType, onResize, onCommit, onRemove }: Props) {
   const t = useMessages(messages);
   const lang = useLang();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -41,17 +42,13 @@ export function TextDraft({ draft, scale, onChange, onCommit, onRemove }: Props)
         aria-label={t.text}
         value={draft.text}
         spellCheck={false}
-        onChange={(event) => onChange({ text: event.target.value })}
+        onChange={(event) => onType(event.target.value)}
         onBlur={onCommit}
         onKeyDown={(event) => {
           if (event.key === 'Escape') event.currentTarget.blur();
         }}
       />
-      <ItemTools
-        below={draft.y * scale < 56}
-        onResize={(factor) => onChange({ size: Math.min(96, Math.max(5, Math.round(draft.size + (factor > 1 ? 1 : -1)))) })}
-        onRemove={onRemove}
-      />
+      <ItemTools below={draft.y * scale < 56} onResize={onResize} onRemove={onRemove} />
     </div>
   );
 }

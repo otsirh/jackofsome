@@ -6,78 +6,121 @@ import { documentFontFamily } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import { Icon } from './Icon.tsx';
-
-export type ItemChange = Partial<{ x: number; y: number; width: number; height: number; size: number }>;
+import { dragCorner, type Size } from './place.ts';
 
 interface Props {
   item: Item;
+  /** The size of the page, in points. */
+  page: Size;
   scale: number;
   selected: boolean;
+  /**
+   * Dragged over another page, the item is drawn there. This element stays, unseen, because the pointer
+   * holds the item by it.
+   */
+  away: boolean;
+  /** The page under the pointer, and the place on it in points. */
+  locate: (event: PointerEvent) => { page: number; x: number; y: number };
   onSelect: () => void;
-  /** `live` marks the follow-up steps of one drag, which undo as a single change. */
-  onChange: (change: ItemChange, live: boolean) => void;
+  /** When the pointer takes hold of the item, and when it lets go. */
+  onHold: (holds: boolean) => void;
+  /** `live` marks the follow-up steps of one drag, which undo as a single change. Returns whether there is one to undo. */
+  onChange: (item: Item, live: boolean) => boolean;
+  onResize: (larger: boolean) => void;
   onRemove: () => void;
   onEdit: () => void;
 }
 
+interface Drag {
+  pointer: number;
+  /** Where the press was: in the window, and on the item, in points. */
+  x: number;
+  y: number;
+  grip: { x: number; y: number };
+  from: Item;
+  moved: boolean;
+  resize: boolean;
+}
+
 const DRAG_THRESHOLD = 3;
 
-export function PlacedItem({ item, scale, selected, onSelect, onChange, onRemove, onEdit }: Props) {
+export function PlacedItem({ item, page, scale, selected, away, locate, onSelect, onHold, onChange, onResize, onRemove, onEdit }: Props) {
   const t = useMessages(messages);
   const lang = useLang();
-  const drag = useRef<{ x: number; y: number; item: Item; moved: boolean; resize: boolean } | null>(null);
+  const drag = useRef<Drag | null>(null);
+  /** Whether this drag, or the arrow key held down, has made its step to undo. The rest of it goes into the same one. */
+  const stepped = useRef(false);
+
+  /** The drag that this pointer makes. Another finger on the item makes none, and does not end one. */
+  const dragOf = (event: PointerEvent) => (drag.current?.pointer === event.pointerId ? drag.current : null);
 
   const start = (event: PointerEvent, resize: boolean) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || !event.isPrimary) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { x: event.clientX, y: event.clientY, item, moved: false, resize };
+    const box = event.currentTarget.getBoundingClientRect();
+    const grip = { x: (event.clientX - box.left) / scale, y: (event.clientY - box.top) / scale };
+    drag.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, grip, from: item, moved: false, resize };
+    stepped.current = false;
     onSelect();
+    onHold(true);
+  };
+  const follow = (current: Drag, event: PointerEvent) => {
+    const dx = event.clientX - current.x;
+    if (!current.moved && Math.hypot(dx, event.clientY - current.y) < DRAG_THRESHOLD) return;
+    current.moved = true;
+    const { from, grip } = current;
+    const to = locate(event);
+    const next = current.resize && from.kind === 'image'
+      ? dragCorner(from, dx / scale, page)
+      : { ...from, page: to.page, x: to.x - grip.x, y: to.y - grip.y };
+    stepped.current = onChange(next, stepped.current);
   };
   const move = (event: PointerEvent) => {
-    const current = drag.current;
+    const current = dragOf(event);
     if (!current) return;
-    const dx = event.clientX - current.x;
-    const dy = event.clientY - current.y;
-    if (!current.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-    const live = current.moved;
-    current.moved = true;
-    const from = current.item;
-    if (!current.resize) onChange({ x: from.x + dx / scale, y: from.y + dy / scale }, live);
-    else if (from.kind === 'image') {
-      const width = Math.max(16, from.width + dx / scale);
-      onChange({ width, height: (from.height * width) / from.width }, live);
-    }
+    if (event.pointerType !== 'mouse' || event.buttons & 1) return follow(current, event);
+    // The button was let go where the page could not see it, over another window for one.
+    // Firefox would still send the next click here, wherever it is made.
+    (event.target as Element).releasePointerCapture(event.pointerId);
+    letGo();
   };
-  const end = () => {
-    const current = drag.current;
+  const end = (event: PointerEvent) => {
+    const current = dragOf(event);
+    if (!current) return;
+    // The page can have been scrolled under a pointer that stood still.
+    if (current.moved) follow(current, event);
+    letGo();
+    if (!current.moved && !current.resize && item.kind === 'text') onEdit();
+  };
+  const letGo = () => {
     drag.current = null;
-    if (current && !current.moved && !current.resize && item.kind === 'text') onEdit();
+    onHold(false);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
     const step = event.shiftKey ? 10 : 1;
-    const moves: Record<string, ItemChange> = {
-      ArrowLeft: { x: item.x - step },
-      ArrowRight: { x: item.x + step },
-      ArrowUp: { y: item.y - step },
-      ArrowDown: { y: item.y + step },
+    const moves: Record<string, Item> = {
+      ArrowLeft: { ...item, x: item.x - step },
+      ArrowRight: { ...item, x: item.x + step },
+      ArrowUp: { ...item, y: item.y - step },
+      ArrowDown: { ...item, y: item.y + step },
     };
-    const change = moves[event.key];
-    if (change) onChange(change, event.repeat);
+    const next = moves[event.key];
+    if (next) stepped.current = onChange(next, event.repeat && stepped.current);
     else if (event.key === 'Delete' || event.key === 'Backspace') onRemove();
     else if (event.key === 'Enter' && item.kind === 'text') onEdit();
     else return;
     event.preventDefault();
   };
 
-  const resizeBy = (factor: number) => {
-    if (item.kind === 'image') onChange({ width: item.width * factor, height: item.height * factor }, false);
-    else onChange({ size: Math.min(96, Math.max(5, Math.round(item.size + (factor > 1 ? 1 : -1)))) }, false);
-  };
-
   const style: CSSProperties = { left: item.x * scale, top: item.y * scale };
+  if (away) {
+    style.visibility = 'hidden';
+    // Its place is one on the other page. In the layout of this one it could stretch the area that scrolls.
+    style.position = 'fixed';
+  }
   let label: string;
   let body;
   if (item.kind === 'text') {
@@ -104,7 +147,7 @@ export function PlacedItem({ item, scale, selected, onSelect, onChange, onRemove
     <div
       className={css.item}
       data-selected={selected || undefined}
-      data-item
+      data-item={item.id}
       style={style}
       tabIndex={0}
       role="group"
@@ -114,12 +157,12 @@ export function PlacedItem({ item, scale, selected, onSelect, onChange, onRemove
       onPointerDown={(event) => start(event, false)}
       onPointerMove={move}
       onPointerUp={end}
-      onPointerCancel={() => (drag.current = null)}
+      onPointerCancel={(event) => dragOf(event) && letGo()}
       onClick={(event) => event.stopPropagation()}
     >
       {body}
       {selected && (
-        <ItemTools below={item.y * scale < 56} onResize={resizeBy} onRemove={onRemove} />
+        <ItemTools below={item.y * scale < 56} onResize={onResize} onRemove={onRemove} />
       )}
       {selected && item.kind === 'image' && (
         <span className={css.handle} title={t.resize} onPointerDown={(event) => start(event, true)} />
@@ -130,7 +173,7 @@ export function PlacedItem({ item, scale, selected, onSelect, onChange, onRemove
 
 export function ItemTools({ below, onResize, onRemove }: {
   below: boolean;
-  onResize: (factor: number) => void;
+  onResize: (larger: boolean) => void;
   onRemove: () => void;
 }) {
   const t = useMessages(messages);
@@ -144,8 +187,8 @@ export function ItemTools({ below, onResize, onRemove }: {
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => event.stopPropagation()}
     >
-      <button type="button" aria-label={t.smaller} title={t.smaller} onClick={() => onResize(1 / 1.15)}><Icon name="minus" /></button>
-      <button type="button" aria-label={t.larger} title={t.larger} onClick={() => onResize(1.15)}><Icon name="plus" /></button>
+      <button type="button" aria-label={t.smaller} title={t.smaller} onClick={() => onResize(false)}><Icon name="minus" /></button>
+      <button type="button" aria-label={t.larger} title={t.larger} onClick={() => onResize(true)}><Icon name="plus" /></button>
       <button type="button" aria-label={t.remove} title={t.remove} onClick={onRemove}><Icon name="remove" /></button>
     </div>
   );

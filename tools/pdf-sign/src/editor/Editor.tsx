@@ -1,11 +1,11 @@
 import { baseName, downloadBytes, historyShortcut, useHistory, useLang, useMessages, useUnsavedGuard } from '@jackofsome/kit';
-import { ACTUAL_SIZE, PageCanvas, useZoom, visibleCenter } from '@jackofsome/pdf';
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { ACTUAL_SIZE, PageCanvas, pageAt, useZoom, visibleCenter, visiblePart } from '@jackofsome/pdf';
+import { useEffect, useMemo, useReducer, useRef, useState, type MouseEvent } from 'react';
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
 import type { OpenedPdf } from '../engine/open.ts';
 import { BASELINE, LINE_HEIGHT } from '../engine/text.ts';
 import type { ButtonWidget, FieldValues, Item, Rect, TextItem, Widget } from '../engine/types.ts';
-import { documentFontBytes, documentFontFamily, registerDocumentFonts } from '../fonts.ts';
+import { documentFontBytes, documentFontFamily, registerDocumentFonts, textWidth } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import type { Signature } from '../signature/image.ts';
@@ -14,7 +14,8 @@ import { loadSignature, saveSignature } from '../signature/store.ts';
 import { FormField } from './FormField.tsx';
 import { today } from './today.ts';
 import { Icon, type IconName } from './Icon.tsx';
-import { PlacedItem, type ItemChange } from './PlacedItem.tsx';
+import { keepOnPage, resized, same } from './place.ts';
+import { PlacedItem } from './PlacedItem.tsx';
 import { TextDraft } from './TextDraft.tsx';
 
 /**
@@ -42,6 +43,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const [changes, setChanges] = useState<FieldValues>({});
   const [draft, setDraft] = useState<TextItem | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  /** The item in the hand, and the page it was taken from. */
+  const [held, setHeld] = useState<{ id: string; page: number } | null>(null);
   const [textSize, setTextSize] = useState(12);
 
   const [signature, setSignature] = useState<Signature | null>(loadSignature);
@@ -57,11 +60,25 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   const blanks = useBlanks(pdf);
 
+  const toolbar = useRef<HTMLDivElement>(null);
   const viewer = useRef<HTMLDivElement>(null);
   const pageElements = useRef<(HTMLDivElement | null)[]>([]);
   const { scale, zoomBy, zoomFit } = useZoom(viewer, Math.max(...pdf.pages.map((page) => page.width)));
 
   // ------------------------------------------------------------------ items
+
+  /**
+   * The history keeps what was asked for, by the pointer, the arrows or more text. This is what comes of it,
+   * on the screen and in the file.
+   */
+  const place = <T extends Item>(item: T): T =>
+    keepOnPage(item, pdf.pages[item.page]!, (line, text) => textWidth(line, documentFontFamily(text, lang)));
+  const placed = items.present.map(place);
+  // Until a font has come, another one stands in for it, and a text can be narrower than it will be.
+  const [, placeAgain] = useReducer((times: number) => times + 1, 0);
+  useEffect(() => {
+    if (document.fonts.status === 'loading') void document.fonts.ready.then(placeAgain);
+  }, [items.present, draft, lang]);
 
   const add = (item: Item) => {
     items.set((present) => [...present, item]);
@@ -70,12 +87,22 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const remove = (id: string) => {
     items.set((present) => present.filter((item) => item.id !== id));
     setSelected(null);
+    // Delete can be pressed with the item in the hand.
+    setHeld(null);
   };
-  const change = (id: string, patch: ItemChange, live: boolean) => {
-    const apply = (present: Item[]) => present.map((item) => (item.id === id ? ({ ...item, ...patch } as Item) : item));
+  /** Returns whether there is a change to undo. An arrow pressed at the edge of the page, for one, makes none. */
+  const change = (next: Item, live = false): boolean => {
+    const before = placed.find((item) => item.id === next.id);
+    if (!live && before && same(before, place(next))) return false;
+    const apply = (present: Item[]) => present.map((item) => (item.id === next.id ? next : item));
     if (live) items.replace(apply);
     else items.set(apply);
-    if (patch.size && items.present.find((item) => item.id === id)?.kind === 'text') setTextSize(patch.size);
+    return true;
+  };
+  const resize = (item: Item, larger: boolean) => {
+    const next = resized(item, larger);
+    change(next);
+    if (next.kind === 'text') setTextSize(next.size);
   };
 
   const commitDraft = () => {
@@ -85,9 +112,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     setDraft(null);
     if (empty && original) remove(draft.id);
     else if (!empty && !original) items.set((present) => [...present, draft]);
-    else if (!empty && original?.kind === 'text' && (original.text !== draft.text || original.size !== draft.size)) {
-      items.set((present) => present.map((item) => (item.id === draft.id ? draft : item)));
-    }
+    else if (!empty) change(draft);
   };
 
   const clickPage = (event: MouseEvent<HTMLDivElement>, page: number) => {
@@ -114,6 +139,21 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     }
   };
 
+  /** The page under the pointer, and the place on it. Under the toolbar, as out of the window, an item could not be seen. */
+  const locate = ({ clientX, clientY }: { clientX: number; clientY: number }) => {
+    const sight = visiblePart(viewer.current!);
+    const top = Math.max(sight.top, toolbar.current!.getBoundingClientRect().bottom);
+    return pageAt(clientX, clientY, pageElements.current, scale, { ...sight, top });
+  };
+  /** What is drawn on a page: its items, and the one taken from it, for as long as that is in the hand. */
+  const itemsOn = (page: number) =>
+    placed.filter((item) => item.id !== draft?.id && (item.page === page || (item.id === held?.id && held.page === page)));
+  // An item let go on another page is another element there. The keyboard goes over to it.
+  useEffect(() => {
+    if (!held) return;
+    return () => viewer.current?.querySelector<HTMLElement>(`[data-item="${held.id}"]`)?.focus({ preventScroll: true });
+  }, [held]);
+
   // -------------------------------------------------------------- signature
 
   const placeSignature = (image: Signature, target: SignTarget) => {
@@ -132,10 +172,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       const info = pdf.pages[page]!;
       const width = Math.min(SIGNATURE_WIDTH, info.width * 0.5, 90 / ratio);
       const height = width * ratio;
-      add({
-        id, page, kind: 'image', src: image.src, width, height,
-        x: clamp(x - width / 2, 0, info.width - width), y: clamp(y - height / 2, 0, info.height - height),
-      });
+      add({ id, page, kind: 'image', src: image.src, width, height, x: x - width / 2, y: y - height / 2 });
     }
     setTool('select');
   };
@@ -158,7 +195,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     try {
       const { exportPdf, UnsupportedCharactersError } = await loadExport();
       try {
-        const bytes = await exportPdf({ ...pdf, ...current, loadFont: documentFontBytes, lang });
+        // Only with the fonts here are the texts as wide as they will be in the file.
+        await document.fonts.ready;
+        const bytes = await exportPdf({ ...pdf, ...current, items: current.items.map(place), loadFont: documentFontBytes, lang });
         const suffix = current.items.some((item) => item.kind === 'image') ? 'signed' : 'filled';
         downloadBytes(bytes, `${baseName(pdf.fileName)}-${suffix}.pdf`, 'application/pdf');
         setSaved(current);
@@ -183,6 +222,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       const step = historyShortcut(event);
       if (step) {
         event.preventDefault();
+        // The drag would go on without its step to undo.
+        if (held) return;
         if (step === 'undo') items.undo();
         else items.redo();
       } else if (event.key === 'Escape') {
@@ -192,7 +233,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [items.redo, items.undo]);
+  }, [held, items.redo, items.undo]);
 
   // ----------------------------------------------------------------- render
 
@@ -204,7 +245,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const setField = (field: string, value: string | string[]) => setChanges((current) => ({ ...current, [field]: value }));
   const renderField = (widget: Widget) => {
     // A field that is already digitally signed shows that signature; leave it be.
-    if (widget.kind === 'signature' && (pdf.digitallySigned || items.present.some((item) => covers(item, widget)))) return null;
+    if (widget.kind === 'signature' && (pdf.digitallySigned || placed.some((item) => covers(item, widget)))) return null;
     const value = changes[widget.field] ?? pdf.values[widget.field] ?? '';
     return (
       <FormField
@@ -223,7 +264,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   return (
     <main className={css.editor}>
-      <div className={css.toolbar} role="toolbar" aria-label={pdf.fileName}>
+      <div className={css.toolbar} role="toolbar" aria-label={pdf.fileName} ref={toolbar}>
         <div className={css.group}>
           {TOOLS.map((name) => (
             <button key={name} type="button" className="btn" aria-pressed={tool === name} title={t[name]} onClick={() => setTool(name)}>
@@ -281,29 +322,38 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
               onClick={(event) => clickPage(event, page)}
             >
               {pdf.widgets.filter((widget) => widget.page === page).map(renderField)}
-              {items.present.filter((item) => item.page === page && item.id !== draft?.id).map((item) => (
+              {itemsOn(page).map((item) => (
                 <PlacedItem
                   key={item.id}
                   item={item}
+                  page={info}
                   scale={scale}
                   selected={selected === item.id}
+                  away={item.page !== page}
+                  locate={locate}
                   onSelect={() => setSelected(item.id)}
-                  onChange={(patch, live) => change(item.id, patch, live)}
+                  onHold={(holds) => setHeld(holds ? { id: item.id, page } : null)}
+                  onChange={change}
+                  onResize={(larger) => resize(item, larger)}
                   onRemove={() => remove(item.id)}
                   onEdit={() => {
-                    if (item.kind !== 'text') return;
+                    // As it was asked for: a line that had to be smaller gets its size back if it is broken in two.
+                    const asked = items.present.find(({ id }) => id === item.id);
+                    if (asked?.kind !== 'text') return;
                     setSelected(null);
-                    setDraft(item);
+                    setDraft(asked);
                   }}
                 />
               ))}
               {draft?.page === page && (
                 <TextDraft
-                  draft={draft}
+                  draft={place(draft)}
                   scale={scale}
-                  onChange={(patch) => {
-                    setDraft({ ...draft, ...patch });
-                    if (patch.size) setTextSize(patch.size);
+                  onType={(text) => setDraft({ ...draft, text })}
+                  onResize={(larger) => {
+                    const { size } = resized(place(draft), larger);
+                    setDraft({ ...draft, size });
+                    setTextSize(size);
                   }}
                   onCommit={commitDraft}
                   onRemove={() => {
@@ -338,14 +388,9 @@ function useBlanks(pdf: OpenedPdf) {
   const blanks = useRef<Blank[][]>([]);
   useEffect(() => {
     let stale = false;
-    const context = document.createElement('canvas').getContext('2d')!;
-    const measure = (text: string, family: string) => {
-      context.font = `100px ${family}`;
-      return context.measureText(text).width;
-    };
     void (async () => {
       for (let page = 0; page < pdf.pages.length && !stale; page++) {
-        blanks.current[page] = await findBlanks(await pdf.doc.getPage(page + 1), measure);
+        blanks.current[page] = await findBlanks(await pdf.doc.getPage(page + 1), textWidth);
       }
     })().catch((error: unknown) => {
       // Without them text goes exactly where the user clicks.
@@ -365,8 +410,4 @@ function covers(item: Item, { page, rect }: Widget): boolean {
   const x = item.x + item.width / 2;
   const y = item.y + item.height / 2;
   return x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
 }

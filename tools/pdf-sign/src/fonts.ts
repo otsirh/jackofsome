@@ -18,6 +18,14 @@ const documentFamily = (id: FontId) => `Jackofsome document ${id}`;
 export const documentFontFamily = (text: string, lang: string): string =>
   [...fontOrder(text, lang).map((id) => `"${documentFamily(id)}"`), 'Arial', 'sans-serif'].join(', ');
 
+const context = document.createElement('canvas').getContext('2d')!;
+
+/** How wide a text is in this font family, at a font size of 1. */
+export function textWidth(text: string, family: string): number {
+  context.font = `100px ${family}`;
+  return context.measureText(text).width / 100;
+}
+
 let registered = false;
 
 /** The base font is fetched now; the browser fetches the others once a character needs them. */

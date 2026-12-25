@@ -160,6 +160,11 @@ On a click on a row of dots or dashes, the text aligns to it (`engine/blanks.ts`
 documents or to lines drawn as graphics: there the text lands exactly where you click.
 Coordinates everywhere are relative to the page as a person sees it. Only `engine/export.ts` turns them into PDF
 coordinates.
+Whatever is placed on a page stays whole on it (`editor/place.ts`). It can touch the edge of the sheet, which a
+signature sometimes has to, but not go past it: the file ends there, and the rest would be missing without a word. This
+holds for texts, marks and signatures alike, however they are moved or resized. Dragged, an item belongs to the page
+under the pointer, or to the nearest one in sight. A text that is typed up to the edge moves away from it, and one
+that is larger than the page gets smaller letters.
 Before anything is drawn on a page, `engine/settle.ts` closes what the page's own drawing leaves open: a
 transformation, a clip, a hidden layer. Readers show such a page all the same, so nobody notices until something is
 added, and that then comes out somewhere else, in another size, or not at all. A page that closes everything itself
