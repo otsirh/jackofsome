@@ -134,6 +134,22 @@ test('what was under a box is nowhere in the finished file, and the other pages 
   expect(Buffer.from((page.doc.context.lookup(drawn[0]) as PDFRawStream).contents)).toEqual(Buffer.from(JPEG));
 });
 
+test('a box in one place of a page that the file lists twice leaves the other place as it was', async () => {
+  const lines = ['Name: MARIA PETROVA'];
+  const source = await make((doc, font) => {
+    const page = write(doc, font, ...lines);
+    write(doc, font, 'KEEPTEXT');
+    doc.catalog.insertLeafNode(page.ref, 1);
+  });
+  for (const place of [0, 1]) {
+    const { result, leftovers } = await run(source, new Map([[place, [over(lines, 'MARIA')]]]));
+    expect(await texts(result)).toEqual([place === 0 ? '' : lines[0], place === 1 ? '' : lines[0], 'KEEPTEXT']);
+    // The person has not covered it there, and is told that it can still be read.
+    expect(leftovers).toEqual([{ text: 'MARIA', pages: [1 - place] }]);
+  }
+  expect(await texts((await run(source, new Map([[0, [over(lines, 'MARIA')]], [1, [over(lines, 'MARIA')]]]))).result)).toEqual(['', '', 'KEEPTEXT']);
+});
+
 test('a page saved as its pixels is shown as those pixels, gray or in colour', async () => {
   const source = await make((doc, font) => {
     write(doc, font, 'EGN 8501011234');

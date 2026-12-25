@@ -1,8 +1,9 @@
 import {
-  AnnotationFlags, decodePDFRawStream, degrees, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRef, PDFString,
-  type PDFPage, type PDFRawStream, type PDFTextField, type PDFWidgetAnnotation,
+  AnnotationFlags, decodePDFRawStream, degrees, PDFArray, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRef,
+  PDFString, type PDFObject, type PDFPage, type PDFPageLeaf, type PDFRawStream, type PDFTextField, type PDFWidgetAnnotation,
 } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -66,10 +67,10 @@ async function textOn(bytes: Uint8Array, pageNumber = 1) {
   });
 }
 
-/** What the first page looks like, with a pixel for each point. */
-async function drawn(bytes: Uint8Array): Promise<ImageData> {
+/** What a page looks like, with a pixel for each point. */
+async function drawn(bytes: Uint8Array, pageNumber = 1): Promise<ImageData> {
   const { doc } = await read(bytes);
-  const page = await doc.getPage(1);
+  const page = await doc.getPage(pageNumber);
   const viewport = page.getViewport({ scale: 1 });
   const { canvas, context } = (doc.canvasFactory as CanvasMaker).create(viewport.width, viewport.height);
   await page.render({ canvas, viewport }).promise;
@@ -80,10 +81,10 @@ interface CanvasMaker {
 }
 
 /** What a reader draws for the form fields: flatten them into the page and read the text. */
-async function drawnFieldText(bytes: Uint8Array): Promise<string> {
+async function drawnFieldText(bytes: Uint8Array, pageNumber = 1): Promise<string> {
   const doc = await PDFDocument.load(bytes);
   doc.getForm().flatten({ updateFieldAppearances: false });
-  return (await textOn(await doc.save())).map((item) => item.text).join(' ');
+  return (await textOn(await doc.save(), pageNumber)).map((item) => item.text).join(' ');
 }
 
 const appearanceStates = async (bytes: Uint8Array, name: string) => {
@@ -565,6 +566,273 @@ describe('items on a page whose own drawing is not closed, or closed too often',
       page.setRotation(degrees(90));
     });
     expect(await texts(await sign(turned))).toEqual([...await texts(turned), HERE]);
+  });
+});
+
+describe('items on a page that the file lists more than once', () => {
+  const n = PDFName.of;
+  const PARENT = n('Parent');
+  type Branch = (string | Branch)[];
+  type Change = (doc: PDFDocument, listed: (one: string | Branch) => PDFDict, refs: Map<string | Branch, PDFRef>) => void;
+  const pagesIn = (one: string | Branch): number => (typeof one === 'string' ? 1 : one.reduce<number>((sum, kid) => sum + pagesIn(kid), 0));
+
+  /** A file with this page tree. The same letter is the same page wherever it stands, and the same list the same branch. */
+  async function listing(tree: Branch, change: Change = () => {}): Promise<Uint8Array> {
+    const doc = await PDFDocument.create();
+    const { context } = doc;
+    const font = context.register(context.obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica' }));
+    const refs = new Map<string | Branch, PDFRef>();
+    const add = (one: string | Branch, Parent?: PDFRef): PDFRef => {
+      const known = refs.get(one);
+      if (known) return known;
+      const ref = context.nextRef();
+      refs.set(one, ref);
+      if (typeof one === 'string') {
+        const Contents = context.register(context.stream(`BT /F1 18 Tf 40 300 Td (Page ${one}) Tj ET`));
+        context.assign(ref, context.obj({ Type: 'Page', Parent, MediaBox: [0, 0, 300, 400], Resources: { Font: { F1: font } }, Contents }));
+      } else {
+        context.assign(ref, context.obj({ Type: 'Pages', Parent, Kids: one.map((kid) => add(kid, ref)), Count: pagesIn(one) }));
+      }
+      return ref;
+    };
+    doc.catalog.set(n('Pages'), add(tree));
+    change(doc, (one) => context.lookup(refs.get(one), PDFDict), refs);
+    return doc.save({ addDefaultPage: false, updateFieldAppearances: false });
+  }
+  const write = (page: number, text: string): Item => ({ id: `${page}`, page, kind: 'text', x: 60, y: 50, size: 12, text });
+  const texts = async (bytes: Uint8Array) => {
+    const { doc } = await read(bytes);
+    return Promise.all(Array.from({ length: doc.numPages }, async (_, index) => (await textOn(bytes, index + 1)).map((item) => item.text)));
+  };
+  /** What a page looks like, short enough to be compared. */
+  const look = async (bytes: Uint8Array, place: number) => {
+    const { width, height, data } = await drawn(bytes, place + 1);
+    return `${width} x ${height}, ${createHash('sha256').update(data).digest('hex')}`;
+  };
+
+  /** Every place in the tree, with the page that is there. The numbers of pages have to be right, and the branches in order. */
+  async function placesIn(bytes: Uint8Array) {
+    const { catalog, context } = await PDFDocument.load(bytes);
+    const places: { page: PDFRef; branch: PDFRef; parent: PDFObject | undefined }[] = [];
+    const visit = (branch: PDFRef) => {
+      const { length } = places;
+      const list = context.lookup(branch, PDFDict);
+      for (const ref of list.lookup(n('Kids'), PDFArray).asArray() as PDFRef[]) {
+        const kid = context.lookup(ref, PDFDict);
+        if (!kid.has(n('Kids'))) {
+          places.push({ page: ref, branch, parent: kid.get(PARENT) });
+          continue;
+        }
+        expect(kid.get(PARENT)).toBe(branch);
+        visit(ref);
+      }
+      expect(list.lookup(n('Count'), PDFNumber).asNumber()).toBe(places.length - length);
+    };
+    visit(catalog.get(n('Pages')) as PDFRef);
+    return places;
+  }
+
+  const branch: Branch = ['b', 'a'];
+  describe.each<[string, Branch, [number, number]]>([
+    ['next to itself', ['a', 'a', 'b'], [0, 1]],
+    ['far apart', ['a', 'b', 'c', 'd', 'a'], [0, 4]],
+    ['in two branches', [['b', 'a'], ['c', ['a', 'd']]], [1, 3]],
+    ['in a branch that is listed twice', [branch, 'c', branch], [1, 4]],
+  ])('%s', (_, tree, [first, second]) => {
+    test.each([
+      ['the first place', [write(first, 'Here')]],
+      ['the second place', [write(second, 'There')]],
+      ['both, each with a text of its own', [write(first, 'Here'), write(second, 'There')]],
+    ])('go on %s', async (_, items) => {
+      const bytes = await listing(tree);
+      const [before, listed] = [await texts(bytes), await placesIn(bytes)];
+      expect(listed[first]!.page).toBe(listed[second]!.page);
+
+      const { bytes: signed } = await run(bytes, {}, items, null);
+      expect(await texts(signed)).toEqual(before.map((own, page) => [...own, ...items.flatMap((item) => (item.page === page && 'text' in item ? [item.text] : []))]));
+
+      // The second place has got a page of its own, and all the others have the pages that they had.
+      const now = await placesIn(signed);
+      expect(listed.flatMap(({ page }, place) => (now[place]!.page === page ? [] : [place]))).toEqual([second]);
+      for (const place of [first, second]) expect(now[place]!.parent).toBe(now[place]!.branch);
+    });
+  });
+
+  test.each<[string, Branch, number[]]>([
+    ['side by side', ['a', 'a', 'a'], [0, 1, 2]],
+    ['by itself, and in a branch that is listed twice', ['a', branch, 'c', branch, 'd'], [0, 2, 5]],
+  ])('go on each of three places: %s', async (_, tree, places) => {
+    const bytes = await listing(tree);
+    const { bytes: signed } = await run(bytes, {}, places.map((page) => write(page, `Text ${page}`)), null);
+    expect(await texts(signed)).toEqual((await texts(bytes)).map((own, page) => [...own, ...(places.includes(page) ? [`Text ${page}`] : [])]));
+  });
+
+  test('on another page leave it as it is', async () => {
+    const bytes = await listing([branch, 'a', 'c', branch, 'd']);
+    const { bytes: signed } = await run(bytes, {}, [write(3, 'Here')], null);
+    expect(await texts(signed)).toEqual([['Page b'], ['Page a'], ['Page a'], ['Page c', 'Here'], ['Page b'], ['Page a'], ['Page d']]);
+    expect(await placesIn(signed)).toEqual(await placesIn(bytes));
+  });
+
+  test.each([[0, 1], [1, 0]])('of every kind, on place %i, leave place %i as it was', async (place, untouched) => {
+    const items: Item[] = [
+      write(place, 'Тук'),
+      { id: 'mark', page: place, kind: 'mark', mark: 'check', x: 100, y: 150, size: 40 },
+      { id: 'image', page: place, kind: 'image', src: PIXEL, x: 150, y: 200, width: 100, height: 40 },
+    ];
+    const bytes = await listing(['a', 'a', 'b']);
+    const { bytes: signed } = await run(bytes, {}, items, null);
+    expect(await look(signed, untouched)).toBe(await look(bytes, untouched));
+    // Where they are, they look as they do on a page that is listed once.
+    const { bytes: once } = await run(await listing(['a', 'b']), {}, items.map((item) => ({ ...item, page: 0 })), null);
+    expect(await look(signed, place)).toBe(await look(once, 0));
+
+    // Its content and its font are in the file once, and what was added is on one page only.
+    const pages = (await PDFDocument.load(signed)).getPages().map(({ node }) => node);
+    const [page, clean] = [pages[place]!, pages[untouched]!];
+    expect((page.Contents() as PDFArray).asArray()).toContain(clean.get(n('Contents')));
+    const names = (node: PDFPageLeaf, kind: string) => node.Resources()!.lookupMaybe(n(kind), PDFDict)?.entries() ?? [];
+    expect(names(clean, 'Font')).toEqual([names(page, 'Font')[0]]);
+    expect(names(page, 'Font')).toHaveLength(2);
+    expect([names(clean, 'XObject').length, names(page, 'XObject').length]).toEqual([0, 1]);
+  });
+
+  // The branch that a page names as its parent says how large the page is, how it is turned and what its fonts are, also where another one lists it.
+  test.each<[string, number, number, number, ((page: PDFDict) => void)?]>([
+    ['only its size', 0, 250, 450],
+    ['all there is to say', 1, 340, 460],
+    ['nothing', 2, 612, 792],
+    ['how to turn it, and it has an empty rotation of its own', 1, 460, 340, (page) => page.set(n('Rotate'), PDFNull)],
+  ])('leave its size, rotation and fonts as they were, when its parent says %s', async (_, named, width, height, change) => {
+    const branches: Branch[] = [['b', 'a'], ['a', 'c'], ['a', 'd']];
+    const bytes = await listing(branches, (doc, listed, refs) => {
+      listed('a').delete(n('MediaBox'));
+      // If nobody says what F1 is, readers take any font they like.
+      if (named < 2) listed('a').delete(n('Resources'));
+      listed('a').set(PARENT, refs.get(branches[named]!)!);
+      change?.(listed('a'));
+      ['Courier', 'Times-Roman'].forEach((BaseFont, branch) => {
+        listed(branches[branch]!).set(n('Resources'), doc.context.obj({ Font: { F1: { Type: 'Font', Subtype: 'Type1', BaseFont } } }));
+      });
+      listed(branches[0]!).set(n('MediaBox'), doc.context.obj([0, 0, 250, 450]));
+      for (const [key, value] of doc.context.obj({ MediaBox: [0, 0, 500, 360], CropBox: [20, 10, 480, 350], Rotate: 90 }).entries()) listed(branches[1]!).set(key, value);
+    });
+    const { pages } = await read(bytes);
+    const places = [1, 2, 4];
+    for (const place of places) expect(pages[place]).toEqual({ ...pages[1], width, height });
+
+    for (const place of places) {
+      const signed = await run(bytes, {}, [write(place, 'Here')], null);
+      expect(signed.pages).toEqual(pages);
+      const [before, now] = [await textOn(bytes, place + 1), await textOn(signed.bytes, place + 1)];
+      expect(now).toEqual([...before, { text: 'Here', x: expect.closeTo(60), y: expect.closeTo(50 + BASELINE * 12), size: expect.closeTo(12) }]);
+      const listed = await placesIn(signed.bytes);
+      for (const other of places) {
+        expect(listed[other]!.parent).toBe(listed[other]!.branch);
+        if (other !== place) expect(await look(signed.bytes, other)).toBe(await look(bytes, other));
+      }
+    }
+  });
+
+  test.each<[string, (tree: Branch, ...rest: Parameters<Change>) => void]>([
+    ['two branches have one list of pages', (tree, { context }, listed) => {
+      const list = context.register(listed(tree[0]!).lookup(n('Kids'))!);
+      for (const branch of tree) listed(branch).set(n('Kids'), list);
+    }],
+    ['a branch is written out where it is listed', (tree, _, listed) => listed(tree).lookup(n('Kids'), PDFArray).set(1, listed(tree[1]!))],
+    ['the whole tree is written out in the catalog', (tree, { catalog }, listed) => catalog.set(n('Pages'), listed(tree))],
+  ])('stay apart also when %s', async (_, change) => {
+    const tree: Branch = [['a', 'b'], ['a', 'b']];
+    const bytes = await listing(tree, (...parts) => change(tree, ...parts));
+    const { bytes: signed } = await run(bytes, {}, [write(0, 'Here'), write(2, 'There')], null);
+    expect(await texts(signed)).toEqual([['Page a', 'Here'], ['Page b'], ['Page a', 'There'], ['Page b']]);
+    const listed = await placesIn(signed);
+    for (const place of [0, 2]) expect(listed[place]!.parent).toBe(listed[place]!.branch);
+  });
+
+  test('leave links, bookmarks, articles and the structure for screen readers leading to the first place', async () => {
+    const bytes = await listing(['b', 'a', 'c', 'a', 'd'], (doc, listed, refs) => {
+      const { context } = doc;
+      const Dest = [refs.get('a')!, 'Fit'];
+      for (const [one, StructParent] of [['b', 1], ['a', 2]] as const) {
+        listed(one).set(n('Annots'), context.obj([context.register(context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 9, 9], Dest, StructParent }))]));
+      }
+      for (const [key, value] of context.obj({ StructParents: 0, B: [] }).entries()) listed('a').set(key, value);
+      const outline = context.nextRef();
+      const bookmark = context.register(context.obj({ Title: PDFString.of('Chapter'), Parent: outline, Dest }));
+      context.assign(outline, context.obj({ Type: 'Outlines', First: bookmark, Last: bookmark, Count: 1 }));
+      doc.catalog.set(n('Outlines'), outline);
+    });
+    const leadTo = async (file: Uint8Array) => {
+      // Not the pages first, as `read` does: pdf.js would remember where it has met each of them, and not look for its parents.
+      const doc = await getDocument({ data: file.slice(), verbosity: 0 }).promise;
+      const [link] = (await (await doc.getPage(1)).getAnnotations()) as { dest: [{ num: number; gen: number }] }[];
+      const [bookmark] = await doc.getOutline();
+      return Promise.all([link!.dest, bookmark!.dest as [{ num: number; gen: number }]].map(([page]) => doc.getPageIndex(page)));
+    };
+    expect(await leadTo(bytes)).toEqual([1, 1]);
+    for (const places of [[1], [3], [1, 3]]) {
+      const { bytes: signed } = await run(bytes, {}, places.map((page) => write(page, 'Here')), null);
+      expect(await leadTo(signed)).toEqual([1, 1]);
+      const [, first, , second] = (await PDFDocument.load(signed)).getPages().map(({ node }) => node) as [PDFPageLeaf, PDFPageLeaf, PDFPageLeaf, PDFPageLeaf];
+      for (const key of ['StructParents', 'B']) expect([first, second].map((node) => node.has(n(key)))).toEqual([true, false]);
+      expect([first, second].map((node) => node.Annots()!.lookup(0, PDFDict).has(n('StructParent')))).toEqual([true, false]);
+    }
+  });
+
+  /** One of each kind. Most programs write a field and its only widget as one object, and pdf-lib as two. */
+  async function form(merged: boolean): Promise<Uint8Array> {
+    const doc = await PDFDocument.load(await listing(['a', 'a', 'b']));
+    const page = doc.getPage(0);
+    const made = doc.getForm();
+    const [name, agree, city] = [made.createTextField('name'), made.createCheckBox('agree'), made.createDropdown('city')];
+    name.addToPage(page, { x: 40, y: 250, width: 120, height: 20 });
+    agree.addToPage(page, { x: 40, y: 220, width: 12, height: 12 });
+    city.addOptions(['Sofia', 'Varna']);
+    city.addToPage(page, { x: 40, y: 190, width: 120, height: 20 });
+    const group = made.createRadioGroup('sex');
+    group.addOptionToPage('man', page, { x: 40, y: 160, width: 12, height: 12 });
+    group.addOptionToPage('woman', page, { x: 80, y: 160, width: 12, height: 12 });
+    for (const { acroField, ref } of merged ? [name, agree, city] : []) {
+      const annotations = page.node.Annots()!;
+      annotations.set(annotations.indexOf(acroField.Kids()!.get(0))!, ref);
+      for (const [key, value] of acroField.getWidgets()[0]!.dict.entries()) if (key !== PARENT) acroField.dict.set(key, value);
+      acroField.dict.delete(n('Kids'));
+    }
+    made.acroForm.dict.set(n('CO'), doc.context.obj([name.ref]));
+    return doc.save({ updateFieldAppearances: false });
+  }
+
+  test.each([[true], [false]])('leave its form one form, filled in both places at once (field and widget are one object: %s)', async (merged) => {
+    const pick = (widgets: Widget[], field: string, which = 0) => widgets.filter((widget) => widget.field === field)[which]!.id;
+    const bytes = await form(merged);
+    const { widgets } = await read(bytes);
+    expect(widgets.map((widget) => widget.page)).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 1, 1]);
+    const changes = { name: 'Иван', agree: pick(widgets, 'agree'), city: ['Varna'], sex: pick(widgets, 'sex', 1) };
+
+    // With nothing drawn on it, it stays one page in two places.
+    const filled = await run(bytes, changes, [], null);
+    expect(filled.values).toEqual(changes);
+    expect(await look(filled.bytes, 0)).toBe(await look(filled.bytes, 1));
+
+    // Two pages have widgets of their own, and share the fields.
+    const signed = await run(bytes, changes, [write(1, 'Here')], null);
+    expect(await look(signed.bytes, 0)).toBe(await look(filled.bytes, 0));
+    expect(signed.widgets.map((widget) => widget.page)).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 1, 1]);
+    expect(new Set(signed.widgets.map((widget) => widget.id)).size).toBe(10);
+    const saved = (await PDFDocument.load(signed.bytes)).getForm();
+    expect(saved.getFields().map((field) => [field.getName(), field.acroField.getWidgets().length])).toEqual([['name', 2], ['agree', 2], ['city', 2], ['sex', 4]]);
+    expect(saved.getDropdown('city').getOptions()).toEqual(['Sofia', 'Varna']);
+    expect(saved.acroForm.dict.lookup(n('CO'), PDFArray).asArray()).toEqual([saved.getField('name').ref]);
+
+    // So whoever changes the form after that does it in both places at once.
+    const again = await run(signed.bytes, { name: 'Мария', agree: '', city: ['Sofia'], sex: pick(signed.widgets, 'sex') }, [], null);
+    for (const page of [1, 2]) {
+      const written = await drawnFieldText(again.bytes, page);
+      for (const text of ['Мария', 'Sofia']) expect(written).toContain(text);
+    }
+    expect((await appearanceStates(again.bytes, 'agree')).map((state) => state === 'Off')).toEqual([true, true]);
+    expect((await appearanceStates(again.bytes, 'sex')).map((state) => state === 'Off')).toEqual([false, true, false, true]);
   });
 });
 

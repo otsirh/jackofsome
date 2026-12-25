@@ -3,6 +3,7 @@ import {
   type PDFDocument, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { Copier } from './copier.ts';
+import { duplicate, inherited } from './duplicate.ts';
 import { usedResources } from './resources.ts';
 
 const name = PDFName.of;
@@ -31,9 +32,13 @@ export class PageCopier {
   copy(doc: PDFDocument, indexes: number[], standIns: ReadonlyMap<number, PDFPage> = new Map()): PDFPage[] {
     const { result } = this;
     const all = doc.getPages();
+    const taken = new Set<PDFPage>();
     const chosen = indexes.map((index) => {
       const page = all[index];
       if (!page) throw new Error(`Page ${index + 1} is missing`);
+      // The file may list one page in several places. What is done to it in one of them must not be done in the others.
+      if (taken.has(page)) return duplicate(page);
+      taken.add(page);
       return page;
     });
     const targets = new Map(chosen.map((page) => [page.ref, result.context.nextRef()]));
@@ -177,16 +182,6 @@ function annotationsAndFields(doc: PDFDocument): Set<PDFRef> {
     if (kids instanceof PDFArray) open.push(...kids.asArray());
   }
   return found;
-}
-
-function inherited(field: PDFDict, key: string): PDFObject | undefined {
-  let dict: PDFObject | undefined = field;
-  for (let level = 0; dict instanceof PDFDict && level < 50; level++) {
-    const value = dict.lookup(name(key));
-    if (value) return value;
-    dict = dict.lookup(name('Parent'));
-  }
-  return undefined;
 }
 
 /** Points a link inside the document straight at its page. False if that page was left out. */

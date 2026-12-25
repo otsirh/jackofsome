@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./content": "./src/content.ts",
     "./copy": "./src/copy/pages.ts",
+    "./duplicate": "./src/copy/duplicate.ts",
     "./write": "./src/write.ts"
   },
   "jackofsome": {

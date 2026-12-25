@@ -1,9 +1,10 @@
 import {
-  PDFArray, PDFDict, PDFDocument, PDFName, PDFNull, PDFPage, PDFRawStream, PDFStream, PDFString, decodePDFRawStream,
-  type PDFContext, type PDFObject,
+  PDFArray, PDFDict, PDFDocument, PDFName, PDFNull, PDFPage, PDFRawStream, PDFRef, PDFStream, PDFString, decodePDFRawStream,
+  type PDFContext, type PDFField, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { deflateSync } from 'node:zlib';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
+import { duplicate } from '../src/copy/duplicate.ts';
 import { PageCopier } from '../src/copy/pages.ts';
 
 // What the copying does for whole pages is tested where it is used the most: tools/pdf-pages/test/assemble.test.ts.
@@ -13,7 +14,7 @@ const n = PDFName.of;
 async function make(build: (doc: PDFDocument) => void): Promise<PDFDocument> {
   const doc = await PDFDocument.create();
   build(doc);
-  return PDFDocument.load(await doc.save());
+  return PDFDocument.load(await doc.save({ updateFieldAppearances: false }));
 }
 
 /** A page with content written by hand. */
@@ -152,4 +153,145 @@ test('content stored as differences from a guess is not taken for commands', asy
   const { all, unread } = await keep(source, [0]);
   expect(has(all, 'KEPTDRAWING')).toBe(true);
   expect(unread).toEqual([0]);
+});
+
+describe('a page that the file lists twice comes out as two pages', () => {
+  /** The first and the last of three pages are the same one. */
+  const twice = async (build: (doc: PDFDocument, page: PDFPage) => void) => {
+    const { saved } = await keep(await make((doc) => {
+      const page = drawn(doc, '/Logo Do', doc.context.obj({ XObject: { Logo: drawing(doc, '% LOGO') } }));
+      doc.addPage();
+      doc.catalog.insertLeafNode(page.ref, 2);
+      build(doc, page);
+    }), [0, 1, 2]);
+    const [first, , last] = saved.getPages() as [PDFPage, PDFPage, PDFPage];
+    expect(first.ref).not.toBe(last.ref);
+    return { saved, first, last };
+  };
+  const annotationsOf = ({ node }: PDFPage) => (node.Annots()?.asArray() ?? []).map((ref) => [ref, node.context.lookup(ref, PDFDict)] as const);
+
+  test('which share what is heavy, and links lead to the first one', async () => {
+    const { first, last } = await twice((_, page) => annotate(page, { Subtype: 'Link', Dest: [page.ref, 'Fit'] }));
+    const heavy = ({ node }: PDFPage) => [...(node.Contents() as PDFArray).asArray(), node.Resources()!.lookup(n('XObject'), PDFDict).get(n('Logo'))];
+    for (const part of heavy(first)) expect(part).toBeInstanceOf(PDFRef);
+    expect(heavy(first)).toEqual(heavy(last));
+    for (const page of [first, last]) expect(annotationsOf(page).map(([, link]) => link.lookup(n('Dest'), PDFArray).get(0))).toEqual([first.ref]);
+  });
+
+  test('with their own notes: each of them, its window and the answers to it are on one page', async () => {
+    const { first, last } = await twice(({ context }, page) => {
+      const [note, popup, answer] = [context.nextRef(), context.nextRef(), context.nextRef()];
+      const add = (ref: PDFRef, annotation: Parameters<PDFContext['stream']>[1]) => {
+        context.assign(ref, context.obj({ Type: 'Annot', Rect: [0, 0, 9, 9], P: page.ref, ...annotation }));
+        page.node.addAnnot(ref);
+      };
+      add(note, { Subtype: 'Text', Popup: popup });
+      add(popup, { Subtype: 'Popup', Parent: note });
+      add(answer, { Subtype: 'Text', IRT: note });
+    });
+    for (const page of [first, last]) {
+      const [[note, noteDict], [popup, popupDict], [, answer]] = annotationsOf(page) as [[PDFRef, PDFDict], [PDFRef, PDFDict], [PDFRef, PDFDict]];
+      expect([noteDict.get(n('Popup')), popupDict.get(n('Parent')), answer.get(n('IRT'))]).toEqual([popup, note, note]);
+      for (const annotation of [noteDict, popupDict, answer]) expect(annotation.get(n('P'))).toBe(page.ref);
+    }
+    expect(annotationsOf(first)[0]![0]).not.toBe(annotationsOf(last)[0]![0]);
+  });
+
+  /** Makes a field and its only widget one object, as most programs write them. */
+  function merge({ node }: PDFPage, { acroField, ref }: PDFField): void {
+    const annotations = node.Annots()!;
+    annotations.set(annotations.indexOf(acroField.Kids()!.get(0))!, ref);
+    for (const [key, value] of acroField.getWidgets()[0]!.dict.entries()) if (key !== n('Parent')) acroField.dict.set(key, value);
+    acroField.dict.delete(n('Kids'));
+  }
+
+  test('with one form: every field has a widget on each of them', async () => {
+    const { saved, first, last } = await twice((doc, page) => {
+      const field = doc.getForm().createTextField('person.name');
+      field.setText('Maria');
+      field.addToPage(page);
+      merge(page, field);
+      field.acroField.dict.set(n('AA'), doc.context.obj({ K: { S: 'JavaScript', JS: PDFString.of('') } }));
+    });
+    const [field, ...others] = saved.getForm().getFields() as [PDFField];
+    expect(others).toEqual([]);
+    expect([field.getName(), saved.getForm().getTextField('person.name').getText()]).toEqual(['person.name', 'Maria']);
+    expect(field.acroField.Kids()!.asArray()).toEqual([first, last].flatMap((page) => annotationsOf(page).map(([widget]) => widget)));
+    for (const page of [first, last]) {
+      const [[, widget]] = annotationsOf(page) as [[PDFRef, PDFDict]];
+      expect([widget.get(n('Parent')), widget.get(n('P'))]).toEqual([field.ref, page.ref]);
+      // What belongs to the field is said once, in the field. What happens as someone types may be said by both.
+      for (const key of ['T', 'V', 'FT', 'DA']) expect(widget.has(n(key))).toBe(false);
+      for (const key of ['AP', 'AA']) expect(widget.has(n(key))).toBe(true);
+    }
+    expect(field.acroField.dict.has(n('AA'))).toBe(true);
+  });
+
+  test('with a field that is a widget of its own as well: it becomes one above all its widgets', async () => {
+    const { saved, first, last } = await twice((doc, page) => {
+      const field = doc.getForm().createTextField('name');
+      field.addToPage(page);
+      merge(page, field);
+      // pdf-lib then makes the field the first of its own kids.
+      field.addToPage(doc.getPage(1));
+      expect(field.acroField.Kids()!.get(0)).toBe(field.ref);
+    });
+    const { acroField, ref } = saved.getForm().getTextField('name');
+    const widgets = [first, saved.getPage(1), last].map((page) => annotationsOf(page)[0]!);
+    expect(acroField.Kids()!.asArray()).toEqual(widgets.map(([widget]) => widget));
+    for (const [, widget] of widgets) expect(widget.get(n('Parent'))).toBe(ref);
+  });
+
+  test('with a list of cities that gets no longer', async () => {
+    const { saved } = await twice((doc, page) => {
+      const list = doc.getForm().createDropdown('city');
+      list.addOptions(['Sofia']);
+      list.addToPage(page);
+    });
+    expect(saved.getForm().getDropdown('city').getOptions()).toEqual(['Sofia']);
+  });
+
+  test('with radio buttons that are on in both places together', async () => {
+    const { saved } = await twice((doc, page) => {
+      const group = doc.getForm().createRadioGroup('sex');
+      for (const option of ['man', 'woman']) group.addOptionToPage(option, page);
+      group.select('woman');
+    });
+    const group = saved.getForm().getRadioGroup('sex');
+    expect(group.acroField.getWidgets().map((widget) => widget.getAppearanceState()!.decodeText())).toEqual(['Off', '1', 'Off', '1']);
+    // A list says what each button stands for, by its place, and readers go by it to find the ones that belong together.
+    expect(group.getOptions()).toEqual(['man', 'woman', 'man', 'woman']);
+    expect(group.isMutuallyExclusive()).toBe(false);
+  });
+});
+
+test('the duplicate of a page passes over what is no annotation, and a widget stays without the field that does not know it', async () => {
+  const doc = await PDFDocument.create();
+  const { context } = doc;
+  const field = context.obj({ FT: 'Tx', T: PDFString.of('name'), Kids: [] });
+  const strange = { Subtype: 'Widget', Parent: context.register(field) };
+  const written = { Subtype: 'Widget', FT: 'Tx', T: PDFString.of('written out in the list') };
+  const page = drawn(doc, '');
+  page.node.set(n('Annots'), context.obj([null, 12, PDFRef.of(999), context.register(context.obj(strange)), written]));
+  const copy = duplicate(page);
+  const copies = copy.node.Annots()!.asArray().map((ref) => String(context.lookup(ref, PDFDict)));
+  expect(copies).toEqual([strange, written].map((annotation) => String(context.obj({ ...annotation, P: copy.ref }))));
+  expect(String(field.get(n('Kids')))).toBe('[ ]');
+});
+
+test.each<[string, (part: PDFRef, context: PDFContext) => PDFObject]>([
+  ['one part', (part) => part],
+  ['a list of parts', (part, context) => context.obj([part])],
+  ['a list that is an object of its own', (part, context) => context.register(context.obj([part]))],
+])('what is drawn on a page is not on its duplicate, and the other way round: the content is %s', async (_, contents) => {
+  const doc = await PDFDocument.create();
+  const page = drawn(doc, '0 0 9 9 re f', doc.context.obj({ Font: {}, ExtGState: {} }));
+  page.node.set(n('Contents'), contents(page.node.get(n('Contents')) as PDFRef, doc.context));
+  const copy = duplicate(page);
+  const inside = ({ node }: PDFPage) => [node, node.Contents(), node.Resources()].map(String);
+  for (const [one, other] of [[copy, page], [page, copy]] as const) {
+    const before = inside(other);
+    one.drawText('Here', { opacity: 0.5 });
+    expect(inside(other)).toEqual(before);
+  }
 });

@@ -100,6 +100,25 @@ describe('a page comes out turned the way it was shown', () => {
   );
 });
 
+describe('a page that the file lists twice', () => {
+  const twice = () => make((doc) => {
+    const [first] = withText(doc, 'A', 'B') as [PDFPage, PDFPage];
+    doc.catalog.insertLeafNode(first.ref, 1);
+  });
+
+  test.each([[90, 0], [0, 90], [90, 270]] as const)('can be turned by %i in one place and by %i in the other', async (one, other) => {
+    const result = await assemble(new Map([['a', pdf(await twice())]]), [page('a', 0, one), page('a', 1, other), page('a', 2)]);
+    expect((await PDFDocument.load(result)).getPages().map((added) => added.getRotation().angle)).toEqual([one, other, 0]);
+    expect(await texts(result)).toEqual(['A', 'A', 'B']);
+  });
+
+  test('can be put anywhere', async () => {
+    // pdf.js takes such a file for damaged when the page comes last and is not the first one too.
+    const result = await assemble(new Map([['a', pdf(await twice())]]), [page('a', 2), page('a', 0), page('a', 1)]);
+    expect(await texts(result)).toEqual(['B', 'A', 'A']);
+  });
+});
+
 test('nothing from a deleted page stays hidden in the file', async () => {
   const source = await make((doc) => {
     const [first, second] = withText(doc, 'KEEPTEXT', 'DELETEDTEXT') as [PDFPage, PDFPage];

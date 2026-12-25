@@ -11,6 +11,7 @@ import { frameOf, placeOf } from './frame.ts';
 import { invert, multiply } from './geometry.ts';
 import { isOn } from './read.ts';
 import type { FontId } from './scripts.ts';
+import { separate } from './separate.ts';
 import { settle } from './settle.ts';
 import { ASCENT, BASELINE, DESCENT, fieldFontSize, LINE_HEIGHT, MARK_GRID, MARK_PATHS, MARK_STROKE } from './text.ts';
 import { TextWriter } from './writer.ts';
@@ -261,6 +262,7 @@ function addOnState(doc: PDFDocument, target: PDFWidgetAnnotation, name: PDFName
 // --------------------------------------------------------------- placed items
 
 async function drawItems(doc: PDFDocument, writer: TextWriter, pages: PageInfo[], items: Item[]): Promise<void> {
+  separate(doc, new Set(items.map((item) => item.page)));
   const images = new Map<string, PDFImage>();
 
   for (const [index, info] of pages.entries()) {

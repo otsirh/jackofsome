@@ -277,6 +277,9 @@ transformation, a clip, a hidden layer. Readers show such a page all the same, s
 added, and that then comes out somewhere else, in another size, or not at all. A page that closes everything itself
 keeps its content as it is stored. So does one whose content pdf-lib cannot unpack: it is taken for well made. The
 drawing commands are read by `packages/pdf/src/content.ts`, shared with pdf-compress.
+A file may list one page in several places, and what is drawn on it in one of them would come out in all. So first
+`engine/separate.ts` gives each of its places a page of its own, with the same content. A form on it stays one form:
+what is filled in on one of these pages is on the others too.
 Form fields are found by `engine/fields.ts` rather than by pdf-lib's own traversal, which refuses the whole form
 because of one broken spot (a field outside the list, a reference to nothing, a field without an appearance). This
 way, forms that were not made by the rules can be filled in too, and every field on the screen is written to its own
@@ -313,7 +316,9 @@ follows the links between pages, and a deleted page can stay hidden in the file.
 not chosen becomes empty, and a test guards this. Many programs give all pages one shared list of resources. From it
 the page takes only what it draws (`copy/resources.ts`), otherwise the pictures of the deleted pages would stay in the
 file. For the same reason, only the layers that hold something from the kept pages are carried over.
-Form fields can still be filled in, and internal links lead to the page's new place.
+Form fields can still be filled in, and internal links lead to the page's new place. A page that a file lists in
+several places comes out as that many pages, for each to be turned by itself (`copy/duplicate.ts`, shared with
+pdf-sign).
 
 Limitations:
 
