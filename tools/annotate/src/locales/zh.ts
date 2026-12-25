@@ -1,5 +1,8 @@
 import type { Texts } from './en.ts';
 
+const move = '按方向键移动，同时按住 Shift 键可加大步幅。';
+const leave = '按 Delete 键删除，按 Esc 键返回工具。';
+
 const texts: Texts = {
   dropTitle: '按 ⌘V 或 Ctrl+V 粘贴截图，或将图片拖到这里',
   choose: '选择图片',
@@ -23,6 +26,24 @@ const texts: Texts = {
     hide: '在不想让人看到的内容上拖动。它会被完全遮住，无法从成品图片中恢复。',
     crop: '拖动框选要保留的部分。',
   },
+  keys: {
+    put: '不用鼠标时，按 Enter 键，它就会出现在中间。',
+    crop: '不用鼠标时，按 Enter 键，中间会出现一个框。',
+    select: '不用鼠标时，按 Tab 键移到该对象。',
+    pen: '绘画需要用鼠标、手指或触控笔。',
+    typing: '写完后按 Esc 键。',
+    arrow: `${move}按 Tab 键可移到它的两端。${leave}`,
+    area: `${move}按 Tab 键可移到各个角。${leave}`,
+    text: `按 Enter 键打开文本。${move}${leave}`,
+    other: `${move}${leave}`,
+    frame: `${move}按 Tab 键可移到各个角。按 Enter 键裁剪图片，按 Esc 键保持原样。`,
+    handle: move,
+  },
+  names: { marker: '高亮部分', pen: '画笔线条', step: (n: number) => `编号 ${n}`, hide: '遮盖部分', frame: '要保留的部分' },
+  ends: ['起点', '尖端'],
+  corners: ['左上角', '右上角', '右下角', '左下角'],
+  removed: '已删除。',
+  cropped: '图片已裁剪。',
   colors: { red: '红色', yellow: '黄色', green: '绿色', blue: '蓝色', black: '黑色', white: '白色' },
   sizes: ['细', '中', '粗'],
   undo: '撤销',

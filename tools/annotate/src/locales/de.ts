@@ -1,5 +1,8 @@
 import type { Texts } from './en.ts';
 
+const move = 'Zum Verschieben nimm die Pfeiltasten, mit der Umschalttaste geht es in größeren Schritten.';
+const leave = 'Entf löscht, und Esc führt zurück zu den Werkzeugen.';
+
 const texts: Texts = {
   dropTitle: 'Screenshot mit ⌘V oder Ctrl+V einfügen oder ein Bild hier ablegen',
   choose: 'Bild wählen',
@@ -23,6 +26,24 @@ const texts: Texts = {
     hide: 'Ziehe über das, was niemand sehen soll. Es wird vollständig verdeckt und lässt sich aus dem fertigen Bild nicht wiederherstellen.',
     crop: 'Ziehe um den Teil, den du behalten willst.',
   },
+  keys: {
+    put: 'Ohne Maus: Drücke die Eingabetaste, und es erscheint in der Mitte.',
+    crop: 'Ohne Maus: Drücke die Eingabetaste, und in der Mitte erscheint ein Rahmen.',
+    select: 'Ohne Maus kommst du mit der Tabulatortaste hin.',
+    pen: 'Zum Zeichnen brauchst du Maus, Finger oder Stift.',
+    typing: 'Drücke Esc, wenn du fertig bist.',
+    arrow: `${move} Mit Tab kommst du zu den beiden Enden. ${leave}`,
+    area: `${move} Mit Tab kommst du zu den Ecken. ${leave}`,
+    text: `Die Eingabetaste öffnet den Text. ${move} ${leave}`,
+    other: `${move} ${leave}`,
+    frame: `${move} Mit Tab kommst du zu den Ecken. Die Eingabetaste schneidet das Bild zu, und Esc lässt es, wie es ist.`,
+    handle: move,
+  },
+  names: { marker: 'Hervorhebung', pen: 'Freihandlinie', step: (n: number) => `Nummer ${n}`, hide: 'Verdeckter Teil', frame: 'Teil, der bleibt' },
+  ends: ['Anfang', 'Spitze'],
+  corners: ['Ecke oben links', 'Ecke oben rechts', 'Ecke unten rechts', 'Ecke unten links'],
+  removed: 'Gelöscht.',
+  cropped: 'Das Bild ist zugeschnitten.',
   colors: { red: 'Rot', yellow: 'Gelb', green: 'Grün', blue: 'Blau', black: 'Schwarz', white: 'Weiß' },
   sizes: ['Dünn', 'Mittel', 'Dick'],
   undo: 'Widerrufen',

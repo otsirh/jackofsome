@@ -1,5 +1,7 @@
 import type { Texts } from './en.ts';
 
+const move = `Ok tuşlarıyla taşıyın, daha büyük adımlar için Shift tuşunu basılı tutun. Tab tuşu boyut düğmelerine götürür. Delete siler, Esc araçlara geri götürür.`;
+
 const texts: Texts = {
   dropTitle: 'Buraya bir PDF bırakın',
   choose: 'PDF seç',
@@ -45,6 +47,14 @@ const texts: Texts = {
     date: 'Bugünün tarihini eklemek istediğiniz yere tıklayın.',
     select: 'Taşımak veya değiştirmek için eklediğiniz bir öğeye tıklayın.',
   },
+  keys: {
+    put: 'Fare kullanmadan: Enter tuşuna basın, ortada görünür.',
+    select: 'Fare kullanmadan: Tab tuşuyla öğeye gidin.',
+    typing: 'Bitince Esc tuşuna basın.',
+    text: `Enter metni açar. ${move}`,
+    other: move,
+  },
+  removed: 'Silindi.',
   digitallySigned: 'Bu dosyada zaten dijital imza var. Dosyayı değiştirmek imzayı geçersiz kılar.',
   unlocked: 'İndirilen dosyada parola olmayacak. Kime gönderdiğinize dikkat edin.',
   calculations: 'Bu formdaki bazı alanlar otomatik hesaplanır. Burada onları kendiniz doldurmalısınız.',

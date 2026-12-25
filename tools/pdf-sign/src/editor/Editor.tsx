@@ -1,9 +1,9 @@
 import {
-  belongsToField, bringIntoView, downloadBytes, forgetFailures, historyShortcut, keepAsking, LoadError, loadOnce, newFileName, Trouble,
-  useHistory, useLang, useMessages, useUnsavedGuard,
+  belongsToField, bringIntoView, Button, downloadBytes, forgetFailures, Hint, historyShortcut, keepAsking, LoadError, loadOnce, newFileName,
+  Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useUnsavedGuard, visiblePart,
 } from '@jackofsome/kit';
-import { ACTUAL_SIZE, MissingNotice, PageCanvas, pageAt, useZoom, visibleCenter, visiblePart } from '@jackofsome/pdf';
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { ACTUAL_SIZE, MissingNotice, PageCanvas, pageAt, useZoom, visibleCenter } from '@jackofsome/pdf';
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
 import { around, named } from '../engine/characters.ts';
 import { writtenTexts } from '../engine/needed.ts';
@@ -72,6 +72,14 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const viewer = useRef<HTMLDivElement>(null);
   const pageElements = useRef<(HTMLDivElement | null)[]>([]);
   const { scale, zoomBy, zoomFit } = useZoom(viewer, Math.max(...pdf.pages.map((page) => page.width)));
+  const keyboard = useKeyboard(
+    () => viewer.current!.querySelector<HTMLElement>('[data-draft] textarea, [data-selected]')
+      ?? toolbar.current!.querySelector<HTMLElement>(`[data-tool="${tool}"]`),
+    items.present,
+  );
+  const onItem = Boolean(keyboard.on?.closest('[data-item]'));
+  const { say, said } = useSaid();
+  const keysId = useId();
 
   // ------------------------------------------------------------------ items
 
@@ -101,6 +109,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     setSelected(null);
     // Delete can be pressed with the item in the hand.
     setHeld(null);
+    say(t.removed);
   };
   /** Returns whether there is a change to undo. An arrow pressed at the edge of the page, for one, makes none. */
   const change = (next: Item, live = false): boolean => {
@@ -124,14 +133,24 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     if (!kept.text && original) remove(kept.id);
     else if (kept.text && !original) items.set((present) => [...present, kept]);
     else if (kept.text) change(kept);
+    // The keyboard goes from the text box to the text, which can be moved then.
+    if (kept.text && keyboard.on) setSelected(kept.id);
   };
 
   const clickPage = (event: MouseEvent<HTMLDivElement>, page: number) => {
     if (event.target !== event.currentTarget) return;
     if (tool === 'select') return setSelected(null);
     const box = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - box.left) / scale;
-    const y = (event.clientY - box.top) / scale;
+    putAt(page, (event.clientX - box.left) / scale, (event.clientY - box.top) / scale);
+  };
+  /** The same for whoever has no mouse: in the middle of what is seen of the pages. */
+  const putInView = () => {
+    if (tool === 'select') return;
+    const { page, x, y } = visibleCenter(viewer.current!, pageElements.current, scale);
+    putAt(page, x, y);
+    keyboard.takeFocus();
+  };
+  const putAt = (page: number, x: number, y: number) => {
     const id = crypto.randomUUID();
     if (tool === 'check' || tool === 'cross') {
       add({ id, page, kind: 'mark', mark: tool, x: x - MARK_SIZE / 2, y: y - MARK_SIZE / 2, size: MARK_SIZE });
@@ -191,6 +210,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       add({ id, page, kind: 'image', src: image.src, width, height, x: x - width / 2, y: y - height / 2 });
     }
     setTool('select');
+    keyboard.takeFocus();
   };
   const sign = (target: SignTarget) => {
     if (signature) placeSignature(signature, target);
@@ -266,12 +286,14 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         else items.redo();
       } else if (event.key === 'Escape') {
         setSelected(null);
-        setTool('select');
+        // From an item the keyboard goes back to the tool, which is there for the next one.
+        if (onItem) keyboard.takeFocus();
+        else setTool('select');
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [held, items.redo, items.undo]);
+  }, [held, items.redo, items.undo, onItem]);
 
   // ----------------------------------------------------------------- render
 
@@ -299,13 +321,18 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   };
 
   const hint = tool === 'select' && hasFields && items.present.length === 0 ? t.hints.fields : t.hints[tool];
+  /** What the keyboard is on, for the hint. */
+  const thing = draft && keyboard.on ? 'typing' : onItem && (placed.find(({ id }) => id === selected)?.kind === 'text' ? 'text' : 'other');
 
   return (
     <main className={css.editor}>
       <div className={css.toolbar} role="toolbar" aria-label={pdf.fileName} ref={toolbar}>
         <div className={css.group}>
           {TOOLS.map((name) => (
-            <button key={name} type="button" className="btn" aria-pressed={tool === name} title={t[name]} onClick={() => setTool(name)}>
+            <button
+              key={name} type="button" className="btn" data-tool={name} aria-pressed={tool === name} title={t[name]}
+              onClick={(event) => (keyboard.asksToPut(event, tool === name) ? putInView() : setTool(name))}
+            >
               <Icon name={name} /><span className={css.toolLabel}>{t[name]}</span>
             </button>
           ))}
@@ -317,8 +344,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           )}
         </div>
         <div className={css.group}>
-          <button type="button" className="btn" aria-label={t.undo} title={t.undo} disabled={!items.canUndo} onClick={items.undo}><Icon name="undo" /></button>
-          <button type="button" className="btn" aria-label={t.redo} title={t.redo} disabled={!items.canRedo} onClick={items.redo}><Icon name="redo" /></button>
+          <Button className="btn" aria-label={t.undo} title={t.undo} off={!items.canUndo} onClick={items.undo}><Icon name="undo" /></Button>
+          <Button className="btn" aria-label={t.redo} title={t.redo} off={!items.canRedo} onClick={items.redo}><Icon name="redo" /></Button>
         </div>
         <div className={css.group}>
           <button type="button" className="btn" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomBy(1 / 1.2)}><Icon name="minus" /></button>
@@ -327,9 +354,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         </div>
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.otherFile}</button>
-          <button type="button" className="btn btn-primary" disabled={exporting} onClick={() => void download()}>
+          <Button className="btn btn-primary" off={exporting} onClick={() => void download()}>
             <Icon name="download" />{!exporting ? t.download : fontsMissing ? t.loadingFont : t.preparing}
-          </button>
+          </Button>
         </div>
         {unwritten && <p className="error" role="alert">{unwritten}</p>}
       </div>
@@ -344,7 +371,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         {pdf.digitallySigned && <p className="notice">{t.digitallySigned}</p>}
         {pdf.password && <p className="notice">{t.unlocked}</p>}
         {pdf.hasCalculations && <p className="notice">{t.calculations}</p>}
-        <p className={css.hint} aria-live="polite">{hint}</p>
+        <Hint
+          id={keysId} on={keyboard.on} tool={tool} text={hint} button={hint === t.hints.fields ? '' : t.keys[tool === 'select' ? 'select' : 'put']}
+          keys={t.keys} things={['text', 'other', 'typing']} thing={thing}
+        />
+        {said}
       </div>
 
       <div className={css.viewer} ref={viewer}>
@@ -370,6 +401,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                 <PlacedItem
                   key={item.id}
                   item={item}
+                  describedBy={`${keysId}-${item.kind === 'text' ? 'text' : 'other'}`}
                   page={info}
                   scale={scale}
                   selected={selected === item.id}
@@ -386,12 +418,14 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                     if (asked?.kind !== 'text') return;
                     setSelected(null);
                     setDraft(asked);
+                    keyboard.takeFocus();
                   }}
                 />
               ))}
               {draft?.page === page && (
                 <TextDraft
                   draft={place(draft)}
+                  describedBy={`${keysId}-typing`}
                   scale={scale}
                   onType={(text) => setDraft({ ...draft, text })}
                   onResize={(larger) => {

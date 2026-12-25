@@ -1,7 +1,7 @@
 import { canEncode, CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice, type OutputType, type Size } from '@jackofsome/image';
 import {
-  downloadBlob, Dropzone, fileType, formatBytes, formatChange, parseLimit, splitUnit, toolStorage, unitName, UNITS, useLang, useMessages, usePageFiles,
-  useSettled,
+  Button, downloadBlob, Dropzone, fileType, formatBytes, formatChange, inItsPlace, parseLimit, splitUnit, toolStorage, unitName, UNITS,
+  useKeyboard, useLang, useMessages, usePageFiles, useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -123,6 +123,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
     forget(item.preview);
     setItems((list) => list.filter((other) => other.id !== item.id));
   };
+  useKeyboard(inItsPlace);
 
   // One image at a time, in order: each takes memory for all of its pixels while it is worked on.
   // That includes one given up halfway, which is why the next waits for it to let go.
@@ -241,12 +242,12 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
           <button type="button" className={`btn ${css.add}`} title={t.add} aria-label={t.add} onClick={() => input.current!.click()}>
             <Icon name="add" /><span>{t.add}</span>
           </button>
-          <button
-            type="button" className="btn btn-primary" disabled={packing || typing || pending !== null || done.length === 0}
+          <Button
+            className="btn btn-primary" off={packing || typing || pending !== null || done.length === 0}
             onClick={() => void downloadAll()}
           >
             {packing ? t.packing : items.length === 1 ? t.download : t.downloadAll}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -254,14 +255,14 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
       {refused && <div className={css.refused}><ReadBackNotice onRetry={() => setRefused(false)} /></div>}
 
       <ul className={css.list}>
-        {items.map((item) => {
+        {items.map((item, index) => {
           const ready = item.doneFor === key;
           const { name } = item.file;
           const kind = FORMAT_NAMES[item.from];
           const growth = ready && item.result ? item.result.blob.size / item.file.size - 1 : 0;
           const resized = item.result && (item.result.size.width !== item.original?.width || item.result.size.height !== item.original.height);
           return (
-            <li key={item.id} className={css.row}>
+            <li key={item.id} className={css.row} data-number={index + 1}>
               <span className={css.preview}>{item.preview && <img src={item.preview} alt="" />}</span>
               <div className={css.about}>
                 <p className={css.name} title={name}><bdi>{name}</bdi></p>
@@ -288,12 +289,12 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
               </div>
               <div className={css.actions}>
                 {items.length > 1 && (
-                  <button
-                    type="button" className="btn" title={t.download} aria-label={`${t.download}: ${name}`} disabled={typing || !(ready && item.result)}
+                  <Button
+                    className="btn" title={t.download} aria-label={`${t.download}: ${name}`} off={typing || !(ready && item.result)}
                     onClick={() => downloadBlob(item.result!.blob, nameOf(item))}
                   >
                     <Icon name="download" /><span>{t.download}</span>
-                  </button>
+                  </Button>
                 )}
                 <button type="button" className={css.remove} title={t.remove} aria-label={`${t.remove}: ${name}`} onClick={() => remove(item)}><Icon name="remove" /></button>
               </div>

@@ -1,5 +1,8 @@
 import type { Texts } from './en.ts';
 
+const move = '矢印キーで移動します。Shiftキーを押しながらだと大きく動きます。';
+const leave = 'Deleteキーで削除し、Escキーでツールに戻ります。';
+
 const texts: Texts = {
   dropTitle: '⌘VまたはCtrl+Vでスクリーンショットを貼り付けるか、ここに画像をドロップ',
   choose: '画像を選択',
@@ -23,6 +26,24 @@ const texts: Texts = {
     hide: '見せたくない部分をドラッグします。完全に塗りつぶされ、完成した画像から元に戻すことはできません。',
     crop: '残したい部分を囲むようにドラッグします。',
   },
+  keys: {
+    put: 'マウスを使わない場合は、Enterキーを押すと中央に表示されます。',
+    crop: 'マウスを使わない場合は、Enterキーを押すと中央に枠が表示されます。',
+    select: 'マウスを使わない場合は、Tabキーで選択します。',
+    pen: '描くにはマウス、指、またはペンが必要です。',
+    typing: '入力が終わったらEscキーを押します。',
+    arrow: `${move}Tabキーで両端に移ります。${leave}`,
+    area: `${move}Tabキーで四隅に移ります。${leave}`,
+    text: `Enterキーでテキストを開きます。${move}${leave}`,
+    other: `${move}${leave}`,
+    frame: `${move}Tabキーで四隅に移ります。Enterキーで画像を切り抜き、Escキーで元のままにします。`,
+    handle: move,
+  },
+  names: { marker: 'ハイライト部分', pen: 'ペンの線', step: (n: number) => `番号 ${n}`, hide: '隠した部分', frame: '残す部分' },
+  ends: ['始点', '先端'],
+  corners: ['左上の角', '右上の角', '右下の角', '左下の角'],
+  removed: '削除しました。',
+  cropped: '画像を切り抜きました。',
   colors: { red: '赤', yellow: '黄', green: '緑', blue: '青', black: '黒', white: '白' },
   sizes: ['細い', '中', '太い'],
   undo: '取り消す',

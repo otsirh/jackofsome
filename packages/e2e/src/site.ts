@@ -69,10 +69,37 @@ export class Site {
     await within.locator('input[type=file]').setInputFiles(asList(files).map(toPayload));
   }
 
-  /** Clicks a button that opens the system's file picker, and chooses the files there. */
-  async pick(files: TestFile | TestFile[], button: Locator): Promise<void> {
-    const [picker] = await Promise.all([this.page.waitForEvent('filechooser'), button.click()]);
+  /** Clicks a button that opens the system's file picker, or does something else that opens it, and chooses the files there. */
+  async pick(files: TestFile | TestFile[], action: Locator | (() => Promise<unknown>)): Promise<void> {
+    const [picker] = await Promise.all([this.page.waitForEvent('filechooser'), typeof action === 'function' ? action() : action.click()]);
     await picker.setFiles(asList(files).map(toPayload));
+  }
+
+  /** For a person who has only a keyboard: from the next page on, the test fails if the page hears of a mouse or a finger. */
+  async putMouseAway(): Promise<void> {
+    await this.page.addInitScript(() => {
+      for (const type of ['pointermove', 'pointerdown', 'mousemove', 'mousedown', 'touchstart', 'wheel']) {
+        window.addEventListener(type, () => console.error(`There is no mouse here, and the page hears of a ${type}`), true);
+      }
+    });
+  }
+
+  /**
+   * Goes to something on the page with the Tab key, and with Shift if it lies further back. Safari stops at buttons
+   * only with Option held down as well, unless the person has set it to always stop there.
+   */
+  async tabTo(target: Locator): Promise<void> {
+    await target.waitFor();
+    // Until then the key passes it by.
+    await expect(target).toBeEnabled();
+    const isSafari = this.page.context().browser()!.browserType().name() === 'webkit';
+    const isBack = await target.evaluate((element) => Boolean(document.activeElement!.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING));
+    const keys = `${isBack ? 'Shift+' : ''}${isSafari ? 'Alt+' : ''}Tab`;
+    for (let stops = 0; stops < 100; stops++) {
+      if (await target.evaluate((element) => element === document.activeElement)) return;
+      await this.page.keyboard.press(keys);
+    }
+    throw new Error(`Nobody gets to ${target} with ${keys}`);
   }
 
   /** Drags files from the desktop and drops them, on the dashed box unless another place is named. */

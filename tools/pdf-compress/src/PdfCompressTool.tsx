@@ -1,7 +1,7 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  downloadBytes, Dropzone, formatBytes, formatChange, newFileName, parseLimit, splitUnit, toolStorage, unitName, UNITS, useLang, useMessages,
-  usePageFiles, useSettled,
+  Button, downloadBytes, Dropzone, formatBytes, formatChange, newFileName, parseLimit, splitUnit, toolStorage, unitName, UNITS, useLang,
+  useMessages, usePageFiles, useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { MissingNotice, OpenError, PasswordDialog, untilHere } from '@jackofsome/pdf';
@@ -197,12 +197,12 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
         </div>
         <div className={css.finish}>
           <button type="button" className="btn" onClick={() => input.current!.click()}>{t.other}</button>
-          <button
-            type="button" className="btn btn-primary" disabled={!made || limit !== typed}
+          <Button
+            className="btn btn-primary" off={!made || limit !== typed}
             onClick={() => downloadBytes(made!, newFileName(name, '-small.pdf'), 'application/pdf')}
           >
             {t.download}
-          </button>
+          </Button>
         </div>
       </div>
 

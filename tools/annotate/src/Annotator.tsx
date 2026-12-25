@@ -1,19 +1,20 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
-  belongsToField, belongsToInputMethod, bringIntoView, downloadBytes, hasCommandKey, historyShortcut, newFileName, shortcutLetter, useHistory,
-  useMessages, useUnsavedGuard,
+  belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, hasCommandKey, Hint, historyShortcut, newFileName,
+  shortcutLetter, useHistory, useKeyboard, useMessages, useSaid, useUnsavedGuard, visiblePart,
 } from '@jackofsome/kit';
 import {
-  useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type PointerEvent, type RefObject,
+  useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type PointerEvent, type RefObject,
 } from 'react';
 import css from './annotate.module.css';
 import type { OpenedImage } from './AnnotateTool.tsx';
 import { contrast, drawScene, FONT, measureText, renderImage } from './draw.ts';
 import { Icon, type IconName } from './Icon.tsx';
 import { messages } from './messages.ts';
+import { ARROW_KEYS, KEYS, keysFor, ShapeElement, ShapeLayer } from './ShapeLayer.tsx';
 import {
-  bounds, clipTo, constrain, dragHandle, fontSize, handles, isArea, LINE_HEIGHT, moveBy, nextStep, rectFrom, shapeAt, touches,
-  type Point, type Rect, type Shape, type StepShape, type TextShape,
+  bounds, bringInside, clipTo, constrain, dragHandle, fontSize, handles, isArea, LINE_HEIGHT, moveBy, moveWithin, nextStep, rectFrom, shapeAt,
+  startShape, touches, type Point, type Rect, type Shape, type StepShape, type TextShape,
 } from './shapes.ts';
 
 const TOOLS = ['arrow', 'box', 'ellipse', 'marker', 'pen', 'text', 'step', 'hide', 'crop', 'select'] as const satisfies IconName[];
@@ -75,6 +76,9 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   /** What the current drag will add; not part of the scene until it ends. */
   const [preview, setPreview] = useState<Shape | null>(null);
   const [cropping, setCropping] = useState<Rect | null>(null);
+  /** What a crop will leave, while the keyboard moves its edges, and the view it was started in. */
+  const [cropFrame, setCropFrame] = useState<{ shape: Shape; view: Rect } | null>(null);
+  const framed = cropFrame?.view === view ? cropFrame.shape : null;
   const [draft, setDraft] = useState<TextShape | null>(null);
   /** A text box can say it is done twice: on a click elsewhere, and again as it leaves the page. */
   const draftClosed = useRef(false);
@@ -95,6 +99,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   }, [dirty, onDirty]);
 
   const selected = scene.shapes.find((shape) => shape.id === selectedId) ?? null;
+  const toolbar = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const available = useWidth(frame);
@@ -104,6 +109,15 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   const height = Math.round(view.height * scale * ratio);
   /** The pixels the canvas gets. Asked only when the size changes: for a large one, the answer takes another canvas like it. */
   const pixels = useMemo(() => sizeThatFits({ width, height }), [width, height]);
+
+  const toolButton = () => toolbar.current!.querySelector<HTMLElement>(`[data-tool="${tool}"]`);
+  const keyboard = useKeyboard(
+    () => frame.current!.querySelector<HTMLElement>(`textarea, [data-shape="${framed?.id ?? selectedId}"]`) ?? toolButton(),
+    framed ?? scene,
+  );
+  const onShape = Boolean(keyboard.on?.closest('[data-shape]'));
+  const keysId = useId();
+  const { say, said } = useSaid();
 
   // ----------------------------------------------------------------- drawing
 
@@ -134,10 +148,21 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   const remove = (id: string) => {
     history.set((present) => ({ ...present, shapes: present.shapes.filter((shape) => shape.id !== id) }));
     setSelectedId(null);
+    say(t.removed);
   };
   const setCrop = (crop: Rect | null) => {
     history.set((present) => ({ ...present, crop }));
     setSelectedId(null);
+  };
+  /** Returns whether there was anything to crop to. */
+  const cropTo = (area: Rect): boolean => {
+    const x = Math.round(area.x);
+    const y = Math.round(area.y);
+    const crop = { x, y, width: Math.round(area.x + area.width) - x, height: Math.round(area.y + area.height) - y };
+    if (crop.width * scale < 8 || crop.height * scale < 8) return false;
+    setCrop(crop);
+    setTool('select');
+    return true;
   };
 
   const openDraft = (shape: TextShape) => {
@@ -157,7 +182,8 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
       return;
     }
     const shape = { ...draft, text };
-    if (!original) add(shape);
+    // With a mouse the text is where the person has clicked. From the middle, a long line does not fit to the right.
+    if (!original) add(keyboard.on ? bringInside(shape, view, measureText) : shape);
     else if (JSON.stringify(original) !== JSON.stringify(shape)) update(shape);
     setSelectedId(draft.id);
   };
@@ -176,12 +202,45 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     else if (selected) update({ ...selected, size: SIZES[index]! * unit });
   };
 
+  // --------------------------------------------------------------- new ones
+
+  /** A place on the screen as one on the picture. */
+  const position = ({ clientX, clientY }: { clientX: number; clientY: number }): Point => {
+    const box = canvas.current!.getBoundingClientRect();
+    return { x: view.x + (clientX - box.left) / scale, y: view.y + (clientY - box.top) / scale };
+  };
+  const newBase = () => ({ id: crypto.randomUUID(), color: COLORS[tool === 'marker' ? markerColor : color], size: SIZES[size]! * unit });
+  const newStep = (at: Point): StepShape => ({ ...newBase(), kind: 'step', ...at, number: nextStep(scene.shapes) });
+  const newText = ({ x, y }: Point): TextShape => {
+    const base = newBase();
+    return { ...base, kind: 'text', x, y: y - (fontSize(base) * LINE_HEIGHT) / 2, text: '' };
+  };
+
+  /** What a click or a drag does, for whoever has no mouse: in the middle of what is seen of the picture. */
+  const putInView = () => {
+    if (tool === 'select' || tool === 'pen') return;
+    const { left, top, right, bottom } = visiblePart(canvas.current!);
+    // The toolbar stays on the screen, and lies over the picture.
+    const below = Math.max(top, toolbar.current!.getBoundingClientRect().bottom);
+    const seen = clipTo(rectFrom(position({ clientX: left, clientY: below }), position({ clientX: right, clientY: bottom })), view);
+    const middle = { x: seen.x + seen.width / 2, y: seen.y + seen.height / 2 };
+    if (tool === 'text') openDraft(newText(middle));
+    else if (tool === 'crop') {
+      setSelectedId(null);
+      const width = Math.min(view.width, Math.max(seen.width * 0.8, 40 / scale));
+      const height = Math.min(view.height, Math.max(seen.height * 0.8, 40 / scale));
+      const area: Shape = { id: 'frame', color: '', size: 0, kind: 'box', x: middle.x - width / 2, y: middle.y - height / 2, width, height };
+      if (!framed) setCropFrame({ shape: bringInside(area, view, measureText), view });
+    } else {
+      const shape = bringInside(tool === 'step' ? newStep(middle) : startShape(newBase(), tool, middle, view, 1 / scale), view, measureText);
+      add(shape);
+      setSelectedId(shape.id);
+    }
+    keyboard.takeFocus();
+  };
+
   // ---------------------------------------------------------------- pointer
 
-  const position = (event: PointerEvent): Point => {
-    const box = canvas.current!.getBoundingClientRect();
-    return { x: view.x + (event.clientX - box.left) / scale, y: view.y + (event.clientY - box.top) / scale };
-  };
   /** Fingers need a larger target than a mouse. */
   const tolerance = (event: PointerEvent) => (event.pointerType === 'touch' ? 18 : 8) / scale;
 
@@ -189,6 +248,9 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     if (event.button !== 0 || gesture.current) return;
     // Clicking away from a text only finishes it.
     if (draft) return closeDraft(true);
+    // From here on it is the pointer that takes hold of things. The keyboard would be left on another one.
+    if (document.activeElement?.closest('[data-shape]')) (document.activeElement as HTMLElement).blur();
+    setCropFrame(null);
     const point = position(event);
     const reach = tolerance(event);
     const begin = (next: Gesture) => {
@@ -212,16 +274,16 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     }
 
     setSelectedId(null);
-    const base = { id: crypto.randomUUID(), color: COLORS[tool === 'marker' ? markerColor : color], size: SIZES[size]! * unit };
+    const base = newBase();
     if (tool === 'crop') begin({ kind: 'crop', start: point });
     else if (tool === 'arrow') begin({ kind: 'draw', start: point, shape: { ...base, kind: 'arrow', from: point, to: point } });
     else if (tool === 'pen') begin({ kind: 'draw', start: point, shape: { ...base, kind: 'pen', points: [point] } });
     else if (tool === 'box' || tool === 'ellipse' || tool === 'marker' || tool === 'hide') {
       begin({ kind: 'draw', start: point, shape: { ...base, kind: tool, ...point, width: 0, height: 0 } });
     } else if (tool === 'step') {
-      begin({ kind: 'place', shape: { ...base, kind: 'step', ...point, number: nextStep(scene.shapes) } });
+      begin({ kind: 'place', shape: newStep(point) });
     } else if (tool === 'text') {
-      begin({ kind: 'place', shape: { ...base, kind: 'text', x: point.x, y: point.y - (fontSize(base) * LINE_HEIGHT) / 2, text: '' } });
+      begin({ kind: 'place', shape: newText(point) });
     }
   };
 
@@ -261,13 +323,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     } else if (current.kind === 'crop') {
       setCropping(null);
       const end = event.shiftKey ? constrain(current.start, position(event), 'square') : position(event);
-      const area = clipTo(rectFrom(current.start, end), view);
-      const x = Math.round(area.x);
-      const y = Math.round(area.y);
-      const crop = { x, y, width: Math.round(area.x + area.width) - x, height: Math.round(area.y + area.height) - y };
-      if (crop.width * scale < 8 || crop.height * scale < 8) return;
-      setCrop(crop);
-      setTool('select');
+      cropTo(clipTo(rectFrom(current.start, end), view));
     } else if (current.kind === 'draw') {
       setPreview(null);
       const { shape } = current;
@@ -336,17 +392,26 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
       // Nothing changes under a drag that is still going on.
       if (belongsToField(event) || gesture.current) return;
       const step = (event.shiftKey ? 10 : 1) / scale;
-      const arrows: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-      const arrow = arrows[event.key];
+      const way = ARROW_KEYS[event.key];
+      const held = framed ?? selected;
       const turn = historyShortcut(event);
       if (turn) history[turn]();
       else if (hasCommandKey(event) && shortcutLetter(event) === 'c' && !window.getSelection()?.toString()) void copy();
       // The rest of these belong to the browser, such as Alt with an arrow for going back.
       else if (event.metaKey || event.ctrlKey || event.altKey) return;
       else if (selected && (event.key === 'Delete' || event.key === 'Backspace')) remove(selected.id);
-      else if (selected && arrow) update(moveBy(selected, ...arrow), event.repeat);
-      else if (event.key === 'Escape') setSelectedId(null);
-      else return;
+      else if (held && way) {
+        const moved = moveWithin(held, { x: way.x * step, y: way.y * step }, view, measureText);
+        if (framed) setCropFrame({ shape: moved, view });
+        else if (moved !== held) update(moved, event.repeat);
+      } else if (event.key === 'Escape') {
+        if (framed) {
+          setCropFrame(null);
+          keyboard.takeFocus();
+          // From a shape back to the toolbar. It stays selected, because its color and its size are chosen there.
+        } else if (onShape) toolButton()?.focus();
+        else if (!event.repeat) setSelectedId(null);
+      } else return;
       event.preventDefault();
     };
   });
@@ -363,16 +428,20 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   });
   const styled = draft ?? selected;
   const usesStyle = styled ? styled.kind !== 'hide' : tool !== 'hide' && tool !== 'crop' && tool !== 'select';
+  /** What the keyboard is on, for the hint. */
+  const thing = draft && keyboard.on ? 'typing' : onShape && (framed ? 'frame' : selected && keysFor(selected));
 
   return (
     <main className={css.editor} data-over={over || undefined}>
-      <div className={css.toolbar} role="toolbar">
+      <div className={css.toolbar} role="toolbar" ref={toolbar}>
         <div className={css.tools}>
           {TOOLS.map((name) => (
             <button
-              key={name} type="button" className="btn" aria-pressed={tool === name} title={t.tools[name]}
-              onClick={() => {
+              key={name} type="button" className="btn" data-tool={name} aria-pressed={tool === name} title={t.tools[name]}
+              onClick={(event) => {
+                if (keyboard.asksToPut(event, tool === name)) return putInView();
                 setTool(name);
+                setCropFrame(null);
                 if (name !== 'select') setSelectedId(null);
               }}
             >
@@ -402,16 +471,19 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
           ))}
         </div>
         <div className={css.group}>
-          <button type="button" className="btn" aria-label={t.undo} title={t.undo} disabled={!history.canUndo} onClick={history.undo}><Icon name="undo" /></button>
-          <button type="button" className="btn" aria-label={t.redo} title={t.redo} disabled={!history.canRedo} onClick={history.redo}><Icon name="redo" /></button>
-          <button
-            type="button" className="btn" aria-label={t.remove} title={t.remove} disabled={!selected && !draft}
+          <Button className="btn" aria-label={t.undo} title={t.undo} off={!history.canUndo} onClick={history.undo}><Icon name="undo" /></Button>
+          <Button className="btn" aria-label={t.redo} title={t.redo} off={!history.canRedo} onClick={history.redo}><Icon name="redo" /></Button>
+          <Button
+            className="btn" aria-label={t.remove} title={t.remove} off={!selected && !draft}
             // Keeps a text box open until the click, which then throws the text away.
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => (draft ? closeDraft(false) : selected && remove(selected.id))}
+            onClick={() => {
+              if (draft) closeDraft(false);
+              else if (selected) remove(selected.id);
+            }}
           >
             <Icon name="remove" />
-          </button>
+          </Button>
         </div>
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.other}</button>
@@ -424,7 +496,11 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         {problem && <p className="error" role="alert" ref={bringIntoView}>{t[problem]}</p>}
         {capped && <div className={css.notice}><p className="notice" role="status" ref={bringIntoView}>{t.capped}</p></div>}
         {refused && <div className={css.notice}><ReadBackNotice onRetry={() => void (refused === 'copy' ? copy() : download())} /></div>}
-        <p className={css.muted} aria-live="polite">{t.hints[tool]}</p>
+        <Hint
+          id={keysId} on={keyboard.on} tool={tool} text={t.hints[tool]}
+          button={t.keys[tool === 'crop' || tool === 'select' || tool === 'pen' ? tool : 'put']} keys={t.keys} things={KEYS} thing={thing}
+        />
+        {said}
         {scene.crop && <button type="button" className={css.link} onClick={() => setCrop(null)}>{t.uncrop}</button>}
       </div>
 
@@ -439,18 +515,30 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
               // Comes after every drag, also one whose end never arrived, which would leave the canvas deaf.
               onLostPointerCapture={onPointerCancel}
             />
-            {selected && !preview && (
-              <>
-                {!handles(selected).length && <div className={css.outline} style={toScreen(bounds(selected, measureText))} />}
-                {handles(selected).map((handle, index) => (
-                  <span key={index} className={css.handle} style={{ left: (handle.x - view.x) * scale, top: (handle.y - view.y) * scale }} />
-                ))}
-              </>
-            )}
+            <ShapeLayer
+              shapes={scene.shapes} letters={`${lang} ${fontArrived}`} typedId={draft?.id} selectedId={preview ? null : selectedId}
+              view={view} scale={scale} keysId={keysId} onSelect={setSelectedId} onChange={update}
+              onEdit={(text) => {
+                openDraft(text);
+                keyboard.takeFocus();
+              }}
+            />
             {cropping && <div className={css.cropping} style={toScreen(cropping)} />}
+            {framed && (
+              <ShapeElement
+                shape={framed} place={bounds(framed, measureText)} name={t.names.frame} keys="frame" selected className={css.cropping}
+                view={view} scale={scale} keysId={keysId}
+                onChange={(shape) => setCropFrame({ shape, view })}
+                onEnter={() => {
+                  setCropFrame(null);
+                  if (cropTo(bounds(framed, measureText))) say(t.cropped);
+                  keyboard.takeFocus();
+                }}
+              />
+            )}
             {draft && (
               <TextBox
-                key={draft.id} draft={draft} scale={scale} style={toScreen(bounds(draft, measureText))} label={t.tools.text}
+                key={draft.id} draft={draft} scale={scale} style={toScreen(bounds(draft, measureText))} label={t.tools.text} describedBy={`${keysId}-typing`}
                 onChange={(text) => setDraft({ ...draft, text })} onDone={() => closeDraft(true)}
               />
             )}
@@ -461,11 +549,12 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   );
 }
 
-function TextBox({ draft, scale, style, label, onChange, onDone }: {
+function TextBox({ draft, scale, style, label, describedBy, onChange, onDone }: {
   draft: TextShape;
   scale: number;
   style: { left: number; top: number; width: number; height: number };
   label: string;
+  describedBy: string;
   onChange: (text: string) => void;
   onDone: () => void;
 }) {
@@ -478,7 +567,7 @@ function TextBox({ draft, scale, style, label, onChange, onDone }: {
   const size = fontSize(draft) * scale;
   return (
     <textarea
-      ref={input} className={css.textBox} aria-label={label} value={draft.text} spellCheck={false} wrap="off"
+      ref={input} className={css.textBox} aria-label={label} aria-describedby={describedBy} value={draft.text} spellCheck={false} wrap="off"
       style={{
         ...style, width: style.width + size, fontFamily: FONT, fontSize: size, lineHeight: LINE_HEIGHT, color: draft.color,
         WebkitTextStroke: `${size * 0.16}px ${contrast(draft.color)}`,

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { ignoreHeldKey } from './keys.ts';
 
 interface Props {
   title: string;
@@ -15,7 +16,8 @@ export function Dialog({ title, onClose, children }: Props) {
     dialog?.showModal();
     return () => {
       dialog?.close();
-      window.addEventListener('keydown', ignoreHeld, true);
+      // The Enter that closed it is not meant for the button that has the focus now.
+      ignoreHeldKey();
     };
   }, []);
 
@@ -35,10 +37,4 @@ export function Dialog({ title, onClose, children }: Props) {
       {children}
     </dialog>
   );
-}
-
-/** The Enter that closed a dialog may be down a little longer. It is not meant for the button that has the focus now. */
-function ignoreHeld(event: KeyboardEvent) {
-  if (event.repeat) event.preventDefault();
-  else window.removeEventListener('keydown', ignoreHeld, true);
 }

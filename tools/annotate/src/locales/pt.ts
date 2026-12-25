@@ -1,5 +1,8 @@
 import type { Texts } from './en.ts';
 
+const move = 'Use as setas do teclado para mover, com Shift em passos maiores.';
+const leave = 'Delete exclui, e Esc leva de volta às ferramentas.';
+
 const texts: Texts = {
   dropTitle: 'Cole uma captura de tela com ⌘V ou Ctrl+V, ou solte uma imagem aqui',
   choose: 'Escolher imagem',
@@ -23,6 +26,24 @@ const texts: Texts = {
     hide: 'Arraste sobre o que não pode aparecer. O trecho é totalmente coberto e não pode ser recuperado da imagem final.',
     crop: 'Arraste em volta da parte que vai ficar.',
   },
+  keys: {
+    put: 'Sem mouse, pressione Enter e o item aparece no centro.',
+    crop: 'Sem mouse, pressione Enter e uma moldura aparece no centro.',
+    select: 'Sem mouse, chegue até o item com a tecla Tab.',
+    pen: 'Para desenhar, é preciso um mouse, um dedo ou uma caneta.',
+    typing: 'Pressione Esc quando terminar.',
+    arrow: `${move} Com Tab você chega às duas extremidades. ${leave}`,
+    area: `${move} Com Tab você chega aos cantos. ${leave}`,
+    text: `Enter abre o texto. ${move} ${leave}`,
+    other: `${move} ${leave}`,
+    frame: `${move} Com Tab você chega aos cantos. Enter corta a imagem, e Esc deixa como está.`,
+    handle: move,
+  },
+  names: { marker: 'Destaque', pen: 'Traço de caneta', step: (n: number) => `Número ${n}`, hide: 'Parte oculta', frame: 'Parte que vai ficar' },
+  ends: ['Início', 'Ponta'],
+  corners: ['Canto superior esquerdo', 'Canto superior direito', 'Canto inferior direito', 'Canto inferior esquerdo'],
+  removed: 'Excluído.',
+  cropped: 'A imagem foi cortada.',
   colors: { red: 'Vermelho', yellow: 'Amarelo', green: 'Verde', blue: 'Azul', black: 'Preto', white: 'Branco' },
   sizes: ['Fino', 'Médio', 'Grosso'],
   undo: 'Desfazer',

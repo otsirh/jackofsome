@@ -1,5 +1,7 @@
 import type { Texts } from './en.ts';
 
+const move = `Mută cu săgețile de pe tastatură, iar cu Shift în pași mai mari. Cu Tab ajungi la butoanele pentru mărime. Delete șterge, iar Esc te duce înapoi la instrumente.`;
+
 const texts: Texts = {
   dropTitle: 'Trage un PDF aici',
   choose: 'Alege un PDF',
@@ -45,6 +47,14 @@ const texts: Texts = {
     date: 'Fă clic unde vrei data de azi.',
     select: 'Fă clic pe un element adăugat ca să-l muți sau să-l modifici.',
   },
+  keys: {
+    put: 'Fără mouse: apasă Enter și apare la mijloc.',
+    select: 'Fără mouse: ajungi la el cu tasta Tab.',
+    typing: 'Apasă Esc când ai terminat.',
+    text: `Enter deschide textul. ${move}`,
+    other: move,
+  },
+  removed: 'Șters.',
   digitallySigned: 'Fișierul are deja o semnătură digitală. Dacă îl modifici, semnătura devine nevalidă.',
   unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',
   calculations: 'Unele câmpuri din formular se calculează automat. Aici trebuie să le completezi manual.',

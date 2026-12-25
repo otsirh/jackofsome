@@ -1,5 +1,7 @@
 import type { Texts } from './en.ts';
 
+const move = `Zum Verschieben nimm die Pfeiltasten, mit der Umschalttaste geht es in größeren Schritten. Mit Tab kommst du zu den Schaltflächen für die Größe. Entf löscht, und Esc führt zurück zu den Werkzeugen.`;
+
 const texts: Texts = {
   dropTitle: 'PDF hier ablegen',
   choose: 'PDF wählen',
@@ -45,6 +47,14 @@ const texts: Texts = {
     date: 'Klicke dorthin, wo das heutige Datum hin soll.',
     select: 'Klicke etwas Hinzugefügtes an, um es zu verschieben oder zu ändern.',
   },
+  keys: {
+    put: 'Ohne Maus: Drücke die Eingabetaste, und es erscheint in der Mitte.',
+    select: 'Ohne Maus kommst du mit der Tabulatortaste hin.',
+    typing: 'Drücke Esc, wenn du fertig bist.',
+    text: `Die Eingabetaste öffnet den Text. ${move}`,
+    other: move,
+  },
+  removed: 'Gelöscht.',
   digitallySigned: 'Diese Datei ist bereits digital signiert. Änderungen machen die Signatur ungültig.',
   unlocked: 'Die heruntergeladene Datei hat kein Passwort. Pass auf, wem du sie schickst.',
   calculations: 'Einige Felder in diesem Formular werden automatisch berechnet. Hier musst du sie selbst ausfüllen.',

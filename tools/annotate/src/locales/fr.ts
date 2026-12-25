@@ -1,5 +1,8 @@
 import type { Texts } from './en.ts';
 
+const move = 'Pour déplacer, utilisez les flèches du clavier, avec Maj à plus grands pas.';
+const leave = 'Suppr efface, et Échap ramène aux outils.';
+
 const texts: Texts = {
   dropTitle: 'Collez une capture avec ⌘V ou Ctrl+V, ou déposez une image ici',
   choose: 'Choisir une image',
@@ -23,6 +26,24 @@ const texts: Texts = {
     hide: 'Faites glisser sur ce qui ne doit pas être vu. La zone est entièrement couverte et ne peut pas être récupérée dans l’image finale.',
     crop: 'Faites glisser autour de la partie à garder.',
   },
+  keys: {
+    put: 'Sans souris, appuyez sur Entrée et l’élément apparaît au milieu.',
+    crop: 'Sans souris, appuyez sur Entrée et un cadre apparaît au milieu.',
+    select: 'Sans souris, allez-y avec la touche Tab.',
+    pen: 'Pour dessiner, il faut une souris, un doigt ou un stylet.',
+    typing: 'Appuyez sur Échap quand vous avez terminé.',
+    arrow: `${move} Tab mène à ses deux extrémités. ${leave}`,
+    area: `${move} Tab mène aux coins. ${leave}`,
+    text: `Entrée ouvre le texte. ${move} ${leave}`,
+    other: `${move} ${leave}`,
+    frame: `${move} Tab mène aux coins. Entrée rogne l’image, et Échap la laisse telle quelle.`,
+    handle: move,
+  },
+  names: { marker: 'Surlignage', pen: 'Trait de crayon', step: (n: number) => `Numéro ${n}`, hide: 'Partie masquée', frame: 'Partie à garder' },
+  ends: ['Début', 'Pointe'],
+  corners: ['Coin supérieur gauche', 'Coin supérieur droit', 'Coin inférieur droit', 'Coin inférieur gauche'],
+  removed: 'Supprimé.',
+  cropped: 'L’image est rognée.',
   colors: { red: 'Rouge', yellow: 'Jaune', green: 'Vert', blue: 'Bleu', black: 'Noir', white: 'Blanc' },
   sizes: ['Fin', 'Moyen', 'Épais'],
   undo: 'Annuler',

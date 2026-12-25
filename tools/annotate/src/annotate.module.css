@@ -36,10 +36,21 @@
 .picture canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; }
 .picture canvas[data-tool='select'] { cursor: default; }
 .picture canvas[data-tool='text'] { cursor: text; }
-.handle { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #fff; border-radius: 50%; background: #1f62e0; box-shadow: 0 0 0 1px rgb(0 0 0 / .4); pointer-events: none; }
-.outline { position: absolute; outline: 2px dashed #1f62e0; outline-offset: 4px; pointer-events: none; }
+/* Only for the keyboard and for screen readers. The pointer goes through, to what is drawn on the canvas. */
+.shape { position: absolute; pointer-events: none; }
+.shape[data-outlined] { outline: 2px dashed #1f62e0; outline-offset: 4px; }
+/* In two colors, because one of them could be the color of the image. */
+.shape:focus-visible { outline: 0; }
+.shape:focus-visible::before { content: ''; position: absolute; inset: -8px; border: 2px solid #fff; outline: 2px solid #1f62e0; }
+.handle { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #1f62e0; box-shadow: 0 0 0 1px rgb(0 0 0 / .4); }
+.handle:focus-visible { outline: 3px solid #1f62e0; box-shadow: 0 0 0 3px #fff; }
+/* What the keyboard goes to or moves comes out from under the toolbar. */
+.shape, .handle { scroll-margin: 190px 20px 20px; }
 .cropping { position: absolute; outline: 2px solid #fff; box-shadow: 0 0 0 9999px rgb(0 0 0 / .55); pointer-events: none; }
 .picture:has(.cropping) { overflow: hidden; }
+/* It can reach to the edges of the image, and past them its focus would not be seen. */
+.cropping:focus-visible { outline: 2px solid #fff; }
+.cropping:focus-visible::before { inset: 2px; }
 .textBox { position: absolute; margin: 0; padding: 0; border: 0; outline: 2px dashed #1f62e0; outline-offset: 4px; background: none; font-weight: 600; white-space: pre; overflow: hidden; resize: none; paint-order: stroke fill; }
 .textBox:focus-visible { outline: 2px dashed #1f62e0; outline-offset: 4px; }
 
@@ -55,6 +66,7 @@
   .finish { order: 2; width: 100%; }
   .finish .link { margin-inline-end: auto; }
   .stage { padding-inline: 10px; }
+  .shape, .handle { scroll-margin-top: 250px; }
 }
 
 /* Positions on the image are measured from the left in every language. */

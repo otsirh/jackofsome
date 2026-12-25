@@ -1,5 +1,8 @@
 import type { Texts } from './en.ts';
 
+const move = 'Ok tuşlarıyla taşıyın, daha büyük adımlar için Shift tuşunu basılı tutun.';
+const leave = 'Delete siler, Esc araçlara geri götürür.';
+
 const texts: Texts = {
   dropTitle: 'Ekran görüntüsünü ⌘V veya Ctrl+V ile yapıştırın ya da buraya bir görsel bırakın',
   choose: 'Görsel seç',
@@ -23,6 +26,24 @@ const texts: Texts = {
     hide: 'Görünmemesi gereken yerin üzerinde sürükleyin. Tamamen kapatılır ve son görselden geri getirilemez.',
     crop: 'Kalacak bölümü çevreleyecek şekilde sürükleyin.',
   },
+  keys: {
+    put: 'Fare kullanmadan: Enter tuşuna basın, ortada görünür.',
+    crop: 'Fare kullanmadan: Enter tuşuna basın, ortada bir çerçeve görünür.',
+    select: 'Fare kullanmadan: Tab tuşuyla öğeye gidin.',
+    pen: 'Çizmek için fare, parmak veya kalem gerekir.',
+    typing: 'Bitince Esc tuşuna basın.',
+    arrow: `${move} Tab tuşu iki ucuna götürür. ${leave}`,
+    area: `${move} Tab tuşu köşelerine götürür. ${leave}`,
+    text: `Enter metni açar. ${move} ${leave}`,
+    other: `${move} ${leave}`,
+    frame: `${move} Tab tuşu köşelerine götürür. Enter görseli kırpar, Esc olduğu gibi bırakır.`,
+    handle: move,
+  },
+  names: { marker: 'Vurgu', pen: 'Kalem çizgisi', step: (n: number) => `Numara ${n}`, hide: 'Gizlenen bölüm', frame: 'Kalacak bölüm' },
+  ends: ['Başlangıç', 'Uç'],
+  corners: ['Sol üst köşe', 'Sağ üst köşe', 'Sağ alt köşe', 'Sol alt köşe'],
+  removed: 'Silindi.',
+  cropped: 'Görsel kırpıldı.',
   colors: { red: 'Kırmızı', yellow: 'Sarı', green: 'Yeşil', blue: 'Mavi', black: 'Siyah', white: 'Beyaz' },
   sizes: ['İnce', 'Orta', 'Kalın'],
   undo: 'Geri al',

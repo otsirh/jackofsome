@@ -1,5 +1,7 @@
 import type { Texts } from './en.ts';
 
+const move = `按方向键移动，同时按住 Shift 键可加大步幅。按 Tab 键可移到调整大小的按钮。按 Delete 键删除，按 Esc 键返回工具。`;
+
 const texts: Texts = {
   dropTitle: '将 PDF 拖到这里',
   choose: '选择 PDF',
@@ -45,6 +47,14 @@ const texts: Texts = {
     date: '点按要填入今天日期的位置。',
     select: '点按你添加的内容即可移动或修改。',
   },
+  keys: {
+    put: '不用鼠标时，按 Enter 键，它就会出现在中间。',
+    select: '不用鼠标时，按 Tab 键移到该对象。',
+    typing: '写完后按 Esc 键。',
+    text: `按 Enter 键打开文本。${move}`,
+    other: move,
+  },
+  removed: '已删除。',
   digitallySigned: '此文件已带有数字签名。修改文件会使该签名失效。',
   unlocked: '下载的文件将不带密码。发送给他人时请注意。',
   calculations: '此表单中有些字段本应自动计算。在这里需要你自己填写。',

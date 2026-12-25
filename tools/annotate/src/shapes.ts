@@ -49,6 +49,11 @@ export function clipTo(rect: Rect, limits: Rect): Rect {
   };
 }
 
+/** Whether any of it is in the picture, if only a line: an arrow that lies flat has no height. */
+export function inSight({ x, y, width, height }: Rect, view: Rect): boolean {
+  return x <= view.x + view.width && view.x <= x + width && y <= view.y + view.height && view.y <= y + height;
+}
+
 /** The whole pixels that an area touches. */
 export function wholePixels({ x, y, width, height }: Rect): Rect {
   const left = Math.floor(x);
@@ -101,6 +106,44 @@ export function moveBy(shape: Shape, dx: number, dy: number): Shape {
   return { ...shape, ...shift(shape) };
 }
 
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+/** A step by a key, as far as the limits let it go. What a mouse has left past them may stay there, and come back. */
+const slide = (at: number, by: number, ...limits: [number, number]) => clamp(at + by, Math.min(at, ...limits), Math.max(at, ...limits));
+
+/** Moved by the arrow keys, which stop at the edge of the picture: past it, nobody sees what they are moving. */
+export function moveWithin(shape: Shape, by: Point, view: Rect, measure: MeasureText): Shape {
+  const { x, y, width, height } = bounds(shape, measure);
+  const dx = slide(x, by.x, view.x, view.x + view.width - width) - x;
+  const dy = slide(y, by.y, view.y, view.y + view.height - height) - y;
+  return dx === 0 && dy === 0 ? shape : moveBy(shape, dx, dy);
+}
+
+/** Moved to where all of it is in the picture, or its beginning if it is larger. */
+export function bringInside(shape: Shape, view: Rect, measure: MeasureText): Shape {
+  const { x, y, width, height } = bounds(shape, measure);
+  return moveBy(
+    shape,
+    Math.max(view.x, Math.min(x, view.x + view.width - width)) - x,
+    Math.max(view.y, Math.min(y, view.y + view.height - height)) - y,
+  );
+}
+
+/** What starts in the middle of what is seen when there is no mouse to draw it with, in pixels of the screen. */
+const START = {
+  arrow: { width: 120, height: 80 }, box: { width: 180, height: 110 }, ellipse: { width: 180, height: 110 },
+  marker: { width: 170, height: 36 }, hide: { width: 170, height: 36 },
+};
+
+/** A shape to be moved and sized from there on. `pixel` is how much of the picture a pixel of the screen shows. */
+export function startShape(base: Base, kind: keyof typeof START, middle: Point, view: Rect, pixel: number): ArrowShape | AreaShape {
+  const width = Math.min(START[kind].width * pixel, view.width);
+  const height = Math.min(START[kind].height * pixel, view.height);
+  const x = middle.x - width / 2;
+  const y = middle.y - height / 2;
+  if (kind === 'arrow') return { ...base, kind, from: { x, y: y + height }, to: { x: x + width, y } };
+  return { ...base, kind, x, y, width, height };
+}
+
 /** Points the user can drag to change the shape. */
 export function handles(shape: Shape): Point[] {
   if (shape.kind === 'arrow') return [shape.from, shape.to];
@@ -118,6 +161,24 @@ export function dragHandle(shape: Shape, index: number, to: Point, straight: boo
   if (!isArea(shape)) return shape;
   const opposite = handles(shape)[(index + 2) % 4]!;
   return { ...shape, ...rectFrom(opposite, straight ? constrain(opposite, to, 'square') : to) };
+}
+
+/**
+ * With one of these points moved by the arrow keys. It stays in the picture. A corner also stays on its side of the
+ * opposite one, at least `smallest` away: past it, it would be another corner than the one in the hand.
+ */
+export function moveHandle(shape: Shape, index: number, by: Point, view: Rect, smallest: number): Shape {
+  const from = handles(shape)[index]!;
+  const limits = { left: view.x, top: view.y, right: view.x + view.width, bottom: view.y + view.height };
+  if (isArea(shape)) {
+    const opposite = handles(shape)[(index + 2) % 4]!;
+    if (index === 1 || index === 2) limits.left = opposite.x + smallest;
+    else limits.right = opposite.x - smallest;
+    if (index >= 2) limits.top = opposite.y + smallest;
+    else limits.bottom = opposite.y - smallest;
+  }
+  const to = { x: slide(from.x, by.x, limits.left, limits.right), y: slide(from.y, by.y, limits.top, limits.bottom) };
+  return to.x === from.x && to.y === from.y ? shape : dragHandle(shape, index, to, false);
 }
 
 const inside = (point: Point, rect: Rect, margin: number) =>

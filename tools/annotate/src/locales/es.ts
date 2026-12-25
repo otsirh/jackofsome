@@ -1,5 +1,8 @@
 import type { Texts } from './en.ts';
 
+const move = 'Usa las flechas del teclado para mover, con Mayús en pasos más grandes.';
+const leave = 'Supr elimina y Esc lleva de vuelta a las herramientas.';
+
 const texts: Texts = {
   dropTitle: 'Pega una captura con ⌘V o Ctrl+V, o suelta una imagen aquí',
   choose: 'Elegir imagen',
@@ -23,6 +26,24 @@ const texts: Texts = {
     hide: 'Arrastra sobre lo que no se debe ver. Se cubre por completo y no se puede recuperar en la imagen final.',
     crop: 'Arrastra alrededor de la parte que quieres conservar.',
   },
+  keys: {
+    put: 'Sin mouse: presiona Enter y aparecerá en el centro.',
+    crop: 'Sin mouse: presiona Enter y aparecerá un marco en el centro.',
+    select: 'Sin mouse: llega hasta ahí con la tecla Tab.',
+    pen: 'Para dibujar hace falta un mouse, un dedo o un lápiz.',
+    typing: 'Presiona Esc cuando termines.',
+    arrow: `${move} Con Tab llegas a sus dos extremos. ${leave}`,
+    area: `${move} Con Tab llegas a las esquinas. ${leave}`,
+    text: `Enter abre el texto. ${move} ${leave}`,
+    other: `${move} ${leave}`,
+    frame: `${move} Con Tab llegas a las esquinas. Enter recorta la imagen y Esc la deja como está.`,
+    handle: move,
+  },
+  names: { marker: 'Resaltado', pen: 'Trazo de lápiz', step: (n: number) => `Número ${n}`, hide: 'Parte oculta', frame: 'Parte que se conserva' },
+  ends: ['Inicio', 'Punta'],
+  corners: ['Esquina superior izquierda', 'Esquina superior derecha', 'Esquina inferior derecha', 'Esquina inferior izquierda'],
+  removed: 'Eliminado.',
+  cropped: 'La imagen está recortada.',
   colors: { red: 'Rojo', yellow: 'Amarillo', green: 'Verde', blue: 'Azul', black: 'Negro', white: 'Blanco' },
   sizes: ['Fino', 'Medio', 'Grueso'],
   undo: 'Deshacer',

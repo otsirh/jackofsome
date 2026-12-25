@@ -1,5 +1,5 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
-import { belongsToField, downloadBytes, historyShortcut, newFileName, useHistory, useMessages, useUnsavedGuard } from '@jackofsome/kit';
+import { belongsToField, Button, downloadBytes, historyShortcut, newFileName, useHistory, useMessages, useUnsavedGuard } from '@jackofsome/kit';
 import { ACTUAL_SIZE, MissingNotice, PageCanvas, untilHere, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import { moveWithin, type Box, type Rect } from './boxes.ts';
@@ -164,11 +164,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       <div className={css.toolbar} role="toolbar" aria-label={pdf.fileName}>
         <div className={css.group}>
           <button type="button" className="btn" title={t.box} onClick={addInView}><Icon name="box" />{t.box}</button>
-          <button type="button" className="btn" aria-label={t.remove} title={t.remove} disabled={!chosen} onClick={() => chosen && remove(chosen.id)}><Icon name="remove" /></button>
+          <Button className="btn" aria-label={t.remove} title={t.remove} off={!chosen} onClick={() => chosen && remove(chosen.id)}><Icon name="remove" /></Button>
         </div>
         <div className={css.group}>
-          <button type="button" className="btn" aria-label={t.undo} title={t.undo} disabled={!boxes.canUndo} onClick={boxes.undo}><Icon name="undo" /></button>
-          <button type="button" className="btn" aria-label={t.redo} title={t.redo} disabled={!boxes.canRedo} onClick={boxes.redo}><Icon name="redo" /></button>
+          <Button className="btn" aria-label={t.undo} title={t.undo} off={!boxes.canUndo} onClick={boxes.undo}><Icon name="undo" /></Button>
+          <Button className="btn" aria-label={t.redo} title={t.redo} off={!boxes.canRedo} onClick={boxes.redo}><Icon name="redo" /></Button>
         </div>
         <div className={css.group}>
           <button type="button" className="btn" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomBy(1 / 1.2)}><Icon name="minus" /></button>
@@ -177,9 +177,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         </div>
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.otherFile}</button>
-          <button type="button" className="btn btn-primary" disabled={boxes.present.length === 0 || progress !== null || covering !== null} onClick={() => void download()}>
+          <Button className="btn btn-primary" off={boxes.present.length === 0 || progress !== null || covering !== null} onClick={() => void download()}>
             <Icon name="download" />{working ?? t.download}
-          </button>
+          </Button>
         </div>
       </div>
 

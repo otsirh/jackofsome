@@ -66,3 +66,18 @@ export function belongsToField(event: Pressed & Pick<KeyboardEvent, 'target'>): 
   if (letter !== '') return letter === 'a' && type === 'select-multiple';
   return event.key !== 'Escape' || type === 'select-one';
 }
+
+/**
+ * For when a key has led somewhere else. While it is held down it repeats itself, and now it would do so there: Enter that
+ * has opened a text box would fill it with empty lines, and Enter that has closed a dialog would press the next button.
+ * So until a key is pressed anew, the page does not hear of it, and neither does a field: this alone does not ask
+ * `belongsToField` first.
+ */
+export function ignoreHeldKey(): void {
+  window.addEventListener('keydown', ignoreHeld, true);
+}
+function ignoreHeld(event: KeyboardEvent): void {
+  if (!event.repeat) return window.removeEventListener('keydown', ignoreHeld, true);
+  event.preventDefault();
+  event.stopPropagation();
+}

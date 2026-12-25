@@ -67,6 +67,22 @@ test('files get to the page each of the ways a person gives them', async ({ page
   }
 });
 
+test('a person without a mouse gets to things with Tab, and then a mouse fails the test', async ({ page, site }) => {
+  await site.putMouseAway();
+  await site.open('/');
+  const button = page.getByRole('button', { name: 'Choose files' });
+  await site.tabTo(button);
+  await expect(button).toBeFocused();
+  await site.pick(UNKNOWN, () => page.keyboard.press('Enter'));
+  await expect(page.getByRole('alert').getByText(ANSWER)).toBeVisible();
+  await site.tabTo(site.languageMenu);
+  await expect(site.languageMenu).toBeFocused();
+  await expect(site.tabTo(page.locator('h1'))).rejects.toThrow(/Nobody gets to/);
+
+  site.expectError(/There is no mouse here, and the page hears of a (pointer|mouse)(move|down)/);
+  await page.locator('h1').click();
+});
+
 test('text on its own is not taken for a file', async ({ page, site }) => {
   await site.open('/');
   await site.paste([], { text: 'only words', ignored: true });

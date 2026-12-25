@@ -1,5 +1,6 @@
+import { visiblePart } from '@jackofsome/kit';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { pageAt, visibleCenter, visiblePart } from '../src/viewer.ts';
+import { pageAt, visibleCenter } from '../src/viewer.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 

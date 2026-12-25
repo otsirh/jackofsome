@@ -1,5 +1,8 @@
 import type { Texts } from './en.ts';
 
+const move = 'Przesuwaj klawiszami strzałek, a z klawiszem Shift większymi krokami.';
+const leave = 'Delete usuwa, a Esc prowadzi z powrotem do narzędzi.';
+
 const texts: Texts = {
   dropTitle: 'Wklej zrzut ekranu (⌘V lub Ctrl+V) albo upuść tu obraz',
   choose: 'Wybierz obraz',
@@ -23,6 +26,24 @@ const texts: Texts = {
     hide: 'Przeciągnij po tym, czego nie może być widać. Zostanie całkowicie zakryte i nie da się tego odzyskać z gotowego obrazu.',
     crop: 'Przeciągnij wokół części, która ma zostać.',
   },
+  keys: {
+    put: 'Bez myszy: naciśnij Enter, a pojawi się na środku.',
+    crop: 'Bez myszy: naciśnij Enter, a na środku pojawi się ramka.',
+    select: 'Bez myszy: przejdź do niego klawiszem Tab.',
+    pen: 'Do rysowania potrzebna jest mysz, palec lub rysik.',
+    typing: 'Gdy skończysz, naciśnij Esc.',
+    arrow: `${move} Klawisz Tab prowadzi do obu jej końców. ${leave}`,
+    area: `${move} Klawisz Tab prowadzi do rogów. ${leave}`,
+    text: `Enter otwiera tekst. ${move} ${leave}`,
+    other: `${move} ${leave}`,
+    frame: `${move} Klawisz Tab prowadzi do rogów. Enter przycina obraz, a Esc zostawia go bez zmian.`,
+    handle: move,
+  },
+  names: { marker: 'Zakreślenie', pen: 'Kreska piórem', step: (n: number) => `Numer ${n}`, hide: 'Ukryta część', frame: 'Część, która zostanie' },
+  ends: ['Początek', 'Grot'],
+  corners: ['Lewy górny róg', 'Prawy górny róg', 'Prawy dolny róg', 'Lewy dolny róg'],
+  removed: 'Usunięto.',
+  cropped: 'Obraz został przycięty.',
   colors: { red: 'Czerwony', yellow: 'Żółty', green: 'Zielony', blue: 'Niebieski', black: 'Czarny', white: 'Biały' },
   sizes: ['Cienka', 'Średnia', 'Gruba'],
   undo: 'Cofnij',

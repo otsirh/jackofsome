@@ -1,5 +1,7 @@
 import type { Texts } from './en.ts';
 
+const move = `Use as setas do teclado para mover, com Shift em passos maiores. Com Tab você chega aos botões de tamanho. Delete exclui, e Esc leva de volta às ferramentas.`;
+
 const texts: Texts = {
   dropTitle: 'Solte um PDF aqui',
   choose: 'Escolher PDF',
@@ -45,6 +47,14 @@ const texts: Texts = {
     date: 'Clique onde você quer a data de hoje.',
     select: 'Clique em algo que você adicionou para mover ou alterar.',
   },
+  keys: {
+    put: 'Sem mouse, pressione Enter e o item aparece no centro.',
+    select: 'Sem mouse, chegue até o item com a tecla Tab.',
+    typing: 'Pressione Esc quando terminar.',
+    text: `Enter abre o texto. ${move}`,
+    other: move,
+  },
+  removed: 'Excluído.',
   digitallySigned: 'Este arquivo já tem assinatura digital. Alterar o arquivo invalida essa assinatura.',
   unlocked: 'O arquivo baixado não terá senha. Cuidado para quem você envia.',
   calculations: 'Alguns campos deste formulário são calculados automaticamente. Aqui você precisa preenchê-los.',

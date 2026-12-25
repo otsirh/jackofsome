@@ -1,5 +1,5 @@
 import { CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
-import { bringIntoView, Dialog, useMessages } from '@jackofsome/kit';
+import { bringIntoView, Button, Dialog, useMessages } from '@jackofsome/kit';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
 import { messages } from '../messages.ts';
@@ -105,7 +105,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
               </button>
             ))}
             {mode === 'draw' && (
-              <button type="button" className="btn" disabled={strokes.length === 0} onClick={() => setStrokes([])}>{t.clear}</button>
+              <Button className="btn" off={strokes.length === 0} onClick={() => setStrokes([])}>{t.clear}</Button>
             )}
           </div>
         )}
@@ -119,7 +119,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
       {notKept && <p className="notice" role="alert" ref={bringIntoView}>{t.signatureNotKept}</p>}
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={onClose}>{t.cancel}</button>
-        <button type="button" className="btn btn-primary" disabled={!ready} onClick={() => void finish()}>{t.place}</button>
+        <Button className="btn btn-primary" off={!ready} onClick={() => void finish()}>{t.place}</Button>
       </div>
     </Dialog>
   );

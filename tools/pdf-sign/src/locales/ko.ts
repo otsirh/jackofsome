@@ -1,5 +1,7 @@
 import type { Texts } from './en.ts';
 
+const move = `화살표 키로 옮기고, Shift 키를 함께 누르면 더 크게 움직여요. Tab 키로 크기 버튼으로 갈 수 있어요. Delete 키로 삭제하고, Esc 키로 도구로 돌아가요.`;
+
 const texts: Texts = {
   dropTitle: '여기에 PDF를 놓으세요',
   choose: 'PDF 선택',
@@ -45,6 +47,14 @@ const texts: Texts = {
     date: '오늘 날짜를 넣을 위치를 클릭하세요.',
     select: '추가한 항목을 클릭하면 옮기거나 바꿀 수 있어요.',
   },
+  keys: {
+    put: '마우스 없이 하려면 Enter 키를 누르세요. 가운데에 나타나요.',
+    select: '마우스 없이 하려면 Tab 키로 항목까지 이동하세요.',
+    typing: '다 쓰면 Esc 키를 누르세요.',
+    text: `Enter 키로 텍스트를 열어요. ${move}`,
+    other: move,
+  },
+  removed: '삭제했어요.',
   digitallySigned: '이 파일에는 이미 디지털 서명이 있어요. 파일을 변경하면 그 서명은 무효가 돼요.',
   unlocked: '다운로드한 파일에는 암호가 없어요. 누구에게 보내는지 주의하세요.',
   calculations: '이 양식에는 자동으로 계산되는 입력란이 있어요. 여기에서는 직접 채워야 해요.',

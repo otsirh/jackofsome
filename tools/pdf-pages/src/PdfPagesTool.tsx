@@ -1,7 +1,7 @@
 import { IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  belongsToField, downloadBytes, Dropzone, hasCommandKey, historyShortcut, newFileName, shortcutLetter, useHistory, useMessages, usePageFiles,
-  useUnsavedGuard,
+  belongsToField, Button, downloadBytes, Dropzone, hasCommandKey, historyShortcut, inItsPlace, newFileName, shortcutLetter, useHistory,
+  useKeyboard, useMessages, usePageFiles, useUnsavedGuard,
   type History, type ToolProps,
 } from '@jackofsome/kit';
 import { MissingNotice, PasswordDialog, untilHere, useMissing } from '@jackofsome/pdf';
@@ -116,6 +116,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     change((present) => present.filter((page) => !ids.has(page.id)));
     setSelection(NONE);
   };
+  useKeyboard(inItsPlace);
 
   const select = (id: string, range: boolean) => {
     const from = pages.findIndex((page) => page.id === anchor.current);
@@ -219,31 +220,31 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       <div className={css.toolbar} role="toolbar">
         <button type="button" className="btn" onClick={() => input.current!.click()}><Icon name="add" />{t.add}</button>
         <div className={css.group}>
-          <button type="button" className="btn" aria-label={t.undo} title={t.undo} disabled={!history.canUndo} onClick={history.undo}><Icon name="undo" /></button>
-          <button type="button" className="btn" aria-label={t.redo} title={t.redo} disabled={!history.canRedo} onClick={history.redo}><Icon name="redo" /></button>
+          <Button className="btn" aria-label={t.undo} title={t.undo} off={!history.canUndo} onClick={history.undo}><Icon name="undo" /></Button>
+          <Button className="btn" aria-label={t.redo} title={t.redo} off={!history.canRedo} onClick={history.redo}><Icon name="redo" /></Button>
         </div>
         <div className={css.group}>
-          <button
-            type="button" className="btn btn-quiet" disabled={pages.length === 0}
+          <Button
+            className="btn btn-quiet" off={pages.length === 0}
             onClick={() => setSelection(none ? new Set(pages.map((page) => page.id)) : NONE)}
           >
             {none ? t.selectAll : t.selectNone}
-          </button>
+          </Button>
           {/* Always here, so that selecting does not push the pages down. */}
           <span className={css.count} role="status">{t.selected(selected.length)}</span>
-          <button type="button" className="btn" title={t.rotate} aria-label={t.rotate} disabled={none} onClick={() => rotate(selection)}><Icon name="rotate" /><span>{t.rotate}</span></button>
-          <button type="button" className="btn" title={t.remove} aria-label={t.remove} disabled={none} onClick={() => remove(selection)}><Icon name="remove" /><span>{t.remove}</span></button>
-          <button
-            type="button" className={`btn ${css.keep}`} disabled={none || selected.length === pages.length}
+          <Button className="btn" title={t.rotate} aria-label={t.rotate} off={none} onClick={() => rotate(selection)}><Icon name="rotate" /><span>{t.rotate}</span></Button>
+          <Button className="btn" title={t.remove} aria-label={t.remove} off={none} onClick={() => remove(selection)}><Icon name="remove" /><span>{t.remove}</span></Button>
+          <Button
+            className={`btn ${css.keep}`} off={none || selected.length === pages.length}
             onClick={() => remove(new Set(pages.filter((page) => !selection.has(page.id)).map((page) => page.id)))}
           >
             {t.keep}
-          </button>
+          </Button>
         </div>
         {/* Not with half of the files, but a lost connection does not keep anybody from what is here. */}
-        <button type="button" className={`btn btn-primary ${css.download}`} disabled={saving || (opening > 0 && !held) || pages.length === 0} onClick={() => void download()}>
+        <Button className={`btn btn-primary ${css.download}`} off={saving || (opening > 0 && !held) || pages.length === 0} onClick={() => void download()}>
           {saving ? t.saving : t.download}
-        </button>
+        </Button>
       </div>
 
       <div className={css.messages}>

@@ -1,5 +1,8 @@
 import type { Texts } from './en.ts';
 
+const move = 'Per spostare usa i tasti freccia, con Maiusc a passi più grandi.';
+const leave = 'Canc elimina ed Esc riporta agli strumenti.';
+
 const texts: Texts = {
   dropTitle: 'Incolla uno screenshot con ⌘V o Ctrl+V, o trascina qui un’immagine',
   choose: 'Scegli un’immagine',
@@ -23,6 +26,24 @@ const texts: Texts = {
     hide: 'Trascina su ciò che non si deve vedere. Viene coperto del tutto e non si può recuperare dall’immagine finale.',
     crop: 'Trascina intorno alla parte da tenere.',
   },
+  keys: {
+    put: 'Senza mouse: premi Invio e comparirà al centro.',
+    crop: 'Senza mouse: premi Invio e al centro comparirà una cornice.',
+    select: 'Senza mouse: raggiungilo con il tasto Tab.',
+    pen: 'Per disegnare serve un mouse, un dito o una penna.',
+    typing: 'Premi Esc quando hai finito.',
+    arrow: `${move} Con Tab raggiungi le due estremità. ${leave}`,
+    area: `${move} Con Tab raggiungi gli angoli. ${leave}`,
+    text: `Invio apre il testo. ${move} ${leave}`,
+    other: `${move} ${leave}`,
+    frame: `${move} Con Tab raggiungi gli angoli. Invio ritaglia l’immagine ed Esc la lascia com’è.`,
+    handle: move,
+  },
+  names: { marker: 'Evidenziazione', pen: 'Tratto di penna', step: (n: number) => `Numero ${n}`, hide: 'Parte nascosta', frame: 'Parte da tenere' },
+  ends: ['Inizio', 'Punta'],
+  corners: ['Angolo in alto a sinistra', 'Angolo in alto a destra', 'Angolo in basso a destra', 'Angolo in basso a sinistra'],
+  removed: 'Eliminato.',
+  cropped: 'L’immagine è ritagliata.',
   colors: { red: 'Rosso', yellow: 'Giallo', green: 'Verde', blue: 'Blu', black: 'Nero', white: 'Bianco' },
   sizes: ['Sottile', 'Medio', 'Spesso'],
   undo: 'Annulla',

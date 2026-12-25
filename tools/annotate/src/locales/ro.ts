@@ -1,5 +1,8 @@
 import type { Texts } from './en.ts';
 
+const move = 'Mută cu săgețile de pe tastatură, iar cu Shift în pași mai mari.';
+const leave = 'Delete șterge, iar Esc te duce înapoi la instrumente.';
+
 const texts: Texts = {
   dropTitle: 'Lipește o captură de ecran cu ⌘V sau Ctrl+V, ori trage aici o imagine',
   choose: 'Alege o imagine',
@@ -23,6 +26,24 @@ const texts: Texts = {
     hide: 'Trage peste ceea ce nu trebuie să se vadă. Zona este acoperită complet și nu poate fi recuperată din imaginea finală.',
     crop: 'Trage în jurul părții pe care o păstrezi.',
   },
+  keys: {
+    put: 'Fără mouse: apasă Enter și apare la mijloc.',
+    crop: 'Fără mouse: apasă Enter și la mijloc apare un cadru.',
+    select: 'Fără mouse: ajungi la el cu tasta Tab.',
+    pen: 'Ca să desenezi, ai nevoie de mouse, deget sau stilou.',
+    typing: 'Apasă Esc când ai terminat.',
+    arrow: `${move} Cu Tab ajungi la cele două capete. ${leave}`,
+    area: `${move} Cu Tab ajungi la colțuri. ${leave}`,
+    text: `Enter deschide textul. ${move} ${leave}`,
+    other: `${move} ${leave}`,
+    frame: `${move} Cu Tab ajungi la colțuri. Enter decupează imaginea, iar Esc o lasă așa cum este.`,
+    handle: move,
+  },
+  names: { marker: 'Evidențiere', pen: 'Linie cu creionul', step: (n: number) => `Numărul ${n}`, hide: 'Parte ascunsă', frame: 'Partea păstrată' },
+  ends: ['Început', 'Vârf'],
+  corners: ['Colțul din stânga sus', 'Colțul din dreapta sus', 'Colțul din dreapta jos', 'Colțul din stânga jos'],
+  removed: 'Șters.',
+  cropped: 'Imaginea este decupată.',
   colors: { red: 'Roșu', yellow: 'Galben', green: 'Verde', blue: 'Albastru', black: 'Negru', white: 'Alb' },
   sizes: ['Subțire', 'Mediu', 'Gros'],
   undo: 'Anulează',

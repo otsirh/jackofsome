@@ -10,6 +10,8 @@ import { dragCorner, type Size } from './place.ts';
 
 interface Props {
   item: Item;
+  /** The id of the text on what can be done with it. */
+  describedBy: string;
   /** The size of the page, in points. */
   page: Size;
   scale: number;
@@ -44,7 +46,7 @@ interface Drag {
 
 const DRAG_THRESHOLD = 3;
 
-export function PlacedItem({ item, page, scale, selected, away, locate, onSelect, onHold, onChange, onResize, onRemove, onEdit }: Props) {
+export function PlacedItem({ item, describedBy, page, scale, selected, away, locate, onSelect, onHold, onChange, onResize, onRemove, onEdit }: Props) {
   const t = useMessages(messages);
   const lang = useLang();
   const drag = useRef<Drag | null>(null);
@@ -152,6 +154,7 @@ export function PlacedItem({ item, page, scale, selected, away, locate, onSelect
       tabIndex={0}
       role="group"
       aria-label={label}
+      aria-describedby={describedBy}
       onFocus={(event) => event.target === event.currentTarget && onSelect()}
       onKeyDown={onKeyDown}
       onPointerDown={(event) => start(event, false)}

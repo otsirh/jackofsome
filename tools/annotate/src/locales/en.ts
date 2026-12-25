@@ -1,3 +1,6 @@
+const move = 'The arrow keys move it, with Shift in larger steps.';
+const leave = 'Delete removes it, and Esc leads back to the tools.';
+
 const texts = {
 
   dropTitle: 'Paste a screenshot with ⌘V or Ctrl+V, or drop an image here',
@@ -22,6 +25,24 @@ const texts = {
     hide: 'Drag over what must not be seen. It is covered completely and cannot be recovered from the finished image.',
     crop: 'Drag around the part to keep.',
   },
+  keys: {
+    put: 'Without a mouse, press Enter and it appears in the middle.',
+    crop: 'Without a mouse, press Enter and a frame appears in the middle.',
+    select: 'Without a mouse, go to it with the Tab key.',
+    pen: 'Drawing needs a mouse, a finger or a pen.',
+    typing: 'Press Esc when you are done.',
+    arrow: `${move} Tab takes you to its two ends. ${leave}`,
+    area: `${move} Tab takes you to its corners. ${leave}`,
+    text: `Enter opens the text. ${move} ${leave}`,
+    other: `${move} ${leave}`,
+    frame: `${move} Tab takes you to its corners. Enter crops the image, and Esc leaves it as it is.`,
+    handle: move,
+  },
+  names: { marker: 'Highlight', pen: 'Pen stroke', step: (n: number) => `Number ${n}`, hide: 'Hidden part', frame: 'Part to keep' },
+  ends: ['Start', 'Tip'],
+  corners: ['Top left corner', 'Top right corner', 'Bottom right corner', 'Bottom left corner'],
+  removed: 'Deleted.',
+  cropped: 'The image is cropped.',
   colors: { red: 'Red', yellow: 'Yellow', green: 'Green', blue: 'Blue', black: 'Black', white: 'White' },
   sizes: ['Thin', 'Medium', 'Thick'],
   undo: 'Undo',

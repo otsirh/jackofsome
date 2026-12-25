@@ -1,4 +1,4 @@
-import { useMessages } from '@jackofsome/kit';
+import { Button, useMessages } from '@jackofsome/kit';
 import type { Leftover } from './engine/check.ts';
 import { read, says } from './engine/same.ts';
 import { Icon } from './Icon.tsx';
@@ -82,7 +82,7 @@ export function Outcome({ result, onCover, covering, added, onDownload, onShow }
         {/* Not read out: the whole warning would be, again and again, with every page that is counted. */}
         <div className={css.choices} aria-live="off">
           {canCover && (
-            <button type="button" className="btn btn-primary" disabled={covering !== null} onClick={onCover}><Icon name="box" />{covering ?? t.coverThere}</button>
+            <Button className="btn btn-primary" off={covering !== null} onClick={onCover}><Icon name="box" />{covering ?? t.coverThere}</Button>
           )}
           {onDownload && <button type="button" className="btn" onClick={onDownload}><Icon name="download" />{t.downloadAnyway}</button>}
         </div>

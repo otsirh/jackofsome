@@ -1,3 +1,5 @@
+const move = `The arrow keys move it, with Shift in larger steps. Tab takes you to the buttons for its size. Delete removes it, and Esc leads back to the tools.`;
+
 const texts = {
 
   dropTitle: 'Drop a PDF here',
@@ -44,6 +46,14 @@ const texts = {
     date: 'Click where you want today’s date.',
     select: 'Click something you added to move or change it.',
   },
+  keys: {
+    put: 'Without a mouse, press Enter and it appears in the middle.',
+    select: 'Without a mouse, go to it with the Tab key.',
+    typing: 'Press Esc when you are done.',
+    text: `Enter opens the text. ${move}`,
+    other: move,
+  },
+  removed: 'Deleted.',
   digitallySigned: 'This file already has a digital signature. Changing the file makes that signature invalid.',
   unlocked: 'The downloaded file will not have a password. Be careful who you send it to.',
   calculations: 'Some fields in this form are calculated automatically. Here you need to fill them in yourself.',

@@ -1,5 +1,7 @@
 import type { Texts } from './en.ts';
 
+const move = `矢印キーで移動します。Shiftキーを押しながらだと大きく動きます。Tabキーでサイズのボタンに移ります。Deleteキーで削除し、Escキーでツールに戻ります。`;
+
 const texts: Texts = {
   dropTitle: 'ここにPDFをドロップ',
   choose: 'PDFを選択',
@@ -45,6 +47,14 @@ const texts: Texts = {
     date: '今日の日付を入れたい場所をクリックします。',
     select: '追加したものをクリックすると、移動や変更ができます。',
   },
+  keys: {
+    put: 'マウスを使わない場合は、Enterキーを押すと中央に表示されます。',
+    select: 'マウスを使わない場合は、Tabキーで選択します。',
+    typing: '入力が終わったらEscキーを押します。',
+    text: `Enterキーでテキストを開きます。${move}`,
+    other: move,
+  },
+  removed: '削除しました。',
   digitallySigned: 'このファイルにはすでにデジタル署名があります。ファイルを変更すると、その署名は無効になります。',
   unlocked: 'ダウンロードするファイルにはパスワードがかかりません。送る相手にご注意ください。',
   calculations: 'このフォームには自動計算される欄があります。ここではご自身で入力してください。',

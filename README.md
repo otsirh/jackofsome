@@ -204,6 +204,31 @@ engine in macOS 27 gives its usual name, and when the key ends the composition, 
 `isComposing` is false by then, and only the key code tells. The dialogs that the browser itself closes, and the forms
 that it sends, leave these keys alone, in Chromium too. In a browser test, `site.compose()` types with an input method.
 
+### Without a mouse
+
+In pdf-sign and annotate a mouse puts things on a page or on a picture. For everything but the pen, the keyboard is
+enough. Enter or the space bar on the button of a tool chooses it, and pressed once more, puts the thing in the middle
+of what is seen. (In pdf-redact, "Box" does this at once.) The thing then has the focus: the arrow keys move it, Tab
+leads to its corners or to its buttons, Enter opens a text, Delete removes it, and Esc leads back to the tool.
+
+Both use `useKeyboard()` for this, from `packages/kit/src/keyboard.ts`, and so do pdf-pages and resize for their lists:
+
+- A person is using the keyboard from the moment when it moves the focus, as the browser itself decides for
+  `:focus-visible`, until a mouse or a finger is pressed. Only then does the hint over the page (`Hint.tsx`) tell about
+  the keys, and only then may the page move the focus. So for a mouse nothing is different. Whoever has just clicked a
+  tool and presses the space bar to scroll does not find a new arrow in the picture.
+- When what has the focus goes away (deleted, undone, or a text that is done), a browser leaves the focus on nothing,
+  and the next Tab starts from the top of the page. Here it goes to the thing in the hand, or else to the tool. In a list
+  it goes to the page or the image that has taken the place of the one that was deleted.
+- A key that is held down repeats itself, also in the place where its first press has led. There it is ignored until it
+  is pressed anew, or Enter would fill the text box that it has opened with empty lines.
+
+Each thing has a name for screen readers, and a description of what can be done with it (`keys` in the texts of a tool).
+
+A browser takes the focus away from a button that is `disabled` as well: "Undo" with nothing left to undo, or "Download"
+while the file is being made. So the tools use `<Button off={…}>` from the kit instead. While the keyboard is on it, it
+keeps the focus and does nothing. `packages/kit/test/button.test.ts` finds a button that is switched off without it.
+
 ### When a file of the site does not arrive
 
 A train, a hotel network or a deploy while the page is open: a file of the site itself may not come. `loadOnce()` and
@@ -291,6 +316,8 @@ test('a page is turned', async ({ page, site }) => {
   any size, turn, colors and camera notes, `heic()` with transparency or without.
 - **Files of the site get lost in the test:** with `loseFiles()` they get no answer, the home page comes in their place,
   or a new version of the site has taken them away. Without any connection there is `context.setOffline()`.
+- **Without a mouse:** `site.tabTo()` goes to something with the Tab key, and knows that Safari stops at buttons only
+  with Option held down. After `site.putMouseAway()` a test fails if the page hears of a mouse or a finger.
 - **It waits for what a person would wait for,** and never for a while. A test that passes only sometimes is a mistake to
   be found, so nothing is tried a second time.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
@@ -675,6 +702,11 @@ color of what it hides, which would give some of it away: whoever knows the form
 matches. It gets the color of what can be seen around it, and it covers every pixel that it touches. An image that comes
 out scaled down is covered first, while it still has its full size: scaling mixes neighboring pixels, and the ones next
 to the box would get a tint of what is under it. What is cropped away leaves no trace either.
+
+To the keyboard and to a screen reader, a canvas is one picture. So over every mark lies an element of its own
+(`ShapeLayer.tsx`), with a name and with buttons for its corners or for the two ends of an arrow. The pointer goes
+through them, to the canvas. Esc leads from a mark to the toolbar and leaves it selected: its color and its size are
+chosen there. Only the pen needs a pointer: what it has drawn can be moved and deleted with the keyboard, but not drawn.
 
 ### resize: scale down and convert images
 
