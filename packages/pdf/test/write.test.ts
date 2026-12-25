@@ -1,0 +1,226 @@
+import {
+  decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFInvalidObject, PDFName, PDFRawStream, PDFStream, PDFString, StandardFonts,
+  type SaveOptions,
+} from '@cantoo/pdf-lib';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { describe, expect, test } from 'vitest';
+import { load, save } from '../src/write.ts';
+
+const A4: [number, number] = [595, 842];
+const n = PDFName.of;
+const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+/** The file as a reader would search it: what is written plainly can be found in it. */
+const written = (bytes: Uint8Array) => Buffer.from(bytes).toString('latin1');
+
+/** The text of each page, read by a reader that is not the library that wrote the file. */
+async function texts(bytes: Uint8Array, password?: string): Promise<string[]> {
+  const doc = await getDocument({ data: bytes.slice(), password, verbosity: 0 }).promise;
+  return Promise.all(Array.from({ length: doc.numPages }, async (_, index) => {
+    const { items } = await (await doc.getPage(index + 1)).getTextContent();
+    return items.map((item) => ('str' in item ? item.str : '')).join('');
+  }));
+}
+
+/** A page with a picture of its own, which is not packed, so that it can be looked for in the file. */
+function pictured(doc: PDFDocument, mark: string): void {
+  const picture = PDFRawStream.of(doc.context.obj({ Type: 'XObject', Subtype: 'Image', Width: 1, Height: 1, ColorSpace: 'DeviceGray', BitsPerComponent: 8 }), Buffer.from(mark.padEnd(50_000, '.')));
+  doc.addPage(A4).node.newXObject('Im', doc.context.register(picture));
+}
+
+// --------------------------------------------------------- what is left behind
+
+describe('what nothing in the document points to', () => {
+  test('the picture of a page that was taken out is not written again', async () => {
+    const made = await PDFDocument.create();
+    for (const mark of ['FIRST-PAGE', 'SECOND-PAGE', 'THIRD-PAGE']) pictured(made, mark);
+    // The page goes, and its picture stays in the file.
+    made.removePage(1);
+    const source = await made.save();
+    expect(written(source)).toContain('SECOND-PAGE');
+
+    const result = await save(await load(source, null));
+    expect(written(result)).not.toContain('SECOND-PAGE');
+    expect(written(result)).toContain('FIRST-PAGE');
+    expect(written(result)).toContain('THIRD-PAGE');
+    expect(result.length).toBeLessThan(source.length - 50_000);
+    expect((await PDFDocument.load(result)).getPageCount()).toBe(2);
+  });
+
+  test('an object that cannot be read still keeps what it points to', async () => {
+    const made = await PDFDocument.create();
+    made.addPage(A4);
+    const kept = made.context.register(made.context.obj({ Marker: 'KeptByTheUnreadable' }));
+    const left = made.context.register(made.context.obj({ Marker: 'PointedToByNothing' }));
+    const odd = made.context.register(made.context.obj({ Keeps: kept }));
+    made.catalog.set(n('Odd'), odd);
+    // Spoiled by hand, the way a careless program might have written it.
+    const text = written(await made.save({ useObjectStreams: false }));
+    const pointer = `/Keeps ${kept.objectNumber} 0 R`;
+    expect(text).toContain(pointer);
+    expect(text).toContain('PointedToByNothing');
+    const doc = await load(Buffer.from(text.replace(pointer, `${pointer} /Spoiled ]]`), 'latin1'), null);
+    expect(doc.context.lookup(odd)).toBeInstanceOf(PDFInvalidObject);
+
+    const result = await PDFDocument.load(await save(doc));
+    expect(result.context.lookup(odd)).toBeInstanceOf(PDFInvalidObject);
+    expect(String(result.context.lookup(kept))).toContain('KeptByTheUnreadable');
+    expect(result.context.lookup(left)).toBeUndefined();
+    expect(result.getPageCount()).toBe(1);
+  });
+});
+
+// ------------------------------------------------------------------ what stays
+
+/** What a reader finds in a file besides the text of its pages. */
+async function contentsOf(bytes: Uint8Array) {
+  const doc = await getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
+  const info = (await doc.getMetadata()).info as Record<string, unknown>;
+  const fields = ((await doc.getFieldObjects()) ?? new Map()) as Map<string, { value?: string }[]>;
+  const attachments = ((await doc.getAttachments()) ?? new Map()) as Map<string, unknown>;
+  const notes = (await (await doc.getPage(1)).getAnnotations()) as { subtype: string; url?: string }[];
+  return {
+    pages: doc.numPages,
+    title: info.Title,
+    author: info.Author,
+    outline: (await doc.getOutline())?.map((item) => item.title),
+    fields: [...fields].map(([name, parts]) => `${name}=${parts.map((part) => part.value ?? '').join('')}`),
+    attachments: [...attachments.keys()],
+    notes: notes.map((note) => `${note.subtype} ${note.url ?? ''}`.trim()).sort(),
+  };
+}
+
+/** The bytes of the one file attached to a document, found the way the file itself lists it. */
+async function attached(bytes: Uint8Array): Promise<string> {
+  const doc = await PDFDocument.load(bytes);
+  const listed = doc.catalog.lookup(n('Names'), PDFDict).lookup(n('EmbeddedFiles'), PDFDict).lookup(n('Names'), PDFArray);
+  const kept = listed.lookup(1, PDFDict).lookup(n('EF'), PDFDict).lookup(n('F'), PDFStream) as PDFRawStream;
+  return Buffer.from(decodePDFRawStream(kept).decode()).toString();
+}
+
+describe('what the document still uses', () => {
+  const ways: [string, SaveOptions][] = [['as the file was', {}], ['whole and anew', { rewrite: true, objectsPerTick: Infinity }], ['loosely', { useObjectStreams: false }]];
+
+  test.each(ways)('stays, whatever else goes (written %s)', async (_, options) => {
+    const made = await PDFDocument.create();
+    const { context } = made;
+    made.setTitle('Application form');
+    made.setAuthor('Somebody');
+    const first = made.addPage(A4);
+    first.drawText('Filled in and signed', { x: 40, y: 780, font: await made.embedFont(StandardFonts.Helvetica) });
+    const field = made.getForm().createTextField('name');
+    field.setText('Maria');
+    field.addToPage(first, { x: 40, y: 700, width: 200, height: 24 });
+    first.node.addAnnot(context.register(context.obj({
+      Type: 'Annot', Subtype: 'Link', Rect: [40, 650, 200, 670], Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: PDFString.of('https://example.com/form') },
+    })));
+    await made.attach(new TextEncoder().encode('kept with the form'), 'note.txt', { mimeType: 'text/plain' });
+    const [outline, chapter] = [context.nextRef(), context.nextRef()];
+    context.assign(chapter, context.obj({ Title: PDFString.of('Chapter one'), Parent: outline, Dest: [first.ref, 'Fit'] }));
+    context.assign(outline, context.obj({ Type: 'Outlines', First: chapter, Last: chapter, Count: 1 }));
+    made.catalog.set(n('Outlines'), outline);
+    // And something that nothing points to.
+    context.register(PDFRawStream.of(context.obj({}), Buffer.from('NOBODY-WANTS-THIS'.padEnd(100_000, '.'))));
+    const source = await made.save();
+    expect(written(source)).toContain('NOBODY-WANTS-THIS');
+    const before = await contentsOf(source);
+    expect(before).toEqual({
+      pages: 1, title: 'Application form', author: 'Somebody', outline: ['Chapter one'], fields: ['name=Maria'], attachments: ['note.txt'],
+      notes: ['Link https://example.com/form', 'Widget'],
+    });
+
+    const result = await save(await load(source, null), options);
+    expect(written(result)).not.toContain('NOBODY-WANTS-THIS');
+    expect(await contentsOf(result)).toEqual(before);
+    expect(await attached(result)).toBe('kept with the form');
+    expect(await texts(result)).toEqual(['Filled in and signed']);
+  });
+
+  test('what was put on a page just before the saving is in the file', async () => {
+    const other = await PDFDocument.create();
+    other.addPage([200, 100]).drawText('From another file', { x: 10, y: 50, size: 12, font: await other.embedFont(StandardFonts.Courier) });
+    const empty = await PDFDocument.create();
+    empty.addPage(A4);
+
+    const doc = await load(await empty.save(), null);
+    const page = doc.getPages()[0]!;
+    // The other file's page comes with its font, and until the saving only the page to be points to that.
+    const [borrowed] = await doc.embedPdf(await other.save());
+    page.drawPage(borrowed!, { x: 40, y: 600 });
+    page.drawText('Written last', { x: 40, y: 780, size: 12, font: await doc.embedFont(StandardFonts.Helvetica) });
+    page.drawImage(await doc.embedPng(PIXEL), { x: 40, y: 500, width: 20, height: 20 });
+    await doc.attach(new TextEncoder().encode('kept with the form'), 'note.txt', { mimeType: 'text/plain' });
+    const result = await save(doc);
+
+    expect((await texts(result))[0]).toContain('Written last');
+    expect((await texts(result))[0]).toContain('From another file');
+    expect(await attached(result)).toBe('kept with the form');
+    // Nothing that a page draws with is missing: every name in its lists leads to something.
+    const reread = await PDFDocument.load(result);
+    const lists = (resources: PDFDict) => ['Font', 'XObject'].flatMap((kind) => {
+      const list = resources.lookup(n(kind));
+      return list instanceof PDFDict ? list.keys().map((key) => [`${kind} ${key}`, list.lookup(key)] as const) : [];
+    });
+    const own = lists(reread.getPages()[0]!.node.Resources()!);
+    expect(own.map(([name]) => name).sort()).toHaveLength(3);
+    for (const [name, value] of own) expect(value, name).toBeDefined();
+    const drawn = own.map(([, value]) => value).find((value) => value instanceof PDFStream && value.dict.lookup(n('Subtype')) === n('Form')) as PDFStream;
+    const inner = lists(drawn.dict.lookup(n('Resources'), PDFDict));
+    expect(inner).toHaveLength(1);
+    for (const [name, value] of inner) expect(value, name).toBeInstanceOf(PDFDict);
+  });
+});
+
+// ---------------------------------------------------------------- locked files
+
+describe('a locked file', () => {
+  /** Two pages of text, locked against changes only (an empty password opens it) or against opening. */
+  async function locked(password: string, packed: boolean): Promise<Uint8Array> {
+    const doc = await PDFDocument.create();
+    doc.setTitle('Молба');
+    doc.setAuthor('Мария');
+    doc.setModificationDate(new Date('2020-02-20T20:20:20Z'));
+    for (const text of ['Locked away', 'And its second page']) doc.addPage(A4).drawText(text, { x: 40, y: 780, font: await doc.embedFont(StandardFonts.Helvetica) });
+    doc.encrypt({ ownerPassword: 'owner', userPassword: password });
+    return doc.save({ useObjectStreams: packed });
+  }
+
+  // Written the loose way, or the packed way, as most programs of today write.
+  test.each([['', false], ['secret', false], ['', true], ['secret', true]])('locked with "%s", packed: %s, comes out open, and says so everywhere', async (password, packed) => {
+    const source = await locked(password, packed);
+    await expect(PDFDocument.load(source)).rejects.toThrow('encrypted');
+
+    const result = await save(await load(source, password));
+    expect(await texts(result)).toEqual(['Locked away', 'And its second page']);
+    // Not even what the old file left behind says that the new one is locked.
+    expect((await PDFDocument.load(result)).isEncrypted).toBe(false);
+    expect(written(result)).not.toContain('/Encrypt');
+  });
+
+  // Of the packed way only. A file that pdf-lib locks and writes loosely is no use here: it leaves the words in it unlocked.
+  test('still says what it is, whose, and when it was last changed', async () => {
+    const result = await save(await load(await locked('secret', true), 'secret'));
+    const reread = await PDFDocument.load(result, { updateMetadata: false });
+    expect(reread.getTitle()).toBe('Молба');
+    expect(reread.getAuthor()).toBe('Мария');
+    expect(reread.getModificationDate()).toEqual(new Date('2020-02-20T20:20:20Z'));
+  });
+
+  // What pdf-lib makes of a locked file when nothing is swept after it: every reader opens the
+  // new file, and pdf-lib takes it for locked, by the old list of contents written into it again.
+  test.each([[''], ['secret']])('unlocked by a program that left the lock "%s" written in it, is read as the open file it is', async (password) => {
+    const unlocked = await PDFDocument.load(await locked(password, true), { password, updateMetadata: false });
+    const source = await unlocked.save({ updateFieldAppearances: false });
+    await expect(PDFDocument.load(source)).rejects.toThrow('encrypted');
+    expect(await texts(source)).toEqual(['Locked away', 'And its second page']);
+    // Taken for locked it does not open, with no password that there is.
+    await expect(load(source, password)).rejects.toThrow();
+
+    const result = await save(await load(source, null));
+    expect(await texts(result)).toEqual(['Locked away', 'And its second page']);
+    const reread = await PDFDocument.load(result);
+    expect(reread.isEncrypted).toBe(false);
+    expect(reread.getTitle()).toBe('Молба');
+    expect(written(result)).not.toContain('/Encrypt');
+  });
+});

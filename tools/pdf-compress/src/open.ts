@@ -14,14 +14,11 @@ export interface Opened {
  * it is read again for each new limit, so that it does not take memory twice in between.
  * A file that cannot be worked on fails with an OpenError that says why.
  */
-export async function check(file: File, password: string): Promise<Opened> {
-  const { doc, close } = await openDocument(new Uint8Array(await file.arrayBuffer()), password);
+export async function check(file: File, typed: string): Promise<Opened> {
+  const { doc, password, close } = await openDocument(new Uint8Array(await file.arrayBuffer()), typed);
   try {
     const signatures = await doc.getSignatures();
-    // The reader goes by the list of contents the file ends with, as every program that shows PDFs does.
-    const { info } = await doc.getMetadata();
-    const locked = Boolean((info as { EncryptFilterName?: string | null }).EncryptFilterName);
-    return { file, password: locked ? password : null, pages: doc.numPages, digitallySigned: Boolean(signatures?.length) };
+    return { file, password, pages: doc.numPages, digitallySigned: Boolean(signatures?.length) };
   } finally {
     close();
   }

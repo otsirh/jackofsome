@@ -40,8 +40,8 @@ async function read(bytes: Uint8Array, password = '') {
   return { doc, pages, widgets, values };
 }
 
-async function run(bytes: Uint8Array, changes: FieldValues, items: Item[] = [], password = '', lang = 'en') {
-  const { pages, widgets } = await read(bytes, password);
+async function run(bytes: Uint8Array, changes: FieldValues, items: Item[] = [], password: string | null = '', lang = 'en') {
+  const { pages, widgets } = await read(bytes, password ?? '');
   const loaded: FontId[] = [];
   const loadFont = async (id: FontId) => {
     loaded.push(id);
@@ -372,6 +372,27 @@ test.each([
   const result = await run(await doc.save(), { name: 'Иван' }, [item], password);
   expect(result.values.name).toBe('Иван');
   expect((await textOn(result.bytes))[0]!.text).toBe('Тук');
+  // Nothing in the new file says that it is locked, so a program that goes by pdf-lib opens it too.
+  expect((await PDFDocument.load(result.bytes)).isEncrypted).toBe(false);
+  expect(Buffer.from(result.bytes).toString('latin1')).not.toContain('/Encrypt');
+});
+
+// What pdf-lib makes of a locked file when nothing is swept after it: every reader opens the
+// new file, and pdf-lib takes it for locked. This tool made such files once, and others still do.
+test.each([[''], ['тайна']])('a file that pdf-lib unlocked and now takes for locked can be filled (it was locked with "%s")', async (password) => {
+  const locked = await PDFDocument.create();
+  locked.getForm().createTextField('name').addToPage(locked.addPage(), { x: 50, y: 700, width: 200, height: 20 });
+  locked.encrypt({ ownerPassword: 'owner', userPassword: password });
+  const unlocked = await PDFDocument.load(await locked.save(), { password, updateMetadata: false });
+  const source = await unlocked.save({ updateFieldAppearances: false });
+  await expect(PDFDocument.load(source)).rejects.toThrow('encrypted');
+
+  const item: Item = { id: '1', page: 0, kind: 'text', x: 9, y: 9, size: 12, text: 'Тук' };
+  const result = await run(source, { name: 'Иван' }, [item], null);
+  expect(result.values.name).toBe('Иван');
+  expect((await textOn(result.bytes))[0]!.text).toBe('Тук');
+  expect((await PDFDocument.load(result.bytes)).isEncrypted).toBe(false);
+  expect(Buffer.from(result.bytes).toString('latin1')).not.toContain('/Encrypt');
 });
 
 test('characters the font cannot draw are reported, not lost', async () => {

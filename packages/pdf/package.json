@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./copy": "./src/copy/pages.ts"
+    "./copy": "./src/copy/pages.ts",
+    "./write": "./src/write.ts"
   },
   "handy": {
     "assets": {

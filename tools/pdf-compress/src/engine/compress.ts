@@ -1,9 +1,9 @@
-import { ParseSpeeds, PDFDocument } from '@cantoo/pdf-lib';
+import { ParseSpeeds, type PDFDocument } from '@cantoo/pdf-lib';
+import { load as open, save as write } from '@handy/pdf/write';
 import { readJpeg, withoutNotes } from './jpeg.ts';
 import { densityOf, levels, sizeAt, type Level } from './levels.ts';
 import { findPictures, pixelsOf, withJpeg, type Picture, type Pixels } from './pictures.ts';
 import { shownSizes } from './shown.ts';
-import { sweep } from './sweep.ts';
 
 /**
  * Makes a JPEG of a picture at a size and a quality, with as many samples a pixel as it came
@@ -40,26 +40,15 @@ export interface Outcome {
 
 /**
  * Opens a file for `compress`. The bytes are copied, so the caller can let go of them at
- * once. The password is null for a file that is not locked, and empty for one that is locked
- * only against changes. Which of the two it is, the caller asks a reader. The library cannot
- * be asked: it goes by every list of contents in the file, also by an old one that a program
- * left in when it unlocked the file, and so takes such a file for locked.
+ * once. The password is null for a file that is not locked, as `openDocument` tells.
  */
-export async function load(bytes: Uint8Array, password: string | null = null): Promise<PDFDocument> {
-  const doc = await PDFDocument.load(bytes, {
-    password: password ?? undefined,
-    ignoreEncryption: password === null,
-    updateMetadata: false,
-    // Read in one go. In steps, a browser makes a tab in the background wait a second after each.
-    parseSpeed: ParseSpeeds.Fastest,
-  });
-  // What the old list said is not passed on: the new file would say that it is locked, and nothing in it is.
-  if (password === null) delete doc.context.trailerInfo.Encrypt;
-  return doc;
+export function load(bytes: Uint8Array, password: string | null = null): Promise<PDFDocument> {
+  // Read in one go. In steps, a browser makes a tab in the background wait a second after each.
+  return open(bytes, password, { parseSpeed: ParseSpeeds.Fastest });
 }
 
-/** Written whole and anew, in one go for the same reason. Form fields are left to look as they do. */
-const save = (doc: PDFDocument) => doc.save({ rewrite: true, updateFieldAppearances: false, objectsPerTick: Infinity });
+/** Written whole and anew, in one go for the same reason. */
+const save = (doc: PDFDocument) => write(doc, { rewrite: true, objectsPerTick: Infinity });
 
 /** What a step down the levels usually leaves of the pictures. */
 const STEP = 0.8;
@@ -80,8 +69,8 @@ const GAIN = 0.95;
  * `original` is the size of the file that `doc` was opened from. The document is changed.
  */
 export async function compress(doc: PDFDocument, original: number, options: Options): Promise<Outcome> {
-  sweep(doc);
-  // Old programs pack a file loosely. Written anew it is often a good deal smaller with nothing lost.
+  // Old programs pack a file loosely, and some leave in it what no page shows any more. Written anew
+  // it is often a good deal smaller with nothing lost.
   const plain = await save(doc);
   const pictures = findPictures(doc);
   const stored = pictures.reduce((sum, picture) => sum + picture.stream.contents.length, 0);
