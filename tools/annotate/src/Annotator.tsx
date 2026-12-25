@@ -3,10 +3,12 @@ import {
   belongsToInputMethod, bringIntoView, downloadBytes, hasCommandKey, historyShortcut, newFileName, shortcutLetter, useHistory, useMessages,
   useUnsavedGuard,
 } from '@jackofsome/kit';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import {
+  useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type PointerEvent, type RefObject,
+} from 'react';
 import css from './annotate.module.css';
 import type { OpenedImage } from './AnnotateTool.tsx';
-import { contrast, drawScene, FONT, fontOf, measureText, renderImage } from './draw.ts';
+import { contrast, drawScene, FONT, measureText, renderImage } from './draw.ts';
 import { Icon, type IconName } from './Icon.tsx';
 import { messages } from './messages.ts';
 import {
@@ -103,7 +105,8 @@ export function Annotator({ image, onDirty, onClose }: Props) {
 
   // ----------------------------------------------------------------- drawing
 
-  const fontReady = useFont();
+  const lang = usePageLang();
+  const fontArrived = useFont(draft?.text);
   useLayoutEffect(() => {
     const element = canvas.current!;
     // Only when it changes: setting the size, even to the same one, makes the browser start the canvas afresh.
@@ -116,7 +119,7 @@ export function Annotator({ image, onDirty, onClose }: Props) {
     const visible = scene.shapes.filter((shape) => shape.id !== draft?.id);
     drawScene(context, bitmap, preview ? [...visible, preview] : visible, view);
     // Drawn again also when the page may read the image after all: what hides and highlights takes its colour from there.
-  }, [bitmap, scene, view, preview, draft?.id, pixels, fontReady, refused]);
+  }, [bitmap, scene, view, preview, draft?.id, pixels, fontArrived, refused, lang]);
 
   // ------------------------------------------------------------------ shapes
 
@@ -499,11 +502,28 @@ function useWidth(element: RefObject<HTMLElement | null>): number {
   return width;
 }
 
-/** A canvas does not wait for web fonts, so it is drawn again once they are here. */
-function useFont(): boolean {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    document.fonts.load(fontOf(20), 'Aa Яя 1').then(() => setReady(true), () => setReady(true));
-  }, []);
-  return ready;
+/**
+ * The language of the page, on which the letters of a text depend (see `inPage`). It is not always the one from the menu:
+ * the page gets that only after the picture is drawn, and a browser that translates the page puts its own there.
+ */
+function usePageLang(): string {
+  return useSyncExternalStore(onPageLang, () => document.documentElement.lang);
+}
+function onPageLang(changed: () => void): () => void {
+  const observer = new MutationObserver(changed);
+  observer.observe(document.documentElement, { attributeFilter: ['lang'] });
+  return () => observer.disconnect();
+}
+
+/**
+ * A canvas does not wait for web fonts, so it is drawn again once they are here. The font comes in pieces, and a browser
+ * fetches the one with Қ only when such a letter is typed. What this returns changes when a piece has come.
+ */
+function useFont(typed: string | undefined): number {
+  const [arrived, again] = useReducer((times: number) => times + 1, 0);
+  useLayoutEffect(() => {
+    // The text is already measured, and so the browser has begun to fetch what it needs for it.
+    if (document.fonts.status === 'loading') void document.fonts.ready.then(again);
+  }, [typed]);
+  return arrived;
 }

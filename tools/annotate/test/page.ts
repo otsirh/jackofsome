@@ -11,13 +11,19 @@ export interface Picture {
   at(x: number, y: number): Color;
 }
 
+/** A line of text on a picture, and the language whose letters it is written in: '' if the canvas had none. */
+interface Line {
+  text: string;
+  lang: string;
+}
+
 type Four = [number, number, number, number];
 
 const NOTHING: Color = [0, 0, 0, 0];
-const files = new WeakMap<Blob, Picture>();
+const files = new WeakMap<Blob, Picture & { lines: Line[] }>();
 
 /** The picture in a file that was made on one of these pages. */
-export const open = (file: Blob): Picture => files.get(file)!;
+export const open = (file: Blob) => files.get(file)!;
 
 /** How much of the pixel at x, y lies in this area. */
 const share = (area: Rect, x: number, y: number) =>
@@ -48,9 +54,15 @@ function mix(parts: (readonly [Color, weight: number])[]): Color {
  * away, which is more than in any real browser. As the standard has it, that takes in pixels next to the part that is
  * being drawn, too. At low quality it is mixed from the four nearest ones only, but not below half the size: there
  * a browser with a graphics card takes them from a copy that it has already made smaller.
+ *
+ * A text has no pixels here, only the language whose letters it gets: that of the page, and none on a canvas that is not
+ * in it. Returns the page, whose language may be changed.
  */
-export function pageWithRoomFor(room: number): void {
+export function pageWithRoomFor(room: number) {
+  const page = { lang: 'en' };
+  const inPage = new Set<Canvas>();
   class Canvas implements Picture {
+    lines: Line[] = [];
     size = { width: 0, height: 0 };
     /** What each drawing makes of the colour that is already there. */
     layers: ((x: number, y: number, below: Color) => Color)[] = [];
@@ -86,12 +98,13 @@ export function pageWithRoomFor(room: number): void {
       return this.layers.reduce((below, layer) => layer(x, y, below), NOTHING);
     }
     /** What is on it now, whatever is drawn later. */
-    copy(): Picture {
-      const { layers, size } = this;
+    copy() {
+      const { layers, lines, size } = this;
       const known = new Map<number, Color>();
       return {
         ...size,
-        at(x, y) {
+        lines,
+        at(x: number, y: number): Color {
           const place = y * size.width + x;
           let color = known.get(place);
           if (!color) known.set(place, (color = layers.reduce((below, layer) => layer(x, y, below), NOTHING)));
@@ -177,6 +190,21 @@ export function pageWithRoomFor(room: number): void {
       });
     }
 
+    strokeText() {}
+    fillText(text: string) {
+      this.lines = [...this.lines, { text, lang: this.spoken }];
+    }
+    /** Letters are ten pixels wide, and nine in Korean. On a Mac they are narrower in it, too. */
+    measureText(text: string) {
+      return { width: text.length * (this.spoken === 'ko' ? 9 : 10), fontBoundingBoxAscent: 20, fontBoundingBoxDescent: 5 };
+    }
+    get spoken() {
+      return inPage.has(this) ? page.lang : '';
+    }
+    remove() {
+      inPage.delete(this);
+    }
+
     getImageData(left: number, top: number, width: number, height: number) {
       const pixels = Array.from({ length: width * height }, (_, at) => this.at(left + (at % width), top + Math.floor(at / width)));
       return { data: Uint8ClampedArray.from(pixels.flat()) };
@@ -187,5 +215,6 @@ export function pageWithRoomFor(room: number): void {
       done(file);
     }
   }
-  vi.stubGlobal('document', { createElement: () => new Canvas() });
+  vi.stubGlobal('document', { createElement: () => new Canvas(), body: { append: (canvas: Canvas) => inPage.add(canvas) } });
+  return page;
 }

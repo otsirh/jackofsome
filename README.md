@@ -481,8 +481,14 @@ exactly as they are written (`JSON.parse` rounds the long ones) and warns about 
 ### annotate: mark up an image
 
 Every mark is an object (`shapes.ts`) with coordinates in pixels of the original image. `draw.ts` draws both the
-screen and the finished file, so the two cannot differ. The finished file is drawn anew and carries no data from the
-camera, such as the location. HEIC images open in every browser (see "Images" above).
+screen and the finished file, so that the two do not differ. The finished file is drawn anew and carries no data from
+the camera, such as the location. HEIC images open in every browser (see "Images" above).
+
+For text, one routine is not enough: which letters it gets depends on the language of the page, be it the one from the
+menu or the one that a browser translates into. 直 is written one way in Japan and another way in China, and in Firefox
+even Arabic gets another font. A canvas has its language from the page, and outside of it none. So the one for the
+finished file is put into the page, out of sight, while it is drawn (`inPage` in the kit), and so are the one that
+measures text and, in pdf-sign, the one for a typed signature.
 
 If the browser has no room for the image at full size, it is downloaded and copied scaled down to a size that works in
 every browser, with the marks in their places, and the tool says so. If there is no room for that one either, there is

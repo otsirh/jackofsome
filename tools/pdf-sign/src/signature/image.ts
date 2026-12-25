@@ -1,4 +1,5 @@
 import { openImage, readPixels, toPngUrl } from '@jackofsome/image';
+import { inPage } from '@jackofsome/kit';
 
 /** A signature as a tightly cropped, transparent PNG. */
 export interface Signature {
@@ -67,14 +68,17 @@ export function signatureFromText(text: string, font: string, color: string): Si
   if (text.trim() === '') return null;
   const size = 160;
   const { canvas, context } = createCanvas(1, 1);
-  context.font = `${size}px "${font}"`;
-  // Generous margins: script letters reach outside their boxes. The crop removes the excess.
-  canvas.width = Math.min(4000, Math.ceil(context.measureText(text).width + size * 2));
-  canvas.height = size * 3;
-  context.font = `${size}px "${font}"`;
-  context.fillStyle = color;
-  context.textBaseline = 'middle';
-  context.fillText(text, size, canvas.height / 2, canvas.width - size * 2);
+  // The letters that the font does not have are then the same as on the button.
+  inPage(canvas, () => {
+    context.font = `${size}px "${font}"`;
+    // Generous margins: script letters reach outside their boxes. The crop removes the excess.
+    canvas.width = Math.min(4000, Math.ceil(context.measureText(text).width + size * 2));
+    canvas.height = size * 3;
+    context.font = `${size}px "${font}"`;
+    context.fillStyle = color;
+    context.textBaseline = 'middle';
+    context.fillText(text, size, canvas.height / 2, canvas.width - size * 2);
+  });
   return crop(canvas, context);
 }
 

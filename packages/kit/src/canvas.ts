@@ -6,3 +6,20 @@
 export function freeCanvas(canvas: HTMLCanvasElement): void {
   canvas.width = canvas.height = 0;
 }
+
+/**
+ * For text on a canvas that nobody sees. While `work` draws or measures it, the canvas is in the page, and the text gets
+ * the letters that it has on the screen. Those depend on the language: 直 is written one way in Japan and another way in
+ * China, and in Firefox even Arabic gets another font. A canvas has its language from the page, and outside of it none.
+ */
+export function inPage<T>(canvas: HTMLCanvasElement, work: () => T): T {
+  canvas.hidden = true;
+  // On an Arabic page, a text would otherwise end where it is told to begin.
+  canvas.dir = 'ltr';
+  document.body.append(canvas);
+  try {
+    return work();
+  } finally {
+    canvas.remove();
+  }
+}

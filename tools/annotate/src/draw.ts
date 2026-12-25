@@ -1,16 +1,18 @@
 import { CanvasLimitError, drawCanvas, encode, safeSize, type OutputType, type Size } from '@jackofsome/image';
-import { freeCanvas } from '@jackofsome/kit';
+import { freeCanvas, inPage } from '@jackofsome/kit';
 import { drawCover, drawPicture, lookAt } from './cover.ts';
 import { arrowHead, fontSize, LINE_HEIGHT, stepRadius, type ArrowShape, type Rect, type Shape, type TextShape } from './shapes.ts';
 
-/** One drawing routine for the screen and for the saved image, so they cannot differ. */
+/** One drawing routine for the screen and for the saved image, so that they do not differ. */
 export const FONT = '"Golos Text Variable", system-ui, sans-serif';
-export const fontOf = (size: number) => `600 ${size}px ${FONT}`;
+const fontOf = (size: number) => `600 ${size}px ${FONT}`;
 
 const measuring = document.createElement('canvas').getContext('2d')!;
 export function measureText(line: string, size: number): number {
-  measuring.font = fontOf(size);
-  return measuring.measureText(line).width;
+  return inPage(measuring.canvas, () => {
+    measuring.font = fontOf(size);
+    return measuring.measureText(line).width;
+  });
 }
 
 /**
@@ -132,7 +134,7 @@ export function contrast(color: string): string {
  */
 export async function renderImage(image: ImageBitmap, shapes: Shape[], view: Rect, type: OutputType): Promise<{ blob: Blob; capped: boolean }> {
   const render = async (size: Size): Promise<Blob> => {
-    const canvas = drawCanvas(size, (context) => drawScene(context, image, shapes, view, 'high'));
+    const canvas = drawCanvas(size, (context) => inPage(context.canvas, () => drawScene(context, image, shapes, view, 'high')));
     try {
       const blob = await encode(canvas, type, 0.92);
       if (!blob) throw new CanvasLimitError('The browser cannot write a picture this large');
