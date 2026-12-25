@@ -35,6 +35,8 @@ const texts: Texts = {
   copyFailed: 'Przeglądarka nie pozwoliła na kopiowanie. Zamiast tego pobierz obraz.',
   download: 'Pobierz',
   downloadFailed: 'Nie udało się zapisać obrazu. Twoje zmiany nadal tu są. Spróbuj przyciąć mniejszy fragment.',
+  tooLarge: 'Ten obraz jest za duży dla tej przeglądarki. Twoje zmiany nadal tu są. Spróbuj przyciąć mniejszy fragment.',
+  capped: 'Ta przeglądarka nie ma miejsca na tak duży obraz, dlatego wyszedł mniejszy.',
   unsaved: 'Masz zmiany, które nie zostały skopiowane ani pobrane. Odrzucić je?',
   canvas: 'Obraz z adnotacjami',
 };

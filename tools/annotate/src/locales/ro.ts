@@ -35,6 +35,8 @@ const texts: Texts = {
   copyFailed: 'Browserul nu a permis copierea. Descarcă imaginea.',
   download: 'Descarcă',
   downloadFailed: 'Imaginea nu a putut fi salvată. Modificările sunt încă aici. Încearcă să decupezi o parte mai mică.',
+  tooLarge: 'Această imagine este prea mare pentru acest browser. Modificările sunt încă aici. Încearcă să decupezi o parte mai mică.',
+  capped: 'Acest browser nu are loc pentru o imagine atât de mare, așa că a ieșit mai mică.',
   unsaved: 'Ai modificări necopiate și nedescărcate. Renunți la ele?',
   canvas: 'Imagine cu adnotări',
 };

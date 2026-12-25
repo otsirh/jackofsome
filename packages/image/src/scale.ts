@@ -67,28 +67,38 @@ export function drawScaled(image: ImageBitmap, size: Size, background?: string):
 
 function draw(source: ImageBitmap | HTMLCanvasElement, size: Size, background?: string): HTMLCanvasElement {
   const { width, height } = size;
-  const canvas = document.createElement('canvas');
-  try {
-    canvas.width = width;
-    canvas.height = height;
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('No room for another canvas');
-    if (!isSafe(size)) {
-      // Past what every browser holds, a canvas may take drawing without a word and stay empty.
-      // Only nothing at all means that: Safari adds noise to what a page reads back, and a black pixel comes a little see-through.
-      context.fillRect(width - 1, height - 1, 1, 1);
-      if (!context.getImageData(width - 1, height - 1, 1, 1).data[3]) throw new Error('The canvas stays empty');
-      context.clearRect(width - 1, height - 1, 1, 1);
-    }
+  return drawCanvas(size, (context) => {
     if (background) {
       context.fillStyle = background;
       context.fillRect(0, 0, width, height);
     }
     context.imageSmoothingQuality = 'high';
     context.drawImage(source, 0, 0, width, height);
+  });
+}
+
+/**
+ * A canvas of this size with what `paint` draws on it, for a picture that is to be saved.
+ * Throws `CanvasLimitError` if the browser has no room for one this large.
+ */
+export function drawCanvas({ width, height }: Size, paint: (context: CanvasRenderingContext2D) => void): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  try {
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('No room for another canvas');
+    // Without room for it, a canvas may take drawing without a word and stay empty.
+    // Only nothing at all means that: Safari adds noise to what a page reads back, and a black pixel comes a little see-through.
+    context.fillRect(width - 1, height - 1, 1, 1);
+    if (!context.getImageData(width - 1, height - 1, 1, 1).data[3]) throw new Error('The canvas stays empty');
+    context.clearRect(width - 1, height - 1, 1, 1);
+    paint(context);
     return canvas;
   } catch (error) {
     freeCanvas(canvas);
+    // Where the page may not read a canvas, what it has read says nothing about the room.
+    assertReadsBack();
     throw new CanvasLimitError('The browser cannot draw a picture this large', { cause: error });
   }
 }

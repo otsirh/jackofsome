@@ -35,6 +35,8 @@ const texts: Texts = {
   copyFailed: 'Der Browser hat das Kopieren nicht erlaubt. Lade das Bild stattdessen herunter.',
   download: 'Herunterladen',
   downloadFailed: 'Das Bild konnte nicht gespeichert werden. Deine Änderungen sind noch da. Schneide einen kleineren Teil aus.',
+  tooLarge: 'Dieses Bild ist zu groß für diesen Browser. Deine Änderungen sind noch da. Schneide einen kleineren Teil aus.',
+  capped: 'Dieser Browser hat keinen Platz für ein so großes Bild, deshalb ist es kleiner geworden.',
   unsaved: 'Du hast Änderungen, die nicht kopiert oder heruntergeladen sind. Verwerfen?',
   canvas: 'Bild mit Markierungen',
 };

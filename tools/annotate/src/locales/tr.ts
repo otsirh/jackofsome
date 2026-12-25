@@ -35,6 +35,8 @@ const texts: Texts = {
   copyFailed: 'Tarayıcı kopyalamaya izin vermedi. Bunun yerine görseli indirin.',
   download: 'İndir',
   downloadFailed: 'Görsel kaydedilemedi. Değişiklikleriniz hâlâ burada. Daha küçük bir bölüm kırpmayı deneyin.',
+  tooLarge: 'Bu görsel bu tarayıcı için çok büyük. Değişiklikleriniz hâlâ burada. Daha küçük bir bölüm kırpmayı deneyin.',
+  capped: 'Bu tarayıcıda bu kadar büyük bir görsel için yer yok, bu yüzden görsel küçültüldü.',
   unsaved: 'Kopyalamadığınız veya indirmediğiniz değişiklikler var. Silinsin mi?',
   canvas: 'Açıklamalı görsel',
 };

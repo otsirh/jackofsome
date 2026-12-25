@@ -35,6 +35,8 @@ const texts: Texts = {
   copyFailed: 'Le navigateur n’a pas autorisé la copie. Téléchargez plutôt l’image.',
   download: 'Télécharger',
   downloadFailed: 'Impossible d’enregistrer l’image. Vos modifications sont toujours là. Essayez de rogner une partie plus petite.',
+  tooLarge: 'Cette image est trop grande pour ce navigateur. Vos modifications sont toujours là. Essayez de rogner une partie plus petite.',
+  capped: 'Ce navigateur n’a pas la place pour une image aussi grande : elle a donc été réduite.',
   unsaved: 'Vous avez des modifications non copiées ni téléchargées. Les abandonner ?',
   canvas: 'Image annotée',
 };

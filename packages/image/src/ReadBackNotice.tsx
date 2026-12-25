@@ -1,4 +1,4 @@
-import { useMessages } from '@handy/kit';
+import { bringIntoView, useMessages } from '@handy/kit';
 import { Suspense, useState } from 'react';
 import { imageMessages } from './messages.ts';
 import { readsBack } from './readback.ts';
@@ -13,9 +13,6 @@ export function ReadBackNotice(props: Props) {
   // The texts have come with the tool's own, but React waits a moment even so. Without this the whole tool would blink.
   return <Suspense><Notice {...props} /></Suspense>;
 }
-
-/** The toolbar with "Download" follows the person down the page, and the notice stands above everything. */
-const bringIntoView = (notice: HTMLElement | null) => notice?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
 function Notice({ onRetry }: Props) {
   const t = useMessages(imageMessages);

@@ -35,6 +35,8 @@ const texts: Texts = {
   copyFailed: 'Il browser non ha consentito la copia. Scarica invece l’immagine.',
   download: 'Scarica',
   downloadFailed: 'Impossibile salvare l’immagine. Le tue modifiche sono ancora qui. Prova a ritagliare una parte più piccola.',
+  tooLarge: 'Questa immagine è troppo grande per questo browser. Le tue modifiche sono ancora qui. Prova a ritagliare una parte più piccola.',
+  capped: 'Questo browser non ha spazio per un’immagine così grande, quindi è stata rimpicciolita.',
   unsaved: 'Hai modifiche non copiate né scaricate. Vuoi eliminarle?',
   canvas: 'Immagine con annotazioni',
 };

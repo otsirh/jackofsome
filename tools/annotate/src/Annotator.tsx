@@ -1,5 +1,5 @@
-import { ReadBackError, ReadBackNotice } from '@handy/image';
-import { baseName, downloadBytes, hasCommandKey, historyShortcut, shortcutLetter, useHistory, useMessages, useUnsavedGuard } from '@handy/kit';
+import { CanvasLimitError, ReadBackError, ReadBackNotice } from '@handy/image';
+import { baseName, bringIntoView, downloadBytes, hasCommandKey, historyShortcut, shortcutLetter, useHistory, useMessages, useUnsavedGuard } from '@handy/kit';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import css from './annotate.module.css';
 import type { OpenedImage } from './AnnotateTool.tsx';
@@ -75,7 +75,9 @@ export function Annotator({ image, onDirty, onClose }: Props) {
 
   const [saved, setSaved] = useState(scene);
   const [copied, setCopied] = useState(false);
-  const [problem, setProblem] = useState<'copyFailed' | 'downloadFailed' | null>(null);
+  const [problem, setProblem] = useState<'tooLarge' | 'copyFailed' | 'downloadFailed' | null>(null);
+  /** The browser had no room for the image at its full size, and what was copied or downloaded is smaller. */
+  const [capped, setCapped] = useState(false);
   /** What to try again once the browser lets the page read what it has drawn. */
   const [refused, setRefused] = useState<'copy' | 'download' | null>(null);
 
@@ -280,11 +282,14 @@ export function Annotator({ image, onDirty, onClose }: Props) {
 
   const copy = async () => {
     setProblem(null);
+    setCapped(false);
     setRefused(null);
-    const picture = renderImage(bitmap, scene.shapes, view, 'image/png');
+    const result = renderImage(bitmap, scene.shapes, view, 'image/png');
+    const picture = result.then(({ blob }) => blob);
     try {
       // Safari needs the promise itself, inside the click.
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': picture })]);
+      setCapped((await result).capped);
       setSaved(scene);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -293,22 +298,24 @@ export function Annotator({ image, onDirty, onClose }: Props) {
       const reason = await picture.then(() => error, (cause: unknown) => cause);
       if (reason instanceof ReadBackError) return setRefused('copy');
       console.error(reason);
-      setProblem('copyFailed');
+      setProblem(reason instanceof CanvasLimitError ? 'tooLarge' : 'copyFailed');
     }
   };
   const download = async () => {
     setProblem(null);
+    setCapped(false);
     setRefused(null);
     try {
       // A photo stays a photo: as a PNG it would be many times heavier.
       const type = ['image/jpeg', 'image/heic', 'image/heif'].includes(image.type) ? 'image/jpeg' : 'image/png';
-      const blob = await renderImage(bitmap, scene.shapes, view, type);
+      const { blob, capped } = await renderImage(bitmap, scene.shapes, view, type);
       downloadBytes(new Uint8Array(await blob.arrayBuffer()), `${baseName(image.name)}-marked.${type === 'image/jpeg' ? 'jpg' : 'png'}`, type);
+      setCapped(capped);
       setSaved(scene);
     } catch (error) {
       if (error instanceof ReadBackError) return setRefused('download');
       console.error(error);
-      setProblem('downloadFailed');
+      setProblem(error instanceof CanvasLimitError ? 'tooLarge' : 'downloadFailed');
     }
   };
 
@@ -405,8 +412,9 @@ export function Annotator({ image, onDirty, onClose }: Props) {
       </div>
 
       <div className={css.messages}>
-        {problem && <p className="error" role="alert">{t[problem]}</p>}
-        {refused && <div className={css.refused}><ReadBackNotice onRetry={() => void (refused === 'copy' ? copy() : download())} /></div>}
+        {problem && <p className="error" role="alert" ref={bringIntoView}>{t[problem]}</p>}
+        {capped && <div className={css.notice}><p className="notice" role="status" ref={bringIntoView}>{t.capped}</p></div>}
+        {refused && <div className={css.notice}><ReadBackNotice onRetry={() => void (refused === 'copy' ? copy() : download())} /></div>}
         <p className={css.muted} aria-live="polite">{t.hints[tool]}</p>
         {scene.crop && <button type="button" className={css.link} onClick={() => setCrop(null)}>{t.uncrop}</button>}
       </div>

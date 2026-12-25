@@ -1,4 +1,4 @@
-import { encode, ReadBackError, readPixels, type OutputType } from '@handy/image';
+import { CanvasLimitError, drawCanvas, encode, ReadBackError, readPixels, safeSize, type OutputType, type Size } from '@handy/image';
 import { freeCanvas } from '@handy/kit';
 import { arrowHead, fontSize, LINE_HEIGHT, stepRadius, type ArrowShape, type Rect, type Shape, type TextShape } from './shapes.ts';
 
@@ -155,18 +155,33 @@ function averageColor(image: ImageBitmap, area: Rect): [number, number, number] 
   return total.map((sum) => (weight ? Math.round(sum / weight) : 128)) as [number, number, number];
 }
 
-/** The finished image at full resolution. Drawn from scratch, so it carries no camera or location data. */
-export async function renderImage(image: ImageBitmap, shapes: Shape[], view: Rect, type: OutputType): Promise<Blob> {
-  const canvas = document.createElement('canvas');
-  canvas.width = view.width;
-  canvas.height = view.height;
+/**
+ * The finished image: at full resolution, or if the browser has no room for that, `capped` at a size that every
+ * browser has room for. Drawn from scratch, so it carries no camera or location data.
+ * Rejects with `CanvasLimitError` if there is no room even for the smaller one.
+ */
+export async function renderImage(image: ImageBitmap, shapes: Shape[], view: Rect, type: OutputType): Promise<{ blob: Blob; capped: boolean }> {
+  const render = async (size: Size): Promise<Blob> => {
+    const canvas = drawCanvas(size, (context) => {
+      // Everything is in pixels of the original, so the shapes keep their places on the photo at any size.
+      context.scale(size.width / view.width, size.height / view.height);
+      context.imageSmoothingQuality = 'high';
+      drawScene(context, image, shapes, view);
+    });
+    try {
+      const blob = await encode(canvas, type, 0.92);
+      if (!blob) throw new CanvasLimitError('The browser cannot write a picture this large');
+      return blob;
+    } finally {
+      // As large as the photo itself, and made again for every copy and download.
+      freeCanvas(canvas);
+    }
+  };
   try {
-    drawScene(canvas.getContext('2d')!, image, shapes, view);
-    const blob = await encode(canvas, type, 0.92);
-    if (!blob) throw new Error('The browser could not encode the image');
-    return blob;
-  } finally {
-    // As large as the photo itself, and made again for every copy and download.
-    freeCanvas(canvas);
+    return { blob: await render(view), capped: false };
+  } catch (error) {
+    const safe = safeSize(view);
+    if (!(error instanceof CanvasLimitError) || safe.width * safe.height >= view.width * view.height) throw error;
+    return { blob: await render(safe), capped: true };
   }
 }

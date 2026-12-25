@@ -1,5 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { CanvasLimitError, drawScaled, encode, fitWithin, halvings, safeSize } from '../src/scale.ts';
+import { ReadBackError } from '../src/readback.ts';
+import { CanvasLimitError, drawCanvas, drawScaled, encode, fitWithin, halvings, safeSize } from '../src/scale.ts';
+import { pageIn } from './page.ts';
 
 afterEach(() => void vi.unstubAllGlobals());
 
@@ -67,27 +69,37 @@ test('a picture longer than its format has room for is refused, not cut short', 
   expect(await encode(canvas(65_501, 10), 'image/jpeg')).toBeNull();
 });
 
-/** A page whose canvases read the one pixel that is checked back with this much of it there. */
-function canvasesReadBack(alpha: number): void {
-  class Canvas {
-    width = 0;
-    height = 0;
-    getContext = () => ({ fillRect() {}, clearRect() {}, drawImage() {}, getImageData: () => ({ data: [0, 0, 0, alpha] }) });
-  }
-  vi.stubGlobal('HTMLCanvasElement', Canvas);
-  vi.stubGlobal('document', { createElement: () => new Canvas() });
-}
-
-// More pixels than every browser holds, so the canvas is checked before it is trusted.
+const faithful = (drawn: number) => drawn;
+/** More pixels than an older iPhone has room for on a canvas. */
 const photo = { width: 6000, height: 4000 } as ImageBitmap;
+const PHONE = 4096 * 4096;
 
 test('a large picture is drawn in a browser that adds noise to what a page reads back', () => {
   // Safari, guarding against fingerprinting, reads a solid black pixel back a little see-through.
-  canvasesReadBack(252);
+  pageIn((drawn) => drawn - 3);
   expect(drawScaled(photo, photo)).toMatchObject({ width: 6000, height: 4000 });
 });
 
-test('a large picture is refused when the canvas stays empty', () => {
-  canvasesReadBack(0);
+test('a picture is refused when the canvas stays empty', () => {
+  pageIn(faithful, PHONE);
   expect(() => drawScaled(photo, photo)).toThrow(CanvasLimitError);
+  const safe = safeSize(photo);
+  expect(drawScaled(photo, safe)).toMatchObject(safe);
+});
+
+test('and so is a small one, should a browser have no room even for that', () => {
+  pageIn(faithful, 1000);
+  expect(() => drawScaled(photo, safeSize(photo))).toThrow(CanvasLimitError);
+  expect(() => drawCanvas({ width: 50, height: 40 }, () => {})).toThrow(CanvasLimitError);
+});
+
+test('where the page may not read its canvases, that is why, and not the size', () => {
+  pageIn(() => 0);
+  expect(() => drawScaled(photo, photo)).toThrow(ReadBackError);
+});
+
+test('nothing is left on the canvas of the pixel that was tried', () => {
+  pageIn(faithful);
+  const canvas = drawCanvas({ width: 50, height: 40 }, () => {});
+  expect([...canvas.getContext('2d')!.getImageData(49, 39, 1, 1).data]).toEqual([0, 0, 0, 0]);
 });

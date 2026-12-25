@@ -1,6 +1,7 @@
 export * from './tool.ts';
 export * from './files.ts';
 export * from './canvas.ts';
+export * from './bringIntoView.ts';
 export * from './worker.ts';
 export * from './i18n.ts';
 export * from './numbers.ts';

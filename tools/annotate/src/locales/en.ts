@@ -34,6 +34,8 @@ const texts = {
   copyFailed: 'The browser did not allow copying. Download the image instead.',
   download: 'Download',
   downloadFailed: 'The image could not be saved. Your changes are still here. Try cropping a smaller part.',
+  tooLarge: 'This image is too large for this browser. Your changes are still here. Try cropping a smaller part.',
+  capped: 'This browser has no room for an image this large, so it came out smaller.',
   unsaved: 'You have changes you have not copied or downloaded. Discard them?',
   canvas: 'Image with annotations',
 };
