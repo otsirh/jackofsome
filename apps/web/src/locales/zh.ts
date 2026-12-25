@@ -12,6 +12,8 @@ const texts: Texts = {
   unsupportedTogether: '没有工具能同时打开这些文件。请逐个尝试。',
   which: (name: string, count: number) => (count > 1 ? `要如何处理这 ${count} 个文件？` : `要如何处理 ${name}？`),
   onlyTaken: (names: string, count: number) => `这里一次只能打开${count > 1 ? '两' : '一'}个文件。除 ${names} 外，其余文件均已略过。`,
+  leftOut: (names: string) => `这个工具无法打开 ${names}，因此已略过。`,
+  others: (count: number) => `另外 ${count} 个文件`,
   tools: '工具',
   loading: '正在加载…',
   notFound: '没有这个页面。',

@@ -13,6 +13,8 @@ const texts: Texts = {
   which: (name: string, count: number) => (count > 1 ? `O que fazer com estes ${count} arquivos?` : `O que fazer com ${name}?`),
   onlyTaken: (names: string, count: number) =>
     `Aqui só dá para abrir ${count > 1 ? 'dois arquivos' : 'um arquivo'} por vez. Tudo menos ${names} ficou de fora.`,
+  leftOut: (names: string, count: number) => `Esta ferramenta não abre ${names}, por isso ${count > 1 ? 'ficaram' : 'ficou'} de fora.`,
+  others: (count: number) => `mais ${count}`,
   tools: 'Ferramentas',
   loading: 'Carregando…',
   notFound: 'Essa página não existe.',

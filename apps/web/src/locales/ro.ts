@@ -17,6 +17,9 @@ const texts: Texts = {
       : `Ce facem cu ${name}?`,
   onlyTaken: (names: string, count: number) =>
     `Aici poți deschide doar câte ${count > 1 ? 'două fișiere' : 'un fișier'} o dată. Totul în afară de ${names} a fost lăsat deoparte.`,
+  leftOut: (names: string, count: number) =>
+    `Acest instrument nu poate deschide ${names}, așa că ${count > 1 ? 'au fost lăsate' : 'a fost lăsat'} deoparte.`,
+  others: (count: number) => `încă ${count}`,
   tools: 'Instrumente',
   loading: 'Se încarcă…',
   notFound: 'Această pagină nu există.',

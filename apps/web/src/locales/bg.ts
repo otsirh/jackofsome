@@ -13,6 +13,8 @@ const texts: Texts = {
   which: (name: string, count: number) => (count > 1 ? `Какво да направим с тези ${count} файла?` : `Какво да направим с ${name}?`),
   onlyTaken: (names: string, count: number) =>
     `Тук се ${count > 1 ? 'отварят само по два файла' : 'отваря само по един файл'} наведнъж. Всичко освен ${names} беше пропуснато.`,
+  leftOut: (names: string, count: number) => `Този инструмент не отваря ${names}, затова ${count > 1 ? 'са пропуснати' : 'е пропуснат'}.`,
+  others: (count: number) => `още ${count}`,
   tools: 'Инструменти',
   loading: 'Зареждане…',
   notFound: 'Няма такава страница.',

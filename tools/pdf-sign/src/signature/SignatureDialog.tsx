@@ -1,5 +1,8 @@
 import { CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
-import { bringIntoView, Button, Dialog, isMistake, kitMessages, MissingNotice, takeHold, useMessages } from '@jackofsome/kit';
+import {
+  bringIntoView, Button, Dialog, FileError, filesOf, isMistake, kitMessages, MissingNotice, takeHold, useMessages,
+  type FileFailure,
+} from '@jackofsome/kit';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
 import { messages } from '../messages.ts';
@@ -18,8 +21,8 @@ interface Props {
 
 export function SignatureDialog({ onDone, onClose }: Props) {
   const t = useMessages(messages);
-  const { cutOff } = useMessages(imageMessages);
-  const { notOpened } = useMessages(kitMessages);
+  const { notOpened, fileFailures } = useMessages(kitMessages);
+  const problems = { failed: t.photoFailed, cutOff: useMessages(imageMessages).cutOff, browser: notOpened, ...fileFailures };
   const [mode, setMode] = useState<Mode>('draw');
   const [color, setColor] = useState<Color>('blue');
   const [remember, setRemember] = useState(isRemembered);
@@ -81,7 +84,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {
                 event.preventDefault();
-                const dropped = event.dataTransfer.files[0];
+                const dropped = filesOf(event.dataTransfer)[0];
                 if (dropped) photo.choose(dropped);
               }}
             >
@@ -89,7 +92,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
               <input type="file" accept={IMAGE_PICKER.join()} onChange={(event) => photo.choose(event.target.files?.[0] ?? null)} />
             </label>
             {photo.problem === 'refused' ? <ReadBackNotice onRetry={photo.retry} />
-              : photo.problem ? <p className="error" role="alert">{photo.problem === 'cutOff' ? cutOff : photo.problem === 'browser' ? notOpened : t.photoFailed}</p>
+              : photo.problem ? <p className="error" role="alert">{problems[photo.problem]}</p>
               : <p className={css.muted}>{t.photoHint}</p>}
             <MissingNotice inPlace />
             <label className="dialog-check">
@@ -223,7 +226,7 @@ function usePhoto() {
   const [clean, setClean] = useState(true);
   const [signature, setSignature] = useState<Signature | null>(null);
   /** Refused: the browser does not let the page read the photo that it drew. */
-  const [problem, setProblem] = useState<'failed' | 'cutOff' | 'browser' | 'refused' | null>(null);
+  const [problem, setProblem] = useState<'failed' | 'cutOff' | 'browser' | 'refused' | FileFailure | null>(null);
   const [attempt, setAttempt] = useState(1);
 
   useEffect(() => {
@@ -240,6 +243,7 @@ function usePhoto() {
         setSignature(null);
         if (error instanceof ReadBackError) return setProblem('refused');
         if (error instanceof CutOffError) return setProblem('cutOff');
+        if (error instanceof FileError) return setProblem(error.reason);
         console.error(error);
         setProblem(isMistake(error) ? 'browser' : 'failed');
       },

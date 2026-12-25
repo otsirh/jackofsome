@@ -1,6 +1,7 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type { Lang } from '@jackofsome/kit';
 import { findBarriers } from './accessibility.ts';
 import { asList, fileType, forPage, toPayload, type TestFile } from './files.ts';
@@ -105,6 +106,28 @@ export class Site {
   /** Drags files from the desktop and drops them, on the dashed box unless another place is named. */
   async drop(files: TestFile | TestFile[], target: Locator = this.page.locator('.dropzone')): Promise<void> {
     await target.drop({ files: asList(files).map(toPayload) });
+  }
+
+  /**
+   * Drops a folder with these files in it. A slash in a name stands for a folder inside that one. The folder is a real one,
+   * on the disk, because of any other a page can tell the difference. Only Chromium lets a test bring one in.
+   */
+  async dropFolder(name: string, files: TestFile[], target: Locator = this.page.locator('.dropzone')): Promise<void> {
+    const folder = test.info().outputPath(name);
+    await mkdir(folder, { recursive: true });
+    for (const file of files) {
+      const path = join(folder, file.name);
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, file.bytes);
+    }
+    await target.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = (await target.boundingBox())!;
+    const browser = await this.page.context().newCDPSession(this.page);
+    for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
+      const data = { items: [], files: [folder], dragOperationsMask: 1 };
+      await browser.send('Input.dispatchDragEvent', { type, x: x + width / 2, y: y + height / 2, data });
+    }
+    await browser.detach();
   }
 
   /**

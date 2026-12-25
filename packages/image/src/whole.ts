@@ -1,3 +1,4 @@
+import { readBytes } from '@jackofsome/kit';
 import { contentEnd, wholeJpeg } from './jpeg.ts';
 import { afterGifPieces, gifColors, heifLengths, letters } from './sniff.ts';
 
@@ -11,7 +12,7 @@ type Lack = 'picture' | 'rest' | null;
  * Where the file does not tell, it is taken to be whole.
  */
 export async function inspect(file: Blob): Promise<{ file: Blob; lacks: Lack }> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const bytes = await readBytes(file);
   const view = new DataView(bytes.buffer);
   if (bytes.length < 16) return { file, lacks: null };
   if (bytes[0] === 0xff && bytes[1] === 0xd8) {

@@ -9,6 +9,11 @@ const texts: Texts = {
   notText: 'Acesta nu este un fișier text.',
   notOpened: 'Acest browser nu a putut deschide fișierul. Reîncarcă pagina și încearcă din nou. Dacă nu ajută, actualizează browserul sau folosește altul.',
   saveFirst: 'Dacă lucrezi la ceva, salvează înainte de a reîncărca.',
+  fileFailures: {
+    folder: 'Acesta este un dosar. Deschide-l și trage fișierul de care ai nevoie.',
+    nothing: 'În acest dosar nu este nimic care să poată fi deschis aici.',
+    tooMany: 'Sunt prea multe fișiere în acest dosar și în dosarele din el. Trage un dosar mai mic sau doar fișierele de care ai nevoie.',
+  },
 };
 
 export default texts;

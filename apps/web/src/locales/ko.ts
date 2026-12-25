@@ -12,6 +12,8 @@ const texts: Texts = {
   unsupportedTogether: '이 파일들을 함께 열 수 있는 도구가 없어요. 하나씩 시도해 보세요.',
   which: (name: string, count: number) => (count > 1 ? `파일 ${count}개로 무엇을 할까요?` : `${name} 파일로 무엇을 할까요?`),
   onlyTaken: (names: string, count: number) => `여기서는 한 번에 파일 ${count > 1 ? '두' : '한'} 개만 열 수 있어요. ${names} 외의 파일은 제외했어요.`,
+  leftOut: (names: string) => `이 도구로는 ${names} 파일을 열 수 없어서 제외했어요.`,
+  others: (count: number) => `다른 ${count}개`,
   tools: '도구',
   loading: '불러오는 중…',
   notFound: '그런 페이지는 없어요.',

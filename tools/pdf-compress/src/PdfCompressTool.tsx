@@ -2,7 +2,7 @@ import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
   Button, downloadBytes, Dropzone, formatBytes, formatChange, MissingNotice, newFileName, parseLimit, splitUnit, toolStorage, unitName, UNITS,
   untilHere, useLang, useMessages, usePageFiles, useSettled,
-  type ToolProps, type Unit,
+  type FileFailure, type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { PasswordDialog, useOtherReasons, whyNotOpened } from '@jackofsome/pdf';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -40,7 +40,7 @@ function savedForm(): Form {
 const LEAST_BYTES = 1000;
 
 type State =
-  | { step: 'choose'; failure?: 'word' | 'xfa' | 'no-pages' | 'invalid' | 'missing' | 'browser' }
+  | { step: 'choose'; failure?: 'word' | 'xfa' | 'no-pages' | 'invalid' | 'missing' | 'browser' | FileFailure }
   | { step: 'opening' }
   | { step: 'password'; file: File; wrong: boolean }
   | { step: 'ready'; opened: Opened };

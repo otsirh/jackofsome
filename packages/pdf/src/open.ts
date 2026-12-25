@@ -1,6 +1,6 @@
 // Before pdf.js, which calls them.
 import './standIns.ts';
-import { isWordType, LoadError, realType, untilHere } from '@jackofsome/kit';
+import { FileError, isWordType, LoadError, PackageError, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
 // The legacy build. The default one needs a browser from the last few months and fails in any older one.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { blamesFile } from './blame.ts';
@@ -14,7 +14,7 @@ export type { PageRef };
  * `missing`: a file of the site did not come. `browser`: nothing is known to be wrong with the file either, but this browser lacks
  * something that is needed, or the mistake is ours.
  */
-export type OpenFailure = 'password' | 'wrong-password' | 'xfa' | 'no-pages' | 'word' | 'invalid' | 'missing' | 'browser';
+export type OpenFailure = 'password' | 'wrong-password' | 'xfa' | 'no-pages' | 'word' | 'invalid' | 'missing' | 'browser' | FileFailure;
 
 export class OpenError extends Error {
   constructor(readonly reason: OpenFailure, options?: ErrorOptions) {
@@ -37,7 +37,9 @@ export interface OpenDocument {
 export function whyNotOpened(error: unknown): OpenFailure {
   // What it takes to open a file is waited for, so this should not get here. If it does, nobody is to blame.
   if (error instanceof LoadError) return 'missing';
-  if (error instanceof OpenError) return error.reason;
+  if (error instanceof OpenError || error instanceof FileError) return error.reason;
+  // The sentence for `invalid` says that it may be another kind of file, and this one surely is.
+  if (error instanceof PackageError) return 'invalid';
   return blamesFile(error) ? 'invalid' : 'browser';
 }
 
@@ -46,7 +48,7 @@ export function whyNotOpened(error: unknown): OpenFailure {
  * `bytes` is the file as it came.
  */
 export async function openFile(file: File, typed = ''): Promise<OpenDocument & { bytes: Uint8Array }> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const bytes = await readBytes(file);
   try {
     return { ...(await openDocument(bytes, typed)), bytes };
   } catch (error) {

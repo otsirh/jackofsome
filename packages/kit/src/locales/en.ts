@@ -7,6 +7,11 @@ const texts = {
   notText: 'This is not a text file.',
   notOpened: 'This browser could not open the file. Reload the page and try again. If that does not help, update the browser or use another one.',
   saveFirst: 'If you are working on something, save it before you reload.',
+  fileFailures: {
+    folder: 'This is a folder. Open it and drop the file that you need.',
+    nothing: 'There is nothing in this folder that can be opened here.',
+    tooMany: 'There are too many files in this folder and in the folders inside it. Drop a smaller one, or only the files that you need.',
+  },
 };
 
 export type Texts = typeof texts;

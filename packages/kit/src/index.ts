@@ -1,5 +1,7 @@
 export * from './tool.ts';
 export * from './files.ts';
+export * from './reading.ts';
+export * from './folders.ts';
 export * from './canvas.ts';
 export * from './bringIntoView.ts';
 export * from './visiblePart.ts';

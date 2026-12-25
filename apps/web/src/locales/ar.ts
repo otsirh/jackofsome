@@ -12,6 +12,8 @@ const texts: Texts = {
   unsupportedTogether: 'لا توجد أداة تفتح هذه الملفات معًا. يُرجى تجربتها واحدًا تلو الآخر.',
   which: (name: string, count: number) => (count > 1 ? `ماذا نفعل بهذه الملفات (${count})؟` : `ماذا نفعل بالملف ${name}؟`),
   onlyTaken: (names: string, count: number) => `يمكن هنا فتح ${count > 1 ? 'ملفين فقط' : 'ملف واحد فقط'} في كل مرة. تُرك كل ما عدا ${names} جانبًا.`,
+  leftOut: (names: string, count: number) => `لا يمكن لهذه الأداة فتح ${names}، لذلك ${count > 1 ? 'تُركت' : 'تُرك'} جانبًا.`,
+  others: (count: number) => `${count} أخرى`,
   tools: 'الأدوات',
   loading: 'جارٍ التحميل…',
   notFound: 'هذه الصفحة غير موجودة.',

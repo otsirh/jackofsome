@@ -13,6 +13,8 @@ const texts: Texts = {
   which: (name: string, count: number) => (count > 1 ? `Bu ${count} dosyayla ne yapalım?` : `“${name}” dosyasıyla ne yapalım?`),
   onlyTaken: (names: string, count: number) =>
     `Burada aynı anda yalnızca ${count > 1 ? 'iki' : 'bir'} dosya açılabilir. ${names} dışındakiler alınmadı.`,
+  leftOut: (names: string, count: number) => `${names} alınmadı, çünkü bu araç ${count > 1 ? 'bunları' : 'bu dosyayı'} açamıyor.`,
+  others: (count: number) => `${count} dosya daha`,
   tools: 'Araçlar',
   loading: 'Yükleniyor…',
   notFound: 'Böyle bir sayfa yok.',

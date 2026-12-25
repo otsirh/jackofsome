@@ -9,6 +9,11 @@ const texts: Texts = {
   notText: 'Bu bir metin dosyası değil.',
   notOpened: 'Bu tarayıcı dosyayı açamadı. Sayfayı yenileyip tekrar deneyin. Bu da işe yaramazsa tarayıcıyı güncelleyin veya başka bir tarayıcı kullanın.',
   saveFirst: 'Üzerinde çalıştığınız bir şey varsa yenilemeden önce kaydedin.',
+  fileFailures: {
+    folder: 'Bu bir klasör. Klasörü açıp ihtiyacınız olan dosyayı bırakın.',
+    nothing: 'Bu klasörde burada açılabilecek bir şey yok.',
+    tooMany: 'Bu klasörde ve alt klasörlerinde çok fazla dosya var. Daha küçük bir klasör ya da yalnızca ihtiyacınız olan dosyaları bırakın.',
+  },
 };
 
 export default texts;

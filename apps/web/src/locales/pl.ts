@@ -13,6 +13,9 @@ const texts: Texts = {
   which: (name: string, count: number) => (count > 1 ? `Co zrobić z tymi ${count} plikami?` : `Co zrobić z plikiem ${name}?`),
   onlyTaken: (names: string, count: number) =>
     `Tutaj można otworzyć tylko ${count > 1 ? 'dwa pliki' : 'jeden plik'} naraz. Wszystko oprócz ${names} zostało pominięte.`,
+  leftOut: (names: string, count: number) =>
+    `To narzędzie nie otworzy ${count > 1 ? 'plików' : 'pliku'} ${names}, więc ${count > 1 ? 'zostały pominięte' : 'został pominięty'}.`,
+  others: (count: number) => `jeszcze ${count}`,
   tools: 'Narzędzia',
   loading: 'Wczytywanie…',
   notFound: 'Nie ma takiej strony.',

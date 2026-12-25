@@ -36,11 +36,12 @@ The rules that keep it simple:
    change this explicitly. A worker started directly from a file does not inherit the page's policy, so it is
    started with `underPagePolicy()` from `@jackofsome/kit`. The one of pdf.js is put together in the page for the same
    reason (`packages/pdf/src/worker.ts`).
-4. **The home page hands out the work.** A dropped file goes to the tool whose `accepts` takes it. If there is more
-   than one, the person chooses. Several files at once are routed by `acceptsMany`, and by `atMost` where a tool takes
-   only so many. A name may say nothing, or something wrong, so `realType()` in `packages/kit/src/files.ts` looks at
-   how the file begins. Text that is of no other kind, such as a log or source code, counts as `text/plain`. The tools
-   go by the contents too: a PDF called `.docx` opens, and a Word file called `.pdf` is told what it is.
+4. **The home page hands out the work.** A dropped file goes to the tool whose `accepts` takes it. If there is more than
+   one, the person chooses. Several files at once are routed by `acceptsMany`, and by `atMost` where a tool takes only
+   so many. With a folder it is what is in it that counts. A name may say nothing, or something wrong, so `realType()`
+   in `packages/kit/src/files.ts` looks at how the file begins. Text that is of no other kind, such as a log or source
+   code, counts as `text/plain`. The tools go by the contents too: a PDF called `.docx` opens, and a Word file called
+   `.pdf` is told what it is.
 
 ### A new tool
 
@@ -66,6 +67,14 @@ says for itself what it still takes: `resize` and `pdf-pages` add the files, `pd
 `TextPane` gives way only to a file dropped on that very pane.
 
 A tool that has room for one file takes the first of several (`atMost`), and the shell says above it which one that was.
+
+A folder comes as a file too, one that nothing can be read from, and only during the drop does the browser say which one
+that is. So `filesOf()` marks it then, and it goes on its way like any other file. `resize` and `pdf-pages` open it with
+`openFolder()`: they take what they can open in it and in the folders inside it, in the order that a person sees it in,
+and the shell says which files they left out. What a system keeps in there for itself is passed over in silence. A Mac
+shows some folders as one file, such as a document of Pages, and those are not looked into. After 5,000 files and
+folders it is taken for the wrong folder, perhaps the whole disk, and the person is asked for a smaller one. The tools
+that have room for one file say that this is a folder.
 
 Of files that come one after another the last one counts: nobody should have to wait until the wrong one is open. So the
 box stays on the screen while a file is being opened, and a file that is ready later than the one that came after it
@@ -336,7 +345,8 @@ age has been tried.
 A file is called damaged only if pdf.js has said so (`packages/pdf/src/blame.ts`). Whatever else goes wrong while a PDF
 is opened comes out of `whyNotOpened()` as `browser`, and the tool says that this browser could not open the file, and
 what to do. The browser is not blamed for a file of the site that does not come: opening waits for it, as told above, and
-if one ever gets that far, the reason is `missing`. What the tools say for these two is in `useOtherReasons()`.
+if one ever gets that far, the reason is `missing`. Nor is it blamed for a folder. What the tools say for all of these is
+in `useOtherReasons()`.
 
 For pictures, `isMistake()` in `@jackofsome/kit` tells the file from the browser. When a PDF cannot be saved, the tools
 say only that, and what to do: pdf-lib ends in the same errors for a damaged file as for a mistake of ours.
@@ -383,7 +393,8 @@ test('a page is turned', async ({ page, site }) => {
 - **Files are made in the test:** `pdf()` from a short description, `rawPdf()` object by object for a damaged or an odd
   one, with `rawPages()` for what is ordinary in it, also locked with a password in the old ways, `png()` and `jpeg()` of
   any size, turn, colors and camera notes, `heic()` with transparency or without. After `withoutHeic()`, no browser
-  reads the last one by itself.
+  reads the last one by itself. `site.dropFolder()` drops a real folder with such files in it, which only Chromium lets
+  a test do.
 - **Files of the site get lost in the test:** with `loseFiles()` they get no answer, the home page comes in their place,
   or a new version of the site has taken them away. Without any connection there is `context.setOffline()`.
 - **Without a mouse:** `site.tabTo()` goes to something with the Tab key, and knows that Safari stops at buttons only

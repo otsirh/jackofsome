@@ -49,6 +49,10 @@ test('a file is taken for what it is, and not for what it is called', async () =
   // Pictures open only in a browser. That one was tried is enough here.
   await expect(add('scan.pdf', Uint8Array.of(0x89), 'PNG\r\n')).rejects.toMatchObject({ reason: 'image' });
   await expect(add('letter.pdf', 'PK\x03\x04', new Uint8Array(26), 'word/document.xml')).rejects.toMatchObject({ reason: 'word' });
+  // A document of Pages may be a folder on the disk, which most browsers do not read.
+  const letter = new File([], 'letter.pages');
+  letter.arrayBuffer = () => Promise.reject(new DOMException('', 'NotFoundError'));
+  await expect(read(letter, async () => null)).rejects.toMatchObject({ reason: 'invalid' });
 });
 
 describe('a damaged file', () => {

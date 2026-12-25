@@ -1,4 +1,4 @@
-import { Dropzone, MissingNotice, useMessages, type ToolProps } from '@jackofsome/kit';
+import { Dropzone, MissingNotice, useMessages, type FileFailure, type ToolProps } from '@jackofsome/kit';
 import { PasswordDialog, useOtherReasons, whyNotOpened } from '@jackofsome/pdf';
 import { useEffect, useState } from 'react';
 import { Editor } from './editor/Editor.tsx';
@@ -7,7 +7,7 @@ import { messages } from './messages.ts';
 import css from './pdf-sign.module.css';
 
 type State =
-  | { step: 'choose'; error?: 'invalid' | 'word' | 'xfa' | 'no-pages' | 'missing' | 'browser' }
+  | { step: 'choose'; error?: 'invalid' | 'word' | 'xfa' | 'no-pages' | 'missing' | 'browser' | FileFailure }
   | { step: 'opening' }
   | { step: 'password'; file: File; wrong: boolean }
   | { step: 'edit'; pdf: OpenedPdf };

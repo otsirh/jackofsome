@@ -13,6 +13,8 @@ const texts: Texts = {
   which: (name: string, count: number) => (count > 1 ? `इन ${count} फ़ाइलों का क्या करें?` : `${name} का क्या करें?`),
   onlyTaken: (names: string, count: number) =>
     `यहाँ एक बार में सिर्फ़ ${count > 1 ? 'दो फ़ाइलें खुल सकती हैं' : 'एक फ़ाइल खुल सकती है'}। ${names} के अलावा बाकी सब छोड़ दिया गया।`,
+  leftOut: (names: string, count: number) => `यह टूल ${names} को नहीं खोल सकता, इसलिए ${count > 1 ? 'इन्हें' : 'इसे'} छोड़ दिया गया।`,
+  others: (count: number) => `${count} अन्य`,
   tools: 'टूल',
   loading: 'लोड हो रहा है…',
   notFound: 'ऐसा कोई पेज नहीं है।',

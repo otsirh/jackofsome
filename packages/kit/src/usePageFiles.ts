@@ -1,10 +1,14 @@
 import { createContext, useContext, useEffectEvent, useLayoutEffect, useState, type RefObject } from 'react';
+import { filesOf } from './reading.ts';
 
 /**
  * Told which files a tool took, if it was given more than it takes, and an empty list once it has taken all it was given.
  * The shell says so above the tool.
  */
 export const TakenContext = createContext<(files: File[]) => void>(() => {});
+
+/** Told what a tool did not take out of a folder, by name. The shell says this too, until other files come. */
+export const LeftOutContext = createContext<(names: string[]) => void>(() => {});
 
 interface Options {
   /** The box that the files go into, with the attribute that `boxAt` looks for. Without one they are for the page as a whole. */
@@ -61,7 +65,7 @@ export function usePageFiles(onFiles: ((files: File[]) => void) | null, { box, a
       setOver(false);
       if (!takesDrop(event)) return;
       event.preventDefault();
-      receive([...event.dataTransfer!.files]);
+      receive(filesOf(event.dataTransfer));
     }, { signal });
     document.addEventListener('paste', (event) => {
       const files = pastedFiles(event);
@@ -94,7 +98,7 @@ function boxAt({ clientX: x, clientY: y }: DragEvent): Element | undefined {
 
 /** One picture that was copied may come in several formats, each as a file called `image`. The first is all that is needed. */
 function pastedFiles({ clipboardData }: ClipboardEvent): File[] {
-  const files = [...(clipboardData?.files ?? [])];
+  const files = filesOf(clipboardData);
   return files.every(({ name }) => /^image\.\w+$/.test(name)) ? files.slice(0, 1) : files;
 }
 

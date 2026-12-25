@@ -1,17 +1,20 @@
-import { fileType, isOfficeType, isWordType, realType, type ToolManifest } from '@jackofsome/kit';
+import { FileError, fileType, isFolder, isOfficeType, isWordType, openFolder, realType, withType, type FileFailure, type ToolManifest } from '@jackofsome/kit';
 import { tools } from './registry.ts';
 
 /** What the home page answers to the files dropped on it. */
 export interface Answer {
   files: File[];
+  /** How many files that is, if several folders and files came together. */
+  count?: number;
   /** The tools that can open them. If there is more than one, the person chooses. */
   tools: ToolManifest[];
   /** Why there is no tool. Of several files, the one that stands in the way is named. */
-  problem?: { reason: 'word' | 'office' | 'image' | 'unsupported' | 'unsupportedTogether'; name?: string };
+  problem?: { reason: 'word' | 'office' | 'image' | 'unsupported' | 'unsupportedTogether' | FileFailure; name?: string };
 }
 
 /** Finds the tools for these files by what the files really are, which is not always what they are called. */
 export async function handOut(files: File[]): Promise<Answer> {
+  if (files.some(isFolder)) return handOutFolders(files);
   const several = files.length > 1;
   const types = await Promise.all(files.map(realType));
   const able = tools.filter(({ accepts, acceptsMany = [], atMost = Infinity }) => (
@@ -26,10 +29,26 @@ export async function handOut(files: File[]): Promise<Answer> {
   return { files, tools: [], problem: { reason: several ? 'unsupportedTogether' : 'unsupported' } };
 }
 
-/** A tool may go by the name and the type alone. Where the name says nothing, it learns from the type what was found inside. */
-function withType(file: File, type: string): File {
-  const named = { name: file.name, type };
-  return fileType(named) === fileType(file) ? file : new File([file], file.name, { type, lastModified: file.lastModified });
+const EVERY_TYPE = tools.flatMap(({ accepts, acceptsMany = [] }) => [...accepts, ...acceptsMany]);
+
+/** The same where folders are among the files, by what is in them. */
+async function handOutFolders(dropped: File[]): Promise<Answer> {
+  const contents: File[][] = [];
+  for (const file of dropped) {
+    try {
+      contents.push(isFolder(file) ? (await openFolder(file, EVERY_TYPE)).files : [withType(file, await realType(file))]);
+    } catch (error) {
+      if (!(error instanceof FileError)) throw error;
+      return { files: dropped, tools: [], problem: { reason: error.reason, name: dropped.length > 1 ? file.name : undefined } };
+    }
+  }
+  // These get the folder as it is. They open it by themselves, and tell the person what they leave out.
+  const able = tools.filter(({ acceptsMany = [], atMost }) => {
+    const opened = contents.map((files) => files.filter((file) => acceptsMany.includes(fileType(file))).length);
+    return !atMost && opened.every((count) => count > 0) && opened.reduce((sum, count) => sum + count) > 1;
+  });
+  if (able.length === 0) return handOut(contents.flat());
+  return { files: dropped, count: dropped.length > 1 ? contents.flat().length : 1, tools: able };
 }
 
 /** Which advice helps with a file that no tool opens, if any does. */

@@ -1,5 +1,5 @@
 import { PDFBool, PDFDocument, PDFName, PDFNumber } from '@cantoo/pdf-lib';
-import { LoadError } from '@jackofsome/kit';
+import { FileError, LoadError } from '@jackofsome/kit';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { expect, test, vi } from 'vitest';
@@ -84,6 +84,14 @@ test.each([
 
 test('neither the file nor the browser is blamed for a file of the site that did not come', () => {
   expect(whyNotOpened(new LoadError('offline', async () => {}, { cause: new TypeError('Failed to fetch') }))).toBe('missing');
+});
+
+test('what is a folder on the disk is not the fault of the browser', async () => {
+  expect(whyNotOpened(new FileError('folder'))).toBe('folder');
+  // Many a document of Pages is one, and only Safari can read it. In any browser it is another kind of file.
+  const letter = new File([], 'letter.pages');
+  letter.arrayBuffer = () => Promise.reject(new DOMException('', 'NotFoundError'));
+  expect(whyNotOpened(await openFile(letter).catch((error: unknown) => error))).toBe('invalid');
 });
 
 test.each([

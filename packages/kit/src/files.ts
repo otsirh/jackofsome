@@ -1,4 +1,5 @@
 import type { Lang } from './i18n.ts';
+import { readBytes } from './reading.ts';
 
 /** The same as `downloadBlob()`, for a file that is not a blob yet. */
 export function downloadBytes(bytes: Uint8Array, fileName: string, type: string, madeFrom: unknown = bytes): void {
@@ -132,7 +133,7 @@ export class NotTextError extends Error {}
  * into: a place in the text is then the same place in the box.
  */
 export async function readText(file: File, lang: Lang, { keepLineEnds = false } = {}): Promise<string> {
-  const text = decode(new Uint8Array(await file.arrayBuffer()), lang);
+  const text = decode(await readBytes(file), lang);
   return keepLineEnds ? text : text.replace(/\r\n?/g, '\n');
 }
 
@@ -190,7 +191,7 @@ function oldEncoding(bytes: Uint8Array, lang: Lang): string {
 }
 
 /** An extension has a Latin letter and no spaces: "Contract 12.03.2026" and "Contract No. 5" come without one. */
-function baseName(fileName: string): string {
+export function baseName(fileName: string): string {
   return fileName.replace(/\.[^.\s]*[a-z][^.\s]*\s*$/i, '');
 }
 
@@ -250,6 +251,12 @@ export const isOfficeType = (type: string) => type === OLD_OFFICE || Object.valu
 export function fileType(file: Pick<File, 'name' | 'type'>): string {
   const extension = file.name.toLowerCase().match(/\.([^.]+)$/)?.[1] ?? '';
   return Object.hasOwn(KNOWN_TYPES, extension) ? KNOWN_TYPES[extension]! : file.type;
+}
+
+/** A tool may go by the name and the type alone. Where the name says nothing, it learns from the type what was found inside. */
+export function withType(file: File, type: string): File {
+  const named = { name: file.name, type };
+  return fileType(named) === fileType(file) ? file : new File([file], file.name, { type, lastModified: file.lastModified });
 }
 
 /** How files begin. Each character stands for one byte. */

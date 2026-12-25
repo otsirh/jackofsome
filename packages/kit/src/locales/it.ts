@@ -9,6 +9,11 @@ const texts: Texts = {
   notText: 'Questo non è un file di testo.',
   notOpened: 'Questo browser non è riuscito ad aprire il file. Ricarica la pagina e riprova. Se non basta, aggiorna il browser o usane un altro.',
   saveFirst: 'Se stai lavorando a qualcosa, salvalo prima di ricaricare.',
+  fileFailures: {
+    folder: 'Questa è una cartella. Aprila e trascina il file che ti serve.',
+    nothing: 'In questa cartella non c’è niente che si possa aprire qui.',
+    tooMany: 'In questa cartella e nelle sue sottocartelle ci sono troppi file. Trascinane una più piccola, o solo i file che ti servono.',
+  },
 };
 
 export default texts;

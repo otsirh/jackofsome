@@ -9,6 +9,11 @@ const texts: Texts = {
   notText: '这不是文本文件。',
   notOpened: '此浏览器未能打开这个文件。请重新加载页面后再试。如果还是不行，请更新浏览器或换一个浏览器。',
   saveFirst: '如果你正在处理文件，请在重新加载前保存。',
+  fileFailures: {
+    folder: '这是一个文件夹。请打开它，把需要的文件拖进来。',
+    nothing: '这个文件夹里没有可以在这里打开的文件。',
+    tooMany: '这个文件夹及其子文件夹中的文件太多。请拖入小一些的文件夹，或只拖入需要的文件。',
+  },
 };
 
 export default texts;

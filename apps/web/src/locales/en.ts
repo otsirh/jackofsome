@@ -12,6 +12,8 @@ const texts = {
   which: (name: string, count: number) => (count > 1 ? `What should we do with these ${count} files?` : `What should we do with ${name}?`),
   onlyTaken: (names: string, count: number) =>
     `Only ${count > 1 ? 'two files' : 'one file'} at a time can be opened here. Everything but ${names} was left out.`,
+  leftOut: (names: string, count: number) => `This tool cannot open ${names}, so ${count > 1 ? 'they were' : 'it was'} left out.`,
+  others: (count: number) => `${count} more`,
   tools: 'Tools',
   loading: 'Loading…',
   notFound: 'There is no such page.',

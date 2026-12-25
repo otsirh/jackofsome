@@ -1,12 +1,13 @@
 import {
-  canEncode, CutOffError, IMAGE_PICKER, imageMessages, loadDecoder, ReadBackError, ReadBackNotice, type OutputType, type Size,
+  canEncode, CutOffError, IMAGE_PICKER, IMAGE_TYPES, imageMessages, loadDecoder, ReadBackError, ReadBackNotice, type OutputType, type Size,
 } from '@jackofsome/image';
 import {
-  Button, downloadBlob, Dropzone, fileType, formatBytes, formatChange, inItsPlace, isMistake, kitMessages, LoadError, MissingNotice, parseLimit,
-  splitUnit, toolStorage, unitName, UNITS, untilHere, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
-  type ToolProps, type Unit,
+  Button, downloadBlob, Dropzone, FileError, fileType, formatBytes, formatChange, inItsPlace, isFolder, isMistake, kitMessages, LeftOutContext,
+  LoadError, MissingNotice, openFolder, parseLimit, splitUnit, toolStorage, unitName, UNITS, untilHere, useKeyboard, useLang, useMessages,
+  usePageFiles, useSettled,
+  type FileFailure, type ToolProps, type Unit,
 } from '@jackofsome/kit';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { convert, type Settings } from './convert.ts';
 import { Icon } from './Icon.tsx';
 import { messages } from './messages.ts';
@@ -50,6 +51,7 @@ const LEAST_BYTES = 1000;
 
 interface Item {
   id: string;
+  /** A folder is here too, until it is opened. Then the images in it take its place. */
   file: File;
   /** What the file is. Until it has been opened, there is only its name to go by. */
   from: string;
@@ -63,15 +65,15 @@ interface Item {
   result: { blob: Blob; size: Size } | null;
   /** The browser had no room for the size asked for, and the result is smaller. */
   capped: boolean;
-  failure: 'open' | 'cutOff' | 'browser' | 'tooLarge' | null;
+  failure: 'open' | 'cutOff' | 'browser' | 'tooLarge' | FileFailure | null;
   /** The decoder of HEIC photos did not arrive, and without it this one cannot be opened. */
   lacksDecoder: boolean;
 }
 
 export default function ResizeTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
-  const { cutOff } = useMessages(imageMessages);
-  const { notOpened } = useMessages(kitMessages);
+  const { notOpened, fileFailures } = useMessages(kitMessages);
+  const failures = { ...t.failures, cutOff: useMessages(imageMessages).cutOff, browser: notOpened, ...fileFailures };
   const lang = useLang();
   const [form, setForm] = useState(savedForm);
   const [items, setItems] = useState<Item[]>(() => initialFiles.map(newItem));
@@ -111,7 +113,8 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   // ------------------------------------------------------------------ files
 
   const addFiles = (files: File[]) => setItems((list) => [...list, ...files.map(newItem)]);
-  const { over } = usePageFiles(items.length === 0 ? null : addFiles);
+  const { over, take } = usePageFiles(items.length === 0 ? null : addFiles);
+  const tellLeftOut = useContext(LeftOutContext);
 
   const previews = useRef(new Set<string>());
   const forget = (address: string | null) => {
@@ -143,6 +146,21 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
     const { id, file } = pending;
     const finish = (outcome: Partial<Item>) =>
       setItems((list) => list.map((item) => (item.id === id ? { ...item, result: null, capped: false, failure: null, ...outcome, doneFor: key } : item)));
+    const fail = (error: unknown) => {
+      if (stop.signal.aborted) return;
+      if (error instanceof ReadBackError) return setRefused(true);
+      if (error instanceof LoadError) return setItems((list) => list.map((item) => (item.id === id ? { ...item, lacksDecoder: true } : item)));
+      console.error(error);
+      finish({ failure: error instanceof CutOffError ? 'cutOff' : error instanceof FileError ? error.reason : isMistake(error) ? 'browser' : 'open' });
+    };
+    if (isFolder(file)) {
+      openFolder(file, IMAGE_TYPES).then(({ files, leftOut }) => {
+        if (stop.signal.aborted) return;
+        tellLeftOut(leftOut);
+        setItems((list) => list.flatMap((item) => (item.id === id ? files.map(newItem) : item)));
+      }, fail);
+      return () => stop.abort();
+    }
     const work = queue.current.then(() => convert(file, settings, !pending.preview, stop.signal));
     queue.current = work.then(() => {}, () => {});
     work.then(
@@ -152,13 +170,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
         if (address) previews.current.add(address);
         finish({ from, original, animated, result, capped, failure: result ? null : 'tooLarge', ...(address && { preview: address }) });
       },
-      (error: unknown) => {
-        if (stop.signal.aborted) return;
-        if (error instanceof ReadBackError) return setRefused(true);
-        if (error instanceof LoadError) return setItems((list) => list.map((item) => (item.id === id ? { ...item, lacksDecoder: true } : item)));
-        console.error(error);
-        finish({ failure: error instanceof CutOffError ? 'cutOff' : isMistake(error) ? 'browser' : 'open' });
-      },
+      fail,
     );
     return () => stop.abort();
     // The image itself and the settings do not change without one of these two changing.
@@ -286,7 +298,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
               <div className={css.about}>
                 <p className={css.name} title={name}><bdi>{name}</bdi></p>
                 <p className={css.facts}>
-                  <span>{formatBytes(item.file.size, lang)}</span>
+                  {!isFolder(item.file) && <span>{formatBytes(item.file.size, lang)}</span>}
                   {item.original && <span dir="ltr">{item.original.width} × {item.original.height}</span>}
                   {kind && <span>{kind}</span>}
                 </p>
@@ -299,7 +311,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
                     <span dir="ltr" className={growth > 0 ? css.grew : css.shrank}>{formatChange(growth, lang)}</span>
                   </p>
                 ) : ready && item.failure ? (
-                  <p className="error" role="alert">{item.failure === 'cutOff' ? cutOff : item.failure === 'browser' ? notOpened : t.failures[item.failure]}</p>
+                  <p className="error" role="alert">{failures[item.failure]}</p>
                 ) : (
                   <p className={css.muted} role="status">{item === pending ? t.working : t.waiting}</p>
                 )}
@@ -326,7 +338,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
       <input
         ref={input} type="file" hidden multiple accept={IMAGE_PICKER.join(',')}
         onChange={(event) => {
-          addFiles([...(event.target.files ?? [])]);
+          take([...(event.target.files ?? [])]);
           event.target.value = '';
         }}
       />

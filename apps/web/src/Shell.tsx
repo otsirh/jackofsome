@@ -1,6 +1,6 @@
 import {
-  bringIntoView, builtIn, direction, Dropzone, isLang, LangContext, LANGS, loadLanguage, loadOnce, TakenContext, toolStorage, Trouble, useLang,
-  useMessages, usePageFiles, useSettled,
+  bringIntoView, builtIn, direction, Dropzone, isLang, kitMessages, LangContext, LANGS, LeftOutContext, loadLanguage, loadOnce, TakenContext, toolStorage,
+  Trouble, useLang, useMessages, usePageFiles, useSettled,
   type Lang, type ToolManifest,
 } from '@jackofsome/kit';
 import {
@@ -127,6 +127,7 @@ function Header({ lang, onChoose }: { lang: Lang; onChoose: (lang: Lang) => void
 export function Home() {
   const lang = useLang();
   const t = useMessages(messages);
+  const problems = { ...t, ...useMessages(kitMessages).fileFailures };
   const navigate = useNavigate();
   useTitle('jackofsome');
 
@@ -167,12 +168,12 @@ export function Home() {
         {answer?.problem && (
           <p className="error" role="alert">
             {answer.problem.name && <strong>{answer.problem.name}: </strong>}
-            {t[answer.problem.reason]}
+            {problems[answer.problem.reason]}
           </p>
         )}
         {answer && answer.tools.length > 0 && (
           <div className="home-choice" role="alert">
-            <p>{t.which(answer.files[0]!.name, answer.files.length)}</p>
+            <p>{t.which(answer.files[0]!.name, answer.count ?? answer.files.length)}</p>
             {answer.tools.map((tool) => (
               <button key={tool.id} type="button" className="btn btn-primary" style={accent(tool)} onClick={() => start(tool, answer.files)}>
                 {tool.name[lang]}
@@ -212,21 +213,36 @@ export function ToolPage({ tool }: { tool: ToolManifest }) {
   }, []);
   /** Those that the tool took, if it was given more than there was room for. */
   const [taken, setTaken] = useState<File[]>([]);
+  /** What it did not take out of a folder, by name. */
+  const [leftOut, setLeftOut] = useState<string[]>([]);
+  const list = (names: string[]) => new Intl.ListFormat(lang).format(names);
   useTitle(`${tool.name[lang]} · jackofsome`);
 
   return (
     <div className="tool" style={accent(tool)}>
       {taken.length > 0 && (
         <p className="notice shell-notice" role="alert" ref={bringIntoView}>
-          {t.onlyTaken(new Intl.ListFormat(lang).format(taken.map(({ name }) => name)), taken.length)}
+          {t.onlyTaken(list(taken.map(({ name }) => name)), taken.length)}
+        </p>
+      )}
+      {leftOut.length > 0 && (
+        <p className="notice shell-notice" role="alert" ref={bringIntoView}>
+          {t.leftOut(list(leftOut.length > 5 ? [...leftOut.slice(0, 4), t.others(leftOut.length - 4)] : leftOut), leftOut.length)}
         </p>
       )}
       {/* In here, so that the files from the home page are still at hand if the tool arrives only at the second try. */}
       <Safe>
-        <TakenContext value={setTaken}>
-          <Suspense fallback={<Loading tool={tool} setFiles={setFiles} />}>
-            <Tool tool={tool} files={files} />
-          </Suspense>
+        <TakenContext
+          value={(files) => {
+            setTaken(files);
+            setLeftOut([]);
+          }}
+        >
+          <LeftOutContext value={(names) => setLeftOut((before) => [...before, ...names])}>
+            <Suspense fallback={<Loading tool={tool} setFiles={setFiles} />}>
+              <Tool tool={tool} files={files} />
+            </Suspense>
+          </LeftOutContext>
         </TakenContext>
       </Safe>
     </div>

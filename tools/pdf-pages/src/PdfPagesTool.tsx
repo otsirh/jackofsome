@@ -1,11 +1,11 @@
-import { IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
+import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  belongsToField, Button, downloadBytes, Dropzone, hasCommandKey, historyShortcut, inItsPlace, MissingNotice, newFileName, shortcutLetter, untilHere,
-  useHistory, useKeyboard, useMessages, useMissing, usePageFiles, useUnsavedGuard,
+  belongsToField, Button, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace, isFolder, LeftOutContext, MissingNotice,
+  newFileName, openFolder, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, usePageFiles, useUnsavedGuard,
   type History, type ToolProps,
 } from '@jackofsome/kit';
 import { PasswordDialog, useOtherReasons } from '@jackofsome/pdf';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { hasUnsaved, movePages, SourceError, turnPages, type Page } from './engine/pages.ts';
 import { Icon } from './Icon.tsx';
 import { messages } from './messages.ts';
@@ -15,14 +15,15 @@ import { Tile } from './Tile.tsx';
 import { useReorder } from './useReorder.ts';
 
 const ACCEPT = ['application/pdf', ...IMAGE_PICKER];
+/** What is taken out of a folder. */
+const TYPES = ['application/pdf', ...IMAGE_TYPES];
 /** Writing the file takes a library that looking at pages does not, so it is fetched apart. */
 const loadEngine = () => import('./engine/assemble.ts');
 const NONE: ReadonlySet<string> = new Set();
 
 export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
-  const { cutOff } = useMessages(imageMessages);
-  const otherReasons = useOtherReasons();
+  const reasons = { ...t.failures, cutOff: useMessages(imageMessages).cutOff, ...useOtherReasons() };
   const history = useHistory<Page[]>([]);
   const pages = history.present;
   /** Nothing has been opened yet. */
@@ -52,6 +53,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
 
   // ------------------------------------------------------------------ files
 
+  const tellLeftOut = useContext(LeftOutContext);
   /** Gives up the files that are not open yet, once the person has left. */
   const leaving = useRef<AbortController>(null);
   /** Files are opened one after another, so they stay in order and passwords are asked one at a time. */
@@ -62,36 +64,41 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     setFailures([]);
     setRefused([]);
     setOpening((count) => count + files.length);
-    for (const file of files) {
-      queue.current = queue.current.then(async () => {
-        const { signal } = leaving.current!;
-        if (signal.aborted) return;
-        try {
-          const source = await readSource(file, (_, wrong) => new Promise((resolve) => {
-            const answer = (password: string | null) => {
-              setQuestion(null);
-              resolve(password);
-            };
-            setQuestion({ file, wrong, answer });
-          }), signal);
-          if (!source) return;
-          if (signal.aborted) return source.close();
-          sources.set(source.id, source);
-          const added = Array.from({ length: source.pageCount }, (_, index): Page => ({ id: `${source.id}:${index}`, source: source.id, index, turn: 0 }));
-          bring((present) => [...present, ...added]);
-        } catch (error) {
-          if (signal.aborted) return;
-          if (error instanceof ReadBackError) return setRefused((list) => [...list, file]);
-          console.error(error);
-          const reason = error instanceof AddError ? error.reason : 'browser';
-          setFailures((list) => [...list, { name: file.name, reason }]);
-        } finally {
-          setOpening((count) => count - 1);
+    const open = async (file: File): Promise<void> => {
+      const { signal } = leaving.current!;
+      if (signal.aborted) return;
+      try {
+        if (isFolder(file)) {
+          const { files, leftOut } = await openFolder(file, TYPES);
+          tellLeftOut(leftOut);
+          for (const file of files) await open(file);
+          return;
         }
-      });
+        const source = await readSource(file, (_, wrong) => new Promise((resolve) => {
+          const answer = (password: string | null) => {
+            setQuestion(null);
+            resolve(password);
+          };
+          setQuestion({ file, wrong, answer });
+        }), signal);
+        if (!source) return;
+        if (signal.aborted) return source.close();
+        sources.set(source.id, source);
+        const added = Array.from({ length: source.pageCount }, (_, index): Page => ({ id: `${source.id}:${index}`, source: source.id, index, turn: 0 }));
+        bring((present) => [...present, ...added]);
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof ReadBackError) return setRefused((list) => [...list, file]);
+        console.error(error);
+        const reason = error instanceof AddError || error instanceof FileError ? error.reason : 'browser';
+        setFailures((list) => [...list, { name: file.name, reason }]);
+      }
+    };
+    for (const file of files) {
+      queue.current = queue.current.then(() => open(file)).finally(() => setOpening((count) => count - 1));
     }
   };
-  const { over } = usePageFiles(blank ? null : addFiles);
+  const { over, take } = usePageFiles(blank ? null : addFiles);
 
   const started = useRef(false);
   useEffect(() => {
@@ -197,7 +204,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const refusal = refused.length > 0 && <ReadBackNotice onRetry={() => addFiles(refused)} />;
   const failureList = failures.length > 0 && (
     <ul className={css.failures} role="alert">
-      {failures.map(({ name, reason }, index) => <li key={index} className="error"><strong>{name}:</strong> {{ ...t.failures, ...otherReasons, cutOff }[reason]}</li>)}
+      {failures.map(({ name, reason }, index) => <li key={index} className="error"><strong>{name}:</strong> {reasons[reason]}</li>)}
     </ul>
   );
   const dialog = question && (
@@ -280,7 +287,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];
           event.target.value = '';
-          if (files.length > 0) addFiles(files);
+          take(files);
         }}
       />
       {dialog}

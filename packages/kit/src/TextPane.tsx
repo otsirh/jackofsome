@@ -4,6 +4,7 @@ import { readText } from './files.ts';
 import { direction, useLang, useMessages } from './i18n.ts';
 import { useLineEnds } from './lineEnds.ts';
 import { messages } from './messages.ts';
+import { FileError, type FileFailure } from './reading.ts';
 import { usePageFiles } from './usePageFiles.ts';
 
 interface Props {
@@ -31,12 +32,12 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
   const id = useId();
   const box = useRef<HTMLElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<'notText' | FileFailure | null>(null);
   /** The file that the box waits for. What was given before it, or before something was typed, is not wanted any more. */
   const awaited = useRef<File>(null);
 
   const change = (text: string) => {
-    setFailed(false);
+    setFailure(null);
     onChange(text);
   };
   const typing = useLineEnds(value, (text) => {
@@ -49,7 +50,7 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
     awaited.current = opened;
     readText(opened, lang, { keepLineEnds }).then(
       (text) => awaited.current === opened && change(text),
-      () => awaited.current === opened && setFailed(true),
+      (error: unknown) => awaited.current === opened && setFailure(error instanceof FileError ? error.reason : 'notText'),
     );
   };
   // Only when the file is given: a new language must not bring it back over what was typed since.
@@ -77,7 +78,7 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
         ref={inputRef} id={id} placeholder={placeholder} data-wrap={wraps || undefined} {...typing}
         spellCheck={false} autoCapitalize="off" autoCorrect="off"
       />
-      {failed && <p className="error" role="alert">{t.notText}</p>}
+      {failure && <p className="error" role="alert">{failure === 'notText' ? t.notText : t.fileFailures[failure]}</p>}
       {children}
     </section>
   );

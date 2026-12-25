@@ -13,6 +13,9 @@ const texts: Texts = {
   which: (name: string, count: number) => (count > 1 ? `Что сделать с этими файлами (${count})?` : `Что сделать с ${name}?`),
   onlyTaken: (names: string, count: number) =>
     `Здесь можно открыть только ${count > 1 ? 'два файла' : 'один файл'} за раз. Всё, кроме ${names}, пропущено.`,
+  leftOut: (names: string, count: number) =>
+    `Этот инструмент не открывает ${names}, поэтому ${count > 1 ? 'они пропущены' : 'файл пропущен'}.`,
+  others: (count: number) => `ещё ${count}`,
   tools: 'Инструменты',
   loading: 'Загрузка…',
   notFound: 'Такой страницы нет.',

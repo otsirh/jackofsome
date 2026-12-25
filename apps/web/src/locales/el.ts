@@ -13,6 +13,8 @@ const texts: Texts = {
   which: (name: string, count: number) => (count > 1 ? `Τι να κάνουμε με αυτά τα ${count} αρχεία;` : `Τι να κάνουμε με το ${name};`),
   onlyTaken: (names: string, count: number) =>
     `Εδώ ${count > 1 ? 'ανοίγουν μόνο δύο αρχεία' : 'ανοίγει μόνο ένα αρχείο'} τη φορά. Έμειναν έξω όλα εκτός από ${names}.`,
+  leftOut: (names: string, count: number) => `Αυτό το εργαλείο δεν ανοίγει ${names}, οπότε ${count > 1 ? 'έμειναν' : 'έμεινε'} έξω.`,
+  others: (count: number) => `άλλα ${count}`,
   tools: 'Εργαλεία',
   loading: 'Φόρτωση…',
   notFound: 'Δεν υπάρχει τέτοια σελίδα.',

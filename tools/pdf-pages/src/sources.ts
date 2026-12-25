@@ -1,5 +1,5 @@
 import { CutOffError, drawScaled, encode, fitWithin, openImage, ReadBackError } from '@jackofsome/image';
-import { freeCanvas, isMistake, isWordType, realType } from '@jackofsome/kit';
+import { freeCanvas, isMistake, isWordType, readBytes, realType, type FileFailure } from '@jackofsome/kit';
 import { checkSaving, openDocument, whyNotOpened, type PageRef } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { SourceData } from './engine/assemble.ts';
@@ -17,7 +17,7 @@ export type Source = Common & (
   | { kind: 'image'; url: string }
 );
 
-export type AddFailure = 'word' | 'xfa' | 'no-pages' | 'invalid' | 'image' | 'cutOff' | 'missing' | 'browser';
+export type AddFailure = 'word' | 'xfa' | 'no-pages' | 'invalid' | 'image' | 'cutOff' | 'missing' | 'browser' | FileFailure;
 
 export class AddError extends Error {
   constructor(readonly reason: AddFailure, options?: ErrorOptions) {
@@ -34,10 +34,11 @@ export async function readSource(file: File, askPassword: AskPassword, givenUp: 
   if (isWordType(type)) throw new AddError('word');
   if (type.startsWith('image/')) return readImage(file, givenUp);
 
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  let bytes: Uint8Array<ArrayBuffer> | undefined;
   let typed = '';
   while (true) {
     try {
+      bytes ??= await readBytes(file);
       const { doc, password, close } = await openDocument(bytes, typed);
       try {
         // If one of them cannot be shown, the others can be taken from the file all the same.
