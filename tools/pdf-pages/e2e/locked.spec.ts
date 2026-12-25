@@ -1,0 +1,46 @@
+import { expect, rawPages, rawPdf, readPdf, test, type LockOptions, type Page } from '@jackofsome/e2e';
+
+/** What two programs make of the password `парола`: one from before Unicode, and one of today. */
+const PAROLA = {
+  'Windows-1251': { revision: 3, user: Buffer.from('efe0f0eeebe0', 'hex') },
+  'UTF-8': { revision: 5, user: 'парола' },
+} satisfies Record<string, LockOptions>;
+
+const contract = (lock: LockOptions) => rawPdf('contract.pdf', rawPages(['Contract']), { lock });
+const tile = (page: Page) => page.getByRole('button', { name: 'Page 1. contract.pdf' });
+
+for (const [encoding, lock] of Object.entries(PAROLA)) {
+  test(`a file locked with a Cyrillic password in ${encoding} is opened and saved without it`, async ({ page, site }) => {
+    await site.open('/pdf-pages');
+    await site.drop(contract(lock));
+    const password = page.getByLabel('Password', { exact: true });
+    await password.fill('грешна');
+    await password.press('Enter');
+    await expect(page.getByRole('alert')).toHaveText('Wrong password. Try again.');
+    await password.fill('парола');
+    await password.press('Enter');
+    await expect(tile(page)).toBeVisible();
+
+    const saved = await readPdf(await site.download(page.getByRole('button', { name: 'Download PDF' })));
+    expect(saved.isLocked).toBe(false);
+    expect(saved.pages.map(({ text }) => text)).toEqual(['Contract']);
+  });
+}
+
+test('a mistyped password can be seen and corrected', async ({ page, site }) => {
+  await site.open('/pdf-pages');
+  await site.drop(contract({ revision: 4, user: 'secret' }));
+  const password = page.getByLabel('Password', { exact: true });
+  await password.fill('secrat');
+  await password.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('Wrong password. Try again.');
+  await expect(password).toHaveValue('secrat');
+  await expect(password).toHaveAttribute('type', 'password');
+
+  await page.getByText('Show password').click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await expect(password).toBeFocused();
+  // All of it is selected, and the arrow leads to its end.
+  for (const key of ['ArrowRight', 'Backspace', 'Backspace', 'e', 't', 'Enter']) await page.keyboard.press(key);
+  await expect(tile(page)).toBeVisible();
+});

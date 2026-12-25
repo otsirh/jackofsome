@@ -9,6 +9,6 @@ export type { CameraNotes } from './samples/camera.ts';
 export type { LockOptions } from './samples/lock.ts';
 export { pdf, type Line, type PageSketch, type PdfOptions } from './samples/pdf.ts';
 export { grain, heic, jpeg, png, quarters, type HeicOptions, type JpegOptions, type Paint, type PictureOptions } from './samples/pictures.ts';
-export { rawPdf, stream, type RawOptions, type Stream } from './samples/rawPdf.ts';
+export { rawPages, rawPdf, stream, type RawOptions, type Stream } from './samples/rawPdf.ts';
 export type { OpenOptions, Place, Scheme, Site } from './site.ts';
 export { test } from './test.ts';

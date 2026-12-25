@@ -1,0 +1,48 @@
+import { expect, rawPages, rawPdf, readPdf, stream, test, type LockOptions } from '@jackofsome/e2e';
+
+/** What two programs make of the password `парола`: one from before Unicode, and one of today. */
+const PAROLA = {
+  'Windows-1251': { revision: 3, user: Buffer.from('efe0f0eeebe0', 'hex') },
+  'UTF-8': { revision: 5, user: 'парола' },
+} satisfies Record<string, LockOptions>;
+
+/** One page, and 20 kB of an older one that was left in the file. */
+const contract = (lock: LockOptions) => rawPdf('contract.pdf', { ...rawPages(['Contract']), 6: stream('Old '.repeat(5000)) }, { lock });
+
+for (const [encoding, lock] of Object.entries(PAROLA)) {
+  test(`a file locked with a Cyrillic password in ${encoding} is opened and made smaller`, async ({ page, site }) => {
+    await site.open('/pdf-compress', { storage: { 'jackofsome:pdf-compress:form': '{"bytes":"10","unit":"kb"}' } });
+    await site.drop(contract(lock));
+    const password = page.getByLabel('Password', { exact: true });
+    await password.fill('грешна');
+    await password.press('Enter');
+    await expect(page.getByRole('alert')).toHaveText('Wrong password. Try again.');
+    await password.fill('парола');
+    await password.press('Enter');
+    await expect(page.getByText('1 page', { exact: true })).toBeVisible();
+
+    const saved = await site.download(page.getByRole('button', { name: 'Download' }));
+    expect(saved.bytes.length).toBeLessThanOrEqual(10_000);
+    const { pages, isLocked } = await readPdf(saved);
+    expect(isLocked).toBe(false);
+    expect(pages.map(({ text }) => text)).toEqual(['Contract']);
+  });
+}
+
+test('a mistyped password can be seen and corrected', async ({ page, site }) => {
+  await site.open('/pdf-compress');
+  await site.drop(contract({ revision: 4, user: 'secret' }));
+  const password = page.getByLabel('Password', { exact: true });
+  await password.fill('secrat');
+  await password.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('Wrong password. Try again.');
+  await expect(password).toHaveValue('secrat');
+  await expect(password).toHaveAttribute('type', 'password');
+
+  await page.getByText('Show password').click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await expect(password).toBeFocused();
+  // All of it is selected, and the arrow leads to its end.
+  for (const key of ['ArrowRight', 'Backspace', 'Backspace', 'e', 't', 'Enter']) await page.keyboard.press(key);
+  await expect(page.getByText('1 page', { exact: true })).toBeVisible();
+});

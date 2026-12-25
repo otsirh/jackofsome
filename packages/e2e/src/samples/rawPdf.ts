@@ -77,6 +77,27 @@ export function rawPdf(name: string, objects: Record<number, string | Stream>, {
   return { name, bytes: joinBytes(...parts) };
 }
 
+/**
+ * The objects of an ordinary document, for `rawPdf` to write: an A4 page for each of these texts, or none at all. A text
+ * is in Helvetica, 20 points large, and starts 60 points from the left and 100 from the top. `page` goes into the
+ * dictionary of every page. Any object can be replaced: 1 is the catalog, 3 the resources of all the pages, 4 the first
+ * page and 5 what is drawn on it, 6 and 7 are the same for the second page, and so on.
+ *
+ *     rawPdf('odd.pdf', rawPages(['First', 'Second'], '/Rotate 45'))
+ */
+export function rawPages(texts: string[], page = ''): Record<number, string | Stream> {
+  const numbers = texts.map((_, index) => 4 + 2 * index);
+  return {
+    1: '<< /Type /Catalog /Pages 2 0 R >>',
+    2: `<< /Type /Pages /Kids [${numbers.map((number) => `${number} 0 R`).join(' ')}] /Count ${texts.length} >>`,
+    3: '<< /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >>',
+    ...Object.fromEntries(numbers.flatMap((number, index) => [
+      [number, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources 3 0 R /Contents ${number + 1} 0 R ${page} >>`],
+      [number + 1, stream(`BT /F1 20 Tf 60 742 Td (${texts[index]}) Tj ET`)],
+    ])),
+  };
+}
+
 /** `<<`, which starts a dictionary, a string in hex, or one in round brackets. Those inside it come in pairs, or after a backslash. */
 const STRINGS = /<<|<([\da-f\s]*)>|\(((?:\\[^]|[^\\()]|\((?:\\[^]|[^\\()])*\))*)\)/gi;
 const ESCAPED: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' };

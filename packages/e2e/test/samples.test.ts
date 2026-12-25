@@ -5,7 +5,7 @@ import { readPdf, unpackPdf } from '../src/readPdf.ts';
 import { readZip } from '../src/readZip.ts';
 import { pdf } from '../src/samples/pdf.ts';
 import { jpeg } from '../src/samples/pictures.ts';
-import { rawPdf, stream } from '../src/samples/rawPdf.ts';
+import { rawPages, rawPdf, stream } from '../src/samples/rawPdf.ts';
 
 // Samples and readers are tested against each other. How the browsers see them is in `e2e/samples.spec.ts`.
 
@@ -94,6 +94,14 @@ describe('a PDF by hand', () => {
     const cropped = { ...objects, 3: objects[3].replace('/MediaBox [0 0 300 200]', '/MediaBox [0 0 300 200] /CropBox [30 50 230 150]') };
     const [page] = (await readPdf(rawPdf('a.pdf', cropped))).pages;
     expect(page).toMatchObject({ width: 200, height: 100, box: [30, 50, 230, 150], items: [expect.objectContaining({ text: 'Hello', x: 10, y: 50 })] });
+  });
+
+  test('has a page for each text, whose objects can be replaced, or no page at all', async () => {
+    const { pages } = await readPdf(rawPdf('a.pdf', { ...rawPages(['First', 'Second', 'Third'], '/Rotate 90'), 7: stream('BT /F1 9 Tf (Another) Tj ET') }));
+    expect(pages.map(({ text, rotate }) => [text, rotate])).toEqual([['First', 90], ['Another', 90], ['Third', 90]]);
+    const [upright] = (await readPdf(rawPdf('a.pdf', rawPages(['First'])))).pages;
+    expect(upright).toMatchObject({ width: 595, height: 842, rotate: 0, items: [expect.objectContaining({ x: 60, y: 100, size: 20 })] });
+    expect((await readPdf(rawPdf('a.pdf', rawPages([])))).pages).toEqual([]);
   });
 
   for (const revision of [2, 3, 4, 5] as const) {

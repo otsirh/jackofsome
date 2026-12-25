@@ -217,8 +217,8 @@ test('a page is turned', async ({ page, site }) => {
 - **A test looks inside what comes out,** and not only at whether something came out: `readPdf()`, `readZip()`,
   `readCameraNotes()`, and `looks`, which gives a picture or a page of a PDF pixel by pixel as the browser shows it.
 - **Files are made in the test:** `pdf()` from a short description, `rawPdf()` object by object for a damaged or an odd
-  one, also locked with a password in the old ways, `png()` and `jpeg()` of any size, turn, colors and camera notes,
-  `heic()` with transparency or without.
+  one, with `rawPages()` for what is ordinary in it, also locked with a password in the old ways, `png()` and `jpeg()` of
+  any size, turn, colors and camera notes, `heic()` with transparency or without.
 - **It waits for what a person would wait for,** and never for a while. A test that passes only sometimes is a mistake to
   be found, so nothing is tried a second time.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
