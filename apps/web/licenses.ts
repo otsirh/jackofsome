@@ -7,7 +7,7 @@ import { assets } from './vite-plugins.ts';
 const NODE_MODULES = resolve(import.meta.dirname, '../../node_modules');
 
 /** The files in which a package says whose it is and what others may do with it, by their path. Code may be called that too. */
-const LICENSE_FILE = /(licen[sc]e|copying|notice|copyright)(?!.*\.([cm]?[jt]sx?|json|map)$)/i;
+const LICENSE_FILE = /(licen[sc]e|copying|notice|copyright|legal)(?!.*\.([cm]?[jt]sx?|json|map)$)/i;
 
 /** Such as "Copyright 2012 …", "Copyright (c) …" and "© 1998 …". */
 const COPYRIGHT = /copyright\s+(\(c\)|©|\d{4})|(\(c\)|©)\s*\d{4}/i;
@@ -22,10 +22,16 @@ const GOES_ALONG = [
   /CC0 1\.0 Universal/,
 ];
 
-/** The licenses that ask for more. Somebody has read them, and the top of the list says what they want to be said. */
-const ASKS_FOR_MORE: Record<string, { file: RegExp; say: (folder: string) => string }> = {
-  'libheif-js': { file: /LICENSE$/, say: aboutLibheif },
-  'pdfjs-dist': { file: /LICENSE_LIBERATION$/, say: aboutLiberationSans },
+/** What a package calls them in its package.json. */
+const GOES_ALONG_NAMES = ['MIT', 'ISC', '0BSD', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'OFL-1.1', 'CC0-1.0'];
+
+/** What licenses that ask for more are called: the ones of GNU, Mozilla and Eclipse, and those that forbid to sell. */
+const MORE = /(General|Mozilla|Eclipse)\s+Public\s+License|\b[AL]?GPL|\bCDDL\b|Commons\s+Clause|Business\s+Source|Non-?Commercial|Share-?Alike/i;
+
+/** The packages that ask for more. Somebody has read it, and the top of the list says what they want to be said. */
+const ASKS_FOR_MORE: Record<string, { license: string; file: RegExp; say: (folder: string) => string }> = {
+  'libheif-js': { license: 'LGPL-3.0', file: /LICENSE$/, say: aboutLibheif },
+  'pdfjs-dist': { license: 'Apache-2.0', file: /LICENSE_LIBERATION$/, say: aboutLiberationSans },
 };
 
 /** Packages under the MIT License that hold no copy of it, and where they say whose they are. Somebody has looked at them. */
@@ -44,12 +50,13 @@ const GOES_OUT_IN_PART: Record<string, RegExp> = {
   'rolldown/THIRD-PARTY-LICENSE': /MIT License\s+Copyright \(c\) \d+ Evan Wallace[^]+?(?=\n---)/,
 };
 
-/** A style that takes in another one, or a file from a package. */
-const TAKES_IN = /@import|url\(\s*['"]?(?!data:)\w/;
+/** How a style takes in another one, or a file as a part of itself. The build tells nobody about either. */
+const TAKES_IN = /@import|\bfrom\s+['"]|\?inline\b/;
 
 interface About {
   name: string;
   version: string;
+  license: unknown;
 }
 
 interface Notice {
@@ -75,6 +82,8 @@ export function licenses(): Plugin {
   return {
     name: 'jackofsome-licenses',
     apply: 'build',
+    // Otherwise a small file goes into the script or the style that asks for it, and the build does not say that it did.
+    config: () => ({ build: { assetsInlineLimit: 0 } }),
     configResolved(config) {
       ({ isWorker, root } = config);
     },
@@ -101,11 +110,11 @@ export function licenses(): Plugin {
 export function listLicenses(files: string[]): string {
   const packages = new Map<string, string[]>();
   for (const file of files.toSorted()) {
-    const folder = packageOf(file);
-    if (folder) packages.set(folder, [...(packages.get(folder) ?? []), file]);
-    else if (file.endsWith('.css') && TAKES_IN.test(readFileSync(file, 'utf8'))) {
+    if (/\.(css|html)$/.test(file) && TAKES_IN.test(readFileSync(file, 'utf8'))) {
       throw new Error(`${file} takes something in, and the build does not say what. Import it in a script instead.`);
     }
+    const folder = packageOf(file);
+    if (folder) packages.set(folder, [...(packages.get(folder) ?? []), file]);
   }
   const names: string[] = [];
   const statements: string[] = [];
@@ -133,7 +142,11 @@ function packageOf(file: string): string | undefined {
 }
 
 function licensesOf(folder: string, about: About): Notice[] {
-  const { name, version } = about;
+  const { name, version, license } = about;
+  // The files alone do not tell. They may be only about what the package took from others.
+  if (license !== ASKS_FOR_MORE[name]?.license && !`${license}`.split(' AND ').every((one) => GOES_ALONG_NAMES.includes(one))) {
+    throw new Error(`${name} ${version} goes out with the site, and licenses.ts does not know the license ${license} from its package.json. Read what it asks for.`);
+  }
   const found = readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(folder, join(entry.parentPath, entry.name)))
@@ -145,8 +158,8 @@ function licensesOf(folder: string, about: About): Notice[] {
     const whole = readFileSync(join(folder, file), 'utf8').replaceAll('\r', '');
     const text = (GOES_OUT_IN_PART[`${name}/${file}`]?.exec(whole)?.[0] ?? whole).trim();
     const asksForMore = ASKS_FOR_MORE[name]?.file.test(file);
-    // A text that names GNU asks for more, even if there is a second license in it that does not.
-    if (!asksForMore && (/\bGNU\b/.test(text) || !GOES_ALONG.some((words) => words.test(text)))) {
+    // There may be several licenses in one text.
+    if (!asksForMore && (MORE.test(text) || !GOES_ALONG.some((words) => words.test(text)))) {
       throw new Error(`${name} ${version} goes out with the site, and licenses.ts does not know the license in its ${file}. Read what it asks for.`);
     }
     return { place: `${name} ${version}, ${file}`, text, asksForMore };
@@ -172,7 +185,8 @@ function noticesInCode(files: string[], { name, version }: About, licenses: Noti
   const inside = new Map<string, string>();
   for (const { path, code, from } of files.filter((file) => /^[^\0].*\.[cm]?js$/.test(file)).flatMap(scriptsIn)) {
     if (from) inside.set(from, `${inside.get(from) ?? ''}\n${code}`);
-    for (const comment of COPYRIGHT.test(code) ? commentsIn(path, code) : []) {
+    for (const comment of COPYRIGHT.test(code) || /licen[sc]e|GPL/i.test(code) ? commentsIn(path, code) : []) {
+      if (MORE.test(comment)) throw new Error(`${name} ${version} goes out with the site, and a comment in ${path} names a license that asks for more than to go along. Read it.`);
       const owners = comment.split('\n').filter((line) => COPYRIGHT.test(line));
       if (owners.every((line) => known.includes(line.trim()))) continue;
       // What comes after the license is about the code.

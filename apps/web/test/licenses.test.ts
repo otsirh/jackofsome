@@ -1,18 +1,18 @@
 /** What may go out with the site: only what has a license that we know. Here npm brings packages that nobody has seen yet. */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { build, type Rolldown } from 'vite';
 import { afterAll, expect, test } from 'vitest';
-import { listLicenses } from '../licenses.ts';
+import { licenses, listLicenses } from '../licenses.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'jackofsome-licenses-'));
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
 const MIT = 'Copyright (c) 2020 Ann Example\n\nPermission is hereby granted, free of charge, to any person obtaining a copy';
 
-/** Puts the package "made-up" with these files into a project of its own, and says where its script is. */
-function install(files: Record<string, string>): string {
-  const home = join(mkdtempSync(join(folder, 'project-')), 'node_modules/made-up');
+/** Puts the package "made-up" with these files into a project, one of its own if none is given, and says where its script is. */
+function install(files: Record<string, string>, home = join(mkdtempSync(join(folder, 'project-')), 'node_modules/made-up')): string {
   const about = { name: 'made-up', version: '1.2.3', license: 'MIT', author: 'Ann Example <ann@example.com>' };
   for (const [name, content] of Object.entries({ 'package.json': JSON.stringify(about), 'index.js': 'export default 1;', ...files })) {
     mkdirSync(dirname(join(home, name)), { recursive: true });
@@ -36,6 +36,9 @@ test.each([
   ['a license that asks for more', { LICENSE: 'GNU GENERAL PUBLIC LICENSE Version 3' }],
   ['a license that asks for more, beside one that does not', { LICENSE: `${MIT}\n\nGNU GENERAL PUBLIC LICENSE Version 3` }],
   ['a license that asks for more, in a part of it', { LICENSE: MIT, 'src/taken/COPYING': 'GNU GENERAL PUBLIC LICENSE Version 3' }],
+  ['a license that asks for more, among the ones of what it took', { LICENSE: MIT, 'dist/all.js.LEGAL.txt': `${MIT}\n\nUnder the Mozilla Public License, v. 2.0.` }],
+  ['a license that asks for more, only in its code', { LICENSE: MIT, 'index.js': '/* Under the terms of the Mozilla\n * Public License, v. 2.0. */' }],
+  ['only the licenses of what it took', { 'package.json': JSON.stringify({ name: 'made-up', version: '1.2.3', license: 'MPL-2.0' }), 'dist/all.js.LICENSE.txt': MIT }],
   ['the license of another package that it needs', { 'node_modules/other/LICENSE': MIT }],
 ])('the build stops at a package that has %s', (_, files) => {
   expect(() => listLicenses([install(files)])).toThrow('made-up 1.2.3 goes out with the site');
@@ -84,9 +87,43 @@ test('a script that was put together from others brings their notices along', ()
   expect(() => listLicenses([inside])).toThrow('@who/knows, inside made-up 1.2.3 goes out with the site');
 });
 
-test.each(["@import 'made-up/style.css';", 'a { background: url(made-up/a.png) }'])('the build stops at a style of ours that has "%s"', (code) => {
-  const style = join(folder, 'own.css');
-  writeFileSync(style, code);
-  // The build does not say that anything from a package came in this way.
-  expect(() => listLicenses([style])).toThrow('own.css takes something in');
+test.each([
+  ['own.css', "@import 'made-up/a.css';"],
+  ['own.css', "a { composes: b from 'made-up/a.css' }"],
+  ['own.css', 'a { background: url(made-up/a.png?inline) }'],
+  ['own.html', "<style>@import 'made-up/a.css';</style>"],
+])('the build stops at %s with "%s"', (name, code) => {
+  // It does not say that anything from a package came in this way.
+  writeFileSync(join(folder, name), code);
+  expect(() => listLicenses([join(folder, name)])).toThrow(`${name} takes something in`);
+  // The same in a package: whatever it takes in may be of another one.
+  expect(() => listLicenses([install({ LICENSE: MIT, [name]: code }).replace('index.js', name)])).toThrow(`${name} takes something in`);
+});
+
+test('a package is in the list by whatever way it comes in, however small it is', async () => {
+  const root = realpathSync(mkdtempSync(join(folder, 'site-')));
+  const site = {
+    'index.html': '<script type="module" src="/main.js"></script><img src="/node_modules/in-page/a.png">',
+    'main.js': `
+      import script from 'by-script';
+      import text from 'as-text/a.txt?raw';
+      import 'by-style/a.css';
+      import './own.css';
+      console.log(script, text, new URL('by-address/a.png', import.meta.url).href);
+      new Worker(new URL('./own.worker.js', import.meta.url), { type: 'module' });
+    `,
+    'own.css': 'a { background: url(in-style/a.png) }',
+    'own.worker.js': "import script from 'in-worker'; postMessage([script, new URL('by-address-in-worker/a.png', import.meta.url).href]);",
+  };
+  const packages = ['in-page', 'by-script', 'as-text', 'by-style', 'by-address', 'in-style', 'in-worker', 'by-address-in-worker'];
+  for (const [name, content] of Object.entries(site)) writeFileSync(join(root, name), content);
+  for (const name of packages) {
+    const files = { 'index.js': 'export default "A few words of theirs";', 'a.css': 'b { color: red }', 'a.png': 'A small picture', 'a.txt': 'A few words of theirs' };
+    install({ 'package.json': JSON.stringify({ name, version: '1.2.3', license: 'MIT' }), LICENSE: MIT, ...files }, join(root, 'node_modules', name));
+  }
+
+  const plugins = () => [licenses()];
+  const { output } = (await build({ root, configFile: false, logLevel: 'silent', build: { write: false }, plugins: plugins(), worker: { format: 'es', plugins } })) as Rolldown.RolldownOutput;
+  const list = String((output.find(({ fileName }) => fileName === 'licenses.txt') as Rolldown.OutputAsset).source);
+  expect(packages.filter((name) => !list.includes(`\n${name} 1.2.3 (MIT)\n`))).toEqual([]);
 });
