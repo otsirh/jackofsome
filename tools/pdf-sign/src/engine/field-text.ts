@@ -65,7 +65,7 @@ export function drawValue(form: PDFDict, place: PDFDict, content: Content, isEnt
       size = Math.max(4, size);
     }
   }
-  let style = `${setFillingColor(componentsToColor(color)!)}\n${setFontAndSize(writer.base.name, size)}`;
+  let style = `${setFillingColor(componentsToColor(color)!)} ${setFontAndSize(writer.base.name, size)}`;
 
   const lines: Line[] = [];
   const font = {
@@ -81,8 +81,10 @@ export function drawValue(form: PDFDict, place: PDFDict, content: Content, isEnt
     getBorderStyle: () => ({ getWidth: () => inset }),
     getAppearanceCharacteristics: () => undefined,
     getDefaultAppearance: () => style,
+    // pdf-lib gives the color a line to itself. Preview and Safari would not see it there, and they do not show
+    // the drawing of a text: they draw it anew by this style. So it would be black on every Mac and iPhone.
     setDefaultAppearance: (settled: string) => {
-      style = settled;
+      style = settled.replace('\n', ' ');
     },
   } as unknown as PDFWidgetAnnotation;
 

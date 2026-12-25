@@ -446,6 +446,36 @@ describe('forms that are not built by the book', () => {
     });
     expect(await appearance((await run(bytes, { name: 'Иван' })).bytes)).toContain('0 0 1 rg');
   });
+
+  // Preview and Safari do not show the drawing of a text. They draw it anew by this style, and in black if the color has a line to itself.
+  test('the style of what was entered is on one line, and the one of an untouched field stays', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    const form = doc.getForm();
+    const lines = form.createTextField('lines');
+    lines.enableMultiline();
+    const [menu, list] = [form.createDropdown('menu'), form.createOptionList('list')];
+    for (const field of [menu, list]) field.setOptions(['one', 'two']);
+    const style = PDFName.of('DA');
+    for (const [index, field] of [form.createTextField('line'), lines, menu, list, form.createTextField('untouched')].entries()) {
+      field.addToPage(page, { x: 50, y: 700 - 60 * index, width: 200, height: 40 });
+      for (const { dict } of field.acroField.getWidgets()) dict.delete(style);
+      field.acroField.dict.set(style, PDFString.of('/Helv 12 Tf 0 0 1 rg'));
+    }
+    form.getTextField('untouched').acroField.dict.set(PDFName.of('V'), PDFHexString.fromText('Старо'));
+    form.acroForm.dict.set(PDFName.of('NeedAppearances'), PDFBool.True);
+    const result = await run(await doc.save({ updateFieldAppearances: false }), { line: 'Иван', lines: 'Иван\nПетров', menu: ['two'], list: ['two'] });
+
+    const saved = (await PDFDocument.load(result.bytes)).getForm().getFields().map((field) => {
+      const objects = [field.acroField, ...field.acroField.getWidgets()].filter(({ dict }) => dict.has(style));
+      return [field.getName(), ...objects.map(({ dict }) => dict.lookup(style, PDFString).decodeText().replace(/\/Arimo\S*/, '/Arimo'))];
+    });
+    const written = '0 0 1 rg /Arimo 12 Tf';
+    expect(saved).toEqual([
+      ...['lines', 'menu', 'list', 'line'].map((name) => [name, written, written]),
+      ['untouched', '/Helv 12 Tf 0 0 1 rg'],
+    ]);
+  });
 });
 
 describe('placed items', () => {

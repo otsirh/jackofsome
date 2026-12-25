@@ -343,6 +343,8 @@ field in the file.
 A field that is filled in is drawn anew, and its frame with it. pdf-lib knows only plain frames, and leaves out one whose
 width the file does not say. `engine/frame.ts` draws them the way readers do for a field without a drawing of its own:
 dashed, underlined or shaded, and turned with the field. So the frames do not give away which fields were filled in here.
+Preview and Safari do not show the drawing of a text, but draw it anew by the style that is stored with it in `/DA`. So
+the color has to be there in a way that they can read, too.
 An odd entry in a field, such as a word where a number belongs, spoils nothing but itself. `engine/entries.ts` reads
 what a form says as readers do: an entry of the wrong kind is as good as none. Only a color that goes up to 255 is taken
 by that scale, because cut off at 1, as readers do it, most colors turn almost white. A field that cannot be written all
