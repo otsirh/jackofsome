@@ -3,6 +3,7 @@ export { expect } from './expect.ts';
 export { textFile, textOf, type TestFile } from './files.ts';
 export type { Box, Look, Looks } from './looks.ts';
 export { loseFiles } from './lostFiles.ts';
+export { ageBrowser } from './oldBrowser.ts';
 export { readPdf, unpackPdf, type PdfAnnotation, type PdfContent, type PdfPage, type PdfText } from './readPdf.ts';
 export { readCameraNotes } from './readCameraNotes.ts';
 export { readZip } from './readZip.ts';

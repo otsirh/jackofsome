@@ -5,9 +5,8 @@ import { expect, test } from 'vitest';
 const ROOT = resolve(import.meta.dirname, '../../..');
 
 /**
- * pdf.js comes in two builds. The default one is written for the newest browsers
- * only: in an older one it fails, and every PDF is turned away as damaged. Nothing
- * else would catch that, because the tests and our own browsers are new enough.
+ * pdf.js comes in two builds. The default one is written for the newest browsers only: in an older one it fails, and no
+ * PDF opens. The tests in an old browser would catch that where they go, and this one everywhere.
  */
 test('pdf.js is only ever imported as its build for older browsers', () => {
   const imports = globSync('{apps,packages,tools}/*/{src,test}/**/*.{ts,tsx}', { cwd: ROOT }).flatMap((file) => {

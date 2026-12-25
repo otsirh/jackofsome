@@ -127,3 +127,10 @@ async function whyMissing(): Promise<LoadFailure> {
     return 'offline';
   }
 }
+
+/**
+ * Whether something is wrong with the code, or with the browser it runs in, which may lack a function that the code
+ * calls. A picture that cannot be read ends in a `DOMException` instead, so for pictures this tells the two apart. It
+ * does not for a PDF, because pdf-lib ends in such an error for many a damaged file.
+ */
+export const isMistake = (error: unknown): boolean => error instanceof TypeError || error instanceof ReferenceError;

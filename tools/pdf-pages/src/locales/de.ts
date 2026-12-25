@@ -33,7 +33,7 @@ const texts: Texts = {
   digitallySigned: 'Eine der Dateien ist digital signiert. Die Signatur bleibt in der neuen Datei sichtbar, ist aber nicht mehr gültig.',
   unlocked: 'Die heruntergeladene Datei hat kein Passwort. Pass auf, wem du sie schickst.',
   saveFailed: 'Die Datei konnte nicht gespeichert werden. Deine Seiten sind noch da.',
-  sourceFailed: (name: string) => `${name} ist beschädigt und kann nicht übernommen werden. Entferne die Seiten daraus und versuche es erneut.`,
+  sourceFailed: (name: string) => `${name} konnte nicht übernommen werden. Entferne die Seiten daraus und versuche es erneut.`,
   unsaved: 'Deine Seiten wurden nicht heruntergeladen. Verwerfen?',
 };
 

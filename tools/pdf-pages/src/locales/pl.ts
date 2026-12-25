@@ -34,7 +34,7 @@ const texts: Texts = {
   digitallySigned: 'Jeden z plików ma podpis cyfrowy. Będzie widoczny w nowym pliku, ale straci ważność.',
   unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',
   saveFailed: 'Nie udało się zapisać pliku. Twoje strony nadal tu są.',
-  sourceFailed: (name: string) => `Plik ${name} jest uszkodzony i nie można go dołączyć. Usuń jego strony i spróbuj ponownie.`,
+  sourceFailed: (name: string) => `Nie udało się dołączyć pliku ${name}. Usuń jego strony i spróbuj ponownie.`,
   unsaved: 'Twoje strony nie zostały pobrane. Odrzucić je?',
 };
 

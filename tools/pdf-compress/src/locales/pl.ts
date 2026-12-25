@@ -39,7 +39,7 @@ const texts: Texts = {
     many: `${count} obrazów w pliku jest niekompletnych lub uszkodzonych, więc pozostały bez zmian.`,
     other: `${count} obrazu w pliku jest niekompletne lub uszkodzone, więc pozostało bez zmian.`,
   }),
-  failed: 'Nie udało się zmniejszyć pliku. Może być uszkodzony.',
+  failed: 'Nie udało się zmniejszyć pliku. Jeśli otwiera się w innym programie, wydrukuj go tam do PDF i dodaj nowy plik albo użyj innej przeglądarki.',
   digitallySigned: 'Ten plik ma podpis cyfrowy. Będzie widoczny w nowym pliku, ale straci ważność.',
   unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',
   kept: 'Tekst pozostaje tekstem: nadal można go przeszukiwać i kopiować. Na nowo zapisywane są tylko obrazy w pliku – z mniejszą liczbą pikseli i nieco mniej dokładnie.',

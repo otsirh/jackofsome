@@ -33,7 +33,7 @@ const texts: Texts = {
   digitallySigned: '其中一个文件带有数字签名。签名在新文件中仍可见，但不再有效。',
   unlocked: '下载的文件将不带密码。发送给他人时请注意。',
   saveFailed: '无法存储文件。你的页面仍然保留。',
-  sourceFailed: (name: string) => `${name} 已损坏，无法包含在内。请移除其页面后重试。`,
+  sourceFailed: (name: string) => `无法包含 ${name}。请移除其页面后重试。`,
   unsaved: '你的页面尚未下载。要放弃吗？',
 };
 

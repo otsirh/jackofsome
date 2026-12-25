@@ -1,6 +1,6 @@
 import { CutOffError, drawScaled, encode, fitWithin, openImage, ReadBackError } from '@jackofsome/image';
-import { freeCanvas, isWordType, realType } from '@jackofsome/kit';
-import { openDocument, OpenError } from '@jackofsome/pdf';
+import { freeCanvas, isMistake, isWordType, realType } from '@jackofsome/kit';
+import { openDocument, whyNotOpened } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { SourceData } from './engine/assemble.ts';
 
@@ -17,7 +17,7 @@ export type Source = Common & (
   | { kind: 'image'; url: string }
 );
 
-export type AddFailure = 'word' | 'xfa' | 'no-pages' | 'invalid' | 'image' | 'cutOff';
+export type AddFailure = 'word' | 'xfa' | 'no-pages' | 'invalid' | 'image' | 'cutOff' | 'missing' | 'browser';
 
 export class AddError extends Error {
   constructor(readonly reason: AddFailure, options?: ErrorOptions) {
@@ -45,7 +45,7 @@ export async function readSource(file: File, askPassword: AskPassword): Promise<
         digitallySigned: Boolean(signatures?.length), data: { kind: 'pdf', bytes, password },
       };
     } catch (error) {
-      const reason = error instanceof OpenError ? error.reason : 'invalid';
+      const reason = whyNotOpened(error);
       if (reason !== 'password' && reason !== 'wrong-password') throw new AddError(reason, { cause: error });
       const answer = await askPassword(file.name, reason === 'wrong-password');
       if (answer === null) return null;
@@ -74,6 +74,6 @@ async function readImage(file: File): Promise<Source> {
     };
   } catch (error) {
     if (error instanceof ReadBackError) throw error;
-    throw new AddError(error instanceof CutOffError ? 'cutOff' : 'image', { cause: error });
+    throw new AddError(error instanceof CutOffError ? 'cutOff' : isMistake(error) ? 'browser' : 'image', { cause: error });
   }
 }

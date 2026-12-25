@@ -1,5 +1,5 @@
 import { CutOffError, IMAGE_PICKER, imageMessages, openImage } from '@jackofsome/image';
-import { Dropzone, realType, useMessages, usePageFiles, type ToolProps } from '@jackofsome/kit';
+import { Dropzone, isMistake, kitMessages, realType, useMessages, usePageFiles, type ToolProps } from '@jackofsome/kit';
 import { useEffect, useRef, useState } from 'react';
 import css from './annotate.module.css';
 import { Annotator } from './Annotator.tsx';
@@ -14,8 +14,9 @@ export interface OpenedImage {
 export default function AnnotateTool({ initialFile }: ToolProps) {
   const t = useMessages(messages);
   const { cutOff } = useMessages(imageMessages);
+  const { notOpened } = useMessages(kitMessages);
   const [image, setImage] = useState<OpenedImage | null>(null);
-  const [problem, setProblem] = useState<'openFailed' | 'cutOff' | 'nothingToPaste' | null>(null);
+  const [problem, setProblem] = useState<'openFailed' | 'cutOff' | 'notOpened' | 'nothingToPaste' | null>(null);
   /** Set by the editor: whether replacing the image would lose work. */
   const dirty = useRef(false);
   /** The image that was given last. One before it may take longer to open, and is not wanted any more. */
@@ -34,7 +35,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
     } catch (error) {
       if (wanted.current !== file) return;
       console.error(error);
-      setProblem(error instanceof CutOffError ? 'cutOff' : 'openFailed');
+      setProblem(error instanceof CutOffError ? 'cutOff' : isMistake(error) ? 'notOpened' : 'openFailed');
     }
   };
   const { over } = usePageFiles(image && (([file]) => void open(file!, file!.name)), { atMost: 1 });
@@ -63,7 +64,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
   if (image) {
     return (
       <>
-        {problem && <p className={`error ${css.problem}`} role="alert">{problem === 'cutOff' ? cutOff : t[problem]}</p>}
+        {problem && <p className={`error ${css.problem}`} role="alert">{problem === 'cutOff' ? cutOff : problem === 'notOpened' ? notOpened : t[problem]}</p>}
         <Annotator
           // A new image starts with a clean editor.
           key={`${image.name}:${bitmapId(image.bitmap)}`}
@@ -85,7 +86,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
       <Dropzone accept={IMAGE_PICKER} title={t.dropTitle} action={t.choose} onFile={(file) => void open(file, file.name)}>
         <button type="button" className="btn" onClick={() => void pasteFromClipboard()}>{t.paste}</button>
         <p className={css.muted}>{t.local}</p>
-        {problem && <p className="error" role="alert">{problem === 'cutOff' ? cutOff : t[problem]}</p>}
+        {problem && <p className="error" role="alert">{problem === 'cutOff' ? cutOff : problem === 'notOpened' ? notOpened : t[problem]}</p>}
       </Dropzone>
     </main>
   );

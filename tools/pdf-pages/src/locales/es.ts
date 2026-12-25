@@ -33,7 +33,7 @@ const texts: Texts = {
   digitallySigned: 'Uno de los archivos tiene firma digital. Seguirá visible en el archivo nuevo, pero ya no será válida.',
   unlocked: 'El archivo descargado no tendrá contraseña. Ten cuidado a quién se lo envías.',
   saveFailed: 'No se pudo guardar el archivo. Tus páginas siguen aquí.',
-  sourceFailed: (name: string) => `${name} está dañado y no se puede incluir. Quita sus páginas e inténtalo de nuevo.`,
+  sourceFailed: (name: string) => `No se pudo incluir ${name}. Quita sus páginas e inténtalo de nuevo.`,
   unsaved: 'No has descargado tus páginas. ¿Descartarlas?',
 };
 

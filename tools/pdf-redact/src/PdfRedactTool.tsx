@@ -1,5 +1,5 @@
 import { Dropzone, useMessages, type ToolProps } from '@jackofsome/kit';
-import { MissingNotice, OpenError, PasswordDialog } from '@jackofsome/pdf';
+import { MissingNotice, PasswordDialog, useOtherReasons, whyNotOpened } from '@jackofsome/pdf';
 import { useEffect, useState } from 'react';
 import { Editor } from './Editor.tsx';
 import { messages } from './messages.ts';
@@ -7,13 +7,14 @@ import { openPdf, type OpenedPdf } from './open.ts';
 import css from './pdf-redact.module.css';
 
 type State =
-  | { step: 'choose'; error?: 'invalid' | 'word' | 'xfa' | 'no-pages' }
+  | { step: 'choose'; error?: 'invalid' | 'word' | 'xfa' | 'no-pages' | 'missing' | 'browser' }
   | { step: 'opening' }
   | { step: 'password'; file: File; wrong: boolean }
   | { step: 'edit'; pdf: OpenedPdf };
 
 export default function PdfRedactTool({ initialFile }: ToolProps) {
   const t = useMessages(messages);
+  const otherReasons = useOtherReasons();
   const [state, setState] = useState<State>(initialFile ? { step: 'opening' } : { step: 'choose' });
   const [request, setRequest] = useState<{ file: File; password: string } | null>(
     initialFile && { file: initialFile, password: '' },
@@ -33,7 +34,7 @@ export default function PdfRedactTool({ initialFile }: ToolProps) {
       (error: unknown) => {
         if (stale) return;
         console.error(error);
-        const reason = error instanceof OpenError ? error.reason : 'invalid';
+        const reason = whyNotOpened(error);
         if (reason === 'password' || reason === 'wrong-password') {
           setState({ step: 'password', file: request.file, wrong: reason === 'wrong-password' });
         } else {
@@ -60,7 +61,7 @@ export default function PdfRedactTool({ initialFile }: ToolProps) {
       {/* Here too while a file is being opened: if another one comes, that is the one that is meant. */}
       <Dropzone accept={['application/pdf']} title={state.step === 'opening' ? t.opening : t.dropTitle} action={t.choose} onFile={choose}>
         <p className={css.muted}>{t.local}</p>
-        {state.step === 'choose' && state.error && <p className="error" role="alert">{t.openErrors[state.error]}</p>}
+        {state.step === 'choose' && state.error && <p className="error" role="alert">{{ ...t.openErrors, ...otherReasons }[state.error]}</p>}
       </Dropzone>
       <p className={css.why}>{t.why}</p>
       {state.step === 'password' && (

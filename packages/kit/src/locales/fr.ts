@@ -7,6 +7,7 @@ const texts: Texts = {
   openFile: 'Ouvrir un fichier',
   clear: 'Effacer',
   notText: 'Ce n’est pas un fichier texte.',
+  notOpened: 'Ce navigateur n’a pas pu ouvrir le fichier. Rechargez la page et réessayez. Si cela ne suffit pas, mettez le navigateur à jour ou utilisez-en un autre.',
 };
 
 export default texts;

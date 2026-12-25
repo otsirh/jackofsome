@@ -28,7 +28,7 @@ const texts: Texts = {
   floor: 'Kleiner macht dieses Werkzeug die Bilder nicht. Noch kleiner, und Kleingedrucktes darin wäre nicht mehr lesbar.',
   gaveUp: 'Einige Bilder ließen sich nicht neu speichern: Vielleicht fehlt dem Browser Speicher. Ein anderer Browser oder ein Computer schafft es vielleicht.',
   broken: (count: number) => (count === 1 ? '1 Bild in der Datei ist unvollständig oder beschädigt und blieb deshalb unverändert.' : `${count} Bilder in der Datei sind unvollständig oder beschädigt und blieben deshalb unverändert.`),
-  failed: 'Die Datei ließ sich nicht verkleinern. Vielleicht ist sie beschädigt.',
+  failed: 'Die Datei ließ sich nicht verkleinern. Wenn sie sich in einem anderen Programm öffnen lässt, drucke sie dort als PDF und füge die neue Datei hinzu oder nimm einen anderen Browser.',
   digitallySigned: 'Diese Datei ist digital signiert. Die Signatur bleibt in der neuen Datei sichtbar, ist aber nicht mehr gültig.',
   unlocked: 'Die heruntergeladene Datei hat kein Passwort. Pass auf, wem du sie schickst.',
   kept: 'Text bleibt Text: Er lässt sich weiter durchsuchen und kopieren. Nur die Bilder in der Datei werden neu gespeichert, mit weniger Pixeln und etwas gröber.',

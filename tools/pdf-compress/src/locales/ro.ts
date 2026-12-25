@@ -37,7 +37,7 @@ const texts: Texts = {
     few: `${count} imagini din fișier sunt incomplete sau deteriorate, așa că au rămas neschimbate.`,
     other: `${count} de imagini din fișier sunt incomplete sau deteriorate, așa că au rămas neschimbate.`,
   }),
-  failed: 'Fișierul nu a putut fi micșorat. Poate fi deteriorat.',
+  failed: 'Fișierul nu a putut fi micșorat. Dacă se deschide cu alt program, tipărește-l de acolo în PDF și adaugă fișierul nou sau folosește alt browser.',
   digitallySigned: 'Acest fișier are semnătură digitală. Rămâne vizibilă în fișierul nou, dar nu mai e validă.',
   unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',
   kept: 'Textul rămâne text: poate fi căutat și copiat în continuare. Doar imaginile din fișier sunt salvate din nou, cu mai puțini pixeli și ceva mai puțin fin.',

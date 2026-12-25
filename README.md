@@ -272,6 +272,38 @@ What a document will need is fetched as soon as it is opened, so that the work c
 worker, which pdf-redact starts anew for its check, what converts colors, the signs, and the decoders for the kinds of
 scans that are in the file. The tables for the letters are 1.6 MB together, so each is left for when it is needed.
 
+### Which browsers
+
+Chrome and Edge from version 109 on, Firefox from 115, and Safari from 16.4, which on an iPhone means iOS 16.4. Many a
+device cannot get a newer one: Windows 7 and 8 stay with Chrome 109 and Firefox 115, an iPhone 8 or X with iOS 16. An
+older Safari would not do. The scripts of pdf.js are written with static blocks and lookbehind, and some pictures in a
+PDF are decoded with the SIMD instructions of WebAssembly. Safari knows all of these only since 16.4.
+
+What holds it:
+
+- The build rewrites what is written in a newer way (`build.target` in `apps/web/vite.config.ts`). It leaves the worker
+  of pdf.js as it is, so a unit test makes sure that the oldest browsers can read it. Functions it does not add, and the
+  type check lets them pass: Chrome 109 has no `toSorted()`, for example.
+- pdf.js comes in two builds, and only the one for older browsers is used. It brings along what such a browser lacks,
+  except for two functions that the tools need. Those are in `packages/pdf/src/standIns.ts`, and never take the place of
+  what a browser has. The worker has them at the start of its script, from a file that is fetched only where one of them
+  is missing.
+- `ageBrowser()` from `@jackofsome/e2e` takes away what at least one of the oldest browsers lacks, in the page and in
+  its workers. Every PDF tool has a test in such a browser, and the other tools have one together. If the next version
+  of pdf.js calls something more, they fail. The list with the versions, and `OLDEST` itself, are in
+  `packages/e2e/src/oldBrowser.ts`.
+
+So it is held against a list, written from memory on 2026-12-25, and not against the browsers themselves: none of that
+age has been tried.
+
+A file is called damaged only if pdf.js has said so (`packages/pdf/src/blame.ts`). Whatever else goes wrong while a PDF
+is opened comes out of `whyNotOpened()` as `browser`, and the tool says that this browser could not open the file, and
+what to do. The browser is not blamed for a file of the site that does not come: opening waits for it, as told above, and
+if one ever gets that far, the reason is `missing`. What the tools say for these two is in `useOtherReasons()`.
+
+For pictures, `isMistake()` in `@jackofsome/kit` tells the file from the browser. When a PDF cannot be saved, the tools
+say only that, and what to do: pdf-lib ends in the same errors for a damaged file as for a mistake of ours.
+
 ### Browser tests
 
 `npm run e2e` builds the site and uses it the way a person does, in Chromium, in Firefox, in WebKit, which is the engine
@@ -318,6 +350,7 @@ test('a page is turned', async ({ page, site }) => {
   or a new version of the site has taken them away. Without any connection there is `context.setOffline()`.
 - **Without a mouse:** `site.tabTo()` goes to something with the Tab key, and knows that Safari stops at buttons only
   with Option held down. After `site.putMouseAway()` a test fails if the page hears of a mouse or a finger.
+- **An older browser:** `ageBrowser(page)` before the page is opened (see "Which browsers").
 - **It waits for what a person would wait for,** and never for a while. A test that passes only sometimes is a mistake to
   be found, so nothing is tried a second time.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
@@ -407,8 +440,8 @@ and Netlify read it themselves. On another host, the same headers are set in tha
   console of every page about each name that they do not know.
 - For a year the browser opens the site only over HTTPS. This is without `includeSubDomains` and `preload`: they bind
   the whole domain and are hard to take back.
-- Files that are named after their content are kept for a year, so a second visit to a tool asks for 3 or 4 files
-  instead of 12 to 16. Each of them has a rule of its own. One for the whole folder would also cover a file that is not
+- Files that are named after their content are kept for a year, so a second visit to a tool asks for 3 to 5 files
+  instead of 12 to 17. Each of them has a rule of its own. One for the whole folder would also cover a file that is not
   there, and Chromium keeps that answer just as long, even through a reload. Cloudflare reads a hundred rules at most, so
   the texts of the tools have none, and the browser asks every time whether they have changed.
 

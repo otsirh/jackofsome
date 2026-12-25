@@ -4,7 +4,7 @@ import {
   useMessages, usePageFiles, useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
-import { MissingNotice, OpenError, PasswordDialog, untilHere } from '@jackofsome/pdf';
+import { MissingNotice, PasswordDialog, untilHere, useOtherReasons, whyNotOpened } from '@jackofsome/pdf';
 import { useEffect, useId, useRef, useState } from 'react';
 import { recode } from './codec.ts';
 import type { Outcome, Progress } from './engine/compress.ts';
@@ -40,7 +40,7 @@ function savedForm(): Form {
 const LEAST_BYTES = 1000;
 
 type State =
-  | { step: 'choose'; failure?: 'word' | 'xfa' | 'no-pages' | 'invalid' }
+  | { step: 'choose'; failure?: 'word' | 'xfa' | 'no-pages' | 'invalid' | 'missing' | 'browser' }
   | { step: 'opening' }
   | { step: 'password'; file: File; wrong: boolean }
   | { step: 'ready'; opened: Opened };
@@ -57,6 +57,7 @@ interface Result {
 
 export default function PdfCompressTool({ initialFile }: ToolProps) {
   const t = useMessages(messages);
+  const otherReasons = useOtherReasons();
   const lang = useLang();
   const [form, setForm] = useState(savedForm);
   const [state, setState] = useState<State>(initialFile ? { step: 'opening' } : { step: 'choose' });
@@ -86,7 +87,7 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
       (opened) => stale || setState({ step: 'ready', opened }),
       (error: unknown) => {
         if (stale) return;
-        const reason = error instanceof OpenError ? error.reason : 'invalid';
+        const reason = whyNotOpened(error);
         if (reason === 'password' || reason === 'wrong-password') {
           setState({ step: 'password', file: request.file, wrong: reason === 'wrong-password' });
         } else {
@@ -159,7 +160,7 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
       <main className={css.start}>
         <Dropzone accept={ACCEPT} title={state.step === 'opening' ? t.opening : t.dropTitle} action={t.choose} onFile={choose}>
           <p className={css.muted}>{t.local}</p>
-          {state.step === 'choose' && state.failure && <p className="error" role="alert">{t.failures[state.failure]}</p>}
+          {state.step === 'choose' && state.failure && <p className="error" role="alert">{{ ...t.failures, ...otherReasons }[state.failure]}</p>}
         </Dropzone>
         {state.step === 'password' && (
           <PasswordDialog

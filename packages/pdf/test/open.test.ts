@@ -1,8 +1,9 @@
 import { PDFBool, PDFDocument, PDFName, PDFNumber } from '@cantoo/pdf-lib';
+import { LoadError } from '@jackofsome/kit';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { expect, test, vi } from 'vitest';
-import { openDocument, openFile } from '../src/open.ts';
+import { openDocument, openFile, whyNotOpened } from '../src/open.ts';
 import { load, save } from '../src/write.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
@@ -23,6 +24,20 @@ async function counted(pages: number, count: number | null, change: (doc: PDFDoc
   else doc.catalog.Pages().set(PDFName.of('Count'), PDFNumber.of(count));
   change(doc);
   return doc.save({ addDefaultPage: false });
+}
+
+/** A file with three pages, and this object where the second one should be. It comes last in the file, so it may also break off. */
+function withSecondPage(object: string): Uint8Array {
+  const page = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>';
+  let file = '%PDF-1.7\n';
+  const entry = (place: number) => `${String(place).padStart(10, '0')} 00000 n \n`;
+  const entries = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R 5 0 R 4 0 R] /Count 3 >>', page, page].map((content, index) => {
+    const place = file.length;
+    file += `${index + 1} 0 obj\n${content}\nendobj\n`;
+    return entry(place);
+  });
+  const rest = (last: number) => `xref\n0 6\n0000000000 65535 f \n${entries.join('')}${entry(last)}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${file.length}\n%%EOF\n`;
+  return new TextEncoder().encode(file + rest(file.length + rest(0).length) + object);
 }
 
 /** What pdf-lib makes of a locked file when nothing is swept after it: no reader takes it for locked, and pdf-lib does. */
@@ -52,6 +67,35 @@ test('a file that does not open says why', async () => {
   await expect(openDocument(locked)).rejects.toMatchObject({ reason: 'password' });
   await expect(openDocument(locked, 'guess')).rejects.toMatchObject({ reason: 'wrong-password' });
   await expect(openDocument(new TextEncoder().encode('Not a PDF at all'))).rejects.toMatchObject({ reason: 'invalid' });
+});
+
+test.each([
+  ['before anything is asked of the worker', Promise, 'withResolvers'],
+  ['in the worker', DataView.prototype, 'getInt32'],
+])('a file is not called damaged when a function is missing: %s', async (_, place, name) => {
+  const bytes = await make();
+  const own = Object.getOwnPropertyDescriptor(place, name)!;
+  Reflect.deleteProperty(place, name);
+  const error = (await openDocument(bytes).catch((error: unknown) => error)) as Error;
+  Object.defineProperty(place, name, own);
+  expect(String(error.cause ?? error)).toContain(name);
+  expect(whyNotOpened(error)).toBe('browser');
+});
+
+test('neither the file nor the browser is blamed for a file of the site that did not come', () => {
+  expect(whyNotOpened(new LoadError('offline', async () => {}, { cause: new TypeError('Failed to fetch') }))).toBe('missing');
+});
+
+test.each([
+  ['FormatError', '5 0 obj\nnull\nendobj\n'],
+  ['XRefEntryException', '5\v0 obj\nnull\nendobj\n'],
+  ['ParserEOFException', '5 0 obj\n<< /Type /Page'],
+])('a page that is damaged is the fault of the file, also when the file is open by then: %s', async (kind, page) => {
+  const { doc, close } = await openDocument(withSecondPage(page));
+  const error: unknown = await doc.getPage(2).catch((error: unknown) => error);
+  close();
+  expect(error).toMatchObject({ details: expect.stringContaining(kind) });
+  expect(whyNotOpened(error)).toBe('invalid');
 });
 
 test('a file is opened for what is in it, whatever it is called', async () => {

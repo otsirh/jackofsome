@@ -34,7 +34,7 @@ const texts: Texts = {
   digitallySigned: 'L’un des fichiers a une signature numérique. Elle reste visible dans le nouveau fichier, mais n’est plus valide.',
   unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',
   saveFailed: 'Impossible d’enregistrer le fichier. Vos pages sont toujours là.',
-  sourceFailed: (name: string) => `${name} est endommagé et ne peut pas être inclus. Supprimez ses pages et réessayez.`,
+  sourceFailed: (name: string) => `Impossible d’inclure ${name}. Supprimez ses pages et réessayez.`,
   unsaved: 'Vos pages n’ont pas été téléchargées. Les abandonner ?',
 };
 

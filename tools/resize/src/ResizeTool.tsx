@@ -1,7 +1,7 @@
 import { canEncode, CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice, type OutputType, type Size } from '@jackofsome/image';
 import {
-  Button, downloadBlob, Dropzone, fileType, formatBytes, formatChange, inItsPlace, parseLimit, splitUnit, toolStorage, unitName, UNITS,
-  useKeyboard, useLang, useMessages, usePageFiles, useSettled,
+  Button, downloadBlob, Dropzone, fileType, formatBytes, formatChange, inItsPlace, isMistake, kitMessages, parseLimit, splitUnit, toolStorage,
+  unitName, UNITS, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -61,12 +61,13 @@ interface Item {
   result: { blob: Blob; size: Size } | null;
   /** The browser had no room for the size asked for, and the result is smaller. */
   capped: boolean;
-  failure: 'open' | 'cutOff' | 'tooLarge' | null;
+  failure: 'open' | 'cutOff' | 'browser' | 'tooLarge' | null;
 }
 
 export default function ResizeTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
   const { cutOff } = useMessages(imageMessages);
+  const { notOpened } = useMessages(kitMessages);
   const lang = useLang();
   const [form, setForm] = useState(savedForm);
   const [items, setItems] = useState<Item[]>(() => initialFiles.map(newItem));
@@ -149,7 +150,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
         if (stop.signal.aborted) return;
         if (error instanceof ReadBackError) return setRefused(true);
         console.error(error);
-        finish({ failure: error instanceof CutOffError ? 'cutOff' : 'open' });
+        finish({ failure: error instanceof CutOffError ? 'cutOff' : isMistake(error) ? 'browser' : 'open' });
       },
     );
     return () => stop.abort();
@@ -280,7 +281,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
                     <span dir="ltr" className={growth > 0 ? css.grew : css.shrank}>{formatChange(growth, lang)}</span>
                   </p>
                 ) : ready && item.failure ? (
-                  <p className="error" role="alert">{item.failure === 'cutOff' ? cutOff : t.failures[item.failure]}</p>
+                  <p className="error" role="alert">{item.failure === 'cutOff' ? cutOff : item.failure === 'browser' ? notOpened : t.failures[item.failure]}</p>
                 ) : (
                   <p className={css.muted} role="status">{item === pending ? t.working : t.waiting}</p>
                 )}

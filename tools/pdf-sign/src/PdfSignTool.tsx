@@ -1,5 +1,5 @@
 import { Dropzone, useMessages, type ToolProps } from '@jackofsome/kit';
-import { MissingNotice, OpenError, PasswordDialog } from '@jackofsome/pdf';
+import { MissingNotice, PasswordDialog, useOtherReasons, whyNotOpened } from '@jackofsome/pdf';
 import { useEffect, useState } from 'react';
 import { Editor } from './editor/Editor.tsx';
 import { openPdf, type OpenedPdf } from './engine/open.ts';
@@ -7,13 +7,14 @@ import { messages } from './messages.ts';
 import css from './pdf-sign.module.css';
 
 type State =
-  | { step: 'choose'; error?: 'invalid' | 'word' | 'xfa' | 'no-pages' }
+  | { step: 'choose'; error?: 'invalid' | 'word' | 'xfa' | 'no-pages' | 'missing' | 'browser' }
   | { step: 'opening' }
   | { step: 'password'; file: File; wrong: boolean }
   | { step: 'edit'; pdf: OpenedPdf };
 
 export default function PdfSignTool({ initialFile }: ToolProps) {
   const t = useMessages(messages);
+  const otherReasons = useOtherReasons();
   const [state, setState] = useState<State>(initialFile ? { step: 'opening' } : { step: 'choose' });
   const [request, setRequest] = useState<{ file: File; password: string } | null>(
     initialFile && { file: initialFile, password: '' },
@@ -33,7 +34,7 @@ export default function PdfSignTool({ initialFile }: ToolProps) {
       (error: unknown) => {
         if (stale) return;
         console.error(error);
-        const reason = error instanceof OpenError ? error.reason : 'invalid';
+        const reason = whyNotOpened(error);
         if (reason === 'password' || reason === 'wrong-password') {
           setState({ step: 'password', file: request.file, wrong: reason === 'wrong-password' });
         } else {
@@ -65,7 +66,7 @@ export default function PdfSignTool({ initialFile }: ToolProps) {
         onFile={choose}
       >
         <p className={css.muted}>{t.local}</p>
-        {state.step === 'choose' && state.error && <p className="error" role="alert">{t.openErrors[state.error]}</p>}
+        {state.step === 'choose' && state.error && <p className="error" role="alert">{{ ...t.openErrors, ...otherReasons }[state.error]}</p>}
       </Dropzone>
       {state.step === 'password' && (
         <PasswordDialog

@@ -7,6 +7,7 @@ const texts: Texts = {
   openFile: '打开文件',
   clear: '清除',
   notText: '这不是文本文件。',
+  notOpened: '此浏览器未能打开这个文件。请重新加载页面后再试。如果还是不行，请更新浏览器或换一个浏览器。',
 };
 
 export default texts;

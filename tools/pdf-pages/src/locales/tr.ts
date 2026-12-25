@@ -33,7 +33,7 @@ const texts: Texts = {
   digitallySigned: 'Dosyalardan birinde dijital imza var. İmza yeni dosyada görünür ama artık geçerli olmaz.',
   unlocked: 'İndirilen dosyada parola olmayacak. Kime gönderdiğinize dikkat edin.',
   saveFailed: 'Dosya kaydedilemedi. Sayfalarınız hâlâ burada.',
-  sourceFailed: (name: string) => `“${name}” dosyası hasarlı ve eklenemiyor. Sayfalarını silip tekrar deneyin.`,
+  sourceFailed: (name: string) => `“${name}” dosyası eklenemedi. Sayfalarını silip tekrar deneyin.`,
   unsaved: 'Sayfalarınızı indirmediniz. Silinsin mi?',
 };
 

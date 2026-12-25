@@ -28,7 +28,7 @@ const texts: Texts = {
   floor: 'Las imágenes ya son tan pequeñas como las deja esta herramienta. Más pequeñas, y la letra menuda dejaría de leerse.',
   gaveUp: 'Algunas imágenes no se pudieron guardar de nuevo: puede que al navegador le falte memoria. Prueba con otro navegador o en un ordenador.',
   broken: (count: number) => (count === 1 ? '1 imagen del archivo está incompleta o dañada, así que no se tocó.' : `${count} imágenes del archivo están incompletas o dañadas, así que no se tocaron.`),
-  failed: 'No se pudo reducir el archivo. Puede estar dañado.',
+  failed: 'No se pudo reducir el archivo. Si se abre con otro programa, imprímelo como PDF desde allí y agrega el archivo nuevo, o usa otro navegador.',
   digitallySigned: 'Este archivo tiene firma digital. Seguirá visible en el archivo nuevo, pero ya no será válida.',
   unlocked: 'El archivo descargado no tendrá contraseña. Ten cuidado a quién se lo envías.',
   kept: 'El texto sigue siendo texto: se puede buscar y copiar. Solo se guardan de nuevo las imágenes del archivo, con menos píxeles y un poco menos de detalle.',

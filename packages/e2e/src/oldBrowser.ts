@@ -1,0 +1,116 @@
+import type { Page } from '@playwright/test';
+
+/** The oldest browsers that the site is made for. README names them as well, and says who still has them. */
+export const OLDEST = { chrome: 109, firefox: 115, safari: 16.4 };
+
+/**
+ * What browsers have learned since: the place where a script finds it, its names, and the first version of Chrome,
+ * Firefox and Safari that has it. A number that is in doubt is rather too high, which only takes a function away for
+ * longer than needed.
+ *
+ * What one of today's browsers still lacks needs no line here, because the tests run in that one too. As soon as all
+ * three have learned something new it needs one, or no test can tell that an older browser has not.
+ */
+const LEARNED: [where: string, names: string, chrome: number, firefox: number, safari: number][] = [
+  // The language.
+  ['Array', 'fromAsync', 121, 115, 16.4],
+  ['Array.prototype', 'toReversed toSorted toSpliced with', 110, 115, 16],
+  // What all kinds of typed arrays have in common. It has no name of its own.
+  ['Uint8Array.__proto__.prototype', 'toReversed toSorted with', 110, 115, 16],
+  ['Uint8Array', 'fromBase64 fromHex', 140, 133, 18.2],
+  ['Uint8Array.prototype', 'setFromBase64 setFromHex toBase64 toHex', 140, 133, 18.2],
+  ['ArrayBuffer.prototype', 'maxByteLength resizable resize', 111, 128, 16.4],
+  ['ArrayBuffer.prototype', 'detached transfer transferToFixedLength', 114, 122, 17.4],
+  ['globalThis', 'Float16Array', 135, 129, 18.2],
+  ['DataView.prototype', 'getFloat16 setFloat16', 135, 129, 18.2],
+  ['Math', 'f16round', 135, 129, 18.2],
+  ['Math', 'sumPrecise', 147, 137, 26.2],
+  ['String.prototype', 'isWellFormed toWellFormed', 111, 119, 16.4],
+  ['RegExp', 'escape', 136, 134, 18.2],
+  ['Object', 'groupBy', 117, 119, 17.4],
+  ['Map', 'groupBy', 117, 119, 17.4],
+  ['Map.prototype', 'getOrInsert getOrInsertComputed', 145, 144, 26.2],
+  ['WeakMap.prototype', 'getOrInsert getOrInsertComputed', 145, 144, 26.2],
+  ['Set.prototype', 'difference intersection isDisjointFrom isSubsetOf isSupersetOf symmetricDifference union', 122, 127, 17],
+  ['globalThis', 'Iterator', 122, 131, 18.4],
+  ['Iterator.prototype', 'drop every filter find flatMap forEach map reduce some take toArray', 122, 131, 18.4],
+  ['Iterator.prototype', 'includes join', 158, 159, 27],
+  ['Promise', 'withResolvers', 119, 121, 17.4],
+  ['Promise', 'try', 128, 134, 18.2],
+  ['Error', 'captureStackTrace', 3, 138, 27],
+  ['Error', 'isError', 134, 138, 26],
+  ['JSON', 'isRawJSON rawJSON', 114, 135, 18.4],
+  ['Intl', 'Segmenter', 87, 125, 14.1],
+  ['Intl', 'DurationFormat', 129, 136, 16.4],
+  ['globalThis', 'AsyncDisposableStack DisposableStack SuppressedError', 134, 141, 27],
+  ['globalThis', 'Temporal', 144, 139, 27],
+
+  // The page and its workers.
+  ['AbortSignal', 'any', 116, 124, 17.4],
+  ['Blob.prototype', 'bytes', 132, 128, 18],
+  ['Request.prototype', 'bytes', 132, 128, 18],
+  ['Response.prototype', 'bytes', 132, 128, 18],
+  ['Response', 'json', 105, 115, 17],
+  ['ReadableStream.prototype', 'values Symbol.asyncIterator', 124, 110, 27],
+  ['URL', 'canParse', 120, 115, 17],
+  ['URL', 'parse', 126, 126, 18],
+  ['URLSearchParams.prototype', 'size', 113, 112, 17],
+  ['CanvasRenderingContext2D.prototype', 'reset', 99, 113, 17],
+  ['OffscreenCanvasRenderingContext2D.prototype', 'reset', 99, 113, 17],
+  ['globalThis', 'ImageDecoder', 94, 133, 27],
+  ['globalThis', 'VideoFrame', 94, 130, 16.4],
+
+  // The page alone.
+  ['globalThis', 'ClipboardItem', 76, 127, 13.1],
+  ['Clipboard.prototype', 'read write', 76, 127, 13.1],
+  ['globalThis', 'cookieStore', 87, 140, 18.4],
+  ['globalThis', 'navigation', 102, 147, 26.2],
+  ['globalThis', 'Highlight', 105, 140, 17.2],
+  ['CSS', 'highlights', 105, 140, 17.2],
+  ['CSS', 'registerProperty', 78, 128, 16.4],
+  ['Document', 'parseHTMLUnsafe', 126, 128, 17.4],
+  ['Document.prototype', 'caretPositionFromPoint', 128, 20, 26.2],
+  ['Document.prototype', 'startViewTransition', 111, 144, 18],
+  ['Element.prototype', 'checkVisibility', 105, 106, 17.4],
+  ['Element.prototype', 'currentCSSZoom', 128, 126, 27],
+  ['Element.prototype', 'getHTML', 125, 128, 18.2],
+  ['Element.prototype', 'setHTMLUnsafe', 124, 123, 17.4],
+  ['HTMLDialogElement.prototype', 'requestClose', 134, 139, 18.4],
+  ['HTMLElement.prototype', 'hidePopover popover showPopover togglePopover', 114, 125, 17],
+  ['PointerEvent.prototype', 'getCoalescedEvents', 58, 59, 27],
+];
+
+export type Missing = [where: string, name: string][];
+
+/** What at least one of the oldest browsers does not have. */
+export const MISSING: Missing = LEARNED
+  .filter(([, , chrome, firefox, safari]) => chrome > OLDEST.chrome || firefox > OLDEST.firefox || safari > OLDEST.safari)
+  .flatMap(([where, names]) => names.split(' ').map((name): [string, string] => [where, name]));
+
+/**
+ * Makes this browser as old as the oldest ones that the site is made for, in the page and in its workers. For before the
+ * page is opened. It takes functions away, and nothing else: whether an old browser can read a script or a style at all
+ * does not show in a new one.
+ */
+export async function ageBrowser(page: Page): Promise<void> {
+  await page.addInitScript(forget, MISSING);
+  // A worker has functions of its own. The site starts every one from a script made in the page (see `guard.ts`), and this
+  // one goes first in it. It has to be an import: what a script imports runs before the script itself.
+  await page.route('**/old-browser.js', (route) => route.fulfill({ contentType: 'text/javascript', body: `(${forget})(${JSON.stringify(MISSING)});` }));
+  await page.addInitScript(() => {
+    const make = URL.createObjectURL;
+    URL.createObjectURL = (thing) => {
+      const isScript = thing instanceof Blob && thing.type === 'text/javascript';
+      const first = `import ${JSON.stringify(new URL('/old-browser.js', location.href))};`;
+      return make.call(URL, isScript ? new Blob([first, thing], { type: thing.type }) : thing);
+    };
+  });
+}
+
+/** Runs in the page, and in its workers. */
+function forget(missing: Missing): void {
+  const find = (path: string) => path.split('.').reduce<unknown>((place, name) => place && Reflect.get(Object(place), name), globalThis);
+  // All the places before anything goes. One of them, `Iterator`, goes too.
+  const found = missing.map(([where, name]) => [find(where), name.startsWith('Symbol.') ? find(name) : name] as [object | undefined, PropertyKey]);
+  for (const [place, name] of found) if (place) Reflect.deleteProperty(place, name);
+}

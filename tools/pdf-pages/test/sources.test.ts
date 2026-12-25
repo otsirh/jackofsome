@@ -5,6 +5,8 @@ import { expect, test, vi } from 'vitest';
 import { readSource, type AskPassword } from '../src/sources.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
+// Node has nothing to open a picture with. This one says what a browser says of a file that is none.
+vi.stubGlobal('createImageBitmap', () => Promise.reject(new DOMException('The source image could not be decoded.', 'InvalidStateError')));
 
 /** A file as the person adds it, with this many pages, and locked if there is a password. */
 async function file(pages: number, password?: string): Promise<File> {

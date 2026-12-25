@@ -4,7 +4,7 @@ import {
   useKeyboard, useMessages, usePageFiles, useUnsavedGuard,
   type History, type ToolProps,
 } from '@jackofsome/kit';
-import { MissingNotice, PasswordDialog, untilHere, useMissing } from '@jackofsome/pdf';
+import { MissingNotice, PasswordDialog, untilHere, useMissing, useOtherReasons } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import { hasUnsaved, movePages, SourceError, turnPages, type Page } from './engine/pages.ts';
 import { Icon } from './Icon.tsx';
@@ -22,6 +22,7 @@ const NONE: ReadonlySet<string> = new Set();
 export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
   const { cutOff } = useMessages(imageMessages);
+  const otherReasons = useOtherReasons();
   const history = useHistory<Page[]>([]);
   const pages = history.present;
   /** Nothing has been opened yet. */
@@ -79,7 +80,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         } catch (error) {
           if (error instanceof ReadBackError) return setRefused((list) => [...list, file]);
           console.error(error);
-          const reason = error instanceof AddError ? error.reason : 'invalid';
+          const reason = error instanceof AddError ? error.reason : 'browser';
           setFailures((list) => [...list, { name: file.name, reason }]);
         } finally {
           setOpening((count) => count - 1);
@@ -193,7 +194,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const refusal = refused.length > 0 && <ReadBackNotice onRetry={() => addFiles(refused)} />;
   const failureList = failures.length > 0 && (
     <ul className={css.failures} role="alert">
-      {failures.map(({ name, reason }, index) => <li key={index} className="error"><strong>{name}:</strong> {reason === 'cutOff' ? cutOff : t.failures[reason]}</li>)}
+      {failures.map(({ name, reason }, index) => <li key={index} className="error"><strong>{name}:</strong> {{ ...t.failures, ...otherReasons, cutOff }[reason]}</li>)}
     </ul>
   );
   const dialog = question && (

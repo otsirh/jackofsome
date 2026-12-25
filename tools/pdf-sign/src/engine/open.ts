@@ -1,4 +1,4 @@
-import { openDocument, OpenError, openFile, untilHere } from '@jackofsome/pdf';
+import { openDocument, OpenError, openFile, untilHere, whyNotOpened } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { drawnAnew, readPage } from './read.ts';
 import type { ButtonWidget, FieldValue, FieldValues, PageInfo, Widget, WrittenField } from './types.ts';
@@ -43,7 +43,7 @@ export async function openPdf(file: File, typed = ''): Promise<OpenedPdf> {
     return { fileName: file.name, bytes, password, doc, ...contents, close };
   } catch (error) {
     close();
-    throw new OpenError('invalid', { cause: error });
+    throw new OpenError(whyNotOpened(error), { cause: error });
   }
 }
 

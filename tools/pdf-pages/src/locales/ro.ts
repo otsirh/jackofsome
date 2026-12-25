@@ -34,7 +34,7 @@ const texts: Texts = {
   digitallySigned: 'Unul dintre fișiere are semnătură digitală. Rămâne vizibilă în fișierul nou, dar nu mai e validă.',
   unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',
   saveFailed: 'Fișierul nu a putut fi salvat. Paginile sunt încă aici.',
-  sourceFailed: (name: string) => `${name} este deteriorat și nu poate fi inclus. Elimină-i paginile și încearcă din nou.`,
+  sourceFailed: (name: string) => `${name} nu a putut fi inclus. Elimină-i paginile și încearcă din nou.`,
   unsaved: 'Paginile nu au fost descărcate. Renunți la ele?',
 };
 

@@ -1,6 +1,9 @@
+// Before pdf.js, which calls them.
+import { wereNeeded } from './standIns.ts';
 import { LoadError, loadOnce, toolAssetUrl } from '@jackofsome/kit';
 import { PDFWorker, type PDFDocumentLoadingTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import standInsUrl from './standIns.worker.ts?worker&url';
 import { untilHere } from './waiting.ts';
 
 /** Files of the site by their address. Null is one that has to be done without. */
@@ -79,9 +82,11 @@ async function fileFor(url: string): Promise<ArrayBuffer | null> {
 const start = loadOnce(async (_: void) => {
   const { wasmUrl, iccUrl } = folders();
   const colours = [`${wasmUrl}qcms_bg.wasm`, `${iccUrl}CGATS001Compat-v2-micro.icc`];
-  const [script, ...files] = await Promise.all([siteFile(workerUrl), ...colours.map(siteFileOrNone)]);
+  const [standIns, script, ...files] = await Promise.all([
+    wereNeeded ? siteFile(standInsUrl) : '', siteFile(workerUrl), ...colours.map(siteFileOrNone),
+  ]);
   // The worker is what reads a stranger's file. Started from a script made in the page, it is under the page's policy.
-  const address = URL.createObjectURL(new Blob([`(${askThePage})();\n`, script], { type: 'text/javascript' }));
+  const address = URL.createObjectURL(new Blob([standIns, `(${askThePage})();\n`, script], { type: 'text/javascript' }));
   return { address, atOnce: Object.fromEntries(colours.map((url, index) => [url, files[index]!])) };
 });
 

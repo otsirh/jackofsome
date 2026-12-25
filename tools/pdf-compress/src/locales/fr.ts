@@ -29,7 +29,7 @@ const texts: Texts = {
   floor: 'Les images sont aussi petites que cet outil les rend. Plus petites encore, les petits caractères ne seraient plus lisibles.',
   gaveUp: 'Certaines images n’ont pas pu être enregistrées à nouveau : le navigateur manque peut-être de mémoire. Essayez un autre navigateur ou un ordinateur.',
   broken: (count: number) => plural('fr', count, { one: `${count} image du fichier est incomplète ou endommagée, elle est donc restée telle quelle.`, other: `${count} images du fichier sont incomplètes ou endommagées, elles sont donc restées telles quelles.` }),
-  failed: 'Le fichier n’a pas pu être réduit. Il est peut-être endommagé.',
+  failed: 'Le fichier n’a pas pu être réduit. S’il s’ouvre dans un autre programme, imprimez-le en PDF depuis celui-ci et ajoutez le nouveau fichier, ou utilisez un autre navigateur.',
   digitallySigned: 'Ce fichier a une signature numérique. Elle reste visible dans le nouveau fichier, mais n’est plus valide.',
   unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',
   kept: 'Le texte reste du texte : on peut toujours y chercher et le copier. Seules les images du fichier sont enregistrées à nouveau, avec moins de pixels et un peu moins de finesse.',

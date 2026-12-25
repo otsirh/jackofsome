@@ -1,10 +1,17 @@
-import { isWordType, realType } from '@jackofsome/kit';
+// Before pdf.js, which calls them.
+import './standIns.ts';
+import { isWordType, LoadError, realType } from '@jackofsome/kit';
 // The legacy build. The default one needs a browser from the last few months and fails in any older one.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { blamesFile } from './blame.ts';
 import { spellings } from './password.ts';
 import { folders, startWorker } from './worker.ts';
 
-export type OpenFailure = 'password' | 'wrong-password' | 'xfa' | 'no-pages' | 'word' | 'invalid';
+/**
+ * `missing`: a file of the site did not come. `browser`: nothing is known to be wrong with the file either, but this browser lacks
+ * something that is needed, or the mistake is ours.
+ */
+export type OpenFailure = 'password' | 'wrong-password' | 'xfa' | 'no-pages' | 'word' | 'invalid' | 'missing' | 'browser';
 
 export class OpenError extends Error {
   constructor(readonly reason: OpenFailure, options?: ErrorOptions) {
@@ -23,6 +30,14 @@ export interface OpenDocument {
   close: () => void;
 }
 
+/** What any error on the way to an open file comes to. A file is called damaged only if pdf.js has said so. */
+export function whyNotOpened(error: unknown): OpenFailure {
+  // What it takes to open a file is waited for, so this should not get here. If it does, nobody is to blame.
+  if (error instanceof LoadError) return 'missing';
+  if (error instanceof OpenError) return error.reason;
+  return blamesFile(error) ? 'invalid' : 'browser';
+}
+
 /**
  * Opens the file that a person has chosen, and goes by what is in it: a PDF may be called .docx, and a Word file .pdf.
  * `bytes` is the file as it came.
@@ -39,8 +54,8 @@ export async function openFile(file: File, typed = ''): Promise<OpenDocument & {
 }
 
 /**
- * Opens a PDF for reading and drawing. What is wrong with the file comes out as an OpenError. If it is a file of the site
- * that is missing, this waits for it, and so does whatever is asked of the document later. See `untilHere`.
+ * Opens a PDF for reading and drawing. If that fails, `whyNotOpened` tells the reason from the error. If a file of the site is
+ * missing for it, this waits for that, and so does whatever is asked of the document later. See `untilHere`.
  */
 export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenDocument> {
   const untried = spellings(typed);
@@ -69,7 +84,7 @@ export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenD
     const plain = await load(bytes, password, false);
     const opens = await plain.task.promise.then(() => true, () => false);
     plain.close();
-    throw new OpenError(opens ? 'xfa' : 'invalid', { cause: error });
+    throw new OpenError(opens ? 'xfa' : whyNotOpened(error), { cause: error });
   }
 }
 
@@ -79,7 +94,11 @@ export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenD
  * found. So the tools say that no pages were found, and not that there are none.
  */
 async function hasPages(doc: pdfjs.PDFDocumentProxy): Promise<boolean> {
-  return doc.numPages > 1 || doc.getPage(1).then(() => true, () => false);
+  if (doc.numPages !== 1) return doc.numPages > 1;
+  return doc.getPage(1).then(() => true, (error: unknown) => {
+    if (blamesFile(error)) return false;
+    throw error;
+  });
 }
 
 async function isLocked(doc: pdfjs.PDFDocumentProxy): Promise<boolean> {
