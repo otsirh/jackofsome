@@ -1,4 +1,4 @@
-import { CanvasLimitError, ReadBackError, ReadBackNotice } from '@handy/image';
+import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@handy/image';
 import { baseName, bringIntoView, downloadBytes, hasCommandKey, historyShortcut, shortcutLetter, useHistory, useMessages, useUnsavedGuard } from '@handy/kit';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import css from './annotate.module.css';
@@ -92,27 +92,29 @@ export function Annotator({ image, onDirty, onClose }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const available = useWidth(frame);
   const scale = Math.min(1, available / view.width);
+  const ratio = Math.min(window.devicePixelRatio || 1, 1 / scale > 1 ? 1 / scale : 1);
+  const width = Math.round(view.width * scale * ratio);
+  const height = Math.round(view.height * scale * ratio);
+  /** The pixels the canvas gets. Asked only when the size changes: for a large one, the answer takes another canvas like it. */
+  const pixels = useMemo(() => sizeThatFits({ width, height }), [width, height]);
 
   // ----------------------------------------------------------------- drawing
 
   const fontReady = useFont();
   useLayoutEffect(() => {
     const element = canvas.current!;
-    const ratio = Math.min(window.devicePixelRatio || 1, 1 / scale > 1 ? 1 / scale : 1);
-    const width = Math.round(view.width * scale * ratio);
-    const height = Math.round(view.height * scale * ratio);
     // Only when it changes: setting the size, even to the same one, makes the browser start the canvas afresh.
-    if (element.width !== width || element.height !== height) {
-      element.width = width;
-      element.height = height;
+    if (element.width !== pixels.width || element.height !== pixels.height) {
+      element.width = pixels.width;
+      element.height = pixels.height;
     }
     const context = element.getContext('2d')!;
-    context.setTransform(width / view.width, 0, 0, height / view.height, 0, 0);
+    context.setTransform(pixels.width / view.width, 0, 0, pixels.height / view.height, 0, 0);
     context.clearRect(0, 0, view.width, view.height);
     const visible = scene.shapes.filter((shape) => shape.id !== draft?.id);
     drawScene(context, bitmap, preview ? [...visible, preview] : visible, view);
     // Drawn again also when the page may read the image after all: what hides and highlights takes its colour from there.
-  }, [bitmap, scene, view, preview, draft?.id, scale, fontReady, refused]);
+  }, [bitmap, scene, view, preview, draft?.id, pixels, fontReady, refused]);
 
   // ------------------------------------------------------------------ shapes
 

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { ReadBackError } from '../src/readback.ts';
-import { CanvasLimitError, drawCanvas, drawScaled, encode, fitWithin, halvings, safeSize } from '../src/scale.ts';
+import { CanvasLimitError, drawCanvas, drawScaled, encode, fitWithin, halvings, safeSize, sizeThatFits } from '../src/scale.ts';
 import { pageIn } from './page.ts';
 
 afterEach(() => void vi.unstubAllGlobals());
@@ -102,4 +102,20 @@ test('nothing is left on the canvas of the pixel that was tried', () => {
   pageIn(faithful);
   const canvas = drawCanvas({ width: 50, height: 40 }, () => {});
   expect([...canvas.getContext('2d')!.getImageData(49, 39, 1, 1).data]).toEqual([0, 0, 0, 0]);
+});
+
+test('a canvas on the screen gets every pixel it asks for, or a safe size where there is no room for them', () => {
+  // A long screenshot on the screen of a phone.
+  const long = { width: 1110, height: 18_974 };
+  pageIn(faithful);
+  expect(sizeThatFits(long)).toEqual(long);
+  pageIn(faithful, PHONE);
+  expect(sizeThatFits(long)).toEqual(safeSize(long));
+  expect(sizeThatFits({ width: 1110, height: 14_231 })).toEqual({ width: 1110, height: 14_231 });
+});
+
+test('that is asked while the page is being drawn, so it must not throw where a canvas may not be read', () => {
+  const long = { width: 1110, height: 18_974 };
+  pageIn(() => 0);
+  expect(sizeThatFits(long)).toEqual(safeSize(long));
 });

@@ -103,6 +103,20 @@ export function drawCanvas({ width, height }: Size, paint: (context: CanvasRende
   }
 }
 
+/**
+ * This size, or the safe one if the browser has no room for a canvas this large. For a canvas on the screen: past
+ * the limit most browsers leave it blank, and in Firefox drawing on it throws, which takes the whole tool down.
+ */
+export function sizeThatFits(size: Size): Size {
+  if (isSafe(size)) return size;
+  try {
+    freeCanvas(drawCanvas(size, () => {}));
+    return size;
+  } catch {
+    return safeSize(size);
+  }
+}
+
 export type OutputType = 'image/jpeg' | 'image/png' | 'image/webp';
 
 /** The longest side each format has room for. Given a longer one, Chrome writes the part that fits and says nothing. */
