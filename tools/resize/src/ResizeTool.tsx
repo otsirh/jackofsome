@@ -165,7 +165,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
     setPacking(true);
     try {
       const names = uniqueNames(done.map(nameOf));
-      downloadBlob(await zip(done.map((item, index) => ({ name: names[index]!, blob: item.result!.blob }))), 'images.zip');
+      downloadBlob(await zip(done.map((item, index) => ({ name: names[index]!, blob: item.result!.blob }))), 'images.zip', items);
     } catch (error) {
       console.error(error);
       setPackingFailed(true);

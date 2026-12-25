@@ -86,7 +86,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   }, []);
 
   const deliver = (saved: Saved, made: Box[]) => {
-    downloadBytes(saved.bytes, saved.named ? 'redacted.pdf' : newFileName(pdf.fileName, '-redacted.pdf'), 'application/pdf');
+    downloadBytes(saved.bytes, saved.named ? 'redacted.pdf' : newFileName(pdf.fileName, '-redacted.pdf'), 'application/pdf', made);
     setDownloaded(made);
   };
   const download = async () => {

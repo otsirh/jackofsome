@@ -146,7 +146,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       const { assemble } = await loadEngine();
       const data = new Map([...sources].map(([id, source]) => [id, source.data]));
       const bytes = await assemble(data, pages, signal);
-      downloadBytes(bytes, newFileName(sources.get(pages[0]!.source)!.name, '-pages.pdf'), 'application/pdf');
+      downloadBytes(bytes, newFileName(sources.get(pages[0]!.source)!.name, '-pages.pdf'), 'application/pdf', pages);
       setSaved(history);
     } catch (error) {
       if (signal.aborted) return;

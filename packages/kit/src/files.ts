@@ -1,17 +1,82 @@
 import type { Lang } from './i18n.ts';
 
-export function downloadBytes(bytes: Uint8Array, fileName: string, type: string): void {
-  downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }), fileName);
+/** The same as `downloadBlob()`, for a file that is not a blob yet. */
+export function downloadBytes(bytes: Uint8Array, fileName: string, type: string, madeFrom: unknown = bytes): void {
+  downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }), fileName, madeFrom);
 }
 
-export function downloadBlob(blob: Blob, fileName: string): void {
+/**
+ * Hands a finished file over to the browser, which saves it.
+ *
+ * Many people press every button twice, and then wonder which of the two files is the right one. So a file is handed over
+ * once, until the person asks for it anew. What has changed is another file, however fast it is asked for.
+ *
+ * A file with the time in it, as a new PDF or a ZIP has, is never the same twice, and two blobs cannot be compared on the
+ * spot. For these `madeFrom` says what the file was made from: an object that stays the same one for as long as the file
+ * would be the same.
+ */
+export function downloadBlob(blob: Blob, fileName: string, madeFrom: unknown = blob): void {
+  if (last?.name === fileName && isSame(last.madeFrom, madeFrom)) {
+    last.at = last.pressed;
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
   link.click();
-  // Safari reads the blob after click() returns.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  const now = performance.now();
+  const current = (last = { name: fileName, madeFrom, at: now, pressed: now });
+  // Heard here before the tool hears of them. Adding them once more changes nothing.
+  for (const type of ['click', 'keydown']) window.addEventListener(type, onPress, true);
+  for (const type of ['drop', 'paste', 'change']) window.addEventListener(type, forget, true);
+  setTimeout(() => {
+    // Not before: Safari reads the blob after click() returns.
+    URL.revokeObjectURL(url);
+    // It may hold on to a whole file.
+    if (last === current) forget();
+  }, 60_000);
+}
+
+/** The file that was handed over last. Null once it may be asked for anew. */
+let last: {
+  name: string;
+  madeFrom: unknown;
+  /** When it was handed over, or when it was asked for the last time in a row. */
+  at: number;
+  /** When the person last pressed anything. */
+  pressed: number;
+} | null = null;
+
+/**
+ * For how many milliseconds a press still belongs to the one before. A mouse has its clicks counted by the browser, which
+ * goes by the speed of a double click that the person has set. Keys and fingers nobody counts.
+ */
+const IN_A_ROW = 1000;
+
+function onPress(event: Event): void {
+  if (!last) return;
+  const { detail = 0, key, repeat } = event as Partial<MouseEvent & KeyboardEvent>;
+  const now = performance.now();
+  // Held down, Enter clicks on and on, and nothing about those clicks says so.
+  if (repeat && key === 'Enter') last.at = now;
+  // The second click of a double click is not a press of its own.
+  if (detail < 2 && now - last.at > IN_A_ROW) forget();
+  else last.pressed = now;
+}
+
+/** What is dropped, pasted or chosen is never a second press, so whatever is asked for after it is asked for anew. */
+function forget(): void {
+  last = null;
+}
+
+/** One and the same thing, or the same bytes written out twice. */
+function isSame(one: unknown, other: unknown): boolean {
+  if (one === other) return true;
+  if (!(one instanceof Uint8Array && other instanceof Uint8Array) || one.length !== other.length) return false;
+  // Not with `every()`: in a file of 50 MB that takes a second, and the page stands still meanwhile.
+  for (let at = 0; at < one.length; at++) if (one[at] !== other[at]) return false;
+  return true;
 }
 
 /**

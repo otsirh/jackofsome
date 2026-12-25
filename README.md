@@ -83,6 +83,22 @@ itself, to 230 bytes together with the ending: Linux and Android take 255, and a
 saves. Control characters, direction marks and the characters that Windows refuses go out too. The names inside the ZIP
 from `resize` follow the same rule.
 
+### Download pressed twice
+
+Many people press every button twice, and would get two files and wonder which one is right. So `downloadBytes()` and
+`downloadBlob()` from `@jackofsome/kit`, the only way a tool hands over a file, give the same one once: for a double
+click, for Enter pressed twice or held down, and also when the file takes a while to be made. Pressed again a few
+seconds later, it comes again.
+
+The same file means the same name and the same bytes. What has changed is handed over however fast it is asked for, and
+a press that led to a question or a mistake, and to no file, does not count. A second press is known by the clicks that
+the browser counts, at the speed set in the system. Keys and fingers nobody counts, so for them it is one second. After
+something was dropped, pasted or chosen, the next press is a new one.
+
+A new PDF and a ZIP have the time in them and are never the same twice, and two blobs cannot be compared on the spot.
+For these the last argument, `madeFrom`, says what the file was made from: an object that stays the same one for as long
+as the file would be the same, such as the list of pages in `pdf-pages`.
+
 ### Images
 
 The tools open images with `openImage()` from `packages/image`. Whatever the browser can read, the browser reads.
