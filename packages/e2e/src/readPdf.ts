@@ -122,8 +122,9 @@ export function unpackPdf(file: Pick<TestFile, 'bytes'>): string {
   // The list gets longer on the way. Whatever is found in it is looked through like the file itself.
   for (const part of parts) {
     for (let at = 0; at + 1 < part.length; at++) {
-      // What is deflated begins with two bytes that are told by this. Unpacking stops by itself where it ends.
-      if ((part[at]! & 0x0f) !== 8 || part.readUInt16BE(at) % 31 !== 0) continue;
+      // What is deflated begins with two bytes that are told by this (RFC 1950, 2.2). Unpacking stops by itself where it
+      // ends. The highest bit is never set: without that, every pixel of a light gray would be tried.
+      if ((part[at]! & 0x8f) !== 8 || part.readUInt16BE(at) % 31 !== 0) continue;
       try {
         parts.push(inflateSync(part.subarray(at)));
       } catch {

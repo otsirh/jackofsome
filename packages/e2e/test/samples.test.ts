@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib';
 import { describe, expect, test } from 'vitest';
 import { textOf } from '../src/files.ts';
 import { readCameraNotes } from '../src/readCameraNotes.ts';
@@ -119,6 +120,15 @@ describe('a PDF by hand', () => {
       }
     });
   }
+
+  test('is searched whole, also what is packed twice, and a gray picture in it does not make that slow', () => {
+    // Some programs pack what they keep for themselves once more. The gray looks almost like the beginning of something packed.
+    const twice = deflateSync(Buffer.concat([Buffer.from('of its own '), deflateSync(Buffer.from('Maria Petrova'))]));
+    const gray = Buffer.alloc(600 * 600, 0xf8);
+    const whole = unpackPdf(rawPdf('a.pdf', { ...objects, 8: stream(twice), 9: stream(deflateSync(gray)) }));
+    expect(whole).toContain('Maria Petrova');
+    expect(whole).toContain(gray.toString('latin1'));
+  }, 10_000);
 
   test('locked only against changes, it opens without a password', async () => {
     const { pages, isLocked } = await readPdf(rawPdf('a.pdf', objects, { lock: { revision: 4, user: '' } }));
