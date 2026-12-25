@@ -7,7 +7,7 @@ import { messages } from './messages.ts';
 import css from './pdf-sign.module.css';
 
 type State =
-  | { step: 'choose'; error?: 'invalid' | 'word' | 'xfa' }
+  | { step: 'choose'; error?: 'invalid' | 'word' | 'xfa' | 'no-pages' }
   | { step: 'opening' }
   | { step: 'password'; file: File; wrong: boolean }
   | { step: 'edit'; pdf: OpenedPdf };

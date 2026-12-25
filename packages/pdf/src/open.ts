@@ -4,7 +4,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { spellings } from './password.ts';
 
-export type OpenFailure = 'password' | 'wrong-password' | 'xfa' | 'invalid';
+export type OpenFailure = 'password' | 'wrong-password' | 'xfa' | 'no-pages' | 'invalid';
 
 export class OpenError extends Error {
   constructor(readonly reason: OpenFailure, options?: ErrorOptions) {
@@ -38,6 +38,7 @@ export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenD
   try {
     const doc = await task.promise;
     if (doc.isPureXfa) throw new OpenError('xfa');
+    if (!(await hasPages(doc))) throw new OpenError('no-pages');
     return { doc, password: (await isLocked(doc)) ? password : null, close: () => void task.destroy() };
   } catch (error) {
     void task.destroy();
@@ -52,6 +53,15 @@ export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenD
     void plain.destroy();
     throw new OpenError(opens ? 'xfa' : 'invalid', { cause: error });
   }
+}
+
+/**
+ * pdf.js looks for the pages itself only in a file that says it has two or more. Below that it takes
+ * the file's word: the one page may not be there, and pages that the file does not count are not
+ * found. So the tools say that no pages were found, and not that there are none.
+ */
+async function hasPages(doc: pdfjs.PDFDocumentProxy): Promise<boolean> {
+  return doc.numPages > 1 || doc.getPage(1).then(() => true, () => false);
 }
 
 async function isLocked(doc: pdfjs.PDFDocumentProxy): Promise<boolean> {

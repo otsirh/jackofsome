@@ -40,7 +40,7 @@ function savedForm(): Form {
 const LEAST_BYTES = 1000;
 
 type State =
-  | { step: 'choose'; failure?: 'word' | 'xfa' | 'invalid' }
+  | { step: 'choose'; failure?: 'word' | 'xfa' | 'no-pages' | 'invalid' }
   | { step: 'opening' }
   | { step: 'password'; file: File; wrong: boolean }
   | { step: 'ready'; opened: Opened };

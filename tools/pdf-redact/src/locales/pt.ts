@@ -10,6 +10,7 @@ const texts: Texts = {
     invalid: 'Não dá para abrir este arquivo como PDF. Pode estar danificado ou ser outro tipo de arquivo.',
     word: 'Este é um arquivo do Word. Abra no Word, Pages ou Documentos Google, salve como PDF e solte aqui.',
     xfa: 'Este é um formulário XFA, que só o Adobe Reader abre. Imprima-o em PDF por lá e tente com o novo arquivo.',
+    'no-pages': 'Nenhuma página foi encontrada neste PDF. Crie-o de novo ou peça outro a quem o enviou.',
   },
 
   box: 'Tarja',

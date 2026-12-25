@@ -8,6 +8,7 @@ const texts: Texts = {
   failures: {
     word: 'Das ist eine Word-Datei. Speichere sie als PDF und füge sie erneut hinzu.',
     xfa: 'Dieses Formular kann nur Adobe Reader öffnen. Drucke es dort als PDF und füge die neue Datei hinzu.',
+    'no-pages': 'In diesem PDF wurden keine Seiten gefunden. Erstelle es noch einmal oder lass dir ein neues schicken.',
     invalid: 'Die Datei lässt sich nicht als PDF öffnen. Vielleicht ist sie beschädigt oder ein anderer Dateityp.',
     image: 'Dieser Browser kann das Bild nicht öffnen. Probiere JPG oder PNG.',
   },

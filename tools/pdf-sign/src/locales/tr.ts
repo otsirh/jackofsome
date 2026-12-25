@@ -9,6 +9,7 @@ const texts: Texts = {
     invalid: 'Bu dosya PDF olarak açılamıyor. Hasarlı veya farklı türde bir dosya olabilir.',
     word: 'Bu bir Word dosyası. Word, Pages veya Google Dokümanlar’da açın, PDF olarak kaydedip buraya bırakın.',
     xfa: 'Bu bir XFA formu ve yalnızca Adobe Reader açabilir. Oradan PDF olarak yazdırıp yeni dosyayı deneyin.',
+    'no-pages': 'Bu PDF’te hiç sayfa bulunamadı. Yeniden oluşturun ya da gönderenden yenisini isteyin.',
   },
   cancel: 'İptal',
 

@@ -9,6 +9,7 @@ const texts: Texts = {
     invalid: 'Tego pliku nie można otworzyć jako PDF. Może być uszkodzony lub to inny rodzaj pliku.',
     word: 'To plik Word. Otwórz go w programie Word, Pages lub Dokumentach Google, zapisz jako PDF i upuść tutaj.',
     xfa: 'To formularz XFA, który otworzy tylko Adobe Reader. Wydrukuj go tam do PDF i spróbuj z nowym plikiem.',
+    'no-pages': 'W tym pliku PDF nie znaleziono żadnych stron. Utwórz go ponownie lub poproś o przesłanie nowego.',
   },
   cancel: 'Anuluj',
 

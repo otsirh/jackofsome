@@ -10,6 +10,7 @@ const texts: Texts = {
     invalid: 'Questo file non si può aprire come PDF. Potrebbe essere danneggiato o di un altro tipo.',
     word: 'Questo è un file Word. Aprilo in Word, Pages o Google Docs, salvalo come PDF e trascinalo qui.',
     xfa: 'Questo è un modulo XFA, che si apre solo con Adobe Reader. Stampalo da lì come PDF e prova con il nuovo file.',
+    'no-pages': 'In questo PDF non sono state trovate pagine. Crealo di nuovo o fattene mandare un altro.',
   },
 
   box: 'Riquadro',

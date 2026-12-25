@@ -17,7 +17,7 @@ export type Source = Common & (
   | { kind: 'image'; url: string }
 );
 
-export type AddFailure = 'word' | 'xfa' | 'invalid' | 'image';
+export type AddFailure = 'word' | 'xfa' | 'no-pages' | 'invalid' | 'image';
 
 export class AddError extends Error {
   constructor(readonly reason: AddFailure, options?: ErrorOptions) {
@@ -45,7 +45,7 @@ export async function readSource(file: File, askPassword: AskPassword): Promise<
       };
     } catch (error) {
       const reason = error instanceof OpenError ? error.reason : 'invalid';
-      if (reason === 'xfa' || reason === 'invalid') throw new AddError(reason, { cause: error });
+      if (reason !== 'password' && reason !== 'wrong-password') throw new AddError(reason, { cause: error });
       const answer = await askPassword(file.name, reason === 'wrong-password');
       if (answer === null) return null;
       typed = answer;
