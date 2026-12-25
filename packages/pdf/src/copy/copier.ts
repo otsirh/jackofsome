@@ -3,12 +3,41 @@ import {
   type PDFContext, type PDFObject,
 } from '@cantoo/pdf-lib';
 
-const TYPE = PDFName.of('Type');
+const name = PDFName.of;
+const TYPE = name('Type');
 /**
  * Some writers' pages are not recognised as such while parsing. The structure
  * for screen readers describes every page of the document, the deleted ones too.
  */
-const WHOLE_DOCUMENT = new Set<PDFObject | undefined>(['Page', 'StructTreeRoot', 'StructElem'].map(PDFName.of));
+const WHOLE_DOCUMENT = new Set<PDFObject | undefined>(['Page', 'StructTreeRoot', 'StructElem'].map(name));
+
+/**
+ * What programs hang on anything in a file, on a drawing, a picture, a font, a note or a field, for themselves and for
+ * other programs. Whoever reads the document does not get to see it, and it may hold the very pages that are left out.
+ */
+const NOT_SHOWN = new Set([
+  // What a program keeps for itself. A drawing that was placed in another document brings the whole of Illustrator's own
+  // document along here, packed so that no search sees into it. Preview on a Mac has its own copy of every note in the others.
+  'PieceInfo', 'AAPL:AKExtras', 'AAPL:PaperKit',
+  // Files attached to it, such as the spreadsheet behind a chart. The second name is for a part of what a page draws.
+  'AF', 'MCAF',
+  // What it is about: a title, an author, the files it was put together from, often a small picture of the first page.
+  'Metadata',
+  // The file it was taken from: where that is on somebody's computer and, from LaTeX, its title and author too.
+  'OPI', 'Ref', 'PTEX.FileName', 'PTEX.InfoDict',
+  // Other pictures for the same place, for a printer to choose from. Nobody has seen what is on them.
+  'Alternates',
+].map(name));
+
+/**
+ * Below these entries the keys are not words of the standard but names that somebody chose: of a picture, of what a box
+ * looks like once it is ticked, of a letter, of an ink. A picture may well be called "Metadata", and "AF" stand for
+ * Afghanistan. The number says how many steps below.
+ */
+const NAMES_BELOW = new Map<PDFName, number>([
+  [name('Resources'), 2], [name('DR'), 2], [name('AP'), 2], [name('CharProcs'), 1],
+  [name('Colorants'), 1], [name('Solidities'), 1], [name('DotGain'), 1],
+]);
 
 /**
  * Copies objects, and everything they refer to, into another document.
@@ -16,11 +45,12 @@ const WHOLE_DOCUMENT = new Set<PDFObject | undefined>(['Page', 'StructTreeRoot',
  * pdf-lib has its own copier, but it follows references into pages that were
  * left out: a link or a form field was enough for a deleted page to stay
  * hidden in the new file. Here a reference to a page is either to a page that
- * was asked for, or null.
+ * was asked for, or null. And what programs keep in a file for themselves
+ * stays behind, whatever it hangs on.
  */
 export class Copier {
   private readonly copied = new Map<PDFRef, PDFRef>();
-  private readonly pending: [PDFRef, PDFRef][] = [];
+  private readonly pending: [from: PDFRef, to: PDFRef, steps: number][] = [];
 
   constructor(
     private readonly from: PDFContext,
@@ -38,34 +68,41 @@ export class Copier {
     return this.copied.get(ref);
   }
 
-  copy(object: PDFObject): PDFObject {
-    const result = this.convert(object);
+  /** `entry` is the one that the object stands under, if any. It tells whether the keys in it are names that somebody chose. */
+  copy(object: PDFObject, entry?: PDFName): PDFObject {
+    const result = this.convert(object, entry && NAMES_BELOW.get(entry));
     // A list instead of recursion: long chains of references would overflow the stack.
     for (let next = this.pending.pop(); next; next = this.pending.pop()) {
-      this.to.assign(next[1], this.convert(this.from.lookup(next[0])!));
+      const [from, to, steps] = next;
+      this.to.assign(to, this.convert(this.from.lookup(from)!, steps));
     }
     return result;
   }
 
-  private convert(object: PDFObject): PDFObject {
-    if (object instanceof PDFRef) return this.reference(object);
+  /** `steps` is how far below the object there are names that somebody chose. With 1 they are its own keys, with 0 there are none. */
+  private convert(object: PDFObject, steps = 0): PDFObject {
+    if (object instanceof PDFRef) return this.reference(object, steps);
     if (object instanceof PDFArray) {
       const array = PDFArray.withContext(this.to);
       for (const item of object.asArray()) array.push(this.convert(item));
       return array;
     }
-    if (object instanceof PDFStream) return PDFRawStream.of(this.dictionary(object.dict), object.getContents());
-    if (object instanceof PDFDict) return this.dictionary(object);
+    // The keys of a stream are never such names. It may stand in their place: where a box to tick has a list of looks, a note has its only one.
+    if (object instanceof PDFStream) return PDFRawStream.of(this.dictionary(object.dict, 0), object.getContents());
+    if (object instanceof PDFDict) return this.dictionary(object, steps);
     return object;
   }
 
-  private dictionary(source: PDFDict): PDFDict {
+  private dictionary(source: PDFDict, steps: number): PDFDict {
     const dict = PDFDict.withContext(this.to);
-    for (const [key, value] of source.entries()) dict.set(key, this.convert(value));
+    for (const [key, value] of source.entries()) {
+      if (steps !== 1 && NOT_SHOWN.has(key)) continue;
+      dict.set(key, this.convert(value, steps > 0 ? steps - 1 : NAMES_BELOW.get(key)));
+    }
     return dict;
   }
 
-  private reference(ref: PDFRef): PDFObject {
+  private reference(ref: PDFRef, steps: number): PDFObject {
     const known = this.copied.get(ref);
     if (known) return known;
     if (this.leftOut.has(ref)) return PDFNull;
@@ -74,7 +111,7 @@ export class Copier {
     if (target instanceof PDFDict && WHOLE_DOCUMENT.has(target.lookup(TYPE))) return PDFNull;
     const copy = this.to.nextRef();
     this.copied.set(ref, copy);
-    this.pending.push([ref, copy]);
+    this.pending.push([ref, copy, steps]);
     return copy;
   }
 }

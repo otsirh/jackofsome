@@ -113,18 +113,23 @@ async function readPage(page: PDFPageProxy, transform: (a: number[], b: number[]
 const round = (value: number) => Math.round(value * 100) / 100;
 
 /**
- * All that is in the file, readable by whoever takes it apart: its own bytes and what is packed in its streams,
- * with one character for each byte. What was removed from a document must not be anywhere in here.
+ * All that is in the file, readable by whoever takes it apart, with one character for each byte: its own bytes, what is
+ * packed in its streams, and what a program packed by itself before it put it there. What was removed from a document must
+ * not be anywhere in here.
  */
 export function unpackPdf(file: Pick<TestFile, 'bytes'>): string {
-  const whole = Buffer.from(file.bytes).toString('latin1');
-  // Some programs end the line before `endstream` and some do not. Unpacking stops by itself where the content ends.
-  const unpacked = [...whole.matchAll(/stream\r?\n([^]*?)endstream/g)].map(([, body]) => {
-    try {
-      return inflateSync(Buffer.from(body!, 'latin1')).toString('latin1');
-    } catch {
-      return ''; // Not packed, or packed as a picture.
+  const parts = [Buffer.from(file.bytes)];
+  // The list gets longer on the way. Whatever is found in it is looked through like the file itself.
+  for (const part of parts) {
+    for (let at = 0; at + 1 < part.length; at++) {
+      // What is deflated begins with two bytes that are told by this. Unpacking stops by itself where it ends.
+      if ((part[at]! & 0x0f) !== 8 || part.readUInt16BE(at) % 31 !== 0) continue;
+      try {
+        parts.push(inflateSync(part.subarray(at)));
+      } catch {
+        // They stand here by chance.
+      }
     }
-  });
-  return [whole, ...unpacked].join('\n');
+  }
+  return parts.map((part) => part.toString('latin1')).join('\n');
 }

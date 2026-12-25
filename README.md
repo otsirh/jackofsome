@@ -407,10 +407,18 @@ Form fields can still be filled in, and internal links lead to the page's new pl
 several places comes out as that many pages, for each to be turned by itself (`copy/duplicate.ts`, shared with
 pdf-sign).
 
+A page brings along what it shows and does, and nothing else. Programs keep things of their own in a PDF: Illustrator
+hangs its whole document on the first page, with all of its pages, packed so that no search sees into it, and a deleted
+page would live on there. So `copy/pages.ts` has a list of what is taken from a page, chosen from the entries that the
+standard has for one, and whatever is not on it stays behind. A drawing, a picture, a font or a field may need an entry
+that nobody foresaw. There it is the other way round, and `copy/copier.ts` lists what stays behind: what a program keeps
+for itself, files attached out of sight, descriptions, and the path of the file it was made from.
+
 Limitations:
 
-- The table of contents (bookmarks), files attached to the document and the structure for screen readers are not
-  carried over.
+- The table of contents (bookmarks), the thumbnails of the pages and the structure for screen readers are not carried
+  over. Neither are attached files, except for those with a mark on a page.
+- Illustrator and other programs that keep their own copy in a file open the new one as any PDF, without that copy.
 - An electronic signature stays only as a picture, because it is valid for the whole original file.
 - Images are scaled down to 2200 pixels on the long side and placed on an A4 sheet.
 
@@ -429,7 +437,8 @@ picture are in whole pixels, so the two are seldom quite the same, and on a long
 
 The new file is a new document (`engine/redact.ts`), not the original with pages swapped. So there is no way for it to
 keep the old page, an earlier version of the file, or something that nothing refers to any more. Pages without a box
-go through the shared copying from `packages/pdf`, the same as in pdf-pages, and stay text.
+go through the shared copying from `packages/pdf`, the same as in pdf-pages, and stay text. What programs keep in them for
+themselves does not come along: it may hold the pages with a box as well.
 
 At the end the tool opens the finished file and searches it (`engine/check.ts`) for the text that was under the boxes
 (`engine/hidden.ts`), and shows what it searched for. If the same text is somewhere else too (on another page, in a
@@ -469,12 +478,12 @@ Limitations:
   larger than the original.
 - The light noise that some browsers add when a canvas is read (see "Images") stays in the page's picture. Under the
   box, exact black is written.
-- The title, the author and the rest of the metadata, the table of contents (bookmarks), attached files, the
-  document's scripts and the structure for screen readers are not carried over. An electronic signature stays only as
-  a picture, without the signer's certificate. A file with a password is downloaded without the password.
-- Pages without a box carry everything of theirs: comments, filled-in fields, invisible text from recognition (OCR),
-  text outside the visible part of the page. A font shared with a redacted page stays: it holds the shapes of the
-  letters used, not the text.
+- The title, the author and the rest of the metadata, the table of contents (bookmarks), files attached without a mark on
+  a page, the document's scripts and the structure for screen readers are not carried over. An electronic signature stays
+  only as a picture, without the signer's certificate. A file with a password is downloaded without the password.
+- Pages without a box carry everything that is on them: comments, files attached with a mark, filled-in fields, invisible
+  text from recognition (OCR), text outside the visible part of the page. A font shared with a redacted page stays: it
+  holds the shapes of the letters used, not the text.
 - The check searches for every line under the boxes, and separately for the long numbers and email addresses in it. It
   reads the text of the pages, the fields, the comments and the link addresses. Then it looks past them
   (`engine/unseen.ts`): at the strings in the file, such as bookmarks and the choices in a list, at what is drawn

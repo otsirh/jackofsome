@@ -66,7 +66,7 @@ export class PageCopier {
     const copier = new Copier(doc.context, result.context, targets, leftOut);
 
     const copies = chosen.map((page, position) => {
-      const leaf = PDFPageLeaf.fromMapWithContext(new Map(), result.context);
+      const leaf = PDFPageLeaf.fromMapWithContext(new Map([[name('Type'), name('Page')]]), result.context);
       const ref = targets.get(page.ref)!;
       const copy = PDFPage.of(leaf, ref, result);
       // Before anything is copied: what the page never uses must not be reached at all.
@@ -76,14 +76,11 @@ export class PageCopier {
       } catch {
         this.unread.push(copy);
       }
-      if (resources) leaf.set(RESOURCES, copier.copy(resources));
+      if (resources) leaf.set(RESOURCES, copier.copy(resources, RESOURCES));
       leaf.set(ROTATE, PDFNumber.of(shownRotation(page.node)));
-      for (const [key, value] of page.node.entries()) {
-        if (!LEFT_BEHIND.has(key) && !leaf.has(key)) leaf.set(key, copier.copy(value));
-      }
-      for (const key of INHERITED) {
-        const value = page.node.getInheritableAttribute(key);
-        if (value && !leaf.has(key)) leaf.set(key, copier.copy(value));
+      for (const key of TAKEN) {
+        const value = INHERITED.has(key) ? page.node.getInheritableAttribute(key) : page.node.get(key);
+        if (value && !leaf.has(key)) leaf.set(key, copier.copy(value, key));
       }
       if (annotations[position]!.length > 0) leaf.set(name('Annots'), copier.copy(doc.context.obj(annotations[position]!)));
       result.context.assign(ref, leaf);
@@ -102,11 +99,39 @@ export class PageCopier {
   }
 }
 
-/** Threads, accessibility structure and the parts of a print run go through the whole document and lead to other pages. */
-const LEFT_BEHIND = new Set(['Parent', 'Annots', 'B', 'StructParents', 'DPart'].map(name));
 const RESOURCES = name('Resources');
 const ROTATE = name('Rotate');
-const INHERITED = [RESOURCES, ...['MediaBox', 'CropBox'].map(name)];
+
+/**
+ * What goes along with a page: the entries of the standard (ISO 32000-2, table 31) that say what it shows, how it is
+ * printed and what it does on the screen. How far it is turned and what annotations it has are put in order on their own.
+ *
+ * Everything else stays behind, also what some program or a later standard may add, because nobody can say what is in it.
+ * Of the entries in that table these are
+ * - what a program keeps for itself (`PieceInfo`, `LastModified`). On the first page that Illustrator saves hangs its whole
+ *   document, with all of the pages;
+ * - what is about the page and not on it: files attached to it (`AF`), a description (`Metadata`), a small picture that may
+ *   be older than the page itself (`Thumb`), the website it was made from (`ID`, `PZ`), the name of the hidden page it was
+ *   made from (`TemplateInstantiated`), the colours in which an editor shows its edges (`BoxColorInfo`);
+ * - what goes through the whole document and leads to other pages: articles (`B`), the structure for screen readers
+ *   (`StructParents`), the parts of a print run (`DPart`), the plates that one sheet is printed from (`SeparationInfo`).
+ */
+const TAKEN = [
+  RESOURCES, ...[
+    'Contents', 'Group',
+    // How large the sheet is, what of it is shown and where it is cut.
+    'MediaBox', 'CropBox', 'BleedBox', 'TrimBox', 'ArtBox', 'UserUnit',
+    // The press that its colours are meant for.
+    'OutputIntents',
+    // In what order one goes from field to field, and what a form does when the page is opened.
+    'Tabs', 'AA',
+    // In a presentation: how long the page stays, how it comes in, and what appears on it step by step.
+    'Dur', 'Trans', 'PresSteps',
+    // The scale of a plan or a map, for measuring on it.
+    'VP',
+  ].map(name),
+];
+const INHERITED = new Set([RESOURCES, ...['MediaBox', 'CropBox'].map(name)]);
 
 // ------------------------------------------------------------------- rotation
 

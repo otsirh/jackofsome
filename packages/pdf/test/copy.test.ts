@@ -41,12 +41,12 @@ async function keep(doc: PDFDocument, indexes: number[], standIn?: (result: PDFD
   }
   copier.finish();
   const saved = await PDFDocument.load(await result.save());
-  const all = saved.context.enumerateIndirectObjects().map(([, object]) => {
-    if (!(object instanceof PDFRawStream)) return String(object);
-    return `${object.dict} ${Buffer.from(unpacked(object)).toString('latin1')}`;
-  }).join('\n').toLowerCase();
-  return { saved, all, unread: copier.unread.map((page) => copies.indexOf(page)) };
+  return { saved, all: everything(saved), unread: copier.unread.map((page) => copies.indexOf(page)) };
 }
+const everything = (doc: PDFDocument) => doc.context.enumerateIndirectObjects().map(([, object]) => {
+  if (!(object instanceof PDFRawStream)) return String(object);
+  return `${object.dict} ${Buffer.from(unpacked(object)).toString('latin1')}`;
+}).join('\n').toLowerCase();
 function unpacked(stream: PDFRawStream): Uint8Array {
   try {
     return decodePDFRawStream(stream).decode();
@@ -153,6 +153,111 @@ test('content stored as differences from a guess is not taken for commands', asy
   const { all, unread } = await keep(source, [0]);
   expect(has(all, 'KEPTDRAWING')).toBe(true);
   expect(unread).toEqual([0]);
+});
+
+describe('what programs keep in a file for themselves stays behind', () => {
+  type Dict = NonNullable<Parameters<PDFContext['stream']>[1]>;
+  const stream = ({ context }: PDFDocument, content: string, dict: Dict = {}) => context.register(context.flateStream(content, dict));
+  const put = (dict: PDFDict, entries: Dict) => dict.context.obj(entries).entries().forEach(([key, value]) => dict.set(key, value));
+  /** The words in all of a file that must not come along. */
+  const secretsIn = (all: string) => [...new Set(all.match(/secret[a-z]+/g))];
+
+  test('of a page, only what it shows and does is taken', async () => {
+    // Every entry that the standard has for a page, and one that some program made up.
+    const taken: Dict = {
+      MediaBox: [0, 0, 300, 400], CropBox: [10, 10, 290, 390], BleedBox: [11, 11, 289, 389], TrimBox: [12, 12, 288, 388], ArtBox: [13, 13, 287, 387],
+      UserUnit: 2, Rotate: 90, Group: { S: 'Transparency', CS: 'DeviceRGB' }, OutputIntents: [{ S: 'GTS_PDFX', OutputConditionIdentifier: PDFString.of('FOGRA39') }],
+      Tabs: 'S', AA: { O: { S: 'JavaScript', JS: PDFString.of('total()') } },
+      Dur: 5, Trans: { S: 'Wipe', Di: 90 }, PresSteps: { Type: 'NavNode', NA: { S: 'URI', URI: PDFString.of('https://example.com/step') } },
+      VP: [{ Type: 'Viewport', BBox: [0, 0, 100, 100], Measure: { Type: 'Measure', Subtype: 'RL', R: PDFString.of('1 cm = 1 m') } }],
+    };
+    const left = (doc: PDFDocument, other: PDFRef): Dict => ({
+      PieceInfo: { Illustrator: { Private: { AIPrivateData1: stream(doc, 'SECRETCOPY') } } }, LastModified: PDFString.of('SECRETDATE'),
+      Metadata: stream(doc, 'SECRETDESCRIPTION', { Type: 'Metadata', Subtype: 'XML' }), Thumb: stream(doc, 'SECRETTHUMBNAIL', { Width: 1, Height: 1 }),
+      AF: [{ Type: 'Filespec', UF: PDFString.of('SECRETNAME'), EF: { F: stream(doc, 'SECRETFILE', { Type: 'EmbeddedFile' }) } }],
+      ID: PDFString.of('SECRETSITE'), PZ: 1.5, TemplateInstantiated: 'SECRETTEMPLATE', BoxColorInfo: { CropBox: { S: 'SECRETLINE' } },
+      B: [doc.context.register(doc.context.obj({ T: { I: { Title: PDFString.of('SECRETARTICLE') } } }))], StructParents: 0,
+      DPart: doc.context.register(doc.context.obj({ Type: 'DPart', DPM: { Name: PDFString.of('SECRETPRINT') } })),
+      SeparationInfo: { Pages: [other], DeviceColorant: PDFString.of('SECRETPLATE') },
+      Vendor_Source: stream(doc, 'SECRETVENDOR'),
+    });
+    const source = await make((doc) => {
+      const [page, other] = [drawn(doc, '0 0 9 9 re f'), drawn(doc, '')];
+      put(page.node, { ...taken, ...left(doc, other.ref) });
+    });
+    expect(secretsIn(everything(source))).toHaveLength(13);
+    const { saved, all } = await keep(source, [0]);
+    expect(secretsIn(all)).toEqual([]);
+    const { node } = saved.getPage(0);
+    expect(node.keys().map((key) => key.decodeText()).sort()).toEqual([...Object.keys(taken), 'Contents', 'Parent', 'Resources', 'Type'].sort());
+    for (const [key, value] of saved.context.obj(taken).entries()) expect(String(node.get(key)), String(key)).toBe(String(value));
+  });
+
+  /** All that programs hang on whatever is in a file. */
+  const hung = (doc: PDFDocument, word: string): Dict => {
+    const file = { Type: 'Filespec', UF: PDFString.of(word), EF: { F: stream(doc, word, { Type: 'EmbeddedFile' }) } };
+    return {
+      PieceInfo: { Illustrator: { Private: { AIPrivateData1: stream(doc, word) } } }, AF: [file], MCAF: [file],
+      'AAPL:AKExtras': { 'AAPL:AKAnnotationObject': stream(doc, word) }, 'AAPL:PaperKit': stream(doc, word),
+      Metadata: stream(doc, word, { Type: 'Metadata', Subtype: 'XML' }), OPI: { '2.0': { Type: 'OPI', F: PDFString.of(word) } },
+      Ref: { F: PDFString.of(word), Page: 1 }, 'PTEX.FileName': PDFString.of(word), 'PTEX.InfoDict': { Author: PDFString.of(word) },
+      Alternates: [{ Image: stream(doc, word, { Type: 'XObject', Subtype: 'Image', Width: 1, Height: 1 }) }],
+    };
+  };
+
+  test('and from a drawing, a picture, a font, a note or a field nothing that is only hung on it', async () => {
+    const file = (hang: (doc: PDFDocument, word: string) => Dict) => make((doc) => {
+      const { context } = doc;
+      const picture = stream(doc, 'a pixel', { Type: 'XObject', Subtype: 'Image', Width: 1, Height: 1, ...hang(doc, 'SECRETPICTURE') });
+      const colours = ['ICCBased', stream(doc, 'colours', { N: 3, ...hang(doc, 'SECRETCOLOURS') })];
+      const font = {
+        Type: 'Font', Subtype: 'TrueType', BaseFont: 'Some', ...hang(doc, 'SECRETFONT'),
+        FontDescriptor: { Type: 'FontDescriptor', FontFile2: stream(doc, 'shapes', hang(doc, 'SECRETSHAPES')), ...hang(doc, 'SECRETDESCRIPTOR') },
+      };
+      const page = drawn(doc, '/Logo Do BT /F1 9 Tf ET /Dots scn /Faint gs /Span /Marked BDC EMC /OC /Layer BDC EMC', context.obj({
+        XObject: { Logo: drawing(doc, '/Photo Do', { Resources: { XObject: { Photo: picture }, ColorSpace: { CS0: colours } }, ...hang(doc, 'SECRETDRAWING') }) },
+        Font: { F1: context.register(context.obj(font)) },
+        Pattern: { Dots: stream(doc, 'dots', { PatternType: 1, ...hang(doc, 'SECRETPATTERN') }) },
+        ExtGState: { Faint: { SMask: { S: 'Luminosity', G: drawing(doc, 'shade', hang(doc, 'SECRETMASK')) }, ...hang(doc, 'SECRETSTATE') } },
+        Properties: { Marked: { ActualText: PDFString.of('said'), ...hang(doc, 'SECRETMARK') }, Layer: context.register(context.obj({ Type: 'OCG', Name: PDFString.of('layer'), ...hang(doc, 'SECRETLAYER') })) },
+      }));
+      annotate(page, { Subtype: 'Stamp', Contents: PDFString.of('a stamp'), AP: { N: drawing(doc, 'stamped', hang(doc, 'SECRETLOOK')) }, ...hang(doc, 'SECRETNOTE') });
+      const field = doc.getForm().createTextField('name');
+      field.addToPage(page);
+      put(field.acroField.dict, hang(doc, 'SECRETFIELD'));
+    });
+    const source = await file(hung);
+    expect(secretsIn(everything(source))).toHaveLength(14);
+    const { all } = await keep(source, [0]);
+    expect(secretsIn(all)).toEqual([]);
+    // The new file is the one that would have come out had none of it ever been there.
+    const undated = (whole: string) => whole.replace(/\(d:\d+z?\)/g, '');
+    expect(undated(all)).toBe(undated((await keep(await file(() => ({})), [0])).all));
+  });
+
+  test('but what a person only gave such a name is kept', async () => {
+    const names = ['PieceInfo', 'AAPL:AKExtras', 'AAPL:PaperKit', 'AF', 'MCAF', 'Metadata', 'OPI', 'Ref', 'PTEX.FileName', 'PTEX.InfoDict', 'Alternates'];
+    const named = <T>(value: (name: string) => T): Record<string, T> => Object.fromEntries(names.map((name) => [name, value(name)]));
+    const source = await make((doc) => {
+      const { context } = doc;
+      const letters = context.register(context.obj(named((name) => stream(doc, `LETTER${name}`))));
+      const inks = named((name) => ['Separation', name, 'DeviceRGB', { FunctionType: 2, Domain: [0, 1], N: 1, C0: [0, 0, 0], C1: [1, 1, 1] }]);
+      // As most programs write them, each list is an object of its own.
+      const resources = context.register(context.obj({
+        XObject: context.register(context.obj(named((name) => drawing(doc, `DRAWING${name}`)))),
+        Font: named(() => ({ Type: 'Font', Subtype: 'Type3', CharProcs: letters })),
+        ColorSpace: { Inks: ['DeviceN', names, 'DeviceRGB', { FunctionType: 2, N: 1 }, { Colorants: inks }] },
+        Properties: named((name) => ({ ActualText: PDFString.of(`SAID${name}`), ...hung(doc, 'SECRET') })),
+      }));
+      const page = drawn(doc, `${names.map((name) => `/${name} Do`).join(' ')} /Inks cs`, resources);
+      annotate(page, { Subtype: 'Widget', FT: 'Btn', T: PDFString.of('country'), AS: 'AF', AP: { N: named((name) => drawing(doc, `TICKED${name}`)) } });
+    });
+    const { saved, all } = await keep(source, [0]);
+    for (const kind of ['DRAWING', 'LETTER', 'SAID', 'TICKED']) for (const name of names) expect(has(all, kind + name), kind + name).toBe(true);
+    const space = saved.getPage(0).node.Resources()!.lookup(n('ColorSpace'), PDFDict).lookup(n('Inks'), PDFArray);
+    expect(space.lookup(4, PDFDict).lookup(n('Colorants'), PDFDict).keys()).toEqual(names.map(n));
+    expect(has(all, 'SECRET')).toBe(false);
+  });
 });
 
 describe('a page that the file lists twice comes out as two pages', () => {

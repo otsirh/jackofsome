@@ -104,8 +104,14 @@ test('a page of a PDF is drawn as a person sees it', async ({ looks }) => {
 });
 
 test('a text is found wherever a PDF holds it', async () => {
-  const hidden = (text: string) => stream(deflateSync(text), '/Filter /FlateDecode');
-  const file = rawPdf('a.pdf', { 1: '<< /Type /Catalog /Pages 2 0 R >>', 2: '<< /Type /Pages /Kids [] /Count 0 >>', 3: hidden('(in a packed stream) Tj'), 4: '<< /Title <FEFF041C043004400438044F> /Author (in a string) >>' });
-  for (const text of ['in a packed stream', 'in a string', 'Мария']) expect(file).toHold(text);
+  const hidden = (content: string | Buffer) => stream(deflateSync(content), '/Filter /FlateDecode');
+  const file = rawPdf('a.pdf', {
+    1: '<< /Type /Catalog /Pages 2 0 R >>',
+    2: '<< /Type /Pages /Kids [] /Count 0 >>',
+    3: hidden('(in a packed stream) Tj'),
+    4: '<< /Title <FEFF041C043004400438044F> /Author (in a string) >>',
+    5: hidden(Buffer.concat([Buffer.from('packed by a program:'), deflateSync('packed twice')])),
+  });
+  for (const text of ['in a packed stream', 'in a string', 'Мария', 'packed twice']) expect(file).toHold(text);
   expect(file).not.toHold('Петрова');
 });

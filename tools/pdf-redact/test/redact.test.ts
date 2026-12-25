@@ -1,9 +1,9 @@
 import {
-  degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFString, StandardFonts, decodePDFRawStream,
+  degrees, drawObject, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFString, StandardFonts, decodePDFRawStream,
   type PDFContext, type PDFFont, type PDFPage,
 } from '@cantoo/pdf-lib';
 import { CanvasLimitError } from '@jackofsome/image';
-import { inflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 import { getDocument, OPS, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
 import type { Cover, Rect } from '../src/boxes.ts';
@@ -99,9 +99,20 @@ async function everything(bytes: Uint8Array): Promise<string> {
     } catch {
       // A picture.
     }
-    return `${object.dict} ${Buffer.from(content).toString('latin1')}`;
+    return `${object.dict} ${Buffer.from(content).toString('latin1')} ${packedIn(Buffer.from(content))}`;
   });
   return [Buffer.from(bytes).toString('latin1'), ...objects].join('\n').toLowerCase();
+}
+/** What a program packed by itself before it put it into the file. */
+function packedIn(content: Buffer): string {
+  for (let at = content.indexOf('x\x9c', 0, 'latin1'); at >= 0; at = content.indexOf('x\x9c', at + 1, 'latin1')) {
+    try {
+      return inflateSync(content.subarray(at)).toString('latin1');
+    } catch {
+      // Only two bytes that look like it.
+    }
+  }
+  return '';
 }
 /** Whether the text is there, as plain letters or in either of the ways a PDF spells them out. */
 function has(all: string, text: string): boolean {
@@ -303,6 +314,35 @@ test('nothing else that could give it away is taken from the original', async ()
   for (let index = 0; index < 2; index++) expect(links.lookup(index, PDFDict).lookup(n('Dest'), PDFArray).get(0)).toBe(saved.getPage(0).ref);
   expect(saved.getPage(0).node.Annots()?.size() ?? 0).toBe(0);
   expect(saved.catalog.has(n('AcroForm'))).toBe(false);
+});
+
+test('what a program keeps for itself on a page that stays does not come along: it holds the covered page as well', async () => {
+  const lines = ['Buyer: MARIA PETROVA'];
+  const source = await make((doc, font) => {
+    const { context } = doc;
+    const first = write(doc, font, 'KEEPTEXT');
+    write(doc, font, ...lines);
+    // Illustrator hangs its whole document on the first page, all of the pages, packed once more by itself.
+    const own = (word: string) => {
+      const packed = Buffer.concat([Buffer.from('%AI12_CompressedData'), deflateSync(`(${word}: MARIA PETROVA) Tj`)]);
+      return { Illustrator: { Private: { AIPrivateData1: context.register(context.flateStream(packed)) } } };
+    };
+    first.node.set(n('PieceInfo'), context.obj(own('SECRETPAGE')));
+    // A drawing that was placed on the page has its own, and the table that the page was made from may be attached to it.
+    const logo = context.stream('0 0 9 9 re f % KEEPDRAWING', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 9, 9], PieceInfo: own('SECRETDRAWING') });
+    first.pushOperators(drawObject(first.node.newXObject('Logo', context.register(logo))));
+    const table = context.register(context.flateStream('SECRETTABLE: MARIA PETROVA', { Type: 'EmbeddedFile' }));
+    first.node.set(n('AF'), context.obj([{ Type: 'Filespec', UF: PDFString.of('SECRETNAME.csv'), EF: { F: table }, AFRelationship: 'Source' }]));
+  });
+  const { bytes, result, leftovers } = await run(source, new Map([[1, [over(lines, 'MARIA PETROVA')]]]));
+  const [before, after] = [await everything(source), await everything(bytes)];
+  for (const secret of ['SECRETPAGE', 'SECRETDRAWING', 'SECRETTABLE', 'SECRETNAME', 'PETROVA']) {
+    expect(has(before, secret), `${secret} was never there`).toBe(true);
+    expect(has(after, secret), `${secret} is still there`).toBe(false);
+  }
+  expect(leftovers).toEqual([]);
+  expect(await texts(result)).toEqual(['KEEPTEXT', '']);
+  expect(has(after, 'KEEPDRAWING')).toBe(true);
 });
 
 test('an earlier version that the file still holds does not come along', async () => {
