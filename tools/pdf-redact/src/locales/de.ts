@@ -40,6 +40,9 @@ const texts: Texts = {
 
   done: 'Heruntergeladen und geprüft',
   nowPictures: (count: number) => (count === 1 ? '1 Seite ist jetzt ein Bild, unter ihren Balken ist nichts mehr.' : `${count} Seiten sind jetzt Bilder, unter ihren Balken ist nichts mehr.`),
+  alsoPictures: (count: number) => (count === 1
+    ? '1 weitere Seite ist jetzt ein Bild. Sie enthält dieselbe Grafik wie eine Seite mit Balken. Das Verdeckte war deshalb noch darin, nur nicht zu sehen.'
+    : `${count} weitere Seiten sind jetzt Bilder. Sie enthalten dieselbe Grafik wie eine Seite mit Balken. Das Verdeckte war deshalb noch darin, nur nicht zu sehen.`),
   searched: 'Die neue Datei wurde nach dem Text durchsucht, der unter den Balken stand. Er ist nicht mehr da:',
   tooShort: 'Ein einzelner Buchstabe oder eine einzelne Ziffer steht auf fast jeder Seite, deshalb wurde nicht danach gesucht. Sieh selbst nach:',
   unread: 'Die Datei verrät nicht, welcher Buchstabe „\ufffd“ ist, deshalb kann die Suche diese Texte übersehen haben. Sieh selbst nach:',
@@ -47,7 +50,7 @@ const texts: Texts = {
   nothingToSearch: 'Unter den Balken stand kein Text, nach dem sich suchen ließe: Die Seite ist ein Scan, oder die Balken verdecken nur Bilder.',
   renamed: 'Der Dateiname enthielt das Verdeckte, deshalb hat die neue Datei einen anderen Namen.',
   blind: 'Text in Bildern und gescannten Seiten lässt sich nicht durchsuchen. Sieh diese selbst durch.',
-  dropped: 'Titel, Autor, Lesezeichen und angehängte Dateien des Originals sind in der neuen Datei nicht enthalten. Seiten ohne Balken behalten alles, auch Kommentare und ausgefüllte Felder.',
+  dropped: 'Titel, Autor, Lesezeichen und angehängte Dateien des Originals sind in der neuen Datei nicht enthalten. Die übrigen Seiten behalten alles, was auf ihnen zu sehen ist, auch Kommentare und ausgefüllte Felder.',
 
   stillThere: 'Derselbe Text steht noch an anderen Stellen',
   stillThereWhy: 'Unter den Balken ist nichts mehr. Aber das Verdeckte steht auch anderswo und ist dort weiter lesbar:',

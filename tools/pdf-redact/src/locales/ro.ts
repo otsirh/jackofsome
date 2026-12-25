@@ -45,6 +45,11 @@ const texts: Texts = {
     few: `${count} pagini sunt acum imagini și sub dreptunghiurile lor nu mai este nimic.`,
     other: `${count} de pagini sunt acum imagini și sub dreptunghiurile lor nu mai este nimic.`,
   }),
+  alsoPictures: (count: number) => plural('ro', count, {
+    one: `Încă ${count} pagină este acum imagine. Conține aceeași ilustrație ca o pagină cu dreptunghi, așa că ce ai acoperit era încă în ea, fără să se vadă.`,
+    few: `Încă ${count} pagini sunt acum imagini. Conțin aceeași ilustrație ca o pagină cu dreptunghi, așa că ce ai acoperit era încă în ele, fără să se vadă.`,
+    other: `Încă ${count} de pagini sunt acum imagini. Conțin aceeași ilustrație ca o pagină cu dreptunghi, așa că ce ai acoperit era încă în ele, fără să se vadă.`,
+  }),
   searched: 'În fișierul nou a fost căutat textul care era sub dreptunghiuri. Nu mai este acolo:',
   tooShort: 'O literă sau o cifră izolată apare pe aproape fiecare pagină, de aceea nu a fost căutată. Caută-le tu:',
   unread: 'Fișierul nu spune ce literă este „\ufffd”, așa că este posibil ca aceste texte să fi scăpat la căutare. Caută-le tu:',
@@ -52,7 +57,7 @@ const texts: Texts = {
   nothingToSearch: 'Sub dreptunghiuri nu era text de căutat: pagina este scanată sau dreptunghiurile acoperă doar imagini.',
   renamed: 'Numele fișierului conținea ce ai acoperit, așa că fișierul nou are alt nume.',
   blind: 'Textul din imagini și din paginile scanate nu poate fi căutat. Verifică-le tu.',
-  dropped: 'Fișierul nou nu preia titlul, autorul, marcajele și fișierele atașate din original. Paginile fără dreptunghi păstrează tot ce aveau, inclusiv comentariile și câmpurile completate.',
+  dropped: 'Fișierul nou nu preia titlul, autorul, marcajele și fișierele atașate din original. Celelalte pagini păstrează tot ce se vede pe ele, inclusiv comentariile și câmpurile completate.',
 
   stillThere: 'Același text mai apare și în alte locuri',
   stillThereWhy: 'Sub dreptunghiuri nu a mai rămas nimic. Dar ce ai acoperit este scris și în altă parte, unde încă se poate citi:',

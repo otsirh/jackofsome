@@ -43,6 +43,9 @@ export function joined(parts: Uint8Array[]): Uint8Array {
   return whole;
 }
 
+/** The name in the library for one that is written in a content. Any byte of it may stand there as a # and its number. */
+export const nameOf = (written: string): PDFName => PDFName.of(written.replace(/#([0-9A-Fa-f]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))));
+
 /** What a byte is to the reader of drawing commands: 1 for white space, 2 for a mark that ends a word. */
 const KIND = new Uint8Array(256);
 for (const byte of [0, 9, 10, 12, 13, 32]) KIND[byte] = 1;

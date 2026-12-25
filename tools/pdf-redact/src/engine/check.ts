@@ -19,8 +19,8 @@ export interface Checked {
 
 /**
  * Looks in the finished file for what was under the boxes. `doc` is that file, opened again the way
- * a reader would open it. Every page with a box has to be a picture by now, with no text at all:
- * `redacted` has what each of them still showed outside its boxes, which the picture shows too.
+ * a reader would open it. Every page in `redacted` has to be a picture by now, with no text at all:
+ * there it has what each of them still showed outside its boxes, which the picture shows too.
  * There and on the other pages the same words may be written once more, and then the person should know.
  */
 export async function check(bytes: Uint8Array, doc: PDFDocumentProxy, hidden: string[], redacted: ReadonlyMap<number, string>, open: Open): Promise<Checked> {

@@ -11,7 +11,7 @@ import { describe, expect, test } from 'vitest';
 import type { Cover, Rect } from '../src/boxes.ts';
 import { check, named, sought, type Leftover } from '../src/engine/check.ts';
 import { textOf, tidy } from '../src/engine/hidden.ts';
-import { redact, type Picture } from '../src/engine/redact.ts';
+import { loadOriginal, redact, type Picture } from '../src/engine/redact.ts';
 import { repeatsOf } from '../src/engine/repeats.ts';
 import { isSought, read, says } from '../src/engine/same.ts';
 import en from '../src/locales/en.ts';
@@ -101,7 +101,7 @@ async function run(source: Uint8Array, boxes: Map<number, Cover[]>) {
     shown.set(index, text.shown);
   }
   const pages = await Promise.all(Array.from({ length: original.numPages }, async (_, index) => (await original.getPage(index + 1)).ref));
-  const bytes = await redact({ bytes: source, password: null, pages }, new Map(Array.from(boxes.keys(), (index) => [index, picture])));
+  const bytes = await redact(await loadOriginal({ bytes: source, password: null, pages }), new Map(Array.from(boxes.keys(), (index) => [index, picture])));
   const result = await open(bytes);
   return { hidden, bytes, result, ...await check(bytes, result, texts, shown, opener) };
 }
@@ -589,9 +589,9 @@ describe('the name of the file', () => {
 
 describe('what the tool says it has searched for', () => {
   /** The texts of the panel at the end, as they are read out. */
-  const panel = async (hidden: string[], leftovers: Leftover[] = [], unreadOn: number[] = []) => {
+  const panel = async (hidden: string[], leftovers: Leftover[] = [], unreadOn: number[] = [], alsoPictures = 0) => {
     const outcome = createElement(Outcome, {
-      result: { bytes: new Uint8Array(), pictures: 1, ...sought(hidden), leftovers, unreadOn, named: false },
+      result: { bytes: new Uint8Array(), pictures: 1, alsoPictures, ...sought(hidden), leftovers, unreadOn, named: false },
       onCover: () => {}, covering: null, added: 0, onDownload: null, onShow: () => {},
     });
     const { prelude } = await prerender(createElement(LangContext, { value: 'en' }, outcome));
@@ -636,6 +636,12 @@ describe('what the tool says it has searched for', () => {
     expect(await panel(['Иво'], [{ text: 'Иво', pages: [2] }], [1])).toContain(en.unreadOn('2'));
     // Nothing was searched for, so nothing can have been missed.
     expect(await panel(['5'], [], [1])).not.toContain(en.unreadOn('2'));
+  });
+
+  test('comes with a word about the other pages that became pictures, whatever was found', async () => {
+    expect(await panel(['Иво'], [], [], 1)).toContain(`${en.nowPictures(1)} ${en.alsoPictures(1)} ${en.searched} `);
+    expect(await panel(['Иво'], [{ text: 'Иво', pages: [1] }], [], 3)).toContain(en.alsoPictures(3));
+    expect(await panel(['Иво'])).toContain(`${en.nowPictures(1)} ${en.searched} `);
   });
 
   test('names a short text next to a longer one that only has the same letters in it', async () => {

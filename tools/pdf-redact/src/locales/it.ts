@@ -40,6 +40,9 @@ const texts: Texts = {
 
   done: 'Scaricato e verificato',
   nowPictures: (count: number) => (count === 1 ? '1 pagina ora è un’immagine e sotto i suoi riquadri non c’è nulla.' : `${count} pagine ora sono immagini e sotto i loro riquadri non c’è nulla.`),
+  alsoPictures: (count: number) => (count === 1
+    ? '1 altra pagina ora è un’immagine. Conteneva la stessa figura di una pagina con riquadro, quindi ciò che hai coperto era ancora lì dentro, anche se non si vedeva.'
+    : `Altre ${count} pagine ora sono immagini. Contenevano la stessa figura di una pagina con riquadro, quindi ciò che hai coperto era ancora lì dentro, anche se non si vedeva.`),
   searched: 'Nel nuovo file è stato cercato il testo che era sotto i riquadri. Non c’è più:',
   tooShort: 'Una singola lettera o cifra compare in quasi tutte le pagine, quindi non è stata cercata. Cercale tu:',
   unread: 'Il file non dice quale lettera sia «\ufffd», quindi alla ricerca possono essere sfuggiti questi testi. Cercali tu:',
@@ -47,7 +50,7 @@ const texts: Texts = {
   nothingToSearch: 'Sotto i riquadri non c’era testo da cercare: la pagina è una scansione, oppure i riquadri coprono solo immagini.',
   renamed: 'Il nome del file conteneva ciò che hai coperto, quindi il nuovo file ha un altro nome.',
   blind: 'Il testo dentro le immagini e le pagine scansionate non si può cercare. Controllale tu.',
-  dropped: 'Il nuovo file non riporta titolo, autore, segnalibri e allegati dell’originale. Le pagine senza riquadro conservano tutto ciò che avevano, compresi i commenti e i campi compilati.',
+  dropped: 'Il nuovo file non riporta titolo, autore, segnalibri e allegati dell’originale. Le altre pagine conservano tutto ciò che mostrano, compresi i commenti e i campi compilati.',
 
   stillThere: 'Lo stesso testo c’è anche altrove',
   stillThereWhy: 'Sotto i riquadri non resta nulla. Ma ciò che hai coperto è scritto anche altrove, dove si legge ancora:',

@@ -30,6 +30,8 @@ export function Outcome({ result, onCover, covering, added, onDownload, onShow }
       {texts.map((text) => <li key={text} className={css.words} dir="auto">{text}</li>)}
     </ul>
   );
+  // Nobody asked for these.
+  const also = result.alsoPictures > 0 && <p>{t.alsoPictures(result.alsoPictures)}</p>;
   // Also when something was found: the rest would seem to be gone.
   const byHand = (
     <>
@@ -67,6 +69,7 @@ export function Outcome({ result, onCover, covering, added, onDownload, onShow }
           )}
           {onDownload && <button type="button" className="btn" onClick={onDownload}><Icon name="download" />{t.downloadAnyway}</button>}
         </div>
+        {also}
         {byHand}
       </section>
     );
@@ -76,6 +79,7 @@ export function Outcome({ result, onCover, covering, added, onDownload, onShow }
     <section className={css.outcome} data-kind="done" role="status">
       <h2><Icon name="done" />{t.done}</h2>
       <p>{t.nowPictures(result.pictures)}</p>
+      {also}
       {searched.length > 0 && <><p>{t.searched}</p>{list(searched)}</>}
       {byHand}
       {searched.length + tooShort.length + unread.length === 0 && <p>{t.nothingToSearch}</p>}

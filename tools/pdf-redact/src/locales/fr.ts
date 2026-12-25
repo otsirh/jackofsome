@@ -40,6 +40,9 @@ const texts: Texts = {
 
   done: 'Téléchargé et vérifié',
   nowPictures: (count: number) => (count === 1 ? '1 page est désormais une image, sans rien sous ses rectangles.' : `${count} pages sont désormais des images, sans rien sous leurs rectangles.`),
+  alsoPictures: (count: number) => (count === 1
+    ? '1 autre page est désormais une image. Elle contenait la même illustration qu’une page avec un rectangle : ce que vous avez couvert s’y trouvait donc encore, sans être visible.'
+    : `${count} autres pages sont désormais des images. Elles contenaient la même illustration qu’une page avec un rectangle : ce que vous avez couvert s’y trouvait donc encore, sans être visible.`),
   searched: 'Le texte qui se trouvait sous les rectangles a été recherché dans le nouveau fichier. Il n’y est plus :',
   tooShort: 'Une lettre ou un chiffre isolé figure sur presque toutes les pages et n’a donc pas été recherché. Cherchez-les vous-même :',
   unread: 'Le fichier n’indique pas quelle lettre est « \ufffd », la recherche a donc pu manquer ces textes. Cherchez-les vous-même :',
@@ -47,7 +50,7 @@ const texts: Texts = {
   nothingToSearch: 'Il n’y avait pas de texte à rechercher sous les rectangles : la page est un scan, ou les rectangles ne couvrent que des images.',
   renamed: 'Le nom du fichier contenait ce que vous avez couvert : le nouveau fichier porte donc un autre nom.',
   blind: 'Le texte contenu dans les images et les pages scannées ne peut pas être recherché. Vérifiez-les vous-même.',
-  dropped: 'Le nouveau fichier ne reprend ni le titre, ni l’auteur, ni les signets, ni les pièces jointes de l’original. Les pages sans rectangle gardent tout ce qu’elles contenaient, y compris les commentaires et les champs remplis.',
+  dropped: 'Le nouveau fichier ne reprend ni le titre, ni l’auteur, ni les signets, ni les pièces jointes de l’original. Les autres pages gardent tout ce qu’on y voit, y compris les commentaires et les champs remplis.',
 
   stillThere: 'Le même texte figure aussi ailleurs',
   stillThereWhy: 'Il ne reste rien sous les rectangles. Mais ce que vous avez couvert est aussi écrit ailleurs, où il reste lisible :',

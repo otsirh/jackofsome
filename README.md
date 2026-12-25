@@ -429,6 +429,8 @@ Limitations:
   over. Neither are attached files, except for those with a mark on a page.
 - Illustrator and other programs that keep their own copy in a file open the new one as any PDF, without that copy.
 - An electronic signature stays only as a picture, because it is valid for the whole original file.
+- What several pages draw is in the file once, and each of them brings along all of it. If a website saved a page as one
+  tall picture cut into several, every page that is kept still has the parts on the deleted ones, out of sight.
 - Images are scaled down to 2200 pixels on the long side and placed on an A4 sheet.
 
 ### pdf-redact: redact a PDF
@@ -448,6 +450,14 @@ The new file is a new document (`engine/redact.ts`), not the original with pages
 keep the old page, an earlier version of the file, or something that nothing refers to any more. Pages without a box
 go through the shared copying from `packages/pdf`, the same as in pdf-pages, and stay text. What programs keep in them for
 themselves does not come along: it may hold the pages with a box as well.
+
+A page without a box can carry what is under one all the same. What several pages draw is in the file once: many
+websites save a page as one tall picture that moves up from page to page, and a double page is cut in two by showing
+one half of it on each. So `carriersOf` (`packages/pdf/src/copy/carriers.ts`) follows what the pages draw, however
+deep: pictures, drawings, patterns, masks and whole contents. A page that has something from under a box in it, and
+does not show that very place, becomes a picture too, and the tool says how many did. A page that shows the place as
+well stays as it is, for otherwise one box over a letterhead would turn a whole contract into pictures. Of a page that
+is now a picture, the check at the end reads only what can be seen there.
 
 At the end the tool opens the finished file and searches it (`engine/check.ts`) for the text that was under the boxes
 (`engine/hidden.ts`), and shows what it searched for. If the same text is somewhere else too (on another page, in a
@@ -479,7 +489,10 @@ in the same way as the check, so it finds everything that the check found.
 Limitations:
 
 - A page with a box becomes a picture at 200 dots per inch, as from an office scanner: its text can no longer be
-  selected or searched, and its links, comments and fields disappear. Pages without a box stay as they are.
+  selected or searched, and its links, comments and fields disappear. Pages without a box stay as they are, but for those
+  that would bring along what is under one (see above).
+- The same picture saved twice is known by its bytes. If a program saved it once more with fewer pixels, or packed it in
+  another way, and a page without a box shows a part of that, the rest of it stays in the file.
 - The picture is saved without loss (the pixels themselves, gray or color, packed with deflate) when that is lighter,
   and as JPEG otherwise. A page of text on a white background is of the first kind and weighs from a few dozen to about
   400 KB, depending on how dense the text is and whether there is color; as JPEG it would be two to three times heavier

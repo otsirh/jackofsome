@@ -1,6 +1,6 @@
 import {
-  degrees, drawObject, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFString, StandardFonts, decodePDFRawStream,
-  type PDFContext, type PDFFont, type PDFPage,
+  clip, concatTransformationMatrix, degrees, drawObject, endPath, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFString,
+  popGraphicsState, pushGraphicsState, rectangle, StandardFonts, decodePDFRawStream, type PDFContext, type PDFFont, type PDFPage, type PDFRef,
 } from '@cantoo/pdf-lib';
 import { CanvasLimitError } from '@jackofsome/image';
 import { deflateSync, inflateSync } from 'node:zlib';
@@ -11,7 +11,7 @@ import { check, named } from '../src/engine/check.ts';
 import { textOf, tidy } from '../src/engine/hidden.ts';
 import { lettersOf } from '../src/engine/letters.ts';
 import { blacken, packed } from '../src/engine/pixels.ts';
-import { redact, UnreadablePagesError, type Picture } from '../src/engine/redact.ts';
+import { alsoPictures, loadOriginal, redact, UnreadablePagesError, type Picture } from '../src/engine/redact.ts';
 import { repeatsOf } from '../src/engine/repeats.ts';
 
 const n = PDFName.of;
@@ -75,17 +75,18 @@ const texts = (doc: PDFDocumentProxy): Promise<string[]> =>
 /** What the tool does with a file and its boxes: reads what is under them, makes the new file, and checks it. */
 async function run(source: Uint8Array, boxes: Map<number, Cover[]>, password: string | null = null) {
   const original = await open(source, password ?? '');
+  const file = await loadOriginal({ bytes: source, password, pages: await refsOf(original) });
+  const others = await alsoPictures(file, original, boxes);
   const hidden: string[] = [];
   const shown = new Map<number, string>();
-  for (const [index, rects] of boxes) {
-    const text = await textOf(await original.getPage(index + 1), rects);
+  for (const index of [...boxes.keys(), ...others]) {
+    const text = await textOf(await original.getPage(index + 1), boxes.get(index) ?? []);
     hidden.push(...text.hidden);
     shown.set(index, text.shown);
   }
-  const pictures = new Map(Array.from(boxes.keys(), (index) => [index, picture]));
-  const bytes = await redact({ bytes: source, password, pages: await refsOf(original) }, pictures);
+  const bytes = await redact(file, new Map(Array.from(shown.keys(), (index) => [index, picture])));
   const result = await open(bytes);
-  return { hidden, bytes, result, ...await check(bytes, result, hidden, shown, opener) };
+  return { hidden, bytes, result, others, ...await check(bytes, result, hidden, shown, opener) };
 }
 
 /** The file as it is, and then everything in it with the streams unpacked. Apart from `check`, which is itself under test. */
@@ -177,7 +178,7 @@ test('a page saved as its pixels is shown as those pixels, gray or in colour', a
     [0, { bytes: first!.bytes, pixels: { width: 3, height: 2, gray: true }, width: WIDTH, height: HEIGHT }],
     [1, { bytes: second!.bytes, pixels: { width: 2, height: 2, gray: false }, width: WIDTH, height: HEIGHT }],
   ]);
-  const bytes = await redact({ bytes: source, password: null, pages: await refsOf(await open(source)) }, pictures);
+  const bytes = await redact(await loadOriginal({ bytes: source, password: null, pages: await refsOf(await open(source)) }), pictures);
   const result = await open(bytes);
   expect(await texts(result)).toEqual(['', '']);
   for (const text of ['8501011234', 'BG80BNBG96611020345678']) expect(has(await everything(bytes), text)).toBe(false);
@@ -367,11 +368,94 @@ test('an earlier version that the file still holds does not come along', async (
   expect(await texts(original)).toEqual(['AFTER edited', '']);
   expect(Buffer.from(source).includes('BEFORE 8501011234')).toBe(true);
 
-  const bytes = await redact({ bytes: source, password: null, pages: await refsOf(original) }, new Map([[1, picture]]));
+  const bytes = await redact(await loadOriginal({ bytes: source, password: null, pages: await refsOf(original) }), new Map([[1, picture]]));
   expect(await texts(await open(bytes))).toEqual(['AFTER edited', '']);
   const after = await everything(bytes);
   expect(has(after, 'AFTER edited')).toBe(true);
   for (const text of ['BEFORE', '8501011234']) expect(has(after, text)).toBe(false);
+});
+
+describe('what several pages have in common', () => {
+  /** A picture that a search through the file finds by its pixels. */
+  const pictureOf = ({ context }: PDFDocument, words: string, height = 30) =>
+    context.register(context.stream(words.repeat(height), { Type: 'XObject', Subtype: 'Image', Width: words.length, Height: height, ColorSpace: 'DeviceGray', BitsPerComponent: 8 }));
+  const drawing = ({ context }: PDFDocument, { ref }: PDFFont, content: string, more: Exclude<Parameters<PDFContext['stream']>[1], undefined> = {}) =>
+    context.register(context.stream(content, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, WIDTH, HEIGHT], Resources: { Font: { F1: ref }, ...more } }));
+  /** Draws it with this corner at the lower left, and as large as it says. */
+  const place = (page: PDFPage, image: PDFRef, [x, y, width, height]: [number, number, number, number]) =>
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(width, 0, 0, height, x, y), drawObject(page.node.newXObject('Im', image)), popGraphicsState());
+
+  test('is not left in a page that shows another part of the picture under a box', async () => {
+    const source = await make((doc, font) => {
+      const image = pictureOf(doc, 'SECRETPICTURE');
+      ['one', 'two', 'three'].forEach((line, index) => place(write(doc, font, line), image, [0, HEIGHT * (index - 2), WIDTH, 3 * HEIGHT]));
+      write(doc, font, 'KEEPTEXT');
+    });
+    const { others, result, bytes, leftovers } = await run(source, new Map([[1, [{ x: 50, y: 100, width: 100, height: 50 }]]]));
+    expect(others).toEqual([0, 2]);
+    expect(leftovers).toEqual([]);
+    expect(await texts(result)).toEqual(['', '', '', 'KEEPTEXT']);
+    const [before, after] = [await everything(source), await everything(bytes)];
+    for (const text of ['SECRETPICTURE', 'three']) {
+      expect(has(before, text), `${text} was never there`).toBe(true);
+      expect(has(after, text), `${text} is still there`).toBe(false);
+    }
+  });
+
+  test('stays if the others show it too: a contract keeps its text, whatever is covered on one page', async () => {
+    const lines = ['', '', 'Clause: MARIA PETROVA'];
+    const source = await make((doc, font) => {
+      const logo = pictureOf(doc, 'KEEPLOGO');
+      const head = drawing(doc, font, 'BT /F1 10 Tf 20 370 Td (ACME Ltd) Tj ET q 40 0 0 40 250 350 cm /Logo Do Q', { XObject: { Logo: logo } });
+      for (const own of [lines, ['', '', 'second'], ['', '', 'third']]) {
+        const page = write(doc, font, ...own);
+        page.pushOperators(drawObject(page.node.newXObject('Head', head)));
+      }
+    });
+    for (const box of [over(lines, 'MARIA PETROVA'), { x: 240, y: 5, width: 60, height: 50 }, { x: 0, y: 0, width: WIDTH, height: HEIGHT }]) {
+      const { others, result, bytes } = await run(source, new Map([[0, [box]]]));
+      expect(others).toEqual([]);
+      expect(await texts(result)).toEqual(['', 'secondACME Ltd', 'thirdACME Ltd']);
+      expect(has(await everything(bytes), 'KEEPLOGO')).toBe(true);
+    }
+  });
+
+  test('is only asked for on the pages where it can be seen', async () => {
+    const lines = ['MARIA PETROVA Price list'];
+    const source = await make((doc, font) => {
+      const sheet = drawing(doc, font, `BT /F1 10 Tf ${LEFT} ${HEIGHT - TOP} Td (${lines[0]}) Tj ET`);
+      // The left half of the sheet, the right one, and both.
+      for (const [left, width] of [[0, 101], [101, 199], [0, WIDTH]]) {
+        const page = write(doc, font);
+        const name = page.node.newXObject('Sheet', sheet);
+        page.pushOperators(pushGraphicsState(), rectangle(left!, 0, width!, HEIGHT), clip(), endPath(), drawObject(name), popGraphicsState());
+      }
+    });
+    const { others, result, leftovers } = await run(source, new Map([[0, [over(lines, 'MARIA PETROVA')]]]));
+    // The second page would bring it along. As a picture, it shows no more than it did.
+    expect(others).toEqual([1]);
+    expect(await texts(result)).toEqual(['', '', lines[0]]);
+    expect(leftovers).toEqual([{ text: 'MARIA PETROVA', pages: [2] }]);
+  });
+
+  test('is what lies under the box, also on a page that is turned, cut to a part of it and shown twice as large', async () => {
+    const source = await make((doc, font) => {
+      const images = [pictureOf(doc, 'SECRETPICTURE'), pictureOf(doc, 'OTHERPICTURE')];
+      const page = write(doc, font, 'covered');
+      place(page, images[0]!, [60, 210, 50, 50]);
+      place(page, images[1]!, [180, 110, 50, 50]);
+      page.setRotation(degrees(90));
+      page.setCropBox(50, 100, 200, 200);
+      page.node.set(n('UserUnit'), PDFNumber.of(2));
+      // On each of the others, half of one of them is past the edge.
+      for (const image of images) place(write(doc, font, 'other'), image, [250, 200, 100, 100]);
+    });
+    // To the reader, all that was up is now to the right, and what was to the right is down.
+    const boxes: Rect[] = [{ x: 240, y: 40, width: 60, height: 40 }, { x: 40, y: 280, width: 60, height: 40 }];
+    expect((await run(source, new Map([[0, [boxes[0]!]]]))).others).toEqual([1]);
+    expect((await run(source, new Map([[0, [boxes[1]!]]]))).others).toEqual([2]);
+    expect((await run(source, new Map([[0, boxes]]))).others).toEqual([1, 2]);
+  });
 });
 
 describe('the pages without a box', () => {
@@ -500,11 +584,12 @@ describe('what cannot be done safely is not done', () => {
       write(doc, font, '').node.set(n('Contents'), doc.context.register(doc.context.stream('0 0 9 9 re f', { Filter: 'JPXDecode' })));
     });
     const pages = await refsOf(await open(source));
-    const error = await redact({ bytes: source, password: null, pages }, new Map([[0, picture]])).catch((caught: unknown) => caught);
+    const original = () => loadOriginal({ bytes: source, password: null, pages });
+    const error = await redact(await original(), new Map([[0, picture]])).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(UnreadablePagesError);
     expect((error as UnreadablePagesError).pages).toEqual([1]);
     // With a box of its own it becomes a picture, and then there is nothing in it to read.
-    await redact({ bytes: source, password: null, pages }, new Map([[0, picture], [1, picture]]));
+    await redact(await original(), new Map([[0, picture], [1, picture]]));
   });
 
   test('a file whose pages are not the ones that were shown', async () => {
@@ -515,7 +600,7 @@ describe('what cannot be done safely is not done', () => {
     const pages = await refsOf(await open(source));
     // One fewer, or the same ones in another order: either way a picture would land on the wrong page.
     for (const other of [pages.slice(1), [...pages].reverse()]) {
-      await expect(redact({ bytes: source, password: null, pages: other }, new Map([[0, picture]]))).rejects.toThrow('not the ones');
+      await expect(loadOriginal({ bytes: source, password: null, pages: other })).rejects.toThrow('not the ones');
     }
   });
 
@@ -548,6 +633,25 @@ describe('where the letters are', () => {
     ['after what is outside the page', 'BT /F1 10 Tf -500 300 Td (off) Tj 520 0 Td (ab) Tj 800 0 Td (off) Tj -800 -12 Td (c) Tj ET', [['a', 23, 96.5], ['b', 29, 96.5], ['c', 23, 108.5]]],
   ])('%s', async (_, operators, expected) => {
     expect(await middles(await drawn(operators))).toEqual(expected);
+  });
+
+  test('and which of them the page cuts away', async () => {
+    // From the left the letters begin at 20, 26, 32, 38, 44 and 50.
+    const line = 'BT /F1 10 Tf 20 300 Td (abcdef) Tj ET';
+    const seen = async (operators: string, more?: Fonts) =>
+      (await lettersOf(await drawn(operators, more && { more }))).map(({ text, isCutAway }) => (isCutAway ? '-' : text)).join('').trim();
+    expect(await seen(`q 32 280 12 40 re W n ${line} Q`)).toBe('--cd--');
+    // Half a letter can be read, and what comes after the Q is not cut any more.
+    expect(await seen(`q 35 280 40 40 re W* n ${line} Q 1 0 0 1 0 -50 cm ${line}`)).toBe('--cdef\nabcdef');
+    expect(await seen(`q 0 304 300 40 re W n ${line} Q`)).toBe('abcdef');
+    expect(await seen(`q 0 308 300 40 re W n ${line} Q`)).toBe('------');
+    // One cut after another, the second of them while everything is moved.
+    expect(await seen(`q 0 280 38 40 re W n 1 0 0 1 10 0 cm 16 280 40 40 re W n 1 0 0 1 -10 0 cm ${line} Q`)).toBe('-bc---');
+    // Some draw a word in two colours: all of it twice, and each time another part of it is cut away.
+    expect(await seen(`q 0 280 35 40 re W n ${line} Q q 35 280 40 40 re W n ${line} Q`)).toBe('abcdef');
+    expect(await seen('/Part Do', (context) => ({
+      XObject: { Part: context.register(context.stream(line, { Type: 'XObject', Subtype: 'Form', BBox: [22, 280, 28, 320], Matrix: [1, 0, 0, 1, 100, 0] })) },
+    }))).toBe('ab----');
   });
 
   test('in a form that is drawn on the page, and with a font that comes with other settings', async () => {

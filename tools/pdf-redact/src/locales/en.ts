@@ -38,6 +38,9 @@ const texts = {
 
   done: 'Downloaded and checked',
   nowPictures: (count: number) => (count === 1 ? '1 page is now a picture, with nothing under its boxes.' : `${count} pages are now pictures, with nothing under their boxes.`),
+  alsoPictures: (count: number) => (count === 1
+    ? '1 more page is now a picture. It shares an image with a page that has a box, so what you covered was still in it, out of sight.'
+    : `${count} more pages are now pictures. They share an image with a page that has a box, so what you covered was still in them, out of sight.`),
   searched: 'The new file was searched for the text that was under the boxes. It is not there:',
   tooShort: 'A single letter or digit is on nearly every page, so it was not searched for. Look for these yourself:',
   // The sign "\ufffd" is shown for a letter that cannot be read.
@@ -46,7 +49,7 @@ const texts = {
   nothingToSearch: 'There was no text under the boxes to search for: the page is a scan, or the boxes cover only pictures.',
   renamed: 'The name of the file contained what you covered, so the new file has a different name.',
   blind: 'Text inside pictures and scanned pages cannot be searched. Look through those yourself.',
-  dropped: 'The new file leaves out the title, author, bookmarks and attached files of the original. Pages without a box keep everything they had, comments and filled-in fields included.',
+  dropped: 'The new file leaves out the title, author, bookmarks and attached files of the original. The other pages keep all that they show, comments and filled-in fields included.',
 
   stillThere: 'The same text is in other places too',
   stillThereWhy: 'Nothing is left under the boxes. But what you covered is also written elsewhere, and there it can still be read:',

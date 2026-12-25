@@ -1,0 +1,220 @@
+import { PDFDict, PDFName, PDFRawStream, type PDFDocument, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
+import { contentsOf, drawnOn, inside, isPicture, lookOf, notesOf, paints, resourcesOf, type Drawn, type Limit } from './drawn.ts';
+import { at, corners, holds, inverse, isEmpty, moved, overlap, times, type Box, type Matrix } from './geometry.ts';
+import { usedResources } from './resources.ts';
+
+export type { Box };
+
+const name = PDFName.of;
+
+/** Something that is under a box, or a part of it is. */
+interface Part {
+  object: PDFRawStream;
+  /** Where its page draws it. None: that page cannot be read, so it may be anywhere, and all of it under a box. */
+  drawn?: Drawn;
+  under: Box;
+}
+
+/**
+ * The pages among those to keep (zero-based) that carry something of what is under a box on another page, and do not show it.
+ *
+ * What several pages draw is in the file once, and each of them may show another part of it. A web page is often saved as one
+ * tall picture that moves up from page to page, and a double page is cut in two by showing one half of it on each. Such a
+ * page brings along all of it. A letterhead, or a picture that a page shows as well as the one with the box, is no secret.
+ *
+ * `boxes` are those of each page, in the measures of the file.
+ */
+export function carriersOf(doc: PDFDocument, boxes: ReadonlyMap<number, readonly Box[]>, kept: number[]): number[] {
+  const pages = doc.getPages().map(({ node }) => node);
+  const hidden = new Hidden();
+  // Only what is under a box matters. If no other page has any of it, none of them has to be read.
+  for (const [index, own] of boxes) for (const part of partsUnder(pages[index]!, own)) hidden.add(part);
+  return kept.filter((index) => {
+    const page = pages[index]!;
+    // Most pages have none of it, or show all that they have, as with a letterhead or a logo.
+    if (showsAll(page, hidden.on(page, resourcesOf(page)))) return false;
+    try {
+      // What the page never draws stays behind.
+      return !showsAll(page, hidden.on(page, usedResources(page) ?? resourcesOf(page)));
+    } catch {
+      return false; // Then it cannot be kept as it is in any case, and the copying says so.
+    }
+  });
+}
+
+/** More drawings than this on one page are no document any more, or one that draws itself without end. */
+const MOST = 20_000;
+const EVERYWHERE: Box = [-1e9, -1e9, 1e9, 1e9];
+
+function partsUnder(page: PDFPageLeaf, boxes: readonly Box[]): Part[] {
+  const met = new Map<PDFRawStream, boolean>();
+  /** What only draws others says nothing itself. Many programs put the same q and Q around the content of every page. */
+  const says = (object: PDFRawStream): boolean => {
+    const known = met.get(object) ?? (isPicture(object) || paints(object));
+    met.set(object, known);
+    return known;
+  };
+  try {
+    const found: { drawn: Drawn; under: readonly Box[] }[] = [];
+    const add = (drawings: Iterable<Drawn>, all: readonly Box[]) => {
+      for (const drawn of drawings) {
+        const under = all.filter((box) => placeOf(drawn, box));
+        if (under.length > 0) found.push({ drawn, under });
+        if (found.length > MOST) throw new Error('Too much is drawn on this page');
+      }
+    };
+    add(drawnOn(page), boxes);
+    // The list gets longer on the way. A tile of a pattern may be under a box in any of the places where it is repeated.
+    for (const { drawn, under } of found) add(inside(drawn), drawn.kind === 'pattern' ? [EVERYWHERE] : under);
+    return found.filter(({ drawn }) => says(drawn.object)).flatMap(({ drawn, under }) => under.map((box) => ({ object: drawn.object, drawn, under: box })));
+  } catch {
+    const all = [...ownedBy(page), resourcesOf(page)].flatMap((object) => [...streamsBelow(object)]);
+    return all.filter(says).map((object) => ({ object, under: EVERYWHERE }));
+  }
+}
+
+/** Where on its page something is under the box, if it is. */
+function placeOf({ edges, matrix, box }: Drawn, under: Box): Box | undefined {
+  const place = overlap(overlap(box, under), edges ? moved(edges, matrix) : box);
+  return isEmpty(place) ? undefined : place;
+}
+
+/** Whether all of these parts can be seen on the page as well. */
+function showsAll(page: PDFPageLeaf, parts: Part[]): boolean {
+  if (parts.length === 0) return true;
+  let left = parts;
+  let count = 0;
+  try {
+    // Goes only as deep into the drawings as it has to: a letterhead is met at once, whatever it is made of.
+    for (let level: Iterable<Drawn> = drawnOn(page); ;) {
+      const next: Drawn[] = [];
+      for (const drawn of level) {
+        left = left.filter((part) => !shows(drawn, part));
+        if (left.length === 0) return true;
+        next.push(drawn);
+        if (++count > MOST) return false;
+      }
+      if (next.length === 0) return false;
+      level = insideAll(next);
+    }
+  } catch {
+    return false; // When in doubt, it does not.
+  }
+}
+
+function* insideAll(drawings: Drawn[]): Generator<Drawn> {
+  for (const drawn of drawings) yield* inside(drawn);
+}
+
+/** The edge of a page or a picture is seldom where it should be to the last point. Nothing can be read in what is as narrow as this. */
+const SLACK = 1;
+/** Drawn smaller than this in proportion, it is there to be read by whoever makes it larger, but nobody would see that it is. */
+const SMALLEST = 0.5;
+
+/** Whether the page that draws this shows the part as well as its own page would without the box. */
+function shows(here: Drawn, { object, drawn, under }: Part): boolean {
+  if (here.object === object) return drawn ? showsAsWell(here, drawn, under) : isWhole(here);
+  // If it shows the drawing that the part is in as well as that page, then so it does whatever is drawn there.
+  for (let there = drawn?.within; there; there = there.within) if (here.object === there.object) return showsAsWell(here, there, under);
+  return false;
+}
+
+function isWhole({ edges, matrix, box: [left, bottom, right, top], limits }: Drawn): boolean {
+  if (!edges || limits.length > 0) return false;
+  return corners(edges).every((corner) => holds([left - SLACK, bottom - SLACK, right + SLACK, top + SLACK], at(corner, matrix)));
+}
+
+function showsAsWell(here: Drawn, there: Drawn, under: Box): boolean {
+  const place = placeOf(there, under);
+  if (!place) return true;
+  const back = inverse(there.matrix);
+  if (!back || !inverse(here.matrix)) return false;
+  /** From the page with the box to this one, so that what is drawn on both is in the same place. */
+  const move = times(back, here.matrix);
+  if (Math.sqrt(Math.abs(move[0] * move[3] - move[1] * move[2])) < SMALLEST) return false;
+  const slack = Math.min(SLACK, (place[2] - place[0]) / 4, (place[3] - place[1]) / 4);
+  const inner: Box = [place[0] + slack, place[1] + slack, place[2] - slack, place[3] - slack];
+  return corners(inner).every((corner) => holds(here.box, at(corner, move))) &&
+    here.limits.every((limit) => there.limits.some((other) => isSameLimit(limit, other, move, here.box)));
+}
+
+/** Whether it hides the same on both pages: it is written in the same way, and in the same place. */
+function isSameLimit(here: Limit, there: Limit, move: Matrix, page: Box): boolean {
+  if (here.what !== there.what) return false;
+  const back = here.matrix && inverse(here.matrix);
+  if (!back || !there.matrix) return !here.matrix && !there.matrix;
+  const change = times(times(back, there.matrix), move);
+  return corners(page).every((corner) => Math.hypot(...at(corner, change).map((value, index) => value - corner[index]!)) < SLACK / 2);
+}
+
+/** All that is under the boxes. */
+class Hidden {
+  private readonly parts = new Map<PDFRawStream, Part[]>();
+  /** The same by how many bytes they have. */
+  private readonly byLength = new Map<number, PDFRawStream[]>();
+  /** What of it each drawing and each list of them leads to. The pages may all have the same ones, and thousands of them. */
+  private readonly known = new Map<PDFObject, Part[]>();
+
+  add(part: Part): void {
+    const { object } = part;
+    const parts = this.parts.get(object);
+    if (parts) {
+      parts.push(part);
+      return;
+    }
+    this.parts.set(object, [part]);
+    const { length } = object.contents;
+    this.byLength.set(length, [...(this.byLength.get(length) ?? []), object]);
+  }
+
+  /** What of it a page brings along with this list, as the objects that this page has of it. */
+  on(page: PDFPageLeaf, resources: PDFDict | undefined): Part[] {
+    const lists = KINDS.map((kind) => resources?.lookup(kind));
+    return [...ownedBy(page).flatMap((object) => this.below(object)), ...lists.flatMap((list) => this.once(list, () => valuesOf(list).flatMap((object) => this.below(object))))];
+  }
+
+  private below(object: PDFObject | undefined): Part[] {
+    return this.once(object, () => [...streamsBelow(object)].flatMap((stream) => this.partsIn(stream)));
+  }
+
+  /** A program may have saved the same thing once more for every page that draws it. */
+  private partsIn(object: PDFRawStream): Part[] {
+    const { contents } = object;
+    const same = (this.byLength.get(contents.length) ?? []).filter((other) => other === object || contents.every((byte, index) => byte === other.contents[index]));
+    return same.flatMap((other) => this.parts.get(other)!.map((part) => ({ ...part, object })));
+  }
+
+  private once(object: PDFObject | undefined, find: () => Part[]): Part[] {
+    if (!object) return [];
+    const parts = this.known.get(object) ?? find();
+    this.known.set(object, parts);
+    return parts;
+  }
+}
+
+/**
+ * What a page has besides its list: its content, and how its notes look. The looks of a box to tick in its other states are
+ * only what any such box brings along.
+ */
+const ownedBy = (page: PDFPageLeaf): (PDFObject | undefined)[] =>
+  [...contentsOf(page), ...notesOf(page).flatMap((note) => [lookOf(note), ...['AP', 'MK'].flatMap((key) => valuesOf(note.lookup(name(key))))])];
+
+const valuesOf = (object: PDFObject | undefined): (PDFObject | undefined)[] => (object instanceof PDFDict ? object.keys().map((key) => object.lookup(key)) : []);
+
+/** The entries that lead from a list, a drawing or a picture to others of them, and the kinds of what is in a list. */
+const LEADS = ['Resources', 'SMask', 'Mask', 'G'].map(name);
+const KINDS = ['XObject', 'Pattern', 'ExtGState', 'Font'].map(name);
+
+/** This and all the pictures, drawings and patterns below it, however deep. */
+function* streamsBelow(top: PDFObject | undefined): Generator<PDFRawStream> {
+  const open = [top];
+  const met = new Set<PDFObject>();
+  while (open.length > 0) {
+    const object = open.pop();
+    if (!object || met.has(object)) continue;
+    met.add(object);
+    if (object instanceof PDFRawStream) yield object;
+    const dict = object instanceof PDFRawStream ? object.dict : object;
+    if (dict instanceof PDFDict) open.push(...LEADS.map((key) => dict.lookup(key)), ...KINDS.flatMap((kind) => valuesOf(dict.lookup(kind))));
+  }
+}

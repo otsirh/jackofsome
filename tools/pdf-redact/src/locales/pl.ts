@@ -46,6 +46,12 @@ const texts: Texts = {
     many: `${count} stron jest teraz obrazami i pod ich prostokątami nie ma nic.`,
     other: `${count} strony są teraz obrazami i pod ich prostokątami nie ma nic.`,
   }),
+  alsoPictures: (count: number) => plural('pl', count, {
+    one: `Jeszcze ${count} strona jest teraz obrazem. Zawiera tę samą grafikę co strona z prostokątem, więc to, co zakryto, nadal w niej było, choć niewidoczne.`,
+    few: `Jeszcze ${count} strony są teraz obrazami. Zawierają tę samą grafikę co strona z prostokątem, więc to, co zakryto, nadal w nich było, choć niewidoczne.`,
+    many: `Jeszcze ${count} stron jest teraz obrazami. Zawierają tę samą grafikę co strona z prostokątem, więc to, co zakryto, nadal w nich było, choć niewidoczne.`,
+    other: `Jeszcze ${count} strony są teraz obrazami. Zawierają tę samą grafikę co strona z prostokątem, więc to, co zakryto, nadal w nich było, choć niewidoczne.`,
+  }),
   searched: 'W nowym pliku wyszukano tekst, który był pod prostokątami. Nie ma go:',
   tooShort: 'Pojedyncza litera lub cyfra występuje na prawie każdej stronie, dlatego nie była wyszukiwana. Te sprawdź samodzielnie:',
   unread: 'Plik nie podaje, jaką literą jest „\ufffd”, dlatego wyszukiwanie mogło pominąć te teksty. Sprawdź je samodzielnie:',
@@ -53,7 +59,7 @@ const texts: Texts = {
   nothingToSearch: 'Pod prostokątami nie było tekstu do wyszukania: strona jest skanem albo prostokąty zakrywają tylko obrazy.',
   renamed: 'Nazwa pliku zawierała to, co zakryto, dlatego nowy plik ma inną nazwę.',
   blind: 'Tekstu w obrazach i na zeskanowanych stronach nie da się wyszukać. Przejrzyj je samodzielnie.',
-  dropped: 'Nowy plik nie zawiera tytułu, autora, zakładek ani załączników z oryginału. Strony bez prostokąta zachowują wszystko, co miały, także komentarze i wypełnione pola.',
+  dropped: 'Nowy plik nie zawiera tytułu, autora, zakładek ani załączników z oryginału. Pozostałe strony zachowują wszystko, co na nich widać, także komentarze i wypełnione pola.',
 
   stillThere: 'Ten sam tekst jest też w innych miejscach',
   stillThereWhy: 'Pod prostokątami nie zostało nic. Ale to, co zakryto, jest zapisane także gdzie indziej i tam nadal da się to przeczytać:',

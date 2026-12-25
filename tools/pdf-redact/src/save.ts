@@ -2,7 +2,7 @@ import { openDocument } from '@jackofsome/pdf';
 import type { Box } from './boxes.ts';
 import { check, named, sought, type Checked, type Leftover } from './engine/check.ts';
 import { textOf } from './engine/hidden.ts';
-import { redact, type Picture } from './engine/redact.ts';
+import { alsoPictures, loadOriginal, redact, type Picture } from './engine/redact.ts';
 import { repeatsOf } from './engine/repeats.ts';
 import type { OpenedPdf } from './open.ts';
 import { pictureOf } from './render.ts';
@@ -12,8 +12,10 @@ export { UnreadablePagesError } from './engine/redact.ts';
 
 export interface Saved extends Checked {
   bytes: Uint8Array;
-  /** How many pages became pictures. */
+  /** How many pages with boxes became pictures. */
   pictures: number;
+  /** How many others had to, because what is under the boxes was in them too, out of sight. */
+  alsoPictures: number;
   /** What was under the boxes, and the finished file was searched for it. */
   searched: string[];
   /** What was under them too, but is so short that it was not. */
@@ -33,17 +35,22 @@ export interface PageOf {
 /** The page that is being drawn, and then the look through the finished file. */
 export type Progress = PageOf | 'checking';
 
-/** The new file, already checked: with a picture in place of every page that has a box. */
+/** The new file, already checked: with a picture in place of every page that has a box, or that hides what is under one. */
 export async function save(pdf: OpenedPdf, boxes: Box[], progress: (now: Progress) => void): Promise<Saved> {
   const byPage = new Map<number, Box[]>();
   for (const box of boxes) byPage.set(box.page, [...(byPage.get(box.page) ?? []), box]);
+
+  progress({ page: 1, pages: byPage.size });
+  const original = await loadOriginal({ bytes: pdf.bytes, password: pdf.password, pages: pdf.refs });
+  const others = await alsoPictures(original, pdf.doc, byPage);
 
   const pictures = new Map<number, Picture>();
   const hidden = new Set<string>();
   const besides = new Set<string>();
   const shown = new Map<number, string>();
-  for (const [index, own] of byPage) {
-    progress({ page: pictures.size + 1, pages: byPage.size });
+  for (const index of [...byPage.keys(), ...others]) {
+    progress({ page: pictures.size + 1, pages: byPage.size + others.length });
+    const own = byPage.get(index) ?? [];
     const page = await pdf.doc.getPage(index + 1);
     const text = await textOf(page, own);
     text.hidden.forEach((line) => hidden.add(line));
@@ -54,14 +61,14 @@ export async function save(pdf: OpenedPdf, boxes: Box[], progress: (now: Progres
     page.cleanup();
   }
 
-  const bytes = await redact({ bytes: pdf.bytes, password: pdf.password, pages: pdf.refs }, pictures);
+  const bytes = await redact(original, pictures);
   progress('checking');
   // Opened the way anyone who gets the file will open it.
   const { doc, close } = await openDocument(bytes);
   try {
     const texts = [...hidden, ...besides];
     const checked = await check(bytes, doc, texts, shown, openDocument);
-    return { ...checked, bytes, pictures: pictures.size, ...sought([...hidden]), named: named(pdf.fileName, texts) };
+    return { ...checked, bytes, pictures: byPage.size, alsoPictures: others.length, ...sought([...hidden]), named: named(pdf.fileName, texts) };
   } finally {
     close();
   }

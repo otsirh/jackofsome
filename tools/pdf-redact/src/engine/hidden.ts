@@ -36,7 +36,7 @@ export interface PageText {
   hidden: string[];
   /** What else to search for, because the boxes were meant for it or because it says the same. */
   besides: string[];
-  /** The rest of what the page says. As a picture it still shows all of it. */
+  /** The rest of what can be seen on the page. As a picture it still shows all of it. */
   shown: string;
 }
 
@@ -56,7 +56,7 @@ export async function textOf(page: PDFPageProxy, boxes: Cover[]): Promise<PageTe
   const lines: [from: number, to: number][] = [];
   const isRaised = (letter: number) => /\p{No}/u.test(written[letter]!);
   let shown = '';
-  for (const [index, { text, rect }] of letters.entries()) {
+  for (const [index, { text, rect, isCutAway }] of letters.entries()) {
     const over = /[\n\f]/.test(text) ? [] : boxes.filter((box) => covers(box, rect));
     if (over.some(byHand)) {
       const line = lines.at(-1);
@@ -67,7 +67,7 @@ export async function textOf(page: PDFPageProxy, boxes: Cover[]): Promise<PageTe
         shown += GAP;
       }
     } else {
-      shown += over.length > 0 ? GAP : text;
+      shown += over.length > 0 || isCutAway ? GAP : text;
     }
   }
   found.push(...lines.map((line) => together(written.slice(...line).join(''))));

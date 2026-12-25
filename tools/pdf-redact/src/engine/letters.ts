@@ -1,5 +1,5 @@
 import { AnnotationMode, normalizeUnicode, OPS, Util, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { clipTo, rectFrom, type Point, type Rect } from '../boxes.ts';
+import { clipTo, overlap, rectFrom, type Point, type Rect } from '../boxes.ts';
 import { asLetters, UNREAD } from './same.ts';
 
 /** A letter where the page shows it. A space, or the end of a line, stands where the letter before it does. */
@@ -7,6 +7,8 @@ export interface Letter {
   text: string;
   /** In points of the page as the reader sees it, and with room to spare. The letter is in the middle, or what the page shows of it. */
   rect: Rect;
+  /** The page is cut to something else there. What it says can be copied all the same. */
+  isCutAway: boolean;
 }
 
 /**
@@ -29,6 +31,7 @@ interface Place {
   /** On the line, at its left end. */
   start: Point;
   rect: Rect;
+  isCutAway: boolean;
 }
 
 /** A letter as pdf.js hands it over to be drawn. Its measures are in thousandths of the font size. */
@@ -212,7 +215,7 @@ async function lettersFrom(page: PDFPageProxy, items: Items): Promise<Letter[]> 
     } else {
       // Not among what was drawn, for whatever reason: then its length, shared out evenly.
       const share = width / (Math.hypot(transform[0], transform[1]) || 1) / visible.length;
-      own = visible.map((text, index) => ({ text, start: { x: index, y: 0 }, rect: roomFor(matrix, index * share, (index + 1) * share) }));
+      own = visible.map((text, index) => ({ text, start: { x: index, y: 0 }, rect: roomFor(matrix, index * share, (index + 1) * share), isCutAway: false }));
     }
 
     // The letters that are one shape stay in their order.
@@ -220,9 +223,9 @@ async function lettersFrom(page: PDFPageProxy, items: Items): Promise<Letter[]> 
     let last: Point | undefined;
     for (const char of chars) {
       const place = char.trim() ? own.shift() : undefined;
-      const rect = place ? clipTo(place.rect, view) : line.at(-1)?.[0]?.rect;
-      if (!rect) continue;
-      const letter = { text: named(normalizeUnicode(char)), rect };
+      const at = place ? { rect: clipTo(place.rect, view), isCutAway: place.isCutAway } : line.at(-1)?.[0];
+      if (!at) continue;
+      const letter = { ...at, text: named(normalizeUnicode(char)) };
       if (place && place.start === last) line.at(-1)!.push(letter);
       else line.push([letter]);
       last = place?.start;
@@ -234,7 +237,7 @@ async function lettersFrom(page: PDFPageProxy, items: Items): Promise<Letter[]> 
   for (const { str, item } of pieces) {
     const before = letters.at(-1);
     if (item) letters.push(...drawnIn.get(item)!);
-    else if (before) letters.push(...Array.from(str, (text) => ({ text, rect: before.rect })));
+    else if (before) letters.push(...Array.from(str, (text) => ({ ...before, text })));
   }
   return letters;
 }
@@ -264,11 +267,18 @@ function inOrder(chars: string[], drawn: Place[]): Place[] {
 }
 
 /** The part of the page around a letter that takes up this much of its line. */
-function roomFor(matrix: Matrix, left: number, right: number, below = BELOW, above = ABOVE): Rect {
+const roomFor = (matrix: Matrix, left: number, right: number, below = BELOW, above = ABOVE): Rect =>
+  onPage([left - BESIDE, -below, right + BESIDE, above], matrix);
+
+/** The part of the page around a box in what is being drawn: left, bottom, right, top. */
+function onPage(box: ArrayLike<number>, matrix: Matrix): Rect {
   const bounds = [Infinity, Infinity, -Infinity, -Infinity] as [number, number, number, number];
-  Util.axialAlignedBoundingBox([left - BESIDE, -below, right + BESIDE, above], matrix, bounds);
+  Util.axialAlignedBoundingBox(Array.from(box) as [number, number, number, number], matrix, bounds);
   return rectFrom({ x: bounds[0], y: bounds[1] }, { x: bounds[2], y: bounds[3] });
 }
+
+/** With less of it left than this, nobody can read a letter: most of its room is the room to spare. */
+const LEAST = 1 / 3;
 
 /** What the operations of a page change as they go, as far as it matters to where a letter lands. */
 interface State {
@@ -288,6 +298,8 @@ interface State {
   wordSpacing: number;
   leading: number;
   rise: number;
+  /** All that can be seen of what is drawn now is in here. It may have any shape, and then there is less to see. */
+  cut?: Rect;
 }
 
 /**
@@ -306,6 +318,11 @@ async function drawnOn(page: PDFPageProxy): Promise<Place[]> {
   const startLine = (line: Matrix) => {
     now = { ...now, line, pen: line };
   };
+  const cutTo = (box: ArrayLike<number>) => {
+    const [cut, next] = [now.cut, onPage(box, now.space)];
+    now = { ...now, cut: cut ? { x: Math.max(cut.x, next.x), y: Math.max(cut.y, next.y), ...overlap(cut, next) } : next };
+  };
+  let cutsToPath = false;
   const setFont = async (name: string, size: number) => {
     // A font that could not be read is only the reason why.
     const font = await new Promise<{ fontMatrix?: Matrix; vertical?: boolean }>((resolve) => page.commonObjs.get(name, resolve));
@@ -327,7 +344,9 @@ async function drawnOn(page: PDFPageProxy): Promise<Place[]> {
     const rect = vertical ? roomFor(matrix, -across, width - across, BESIDE - down, BESIDE) : roomFor(matrix, 0, width, below, above);
     // The text has no marks that only tell how to lay it out, and where its spaces are is not needed.
     const said = /^\p{Cf}+$/u.test(glyph.unicode) ? '' : glyph.unicode.replace(/\s/g, '');
-    for (const text of said) places.push({ text, start, rect });
+    const left = now.cut ? overlap(now.cut, rect) : rect;
+    const isCutAway = left.width < rect.width * LEAST || left.height < rect.height * LEAST;
+    for (const text of said) places.push({ text, start, rect, isCutAway });
     onward((vertical ? down : width) * size + spacing + (glyph.isSpace ? wordSpacing : 0));
   };
 
@@ -340,6 +359,7 @@ async function drawnOn(page: PDFPageProxy): Promise<Place[]> {
       case OPS.paintFormXObjectBegin:
         saved.push(now);
         if (args[0]) now = { ...now, space: Util.transform(now.space, args[0]) };
+        if (args[1]) cutTo(args[1]);
         break;
       case OPS.restore:
       case OPS.paintFormXObjectEnd:
@@ -347,6 +367,15 @@ async function drawnOn(page: PDFPageProxy): Promise<Place[]> {
         break;
       case OPS.transform:
         now = { ...now, space: Util.transform(now.space, args) };
+        break;
+      case OPS.clip:
+      case OPS.eoClip:
+        cutsToPath = true;
+        break;
+      case OPS.constructPath:
+        // After the path comes the box around it, if there is any path.
+        if (cutsToPath && args[2]) cutTo(args[2]);
+        cutsToPath = false;
         break;
       case OPS.setGState:
         for (const [key, value] of args[0]) if (key === 'Font') await setFont(value[0], value[1]);
@@ -390,5 +419,8 @@ async function drawnOn(page: PDFPageProxy): Promise<Place[]> {
         break;
     }
   }
-  return places;
+  // Letters in two colours are drawn twice over, each time with another part of them cut away.
+  const placeOf = ({ text, start: { x, y } }: Place) => `${text} ${Math.round(x)} ${Math.round(y)}`;
+  const seen = new Set(places.filter(({ isCutAway }) => !isCutAway).map(placeOf));
+  return places.map((place) => (place.isCutAway && seen.has(placeOf(place)) ? { ...place, isCutAway: false } : place));
 }

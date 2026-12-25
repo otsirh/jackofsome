@@ -1,5 +1,5 @@
 import { PDFArray, PDFDict, PDFName, PDFRawStream, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
-import { unpacked } from '../content.ts';
+import { nameOf, unpacked } from '../content.ts';
 
 const name = PDFName.of;
 const RESOURCES = name('Resources');
@@ -35,7 +35,7 @@ export function usedResources(page: PDFPageLeaf): PDFDict | undefined {
 }
 
 /** The list with only what is named. Undefined when that is all of it. */
-function only(resources: PDFDict, used: ReadonlySet<string>): PDFDict | undefined {
+function only(resources: PDFDict, used: ReadonlySet<PDFName>): PDFDict | undefined {
   const { context } = resources;
   const result = context.obj({});
   let dropped = false;
@@ -47,7 +47,7 @@ function only(resources: PDFDict, used: ReadonlySet<string>): PDFDict | undefine
     }
     const kept = context.obj({});
     for (const [key, target] of entries.entries()) {
-      if (used.has(key.decodeText())) kept.set(key, target);
+      if (used.has(key)) kept.set(key, target);
       else dropped = true;
     }
     result.set(kind, kept);
@@ -61,9 +61,9 @@ function only(resources: PDFDict, used: ReadonlySet<string>): PDFDict | undefine
  * fewer: what is written in a text or inside an inline picture counts too.
  * With them, the drawings on the way that have a list of their own.
  */
-function usedNames(page: PDFPageLeaf, resources: PDFDict): { used: Set<string>; owners: Set<PDFDict> } {
+function usedNames(page: PDFPageLeaf, resources: PDFDict): { used: Set<PDFName>; owners: Set<PDFDict> } {
   const { context } = page;
-  const used = new Set<string>();
+  const used = new Set<PDFName>();
   const read = new Set<PDFObject>();
   const add = (stream: PDFObject | undefined) => {
     if (!stream || read.has(stream)) return;
@@ -87,7 +87,7 @@ function usedNames(page: PDFPageLeaf, resources: PDFDict): { used: Set<string>; 
         const entries = list.lookup(kind);
         if (!(entries instanceof PDFDict)) continue;
         for (const [key, value] of entries.entries()) {
-          if (!used.has(key.decodeText())) continue;
+          if (!used.has(key)) continue;
           const object = context.lookup(value);
           const dict = object instanceof PDFRawStream ? object.dict : object;
           if (!(dict instanceof PDFDict)) continue;
@@ -116,15 +116,13 @@ function drawings(kind: PDFName, object: PDFObject | undefined, dict: PDFDict): 
 const SLASH = 0x2f;
 /** A name ends at white space or at one of ( ) < > [ ] { } / % */
 const ENDS_NAME = new Set([0, 9, 10, 12, 13, 32, 0x28, 0x29, 0x3c, 0x3e, 0x5b, 0x5d, 0x7b, 0x7d, SLASH, 0x25]);
-const fromHex = (_: string, hex: string) => String.fromCharCode(parseInt(hex, 16));
 
-function* namesIn(bytes: Uint8Array): Generator<string> {
+function* namesIn(bytes: Uint8Array): Generator<PDFName> {
   for (let index = 0; index < bytes.length; index++) {
     if (bytes[index] !== SLASH) continue;
     let written = '';
     while (++index < bytes.length && !ENDS_NAME.has(bytes[index]!)) written += String.fromCharCode(bytes[index]!);
     index--; // What ended this name may begin the next.
-    // The library reads the #41 way of writing a character twice over, so its names can only be matched the same way.
-    yield written.replace(/#([0-9A-Fa-f]{2})/g, fromHex).replace(/#([0-9A-F]{2})/g, fromHex);
+    yield nameOf(written);
   }
 }

@@ -40,6 +40,9 @@ const texts: Texts = {
 
   done: 'Baixado e verificado',
   nowPictures: (count: number) => (count === 1 ? '1 página agora é uma imagem, sem nada embaixo das tarjas.' : `${count} páginas agora são imagens, sem nada embaixo das tarjas.`),
+  alsoPictures: (count: number) => (count === 1
+    ? 'Mais 1 página agora é uma imagem. Ela tinha a mesma figura que uma página com tarja, por isso o que você cobriu ainda estava nela, sem aparecer.'
+    : `Mais ${count} páginas agora são imagens. Elas tinham a mesma figura que uma página com tarja, por isso o que você cobriu ainda estava nelas, sem aparecer.`),
   searched: 'O novo arquivo foi pesquisado em busca do texto que estava embaixo das tarjas. Ele não está mais lá:',
   tooShort: 'Uma letra ou um algarismo isolado aparece em quase todas as páginas, por isso não foi pesquisado. Procure-os por conta própria:',
   unread: 'O arquivo não informa qual letra é “\ufffd”, por isso a pesquisa pode ter deixado passar estes textos. Procure-os por conta própria:',
@@ -47,7 +50,7 @@ const texts: Texts = {
   nothingToSearch: 'Não havia texto embaixo das tarjas para pesquisar: a página é digitalizada ou as tarjas cobrem apenas imagens.',
   renamed: 'O nome do arquivo continha o que você cobriu, por isso o novo arquivo tem outro nome.',
   blind: 'Não dá para pesquisar texto dentro de imagens e páginas digitalizadas. Confira essas por conta própria.',
-  dropped: 'O novo arquivo não leva o título, o autor, os marcadores nem os anexos do original. As páginas sem tarja mantêm tudo o que tinham, inclusive comentários e campos preenchidos.',
+  dropped: 'O novo arquivo não leva o título, o autor, os marcadores nem os anexos do original. As outras páginas mantêm tudo o que mostram, inclusive comentários e campos preenchidos.',
 
   stillThere: 'O mesmo texto também está em outros lugares',
   stillThereWhy: 'Não sobrou nada embaixo das tarjas. Mas o que você cobriu também está escrito em outros lugares, onde ainda pode ser lido:',
