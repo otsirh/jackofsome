@@ -392,6 +392,10 @@ text under the box, only black pixels. The color is solid for the same reason as
 sometimes be recovered. Before saving, the picture is read back from the canvas and every pixel under a box is checked
 to be black (`engine/pixels.ts`): a browser that is out of memory may accept the drawing and keep nothing of it.
 
+A box lies exactly on what it was drawn over, on a page of any size, and covers every pixel that it touches. The page
+and its boxes are measured by the same two scales, one across and one down (`engine/raster.ts`): both sides of the
+picture are in whole pixels, so the two are seldom quite the same, and on a long page that adds up.
+
 The new file is a new document (`engine/redact.ts`), not the original with pages swapped. So there is no way for it to
 keep the old page, an earlier version of the file, or something that nothing refers to any more. Pages without a box
 go through the shared copying from `packages/pdf`, the same as in pdf-pages, and stay text.
