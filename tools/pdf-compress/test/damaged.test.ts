@@ -1,0 +1,50 @@
+// Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
+import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import { expect, test, vi } from 'vitest';
+import { damaged, repeated, written } from '../../../packages/pdf/test/damaged.ts';
+import { compress, load } from '../src/engine/compress.ts';
+import { check, confirmPages } from '../src/open.ts';
+import { codec, texts } from './helpers.ts';
+
+vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
+
+const open = (bytes: Uint8Array) => check(new File([new Uint8Array(bytes)], 'damaged.pdf', { type: 'application/pdf' }), '');
+// These files are too small to get any smaller, so the original is given out as a larger one.
+const made = async (file: Uint8Array) => (await compress(await load(file), Infinity, { limit: Infinity, recode: codec().recode })).bytes!;
+
+test.each([...damaged, repeated])('a damaged file comes out with the pages that are shown: %s', async (_, file, shown) => {
+  const result = await made(file);
+  expect(await texts(result)).toEqual(shown);
+  const opened = await open(file);
+  expect(opened.shown).toHaveLength(shown.length);
+  await confirmPages(result, opened);
+});
+
+const list = (...pages: number[]) => `<< /Type /Pages /Kids [${pages.map((page) => `${page} 0 R`).join(' ')}] /Count ${pages.length} >>`;
+const third = (says = '') => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 8 0 R ${says} >>`;
+test.each([
+  ['its pages are in another order', written({ 2: list(4, 3, 5) })],
+  ['a page is missing in it', written({ 2: list(3, 4) })],
+  ['it has one more', written({ 2: list(3, 4, 5, 10), 10: third() })],
+  ['it has another one in place of a page', written({ 2: list(3, 4, 10), 10: third() })],
+  ['a page of it is turned', written({ 5: third('/Rotate 90') })],
+  ['it does not open', new TextEncoder().encode('%PDF-1.7')],
+])('a new file is not handed over if %s', async (_, file) => {
+  const opened = await open(written());
+  await confirmPages(written(), opened);
+  await expect(confirmPages(file, opened)).rejects.toThrow();
+});
+
+// pdf-lib writes such numbers with fewer digits, and pdf.js then reads them as others, by next to nothing.
+test('a new file is handed over also if the size of its pages is written to the last digit', async () => {
+  const file = written({ 5: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.27559055118115 841.88976377952758] /Contents 8 0 R >>' });
+  await confirmPages(await made(file), await open(file));
+});
+
+// Here the two readers mean different pages: one is not counted, and another one does not say what it is.
+test('a page that is not shown does not come up in the new file without a word', async () => {
+  const file = written({ 2: '<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 2 >>', 4: '<< /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 7 0 R >>' });
+  const opened = await open(file);
+  expect(opened.pages).toBe(2);
+  await expect(made(file).then((result) => confirmPages(result, opened))).rejects.toThrow('The new file has other pages');
+});

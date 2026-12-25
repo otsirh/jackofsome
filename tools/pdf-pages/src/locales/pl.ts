@@ -10,7 +10,7 @@ const texts: Texts = {
     word: 'To plik Word. Zapisz go jako PDF i dodaj ponownie.',
     xfa: 'Ten formularz otworzy tylko Adobe Reader. Wydrukuj go tam do PDF i dodaj nowy plik.',
     'no-pages': 'W tym pliku PDF nie znaleziono żadnych stron. Utwórz go ponownie lub poproś o przesłanie nowego.',
-    invalid: 'Nie można go otworzyć jako PDF. Może być uszkodzony lub to inny rodzaj pliku.',
+    invalid: 'Nie można go otworzyć jako PDF. Może być uszkodzony lub to inny rodzaj pliku. Jeśli otwiera się w innym programie, wydrukuj go tam do PDF i dodaj nowy plik.',
     image: 'Ta przeglądarka nie może otworzyć tego obrazu. Spróbuj JPG lub PNG.',
   },
   add: 'Dodaj pliki',

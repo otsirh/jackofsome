@@ -8,7 +8,7 @@ const texts: Texts = {
   local: 'Fișierul rămâne în browserul tău. Nu este încărcat nicăieri.',
   opening: 'Se deschide…',
   openErrors: {
-    invalid: 'Acest fișier nu poate fi deschis ca PDF. Poate fi deteriorat sau un alt tip de fișier.',
+    invalid: 'Acest fișier nu poate fi deschis ca PDF. Poate fi deteriorat sau un alt tip de fișier. Dacă se deschide cu alt program, tipărește-l de acolo în PDF și încearcă fișierul nou.',
     word: 'Acesta este un fișier Word. Deschide-l în Word, Pages sau Google Docs, salvează-l ca PDF și trage-l aici.',
     xfa: 'Acesta este un formular XFA, pe care îl deschide doar Adobe Reader. Tipărește-l de acolo în PDF și încearcă fișierul nou.',
     'no-pages': 'Nu s-a găsit nicio pagină în acest PDF. Creează-l din nou sau cere să ți se trimită altul.',

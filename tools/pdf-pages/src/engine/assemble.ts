@@ -1,11 +1,12 @@
 import { degrees, PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
+import type { PageRef } from '@jackofsome/pdf';
 import { PageCopier } from '@jackofsome/pdf/copy';
 import { load } from '@jackofsome/pdf/write';
 import { SourceError, type Page } from './pages.ts';
 
 export type SourceData =
-  /** The password as `openDocument` gives it back. */
-  | { kind: 'pdf'; bytes: Uint8Array; password: string | null }
+  /** The password as `openDocument` gives it back, and which object of the file each page is, if all of them can be shown. */
+  | { kind: 'pdf'; bytes: Uint8Array; password: string | null; pages?: PageRef[] }
   /** JPEG bytes, already the right way up. */
   | { kind: 'image'; bytes: Uint8Array; width: number; height: number };
 
@@ -26,7 +27,7 @@ export async function assemble(sources: ReadonlyMap<string, SourceData>, pages: 
     if (source.kind === 'image') continue;
     const own = pages.filter((page) => page.source === id);
     try {
-      const doc = await load(source.bytes, source.password);
+      const doc = await load(source.bytes, source.password, { pages: source.pages });
       signal?.throwIfAborted();
       const copies = copier.copy(doc, own.map((page) => page.index));
       own.forEach((page, index) => ready.set(page, copies[index]!));

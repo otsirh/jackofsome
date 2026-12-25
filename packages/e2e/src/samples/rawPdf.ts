@@ -102,13 +102,13 @@ export function rawPages(texts: string[], page = ''): Record<number, string | St
 const STRINGS = /<<|<([\da-f\s]*)>|\(((?:\\[^]|[^\\()]|\((?:\\[^]|[^\\()])*\))*)\)/gi;
 const ESCAPED: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' };
 
-/** Puts every string in an object back encrypted. */
+/** Puts every string in an object back encrypted, in round brackets as Acrobat and macOS write them: there a wrong byte can end it. */
 function sealStrings(text: string, seal: (bytes: Uint8Array) => Uint8Array): string {
   const meaning = (_: string, code: string) => ESCAPED[code] ?? (/^[0-7]/.test(code) ? String.fromCharCode(parseInt(code, 8)) : code);
   return text.replace(STRINGS, (whole: string, hex?: string, plain?: string) => {
     if (whole === '<<') return whole;
     const content = plain === undefined ? Buffer.from(hex!.replace(/\s/g, ''), 'hex') : latin1(plain.replace(/\\([0-7]{1,3}|[^])/g, meaning));
-    return `<${Buffer.from(seal(content)).toString('hex')}>`;
+    return `(${Buffer.from(seal(content)).toString('latin1').replace(/[\\()]/g, '\\$&').replaceAll('\r', '\\r')})`;
   });
 }
 

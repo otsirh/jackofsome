@@ -1,5 +1,6 @@
 import { concatTransformationMatrix, drawObject, PDFDocument, PDFPage, popGraphicsState, pushGraphicsState } from '@cantoo/pdf-lib';
 import { bareJpeg } from '@jackofsome/image/jpeg';
+import type { PageRef } from '@jackofsome/pdf';
 import { carriersOf, type Box } from '@jackofsome/pdf/carriers';
 import { PageCopier } from '@jackofsome/pdf/copy';
 import { load } from '@jackofsome/pdf/write';
@@ -15,9 +16,6 @@ export interface Picture {
   width: number;
   height: number;
 }
-
-/** Which object of the file a page is, as pdf.js says it. None: the page is not an object of its own. */
-export type PageRef = { num: number; gen: number } | null;
 
 export interface Original {
   bytes: Uint8Array;
@@ -40,7 +38,7 @@ export class UnreadablePagesError extends Error {
 
 /** Reads the original, for `alsoPictures` and then for `redact`. */
 export async function loadOriginal({ bytes, password, pages }: Original): Promise<PDFDocument> {
-  const doc = await load(bytes, password);
+  const doc = await load(bytes, password, { pages });
   // Two readers may not find the same pages in a damaged file. If this one saw others, or in another
   // order, a picture would take the place of the wrong page, and the right one would stay as it is.
   const same = doc.getPageCount() === pages.length && doc.getPages().every(({ ref }, index) => {

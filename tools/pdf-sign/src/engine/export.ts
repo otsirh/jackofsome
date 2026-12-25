@@ -65,7 +65,7 @@ export class LeftOutError extends Error {
 const INK = rgb(0, 0, 0);
 
 export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
-  const doc = await load(input.bytes, input.password);
+  const doc = await load(input.bytes, input.password, { pages: input.pages.map(({ ref }) => ref) });
   const writer = await TextWriter.create(doc, input.loadFont, input.lang);
 
   for (const written of writtenTexts(input)) {

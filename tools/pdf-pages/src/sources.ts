@@ -1,6 +1,6 @@
 import { CutOffError, drawScaled, encode, fitWithin, openImage, ReadBackError } from '@jackofsome/image';
 import { freeCanvas, isMistake, isWordType, realType } from '@jackofsome/kit';
-import { openDocument, whyNotOpened } from '@jackofsome/pdf';
+import { checkSaving, openDocument, whyNotOpened, type PageRef } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { SourceData } from './engine/assemble.ts';
 
@@ -39,11 +39,19 @@ export async function readSource(file: File, askPassword: AskPassword): Promise<
   while (true) {
     try {
       const { doc, password, close } = await openDocument(bytes, typed);
-      const signatures = await doc.getSignatures();
-      return {
-        id: crypto.randomUUID(), kind: 'pdf', name: file.name, pageCount: doc.numPages, doc, close,
-        digitallySigned: Boolean(signatures?.length), data: { kind: 'pdf', bytes, password },
-      };
+      try {
+        // If one of them cannot be shown, the others can be taken from the file all the same.
+        const pages = await refsOf(doc).catch(() => undefined);
+        if (pages) await checkSaving(bytes, password, pages);
+        const signatures = await doc.getSignatures();
+        return {
+          id: crypto.randomUUID(), kind: 'pdf', name: file.name, pageCount: doc.numPages, doc, close,
+          digitallySigned: Boolean(signatures?.length), data: { kind: 'pdf', bytes, password, pages },
+        };
+      } catch (error) {
+        close();
+        throw error;
+      }
     } catch (error) {
       const reason = whyNotOpened(error);
       if (reason !== 'password' && reason !== 'wrong-password') throw new AddError(reason, { cause: error });
@@ -52,6 +60,14 @@ export async function readSource(file: File, askPassword: AskPassword): Promise<
       typed = answer;
     }
   }
+}
+
+/** Which object of the file each page is. */
+async function refsOf(doc: PDFDocumentProxy): Promise<PageRef[]> {
+  const refs: PageRef[] = [];
+  // One after another: asked for all of them at once, pdf.js does not find a page that is listed twice.
+  for (let number = 1; number <= doc.numPages; number++) refs.push((await doc.getPage(number)).ref);
+  return refs;
 }
 
 /** About 190 dots per inch on A4: small print stays readable and ten photos still fit in an email. */

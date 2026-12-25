@@ -10,7 +10,7 @@ const texts: Texts = {
     word: 'Acesta este un fișier Word. Salvează-l ca PDF și adaugă-l din nou.',
     xfa: 'Acest formular se deschide doar cu Adobe Reader. Tipărește-l de acolo în PDF și adaugă fișierul nou.',
     'no-pages': 'Nu s-a găsit nicio pagină în acest PDF. Creează-l din nou sau cere să ți se trimită altul.',
-    invalid: 'Nu poate fi deschis ca PDF. Poate fi deteriorat sau un alt tip de fișier.',
+    invalid: 'Nu poate fi deschis ca PDF. Poate fi deteriorat sau un alt tip de fișier. Dacă se deschide cu alt program, tipărește-l de acolo în PDF și adaugă fișierul nou.',
   },
   limit: 'Fișier până la',
   unreadable: (example: string) => `Această dimensiune nu poate fi citită. Scrie-o așa: ${example}.`,

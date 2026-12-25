@@ -11,6 +11,14 @@ interface Lock {
   owner: Uint8Array;
   /** False when the description of the file is left open, which counts in the key. */
   metadata?: boolean;
+  /** False when the file has no name of its own (`/ID`), which has to be there, and counts in the key of the older revisions. */
+  named?: boolean;
+  /** False when only the pages are locked, and the texts that the file says of itself are not. Revisions 2 and 3 cannot do that. */
+  texts?: boolean;
+  /** A title in UTF-16 and in round brackets, as most programs write it. Without it there is one in hex. */
+  title?: string;
+  /** Something more that the page, what it draws and the description of the file say of themselves. */
+  more?: string;
 }
 
 export const TEXT = 'Locked away';
@@ -20,27 +28,30 @@ export const TITLE = 'A locked title';
  * A file of one page, locked by hand the way ISO 32000-2 describes in 7.6. pdf-lib does not write
  * revision 5, and it makes the bytes of a password itself, always in the same way.
  */
-export function locked({ revision, user, owner, metadata = true }: Lock): Uint8Array {
-  const id = randomBytes(16);
+export function locked({ revision, user, owner, metadata = true, named = true, texts = true, title, more = '' }: Lock): Uint8Array {
+  const id = randomBytes(named ? 16 : 0);
   const permissions = Buffer.from('c4faffff', 'hex');
   const { key, entries } = revision < 5
     ? oldLock(revision, user, owner, metadata, permissions, id)
     : newLock(revision, user.subarray(0, 127), owner.subarray(0, 127), metadata, permissions);
 
-  const seal = (object: number, text: string) => {
-    if (revision >= 5) return aes(key, Buffer.from(text));
+  const seal = (object: number, text: Buffer) => {
+    if (revision >= 5) return aes(key, text);
     const own = hash('md5', key, Buffer.from([object, 0, 0, 0, 0]), Buffer.from(revision === 4 ? 'sAlT' : '')).subarray(0, Math.min(key.length + 5, 16));
-    return revision === 4 ? aes(own, Buffer.from(text)) : rc4(own, Buffer.from(text));
+    return revision === 4 ? aes(own, text) : rc4(own, text);
   };
-  const content = seal(4, `BT /F1 18 Tf 60 750 Td (${TEXT}) Tj ET`);
-  const filter = `/CF << /StdCF << /CFM /${revision === 4 ? 'AESV2' : 'AESV3'} /AuthEvent /DocOpen /Length ${key.length} >> >> /StmF /StdCF /StrF /StdCF`;
+  const content = seal(4, Buffer.from(`BT /F1 18 Tf 60 750 Td (${TEXT}) Tj ET`));
+  const sealedTitle = title === undefined
+    ? `<${(texts ? seal(6, Buffer.from(TITLE)) : Buffer.from(TITLE)).toString('hex')}>`
+    : `(${seal(6, Buffer.from(`\ufeff${title}`, 'utf16le').swap16()).toString('latin1').replace(/[\\()]/g, '\\$&').replaceAll('\r', '\\r')})`;
+  const filter = `/CF << /StdCF << /CFM /${revision === 4 ? 'AESV2' : 'AESV3'} /AuthEvent /DocOpen /Length ${key.length} >> >> /StmF /StdCF /StrF /${texts ? 'StdCF' : 'Identity'}`;
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
-    `<< /Length ${content.length} >>\nstream\n${content.toString('latin1')}\nendstream`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R ${more} >>`,
+    `<< /Length ${content.length} ${more} >>\nstream\n${content.toString('latin1')}\nendstream`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-    `<< /Title <${seal(6, TITLE).toString('hex')}> >>`,
+    `<< /Title ${sealedTitle} ${more} >>`,
     [
       `<< /Filter /Standard /V ${{ 2: 1, 3: 2, 4: 4, 5: 5, 6: 5 }[revision]} /R ${revision} /Length ${key.length * 8} /P ${permissions.readInt32LE()}`,
       ...Object.entries(entries).map(([name, value]) => `/${name} <${value.toString('hex')}>`),
@@ -56,7 +67,8 @@ export function locked({ revision, user, owner, metadata = true }: Lock): Uint8A
   });
   const start = file.length;
   file += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.join('')}`;
-  file += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info 6 0 R /Encrypt 7 0 R /ID [<${id.toString('hex')}> <${id.toString('hex')}>] >>\nstartxref\n${start}\n%%EOF\n`;
+  const name = named ? `/ID [<${id.toString('hex')}> <${id.toString('hex')}>]` : '';
+  file += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info 6 0 R /Encrypt 7 0 R ${name} >>\nstartxref\n${start}\n%%EOF\n`;
   return new Uint8Array(Buffer.from(file, 'latin1'));
 }
 

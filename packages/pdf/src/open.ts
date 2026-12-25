@@ -4,8 +4,12 @@ import { isWordType, LoadError, realType } from '@jackofsome/kit';
 // The legacy build. The default one needs a browser from the last few months and fails in any older one.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { blamesFile } from './blame.ts';
+import type { PageRef } from './page-tree.ts';
 import { spellings } from './password.ts';
+import { untilHere } from './waiting.ts';
 import { folders, startWorker } from './worker.ts';
+
+export type { PageRef };
 
 /**
  * `missing`: a file of the site did not come. `browser`: nothing is known to be wrong with the file either, but this browser lacks
@@ -86,6 +90,18 @@ export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenD
     plain.close();
     throw new OpenError(opens ? 'xfa' : whyNotOpened(error), { cause: error });
   }
+}
+
+/**
+ * Fails if the file cannot be saved. pdf.js, which shows it, forgives more than pdf-lib, which writes it, and that has
+ * to come out before anybody works on the file, not after. `pages` are the ones that are shown.
+ */
+export async function checkSaving(bytes: Uint8Array, password: string | null, pages: PageRef[]): Promise<void> {
+  const writing = await untilHere(() => import('./write.ts'));
+  await writing.load(bytes, password, { pages }).catch((cause: unknown) => {
+    // By now this browser has read the file, so it is the file, whatever kind of error pdf-lib ends with.
+    throw new OpenError('invalid', { cause });
+  });
 }
 
 /**

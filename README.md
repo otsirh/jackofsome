@@ -169,6 +169,37 @@ field macOS allows Latin keyboards only, so `парола` can be pasted there b
 macOS 27, on 2026-12-25: the other keyboards come back as soon as the field shows its text. Chromium, Brave and Firefox
 contain the same system calls, but there it has not been tried.
 
+A file may lock its pages in one way and its texts in another. pdf-lib unlocks all of it in one way, and the pages would
+come out blank, so such a file is turned down when it is opened.
+
+### Damaged PDF files
+
+pdf.js, which shows the pages, forgives far more than pdf-lib, which writes the file. What a person can work on has to
+come out as it was shown, so `load()` in `packages/pdf/src/write.ts` puts right what pdf-lib would take otherwise:
+
+- It is told which objects of the file the shown pages are (`page.ref` in pdf.js). If the list of pages has a mistake in
+  it, the document gets a new list with exactly these (`page-tree.ts`). One with nothing wrong in it is never changed.
+- For one value that it cannot read, such as `/Rotate 90-`, pdf-lib gives up on all that is said together with it, and
+  if it does not find the end of a stream, on all of the stream. That is then written once more, with what pdf.js takes
+  (`respell.ts`).
+- What a page has of the wrong kind, such as `/Annots << >>`, is left out. To pdf.js it is nothing, and pdf-lib fails on
+  it.
+- What stands before the beginning of the PDF, and what comes after the last list of contents that is whole, is left
+  out: pdf.js does not look at it either.
+
+Every kind of damage is a small file in `packages/pdf/test/damaged.ts`. The tests of all four PDF tools open it, change
+it and save it.
+
+What cannot be put right is turned down when it is opened, and not after the work on it: a file in which pdf-lib does
+not find all of the pages that are shown, or one that it gives up on or cannot unlock as a whole. That is what
+`checkSaving()` is for: it opens the file for writing at once, and lets go of it again. Measured on 2026-12-26 in
+Chromium: with 3000 pages pdf-sign and pdf-redact open a quarter of a second later because of it (after 1.2 and 1.3
+seconds) and pdf-pages three quarters (after 1.1), and with 100 MB of scans all three about a tenth (after 0.5).
+
+pdf-compress never shows a page, so a wrong one would come out only where the file is sent. It opens each new file once
+more, and hands it over only if its pages are those of the original, in the same order (`confirmPages()`). With 3000
+pages that takes half a second when the file is opened, and a little more for each new one.
+
 ### Languages
 
 The list is `LANGS` in `packages/kit/src/i18n.ts`. Every tool and package keeps its texts in `src/locales/`, one file
@@ -678,7 +709,8 @@ Limitations:
 - A page without a box whose content cannot be read stops the work, because it is not clear what it carries. The tool
   says which one it is, and with a box on it, it becomes a picture too.
 - The new file is made only if pdf.js (which shows the pages) and pdf-lib (which writes the file) find the same pages
-  in the same order in the original. In a damaged file this may not be so, and then the tool refuses.
+  in the same order in the original. In a damaged file this may not be so (see [Damaged PDF files](#damaged-pdf-files)),
+  and then the tool does not open it.
 - While the file is being made, the tab has to stay on the screen: in a hidden tab the browser stops drawing and the
   work waits.
 

@@ -8,7 +8,7 @@ const texts: Texts = {
   local: 'Le fichier reste dans votre navigateur. Il n’est jamais envoyé.',
   opening: 'Ouverture…',
   openErrors: {
-    invalid: 'Impossible d’ouvrir ce fichier en tant que PDF. Il est peut-être endommagé ou d’un autre type.',
+    invalid: 'Impossible d’ouvrir ce fichier en tant que PDF. Il est peut-être endommagé ou d’un autre type. S’il s’ouvre dans un autre programme, imprimez-le en PDF depuis celui-ci et essayez le nouveau fichier.',
     word: 'C’est un fichier Word. Ouvrez-le dans Word, Pages ou Google Docs, enregistrez-le en PDF et déposez-le ici.',
     xfa: 'C’est un formulaire XFA, que seul Adobe Reader peut ouvrir. Imprimez-le en PDF depuis celui-ci et essayez le nouveau fichier.',
     'no-pages': 'Aucune page n’a été trouvée dans ce PDF. Recréez-le ou demandez qu’on vous en envoie un nouveau.',

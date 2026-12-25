@@ -8,7 +8,7 @@ const texts: Texts = {
   local: 'Plik zostaje w Twojej przeglądarce. Nigdzie nie jest wysyłany.',
   opening: 'Otwieranie…',
   openErrors: {
-    invalid: 'Tego pliku nie można otworzyć jako PDF. Może być uszkodzony lub to inny rodzaj pliku.',
+    invalid: 'Tego pliku nie można otworzyć jako PDF. Może być uszkodzony lub to inny rodzaj pliku. Jeśli otwiera się w innym programie, wydrukuj go tam do PDF i spróbuj z nowym plikiem.',
     word: 'To plik Word. Otwórz go w programie Word, Pages lub Dokumentach Google, zapisz jako PDF i upuść tutaj.',
     xfa: 'To formularz XFA, który otworzy tylko Adobe Reader. Wydrukuj go tam do PDF i spróbuj z nowym plikiem.',
     'no-pages': 'W tym pliku PDF nie znaleziono żadnych stron. Utwórz go ponownie lub poproś o przesłanie nowego.',

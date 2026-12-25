@@ -94,7 +94,7 @@ export async function readPage(
     }
   }
 
-  return { width: viewport.width, height: viewport.height, transform: viewport.transform as Matrix };
+  return { width: viewport.width, height: viewport.height, transform: viewport.transform as Matrix, ref: page.ref };
 }
 
 const TYPES: Record<Widget['kind'], PdfjsWidget['fieldType']> = { text: 'Tx', checkbox: 'Btn', radio: 'Btn', choice: 'Ch', signature: 'Sig' };

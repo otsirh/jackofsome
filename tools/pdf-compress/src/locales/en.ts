@@ -7,7 +7,7 @@ const texts = {
     word: 'This is a Word file. Save it as a PDF and add it again.',
     xfa: 'Only Adobe Reader can open this form. Print it to PDF from there and add the new file.',
     'no-pages': 'No pages were found in this PDF. Create it again, or ask the sender for a new one.',
-    invalid: 'It cannot be opened as a PDF. It may be damaged or a different kind of file.',
+    invalid: 'It cannot be opened as a PDF. It may be damaged or a different kind of file. If it opens in another program, print it to PDF from there and add the new file.',
   },
   limit: 'File up to',
   unreadable: (example: string) => `This size cannot be read. Type it like this: ${example}.`,

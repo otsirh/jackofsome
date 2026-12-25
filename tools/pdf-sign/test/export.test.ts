@@ -518,6 +518,21 @@ describe('placed items', () => {
     expect((await textOn(result.bytes, 1))[0]!.text).toBe('Тук');
     expect(await textOn(result.bytes, 2)).toEqual([]);
   });
+
+  // From a program that writes all that is empty in the same way.
+  test('go on a page that has empty lists in place of its fonts, pictures and styles', async () => {
+    const doc = await PDFDocument.create();
+    const shared = doc.context.register(doc.context.obj({ Font: [], XObject: [], ExtGState: [] }));
+    for (const page of [doc.addPage(), doc.addPage()]) page.node.set(PDFName.of('Resources'), shared);
+    const result = await run(await doc.save(), {}, [
+      { id: '1', page: 0, kind: 'text', x: 9, y: 9, size: 12, text: 'Тук' },
+      { id: '2', page: 0, kind: 'image', src: PIXEL, x: 200, y: 200, width: 120, height: 40 },
+    ]);
+    expect((await textOn(result.bytes, 1))[0]!.text).toBe('Тук');
+    // The other page shares them and gets nothing, so it stays as it was.
+    const [, other] = (await PDFDocument.load(result.bytes)).getPages();
+    expect(String(other!.node.Resources())).toBe(String(doc.context.lookup(shared)));
+  });
 });
 
 describe('items on a page whose own drawing is not closed, or closed too often', () => {
@@ -783,7 +798,8 @@ describe('items on a page that the file lists more than once', () => {
 
     for (const place of places) {
       const signed = await run(bytes, {}, [write(place, 'Here')], null);
-      expect(signed.pages).toEqual(pages);
+      // Some of them are now objects of their own.
+      expect(signed.pages).toEqual(pages.map((page) => ({ ...page, ref: expect.anything() })));
       const [before, now] = [await textOn(bytes, place + 1), await textOn(signed.bytes, place + 1)];
       expect(now).toEqual([...before, { text: 'Here', x: expect.closeTo(60), y: expect.closeTo(50 + BASELINE * 12), size: expect.closeTo(12) }]);
       const listed = await placesIn(signed.bytes);

@@ -153,8 +153,11 @@ export const numberOf = (stream: PDFRawStream, key: string) => Number(String(str
 
 export async function texts(bytes: Uint8Array, password?: string): Promise<string[]> {
   const doc = await getDocument({ data: bytes.slice(), password, verbosity: 0 }).promise;
-  return Promise.all(Array.from({ length: doc.numPages }, async (_, index) => {
-    const { items } = await (await doc.getPage(index + 1)).getTextContent();
-    return items.map((item) => ('str' in item ? item.str : '')).join('');
-  }));
+  const found: string[] = [];
+  // One after another: asked for all at once, pdf.js does not find a page that is listed twice.
+  for (let number = 1; number <= doc.numPages; number++) {
+    const { items } = await (await doc.getPage(number)).getTextContent();
+    found.push(items.map((item) => ('str' in item ? item.str : '')).join(''));
+  }
+  return found;
 }

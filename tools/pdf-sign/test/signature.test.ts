@@ -167,7 +167,10 @@ describe('whether the browser has remembered a signature', () => {
 describe('in the file', () => {
   const sign = async (...items: ImageItem[]) => {
     const doc = await PDFDocument.create();
-    const pages = [doc.addPage([600, 800]), doc.addPage([600, 800])].map(() => ({ width: 600, height: 800, transform: [1, 0, 0, -1, 0, 800] as [number, number, number, number, number, number] }));
+    const pages = [doc.addPage([600, 800]), doc.addPage([600, 800])].map(({ ref }) => ({
+      width: 600, height: 800, transform: [1, 0, 0, -1, 0, 800] as [number, number, number, number, number, number],
+      ref: { num: ref.objectNumber, gen: ref.generationNumber },
+    }));
     const loadFont = async () => new Uint8Array(readFileSync(createRequire(import.meta.url).resolve('@expo-google-fonts/arimo/400Regular/Arimo_400Regular.ttf')));
     return exportPdf({ bytes: await doc.save(), password: null, pages, widgets: [], changes: {}, items, loadFont, lang: 'en' });
   };

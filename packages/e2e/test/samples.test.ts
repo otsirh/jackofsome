@@ -110,6 +110,8 @@ describe('a PDF by hand', () => {
       for (const metadata of revision < 4 ? [true] : [true, false]) {
         const locked = rawPdf('a.pdf', objects, { trailer: '/Info 7 0 R', lock: { revision, user: 'secret', owner: 'master', metadata } });
         expect(unpackPdf(locked)).not.toContain('Hello');
+        // In hex no byte means anything, and a tool that mixes up the brackets in a text would not be found out.
+        expect(unpackPdf(locked)).toMatch(/\/Title \([^]*\/Author \(/);
         await expect(readPdf(locked, { password: 'wrong' })).rejects.toThrow(/password/i);
         for (const password of ['secret', 'master']) {
           const { pages, info, isLocked } = await readPdf(locked, { password });

@@ -1,7 +1,6 @@
-import { OpenError, openFile, whyNotOpened } from '@jackofsome/pdf';
+import { checkSaving, OpenError, openFile, whyNotOpened, type PageRef } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Size } from './boxes.ts';
-import type { PageRef } from './engine/redact.ts';
 
 export interface OpenedPdf {
   fileName: string;
@@ -30,6 +29,9 @@ export async function openPdf(file: File, typed = ''): Promise<OpenedPdf> {
       pages.push({ width, height });
       refs.push(page.ref);
     }
+    // Then nothing says whether the other reader means the same page, and the new file is not made on a guess.
+    if (refs.includes(null)) throw new OpenError('invalid');
+    await checkSaving(bytes, password, refs);
     const signatures = await doc.getSignatures();
     return { fileName: file.name, bytes, password, doc, pages, refs, digitallySigned: Boolean(signatures?.length), close };
   } catch (error) {

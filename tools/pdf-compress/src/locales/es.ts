@@ -9,7 +9,7 @@ const texts: Texts = {
     word: 'Es un archivo de Word. Guárdalo como PDF y agrégalo de nuevo.',
     xfa: 'Este formulario solo se abre con Adobe Reader. Imprímelo como PDF desde allí y agrega el archivo nuevo.',
     'no-pages': 'No se encontraron páginas en este PDF. Créalo de nuevo o pide que te envíen otro.',
-    invalid: 'No se puede abrir como PDF. Puede estar dañado o ser otro tipo de archivo.',
+    invalid: 'No se puede abrir como PDF. Puede estar dañado o ser otro tipo de archivo. Si se abre con otro programa, imprímelo como PDF desde allí y agrega el archivo nuevo.',
   },
   limit: 'Archivo de hasta',
   unreadable: (example: string) => `No se entiende este tamaño. Escríbelo así: ${example}.`,

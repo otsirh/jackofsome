@@ -7,7 +7,7 @@ const texts = {
   local: 'The file stays in your browser. It is never uploaded.',
   opening: 'Opening…',
   openErrors: {
-    invalid: 'This file cannot be opened as a PDF. It may be damaged or a different kind of file.',
+    invalid: 'This file cannot be opened as a PDF. It may be damaged or a different kind of file. If it opens in another program, print it to PDF from there and try the new file.',
     word: 'This is a Word file. Open it in Word, Pages or Google Docs, save it as a PDF and drop it here.',
     xfa: 'This is an XFA form, which only Adobe Reader can open. Print it to PDF from there and try the new file.',
     'no-pages': 'No pages were found in this PDF. Create it again, or ask the sender for a new one.',

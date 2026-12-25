@@ -7,7 +7,7 @@ const texts: Texts = {
   why: 'Un riquadro nero disegnato sopra il testo non lo elimina: il testo resta nel file e si può ancora copiare. Qui ogni pagina che segni viene ridisegnata come immagine, così sotto i riquadri non resta nulla.',
   opening: 'Apertura…',
   openErrors: {
-    invalid: 'Questo file non si può aprire come PDF. Potrebbe essere danneggiato o di un altro tipo.',
+    invalid: 'Questo file non si può aprire come PDF. Potrebbe essere danneggiato o di un altro tipo. Se si apre con un altro programma, stampalo da lì come PDF e prova con il nuovo file.',
     word: 'Questo è un file Word. Aprilo in Word, Pages o Google Docs, salvalo come PDF e trascinalo qui.',
     xfa: 'Questo è un modulo XFA, che si apre solo con Adobe Reader. Stampalo da lì come PDF e prova con il nuovo file.',
     'no-pages': 'In questo PDF non sono state trovate pagine. Crealo di nuovo o fattene mandare un altro.',

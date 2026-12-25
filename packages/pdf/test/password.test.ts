@@ -64,6 +64,15 @@ describe.each(REVISIONS)('a file locked in revision %i', { timeout: 60_000 }, (r
     }
   });
 
+  test('its texts stay what they are, whatever characters are in them', async () => {
+    // Each of these is two bytes long, and one of the two is a bracket or a backslash.
+    const title = 'ЩШ小山\\)(';
+    const file = locked({ revision, user: utf8('secret'), owner: other, title });
+    const { doc, close } = await openDocument(await save(await load(file, 'secret')));
+    expect((await doc.getMetadata()).info).toMatchObject({ Title: title });
+    close();
+  });
+
   test('a wrong password is called wrong, in whatever letters', async () => {
     const file = locked({ revision, user: utf8('парола'), owner: other });
     await expect(openDocument(file)).rejects.toMatchObject({ reason: 'password' });
@@ -80,12 +89,69 @@ describe.each(REVISIONS)('a file locked in revision %i', { timeout: 60_000 }, (r
     expect(await saved(file, opened.password)).toEqual(whole);
   });
 
-  test.each(['secret', 'парола'])('"%s" opens it also when the description of the file is not locked with the rest', async (typed) => {
-    const file = locked({ revision, user: utf8(typed), owner: other, metadata: false });
-    const opened = await openDocument(file, typed);
-    opened.close();
-    expect(await saved(file, opened.password)).toEqual(whole);
+  test.each([
+    ['the description of the file is not locked with the rest', { metadata: false }],
+    ['the file has no name of its own', { named: false }],
+    ['there are words in it where values belong', { more: '/Foo Bar' }],
+  ])('a password opens it and unlocks it for writing also when %s', async (_, odd) => {
+    for (const typed of ['', 'secret', 'парола']) {
+      const file = locked({ revision, user: utf8(typed), owner: other, ...odd });
+      const opened = await openDocument(file, typed);
+      opened.close();
+      expect(await saved(file, opened.password)).toEqual(whole);
+    }
   });
+});
+
+/** A file that opens without a password, and is locked in an odd way. */
+const odd = (revision: 4 | 5 | 6, texts = true) => locked({ revision, user: utf8(''), owner: utf8('owner'), texts });
+const swapped = (file: Uint8Array, old: string, now: string) => new Uint8Array(Buffer.from(Buffer.from(file).toString('latin1').replace(old, now), 'latin1'));
+/** From revision 5 on there is only one way to lock a file, so pdf.js does not mind what the file calls it. */
+const misnamed = (file: Uint8Array) => swapped(file, '/AESV3', '/AESW3');
+
+/** With its list of contents in a stream, as newer programs write it, but one that does not say what it is. pdf.js does not ask. */
+function untold(file: Uint8Array): Uint8Array {
+  const [, before, list, says, start] = /^([^]*)xref\n0 8\n([^]*)trailer\n<<([^]*)>>\nstartxref\n(\d+)/.exec(Buffer.from(file).toString('latin1'))!;
+  const places = [...list!.matchAll(/(\d+) \d+ [nf]/g)].map(([, at]) => String.fromCharCode(Number(at) && 1, Number(at) >> 8, Number(at) & 255)).join('');
+  const stream = `<<${says} /W [1 2 0] /Length ${places.length} >>\nstream\n${places}\nendstream`;
+  return new Uint8Array(Buffer.from(`${before}8 0 obj\n${stream}\nendobj\nstartxref\n${start}\n%%EOF\n`, 'latin1'));
+}
+
+const DIFFERENT = 'The file locks its pages and its texts in different ways';
+const UNKNOWN = 'Not all of the file can be unlocked for writing';
+
+// pdf-lib would unlock the pages in the wrong way or not at all, and they would come out blank without a word.
+test.each([
+  ['locks its pages and not its texts, in revision 4', odd(4, false), DIFFERENT],
+  ['locks its pages and not its texts, in revision 5', odd(5, false), DIFFERENT],
+  ['locks its pages and not its texts, in revision 6', odd(6, false), DIFFERENT],
+  ['has a wrong name for the way it is locked, in revision 5', misnamed(odd(5)), UNKNOWN],
+  ['has a wrong name for the way it is locked, in revision 6', misnamed(odd(6)), UNKNOWN],
+  // pdf-lib then does not see how it is locked, or not even that it is.
+  ['does not close what it says about its lock', swapped(odd(4), '>>\nendobj\nxref', 'xref'), 'Expected instance of PDFDict'],
+  ['does not say what its list of contents is', untold(odd(4)), 'Expected instance of PDFDict'],
+])('a file that %s opens, but is not taken for writing', async (_, file, why) => {
+  const { doc, close } = await openDocument(file);
+  const { items } = await (await doc.getPage(1)).getTextContent();
+  const { info } = await doc.getMetadata();
+  close();
+  expect(items).toMatchObject([{ str: TEXT }]);
+  expect(info).toMatchObject({ Title: TITLE });
+  await expect(load(file, '')).rejects.toThrow(why);
+});
+
+test('a file that spells the word for its lock in another way is locked all the same', async () => {
+  const file = swapped(odd(4), '/Encrypt', '/Encr#79pt');
+  const { password, close } = await openDocument(file);
+  close();
+  expect(password).toBe('');
+  expect(await saved(file, password)).toEqual(whole);
+});
+
+// It may be a copy that a tool made of a locked file.
+test.each(['', 'secret'])('a file that is not locked is taken for writing also with a password: "%s"', async (password) => {
+  const file = swapped(odd(4), '/Encrypt 7 0 R', '');
+  expect((await load(file, password)).getPageCount()).toBe(1);
 });
 
 test('the encoding that PDF has of its own is written the way pdf-lib reads it', () => {

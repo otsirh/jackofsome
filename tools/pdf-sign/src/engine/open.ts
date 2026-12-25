@@ -1,4 +1,4 @@
-import { openDocument, OpenError, openFile, untilHere, whyNotOpened } from '@jackofsome/pdf';
+import { checkSaving, openDocument, OpenError, openFile, untilHere, whyNotOpened } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { drawnAnew, readPage } from './read.ts';
 import type { ButtonWidget, FieldValue, FieldValues, PageInfo, Widget, WrittenField } from './types.ts';
@@ -38,6 +38,7 @@ export async function openPdf(file: File, typed = ''): Promise<OpenedPdf> {
       ({ doc, close } = await openDocument(bytes));
       return read(doc);
     });
+    await checkSaving(bytes, password, contents.pages.map(({ ref }) => ref));
     // If it cannot be told, the buttons stay as pdf.js has them.
     await findOn(contents, () => closerLook().then(({ readStates }) => readStates(bytes, password))).catch(() => {});
     return { fileName: file.name, bytes, password, doc, ...contents, close };

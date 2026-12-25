@@ -8,7 +8,7 @@ const texts: Texts = {
   local: 'Il file resta nel tuo browser. Non viene mai caricato.',
   opening: 'Apertura…',
   openErrors: {
-    invalid: 'Questo file non si può aprire come PDF. Potrebbe essere danneggiato o di un altro tipo.',
+    invalid: 'Questo file non si può aprire come PDF. Potrebbe essere danneggiato o di un altro tipo. Se si apre con un altro programma, stampalo da lì come PDF e prova con il nuovo file.',
     word: 'Questo è un file Word. Aprilo in Word, Pages o Google Docs, salvalo come PDF e trascinalo qui.',
     xfa: 'Questo è un modulo XFA, che si apre solo con Adobe Reader. Stampalo da lì come PDF e prova con il nuovo file.',
     'no-pages': 'In questo PDF non sono state trovate pagine. Crealo di nuovo o fattene mandare un altro.',

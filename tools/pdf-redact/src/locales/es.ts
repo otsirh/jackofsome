@@ -7,7 +7,7 @@ const texts: Texts = {
   why: 'Un recuadro negro dibujado sobre el texto no lo elimina: el texto sigue en el archivo y se puede copiar. Aquí cada página que marcas se vuelve a dibujar como imagen, así que debajo de los recuadros no queda nada.',
   opening: 'Abriendo…',
   openErrors: {
-    invalid: 'Este archivo no se puede abrir como PDF. Puede estar dañado o ser otro tipo de archivo.',
+    invalid: 'Este archivo no se puede abrir como PDF. Puede estar dañado o ser otro tipo de archivo. Si se abre con otro programa, imprímelo como PDF desde allí y prueba con el archivo nuevo.',
     word: 'Es un archivo de Word. Ábrelo en Word, Pages o Google Docs, guárdalo como PDF y suéltalo aquí.',
     xfa: 'Es un formulario XFA, que solo se abre con Adobe Reader. Imprímelo como PDF desde allí y prueba con el archivo nuevo.',
     'no-pages': 'No se encontraron páginas en este PDF. Créalo de nuevo o pide que te envíen otro.',

@@ -1,3 +1,5 @@
+import type { PageRef } from '@jackofsome/pdf';
+
 /**
  * All positions are in "view space": PDF points, origin at the top left of the
  * page as the reader sees it (after rotation and cropping), y pointing down.
@@ -16,6 +18,8 @@ export interface PageInfo {
   height: number;
   /** PDF user space → view space. */
   transform: Matrix;
+  /** Which object of the file it is: another reader writes the file, and has to find the same pages. */
+  ref: PageRef;
 }
 
 interface WidgetBase {

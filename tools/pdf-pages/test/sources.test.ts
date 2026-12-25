@@ -1,7 +1,10 @@
 import { PDFDocument } from '@cantoo/pdf-lib';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
-import { expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+import { cutOff, damaged, repeated, written } from '../../../packages/pdf/test/damaged.ts';
+import { assemble } from '../src/engine/assemble.ts';
 import { readSource, type AskPassword } from '../src/sources.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
@@ -43,4 +46,38 @@ test('a file is taken for what it is, and not for what it is called', async () =
   // Pictures open only in a browser. That one was tried is enough here.
   await expect(add('scan.pdf', Uint8Array.of(0x89), 'PNG\r\n')).rejects.toMatchObject({ reason: 'image' });
   await expect(add('letter.pdf', 'PK\x03\x04', new Uint8Array(26), 'word/document.xml')).rejects.toMatchObject({ reason: 'word' });
+});
+
+describe('a damaged file', () => {
+  const add = async (bytes: Uint8Array) => {
+    const source = await readSource(new File([new Uint8Array(bytes)], 'damaged.pdf', { type: 'application/pdf' }), async () => null);
+    source!.close();
+    return source!;
+  };
+  /** What the pages of the new file say, when it is made of these pages of this one. */
+  const made = async (source: Awaited<ReturnType<typeof add>>, pages: number[]) => {
+    const result = await assemble(new Map([['a', source.data]]), pages.map((index) => ({ id: `${index}`, source: 'a', index, turn: 0 })));
+    const doc = await getDocument({ data: result, verbosity: 0 }).promise;
+    return Promise.all(pages.map(async (_, index) => {
+      const { items } = await (await doc.getPage(index + 1)).getTextContent();
+      return items.map((item) => ('str' in item ? item.str : '')).join('');
+    }));
+  };
+
+  test.each([...damaged, repeated])('that opens is also saved, with its pages in the order they are given: %s', async (_, file, shown) => {
+    const source = await add(file);
+    expect(source.pageCount).toBe(shown.length);
+    // Every one of them can be shown.
+    expect(source.data).toHaveProperty('pages.length', shown.length);
+    expect(await made(source, [...shown.keys()].reverse())).toEqual(shown.toReversed());
+  });
+
+  test('that cannot be saved is not added, so that nobody works on it in vain', async () => {
+    await expect(add(cutOff)).rejects.toMatchObject({ reason: 'invalid' });
+  });
+
+  test('with a page missing is added all the same: the others can be taken from it', async () => {
+    const source = await add(written({ 2: '<< /Type /Pages /Kids [3 0 R 11 0 R 5 0 R] /Count 3 >>' }));
+    expect(await made(source, [0])).toEqual(['First']);
+  });
 });

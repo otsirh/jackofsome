@@ -8,7 +8,7 @@ const texts: Texts = {
   local: '文件只留在你的浏览器中，绝不会上传。',
   opening: '正在打开…',
   openErrors: {
-    invalid: '无法将此文件作为 PDF 打开。它可能已损坏，或者是其他类型的文件。',
+    invalid: '无法将此文件作为 PDF 打开。它可能已损坏，或者是其他类型的文件。如果能用其他程序打开，请在其中打印为 PDF，再试试新文件。',
     word: '这是 Word 文件。请在 Word、Pages 或 Google Docs 中打开，存为 PDF 后拖到这里。',
     xfa: '这是 XFA 表单，只能用 Adobe Reader 打开。请在其中打印为 PDF，再试试新文件。',
     'no-pages': '此 PDF 中没有找到任何页面。请重新生成一份，或请发送者提供新文件。',

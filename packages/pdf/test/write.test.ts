@@ -54,12 +54,12 @@ describe('what nothing in the document points to', () => {
     const left = made.context.register(made.context.obj({ Marker: 'PointedToByNothing' }));
     const odd = made.context.register(made.context.obj({ Keeps: kept }));
     made.catalog.set(n('Odd'), odd);
-    // Spoiled by hand, the way a careless program might have written it.
+    // Spoiled by hand, the way a careless program might have written it, and so that pdf.js cannot read it either.
     const text = written(await made.save({ useObjectStreams: false }));
     const pointer = `/Keeps ${kept.objectNumber} 0 R`;
     expect(text).toContain(pointer);
     expect(text).toContain('PointedToByNothing');
-    const doc = await load(Buffer.from(text.replace(pointer, `${pointer} /Spoiled ]]`), 'latin1'), null);
+    const doc = await load(Buffer.from(text.replace(pointer, `${pointer} /Spoiled )`), 'latin1'), null);
     expect(doc.context.lookup(odd)).toBeInstanceOf(PDFInvalidObject);
 
     const result = await PDFDocument.load(await save(doc));

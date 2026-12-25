@@ -9,7 +9,7 @@ const texts: Texts = {
     word: '这是 Word 文件。请存为 PDF 后重新添加。',
     xfa: '此表单只能用 Adobe Reader 打开。请在其中打印为 PDF，再添加新文件。',
     'no-pages': '此 PDF 中没有找到任何页面。请重新生成一份，或请发送者提供新文件。',
-    invalid: '无法作为 PDF 打开。文件可能已损坏，或者是其他类型的文件。',
+    invalid: '无法作为 PDF 打开。文件可能已损坏，或者是其他类型的文件。如果能用其他程序打开，请在其中打印为 PDF，再添加新文件。',
   },
   limit: '文件不超过',
   unreadable: (example: string) => `无法识别这个数值。请这样输入：${example}。`,

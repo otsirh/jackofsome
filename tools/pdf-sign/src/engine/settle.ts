@@ -1,7 +1,10 @@
-import { PDFArray, PDFName, PDFStream, type PDFPageLeaf } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFStream, type PDFPageLeaf } from '@cantoo/pdf-lib';
 import { Commands, isSpace, joined, unpacked } from '@jackofsome/pdf/content';
 
 const CONTENTS = PDFName.of('Contents');
+const RESOURCES = PDFName.of('Resources');
+/** Where pdf-lib puts the names of what it draws. */
+const DRAWN_WITH = ['Font', 'XObject', 'ExtGState'].map((kind) => PDFName.of(kind));
 
 /**
  * Makes a page safe to draw on. pdf-lib puts the content of the page between a q and a Q, so that
@@ -17,6 +20,14 @@ export function settle(page: PDFPageLeaf): void {
     .filter((part) => context.lookup(part) instanceof PDFStream);
   // The list is always a new one. Pages may share theirs, and what is drawn on one would be on all of them.
   page.set(CONTENTS, context.obj(parts));
+  // Some programs write `/Font []` when there is none. Readers pass over it, and pdf-lib fails on it.
+  const resources = page.Resources();
+  const wrong = DRAWN_WITH.filter((kind) => resources?.has(kind) && !(resources.lookup(kind) instanceof PDFDict));
+  if (resources && wrong.length > 0) {
+    const own = resources.clone(context);
+    for (const kind of wrong) own.delete(kind);
+    page.set(RESOURCES, own);
+  }
 
   let content: Uint8Array;
   try {

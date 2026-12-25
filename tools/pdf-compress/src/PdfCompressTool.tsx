@@ -10,7 +10,7 @@ import { recode } from './codec.ts';
 import type { Outcome, Progress } from './engine/compress.ts';
 import { Icon } from './Icon.tsx';
 import { messages } from './messages.ts';
-import { check, type Opened } from './open.ts';
+import { check, confirmPages, type Opened } from './open.ts';
 import css from './pdf-compress.module.css';
 
 const ACCEPT = ['application/pdf'];
@@ -140,6 +140,10 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
       const { compress, load } = await untilHere(loadEngine, stop.signal);
       const doc = await load(new Uint8Array(await file.arrayBuffer()), password);
       return compress(doc, file.size, { limit: goal, recode, signal: stop.signal, onProgress: (now) => stop.signal.aborted || setProgress(now) });
+    }).then(async (outcome) => {
+      // By now the document is let go of, which leaves the room to open the new one.
+      if (outcome.bytes) await confirmPages(outcome.bytes, opened);
+      return outcome;
     });
     queue.current = work.then(() => {}, () => {});
     work.then(

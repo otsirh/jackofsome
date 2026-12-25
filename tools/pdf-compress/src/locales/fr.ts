@@ -10,7 +10,7 @@ const texts: Texts = {
     word: 'C’est un fichier Word. Enregistrez-le en PDF et ajoutez-le à nouveau.',
     xfa: 'Seul Adobe Reader peut ouvrir ce formulaire. Imprimez-le en PDF depuis celui-ci et ajoutez le nouveau fichier.',
     'no-pages': 'Aucune page n’a été trouvée dans ce PDF. Recréez-le ou demandez qu’on vous en envoie un nouveau.',
-    invalid: 'Impossible de l’ouvrir en tant que PDF. Il est peut-être endommagé ou d’un autre type.',
+    invalid: 'Impossible de l’ouvrir en tant que PDF. Il est peut-être endommagé ou d’un autre type. S’il s’ouvre dans un autre programme, imprimez-le en PDF depuis celui-ci et ajoutez le nouveau fichier.',
   },
   limit: 'Fichier jusqu’à',
   unreadable: (example: string) => `Impossible de lire cette taille. Écrivez-la ainsi : ${example}.`,
