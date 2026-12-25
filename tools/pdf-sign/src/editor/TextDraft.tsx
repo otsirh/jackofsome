@@ -1,4 +1,4 @@
-import { useLang, useMessages } from '@handy/kit';
+import { useLang, useMessages } from '@jackofsome/kit';
 import { useEffect, useRef } from 'react';
 import { startsRight } from '../engine/scripts.ts';
 import type { TextItem } from '../engine/types.ts';

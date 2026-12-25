@@ -1,5 +1,5 @@
-import { IMAGE_TYPES } from '@handy/image/types';
-import { defineTool } from '@handy/kit';
+import { IMAGE_TYPES } from '@jackofsome/image/types';
+import { defineTool } from '@jackofsome/kit';
 import { description, name } from './about.ts';
 
 export default defineTool({

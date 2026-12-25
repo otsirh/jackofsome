@@ -1,4 +1,4 @@
-import { defineTool } from '@handy/kit';
+import { defineTool } from '@jackofsome/kit';
 import { description, name } from './about.ts';
 
 export default defineTool({

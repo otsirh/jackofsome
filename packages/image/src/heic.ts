@@ -1,4 +1,4 @@
-import { underPagePolicy } from '@handy/kit';
+import { underPagePolicy } from '@jackofsome/kit';
 import wasmUrl from 'libheif-js/libheif-wasm/libheif.wasm?url';
 import type { Reply, Request } from './heic.worker.ts';
 import workerUrl from './heic.worker.ts?worker&url';

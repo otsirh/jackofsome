@@ -1,4 +1,4 @@
-import { toolStorage } from '@handy/kit';
+import { toolStorage } from '@jackofsome/kit';
 import type { Signature } from './image.ts';
 
 const storage = toolStorage('pdf-sign');

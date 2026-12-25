@@ -1,6 +1,6 @@
-import { drawScaled, encode, fitWithin, openImage, ReadBackError } from '@handy/image';
-import { fileType, freeCanvas, isWordFile } from '@handy/kit';
-import { openDocument, OpenError } from '@handy/pdf';
+import { drawScaled, encode, fitWithin, openImage, ReadBackError } from '@jackofsome/image';
+import { fileType, freeCanvas, isWordFile } from '@jackofsome/kit';
+import { openDocument, OpenError } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { SourceData } from './engine/assemble.ts';
 

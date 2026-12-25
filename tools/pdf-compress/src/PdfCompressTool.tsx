@@ -1,10 +1,10 @@
-import { ReadBackError, ReadBackNotice } from '@handy/image';
+import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
   baseName, downloadBytes, Dropzone, formatBytes, formatChange, isWordFile, parseNumber, toolStorage, unitName, UNITS, useLang, useMessages, usePastedFile,
   useSettled,
   type ToolProps, type Unit,
-} from '@handy/kit';
-import { OpenError, PasswordDialog } from '@handy/pdf';
+} from '@jackofsome/kit';
+import { OpenError, PasswordDialog } from '@jackofsome/pdf';
 import { useEffect, useId, useRef, useState } from 'react';
 import { recode } from './codec.ts';
 import type { Outcome, Progress } from './engine/compress.ts';

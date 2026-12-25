@@ -1,6 +1,6 @@
-import { ReadBackError, ReadBackNotice } from '@handy/image';
-import { baseName, downloadBytes, historyShortcut, useHistory, useMessages, useUnsavedGuard } from '@handy/kit';
-import { ACTUAL_SIZE, PageCanvas, useZoom, visibleCenter } from '@handy/pdf';
+import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
+import { baseName, downloadBytes, historyShortcut, useHistory, useMessages, useUnsavedGuard } from '@jackofsome/kit';
+import { ACTUAL_SIZE, PageCanvas, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import { moveWithin, type Box, type Rect } from './boxes.ts';
 import { Icon } from './Icon.tsx';

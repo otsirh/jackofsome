@@ -1,4 +1,4 @@
-import { plural } from '@handy/kit';
+import { plural } from '@jackofsome/kit';
 import type { Texts } from './en.ts';
 
 const texts: Texts = {

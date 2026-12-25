@@ -1,4 +1,4 @@
-import { freeCanvas } from '@handy/kit';
+import { freeCanvas } from '@jackofsome/kit';
 import { assertReadsBack } from './readback.ts';
 
 export interface Size {

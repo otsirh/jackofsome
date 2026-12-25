@@ -1,4 +1,4 @@
-import { CanvasLimitError, safeSize, type OutputType } from '@handy/image';
+import { CanvasLimitError, safeSize, type OutputType } from '@jackofsome/image';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { AreaShape, Rect } from '../src/shapes.ts';
 

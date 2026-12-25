@@ -1,5 +1,5 @@
-import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@handy/image';
-import { baseName, bringIntoView, downloadBytes, hasCommandKey, historyShortcut, shortcutLetter, useHistory, useMessages, useUnsavedGuard } from '@handy/kit';
+import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
+import { baseName, bringIntoView, downloadBytes, hasCommandKey, historyShortcut, shortcutLetter, useHistory, useMessages, useUnsavedGuard } from '@jackofsome/kit';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import css from './annotate.module.css';
 import type { OpenedImage } from './AnnotateTool.tsx';

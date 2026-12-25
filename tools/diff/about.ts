@@ -1,4 +1,4 @@
-import type { Localized } from '@handy/kit';
+import type { Localized } from '@jackofsome/kit';
 
 export const name: Localized<string> = {
   bg: 'Сравни текстове',

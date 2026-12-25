@@ -1,5 +1,5 @@
 {
-  "name": "@handy/pdf",
+  "name": "@jackofsome/pdf",
   "private": true,
   "type": "module",
   "exports": {
@@ -7,7 +7,7 @@
     "./copy": "./src/copy/pages.ts",
     "./write": "./src/write.ts"
   },
-  "handy": {
+  "jackofsome": {
     "assets": {
       "cmaps": "pdfjs-dist/cmaps",
       "standard_fonts": "pdfjs-dist/standard_fonts",
@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",
-    "@handy/kit": "*",
+    "@jackofsome/kit": "*",
     "pdfjs-dist": "^6.5.438"
   },
   "peerDependencies": {

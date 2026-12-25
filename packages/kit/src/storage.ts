@@ -1,6 +1,6 @@
 /** Per-tool localStorage. Never throws: storage can be full or blocked. */
 export function toolStorage(toolId: string) {
-  const key = (name: string) => `handy:${toolId}:${name}`;
+  const key = (name: string) => `jackofsome:${toolId}:${name}`;
   return {
     get(name: string): string | null {
       try {

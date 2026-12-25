@@ -1,4 +1,4 @@
-import { useMessages } from '@handy/kit';
+import { useMessages } from '@jackofsome/kit';
 import { useState } from 'react';
 import css from './json.module.css';
 import { messages } from './messages.ts';

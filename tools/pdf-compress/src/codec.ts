@@ -1,5 +1,5 @@
-import { CanvasLimitError, drawScaled, encode, ReadBackError, readPixels, safeSize, type Size } from '@handy/image';
-import { freeCanvas } from '@handy/kit';
+import { CanvasLimitError, drawScaled, encode, ReadBackError, readPixels, safeSize, type Size } from '@jackofsome/image';
+import { freeCanvas } from '@jackofsome/kit';
 import type { Recode } from './engine/compress.ts';
 import { encodeGray } from './engine/gray.ts';
 import type { Pixels } from './engine/pictures.ts';

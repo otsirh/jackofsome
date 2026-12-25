@@ -1,5 +1,5 @@
-import { assertReadsBack, CanvasLimitError, encode, readPixels, safeSize } from '@handy/image';
-import { freeCanvas } from '@handy/kit';
+import { assertReadsBack, CanvasLimitError, encode, readPixels, safeSize } from '@jackofsome/image';
+import { freeCanvas } from '@jackofsome/kit';
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Rect } from './boxes.ts';
 import { blacken, packed } from './engine/pixels.ts';

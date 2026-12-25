@@ -1,10 +1,10 @@
 {
-  "name": "@handy/annotate",
+  "name": "@jackofsome/annotate",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@handy/image": "*",
-    "@handy/kit": "*"
+    "@jackofsome/image": "*",
+    "@jackofsome/kit": "*"
   },
   "peerDependencies": {
     "react": "^19.3.1"

@@ -1,4 +1,4 @@
-import { openDocument } from '@handy/pdf';
+import { openDocument } from '@jackofsome/pdf';
 
 /** A file that is known to be a PDF this tool can work on. */
 export interface Opened {

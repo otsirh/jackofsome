@@ -1,4 +1,4 @@
-import { toolAssetUrl, underPagePolicy } from '@handy/kit';
+import { toolAssetUrl, underPagePolicy } from '@jackofsome/kit';
 // The legacy build. The default one needs a browser from the last few months and fails in any older one.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
@@ -15,7 +15,7 @@ export interface OpenDocument {
   doc: pdfjs.PDFDocumentProxy;
   /**
    * The password that unlocked the file. Empty if it is locked only against changes and opens
-   * without one, null if it is not locked. This is what `load` from `@handy/pdf/write` is to be given.
+   * without one, null if it is not locked. This is what `load` from `@jackofsome/pdf/write` is to be given.
    */
   password: string | null;
   close: () => void;

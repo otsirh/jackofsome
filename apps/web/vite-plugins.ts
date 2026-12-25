@@ -5,14 +5,14 @@ import type { Plugin } from 'vite';
 const ROOT = resolve(import.meta.dirname, '../..');
 const PREFIX = '/tool-assets/';
 
-/** `<folder>/<name>` → folder on disk, from `handy.assets` in every tool's and package's package.json. */
+/** `<folder>/<name>` → folder on disk, from `jackofsome.assets` in every tool's and package's package.json. */
 function collectAssets(): Map<string, string> {
   const assets = new Map<string, string>();
   for (const home of ['tools', 'packages'].flatMap((parent) => readdirSync(join(ROOT, parent)).map((id) => join(ROOT, parent, id)))) {
     const packageFile = join(home, 'package.json');
     if (!existsSync(packageFile)) continue;
     const id = basename(home);
-    const declared: Record<string, string> = JSON.parse(readFileSync(packageFile, 'utf8')).handy?.assets ?? {};
+    const declared: Record<string, string> = JSON.parse(readFileSync(packageFile, 'utf8')).jackofsome?.assets ?? {};
     for (const [name, source] of Object.entries(declared)) {
       const folder = [join(home, 'node_modules', source), join(ROOT, 'node_modules', source)].find(existsSync);
       if (!folder) throw new Error(`"${id}" declares a missing asset folder: ${source}`);
@@ -27,7 +27,7 @@ export function toolAssets(): Plugin {
   const assets = collectAssets();
   let outDir = '';
   return {
-    name: 'handy-tool-assets',
+    name: 'jackofsome-tool-assets',
     configResolved(config) {
       outDir = resolve(config.root, config.build.outDir);
     },
@@ -78,7 +78,7 @@ export function contentSecurityPolicy(): Plugin {
     "form-action 'none'",
   ].join('; ');
   return {
-    name: 'handy-csp',
+    name: 'jackofsome-csp',
     apply: 'build',
     transformIndexHtml: () => [
       { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: policy }, injectTo: 'head-prepend' },
@@ -96,9 +96,9 @@ export function contentSecurityPolicy(): Plugin {
  * has no reason to warn that they are missing.
  */
 export function withoutNodeModules(packageName: string): Plugin {
-  const NOTHING = '\0handy-nothing';
+  const NOTHING = '\0jackofsome-nothing';
   return {
-    name: 'handy-without-node-modules',
+    name: 'jackofsome-without-node-modules',
     enforce: 'pre',
     resolveId: (id, importer) => (importer?.includes(`/node_modules/${packageName}/`) && ['fs', 'path', 'crypto'].includes(id) ? NOTHING : null),
     load: (id) => (id === NOTHING ? 'export default {};' : null),

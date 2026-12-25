@@ -1,5 +1,5 @@
 {
-  "name": "handythings",
+  "name": "jackofsome",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -8,9 +8,9 @@
     "tools/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @handy/web",
-    "build": "npm run typecheck && npm run build -w @handy/web",
-    "preview": "npm run preview -w @handy/web",
+    "dev": "npm run dev -w @jackofsome/web",
+    "build": "npm run typecheck && npm run build -w @jackofsome/web",
+    "preview": "npm run preview -w @jackofsome/web",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

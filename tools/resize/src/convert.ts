@@ -1,5 +1,5 @@
-import { CanvasLimitError, drawScaled, encode, fitWithin, openImage, safeSize, type OutputType, type Size } from '@handy/image';
-import { fileType, freeCanvas } from '@handy/kit';
+import { CanvasLimitError, drawScaled, encode, fitWithin, openImage, safeSize, type OutputType, type Size } from '@jackofsome/image';
+import { fileType, freeCanvas } from '@jackofsome/kit';
 import { fitBytes } from './fit.ts';
 
 export interface Settings {

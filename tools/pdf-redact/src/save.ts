@@ -1,4 +1,4 @@
-import { openDocument } from '@handy/pdf';
+import { openDocument } from '@jackofsome/pdf';
 import type { Box } from './boxes.ts';
 import { check, named, type Leftover } from './engine/check.ts';
 import { textOf } from './engine/hidden.ts';
@@ -7,7 +7,7 @@ import { repeatsOf } from './engine/repeats.ts';
 import type { OpenedPdf } from './open.ts';
 import { pictureOf } from './render.ts';
 
-export { CanvasLimitError } from '@handy/image';
+export { CanvasLimitError } from '@jackofsome/image';
 export { UnreadablePagesError } from './engine/redact.ts';
 
 export interface Saved {

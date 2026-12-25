@@ -1,5 +1,5 @@
 {
-  "name": "@handy/pdf-sign",
+  "name": "@jackofsome/pdf-sign",
   "private": true,
   "type": "module",
   "dependencies": {
@@ -13,9 +13,9 @@
     "@expo-google-fonts/noto-sans-jp": "^0.4.4",
     "@expo-google-fonts/noto-sans-kr": "^0.4.4",
     "@expo-google-fonts/noto-sans-sc": "^0.4.4",
-    "@handy/image": "*",
-    "@handy/kit": "*",
-    "@handy/pdf": "*",
+    "@jackofsome/image": "*",
+    "@jackofsome/kit": "*",
+    "@jackofsome/pdf": "*",
     "bidi-js": "^1.1.0",
     "pdfjs-dist": "^6.5.438"
   },

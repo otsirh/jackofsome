@@ -12,7 +12,7 @@ import { FONT_RANGES, fontOrder, type FontId } from './engine/scripts.ts';
 const documentUrls: Record<FontId, string> = {
   base: arimoUrl, arabic: arabicUrl, devanagari: devanagariUrl, sc: scUrl, jp: jpUrl, kr: krUrl,
 };
-const documentFamily = (id: FontId) => `Handy document ${id}`;
+const documentFamily = (id: FontId) => `Jackofsome document ${id}`;
 
 /** For CSS: the same fonts, in the same order, as the export uses for this text. */
 export const documentFontFamily = (text: string, lang: string): string =>
@@ -38,7 +38,7 @@ export async function documentFontBytes(id: FontId): Promise<Uint8Array> {
   return new Uint8Array(await response.arrayBuffer());
 }
 
-export const SIGNATURE_FONTS = ['Handy Marck Script', 'Handy Caveat'] as const;
+export const SIGNATURE_FONTS = ['Jackofsome Marck Script', 'Jackofsome Caveat'] as const;
 
 const signatureUrls: Record<string, string> = { [SIGNATURE_FONTS[0]]: marckUrl, [SIGNATURE_FONTS[1]]: caveatUrl };
 const loading = new Map<string, Promise<unknown>>();

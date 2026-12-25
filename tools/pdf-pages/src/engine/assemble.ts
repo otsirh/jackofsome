@@ -1,6 +1,6 @@
 import { degrees, PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
-import { PageCopier } from '@handy/pdf/copy';
-import { load } from '@handy/pdf/write';
+import { PageCopier } from '@jackofsome/pdf/copy';
+import { load } from '@jackofsome/pdf/write';
 import { SourceError, type Page } from './pages.ts';
 
 export type SourceData =

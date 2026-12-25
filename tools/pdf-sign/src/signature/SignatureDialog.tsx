@@ -1,5 +1,5 @@
-import { IMAGE_PICKER, ReadBackError, ReadBackNotice } from '@handy/image';
-import { Dialog, useMessages } from '@handy/kit';
+import { IMAGE_PICKER, ReadBackError, ReadBackNotice } from '@jackofsome/image';
+import { Dialog, useMessages } from '@jackofsome/kit';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
 import { messages } from '../messages.ts';

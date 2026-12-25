@@ -1,9 +1,9 @@
-import { canEncode, IMAGE_PICKER, ReadBackError, ReadBackNotice, type OutputType, type Size } from '@handy/image';
+import { canEncode, IMAGE_PICKER, ReadBackError, ReadBackNotice, type OutputType, type Size } from '@jackofsome/image';
 import {
   downloadBlob, Dropzone, fileType, formatBytes, formatChange, parseNumber, toolStorage, unitName, UNITS, useLang, useMessages, usePastedFile,
   useSettled,
   type ToolProps, type Unit,
-} from '@handy/kit';
+} from '@jackofsome/kit';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { convert, type Settings } from './convert.ts';
 import { Icon } from './Icon.tsx';

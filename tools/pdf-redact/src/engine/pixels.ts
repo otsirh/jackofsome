@@ -1,4 +1,4 @@
-import { CanvasLimitError, HAIR } from '@handy/image';
+import { CanvasLimitError, HAIR } from '@jackofsome/image';
 
 /** Whole pixels of a picture: from `left` and `top` up to `right` and `bottom`, without those. */
 export interface Area {

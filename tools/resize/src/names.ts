@@ -1,5 +1,5 @@
-import type { OutputType } from '@handy/image';
-import { baseName } from '@handy/kit';
+import type { OutputType } from '@jackofsome/image';
+import { baseName } from '@jackofsome/kit';
 
 const EXTENSIONS: Record<OutputType, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 

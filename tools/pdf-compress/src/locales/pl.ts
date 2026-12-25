@@ -1,5 +1,5 @@
 import type { Texts } from './en.ts';
-import { plural } from '@handy/kit';
+import { plural } from '@jackofsome/kit';
 
 const texts: Texts = {
   dropTitle: 'Upuść tu plik PDF',

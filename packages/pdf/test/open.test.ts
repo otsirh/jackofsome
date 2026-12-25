@@ -5,7 +5,7 @@ import { expect, test, vi } from 'vitest';
 import { openDocument } from '../src/open.ts';
 import { load, save } from '../src/write.ts';
 
-vi.stubGlobal('document', { baseURI: 'https://handy.example/' });
+vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
 
 /** One page, locked with this password, or not locked at all. */
 async function make(password?: string): Promise<Uint8Array> {

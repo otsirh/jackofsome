@@ -1,4 +1,4 @@
-import { bringIntoView, useMessages } from '@handy/kit';
+import { bringIntoView, useMessages } from '@jackofsome/kit';
 import { Suspense, useState } from 'react';
 import { imageMessages } from './messages.ts';
 import { readsBack } from './readback.ts';

@@ -2,7 +2,7 @@ import {
   degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, StandardFonts, decodePDFRawStream,
   type PDFContext, type PDFFont, type PDFPage,
 } from '@cantoo/pdf-lib';
-import { CanvasLimitError } from '@handy/image';
+import { CanvasLimitError } from '@jackofsome/image';
 import { inflateSync } from 'node:zlib';
 import { getDocument, OPS, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';

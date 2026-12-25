@@ -1,4 +1,4 @@
-import { useMessages } from '@handy/kit';
+import { useMessages } from '@jackofsome/kit';
 import type { PointerEvent } from 'react';
 import type { Page } from './engine/pages.ts';
 import { Icon } from './Icon.tsx';

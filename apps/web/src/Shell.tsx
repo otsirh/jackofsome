@@ -2,7 +2,7 @@ import {
   direction, Dropzone, fileType, isLang, isWordFile, LangContext, LANGS, loadLanguage, pickerAccept, toolStorage, useLang, useMessages,
   usePastedFile,
   type Lang, type ToolManifest, type ToolProps,
-} from '@handy/kit';
+} from '@jackofsome/kit';
 import { lazy, Suspense, use, useEffect, useLayoutEffect, useState, useTransition, type ComponentType, type CSSProperties } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router';
 import { messages } from './messages.ts';
@@ -36,7 +36,7 @@ export function Shell() {
   return (
     <LangContext value={lang}>
       <header className="shell-header">
-        <Link to="/" className="shell-logo">handythings</Link>
+        <Link to="/" className="shell-logo">jackofsome</Link>
         <label className="shell-lang">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18" /></svg>
           <select
@@ -66,7 +66,7 @@ export function Home() {
   const t = useMessages(messages);
   const navigate = useNavigate();
   const [problem, setProblem] = useState<'word' | 'unsupported' | 'unsupportedTogether' | null>(null);
-  useTitle('handythings');
+  useTitle('jackofsome');
 
   /** Files that more than one tool can open: the user decides. */
   const [choice, setChoice] = useState<{ files: File[]; tools: ToolManifest[] } | null>(null);
@@ -142,7 +142,7 @@ export function ToolPage({ tool }: { tool: ToolManifest }) {
     handoff = [];
   }, []);
   const Tool = toolComponent(tool);
-  useTitle(`${tool.name[lang]} · handythings`);
+  useTitle(`${tool.name[lang]} · jackofsome`);
 
   return (
     <div className="tool" style={accent(tool)}>

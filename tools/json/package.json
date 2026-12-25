@@ -1,9 +1,9 @@
 {
-  "name": "@handy/json",
+  "name": "@jackofsome/json",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@handy/kit": "*"
+    "@jackofsome/kit": "*"
   },
   "peerDependencies": {
     "react": "^19.3.1"

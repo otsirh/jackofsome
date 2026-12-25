@@ -33,7 +33,7 @@ export function defineTool(manifest: ToolManifest): ToolManifest {
   return manifest;
 }
 
-/** URL of a static asset that a tool or a package, named by its folder, declared under `handy.assets` in its package.json. */
+/** URL of a static asset that a tool or a package, named by its folder, declared under `jackofsome.assets` in its package.json. */
 export function toolAssetUrl(owner: string, path: string): string {
   return new URL(`${import.meta.env.BASE_URL}tool-assets/${owner}/${path}`, document.baseURI).href;
 }

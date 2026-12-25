@@ -1,4 +1,4 @@
-import { openDocument, OpenError } from '@handy/pdf';
+import { openDocument, OpenError } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Size } from './boxes.ts';
 import type { PageRef } from './engine/redact.ts';

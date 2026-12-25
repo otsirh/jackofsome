@@ -1,4 +1,4 @@
-import { Dialog, useMessages } from '@handy/kit';
+import { Dialog, useMessages } from '@jackofsome/kit';
 import { messages } from './messages.ts';
 
 interface Props {

@@ -1,4 +1,4 @@
-import { freeCanvas } from '@handy/kit';
+import { freeCanvas } from '@jackofsome/kit';
 
 /**
  * How far off, of 255, a colour may come back from a canvas and still be the one that was drawn.

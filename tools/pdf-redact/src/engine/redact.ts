@@ -1,6 +1,6 @@
 import { concatTransformationMatrix, drawObject, PDFDocument, PDFPage, popGraphicsState, pushGraphicsState } from '@cantoo/pdf-lib';
-import { PageCopier } from '@handy/pdf/copy';
-import { load } from '@handy/pdf/write';
+import { PageCopier } from '@jackofsome/pdf/copy';
+import { load } from '@jackofsome/pdf/write';
 
 /** A page as it looks with its boxes on, and the size of the page in points. */
 export interface Picture {

@@ -1,5 +1,5 @@
 import '@fontsource-variable/golos-text';
-import '@handy/kit/tokens.css';
+import '@jackofsome/kit/tokens.css';
 import './shell.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

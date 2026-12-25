@@ -1,4 +1,4 @@
-import { useMessages } from '@handy/kit';
+import { useMessages } from '@jackofsome/kit';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { clipTo, corners, dragCorner, moveWithin, rectFrom, type Box, type Point, type Rect, type Size } from './boxes.ts';
 import { messages } from './messages.ts';

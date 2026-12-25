@@ -4,7 +4,7 @@ import {
   rgb, setFillingRgbColor,
   type PDFDocument, type PDFFont, type PDFImage, type PDFOperator, type PDFOptionList, type PDFWidgetAnnotation,
 } from '@cantoo/pdf-lib';
-import { load, save } from '@handy/pdf/write';
+import { load, save } from '@jackofsome/pdf/write';
 import { updateFieldAppearances } from './field-text.ts';
 import { findFields, settleInherited, widgetDict, type FormField } from './fields.ts';
 import { invert, multiply } from './geometry.ts';

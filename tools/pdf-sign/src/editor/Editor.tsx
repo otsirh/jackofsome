@@ -1,5 +1,5 @@
-import { baseName, downloadBytes, historyShortcut, useHistory, useLang, useMessages, useUnsavedGuard } from '@handy/kit';
-import { ACTUAL_SIZE, PageCanvas, useZoom, visibleCenter } from '@handy/pdf';
+import { baseName, downloadBytes, historyShortcut, useHistory, useLang, useMessages, useUnsavedGuard } from '@jackofsome/kit';
+import { ACTUAL_SIZE, PageCanvas, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
 import type { OpenedPdf } from '../engine/open.ts';

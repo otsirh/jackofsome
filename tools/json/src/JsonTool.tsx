@@ -1,4 +1,4 @@
-import { CopyButton, downloadBytes, TextPane, useMessages, type ToolProps } from '@handy/kit';
+import { CopyButton, downloadBytes, TextPane, useMessages, type ToolProps } from '@jackofsome/kit';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import css from './json.module.css';
 import { messages } from './messages.ts';

@@ -1,4 +1,4 @@
-import type { ToolManifest } from '@handy/kit';
+import type { ToolManifest } from '@jackofsome/kit';
 
 /** Every folder in /tools with a manifest.ts is a tool. Nothing else to register. */
 const modules = import.meta.glob<{ default: ToolManifest }>('../../../tools/*/manifest.ts', { eager: true });

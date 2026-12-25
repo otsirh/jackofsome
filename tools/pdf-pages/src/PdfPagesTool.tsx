@@ -1,10 +1,10 @@
-import { IMAGE_PICKER, ReadBackError, ReadBackNotice } from '@handy/image';
+import { IMAGE_PICKER, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
   baseName, downloadBytes, Dropzone, hasCommandKey, historyShortcut, shortcutLetter, useHistory, useMessages, usePastedFile,
   useUnsavedGuard,
   type ToolProps,
-} from '@handy/kit';
-import { PasswordDialog } from '@handy/pdf';
+} from '@jackofsome/kit';
+import { PasswordDialog } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import { movePages, SourceError, turnPages, type Page } from './engine/pages.ts';
 import { Icon } from './Icon.tsx';

@@ -1,4 +1,4 @@
-import { useLang, useMessages } from '@handy/kit';
+import { useLang, useMessages } from '@jackofsome/kit';
 import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { MARK_GRID, MARK_PATHS, MARK_STROKE } from '../engine/text.ts';
 import type { Item } from '../engine/types.ts';

@@ -1,4 +1,4 @@
-import { freeCanvas } from '@handy/kit';
+import { freeCanvas } from '@jackofsome/kit';
 import type { RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { useEffect, useRef, useState } from 'react';
 import type { Turn } from './engine/pages.ts';

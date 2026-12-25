@@ -1,5 +1,5 @@
-import { IMAGE_PICKER, openImage } from '@handy/image';
-import { Dropzone, fileType, useMessages, usePastedFile, type ToolProps } from '@handy/kit';
+import { IMAGE_PICKER, openImage } from '@jackofsome/image';
+import { Dropzone, fileType, useMessages, usePastedFile, type ToolProps } from '@jackofsome/kit';
 import { useEffect, useRef, useState } from 'react';
 import css from './annotate.module.css';
 import { Annotator } from './Annotator.tsx';

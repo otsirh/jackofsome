@@ -1,4 +1,4 @@
-import { useMessages } from '@handy/kit';
+import { useMessages } from '@jackofsome/kit';
 import { Icon } from './Icon.tsx';
 import { messages } from './messages.ts';
 import css from './pdf-redact.module.css';

@@ -1,5 +1,5 @@
 import { ParseSpeeds, type PDFDocument } from '@cantoo/pdf-lib';
-import { load as open, save as write } from '@handy/pdf/write';
+import { load as open, save as write } from '@jackofsome/pdf/write';
 import { readJpeg, withoutNotes } from './jpeg.ts';
 import { densityOf, levels, sizeAt, type Level } from './levels.ts';
 import { findPictures, pixelsOf, withJpeg, type Picture, type Pixels } from './pictures.ts';

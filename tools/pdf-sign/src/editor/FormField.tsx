@@ -1,4 +1,4 @@
-import { useLang, useMessages } from '@handy/kit';
+import { useLang, useMessages } from '@jackofsome/kit';
 import type { CSSProperties } from 'react';
 import { fieldFontSize } from '../engine/text.ts';
 import type { ButtonWidget, FieldValue, Widget } from '../engine/types.ts';

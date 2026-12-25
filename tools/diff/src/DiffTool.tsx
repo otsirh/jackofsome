@@ -1,4 +1,4 @@
-import { TextPane, useMessages, useSettled, type ToolProps } from '@handy/kit';
+import { TextPane, useMessages, useSettled, type ToolProps } from '@jackofsome/kit';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { compare, fold, type Line, type Row, type Section } from './compare.ts';
 import css from './diff.module.css';

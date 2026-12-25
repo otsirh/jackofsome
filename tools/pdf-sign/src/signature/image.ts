@@ -1,4 +1,4 @@
-import { openImage, readPixels, toPngUrl } from '@handy/image';
+import { openImage, readPixels, toPngUrl } from '@jackofsome/image';
 
 /** A signature as a tightly cropped, transparent PNG. */
 export interface Signature {

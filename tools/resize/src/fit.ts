@@ -1,4 +1,4 @@
-import type { Size } from '@handy/image';
+import type { Size } from '@jackofsome/image';
 
 /** Where a format that loses detail starts when nothing forces it lower: hard to tell from the original. */
 export const BEST = 0.9;

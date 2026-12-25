@@ -1,5 +1,5 @@
-import { CanvasLimitError, drawCanvas, encode, ReadBackError, readPixels, safeSize, type OutputType, type Size } from '@handy/image';
-import { freeCanvas } from '@handy/kit';
+import { CanvasLimitError, drawCanvas, encode, ReadBackError, readPixels, safeSize, type OutputType, type Size } from '@jackofsome/image';
+import { freeCanvas } from '@jackofsome/kit';
 import { arrowHead, fontSize, LINE_HEIGHT, stepRadius, type ArrowShape, type Rect, type Shape, type TextShape } from './shapes.ts';
 
 /** One drawing routine for the screen and for the saved image, so they cannot differ. */

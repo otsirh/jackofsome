@@ -1,5 +1,5 @@
-import { Dropzone, isWordFile, useMessages, usePastedFile, type ToolProps } from '@handy/kit';
-import { OpenError, PasswordDialog } from '@handy/pdf';
+import { Dropzone, isWordFile, useMessages, usePastedFile, type ToolProps } from '@jackofsome/kit';
+import { OpenError, PasswordDialog } from '@jackofsome/pdf';
 import { useEffect, useState } from 'react';
 import { Editor } from './Editor.tsx';
 import { messages } from './messages.ts';
