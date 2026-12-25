@@ -96,13 +96,12 @@ position (`packages/kit/src/keys.ts`). So Ctrl+Z works on both a German and a Bu
 The site is at https://jackofsome.com, as static files on Cloudflare Workers, with no code on the server. The setup is
 in `wrangler.jsonc`, together with the domain.
 
-```bash
-npm run deploy
-```
+Every push to `main` deploys by itself: GitHub runs the tests, makes the build and uploads it
+(`.github/workflows/deploy.yml`). If a test fails, the site stays as it was. The key it uses is the repository secret
+`CLOUDFLARE_API_TOKEN`: the Cloudflare token "jackofsome GitHub deploy", which can only upload Workers and attach them
+to this domain.
 
-The command runs the tests, makes the build and uploads it. The Cloudflare key comes from the environment variable
-`CF_API_TOKEN`, which wrangler reads itself. It is kept in the saved environment "jackofsome" of the Claude app, not in
-the project.
+`npm run deploy` does the same from a computer, with a Cloudflare key in `CLOUDFLARE_API_TOKEN`.
 
 Two things are set in Cloudflare for the domain, not here: `www.jackofsome.com` redirects to the main address, and
 "Always Use HTTPS" is on.
