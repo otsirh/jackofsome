@@ -49,6 +49,7 @@ const texts: Texts = {
   calculations: 'Einige Felder in diesem Formular werden automatisch berechnet. Hier musst du sie selbst ausfüllen.',
   unsupported: (chars: string) => `Diese Zeichen können nicht ins PDF geschrieben werden: ${chars}. Entferne sie und versuche es erneut.`,
   exportFailed: 'Die Datei konnte nicht gespeichert werden. Deine Änderungen sind noch da. Versuche es erneut.',
+  leftOut: (fields: string) => `Die Datei wurde ohne deine Eingaben in diesen Feldern heruntergeladen: ${fields}. Fülle sie mit einem anderen Programm aus, bevor du die Datei verschickst.`,
   unsaved: 'Du hast Änderungen, die nicht heruntergeladen sind. Verwerfen?',
 
   signatureTitle: 'Deine Unterschrift',

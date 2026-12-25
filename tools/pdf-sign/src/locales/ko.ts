@@ -49,6 +49,7 @@ const texts: Texts = {
   calculations: '이 양식에는 자동으로 계산되는 입력란이 있어요. 여기에서는 직접 채워야 해요.',
   unsupported: (chars: string) => `PDF에 쓸 수 없는 문자가 있어요: ${chars}. 해당 문자를 지우고 다시 시도해 주세요.`,
   exportFailed: '파일을 저장할 수 없어요. 변경 사항은 그대로 남아 있어요. 다시 시도해 주세요.',
+  leftOut: (fields: string) => `다운로드한 파일에는 다음 입력란에 채운 내용이 빠져 있어요: ${fields}. 파일을 보내기 전에 다른 프로그램에서 채워 주세요.`,
   unsaved: '다운로드하지 않은 변경 사항이 있어요. 버릴까요?',
 
   signatureTitle: '내 서명',

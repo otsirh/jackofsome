@@ -1,13 +1,13 @@
 import { openDocument, OpenError } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { readPage } from './read.ts';
-import type { FieldValues, PageInfo, Widget } from './types.ts';
+import type { ButtonWidget, FieldValue, FieldValues, PageInfo, Widget } from './types.ts';
 
 export interface OpenedPdf {
   fileName: string;
-  /** The untouched original. The export starts from it, not from what is on screen. */
+  /** The original, but for names that kept it from being shown. The export starts from it, not from what is on screen. */
   bytes: Uint8Array;
-  /** Null if the file is not locked. Empty if it is locked only against changes and opens without one. */
+  /** The one that the file came with. Null if it was not locked. Empty if it was locked only against changes and opened without one. */
   password: string | null;
   doc: PDFDocumentProxy;
   pages: PageInfo[];
@@ -20,32 +20,63 @@ export interface OpenedPdf {
   close: () => void;
 }
 
-export async function openPdf(file: File, typed = ''): Promise<OpenedPdf> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const { doc, password, close } = await openDocument(bytes, typed);
-  try {
-    const pages: PageInfo[] = [];
-    const widgets: Widget[] = [];
-    const values: Record<string, string | string[]> = {};
-    for (let index = 0; index < doc.numPages; index++) {
-      pages.push(await readPage(await doc.getPage(index + 1), index, widgets, values));
-    }
-    const [signatures, calculated] = await Promise.all([doc.getSignatures(), doc.getCalculationOrderIds()]);
+/** Seldom needed, and it takes a library of its own, so it is fetched only then. */
+const closerLook = () => import('./closer-look.ts');
 
-    return {
-      fileName: file.name,
-      bytes,
-      password,
-      doc,
-      pages,
-      widgets,
-      values,
-      digitallySigned: Boolean(signatures?.length),
-      hasCalculations: Boolean(calculated?.length),
-      close,
-    };
+export async function openPdf(file: File, typed = ''): Promise<OpenedPdf> {
+  let bytes: Uint8Array = new Uint8Array(await file.arrayBuffer());
+  const { password, ...opened } = await openDocument(bytes, typed);
+  let { doc, close } = opened;
+  try {
+    const contents = await read(doc).catch(async (error: unknown) => {
+      const copy = await closerLook().then(({ withoutOddNames }) => withoutOddNames(bytes, password)).catch(() => undefined);
+      if (!copy) throw error;
+      close();
+      // It has to be saved the way it is shown.
+      bytes = copy;
+      ({ doc, close } = await openDocument(bytes));
+      return read(doc);
+    });
+    // If it cannot be told, the buttons stay as pdf.js has them.
+    await findOn(contents, () => closerLook().then(({ readStates }) => readStates(bytes, password))).catch(() => {});
+    return { fileName: file.name, bytes, password, doc, ...contents, close };
   } catch (error) {
     close();
     throw new OpenError('invalid', { cause: error });
+  }
+}
+
+async function read(doc: PDFDocumentProxy) {
+  const pages: PageInfo[] = [];
+  const widgets: Widget[] = [];
+  const values: Record<string, FieldValue> = {};
+  for (let index = 0; index < doc.numPages; index++) {
+    pages.push(await readPage(await doc.getPage(index + 1), index, widgets, values));
+  }
+  const [signatures, calculated] = await Promise.all([doc.getSignatures(), doc.getCalculationOrderIds()]);
+  return { pages, widgets, values, digitallySigned: Boolean(signatures?.length), hasCalculations: Boolean(calculated?.length) };
+}
+
+/**
+ * Finds the radio button that is on where pdf.js does not know. It goes by a value alone, and takes
+ * that from the object above the button. But buttons can exclude each other and still stand for the
+ * same, and then the value fits all of them. And one can be a field of its own below another one,
+ * whose value is not about it. In both cases the drawing that the file shows for each of them tells.
+ */
+async function findOn(
+  { widgets, values }: Awaited<ReturnType<typeof read>>, readStates: () => Promise<(button: Widget) => boolean>,
+): Promise<void> {
+  const buttons = widgets.filter((widget): widget is ButtonWidget => widget.kind === 'radio' && !widget.inUnison);
+  const unclear = buttons.flatMap((button) => {
+    const group = buttons.filter(({ field }) => field === button.field);
+    if (values[button.field] !== button.id) return group.length === 1 ? [group] : [];
+    const alike = group.filter(({ onValue }) => onValue === button.onValue);
+    return alike.length > 1 ? [alike] : [];
+  });
+  if (unclear.length === 0) return;
+  const isOn = await readStates();
+  for (const group of unclear) {
+    const on = group.find(isOn);
+    if (on) values[on.field] = on.id;
   }
 }

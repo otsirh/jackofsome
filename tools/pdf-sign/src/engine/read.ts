@@ -1,4 +1,5 @@
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { isComb } from './text.ts';
 import type { ButtonWidget, FieldValue, Matrix, PageInfo, Rect, Widget } from './types.ts';
 
 /** The parts of a pdf.js widget annotation we rely on; its own types say `any`. */
@@ -46,8 +47,8 @@ export async function readPage(
     if (rect.width < 1 || rect.height < 1) continue;
     // pdf.js draws these into the page itself, so an input on top would show them twice.
     if (data.readOnly && (data.fieldType === 'Tx' || data.fieldType === 'Btn')) continue;
-    const field = data.fieldName;
-    const base = { id: data.id, field, label: data.alternativeText || field, page: index, rect, readOnly: data.readOnly };
+    const field = keyOf(data, widgets, values);
+    const base = { id: data.id, field, label: data.alternativeText || data.fieldName, page: index, rect, readOnly: data.readOnly };
 
     if (data.fieldType === 'Tx') {
       widgets.push({
@@ -55,7 +56,7 @@ export async function readPage(
         kind: 'text',
         multiline: data.multiLine ?? false,
         maxLength: data.maxLen ?? 0,
-        comb: data.comb ?? false,
+        comb: isComb(data.comb ?? false, data.maxLen ?? 0, rect.width),
         fontSize: data.defaultAppearanceData?.fontSize ?? 0,
         align: (['left', 'center', 'right'] as const)[data.textAlignment ?? 0] ?? 'left',
       });
@@ -82,6 +83,19 @@ export async function readPage(
   }
 
   return { width: viewport.width, height: viewport.height, transform: viewport.transform as Matrix };
+}
+
+const TYPES: Record<Widget['kind'], PdfjsWidget['fieldType']> = { text: 'Tx', checkbox: 'Btn', radio: 'Btn', choice: 'Ch', signature: 'Sig' };
+
+/**
+ * What the value of a field is kept under. That is its name, since fields of the same name have the
+ * same value. But a field of another type cannot share it, and a name can be one that every object
+ * knows, such as "constructor". Such a field gets a key of its own.
+ */
+function keyOf({ fieldName, fieldType }: PdfjsWidget, widgets: Widget[], values: Record<string, FieldValue>): string {
+  if (!(fieldName in values)) return fieldName;
+  const other = widgets.find((widget) => widget.field === fieldName);
+  return other && TYPES[other.kind] === fieldType ? fieldName : `${fieldName}\0${fieldType}`;
 }
 
 /** Whether a button is on when `chosen` is the one its field's value names. The screen and the file have to agree on it, so both ask here. */

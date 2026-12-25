@@ -18,7 +18,15 @@ export const MARK_PATHS = {
 export const MARK_GRID = 24;
 export const MARK_STROKE = 2.6;
 
-export function fieldFontSize(widget: Pick<TextWidget, 'fontSize' | 'multiline' | 'rect'>): number {
-  if (widget.fontSize > 0) return widget.fontSize;
-  return widget.multiline ? 11 : Math.min(12, Math.max(4, widget.rect.height * 0.65));
+/**
+ * Whether a text has a cell for each character. A limit can be absurd, and cells less than a point
+ * wide are none to write in: such a field is one like any other.
+ */
+export const isComb = (asked: boolean, limit: number, width: number): boolean => asked && limit > 0 && limit <= width;
+
+/** The size a field gives for its letters. Zero if it leaves that open, or if nothing written in it could be read. */
+export const askedSize = (size: number, height: number): number => (size >= 1 && size <= 2 * height ? size : 0);
+
+export function fieldFontSize({ fontSize, multiline, rect }: Pick<TextWidget, 'fontSize' | 'multiline'> & { rect: { height: number } }): number {
+  return askedSize(fontSize, rect.height) || (multiline ? 11 : Math.min(12, Math.max(4, rect.height * 0.65)));
 }

@@ -49,6 +49,7 @@ const texts: Texts = {
   calculations: 'Unele câmpuri din formular se calculează automat. Aici trebuie să le completezi manual.',
   unsupported: (chars: string) => `Aceste caractere nu pot fi scrise în PDF: ${chars}. Elimină-le și încearcă din nou.`,
   exportFailed: 'Fișierul nu a putut fi salvat. Modificările sunt încă aici. Încearcă din nou.',
+  leftOut: (fields: string) => `Fișierul a fost descărcat fără ce ai completat în aceste câmpuri: ${fields}. Completează-le cu alt program înainte să trimiți fișierul.`,
   unsaved: 'Ai modificări nedescărcate. Renunți la ele?',
 
   signatureTitle: 'Semnătura ta',

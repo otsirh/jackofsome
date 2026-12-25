@@ -49,6 +49,7 @@ const texts: Texts = {
   calculations: '此表单中有些字段本应自动计算。在这里需要你自己填写。',
   unsupported: (chars: string) => `以下字符无法写入 PDF：${chars}。请删除后重试。`,
   exportFailed: '无法存储文件。你的修改仍然保留。请重试。',
+  leftOut: (fields: string) => `下载的文件中缺少你在以下字段填写的内容：${fields}。请先用其他程序填好，再发送文件。`,
   unsaved: '你有尚未下载的修改。要放弃吗？',
 
   signatureTitle: '你的签名',

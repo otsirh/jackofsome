@@ -343,6 +343,14 @@ field in the file.
 A field that is filled in is drawn anew, and its frame with it. pdf-lib knows only plain frames, and leaves out one whose
 width the file does not say. `engine/frame.ts` draws them the way readers do for a field without a drawing of its own:
 dashed, underlined or shaded, and turned with the field. So the frames do not give away which fields were filled in here.
+An odd entry in a field, such as a word where a number belongs, spoils nothing but itself. `engine/entries.ts` reads
+what a form says as readers do: an entry of the wrong kind is as good as none. Only a color that goes up to 255 is taken
+by that scale, because cut off at 1, as readers do it, most colors turn almost white. A field that cannot be written all
+the same stays as it was, everything else is saved, and the tool says which field it is and on which page.
+pdf.js gives up on every page with a field if the name of one is not text, and of radio buttons that stand for the same
+it cannot tell which one is on. Then `engine/closer-look.ts` looks into the file with pdf-lib while it is opened. That
+is fetched only for such a file, because all the others open without that library. Names that are not text are left out
+of the finished file, or Firefox, whose reader is pdf.js, would show its pages empty.
 A signature that the person asks to be remembered stays in this browser only (`signature/store.ts`). It is used again
 only if it is exactly as it was written, which the checksums in the PNG tell, and its size is taken from the picture,
 not from what is written next to it. That a picture opens says too little: browsers show a damaged one as well as they

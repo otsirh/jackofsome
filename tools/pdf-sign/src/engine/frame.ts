@@ -1,8 +1,9 @@
 import {
   clip, componentsToColor, degrees, drawEllipse, drawLine, drawRectangle, endPath, lineTo, moveTo, PDFArray, PDFDict, PDFName,
-  PDFNumber, PDFStream, popGraphicsState, pushGraphicsState,
-  type Color, type PDFObject, type PDFOperator, type PDFWidgetAnnotation,
+  PDFStream, popGraphicsState, pushGraphicsState,
+  type Color, type PDFObject, type PDFOperator,
 } from '@cantoo/pdf-lib';
+import { colorOf, entry, inRange, number, numbers, sizeOf, text } from './entries.ts';
 import type { Matrix } from './types.ts';
 
 /**
@@ -13,6 +14,8 @@ export interface Frame {
   width: number;
   height: number;
   turn: Matrix;
+  /** The box that it fills on the page: as wide and as high as it is there, before it is turned. */
+  box: [left: number, bottom: number, right: number, top: number];
   /** What the frame takes from the field on each side, also if it has no color to be seen in. */
   inset: number;
   /** Whether it is a circle, as around a radio button whose mark is a dot. */
@@ -24,17 +27,19 @@ export interface Frame {
 /**
  * The frame that a file describes for a field, drawn as readers draw it when the field has no
  * drawing of its own. pdf-lib has only the plain style, and draws none if the width is not there.
+ * Undefined for a field that has no place on its page, where no reader shows anything.
  */
-export function frameOf(widget: PDFWidgetAnnotation, isRadio = false): Frame {
-  const look = entry(widget.dict, 'MK');
+export function frameOf(widget: PDFDict, isRadio = false): Frame | undefined {
+  const size = sizeOf(widget);
+  if (!size) return undefined;
+  const [across, up] = size;
+  const look = entry(widget, 'MK');
   const background = components(entry(look, 'BG'));
   const line = components(entry(look, 'BC'));
   const angle = number(entry(look, 'R')) ?? 0;
-  const mark = widget.getAppearanceCharacteristics()?.getCaptions().normal || 'l';
+  const mark = text(entry(look, 'CA')) || 'l';
   const round = isRadio && mark.startsWith('l');
 
-  const box = widget.getRectangle();
-  const [across, up] = [Math.abs(box.width), Math.abs(box.height)];
   // Only whole quarters are allowed, and a field that says anything else is not turned.
   const turn = ({
     90: [0, 1, -1, 0, across, 0],
@@ -47,8 +52,8 @@ export function frameOf(widget: PDFWidgetAnnotation, isRadio = false): Frame {
   let thickness = line ? 1 : 0;
   let style = '';
   let dashes: number[] | undefined;
-  const said = entry(widget.dict, 'BS');
-  const older = entry(widget.dict, 'Border');
+  const said = entry(widget, 'BS');
+  const older = entry(widget, 'Border');
   if (said instanceof PDFDict) {
     const name = entry(said, 'S');
     if (name instanceof PDFName) style = name.decodeText();
@@ -91,7 +96,7 @@ export function frameOf(widget: PDFWidgetAnnotation, isRadio = false): Frame {
       );
     }
   }
-  return { width, height, turn, inset: thickness * bands, round, operators };
+  return { width, height, turn, box: [0, 0, across, up], inset: thickness * bands, round, operators };
 }
 
 /**
@@ -110,22 +115,11 @@ export function placeOf(drawing: PDFObject | undefined, width: number, height: n
   return Number.isFinite(across) && Number.isFinite(up) ? [across, 0, 0, up, -x * across, -y * up] : undefined;
 }
 
-const entry = (dict: PDFObject | undefined, name: string): PDFObject | undefined => (dict instanceof PDFDict ? dict.lookup(PDFName.of(name)) : undefined);
-
-const number = (value: PDFObject | undefined): number | undefined => (value instanceof PDFNumber ? value.asNumber() : undefined);
-
-function numbers(list: PDFObject | undefined): number[] {
-  if (!(list instanceof PDFArray)) return [];
-  return list.asArray().flatMap((_, index) => number(list.lookup(index)) ?? []);
-}
-
 /** A color the way PDF writes it: a number for gray, three for light or four for ink. Any other count is no color. */
 function components(list: PDFObject | undefined): number[] | undefined {
-  const values = numbers(list).map(inRange);
+  const values = colorOf(numbers(list));
   return componentsToColor(values) && values;
 }
-
-const inRange = (component: number): number => Math.min(1, Math.max(0, component));
 
 /** A quarter darker: with less of every light, or with more of the black ink. */
 function darker(color: number[]): number[] {

@@ -14,7 +14,8 @@
 .toolbar :global(.btn) { min-width: 40px; padding: 0 10px; }
 .link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
 .zoom { width: 56px; min-height: 40px; padding: 0; border: 0; background: none; font-variant-numeric: tabular-nums; cursor: pointer; }
-.messages { display: grid; gap: 8px; justify-items: center; padding: 12px 20px 0; background: var(--sunken); }
+/* The name of a field can be one long word, wider than a phone. */
+.messages { display: grid; gap: 8px; justify-items: center; padding: 12px 20px 0; background: var(--sunken); overflow-wrap: anywhere; }
 .hint { color: var(--muted); text-align: center; }
 
 .viewer { flex: 1; display: flex; flex-direction: column; align-items: safe center; gap: 20px; padding: 16px 16px 80px; overflow-x: auto; background: var(--sunken); }

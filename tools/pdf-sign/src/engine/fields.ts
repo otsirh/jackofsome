@@ -1,26 +1,34 @@
 import {
-  createPDFAcroField, PDFAcroCheckBox, PDFAcroComboBox, PDFAcroListBox, PDFAcroNonTerminal, PDFAcroRadioButton,
-  PDFAcroText, PDFArray, PDFCheckBox, PDFDict, PDFDropdown, PDFHexString, PDFName, PDFOptionList, PDFRadioGroup,
-  PDFRef, PDFString, PDFTextField,
-  type PDFAcroField, type PDFDocument, type PDFObject,
+  AcroButtonFlags, PDFArray, PDFDict, PDFHexString, PDFInvalidObject, PDFName, PDFPageLeaf, PDFPageTree, PDFRawStream, PDFRef,
+  type PDFDocument, type PDFObject,
 } from '@cantoo/pdf-lib';
+import { unpacked } from '@jackofsome/pdf/content';
+import { count, entry, inherited, numbers, sizeOf, text } from './entries.ts';
 import type { Widget } from './types.ts';
 
-/** The kinds of field that can be filled in. */
-export type FormField = PDFTextField | PDFDropdown | PDFOptionList | PDFCheckBox | PDFRadioGroup;
+/** A field of the file, the way readers see it. */
+export interface FormField {
+  /** Undefined if it is nothing that can be filled in. */
+  kind: 'text' | 'choice' | 'button' | undefined;
+  /** The object with its name. This is where its value belongs. */
+  dict: PDFDict;
+  /** All the objects it is made of, with that one. */
+  parts: PDFDict[];
+  /** The parts that are places on a page. */
+  widgets: PDFDict[];
+}
 
 export interface FoundFields {
   /** Every field of the form that can be filled in. */
   all: FormField[];
-  /** For each field name the reader showed, the fields of the file that hold it. */
+  /** For the value of each field the reader showed, the fields of the file that hold it. */
   holders: Map<string, Set<FormField>>;
 }
 
 const KIDS = PDFName.of('Kids');
 const PARENT = PDFName.of('Parent');
 const NAME = PDFName.of('T');
-const LIMIT = PDFName.of('MaxLen');
-const INHERITED = [PDFName.of('DA'), PDFName.of('Q'), LIMIT];
+const FORM = PDFName.of('AcroForm');
 
 /**
  * Matches the fields the reader showed with the fields of the file.
@@ -29,134 +37,141 @@ const INHERITED = [PDFName.of('DA'), PDFName.of('Q'), LIMIT];
  * build and decode names differently. Other fields of the same name hold the
  * same value, so they are matched too.
  *
- * pdf-lib's own list of fields is not used. It gives up on the whole form at
- * the first entry that leads nowhere or has no type, and files do have those;
- * readers skip them, and so does this.
+ * pdf-lib's own fields are not used. It gives up on the whole form at the
+ * first entry that leads nowhere or is not what it should be, and files do
+ * have those; readers skip them, and so does this.
  */
 export function findFields(doc: PDFDocument, shown: Widget[]): FoundFields {
+  if (!(doc.catalog.lookup(FORM) instanceof PDFDict)) doc.catalog.delete(FORM);
   const listed = doc.getForm().acroForm.normalizedEntries().Fields;
-  let form = walk(doc, listed);
 
   // A reader shows every widget that is on a page, in the form's list or not.
   // What was typed into one that is not would be dropped without a word.
-  let adopted = false;
+  const reached = walk(doc, listed.asArray());
   for (const widget of shown) {
     const ref = widgetRef(widget);
-    const dict = doc.context.lookup(ref);
-    if (!ref || !(dict instanceof PDFDict) || form.owners.has(dict) || form.reached.has(dict)) continue;
-    adopt(listed, form.reached, ref, dict);
-    adopted = true;
+    const dict = partOf(doc, ref);
+    if (ref && dict && !reached.has(dict)) adopt(listed, reached, ref, dict);
   }
-  if (adopted) form = walk(doc, listed);
+  // The others are fields too, but it is not for us to put them in the list.
+  const widgets = doc.context.enumerateIndirectObjects().filter(([, object]) => entry(object, 'Subtype') === PDFName.of('Widget'));
+  const owners = walk(doc, [...listed.asArray(), ...widgets.map(([ref]) => ref)]);
 
+  const all = [...new Set(owners.values())].filter(({ kind, widgets }) => kind && widgets.length > 0);
   const named = new Map<string, FormField[]>();
-  for (const field of form.all) {
-    const name = fullName(field);
+  for (const field of all) {
+    const name = fullName(field.dict);
     named.set(name, [...(named.get(name) ?? []), field]);
   }
   const holders = new Map<string, Set<FormField>>();
   for (const widget of shown) {
+    const isAlike = ({ kind }: FormField) => kind === (widget.kind === 'checkbox' || widget.kind === 'radio' ? 'button' : widget.kind);
     let fields = holders.get(widget.field);
-    if (!fields) holders.set(widget.field, (fields = new Set(named.get(widget.field))));
+    if (!fields) holders.set(widget.field, (fields = new Set(named.get(widget.field)?.filter(isAlike))));
     const dict = widgetDict(doc, widget);
-    const owner = dict && form.owners.get(dict);
-    if (owner) fields.add(owner);
+    const owner = dict && owners.get(dict);
+    if (owner && isAlike(owner)) fields.add(owner);
   }
-  return { all: form.all, holders };
+  return { all, holders };
 }
 
 /** The object a widget is. The reader's id for it is the object's number. */
-export function widgetDict(doc: PDFDocument, widget: Widget): PDFDict | undefined {
-  const dict = doc.context.lookup(widgetRef(widget));
-  return dict instanceof PDFDict ? dict : undefined;
+export const widgetDict = (doc: PDFDocument, widget: Widget): PDFDict | undefined => partOf(doc, widgetRef(widget));
+
+/** An object that can be a part of a form. Pages have parents and kids as well, but they are none, even if a field lists one. */
+function partOf(doc: PDFDocument, ref: PDFObject | undefined): PDFDict | undefined {
+  const object = doc.context.lookup(ref);
+  return object instanceof PDFDict && !isPage(object) ? object : undefined;
 }
+
+const isPage = (object: PDFObject | undefined): boolean => object instanceof PDFPageLeaf || object instanceof PDFPageTree;
 
 function widgetRef(widget: Widget): PDFRef | undefined {
   const reference = /^(\d+)R(\d*)$/.exec(widget.id);
   return reference ? PDFRef.of(Number(reference[1]), Number(reference[2] || 0)) : undefined;
 }
 
-/**
- * A field may leave its text style and its length limit to a parent, and the
- * style to the form as a whole. pdf-lib reads them from the field alone, so
- * before it draws a field they are written down there.
- */
-export function settleInherited(field: FormField): void {
-  const { dict } = field.acroField;
-  const form = field.doc.getForm().acroForm.dict;
-  for (const key of INHERITED) {
-    if (dict.has(key)) continue;
-    const value = field.acroField.getInheritableAttribute(key) ?? (key === LIMIT ? undefined : form.get(key));
-    if (value) dict.set(key, value);
+/** The field that each object belongs to, for all that these lead to. */
+function walk(doc: PDFDocument, from: PDFObject[]): Map<PDFDict, FormField> {
+  const owners = new Map<PDFDict, FormField>();
+  const visit = (refs: PDFObject[], above?: FormField, parent?: PDFRef) => {
+    for (const ref of refs) {
+      const dict = partOf(doc, ref);
+      if (!(ref instanceof PDFRef) || !dict || owners.has(dict)) continue;
+      mendParents(dict);
+      // What names no parent belongs to the one that lists it.
+      if (parent && !dict.has(PARENT)) {
+        dict.set(PARENT, parent);
+        mendParents(dict);
+      }
+      // What has a name is a field of its own. What has none is a part of the field above it, unless that only holds others.
+      const field: FormField = above?.kind && !hasName(dict) ? above : { kind: kindOf(dict), dict, parts: [], widgets: [] };
+      owners.set(dict, field);
+      field.parts.push(dict);
+      const kids = entry(dict, 'Kids');
+      const below = kids instanceof PDFArray ? kids.asArray().filter((kid) => partOf(doc, kid)) : [];
+      if (sizeOf(dict) || below.length === 0) field.widgets.push(dict);
+      visit(below, field, ref);
+    }
+  };
+  visit(from);
+  return owners;
+}
+
+export function kindOf(dict: PDFDict): FormField['kind'] {
+  switch (inherited(dict, 'FT')) {
+    case PDFName.of('Tx'): return 'text';
+    case PDFName.of('Ch'): return 'choice';
+    case PDFName.of('Btn'): return count(inherited(dict, 'Ff')) & AcroButtonFlags.PushButton ? undefined : 'button';
+    default: return undefined;
   }
 }
 
-interface Walked {
-  all: FormField[];
-  /** The field each widget belongs to. */
-  owners: Map<PDFDict, FormField>;
-  /** Every object the form's list leads to. */
-  reached: Set<PDFDict>;
+/** What a field that nobody changed holds, the way one of its places shows it: a text, or any number of options. */
+export function valueIn({ kind }: FormField, place: PDFDict): string[] {
+  const value = inherited(place, 'V', 'DV');
+  const listed = kind === 'choice' ? entry(place, 'I') : undefined;
+  if (listed instanceof PDFArray && listed.size() > 0) {
+    const options = optionsOf(place);
+    return numbers(listed).flatMap((index) => options[index]?.value ?? []);
+  }
+  const values = kind === 'choice' && value instanceof PDFArray ? value.asArray().map((_, index) => value.lookup(index)) : [value];
+  return values.flatMap((one) => {
+    if (one instanceof PDFName) return one.decodeText();
+    // A long text can be a stream, which pdf.js does not read.
+    return (one instanceof PDFRawStream ? text(PDFHexString.fromBytes(unpacked(one))) : text(one)) ?? [];
+  });
 }
 
-function walk(doc: PDFDocument, listed: PDFArray): Walked {
-  const all: FormField[] = [];
-  const owners = new Map<PDFDict, FormField>();
-  const reached = new Set<PDFDict>();
-
-  const visit = (refs: PDFObject[]) => {
-    for (const ref of refs) {
-      const dict = doc.context.lookup(ref);
-      if (!(ref instanceof PDFRef) || !(dict instanceof PDFDict) || reached.has(dict)) continue;
-      reached.add(dict);
-      mendParents(dict);
-
-      let model: PDFAcroField | undefined;
-      try {
-        model = createPDFAcroField(dict, ref);
-      } catch {
-        // Neither it nor a parent says what kind of field it is: at most a container.
-      }
-      const kids = dict.lookup(KIDS);
-      if (!model || model instanceof PDFAcroNonTerminal) {
-        if (kids instanceof PDFArray) visit(kids.asArray());
-        continue;
-      }
-      const field = fillable(model, ref, doc);
-      if (!field) continue;
-      // A kid that is not there is no widget; pdf-lib expects every one to be.
-      if (kids instanceof PDFArray) {
-        for (let index = kids.size() - 1; index >= 0; index--) {
-          if (!(kids.lookup(index) instanceof PDFDict)) kids.remove(index);
-        }
-      }
-      all.push(field);
-      for (const widget of field.acroField.getWidgets()) owners.set(widget.dict, field);
-    }
-  };
-  visit(listed.asArray());
-  return { all, owners, reached };
+/** What there is to choose from. An option can have a value of its own, apart from what is shown for it. */
+export function optionsOf(place: PDFDict): { value: string; label: string }[] {
+  const list = inherited(place, 'Opt');
+  if (!(list instanceof PDFArray)) return [];
+  return list.asArray().map((_, index) => {
+    const option = list.lookup(index);
+    const [value, label] = option instanceof PDFArray ? [text(option.lookup(0)), text(option.lookup(1))] : [text(option), text(option)];
+    return { value: value ?? label ?? '', label: label ?? value ?? '' };
+  });
 }
 
-function fillable(model: PDFAcroField, ref: PDFRef, doc: PDFDocument): FormField | undefined {
-  if (model instanceof PDFAcroText) return PDFTextField.of(model, ref, doc);
-  if (model instanceof PDFAcroComboBox) return PDFDropdown.of(model, ref, doc);
-  if (model instanceof PDFAcroListBox) return PDFOptionList.of(model, ref, doc);
-  if (model instanceof PDFAcroCheckBox) return PDFCheckBox.of(model, ref, doc);
-  if (model instanceof PDFAcroRadioButton) return PDFRadioGroup.of(model, ref, doc);
-  return undefined;
+/** The drawings of a box, by the name of the state that each is for. */
+export function drawnStates(box: PDFDict): PDFDict | undefined {
+  const normal = entry(entry(box, 'AP'), 'N');
+  return normal instanceof PDFDict ? normal : undefined;
 }
 
 /**
  * A parent that is not there is no parent, and neither is one that leads back
- * to its own child. Readers stop at both; pdf-lib would fail, or never return.
+ * to its own child, or is the page. Readers stop at all of them. One that only
+ * pdf-lib cannot read stays: readers may understand it.
  */
 function mendParents(dict: PDFDict): void {
   const chain = new Set<PDFDict>();
   for (let node = dict; ;) {
     chain.add(node);
     const parent = node.lookup(PARENT);
-    if (!(parent instanceof PDFDict) || chain.has(parent)) {
+    if (parent instanceof PDFInvalidObject) return;
+    if (!(parent instanceof PDFDict) || chain.has(parent) || isPage(parent)) {
       node.delete(PARENT);
       return;
     }
@@ -168,28 +183,32 @@ function mendParents(dict: PDFDict): void {
  * Links a widget the form does not lead to back into it: into the kids of the
  * parents it names, and the topmost of those into the form's own list.
  */
-function adopt(listed: PDFArray, reached: ReadonlySet<PDFDict>, ref: PDFRef, dict: PDFDict): void {
+function adopt(listed: PDFArray, reached: ReadonlyMap<PDFDict, FormField>, ref: PDFRef, dict: PDFDict): void {
   mendParents(dict);
   while (!reached.has(dict)) {
     const parentRef = dict.get(PARENT);
     const parent = dict.lookup(PARENT);
+    if (parent instanceof PDFInvalidObject) return;
     if (!(parentRef instanceof PDFRef) || !(parent instanceof PDFDict)) {
-      listed.push(ref);
+      if (listed.indexOf(ref) === undefined) listed.push(ref);
       return;
     }
     const kids = parent.lookup(KIDS);
-    if (kids instanceof PDFArray && kids.indexOf(ref) === undefined) kids.push(ref);
+    if (!(kids instanceof PDFArray)) parent.set(KIDS, parent.context.obj([ref]));
+    else if (kids.indexOf(ref) === undefined) kids.push(ref);
     ref = parentRef;
     dict = parent;
   }
 }
 
+const hasName = (dict: PDFDict): boolean => dict.lookup(NAME) !== undefined;
+
 /** A field's name as readers build it: its own and its parents', joined by dots. Levels without a name are left out. */
-function fullName(field: FormField): string {
+function fullName(dict: PDFDict): string {
   const names: string[] = [];
-  for (let node: PDFObject | undefined = field.acroField.dict; node instanceof PDFDict; node = node.lookup(PARENT)) {
-    const name = node.lookup(NAME);
-    if (name instanceof PDFString || name instanceof PDFHexString) names.unshift(name.decodeText());
+  for (let node: PDFObject | undefined = dict; node instanceof PDFDict; node = node.lookup(PARENT)) {
+    // One that is no text still counts, but there is nothing to read in it.
+    if (hasName(node)) names.unshift(text(node.lookup(NAME)) ?? '');
   }
   return names.join('.');
 }

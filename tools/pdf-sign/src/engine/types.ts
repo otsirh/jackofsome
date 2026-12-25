@@ -21,7 +21,7 @@ export interface PageInfo {
 interface WidgetBase {
   /** The pdf.js annotation id: the object number, e.g. "12R". */
   id: string;
-  /** Fully qualified field name. Several widgets can share one field. */
+  /** What the value is kept under: the full name of the field. Several widgets can share one field. */
   field: string;
   label: string;
   page: number;

@@ -49,6 +49,7 @@ const texts: Texts = {
   calculations: 'Alcuni campi di questo modulo sono calcolati automaticamente. Qui devi compilarli tu.',
   unsupported: (chars: string) => `Questi caratteri non possono essere scritti nel PDF: ${chars}. Rimuovili e riprova.`,
   exportFailed: 'Impossibile salvare il file. Le tue modifiche sono ancora qui. Riprova.',
+  leftOut: (fields: string) => `Il file è stato scaricato senza quello che hai inserito in questi campi: ${fields}. Compilali con un altro programma prima di inviare il file.`,
   unsaved: 'Hai modifiche non scaricate. Vuoi eliminarle?',
 
   signatureTitle: 'La tua firma',

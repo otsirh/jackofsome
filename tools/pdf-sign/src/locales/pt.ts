@@ -49,6 +49,7 @@ const texts: Texts = {
   calculations: 'Alguns campos deste formulário são calculados automaticamente. Aqui você precisa preenchê-los.',
   unsupported: (chars: string) => `Estes caracteres não podem ser gravados no PDF: ${chars}. Remova-os e tente de novo.`,
   exportFailed: 'Não foi possível salvar o arquivo. Suas alterações continuam aqui. Tente de novo.',
+  leftOut: (fields: string) => `O arquivo foi baixado sem o que você preencheu nestes campos: ${fields}. Preencha-os em outro programa antes de enviar o arquivo.`,
   unsaved: 'Há alterações que não foram baixadas. Descartar?',
 
   signatureTitle: 'Sua assinatura',

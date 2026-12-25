@@ -49,6 +49,7 @@ const texts: Texts = {
   calculations: 'Bu formdaki bazı alanlar otomatik hesaplanır. Burada onları kendiniz doldurmalısınız.',
   unsupported: (chars: string) => `Şu karakterler PDF dosyasına yazılamıyor: ${chars}. Bunları silip tekrar deneyin.`,
   exportFailed: 'Dosya kaydedilemedi. Değişiklikleriniz hâlâ burada. Tekrar deneyin.',
+  leftOut: (fields: string) => `Dosya, şu alanlara girdikleriniz olmadan indirildi: ${fields}. Dosyayı göndermeden önce bu alanları başka bir programla doldurun.`,
   unsaved: 'İndirmediğiniz değişiklikler var. Silinsin mi?',
 
   signatureTitle: 'İmzanız',

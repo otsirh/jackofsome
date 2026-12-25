@@ -193,15 +193,23 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     setExporting(true);
     setProblem(null);
     try {
-      const { exportPdf, PictureError, UnsupportedCharactersError } = await loadExport();
+      const { exportPdf, LeftOutError, PictureError, UnsupportedCharactersError } = await loadExport();
+      const handOver = (bytes: Uint8Array) => {
+        const suffix = current.items.some((item) => item.kind === 'image') ? 'signed' : 'filled';
+        downloadBytes(bytes, newFileName(pdf.fileName, `-${suffix}.pdf`), 'application/pdf');
+      };
       try {
         // Only with the fonts here are the texts as wide as they will be in the file.
         await document.fonts.ready;
-        const bytes = await exportPdf({ ...pdf, ...current, items: current.items.map(place), loadFont: documentFontBytes, lang });
-        const suffix = current.items.some((item) => item.kind === 'image') ? 'signed' : 'filled';
-        downloadBytes(bytes, newFileName(pdf.fileName, `-${suffix}.pdf`), 'application/pdf');
+        handOver(await exportPdf({ ...pdf, ...current, items: current.items.map(place), loadFont: documentFontBytes, lang }));
         setSaved(current);
       } catch (error) {
+        if (error instanceof LeftOutError) {
+          console.error(error);
+          handOver(error.bytes);
+          const fields = new Set(error.widgets.map(({ label, page }) => `${label} (${t.page(page + 1)})`));
+          return setProblem(t.leftOut([...fields].join(', ')));
+        }
         if (error instanceof PictureError) {
           console.error(error);
           // Or the same one would be placed again.

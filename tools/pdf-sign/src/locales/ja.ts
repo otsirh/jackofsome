@@ -49,6 +49,7 @@ const texts: Texts = {
   calculations: 'このフォームには自動計算される欄があります。ここではご自身で入力してください。',
   unsupported: (chars: string) => `次の文字はPDFに書き込めません：${chars}。削除してから、もう一度お試しください。`,
   exportFailed: 'ファイルを保存できませんでした。変更内容は残っています。もう一度お試しください。',
+  leftOut: (fields: string) => `次の欄に入力した内容は、ダウンロードしたファイルに入っていません：${fields}。ファイルを送る前に、別のアプリで記入してください。`,
   unsaved: 'ダウンロードしていない変更があります。破棄しますか？',
 
   signatureTitle: 'あなたの署名',

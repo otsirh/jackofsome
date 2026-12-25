@@ -277,17 +277,47 @@ describe('form fields', () => {
     expect(states[1]).toBe('Off');
   });
 
-  test('a dropdown stores the option value and draws its label', async () => {
-    const doc = await PDFDocument.create();
-    const page = doc.addPage();
-    const dropdown = doc.getForm().createDropdown('city');
-    dropdown.addToPage(page, { x: 50, y: 700, width: 150, height: 20 });
-    const pair = (value: string, label: string) => [PDFHexString.fromText(value), PDFHexString.fromText(label)];
-    dropdown.acroField.dict.set(PDFName.of('Opt'), doc.context.obj([pair('SOF', 'София'), pair('VAR', 'Варна')]));
-    const result = await run(await doc.save({ updateFieldAppearances: false }), { city: ['VAR'] });
+  describe('a dropdown', () => {
+    const LONG = 'Община с дълго име в далечна област';
+    /** Its options have values of their own, apart from what is shown for them. The size of the letters is left open, and readers are told to draw it themselves. */
+    const cities = async (chosen: string) => {
+      const doc = await PDFDocument.create();
+      const page = doc.addPage();
+      const form = doc.getForm();
+      form.createTextField('other').addToPage(page, { x: 50, y: 600, width: 150, height: 20 });
+      const dropdown = form.createDropdown('city');
+      dropdown.addToPage(page, { x: 50, y: 700, width: 150, height: 20 });
+      const options = Object.entries({ SOF: 'София', VAR: 'Варна', LONG }).map((option) => option.map((text) => PDFHexString.fromText(text)));
+      const { dict } = dropdown.acroField;
+      dict.set(PDFName.of('Opt'), doc.context.obj(options));
+      dict.set(PDFName.of('V'), PDFHexString.fromText(chosen));
+      dict.set(PDFName.of('DA'), PDFString.of('/Helv 0 Tf 0 g'));
+      dropdown.acroField.getWidgets()[0]!.dict.delete(PDFName.of('DA'));
+      form.acroForm.dict.set(PDFName.of('NeedAppearances'), PDFBool.True);
+      return doc.save({ updateFieldAppearances: false });
+    };
 
-    expect(result.values.city).toEqual(['VAR']);
-    expect(await drawnFieldText(result.bytes)).toContain('Варна');
+    test('stores the option value and draws its label', async () => {
+      const result = await run(await cities('SOF'), { city: ['VAR'] });
+      expect(result.values.city).toEqual(['VAR']);
+      expect(await drawnFieldText(result.bytes)).toBe('Варна');
+    });
+
+    test('is drawn with the label also if nobody touched it', async () => {
+      const result = await run(await cities('SOF'), { other: 'Нещо' });
+      expect(result.values.city).toEqual(['SOF']);
+      expect(await drawnFieldText(result.bytes)).toBe('Нещо София');
+    });
+
+    test('makes a long label fit, as a line of text does', async () => {
+      const doc = await PDFDocument.load((await run(await cities('SOF'), { city: ['LONG'] })).bytes);
+      doc.getForm().flatten({ updateFieldAppearances: false });
+      const page = await (await read(await doc.save())).doc.getPage(1);
+      const [line] = (await page.getTextContent()).items as { str: string; width: number }[];
+      expect(line?.str).toBe(LONG);
+      expect(line?.width).toBeGreaterThan(135);
+      expect(line?.width).toBeLessThan(150);
+    });
   });
 });
 

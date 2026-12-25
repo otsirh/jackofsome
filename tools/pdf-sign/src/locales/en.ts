@@ -48,6 +48,7 @@ const texts = {
   calculations: 'Some fields in this form are calculated automatically. Here you need to fill them in yourself.',
   unsupported: (chars: string) => `These characters cannot be written to the PDF: ${chars}. Remove them and try again.`,
   exportFailed: 'The file could not be saved. Your changes are still here. Try again.',
+  leftOut: (fields: string) => `The file was downloaded without what you entered in these fields: ${fields}. Fill them in with another program before you send the file.`,
   unsaved: 'You have changes you have not downloaded. Discard them?',
 
   signatureTitle: 'Your signature',
