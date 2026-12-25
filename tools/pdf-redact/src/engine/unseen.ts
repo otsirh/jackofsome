@@ -2,6 +2,7 @@ import {
   PDFArray, PDFDict, pdfDocEncodingDecode, PDFDocument, PDFHexString, PDFInvalidObject, PDFName, PDFPageLeaf, PDFRawStream, PDFRef, PDFString, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { unpacked } from '@jackofsome/pdf/content';
+import { withoutNotes } from '@jackofsome/pdf/notes';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { spelledOut } from './hidden.ts';
 import { textOn } from './letters.ts';
@@ -159,7 +160,8 @@ function streamsOf({ context }: PDFDocument): Streams {
   const walk = (object: PDFObject): void => {
     if (object instanceof PDFRawStream) {
       const { dict } = object;
-      if (isPicture(object) || OF_NUMBERS.some((key) => dict.has(key))) silent.add(object);
+      // A photo has room for more than its picture. That stayed behind, but not where nobody can tell the one from the other.
+      if (isPicture(object) ? withoutNotes(object) === object : OF_NUMBERS.some((key) => dict.has(key))) silent.add(object);
       if (dict.has(name('BBox')) || dict.has(name('CMapName'))) drawings.add(object);
       walk(dict);
     } else if (object instanceof PDFArray) {

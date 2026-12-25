@@ -545,6 +545,11 @@ standard has for one, and whatever is not on it stays behind. A drawing, a pictu
 that nobody foresaw. There it is the other way round, and `copy/copier.ts` lists what stays behind: what a program keeps
 for itself, files attached out of sight, descriptions, and the path of the file it was made from.
 
+A photo has more of that inside it: who took it, where and when, who is on it, and a small picture that may still show
+what was cut off since. A program that makes a PDF puts the photo in as it came from the camera, and no reader shows the
+rest. So from a JPEG and a JPEG 2000 only the picture is taken (`copy/notes.ts`), byte for byte, with what says how its
+colors are stored.
+
 Limitations:
 
 - The table of contents (bookmarks), the thumbnails of the pages and the structure for screen readers are not carried
@@ -643,11 +648,11 @@ Limitations:
   and the button cannot cover it.
 - Of what it cannot look into, the check does not say that the text is not there. The tool names it, with how many there
   are and on which pages: a file attached with a mark, data that a program packed by itself, and whatever is packed or
-  written in a way that is not known here. An attached text file is searched, and named all the same, because it may
-  write its letters in a way of its own, as a saved mail does. A box on the same page leaves all of this out. What is
-  known to say nothing is not named: the shapes of a font, color profiles, functions.
-- Text in a picture (a scanned page) is not seen, and the tool says so every time. Nor are the notes that a camera or a
-  program leaves inside a picture (EXIF and XMP in a JPEG).
+  written in a way that is not known here. A damaged photo is such a thing too, if nobody can tell the picture from the
+  notes in it. An attached text file is searched, and named all the same, because it may write its letters in a way of
+  its own, as a saved mail does. A box on the same page leaves all of this out. What is known to say nothing is not
+  named: the shapes of a font, color profiles, functions.
+- Text in a picture (a scanned page) is not seen, and the tool says so every time.
 - What programs write for themselves does not count: dates, versions, font names, the words of the format and, for a
   short number, the names of fields ("Text12"), code, and the sizes and dates in descriptions.
 - In a heading with its capitals set slightly apart, it cannot be told where a word ends. There the check would rather

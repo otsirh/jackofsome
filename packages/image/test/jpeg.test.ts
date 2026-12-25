@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { wholeJpeg } from '../src/jpeg.ts';
+import { bareJpeg, wholeJpeg } from '../src/jpeg.ts';
 import { dice, END, jpeg, join, noise, segment, u16, zeros, type JpegOptions } from './files.ts';
 
 /** Every way of storing a picture that is common: how the colours are sampled, how many scans there are, and whether they are parted. */
@@ -24,18 +24,20 @@ const SHAPES: [string, JpegOptions][] = [
   ['a blank page, progressive', { blank: true, width: 200, height: 160, scans: 'progressive' }],
 ];
 
-/** Any number of these bytes may stand before a marker. Few files have them. */
-function withFill(bytes: Uint8Array): Uint8Array {
+/** The same file with something more in front of every marker. */
+function withMore(bytes: Uint8Array, more: (marker: number) => Uint8Array): Uint8Array {
   const parts: Uint8Array[] = [bytes.subarray(0, 2)];
   for (let at = 2; at < bytes.length;) {
     const marker = bytes[at] === 0xff && bytes[at + 1] !== 0 ? bytes[at + 1]! : null;
     const alone = marker === null || (marker >= 0xd0 && marker <= 0xd9);
     const length = marker === null ? 1 : alone ? 2 : 2 + (bytes[at + 2]! << 8) + bytes[at + 3]!;
-    parts.push(marker === null ? zeros(0) : zeros(3).fill(0xff), bytes.subarray(at, at + length));
+    parts.push(marker === null ? zeros(0) : more(marker), bytes.subarray(at, at + length));
     at += length;
   }
   return join(...parts);
 }
+/** Any number of these bytes may stand before a marker. Few files have them. */
+const withFill = (bytes: Uint8Array) => withMore(bytes, () => zeros(3).fill(0xff));
 
 describe.each(SHAPES)('%s', (_, shape) => {
   const bytes = jpeg({ width: 40, height: 30, ...shape });
@@ -146,4 +148,81 @@ test('a size that the file has no room for is not believed', () => {
     expect(wholeJpeg(join(bytes.subarray(0, frame + 5), u16(65500), u16(65500), bytes.subarray(frame + 9, -2)))).toBeNull();
     expect(wholeJpeg(join(bytes.subarray(0, frame + 5), u16(0), u16(70), bytes.subarray(frame + 9, -2)))).toBeNull();
   }
+});
+
+describe('a JPEG with nothing but its picture', () => {
+  /** What a camera puts in: a small picture, with an end of its own, which may show what was cut off since. */
+  const exif = segment(0xe1, 'Exif\0\0', noise(50), jpeg({ width: 16, height: 16, seed: 3 }));
+  const NOTES = [
+    exif, segment(0xe1, 'http://ns.adobe.com/xap/1.0/\0<x:xmpmeta/>'), segment(0xe2, 'MPF\0', noise(80)), segment(0xeb, 'JP', noise(80)),
+    segment(0xec, 'Ducky'), segment(0xed, 'Photoshop 3.0\0', noise(80)), segment(0xfe, 'Drawn by somebody'),
+    // The small picture of the plain old kind, and what one maker of cameras has in the same place.
+    segment(0xe0, 'JFXX\0', [0x10], jpeg({ width: 16, height: 16, seed: 4 })), segment(0xe0, 'II', [26, 0, 0, 0], 'HEAPJPGM', noise(40)),
+  ];
+
+  test.each(SHAPES)('is the same picture, whatever travelled with it: %s', (_, shape) => {
+    const bytes = jpeg({ width: 40, height: 30, ...shape });
+    expect(bareJpeg(bytes)).toBe(bytes);
+    expect(bareJpeg(jpeg({ width: 40, height: 30, ...shape, notes: NOTES }))).toEqual(bytes);
+    // Notes may also stand between two scans, and in front of the end.
+    const next = dice(8);
+    const isRestart = (marker: number) => marker >= 0xd0 && marker <= 0xd7;
+    expect(bareJpeg(withMore(bytes, (marker) => (isRestart(marker) ? zeros(0) : NOTES[next(NOTES.length)]!)))).toEqual(bytes);
+    // Once is enough: by this the check of a redacted file tells that nothing is left in a photo.
+    const bare = bareJpeg(withFill(bytes))!;
+    expect(bareJpeg(bare)).toBe(bare);
+  });
+
+  test('ends where the picture does', () => {
+    for (const scans of ['together', 'progressive'] as const) {
+      const bytes = jpeg({ scans });
+      for (const after of [[0], [10], noise(1000), zeros(1000), jpeg({ seed: 2, notes: [exif] }), join('ftypmp42', noise(500))]) expect(bareJpeg(join(bytes, after))).toEqual(bytes);
+      // There are many files without the marker of the end. What they have is all picture.
+      const endless = bytes.subarray(0, -2);
+      expect(bareJpeg(endless)).toBe(endless);
+      expect(bareJpeg(join(bytes.subarray(0, 2), exif, bytes.subarray(2, -2)))).toEqual(endless);
+    }
+  });
+
+  test('still says how its colours are stored, and has its profile if that is asked for', () => {
+    const jfif = (width = 0, height = 0) => segment(0xe0, 'JFIF\0', [1, 2, 1], u16(300), u16(300), [width, height], noise(3 * width * height));
+    const adobe = segment(0xee, 'Adobe', u16(100), u16(0), u16(0), [1]);
+    const profile = [1, 2].map((part) => segment(0xe2, 'ICC_PROFILE\0', [part, 2], noise(200, part)));
+    const noted = jpeg({ notes: [jfif(), exif, ...profile, adobe] });
+    expect(bareJpeg(noted)).toEqual(jpeg({ notes: [jfif(), adobe] }));
+    expect(bareJpeg(noted, { profile: true })).toEqual(jpeg({ notes: [jfif(), ...profile, adobe] }));
+    // The first of them has room for a small picture too.
+    expect(bareJpeg(jpeg({ notes: [jfif(4, 3), adobe] }))).toEqual(jpeg({ notes: [jfif(), adobe] }));
+  });
+
+  test('is not made of what cannot be followed to its picture', () => {
+    const bytes = jpeg({ notes: [exif] });
+    for (const other of [new Uint8Array(), noise(500), join('not a picture'), join([0xff, 0xd8], noise(500)), join([10], bytes), bytes.subarray(0, 100), join(bytes.subarray(0, 100), noise(300))]) {
+      expect(bareJpeg(other)).toBeNull();
+    }
+  });
+
+  test('has the notes in front of it taken out also if it is damaged, and all of the damaged picture left in', () => {
+    const next = dice(4);
+    for (let count = 0; count < 300; count++) {
+      const shape = SHAPES[next(SHAPES.length)]![1];
+      const bytes = jpeg({ width: 40, height: 30, ...shape });
+      const start = bytes.findIndex((byte, at) => byte === 0xff && bytes[at + 1] === 0xda) + 14;
+      // As when the file was copied from a disk that is wearing out. No byte of it becomes a marker here.
+      for (let left = 1 + next(8); left > 0 && bytes.length - 2 > start; left--) {
+        const at = start + next(bytes.length - 2 - start);
+        if (bytes[at] !== 0xff && bytes[at - 1] !== 0xff) bytes[at] = next(255);
+      }
+      expect(bareJpeg(bytes)).toBe(bytes);
+      expect(bareJpeg(join(bytes.subarray(0, 2), exif, bytes.subarray(2)))).toEqual(bytes);
+    }
+    // One that did become a marker says that a segment follows, and nothing stands where that would end.
+    const bytes = jpeg({ blank: true, width: 200, height: 160 });
+    for (const marker of [0xe1, 0xfe, 0xc4, 0xda, 0x01]) {
+      const damaged = bytes.slice();
+      damaged.set([0xff, marker, 0, 9], bytes.length - 60);
+      expect(bareJpeg(damaged)).toBe(damaged);
+      expect(bareJpeg(join(damaged, exif))).toEqual(damaged);
+    }
+  });
 });

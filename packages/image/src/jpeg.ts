@@ -10,6 +10,8 @@ const TABLES = 0xc4;
 const RESTARTS = 0xdd;
 /** Opens a scan: what follows this segment is picture data. */
 export const DATA = 0xda;
+/** Stands in the picture data itself. A reader that lost its way starts afresh from there. */
+const isRestart = (marker: number) => marker >= 0xd0 && marker <= 0xd7;
 /** Every marker that describes the picture's frame, in a way that browsers read or not. */
 export const isFrame = (marker: number) => marker >= 0xc0 && marker <= 0xcf && marker !== TABLES && marker !== 0xc8 && marker !== 0xcc;
 
@@ -77,6 +79,66 @@ export function wholeJpeg(bytes: Uint8Array): Uint8Array | null {
 
 /** Whether the file ends here, where a segment should be, or within the one that starts here. */
 const isCutAt = (bytes: Uint8Array, at: number) => bytes[at] === 0xff || at >= contentEnd(bytes);
+
+/** What cameras and programs note (EXIF, XMP, a colour profile), and a remark in plain words. */
+const isNote = (marker: number) => (marker >= 0xe0 && marker <= 0xef) || marker === 0xfe;
+
+/**
+ * The JPEG with its picture and nothing else, or null if it cannot be followed to that. The same bytes if there is nothing else.
+ *
+ * What is left out may say who took the photo, where, and who is on it. It may even show what is not on it any more: cameras
+ * put a small picture among their notes, and programs that cut or paint over the large one do not always change that. Behind the
+ * end there may be another picture, or a few seconds of film. The colour profile is kept only if `profile` asks for it.
+ */
+export function bareJpeg(bytes: Uint8Array, { profile = false } = {}): Uint8Array | null {
+  const kept = [bytes.subarray(0, 2)];
+  let marker = 0;
+  let at = 2;
+  for (const segment of segments(bytes)) {
+    kept.push(needed(bytes, segment, profile));
+    ({ marker, to: at } = segment);
+  }
+  if (marker !== DATA) return null;
+  // More scans may follow, each with segments of its own in front of it.
+  let from = at;
+  for (at = nextMarker(bytes, at); at + 1 < bytes.length && bytes[at + 1] !== END; at = nextMarker(bytes, at)) {
+    marker = bytes[at + 1]!;
+    const to = at + 2 + number(bytes, at + 2);
+    // In a damaged picture a marker may turn up that is none. Then no other stands where it says that its segment ends.
+    const isSegment = !isRestart(marker) && (to === bytes.length || bytes[to] === 0xff);
+    if (isSegment && isNote(marker)) {
+      kept.push(bytes.subarray(from, at));
+      from = to;
+    }
+    at = isSegment ? to : at + 2;
+  }
+  kept.push(bytes.subarray(from, at + 2));
+  return onePiece(kept, bytes);
+}
+
+/** The parts that are kept of a file, one after another. The file itself if that is all of it. */
+export function onePiece(kept: Uint8Array[], file: Uint8Array): Uint8Array {
+  const size = kept.reduce((sum, part) => sum + part.length, 0);
+  if (size === file.length) return file;
+  const piece = new Uint8Array(size);
+  let at = 0;
+  for (const part of kept) {
+    piece.set(part, at);
+    at += part.length;
+  }
+  return piece;
+}
+
+/** What the picture needs of a segment in front of it. Of the notes that is JFIF's and Adobe's, which say how the colours are stored. */
+function needed(bytes: Uint8Array, { marker, from, to }: Segment, profile: boolean): Uint8Array {
+  const starts = (text: string) => [...text].every((letter, index) => bytes[from + 4 + index] === letter.charCodeAt(0));
+  if (!isNote(marker) || (profile && marker === 0xe2 && starts('ICC_PROFILE\0'))) return bytes.subarray(from, to);
+  const size = marker === 0xe0 && starts('JFIF\0') ? 18 : marker === 0xee && starts('Adobe') ? 16 : 0;
+  const note = bytes.slice(from, Math.min(to, from + size));
+  if (size > 0) note.set([0, note.length - 2], 2);
+  // In JFIF's a small picture may follow, and the last two bytes say how large that one is.
+  return note.fill(0, 16);
+}
 
 // ------------------------------------------------- reading the picture data
 

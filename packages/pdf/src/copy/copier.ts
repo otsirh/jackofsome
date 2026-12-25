@@ -2,6 +2,7 @@ import {
   PDFArray, PDFCatalog, PDFDict, PDFName, PDFNull, PDFPageLeaf, PDFPageTree, PDFRawStream, PDFRef, PDFStream,
   type PDFContext, type PDFObject,
 } from '@cantoo/pdf-lib';
+import { withoutNotes } from './notes.ts';
 
 const name = PDFName.of;
 const TYPE = name('Type');
@@ -89,8 +90,11 @@ export class Copier {
       for (const item of object.asArray()) array.push(this.convert(item));
       return array;
     }
-    // The keys of a stream are never such names. It may stand in their place: where a box to tick has a list of looks, a note has its only one.
-    if (object instanceof PDFStream) return PDFRawStream.of(this.dictionary(object.dict, 0), object.getContents());
+    if (object instanceof PDFStream) {
+      const own = (object instanceof PDFRawStream && withoutNotes(object)) || object;
+      // The keys of a stream are never such names. It may stand in their place: where a box to tick has a list of looks, a note has its only one.
+      return PDFRawStream.of(this.dictionary(own.dict, 0), own.getContents());
+    }
     if (object instanceof PDFDict) return this.dictionary(object, steps);
     return object;
   }

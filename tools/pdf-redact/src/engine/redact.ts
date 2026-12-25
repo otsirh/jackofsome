@@ -1,4 +1,5 @@
 import { concatTransformationMatrix, drawObject, PDFDocument, PDFPage, popGraphicsState, pushGraphicsState } from '@cantoo/pdf-lib';
+import { bareJpeg } from '@jackofsome/image/jpeg';
 import { carriersOf, type Box } from '@jackofsome/pdf/carriers';
 import { PageCopier } from '@jackofsome/pdf/copy';
 import { load } from '@jackofsome/pdf/write';
@@ -89,7 +90,8 @@ export async function redact(original: PDFDocument, pictures: ReadonlyMap<number
       }));
       page.pushOperators(pushGraphicsState(), concatTransformationMatrix(width, 0, 0, height, 0, 0), drawObject(page.node.newXObject('Image', image)), popGraphicsState());
     } else {
-      page.drawImage(await result.embedJpg(bytes), { x: 0, y: 0, width, height });
+      // Safari puts notes of its own into every JPEG that it makes.
+      page.drawImage(await result.embedJpg(bareJpeg(bytes, { profile: true }) ?? bytes), { x: 0, y: 0, width, height });
     }
     redacted.set(index, page);
   }

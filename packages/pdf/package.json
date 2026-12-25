@@ -8,6 +8,7 @@
     "./content": "./src/content.ts",
     "./copy": "./src/copy/pages.ts",
     "./duplicate": "./src/copy/duplicate.ts",
+    "./notes": "./src/copy/notes.ts",
     "./write": "./src/write.ts"
   },
   "jackofsome": {
@@ -20,6 +21,7 @@
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",
+    "@jackofsome/image": "*",
     "@jackofsome/kit": "*",
     "pdfjs-dist": "^6.5.438"
   },

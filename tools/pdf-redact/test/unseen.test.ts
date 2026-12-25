@@ -31,6 +31,21 @@ const odd = (page: PDFPage, object: PDFObject) => annotate(page, { Subtype: 'Sta
 const attach = (page: PDFPage, name: string, content: Uint8Array) =>
   annotate(page, { Subtype: 'FileAttachment', FS: { Type: 'Filespec', UF: PDFHexString.fromText(name), EF: { F: stream(page.doc, content) } } });
 
+const segment = (marker: number, ...content: number[]) => [0xff, marker, 0, content.length + 2, ...content];
+/** The smallest JPEG that can be followed to its picture, with what a camera or a program noted in front of that. */
+const jpeg = (...notes: string[]) => Uint8Array.from([
+  0xff, 0xd8, ...notes.flatMap((note) => segment(0xe1, ...bytes(`Exif\0\0${note}`))),
+  ...segment(0xc0, 8, 0, 10, 0, 20, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0), ...segment(0xda, 3, 1, 0, 2, 0, 3, 0, 0, 63, 0), 1, 2, 3, 0xff, 0xd9,
+]);
+/** Puts a picture on the page. */
+const show = ({ doc, node }: PDFPage, content: Uint8Array, Filter = 'DCTDecode') => {
+  node.set(n('Resources'), doc.context.obj({ XObject: { Im1: doc.context.register(doc.context.stream(content, { Subtype: 'Image', Filter })) } }));
+  node.set(n('Contents'), doc.context.register(doc.context.stream('/Im1 Do')));
+};
+/** The pictures in a file, as they are stored. */
+const picturesIn = async (file: Uint8Array) => (await PDFDocument.load(file)).context.enumerateIndirectObjects()
+  .flatMap(([, object]) => (object instanceof PDFRawStream && object.dict.get(n('Subtype')) === n('Image') ? [object.contents] : []));
+
 const open = (file: Uint8Array): Promise<PDFDocumentProxy> => getDocument({ data: file.slice(), verbosity: 0 }).promise;
 const opener = async (file: Uint8Array) => ({ doc: await open(file), close: () => {} });
 /** What the check says of a file with these pages. */
@@ -52,6 +67,8 @@ describe('the check of the finished file', () => {
     ['a long text of a field', (page) => annotate(page, { Subtype: 'Widget', FT: 'Tx', V: stream(page.doc, utf16(`by ${NAME}`).swap16()) })],
     ['an attached text, as Windows writes it', (page) => attach(page, 'notes.txt', utf16(`by ${NAME}`))],
     ['something damaged', (page) => odd(page, PDFInvalidObject.of(bytes(`<< /Contents (by ${NAME}) /Rect [0 0 `)))],
+    // The copying leaves these behind. The check does not take its word for it.
+    ['what is noted inside a photo', (page) => show(page, jpeg(`by ${NAME}`))],
   ])('finds %s', async (_, plant) => {
     expect((await checked([NAME], plant)).found).toEqual([NAME]);
     expect((await checked(['Ivan Ivanov'], plant)).found).toEqual([]);
@@ -92,6 +109,8 @@ describe('the check of the finished file', () => {
     ['what a program packed into a string', (page) => annotate(page, { Subtype: 'Stamp', Vendor_Data: PDFHexString.of(Buffer.concat([PACKED, DATA]).toString('hex')) })],
     // "Иво" the way old Windows wrote Cyrillic: one byte for each letter, and nothing says which.
     ['a writing that nobody can tell', (page) => odd(page, page.doc.context.flateStream(Buffer.concat([bytes('by = '), Uint8Array.of(0xc8, 0xe2, 0xee)])))],
+    ['a photo that cannot be followed to its picture, so that it may have notes', (page) => show(page, Uint8Array.of(10, ...jpeg()))],
+    ['the same in the other kind of photo', (page) => show(page, DATA, 'JPXDecode')],
     ['a recorded voice', (page) => annotate(page, { Subtype: 'Sound', Sound: stream(page.doc, DATA, { Type: 'Sound', R: 8000 }) })],
   ])('says that it cannot look into %s', async (_, plant, name) => {
     const { found, closed } = await checked([NAME], () => {}, plant);
@@ -122,6 +141,7 @@ describe('the check of the finished file', () => {
 
   test.each<[string, (data: (entries?: Dict) => PDFRef, doc: PDFDocument) => Dict]>([
     ['pictures', (data) => ({ XObject: { Im1: data({ Subtype: 'Image', SMask: data({ Subtype: 'Image' }), DecodeParms: { JBIG2Globals: data() } }) } })],
+    ['photos', (_, doc) => ({ XObject: { Im1: doc.context.register(doc.context.stream(jpeg(), { Subtype: 'Image', Filter: 'DCTDecode' })) } })],
     ['the shapes of a font', (data) => ({ Font: { F1: { Type: 'Font', DescendantFonts: [{ CIDToGIDMap: data(), FontDescriptor: { FontFile: data(), FontFile2: data(), FontFile3: data({ Subtype: 'OpenType' }), CIDSet: data() } }] } } })],
     ['letters that are pictures', (_, doc) => ({ Font: { F1: { Type: 'Font', Subtype: 'Type3', CharProcs: { a: stream(doc, Buffer.concat([bytes('BI /W 24 /H 25 /BPC 8 /CS /G ID '), DATA, bytes(' EI')])) } } } })],
     ['colours', (data) => ({ ColorSpace: { Cs1: ['ICCBased', data({ N: 3 })], Cs2: ['Indexed', 'DeviceRGB', 199, data()] } })],
@@ -150,15 +170,39 @@ describe('the check of the finished file', () => {
   });
 });
 
+test('a name that is covered on one page does not stay in the notes of a photo on another', async () => {
+  const source = await PDFDocument.create();
+  source.addPage().drawText('Invoice');
+  show(source.addPage(), jpeg(`Photo: ${NAME}`));
+  const file = await source.save();
+  expect(Buffer.from(file).includes(NAME)).toBe(true);
+  const refs = await open(file).then((doc) => Promise.all([1, 2].map(async (number) => (await doc.getPage(number)).ref)));
+  const made = await redact(await loadOriginal({ bytes: file, password: null, pages: refs }), new Map([[0, { bytes: jpeg(), width: 100, height: 100 }]]));
+  expect(Buffer.from(made).includes(NAME)).toBe(false);
+  // The photo itself is there, next to the picture that the first page has become.
+  expect(await picturesIn(made)).toEqual([jpeg(), jpeg()]);
+  expect(await check(made, await open(made), [NAME], new Map([[0, '']]), opener)).toMatchObject({ leftovers: [], closed: [] });
+});
+
+test('the picture that a page becomes has nothing in it but the picture', async () => {
+  const source = await PDFDocument.create();
+  source.addPage();
+  const [ref] = source.getPages().map(({ ref: own }) => ({ num: own.objectNumber, gen: own.generationNumber }));
+  // Safari notes the size in every JPEG that it writes. The check would have to name that as something it cannot read.
+  const pictures = new Map([[0, { bytes: jpeg('MM\0*\x08'), width: 100, height: 100 }]]);
+  const made = await redact(await loadOriginal({ bytes: await source.save(), password: null, pages: [ref!] }), pictures);
+  expect(await picturesIn(made)).toEqual([jpeg()]);
+  expect((await check(made, await open(made), [], new Map([[0, '']]), opener)).closed).toEqual([]);
+});
+
 test('with a box on its page, a file that nobody can look into stays behind', async () => {
   const source = await PDFDocument.create();
   source.addPage().drawText('Invoice');
   attach(source.addPage(), 'budget.xlsx', PACKED);
   const file = await source.save();
   const refs = await open(file).then((doc) => Promise.all([1, 2].map(async (number) => (await doc.getPage(number)).ref)));
-  const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 10, 0, 20, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xd9]);
   const withBoxesOn = async (...pages: number[]) => {
-    const made = await redact(await loadOriginal({ bytes: file, password: null, pages: refs }), new Map(pages.map((index) => [index, { bytes: JPEG, width: 100, height: 100 }])));
+    const made = await redact(await loadOriginal({ bytes: file, password: null, pages: refs }), new Map(pages.map((index) => [index, { bytes: jpeg(), width: 100, height: 100 }])));
     return (await check(made, await open(made), ['Invoice'], new Map(pages.map((index) => [index, ''])), opener)).closed;
   };
   expect(await withBoxesOn(0)).toEqual([{ name: 'budget.xlsx', count: 1, pages: [1] }]);

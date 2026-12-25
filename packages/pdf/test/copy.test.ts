@@ -263,6 +263,89 @@ describe('what programs keep in a file for themselves stays behind', () => {
   });
 });
 
+describe('what was noted inside a photo stays behind', () => {
+  const segment = (marker: number, content: string) => Buffer.from([0xff, marker, (content.length + 2) >> 8, (content.length + 2) & 0xff, ...Buffer.from(content, 'latin1')]);
+  const box = (type: string, content: Uint8Array) => Buffer.concat([Buffer.from([0, 0, 0, content.length + 8]), Buffer.from(type), content]);
+  /** Its size, its colour profile and its pixels, and what a camera, a program and a person noted beside them. */
+  const jpeg = (...notes: string[]) => Buffer.concat([
+    Buffer.from([0xff, 0xd8]), ...notes.map((note) => segment(0xe1, `Exif\0\0${note}`)), segment(0xe2, 'ICC_PROFILE\0\x01\x01wide'), ...notes.map((note) => segment(0xfe, note)),
+    segment(0xc0, '\x08\0\x10\0\x10\x01\x01\x11\0'), segment(0xda, '\x01\x01\0\0\x3f\0'), Buffer.from('pixels'), Buffer.from([0xff, 0xd9]), ...notes.map((note) => Buffer.from(note)),
+  ]);
+  const jpeg2000 = (...notes: string[]) => Buffer.concat([
+    box('jP  ', Buffer.from('\r\n')), ...notes.map((note) => box('xml ', Buffer.from(note))),
+    box('jp2c', Buffer.concat([Buffer.from([0xff, 0x4f]), segment(0x51, 'its size'), ...notes.map((note) => segment(0x64, note)), segment(0x90, 'a part'), Buffer.from('pixels')])),
+  ]);
+  type Dict = NonNullable<Parameters<PDFContext['stream']>[1]>;
+  const picture = ({ context }: PDFDocument, content: Uint8Array | string, entries: Dict) =>
+    context.register(context.stream(content, { Type: 'XObject', Subtype: 'Image', Width: 16, Height: 16, ColorSpace: 'DeviceGray', BitsPerComponent: 8, ...entries }));
+
+  test('wherever the photo is', async () => {
+    const file = (...notes: string[]) => make((doc) => {
+      const { context } = doc;
+      const photo = (where: string, entries: Dict = {}) => picture(doc, jpeg(...notes.map((note) => note + where)), { Filter: 'DCTDecode', ...entries });
+      const page = drawn(doc, '/Photo Do /Other Do /Old Do /Dots scn', context.obj({
+        XObject: {
+          Photo: photo('ONPAGE'), Other: photo('SOFT', { SMask: photo('MASK') }), Old: photo('STENCILED', { Mask: photo('STENCIL') }),
+          New: picture(doc, jpeg2000(...notes.map((note) => `${note}WAVES`)), { Filter: 'JPXDecode' }),
+        },
+        Pattern: { Dots: context.register(context.stream('/Tile Do', { PatternType: 1, Resources: { XObject: { Tile: photo('TILE') } } })) },
+      }));
+      page.node.set(n('Contents'), context.register(context.flateStream('/Photo Do /Other Do /Old Do /New Do /Pattern cs /Dots scn')));
+      annotate(page, { Subtype: 'Stamp', AP: { N: drawing(doc, '/Seal Do', { Resources: { XObject: { Seal: photo('SEAL') } } }) } });
+    });
+    const secrets = (all: string) => [...new Set(all.match(/secret[a-z]+/g))].sort();
+    const source = await file('SECRET');
+    expect(secrets(everything(source))).toEqual(['secretmask', 'secretonpage', 'secretseal', 'secretsoft', 'secretstencil', 'secretstenciled', 'secrettile', 'secretwaves']);
+    const { all } = await keep(source, [0]);
+    expect(secrets(all)).toEqual([]);
+    // The new file is the one that would have come out had nobody noted anything.
+    expect(all).toBe((await keep(await file(), [0])).all);
+  });
+
+  test.each<[string, (photo: Uint8Array) => Uint8Array | string, Dict, string?]>([
+    ['in a list of one', (photo) => photo, { Filter: ['DCTDecode'], DecodeParms: [{ ColorTransform: 0 }] }, '[ /DCTDecode ]'],
+    ['by the short name', (photo) => photo, { Filter: 'DCT', DecodeParms: { ColorTransform: 0 } }, '/DCT'],
+    ['packed once more', (photo) => deflateSync(photo), { Filter: ['FlateDecode', 'DCTDecode'], DecodeParms: [null, { ColorTransform: 0 }] }],
+    ['written in letters', (photo) => `${Buffer.from(photo).toString('hex')}>`, { Filter: ['ASCIIHexDecode', 'DCTDecode'], DecodeParms: [null, { ColorTransform: 0 }] }],
+    ['both, and with nothing said of how', (photo) => `${deflateSync(photo).toString('hex')}>`, { Filter: ['ASCIIHexDecode', 'FlateDecode', 'DCTDecode'] }],
+  ])('however it is stored: %s', async (_, store, entries, filter = '/DCTDecode') => {
+    const source = await make((doc) => drawn(doc, '/Photo Do', doc.context.obj({ XObject: { Photo: picture(doc, store(jpeg('SECRET')), entries) } })));
+    const { saved } = await keep(source, [0]);
+    const { dict, contents } = saved.getPage(0).node.Resources()!.lookup(n('XObject'), PDFDict).lookup(n('Photo')) as PDFRawStream;
+    expect(Buffer.from(contents)).toEqual(jpeg());
+    expect(String(dict.lookup(n('Filter')))).toBe(filter);
+    // How its colours are stored. A viewer would guess, and be wrong.
+    expect(String(dict.lookup(n('DecodeParms')))).toContain(entries.DecodeParms ? '/ColorTransform 0' : 'undefined');
+    expect(dict.has(n('Width'))).toBe(true);
+  });
+
+  test.each<[string, Uint8Array, Dict]>([
+    ['a JPEG with something in front of it', Buffer.concat([Buffer.from('\n'), jpeg('NOTED')]), { Filter: 'DCTDecode' }],
+    ['a JPEG that is cut off before its picture', jpeg('NOTED').subarray(0, 30), { Filter: 'DCTDecode' }],
+    ['a JPEG that is packed in a way nobody knows', jpeg('NOTED'), { Filter: ['Whatever', 'DCTDecode'] }],
+    ['no JPEG at all', Buffer.from('NOTED'), { Filter: 'DCTDecode' }],
+    ['no JPEG 2000 at all', Buffer.from('NOTED'), { Filter: 'JPXDecode' }],
+    ['one with nothing in it', new Uint8Array(), { Filter: 'DCTDecode' }],
+    ['a picture that is stored in a way that has no room for notes', deflateSync(jpeg('NOTED')), { Filter: 'FlateDecode' }],
+  ])('but where nobody can tell what is a note, the picture is left as it is: %s', async (_, content, entries) => {
+    const source = await make((doc) => drawn(doc, '/Photo Do', doc.context.obj({ XObject: { Photo: picture(doc, content, entries) } })));
+    const photoIn = (doc: PDFDocument) => doc.getPage(0).node.Resources()!.lookup(n('XObject'), PDFDict).lookup(n('Photo')) as PDFRawStream;
+    const { saved } = await keep(source, [0]);
+    expect(Buffer.from(photoIn(saved).contents)).toEqual(Buffer.from(content));
+    expect(String(photoIn(saved).dict)).toBe(String(photoIn(source).dict));
+  });
+
+  test('but a photo that is attached to a page is a file, and stays the one it was', async () => {
+    const photo = jpeg('NOTED');
+    const source = await make((doc) => annotate(drawn(doc, ''), {
+      Subtype: 'FileAttachment', FS: { Type: 'Filespec', UF: PDFString.of('photo.jpg'), EF: { F: doc.context.register(doc.context.flateStream(photo, { Type: 'EmbeddedFile' })) } },
+    }));
+    const { saved } = await keep(source, [0]);
+    const files = saved.context.enumerateIndirectObjects().map(([, object]) => object).filter((object) => object instanceof PDFRawStream && object.dict.lookup(n('Type')) === n('EmbeddedFile'));
+    expect(files.map((file) => Buffer.from(unpacked(file as PDFRawStream)))).toEqual([photo]);
+  });
+});
+
 describe('a page that the file lists twice comes out as two pages', () => {
   /** The first and the last of three pages are the same one. */
   const twice = async (build: (doc: PDFDocument, page: PDFPage) => void) => {
