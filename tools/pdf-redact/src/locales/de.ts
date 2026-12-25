@@ -48,7 +48,10 @@ const texts: Texts = {
   stillThere: 'Derselbe Text steht noch an anderen Stellen',
   stillThereWhy: 'Unter den Balken ist nichts mehr. Aber das Verdeckte steht auch anderswo und ist dort weiter lesbar:',
   outOfSight: 'in der Datei, an einer Stelle, die keine Seite zeigt',
-  stillThereNext: 'Verdecke es auch dort und lade die Datei erneut.',
+  stillThereNext: 'Verdecke es auch dort und lade die Datei erneut herunter.',
+  coverThere: 'Auch dort verdecken',
+  coveredThere: (count: number) => `Neue Balken: ${count}. Sieh dir das Ergebnis an und lade die Datei dann erneut herunter.`,
+  noneAdded: 'Es wurden keine Balken hinzugefügt. Falls noch etwas nicht verdeckt ist, verdecke es von Hand und lade die Datei dann erneut herunter.',
   downloadAnyway: 'So herunterladen',
 };
 

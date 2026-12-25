@@ -49,6 +49,9 @@ const texts: Texts = {
   stillThereWhy: 'Kutuların altında hiçbir şey kalmadı. Ancak örttüğünüz şey başka yerlerde de yazıyor ve orada hâlâ okunabiliyor:',
   outOfSight: 'dosyada, hiçbir sayfanın göstermediği bir yerde',
   stillThereNext: 'Orada da örtün ve yeniden indirin.',
+  coverThere: 'Orada da ört',
+  coveredThere: (count: number) => `Eklenen kutu: ${count}. Sonucu gözden geçirin ve yeniden indirin.`,
+  noneAdded: 'Hiç kutu eklenmedi. Hâlâ açıkta kalan bir şey varsa elle örtün ve yeniden indirin.',
   downloadAnyway: 'Olduğu gibi indir',
 };
 

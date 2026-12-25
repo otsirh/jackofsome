@@ -9,7 +9,7 @@ import type { OpenedPdf } from './open.ts';
 import { Outcome } from './Outcome.tsx';
 import { PageLayer } from './PageLayer.tsx';
 import css from './pdf-redact.module.css';
-import type { Progress, Saved } from './save.ts';
+import type { PageOf, Progress, Saved } from './save.ts';
 
 /** What the button puts on the page, in CSS pixels: at any zoom, large enough for a finger to take hold of. */
 const NEW_BOX = { width: 170, height: 36 };
@@ -21,11 +21,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const chosen = boxes.present.find((box) => box.id === selected);
 
   const [progress, setProgress] = useState<Progress | null>(null);
+  const [covering, setCovering] = useState<PageOf | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   /** The browser does not let the page read what it draws. */
   const [refused, setRefused] = useState(false);
-  /** The file that was made last, and the boxes it was made with. */
-  const [result, setResult] = useState<(Saved & { boxes: Box[] }) | null>(null);
+  /** The file that was made last, the boxes it was made with, and which ones were then added over what was found in it. */
+  const [result, setResult] = useState<(Saved & { boxes: Box[]; added?: Set<string> }) | null>(null);
   const [downloaded, setDownloaded] = useState(boxes.present);
   const upToDate = result?.boxes === boxes.present;
 
@@ -53,7 +54,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     toFocus.current = id;
   };
   const change = (id: string, rect: Rect, live: boolean) => {
-    const apply = (present: Box[]) => present.map((box) => (box.id === id ? { ...box, ...rect } : box));
+    // Once it is moved, what it goes over is for the check to read again.
+    const apply = (present: Box[]) => present.map((box) => (box.id === id ? { ...box, ...rect, says: undefined } : box));
     if (live) boxes.replace(apply);
     else boxes.set(apply);
   };
@@ -105,6 +107,23 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     }
   };
 
+  /** Boxes over all that the check found, which one undo takes away. */
+  const coverFound = async ({ leftovers }: Saved) => {
+    setProblem(null);
+    try {
+      const { coverLeftovers } = await import('./save.ts');
+      const added = await coverLeftovers(pdf, leftovers, boxes.present, setCovering);
+      if (added.length === 0) return setProblem(t.noneAdded);
+      boxes.set((present) => [...present, ...added]);
+      setResult((current) => current && { ...current, added: new Set(added.map(({ id }) => id)) });
+    } catch (error) {
+      console.error(error);
+      setProblem(t.noneAdded);
+    } finally {
+      setCovering(null);
+    }
+  };
+
   // -------------------------------------------------------------- shortcuts
 
   useEffect(() => {
@@ -145,7 +164,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         </div>
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.otherFile}</button>
-          <button type="button" className="btn btn-primary" disabled={boxes.present.length === 0 || progress !== null} onClick={() => void download()}>
+          <button type="button" className="btn btn-primary" disabled={boxes.present.length === 0 || progress !== null || covering !== null} onClick={() => void download()}>
             <Icon name="download" />{working ?? t.download}
           </button>
         </div>
@@ -158,6 +177,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         {result && (upToDate || result.leftovers.length > 0) && (
           <Outcome
             result={result}
+            onCover={() => void coverFound(result)}
+            covering={covering && t.redacting(covering.page, covering.pages)}
+            added={boxes.present.filter(({ id }) => result.added?.has(id)).length}
             onDownload={upToDate && downloaded !== result.boxes ? () => deliver(result, result.boxes) : null}
             onShow={(page) => pageElements.current[page]?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
           />

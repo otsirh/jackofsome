@@ -49,6 +49,9 @@ const texts: Texts = {
   stillThereWhy: '가림 상자 아래에는 아무것도 남지 않았어요. 하지만 가린 내용이 다른 곳에도 적혀 있고, 거기서는 아직 읽을 수 있어요:',
   outOfSight: '파일 안, 어떤 페이지에도 보이지 않는 곳',
   stillThereNext: '그곳도 가린 다음 다시 다운로드하세요.',
+  coverThere: '그곳도 가리기',
+  coveredThere: (count: number) => `가림 상자 ${count}개를 추가했어요. 확인한 다음 다시 다운로드하세요.`,
+  noneAdded: '추가된 가림 상자가 없어요. 아직 가려지지 않은 곳이 있으면 직접 가린 다음 다시 다운로드하세요.',
   downloadAnyway: '이대로 다운로드',
 };
 

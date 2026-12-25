@@ -54,6 +54,9 @@ const texts: Texts = {
   stillThereWhy: 'Sub dreptunghiuri nu a mai rămas nimic. Dar ce ai acoperit este scris și în altă parte, unde încă se poate citi:',
   outOfSight: 'în fișier, într-un loc pe care nu îl arată nicio pagină',
   stillThereNext: 'Acoperă-l și acolo și descarcă din nou.',
+  coverThere: 'Acoperă și acolo',
+  coveredThere: (count: number) => `Dreptunghiuri adăugate: ${count}. Verifică rezultatul și descarcă din nou.`,
+  noneAdded: 'Nu s-a adăugat niciun dreptunghi. Dacă a mai rămas ceva neacoperit, acoperă-l manual și descarcă din nou.',
   downloadAnyway: 'Descarcă așa cum este',
 };
 

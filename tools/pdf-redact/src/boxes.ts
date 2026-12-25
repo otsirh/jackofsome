@@ -14,8 +14,13 @@ export interface Size {
 
 export interface Rect extends Point, Size {}
 
-/** A part of one page that is to be covered. */
-export interface Box extends Rect {
+/** A part of a page that is to be covered. */
+export interface Cover extends Rect {
+  /** The text it goes over, if it was the tool that found where to put it. */
+  says?: string;
+}
+
+export interface Box extends Cover {
   id: string;
   /** Zero-based. */
   page: number;
@@ -52,9 +57,24 @@ export function dragCorner(rect: Rect, index: number, to: Point, page: Size): Re
   return clipTo(rectFrom(corners(rect)[(index + 2) % 4]!, to), page);
 }
 
+/** What the two share. Below zero, it is how far apart they are. */
 export function overlap(a: Rect, b: Rect): Size {
   return {
     width: Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x),
     height: Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y),
   };
+}
+
+/** The smallest one that both are in. */
+export function around(a: Rect, b: Rect): Rect {
+  return rectFrom(
+    { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) },
+    { x: Math.max(a.x + a.width, b.x + b.width), y: Math.max(a.y + a.height, b.y + b.height) },
+  );
+}
+
+/** Whether a box is over the middle of something. */
+export function covers(box: Rect, { x, y, width, height }: Rect): boolean {
+  const [across, down] = [x + width / 2, y + height / 2];
+  return across >= box.x && across <= box.x + box.width && down >= box.y && down <= box.y + box.height;
 }

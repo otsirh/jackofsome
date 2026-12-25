@@ -49,6 +49,9 @@ const texts: Texts = {
   stillThereWhy: 'Il ne reste rien sous les rectangles. Mais ce que vous avez couvert est aussi écrit ailleurs, où il reste lisible :',
   outOfSight: 'dans le fichier, à un endroit qu’aucune page n’affiche',
   stillThereNext: 'Couvrez-le là aussi, puis téléchargez de nouveau.',
+  coverThere: 'Couvrir là aussi',
+  coveredThere: (count: number) => `Rectangles ajoutés : ${count}. Vérifiez le résultat, puis téléchargez de nouveau.`,
+  noneAdded: 'Aucun rectangle n’a été ajouté. S’il reste quelque chose à couvrir, couvrez-le vous-même, puis téléchargez de nouveau.',
   downloadAnyway: 'Télécharger tel quel',
 };
 

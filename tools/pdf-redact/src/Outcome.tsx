@@ -6,6 +6,12 @@ import type { Saved } from './save.ts';
 
 interface Props {
   result: Saved;
+  /** Puts boxes over what was found on the pages. */
+  onCover: () => void;
+  /** How far that has come, while it goes on. */
+  covering: string | null;
+  /** How many of those boxes there are. Offered again once they are all taken away. */
+  added: number;
   /** Offered while the boxes are still the ones the file was made with. */
   onDownload: (() => void) | null;
   /** Zero-based. */
@@ -13,16 +19,20 @@ interface Props {
 }
 
 /** What the look through the finished file found. */
-export function Outcome({ result, onDownload, onShow }: Props) {
+export function Outcome({ result, onCover, covering, added, onDownload, onShow }: Props) {
   const t = useMessages(messages);
 
-  if (result.leftovers.length > 0) {
+  const { leftovers } = result;
+  if (leftovers.length > 0) {
+    const canCover = added === 0 && leftovers.some(({ pages }) => pages.length > 0);
+    // A number found together with the line it stood in is said once.
+    const said = leftovers.filter((one) => !leftovers.some((other) => other !== one && other.text.includes(one.text) && String(other.pages) === String(one.pages)));
     return (
       <section className={css.outcome} data-kind="warning" role="alert">
         <h2><Icon name="warning" />{t.stillThere}</h2>
         <p>{t.stillThereWhy}</p>
         <ul className={css.found}>
-          {result.leftovers.map(({ text, pages }) => (
+          {said.map(({ text, pages }) => (
             <li key={text}>
               <span className={css.words} dir="auto">{text}</span>
               {pages.map((page) => (
@@ -32,10 +42,14 @@ export function Outcome({ result, onDownload, onShow }: Props) {
             </li>
           ))}
         </ul>
-        <p>{t.stillThereNext}</p>
-        {onDownload && (
-          <p><button type="button" className="btn" onClick={onDownload}><Icon name="download" />{t.downloadAnyway}</button></p>
-        )}
+        <p>{added > 0 ? t.coveredThere(added) : t.stillThereNext}</p>
+        {/* Not read out: the whole warning would be, again and again, with every page that is counted. */}
+        <div className={css.choices} aria-live="off">
+          {canCover && (
+            <button type="button" className="btn btn-primary" disabled={covering !== null} onClick={onCover}><Icon name="box" />{covering ?? t.coverThere}</button>
+          )}
+          {onDownload && <button type="button" className="btn" onClick={onDownload}><Icon name="download" />{t.downloadAnyway}</button>}
+        </div>
       </section>
     );
   }

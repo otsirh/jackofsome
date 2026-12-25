@@ -49,6 +49,9 @@ const texts: Texts = {
   stillThereWhy: '黑块下面已经什么都没有了。但你遮住的内容在别处也写着，在那里仍然可以读到：',
   outOfSight: '在文件中任何页面都不显示的位置',
   stillThereNext: '把那里也遮住，然后重新下载。',
+  coverThere: '把那里也遮住',
+  coveredThere: (count: number) => `已添加 ${count} 个黑块。请检查，然后重新下载。`,
+  noneAdded: '没有添加黑块。如果还有未遮住的内容，请手动遮住，然后重新下载。',
   downloadAnyway: '按现状下载',
 };
 
