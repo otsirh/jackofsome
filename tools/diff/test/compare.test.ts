@@ -108,6 +108,7 @@ test.each([
   ['Chinese', '我们[明天]在北京开会', '我们[后天]在北京开会'],
   ['Japanese', '駅で[電話]を待っています', '駅で[電車]を待っています'],
   ['Japanese, with a long vowel mark', '朝はいつも[コーヒー]を飲みます', '朝はいつも[ビール]を飲みます'],
+  ['Japanese, after a word that the dictionary cuts in two only in one of the lines', 'クライアント[アプリ]の設定を開く', 'クライアント[証明書]の設定を開く'],
   ['Thai', 'ฉันชอบกิน[มะม่วง]มาก', 'ฉันชอบกิน[มะนาว]มาก'],
   ['Lao', 'ຂ້ອຍໄປ[ໂຮງຮຽນ]ທຸກມື້', 'ຂ້ອຍໄປ[ໂຮງແຮມ]ທຸກມື້'],
   ['Khmer', 'គាត់ចូលចិត្ត[កាសែត]', 'គាត់ចូលចិត្ត[កាហ្វេ]'],
@@ -170,6 +171,39 @@ test('case and spaces can be ignored without spaces between words too', () => {
   expectMarks('ดาวน์โหลดไฟล์ [PDF]  วัน[แรก]', 'ดาวน์โหลดไฟล์ [pdf]  วัน[สุดท้าย]');
 });
 
+const spacesIgnored = { ignoreCase: false, ignoreSpaces: true };
+
+test.each([
+  ['after a comma', 'a, b', 'a,b'],
+  ['before a percent sign', 'Лихвата е 10 % на година', 'Лихвата е 10% на година'],
+  ['inside brackets', '( a )', '(a)'],
+  ['in the middle of a number', 'Наемът е 1 000 лв.', 'Наемът е 1000 лв.'],
+  ['between any two letters', 'Д О Г О В О Р', 'ДОГОВОР'],
+  ['at both ends', '\t а, б  ', 'а, б'],
+  ['in Chinese', '甲 方 应 在 2024 年 签 字', '甲方应在2024年签字'],
+  ['in Japanese, as wide as a letter', '契\u3000約\u3000書', '契約書'],
+  ['in Khmer, with no width', 'គាត់\u200Bចូលចិត្ត\u200Bកាសែត', 'គាត់ចូលចិត្តកាសែត'],
+])('where spaces are ignored, one is the same as none: %s', (_, left, right) => {
+  const { rows } = compare(left, right, spacesIgnored)!;
+  // Each side is shown with the spaces that it has.
+  expect(rows.map((row) => [row.kind, text(row.left), text(row.right)])).toEqual([['same', left, right]]);
+});
+
+test.each([
+  ['some words away', 'Наемът е 1 000 лв. [месечно] ( без ДДС )', 'Наемът е 1000 лв.[годишно] (без ДДС)'],
+  ['right before it', 'Наемът е 1 000 [лева] на месец', 'Наемът е 1000 [евро] на месец'],
+  ['right after it', 'За [април] 1 000 лева наем', 'За [май] 1000 лева наем'],
+  ['in a number that is there once more', 'Общо 1 000 [1] [000] лева', 'Общо 1000 лева'],
+  ['in Chinese', '请 在 合 同 上，于 5 日前[签字]', '请在合同上，于5日前 [盖章]'],
+  ['in a Chinese heading with its letters set apart', '房 屋 租 赁 [合] [同]', '房屋租赁[协议]'],
+  ['in Korean, between names in Chinese characters', '[金代表] 朴部長 李課長 (3 명)', '[崔代表] 朴部長 李課長 (3명)'],
+  ['in Thai, with no width', 'ผู้\u200Bเช่า\u200Bต้อง\u200Bจ่าย\u200Bค่า\u200B[น้ำ]\u200Bทุก\u200Bเดือน', 'ผู้เช่าต้องจ่ายค่า[ไฟ]ทุกเดือน'],
+])('where spaces are ignored, they are not taken for a part of a change: %s', (_, left, right) => expectMarks(left, right, spacesIgnored));
+
+test('a Greek sigma is the same letter at the end of a word where case is ignored', () => {
+  expect(kinds('Η εταιρεία ΕΛΤΑΣ.ΑΕ πληρώνει', 'Η εταιρεία ελτας.αε πληρώνει', { ignoreCase: true, ignoreSpaces: false })).toEqual(['same']);
+});
+
 const { Segmenter } = Intl;
 
 /** The comparison as it is in a browser that has this for a dictionary. */
@@ -229,7 +263,7 @@ test.each([
   };
   // Characters as a reader sees them. Those in a row share a part, so a mark could cut them in two. A stroke divides the characters of a word.
   const rows = [
-    'а Б б', 'e\u0301 e\u0300 p|e|n', '7 _ - .', '한 국', '我|们 北|京 京 。', '𠮷 野', '葛\u{E0100} 葛', 'か\u3099 か', 'カ ー', 'ﾊ\uFF9F ﾊ\uFF9E',
+    'а Б б', 'Σ|Α σ|α ς|α', 'e\u0301 e\u0300 p|e|n', '7 _ - .', '한 국', '我|们 北|京 京 。', '𠮷 野', '葛\u{E0100} 葛', 'か\u3099 か', 'カ ー', 'ﾊ\uFF9F ﾊ\uFF9E',
     'ก เ\u0E01 แ\u0E01 ก\u0E32 ก\u0E33 ก\u0E49 แ\u0E23|ก', '◌\u0E35 ◌\u0E34', 'ກ ເ\u0E81 ກ\u0EB0 ເຂົ້າ', 'ត ត្រ ត្ត ប៊\u200Cិ ប៊\u200Dិ ប៊\u200Dី', 'န န္တ န္ဒ ကို ကိ',
     '👍\u{1F3FB} 👍\u{1F3FD} 👍', '👩\u200D👩\u200D👧 👩\u200D👩\u200D👦 👩 👩\u200D', '🇧🇬 🇧🇪', '1\uFE0F\u20E3 2\uFE0F\u20E3 1', '❤\uFE0F ❤ ❤\uFE0F\u200D🔥', 'ශ්\u200Dරී ශ්\u200Dරි', 'र\u200C\u094D|य र',
   ].map((row) => row.split(' ').map((word) => word.split('|')));
@@ -260,14 +294,17 @@ test.each([
         });
         expect(cut).toEqual([]);
       }
-      const seen = (text: string, space: string) => {
-        const spaced = options.ignoreSpaces ? text.trim().replace(/\s+/g, space) : text;
-        return options.ignoreCase ? spaced.toLowerCase() : spaced;
+      const seen = (text: string) => {
+        const counted = options.ignoreSpaces ? text.replace(/\s+/g, '') : text;
+        return options.ignoreCase ? counted.toLowerCase().replaceAll('ς', 'σ') : counted;
       };
       for (const { kind, left, right } of result) {
         if (!left || !right) continue;
-        expect(kind).toBe(seen(text(left)!, ' ') === seen(text(right)!, ' ') ? 'same' : 'changed');
-        const unmarked = (line: Line) => seen(line.parts.map((part) => (part.changed ? '' : part.text)).join(''), '');
+        const equal = seen(text(left)!) === seen(text(right)!);
+        expect(kind).toBe(equal ? 'same' : 'changed');
+        // What is called a change can be seen.
+        expect(marked(left)!.length + marked(right)!.length > 0).toBe(!equal);
+        const unmarked = (line: Line) => seen(line.parts.map((part) => (part.changed ? '' : part.text)).join(''));
         expect(unmarked(left)).toBe(unmarked(right));
       }
     }

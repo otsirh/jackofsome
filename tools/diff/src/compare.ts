@@ -2,7 +2,7 @@ import { diffArrays } from 'diff';
 
 export interface CompareOptions {
   ignoreCase: boolean;
-  /** Treats any run of spaces as one, and none at the ends of a line. */
+  /** Spaces do not count, not even whether there are any. They still show where a word ends. */
   ignoreSpaces: boolean;
 }
 
@@ -87,10 +87,18 @@ function splitLines(text: string): string[] {
   return lines;
 }
 
+/** U+200B is a space without any width. Some texts in Thai, Khmer or Burmese have it between the words. */
+const SPACES = /[\s\u200B]+/g;
+
+/**
+ * What counts in a text. In a line this has to be what counts in its words, put together, or the line would be called
+ * changed without a word to show for it.
+ */
 function normalize(text: string, { ignoreCase, ignoreSpaces }: CompareOptions): string {
   let result = text;
-  if (ignoreSpaces) result = result.replace(/\s+/g, ' ').trim();
-  if (ignoreCase) result = result.toLowerCase();
+  // Σ becomes ς at the end of a word and σ elsewhere, which can be another letter for the word alone than in its line.
+  if (ignoreCase) result = result.toLowerCase().replaceAll('ς', 'σ');
+  if (ignoreSpaces) result = result.replace(SPACES, '');
   return result;
 }
 
@@ -132,7 +140,11 @@ function bestPairs(a: string[], b: string[], options: CompareOptions): [number, 
   const koreanA = a.map((line) => KOREAN.test(line));
   const koreanB = b.map((line) => KOREAN.test(line));
   const compareAll = (cut?: Cut) => {
-    const words = (line: string) => wordCounts(normalize(line, options), cut);
+    const words = (line: string) => {
+      // The other spaces are needed here, to tell the words apart.
+      const joined = cut && options.ignoreSpaces ? line.replace(SPACED, '$1') : line;
+      return wordCounts(normalize(joined, { ...options, ignoreSpaces: false }), cut);
+    };
     return similarities(a.map(words), b.map(words));
   };
   // Where one of two lines is Korean, both are cut at spaces, and where neither is, into pairs of letters. Only a text in
@@ -217,6 +229,9 @@ const UNSPACED = String.raw`\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\u3006\u30FC\uFF70\u
 /** Such letters in a row, with everything attached to them. A vowel sign cannot begin it: it stays on what it is written on. */
 const RUN = new RegExp(String.raw`((?=\p{L})[${UNSPACED}][${UNSPACED}\p{M}\u200C\u200D]*)`, 'u');
 
+/** Such a letter and the spaces after it, which need not be the end of a word. */
+const SPACED = new RegExp(String.raw`([${UNSPACED}])[\s\u200B]+`, 'gu');
+
 /**
  * Korean has spaces, also around words written with Chinese characters. A line may have only such words in one version
  * and Korean letters in the other, so one Korean line is enough for both to be cut at spaces only.
@@ -275,38 +290,92 @@ function compareWords(left: string, right: string, options: CompareOptions, time
   const korean = KOREAN.test(left) || KOREAN.test(right);
   const byWords = time.dictionary > 0 && Math.max(left.length, right.length) <= LONGEST_LINE;
   const cut = korean ? undefined : byWords ? (run: string) => words(run, time) : letters;
-  const a = tokenize(left, cut);
-  const b = tokenize(right, cut);
-  const key = (token: string) => {
-    if (options.ignoreSpaces && token.trim() === '') return ' ';
-    return options.ignoreCase ? token.toLowerCase() : token;
-  };
+  const read = (line: string): Word[] => tokenize(line, cut).map((text) => ({ text, key: normalize(text, options), changed: false }));
+  const a = read(left);
+  const b = read(right);
+  // Nothing is left of a space that does not count, and it takes no part.
+  const wordsA = a.filter(({ key }) => key !== '');
+  const wordsB = b.filter(({ key }) => key !== '');
+  const keys = (words: Word[]) => words.map(({ key }) => key);
   // Long lines with the same words in another order take time that grows with the square of their length.
   const rest = time.deadline - performance.now();
-  const changes = rest > 0 ? diffArrays(a.map(key), b.map(key), { timeout: rest }) : undefined;
+  const changes = rest > 0 ? diffArrays(keys(wordsA), keys(wordsB), { timeout: rest }) : undefined;
   if (!changes) return [[{ text: left, changed: true }], [{ text: right, changed: true }]];
-  const partsA: Part[] = [];
-  const partsB: Part[] = [];
-  const push = (parts: Part[], text: string, changed: boolean) => {
-    const marked = changed && !(options.ignoreSpaces && text.trim() === '');
-    const last = parts.at(-1);
-    if (last && last.changed === marked) last.text += text;
-    else parts.push({ text, changed: marked });
-  };
+
   let i = 0;
   let j = 0;
+  let blockA = 0;
+  let blockB = 0;
+  const closeBlock = () => {
+    if (i > blockA || j > blockB) markBlock(wordsA.slice(blockA, i), wordsB.slice(blockB, j));
+  };
   for (const change of changes) {
     const { length } = change.value;
-    if (!change.added) {
-      push(partsA, a.slice(i, i + length).join(''), change.removed);
+    if (change.removed) i += length;
+    else if (change.added) j += length;
+    else {
+      closeBlock();
       i += length;
-    }
-    if (!change.removed) {
-      push(partsB, b.slice(j, j + length).join(''), change.added);
       j += length;
+      blockA = i;
+      blockB = j;
     }
   }
-  return [partsA, partsB];
+  closeBlock();
+  return [toParts(left, a), toParts(right, b)];
+}
+
+interface Word extends Part {
+  /** What counts in it. */
+  key: string;
+}
+
+/** Marks the words of a changed block, without those that make up the same text at its start and at its end. */
+function markBlock(a: Word[], b: Word[]): void {
+  const [startA, startB] = sameWords(a, b);
+  const [endA, endB] = sameWords(a.slice(startA), b.slice(startB), true);
+  for (const word of a.slice(startA, a.length - endA)) word.changed = true;
+  for (const word of b.slice(startB, b.length - endB)) word.changed = true;
+}
+
+/**
+ * How many words at the start of both, or at the end, make up the same text. It can be cut into words in two ways: where
+ * spaces do not count, "1 000" is the same as "1000", and a dictionary goes by the words around, too.
+ */
+function sameWords(a: Word[], b: Word[], atEnd = false): [number, number] {
+  const next = (words: Word[], taken: number) => words.at(atEnd ? -1 - taken : taken)?.key ?? '';
+  const first = (text: string, length: number) => (atEnd ? text.slice(-length) : text.slice(0, length));
+  const rest = (text: string, length: number) => (atEnd ? text.slice(0, -length) : text.slice(length));
+  let same: [number, number] = [0, 0];
+  let i = 0;
+  let j = 0;
+  // What is left of the words taken so far, without the text that is in both.
+  let restA = '';
+  let restB = '';
+  for (;;) {
+    restA ||= next(a, i++);
+    restB ||= next(b, j++);
+    const length = Math.min(restA.length, restB.length);
+    if (length === 0 || first(restA, length) !== first(restB, length)) return same;
+    restA = rest(restA, length);
+    restB = rest(restB, length);
+    // A word ends in both.
+    if (restA === restB) same = [i, j];
+  }
+}
+
+/** Neighbors that are marked alike become one part. */
+function toParts(line: string, words: Word[]): Part[] {
+  const parts: Part[] = [];
+  let start = 0;
+  let end = 0;
+  words.forEach(({ text, changed }, index) => {
+    end += text.length;
+    if (words[index + 1]?.changed === changed) return;
+    parts.push({ text: line.slice(start, end), changed });
+    start = end;
+  });
+  return parts;
 }
 
 export type Section = { kind: 'rows'; rows: Row[] } | { kind: 'folded'; rows: Row[] };

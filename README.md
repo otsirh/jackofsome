@@ -482,6 +482,9 @@ pairs lines by similarity, so an inserted line does not upset the comparison bel
 Of two files dropped together on the home page, `order.ts` takes one for the old version: by the names, if they say so
 (`old` and `new`, `v1` and `v2`, a date), and otherwise by the dates of change.
 
+"Ignore spaces" ignores all of them, as `diff -w` does: "10 %" is the same as "10%", and "1 000" as "1000". They still
+show where a word ends, and each text is shown with its own. A line that is called changed always has something marked.
+
 Chinese, Japanese, Thai, Lao, Khmer and Burmese put no spaces between words, so there the browser's own dictionary
 (`Intl.Segmenter`) says where a word ends. Every browser has its own, so in these languages the marks may differ a
 little from one browser to another. Which lines belong together does not depend on the dictionary. Without one, in a
