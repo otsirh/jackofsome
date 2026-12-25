@@ -23,6 +23,13 @@ const router = createBrowserRouter(
   { basename: import.meta.env.BASE_URL },
 );
 
+// Phones share the address that a page gives for itself, not the one it is at. It came with the first page, so without
+// this whoever has gone from the home page to a tool would send the home page.
+const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+router.subscribe(({ location }) => {
+  if (canonical) canonical.href = new URL(location.pathname, canonical.href).href;
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <RouterProvider router={router} />

@@ -5,8 +5,8 @@
   // Files only, no code on the server: what the tools open never leaves the browser.
   "assets": {
     "directory": "./apps/web/dist",
-    // The page itself reads the address, so /pdf-sign has to answer with index.html.
-    "not_found_handling": "single-page-application"
+    // Every tool has a page of its own: /pdf-sign is pdf-sign.html. What does not exist gets 404.html, with that status.
+    "not_found_handling": "404-page"
   },
   "routes": [{ "pattern": "jackofsome.com", "custom_domain": true }],
   // One public address, the domain.

@@ -37,5 +37,6 @@ export function defineTool(manifest: ToolManifest): ToolManifest {
 
 /** URL of a static asset that a tool or a package, named by its folder, declared under `jackofsome.assets` in its package.json. */
 export function toolAssetUrl(owner: string, path: string): string {
-  return new URL(`${import.meta.env.BASE_URL}tool-assets/${owner}/${path}`, document.baseURI).href;
+  // Which folder that is comes from `toolAssets` in apps/web/vite-plugins.ts.
+  return new URL(`${import.meta.env.BASE_URL}${import.meta.env.TOOL_ASSETS}/${owner}/${path}`, document.baseURI).href;
 }

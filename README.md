@@ -47,8 +47,9 @@ The rules that keep it simple:
 4. `npm install`.
 5. A test in `e2e/` that goes from a file dropped on the home page to what the tool gives back (see "Browser tests").
 
-The address `/<id>` and the card on the home page appear by themselves. Static files from npm packages (wasm and the
-like) are declared in `jackofsome.assets` in `package.json` and reached with `toolAssetUrl()`.
+The address `/<id>`, the card on the home page and the page for search engines appear by themselves. Static files from
+npm packages (wasm and the like) are declared in `jackofsome.assets` in `package.json` and reached with
+`toolAssetUrl()`. Their address changes with their content.
 
 ### Names of finished files
 
@@ -163,9 +164,13 @@ one, with the work in it.
 
 In the build, `apps/web/src/preload.ts` takes the place of the code that Vite puts around every `import()`: a part of
 the site starts only when all of its files are here. Measured in the browsers themselves, on 2026-12-25: when a script
-does not come that another one imports, Safari does not ask for it again until the page is reloaded. When the home page
-comes in its place, which is how the host answers for a missing file, Safari takes that for the script even after a
-reload. So a script that has failed once is fetched past the browser's caches.
+does not come that another one imports, Safari does not ask for it again until the page is reloaded. When a page comes
+in its place, as from a hotel network or from a host that answers everything with the home page, Safari takes that for
+the script even after a reload. So a script that has failed once is fetched past the browser's caches.
+
+All of this is in the first script. If that one does not come, or the browser is too old for it, the page stays empty.
+After ten seconds it says so by itself, in all languages one under another (`apps/web/waiting.ts`): the build puts the
+text into the style of every page.
 
 ### Browser tests
 
@@ -182,7 +187,8 @@ npx playwright show-trace test-results/…/trace.zip # after a failure: every st
 
 Every run makes a build of its own and serves it on a port of its own, so several can go on at the same time, also while
 the code is being changed. With `E2E_SITE=apps/web/dist` it takes the build that is already there: this is how a deploy
-tests the very files that it uploads.
+tests the very files that it uploads. They are served by the code that answers at Cloudflare. It comes with wrangler,
+runs without a network, and sends the same headers and the same 404 (`packages/e2e/src/cloudflare.ts`).
 
 The tests of a tool are in `tools/<id>/e2e/*.spec.ts`, and those of the shell in `apps/web/e2e/`. All they need comes
 from `@jackofsome/e2e`:
@@ -253,12 +259,45 @@ that runs can see the key, so it is only for when GitHub cannot do it.
 Two things are set in Cloudflare for the domain, not here: `www.jackofsome.com` redirects to the main address, and
 "Always Use HTTPS" is on.
 
-`dist` runs on any other static host too. The only requirement: unknown addresses must return `index.html`, so that
-opening `/pdf-sign` directly works.
+`dist` runs on any other static host too. The only requirement: `/pdf-sign` has to answer with `pdf-sign.html`, and an
+address that does not exist with `404.html` and the status 404. Netlify and GitHub Pages do so by themselves. A host
+that answers every address with `index.html` will do as well, because every page starts the same site. Only search
+engines and messengers then find the home page everywhere. The pages say at which address they are, and that address
+comes from `apps/web/pages.ts`.
 
-The build also writes `_headers`. Cloudflare and Netlify read it themselves and send the same policy as an HTTP
-header, which also forbids embedding the site in someone else's page. On another host, the same header is set in that
-host's settings.
+`npx wrangler dev` serves the finished build as Cloudflare does. `npm run preview` knows neither `404.html` nor
+`_headers`. What Cloudflare answers, file by file, is in `apps/web/test/dist.test.ts`.
+
+### Pages
+
+The build makes a page for every tool from its `about.ts` (`apps/web/pages.ts`), with the title, the description and
+the picture that search engines list and messengers show under a link. Messengers run no scripts, and search engines
+not always. `sitemap.xml` lists the pages.
+
+What a page says before its scripts run is in English. The address does not tell the language, so there can be only
+one, and English is what the site speaks to whoever asks for no language it knows. A search engine that runs the
+scripts is such a visitor: it finds the same words before and after. To be found in the other languages too, the site
+would need an address for each of them.
+
+The icon is `apps/web/public/icon.svg`. Phones, previews of links and older browsers do not take a drawing, so the
+build makes pictures of it. `minimal-ui` in `manifest.webmanifest` is for whoever opens the site from a home screen: it
+asks for a window with a button for reloading, and after a deploy the site may need one.
+
+### Headers
+
+The build also writes `_headers`, which says what goes along with every file (`apps/web/vite-plugins.ts`). Cloudflare
+and Netlify read it themselves. On another host, the same headers are set in that host's settings.
+
+- The policy from rule 3. As a header it covers workers too, and forbids embedding the site in someone else's page.
+- What a browser offers and the site does not use is off, such as the camera and the location. The clipboard stays. A
+  photo from a phone comes through the file picker, which this does not touch. When a newer Chromium offers something
+  new, a browser test names it, and it goes into the list.
+- For a year the browser opens the site only over HTTPS. This is without `includeSubDomains` and `preload`: they bind
+  the whole domain and are hard to take back.
+- Files that are named after their content are kept for a year, so a second visit to a tool asks for 3 files instead of
+  15. Each of them has a rule of its own. One for the whole folder would also cover a file that is not there, and
+  Chromium keeps that answer just as long, even through a reload. Cloudflare reads a hundred rules at most, so the
+  texts of the tools have none, and the browser asks every time whether they have changed.
 
 ## Tools
 

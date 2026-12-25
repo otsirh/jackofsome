@@ -103,6 +103,7 @@ for (const [browser, lang, headline] of [
 }
 
 test('an address that does not exist says so, and leads to the start', async ({ page, site }) => {
+  site.expectError(/^Missing file: http:.*\/no-such-tool$/);
   await site.open('/no-such-tool');
   await expect(page.getByText('There is no such page.')).toBeVisible();
   await page.getByRole('link', { name: 'Back to start' }).click();
@@ -122,6 +123,7 @@ test('everyone can use it', { tag: '@accessibility' }, async ({ page, site }) =>
 
 // It has neither a heading nor a main part, so who listens to the page cannot jump past the top of it.
 test.fail('everyone can use the page for an address that does not exist', { tag: '@accessibility' }, async ({ site }) => {
+  site.expectError(/^Missing file: http:.*\/no-such-tool$/);
   await site.open('/no-such-tool');
   await site.expectAccessible();
 });

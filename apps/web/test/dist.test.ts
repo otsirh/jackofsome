@@ -1,0 +1,228 @@
+/**
+ * Looks at the finished site as a browser gets it: builds it into a folder of its own and asks for its files from
+ * the very code that answers for them at Cloudflare. That runs here, without a network.
+ */
+import { execFile } from 'node:child_process';
+import { globSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { likeCloudflare, readConfig } from '@jackofsome/e2e/cloudflare';
+import { LANGS, type Localized } from '@jackofsome/kit';
+import sharp from 'sharp';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import english from '../src/locales/en.ts';
+import { waiting } from '../waiting.ts';
+
+const ROOT = resolve(import.meta.dirname, '../../..');
+const SITE = 'https://jackofsome.com';
+const YEAR = 'public, max-age=31536000, immutable';
+
+const tools = globSync('tools/*/manifest.ts', { cwd: ROOT }).map((file) => file.split(/[\\/]/)[1]!);
+const pages = ['/', ...tools.map((id) => `/${id}`)];
+
+const dist = mkdtempSync(join(tmpdir(), 'jackofsome-dist-'));
+const cloudflare = likeCloudflare(dist);
+
+beforeAll(async () => {
+  // In a process of its own, because under the NODE_ENV of the tests it would be the development version of React.
+  const vite = [join(ROOT, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'warn'];
+  await promisify(execFile)(process.execPath, vite, { cwd: join(ROOT, 'apps/web'), env: { ...process.env, NODE_ENV: 'production' } });
+  await cloudflare.listen();
+}, 120_000);
+
+afterAll(async () => {
+  await cloudflare.close();
+  rmSync(dist, { recursive: true, force: true });
+});
+
+const ask = (address: string) => cloudflare.fetch(address, { redirect: 'manual' });
+
+/** What a page says while no script has run yet. */
+async function read(address: string) {
+  const html = await (await ask(address)).text();
+  const find = (pattern: RegExp) => pattern.exec(html)?.[1];
+  return {
+    html,
+    title: find(/<title>(.*?)<\/title>/),
+    canonical: find(/<link rel="canonical" href="(.*?)"/),
+    script: find(/<script type="module"[^>]* src="([^"]+)"/),
+    noscript: find(/<noscript>(.*?)<\/noscript>/s),
+    meta: (name: string) => find(new RegExp(`<meta (?:name|property)="${name}" content="(.*?)"`)),
+  };
+}
+
+test.each(pages)('%s says what it is before any script has run', async (address) => {
+  const about: { name: Localized<string>; description: Localized<string> } | null = address === '/' ? null : await import(join(ROOT, 'tools', address, 'about.ts'));
+  const page = await read(address);
+  expect((await ask(address)).status).toBe(200);
+  // The same title that the scripts give it for whoever reads the site in English, as search engines do.
+  expect(page.title).toBe(about ? `${about.name.en} · jackofsome` : 'jackofsome');
+  expect(page.meta('description')).toBe(`${about ? about.description.en : `${english.headline}.`} ${english.lead}`);
+  expect(page.html).toContain('<html lang="en">');
+  expect(page.noscript).toContain(page.meta('description'));
+  expect(page.noscript).toContain('JavaScript');
+
+  expect(page.canonical).toBe(SITE + address);
+  expect(page.meta('og:url')).toBe(page.canonical);
+  expect(page.meta('og:title')).toBe(about ? about.name.en : 'jackofsome');
+  expect(page.meta('og:description')).toBe(page.meta('description'));
+  // Whoever is sent a link sees the picture, and it is asked for by its full address.
+  const picture = page.meta('og:image')!;
+  expect(new URL(picture).origin).toBe(SITE);
+  expect((await cloudflare.fetch(picture)).headers.get('Content-Type')).toBe('image/png');
+  expect(page.meta('robots')).toBeUndefined();
+});
+
+test.each([...pages, '/nothing'])('%s starts as every other page does', async (address) => {
+  const page = await read(address);
+  // By this script the site finds out whether there is a new version of it.
+  expect(page.script).toMatch(/^\/assets\/index-/);
+  expect(page.script).toBe((await read('/')).script);
+  // Cloudflare does not say how the page is written, and a browser looks for that only in the first 1024 bytes.
+  expect(Buffer.from(page.html).subarray(0, 1024).toString()).toContain('<meta charset="utf-8"');
+  expect(page.html).toContain('<meta http-equiv="Content-Security-Policy"');
+});
+
+test.each(['/nothing', '/nothing/here', '/pdf-sign/nothing', '/assets/none.js', '/assets/', '/tool-assets/pdf/none.wasm', '/_headers'])(
+  '%s does not exist, and the answer says so',
+  async (address) => {
+    expect((await ask(address)).status).toBe(404);
+    const page = await read(address);
+    expect(page.title).toBe('jackofsome');
+    expect(page.noscript).toContain(english.notFound);
+    expect(page.meta('robots')).toBe('noindex');
+    // It is not a page of the site that somebody could be sent to.
+    expect(page.canonical).toBeUndefined();
+    expect(page.meta('og:url')).toBeUndefined();
+  },
+);
+
+test.each([['/pdf-sign/', '/pdf-sign'], ['/pdf-sign.html', '/pdf-sign'], ['/index.html', '/']])('%s leads to %s', async (address, target) => {
+  const answer = await ask(address);
+  expect([301, 302, 307, 308]).toContain(answer.status);
+  expect(answer.headers.get('Location')).toBe(target);
+});
+
+test('every answer says what a browser may do with it', async () => {
+  const script = (await read('/')).script!;
+  for (const address of [...pages, script, '/icon.svg', '/nothing']) {
+    const { headers } = await ask(address);
+    expect(headers.get('Content-Security-Policy'), address).toMatch(/^default-src 'self'; .*; frame-ancestors 'none'$/);
+    expect(headers.get('Strict-Transport-Security'), address).toBe('max-age=31536000');
+    expect(headers.get('X-Content-Type-Options'), address).toBe('nosniff');
+    expect(headers.get('Referrer-Policy'), address).toBe('no-referrer');
+    expect(headers.get('Cross-Origin-Opener-Policy'), address).toBe('same-origin');
+    expect(headers.get('Cross-Origin-Resource-Policy'), address).toBe('same-origin');
+    const refused = headers.get('Permissions-Policy')!.split(', ');
+    expect(refused, address).toEqual(expect.arrayContaining(['camera=()', 'microphone=()', 'geolocation=()', 'usb=()', 'browsing-topics=()', 'web-share=()']));
+    // Copying and pasting is what the tools do.
+    expect(refused.join(), address).not.toContain('clipboard');
+  }
+});
+
+test('a file that is named after its content is kept for a year', async () => {
+  const text = new RegExp(`^(${Object.keys(LANGS).join('|')})-[\\w-]{8}\\.js$`);
+  const files = readdirSync(join(dist, 'assets'));
+  const kept: string[] = [];
+  // One after another, because the server does not take hundreds of connections at once. On a busy computer that takes
+  // a while, so this test may take longer than the others.
+  for (const file of files) {
+    const answer = await cloudflare.fetch(`/assets/${file}`, { method: 'HEAD' });
+    expect(answer.status, file).toBe(200);
+    if (answer.headers.get('Cache-Control') === YEAR) kept.push(file);
+  }
+  expect(files.filter((file) => !text.test(file) && !kept.includes(file))).toEqual([]);
+  // Cloudflare has no room for a rule for every text of every tool. The ones that every page waits for come first.
+  for (const lang of Object.keys(LANGS)) {
+    const { default: shell } = await import(`../src/locales/${lang}.ts`);
+    const ofShell = files.filter((file) => file.startsWith(`${lang}-`) && readFileSync(join(dist, 'assets', file), 'utf8').includes(shell.notFound));
+    expect(ofShell).toHaveLength(1);
+    expect(kept).toContain(ofShell[0]);
+  }
+}, 90_000);
+
+test('a file that is not there is asked for again', async () => {
+  // While a new version of the site goes out, somebody may get its page and not yet its files. Chromium keeps an answer
+  // for as long as it is told, also a 404 and through a reload, so a year would lock that person out.
+  const script = (await read('/')).script!;
+  for (const address of [script.replace(/-[\w-]{8}\.js$/, '-00000000.js'), '/assets/bg-00000000.js', '/tool-assets/00000000/pdf/wasm/openjpeg.wasm']) {
+    const answer = await ask(address);
+    expect(answer.status, address).toBe(404);
+    expect(answer.headers.get('Cache-Control'), address).toBe('public, max-age=0, must-revalidate');
+  }
+});
+
+test('a page is asked for every time', async () => {
+  for (const address of [...pages, '/robots.txt', '/sitemap.xml', '/manifest.webmanifest', '/icon.svg', '/favicon.ico']) {
+    const answer = await ask(address);
+    expect(answer.status, address).toBe(200);
+    expect(answer.headers.get('Cache-Control'), address).toBe('public, max-age=0, must-revalidate');
+  }
+});
+
+test('the static files of the tools are where the code asks for them, and are kept for a year', async () => {
+  const code = globSync('assets/*.js', { cwd: dist }).map((file) => readFileSync(join(dist, file), 'utf8')).join('\n');
+  const [base, ...others] = new Set(code.match(/tool-assets\/\w*/g));
+  expect(others).toEqual([]);
+  // The name changes with the files. Otherwise a page from before a deploy would get the new ones for its old code.
+  expect(base).toMatch(/^tool-assets\/[0-9a-f]{8}$/);
+  expect(readdirSync(join(dist, 'tool-assets'))).toEqual([base!.split('/')[1]]);
+  for (const file of ['pdf/wasm/openjpeg.wasm', 'pdf/cmaps/78-H.bcmap', 'pdf/standard_fonts/FoxitFixed.pfb']) {
+    const answer = await ask(`/${base}/${file}`);
+    expect(answer.status, file).toBe(200);
+    expect(answer.headers.get('Cache-Control'), file).toBe(YEAR);
+  }
+});
+
+test('search engines are told of every page', async () => {
+  const robots = await (await ask('/robots.txt')).text();
+  expect(robots).not.toContain('Disallow');
+  const sitemap = /^Sitemap: (.*)$/m.exec(robots)![1]!;
+  const listed = [...(await (await cloudflare.fetch(sitemap)).text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(([, address]) => address);
+  expect(listed.sort()).toEqual(pages.map((address) => SITE + address).sort());
+  // The address that is written into the pages is the one they are deployed to.
+  expect(readConfig().routes.map((route: { pattern: string }) => `https://${route.pattern}`)).toEqual([SITE]);
+});
+
+test('the site has icons for every place that asks for one', async () => {
+  const pictureAt = async (address: string) => Buffer.from(await (await ask(address)).arrayBuffer());
+  const { html } = await read('/pdf-sign');
+  const linked = [...html.matchAll(/<link rel="(icon|apple-touch-icon|manifest)"[^>]* href="(.*?)"/g)].map(([, use, address]) => `${use} ${address}`);
+  expect(linked.sort()).toEqual(['apple-touch-icon /icon-512.png', 'icon /favicon.ico', 'icon /icon.svg', 'manifest /manifest.webmanifest']);
+
+  const answer = await ask('/manifest.webmanifest');
+  expect(answer.headers.get('Content-Type')).toBe('application/manifest+json');
+  const manifest = JSON.parse(await answer.text());
+  expect((await ask(manifest.start_url)).status).toBe(200);
+  for (const { src, type, sizes } of manifest.icons) {
+    const { format, width } = await sharp(await pictureAt(`/${src}`)).metadata();
+    expect(type).toContain(format);
+    if (sizes !== 'any') expect(sizes).toBe(`${width}x${width}`);
+  }
+
+  // A phone cuts this one into its own shape, so nothing of it may be see-through.
+  expect((await sharp(await pictureAt('/icon-512.png')).stats()).isOpaque).toBe(true);
+  // Browsers ask for this one without being told of it: a table of contents, and behind it a picture.
+  const old = await pictureAt('/favicon.ico');
+  expect([...old.subarray(0, 8)]).toEqual([0, 0, 1, 0, 1, 0, 32, 32]);
+  expect(old.readUInt32LE(14) + old.readUInt32LE(18)).toBe(old.length);
+  expect(await sharp(old.subarray(old.readUInt32LE(18))).metadata()).toMatchObject({ format: 'png', width: 32, height: 32 });
+});
+
+test('the browser colours what is around the page like the page', async () => {
+  const { html } = await read('/');
+  const [, light, dark] = /--bg: light-dark\((#\w+), (#\w+)\)/.exec(readFileSync(join(ROOT, 'packages/kit/src/tokens.css'), 'utf8'))!;
+  expect(html).toContain(`<meta name="theme-color" media="(prefers-color-scheme: light)" content="${light}"`);
+  expect(html).toContain(`<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${dark}"`);
+  const manifest = JSON.parse(await (await ask('/manifest.webmanifest')).text());
+  expect([manifest.background_color, manifest.theme_color]).toEqual([light, light]);
+});
+
+test('a page that stays empty can say so in every language', async () => {
+  expect(Object.keys(waiting)).toEqual(Object.keys(LANGS));
+  for (const address of [...pages, '/nothing']) {
+    const { html } = await read(address);
+    for (const text of Object.values(waiting)) expect(html).toContain(text);
+  }
+});

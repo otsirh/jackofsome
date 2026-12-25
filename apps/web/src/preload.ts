@@ -17,7 +17,7 @@ export async function __vitePreload<T>(start: () => Promise<T>, files: string[] 
   try {
     return await start();
   } catch (error) {
-    // Safari does not say when a page has come in place of a script, which is what the host sends for a missing file.
+    // Safari does not say when a page has come in place of a script, which is what some hosts send for a missing file.
     for (const address of addresses) if (arrivals.has(address) && !isStyle(address)) doubt(address);
     throw error;
   }

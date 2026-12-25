@@ -90,7 +90,7 @@ test('the guard has nothing to say about files, blobs and data of the page itsel
   await page.evaluate(async () => {
     await fetch('data:text/plain,x');
     await fetch(URL.createObjectURL(new Blob(['x'])));
-    await fetch('/tool-assets/pdf/standard_fonts/LICENSE_FOXIT');
+    await fetch('/icon.svg');
     // The site asks for its first page when a file does not come, to find out why.
     await fetch('/');
     console.warn('only a warning');

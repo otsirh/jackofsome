@@ -33,6 +33,7 @@ test('a page is open when the tool is there, and not while it is still loading',
 });
 
 test('a page is open as well when there is no tool, or its code does not come', async ({ page, site }) => {
+  site.expectError(/^Missing file: http:.*\/no-such-tool$/);
   await site.open('/no-such-tool');
   expect(await page.getByText('There is no such page.').isVisible()).toBe(true);
 

@@ -22,7 +22,8 @@ export class Guard {
       if (!guard.isBeingLeft(error.page())) guard.add(`Uncaught error: ${describe(error.error())}`);
     });
     context.on('console', (message) => {
-      if (message.type() !== 'error') return;
+      // Some browsers write here that a file is missing, and not which one. It is reported below, with its address.
+      if (message.type() !== 'error' || /^Failed to load resource: the server responded with a status of/.test(message.text())) return;
       const isBeingLeft = guard.isBeingLeft(message.page());
       guard.add(textOf(message).then((text) => (isPolicy(text) ? text : isBeingLeft ? null : `console.error: ${text}`)));
     });
@@ -31,7 +32,7 @@ export class Guard {
     });
     context.on('response', (response) => {
       const type = response.headers()['content-type'] ?? '';
-      // A host answers an address it does not know with its first page. In place of a script or a font, that is a missing file.
+      // Some hosts answer an address they do not know with their first page. In place of a script, that is a missing file too.
       const isPage = type.startsWith('text/html') && response.request().resourceType() !== 'document' && new URL(response.url()).pathname !== '/';
       if (response.status() >= 400 || isPage) guard.add(`Missing file: ${response.url()}`);
     });

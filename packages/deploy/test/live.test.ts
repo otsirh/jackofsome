@@ -80,7 +80,7 @@ test.each<[string, typeof answer, RegExp]>([
   ['the page of an older build', withPage(page('index-old')), /The home page/],
   // The script has the same name in both, because nothing has changed in it.
   ['a page that differs only in its title', withPage(page('index-new', 'old')), /The home page/],
-  // This is how the host answers for a file that it does not have.
+  // This is how some hosts answer for a file that they do not have.
   ['the home page in place of a script', (file) => BUILT[file.endsWith('.js') ? 'index.html' : file], /index-new\.js/],
   ['nothing in place of the styles', (file) => (file.endsWith('.css') ? undefined : BUILT[file]), /index\.css.*404/],
 ])('a site that goes on answering with %s fails the deploy', async (_what, answers, says) => {

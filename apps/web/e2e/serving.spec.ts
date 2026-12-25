@@ -1,0 +1,107 @@
+import { expect, test } from '@jackofsome/e2e';
+
+/** The first script of the site. By its name a page finds out whether there is a new version. */
+const FIRST_SCRIPT = /\/assets\/index-[\w-]+\.js/;
+
+test('a page says the same before its scripts run and after', async ({ page, site }) => {
+  for (const address of ['/', '/pdf-sign']) {
+    const sent = await (await page.request.get(address)).text();
+    await site.open(address);
+    await expect(page).toHaveTitle(/<title>(.*?)<\/title>/.exec(sent)![1]!);
+  }
+});
+
+test('the address to share goes along from page to page', async ({ page, site }) => {
+  const address = page.locator('link[rel="canonical"]');
+  await site.open('/');
+  await expect(address).toHaveAttribute('href', 'https://jackofsome.com/');
+  await page.getByRole('link', { name: 'Fill and sign PDF' }).click();
+  await expect(address).toHaveAttribute('href', 'https://jackofsome.com/pdf-sign');
+  await page.goBack();
+  await expect(address).toHaveAttribute('href', 'https://jackofsome.com/');
+});
+
+test('a page that stays empty says so after ten seconds, and not before', async ({ page, site }) => {
+  /** No locator finds the text, because it is a part of the empty page itself. */
+  const isShownAfter = (seconds: number) =>
+    page.evaluate((seconds) => {
+      document.getAnimations()[0]!.currentTime = seconds * 1000;
+      const { content, visibility } = getComputedStyle(document.getElementById('root')!, '::after');
+      return content.includes('The page has not opened yet.') && visibility === 'visible';
+    }, seconds);
+  // The first script comes and does nothing, as in a browser that is too old for it.
+  await page.route(FIRST_SCRIPT, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+  await page.goto('/pdf-sign');
+  expect(await isShownAfter(9.9)).toBe(false);
+  expect(await isShownAfter(10.5)).toBe(true);
+
+  await page.unroute(FIRST_SCRIPT);
+  await site.open('/pdf-sign');
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById('root')!, '::after').content)).toBe('none');
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('a page says at once what it is and what it needs', async ({ page }) => {
+    await page.goto('/pdf-sign');
+    await expect(page).toHaveTitle('Fill and sign PDF · jackofsome');
+    await expect(page.locator('noscript p')).toHaveText(/^Fill in a form, .* The page needs JavaScript for that\.$/);
+    // Below it is the same in the other languages.
+    expect(await page.evaluate(() => getComputedStyle(document.getElementById('root')!, '::after').visibility)).toBe('visible');
+  });
+});
+
+test('a page from before a deploy leads to the new version', async ({ page, site }) => {
+  await site.open('/');
+  // The files of the old version are gone, and the home page starts with another script.
+  await page.route('**/assets/ResizeTool-*.js', (route) => route.continue({ url: route.request().url().replace(/-[\w-]+\.js$/, '-00000000.js') }));
+  await page.route('/', async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: (await answer.text()).replace(FIRST_SCRIPT, '/assets/index-00000000.js') });
+  });
+  site.expectError(/^Missing file: http:.*\/assets\/ResizeTool-/);
+  site.expectError(/^console\.error: .*ResizeTool-.* did not arrive/);
+  await page.getByRole('link', { name: 'Resize and convert images' }).click();
+  await expect(page.getByRole('alert')).toHaveText('There is a new version of the site. Reload the page to open it.');
+
+  await page.unrouteAll();
+  await page.getByRole('button', { name: 'Reload the page' }).click();
+  await expect(page.locator('.tool main')).toBeVisible();
+});
+
+test('the second visit asks only for what may have changed', async ({ page, site, browserName }) => {
+  test.skip(browserName === 'webkit', 'Under Playwright it keeps no files from one page to the next.');
+  await site.open('/pdf-sign');
+  await page.goto('about:blank');
+  await site.open('/pdf-sign');
+  // What the browser had kept has cost no bytes.
+  const asked = await page.evaluate(() => performance.getEntriesByType('resource').filter((file) => (file as PerformanceResourceTiming).transferSize > 0).map((file) => file.name));
+  // The manifest is no file with a name after its content, and for the texts of the tools Cloudflare has no room for a rule.
+  expect(asked.filter((address) => !/\/manifest\.webmanifest$|\/assets\/en-[\w-]+\.js$/.test(address))).toEqual([]);
+});
+
+test('the browser can show every icon of the site', async ({ page, site }) => {
+  await site.open('/');
+  const icons = await page.evaluate(async () => {
+    const manifest = await (await fetch(document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!.href)).json();
+    const linked = [...document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"]')].map((link) => link.href);
+    return Promise.all(
+      [...linked, ...manifest.icons.map(({ src }: { src: string }) => new URL(src, location.href).href)].map(async (src: string) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        return `${new URL(src).pathname} ${image.naturalWidth}`;
+      }),
+    );
+  });
+  expect(icons).toEqual(expect.arrayContaining(['/favicon.ico 32', '/icon-512.png 512']));
+});
+
+test('the browser gives the page nothing but the clipboard and the focus', async ({ page, site, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The others do not go by this header.');
+  await site.open('/');
+  const allowed = await page.evaluate(() => (document as unknown as { featurePolicy: { allowedFeatures: () => string[] } }).featurePolicy.allowedFeatures());
+  // The ones with "ch-" are about what the browser tells the host.
+  expect(allowed.filter((name) => !name.startsWith('ch-')).sort()).toEqual(['clipboard-read', 'clipboard-write', 'focus-without-user-activation']);
+});
