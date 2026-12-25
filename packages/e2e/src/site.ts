@@ -1,0 +1,236 @@
+import { readFile } from 'node:fs/promises';
+import type { Locator, Page } from '@playwright/test';
+import { expect } from '@playwright/test';
+import type { Lang } from '@jackofsome/kit';
+import { findBarriers } from './accessibility.ts';
+import { asList, fileType, forPage, toPayload, type TestFile } from './files.ts';
+import type { Guard } from './guard.ts';
+
+export type Scheme = 'light' | 'dark';
+
+export interface OpenOptions {
+  /** The language this person chose earlier. Left out, the site goes by the browser, which asks for English. */
+  lang?: Lang;
+  /** The colours the system asks for. */
+  scheme?: Scheme;
+  /** What earlier visits left in localStorage. */
+  storage?: Record<string, string>;
+}
+
+/** Across and down, from the top left corner. */
+export type Place = [x: number, y: number];
+
+/** What a person does with the site, whichever tool is open. */
+export class Site {
+  constructor(private readonly page: Page, private readonly guard: Guard) {}
+
+  /** Opens an address, such as `/resize`, waits for the tool, and makes sure that it came in the language and the colours asked for. */
+  async open(address = '/', { lang, scheme = 'light', storage = {} }: OpenOptions = {}): Promise<void> {
+    const saved = lang ? { ...storage, 'jackofsome:shell:lang': lang } : storage;
+    await this.page.emulateMedia({ colorScheme: scheme });
+    // Before the first line of the site runs, and only this time: what the person changes later has to last.
+    const script = await this.page.addInitScript((entries) => {
+      for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
+    }, saved);
+    await this.page.goto(address);
+    await script.dispose();
+    // The top of the page comes first, and the tool after it. In its place can be a message that there is no such page, or
+    // that something went wrong. Those lead somewhere, and the one that says "Loading…" does not.
+    await this.page.locator('main, .shell-message:has(a, button)').first().waitFor();
+    // Asked of the page itself: a test that only believes it is in Arabic, or in the dark, checks nothing.
+    expect(await this.looks(), 'The language and the colours of the page').toEqual(looksIn(lang ?? 'en', scheme));
+    // Text moves when its font arrives, and a click aimed before that would miss.
+    await this.page.evaluate(() => document.fonts.ready.then(() => {}));
+  }
+
+  /** Chooses a language from the menu at the top. Whatever is on the page stays there. */
+  async chooseLanguage(lang: Lang): Promise<void> {
+    const { scheme } = await this.looks();
+    await this.languageMenu.selectOption(lang);
+    await expect.poll(() => this.looks(), 'The language and the colours of the page').toEqual(looksIn(lang, scheme));
+  }
+
+  /** The system changes its colours while the page is open. */
+  async chooseScheme(scheme: Scheme): Promise<void> {
+    const { lang } = await this.looks();
+    await this.page.emulateMedia({ colorScheme: scheme });
+    await expect.poll(() => this.looks(), 'The language and the colours of the page').toEqual(looksIn(lang, scheme));
+  }
+
+  get languageMenu(): Locator {
+    return this.page.locator('.shell-lang select');
+  }
+
+  /** Gives files to the page the way its file picker does. Name a part of the page if it has more than one picker. */
+  async give(files: TestFile | TestFile[], within: Locator | Page = this.page): Promise<void> {
+    await within.locator('input[type=file]').setInputFiles(asList(files).map(toPayload));
+  }
+
+  /** Clicks a button that opens the system's file picker, and chooses the files there. */
+  async pick(files: TestFile | TestFile[], button: Locator): Promise<void> {
+    const [picker] = await Promise.all([this.page.waitForEvent('filechooser'), button.click()]);
+    await picker.setFiles(asList(files).map(toPayload));
+  }
+
+  /** Drags files from the desktop and drops them, on the dashed box unless another place is named. */
+  async drop(files: TestFile | TestFile[], target: Locator = this.page.locator('.dropzone')): Promise<void> {
+    await target.drop({ files: asList(files).map(toPayload) });
+  }
+
+  /**
+   * Pastes a file, as after taking a screenshot. `text` is what some programs put beside it: Word copies a
+   * paragraph together with a picture of it. The page may not be listening yet, so this goes on until it
+   * takes the file. With `ignored` it is pasted once, and the page has to leave it alone.
+   */
+  async paste(files: TestFile | TestFile[], { text, target, ignored = false }: { text?: string; target?: Locator; ignored?: boolean } = {}): Promise<void> {
+    const content = { text, files: asList(files).map((file) => ({ name: file.name, type: fileType(file), bytes: forPage(file) })) };
+    const paste = async () => {
+      const place = target ? await target.elementHandle() : await this.page.evaluateHandle(() => document.activeElement ?? document.body);
+      return this.page.evaluate(pasteInto, { place, content });
+    };
+    if (ignored) expect(await paste(), 'the page takes what was pasted').toBe(false);
+    else await expect.poll(paste, { message: 'the page takes what was pasted' }).toBe(true);
+  }
+
+  /**
+   * Clicks a place on a picture or on a page of a document. `width` is how wide that is in its own measure, the
+   * pixels of the picture or the points of the page, and the place is in the same. Left out, both are as on the screen.
+   */
+  async clickAt(area: Locator, place: Place, width?: number): Promise<void> {
+    await area.click({ position: await onScreen(area, place, width) });
+  }
+
+  /** Presses the mouse at one place and lets it go at another. The places are as in `clickAt`. */
+  async drag(area: Locator, from: Place, to: Place, width?: number): Promise<void> {
+    // Each scrolls there if it has to, and makes sure that nothing lies on top.
+    await area.hover({ position: await onScreen(area, to, width) });
+    await area.hover({ position: await onScreen(area, from, width) });
+    const { x, y } = (await area.boundingBox())!;
+    const end = await onScreen(area, to, width);
+    await this.page.mouse.down();
+    await this.page.mouse.move(x + end.x, y + end.y, { steps: 8 });
+    await this.page.mouse.up();
+  }
+
+  /**
+   * Puts a finger down at one place and lifts it at another. Where a finger has to rest before it draws, `rested`
+   * waits for what shows that it has. Only Chromium lets a test move a finger, in a context with `hasTouch`. In the
+   * others it can tap, with `locator.tap()`.
+   */
+  async dragFinger(area: Locator, from: Place, to: Place, { width, rested }: { width?: number; rested?: () => Promise<unknown> } = {}): Promise<void> {
+    await area.scrollIntoViewIfNeeded();
+    const { x, y } = (await area.boundingBox())!;
+    const [start, end] = [await onScreen(area, from, width), await onScreen(area, to, width)];
+    const browser = await this.page.context().newCDPSession(this.page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', way?: number) =>
+      browser.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: way === undefined ? [] : [{ x: x + start.x + (end.x - start.x) * way, y: y + start.y + (end.y - start.y) * way }],
+      });
+    await touch('touchStart', 0);
+    await rested?.();
+    for (let step = 1; step <= 8; step++) await touch('touchMove', step / 8);
+    // It stops before it lifts. After a flick the page would glide on, to a different place every time.
+    await this.page.waitForTimeout(100);
+    await touch('touchEnd');
+    await browser.detach();
+    await this.page.evaluate(comeToRest);
+  }
+
+  /** Clicks a button, or does something else, and returns the file that the browser saves because of it. */
+  async download(action: Locator | (() => Promise<unknown>)): Promise<TestFile> {
+    // Waits longer than a click does: a large file can take its time on a busy computer.
+    const [download] = await Promise.all([
+      this.page.waitForEvent('download', { timeout: 45_000 }),
+      typeof action === 'function' ? action() : action.click(),
+    ]);
+    this.guard.claim(download);
+    // Playwright keeps it in a temporary folder of its own, never in the person's Downloads.
+    const bytes = await readFile(await download.path());
+    await download.delete();
+    return { name: download.suggestedFilename(), bytes: new Uint8Array(bytes) };
+  }
+
+  /**
+   * The test means to cause this: an error in the console, a request that the policy stops. Any other
+   * problem still fails the test, and so does this one if it never comes. See `guard.ts` for how they read.
+   */
+  expectError(pattern: RegExp): void {
+    this.guard.expect(pattern);
+  }
+
+  /**
+   * Checks what is on the screen against WCAG 2.0, 2.1 and 2.2, levels A and AA: in light and in dark, in English
+   * and in Arabic, without opening the page again. Afterwards the page is in the language and colours it was in.
+   * What axe cannot decide counts too. `except` is a selector of what to leave out: a mistake of the site that has a
+   * failing test of its own, or a place where axe cannot tell, such as text on a picture, and a person has looked.
+   */
+  async expectAccessible({ except }: { except?: string } = {}): Promise<void> {
+    const before = await this.looks();
+    const barriers: string[] = [];
+    for (const lang of ['en', 'ar'] as const) {
+      await this.chooseLanguage(lang);
+      for (const scheme of ['light', 'dark'] as const) {
+        await this.chooseScheme(scheme);
+        barriers.push(...(await findBarriers(this.page, except)).map((barrier) => `${lang}, ${scheme}: ${barrier}`));
+      }
+    }
+    await this.chooseLanguage(before.lang);
+    await this.chooseScheme(before.scheme);
+    expect(barriers, 'What stands in the way of people with disabilities').toEqual([]);
+  }
+
+  /** The scheme is told from the background that is really there, not from what the browser was asked for. */
+  private looks(): Promise<PageLooks> {
+    return this.page.evaluate(() => {
+      const [red = 0, green = 0, blue = 0] = getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.map(Number);
+      const { lang, dir } = document.documentElement;
+      return { lang: lang as Lang, dir, scheme: red + green + blue < 384 ? 'dark' : 'light' };
+    });
+  }
+}
+
+async function onScreen(area: Locator, [x, y]: Place, width?: number): Promise<{ x: number; y: number }> {
+  const box = (await area.boundingBox())!;
+  const scale = width === undefined ? 1 : box.width / width;
+  return { x: x * scale, y: y * scale };
+}
+
+/** Runs in the page. What a finger scrolls is moved outside the page's own thread, which hears of it some frames later. */
+function comeToRest(): Promise<void> {
+  return new Promise((resolve) => {
+    let still = 0;
+    const scrolled = () => (still = 0);
+    document.addEventListener('scroll', scrolled, { capture: true });
+    const nextFrame = () => {
+      if (still++ < 5) return requestAnimationFrame(nextFrame);
+      document.removeEventListener('scroll', scrolled, { capture: true });
+      resolve();
+    };
+    nextFrame();
+  });
+}
+
+interface PageLooks {
+  lang: Lang;
+  dir: string;
+  scheme: Scheme;
+}
+
+const looksIn = (lang: Lang, scheme: Scheme): PageLooks => ({ lang, dir: lang === 'ar' ? 'rtl' : 'ltr', scheme });
+
+interface Pasted {
+  text: string | undefined;
+  files: { name: string; type: string; bytes: Uint8Array }[];
+}
+
+/** Runs in the page. Returns whether something there took what was pasted. */
+function pasteInto({ place, content }: { place: Element | null; content: Pasted }): boolean {
+  const clipboardData = new DataTransfer();
+  for (const { name, type, bytes } of content.files) clipboardData.items.add(new File([bytes as Uint8Array<ArrayBuffer>], name, { type }));
+  if (content.text !== undefined) clipboardData.setData('text/plain', content.text);
+  const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true });
+  // Firefox leaves out the files if they are handed over the usual way.
+  Object.defineProperty(event, 'clipboardData', { value: clipboardData });
+  return !place!.dispatchEvent(event);
+}

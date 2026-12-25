@@ -1,0 +1,92 @@
+import type { TestFile } from '../files.ts';
+import { joinBytes, latin1 } from './bytes.ts';
+import { makeLock, type LockOptions } from './lock.ts';
+
+/** A stream and the dictionary in front of it. Its length is filled in, unless the dictionary gives one, right or wrong. */
+export interface Stream {
+  dictionary: string;
+  body: Uint8Array;
+}
+
+export function stream(body: string | Uint8Array, dictionary = ''): Stream {
+  return { dictionary, body: typeof body === 'string' ? latin1(body) : body };
+}
+
+export interface RawOptions {
+  /** More of the trailer, such as `/Info 6 0 R`. */
+  trailer?: string;
+  version?: string;
+  /** Encrypts every string and stream, the way the standard security handler does. */
+  lock?: LockOptions;
+}
+
+/**
+ * A PDF written by hand from its numbered objects, with a table that says rightly where each one is. So a test
+ * can say in a few lines what a damaged or an odd file looks like inside:
+ *
+ *     rawPdf('odd.pdf', {
+ *       1: '<< /Type /Catalog /Pages 2 0 R >>',
+ *       2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+ *       3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+ *       4: stream('BT /F1 24 Tf 40 100 Td (Hello) Tj ET'),
+ *       5: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+ *     });
+ *
+ * Object 1 is the catalog. Every character is one byte. A number that is left out is marked as free.
+ */
+export function rawPdf(name: string, objects: Record<number, string | Stream>, { trailer = '', version = '1.7', lock }: RawOptions = {}): TestFile {
+  const parts: Uint8Array[] = [];
+  let length = 0;
+  const write = (part: string | Uint8Array) => {
+    const bytes = typeof part === 'string' ? latin1(part) : part;
+    parts.push(bytes);
+    length += bytes.length;
+  };
+  const key = lock && makeLock(lock);
+  const numbers = Object.keys(objects).map(Number);
+  const size = Math.max(...numbers) + (key ? 2 : 1);
+  const startOf = new Map<number, number>();
+
+  // The second line tells programs that move files around that this one is not text.
+  write(`%PDF-${version}\n%\xe2\xe3\xcf\xd3\n`);
+  for (const number of numbers) {
+    startOf.set(number, length);
+    const object = objects[number]!;
+    const seal = (text: string) => (key ? sealStrings(text, (bytes) => key.seal(number, bytes)) : text);
+    write(`${number} 0 obj\n`);
+    if (typeof object === 'string') {
+      write(seal(object));
+    } else {
+      const body = key ? key.seal(number, object.body) : object.body;
+      const given = /\/Length\b/.test(object.dictionary) ? '' : `/Length ${body.length} `;
+      write(`<< ${given}${seal(object.dictionary)} >>\nstream\n`);
+      write(body);
+      write('\nendstream');
+    }
+    write('\nendobj\n');
+  }
+  if (key) {
+    startOf.set(size - 1, length);
+    write(`${size - 1} 0 obj\n${key.dictionary}\nendobj\n`);
+  }
+
+  const start = length;
+  const entry = (at: number | undefined) => (at === undefined ? '0000000000 65535 f \n' : `${String(at).padStart(10, '0')} 00000 n \n`);
+  write(`xref\n0 ${size}\n${Array.from({ length: size }, (_, number) => entry(startOf.get(number))).join('')}`);
+  write(`trailer\n<< /Size ${size} /Root 1 0 R ${key ? `/Encrypt ${size - 1} 0 R ${key.id} ` : ''}${trailer} >>\nstartxref\n${start}\n%%EOF\n`);
+  return { name, bytes: joinBytes(...parts) };
+}
+
+/** `<<`, which starts a dictionary, a string in hex, or one in round brackets. Those inside it come in pairs, or after a backslash. */
+const STRINGS = /<<|<([\da-f\s]*)>|\(((?:\\[^]|[^\\()]|\((?:\\[^]|[^\\()])*\))*)\)/gi;
+const ESCAPED: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f' };
+
+/** Puts every string in an object back encrypted. */
+function sealStrings(text: string, seal: (bytes: Uint8Array) => Uint8Array): string {
+  const meaning = (_: string, code: string) => ESCAPED[code] ?? (/^[0-7]/.test(code) ? String.fromCharCode(parseInt(code, 8)) : code);
+  return text.replace(STRINGS, (whole: string, hex?: string, plain?: string) => {
+    if (whole === '<<') return whole;
+    const content = plain === undefined ? Buffer.from(hex!.replace(/\s/g, ''), 'hex') : latin1(plain.replace(/\\([0-7]{1,3}|[^])/g, meaning));
+    return `<${Buffer.from(seal(content)).toString('hex')}>`;
+  });
+}

@@ -7,7 +7,8 @@ npm install
 npm run dev
 ```
 
-`npm test` runs the tests, `npm run build` makes a static site in `apps/web/dist`.
+`npm test` runs the tests, `npm run e2e` tries the whole site in real browsers (see "Browser tests"), and
+`npm run build` makes a static site in `apps/web/dist`.
 
 ## Architecture
 
@@ -16,6 +17,7 @@ apps/web/          The shell: home page, addresses, language. Knows nothing abou
 packages/kit/      Shared: the ToolManifest contract, styles, dialog, files, translations, storage.
 packages/pdf/      Opening a PDF, passwords, saving, drawing, copying and reading pages. Shared by the PDF tools.
 packages/image/    Opening images, including HEIC, scaling down and saving. Shared by the image tools.
+packages/e2e/      What the browser tests are written with. Not a part of the site.
 tools/<id>/        One folder per tool. Everything that belongs to it is inside.
   manifest.ts      Name, icon, color, which files it accepts and how it loads.
 ```
@@ -40,6 +42,7 @@ The rules that keep it simple:
 2. A React component as the `default` export, taking `ToolProps`.
 3. The name and description in all languages are in `about.ts`, and the on-screen texts in `src/locales/<language>.ts`.
 4. `npm install`.
+5. A test in `e2e/` that goes from a file dropped on the home page to what the tool gives back (see "Browser tests").
 
 The address `/<id>` and the card on the home page appear by themselves. Static files from npm packages (wasm and the
 like) are declared in `jackofsome.assets` in `package.json` and reached with `toolAssetUrl()`.
@@ -147,6 +150,56 @@ the site starts only when all of its files are here. Measured in the browsers th
 does not come that another one imports, Safari does not ask for it again until the page is reloaded. When the home page
 comes in its place, which is how the host answers for a missing file, Safari takes that for the script even after a
 reload. So a script that has failed once is fetched past the browser's caches.
+
+### Browser tests
+
+`npm run e2e` builds the site and uses it the way a person does, in Chromium, in Firefox, in WebKit, which is the engine
+of Safari, and in WebKit once more as a phone. The browsers are downloaded once, with
+`npx playwright install chromium firefox webkit`. What follows `--` picks some of the tests:
+
+```bash
+npm run e2e -- tools/resize --project=chromium     # one tool in one browser: chromium, firefox, webkit or phone
+npm run e2e -- tools/resize -g "archive" --headed  # the tests with this in their name, in a window that can be watched
+npm run e2e -- tools/resize --repeat-each=20       # many times over: a new test may have passed by luck
+npx playwright show-trace test-results/…/trace.zip # after a failure: every step, with the page as it was
+```
+
+Every run makes a build of its own and serves it on a port of its own, so several can go on at the same time, also while
+the code is being changed. With `E2E_SITE=apps/web/dist` it takes the build that is already there: this is how a deploy
+tests the very files that it uploads.
+
+The tests of a tool are in `tools/<id>/e2e/*.spec.ts`, and those of the shell in `apps/web/e2e/`. All they need comes
+from `@jackofsome/e2e`:
+
+```ts
+import { expect, pdf, readPdf, test } from '@jackofsome/e2e';
+
+test('a page is turned', async ({ page, site }) => {
+  await site.open('/');
+  await site.drop([await pdf('a.pdf', ['First']), await pdf('b.pdf', ['Second'])]);
+  await page.getByRole('button', { name: 'Rotate: Page 2' }).click();
+  const saved = await site.download(page.getByRole('button', { name: 'Download PDF' }));
+  expect((await readPdf(saved)).pages.map(({ text, rotate }) => [text, rotate])).toEqual([['First', 0], ['Second', 90]]);
+});
+```
+
+- **What nobody would see fails the test by itself:** an error in the console or one that nobody caught, anything the
+  Content-Security-Policy had to stop, a request to another address, a worker outside the page's policy, a missing file,
+  a download that nobody asked for (`packages/e2e/src/guard.ts`). A test that means to cause one names it with
+  `site.expectError(/…/)`, and then it has to come.
+- **A test looks inside what comes out,** and not only at whether something came out: `readPdf()`, `readZip()`,
+  `readCameraNotes()`, and `looks`, which gives a picture or a page of a PDF pixel by pixel as the browser shows it.
+- **Files are made in the test:** `pdf()` from a short description, `rawPdf()` object by object for a damaged or an odd
+  one, also locked with a password in the old ways, `png()` and `jpeg()` of any size, turn, colors and camera notes.
+- **It waits for what a person would wait for,** and never for a while. A test that passes only sometimes is a mistake to
+  be found, so nothing is tried a second time.
+- **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
+  colors, in English and in Arabic. What it cannot tell, such as whether text on a picture can be read, fails too, until
+  a person has looked and the test leaves that place out with `except`. A test with nothing else in it is tagged
+  `@accessibility` and runs only in Chromium and on the phone: what it looks at does not depend on the browser, but a
+  narrow page is not a wide one.
+- **A mistake of the site that is not mended yet** has a test of how it should be, marked `test.fail()`. Once it is
+  mended, the run says that the test passes, and the mark goes.
 
 ### Deployment
 

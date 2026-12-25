@@ -1,0 +1,152 @@
+import type { BrowserContext, ConsoleMessage, Download, Page, Request } from '@playwright/test';
+
+/**
+ * Watches what goes wrong without showing on the screen, in every page of every test: uncaught errors,
+ * errors in the console, anything the Content-Security-Policy had to stop, and above all any request
+ * to another address. That files never leave the browser is what the home page promises.
+ *
+ * Each problem is one line of text. A test that means to cause one says so with `site.expectError()`.
+ */
+export class Guard {
+  private readonly problems: Promise<string | null>[] = [];
+  private readonly expected: RegExp[] = [];
+  private readonly downloads = new Set<Download>();
+  /** What will take the place of a page, asked for and not here yet. */
+  private readonly nextPages = new Map<Page, Set<Request>>();
+
+  private constructor(private readonly context: BrowserContext, private readonly origin: string) {}
+
+  static async watch(context: BrowserContext, siteUrl: string): Promise<Guard> {
+    const guard = new Guard(context, new URL(siteUrl).origin);
+    context.on('weberror', (error) => {
+      if (!guard.isBeingLeft(error.page())) guard.add(`Uncaught error: ${describe(error.error())}`);
+    });
+    context.on('console', (message) => {
+      if (message.type() !== 'error') return;
+      const isBeingLeft = guard.isBeingLeft(message.page());
+      guard.add(textOf(message).then((text) => (isPolicy(text) ? text : isBeingLeft ? null : `console.error: ${text}`)));
+    });
+    context.on('request', (request) => {
+      if (!guard.staysHere(request.url())) guard.add(`Request to another address: ${request.method()} ${request.url()}`);
+    });
+    context.on('response', (response) => {
+      const type = response.headers()['content-type'] ?? '';
+      // A host answers an address it does not know with its first page. In place of a script or a font, that is a missing file.
+      const isPage = type.startsWith('text/html') && response.request().resourceType() !== 'document' && new URL(response.url()).pathname !== '/';
+      if (response.status() >= 400 || isPage) guard.add(`Missing file: ${response.url()}`);
+    });
+    context.on('download', (download) => guard.downloads.add(download));
+    context.on('page', (page) => guard.watchPage(page));
+    await context.addInitScript(reportViolations);
+    return guard;
+  }
+
+  /** A problem that the test means to cause. */
+  expect(pattern: RegExp): void {
+    this.expected.push(pattern);
+  }
+
+  /** The test asked for this download, so it is not one that started by itself. */
+  claim(download: Download): void {
+    this.downloads.delete(download);
+  }
+
+  /** What went wrong up to now and the test does not expect. */
+  async unexpected(): Promise<string[]> {
+    await this.catchUp();
+    return (await this.soFar()).filter((problem) => !this.expected.some((pattern) => pattern.test(problem)));
+  }
+
+  /** What the test expects and has not happened yet. */
+  async missing(): Promise<string[]> {
+    const problems = await this.soFar();
+    return this.expected.filter((pattern) => !problems.some((problem) => pattern.test(problem))).map(String);
+  }
+
+  private async soFar(): Promise<string[]> {
+    const downloads = [...this.downloads].map((download) => `Downloaded without being asked for: ${download.suggestedFilename()}`);
+    return [...(await Promise.all(this.problems)).filter((problem) => problem !== null), ...downloads];
+  }
+
+  private add(problem: string | Promise<string | null>): void {
+    this.problems.push(Promise.resolve(problem));
+  }
+
+  private staysHere(address: string): boolean {
+    const url = new URL(address);
+    return ['blob:', 'data:', 'about:'].includes(url.protocol) || url.origin === this.origin;
+  }
+
+  private watchPage(page: Page): void {
+    page.on('crash', () => this.add('The page crashed'));
+    page.on('websocket', (socket) => this.add(`Request to another address: ${socket.url()}`));
+    page.on('worker', (worker) => {
+      // Only a worker from a blob is under the policy of the page. `underPagePolicy()` in the kit starts them so.
+      const { href, protocol } = new URL(worker.url(), page.url());
+      if (protocol !== 'blob:') this.add(`Worker without the policy of the page: ${href}`);
+      // The browsers write to the console what the policy stops in a worker, except Chromium.
+      void worker.evaluate(reportViolations).catch(() => {});
+    });
+    if (this.context.browser()?.browserType().name() === 'webkit') this.watchLeaving(page);
+  }
+
+  /**
+   * As soon as another page is asked for, Safari gives up on all that this one is still loading. Until the other one
+   * comes, this one goes on, takes that for a lost connection and says so. Nobody is there to see it.
+   */
+  private watchLeaving(page: Page): void {
+    const next = new Set<Request>();
+    this.nextPages.set(page, next);
+    page.on('request', (request) => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) next.add(request);
+    });
+    page.on('requestfailed', (request) => next.delete(request));
+    page.on('framenavigated', (frame) => {
+      if (frame === page.mainFrame()) next.clear();
+    });
+  }
+
+  private isBeingLeft(page: Page | null): boolean {
+    return page !== null && (this.nextPages.get(page)?.size ?? 0) > 0;
+  }
+
+  /** What has happened in a page by now is known here before the answer to a question asked afterwards. */
+  private async catchUp(): Promise<void> {
+    const answers = this.context.pages().flatMap((page) => [page.evaluate(() => {}), ...page.workers().map((worker) => worker.evaluate(() => {}))]);
+    // A page that is closing does not answer, and a worker in the middle of its work may take long.
+    await Promise.race([Promise.allSettled(answers), new Promise((resolve) => setTimeout(resolve, 2000))]);
+  }
+}
+
+/** Runs in the page, and in its workers. */
+function reportViolations(): void {
+  addEventListener('securitypolicyviolation', (event) => {
+    console.error(`Content-Security-Policy: stopped ${event.blockedURI || 'something'} (${event.effectiveDirective})`);
+  });
+}
+
+const isPolicy = (text: string) => /Content[- ]Security[- ]Policy/i.test(text);
+
+const describe = (error: Error) => (error?.message === undefined ? String(error) : `${error.name}: ${error.message}`);
+
+/**
+ * What was written to the console, in the same words in every browser. Of an error Firefox passes on only
+ * "JSHandle@object" and Chromium adds where it was thrown, so the text is put together from what was written.
+ */
+async function textOf(message: ConsoleMessage): Promise<string> {
+  const parts = message.args().map((arg) =>
+    arg.evaluate((value: unknown) => {
+      const words: string[] = [];
+      let error = value as Error | undefined;
+      for (; typeof error?.message === 'string' && words.length < 5; error = error.cause as Error | undefined) words.push(`${error.name}: ${error.message}`);
+      if (words.length > 0) return words.join(', because of ');
+      return typeof value === 'object' ? JSON.stringify(value) : String(value);
+    }),
+  );
+  try {
+    return parts.length > 0 ? (await Promise.all(parts)).join(' ') : message.text();
+  } catch {
+    // The page has moved on in the meantime.
+    return message.text();
+  }
+}

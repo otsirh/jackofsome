@@ -1,0 +1,108 @@
+import { expect, test, textFile, type OpenOptions } from '@jackofsome/e2e';
+
+const UNKNOWN = textFile('mystery.xyz', '?');
+const ANSWER = 'There is no tool for this kind of file yet.';
+
+test('a page opens in the language and the colours asked for', async ({ page, site }) => {
+  for (const [options, lang, dir, background] of [
+    [{}, 'en', 'ltr', 'rgb(233, 237, 240)'],
+    [{ lang: 'ar', scheme: 'dark' }, 'ar', 'rtl', 'rgb(20, 24, 27)'],
+    [{ lang: 'bg' }, 'bg', 'ltr', 'rgb(233, 237, 240)'],
+  ] satisfies [OpenOptions, string, string, string][]) {
+    await site.open('/', options);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page.locator('html')).toHaveAttribute('dir', dir);
+    await expect(page.locator('body')).toHaveCSS('background-color', background);
+  }
+});
+
+test('a page that comes in another language stops the test at once', async ({ site }) => {
+  // The site does not know this one, and falls back to that of the browser.
+  await expect(site.open('/', { lang: 'xx' as 'en' })).rejects.toThrow(/The language and the colours of the page/);
+});
+
+test('a page is open when the tool is there, and not while it is still loading', async ({ page, site }) => {
+  await page.route('**/assets/ResizeTool-*.js', async (route) => {
+    await expect(page.getByText('Loading…')).toBeVisible();
+    await route.continue();
+  });
+  await site.open('/resize');
+  // Asked once, without waiting.
+  expect(await page.locator('main').isVisible()).toBe(true);
+});
+
+test('a page is open as well when there is no tool, or its code does not come', async ({ page, site }) => {
+  await site.open('/no-such-tool');
+  expect(await page.getByText('There is no such page.').isVisible()).toBe(true);
+
+  await page.route('**/assets/ResizeTool-*.js', (route) => route.abort());
+  // Chromium says it in one way more than the others.
+  site.expectError(/did not arrive|Failed to load resource/);
+  await site.open('/resize');
+  expect(await page.getByRole('alert').isVisible()).toBe(true);
+});
+
+test('what was stored before is there when the page starts, and what changes later stays', async ({ page, site }) => {
+  await site.open('/', { lang: 'de', storage: { 'jackofsome:resize:form': 'kept' } });
+  expect(await page.evaluate(() => localStorage.getItem('jackofsome:resize:form'))).toBe('kept');
+  await site.chooseLanguage('fr');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+});
+
+test('files get to the page each of the ways a person gives them', async ({ page, site }) => {
+  const answer = page.getByRole('alert').getByText(ANSWER);
+  const ways: Record<string, () => Promise<void>> = {
+    'the picker behind the button': () => site.give(UNKNOWN),
+    'the button itself': () => site.pick(UNKNOWN, page.getByRole('button', { name: 'Choose files' })),
+    'a drag from the desktop': () => site.drop(UNKNOWN),
+    'the clipboard': () => site.paste(UNKNOWN),
+  };
+  for (const [way, give] of Object.entries(ways)) {
+    await site.open('/');
+    await give();
+    await expect(answer, way).toBeVisible();
+  }
+});
+
+test('text on its own is not taken for a file', async ({ page, site }) => {
+  await site.open('/');
+  await site.paste([], { text: 'only words', ignored: true });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('text that is hard to read is found in both languages and both schemes', { tag: '@accessibility' }, async ({ page, site }) => {
+  await site.open('/', { lang: 'bg' });
+  await page.locator('h1').evaluate((heading) => (heading.style.color = 'light-dark(#c8c8c8, #404040)'));
+  const barriers = await site.expectAccessible().then(() => 'nothing', String);
+  for (const where of ['en, light', 'en, dark', 'ar, light', 'ar, dark']) expect(barriers).toContain(`${where}: color-contrast at h1.`);
+  // A picture behind the text: whether it can be read is for a person to say.
+  expect(barriers).not.toContain('could not be decided');
+  await page.locator('h1').evaluate((heading) => (heading.style.background = 'linear-gradient(red, blue)'));
+  expect(await site.expectAccessible().then(() => 'nothing', String)).toContain('ar, dark: color-contrast, which could not be decided, at h1.');
+  // It leaves the page as it was.
+  await expect(page.locator('html')).toHaveAttribute('lang', 'bg');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(233, 237, 240)');
+});
+
+test.describe('a finger', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chromium lets a test move a finger');
+  test.use({ hasTouch: true });
+
+  test('draws where the page keeps it for itself, and scrolls elsewhere', async ({ page, site }) => {
+    await page.setContent('<div style="height: 300px; touch-action: none"></div><p style="height: 3000px">Text</p>');
+    const events = await page.evaluateHandle(() => {
+      const seen: string[] = [];
+      for (const name of ['pointerdown', 'pointerup', 'pointercancel'] as const) document.addEventListener(name, (event) => seen.push(`${event.pointerType} ${name}`));
+      document.addEventListener('scrollend', () => seen.push('scrollend'));
+      return seen;
+    });
+    await site.dragFinger(page.locator('div'), [100, 200], [100, 50], { rested: () => expect.poll(() => events.jsonValue()).toEqual(['touch pointerdown']) });
+    expect(await events.jsonValue()).toEqual(['touch pointerdown', 'touch pointerup']);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await site.dragFinger(page.locator('p'), [100, 200], [100, 50]);
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(50);
+    // The page is at rest again by now, and does not glide on as after a flick.
+    expect((await events.jsonValue()).slice(-3)).toEqual(['touch pointerdown', 'touch pointercancel', 'scrollend']);
+  });
+});

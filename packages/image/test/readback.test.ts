@@ -74,7 +74,8 @@ test('once the person allows it, the next try goes through', async () => {
 /** Read any other way, a canvas gives a wrong picture in some browsers and says nothing. No one would see it in our own. */
 test('no tool reads a canvas past the check', () => {
   const root = resolve(import.meta.dirname, '../../..');
-  const reading = globSync('{apps,packages,tools}/*/src/**/*.{ts,tsx}', { cwd: root })
+  // What the browser tests are written with is not a part of the site.
+  const reading = globSync('{apps,packages,tools}/*/src/**/*.{ts,tsx}', { cwd: root, exclude: ['packages/e2e/**'] })
     .filter((file) => /\.(getImageData|toBlob|toDataURL|convertToBlob)\(/.test(readFileSync(resolve(root, file), 'utf8')));
   expect(reading.sort()).toEqual(['packages/image/src/readback.ts', 'packages/image/src/scale.ts']);
 });
