@@ -42,7 +42,7 @@ export async function readText(file: File, lang: Lang): Promise<string> {
 }
 
 /** The encoding that text files had in each language before Unicode. */
-const OLD_ENCODINGS: Partial<Record<Lang, string>> = {
+export const OLD_ENCODINGS: Partial<Record<Lang, string>> = {
   bg: 'windows-1251', ru: 'windows-1251', uk: 'windows-1251',
   pl: 'windows-1250', ro: 'windows-1250',
   el: 'windows-1253', tr: 'windows-1254', ar: 'windows-1256',

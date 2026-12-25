@@ -79,6 +79,14 @@ second argument of `defineMessages()`, so that the message is downloaded togethe
 libheif is under LGPL-3.0 and is the only dependency with such a license. In the finished site it is unmodified and
 sits in files of its own (`heic.worker-*.js` and `libheif-*.wasm`), separate from our code.
 
+### Locked PDF files
+
+A PDF is locked with bytes, and programs differ in how they make them of a password that is not plain ASCII: of
+`парола` one makes UTF-8, another Windows-1251, a third question marks. pdf.js and pdf-lib differ from each other too.
+So before `openDocument()` calls a password wrong, it tries every way that `packages/pdf/src/password.ts` knows, and
+it gives back the one that opened the file, in a form that both libraries take for the same bytes. That is what goes
+to `load()`, never what was typed: otherwise a file could open and then refuse to be saved.
+
 ### Languages
 
 The list is `LANGS` in `packages/kit/src/i18n.ts`. Every tool and package keeps its texts in `src/locales/`, one file

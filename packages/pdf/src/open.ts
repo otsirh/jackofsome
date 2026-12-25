@@ -2,6 +2,7 @@ import { toolAssetUrl, underPagePolicy } from '@jackofsome/kit';
 // The legacy build. The default one needs a browser from the last few months and fails in any older one.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import { spellings } from './password.ts';
 
 export type OpenFailure = 'password' | 'wrong-password' | 'xfa' | 'invalid';
 
@@ -14,16 +15,26 @@ export class OpenError extends Error {
 export interface OpenDocument {
   doc: pdfjs.PDFDocumentProxy;
   /**
-   * The password that unlocked the file. Empty if it is locked only against changes and opens
-   * without one, null if it is not locked. This is what `load` from `@jackofsome/pdf/write` is to be given.
+   * The password that unlocked the file, as `load` from `@jackofsome/pdf/write` is to be given it:
+   * not what was typed, but the one of its `spellings` that the file is locked with. Empty if the
+   * file is locked only against changes and opens without one, null if it is not locked.
    */
   password: string | null;
   close: () => void;
 }
 
 /** Opens a PDF for reading and drawing. Every failure is an OpenError. */
-export async function openDocument(bytes: Uint8Array, password = ''): Promise<OpenDocument> {
+export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenDocument> {
+  const untried = spellings(typed);
+  let password = untried.shift()!;
   const task = load(bytes, password, true);
+  // The worker keeps the file while it asks for another password, so only the password is sent again.
+  task.onPassword = (answer: (password: string | Error) => void) => {
+    const next = untried.shift();
+    if (next === undefined) return answer(new Error('Every spelling has been tried'));
+    password = next;
+    answer(password);
+  };
   try {
     const doc = await task.promise;
     if (doc.isPureXfa) throw new OpenError('xfa');
@@ -32,7 +43,7 @@ export async function openDocument(bytes: Uint8Array, password = ''): Promise<Op
     void task.destroy();
     if (error instanceof OpenError) throw error;
     if (error instanceof pdfjs.PasswordException) {
-      throw new OpenError(password ? 'wrong-password' : 'password', { cause: error });
+      throw new OpenError(typed ? 'wrong-password' : 'password', { cause: error });
     }
     // pdf.js reads an XFA form only in a file that is nothing else, and some of them it cannot
     // take. A file that opens once the form is left alone is such a form, and not a damaged file.
