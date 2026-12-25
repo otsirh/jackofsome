@@ -304,10 +304,10 @@ and Netlify read it themselves. On another host, the same headers are set in tha
   new, a browser test names it, and it goes into the list.
 - For a year the browser opens the site only over HTTPS. This is without `includeSubDomains` and `preload`: they bind
   the whole domain and are hard to take back.
-- Files that are named after their content are kept for a year, so a second visit to a tool asks for 3 files instead of
-  15. Each of them has a rule of its own. One for the whole folder would also cover a file that is not there, and
-  Chromium keeps that answer just as long, even through a reload. Cloudflare reads a hundred rules at most, so the
-  texts of the tools have none, and the browser asks every time whether they have changed.
+- Files that are named after their content are kept for a year, so a second visit to a tool asks for 3 or 4 files
+  instead of 12 to 16. Each of them has a rule of its own. One for the whole folder would also cover a file that is not
+  there, and Chromium keeps that answer just as long, even through a reload. Cloudflare reads a hundred rules at most, so
+  the texts of the tools have none, and the browser asks every time whether they have changed.
 
 ## Tools
 
