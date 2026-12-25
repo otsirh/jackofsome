@@ -1,9 +1,11 @@
 import { degrees, PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
 import { PageCopier } from '@handy/pdf/copy';
+import { load } from '@handy/pdf/write';
 import { SourceError, type Page } from './pages.ts';
 
 export type SourceData =
-  | { kind: 'pdf'; bytes: Uint8Array; password: string }
+  /** The password as `openDocument` gives it back. */
+  | { kind: 'pdf'; bytes: Uint8Array; password: string | null }
   /** JPEG bytes, already the right way up. */
   | { kind: 'image'; bytes: Uint8Array; width: number; height: number };
 
@@ -20,7 +22,7 @@ export async function assemble(sources: ReadonlyMap<string, SourceData>, pages: 
     if (source.kind === 'image') continue;
     const own = pages.filter((page) => page.source === id);
     try {
-      const doc = await PDFDocument.load(source.bytes, { password: source.password, updateMetadata: false });
+      const doc = await load(source.bytes, source.password);
       const copies = copier.copy(doc, own.map((page) => page.index));
       own.forEach((page, index) => ready.set(page, copies[index]!));
     } catch (error) {

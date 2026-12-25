@@ -9,7 +9,7 @@ import { movePages, SourceError, turnPages, type Page, type Turn } from '../src/
 
 const n = PDFName.of;
 const page = (source: string, index: number, turn: Turn = 0): Page => ({ id: `${source}${index}`, source, index, turn });
-const pdf = (bytes: Uint8Array, password = ''): SourceData => ({ kind: 'pdf', bytes, password });
+const pdf = (bytes: Uint8Array, password: string | null = null): SourceData => ({ kind: 'pdf', bytes, password });
 
 async function make(build: (doc: PDFDocument) => void | Promise<void>): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -124,6 +124,16 @@ test('page size set on the parent is kept', async () => {
   });
   const doc = await PDFDocument.load(await assemble(new Map([['a', pdf(source)]]), [page('a', 0)]));
   expect(doc.getPage(0).getSize()).toEqual({ width: 123, height: 456 });
+});
+
+test('a file that pdf-lib unlocked and now takes for locked can be merged', async () => {
+  const locked = await PDFDocument.create();
+  locked.addPage([200, 200]).drawText('Locked away');
+  locked.encrypt({ ownerPassword: 'abc', userPassword: 'abc' });
+  const source = await (await PDFDocument.load(await locked.save(), { password: 'abc' })).save();
+  await expect(PDFDocument.load(source)).rejects.toThrow('encrypted');
+  const result = await assemble(new Map([['a', pdf(source)]]), [page('a', 0)]);
+  expect((await PDFDocument.load(result)).getPageCount()).toBe(1);
 });
 
 test('files with a password can be merged', async () => {

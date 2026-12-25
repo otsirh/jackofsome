@@ -11,7 +11,7 @@ import { check, named } from '../src/engine/check.ts';
 import { textOf, tidy } from '../src/engine/hidden.ts';
 import { lettersOf } from '../src/engine/letters.ts';
 import { blacken, packed } from '../src/engine/pixels.ts';
-import { isLocked, redact, UnreadablePagesError, type Picture } from '../src/engine/redact.ts';
+import { redact, UnreadablePagesError, type Picture } from '../src/engine/redact.ts';
 import { repeatsOf } from '../src/engine/repeats.ts';
 
 const n = PDFName.of;
@@ -71,8 +71,8 @@ const texts = (doc: PDFDocumentProxy): Promise<string[]> =>
   }));
 
 /** What the tool does with a file and its boxes: reads what is under them, makes the new file, and checks it. */
-async function run(source: Uint8Array, boxes: Map<number, Cover[]>, password = '') {
-  const original = await open(source, password);
+async function run(source: Uint8Array, boxes: Map<number, Cover[]>, password: string | null = null) {
+  const original = await open(source, password ?? '');
   const hidden: string[] = [];
   const shown = new Map<number, string>();
   for (const [index, rects] of boxes) {
@@ -81,7 +81,7 @@ async function run(source: Uint8Array, boxes: Map<number, Cover[]>, password = '
     shown.set(index, text.shown);
   }
   const pictures = new Map(Array.from(boxes.keys(), (index) => [index, picture]));
-  const bytes = await redact({ bytes: source, locked: await isLocked(original), password, pages: await refsOf(original) }, pictures);
+  const bytes = await redact({ bytes: source, password, pages: await refsOf(original) }, pictures);
   const result = await open(bytes);
   return { hidden, bytes, result, leftovers: await check(bytes, result, hidden, shown) };
 }
@@ -148,7 +148,7 @@ test('a page saved as its pixels is shown as those pixels, gray or in colour', a
     [0, { bytes: first!.bytes, pixels: { width: 3, height: 2, gray: true }, width: WIDTH, height: HEIGHT }],
     [1, { bytes: second!.bytes, pixels: { width: 2, height: 2, gray: false }, width: WIDTH, height: HEIGHT }],
   ]);
-  const bytes = await redact({ bytes: source, locked: false, password: '', pages: await refsOf(await open(source)) }, pictures);
+  const bytes = await redact({ bytes: source, password: null, pages: await refsOf(await open(source)) }, pictures);
   const result = await open(bytes);
   expect(await texts(result)).toEqual(['', '']);
   for (const text of ['8501011234', 'BG80BNBG96611020345678']) expect(has(await everything(bytes), text)).toBe(false);
@@ -309,7 +309,7 @@ test('an earlier version that the file still holds does not come along', async (
   expect(await texts(original)).toEqual(['AFTER edited', '']);
   expect(Buffer.from(source).includes('BEFORE 8501011234')).toBe(true);
 
-  const bytes = await redact({ bytes: source, locked: false, password: '', pages: await refsOf(original) }, new Map([[1, picture]]));
+  const bytes = await redact({ bytes: source, password: null, pages: await refsOf(original) }, new Map([[1, picture]]));
   expect(await texts(await open(bytes))).toEqual(['AFTER edited', '']);
   const after = await everything(bytes);
   expect(has(after, 'AFTER edited')).toBe(true);
@@ -398,7 +398,7 @@ describe('the pages without a box', () => {
     guarded.encrypt({ userPassword: '', ownerPassword: 'owner', permissions: { copying: false, modifying: false } });
     const source = await guarded.save();
     expect(Buffer.from(source).includes('/Encrypt')).toBe(true);
-    const { hidden, bytes, result } = await run(source, new Map([[0, [over(lines, '8501011234')]]]));
+    const { hidden, bytes, result } = await run(source, new Map([[0, [over(lines, '8501011234')]]]), '');
     expect(hidden).toEqual(['8501011234']);
     expect(await texts(result)).toEqual(['', 'KEEPTEXT']);
     expect(Buffer.from(bytes).includes('/Encrypt')).toBe(false);
@@ -415,7 +415,6 @@ describe('the pages without a box', () => {
     // the file and still says that it is locked, though nothing in it is: any reader opens it.
     const source = await (await PDFDocument.load(await locked.save(), { password: 'abc', updateMetadata: false })).save({ updateFieldAppearances: false });
     expect(Buffer.from(source).includes('/Encrypt')).toBe(true);
-    expect(await isLocked(await open(source))).toBe(false);
 
     const { hidden, bytes, result } = await run(source, new Map([[0, [over(lines, '8501011234')]]]));
     expect(hidden).toEqual(['8501011234']);
@@ -432,11 +431,11 @@ describe('what cannot be done safely is not done', () => {
       write(doc, font, '').node.set(n('Contents'), doc.context.register(doc.context.stream('0 0 9 9 re f', { Filter: 'JPXDecode' })));
     });
     const pages = await refsOf(await open(source));
-    const error = await redact({ bytes: source, locked: false, password: '', pages }, new Map([[0, picture]])).catch((caught: unknown) => caught);
+    const error = await redact({ bytes: source, password: null, pages }, new Map([[0, picture]])).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(UnreadablePagesError);
     expect((error as UnreadablePagesError).pages).toEqual([1]);
     // With a box of its own it becomes a picture, and then there is nothing in it to read.
-    await redact({ bytes: source, locked: false, password: '', pages }, new Map([[0, picture], [1, picture]]));
+    await redact({ bytes: source, password: null, pages }, new Map([[0, picture], [1, picture]]));
   });
 
   test('a file whose pages are not the ones that were shown', async () => {
@@ -447,7 +446,7 @@ describe('what cannot be done safely is not done', () => {
     const pages = await refsOf(await open(source));
     // One fewer, or the same ones in another order: either way a picture would land on the wrong page.
     for (const other of [pages.slice(1), [...pages].reverse()]) {
-      await expect(redact({ bytes: source, locked: false, password: '', pages: other }, new Map([[0, picture]]))).rejects.toThrow('not the ones');
+      await expect(redact({ bytes: source, password: null, pages: other }, new Map([[0, picture]]))).rejects.toThrow('not the ones');
     }
   });
 

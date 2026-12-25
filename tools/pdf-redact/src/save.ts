@@ -50,7 +50,7 @@ export async function save(pdf: OpenedPdf, boxes: Box[], progress: (now: Progres
     page.cleanup();
   }
 
-  const bytes = await redact({ bytes: pdf.bytes, locked: pdf.locked, password: pdf.password, pages: pdf.refs }, pictures);
+  const bytes = await redact({ bytes: pdf.bytes, password: pdf.password, pages: pdf.refs }, pictures);
   progress('checking');
   // Opened the way anyone who gets the file will open it.
   const { doc, close } = await openDocument(bytes);

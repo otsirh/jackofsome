@@ -34,10 +34,10 @@ export async function readSource(file: File, askPassword: AskPassword): Promise<
   if (fileType(file).startsWith('image/')) return readImage(file);
 
   const bytes = new Uint8Array(await file.arrayBuffer());
-  let password = '';
+  let typed = '';
   while (true) {
     try {
-      const { doc, close } = await openDocument(bytes, password);
+      const { doc, password, close } = await openDocument(bytes, typed);
       const signatures = await doc.getSignatures();
       return {
         id: crypto.randomUUID(), kind: 'pdf', name: file.name, pageCount: doc.numPages, doc, close,
@@ -48,7 +48,7 @@ export async function readSource(file: File, askPassword: AskPassword): Promise<
       if (reason === 'xfa' || reason === 'invalid') throw new AddError(reason, { cause: error });
       const answer = await askPassword(file.name, reason === 'wrong-password');
       if (answer === null) return null;
-      password = answer;
+      typed = answer;
     }
   }
 }

@@ -1,6 +1,6 @@
 import { concatTransformationMatrix, drawObject, PDFDocument, PDFPage, popGraphicsState, pushGraphicsState } from '@cantoo/pdf-lib';
 import { PageCopier } from '@handy/pdf/copy';
-import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { load } from '@handy/pdf/write';
 
 /** A page as it looks with its boxes on, and the size of the page in points. */
 export interface Picture {
@@ -17,21 +17,10 @@ export type PageRef = { num: number; gen: number } | null;
 
 export interface Original {
   bytes: Uint8Array;
-  /** As the reader that showed it found: see `isLocked`. */
-  locked: boolean;
-  password: string;
+  /** As `openDocument` gives it back. */
+  password: string | null;
   /** The pages that were shown, in their order. The pictures are told apart by their place among them. */
   pages: PageRef[];
-}
-
-/**
- * Whether the file is locked. The reader that shows it is the one to ask: pdf-lib takes for locked
- * any file in which a list of objects says so, also a list that a later save left behind. A file
- * that pdf-lib itself unlocked once is like that, and it then asks for a password that no one has.
- */
-export async function isLocked(doc: PDFDocumentProxy): Promise<boolean> {
-  const { info } = await doc.getMetadata();
-  return Boolean((info as { EncryptFilterName?: unknown }).EncryptFilterName);
 }
 
 /**
@@ -54,8 +43,7 @@ export class UnreadablePagesError extends Error {
  * changed and saved again, because then all of that would stay.
  */
 export async function redact(original: Original, pictures: ReadonlyMap<number, Picture>): Promise<Uint8Array> {
-  const lock = original.locked ? { password: original.password } : { ignoreEncryption: true };
-  const doc = await PDFDocument.load(original.bytes, { ...lock, updateMetadata: false });
+  const doc = await load(original.bytes, original.password);
   // Two readers may not find the same pages in a damaged file. If this one saw others, or in another
   // order, a picture would take the place of the wrong page, and the right one would stay as it is.
   const count = doc.getPageCount();
