@@ -74,8 +74,9 @@ function draw(source: ImageBitmap | HTMLCanvasElement, size: Size, background?: 
     if (!context) throw new Error('No room for another canvas');
     if (!isSafe(size)) {
       // Past what every browser holds, a canvas may take drawing without a word and stay empty.
+      // Only nothing at all means that: Safari adds noise to what a page reads back, and a black pixel comes a little see-through.
       context.fillRect(width - 1, height - 1, 1, 1);
-      if (context.getImageData(width - 1, height - 1, 1, 1).data[3] !== 255) throw new Error('The canvas stays empty');
+      if (!context.getImageData(width - 1, height - 1, 1, 1).data[3]) throw new Error('The canvas stays empty');
       context.clearRect(width - 1, height - 1, 1, 1);
     }
     if (background) {

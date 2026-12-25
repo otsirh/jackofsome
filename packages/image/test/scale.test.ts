@@ -1,5 +1,7 @@
-import { expect, test } from 'vitest';
-import { encode, fitWithin, halvings, safeSize } from '../src/scale.ts';
+import { afterEach, expect, test, vi } from 'vitest';
+import { CanvasLimitError, drawScaled, encode, fitWithin, halvings, safeSize } from '../src/scale.ts';
+
+afterEach(() => void vi.unstubAllGlobals());
 
 test('the longer side comes down to the limit and the other follows', () => {
   expect(fitWithin({ width: 4032, height: 3024 }, 1600)).toEqual({ width: 1600, height: 1200 });
@@ -63,4 +65,29 @@ test('a picture longer than its format has room for is refused, not cut short', 
   expect(await encode(canvas(40_000, 10), 'image/webp')).toBeNull();
   expect(await encode(canvas(10, 16_384), 'image/webp')).toBeNull();
   expect(await encode(canvas(65_501, 10), 'image/jpeg')).toBeNull();
+});
+
+/** A page whose canvases read the one pixel that is checked back with this much of it there. */
+function canvasesReadBack(alpha: number): void {
+  class Canvas {
+    width = 0;
+    height = 0;
+    getContext = () => ({ fillRect() {}, clearRect() {}, drawImage() {}, getImageData: () => ({ data: [0, 0, 0, alpha] }) });
+  }
+  vi.stubGlobal('HTMLCanvasElement', Canvas);
+  vi.stubGlobal('document', { createElement: () => new Canvas() });
+}
+
+// More pixels than every browser holds, so the canvas is checked before it is trusted.
+const photo = { width: 6000, height: 4000 } as ImageBitmap;
+
+test('a large picture is drawn in a browser that adds noise to what a page reads back', () => {
+  // Safari, guarding against fingerprinting, reads a solid black pixel back a little see-through.
+  canvasesReadBack(252);
+  expect(drawScaled(photo, photo)).toMatchObject({ width: 6000, height: 4000 });
+});
+
+test('a large picture is refused when the canvas stays empty', () => {
+  canvasesReadBack(0);
+  expect(() => drawScaled(photo, photo)).toThrow(CanvasLimitError);
 });
