@@ -66,6 +66,9 @@ const texts: Texts = {
   black: 'Czarny',
   remember: 'Zapamiętaj mój podpis w tej przeglądarce',
   place: 'Wstaw podpis',
+  signatureDamaged: 'Podpis zapisany w tej przeglądarce jest uszkodzony. Utwórz nowy.',
+  signatureNotKept: 'Nie udało się zapisać Twojego podpisu w tej przeglądarce. Możesz go mimo to wstawić, ale następnym razem trzeba będzie utworzyć go ponownie.',
+  signatureFailed: (page: number) => `Nie udało się zapisać pliku z powodu podpisu na stronie ${page}. Usuń ten podpis i utwórz nowy.`,
 };
 
 export default texts;

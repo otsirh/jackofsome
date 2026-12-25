@@ -253,6 +253,12 @@ Form fields are found by `engine/fields.ts` rather than by pdf-lib's own travers
 because of one broken spot (a field outside the list, a reference to nothing, a field without an appearance). This
 way, forms that were not made by the rules can be filled in too, and every field on the screen is written to its own
 field in the file.
+A signature that the person asks to be remembered stays in this browser only (`signature/store.ts`). It is used again
+only if it is exactly as it was written, which the checksums in the PNG tell, and its size is taken from the picture,
+not from what is written next to it. That a picture opens says too little: browsers show a damaged one as well as they
+can, and pdf-lib looks at no checksum, so one wrong bit would put a garbled signature into the file without a word. A
+damaged one counts as none, and the dialog says why a new one is needed. If a signature cannot be written into the
+file all the same, the tool says which page it is on.
 
 Limitations:
 

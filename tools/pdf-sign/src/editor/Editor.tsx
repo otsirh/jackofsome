@@ -1,4 +1,4 @@
-import { downloadBytes, historyShortcut, newFileName, useHistory, useLang, useMessages, useUnsavedGuard } from '@jackofsome/kit';
+import { bringIntoView, downloadBytes, historyShortcut, newFileName, useHistory, useLang, useMessages, useUnsavedGuard } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, useZoom, visibleCenter, visiblePart } from '@jackofsome/pdf';
 import { useEffect, useMemo, useReducer, useRef, useState, type MouseEvent } from 'react';
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
@@ -10,7 +10,7 @@ import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import type { Signature } from '../signature/image.ts';
 import { SignatureDialog } from '../signature/SignatureDialog.tsx';
-import { loadSignature, saveSignature } from '../signature/store.ts';
+import { loadSignature } from '../signature/store.ts';
 import { FormField } from './FormField.tsx';
 import { today } from './today.ts';
 import { Icon, type IconName } from './Icon.tsx';
@@ -193,7 +193,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     setExporting(true);
     setProblem(null);
     try {
-      const { exportPdf, UnsupportedCharactersError } = await loadExport();
+      const { exportPdf, PictureError, UnsupportedCharactersError } = await loadExport();
       try {
         // Only with the fonts here are the texts as wide as they will be in the file.
         await document.fonts.ready;
@@ -202,6 +202,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         downloadBytes(bytes, newFileName(pdf.fileName, `-${suffix}.pdf`), 'application/pdf');
         setSaved(current);
       } catch (error) {
+        if (error instanceof PictureError) {
+          console.error(error);
+          // Or the same one would be placed again.
+          if (signature?.src === error.item.src) setSignature(null);
+          return setProblem(t.signatureFailed(error.item.page + 1));
+        }
         if (!(error instanceof UnsupportedCharactersError)) throw error;
         setProblem(t.unsupported(error.characters.join(' ')));
       }
@@ -296,7 +302,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       </div>
 
       <div className={css.messages}>
-        {problem && <p className="error" role="alert">{problem}</p>}
+        {problem && <p className="error" role="alert" ref={bringIntoView}>{problem}</p>}
         {pdf.digitallySigned && <p className="notice">{t.digitallySigned}</p>}
         {pdf.password && <p className="notice">{t.unlocked}</p>}
         {pdf.hasCalculations && <p className="notice">{t.calculations}</p>}
@@ -369,11 +375,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
       {signing && (
         <SignatureDialog
-          remembered={loadSignature() !== null}
           onClose={() => setSigning(null)}
-          onDone={(image, remember) => {
+          onDone={(image) => {
             setSignature(image);
-            saveSignature(remember ? image : null);
             placeSignature(image, signing.target);
             setSigning(null);
           }}

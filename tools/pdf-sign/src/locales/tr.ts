@@ -66,6 +66,9 @@ const texts: Texts = {
   black: 'Siyah',
   remember: 'İmzamı bu tarayıcıda hatırla',
   place: 'İmzayı yerleştir',
+  signatureDamaged: 'Bu tarayıcıda kayıtlı imza hasarlı. Yeni bir imza oluşturun.',
+  signatureNotKept: 'İmzanız bu tarayıcıya kaydedilemedi. Yine de yerleştirebilirsiniz, ancak bir dahaki sefere yeniden oluşturmanız gerekecek.',
+  signatureFailed: (page: number) => `Dosya, ${page}. sayfadaki imza nedeniyle kaydedilemedi. Bu imzayı silip yenisini oluşturun.`,
 };
 
 export default texts;

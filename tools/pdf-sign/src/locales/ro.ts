@@ -66,6 +66,9 @@ const texts: Texts = {
   black: 'Negru',
   remember: 'Reține semnătura în acest browser',
   place: 'Inserează semnătura',
+  signatureDamaged: 'Semnătura salvată în acest browser este deteriorată. Creează una nouă.',
+  signatureNotKept: 'Semnătura ta nu a putut fi salvată în acest browser. O poți insera oricum, dar data viitoare va trebui să o creezi din nou.',
+  signatureFailed: (page: number) => `Fișierul nu a putut fi salvat din cauza semnăturii de la pagina ${page}. Șterge acea semnătură și creează una nouă.`,
 };
 
 export default texts;

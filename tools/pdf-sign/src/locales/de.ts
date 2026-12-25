@@ -66,6 +66,9 @@ const texts: Texts = {
   black: 'Schwarz',
   remember: 'Unterschrift in diesem Browser merken',
   place: 'Unterschrift einfügen',
+  signatureDamaged: 'Die in diesem Browser gespeicherte Unterschrift ist beschädigt. Erstelle eine neue.',
+  signatureNotKept: 'Deine Unterschrift konnte in diesem Browser nicht gespeichert werden. Du kannst sie trotzdem einfügen, musst sie beim nächsten Mal aber neu erstellen.',
+  signatureFailed: (page: number) => `Wegen der Unterschrift auf Seite ${page} konnte die Datei nicht gespeichert werden. Lösche diese Unterschrift und erstelle eine neue.`,
 };
 
 export default texts;

@@ -1,27 +1,31 @@
 import { CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
-import { Dialog, useMessages } from '@jackofsome/kit';
+import { bringIntoView, Dialog, useMessages } from '@jackofsome/kit';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import { paintStrokes, signatureFromPhoto, signatureFromStrokes, signatureFromText, type Signature, type Stroke } from './image.ts';
+import { isRemembered, loadSignature, saveSignature } from './store.ts';
 
 const COLORS = { blue: '#1c3296', black: '#111418' } as const;
 type Color = keyof typeof COLORS;
 type Mode = 'draw' | 'type' | 'photo';
 
 interface Props {
-  remembered: boolean;
-  onDone: (signature: Signature, remember: boolean) => void;
+  onDone: (signature: Signature) => void;
   onClose: () => void;
 }
 
-export function SignatureDialog({ remembered, onDone, onClose }: Props) {
+export function SignatureDialog({ onDone, onClose }: Props) {
   const t = useMessages(messages);
   const { cutOff } = useMessages(imageMessages);
   const [mode, setMode] = useState<Mode>('draw');
   const [color, setColor] = useState<Color>('blue');
-  const [remember, setRemember] = useState(remembered);
+  const [remember, setRemember] = useState(isRemembered);
+  /** There is a signature in the storage that cannot be used. Whoever expects to see it is told why it is not there. */
+  const [damaged] = useState(() => isRemembered() && loadSignature() === null);
+  /** The browser could not keep the signature. */
+  const [notKept, setNotKept] = useState(false);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [name, setName] = useState('');
   const [font, setFont] = useState<string>(SIGNATURE_FONTS[0]);
@@ -44,11 +48,18 @@ export function SignatureDialog({ remembered, onDone, onClose }: Props) {
       if (!(error instanceof ReadBackError)) throw error;
       return setRefused(true);
     }
-    if (signature) onDone(signature, remember);
+    if (!signature) return;
+    if (!saveSignature(remember ? signature : null)) {
+      // Pressed once more, the button places it without keeping it.
+      setRemember(false);
+      return setNotKept(true);
+    }
+    onDone(signature);
   };
 
   return (
     <Dialog title={t.signatureTitle} onClose={onClose}>
+      {damaged && <p className={`notice ${css.damaged}`} role="alert">{t.signatureDamaged}</p>}
       <div className={css.row} role="tablist">
         {(['draw', 'type', 'photo'] as const).map((value) => (
           <button key={value} type="button" role="tab" className="btn" aria-selected={mode === value} onClick={() => setMode(value)}>
@@ -105,6 +116,7 @@ export function SignatureDialog({ remembered, onDone, onClose }: Props) {
         <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
         {t.remember}
       </label>
+      {notKept && <p className="notice" role="alert" ref={bringIntoView}>{t.signatureNotKept}</p>}
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={onClose}>{t.cancel}</button>
         <button type="button" className="btn btn-primary" disabled={!ready} onClick={() => void finish()}>{t.place}</button>

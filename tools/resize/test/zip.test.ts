@@ -1,7 +1,6 @@
+import { crc32 } from '@jackofsome/kit';
 import { expect, test } from 'vitest';
-import { crc32, zip } from '../src/zip.ts';
-
-const bytesOf = (text: string) => new TextEncoder().encode(text);
+import { zip } from '../src/zip.ts';
 
 /** Reads an archive back the way an unpacker does: from the list at its end. */
 async function unpack(archive: Blob) {
@@ -39,11 +38,6 @@ async function unpack(archive: Blob) {
   expect(view.getUint32(end + 12, true)).toBe(end - listStart);
   return entries;
 }
-
-test('the checksum is the one every ZIP program expects', () => {
-  expect(crc32(bytesOf('123456789'))).toBe(0xcbf43926);
-  expect(crc32(new Uint8Array())).toBe(0);
-});
 
 test('files come back out as they went in, in the same order', async () => {
   const archive = await zip([

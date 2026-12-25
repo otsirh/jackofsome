@@ -65,6 +65,9 @@ const texts = {
   black: 'Black',
   remember: 'Remember my signature in this browser',
   place: 'Place signature',
+  signatureDamaged: 'The signature saved in this browser is damaged. Make a new one.',
+  signatureNotKept: 'Your signature could not be saved in this browser. You can still place it, but next time you will have to make it again.',
+  signatureFailed: (page: number) => `The file could not be saved because of the signature on page ${page}. Delete that signature and make a new one.`,
 };
 
 export type Texts = typeof texts;

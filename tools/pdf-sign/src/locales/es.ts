@@ -66,6 +66,9 @@ const texts: Texts = {
   black: 'Negro',
   remember: 'Recordar mi firma en este navegador',
   place: 'Colocar firma',
+  signatureDamaged: 'La firma guardada en este navegador está dañada. Crea una nueva.',
+  signatureNotKept: 'No se pudo guardar tu firma en este navegador. Puedes colocarla de todos modos, pero la próxima vez tendrás que crearla de nuevo.',
+  signatureFailed: (page: number) => `No se pudo guardar el archivo a causa de la firma de la página ${page}. Elimina esa firma y crea una nueva.`,
 };
 
 export default texts;

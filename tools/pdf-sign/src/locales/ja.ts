@@ -66,6 +66,9 @@ const texts: Texts = {
   black: '黒',
   remember: 'このブラウザに署名を保存',
   place: '署名を配置',
+  signatureDamaged: 'このブラウザに保存されている署名は破損しています。新しい署名を作成してください。',
+  signatureNotKept: 'このブラウザに署名を保存できませんでした。署名を配置することはできますが、次回はもう一度作成する必要があります。',
+  signatureFailed: (page: number) => `${page}ページの署名が原因で、ファイルを保存できませんでした。その署名を削除して、新しい署名を作成してください。`,
 };
 
 export default texts;

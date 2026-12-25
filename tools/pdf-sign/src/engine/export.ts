@@ -12,7 +12,7 @@ import type { FontId } from './scripts.ts';
 import { settle } from './settle.ts';
 import { BASELINE, fieldFontSize, LINE_HEIGHT, MARK_GRID, MARK_PATHS, MARK_STROKE } from './text.ts';
 import { TextWriter } from './writer.ts';
-import type { ButtonWidget, ChoiceWidget, FieldValue, FieldValues, Item, PageInfo, TextWidget, Widget } from './types.ts';
+import type { ButtonWidget, ChoiceWidget, FieldValue, FieldValues, ImageItem, Item, PageInfo, TextWidget, Widget } from './types.ts';
 
 export interface ExportInput {
   bytes: Uint8Array;
@@ -33,6 +33,13 @@ export interface ExportInput {
 export class UnsupportedCharactersError extends Error {
   constructor(readonly characters: string[]) {
     super(`Unsupported characters: ${characters.join(' ')}`);
+  }
+}
+
+/** The picture of this item cannot be written, and without it there would be a signature missing. */
+export class PictureError extends Error {
+  constructor(readonly item: ImageItem, cause: unknown) {
+    super('A picture cannot be written', { cause });
   }
 }
 
@@ -279,10 +286,18 @@ async function drawItems(doc: PDFDocument, writer: TextWriter, pages: PageInfo[]
         });
       } else {
         let image = images.get(item.src);
-        if (!image) images.set(item.src, (image = await doc.embedPng(item.src)));
+        if (!image) images.set(item.src, (image = await embed(doc, item)));
         page.drawImage(image, { x: item.x, y: top - item.height, width: item.width, height: item.height });
       }
     }
     page.pushOperators(popGraphicsState());
+  }
+}
+
+async function embed(doc: PDFDocument, item: ImageItem): Promise<PDFImage> {
+  try {
+    return await doc.embedPng(item.src);
+  } catch (error) {
+    throw new PictureError(item, error);
   }
 }
