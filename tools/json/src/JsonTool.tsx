@@ -1,4 +1,4 @@
-import { CopyButton, downloadBytes, TextPane, useMessages, type ToolProps } from '@jackofsome/kit';
+import { CopyButton, downloadBytes, showInText, TextPane, useMessages, type ToolProps } from '@jackofsome/kit';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import css from './json.module.css';
 import { messages } from './messages.ts';
@@ -15,14 +15,6 @@ export default function JsonTool({ initialFile }: ToolProps) {
   const settled = useDeferredValue(source);
   const result = useMemo(() => parseJson(settled), [settled]);
 
-  const reveal = (problem: Problem) => {
-    const element = input.current!;
-    element.focus();
-    element.setSelectionRange(problem.offset, problem.offset + Math.max(1, problem.found.length));
-    const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
-    element.scrollTop = (problem.line - 1) * lineHeight - element.clientHeight / 2;
-  };
-
   return (
     <main className={css.tool}>
       <TextPane label={t.input} placeholder={t.placeholder} value={source} onChange={setSource} file={initialFile} inputRef={input} />
@@ -36,7 +28,7 @@ export default function JsonTool({ initialFile }: ToolProps) {
             <p className="error">{t.problems[result.problem.code](result.problem.found)}</p>
             <p>{t.where(result.problem.line, result.problem.column)}</p>
             <Excerpt source={settled} problem={result.problem} />
-            <button type="button" className="btn" onClick={() => reveal(result.problem)}>{t.show}</button>
+            <button type="button" className="btn" onClick={() => showInText(input.current!, result.problem.offset, result.problem.found.length)}>{t.show}</button>
           </div>
         )}
       </section>
@@ -93,15 +85,15 @@ function Result({ node, duplicateKeys }: { node: JsonNode; duplicateKeys: string
 }
 
 /** The broken line with the exact spot marked, cut short when the line is long. */
-function Excerpt({ source, problem }: { source: string; problem: Problem }) {
-  const line = source.split('\n')[problem.line - 1] ?? '';
-  const at = problem.column - 1;
-  const from = Math.max(0, at - 40);
-  const length = Math.max(1, problem.found.length);
+function Excerpt({ source, problem: { offset, found } }: { source: string; problem: Problem }) {
+  const before = source.slice(source.lastIndexOf('\n', offset - 1) + 1, offset);
+  const after = source.slice(offset + found.length).split('\n', 1)[0]!;
+  // The cut can go through the middle of an emoji, and half of one is not a character.
+  const whole = (text: string) => text.replace(/\p{Surrogate}/gu, '');
   return (
     <pre className={css.excerpt}>
-      {from > 0 && '…'}{line.slice(from, at)}<mark>{line.slice(at, at + length).trim() ? line.slice(at, at + length) : ' '}</mark>
-      {line.slice(at + length, at + 40)}{line.length > at + 40 && '…'}
+      {before.length > 40 && '…'}{whole(before.slice(-40))}<mark>{found.trim() || ' '}</mark>
+      {whole(after.slice(0, 40))}{after.length > 40 && '…'}
     </pre>
   );
 }

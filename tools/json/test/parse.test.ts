@@ -1,5 +1,10 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { childPath, parseJson, printJson, type JsonNode } from '../src/parse.ts';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 function node(source: string): JsonNode {
   const result = parseJson(source);
@@ -54,6 +59,90 @@ test.each([
   ['', 'empty', 1, 1],
 ])('%j is reported as %s at %i:%i', (source, code, line, column) => {
   expect(parseJson(source)).toMatchObject({ ok: false, problem: { code, line, column } });
+});
+
+test.each([
+  ['\\n', ['\n']],
+  ['\\r\\n', ['\r\n']],
+  ['\\r', ['\r']],
+  ['all of these, mixed', ['\r\n', '\n', '\r']],
+])('a mistake is on the same line and column when lines end in %s', (_, ends) => {
+  const lines = ['{', '  "a": 1,', '', '  "b": 2,', '\t"c": tru,', '  "d": 4', '}'];
+  const source = lines.map((line, index) => line + ends[index % ends.length]).join('');
+  expect(parseJson(source)).toEqual({
+    ok: false, problem: { code: 'unexpected', offset: source.indexOf('tru'), line: 5, column: 7, found: 't' },
+  });
+});
+
+test.each([
+  ['a letter', 'я'],
+  ['a letter with its accent apart', 'и\u0306'],
+  ['an emoji', '😀'],
+  ['an emoji made of several', '👨‍👩‍👧'],
+  ['a flag', '🇧🇬'],
+  // Some programs start a new line at these two. In JSON they are letters like any other.
+  ['a line separator', '\u2028'],
+  ['a paragraph separator', '\u2029'],
+])('%s is one column, as it is one step for the cursor', (_, character) => {
+  const source = `{"${character}": tru}`;
+  expect(parseJson(source)).toMatchObject({ ok: false, problem: { offset: source.indexOf('tru'), line: 1, column: 7 } });
+});
+
+test('the column is the same as when every character of the line is looked at', () => {
+  const letters = [...'a7 ,©®éßяѝΩλلا漢字かカー、，„“—한가', '\u0085', '\u00ad'];
+  const others = [
+    // Marks that hang on what is before them.
+    '\u0301', '\u0306', '\u0651', '\u20e3', '\u3099', '\uff9e', '\u0e33', '\u093e', '\u200c', '\ufe0f', '\u{1f3fd}',
+    // What ties the next one on: a joiner, a virama, a number sign, the first part of a Korean syllable or of a flag.
+    '\u200d', '\u094d', '\u0600', '\u0d4e', '\u1112', '\u{1f1e7}',
+    // What these tie, and what stands alone.
+    'क', 'ष', 'ก', '\u1161', '\u11ab', '❤', '™', '😀', '👩', '\ud83d', '\ude00', '\u200b', '\u2028', '\u2060', '\ufeff',
+  ];
+  // The same lines on every run.
+  let seed = 1;
+  const next = (below: number) => {
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+    return (seed >>> 16) % below;
+  };
+  const segmenter = new Intl.Segmenter();
+  for (let round = 0; round < 5000; round++) {
+    const line = Array.from({ length: next(30) }, () => {
+      const kind = next(4) ? letters : others;
+      return kind[next(kind.length)];
+    }).join('');
+    const before = `["${line}" `;
+    const column = Array.from(segmenter.segment(before)).length + 1;
+    expect(parseJson(`${before}oops]`), JSON.stringify(line)).toMatchObject({ ok: false, problem: { offset: before.length, column } });
+  }
+});
+
+test('a file that is one long line is not looked at character by character', () => {
+  const segment = vi.spyOn(Intl.Segmenter.prototype, 'segment');
+  const source = `[${'{"name":"Иван Λάμπρου","city":"القاهرة","名前":"山田，ハナコ","이름":"김민준"},'.repeat(1000)}oops]`;
+  expect(parseJson(source)).toMatchObject({ ok: false, problem: { line: 1, column: source.indexOf('oops') + 1 } });
+  expect(segment.mock.calls.map(([text]) => text).join('').length).toBeLessThan(200);
+});
+
+test('a byte order mark at the start cannot be seen and is not counted', () => {
+  expect(parseJson('\ufeff{"a": tru}')).toMatchObject({ ok: false, problem: { offset: 7, line: 1, column: 7 } });
+  expect(parseJson('\ufeff{\n"a": tru}')).toMatchObject({ ok: false, problem: { offset: 8, line: 2, column: 6 } });
+  expect(parseJson('{"\ufeff": tru}')).toMatchObject({ ok: false, problem: { offset: 6, line: 1, column: 7 } });
+});
+
+test('the whole character is found, whatever it is made of', () => {
+  for (const character of ['x', '„', 'e\u0301', '😀', '👨‍👩‍👧', '🇧🇬']) {
+    expect(parseJson(`{"a": ${character}}`)).toMatchObject({ ok: false, problem: { found: character } });
+  }
+  expect(parseJson('{"a": ')).toMatchObject({ ok: false, problem: { found: '' } });
+});
+
+test('a browser without a Segmenter reads JSON too, and takes a letter and its accent for one', async () => {
+  vi.stubGlobal('Intl', {});
+  vi.resetModules();
+  const { parseJson } = await import('../src/parse.ts');
+  expect(parseJson('{"a": 1}')).toMatchObject({ ok: true });
+  expect(parseJson('{"и\u0306😀": tru}')).toMatchObject({ ok: false, problem: { line: 1, column: 8, found: 't' } });
+  expect(parseJson('\u0301')).toMatchObject({ ok: false, problem: { line: 1, column: 1, found: '\u0301' } });
 });
 
 test('repeated keys are noticed', () => {

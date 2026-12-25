@@ -495,10 +495,19 @@ little from one browser to another. Which lines belong together does not depend 
 line of more than 10,000 characters, or when looking words up takes too long, single letters are marked instead.
 Korean has spaces, so a line with Korean letters is cut only at them, even if it is Chinese that quotes Korean.
 
+Two files that differ only in their line ends are not called the same, so this tool gets the text of a file with the
+line ends it has (`keepLineEnds`). For the others `readText` turns them into `\n`, as every text box does by itself, and
+a place in the text is then the same place in the box.
+
 ### json: format and check JSON
 
 Has its own parser (`parse.ts`) instead of `JSON.parse`: it says where and why the text is broken, keeps numbers
 exactly as they are written (`JSON.parse` rounds the long ones) and warns about repeated keys.
+
+The line and the column of a mistake are the ones a person sees in the box: an emoji is one character, and a byte order
+mark at the start is none. `showInText` in `packages/kit` brings the place into view, because most browsers do not
+scroll to marked text by themselves. Safari can leave a line of many thousand letters blank if there is an emoji in it,
+and then only the excerpt beside the box shows the place.
 
 ### annotate: mark up an image
 

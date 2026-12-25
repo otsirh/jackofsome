@@ -35,9 +35,10 @@ export default function DiffTool({ initialFiles }: ToolProps) {
 
   return (
     <main className={css.tool}>
+      {/* Texts that differ only in line ends are not called the same. */}
       <div className={css.inputs}>
-        <TextPane label={t.left} placeholder={t.placeholder} value={left} onChange={setLeft} file={older} />
-        <TextPane label={t.right} placeholder={t.placeholder} value={right} onChange={setRight} file={newer} />
+        <TextPane label={t.left} placeholder={t.placeholder} value={left} onChange={setLeft} file={older} keepLineEnds />
+        <TextPane label={t.right} placeholder={t.placeholder} value={right} onChange={setRight} file={newer} keepLineEnds />
       </div>
 
       <div className={css.controls}>

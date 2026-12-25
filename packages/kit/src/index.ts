@@ -16,4 +16,5 @@ export * from './usePastedFile.ts';
 export * from './Dropzone.tsx';
 export * from './Dialog.tsx';
 export * from './TextPane.tsx';
+export * from './showInText.ts';
 export * from './CopyButton.tsx';

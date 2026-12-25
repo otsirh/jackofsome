@@ -66,7 +66,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .text-pane-over { border-color: var(--accent-text); outline: 2px solid var(--accent-text); }
 .text-pane header { display: flex; align-items: center; gap: 4px; min-height: 48px; padding-block: 4px; padding-inline: 14px 4px; border-bottom: 1px solid var(--line); }
 .text-pane header label { flex: 1; font-weight: 500; }
-.text-pane textarea { flex: 1; min-height: 220px; width: 100%; padding: 12px 14px; border: 0; background: none; font: 14px/1.6 var(--mono); tab-size: 4; resize: vertical; unicode-bidi: plaintext; }
+/* When showInText.ts scrolls the box, WebKit would move the page back by as much, to hold the text in it in its place. */
+.text-pane textarea { flex: 1; min-height: 220px; width: 100%; border: 0; background: none; resize: vertical; unicode-bidi: plaintext; overflow-anchor: none; }
+/* The copy tells where a character stands in the box (showInText.ts), so the text in the two is laid out the same way. */
+.text-pane textarea, .text-pane-copy { padding: 12px 14px; font: 14px/1.6 var(--mono); tab-size: 4; }
+.text-pane-copy { position: absolute; white-space: pre; visibility: hidden; }
 .text-pane textarea:focus-visible { outline-offset: -2px; }
 .text-pane .error { padding: 0 14px 12px; }
 

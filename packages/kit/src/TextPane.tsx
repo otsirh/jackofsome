@@ -10,12 +10,14 @@ interface Props {
   onChange: (value: string) => void;
   /** A file to start with, read as if it had been dropped on the pane. */
   file?: File | null;
+  /** Hands over a file's line ends as they are. Otherwise the text is exactly what the box holds, and the box knows only \n. */
+  keepLineEnds?: boolean;
   inputRef?: Ref<HTMLTextAreaElement>;
   children?: ReactNode;
 }
 
 /** A text box that text can be typed or pasted into, or a file dropped on. */
-export function TextPane({ label, placeholder, value, onChange, file, inputRef, children }: Props) {
+export function TextPane({ label, placeholder, value, onChange, file, keepLineEnds, inputRef, children }: Props) {
   const t = useMessages(messages);
   const lang = useLang();
   const id = useId();
@@ -28,7 +30,7 @@ export function TextPane({ label, placeholder, value, onChange, file, inputRef, 
     onChange(text);
   };
   const open = (opened: File | undefined) => {
-    if (opened) readText(opened, lang).then(change, () => setFailed(true));
+    if (opened) readText(opened, lang, { keepLineEnds }).then(change, () => setFailed(true));
   };
   // Only when the file is given: a new language must not bring it back over what was typed since.
   const openGiven = useEffectEvent(open);

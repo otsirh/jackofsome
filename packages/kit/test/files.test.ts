@@ -103,6 +103,21 @@ test('a file cut off in the middle of a letter is still read as what it is', asy
   expect(await readText(file(bytes), 'en')).toBe('Здравей, свя\ufffd');
 });
 
+test('line ends come out as a text box holds them, so that places in the two are the same', async () => {
+  const mixed = 'Windows\r\nold Mac\rthe rest\n\r\r\n\n\rend\r';
+  const inBox = 'Windows\nold Mac\nthe rest\n\n\n\n\nend\n';
+  expect(await readText(new File([mixed], 'a.txt'), 'en')).toBe(inBox);
+  expect(await readText(file([0xff, 0xfe, ...[...mixed].flatMap((character) => [character.charCodeAt(0), 0])]), 'en')).toBe(inBox); // UTF-16
+  expect(await readText(file([0xd9, 0x0d, 0x0a, 0xe5, 0x0d, 0xf0]), 'bg')).toBe('Щ\nе\nр'); // Windows-1251
+  // Other characters that some programs take for line ends are letters to a text box.
+  expect(await readText(new File(['a\u2028b\u2029c\u0085d\ve\ff'], 'a.txt'), 'en')).toBe('a\u2028b\u2029c\u0085d\ve\ff');
+});
+
+test('line ends stay as they are in the file for whoever has to tell them apart', async () => {
+  const mixed = 'Windows\r\nold Mac\rthe rest\n';
+  expect(await readText(new File([mixed], 'a.txt'), 'en', { keepLineEnds: true })).toBe(mixed);
+});
+
 test('files that are not text are refused', async () => {
   await expect(readText(file([0x50, 0x4b, 0, 3]), 'en')).rejects.toBeInstanceOf(NotTextError);
 });

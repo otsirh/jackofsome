@@ -62,9 +62,16 @@ export class NotTextError extends Error {}
 /**
  * Reads a text file in UTF-8 or UTF-16, or in the encoding older files of the
  * reader's language come in, such as Windows-1251 for Bulgarian.
+ *
+ * Every line end comes out as \n, because that is what a text box turns them
+ * into: a place in the text is then the same place in the box.
  */
-export async function readText(file: File, lang: Lang): Promise<string> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
+export async function readText(file: File, lang: Lang, { keepLineEnds = false } = {}): Promise<string> {
+  const text = decode(new Uint8Array(await file.arrayBuffer()), lang);
+  return keepLineEnds ? text : text.replace(/\r\n?/g, '\n');
+}
+
+function decode(bytes: Uint8Array, lang: Lang): string {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
   if (bytes.includes(0)) throw new NotTextError();

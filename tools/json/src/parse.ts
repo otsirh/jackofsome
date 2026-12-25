@@ -36,7 +36,7 @@ export type ProblemCode =
 export interface Problem {
   code: ProblemCode;
   offset: number;
-  /** One-based. */
+  /** One-based. The column counts characters as a person sees them, not as they are stored. */
   line: number;
   column: number;
   /** The character found there, if any. */
@@ -72,19 +72,34 @@ export function parseJson(source: string): ParseResult {
     return { ok: true, ...new Parser(source).run() };
   } catch (error) {
     if (!(error instanceof ParseFailure)) throw error;
-    const before = source.slice(0, error.offset);
-    const lineStart = before.lastIndexOf('\n') + 1;
-    return {
-      ok: false,
-      problem: {
-        code: error.code,
-        offset: error.offset,
-        line: before.split('\n').length,
-        column: error.offset - lineStart + 1,
-        found: String.fromCodePoint(source.codePointAt(error.offset) ?? 0).replace('\0', ''),
-      },
-    };
+    const { code, offset } = error;
+    const lines = source.slice(0, offset).split(/\r\n?|\n/);
+    // A byte order mark at the start of the text cannot be seen.
+    const before = count(lines.at(-1)!.replace(/^\ufeff/, ''));
+    const [found = ''] = characters(source.slice(offset, offset + 100));
+    return { ok: false, problem: { code, offset, line: lines.length, column: before + 1, found } };
   }
+}
+
+/**
+ * Three or more letters that never join each other: Latin, Greek, Cyrillic, Arabic, Chinese, Japanese and Korean.
+ * One that is missing here is only slower to count. Hindi is left out, because it has marks at almost every letter.
+ */
+const LETTERS =
+  /[\u0020-\u02ff\u0370-\u0482\u048a-\u052f\u0620-\u064a\u2010-\u2027\u3000-\u3029\u3041-\u3096\u309b-\u9fff\uac00-\ud7a3\uff01-\uff9d]{3,}/g;
+
+/** As many as `characters` finds, but quickly, because a whole file can be one line. */
+function count(text: string): number {
+  // Only the first and the last of such letters can join something: what is before them, or what comes after.
+  const rest = text.replace(LETTERS, (letters) => letters[0]! + letters.at(-1)!);
+  return text.length - rest.length + characters(rest).length;
+}
+
+/** An emoji or a letter with its accent is one character, as it is for the cursor in a text box. */
+function characters(text: string): string[] {
+  // Firefox before version 125 has no Segmenter. An emoji made of several counts as several there.
+  if (!Intl.Segmenter) return text.match(/.\p{M}*/gsu) ?? [];
+  return Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment);
 }
 
 class Parser {
