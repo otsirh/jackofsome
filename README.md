@@ -93,15 +93,19 @@ position (`packages/kit/src/keys.ts`). So Ctrl+Z works on both a German and a Bu
 
 ### Deployment
 
-The site is meant for https://jackofsome.com, as static files on Cloudflare Workers, with no code on the server. The
-setup is in `wrangler.jsonc`, together with the domain.
+The site is at https://jackofsome.com, as static files on Cloudflare Workers, with no code on the server. The setup is
+in `wrangler.jsonc`, together with the domain.
 
 ```bash
 npm run deploy
 ```
 
-The command runs the tests, makes the build and uploads it. The Cloudflare key is in `.env` in the root folder, as
-`CLOUDFLARE_API_TOKEN=...`. The file does not go into git.
+The command runs the tests, makes the build and uploads it. The Cloudflare key comes from the environment variable
+`CF_API_TOKEN`, which wrangler reads itself. It is kept in the saved environment "jackofsome" of the Claude app, not in
+the project.
+
+Two things are set in Cloudflare for the domain, not here: `www.jackofsome.com` redirects to the main address, and
+"Always Use HTTPS" is on.
 
 `dist` runs on any other static host too. The only requirement: unknown addresses must return `index.html`, so that
 opening `/pdf-sign` directly works.
