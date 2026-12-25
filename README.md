@@ -661,8 +661,9 @@ line of more than 10,000 characters, or when looking words up takes too long, si
 Korean has spaces, so a line with Korean letters is cut only at them, even if it is Chinese that quotes Korean.
 
 Two files that differ only in their line ends are not called the same, so this tool gets the text of a file with the
-line ends it has (`keepLineEnds`). For the others `readText` turns them into `\n`, as every text box does by itself, and
-a place in the text is then the same place in the box.
+line ends it has (`keepLineEnds`). The box gives every line back with `\n`, so while a person types, `lineEnds.ts` in the
+kit puts back what was there. New lines get the same line ends, and another text pasted over the file gets none of them.
+For the other tools `readText` turns them into `\n` too, and a place in the text is then the same place in the box.
 
 ### json: format and check JSON
 

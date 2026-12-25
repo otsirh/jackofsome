@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { readText } from './files.ts';
 import { useLang, useMessages } from './i18n.ts';
+import { useLineEnds } from './lineEnds.ts';
 import { messages } from './messages.ts';
 import { usePageFiles } from './usePageFiles.ts';
 
@@ -11,7 +12,7 @@ interface Props {
   onChange: (value: string) => void;
   /** A file to start with, read as if it had been dropped on the pane. */
   file?: File | null;
-  /** Hands over a file's line ends as they are. Otherwise the text is exactly what the box holds, and the box knows only \n. */
+  /** Keeps a file's line ends, also while it is edited. Otherwise the text is exactly what the box holds, and that knows only \n. */
   keepLineEnds?: boolean;
   /** Given while there is room for two files at once: takes them if they come together. */
   onPair?: (files: File[]) => void;
@@ -37,6 +38,10 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
     setFailed(false);
     onChange(text);
   };
+  const typing = useLineEnds(value, (text) => {
+    awaited.current = null;
+    change(text);
+  });
   const open = (opened: File | undefined) => {
     if (!opened) return;
     awaited.current = opened;
@@ -67,12 +72,8 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
         />
       </header>
       <textarea
-        ref={inputRef} id={id} value={value} placeholder={placeholder}
+        ref={inputRef} id={id} placeholder={placeholder} {...typing}
         spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off"
-        onChange={(event) => {
-          awaited.current = null;
-          change(event.target.value);
-        }}
       />
       {failed && <p className="error" role="alert">{t.notText}</p>}
       {children}
