@@ -1,5 +1,5 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
-import { baseName, downloadBytes, historyShortcut, useHistory, useMessages, useUnsavedGuard } from '@jackofsome/kit';
+import { downloadBytes, historyShortcut, newFileName, useHistory, useMessages, useUnsavedGuard } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import { moveWithin, type Box, type Rect } from './boxes.ts';
@@ -86,7 +86,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   }, []);
 
   const deliver = (saved: Saved, made: Box[]) => {
-    downloadBytes(saved.bytes, saved.named ? 'redacted.pdf' : `${baseName(pdf.fileName)}-redacted.pdf`, 'application/pdf');
+    downloadBytes(saved.bytes, saved.named ? 'redacted.pdf' : newFileName(pdf.fileName, '-redacted.pdf'), 'application/pdf');
     setDownloaded(made);
   };
   const download = async () => {

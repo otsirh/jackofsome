@@ -1,4 +1,4 @@
-import { baseName, downloadBytes, historyShortcut, useHistory, useLang, useMessages, useUnsavedGuard } from '@jackofsome/kit';
+import { downloadBytes, historyShortcut, newFileName, useHistory, useLang, useMessages, useUnsavedGuard } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, useZoom, visibleCenter, visiblePart } from '@jackofsome/pdf';
 import { useEffect, useMemo, useReducer, useRef, useState, type MouseEvent } from 'react';
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
@@ -199,7 +199,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         await document.fonts.ready;
         const bytes = await exportPdf({ ...pdf, ...current, items: current.items.map(place), loadFont: documentFontBytes, lang });
         const suffix = current.items.some((item) => item.kind === 'image') ? 'signed' : 'filled';
-        downloadBytes(bytes, `${baseName(pdf.fileName)}-${suffix}.pdf`, 'application/pdf');
+        downloadBytes(bytes, newFileName(pdf.fileName, `-${suffix}.pdf`), 'application/pdf');
         setSaved(current);
       } catch (error) {
         if (!(error instanceof UnsupportedCharactersError)) throw error;

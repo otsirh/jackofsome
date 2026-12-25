@@ -14,6 +14,49 @@ export function downloadBlob(blob: Blob, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/**
+ * Linux and Android take 255 bytes for a name, and a Cyrillic letter is two of them. The rest is for what a browser adds
+ * while it saves: ".crdownload", or " (1)" when there is such a file already.
+ */
+const LONGEST_NAME = 230;
+
+/**
+ * The name for a finished file: that of the file it was made from, with a new ending in place of its extension, such as
+ * "-signed.pdf". A browser cuts a name that is too long from its end, which leaves a signed contract called like the one
+ * that is not, or it saves nothing and does not say so. So the cut is made here, before the ending, and characters that
+ * some system does not take go out.
+ */
+export function newFileName(oldName: string, ending: string): string {
+  const clean = oldName
+    // Line breaks, more than anything else. The words around them stay apart.
+    .replace(/[\p{Cc}\u2028\u2029]+/gu, ' ')
+    // Direction marks, which can pass "fdp.exe" off as "exe.pdf", and what is no character, such as half an emoji.
+    .replace(/[\p{Bidi_Control}\p{Cs}\p{Noncharacter_Code_Point}]/gu, '')
+    // Windows takes none of these. Chromium and Firefox put the same sign in their place.
+    .replace(/[/\\:*?"<>|]/g, '_');
+  // A file whose name starts with a dot is hidden from the person who looks for it.
+  const name = beginning(baseName(clean).replace(/^[\s.]*\./, ''), LONGEST_NAME - bytesIn(ending));
+  const visible = /[^\s\p{Default_Ignorable_Code_Point}]/u.test(name);
+  return `${visible ? name : 'file'}${ending}`;
+}
+
+/** As much of the text as fits. An accent is never taken from its letter, nor an emoji apart. */
+function beginning(text: string, bytes: number): string {
+  if (bytesIn(text) <= bytes) return text;
+  // Firefox before version 125 has no Segmenter. An emoji may lose a part there, but no letter its accent.
+  const letters = Intl.Segmenter ? Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment) : text.match(/\P{M}\p{M}*/gu) ?? [];
+  let kept = '';
+  let room = bytes;
+  for (const letter of letters) {
+    room -= bytesIn(letter);
+    if (room < 0) break;
+    kept += letter;
+  }
+  return kept.trimEnd();
+}
+
+const bytesIn = (text: string) => new TextEncoder().encode(text).length;
+
 export class NotTextError extends Error {}
 
 /**
@@ -74,8 +117,9 @@ function oldEncoding(bytes: Uint8Array, lang: Lang): string {
   return inWords * 2 > letters ? 'windows-1251' : 'windows-1252';
 }
 
-export function baseName(fileName: string): string {
-  return fileName.replace(/\.[^.]+$/, '');
+/** An extension has a Latin letter and no spaces: "Contract 12.03.2026" and "Contract No. 5" come without one. */
+function baseName(fileName: string): string {
+  return fileName.replace(/\.[^.\s]*[a-z][^.\s]*\s*$/i, '');
 }
 
 const EXTENSION_TYPES: Record<string, string> = {

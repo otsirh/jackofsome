@@ -1,6 +1,6 @@
 import { IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  baseName, downloadBytes, Dropzone, hasCommandKey, historyShortcut, shortcutLetter, useHistory, useMessages, usePastedFile,
+  downloadBytes, Dropzone, hasCommandKey, historyShortcut, newFileName, shortcutLetter, useHistory, useMessages, usePastedFile,
   useUnsavedGuard,
   type History, type ToolProps,
 } from '@jackofsome/kit';
@@ -147,7 +147,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       const { assemble } = await loadEngine();
       const data = new Map([...sources].map(([id, source]) => [id, source.data]));
       const bytes = await assemble(data, pages, signal);
-      downloadBytes(bytes, `${baseName(sources.get(pages[0]!.source)!.name)}-pages.pdf`, 'application/pdf');
+      downloadBytes(bytes, newFileName(sources.get(pages[0]!.source)!.name, '-pages.pdf'), 'application/pdf');
       setSaved(history);
     } catch (error) {
       if (signal.aborted) return;

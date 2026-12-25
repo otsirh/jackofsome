@@ -1,5 +1,5 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
-import { baseName, bringIntoView, downloadBytes, hasCommandKey, historyShortcut, shortcutLetter, useHistory, useMessages, useUnsavedGuard } from '@jackofsome/kit';
+import { bringIntoView, downloadBytes, hasCommandKey, historyShortcut, newFileName, shortcutLetter, useHistory, useMessages, useUnsavedGuard } from '@jackofsome/kit';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import css from './annotate.module.css';
 import type { OpenedImage } from './AnnotateTool.tsx';
@@ -311,7 +311,7 @@ export function Annotator({ image, onDirty, onClose }: Props) {
       // A photo stays a photo: as a PNG it would be many times heavier.
       const type = ['image/jpeg', 'image/heic', 'image/heif'].includes(image.type) ? 'image/jpeg' : 'image/png';
       const { blob, capped } = await renderImage(bitmap, scene.shapes, view, type);
-      downloadBytes(new Uint8Array(await blob.arrayBuffer()), `${baseName(image.name)}-marked.${type === 'image/jpeg' ? 'jpg' : 'png'}`, type);
+      downloadBytes(new Uint8Array(await blob.arrayBuffer()), newFileName(image.name, `-marked.${type === 'image/jpeg' ? 'jpg' : 'png'}`), type);
       setCapped(capped);
       setSaved(scene);
     } catch (error) {

@@ -44,6 +44,15 @@ The rules that keep it simple:
 The address `/<id>` and the card on the home page appear by themselves. Static files from npm packages (wasm and the
 like) are declared in `jackofsome.assets` in `package.json` and reached with `toolAssetUrl()`.
 
+### Names of finished files
+
+A finished file is called after the one it was made from: `newFileName()` from `@jackofsome/kit` puts the new ending,
+such as `-signed.pdf`, in place of the old extension. Left to the browsers, a name that is too long for the system
+loses that ending, or the file is not saved at all, and the page hears of neither. So the function cuts the old name
+itself, to 230 bytes together with the ending: Linux and Android take 255, and a browser adds to the name while it
+saves. Control characters, direction marks and the characters that Windows refuses go out too. The names inside the ZIP
+from `resize` follow the same rule.
+
 ### Images
 
 The tools open images with `openImage()` from `packages/image`. Whatever the browser can read, the browser reads.
