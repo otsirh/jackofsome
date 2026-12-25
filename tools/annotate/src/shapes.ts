@@ -49,6 +49,13 @@ export function clipTo(rect: Rect, limits: Rect): Rect {
   };
 }
 
+/** The whole pixels that an area touches. */
+export function wholePixels({ x, y, width, height }: Rect): Rect {
+  const left = Math.floor(x);
+  const top = Math.floor(y);
+  return { x: left, y: top, width: Math.ceil(x + width) - left, height: Math.ceil(y + height) - top };
+}
+
 /** The end point moved so the drag makes a square, or a line at a multiple of 45°. */
 export function constrain(from: Point, to: Point, as: 'square' | 'angle'): Point {
   const dx = to.x - from.x;

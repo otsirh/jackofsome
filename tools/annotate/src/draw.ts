@@ -1,5 +1,6 @@
-import { CanvasLimitError, drawCanvas, encode, ReadBackError, readPixels, safeSize, type OutputType, type Size } from '@jackofsome/image';
+import { CanvasLimitError, drawCanvas, encode, safeSize, type OutputType, type Size } from '@jackofsome/image';
 import { freeCanvas } from '@jackofsome/kit';
+import { drawCover, drawPicture, lookAt } from './cover.ts';
 import { arrowHead, fontSize, LINE_HEIGHT, stepRadius, type ArrowShape, type Rect, type Shape, type TextShape } from './shapes.ts';
 
 /** One drawing routine for the screen and for the saved image, so they cannot differ. */
@@ -12,23 +13,31 @@ export function measureText(line: string, size: number): number {
   return measuring.measureText(line).width;
 }
 
-/** Draws the part of the image in `view`; the context's origin is the corner of that part. */
-export function drawScene(context: CanvasRenderingContext2D, image: ImageBitmap, shapes: Shape[], view: Rect): void {
-  context.save();
-  context.beginPath();
-  context.rect(0, 0, view.width, view.height);
-  context.clip();
-  context.translate(-view.x, -view.y);
-  context.drawImage(image, 0, 0);
+/**
+ * Draws the part of the image in `view`, with the marks on it, over the whole canvas. If the canvas is the smaller one,
+ * the image is made smaller: at low quality for the screen, where it is drawn again at every step of a drag, and at high
+ * quality for the finished image.
+ */
+export function drawScene(context: CanvasRenderingContext2D, image: ImageBitmap, shapes: Shape[], view: Rect, quality: 'low' | 'high' = 'low'): void {
+  const { covers, dark } = lookAt(image, shapes, view);
+  drawPicture(context, image, [...covers.values()], view, quality);
   for (const shape of shapes) {
+    const cover = covers.get(shape);
     context.save();
-    drawShape(context, image, shape);
+    if (cover) {
+      drawCover(context, cover, view, quality);
+    } else {
+      // The shapes are in pixels of the original, so they keep their places on the photo at any size.
+      context.scale(context.canvas.width / view.width, context.canvas.height / view.height);
+      context.translate(-view.x, -view.y);
+      drawShape(context, shape, dark.has(shape));
+    }
     context.restore();
   }
-  context.restore();
 }
 
-function drawShape(context: CanvasRenderingContext2D, image: ImageBitmap, shape: Shape): void {
+/** Every kind of shape but the hidden parts. */
+function drawShape(context: CanvasRenderingContext2D, shape: Shape, onDark: boolean): void {
   context.strokeStyle = context.fillStyle = shape.color;
   context.lineWidth = shape.size;
   context.lineCap = context.lineJoin = 'round';
@@ -43,20 +52,11 @@ function drawShape(context: CanvasRenderingContext2D, image: ImageBitmap, shape:
       context.beginPath();
       context.ellipse(shape.x + shape.width / 2, shape.y + shape.height / 2, shape.width / 2, shape.height / 2, 0, 0, Math.PI * 2);
       return context.stroke();
-    case 'marker': {
+    case 'marker':
       // Multiplying keeps dark text crisp on light images, but would vanish on dark ones.
-      const [r, g, b] = averageColor(image, shape);
-      const dark = r * 0.299 + g * 0.587 + b * 0.114 < 110;
-      context.globalCompositeOperation = dark ? 'source-over' : 'multiply';
-      context.globalAlpha = dark ? 0.35 : 0.75;
+      context.globalCompositeOperation = onDark ? 'source-over' : 'multiply';
+      context.globalAlpha = onDark ? 0.35 : 0.75;
       return context.fillRect(shape.x, shape.y, shape.width, shape.height);
-    }
-    case 'hide': {
-      // One flat colour, not a blur or a mosaic: from those, text can be recovered.
-      const [r, g, b] = averageColor(image, shape);
-      context.fillStyle = `rgb(${r} ${g} ${b})`;
-      return context.fillRect(shape.x, shape.y, shape.width, shape.height);
-    }
     case 'pen':
       context.beginPath();
       shape.points.forEach((point, index) => {
@@ -125,36 +125,6 @@ export function contrast(color: string): string {
   return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#14181b' : '#ffffff';
 }
 
-const SAMPLE = 8;
-let sampling: CanvasRenderingContext2D | null = null;
-
-function averageColor(image: ImageBitmap, area: Rect): [number, number, number] {
-  if (!sampling) {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = SAMPLE;
-    sampling = canvas.getContext('2d', { willReadFrequently: true })!;
-    sampling.imageSmoothingQuality = 'high';
-  }
-  sampling.clearRect(0, 0, SAMPLE, SAMPLE);
-  sampling.drawImage(image, area.x, area.y, Math.max(1, area.width), Math.max(1, area.height), 0, 0, SAMPLE, SAMPLE);
-  let data;
-  try {
-    data = readPixels(sampling).data;
-  } catch (error) {
-    // Seen on the screen only: while the browser refuses this, no finished image is made.
-    if (error instanceof ReadBackError) return [128, 128, 128];
-    throw error;
-  }
-  const total = [0, 0, 0];
-  let weight = 0;
-  for (let index = 0; index < data.length; index += 4) {
-    const alpha = data[index + 3]!;
-    for (let channel = 0; channel < 3; channel++) total[channel]! += data[index + channel]! * alpha;
-    weight += alpha;
-  }
-  return total.map((sum) => (weight ? Math.round(sum / weight) : 128)) as [number, number, number];
-}
-
 /**
  * The finished image: at full resolution, or if the browser has no room for that, `capped` at a size that every
  * browser has room for. Drawn from scratch, so it carries no camera or location data.
@@ -162,12 +132,7 @@ function averageColor(image: ImageBitmap, area: Rect): [number, number, number] 
  */
 export async function renderImage(image: ImageBitmap, shapes: Shape[], view: Rect, type: OutputType): Promise<{ blob: Blob; capped: boolean }> {
   const render = async (size: Size): Promise<Blob> => {
-    const canvas = drawCanvas(size, (context) => {
-      // Everything is in pixels of the original, so the shapes keep their places on the photo at any size.
-      context.scale(size.width / view.width, size.height / view.height);
-      context.imageSmoothingQuality = 'high';
-      drawScene(context, image, shapes, view);
-    });
+    const canvas = drawCanvas(size, (context) => drawScene(context, image, shapes, view, 'high'));
     try {
       const blob = await encode(canvas, type, 0.92);
       if (!blob) throw new CanvasLimitError('The browser cannot write a picture this large');

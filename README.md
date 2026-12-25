@@ -360,14 +360,20 @@ exactly as they are written (`JSON.parse` rounds the long ones) and warns about 
 ### annotate: mark up an image
 
 Every mark is an object (`shapes.ts`) with coordinates in pixels of the original image. `draw.ts` draws both the
-screen and the finished file, so the two cannot differ. "Hide" covers with one solid color, not with a blur: the
-original can sometimes be recovered from blurred text. The finished file is drawn anew and carries no data from the
+screen and the finished file, so the two cannot differ. The finished file is drawn anew and carries no data from the
 camera, such as the location. HEIC images open in every browser (see "Images" above).
 
 If the browser has no room for the image at full size, it is downloaded and copied scaled down to a size that works in
 every browser, with the marks in their places, and the tool says so. If there is no room for that one either, there is
 an error and not an empty file. A cropped part that fits comes out at full size. For the same reason, a very long
 screenshot may look less sharp while it is being marked up: otherwise the editor would stay empty or crash.
+
+"Hide" covers with one solid color, not with a blur: the original can sometimes be recovered from blurred text. Two
+images that differ only under a box come out the same, bit for bit (`cover.ts`). So the box does not get the average
+color of what it hides, which would give some of it away: whoever knows the form could try every PIN until the color
+matches. It gets the color of what can be seen around it, and it covers every pixel that it touches. An image that comes
+out scaled down is covered first, while it still has its full size: scaling mixes neighboring pixels, and the ones next
+to the box would get a tint of what is under it. What is cropped away leaves no trace either.
 
 ### resize: scale down and convert images
 

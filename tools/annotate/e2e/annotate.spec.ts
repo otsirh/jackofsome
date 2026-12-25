@@ -25,9 +25,8 @@ test('a box is drawn and a name hidden on a picture dropped on the home page', a
   // The line has a thickness, which is larger on a phone.
   expect(look.find(RED)).toBeNear({ x: 100, y: 100, width: 200, height: 100 }, 8);
   expect(look.at(200, 150)).toBe('#ffffff');
-  // One colour from edge to edge, with nothing left of what was there.
-  expect(look.at(450, 310)).not.toBe('#ffffff');
-  expect(look.part({ x: 392, y: 292, width: 116, height: 36 })).toLookLike(look.at(450, 310), { within: 0 });
+  // The colour of the page around it from edge to edge, with nothing left of what was there.
+  expect(look.part({ x: 380, y: 280, width: 140, height: 60 })).toLookLike('#ffffff', { within: 0 });
 });
 
 test('text is written on a photo, which stays a photo and no longer says where it was taken', async ({ page, site, looks }) => {

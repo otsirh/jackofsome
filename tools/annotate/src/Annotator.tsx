@@ -109,8 +109,7 @@ export function Annotator({ image, onDirty, onClose }: Props) {
       element.height = pixels.height;
     }
     const context = element.getContext('2d')!;
-    context.setTransform(pixels.width / view.width, 0, 0, pixels.height / view.height, 0, 0);
-    context.clearRect(0, 0, view.width, view.height);
+    context.clearRect(0, 0, pixels.width, pixels.height);
     const visible = scene.shapes.filter((shape) => shape.id !== draft?.id);
     drawScene(context, bitmap, preview ? [...visible, preview] : visible, view);
     // Drawn again also when the page may read the image after all: what hides and highlights takes its colour from there.

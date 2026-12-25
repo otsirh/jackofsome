@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import {
-  bounds, clipTo, constrain, dragHandle, handles, moveBy, nextStep, rectFrom, shapeAt,
+  bounds, clipTo, constrain, dragHandle, handles, moveBy, nextStep, rectFrom, shapeAt, wholePixels,
   type AreaShape, type ArrowShape, type Shape, type StepShape, type TextShape,
 } from '../src/shapes.ts';
 
@@ -20,6 +20,11 @@ test('a rectangle is the same whichever corner the drag starts from', () => {
 test('a crop never reaches outside the image', () => {
   expect(clipTo({ x: -10, y: 5, width: 50, height: 500 }, { x: 0, y: 0, width: 100, height: 100 })).toEqual({ x: 0, y: 5, width: 40, height: 95 });
   expect(clipTo({ x: 200, y: 0, width: 5, height: 5 }, { x: 0, y: 0, width: 100, height: 100 }).width).toBe(0);
+});
+
+test('the whole pixels of an area are all that it touches', () => {
+  expect(wholePixels({ x: 20.9, y: 30.1, width: 40.2, height: 9.8 })).toEqual({ x: 20, y: 30, width: 42, height: 10 });
+  expect(wholePixels({ x: -3.5, y: 7, width: 2, height: 5 })).toEqual({ x: -4, y: 7, width: 3, height: 5 });
 });
 
 test('shift gives squares and straight lines', () => {
