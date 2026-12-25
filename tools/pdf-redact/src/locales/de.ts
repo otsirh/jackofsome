@@ -41,6 +41,9 @@ const texts: Texts = {
   done: 'Heruntergeladen und geprüft',
   nowPictures: (count: number) => (count === 1 ? '1 Seite ist jetzt ein Bild, unter ihren Balken ist nichts mehr.' : `${count} Seiten sind jetzt Bilder, unter ihren Balken ist nichts mehr.`),
   searched: 'Die neue Datei wurde nach dem Text durchsucht, der unter den Balken stand. Er ist nicht mehr da:',
+  tooShort: 'Ein einzelner Buchstabe oder eine einzelne Ziffer steht auf fast jeder Seite, deshalb wurde nicht danach gesucht. Sieh selbst nach:',
+  unread: 'Die Datei verrät nicht, welcher Buchstabe „\ufffd“ ist, deshalb kann die Suche diese Texte übersehen haben. Sieh selbst nach:',
+  unreadOn: (pages: string) => `Auf Seite ${pages} verrät die Datei nicht bei jedem Buchstaben, welcher es ist, deshalb kann die Suche dort etwas übersehen haben. Sieh dort selbst nach.`,
   nothingToSearch: 'Unter den Balken stand kein Text, nach dem sich suchen ließe: Die Seite ist ein Scan, oder die Balken verdecken nur Bilder.',
   renamed: 'Der Dateiname enthielt das Verdeckte, deshalb hat die neue Datei einen anderen Namen.',
   blind: 'Text in Bildern und gescannten Seiten lässt sich nicht durchsuchen. Sieh diese selbst durch.',
@@ -48,7 +51,7 @@ const texts: Texts = {
 
   stillThere: 'Derselbe Text steht noch an anderen Stellen',
   stillThereWhy: 'Unter den Balken ist nichts mehr. Aber das Verdeckte steht auch anderswo und ist dort weiter lesbar:',
-  outOfSight: 'in der Datei, an einer Stelle, die keine Seite zeigt',
+  outOfSight: 'anderswo in der Datei, zum Beispiel in einem Stempel oder außerhalb des sichtbaren Teils einer Seite',
   stillThereNext: 'Verdecke es auch dort und lade die Datei erneut herunter.',
   coverThere: 'Auch dort verdecken',
   coveredThere: (count: number) => `Neue Balken: ${count}. Sieh dir das Ergebnis an und lade die Datei dann erneut herunter.`,

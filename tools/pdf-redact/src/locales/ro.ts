@@ -46,6 +46,9 @@ const texts: Texts = {
     other: `${count} de pagini sunt acum imagini și sub dreptunghiurile lor nu mai este nimic.`,
   }),
   searched: 'În fișierul nou a fost căutat textul care era sub dreptunghiuri. Nu mai este acolo:',
+  tooShort: 'O literă sau o cifră izolată apare pe aproape fiecare pagină, de aceea nu a fost căutată. Caută-le tu:',
+  unread: 'Fișierul nu spune ce literă este „\ufffd”, așa că este posibil ca aceste texte să fi scăpat la căutare. Caută-le tu:',
+  unreadOn: (pages: string) => `La pagina ${pages}, fișierul nu spune despre fiecare literă care este, așa că este posibil ca ceva să fi scăpat la căutare. Verific-o tu.`,
   nothingToSearch: 'Sub dreptunghiuri nu era text de căutat: pagina este scanată sau dreptunghiurile acoperă doar imagini.',
   renamed: 'Numele fișierului conținea ce ai acoperit, așa că fișierul nou are alt nume.',
   blind: 'Textul din imagini și din paginile scanate nu poate fi căutat. Verifică-le tu.',
@@ -53,7 +56,7 @@ const texts: Texts = {
 
   stillThere: 'Același text mai apare și în alte locuri',
   stillThereWhy: 'Sub dreptunghiuri nu a mai rămas nimic. Dar ce ai acoperit este scris și în altă parte, unde încă se poate citi:',
-  outOfSight: 'în fișier, într-un loc pe care nu îl arată nicio pagină',
+  outOfSight: 'în altă parte a fișierului, de exemplu într-o ștampilă sau în afara părții vizibile a unei pagini',
   stillThereNext: 'Acoperă-l și acolo și descarcă din nou.',
   coverThere: 'Acoperă și acolo',
   coveredThere: (count: number) => `Dreptunghiuri adăugate: ${count}. Verifică rezultatul și descarcă din nou.`,

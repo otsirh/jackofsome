@@ -41,6 +41,9 @@ const texts: Texts = {
   done: 'İndirildi ve denetlendi',
   nowPictures: (count: number) => `${count} sayfa artık resim; kutuların altında hiçbir şey yok.`,
   searched: 'Yeni dosyada, kutuların altındaki metin arandı. Artık yok:',
+  tooShort: 'Tek bir harf ya da rakam neredeyse her sayfada bulunur, bu yüzden aranmadı. Bunları kendiniz arayın:',
+  unread: 'Dosya “\ufffd” yerinde hangi harfin olduğunu belirtmiyor, bu yüzden arama bunları atlamış olabilir. Bunları kendiniz arayın:',
+  unreadOn: (pages: string) => `Dosya, sayfa ${pages} üzerindeki her karakterin hangi harf olduğunu belirtmiyor, bu yüzden arama orada bir şeyi atlamış olabilir. Orayı kendiniz gözden geçirin.`,
   nothingToSearch: 'Kutuların altında aranacak metin yoktu: sayfa taranmış ya da kutular yalnızca resimleri örtüyor.',
   renamed: 'Dosyanın adında örttüğünüz bilgi vardı, bu yüzden yeni dosyanın adı farklı.',
   blind: 'Resimlerin ve taranmış sayfaların içindeki metin aranamaz. Onları kendiniz gözden geçirin.',
@@ -48,7 +51,7 @@ const texts: Texts = {
 
   stillThere: 'Aynı metin başka yerlerde de var',
   stillThereWhy: 'Kutuların altında hiçbir şey kalmadı. Ancak örttüğünüz şey başka yerlerde de yazıyor ve orada hâlâ okunabiliyor:',
-  outOfSight: 'dosyada, hiçbir sayfanın göstermediği bir yerde',
+  outOfSight: 'dosyanın başka bir yerinde, örneğin bir damgada ya da bir sayfanın görünen kısmının dışında',
   stillThereNext: 'Orada da örtün ve yeniden indirin.',
   coverThere: 'Orada da ört',
   coveredThere: (count: number) => `Eklenen kutu: ${count}. Sonucu gözden geçirin ve yeniden indirin.`,

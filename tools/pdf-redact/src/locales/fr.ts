@@ -41,6 +41,9 @@ const texts: Texts = {
   done: 'Téléchargé et vérifié',
   nowPictures: (count: number) => (count === 1 ? '1 page est désormais une image, sans rien sous ses rectangles.' : `${count} pages sont désormais des images, sans rien sous leurs rectangles.`),
   searched: 'Le texte qui se trouvait sous les rectangles a été recherché dans le nouveau fichier. Il n’y est plus :',
+  tooShort: 'Une lettre ou un chiffre isolé figure sur presque toutes les pages et n’a donc pas été recherché. Cherchez-les vous-même :',
+  unread: 'Le fichier n’indique pas quelle lettre est « \ufffd », la recherche a donc pu manquer ces textes. Cherchez-les vous-même :',
+  unreadOn: (pages: string) => `À la page ${pages}, le fichier n’indique pas toujours de quelle lettre il s’agit, la recherche a donc pu manquer quelque chose. Vérifiez cette page vous-même.`,
   nothingToSearch: 'Il n’y avait pas de texte à rechercher sous les rectangles : la page est un scan, ou les rectangles ne couvrent que des images.',
   renamed: 'Le nom du fichier contenait ce que vous avez couvert : le nouveau fichier porte donc un autre nom.',
   blind: 'Le texte contenu dans les images et les pages scannées ne peut pas être recherché. Vérifiez-les vous-même.',
@@ -48,7 +51,7 @@ const texts: Texts = {
 
   stillThere: 'Le même texte figure aussi ailleurs',
   stillThereWhy: 'Il ne reste rien sous les rectangles. Mais ce que vous avez couvert est aussi écrit ailleurs, où il reste lisible :',
-  outOfSight: 'dans le fichier, à un endroit qu’aucune page n’affiche',
+  outOfSight: 'ailleurs dans le fichier, par exemple dans un tampon ou hors de la partie visible d’une page',
   stillThereNext: 'Couvrez-le là aussi, puis téléchargez de nouveau.',
   coverThere: 'Couvrir là aussi',
   coveredThere: (count: number) => `Rectangles ajoutés : ${count}. Vérifiez le résultat, puis téléchargez de nouveau.`,

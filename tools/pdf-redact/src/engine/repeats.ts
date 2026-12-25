@@ -1,8 +1,8 @@
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { around, clipTo, covers, moveWithin, overlap, type Cover, type Rect } from '../boxes.ts';
-import { squeeze } from './check.ts';
 import { notesOf } from './hidden.ts';
 import { lettersOf } from './letters.ts';
+import { originsIn, placesOf, read } from './same.ts';
 
 /**
  * Boxes for every place where a page says one of these texts and none of `boxes` hides it. The page is
@@ -11,22 +11,22 @@ import { lettersOf } from './letters.ts';
 export async function repeatsOf(page: PDFPageProxy, texts: string[], boxes: Rect[]): Promise<Cover[]> {
   const size = page.getViewport({ scale: 1 });
   const notes = (await notesOf(page)).map(({ texts: lines, rect: { x, y, width, height } }) => ({
-    text: `${lines.join('\n')}\n`,
+    text: `\n${lines.join('\n')}`,
     // With what is drawn around a field. A note that the page does not show gets a small box all the same:
     // it goes away with the rest of the page, once that is a picture.
     rect: clipTo(moveWithin({ x: x - 2, y: y - 2, width: width + 4, height: height + 4 }, 0, 0, size), size),
   }));
   const pieces = [...await lettersOf(page), ...notes];
-  const said = squeeze(pieces.map(({ text }) => text).join(''));
-  /** Which piece each character of it belongs to. */
-  const from = pieces.flatMap(({ text }, index) => squeeze(text).split('').map(() => index));
+  const written = pieces.map(({ text }) => text);
+  const said = read(written.join(''));
+  const from = originsIn(written);
 
   const found: Cover[] = [];
   const isCovered = ({ rect }: { rect: Rect }) => boxes.some((box) => covers(box, rect)) || found.some((box) => covers(box, rect));
   // The longest first: a number inside a line that is covered needs no box of its own.
-  for (const { key, text } of texts.map((text) => ({ key: squeeze(text), text })).sort((a, b) => b.key.length - a.key.length)) {
-    for (let at = said.indexOf(key); at >= 0; at = said.indexOf(key, at + key.length)) {
-      const own = pieces.slice(from[at], from[at + key.length - 1]! + 1);
+  for (const text of [...texts].sort((a, b) => read(b).squeezed.length - read(a).squeezed.length)) {
+    for (const [first, end] of placesOf(said, text)) {
+      const own = pieces.slice(from[first], from[end - 1]! + 1);
       if (!own.every(isCovered)) found.push(...joined(own.map(({ rect }) => rect)).map((rect) => ({ ...rect, says: text })));
     }
   }

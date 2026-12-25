@@ -1,0 +1,255 @@
+/**
+ * What counts as the same text. The check of the finished file, the look at its name, the button that covers the other
+ * places and the list of what was found all ask here, so none of them can miss what another one sees.
+ *
+ * A text is the same however it is spaced and whichever case it is in. From four letters on, it is looked for inside
+ * longer words too: "Петров" is in "Петрова". A shorter one is in others by chance, "Иво" in "живота" and "482" in
+ * "14825", so it has to stand there as a word or a number of its own.
+ */
+
+const pairs = (text: string) => new Map(Array.from(text.matchAll(/(.)(.)/gu), ([, one, other]) => [one!, other!]));
+
+/**
+ * What is in a file in place of a letter, each before that letter. Where a font has one shape for two characters, Chromium
+ * prints the one that Unicode has first: for "马" the sign "⻢", which dictionaries go by. Most of such signs are the same
+ * letter by the rules of Unicode too, but not these.
+ */
+const SIGNS = pairs(
+  '⺁厂⺂乛⺃乚⺄乙⺅亻⺉刂⺊卜⺎兀⺏尣⺐尢⺒巳⺓幺⺔彑⺕彐⺖忄⺘扌⺙攵⺛旡⺞歺⺟母⺠民⺡氵⺢氺⺣灬⺤爫⺦丬⺧牛⺨犭⺩王⺫目⺬示⺭礻⺯糹⺰纟⺱罓⺲罒⺴网⺶羊⺷羊⺸羋⺹耂⺺肀⺻聿⺼肉⺽臼' +
+  '⺾艹⻁虎⻂衤⻃覀⻄西⻅见⻆角⻈讠⻉贝⻊足⻋车⻌辶⻍辶⻎辶⻏阝⻐钅⻑長⻒镸⻓长⻔门⻕阜⻖阝⻗雨⻘青⻙韦⻚页⻛风⻜飞⻝食⻟飠⻠饣⻡首⻢马⻣骨⻤鬼⻥鱼⻦鸟⻧卤⻨麦⻩黄⻪黾⻫斉⻬齐⻭歯⻮齿⻯竜⻰龙⻱龜⻲亀⻳龟' +
+  '㬵胶㬺幐㮣槩ĸк',
+).set('\uf001', 'fi').set('\uf002', 'fl');
+const SIGN = new RegExp(`[\\u2f00-\\u2fd5${[...SIGNS.keys()].join('')}]`, 'g');
+/** The letters that are meant, where the file has some other character for them. */
+export const asLetters = (text: string) => text.replace(SIGN, (sign) => SIGNS.get(sign) ?? sign.normalize('NFKC'));
+
+/** Stands for a letter of which the file has the shape, but does not say which one it is. */
+export const UNREAD = '\ufffd';
+/** Stands where covered text was taken out, so that what was on either side of it does not read as one word. */
+export const GAP = '\0';
+
+/** What Arabic and Hebrew are written with or without, and characters that only tell how to lay a text out. */
+const OPTIONAL = /[\p{Cf}\p{VS}\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u0610-\u061a\u0640\u064b-\u0652\u0654\u0655\u0670\u06d6-\u06ed]/gu;
+/** What counts of a text, for telling how long it is. The line that Arabic draws its words out with is no letter. */
+const counted = (text: string) => asLetters(text).normalize('NFKC').replace(OPTIONAL, '').match(/[\p{L}\p{N}\ufffd]/gu) ?? [];
+
+/** How many letters and digits make a text long enough to be looked for inside other words. */
+const LONG = 4;
+export const lettersIn = (text: string) => counted(text).length;
+export const isShort = (text: string) => lettersIn(text) < LONG;
+/**
+ * Whether it means something that a text was found, or was not. A single letter or digit is on every page, and of letters
+ * that cannot be read none can be told from another.
+ */
+export const isSought = (text: string) => lettersIn(text) >= 2 && counted(text).some((letter) => letter !== UNREAD);
+
+/** Marks that go missing with the case or the hand: those of Greek, the two dots of the Russian "ё", the one of the Turkish "İ". */
+const LOOSE_MARKS = /[\u0370-\u03ff]\p{M}+|[\u0415\u0435]\u0308|[Ii]\u0307/gu;
+/** Stands for such a mark, which does not count but is a part of its word. Nothing prints it, and it is a mark itself. */
+const SILENT = '\u034f';
+const SKIPPED = /[\s\u034f]+/g;
+
+/** What makes no difference, and what it is compared as. A text has to come out as long whether it is taken whole or a letter at a time. */
+const ALIKE: [RegExp, string][] = [
+  [OPTIONAL, ''],
+  [/[‘’ʼ′`]/g, "'"],
+  [/[\p{Pd}−]/gu, '-'],
+  [/ß/g, 'ss'],
+  [/ẞ/g, 'SS'],
+  // "ț" has a comma, and many fonts have a "ţ" for it.
+  [/\u0327/g, '\u0326'],
+  // The Thai "ำ" is a circle and an "า", and the mark of the tone may come before the circle or after it.
+  [/\u0e4d([\u0e48-\u0e4b])/g, '$1\u0e4d'],
+  // The Arabic word for God is one sign, "ﷲ", which in some fonts has its first letter in front of it.
+  [/\u0627\u0627(?=\u0644\u0644\u0647)/g, `\u0627${SILENT}`],
+];
+
+/** Nothing in here has another form. Drawings are like that, and there may be a hundred megabytes of them in a file. */
+const PLAIN = /^[\x00-\x5f\x61-\x7f]*$/;
+/** Letters are taken apart and not put together: "й" is "и" and its mark. A small raised digit is no part of the number before it. */
+function apart(text: string): string {
+  if (PLAIN.test(text)) return text;
+  const letters = asLetters(text).replace(/\p{No}/gu, '\v$&\v').replace(/´/g, "'").normalize('NFKD');
+  return ALIKE.reduce((said, [form, own]) => said.replace(form, own), letters)
+    .replace(/(?!\d)\p{Nd}/gu, inFigures)
+    .replace(LOOSE_MARKS, (marked) => marked[0] + SILENT.repeat(marked.length - 1));
+}
+
+/** Each writing has digits of its own, "٤" or "४" for 4. Unicode has them in tens, from zero on. */
+function inFigures(digit: string): string {
+  const code = digit.codePointAt(0)!;
+  let zero = code;
+  while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero--;
+  return String((code - zero) % 10);
+}
+
+/** Letters that are another one in some other form, each before that one. The last two pairs are what many fonts have for the Arabic "ه" and "ي". */
+const FORMS = pairs('ςσıiðđ戸戶黒黑竜龍鹵卤\u06be\u0647\u06cc\u064a');
+const FORM = new RegExp(`[${[...FORMS.keys()].join('')}]`, 'g');
+/** A text that was taken apart, as it is compared. It keeps its length. */
+const lower = (text: string) => text.toLowerCase().replace(FORM, (form) => FORMS.get(form)!);
+export const squeeze = (text: string) => lower(apart(text)).replace(SKIPPED, '');
+
+/** Writing without spaces between the words, and Korean, which hangs its "of" and "to" on the end of a name. */
+const JOINED = '[\\p{scx=Hani}\\p{scx=Hira}\\p{scx=Kana}\\p{scx=Hang}\\p{scx=Thai}\\p{scx=Laoo}\\p{scx=Khmr}\\p{scx=Mymr}]';
+/** A letter of any other, with its marks. */
+const LETTER = `(?!${JOINED})[\\p{L}${UNREAD}]\\p{M}*`;
+
+/** The words and numbers of a text. A short one must not begin or end in the middle of any. */
+const WHOLE = new RegExp([
+  // Digits one at a time, as in the boxes of a form, each as far from the last: 1 4 8 2 5.
+  '\\p{Nd}(?<far>[ \\t]+)\\p{Nd}(?:\\k<far>\\p{Nd})+(?!\\p{Nd})',
+  // A number in groups: a phone, which starts with a plus or a zero, an account by fours, and 1 482 113,50.
+  '(?:\\+|0)\\p{Nd}+(?: \\p{Nd}+){2,}',
+  '\\p{Nd}{4}(?: \\p{Nd}{4})+(?: \\p{Nd}{1,3})?(?!\\p{Nd})',
+  '\\p{Nd}{1,3}(?: \\p{Nd}{3})+(?!\\p{Nd})(?:[.,]\\p{Nd}+)?',
+  // A date or a phone: 2026-12-05. Of two numbers with a line between them, as in 482/2026, each is one of its own.
+  '\\p{Nd}+(?<line>[/-])\\p{Nd}+(?:\\k<line>\\p{Nd}+)+',
+  // A sum, a date, the time: 14.82, 5.12.2026, 10:30. But 482,00 is 482.
+  "\\p{Nd}+(?:(?![.,٫]0{1,2}(?![\\p{Nd}.,٫]))[.,:'٫٬]\\p{Nd}+)*",
+  // A syllable of Korean, which is three letters by now, and any other letter where nothing tells the words apart.
+  `[\\u1100-\\u115f][\\u1160-\\u11a7]*[\\u11a8-\\u11ff]*|(?=${JOINED})\\p{L}\\p{M}*`,
+  // Letters a little apart, as in a heading. A word may begin and end at any of them.
+  `(?<apart>${LETTER}(?: ${LETTER})+)(?![\\p{L}\\p{M}${UNREAD}])`,
+  // A word in the boxes of a form.
+  `${LETTER}(?<wide>\\t+)${LETTER}(?:\\k<wide>${LETTER})+(?! ?[\\p{L}\\p{M}${UNREAD}])`,
+  // A word. A capital after a small letter begins the next one, as in the names of files: ДоговорИво.
+  '(?:\\p{Lu}\\p{M}*)+(?![\\p{Ll}\\p{M}])',
+  `(?:\\p{Lu}\\p{M}*)?(?:(?!\\p{Lu})${LETTER})+`,
+].join('|'), 'gu');
+/**
+ * In Arabic and Hebrew "and", "to" and "by" are a letter on the front of the next word: waw, lam and ba, vav, lamed and bet.
+ * By their numbers, because editors show such letters in another order than they are written in.
+ */
+const FRONT = /^(?:[\u0648\u05d5]\t*)?(?:[\u0644\u0628\u05dc\u05d1]\t*)?/;
+
+/** What a page, a note or the name of a file says, made ready for looking into. */
+export interface Said {
+  /** Its letters taken apart, in the case and with the spaces they were written with. */
+  text: string;
+  /** The same as it is compared, and where in `text` each character of it is. */
+  squeezed: string;
+  from: number[];
+  edges: Edges;
+}
+
+/** Where no word or number begins, and where none ends. Each place by the character after it. */
+interface Edges {
+  noStart: ReadonlySet<number>;
+  noEnd: ReadonlySet<number>;
+}
+
+export function read(written: string): Said {
+  const text = apart(written);
+  // Found out only once some text has its letters in here, and most of them never do.
+  let from: number[] | undefined;
+  let edges: Edges | undefined;
+  return {
+    text,
+    squeezed: lower(text).replace(SKIPPED, ''),
+    get from() {
+      return (from ??= Array.from(text.matchAll(/[^\s\u034f]/g), ({ index }) => index));
+    },
+    get edges() {
+      return (edges ??= edgesOf(text));
+    },
+  };
+}
+
+function edgesOf(text: string): Edges {
+  const [noStart, noEnd] = [new Set<number>(), new Set<number>()];
+  for (const { 0: whole, index, groups } of text.matchAll(WHOLE)) {
+    if (groups!.apart) continue;
+    const front = FRONT.exec(whole)![0].length;
+    for (let at = 1; at < whole.length; at++) {
+      noEnd.add(index + at);
+      if (at > front) noStart.add(index + at);
+    }
+  }
+  return { noStart, noEnd };
+}
+
+/** Which piece each character of `text` comes from, if these are the pieces that were read as one. */
+export const originsIn = (pieces: string[]): number[] => pieces.flatMap((piece, index) => Array<number>(apart(piece).length).fill(index));
+
+/** Where a text is said: from which character of `said.text`, and before which. */
+export function placesOf(said: Said, text: string): [from: number, to: number][] {
+  const { text: own, squeezed: key } = read(text);
+  const short = isShort(text);
+  const isWhole = (from: number, to: number) => !said.edges.noStart.has(from) && !said.edges.noEnd.has(to) && isSpacedLike(said.text, from, to, own);
+  const places: [number, number][] = [];
+  for (let at = key ? said.squeezed.indexOf(key) : -1; at >= 0;) {
+    const from = said.from[at]!;
+    let to = said.from[at + key.length - 1]! + 1;
+    while (said.text[to] === SILENT) to++;
+    const found = !short || isWhole(from, to);
+    if (found) places.push([from, to]);
+    at = said.squeezed.indexOf(key, at + (found ? key.length : 1));
+  }
+  return places;
+}
+
+export const says = (said: Said, text: string): boolean => placesOf(said, text).length > 0;
+
+/** The words and numbers that these characters are in, whole. */
+export function wholeAround({ edges: { noStart, noEnd } }: Said, from: number, to: number): [from: number, to: number] {
+  while (noStart.has(from)) from--;
+  while (noEnd.has(to)) to++;
+  return [from, to];
+}
+
+/** Those of them that are whole, without what is cut off from others at either end. */
+export function wholeWithin({ edges: { noStart, noEnd } }: Said, from: number, to: number): [from: number, to: number] {
+  if (noStart.has(from)) while (noEnd.has(from)) from++;
+  if (noEnd.has(to)) while (noStart.has(to)) to--;
+  return [from, to];
+}
+
+/** Two texts are looked for as one if they have the same key. */
+export const keyOf = (text: string): string => (isShort(text) && !isSetApart(text) ? spaced(apart(text)) : squeeze(text));
+
+/** Three letters or digits with a space after each, two with a wide one, or letters one under another. */
+const SET_APART = /^\S\p{M}*(?:(?: +\S\p{M}*){2,}|(?:\t+\S\p{M}*){2,}|\t{1,2}\S\p{M}*|(?:\n\p{L}\p{M}*){2,})$/u;
+export const isSetApart = (text: string): boolean => SET_APART.test(apart(text));
+
+const BETWEEN_WORDS = new RegExp(`(${LETTER}) (?=${LETTER})|(\\p{Nd}) (?=\\p{Nd})`, 'gu');
+/** A text with the spaces that say something: not those next to a sign, between a letter and a digit, or in writing that has none. */
+const spaced = (text: string) => lower(text).replace(/[\v\u034f]+/g, '').replace(/\s+/g, ' ').replace(BETWEEN_WORDS, '$1$2\t').replace(/ /g, '');
+
+/**
+ * Whether a place is spaced like the text that is looked for: "и да" is two words, and not "Ида". Where the letters are set
+ * apart, a space says nothing, and "И в о" is "Иво". But "ж и в о т а" has no "Иво" in it either: a name does not begin with a
+ * small letter in the middle of others.
+ */
+function isSpacedLike(text: string, from: number, to: number, own: string): boolean {
+  const place = text.slice(from, to);
+  if (spaced(place) === spaced(own)) return true;
+  const isApart = SET_APART.test(place) || SET_APART.test(own);
+  if (!isApart && !isLoose(text, from, to)) return false;
+  const [before, after] = [text.slice(Math.max(0, from - AROUND), from), text.slice(to, to + AROUND)];
+  // The space on either side of a word is at least as wide as those inside it.
+  const inside = Math.max(...place.split(/[^\t]+/).map((tabs) => tabs.length));
+  const outside = [/[\p{L}\p{N}\ufffd]\p{M}* *(\t*)$/u.exec(before), /^ *(\t*)[\p{L}\p{N}\ufffd]/u.exec(after)];
+  if (outside.some((side) => side && side[1]!.length < inside)) return false;
+  if (!/^\p{Lu}/u.test(own) || /^\p{Lu}/u.test(place)) return true;
+  return isApart && !/(?:^|[^\p{L}\p{M}\p{N}])\p{L}\p{M}*[ \n]$/u.test(before);
+}
+
+/** What ends a line, or a part of one that has nothing to do with the rest. */
+const APART_FROM = /[\t\n\v\f\0]/;
+/** How far around a place it is looked. */
+const AROUND = 60;
+/**
+ * Whether the letters of a line are set apart so little that some still touch: "П ОД П И С : И ВО". Then it has about as many
+ * words as letters. Two letters are in most of such lines by chance, so they have to be at an end of it.
+ */
+export function isLoose(text: string, from: number, to: number): boolean {
+  const before = text.slice(Math.max(0, from - AROUND), from).split(APART_FROM).at(-1)!;
+  const after = text.slice(to, to + AROUND).split(APART_FROM)[0]!;
+  const [place, line] = [text.slice(from, to), before + text.slice(from, to) + after];
+  const words = line.match(/[\p{L}\p{N}\ufffd][\p{L}\p{M}\p{N}\ufffd]*/gu) ?? [];
+  // With their marks put back on. Those that are left are vowels, which count: many words of Hindi are one letter with its vowel.
+  const letters = words.join('').replace(SKIPPED, '').normalize('NFC').length;
+  if (APART_FROM.test(place) || /\p{Nd}{2}/u.test(line) || letters >= words.length * 2) return false;
+  return !/^\p{L}\p{M}*\s+\p{L}\p{M}*$/u.test(place) || ![before, after].every((side) => /[\p{L}\p{N}]/u.test(side));
+}

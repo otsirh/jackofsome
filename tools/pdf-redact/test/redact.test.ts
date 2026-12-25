@@ -62,6 +62,8 @@ function saying(...says: string[]): { fonts: Fonts } {
 }
 
 const open = (bytes: Uint8Array, password = ''): Promise<PDFDocumentProxy> => getDocument({ data: bytes.slice(), password, verbosity: 0 }).promise;
+/** The way the check opens a file of its own. */
+const opener = async (bytes: Uint8Array) => ({ doc: await open(bytes), close: () => {} });
 /** The pages as the reader names them, which is how the tool says which ones it showed. */
 const refsOf = (doc: PDFDocumentProxy) => Promise.all(Array.from({ length: doc.numPages }, async (_, index) => (await doc.getPage(index + 1)).ref));
 const texts = (doc: PDFDocumentProxy): Promise<string[]> =>
@@ -83,7 +85,7 @@ async function run(source: Uint8Array, boxes: Map<number, Cover[]>, password: st
   const pictures = new Map(Array.from(boxes.keys(), (index) => [index, picture]));
   const bytes = await redact({ bytes: source, password, pages: await refsOf(original) }, pictures);
   const result = await open(bytes);
-  return { hidden, bytes, result, leftovers: await check(bytes, result, hidden, shown) };
+  return { hidden, bytes, result, ...await check(bytes, result, hidden, shown, opener) };
 }
 
 /** The file as it is, and then everything in it with the streams unpacked. Apart from `check`, which is itself under test. */
@@ -479,7 +481,7 @@ describe('what cannot be done safely is not done', () => {
 
   test('a page that should be a picture and still has text', async () => {
     const source = await make((doc, font) => void write(doc, font, 'STILLTEXT'));
-    await expect(check(source, await open(source), [], new Map([[0, '']]))).rejects.toThrow('picture');
+    await expect(check(source, await open(source), [], new Map([[0, '']]), opener)).rejects.toThrow('picture');
   });
 });
 
@@ -905,11 +907,11 @@ describe('the check of the finished file', () => {
 
   test('does not go by what is too short to mean anything', async () => {
     const source = await make((doc, font) => {
-      write(doc, font, ...first);
-      write(doc, font, 'EGN and Sofia again');
+      write(doc, font, 'group A');
+      write(doc, font, 'A and Sofia again');
     });
-    const { hidden, leftovers } = await run(source, new Map([[0, [over(first, 'EGN')]]]));
-    expect(hidden).toEqual(['EGN']);
+    const { hidden, leftovers } = await run(source, new Map([[0, [over(['group A'], 'A')]]]));
+    expect(hidden).toEqual(['A']);
     expect(leftovers).toEqual([]);
   });
 
@@ -921,10 +923,10 @@ describe('the check of the finished file', () => {
     doc.addPage([WIDTH, HEIGHT]);
     doc.setTitle(`Договор с ${apart}`);
     const bytes = await doc.save();
-    expect(await check(bytes, await open(bytes), [whole], new Map())).toEqual([{ text: whole, pages: [] }]);
+    expect((await check(bytes, await open(bytes), [whole], new Map(), opener)).leftovers).toEqual([{ text: whole, pages: [] }]);
     expect(named(`${apart}.pdf`, [whole])).toBe(true);
-    // And a mark does not make a short word long enough to go by.
-    expect(named('той.pdf', ['той'])).toBe(false);
+    // And a mark does not make a short word long enough to be looked for inside others.
+    expect(named('Тойота.pdf', ['той'.normalize('NFD')])).toBe(false);
     expect(named('ΓΙΩΡΓΟΣ ΠΑΠΑΣ.pdf', ['Γιωργος Παπας'])).toBe(true);
   });
 
@@ -941,7 +943,7 @@ describe('the check of the finished file', () => {
       doc.addPage([WIDTH, HEIGHT]);
       plant(doc);
       const bytes = await doc.save();
-      return check(bytes, await open(bytes), ['Maria Petrova', '8501011234'], new Map());
+      return (await check(bytes, await open(bytes), ['Maria Petrova', '8501011234'], new Map(), opener)).leftovers;
     };
     const stream = (doc: PDFDocument, content: string) => void doc.context.register(doc.context.flateStream(content));
     const number = [{ text: '8501011234', pages: [] }];

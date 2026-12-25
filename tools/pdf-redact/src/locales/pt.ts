@@ -41,6 +41,9 @@ const texts: Texts = {
   done: 'Baixado e verificado',
   nowPictures: (count: number) => (count === 1 ? '1 página agora é uma imagem, sem nada embaixo das tarjas.' : `${count} páginas agora são imagens, sem nada embaixo das tarjas.`),
   searched: 'O novo arquivo foi pesquisado em busca do texto que estava embaixo das tarjas. Ele não está mais lá:',
+  tooShort: 'Uma letra ou um algarismo isolado aparece em quase todas as páginas, por isso não foi pesquisado. Procure-os por conta própria:',
+  unread: 'O arquivo não informa qual letra é “\ufffd”, por isso a pesquisa pode ter deixado passar estes textos. Procure-os por conta própria:',
+  unreadOn: (pages: string) => `Na página ${pages}, o arquivo nem sempre informa qual é a letra, por isso a pesquisa pode ter deixado passar algo. Confira essa página por conta própria.`,
   nothingToSearch: 'Não havia texto embaixo das tarjas para pesquisar: a página é digitalizada ou as tarjas cobrem apenas imagens.',
   renamed: 'O nome do arquivo continha o que você cobriu, por isso o novo arquivo tem outro nome.',
   blind: 'Não dá para pesquisar texto dentro de imagens e páginas digitalizadas. Confira essas por conta própria.',
@@ -48,7 +51,7 @@ const texts: Texts = {
 
   stillThere: 'O mesmo texto também está em outros lugares',
   stillThereWhy: 'Não sobrou nada embaixo das tarjas. Mas o que você cobriu também está escrito em outros lugares, onde ainda pode ser lido:',
-  outOfSight: 'no arquivo, onde nenhuma página mostra',
+  outOfSight: 'em outra parte do arquivo, por exemplo em um carimbo ou fora da parte visível de uma página',
   stillThereNext: 'Cubra lá também e baixe de novo.',
   coverThere: 'Cobrir lá também',
   coveredThere: (count: number) => `Tarjas adicionadas: ${count}. Confira o resultado e baixe de novo.`,

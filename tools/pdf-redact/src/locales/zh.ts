@@ -41,6 +41,9 @@ const texts: Texts = {
   done: '已下载并检查',
   nowPictures: (count: number) => `${count} 页现在是图片，黑块下面什么都没有。`,
   searched: '已在新文件中搜索原先位于黑块下面的文字，没有找到：',
+  tooShort: '单个汉字、字母或数字几乎每一页都有，因此没有搜索。请自行查看：',
+  unread: '文件没有说明“\ufffd”是哪个字，因此搜索可能漏掉了这些内容。请自行查看：',
+  unreadOn: (pages: string) => `第 ${pages} 页上有些字，文件没有说明是哪个字，因此搜索可能漏掉了内容。请自行查看。`,
   nothingToSearch: '黑块下面没有可搜索的文字：页面是扫描件，或者黑块只遮住了图片。',
   renamed: '文件名中含有你遮住的内容，因此新文件用了另一个名称。',
   blind: '图片和扫描页面中的文字无法搜索，请自行查看这些内容。',
@@ -48,7 +51,7 @@ const texts: Texts = {
 
   stillThere: '同样的文字在其他地方也有',
   stillThereWhy: '黑块下面已经什么都没有了。但你遮住的内容在别处也写着，在那里仍然可以读到：',
-  outOfSight: '在文件中任何页面都不显示的位置',
+  outOfSight: '在文件的其他位置，例如图章里或页面可见部分之外',
   stillThereNext: '把那里也遮住，然后重新下载。',
   coverThere: '把那里也遮住',
   coveredThere: (count: number) => `已添加 ${count} 个黑块。请检查，然后重新下载。`,

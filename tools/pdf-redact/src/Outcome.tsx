@@ -1,4 +1,6 @@
 import { useMessages } from '@jackofsome/kit';
+import type { Leftover } from './engine/check.ts';
+import { read, says } from './engine/same.ts';
 import { Icon } from './Icon.tsx';
 import { messages } from './messages.ts';
 import css from './pdf-redact.module.css';
@@ -22,11 +24,26 @@ interface Props {
 export function Outcome({ result, onCover, covering, added, onDownload, onShow }: Props) {
   const t = useMessages(messages);
 
-  const { leftovers } = result;
+  const { leftovers, searched, tooShort, unread, unreadOn } = result;
+  const list = (texts: string[]) => (
+    <ul className={css.sought}>
+      {texts.map((text) => <li key={text} className={css.words} dir="auto">{text}</li>)}
+    </ul>
+  );
+  // Also when something was found: the rest would seem to be gone.
+  const byHand = (
+    <>
+      {searched.length > 0 && unreadOn.length > 0 && <p>{t.unreadOn(unreadOn.map((page) => page + 1).join(', '))}</p>}
+      {tooShort.length > 0 && <><p>{t.tooShort}</p>{list(tooShort)}</>}
+      {unread.length > 0 && <><p>{t.unread}</p>{list(unread)}</>}
+    </>
+  );
+
   if (leftovers.length > 0) {
     const canCover = added === 0 && leftovers.some(({ pages }) => pages.length > 0);
-    // A number found together with the line it stood in is said once.
-    const said = leftovers.filter((one) => !leftovers.some((other) => other !== one && other.text.includes(one.text) && String(other.pages) === String(one.pages)));
+    // A number found together with the line it stood in is said once. So is a text that is there twice, spaced in two ways.
+    const isIn = (one: Leftover, other: Leftover) => String(other.pages) === String(one.pages) && says(read(other.text), one.text);
+    const said = leftovers.filter((one, index) => !leftovers.some((other, at) => at !== index && isIn(one, other) && (at < index || !isIn(other, one))));
     return (
       <section className={css.outcome} data-kind="warning" role="alert">
         <h2><Icon name="warning" />{t.stillThere}</h2>
@@ -50,6 +67,7 @@ export function Outcome({ result, onCover, covering, added, onDownload, onShow }
           )}
           {onDownload && <button type="button" className="btn" onClick={onDownload}><Icon name="download" />{t.downloadAnyway}</button>}
         </div>
+        {byHand}
       </section>
     );
   }
@@ -58,14 +76,9 @@ export function Outcome({ result, onCover, covering, added, onDownload, onShow }
     <section className={css.outcome} data-kind="done" role="status">
       <h2><Icon name="done" />{t.done}</h2>
       <p>{t.nowPictures(result.pictures)}</p>
-      {result.hidden.length === 0 ? <p>{t.nothingToSearch}</p> : (
-        <>
-          <p>{t.searched}</p>
-          <ul className={css.sought}>
-            {result.hidden.map((text) => <li key={text} className={css.words} dir="auto">{text}</li>)}
-          </ul>
-        </>
-      )}
+      {searched.length > 0 && <><p>{t.searched}</p>{list(searched)}</>}
+      {byHand}
+      {searched.length + tooShort.length + unread.length === 0 && <p>{t.nothingToSearch}</p>}
       {result.named && <p>{t.renamed}</p>}
       <p className={css.muted}>{t.blind} {t.dropped}</p>
     </section>

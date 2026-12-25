@@ -41,6 +41,9 @@ const texts: Texts = {
   done: 'Scaricato e verificato',
   nowPictures: (count: number) => (count === 1 ? '1 pagina ora è un’immagine e sotto i suoi riquadri non c’è nulla.' : `${count} pagine ora sono immagini e sotto i loro riquadri non c’è nulla.`),
   searched: 'Nel nuovo file è stato cercato il testo che era sotto i riquadri. Non c’è più:',
+  tooShort: 'Una singola lettera o cifra compare in quasi tutte le pagine, quindi non è stata cercata. Cercale tu:',
+  unread: 'Il file non dice quale lettera sia «\ufffd», quindi alla ricerca possono essere sfuggiti questi testi. Cercali tu:',
+  unreadOn: (pages: string) => `A pagina ${pages} il file non dice di ogni lettera quale sia, quindi alla ricerca può essere sfuggito qualcosa. Controllala tu.`,
   nothingToSearch: 'Sotto i riquadri non c’era testo da cercare: la pagina è una scansione, oppure i riquadri coprono solo immagini.',
   renamed: 'Il nome del file conteneva ciò che hai coperto, quindi il nuovo file ha un altro nome.',
   blind: 'Il testo dentro le immagini e le pagine scansionate non si può cercare. Controllale tu.',
@@ -48,7 +51,7 @@ const texts: Texts = {
 
   stillThere: 'Lo stesso testo c’è anche altrove',
   stillThereWhy: 'Sotto i riquadri non resta nulla. Ma ciò che hai coperto è scritto anche altrove, dove si legge ancora:',
-  outOfSight: 'nel file, dove nessuna pagina lo mostra',
+  outOfSight: 'altrove nel file, per esempio in un timbro o fuori dalla parte visibile di una pagina',
   stillThereNext: 'Coprilo anche lì e scarica di nuovo.',
   coverThere: 'Copri anche lì',
   coveredThere: (count: number) => `Riquadri aggiunti: ${count}. Controlla il risultato e scarica di nuovo.`,

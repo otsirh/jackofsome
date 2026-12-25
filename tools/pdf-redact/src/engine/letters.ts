@@ -1,5 +1,6 @@
 import { AnnotationMode, normalizeUnicode, OPS, Util, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { clipTo, rectFrom, type Point, type Rect } from '../boxes.ts';
+import { asLetters, UNREAD } from './same.ts';
 
 /** A letter where the page shows it. A space, or the end of a line, stands where the letter before it does. */
 export interface Letter {
@@ -39,23 +40,158 @@ interface Glyph {
   vmetric?: [number, number, number];
 }
 
+type Items = Awaited<ReturnType<PDFPageProxy['getTextContent']>>['items'];
+type Item = Extract<Items[number], { str: string }>;
+
+/** A piece of text that was drawn in one go, or what stands between two of them. */
+interface Piece {
+  str: string;
+  item?: Item;
+  /**
+   * What it is for the order of reading: R for letters of Arabic and Hebrew, L for any others, N for digits, a point for other
+   * signs, and a space for what is between them. Where the next piece is further back on the line, that is a |.
+   */
+  kind: string;
+}
+
+/** From this many font sizes on, pdf.js sees a space between two letters, and from the other one on it starts a new piece. */
+const [SPACE, WIDE] = [0.102, 0.6];
+/** Past ten letters it does not matter how many more there are, and beside a tiny letter it could be millions. */
+const MOST_TABS = 10;
+
+/**
+ * The text of a page in pieces, in the order they are read, with what stands between them, for that decides whether their
+ * letters are one word. After a change of font a word just goes on. A wide space is a tab for every letter there is room for,
+ * so that the letters in the boxes of a form can be told from words. A '\f' is on either side of a small raised number, a '\n'
+ * where the line is gone over once more, and a '\v' where a piece is out of place in any other way.
+ *
+ * All of it is measured here: pdf.js does not say the last three, and the width it has for a space leaves out the scale of
+ * what is drawn.
+ */
+function piecesOf(items: Items): Piece[] {
+  const lines: Piece[][] = [[]];
+  let last: Item | null = null;
+  let isNote = false;
+  for (const item of items) {
+    if (!('str' in item)) continue;
+    const line = lines.at(-1)!;
+    if (item.str.trim()) {
+      const kind = kindOf(item);
+      const { gap, off, isBack, isAgain } = last ? stepBetween(last, item) : NO_STEP;
+      // A mark belongs to its letter, wherever it is drawn.
+      const isMark = /^\p{M}+$/u.test(item.str);
+      if (last && !isMark && !isAgain) {
+        const space = gap < SPACE ? '' : gap < WIDE ? ' ' : '\t'.repeat(Math.min(Math.round(gap), MOST_TABS));
+        // Words that were recognized on a scanned page are not in line either, but they have a space between them.
+        const isOut = off && !space && !/\s$/.test(last.str);
+        const isTurn = isNote ? off : isOut && /[N.]/.test(kind) && sizeOf(item) <= sizeOf(last);
+        if (isTurn) isNote = !isNote;
+        const between = gap < -1 ? '\n' : isTurn ? `\f${space}` : isOut || gap < -0.2 ? '\v' : space;
+        if (between || isBack) line.push({ str: between, kind: isBack ? '|' : ' ' });
+      }
+      if (!isAgain) line.push({ str: item.str, item, kind });
+      if (!isMark || (!off && gap > -0.2)) last = item;
+    }
+    if (item.hasEOL) {
+      line.push({ str: '\n', kind: '|' });
+      lines.push([]);
+      [last, isNote] = [null, false];
+    }
+  }
+  return lines.flatMap(inReadingOrder);
+}
+
+const kindOf = ({ str, dir }: Item) => (/\p{L}/u.test(str) ? (dir === 'rtl' ? 'R' : 'L') : /\p{N}/u.test(str) ? 'N' : '.');
+const sizeOf = ({ transform }: Item) => Math.hypot(transform[2], transform[3]) || 1;
+
+interface Step {
+  /** From the end of the one piece to the start of the other, in parts of the font size. Below zero they overlap. */
+  gap: number;
+  /** The other is not on the same line, but above or below it. */
+  off: boolean;
+  isBack: boolean;
+  /** The same text once more in the same place, as some programs do to make it bold. */
+  isAgain: boolean;
+}
+const NO_STEP: Step = { gap: 0, off: false, isBack: false, isAgain: false };
+
+function stepBetween(last: Item, next: Item): Step {
+  const size = sizeOf(next);
+  const [a, b, , , x, y] = last.transform;
+  const [dx, dy] = [next.transform[4] - x, next.transform[5] - y];
+  const unit = (Math.hypot(a, b) || 1) * size;
+  let [along, above, own, its] = [(dx * a + dy * b) / unit, (dy * a - dx * b) / unit, last.width / size, next.width / size];
+  // Written from the top down.
+  if (last.dir === 'ttb') [along, above, own, its] = [-above, along, last.height / size, next.height / size];
+  const isBack = along < 0;
+  return {
+    // Arabic and Hebrew are drawn from either side.
+    gap: isBack && (last.dir === 'rtl' || next.dir === 'rtl') ? -along - its : along - own,
+    off: Math.abs(above) > 0.1,
+    isBack,
+    isAgain: last.str === next.str && Math.hypot(along, above) < Math.min(0.1, own / 2),
+  };
+}
+
+/**
+ * Arabic and Hebrew are read from the right, but mostly drawn from the left. pdf.js puts the letters of a piece in order and
+ * leaves the pieces as they were drawn, and where Chromium prints Arabic, every letter is a piece. So the same is done here
+ * with the pieces of a line, by the rules that pdf.js has for the letters of a piece.
+ */
+function inReadingOrder(line: Piece[]): Piece[] {
+  const lettersOfKind = (wanted: string) => line.reduce((sum, { str, kind }) => sum + (kind === wanted ? str.length : 0), 0);
+  const [right, left] = [lettersOfKind('R'), lettersOfKind('L')];
+  if (right === 0) return line;
+  // Words of other letters in there, and the digits of a number, go on from the left.
+  const fromTheLeft = (pieces: Piece[]) => turned(pieces, /L(?:[^R|]*[LN])?|N(?:\.*N)*/g);
+  return turned(line, right < 0.3 * (right + left) ? /R(?:[^L|]*R)?/g : /[^|]+/g, fromTheLeft);
+}
+
+/** The pieces with each of these stretches turned around, and then changed once more. */
+function turned(pieces: Piece[], stretches: RegExp, change = (stretch: Piece[]) => stretch): Piece[] {
+  const parts: Piece[][] = [];
+  let done = 0;
+  for (const { 0: { length }, index } of pieces.map(({ kind }) => kind).join('').matchAll(stretches)) {
+    parts.push(pieces.slice(done, index), change(pieces.slice(index, index + length).reverse()));
+    done = index + length;
+  }
+  return [...parts, pieces.slice(done)].flat();
+}
+
+/** The letters that pdf.js gives. Where a font does not name one, there is a character that nobody writes. */
+const named = (text: string) => asLetters(text.replace(/[\0-\x08\x0e-\x1f\x7f-\x9f]/g, UNREAD));
+
+/** Left as it was drawn: an "ﬁ" that is one letter on the page would otherwise be two. */
+const itemsOf = async (page: PDFPageProxy): Promise<Items> => (await page.getTextContent({ disableNormalization: true })).items;
+
+/** What a page says, letter for letter as `lettersOf` has it. */
+export async function textOn(page: PDFPageProxy): Promise<string> {
+  const items = await itemsOf(page);
+  // Where the letters are takes a reading of all that the page draws. In Arabic there is no way around it: "لا" is one shape
+  // in many fonts, and pdf.js turns its letters around with the rest of the line.
+  const mayBeTurned = items.some((item) => 'str' in item && item.dir === 'rtl' && item.str.trim().length > 1);
+  return (mayBeTurned ? (await lettersFrom(page, items)).map(({ text }) => text) : piecesOf(items).map(({ str, item }) => (item ? named(str) : str))).join('');
+}
+
 /**
  * The text of a page, letter by letter, in the order it is read. pdf.js puts the text together, but
  * then says only where each piece of it starts and how long it is. Where every letter goes is in the
  * operations that draw the page, and they come in the same order as the pieces.
  */
-export async function lettersOf(page: PDFPageProxy): Promise<Letter[]> {
-  // Left as it was drawn for now: an "ﬁ" that is one letter on the page would otherwise be two.
-  const { items } = await page.getTextContent({ disableNormalization: true });
-  const pieces = items.filter((item) => 'str' in item);
+export const lettersOf = async (page: PDFPageProxy): Promise<Letter[]> => lettersFrom(page, await itemsOf(page));
+
+async function lettersFrom(page: PDFPageProxy, items: Items): Promise<Letter[]> {
+  const pieces = piecesOf(items);
   // A scanned page. Its picture would be unpacked for nothing.
-  if (pieces.length === 0) return [];
+  if (!pieces.some(({ item }) => item)) return [];
 
   const places = await drawnOn(page);
   const view = page.getViewport({ scale: 1 });
-  const letters: Letter[] = [];
+  const drawnIn = new Map<Item, Letter[]>();
   let next = 0;
-  for (const { str, dir, transform, width, hasEOL } of pieces) {
+  for (const item of items) {
+    if (!('str' in item) || !item.str.trim()) continue;
+    const { str, dir, transform, width } = item;
     // A text in Arabic or Hebrew is put in the order it is read. From its end, it is as it was drawn: from left to right.
     const chars = dir === 'rtl' ? Array.from(str).reverse() : Array.from(str);
     const visible = chars.filter((char) => char.trim());
@@ -64,7 +200,7 @@ export async function lettersOf(page: PDFPageProxy): Promise<Letter[]> {
     let first = next;
     // What was drawn outside the page is not in the text, so the two are matched again at every piece.
     if (visible.length > 0) while (first < places.length && !startsAt(places[first]!, matrix)) first++;
-    let own: Rect[];
+    let own: Place[];
     if (first < places.length) {
       const drawn: Place[] = [];
       for (next = first; next < places.length && drawn.length < visible.length; next++) {
@@ -72,21 +208,33 @@ export async function lettersOf(page: PDFPageProxy): Promise<Letter[]> {
         if (/[<>]/.test(places[next]!.text) && !/[<>]/.test(str)) continue;
         drawn.push(places[next]!);
       }
-      own = inOrder(visible, drawn).map(({ rect }) => rect);
+      own = inOrder(visible, drawn);
     } else {
       // Not among what was drawn, for whatever reason: then its length, shared out evenly.
       const share = width / (Math.hypot(transform[0], transform[1]) || 1) / visible.length;
-      own = visible.map((_, index) => roomFor(matrix, index * share, (index + 1) * share));
+      own = visible.map((text, index) => ({ text, start: { x: index, y: 0 }, rect: roomFor(matrix, index * share, (index + 1) * share) }));
     }
 
-    const line: Letter[] = [];
+    // The letters that are one shape stay in their order.
+    const line: Letter[][] = [];
+    let last: Point | undefined;
     for (const char of chars) {
-      const rect = char.trim() ? own.shift() : undefined;
-      const place = rect ? clipTo(rect, view) : (line.at(-1) ?? letters.at(-1))?.rect;
-      if (place) line.push({ text: normalizeUnicode(char), rect: place });
+      const place = char.trim() ? own.shift() : undefined;
+      const rect = place ? clipTo(place.rect, view) : line.at(-1)?.[0]?.rect;
+      if (!rect) continue;
+      const letter = { text: named(normalizeUnicode(char)), rect };
+      if (place && place.start === last) line.at(-1)!.push(letter);
+      else line.push([letter]);
+      last = place?.start;
     }
-    letters.push(...(dir === 'rtl' ? line.reverse() : line));
-    if (hasEOL && letters.length > 0) letters.push({ ...letters.at(-1)!, text: '\n' });
+    drawnIn.set(item, (dir === 'rtl' ? line.reverse() : line).flat());
+  }
+
+  const letters: Letter[] = [];
+  for (const { str, item } of pieces) {
+    const before = letters.at(-1);
+    if (item) letters.push(...drawnIn.get(item)!);
+    else if (before) letters.push(...Array.from(str, (text) => ({ text, rect: before.rect })));
   }
   return letters;
 }

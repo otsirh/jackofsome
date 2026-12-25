@@ -41,6 +41,9 @@ const texts: Texts = {
   done: 'Descargado y comprobado',
   nowPictures: (count: number) => (count === 1 ? '1 página es ahora una imagen y no hay nada debajo de sus recuadros.' : `${count} páginas son ahora imágenes y no hay nada debajo de sus recuadros.`),
   searched: 'Se buscó en el archivo nuevo el texto que había debajo de los recuadros. Ya no está:',
+  tooShort: 'Una letra o una cifra suelta aparece en casi todas las páginas, por eso no se buscó. Búscalas tú:',
+  unread: 'El archivo no indica qué letra es «\ufffd», así que la búsqueda pudo pasar por alto estos textos. Búscalos tú:',
+  unreadOn: (pages: string) => `En la página ${pages} el archivo no indica cuál es cada letra, así que la búsqueda pudo pasar algo por alto. Revísala tú.`,
   nothingToSearch: 'Debajo de los recuadros no había texto que buscar: la página es un escaneo o los recuadros solo tapan imágenes.',
   renamed: 'El nombre del archivo contenía lo que has tapado, así que el archivo nuevo tiene otro nombre.',
   blind: 'En las imágenes y las páginas escaneadas no se puede buscar texto. Revísalas tú.',
@@ -48,7 +51,7 @@ const texts: Texts = {
 
   stillThere: 'El mismo texto está también en otros sitios',
   stillThereWhy: 'Debajo de los recuadros ya no queda nada. Pero lo que has tapado también está escrito en otros lugares, donde aún se puede leer:',
-  outOfSight: 'en el archivo, donde ninguna página lo muestra',
+  outOfSight: 'en otra parte del archivo, por ejemplo en un sello o fuera de la parte visible de una página',
   stillThereNext: 'Tápalo también allí y descarga de nuevo.',
   coverThere: 'Tapar también allí',
   coveredThere: (count: number) => `Recuadros añadidos: ${count}. Revisa el resultado y descarga de nuevo.`,

@@ -47,6 +47,9 @@ const texts: Texts = {
     other: `${count} strony są teraz obrazami i pod ich prostokątami nie ma nic.`,
   }),
   searched: 'W nowym pliku wyszukano tekst, który był pod prostokątami. Nie ma go:',
+  tooShort: 'Pojedyncza litera lub cyfra występuje na prawie każdej stronie, dlatego nie była wyszukiwana. Te sprawdź samodzielnie:',
+  unread: 'Plik nie podaje, jaką literą jest „\ufffd”, dlatego wyszukiwanie mogło pominąć te teksty. Sprawdź je samodzielnie:',
+  unreadOn: (pages: string) => `Na stronie ${pages} plik nie przy każdej literze podaje, jaka to litera, dlatego wyszukiwanie mogło coś pominąć. Przejrzyj ją samodzielnie.`,
   nothingToSearch: 'Pod prostokątami nie było tekstu do wyszukania: strona jest skanem albo prostokąty zakrywają tylko obrazy.',
   renamed: 'Nazwa pliku zawierała to, co zakryto, dlatego nowy plik ma inną nazwę.',
   blind: 'Tekstu w obrazach i na zeskanowanych stronach nie da się wyszukać. Przejrzyj je samodzielnie.',
@@ -54,7 +57,7 @@ const texts: Texts = {
 
   stillThere: 'Ten sam tekst jest też w innych miejscach',
   stillThereWhy: 'Pod prostokątami nie zostało nic. Ale to, co zakryto, jest zapisane także gdzie indziej i tam nadal da się to przeczytać:',
-  outOfSight: 'w pliku, w miejscu, którego nie pokazuje żadna strona',
+  outOfSight: 'gdzie indziej w pliku, na przykład w pieczątce lub poza widoczną częścią strony',
   stillThereNext: 'Zakryj to także tam i pobierz ponownie.',
   coverThere: 'Zakryj także tam',
   coveredThere: (count: number) => `Dodane prostokąty: ${count}. Sprawdź wynik i pobierz ponownie.`,

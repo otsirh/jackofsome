@@ -393,10 +393,26 @@ field, in a comment), the file does not download by itself: the person sees wher
 hand or with one button that puts boxes over all the places found (`engine/repeats.ts`). If the file's name contains
 it as well, the new file is called `redacted.pdf`.
 
+What counts as the same text is decided in one place for all of them (`engine/same.ts`). Spaces and letter case make no
+difference. A text of four letters or more is also found inside longer words. A shorter one would be there by chance, so
+it has to stand as a word or a number of its own: "Иво" is not in "живота", and "482" is not in "14825", "1 482 113" or
+"482.50". In writing without spaces between the words (Chinese, Japanese, Thai) and in Korean, where endings are
+attached to a name, two characters are found wherever they stand. A single letter or digit is on nearly every page, so
+it is not searched for, and the tool names it among what the person has to look for.
+
+Nor does it matter which of several signs a letter is written with. People leave out the dots of "ё" and the accents of
+Greek, capitals make "SS" of "ß", and a number can be written in the digits of Arabic or Hindi. And when a font has one
+shape for two characters, Chromium puts into the file the one that Unicode lists first: in a contract printed from it,
+"马" may be the radical "⻢".
+
+A box is seldom exact. If it covers only a few letters of a word or a number, the whole of it is searched for as well.
+If it catches a letter of the word beside it, or an ending such as "'s", so is the text without that.
+
 Where exactly each letter stands is computed from the operations that draw the page (`engine/letters.ts`): pdf.js
 gives the text in pieces and says only where each one starts and how long it is. These positions tell what is under a
-box and where to put a new one. The button reads the page and compares the text in the same way as the check, so it
-finds everything that the check found.
+box and where to put a new one. It also leaves the pieces in the order they are drawn, and in Arabic and Hebrew that is
+mostly from left to right, so they are put in the order they are read. The button reads the page and compares the text
+in the same way as the check, so it finds everything that the check found.
 
 Limitations:
 
@@ -415,12 +431,26 @@ Limitations:
 - Pages without a box carry everything of theirs: comments, filled-in fields, invisible text from recognition (OCR),
   text outside the visible part of the page. A font shared with a redacted page stays: it holds the shapes of the
   letters used, not the text.
-- The check searches for every line under the boxes, and separately for the long numbers and email addresses in it,
-  ignoring spaces and letter case. It reads the text of the pages, the fields, the comments and the link addresses,
-  and, for what is not visible on any page, the strings and streams in the file. It does not see text in a picture (a
-  scanned page). Outside the visible part of a page, and in a stamp, it finds the text only if it is written directly
-  as letters and not as glyph numbers from the font, as Cyrillic usually is. A line in Arabic or Hebrew may be shown
-  with its words in the order they have in the file, that is, reversed; the search does not depend on this.
+- The check searches for every line under the boxes, and separately for the long numbers and email addresses in it. It
+  reads the text of the pages, the fields, the comments and the link addresses. Then it looks past them
+  (`engine/unseen.ts`): at the strings in the file, such as bookmarks and the choices in a list, at what is drawn
+  outside the visible part of a page or in a stamp, at attached text files and the descriptions of pictures, and, for
+  texts of six letters or more, at every other stream. What is found there is reported without a page, and the button
+  cannot cover it. It does not see text in a picture (a scanned page) or in an attached file that is not plain text.
+- What programs write for themselves does not count: dates, versions, font names and, for a short number, the names of
+  fields ("Text12"), code, and the sizes and dates in descriptions.
+- In a heading with its capitals set slightly apart, it cannot be told where a word ends. There the check would rather
+  report one place too many: "Иво" in "Ж И В О Т А". The other way round, a short name with uneven gaps in it, "И во",
+  may be missed beside words that have none.
+- In writing without spaces nothing tells a name from the letter beside it. If a box catches one more, "王伟先" is what
+  is searched for, and not "王伟".
+- Where Arabic or Hebrew is mixed with other words in one line, a text that goes over several of them may be read in
+  another order, and missed.
+- A file does not always say which letters the shapes in its fonts are. Chromium leaves that out for the joined letters
+  of Hindi, and in some fonts for those of Arabic and Thai. If such a letter is under a box, the tool shows it as "�"
+  and asks the person to look for the text by hand. If there are some on a page that stays to be read, it names the
+  page. The exact text is in the file too, beside the shapes (`ActualText`), but pdf.js does not hand it over. Now and
+  then a file names the wrong letter, and nothing shows it: "रवि" may come as "रिव".
 - A letter counts as covered when its middle is under the box. The redaction itself does not depend on this: it is in
   the pixels.
 - The button for the other places covers the text as it is shown: for "Maria Petrova" it will not find "M. Petrova".
