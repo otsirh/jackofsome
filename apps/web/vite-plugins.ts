@@ -76,22 +76,19 @@ export function toolAssets(): Plugin {
 }
 
 /**
- * What a browser offers to pages and this site has no use for. It does use the clipboard, and it moves the focus by
- * itself. A photo taken on a phone comes through the file picker, which none of this touches. Of the three engines only
- * Chromium obeys the header, and these are the names that version 158 takes there. The ones that start with "ch-" are
- * left out: they are about what the browser tells the host. What is missing here a browser test finds out, because a page
- * can ask what it may do. Only about "unbounded-element" and "web-share" Chromium gives no answer.
+ * What a person would mind, and this site has no use for: that a page sees, hears or finds them, or gets to their screen,
+ * their devices, their money or their passkeys. The clipboard is not here, because the tools copy and paste. A photo
+ * taken on a phone comes through the file picker, which none of this touches. Of the three engines only Chromium obeys
+ * the header.
+ *
+ * Only names that Chromium has had for years belong here. Brave and other browsers made from it leave some of the newer
+ * features out, and for every name that they do not know they write a warning into the console of each page. The name
+ * would protect nobody there: a browser that does not know it does not have the feature either.
  */
 const UNUSED = `
-  accelerometer aria-notify autoplay bluetooth browsing-topics camera captured-surface-control compute-pressure
-  cross-origin-isolated deferred-fetch deferred-fetch-minimal digital-credentials-create digital-credentials-get
-  display-capture encrypted-media fullscreen gamepad geolocation gyroscope hid identity-credentials-get idle-detection
-  interest-cohort keyboard-map language-detector language-model local-fonts local-network local-network-access
-  loopback-network magnetometer media-playback-while-not-visible microphone midi on-device-speech-recognition
-  otp-credentials payment picture-in-picture private-state-token-issuance private-state-token-redemption
-  publickey-credentials-create publickey-credentials-get screen-wake-lock serial speaker-selection storage-access
-  summarizer sync-xhr translator unbounded-element usb web-app-installation web-share window-management
-  xr-spatial-tracking
+  accelerometer bluetooth camera display-capture fullscreen geolocation gyroscope hid idle-detection local-fonts
+  magnetometer microphone midi payment publickey-credentials-create publickey-credentials-get screen-wake-lock serial
+  usb window-management xr-spatial-tracking
 `.trim().split(/\s+/);
 
 /** Texts of a tool or a package, in one language. */

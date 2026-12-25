@@ -366,9 +366,10 @@ The build also writes `_headers`, which says what goes along with every file (`a
 and Netlify read it themselves. On another host, the same headers are set in that host's settings.
 
 - The policy from rule 3. As a header it covers workers too, and forbids embedding the site in someone else's page.
-- What a browser offers and the site does not use is off, such as the camera and the location. The clipboard stays. A
-  photo from a phone comes through the file picker, which this does not touch. When a newer Chromium offers something
-  new, a browser test names it, and it goes into the list.
+- What a person would mind and the site does not use is off, such as the camera, the location and USB devices. The
+  clipboard stays. A photo from a phone comes through the file picker, which this does not touch. Only what Chromium has
+  had for years is in the list: Brave and others made from it leave some of the newer features out, and warn in the
+  console of every page about each name that they do not know.
 - For a year the browser opens the site only over HTTPS. This is without `includeSubDomains` and `preload`: they bind
   the whole domain and are hard to take back.
 - Files that are named after their content are kept for a year, so a second visit to a tool asks for 3 or 4 files

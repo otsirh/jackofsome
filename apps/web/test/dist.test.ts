@@ -13,6 +13,7 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import english from '../src/locales/en.ts';
 import { waiting } from '../waiting.ts';
+import { REFUSED } from './refused.ts';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const SITE = 'https://jackofsome.com';
@@ -114,10 +115,8 @@ test('every answer says what a browser may do with it', async () => {
     expect(headers.get('Referrer-Policy'), address).toBe('no-referrer');
     expect(headers.get('Cross-Origin-Opener-Policy'), address).toBe('same-origin');
     expect(headers.get('Cross-Origin-Resource-Policy'), address).toBe('same-origin');
-    const refused = headers.get('Permissions-Policy')!.split(', ');
-    expect(refused, address).toEqual(expect.arrayContaining(['camera=()', 'microphone=()', 'geolocation=()', 'usb=()', 'browsing-topics=()', 'web-share=()']));
-    // Copying and pasting is what the tools do.
-    expect(refused.join(), address).not.toContain('clipboard');
+    // These names and no others: whoever adds one has to know that Brave takes it without a warning on every page.
+    expect(headers.get('Permissions-Policy'), address).toBe(REFUSED.map((name) => `${name}=()`).join(', '));
   }
 });
 

@@ -1,4 +1,5 @@
 import { expect, test } from '@jackofsome/e2e';
+import { REFUSED } from '../test/refused.ts';
 
 /** The first script of the site. By its name a page finds out whether there is a new version. */
 const FIRST_SCRIPT = /\/assets\/index-[\w-]+\.js/;
@@ -98,10 +99,23 @@ test('the browser can show every icon of the site', async ({ page, site }) => {
   expect(icons).toEqual(expect.arrayContaining(['/favicon.ico 32', '/icon-512.png 512']));
 });
 
-test('the browser gives the page nothing but the clipboard and the focus', async ({ page, site, browserName }) => {
+test('the site opens without a word in the console', async ({ page, site }) => {
+  const said: string[] = [];
+  page.on('console', (message) => said.push(message.text()));
+  await site.open('/');
+  await page.getByRole('link', { name: 'Fill and sign PDF' }).click();
+  await expect(page.locator('.tool main')).toBeVisible();
+  // Not even a warning, such as the one for every name in our headers that the browser does not know.
+  expect(said).toEqual([]);
+});
+
+test('the browser lets the page do nothing that a person would mind', async ({ page, site, browserName }) => {
   test.skip(browserName !== 'chromium', 'The others do not go by this header.');
   await site.open('/');
-  const allowed = await page.evaluate(() => (document as unknown as { featurePolicy: { allowedFeatures: () => string[] } }).featurePolicy.allowedFeatures());
-  // The ones with "ch-" are about what the browser tells the host.
-  expect(allowed.filter((name) => !name.startsWith('ch-')).sort()).toEqual(['clipboard-read', 'clipboard-write', 'focus-without-user-activation']);
+  const allowed = await page.evaluate(
+    (names) => names.filter((name) => (document as unknown as { featurePolicy: { allowsFeature: (name: string) => boolean } }).featurePolicy.allowsFeature(name)),
+    [...REFUSED, 'clipboard-read', 'clipboard-write'],
+  );
+  // Copying and pasting is what the tools do.
+  expect(allowed).toEqual(['clipboard-read', 'clipboard-write']);
 });
