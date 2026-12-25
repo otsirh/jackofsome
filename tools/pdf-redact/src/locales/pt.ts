@@ -44,14 +44,19 @@ const texts: Texts = {
   alsoPictures: (count: number) => (count === 1
     ? 'Mais 1 página agora é uma imagem. Ela tinha a mesma figura que uma página com tarja, por isso o que você cobriu ainda estava nela, sem aparecer.'
     : `Mais ${count} páginas agora são imagens. Elas tinham a mesma figura que uma página com tarja, por isso o que você cobriu ainda estava nelas, sem aparecer.`),
+  closed: 'No novo arquivo ainda há anexos ou outros dados em que não dá para pesquisar. O que você cobriu também pode estar ali:',
+  closedData: 'dados de tipo desconhecido',
+  closedFiles: 'Abra os anexos e confira-os por conta própria.',
+  closedNext: 'Se você colocar uma tarja na mesma página também, mesmo pequena e em um canto vazio, e baixar de novo, a página vira imagem e nada disso vai para o novo arquivo.',
   searched: 'O novo arquivo foi pesquisado em busca do texto que estava embaixo das tarjas. Ele não está mais lá:',
+  searchedRest: 'O resto do novo arquivo foi pesquisado em busca do texto que estava embaixo das tarjas. Ele não está mais lá:',
   tooShort: 'Uma letra ou um algarismo isolado aparece em quase todas as páginas, por isso não foi pesquisado. Procure-os por conta própria:',
   unread: 'O arquivo não informa qual letra é “\ufffd”, por isso a pesquisa pode ter deixado passar estes textos. Procure-os por conta própria:',
   unreadOn: (pages: string) => `Na página ${pages}, o arquivo nem sempre informa qual é a letra, por isso a pesquisa pode ter deixado passar algo. Confira essa página por conta própria.`,
   nothingToSearch: 'Não havia texto embaixo das tarjas para pesquisar: a página é digitalizada ou as tarjas cobrem apenas imagens.',
   renamed: 'O nome do arquivo continha o que você cobriu, por isso o novo arquivo tem outro nome.',
   blind: 'Não dá para pesquisar texto dentro de imagens e páginas digitalizadas. Confira essas por conta própria.',
-  dropped: 'O novo arquivo não leva o título, o autor, os marcadores nem os anexos do original. As outras páginas mantêm tudo o que mostram, inclusive comentários e campos preenchidos.',
+  dropped: 'O novo arquivo não leva o título, o autor nem os marcadores do original, nem os arquivos anexados ao documento como um todo. As outras páginas mantêm tudo o que mostram, inclusive comentários e campos preenchidos.',
 
   stillThere: 'O mesmo texto também está em outros lugares',
   stillThereWhy: 'Não sobrou nada embaixo das tarjas. Mas o que você cobriu também está escrito em outros lugares, onde ainda pode ser lido:',

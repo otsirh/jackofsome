@@ -14,6 +14,7 @@ import { textOf, tidy } from '../src/engine/hidden.ts';
 import { loadOriginal, redact, type Picture } from '../src/engine/redact.ts';
 import { repeatsOf } from '../src/engine/repeats.ts';
 import { isSought, read, says } from '../src/engine/same.ts';
+import type { Closed } from '../src/engine/unseen.ts';
 import en from '../src/locales/en.ts';
 import { Outcome } from '../src/Outcome.tsx';
 
@@ -589,9 +590,9 @@ describe('the name of the file', () => {
 
 describe('what the tool says it has searched for', () => {
   /** The texts of the panel at the end, as they are read out. */
-  const panel = async (hidden: string[], leftovers: Leftover[] = [], unreadOn: number[] = [], alsoPictures = 0) => {
+  const panel = async (hidden: string[], leftovers: Leftover[] = [], unreadOn: number[] = [], alsoPictures = 0, closed: Closed[] = []) => {
     const outcome = createElement(Outcome, {
-      result: { bytes: new Uint8Array(), pictures: 1, alsoPictures, ...sought(hidden), leftovers, unreadOn, named: false },
+      result: { bytes: new Uint8Array(), pictures: 1, alsoPictures, ...sought(hidden), leftovers, unreadOn, closed, named: false },
       onCover: () => {}, covering: null, added: 0, onDownload: null, onShow: () => {},
     });
     const { prelude } = await prerender(createElement(LangContext, { value: 'en' }, outcome));
@@ -642,6 +643,20 @@ describe('what the tool says it has searched for', () => {
     expect(await panel(['Иво'], [], [], 1)).toContain(`${en.nowPictures(1)} ${en.alsoPictures(1)} ${en.searched} `);
     expect(await panel(['Иво'], [{ text: 'Иво', pages: [1] }], [], 3)).toContain(en.alsoPictures(3));
     expect(await panel(['Иво'])).toContain(`${en.nowPictures(1)} ${en.searched} `);
+  });
+
+  test('is not said to be gone from what nobody could look into. That is named, with how many there are and on which pages', async () => {
+    const data = { count: 2, pages: [0, 2] };
+    const closed = [{ name: 'Бюджет.xlsx', count: 1, pages: [0] }, data];
+    const named = `${en.closed} * Бюджет.xlsx Page 1 * ${en.closedData} × 2 Page 1 Page 3 ${en.closedFiles} ${en.closedNext} `;
+    const text = await panel(['Иво'], [], [], 0, closed);
+    expect(text).toContain(`${en.nowPictures(1)} ${named}${en.searchedRest} * Иво `);
+    expect(text).not.toContain(en.searched);
+    // Also when there was nothing to search for, and when something was found.
+    expect(await panel([], [], [], 0, closed)).toContain(named);
+    expect(await panel(['Иво'], [{ text: 'Иво', pages: [1] }], [], 0, closed)).toContain(named);
+    // Without an attached file there is nothing that the person could open.
+    expect(await panel(['Иво'], [], [], 0, [data])).toContain(`${en.closed} * ${en.closedData} × 2 Page 1 Page 3 ${en.closedNext} `);
   });
 
   test('names a short text next to a longer one that only has the same letters in it', async () => {

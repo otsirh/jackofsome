@@ -577,11 +577,19 @@ Limitations:
 - The check searches for every line under the boxes, and separately for the long numbers and email addresses in it. It
   reads the text of the pages, the fields, the comments and the link addresses. Then it looks past them
   (`engine/unseen.ts`): at the strings in the file, such as bookmarks and the choices in a list, at what is drawn
-  outside the visible part of a page or in a stamp, at attached text files and the descriptions of pictures, and, for
-  texts of six letters or more, at every other stream. What is found there is reported without a page, and the button
-  cannot cover it. It does not see text in a picture (a scanned page) or in an attached file that is not plain text.
-- What programs write for themselves does not count: dates, versions, font names and, for a short number, the names of
-  fields ("Text12"), code, and the sizes and dates in descriptions.
+  outside the visible part of a page or in a stamp, at attached text files, code and the descriptions of pictures. Texts
+  of six letters or more are also searched for in names that somebody chose, as of a stamp, an ink or a choice in a form,
+  in what is read out in place of a drawing, and in every other stream. What is found there is reported without a page,
+  and the button cannot cover it.
+- Of what it cannot look into, the check does not say that the text is not there. The tool names it, with how many there
+  are and on which pages: a file attached with a mark, data that a program packed by itself, and whatever is packed or
+  written in a way that is not known here. An attached text file is searched, and named all the same, because it may
+  write its letters in a way of its own, as a saved mail does. A box on the same page leaves all of this out. What is
+  known to say nothing is not named: the shapes of a font, color profiles, functions.
+- Text in a picture (a scanned page) is not seen, and the tool says so every time. Nor are the notes that a camera or a
+  program leaves inside a picture (EXIF and XMP in a JPEG).
+- What programs write for themselves does not count: dates, versions, font names, the words of the format and, for a
+  short number, the names of fields ("Text12"), code, and the sizes and dates in descriptions.
 - In a heading with its capitals set slightly apart, it cannot be told where a word ends. There the check would rather
   report one place too many: "Иво" in "Ж И В О Т А". The other way round, a short name with uneven gaps in it, "И во",
   may be missed beside words that have none.

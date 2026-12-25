@@ -2,7 +2,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { annotationTexts, tidy } from './hidden.ts';
 import { textOn } from './letters.ts';
 import { isSought, keyOf, read, says, UNREAD } from './same.ts';
-import { outOfSight, type Open } from './unseen.ts';
+import { outOfSight, type Closed, type Open } from './unseen.ts';
 
 /** A text from under the boxes that the finished file still holds. */
 export interface Leftover {
@@ -15,6 +15,8 @@ export interface Checked {
   leftovers: Leftover[];
   /** Zero-based pages with letters that could not be read. Something may be there that was not found. */
   unreadOn: number[];
+  /** What the file has that could not be looked into at all. */
+  closed: Closed[];
 }
 
 /**
@@ -44,10 +46,9 @@ export async function check(bytes: Uint8Array, doc: PDFDocumentProxy, hidden: st
     for (const text of terms) if (says(said, text)) pages.set(text, [...(pages.get(text) ?? []), index]);
   }
 
-  const unseen = terms.filter((text) => !pages.has(text));
-  const buried = unseen.length > 0 ? await outOfSight(bytes, unseen, open) : new Set<string>();
-  const left = terms.filter((text) => pages.has(text) || buried.has(text));
-  return { leftovers: left.map((text) => ({ text, pages: pages.get(text) ?? [] })), unreadOn };
+  const { found, closed } = await outOfSight(bytes, terms.filter((text) => !pages.has(text)), open);
+  const left = terms.filter((text) => pages.has(text) || found.has(text));
+  return { leftovers: left.map((text) => ({ text, pages: pages.get(text) ?? [] })), unreadOn, closed };
 }
 
 /**

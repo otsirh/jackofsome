@@ -44,14 +44,19 @@ const texts: Texts = {
   alsoPictures: (count: number) => (count === 1
     ? '1 autre page est désormais une image. Elle contenait la même illustration qu’une page avec un rectangle : ce que vous avez couvert s’y trouvait donc encore, sans être visible.'
     : `${count} autres pages sont désormais des images. Elles contenaient la même illustration qu’une page avec un rectangle : ce que vous avez couvert s’y trouvait donc encore, sans être visible.`),
+  closed: 'Il reste dans le nouveau fichier des pièces jointes ou d’autres données où la recherche est impossible. Ce que vous avez couvert peut aussi s’y trouver :',
+  closedData: 'données d’un type inconnu',
+  closedFiles: 'Ouvrez les pièces jointes et vérifiez-les vous-même.',
+  closedNext: 'Si vous placez aussi un rectangle sur la même page, même petit et dans un endroit vide, et téléchargez de nouveau, elle devient une image et rien de tout cela ne passe dans le nouveau fichier.',
   searched: 'Le texte qui se trouvait sous les rectangles a été recherché dans le nouveau fichier. Il n’y est plus :',
+  searchedRest: 'Le texte qui se trouvait sous les rectangles a été recherché dans le reste du nouveau fichier. Il n’y est plus :',
   tooShort: 'Une lettre ou un chiffre isolé figure sur presque toutes les pages et n’a donc pas été recherché. Cherchez-les vous-même :',
   unread: 'Le fichier n’indique pas quelle lettre est « \ufffd », la recherche a donc pu manquer ces textes. Cherchez-les vous-même :',
   unreadOn: (pages: string) => `À la page ${pages}, le fichier n’indique pas toujours de quelle lettre il s’agit, la recherche a donc pu manquer quelque chose. Vérifiez cette page vous-même.`,
   nothingToSearch: 'Il n’y avait pas de texte à rechercher sous les rectangles : la page est un scan, ou les rectangles ne couvrent que des images.',
   renamed: 'Le nom du fichier contenait ce que vous avez couvert : le nouveau fichier porte donc un autre nom.',
   blind: 'Le texte contenu dans les images et les pages scannées ne peut pas être recherché. Vérifiez-les vous-même.',
-  dropped: 'Le nouveau fichier ne reprend ni le titre, ni l’auteur, ni les signets, ni les pièces jointes de l’original. Les autres pages gardent tout ce qu’on y voit, y compris les commentaires et les champs remplis.',
+  dropped: 'Le nouveau fichier ne reprend ni le titre, ni l’auteur, ni les signets de l’original, ni les fichiers joints au document dans son ensemble. Les autres pages gardent tout ce qu’on y voit, y compris les commentaires et les champs remplis.',
 
   stillThere: 'Le même texte figure aussi ailleurs',
   stillThereWhy: 'Il ne reste rien sous les rectangles. Mais ce que vous avez couvert est aussi écrit ailleurs, où il reste lisible :',

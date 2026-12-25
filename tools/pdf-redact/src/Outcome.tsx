@@ -24,14 +24,33 @@ interface Props {
 export function Outcome({ result, onCover, covering, added, onDownload, onShow }: Props) {
   const t = useMessages(messages);
 
-  const { leftovers, searched, tooShort, unread, unreadOn } = result;
+  const { leftovers, searched, tooShort, unread, unreadOn, closed } = result;
   const list = (texts: string[]) => (
     <ul className={css.sought}>
       {texts.map((text) => <li key={text} className={css.words} dir="auto">{text}</li>)}
     </ul>
   );
+  const buttonsTo = (pages: number[]) => pages.map((page) => (
+    <button key={page} type="button" className="btn" onClick={() => onShow(page)}>{t.page(page + 1)}</button>
+  ));
   // Nobody asked for these.
   const also = result.alsoPictures > 0 && <p>{t.alsoPictures(result.alsoPictures)}</p>;
+  // Also when nothing was searched for: a picture that was covered may be in there as well.
+  const notLookedInto = closed.length > 0 && (
+    <>
+      <p>{t.closed}</p>
+      <ul className={css.found}>
+        {closed.map(({ name, count, pages }) => (
+          <li key={name ?? ''}>
+            <span className={css.words} dir="auto">{name ?? t.closedData}</span>
+            {count > 1 && <span>× {count}</span>}
+            {buttonsTo(pages)}
+          </li>
+        ))}
+      </ul>
+      <p>{closed.some(({ name }) => name) ? `${t.closedFiles} ${t.closedNext}` : t.closedNext}</p>
+    </>
+  );
   // Also when something was found: the rest would seem to be gone.
   const byHand = (
     <>
@@ -54,9 +73,7 @@ export function Outcome({ result, onCover, covering, added, onDownload, onShow }
           {said.map(({ text, pages }) => (
             <li key={text}>
               <span className={css.words} dir="auto">{text}</span>
-              {pages.map((page) => (
-                <button key={page} type="button" className="btn" onClick={() => onShow(page)}>{t.page(page + 1)}</button>
-              ))}
+              {buttonsTo(pages)}
               {pages.length === 0 && <span>{t.outOfSight}</span>}
             </li>
           ))}
@@ -70,6 +87,7 @@ export function Outcome({ result, onCover, covering, added, onDownload, onShow }
           {onDownload && <button type="button" className="btn" onClick={onDownload}><Icon name="download" />{t.downloadAnyway}</button>}
         </div>
         {also}
+        {notLookedInto}
         {byHand}
       </section>
     );
@@ -80,7 +98,8 @@ export function Outcome({ result, onCover, covering, added, onDownload, onShow }
       <h2><Icon name="done" />{t.done}</h2>
       <p>{t.nowPictures(result.pictures)}</p>
       {also}
-      {searched.length > 0 && <><p>{t.searched}</p>{list(searched)}</>}
+      {notLookedInto}
+      {searched.length > 0 && <><p>{closed.length > 0 ? t.searchedRest : t.searched}</p>{list(searched)}</>}
       {byHand}
       {searched.length + tooShort.length + unread.length === 0 && <p>{t.nothingToSearch}</p>}
       {result.named && <p>{t.renamed}</p>}

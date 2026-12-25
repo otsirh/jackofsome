@@ -44,14 +44,19 @@ const texts: Texts = {
   alsoPictures: (count: number) => (count === 1
     ? '1 altra pagina ora è un’immagine. Conteneva la stessa figura di una pagina con riquadro, quindi ciò che hai coperto era ancora lì dentro, anche se non si vedeva.'
     : `Altre ${count} pagine ora sono immagini. Contenevano la stessa figura di una pagina con riquadro, quindi ciò che hai coperto era ancora lì dentro, anche se non si vedeva.`),
+  closed: 'Nel nuovo file restano allegati o altri dati in cui non si può cercare. Ciò che hai coperto può essere anche lì:',
+  closedData: 'dati di tipo sconosciuto',
+  closedFiles: 'Apri gli allegati e controllali tu.',
+  closedNext: 'Se metti un riquadro anche sulla stessa pagina, pure piccolo e in un punto vuoto, e scarichi di nuovo, la pagina diventa un’immagine e nulla di tutto questo finisce nel nuovo file.',
   searched: 'Nel nuovo file è stato cercato il testo che era sotto i riquadri. Non c’è più:',
+  searchedRest: 'Nel resto del nuovo file è stato cercato il testo che era sotto i riquadri. Lì non c’è più:',
   tooShort: 'Una singola lettera o cifra compare in quasi tutte le pagine, quindi non è stata cercata. Cercale tu:',
   unread: 'Il file non dice quale lettera sia «\ufffd», quindi alla ricerca possono essere sfuggiti questi testi. Cercali tu:',
   unreadOn: (pages: string) => `A pagina ${pages} il file non dice di ogni lettera quale sia, quindi alla ricerca può essere sfuggito qualcosa. Controllala tu.`,
   nothingToSearch: 'Sotto i riquadri non c’era testo da cercare: la pagina è una scansione, oppure i riquadri coprono solo immagini.',
   renamed: 'Il nome del file conteneva ciò che hai coperto, quindi il nuovo file ha un altro nome.',
   blind: 'Il testo dentro le immagini e le pagine scansionate non si può cercare. Controllale tu.',
-  dropped: 'Il nuovo file non riporta titolo, autore, segnalibri e allegati dell’originale. Le altre pagine conservano tutto ciò che mostrano, compresi i commenti e i campi compilati.',
+  dropped: 'Il nuovo file non riporta titolo, autore e segnalibri dell’originale, né i file allegati al documento nel suo insieme. Le altre pagine conservano tutto ciò che mostrano, compresi i commenti e i campi compilati.',
 
   stillThere: 'Lo stesso testo c’è anche altrove',
   stillThereWhy: 'Sotto i riquadri non resta nulla. Ma ciò che hai coperto è scritto anche altrove, dove si legge ancora:',

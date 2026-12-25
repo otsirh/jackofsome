@@ -44,14 +44,19 @@ const texts: Texts = {
   alsoPictures: (count: number) => (count === 1
     ? '1 página más es ahora una imagen. Compartía una ilustración con una página con recuadro, así que lo que has tapado seguía dentro, aunque no se viera.'
     : `${count} páginas más son ahora imágenes. Compartían una ilustración con una página con recuadro, así que lo que has tapado seguía dentro, aunque no se viera.`),
+  closed: 'En el archivo nuevo quedan archivos adjuntos u otros datos en los que no se puede buscar. Lo que has tapado también puede estar ahí:',
+  closedData: 'datos de un tipo desconocido',
+  closedFiles: 'Abre los archivos adjuntos y revísalos tú.',
+  closedNext: 'Si pones un recuadro también en la misma página, aunque sea pequeño y en un hueco vacío, y descargas de nuevo, la página pasa a ser imagen y nada de eso llega al archivo nuevo.',
   searched: 'Se buscó en el archivo nuevo el texto que había debajo de los recuadros. Ya no está:',
+  searchedRest: 'En el resto del archivo nuevo se buscó el texto que había debajo de los recuadros. Ahí ya no está:',
   tooShort: 'Una letra o una cifra suelta aparece en casi todas las páginas, por eso no se buscó. Búscalas tú:',
   unread: 'El archivo no indica qué letra es «\ufffd», así que la búsqueda pudo pasar por alto estos textos. Búscalos tú:',
   unreadOn: (pages: string) => `En la página ${pages} el archivo no indica cuál es cada letra, así que la búsqueda pudo pasar algo por alto. Revísala tú.`,
   nothingToSearch: 'Debajo de los recuadros no había texto que buscar: la página es un escaneo o los recuadros solo tapan imágenes.',
   renamed: 'El nombre del archivo contenía lo que has tapado, así que el archivo nuevo tiene otro nombre.',
   blind: 'En las imágenes y las páginas escaneadas no se puede buscar texto. Revísalas tú.',
-  dropped: 'El archivo nuevo no incluye el título, el autor, los marcadores ni los archivos adjuntos del original. Las demás páginas conservan todo lo que se ve en ellas, incluidos los comentarios y los campos rellenados.',
+  dropped: 'El archivo nuevo no incluye el título, el autor ni los marcadores del original, ni los archivos adjuntos al documento en su conjunto. Las demás páginas conservan todo lo que se ve en ellas, incluidos los comentarios y los campos rellenados.',
 
   stillThere: 'El mismo texto está también en otros sitios',
   stillThereWhy: 'Debajo de los recuadros ya no queda nada. Pero lo que has tapado también está escrito en otros lugares, donde aún se puede leer:',
