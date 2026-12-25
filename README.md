@@ -37,7 +37,8 @@ The rules that keep it simple:
 4. **The home page hands out the work.** A dropped file goes to the tool whose `accepts` takes it. If there is more
    than one, the person chooses. Several files at once are routed by `acceptsMany`, and by `atMost` where a tool takes
    only so many. A name may say nothing, or something wrong, so `realType()` in `packages/kit/src/files.ts` looks at
-   how the file begins. Text that is of no other kind, such as a log or source code, counts as `text/plain`.
+   how the file begins. Text that is of no other kind, such as a log or source code, counts as `text/plain`. The tools
+   go by the contents too: a PDF called `.docx` opens, and a Word file called `.pdf` is told what it is.
 
 ### A new tool
 
@@ -50,6 +51,22 @@ The rules that keep it simple:
 The address `/<id>`, the card on the home page and the page for search engines appear by themselves. Static files from
 npm packages (wasm and the like) are declared in `jackofsome.assets` in `package.json` and reached with
 `toolAssetUrl()`. Their address changes with their content.
+
+### Dropped and pasted files
+
+A file may be dropped or pasted anywhere on the page. `usePageFiles()` from `@jackofsome/kit` takes both, and `Dropzone`
+and `TextPane` have it inside, so a new tool need not do anything for it. The box lights up as soon as a file is over the
+page. Of two boxes the nearest one takes the file, and a pasted one goes where the cursor is, or else into the first.
+
+Work that is open must not be lost to a file that was dropped by mistake. So with something on the page every tool
+says for itself what it still takes: `resize` and `pdf-pages` add the files, `pdf-compress` goes over to the new one,
+`annotate` too, but asks first if there is something to lose, and `pdf-sign` and `pdf-redact` take nothing. A text in a
+`TextPane` gives way only to a file dropped on that very pane.
+
+A tool that has room for one file takes the first of several (`atMost`), and the shell says above it which one that was.
+
+Whatever nobody takes, the shell turns away, files as well as links (`ignoreStrayDrops()` in `Shell.tsx`): left to
+itself, a browser opens them, in a new tab or in place of the page. Only text fields still take text and links.
 
 ### Names of finished files
 
@@ -497,8 +514,8 @@ Limitations:
 
 Compares line by line, and in the changed lines marks only the words that differ. `compare.ts` keeps the order and
 pairs lines by similarity, so an inserted line does not upset the comparison below it.
-Of two files dropped together on the home page, `order.ts` takes one for the old version: by the names, if they say so
-(`old` and `new`, `v1` and `v2`, a date), and otherwise by the dates of change.
+Of two files dropped together, on the home page or in the tool, `order.ts` takes one for the old version: by the names,
+if they say so (`old` and `new`, `v1` and `v2`, a date), and otherwise by the dates of change.
 
 "Ignore spaces" ignores all of them, as `diff -w` does: "10 %" is the same as "10%", and "1 000" as "1000". They still
 show where a word ends, and each text is shown with its own. A line that is called changed always has something marked.

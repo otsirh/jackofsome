@@ -1,7 +1,7 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  downloadBytes, Dropzone, formatBytes, formatChange, isWordFile, newFileName, parseLimit, splitUnit, toolStorage, unitName, UNITS, useLang, useMessages,
-  usePastedFile, useSettled,
+  downloadBytes, Dropzone, formatBytes, formatChange, newFileName, parseLimit, splitUnit, toolStorage, unitName, UNITS, useLang, useMessages,
+  usePageFiles, useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { OpenError, PasswordDialog } from '@jackofsome/pdf';
@@ -63,7 +63,6 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
   const [request, setRequest] = useState<{ file: File; password: string } | null>(initialFile && { file: initialFile, password: '' });
   const [result, setResult] = useState<Result | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
-  const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
 
@@ -101,16 +100,17 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
     };
   }, [request]);
 
-  const reset = (failure?: 'word') => {
+  const reset = () => {
     setRequest(null);
-    setState({ step: 'choose', failure });
+    setState({ step: 'choose' });
   };
-  const choose = (file: File) => (isWordFile(file) ? reset('word') : setRequest({ file, password: '' }));
-  usePastedFile(choose);
+  const choose = (file: File) => setRequest({ file, password: '' });
 
   // ------------------------------------------------------------------- work
 
   const opened = state.step === 'ready' ? state.opened : null;
+  // Another file simply takes the place of this one. What the person has typed is the limit, and that stays.
+  const { over, take } = usePageFiles(opened && (([file]) => choose(file!)), { atMost: 1 });
   // A unit typed with the number is the one that counts, and the list shows it.
   const { number, unit = form.unit } = splitUnit(form.bytes, 'kb', 'mb');
   const bytes = parseLimit(number, lang);
@@ -163,7 +163,7 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
         </Dropzone>
         {state.step === 'password' && (
           <PasswordDialog
-            file={state.file} wrong={state.wrong} onCancel={() => reset()}
+            file={state.file} wrong={state.wrong} onCancel={reset}
             onPassword={(password) => setRequest({ file: state.file, password })}
           />
         )}
@@ -176,22 +176,7 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
   // Somebody who has typed "1 5" may be on the way to 1 500. So this is said once the typing stops, and taken back at once.
   const unreadable = limit === 'unreadable' && typed === 'unreadable';
   return (
-    <main
-      className={css.tool} data-over={over || undefined}
-      onDragOver={(event) => {
-        event.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        setOver(false);
-        const file = event.dataTransfer.files[0];
-        if (file) choose(file);
-      }}
-    >
+    <main className={css.tool} data-over={over || undefined}>
       <div className={css.toolbar}>
         <div className={css.field}>
           <label id={`${id}-label`} htmlFor={`${id}-limit`}>{t.limit}</label>
@@ -252,9 +237,9 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
       <input
         ref={input} type="file" hidden accept={ACCEPT.join(',')}
         onChange={(event) => {
-          const file = event.target.files?.[0];
+          const files = [...(event.target.files ?? [])];
           event.target.value = '';
-          if (file) choose(file);
+          take(files);
         }}
       />
     </main>

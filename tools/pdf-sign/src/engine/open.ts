@@ -1,4 +1,4 @@
-import { openDocument, OpenError } from '@jackofsome/pdf';
+import { openDocument, OpenError, openFile } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { readPage } from './read.ts';
 import type { ButtonWidget, FieldValue, FieldValues, PageInfo, Widget } from './types.ts';
@@ -24,9 +24,8 @@ export interface OpenedPdf {
 const closerLook = () => import('./closer-look.ts');
 
 export async function openPdf(file: File, typed = ''): Promise<OpenedPdf> {
-  let bytes: Uint8Array = new Uint8Array(await file.arrayBuffer());
-  const { password, ...opened } = await openDocument(bytes, typed);
-  let { doc, close } = opened;
+  const { password, ...opened } = await openFile(file, typed);
+  let { bytes, doc, close } = opened;
   try {
     const contents = await read(doc).catch(async (error: unknown) => {
       const copy = await closerLook().then(({ withoutOddNames }) => withoutOddNames(bytes, password)).catch(() => undefined);

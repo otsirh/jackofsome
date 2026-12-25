@@ -178,11 +178,6 @@ const KNOWN_TYPES: Record<string, string> = { ...EXTENSION_TYPES, ...OFFICE_TYPE
 export const isWordType = (type: string) => type === OFFICE_TYPES.doc || type === OFFICE_TYPES.docx;
 export const isOfficeType = (type: string) => type === OLD_OFFICE || Object.values(OFFICE_TYPES).includes(type);
 
-/** Many official forms are Word files, so tools that need a PDF can say what to do. */
-export function isWordFile(file: File): boolean {
-  return isWordType(fileType(file));
-}
-
 /**
  * The file's MIME type, by its name. An extension we know says more than the system does:
  * some systems report no type, and Windows calls a .csv file an Excel one.
@@ -228,7 +223,9 @@ export async function realType(file: File): Promise<string> {
   const head = await file.slice(0, HEAD).arrayBuffer().then((bytes) => String.fromCharCode(...new Uint8Array(bytes)), () => '');
   const found = STARTS.find(([start]) => start.test(head))?.[1];
   if (found) return tellsMore(claimed, found) ? claimed : found;
-  if (Object.values(KNOWN_TYPES).includes(claimed) || !TEXT.test(head)) return claimed;
+  // What Apple's programs write is a ZIP file or a folder, never a text: `server.key` is no presentation.
+  const stands = Object.values(KNOWN_TYPES).includes(claimed) && !claimed.startsWith('application/vnd.apple.');
+  if (stands || !TEXT.test(head)) return claimed;
   return isJson(head) ? 'application/json' : 'text/plain';
 }
 

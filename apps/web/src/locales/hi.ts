@@ -11,6 +11,8 @@ const texts: Texts = {
   unsupported: 'इस तरह की फ़ाइल के लिए अभी कोई टूल नहीं है।',
   unsupportedTogether: 'कोई भी टूल इन फ़ाइलों को एक साथ नहीं खोल सकता। इन्हें एक-एक करके आज़माएँ।',
   which: (name: string, count: number) => (count > 1 ? `इन ${count} फ़ाइलों का क्या करें?` : `${name} का क्या करें?`),
+  onlyTaken: (names: string, count: number) =>
+    `यहाँ एक बार में सिर्फ़ ${count > 1 ? 'दो फ़ाइलें खुल सकती हैं' : 'एक फ़ाइल खुल सकती है'}। ${names} के अलावा बाकी सब छोड़ दिया गया।`,
   tools: 'टूल',
   loading: 'लोड हो रहा है…',
   notFound: 'ऐसा कोई पेज नहीं है।',

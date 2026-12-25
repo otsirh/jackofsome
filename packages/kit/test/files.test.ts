@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { fileType, isWordFile, newFileName, NotTextError, readText, realType } from '../src/files.ts';
+import { fileType, isWordType, newFileName, NotTextError, readText, realType } from '../src/files.ts';
 
 const file = (bytes: number[], name = 'a.txt') => new File([new Uint8Array(bytes)], name);
 const bytesIn = (text: string) => new TextEncoder().encode(text).length;
@@ -130,8 +130,8 @@ test('the type comes from an extension we know, whatever the system says', () =>
   expect(fileType(new File([], 'IMG_0042.HEIC', { type: 'application/octet-stream' }))).toBe('image/heic');
   expect(fileType(new File([], 'data.bin', { type: 'application/octet-stream' }))).toBe('application/octet-stream');
   expect(fileType(file([], 'no extension'))).toBe('');
-  expect(isWordFile(file([], 'заявление.doc'))).toBe(true);
-  expect(isWordFile(file([], 'заявление.pdf'))).toBe(false);
+  expect(isWordType(fileType(file([], 'заявление.doc')))).toBe(true);
+  expect(isWordType(fileType(file([], 'заявление.pdf')))).toBe(false);
 });
 
 test('only what follows a dot is an extension, and only one from the list is known', () => {
@@ -228,6 +228,10 @@ describe('what a file really is', () => {
     ['events.ndjson', 'application/x-ndjson', '{"a":1}\n'],
     // Not one JSON, but one on each line. Many logs are written like that.
     ['app.log', '', '{"level":"info"}\r\n{"level":"warn"}\r\n'],
+    // What Apple's programs write is a ZIP file or a folder, never a text.
+    ['server.key', '', '-----BEGIN PRIVATE KEY-----\nMIIE\n'],
+    ['notes.pages', 'application/vnd.apple.pages', 'Read me first\n'],
+    ['data.numbers', '', '1\n2\n'],
   ])('%s is text', async (name, type, content) => {
     expect(await realType(starting(content, name, type))).toBe('text/plain');
   });

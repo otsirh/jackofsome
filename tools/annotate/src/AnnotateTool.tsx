@@ -1,5 +1,5 @@
 import { CutOffError, IMAGE_PICKER, imageMessages, openImage } from '@jackofsome/image';
-import { Dropzone, fileType, useMessages, usePastedFile, type ToolProps } from '@jackofsome/kit';
+import { Dropzone, realType, useMessages, usePageFiles, type ToolProps } from '@jackofsome/kit';
 import { useEffect, useRef, useState } from 'react';
 import css from './annotate.module.css';
 import { Annotator } from './Annotator.tsx';
@@ -20,18 +20,20 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
   const dirty = useRef(false);
 
   const open = async (file: Blob, name: string) => {
-    if (dirty.current && !window.confirm(t.unsaved)) return;
     try {
+      const type = await realType(new File([file], name, { type: file.type }));
       const bitmap = await openImage(file);
+      // Only now: an image that does not open takes the place of nothing, and there may be more to lose by the time it does.
+      if (dirty.current && !window.confirm(t.unsaved)) return bitmap.close();
       dirty.current = false;
       setProblem(null);
-      setImage({ name, type: fileType({ name, type: file.type }), bitmap });
+      setImage({ name, type, bitmap });
     } catch (error) {
       console.error(error);
       setProblem(error instanceof CutOffError ? 'cutOff' : 'openFailed');
     }
   };
-  usePastedFile((file) => void open(file, file.name));
+  const { over } = usePageFiles(image && (([file]) => void open(file!, file!.name)), { atMost: 1 });
   useFreed(image?.bitmap ?? null);
   useEffect(() => {
     if (initialFile) void open(initialFile, initialFile.name);
@@ -58,6 +60,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
           // A new image starts with a clean editor.
           key={`${image.name}:${bitmapId(image.bitmap)}`}
           image={image}
+          over={over}
           onDirty={(value) => {
             dirty.current = value;
           }}

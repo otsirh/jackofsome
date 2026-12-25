@@ -1,4 +1,4 @@
-import { openDocument, OpenError } from '@jackofsome/pdf';
+import { OpenError, openFile } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Size } from './boxes.ts';
 import type { PageRef } from './engine/redact.ts';
@@ -20,8 +20,7 @@ export interface OpenedPdf {
 }
 
 export async function openPdf(file: File, typed = ''): Promise<OpenedPdf> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const { doc, password, close } = await openDocument(bytes, typed);
+  const { doc, bytes, password, close } = await openFile(file, typed);
   try {
     const pages: Size[] = [];
     const refs: PageRef[] = [];

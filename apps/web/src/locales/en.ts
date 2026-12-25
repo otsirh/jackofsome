@@ -10,6 +10,8 @@ const texts = {
   unsupported: 'There is no tool for this kind of file yet.',
   unsupportedTogether: 'No tool can open these files together. Try them one at a time.',
   which: (name: string, count: number) => (count > 1 ? `What should we do with these ${count} files?` : `What should we do with ${name}?`),
+  onlyTaken: (names: string, count: number) =>
+    `Only ${count > 1 ? 'two files' : 'one file'} at a time can be opened here. Everything but ${names} was left out.`,
   tools: 'Tools',
   loading: 'Loading…',
   notFound: 'There is no such page.',

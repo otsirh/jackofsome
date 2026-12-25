@@ -49,11 +49,13 @@ type Gesture =
 
 interface Props {
   image: OpenedImage;
+  /** Another image is being dragged over the page. */
+  over: boolean;
   onDirty: (dirty: boolean) => void;
   onClose: () => void;
 }
 
-export function Annotator({ image, onDirty, onClose }: Props) {
+export function Annotator({ image, over, onDirty, onClose }: Props) {
   const t = useMessages(messages);
   const { bitmap } = image;
   // The same from one render to the next: the picture is drawn again only when what it shows changes.
@@ -363,7 +365,7 @@ export function Annotator({ image, onDirty, onClose }: Props) {
   const usesStyle = styled ? styled.kind !== 'hide' : tool !== 'hide' && tool !== 'crop' && tool !== 'select';
 
   return (
-    <main className={css.editor}>
+    <main className={css.editor} data-over={over || undefined}>
       <div className={css.toolbar} role="toolbar">
         <div className={css.tools}>
           {TOOLS.map((name) => (

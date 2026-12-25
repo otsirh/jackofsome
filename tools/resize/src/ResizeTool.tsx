@@ -1,6 +1,6 @@
 import { canEncode, CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice, type OutputType, type Size } from '@jackofsome/image';
 import {
-  downloadBlob, Dropzone, fileType, formatBytes, formatChange, parseLimit, splitUnit, toolStorage, unitName, UNITS, useLang, useMessages, usePastedFile,
+  downloadBlob, Dropzone, fileType, formatBytes, formatChange, parseLimit, splitUnit, toolStorage, unitName, UNITS, useLang, useMessages, usePageFiles,
   useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
@@ -49,6 +49,8 @@ const LEAST_BYTES = 1000;
 interface Item {
   id: string;
   file: File;
+  /** What the file is. Until it has been opened, there is only its name to go by. */
+  from: string;
   /** Address of the small picture, once the image has been opened. */
   preview: string | null;
   original: Size | null;
@@ -72,7 +74,6 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   const [packingFailed, setPackingFailed] = useState(false);
   /** The browser does not let the page read what it draws. Nothing is worked on until the person has it try again. */
   const [refused, setRefused] = useState(false);
-  const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
 
@@ -105,7 +106,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   // ------------------------------------------------------------------ files
 
   const addFiles = (files: File[]) => setItems((list) => [...list, ...files.map(newItem)]);
-  usePastedFile((file) => addFiles([file]));
+  const { over } = usePageFiles(items.length === 0 ? null : addFiles);
 
   const previews = useRef(new Set<string>());
   const forget = (address: string | null) => {
@@ -137,11 +138,11 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
     const work = queue.current.then(() => convert(file, settings, !pending.preview, stop.signal));
     queue.current = work.then(() => {}, () => {});
     work.then(
-      ({ original, animated, preview, result, capped }) => {
+      ({ from, original, animated, preview, result, capped }) => {
         if (stop.signal.aborted) return;
         const address = preview && URL.createObjectURL(preview);
         if (address) previews.current.add(address);
-        finish({ original, animated, result, capped, failure: result ? null : 'tooLarge', ...(address && { preview: address }) });
+        finish({ from, original, animated, result, capped, failure: result ? null : 'tooLarge', ...(address && { preview: address }) });
       },
       (error: unknown) => {
         if (stop.signal.aborted) return;
@@ -193,21 +194,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   const before = done.reduce((sum, item) => sum + item.file.size, 0);
   const after = done.reduce((sum, item) => sum + item.result!.blob.size, 0);
   return (
-    <main
-      className={css.tool} data-over={over || undefined}
-      onDragOver={(event) => {
-        event.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        setOver(false);
-        addFiles([...event.dataTransfer.files]);
-      }}
-    >
+    <main className={css.tool} data-over={over || undefined}>
       <div className={css.toolbar}>
         <div className={css.options}>
           <div className={css.group} role="group" aria-label={t.format}>
@@ -270,7 +257,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
         {items.map((item) => {
           const ready = item.doneFor === key;
           const { name } = item.file;
-          const kind = FORMAT_NAMES[fileType(item.file)];
+          const kind = FORMAT_NAMES[item.from];
           const growth = ready && item.result ? item.result.blob.size / item.file.size - 1 : 0;
           const resized = item.result && (item.result.size.width !== item.original?.width || item.result.size.height !== item.original.height);
           return (
@@ -328,7 +315,10 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
 }
 
 function newItem(file: File): Item {
-  return { id: crypto.randomUUID(), file, preview: null, original: null, animated: false, doneFor: null, result: null, capped: false, failure: null };
+  return {
+    id: crypto.randomUUID(), file, from: fileType(file), preview: null, original: null, animated: false,
+    doneFor: null, result: null, capped: false, failure: null,
+  };
 }
 
 /** What people call the formats, rather than what the files are registered as. */

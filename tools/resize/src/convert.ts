@@ -1,5 +1,5 @@
 import { CanvasLimitError, drawScaled, encode, fitWithin, isAnimated, openImage, safeSize, type OutputType, type Size } from '@jackofsome/image';
-import { fileType, freeCanvas } from '@jackofsome/kit';
+import { freeCanvas, realType } from '@jackofsome/kit';
 import { fitBytes } from './fit.ts';
 
 export interface Settings {
@@ -10,6 +10,8 @@ export interface Settings {
 }
 
 export interface Converted {
+  /** What the file is, whatever it is called. */
+  from: string;
   original: Size;
   /** The picture in the file moves. The result does not: it is the first frame. */
   animated: boolean;
@@ -33,6 +35,7 @@ export async function convert(file: File, settings: Settings, withPreview: boole
   signal.throwIfAborted();
   // Read before it is opened: from then on all of its pixels are in memory, and there may be no room for the file as well.
   const animated = isAnimated(new Uint8Array(await file.arrayBuffer()));
+  const from = await realType(file);
   const bitmap = await openImage(file);
   const { type } = settings;
   const versions = renderer(bitmap, type, signal);
@@ -44,7 +47,7 @@ export async function convert(file: File, settings: Settings, withPreview: boole
     const fit = (size: Size) => fitBytes(size, lossy, {
       hard: settings.maxBytes ?? undefined,
       // Saved again in the format it came in, a picture should not come out heavier.
-      soft: lossy && fileType(file) === type ? file.size : undefined,
+      soft: lossy && from === type ? file.size : undefined,
     }, versions.render).catch((error: unknown) => {
       if (error instanceof CanvasLimitError) return null;
       throw error;
@@ -60,7 +63,7 @@ export async function convert(file: File, settings: Settings, withPreview: boole
       // A byte limit may have made it smaller still, and then that limit is why, as it would be anywhere.
       capped = result?.size.width === safe.width && result.size.height === safe.height;
     }
-    return { original, animated, preview, result, capped };
+    return { from, original, animated, preview, result, capped };
   } finally {
     versions.release();
     bitmap.close();

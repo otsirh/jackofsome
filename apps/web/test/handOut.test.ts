@@ -42,6 +42,7 @@ test('any text is taken where texts are compared, and any JSON where JSON is rea
     expect(await answer(file(name)), name).toEqual(['diff']);
   }
   expect(await answer(file('a.ts', 'export {};', 'video/mp2t'))).toEqual(['diff']);
+  expect(await answer(file('server.key', '-----BEGIN PRIVATE KEY-----\n'))).toEqual(['diff']);
   expect(await answer(file('map.geojson', '{"type":"Feature"}', 'application/geo+json'))).toEqual(['json']);
 });
 
@@ -76,9 +77,10 @@ describe('what the tools are given', () => {
 
 test('what nothing here opens comes with advice, if there is any', async () => {
   expect(await answer(file('a.docx', WORD))).toEqual({ reason: 'word' });
-  for (const name of ['a.xls', 'a.xlsx', 'a.ppt', 'a.pptx', 'a.odt', 'a.ods', 'a.odp', 'a.rtf', 'a.pages', 'a.numbers', 'a.key']) {
+  for (const name of ['a.xls', 'a.xlsx', 'a.ppt', 'a.pptx', 'a.odt', 'a.ods', 'a.odp', 'a.rtf']) {
     expect(await answer(file(name)), name).toEqual({ reason: 'office' });
   }
+  for (const name of ['a.pages', 'a.numbers', 'a.key']) expect(await answer(file(name, 'PK\x03\x04\x14\0')), name).toEqual({ reason: 'office' });
   for (const name of ['a.tif', 'a.tiff', 'a.jxl', 'a.svg']) expect(await answer(file(name)), name).toEqual({ reason: 'image' });
   expect(await answer(file('IMG_0042.CR2', TIFF, 'image/x-canon-cr2'))).toEqual({ reason: 'image' });
   expect(await answer(file('drawing.psd', '8BPS\0\x01', 'image/vnd.adobe.photoshop'))).toEqual({ reason: 'image' });

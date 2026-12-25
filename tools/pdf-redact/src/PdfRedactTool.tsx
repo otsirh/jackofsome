@@ -1,4 +1,4 @@
-import { Dropzone, isWordFile, useMessages, usePastedFile, type ToolProps } from '@jackofsome/kit';
+import { Dropzone, useMessages, type ToolProps } from '@jackofsome/kit';
 import { OpenError, PasswordDialog } from '@jackofsome/pdf';
 import { useEffect, useState } from 'react';
 import { Editor } from './Editor.tsx';
@@ -51,11 +51,7 @@ export default function PdfRedactTool({ initialFile }: ToolProps) {
     setRequest(null);
     setState({ step: 'choose' });
   };
-  const choose = (file: File) => (isWordFile(file) ? setState({ step: 'choose', error: 'word' }) : setRequest({ file, password: '' }));
-  // Only while nothing is open: a paste must not take the place of a document with boxes on it.
-  usePastedFile((file) => {
-    if (state.step === 'choose') choose(file);
-  });
+  const choose = (file: File) => setRequest({ file, password: '' });
 
   if (state.step === 'edit') return <Editor pdf={state.pdf} onClose={reset} />;
   if (state.step === 'opening') return <p className={css.center}>{t.opening}</p>;

@@ -1,7 +1,8 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
+import { usePageFiles } from './usePageFiles.ts';
 
 interface Props {
-  /** What the file picker offers: MIME types and extensions. Without it, any file. Dropped files are passed on unchecked. */
+  /** What the file picker offers: MIME types and extensions. Without it, any file. Dropped and pasted files are passed on unchecked. */
   accept?: string[];
   onFile?: (file: File) => void;
   /** Instead of `onFile`, where several files at once make sense. */
@@ -11,31 +12,14 @@ interface Props {
   children?: ReactNode;
 }
 
+/** The box that a tool starts with. A file may be dropped or pasted anywhere on the page. */
 export function Dropzone({ accept, onFile, onFiles, title, action, children }: Props) {
-  const receive = (files: File[]) => {
-    if (files.length === 0) return;
-    if (onFiles) onFiles(files);
-    else onFile?.(files[0]!);
-  };
+  const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
+  const { over, take } = usePageFiles(onFiles ?? (([file]) => onFile?.(file!)), { box, atMost: onFiles ? undefined : 1 });
 
   return (
-    <div
-      className={over ? 'dropzone dropzone-over' : 'dropzone'}
-      onDragOver={(event) => {
-        event.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        setOver(false);
-        receive([...event.dataTransfer.files]);
-      }}
-    >
+    <div ref={box} data-files-from="page" className={over ? 'dropzone dropzone-over' : 'dropzone'}>
       <p className="dropzone-title">{title}</p>
       <button type="button" className="btn btn-primary btn-large" onClick={() => input.current?.click()}>
         {action}
@@ -50,7 +34,7 @@ export function Dropzone({ accept, onFile, onFiles, title, action, children }: P
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];
           event.target.value = '';
-          receive(files);
+          take(files);
         }}
       />
     </div>

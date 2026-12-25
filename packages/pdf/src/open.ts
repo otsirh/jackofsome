@@ -1,10 +1,10 @@
-import { toolAssetUrl, underPagePolicy } from '@jackofsome/kit';
+import { isWordType, realType, toolAssetUrl, underPagePolicy } from '@jackofsome/kit';
 // The legacy build. The default one needs a browser from the last few months and fails in any older one.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { spellings } from './password.ts';
 
-export type OpenFailure = 'password' | 'wrong-password' | 'xfa' | 'no-pages' | 'invalid';
+export type OpenFailure = 'password' | 'wrong-password' | 'xfa' | 'no-pages' | 'word' | 'invalid';
 
 export class OpenError extends Error {
   constructor(readonly reason: OpenFailure, options?: ErrorOptions) {
@@ -21,6 +21,21 @@ export interface OpenDocument {
    */
   password: string | null;
   close: () => void;
+}
+
+/**
+ * Opens the file that a person has chosen, and goes by what is in it: a PDF may be called .docx, and a Word file .pdf.
+ * `bytes` is the file as it came.
+ */
+export async function openFile(file: File, typed = ''): Promise<OpenDocument & { bytes: Uint8Array }> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  try {
+    return { ...(await openDocument(bytes, typed)), bytes };
+  } catch (error) {
+    // Many official forms are Word files, so the tools say what to do with one.
+    const isWord = error instanceof OpenError && error.reason === 'invalid' && isWordType(await realType(file));
+    throw isWord ? new OpenError('word', { cause: error }) : error;
+  }
 }
 
 /** Opens a PDF for reading and drawing. Every failure is an OpenError. */

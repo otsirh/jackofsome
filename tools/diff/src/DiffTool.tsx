@@ -9,9 +9,12 @@ const NARROW = '(max-width: 760px)';
 
 export default function DiffTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
-  const [older, newer] = olderFirst(initialFiles);
+  const [files, setFiles] = useState(initialFiles);
+  const [older, newer] = olderFirst(files);
   const [left, setLeft] = useState('');
   const [right, setRight] = useState('');
+  /** Two files that come together are the two versions, as long as there is room for both. */
+  const onPair = left === '' && right === '' ? setFiles : undefined;
   const [ignoreCase, setIgnoreCase] = useState(false);
   const [ignoreSpaces, setIgnoreSpaces] = useState(false);
   const [split, setSplit] = useState(() => !window.matchMedia(NARROW).matches);
@@ -37,8 +40,8 @@ export default function DiffTool({ initialFiles }: ToolProps) {
     <main className={css.tool}>
       {/* Texts that differ only in line ends are not called the same. */}
       <div className={css.inputs}>
-        <TextPane label={t.left} placeholder={t.placeholder} value={left} onChange={setLeft} file={older} keepLineEnds />
-        <TextPane label={t.right} placeholder={t.placeholder} value={right} onChange={setRight} file={newer} keepLineEnds />
+        <TextPane label={t.left} placeholder={t.placeholder} value={left} onChange={setLeft} file={older} keepLineEnds onPair={onPair} />
+        <TextPane label={t.right} placeholder={t.placeholder} value={right} onChange={setRight} file={newer} keepLineEnds onPair={onPair} />
       </div>
 
       <div className={css.controls}>

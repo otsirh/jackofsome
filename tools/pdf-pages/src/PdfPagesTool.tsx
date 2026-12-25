@@ -1,6 +1,6 @@
 import { IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  downloadBytes, Dropzone, hasCommandKey, historyShortcut, newFileName, shortcutLetter, useHistory, useMessages, usePastedFile,
+  downloadBytes, Dropzone, hasCommandKey, historyShortcut, newFileName, shortcutLetter, useHistory, useMessages, usePageFiles,
   useUnsavedGuard,
   type History, type ToolProps,
 } from '@jackofsome/kit';
@@ -43,7 +43,6 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   /** Where the history was when the last file was made. */
   const [saved, setSaved] = useState<History<Page[]>>(history);
   const [problem, setProblem] = useState<string | null>(null);
-  const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   useUnsavedGuard(hasUnsaved(history, saved), t.unsaved);
@@ -86,7 +85,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       });
     }
   };
-  usePastedFile((file) => addFiles([file]));
+  const { over } = usePageFiles(blank ? null : addFiles);
 
   const started = useRef(false);
   useEffect(() => {
@@ -213,22 +212,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
 
   const none = selected.length === 0;
   return (
-    <main
-      className={css.editor} data-over={over || undefined}
-      onDragOver={(event) => {
-        event.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        setOver(false);
-        const files = [...event.dataTransfer.files];
-        if (files.length > 0) addFiles(files);
-      }}
-    >
+    <main className={css.editor} data-over={over || undefined}>
       <div className={css.toolbar} role="toolbar">
         <button type="button" className="btn" onClick={() => input.current!.click()}><Icon name="add" />{t.add}</button>
         <div className={css.group}>

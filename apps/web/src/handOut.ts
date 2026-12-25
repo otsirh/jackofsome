@@ -26,7 +26,7 @@ export async function handOut(files: File[]): Promise<Answer> {
   return { files, tools: [], problem: { reason: several ? 'unsupportedTogether' : 'unsupported' } };
 }
 
-/** The tools ask only for the name and the type. Where the name says nothing, they learn from the type what was found inside. */
+/** A tool may go by the name and the type alone. Where the name says nothing, it learns from the type what was found inside. */
 function withType(file: File, type: string): File {
   const named = { name: file.name, type };
   return fileType(named) === fileType(file) ? file : new File([file], file.name, { type, lastModified: file.lastModified });

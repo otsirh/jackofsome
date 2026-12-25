@@ -12,7 +12,7 @@ export * from './guard.ts';
 export * from './keys.ts';
 export * from './useHistory.ts';
 export * from './useSettled.ts';
-export * from './usePastedFile.ts';
+export * from './usePageFiles.ts';
 export * from './Dropzone.tsx';
 export * from './Dialog.tsx';
 export * from './TextPane.tsx';

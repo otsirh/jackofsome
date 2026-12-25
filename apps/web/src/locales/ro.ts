@@ -15,6 +15,8 @@ const texts: Texts = {
     count > 1
       ? plural('ro', count, { few: `Ce facem cu aceste ${count} fișiere?`, other: `Ce facem cu aceste ${count} de fișiere?` })
       : `Ce facem cu ${name}?`,
+  onlyTaken: (names: string, count: number) =>
+    `Aici poți deschide doar câte ${count > 1 ? 'două fișiere' : 'un fișier'} o dată. Totul în afară de ${names} a fost lăsat deoparte.`,
   tools: 'Instrumente',
   loading: 'Se încarcă…',
   notFound: 'Această pagină nu există.',

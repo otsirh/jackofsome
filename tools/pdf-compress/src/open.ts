@@ -1,4 +1,4 @@
-import { openDocument } from '@jackofsome/pdf';
+import { openFile } from '@jackofsome/pdf';
 
 /** A file that is known to be a PDF this tool can work on. */
 export interface Opened {
@@ -15,7 +15,7 @@ export interface Opened {
  * A file that cannot be worked on fails with an OpenError that says why.
  */
 export async function check(file: File, typed: string): Promise<Opened> {
-  const { doc, password, close } = await openDocument(new Uint8Array(await file.arrayBuffer()), typed);
+  const { doc, password, close } = await openFile(file, typed);
   try {
     const signatures = await doc.getSignatures();
     return { file, password, pages: doc.numPages, digitallySigned: Boolean(signatures?.length) };

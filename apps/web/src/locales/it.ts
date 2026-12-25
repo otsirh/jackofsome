@@ -11,6 +11,8 @@ const texts: Texts = {
   unsupported: 'Non c’è ancora uno strumento per questo tipo di file.',
   unsupportedTogether: 'Nessuno strumento può aprire questi file insieme. Provali uno alla volta.',
   which: (name: string, count: number) => (count > 1 ? `Cosa facciamo con questi ${count} file?` : `Cosa facciamo con ${name}?`),
+  onlyTaken: (names: string, count: number) =>
+    `Qui si ${count > 1 ? 'possono aprire solo due file' : 'può aprire solo un file'} alla volta. Tutto tranne ${names} è stato lasciato fuori.`,
   tools: 'Strumenti',
   loading: 'Caricamento…',
   notFound: 'Questa pagina non esiste.',

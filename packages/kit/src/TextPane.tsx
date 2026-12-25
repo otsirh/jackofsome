@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode, typ
 import { readText } from './files.ts';
 import { useLang, useMessages } from './i18n.ts';
 import { messages } from './messages.ts';
+import { usePageFiles } from './usePageFiles.ts';
 
 interface Props {
   label: string;
@@ -12,17 +13,22 @@ interface Props {
   file?: File | null;
   /** Hands over a file's line ends as they are. Otherwise the text is exactly what the box holds, and the box knows only \n. */
   keepLineEnds?: boolean;
+  /** Given while there is room for two files at once: takes them if they come together. */
+  onPair?: (files: File[]) => void;
   inputRef?: Ref<HTMLTextAreaElement>;
   children?: ReactNode;
 }
 
-/** A text box that text can be typed or pasted into, or a file dropped on. */
-export function TextPane({ label, placeholder, value, onChange, file, keepLineEnds, inputRef, children }: Props) {
+/**
+ * A text box that text can be typed or pasted into, or a file dropped on. While it is empty, it takes a file that is dropped
+ * or pasted anywhere on the page. A text that is in it gives way only to a file dropped on the box itself.
+ */
+export function TextPane({ label, placeholder, value, onChange, file, keepLineEnds, onPair, inputRef, children }: Props) {
   const t = useMessages(messages);
   const lang = useLang();
   const id = useId();
+  const box = useRef<HTMLElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
   const [failed, setFailed] = useState(false);
 
   const change = (text: string) => {
@@ -37,25 +43,10 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
   useEffect(() => {
     if (file) openGiven(file);
   }, [file]);
+  const { over, take } = usePageFiles((files) => (onPair && files.length > 1 ? onPair(files) : open(files[0])), { box, atMost: onPair ? 2 : 1 });
 
   return (
-    <section
-      className={over ? 'text-pane text-pane-over' : 'text-pane'}
-      onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes('Files')) return;
-        event.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
-      }}
-      onDrop={(event) => {
-        setOver(false);
-        if (event.dataTransfer.files.length === 0) return;
-        event.preventDefault();
-        open(event.dataTransfer.files[0]);
-      }}
-    >
+    <section ref={box} data-files-from={value === '' ? 'page' : 'here'} className={over ? 'text-pane text-pane-over' : 'text-pane'}>
       <header>
         <label htmlFor={id}>{label}</label>
         {value !== '' && <button type="button" className="btn btn-quiet" onClick={() => change('')}>{t.clear}</button>}
@@ -63,7 +54,7 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
         <input
           ref={picker} type="file" hidden
           onChange={(event) => {
-            open(event.target.files?.[0]);
+            take([...(event.target.files ?? [])]);
             event.target.value = '';
           }}
         />

@@ -2,7 +2,7 @@ import { PDFBool, PDFDocument, PDFName, PDFNumber } from '@cantoo/pdf-lib';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { expect, test, vi } from 'vitest';
-import { openDocument } from '../src/open.ts';
+import { openDocument, openFile } from '../src/open.ts';
 import { load, save } from '../src/write.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
@@ -52,6 +52,24 @@ test('a file that does not open says why', async () => {
   await expect(openDocument(locked)).rejects.toMatchObject({ reason: 'password' });
   await expect(openDocument(locked, 'guess')).rejects.toMatchObject({ reason: 'wrong-password' });
   await expect(openDocument(new TextEncoder().encode('Not a PDF at all'))).rejects.toMatchObject({ reason: 'invalid' });
+});
+
+test('a file is opened for what is in it, whatever it is called', async () => {
+  const { doc, bytes, close } = await openFile(new File([(await make()) as Uint8Array<ArrayBuffer>], 'contract.docx'));
+  close();
+  expect(doc.numPages).toBe(1);
+  // What is worked on is the file as it came.
+  expect(bytes.length).toBeGreaterThan(0);
+
+  // The start of a ZIP file with the folder in it that Word makes.
+  const word = `PK\x03\x04${'\0'.repeat(22)}\x11\0\0\0word/document.xml`;
+  for (const name of ['letter.docx', 'letter.pdf', 'letter']) {
+    await expect(openFile(new File([word], name)), name).rejects.toMatchObject({ reason: 'word' });
+  }
+  await expect(openFile(new File(['Not a PDF at all'], 'notes.pdf'))).rejects.toMatchObject({ reason: 'invalid' });
+  const locked = new File([(await make('secret')) as Uint8Array<ArrayBuffer>], 'contract.doc');
+  await expect(openFile(locked)).rejects.toMatchObject({ reason: 'password' });
+  (await openFile(locked, 'secret')).close();
 });
 
 test.each([0, -1, 1, 5, null])('a file without pages says so, whatever it gives as their number: %s', async (count) => {

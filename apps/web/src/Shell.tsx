@@ -1,5 +1,5 @@
 import {
-  direction, Dropzone, isLang, LangContext, LANGS, loadLanguage, loadOnce, toolStorage, useLang, useMessages, usePastedFile, useSettled,
+  bringIntoView, direction, Dropzone, isLang, LangContext, LANGS, loadLanguage, loadOnce, TakenContext, toolStorage, useLang, useMessages, useSettled,
   type Lang, type ToolManifest,
 } from '@jackofsome/kit';
 import { startTransition, Suspense, use, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
@@ -31,7 +31,7 @@ export function Shell() {
     document.documentElement.lang = lang;
     document.documentElement.dir = direction(lang);
   }, [lang]);
-  useEffect(ignoreStrayFiles, []);
+  useEffect(ignoreStrayDrops, []);
 
   const change = (next: Lang) => {
     storage.set('lang', next);
@@ -157,8 +157,6 @@ export function Home() {
     };
   }, [dropped]);
 
-  usePastedFile((file) => open([file]));
-
   return (
     <main className="home">
       <h1>{t.headline}</h1>
@@ -208,14 +206,23 @@ export function ToolPage({ tool }: { tool: ToolManifest }) {
   useEffect(() => {
     handoff = [];
   }, []);
+  /** Those that the tool took, if it was given more than there was room for. */
+  const [taken, setTaken] = useState<File[]>([]);
   useTitle(`${tool.name[lang]} · jackofsome`);
 
   return (
     <div className="tool" style={accent(tool)}>
+      {taken.length > 0 && (
+        <p className="notice shell-notice" role="alert" ref={bringIntoView}>
+          {t.onlyTaken(new Intl.ListFormat(lang).format(taken.map(({ name }) => name)), taken.length)}
+        </p>
+      )}
       {/* In here, so that the files from the home page are still at hand if the tool arrives only at the second try. */}
       <Safe>
         <Suspense fallback={<p className="shell-message">{t.loading}</p>}>
-          <Tool tool={tool} files={files} />
+          <TakenContext value={setTaken}>
+            <Tool tool={tool} files={files} />
+          </TakenContext>
         </Suspense>
       </Safe>
     </div>
@@ -238,16 +245,18 @@ export function LastResort() {
 }
 
 /**
- * A file dropped beside its target would replace the page with itself, and
- * take unsaved work with it. Whatever no drop target claimed is turned away.
+ * Left to itself, a browser opens a file or a link that is dropped beside its target. If it does so in place
+ * of the page, unsaved work is gone with it. So whatever no drop target claimed is turned away.
  */
-function ignoreStrayFiles() {
+function ignoreStrayDrops() {
   const ignore = (event: DragEvent) => {
-    if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return;
-    // A file picker takes dropped files by itself.
-    if (event.target instanceof HTMLInputElement && event.target.type === 'file') return;
+    const { target, dataTransfer } = event;
+    if (event.defaultPrevented || !dataTransfer) return;
+    // A file picker takes dropped files by itself, and a text field takes text and links.
+    const taker = dataTransfer.types.includes('Files') ? 'input[type=file]' : ':read-write';
+    if (target instanceof Element && target.matches(taker)) return;
     event.preventDefault();
-    event.dataTransfer.dropEffect = 'none';
+    dataTransfer.dropEffect = 'none';
   };
   window.addEventListener('dragover', ignore);
   window.addEventListener('drop', ignore);
