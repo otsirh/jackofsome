@@ -482,6 +482,12 @@ pairs lines by similarity, so an inserted line does not upset the comparison bel
 Of two files dropped together on the home page, `order.ts` takes one for the old version: by the names, if they say so
 (`old` and `new`, `v1` and `v2`, a date), and otherwise by the dates of change.
 
+Chinese, Japanese, Thai, Lao, Khmer and Burmese put no spaces between words, so there the browser's own dictionary
+(`Intl.Segmenter`) says where a word ends. Every browser has its own, so in these languages the marks may differ a
+little from one browser to another. Which lines belong together does not depend on the dictionary. Without one, in a
+line of more than 10,000 characters, or when looking words up takes too long, single letters are marked instead.
+Korean has spaces, so a line with Korean letters is cut only at them, even if it is Chinese that quotes Korean.
+
 ### json: format and check JSON
 
 Has its own parser (`parse.ts`) instead of `JSON.parse`: it says where and why the text is broken, keeps numbers
