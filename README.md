@@ -665,6 +665,10 @@ line ends it has (`keepLineEnds`). The box gives every line back with `\n`, so w
 kit puts back what was there. New lines get the same line ends, and another text pasted over the file gets none of them.
 For the other tools `readText` turns them into `\n` too, and a place in the text is then the same place in the box.
 
+Each line is read in its own direction, whatever that of the page is. Chromium and Firefox scroll a text box only to the
+side where the lines end that are read like the page, and nobody would see the end of a long one that is read the other
+way. So a text with a line in Arabic or Hebrew wraps, and in the Arabic interface every text (`direction.ts` in the kit).
+
 ### json: format and check JSON
 
 Has its own parser (`parse.ts`) instead of `JSON.parse`: it says where and why the text is broken, keeps numbers

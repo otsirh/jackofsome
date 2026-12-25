@@ -84,7 +84,10 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
 .text-pane header { display: flex; align-items: center; gap: 4px; min-height: 48px; padding-block: 4px; padding-inline: 14px 4px; border-bottom: 1px solid var(--line); }
 .text-pane header label { flex: 1; font-weight: 500; }
 /* When showInText.ts scrolls the box, WebKit would move the page back by as much, to hold the text in it in its place. */
-.text-pane textarea { flex: 1; min-height: 220px; width: 100%; border: 0; background: none; resize: vertical; unicode-bidi: plaintext; overflow-anchor: none; }
+.text-pane textarea { flex: 1; min-height: 220px; width: 100%; border: 0; background: none; resize: vertical; white-space: pre; unicode-bidi: plaintext; overflow-anchor: none; }
+/* See direction.ts. This is a style, because Firefox forgets what can be undone when the attribute `wrap` changes. With
+   pre-wrap, Chromium's cursor would not get past the second row of a line that is read against the direction of the page. */
+.text-pane textarea:where([data-wrap]) { white-space: break-spaces; overflow-wrap: break-word; }
 /* The copy tells where a character stands in the box (showInText.ts), so the text in the two is laid out the same way. */
 .text-pane textarea, .text-pane-copy { padding: 12px 14px; font: 14px/1.6 var(--mono); tab-size: 4; }
 .text-pane-copy { position: absolute; white-space: pre; visibility: hidden; }

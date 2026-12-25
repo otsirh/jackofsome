@@ -1,6 +1,7 @@
-import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { hasToWrap } from './direction.ts';
 import { readText } from './files.ts';
-import { useLang, useMessages } from './i18n.ts';
+import { direction, useLang, useMessages } from './i18n.ts';
 import { useLineEnds } from './lineEnds.ts';
 import { messages } from './messages.ts';
 import { usePageFiles } from './usePageFiles.ts';
@@ -42,6 +43,7 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
     awaited.current = null;
     change(text);
   });
+  const wraps = useMemo(() => hasToWrap(typing.value, direction(lang)), [typing.value, lang]);
   const open = (opened: File | undefined) => {
     if (!opened) return;
     awaited.current = opened;
@@ -72,8 +74,8 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
         />
       </header>
       <textarea
-        ref={inputRef} id={id} placeholder={placeholder} {...typing}
-        spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off"
+        ref={inputRef} id={id} placeholder={placeholder} data-wrap={wraps || undefined} {...typing}
+        spellCheck={false} autoCapitalize="off" autoCorrect="off"
       />
       {failed && <p className="error" role="alert">{t.notText}</p>}
       {children}
