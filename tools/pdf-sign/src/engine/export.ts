@@ -5,13 +5,14 @@ import {
   type PDFDocument, type PDFFont, type PDFImage, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { load, save } from '@jackofsome/pdf/write';
+import { fieldText, plainText, seenWith } from './characters.ts';
 import { count, entry, inherited } from './entries.ts';
 import { contentFor, drawValue, wholeText, type Drawing } from './field-text.ts';
 import { drawnStates, findFields, optionsOf, valueIn, widgetDict, type FormField } from './fields.ts';
 import { frameOf, placeOf } from './frame.ts';
 import { invert, multiply } from './geometry.ts';
 import { isOn } from './read.ts';
-import type { FontId } from './scripts.ts';
+import { compose, type FontId } from './scripts.ts';
 import { separate } from './separate.ts';
 import { settle } from './settle.ts';
 import { BASELINE, LINE_HEIGHT, MARK_GRID, MARK_PATHS, MARK_STROKE } from './text.ts';
@@ -33,9 +34,16 @@ export interface ExportInput {
   lang: string;
 }
 
+/** A text that will be in the file, and the item or the widget that shows it. */
+interface WrittenText {
+  id: string;
+  page: number;
+  text: string;
+}
+
 /** No font can draw these, so exporting would silently lose them. */
 export class UnsupportedCharactersError extends Error {
-  constructor(readonly characters: string[]) {
+  constructor(readonly characters: string[], readonly where: WrittenText) {
     super(`Unsupported characters: ${characters.join(' ')}`);
   }
 }
@@ -60,8 +68,10 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   const doc = await load(input.bytes, input.password);
   const writer = await TextWriter.create(doc, input.loadFont, input.lang);
 
-  const unknown = await writer.prepare(writtenTexts(input));
-  if (unknown.length > 0) throw new UnsupportedCharactersError(unknown);
+  for (const written of writtenTexts(input)) {
+    const unknown = await writer.prepare([written.text]);
+    if (unknown.length > 0) throw new UnsupportedCharactersError(seenWith(unknown, written.text), written);
+  }
   const { leftOut, cause } = await fillFields(doc, writer, input.widgets, input.changes);
   await drawItems(doc, writer, input.pages, input.items);
 
@@ -71,13 +81,15 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   return bytes;
 }
 
-function writtenTexts({ widgets, changes, items }: ExportInput): string[] {
-  const texts = items.map((item) => (item.kind === 'text' ? item.text : ''));
+function writtenTexts({ widgets, changes, items }: ExportInput): WrittenText[] {
+  const texts: WrittenText[] = [];
+  const add = ({ id, page }: Item | Widget, text: string) => texts.push({ id, page, text: compose(plainText(text)) });
+  for (const item of items) if (item.kind === 'text') add(item, item.text);
   for (const widget of widgets) {
     const value = changes[widget.field];
     if (value === undefined) continue;
-    if (widget.kind === 'text') texts.push(value as string);
-    if (widget.kind === 'choice') texts.push(...chosenLabels(widget, value));
+    if (widget.kind === 'text') add(widget, value as string);
+    if (widget.kind === 'choice') chosenLabels(widget, value).forEach((label) => add(widget, label));
   }
   return texts;
 }
@@ -123,8 +135,8 @@ async function fillFields(
         const own = changed.filter((widget): widget is ButtonWidget => widget.field === key);
         if (attempt(() => fillButton(doc, field, own, value as string))) filled.add(field);
       } else if (typeof value === 'string') {
-        // A tab is drawn as four spaces. Where the form counts characters, it may take the place of only one.
-        const text = value.replaceAll('\t', count(inherited(field.dict, 'MaxLen')) > 0 ? ' ' : '    ');
+        const maxLength = count(inherited(field.dict, 'MaxLen'));
+        const text = fieldText({ maxLength, multiline: (flagsOf(field.dict) & AcroTextFlags.Multiline) !== 0 }, value);
         entered.set(field, text ? [text] : []);
       } else {
         entered.set(field, value);
@@ -329,7 +341,7 @@ async function drawItems(doc: PDFDocument, writer: TextWriter, pages: PageInfo[]
     for (const item of own) {
       const top = info.height - item.y;
       if (item.kind === 'text') {
-        const lines = item.text.replaceAll('\t', '    ').split(/\r?\n/).map((line) => writer.layout(line, item.text));
+        const lines = plainText(item.text).split('\n').map((line) => writer.layout(line, item.text));
         const width = Math.max(...lines.map((line) => line.width));
         for (const [row, line] of lines.entries()) {
           if (line.runs.length === 0) continue;

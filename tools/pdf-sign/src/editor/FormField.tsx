@@ -1,11 +1,13 @@
 import { useLang, useMessages } from '@jackofsome/kit';
 import type { CSSProperties } from 'react';
+import { fieldText } from '../engine/characters.ts';
 import { isOn } from '../engine/read.ts';
 import { fieldFontSize } from '../engine/text.ts';
 import type { ButtonWidget, FieldValue, Widget } from '../engine/types.ts';
 import { documentFontFamily } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
+import { typed } from './typed.ts';
 
 interface Props {
   widget: Widget;
@@ -27,7 +29,7 @@ export function FormField({ widget, value, chosen, scale, onChange, onSign }: Pr
     width: rect.width * scale,
     height: rect.height * scale,
   };
-  const common = { className: css.formField, 'aria-label': label, title: label, disabled: readOnly };
+  const common = { className: css.formField, 'data-field': widget.id, 'aria-label': label, title: label, disabled: readOnly };
 
   if (widget.kind === 'signature') {
     return <button type="button" {...common} className={css.signField} style={style} onClick={onSign}><span>{t.signHere}</span></button>;
@@ -39,7 +41,7 @@ export function FormField({ widget, value, chosen, scale, onChange, onSign }: Pr
       ...common,
       value: value as string,
       maxLength: widget.maxLength || undefined,
-      onChange: (event: { target: { value: string } }) => onChange(event.target.value),
+      ...typed((written, whole) => fieldText(widget, written, whole), onChange),
     };
     Object.assign(style, { fontSize: size, textAlign: widget.align, fontFamily: documentFontFamily(text.value, lang) });
     if (widget.multiline) return <textarea dir="auto" {...text} style={style} />;

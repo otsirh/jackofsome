@@ -4,8 +4,12 @@
  */
 export type FontId = 'base' | 'arabic' | 'devanagari' | 'sc' | 'jp' | 'kr';
 
+/** With the font that is not fetched but made here, by `marks.ts`. */
+export type DrawingFontId = FontId | 'marks';
+
 /** CSS `unicode-range` of what each extra font is for. It is fetched only when such a character shows up. */
-export const FONT_RANGES: Record<Exclude<FontId, 'base'>, string> = {
+export const FONT_RANGES: Record<Exclude<DrawingFontId, 'base'>, string> = {
+  marks: 'U+2190-2BFF',
   arabic: 'U+600-6FF, U+750-77F, U+870-8FF, U+FB50-FDFF, U+FE70-FEFE',
   devanagari: 'U+900-97F, U+1CD0-1CFF, U+A8E0-A8FF',
   sc: 'U+2E80-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-3FFFF',
@@ -20,7 +24,7 @@ const ranges = Object.fromEntries(
   ]),
 );
 
-export const inRange = (id: FontId, code: number): boolean =>
+export const inRange = (id: DrawingFontId, code: number): boolean =>
   ranges[id]?.some(([first, last]) => code >= first && code <= last) ?? false;
 
 /**
@@ -28,16 +32,13 @@ export const inRange = (id: FontId, code: number): boolean =>
  * characters but draw them differently, so the rest of the text decides,
  * and then the language of the interface.
  */
-export function fontOrder(text: string, lang: string): FontId[] {
+export function fontOrder(text: string, lang: string): DrawingFontId[] {
   let cjk: FontId[] = ['sc', 'jp', 'kr'];
   if (/\p{sc=Hangul}/u.test(text)) cjk = ['kr', 'jp', 'sc'];
   else if (/[\p{sc=Hira}\p{sc=Kana}]/u.test(text) || lang === 'ja') cjk = ['jp', 'sc', 'kr'];
   else if (lang === 'ko') cjk = ['kr', 'sc', 'jp'];
-  return ['base', 'arabic', 'devanagari', ...cjk];
+  return ['base', 'marks', 'arabic', 'devanagari', ...cjk];
 }
-
-/** Characters that steer the text but draw nothing: direction marks, variation selectors, BOM. */
-export const INVISIBLE = /[\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufe00-\ufe0f\ufeff]/;
 
 /**
  * Letters and accents in the form fonts expect, as browsers prepare them.

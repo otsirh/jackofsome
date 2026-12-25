@@ -1,11 +1,13 @@
 import { belongsToInputMethod, useLang, useMessages } from '@jackofsome/kit';
 import { useEffect, useRef } from 'react';
+import { plainText } from '../engine/characters.ts';
 import { startsRight } from '../engine/scripts.ts';
 import type { TextItem } from '../engine/types.ts';
 import { documentFontFamily } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import { ItemTools } from './PlacedItem.tsx';
+import { typed } from './typed.ts';
 
 interface Props {
   draft: TextItem;
@@ -42,7 +44,7 @@ export function TextDraft({ draft, scale, onType, onResize, onCommit, onRemove }
         aria-label={t.text}
         value={draft.text}
         spellCheck={false}
-        onChange={(event) => onType(event.target.value)}
+        {...typed(plainText, onType)}
         onBlur={onCommit}
         onKeyDown={(event) => {
           if (event.key === 'Escape' && !belongsToInputMethod(event.nativeEvent)) event.currentTarget.blur();

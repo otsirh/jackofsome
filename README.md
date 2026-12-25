@@ -399,6 +399,11 @@ A font is fetched once for both (`fonts.ts`), at the first character that needs 
 connection may be gone. `engine/needed.ts` tells which fonts the file will take. What was in a field before counts only
 if the field is drawn anew, and is shown in a font of the system until then. If the person is faster than the network,
 the button says that the font is still coming.
+Check marks, crosses, boxes and most arrows are missing in Arimo. `engine/marks.ts` draws them and makes them into a
+small font, so they are text like any other and nothing is downloaded for them.
+A copied text brings characters along that nobody can see. `engine/characters.ts` puts what they stand for in place of
+some, such as the line break of Shift+Enter in Word or the private codes of its bullets, and takes the rest out. What
+is typed, what is measured and what is written into the file all go through it, so the file has what the screen shows.
 `engine/writer.ts` lays out the lines: direction, joining of letters and the exact place of every character.
 On a click on a row of dots or dashes, the text aligns to it (`engine/blanks.ts`). This does not apply to scanned
 documents or to lines drawn as graphics: there the text lands exactly where you click.
@@ -451,7 +456,7 @@ Limitations:
 - Word files do not open. They have to be saved as PDF first, and the tool says so.
 - A file with a password is downloaded without the password.
 - You can write in all the languages in the menu, as well as in Hebrew, Persian, Urdu and Marathi. For a character
-  that the fonts do not have (an emoji, for example), the tool says which one it is.
+  that the fonts do not have (an emoji, for example), the tool says which one it is, and shows the text that it is in.
 - Chinese, Japanese and Korean characters that share a code are drawn according to the rest of the text, and after
   that according to the site's language.
 - Arabic text looks right everywhere, but when it is copied from the finished file, some programs add extra characters.

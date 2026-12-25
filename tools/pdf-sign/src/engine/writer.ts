@@ -1,7 +1,9 @@
 import { PDFOperator, type PDFDocument, type PDFFont } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
 import bidiFactory from 'bidi-js';
-import { compose, fontOrder, inRange, INVISIBLE, type FontId } from './scripts.ts';
+import { DIRECTION_MARK, plainText } from './characters.ts';
+import { marksFont } from './marks.ts';
+import { compose, fontOrder, inRange, type DrawingFontId, type FontId } from './scripts.ts';
 
 /*
  * pdf-lib writes a string as a plain row of glyphs in one font. That is not
@@ -41,6 +43,9 @@ export interface Line {
 }
 
 const bidi = bidiFactory();
+
+/** It picks one of the forms that a font has for the character before it. By itself it is in no font. */
+const SELECTOR = /\p{VS}/u;
 
 async function embed(doc: PDFDocument, bytes: Uint8Array): Promise<LoadedFont> {
   const font = (fontkit as unknown as { create(data: Uint8Array): FontkitFont }).create(bytes);
@@ -125,7 +130,7 @@ function readingOrder(text: string, glyphs: Glyph[]): number[][] {
 }
 
 export class TextWriter {
-  private readonly fonts = new Map<FontId, LoadedFont>();
+  private readonly fonts = new Map<DrawingFontId, LoadedFont>();
   private readonly lines = new Map<string, Line>();
 
   private constructor(
@@ -149,12 +154,14 @@ export class TextWriter {
     const unknown = new Set<string>();
     for (const text of texts) {
       const order = fontOrder(text, this.lang);
-      for (const char of new Set(compose(text))) {
-        if (/[\n\r\t]/.test(char) || INVISIBLE.test(char)) continue;
+      for (const char of new Set(compose(plainText(text)))) {
+        if (char === '\n' || DIRECTION_MARK.test(char) || SELECTOR.test(char)) continue;
         const code = char.codePointAt(0)!;
         let found = false;
         for (const id of order) {
-          if (!this.fonts.has(id) && inRange(id, code)) this.fonts.set(id, await embed(this.doc, await this.load(id)));
+          if (!this.fonts.has(id) && inRange(id, code)) {
+            this.fonts.set(id, await embed(this.doc, id === 'marks' ? marksFont() : await this.load(id)));
+          }
           if ((found = this.fonts.get(id)?.has(code) ?? false)) break;
         }
         if (!found) unknown.add(char);
@@ -163,24 +170,27 @@ export class TextWriter {
     return [...unknown];
   }
 
-  /** `context` is the whole text the line comes from; it settles the font for shared Chinese characters. */
-  layout(line: string, context = line): Line {
+  /**
+   * `context` is the whole text the line comes from; it settles the font for shared Chinese characters,
+   * and whether a direction mark has something to do.
+   */
+  layout(source: string, context = source): Line {
     const order = fontOrder(context, this.lang);
+    const line = compose(plainText(source, context));
     const key = `${order.join()} ${line}`;
     let result = this.lines.get(key);
     if (!result) this.lines.set(key, (result = this.layoutLine(line, order)));
     return result;
   }
 
-  private layoutLine(source: string, order: FontId[]): Line {
-    const line = compose(source);
+  private layoutLine(line: string, order: DrawingFontId[]): Line {
     const { levels, paragraphs } = bidi.getEmbeddingLevels(line);
     const pieces: { font: LoadedFont; level: number; text: string }[] = [];
     let index = 0;
     for (const char of line) {
       const level = levels[index]!;
       index += char.length;
-      if (INVISIBLE.test(char)) continue;
+      if (DIRECTION_MARK.test(char)) continue;
       const last = pieces.at(-1);
       const font = this.fontFor(char, order, last?.font);
       const shown = level % 2 ? (bidi.getMirroredCharacter(char) ?? char) : char;
@@ -206,10 +216,10 @@ export class TextWriter {
     return { runs, width, rtl: (paragraphs[0]?.level ?? 0) % 2 === 1 };
   }
 
-  private fontFor(char: string, order: FontId[], previous: LoadedFont | undefined): LoadedFont {
+  private fontFor(char: string, order: DrawingFontId[], previous: LoadedFont | undefined): LoadedFont {
     const code = char.codePointAt(0)!;
     // Accents and joiners belong to the letter before them.
-    if (previous?.has(code) && /[\p{M}\u200c\u200d]/u.test(char)) return previous;
+    if (previous && (SELECTOR.test(char) || (previous.has(code) && /[\p{M}\u200c\u200d]/u.test(char)))) return previous;
     for (const id of order) {
       const font = this.fonts.get(id);
       if (font?.has(code)) return font;

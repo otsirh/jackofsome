@@ -5,6 +5,7 @@ import {
 import { ACTUAL_SIZE, MissingNotice, PageCanvas, pageAt, useZoom, visibleCenter, visiblePart } from '@jackofsome/pdf';
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
+import { around, named } from '../engine/characters.ts';
 import { writtenTexts } from '../engine/needed.ts';
 import type { OpenedPdf } from '../engine/open.ts';
 import { BASELINE, LINE_HEIGHT } from '../engine/text.ts';
@@ -59,6 +60,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const [problem, setProblem] = useState<string | null>(null);
   /** Something that the file needs did not arrive. Every time is a new message, so each has a key. */
   const [trouble, setTrouble] = useState<{ error: LoadError; key: string } | null>(null);
+  /** What a text has in it that cannot be written. Apart from the others, as it is read together with that text. */
+  const [unwritten, setUnwritten] = useState<string | null>(null);
 
   const dirty = items.present !== saved.items || changes !== saved.changes || Boolean(draft?.text.trim());
   useUnsavedGuard(dirty, t.unsaved);
@@ -79,8 +82,13 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const place = <T extends Item>(item: T): T =>
     keepOnPage(item, pdf.pages[item.page]!, (line, text) => textWidth(line, documentFontFamily(text, lang)));
   const placed = items.present.map(place);
+  /**
+   * The text that is being typed, as it will be kept. Spaces at the end of a line cannot be seen. Safari places an Arabic
+   * line as if they were not there, and the file would not.
+   */
+  const kept = draft && { ...draft, text: draft.text.replace(/[^\S\n]+$/gm, '').trimEnd() };
   /** What the file gets if it is saved now, with the text that is still being typed. */
-  const written = draft ? [...items.present.filter(({ id }) => id !== draft.id), draft] : items.present;
+  const written = kept ? [...items.present.filter(({ id }) => id !== kept.id), kept] : items.present;
   // Until a font has come, another one stands in for it, and a text can be narrower than it will be.
   const fontsMissing = useDocumentFonts(writtenTexts(pdf, written, changes), lang);
 
@@ -110,13 +118,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   };
 
   const commitDraft = () => {
-    if (!draft) return;
-    const original = items.present.find((item) => item.id === draft.id);
-    const empty = draft.text.trim() === '';
+    if (!kept) return;
+    const original = items.present.find((item) => item.id === kept.id);
     setDraft(null);
-    if (empty && original) remove(draft.id);
-    else if (!empty && !original) items.set((present) => [...present, draft]);
-    else if (!empty) change(draft);
+    if (!kept.text && original) remove(kept.id);
+    else if (kept.text && !original) items.set((present) => [...present, kept]);
+    else if (kept.text) change(kept);
   };
 
   const clickPage = (event: MouseEvent<HTMLDivElement>, page: number) => {
@@ -152,10 +159,15 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   /** What is drawn on a page: its items, and the one taken from it, for as long as that is in the hand. */
   const itemsOn = (page: number) =>
     placed.filter((item) => item.id !== draft?.id && (item.page === page || (item.id === held?.id && held.page === page)));
+  const focusOn = (id: string) => {
+    const element = viewer.current?.querySelector<HTMLElement>(`[data-item="${id}"], [data-field="${id}"]`) ?? null;
+    element?.focus({ preventScroll: true });
+    return element;
+  };
   // An item let go on another page is another element there. The keyboard goes over to it.
   useEffect(() => {
     if (!held) return;
-    return () => viewer.current?.querySelector<HTMLElement>(`[data-item="${held.id}"]`)?.focus({ preventScroll: true });
+    return () => void focusOn(held.id);
   }, [held]);
 
   // -------------------------------------------------------------- signature
@@ -194,6 +206,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     setExporting(true);
     setProblem(null);
     setTrouble(null);
+    setUnwritten(null);
     forgetFailures();
     try {
       const { exportPdf, LeftOutError, PictureError, UnsupportedCharactersError } = await loadExport();
@@ -224,7 +237,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           return setProblem(t.signatureFailed(error.item.page + 1));
         }
         if (!(error instanceof UnsupportedCharactersError)) throw error;
-        setProblem(t.unsupported(error.characters.join(' ')));
+        const { characters, where: { id, page, text } } = error;
+        setUnwritten(t.unsupported(page + 1, around(characters[0]!, text), named(characters, t.unknownSymbol)));
+        // If a font took its time, the person may be at work on a page again by now.
+        if (!viewer.current?.contains(document.activeElement)) bringIntoView(focusOn(id));
       }
     } catch (error) {
       console.error(error);
@@ -315,6 +331,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             <Icon name="download" />{!exporting ? t.download : fontsMissing ? t.loadingFont : t.preparing}
           </button>
         </div>
+        {unwritten && <p className="error" role="alert">{unwritten}</p>}
       </div>
 
       <div className={css.messages}>

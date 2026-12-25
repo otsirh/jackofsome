@@ -1,3 +1,4 @@
+import { plainText } from '../engine/characters.ts';
 import { LINE_HEIGHT } from '../engine/text.ts';
 import type { ImageItem, Item, Rect } from '../engine/types.ts';
 
@@ -23,7 +24,7 @@ const SMALLEST_IMAGE = 16;
 export function sizeOf(item: Item, lineWidth: LineWidth): Size {
   if (item.kind === 'image') return { width: item.width, height: item.height };
   if (item.kind === 'mark') return { width: item.size, height: item.size };
-  const lines = item.text.replaceAll('\t', '    ').split(/\r?\n/);
+  const lines = plainText(item.text).split('\n');
   const widest = lines.reduce((most, line) => Math.max(most, lineWidth(line, item.text)), 0);
   return { width: widest * item.size, height: lines.length * LINE_HEIGHT * item.size };
 }

@@ -8,15 +8,16 @@ import krUrl from '@expo-google-fonts/noto-sans-kr/400Regular/NotoSansKR_400Regu
 import scUrl from '@expo-google-fonts/noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf?url';
 import { keepAsking, loadOnce } from '@jackofsome/kit';
 import { useEffect, useReducer } from 'react';
+import { marksFont } from './engine/marks.ts';
 import { missingFonts } from './engine/needed.ts';
-import { FONT_RANGES, fontOrder, type FontId } from './engine/scripts.ts';
+import { FONT_RANGES, fontOrder, type DrawingFontId, type FontId } from './engine/scripts.ts';
 import { charactersOf } from './engine/truetype.ts';
 
 /** The fonts written into the PDF. The editor shows text in the same files. */
 const documentUrls: Record<FontId, string> = {
   base: arimoUrl, arabic: arabicUrl, devanagari: devanagariUrl, sc: scUrl, jp: jpUrl, kr: krUrl,
 };
-const documentFamily = (id: FontId) => `Jackofsome document ${id}`;
+const documentFamily = (id: DrawingFontId) => `Jackofsome document ${id}`;
 
 /** For CSS: the same fonts, in the same order, as the export uses for this text. */
 export const documentFontFamily = (text: string, lang: string): string =>
@@ -35,6 +36,13 @@ const here = new Map<FontId, ReadonlySet<number>>();
 /** Those that have not come once, or have come as something else. */
 const doubtful = new Set<FontId>();
 
+function show(id: DrawingFontId, bytes: Uint8Array<ArrayBuffer>): void {
+  const face = new FontFace(documentFamily(id), bytes, id === 'base' ? {} : { unicodeRange: FONT_RANGES[id] });
+  // Some browsers are set to take no fonts from pages. The text on the screen is then in another one, and the file is right.
+  face.loaded.catch(() => {});
+  document.fonts.add(face);
+}
+
 /**
  * A font as it goes into the PDF. From then on the screen shows text in it too. It is given to the browser for that,
  * and not left to it: a browser would fetch it once more, and also for text that never gets into the file.
@@ -45,10 +53,9 @@ export const documentFontBytes = loadOnce(async (id: FontId) => {
     const answer = await fetch(documentUrls[id], { cache: doubtful.has(id) ? 'reload' : 'default' });
     const bytes = new Uint8Array(await answer.arrayBuffer());
     here.set(id, charactersOf(bytes));
-    const face = new FontFace(documentFamily(id), bytes, id === 'base' ? {} : { unicodeRange: FONT_RANGES[id] });
-    // Some browsers are set to take no fonts from pages. The text on the screen is then in another one, and the file is right.
-    face.loaded.catch(() => {});
-    document.fonts.add(face);
+    show(id, bytes);
+    // The font of signs is not fetched, so it comes along with the one that every file needs.
+    if (id === 'base') show('marks', marksFont());
     return bytes;
   } catch (error) {
     doubtful.add(id);

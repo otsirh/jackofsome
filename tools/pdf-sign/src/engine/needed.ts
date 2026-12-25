@@ -1,3 +1,4 @@
+import { plainText } from './characters.ts';
 import { compose, fontOrder, inRange, type FontId } from './scripts.ts';
 import type { FieldValues, Item, Widget, WrittenField } from './types.ts';
 
@@ -34,8 +35,9 @@ export function missingFonts(texts: string[], lang: string, here: ReadonlyMap<Fo
   // Even a file without any text gets the base font.
   const missing = new Set<FontId>(here.has('base') ? [] : ['base']);
   for (const text of texts) {
-    const order = fontOrder(text, lang);
-    for (const char of new Set(compose(text))) {
+    // The font of signs is never fetched: `marks.ts` makes it.
+    const order = fontOrder(text, lang).filter((id) => id !== 'marks');
+    for (const char of new Set(compose(plainText(text)))) {
       const code = char.codePointAt(0)!;
       const next = order.find((id) => inRange(id, code) && here.get(id)?.has(code) !== false);
       if (next && !here.has(next)) missing.add(next);

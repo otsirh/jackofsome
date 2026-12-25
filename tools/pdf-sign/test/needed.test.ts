@@ -53,6 +53,7 @@ describe('the fonts that are fetched ahead are those that the file takes', () =>
     ['an accent and a letter apart, and marks that cannot be seen', 'en', ['Zoe\u0308\u200f\ufe0f\ufeff'], ['base']],
     ['a bracket that stands for the Chinese one', 'en', ['\u2329Zoe\u232a'], ['base', 'sc']],
     ['a character that no font has', 'en', ['😀'], ['base']],
+    ['a mark for the direction of Arabic where there is none, and a sign that is drawn here', 'en', ['Zoe\u061c ✔'], ['base']],
   ])('%s', async (_, lang, texts, expected) => {
     const taken: FontId[] = [];
     const writer = await TextWriter.create(await PDFDocument.create(), async (id) => {
