@@ -1,7 +1,7 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
-  belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, hasCommandKey, Hint, historyShortcut, newFileName,
-  shortcutLetter, useHistory, useKeyboard, useMessages, useSaid, useUnsavedGuard, visiblePart,
+  belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, hasCommandKey, Hint, historyShortcut, newFileName, shortcutLetter,
+  takeHold, useHistory, useKeyboard, useMessages, useSaid, useUnsavedGuard, visiblePart,
 } from '@jackofsome/kit';
 import {
   useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type PointerEvent, type RefObject,
@@ -246,6 +246,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
 
   const onPointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
     if (event.button !== 0 || gesture.current) return;
+    takeHold();
     // Clicking away from a text only finishes it.
     if (draft) return closeDraft(true);
     // From here on it is the pointer that takes hold of things. The keyboard would be left on another one.

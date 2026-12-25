@@ -1,4 +1,4 @@
-import { useLang, useMessages } from '@jackofsome/kit';
+import { takeHold, useLang, useMessages } from '@jackofsome/kit';
 import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { MARK_GRID, MARK_PATHS, MARK_STROKE } from '../engine/text.ts';
 import type { Item } from '../engine/types.ts';
@@ -59,6 +59,7 @@ export function PlacedItem({ item, describedBy, page, scale, selected, away, loc
   const start = (event: PointerEvent, resize: boolean) => {
     if (event.button !== 0 || !event.isPrimary) return;
     event.stopPropagation();
+    takeHold();
     event.currentTarget.setPointerCapture(event.pointerId);
     const box = event.currentTarget.getBoundingClientRect();
     const grip = { x: (event.clientX - box.left) / scale, y: (event.clientY - box.top) / scale };

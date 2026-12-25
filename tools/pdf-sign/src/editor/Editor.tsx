@@ -1,5 +1,5 @@
 import {
-  belongsToField, bringIntoView, Button, downloadBytes, forgetFailures, Hint, historyShortcut, keepAsking, LoadError, loadOnce, newFileName,
+  belongsToField, bringIntoView, Button, downloadBytes, forgetFailures, Hint, historyShortcut, keepAsking, LoadError, loadOnce, newFileName, takeHold,
   Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useUnsavedGuard, visiblePart,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, MissingNotice, PageCanvas, pageAt, useZoom, visibleCenter } from '@jackofsome/pdf';
@@ -394,6 +394,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
               className={css.layer}
               data-tool={tool}
               style={{ fontFamily: documentFontFamily('', lang), lineHeight: LINE_HEIGHT }}
+              // Where text is selected, a click would be none as soon as the hand slips. A finger may be about to scroll.
+              onPointerDown={(event) => event.target === event.currentTarget && event.pointerType !== 'touch' && takeHold()}
               onClick={(event) => clickPage(event, page)}
             >
               {pdf.widgets.filter((widget) => widget.page === page).map(renderField)}

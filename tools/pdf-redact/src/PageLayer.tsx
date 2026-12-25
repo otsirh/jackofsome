@@ -1,4 +1,4 @@
-import { useMessages } from '@jackofsome/kit';
+import { takeHold, useMessages } from '@jackofsome/kit';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { clipTo, corners, dragCorner, moveWithin, rectFrom, type Box, type Point, type Rect, type Size } from './boxes.ts';
 import { messages } from './messages.ts';
@@ -74,8 +74,10 @@ export function PageLayer({ size, scale, boxes, selected, onSelect, onAdd, onCha
     let ready = !wait;
     let moved = false;
     held.current = ready;
+    if (ready) takeHold();
     const hold = wait ? window.setTimeout(() => {
       held.current = ready = true;
+      takeHold();
       gesture.begin?.();
     }, HOLD) : 0;
 

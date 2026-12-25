@@ -89,6 +89,20 @@ test('text on its own is not taken for a file', async ({ page, site }) => {
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
+test('what is selected is dragged by the browser itself, as by a hand that rests before it moves', async ({ page, site }) => {
+  await page.setContent('<p>Some words</p>');
+  const drags = await page.evaluateHandle(() => {
+    const seen: string[] = [];
+    for (const name of ['dragstart', 'dragend']) document.addEventListener(name, () => seen.push(name));
+    return seen;
+  });
+  await site.drag(page.locator('p'), [10, 10], [60, 12]);
+  expect(await drags.jsonValue()).toEqual([]);
+  await site.selectAll(page.locator('p'));
+  await site.drag(page.locator('p'), [10, 10], [60, 12]);
+  expect(await drags.jsonValue()).toEqual(['dragstart', 'dragend']);
+});
+
 test('an input method writes in a text box, and the page hears of its keys as from a real one', async ({ page, site, browserName }) => {
   await page.setContent('<textarea></textarea>');
   const box = page.locator('textarea');

@@ -1,3 +1,4 @@
+import { takeHold } from '@jackofsome/kit';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 interface Drag {
@@ -71,7 +72,11 @@ export function useReorder(onDrop: (ids: ReadonlySet<string>, before: number) =>
       update();
       frame = requestAnimationFrame(scroll);
     };
-    const hold = touch ? window.setTimeout(begin, HOLD) : 0;
+    if (!touch) takeHold();
+    const hold = touch ? window.setTimeout(() => {
+      takeHold();
+      begin();
+    }, HOLD) : 0;
 
     const onMove = (move: PointerEvent) => {
       if (move.pointerId !== pointerId) return;

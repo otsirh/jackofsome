@@ -139,6 +139,21 @@ export class Site {
     await area.click({ position: await onScreen(area, place, width) });
   }
 
+  /**
+   * Selects everything on the page, as "Select All" in the menu of the browser does. Ctrl+A may mean something else to
+   * a tool. It waits for the area: what is selected too early goes away together with what was there before the file.
+   */
+  async selectAll(area: Locator): Promise<void> {
+    await expect(area).toBeVisible();
+    await this.page.evaluate(() => document.execCommand('selectAll'));
+    expect(await this.selectedText()).not.toBe('');
+  }
+
+  /** The text that is selected on the page. */
+  selectedText(): Promise<string> {
+    return this.page.evaluate(() => String(getSelection()));
+  }
+
   /** Presses the mouse at one place and lets it go at another. The places are as in `clickAt`. */
   async drag(area: Locator, from: Place, to: Place, width?: number): Promise<void> {
     // Each scrolls there if it has to, and makes sure that nothing lies on top.
@@ -147,6 +162,8 @@ export class Site {
     const { x, y } = (await area.boundingBox())!;
     const end = await onScreen(area, to, width);
     await this.page.mouse.down();
+    // A hand rests for a moment before it moves. Chromium and Safari drag what is selected only after such a press.
+    await this.page.waitForTimeout(200);
     await this.page.mouse.move(x + end.x, y + end.y, { steps: 8 });
     await this.page.mouse.up();
   }

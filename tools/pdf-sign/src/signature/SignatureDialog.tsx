@@ -1,5 +1,5 @@
 import { CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
-import { bringIntoView, Button, Dialog, useMessages } from '@jackofsome/kit';
+import { bringIntoView, Button, Dialog, takeHold, useMessages } from '@jackofsome/kit';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
 import { messages } from '../messages.ts';
@@ -169,6 +169,7 @@ function DrawPad({ strokes, onChange, color, hint }: {
         aria-label={hint}
         onPointerDown={(event) => {
           if (event.button !== 0 || current.current) return;
+          takeHold();
           event.currentTarget.setPointerCapture(event.pointerId);
           current.current = [point(event)];
           paint();

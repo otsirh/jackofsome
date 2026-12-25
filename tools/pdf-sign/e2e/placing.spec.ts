@@ -88,6 +88,8 @@ const withMouse: Hold = async (page, thing, to) => {
   const from = await middleOf(thing);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
+  // As in `site.drag`: a browser drags what is selected only after such a rest.
+  await page.waitForTimeout(200);
   await page.mouse.move(to.x, to.y, { steps: 8 });
   return () => page.mouse.up();
 };
@@ -188,23 +190,18 @@ test('a signature let go beside the pages can still be seen, and is in the file'
   }
 });
 
-test('a signature follows the mouse after a text was let go beside its page', async ({ page, site, browserName }) => {
-  // Not mended yet. When a text is dragged past the edge of its page, Safari selects what is around it. If the hand then
-  // rests on the signature for a moment before it moves, Safari drags what is selected, and the signature stays behind.
-  test.fail(browserName === 'webkit', 'Safari drags what the text has left selected');
+test('a signature follows the mouse after a text was let go beside its page', async ({ page, site }) => {
   await openContract(page, site);
   const text = await write(page, site, [60, 780], 'Sofia');
   const signature = await sign(page);
   const sheet = (await paper(page, 1).boundingBox())!;
   await drag(page, text, { x: sheet.x + sheet.width + 30, y: (await middleOf(text)).y });
+  // Safari would select what is around the page, and drag that the next time.
+  expect(await site.selectedText()).toBe('');
 
-  const from = await middleOf(signature);
-  const to = { x: from.x - 50, y: from.y - 50 };
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.waitForTimeout(300);
-  await page.mouse.move(to.x, to.y, { steps: 8 });
-  await expect.poll(() => middleOf(signature), { timeout: 5_000 }).toBeNear(to, 1.5);
+  const { x, y } = await middleOf(signature);
+  await drag(page, signature, { x: x - 50, y: y - 50 });
+  await expect.poll(() => middleOf(signature)).toBeNear({ x: x - 50, y: y - 50 }, 1.5);
 });
 
 /** Holds a key down until it has repeated itself this many times. */
