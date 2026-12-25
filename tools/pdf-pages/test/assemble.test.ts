@@ -1,5 +1,5 @@
 import {
-  degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFString, decodePDFRawStream,
+  degrees, PDFArray, PDFDict, PDFDocument, PDFInvalidObject, PDFName, PDFNumber, PDFRawStream, PDFString, decodePDFRawStream,
   type PDFContext, type PDFObject, type PDFPage,
 } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -62,6 +62,42 @@ test('pages from several files come out in the chosen order and rotation', async
   expect(await texts(result)).toEqual(['B2', 'A2', 'A1', 'B1']);
   const doc = await PDFDocument.load(result);
   expect(doc.getPages().map((added) => added.getRotation().angle)).toEqual([0, 90, 90, 0]);
+});
+
+describe('a page comes out turned the way it was shown', () => {
+  /** How far pdf.js, which shows the pages, turns each of them. */
+  const rotations = async (bytes: Uint8Array) => {
+    const doc = await getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
+    return Promise.all(Array.from({ length: doc.numPages }, async (_, index) => Number((await doc.getPage(index + 1)).rotate)));
+  };
+  // Only a multiple of 90 is allowed, but a file can say anything. Next to it is what pdf.js makes of it.
+  const values: [string, number][] = [
+    ['-90', 270], ['450', 90], ['45', 0], ['89.9', 0], ['/Ninety', 0], ['(90)', 90], ['<FEFF00390030>', 0], ['[90]', 90], ['null', 0], ['99 0 R', 0],
+  ];
+  const onPages = (doc: PDFDocument, value: PDFObject) => doc.getPages().forEach((added) => added.node.set(n('Rotate'), value));
+  const above = (doc: PDFDocument, value: PDFObject) => doc.catalog.Pages().set(n('Rotate'), value);
+  const places: [string, (doc: PDFDocument, value: PDFObject) => void][] = [
+    ['on the page', onPages],
+    ['in an object of its own', (doc, value) => onPages(doc, doc.context.register(value))],
+    ['above the page', above],
+    ['on the page and a good one above it', (doc, value) => {
+      onPages(doc, value);
+      above(doc, PDFNumber.of(90));
+    }],
+  ];
+
+  test.each(places.flatMap(([place, put]) => values.map(([value, shown]) => ({ place, put, value, shown }))))(
+    'with $value $place',
+    async ({ put, value, shown }) => {
+      const source = await make((doc) => {
+        withText(doc, 'as it was', 'turned once');
+        put(doc, PDFInvalidObject.of(new TextEncoder().encode(value))); // Written into the file as it is.
+      });
+      expect(await rotations(source)).toEqual([shown, shown]);
+      const result = await assemble(new Map([['a', pdf(source)]]), [page('a', 0), page('a', 1, 90)]);
+      expect(await rotations(result)).toEqual([shown, (shown + 90) % 360]);
+    },
+  );
 });
 
 test('nothing from a deleted page stays hidden in the file', async () => {

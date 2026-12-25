@@ -345,11 +345,12 @@ describe('forms that are not built by the book', () => {
 });
 
 describe('placed items', () => {
-  test.each([0, 90, 180, 270])('land where they were put on a cropped page rotated by %i°', async (angle) => {
+  // Only multiples of 90 are allowed. pdf.js does not turn a page that says anything else.
+  test.each([0, 90, 180, 270, -90, 450, 45, 89.9])('land where they were put on a cropped page rotated by %s°', async (angle) => {
     const doc = await PDFDocument.create();
     const page = doc.addPage([600, 800]);
     page.setCropBox(40, 30, 500, 700);
-    page.setRotation(degrees(angle));
+    page.node.set(PDFName.of('Rotate'), PDFNumber.of(angle));
     const items: Item[] = [
       { id: '1', page: 0, kind: 'text', x: 100, y: 150, size: 14, text: 'Първи ред\nВтори ред' },
       { id: '2', page: 0, kind: 'mark', mark: 'check', x: 10, y: 10, size: 14 },
@@ -599,6 +600,28 @@ describe('scripts other than Latin, Cyrillic and Greek', () => {
     flat.getForm().flatten({ updateFieldAppearances: false });
     const lines = await textOn(await flat.save());
     expect(new Set(lines.map((line) => Math.round(line.y))).size).toBeGreaterThan(2);
+  });
+
+  test.each([0, 90, 180, 270, -90, -180, 450, 45, -45, 89.9])('text keeps its place in a field that is turned by %s°, as its page is', async (angle) => {
+    // Chinese, because that is broken into lines here, and not by pdf-lib. This one fits.
+    const text = '这一行文字在字段里放得下不需要换行';
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([600, 800]);
+    page.node.set(PDFName.of('Rotate'), PDFNumber.of(angle));
+    const field = doc.getForm().createTextField('note');
+    field.enableMultiline();
+    // On the screen it is 300 wide and 60 high, whichever way the page is turned.
+    const [width, height] = Math.abs(angle % 180) === 90 ? [60, 300] : [300, 60];
+    field.addToPage(page, { x: 100, y: 200, width, height, borderWidth: 0 });
+    field.setFontSize(12);
+    field.acroField.getWidgets()[0]!.getOrCreateAppearanceCharacteristics().setRotation(angle);
+    const result = await run(await doc.save({ updateFieldAppearances: false }), { note: text });
+
+    const flat = await PDFDocument.load(result.bytes);
+    flat.getForm().flatten({ updateFieldAppearances: false });
+    const { rect } = result.widgets[0]!;
+    const lines = await textOn(await flat.save());
+    expect(lines.map((line) => [line.text, Math.round(line.x - rect.x), Math.round(line.y - rect.y)])).toEqual([[text, 1, 17]]);
   });
 });
 

@@ -1,5 +1,5 @@
 import {
-  degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, StandardFonts, decodePDFRawStream,
+  degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFString, StandardFonts, decodePDFRawStream,
   type PDFContext, type PDFFont, type PDFPage,
 } from '@cantoo/pdf-lib';
 import { CanvasLimitError } from '@jackofsome/image';
@@ -346,6 +346,17 @@ describe('the pages without a box', () => {
     expect(turned.getRotation().angle).toBe(90);
     expect(turned.getSize()).toEqual({ width: WIDTH, height: HEIGHT });
     expect(covered.getRotation().angle).toBe(0);
+  });
+
+  test('look in every reader the way they were shown', async () => {
+    // Only multiples of 90 are allowed. Of 45, pdf.js makes no turn at all and Preview on a Mac a quarter.
+    const source = await make((doc, font) => {
+      write(doc, font, 'odd').node.set(n('Rotate'), PDFNumber.of(45));
+      write(doc, font, 'covered');
+    });
+    expect((await (await open(source)).getPage(1)).rotate).toBe(0);
+    const { bytes } = await run(source, new Map([[1, [{ x: 0, y: 0, width: 50, height: 50 }]]]));
+    expect((await PDFDocument.load(bytes)).getPage(0).getRotation().angle).toBe(0);
   });
 
   test('keep what a digital signature looks like, without the certificate of the one who signed', async () => {

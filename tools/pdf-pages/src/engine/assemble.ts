@@ -49,8 +49,7 @@ export async function assemble(sources: ReadonlyMap<string, SourceData>, pages: 
       const image = await result.embedJpg(source.bytes);
       page.drawImage(image, { x: (page.getWidth() - width) / 2, y: (page.getHeight() - height) / 2, width, height });
     }
-    const own = Math.round(page!.getRotation().angle / 90) * 90;
-    page!.setRotation(degrees((((own + choice.turn) % 360) + 360) % 360));
+    page!.setRotation(degrees((page!.getRotation().angle + choice.turn) % 360));
   }
 
   copier.finish();

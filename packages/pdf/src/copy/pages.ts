@@ -24,7 +24,8 @@ export class PageCopier {
   }
 
   /**
-   * The chosen pages of `doc`, for the caller to add in whatever order. `doc` is taken apart on the way and is of no use afterwards.
+   * The chosen pages of `doc`, for the caller to add in whatever order, each turned the way pdf.js shows it.
+   * `doc` is taken apart on the way and is of no use afterwards.
    * `standIns` are pages already in the new document that take the place of others: links to those lead to them.
    */
   copy(doc: PDFDocument, indexes: number[], standIns: ReadonlyMap<number, PDFPage> = new Map()): PDFPage[] {
@@ -71,6 +72,7 @@ export class PageCopier {
         this.unread.push(copy);
       }
       if (resources) leaf.set(RESOURCES, copier.copy(resources));
+      leaf.set(ROTATE, PDFNumber.of(shownRotation(page.node)));
       for (const [key, value] of page.node.entries()) {
         if (!LEFT_BEHIND.has(key) && !leaf.has(key)) leaf.set(key, copier.copy(value));
       }
@@ -98,7 +100,30 @@ export class PageCopier {
 /** Threads, accessibility structure and the parts of a print run go through the whole document and lead to other pages. */
 const LEFT_BEHIND = new Set(['Parent', 'Annots', 'B', 'StructParents', 'DPart'].map(name));
 const RESOURCES = name('Resources');
-const INHERITED = [RESOURCES, ...['MediaBox', 'CropBox', 'Rotate'].map(name)];
+const ROTATE = name('Rotate');
+const INHERITED = [RESOURCES, ...['MediaBox', 'CropBox'].map(name)];
+
+// ------------------------------------------------------------------- rotation
+
+/**
+ * How far pdf.js turns the page: by 0, 90, 180 or 270. A file may ask for something that is not allowed, and readers make
+ * different things of that: 45 is a quarter turn to Preview on a Mac, and none to pdf.js. The new file is to look the way
+ * the person saw the page, so this follows pdf.js. The entry nearest to the page counts, even an empty one, and whatever
+ * is not a whole number of quarters is no turn.
+ */
+function shownRotation(page: PDFPageLeaf): number {
+  let nearest: PDFObject | undefined;
+  page.ascend((node) => (nearest ??= node.get(ROTATE, true)));
+  const angle = numberIn(page.context.lookup(nearest));
+  return angle % 90 === 0 ? ((angle % 360) + 360) % 360 : 0;
+}
+
+/** To JavaScript, and so to pdf.js, a number written as a text or alone in a list is a number too. */
+function numberIn(value: PDFObject | undefined): number {
+  if (value instanceof PDFNumber) return value.asNumber();
+  if (value instanceof PDFString || value instanceof PDFHexString) return Number(new TextDecoder('latin1').decode(value.asBytes()));
+  return value instanceof PDFArray && value.size() === 1 ? numberIn(value.get(0)) : NaN;
+}
 
 // ---------------------------------------------------------------- annotations
 

@@ -42,6 +42,13 @@ export async function updateFieldAppearances(field: PDFTextField | PDFDropdown |
     });
   };
 
+  for (const widget of field.acroField.getWidgets()) {
+    const look = widget.getAppearanceCharacteristics();
+    const angle = look?.getRotation() ?? 0;
+    // To pdf-lib a field turned by less than zero is not turned at all.
+    if (angle < 0) look!.setRotation((angle % 360) + 360);
+  }
+
   if (field instanceof PDFTextField) {
     field.updateAppearances(writer.base, (own, widget) => {
       let source = own;
@@ -51,7 +58,7 @@ export async function updateFieldAppearances(field: PDFTextField | PDFDropdown |
       };
       if (own.isMultiline() && size > 0) {
         const { width, height } = widget.getRectangle();
-        const turned = (widget.getAppearanceCharacteristics()?.getRotation() ?? 0) % 180 !== 0;
+        const turned = (widget.getAppearanceCharacteristics()?.getRotation() ?? 0) % 180 === 90;
         const room = (turned ? height : width) - ((widget.getBorderStyle()?.getWidth() ?? 0) + 1) * 2;
         draw(wrapWide(context, (line) => writer.layout(line, context).width * size < room));
       } else if (own.isCombed()) {
