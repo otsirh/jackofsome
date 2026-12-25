@@ -11,7 +11,7 @@
     "dev": "npm run dev -w @jackofsome/web",
     "build": "npm run typecheck && npm run build -w @jackofsome/web",
     "preview": "npm run preview -w @jackofsome/web",
-    "deploy": "npm test && npm run build && wrangler deploy",
+    "deploy": "npm test && npm run build && E2E_SITE=apps/web/dist playwright test && wrangler deploy",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test"

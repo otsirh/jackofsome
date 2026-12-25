@@ -206,8 +206,9 @@ test('a page is turned', async ({ page, site }) => {
 The site is at https://jackofsome.com, as static files on Cloudflare Workers, with no code on the server. The setup is
 in `wrangler.jsonc`, together with the domain.
 
-Every push to `main` deploys by itself: GitHub runs the tests, makes the build and uploads it
-(`.github/workflows/deploy.yml`). If a test fails, the site stays as it was. The key it uses is the repository secret
+Every push to `main` deploys by itself: GitHub runs the tests, makes the build, tries it in the browsers and uploads it
+(`.github/workflows/deploy.yml`). If a test fails, the site stays as it was, and what the browser tests saw can be
+downloaded from the page of that run for a while. The key it uses is the repository secret
 `CLOUDFLARE_API_TOKEN`: the Cloudflare token "jackofsome GitHub deploy", which can only upload Workers and attach them
 to this domain.
 
