@@ -253,6 +253,9 @@ Form fields are found by `engine/fields.ts` rather than by pdf-lib's own travers
 because of one broken spot (a field outside the list, a reference to nothing, a field without an appearance). This
 way, forms that were not made by the rules can be filled in too, and every field on the screen is written to its own
 field in the file.
+A field that is filled in is drawn anew, and its frame with it. pdf-lib knows only plain frames, and leaves out one whose
+width the file does not say. `engine/frame.ts` draws them the way readers do for a field without a drawing of its own:
+dashed, underlined or shaded, and turned with the field. So the frames do not give away which fields were filled in here.
 A signature that the person asks to be remembered stays in this browser only (`signature/store.ts`). It is used again
 only if it is exactly as it was written, which the checksums in the PNG tell, and its size is taken from the picture,
 not from what is written next to it. That a picture opens says too little: browsers show a damaged one as well as they

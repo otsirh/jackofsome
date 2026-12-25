@@ -1,5 +1,6 @@
 import { useLang, useMessages } from '@jackofsome/kit';
 import type { CSSProperties } from 'react';
+import { isOn } from '../engine/read.ts';
 import { fieldFontSize } from '../engine/text.ts';
 import type { ButtonWidget, FieldValue, Widget } from '../engine/types.ts';
 import { documentFontFamily } from '../fonts.ts';
@@ -72,7 +73,7 @@ export function FormField({ widget, value, chosen, scale, onChange, onSign }: Pr
     );
   }
 
-  const on = chosen?.id === widget.id || (widget.kind === 'checkbox' && chosen?.onValue === widget.onValue);
+  const on = isOn(widget, chosen);
   return (
     <input
       {...common}

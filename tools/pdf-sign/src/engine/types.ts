@@ -42,8 +42,10 @@ export interface TextWidget extends WidgetBase {
 
 export interface ButtonWidget extends WidgetBase {
   kind: 'checkbox' | 'radio';
-  /** Checkboxes in one field that share this value switch together. */
+  /** What it stands for when it is on. */
   onValue: string;
+  /** Whether it is on and off together with the ones in its field that stand for the same. Checkboxes always are, radio buttons if the form says so. */
+  inUnison: boolean;
 }
 
 export interface ChoiceWidget extends WidgetBase {

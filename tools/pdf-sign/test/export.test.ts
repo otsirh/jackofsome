@@ -1,6 +1,6 @@
 import {
-  decodePDFRawStream, degrees, PDFBool, PDFDocument, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRef, PDFString,
-  type PDFDict, type PDFPage, type PDFRawStream, type PDFTextField,
+  AnnotationFlags, decodePDFRawStream, degrees, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRef, PDFString,
+  type PDFPage, type PDFRawStream, type PDFTextField, type PDFWidgetAnnotation,
 } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
 import { readFileSync } from 'node:fs';
@@ -10,10 +10,10 @@ import { deflateSync } from 'node:zlib';
 import { getDocument, Util } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { exportPdf, UnsupportedCharactersError, type ExportInput } from '../src/engine/export.ts';
-import { readPage } from '../src/engine/read.ts';
+import { isOn, readPage } from '../src/engine/read.ts';
 import { startsRight, wrapWide, type FontId } from '../src/engine/scripts.ts';
 import { ASCENT, BASELINE, DESCENT, LINE_HEIGHT } from '../src/engine/text.ts';
-import type { FieldValues, Item, PageInfo, Widget } from '../src/engine/types.ts';
+import type { ButtonWidget, FieldValues, Item, PageInfo, Widget } from '../src/engine/types.ts';
 import { TextWriter } from '../src/engine/writer.ts';
 
 const require = createRequire(import.meta.url);
@@ -177,6 +177,79 @@ describe('form fields', () => {
     const result = await run(bytes, { answer: shown[2]!.id });
     expect(await appearanceStates(result.bytes, 'answer')).toEqual(['0', 'Off', '2']);
     expect(await appearanceStates((await run(result.bytes, { answer: shown[1]!.id })).bytes, 'answer')).toEqual(['Off', '1', 'Off']);
+  });
+
+  describe('radio buttons of the same value', () => {
+    const drawings = (widget: PDFWidgetAnnotation) => widget.dict.lookup(PDFName.of('AP'), PDFDict).lookup(PDFName.of('N'), PDFDict);
+    /** A field with a button for each name, which is what its state is called when it is on. The values can be told apart from the names. */
+    async function buttons(names: string[], inUnison: boolean, values?: string[]): Promise<Uint8Array> {
+      const doc = await PDFDocument.create();
+      const page = doc.addPage();
+      const group = doc.getForm().createRadioGroup('sex');
+      if (inUnison) group.disableMutualExclusion();
+      for (const [index, name] of names.entries()) {
+        group.addOptionToPage(`${index}`, page, { x: 50 + 40 * index, y: 700, width: 12, height: 12 });
+        const states = drawings(group.acroField.getWidgets()[index]!);
+        const own = states.keys().find((state) => state !== PDFName.of('Off'))!;
+        const drawing = states.get(own)!;
+        states.delete(own);
+        states.set(PDFName.of(name), drawing);
+      }
+      if (values) group.acroField.dict.set(PDFName.of('Opt'), doc.context.obj(values.map((value) => PDFHexString.fromText(value))));
+      else group.acroField.dict.delete(PDFName.of('Opt'));
+      return doc.save({ updateFieldAppearances: false });
+    }
+
+    test.each<[string, Parameters<typeof buttons>, on: boolean[][]]>([
+      ['go together where the form says so', [['a', 'b', 'a'], true], [[true, false, true], [false, true, false], [true, false, true]]],
+      ['go together also if only their values are the same', [['0', '1', '2'], true, ['a', 'b', 'a']], [[true, false, true], [false, true, false], [true, false, true]]],
+      ['exclude each other where it does not', [['a', 'b', 'a'], false], [[true, false, false], [false, true, false], [false, false, true]]],
+      ['exclude each other also if only their values are the same', [['0', '1', '2'], false, ['a', 'b', 'a']], [[true, false, false], [false, true, false], [false, false, true]]],
+    ])('%s, on the screen as in the file', async (_, given, on) => {
+      const bytes = await buttons(...given);
+      const { widgets } = await read(bytes);
+      const shown = widgets as ButtonWidget[];
+      for (const [index, pressed] of shown.entries()) {
+        expect(shown.map((widget) => isOn(widget, pressed))).toEqual(on[index]);
+        const result = await run(bytes, { sex: pressed.id });
+        expect((await appearanceStates(result.bytes, 'sex')).map((state) => state !== 'Off')).toEqual(on[index]);
+        expect(await appearanceStates((await run(result.bytes, { sex: '' })).bytes, 'sex')).toEqual(['Off', 'Off', 'Off']);
+      }
+      expect(shown.map((widget) => isOn(widget, undefined))).toEqual([false, false, false]);
+    });
+
+    test('that go together are still on together when the file is opened again', async () => {
+      const bytes = await buttons(['a', 'b', 'a'], true);
+      const { values, widgets } = await run(bytes, { sex: (await read(bytes)).widgets[2]!.id });
+      const shown = widgets as ButtonWidget[];
+      expect(shown.map((widget) => isOn(widget, shown.find(({ id }) => id === values.sex)))).toEqual([true, false, true]);
+    });
+
+    test('are not taken for the same if the file gives them no value', async () => {
+      const doc = await PDFDocument.load(await buttons(['a', 'b', 'a'], true));
+      for (const widget of doc.getForm().getRadioGroup('sex').acroField.getWidgets()) widget.dict.delete(PDFName.of('AP'));
+      const bytes = await doc.save({ updateFieldAppearances: false });
+      const shown = (await read(bytes)).widgets as ButtonWidget[];
+      expect(shown.map((widget) => isOn(widget, shown[2]))).toEqual([false, false, true]);
+      const states = await appearanceStates((await run(bytes, { sex: shown[2]!.id })).bytes, 'sex');
+      expect(states.map((state) => state !== 'Off')).toEqual([false, false, true]);
+    });
+  });
+
+  test('a box can be cleared although the field has another one that is not shown', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    const box = doc.getForm().createCheckBox('agree');
+    for (const x of [50, 90]) box.addToPage(page, { x, y: 700, width: 12, height: 12 });
+    box.acroField.getWidgets()[1]!.setFlagTo(AnnotationFlags.Hidden, true);
+    const bytes = await doc.save({ updateFieldAppearances: false });
+    const [shown] = (await read(bytes)).widgets;
+
+    const ticked = await run(bytes, { agree: shown!.id });
+    expect(await appearanceStates(ticked.bytes, 'agree')).toEqual(['Yes', 'Yes']);
+    const cleared = await run(ticked.bytes, { agree: '' });
+    expect(cleared.values.agree).toBe('');
+    expect(await appearanceStates(cleared.bytes, 'agree')).toEqual(['Off', 'Off']);
   });
 
   test('a box with nothing to show when it is on gets a mark, and keeps its value', async () => {

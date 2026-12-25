@@ -1,15 +1,17 @@
 import {
-  defaultDropdownAppearanceProvider, defaultOptionListAppearanceProvider, defaultTextFieldAppearanceProvider,
-  PDFDict, PDFDropdown, PDFHexString, PDFName, PDFStream, PDFTextField,
-  type PDFFont, type PDFOperator, type PDFOptionList,
+  clip, concatTransformationMatrix, defaultDropdownAppearanceProvider, defaultOptionListAppearanceProvider,
+  defaultTextFieldAppearanceProvider, endPath, PDFDict, PDFDropdown, PDFHexString, PDFName, PDFStream, PDFTextField,
+  popGraphicsState, pushGraphicsState, rectangle,
+  type PDFFont, type PDFOperator, type PDFOptionList, type PDFWidgetAnnotation,
 } from '@cantoo/pdf-lib';
+import { frameOf } from './frame.ts';
 import { wrapWide } from './scripts.ts';
 import type { Line, TextWriter } from './writer.ts';
 
 /**
- * Draws the current value of a field. pdf-lib places the lines, and does the
- * border, clipping and alignment; it measures text with our writer, and the
- * text it would have shown is swapped for what the writer shows.
+ * Draws the current value of a field in its frame. pdf-lib places the lines
+ * and aligns them; it measures text with our writer, and the text it would
+ * have shown is swapped for what the writer shows.
  */
 export async function updateFieldAppearances(field: PDFTextField | PDFDropdown | PDFOptionList, writer: TextWriter): Promise<void> {
   const context = field instanceof PDFTextField ? (field.getText() ?? '')
@@ -31,6 +33,8 @@ export async function updateFieldAppearances(field: PDFTextField | PDFDropdown |
     let size = 0;
     return operators.flatMap((operator) => {
       const code = operator.toString();
+      // pdf-lib cuts the text a little inside the frame, and with it the tails of the letters in a low field.
+      if (code === 'W') return [];
       const setFont = /^\/\S+ (\S+) Tf$/.exec(code);
       if (setFont) size = Number(setFont[1]);
       const shown = /^<([0-9a-f]{8})> Tj$/.exec(code);
@@ -42,34 +46,37 @@ export async function updateFieldAppearances(field: PDFTextField | PDFDropdown |
     });
   };
 
-  for (const widget of field.acroField.getWidgets()) {
-    const look = widget.getAppearanceCharacteristics();
-    const angle = look?.getRotation() ?? 0;
-    // To pdf-lib a field turned by less than zero is not turned at all.
-    if (angle < 0) look!.setRotation((angle % 360) + 360);
-  }
+  /** Has pdf-lib fill in a field that is upright and has only empty room where the frame goes, and puts that in the frame. */
+  const framed = (widget: PDFWidgetAnnotation, fill: (plain: PDFWidgetAnnotation, room: number) => unknown): PDFOperator[] => {
+    const { width, height, turn, inset, operators } = frameOf(widget);
+    const plain = Object.create(widget, {
+      getRectangle: { value: () => ({ x: 0, y: 0, width, height }) },
+      getBorderStyle: { value: () => ({ getWidth: () => inset }) },
+      getAppearanceCharacteristics: { value: () => undefined },
+    }) as PDFWidgetAnnotation;
+    return [
+      concatTransformationMatrix(...turn),
+      pushGraphicsState(), ...operators, popGraphicsState(),
+      rectangle(inset, inset, width - 2 * inset, height - 2 * inset), clip(), endPath(),
+      ...rewrite(fill(plain, width - (inset + 1) * 2) as PDFOperator[]),
+    ];
+  };
 
   if (field instanceof PDFTextField) {
-    field.updateAppearances(writer.base, (own, widget) => {
+    field.updateAppearances(writer.base, (own, widget) => framed(widget, (plain, room) => {
       let source = own;
       const size = Number(/([\d.]+)\s+Tf/.exec(widget.getDefaultAppearance() ?? own.acroField.getDefaultAppearance() ?? '')?.[1]);
       const draw = (text: string) => {
         source = Object.create(own, { getText: { value: () => text } }) as PDFTextField;
       };
-      if (own.isMultiline() && size > 0) {
-        const { width, height } = widget.getRectangle();
-        const turned = (widget.getAppearanceCharacteristics()?.getRotation() ?? 0) % 180 === 90;
-        const room = (turned ? height : width) - ((widget.getBorderStyle()?.getWidth() ?? 0) + 1) * 2;
-        draw(wrapWide(context, (line) => writer.layout(line, context).width * size < room));
-      } else if (own.isCombed()) {
-        draw(fitCells(context, own.getMaxLength() ?? 0));
-      }
-      return rewrite(defaultTextFieldAppearanceProvider(source, widget, font) as PDFOperator[]);
-    });
+      if (own.isMultiline() && size > 0) draw(wrapWide(context, (line) => writer.layout(line, context).width * size < room));
+      else if (own.isCombed()) draw(fitCells(context, own.getMaxLength() ?? 0));
+      return defaultTextFieldAppearanceProvider(source, plain, font);
+    }));
   } else if (field instanceof PDFDropdown) {
-    field.updateAppearances(writer.base, (own, widget) => rewrite(defaultDropdownAppearanceProvider(own, widget, font) as PDFOperator[]));
+    field.updateAppearances(writer.base, (own, widget) => framed(widget, (plain) => defaultDropdownAppearanceProvider(own, plain, font)));
   } else {
-    field.updateAppearances(writer.base, (own, widget) => rewrite(defaultOptionListAppearanceProvider(own, widget, font) as PDFOperator[]));
+    field.updateAppearances(writer.base, (own, widget) => framed(widget, (plain) => defaultOptionListAppearanceProvider(own, plain, font)));
   }
 
   // pdf-lib lists only the font it was given.

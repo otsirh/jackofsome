@@ -1,5 +1,5 @@
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import type { FieldValue, Matrix, PageInfo, Rect, Widget } from './types.ts';
+import type { ButtonWidget, FieldValue, Matrix, PageInfo, Rect, Widget } from './types.ts';
 
 /** The parts of a pdf.js widget annotation we rely on; its own types say `any`. */
 interface PdfjsWidget {
@@ -7,6 +7,7 @@ interface PdfjsWidget {
   subtype: string;
   fieldType: 'Tx' | 'Btn' | 'Ch' | 'Sig' | null;
   fieldName: string;
+  fieldFlags: number;
   fieldValue: string | string[] | null;
   alternativeText: string;
   rect: number[];
@@ -24,6 +25,8 @@ interface PdfjsWidget {
   options?: { exportValue: string | null; displayValue: string | null }[];
   multiSelect?: boolean;
 }
+
+const RADIOS_IN_UNISON = 1 << 25;
 
 /** Reads a page's size and adds its form widgets and their current values. */
 export async function readPage(
@@ -59,9 +62,11 @@ export async function readPage(
       values[field] ??= typeof data.fieldValue === 'string' ? data.fieldValue : '';
     } else if (data.checkBox || data.radioButton) {
       const onValue = (data.checkBox ? data.exportValue : data.buttonValue) ?? '';
-      widgets.push({ ...base, kind: data.checkBox ? 'checkbox' : 'radio', onValue });
-      const isOn = onValue !== '' && data.fieldValue === onValue;
-      values[field] ||= isOn ? data.id : '';
+      // A radio button that has no drawing has no value either, so it cannot be told to have the same one as another.
+      const inUnison = !data.radioButton || (onValue !== '' && (data.fieldFlags & RADIOS_IN_UNISON) !== 0);
+      widgets.push({ ...base, kind: data.checkBox ? 'checkbox' : 'radio', onValue, inUnison });
+      const holdsValue = onValue !== '' && data.fieldValue === onValue;
+      values[field] ||= holdsValue ? data.id : '';
     } else if (data.fieldType === 'Ch') {
       const options = (data.options ?? []).map(({ exportValue, displayValue }) => ({
         value: exportValue ?? displayValue ?? '',
@@ -77,4 +82,9 @@ export async function readPage(
   }
 
   return { width: viewport.width, height: viewport.height, transform: viewport.transform as Matrix };
+}
+
+/** Whether a button is on when `chosen` is the one its field's value names. The screen and the file have to agree on it, so both ask here. */
+export function isOn(button: ButtonWidget, chosen: ButtonWidget | undefined): boolean {
+  return button.id === chosen?.id || (button.inUnison && button.onValue === chosen?.onValue);
 }

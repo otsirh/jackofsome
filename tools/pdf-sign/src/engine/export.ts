@@ -1,16 +1,18 @@
 import {
-  beginText, concatTransformationMatrix, drawCheckMark, drawEllipse, endText, LineCapStyle, moveText, PDFBool, PDFCheckBox, PDFDict,
-  PDFDropdown, PDFHexString, PDFName, PDFRadioGroup, PDFTextField, popGraphicsState, pushGraphicsState,
+  beginText, concatTransformationMatrix, drawCheckMark, drawEllipse, drawObject, endText, LineCapStyle, moveText, PDFBool, PDFCheckBox,
+  PDFDict, PDFDropdown, PDFHexString, PDFName, PDFRadioGroup, PDFTextField, PDFWidgetAnnotation, popGraphicsState, pushGraphicsState,
   rgb, setFillingRgbColor,
-  type PDFDocument, type PDFFont, type PDFImage, type PDFOperator, type PDFOptionList, type PDFWidgetAnnotation,
+  type PDFDocument, type PDFFont, type PDFImage, type PDFOptionList,
 } from '@cantoo/pdf-lib';
 import { load, save } from '@jackofsome/pdf/write';
 import { updateFieldAppearances } from './field-text.ts';
 import { findFields, settleInherited, widgetDict, type FormField } from './fields.ts';
+import { frameOf, placeOf } from './frame.ts';
 import { invert, multiply } from './geometry.ts';
+import { isOn } from './read.ts';
 import type { FontId } from './scripts.ts';
 import { settle } from './settle.ts';
-import { BASELINE, fieldFontSize, LINE_HEIGHT, MARK_GRID, MARK_PATHS, MARK_STROKE } from './text.ts';
+import { ASCENT, BASELINE, DESCENT, fieldFontSize, LINE_HEIGHT, MARK_GRID, MARK_PATHS, MARK_STROKE } from './text.ts';
 import { TextWriter } from './writer.ts';
 import type { ButtonWidget, ChoiceWidget, FieldValue, FieldValues, ImageItem, Item, PageInfo, TextWidget, Widget } from './types.ts';
 
@@ -124,9 +126,11 @@ async function fillText(field: PDFTextField, writer: TextWriter, widget: TextWid
   else field.acroField.removeValue();
 
   let size = fieldFontSize(widget);
-  if (widget.fontSize === 0 && !widget.multiline && !widget.comb) {
-    const room = widget.rect.width - 6;
-    size = Math.max(4, Math.min(size, (size * room) / Math.max(1, writer.layout(text).width * size)));
+  if (widget.fontSize === 0 && !widget.multiline) {
+    const room = roomIn(field.doc, widget);
+    size = Math.min(size, room.size);
+    if (!widget.comb) size = Math.min(size, (size * room.width) / Math.max(1, writer.layout(text).width * size));
+    size = Math.max(4, size);
   }
   setFontSize(field, size);
   await updateFieldAppearances(field, writer);
@@ -142,7 +146,7 @@ async function fillChoice(
     // pdf-lib draws, and stores, the labels. The stored value must be the option's own value.
     field.select(chosenLabels(widget, chosen));
   }
-  if (field instanceof PDFDropdown) setFontSize(field, Math.min(12, Math.max(4, widget.rect.height * 0.65)), true);
+  if (field instanceof PDFDropdown) setFontSize(field, Math.max(4, Math.min(12, widget.rect.height * 0.65, roomIn(field.doc, widget).size)), true);
   await updateFieldAppearances(field, writer);
   const stored = chosen.map((option) => PDFHexString.fromText(option));
   if (stored.length > 0) {
@@ -152,6 +156,14 @@ async function fillChoice(
 
 function chosenLabels(widget: ChoiceWidget, value: FieldValue): string[] {
   return (value as string[]).map((chosen) => widget.options.find((option) => option.value === chosen)?.label ?? chosen);
+}
+
+/** What a field has for its text inside its frame: how wide that is, and the size of the largest letters that fit. */
+function roomIn(doc: PDFDocument, widget: Widget): { width: number; size: number } {
+  const dict = widgetDict(doc, widget);
+  const { width, height, inset } = dict ? frameOf(PDFWidgetAnnotation.fromDict(dict)) : { ...widget.rect, inset: 0 };
+  // The text keeps a point away from the frame, and three from the edge if the frame is thin.
+  return { width: width - 2 * Math.max(3, inset + 1), size: (height - 2 * inset) / (ASCENT + DESCENT) };
 }
 
 function setFontSize(field: FormField, size: number, onlyIfAutomatic = false): void {
@@ -173,20 +185,20 @@ function fillButton(doc: PDFDocument, field: PDFCheckBox | PDFRadioGroup, own: B
   const targets = field.acroField.getWidgets();
   const shown = new Map(own.map((widget) => [widgetDict(doc, widget), widget]));
   const chosen = own.find((widget) => widget.id === chosenId);
-  // Checkboxes that stand for the same value are ticked together, as on the screen.
   const wanted = (target: PDFWidgetAnnotation) => {
     const widget = shown.get(target.dict);
-    return widget !== undefined && chosen !== undefined
-      && (widget === chosen || (widget.kind === 'checkbox' && widget.onValue === chosen.onValue));
+    return widget !== undefined && isOn(widget, chosen);
   };
   // One field can be split over several objects; the chosen widget may be in another one.
-  const first = targets.find((target) => shown.get(target.dict) === chosen) ?? targets.find(wanted);
-  const round = field instanceof PDFRadioGroup;
-  const on = first ? onState(first) ?? addOnState(doc, first, newState(targets, first, round ? '' : chosen!.onValue), round) : OFF;
+  const first = chosen && (targets.find((target) => shown.get(target.dict) === chosen) ?? targets.find(wanted));
+  const isRadio = field instanceof PDFRadioGroup;
+  const on = first ? onState(first) ?? addOnState(doc, first, newState(targets, first, isRadio ? '' : chosen.onValue), isRadio) : OFF;
   field.acroField.dict.set(PDFName.of('V'), on);
+  // A box that is not on the screen goes with the others by its state.
+  const inUnison = !isRadio || !field.isMutuallyExclusive();
   for (const target of targets) {
     const state = onState(target);
-    if (first && (state === on || wanted(target))) target.setAppearanceState(state ?? addOnState(doc, target, on, round));
+    if (first && (wanted(target) || (inUnison && state === on))) target.setAppearanceState(state ?? addOnState(doc, target, on, isRadio));
     else target.setAppearanceState(OFF);
   }
 }
@@ -216,23 +228,33 @@ function newState(targets: PDFWidgetAnnotation[], target: PDFWidgetAnnotation, v
 
 /**
  * A file can give a box nothing to show when it is on. Readers then show it
- * empty, whatever its value says, so it gets a tick, or a dot if it is round.
+ * empty, whatever its value says, so it gets a tick, or a dot if it is round,
+ * on top of what it shows when it is off. If that is not there either, it is
+ * the frame that the file describes.
  */
-function addOnState(doc: PDFDocument, target: PDFWidgetAnnotation, name: PDFName, round: boolean): PDFName {
+function addOnState(doc: PDFDocument, target: PDFWidgetAnnotation, name: PDFName, isRadio: boolean): PDFName {
   const { context } = doc;
+  const { width, height, turn, inset, round, operators } = frameOf(target, isRadio);
   const box = target.getRectangle();
-  const width = Math.abs(box.width);
-  const height = Math.abs(box.height);
-  const size = Math.min(width, height) / 2;
+  const [across, up] = [Math.abs(box.width), Math.abs(box.height)];
+
+  let states = drawnStates(target);
+  if (!states) target.setNormalAppearance((states = context.obj({})));
+  let place = placeOf(states.lookup(OFF), across, up);
+  if (!place) {
+    states.set(OFF, context.register(context.formXObject(operators, { BBox: [0, 0, width, height], Matrix: turn })));
+    place = [1, 0, 0, 1, 0, 0];
+  }
+
+  const size = Math.min(width, height) / 2 - inset;
   const centre = { x: width / 2, y: height / 2, color: INK };
   const mark = round
     ? drawEllipse({ ...centre, xScale: size / 2, yScale: size / 2, borderColor: undefined, borderWidth: 0 })
     : drawCheckMark({ ...centre, size, thickness: 1.5 });
-  const state = (operators: PDFOperator[]) => context.register(context.formXObject(operators, { BBox: context.obj([0, 0, width, height]) }));
-
-  let states = drawnStates(target);
-  if (!states) target.setNormalAppearance((states = context.obj({ Off: state([]) })));
-  states.set(name, state(mark));
+  states.set(name, context.register(context.formXObject([
+    pushGraphicsState(), concatTransformationMatrix(...place), drawObject(OFF), popGraphicsState(),
+    concatTransformationMatrix(...turn), ...mark,
+  ], { BBox: [0, 0, across, up], Resources: { XObject: { Off: states.get(OFF)! } } })));
   return name;
 }
 

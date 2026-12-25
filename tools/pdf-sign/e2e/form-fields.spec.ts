@@ -1,0 +1,70 @@
+import { expect, rawPdf, stream, test } from '@jackofsome/e2e';
+
+test('a field that is filled in keeps its frame', async ({ page, site, looks }) => {
+  /** Each field brings a drawing of how it looks while it is empty. It is wide, so that its right end stays that way. */
+  const field = (bottom: number, name: string, kind: string, drawing: string) =>
+    `<< /Type /Annot /Subtype /Widget /F 4 /T (${name}) /Rect [50 ${bottom} 250 ${bottom + 20}] /MK << /BC [0 0 0.8] >> ${kind} /AP << /N ${drawing} >> >>`;
+  const empty = (frame: string) => stream(`0 0 0.8 RG ${frame} S`, '/Type /XObject /Subtype /Form /BBox [0 0 200 20]');
+  const form = rawPdf('form.pdf', {
+    1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 5 0 R 6 0 R] /DA (/Helv 12 Tf 0 g) >> >>',
+    2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Annots [4 0 R 5 0 R 6 0 R] >>',
+    4: field(150, 'name', '/FT /Tx', '7 0 R'),
+    5: field(100, 'date', '/FT /Tx /BS << /W 2 /S /U >>', '8 0 R'),
+    6: field(50, 'agreed', '/FT /Btn', '<< /Off 7 0 R >>'),
+    7: empty('0.5 0.5 199 19 re'),
+    8: empty('2 w 0 1 m 200 1 l'),
+  });
+  await site.open('/pdf-sign');
+  await site.drop(form);
+  await page.getByRole('textbox', { name: 'name' }).fill('Мария Петрова');
+  await page.getByRole('textbox', { name: 'date' }).fill('25.12.2026');
+  await page.getByRole('checkbox', { name: 'agreed' }).check();
+  const saved = await site.download(page.getByRole('button', { name: 'Download PDF' }));
+
+  const [before, after] = [await looks.pdf(form), await looks.pdf(saved)];
+  const rightEnds = { x: 165, y: 0, width: 135, height: 200 };
+  expect(after.part(rightEnds)).toLookLike(before.part(rightEnds));
+  // And each has something in it now.
+  for (const top of [30, 80, 130]) expect(after.part({ x: 50, y: top, width: 115, height: 20 }).find('#000000', 60)).not.toBeNull();
+});
+
+test('radio buttons of the same value are on together where the form says so, and only there', async ({ page, site, looks }) => {
+  const RADIO = 1 << 15;
+  const IN_UNISON = 1 << 25;
+  /** In both groups the last button stands for the same as the first. One that is on is red, and one that is off is blue. */
+  const button = (group: number, left: number, bottom: number, value: string) =>
+    `<< /Type /Annot /Subtype /Widget /F 4 /Parent ${group} 0 R /Rect [${left} ${bottom} ${left + 40} ${bottom + 40}] /AS /Off /AP << /N << /${value} 12 0 R /Off 13 0 R >> >> >>`;
+  const drawing = (color: string) => stream(`${color} rg 0 0 40 40 re f`, '/Type /XObject /Subtype /Form /BBox [0 0 40 40]');
+  await site.open('/pdf-sign');
+  await site.drop(rawPdf('form.pdf', {
+    1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 8 0 R] >> >>',
+    2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Annots [5 0 R 6 0 R 7 0 R 9 0 R 10 0 R 11 0 R] >>',
+    4: `<< /FT /Btn /Ff ${RADIO | IN_UNISON} /T (together) /Kids [5 0 R 6 0 R 7 0 R] >>`,
+    5: button(4, 40, 120, 'home'),
+    6: button(4, 130, 120, 'office'),
+    7: button(4, 220, 120, 'home'),
+    8: `<< /FT /Btn /Ff ${RADIO} /T (apart) /Kids [9 0 R 10 0 R 11 0 R] >>`,
+    9: button(8, 40, 40, 'home'),
+    10: button(8, 130, 40, 'office'),
+    11: button(8, 220, 40, 'home'),
+    12: drawing('1 0 0'),
+    13: drawing('0 0 1'),
+  }));
+
+  /** Presses the same button in both groups. After that the screen and the file have to agree on which are on. */
+  const press = async (index: number, groups: Record<string, boolean[]>) => {
+    for (const name of Object.keys(groups)) await page.getByRole('radio', { name }).nth(index).click();
+    for (const [name, on] of Object.entries(groups)) {
+      for (const [column, checked] of on.entries()) await expect(page.getByRole('radio', { name }).nth(column)).toBeChecked({ checked });
+    }
+    const look = await looks.pdf(await site.download(page.getByRole('button', { name: 'Download PDF' })));
+    for (const [row, on] of Object.values(groups).entries()) {
+      for (const [column, checked] of on.entries()) expect(look.at(60 + 90 * column, 60 + 80 * row)).toBeColor(checked ? '#ff0000' : '#0000ff');
+    }
+  };
+  await press(2, { together: [true, false, true], apart: [false, false, true] });
+  // In the first group this one is on already, and a press on it puts both out.
+  await press(0, { together: [false, false, false], apart: [true, false, false] });
+});
