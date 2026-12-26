@@ -116,8 +116,8 @@ test('in a long text the spaces are put right without a wait', async ({ page, si
     return performance.now() - start;
   });
   await expect(result(page)).toContainText('Valid JSON');
-  // Taken line by line, it would be minutes.
-  expect(took).toBeLessThan(5000);
+  // Taken line by line, it would be minutes, and four seconds in Safari if the start of the text stayed where it was.
+  expect(took).toBeLessThan(3000);
   expect(await input(page).inputValue()).toBe(`{\n${lines.map((line) => line.replace('\u00a0\u00a0', '  ').replace(':\u00a0', ': ')).join(',\n')}\n}`);
 });
 
