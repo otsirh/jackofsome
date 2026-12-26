@@ -53,7 +53,15 @@ export function FormField({ widget, value, isChanged, chosen, scale, onChange, o
     // One cell per character: a monospaced advance equal to the cell width.
     const cell = style.width as number / widget.maxLength;
     Object.assign(style, { fontSize: fieldFontSize(widget) * widget.unit * scale, fontFamily: 'monospace', letterSpacing: `calc(${cell}px - 1ch)`, paddingLeft: `calc(${cell / 2}px - .5ch)`, paddingRight: 0 });
-    return <input type="text" {...STAYS_HERE} {...text} style={style} />;
+    return (
+      <input
+        type="text" {...STAYS_HERE} {...text} style={style}
+        // Behind the last cell there is no room for the cursor. A browser makes some, and the first character would be gone.
+        onScroll={({ currentTarget: field }) => {
+          if (field.scrollWidth - field.clientWidth < cell) field.scrollLeft = 0;
+        }}
+      />
+    );
   }
 
   if (widget.kind === 'choice') {

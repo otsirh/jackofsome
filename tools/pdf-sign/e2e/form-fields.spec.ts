@@ -68,3 +68,30 @@ test('radio buttons of the same value are on together where the form says so, an
   // In the first group this one is on already, and a press on it puts both out.
   await press(0, { together: [false, false, false], apart: [true, false, false] });
 });
+
+test('a full field of cells shows every character while the cursor is still in it', async ({ page, site, looks }) => {
+  const COMB = 1 << 24;
+  await site.open('/pdf-sign');
+  await site.drop(rawPdf('form.pdf', {
+    1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] /DA (/Helv 12 Tf 0 g) >> >>',
+    2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] /Annots [4 0 R] >>',
+    4: `<< /Type /Annot /Subtype /Widget /F 4 /FT /Tx /Ff ${COMB} /MaxLen 10 /T (number) /Rect [50 100 250 120] >>`,
+  }));
+  const field = page.getByRole('textbox', { name: 'number' });
+  await field.click();
+  await page.keyboard.type('8001014509');
+  // The browser would only have moved it when it draws the next frame.
+  await page.waitForTimeout(200);
+  const inUse = await looks.screen(field);
+  await field.blur();
+  expect(inUse).toLookLike(await looks.screen(field));
+  expect(inUse.part({ x: 0, y: 0, width: Math.floor(inUse.width / 10), height: inUse.height }).find('#000000', 90)).not.toBeNull();
+
+  // These are too wide for the cells. There the place where the person writes has to be seen, as in any other field.
+  await field.fill('\u3042'.repeat(10));
+  await field.focus();
+  // Safari does not go to a text that a test has put there, but it follows the keys.
+  for (const key of ['ArrowLeft', 'ArrowRight']) await page.keyboard.press(key);
+  await expect.poll(() => field.evaluate((input) => input.scrollLeft)).toBeGreaterThan(10);
+});

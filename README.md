@@ -995,6 +995,9 @@ the color has to be there in a way that they can read, and the font has to be on
 are as wide as Arimo's. How far apart the lines are is up to them alone, so here they are just as far apart. They also
 end some lines elsewhere, going by the language of the Mac, and leave out the last one without a word if it does not
 fit. So a text has to have room in their lines as well. All of this was measured on macOS 27.
+In a field with a cell for each character there is no room for the cursor behind the last one. A browser makes some, and
+the first digit of a number would go out of sight as soon as the last one is typed. The field puts it back at once. Only
+letters that are too wide for their cells still move, or the end of the text could not be seen.
 An odd entry in a field, such as a word where a number belongs, spoils nothing but itself. `engine/entries.ts` reads
 what a form says as readers do: an entry of the wrong kind is as good as none. Only a color that goes up to 255 is taken
 by that scale, because cut off at 1, as readers do it, most colors turn almost white. A field that cannot be written all
