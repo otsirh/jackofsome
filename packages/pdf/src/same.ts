@@ -1,4 +1,5 @@
 import { PDFArray, PDFDict, PDFInvalidObject, PDFName, PDFRawStream, PDFRef, PDFStream, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { breathe } from '@jackofsome/kit';
 import { partsOf } from './write.ts';
 
 const name = PDFName.of;
@@ -18,8 +19,8 @@ const DEEPEST = 100;
  * a field, a layer or a part of the structure is told from another by which object it is, however alike the two are. So
  * those stay apart, and what points to one of them is never the same as what points to another.
  */
-export function keepOnce({ context }: PDFDocument): void {
-  const apart = findApart(context);
+export async function keepOnce({ context }: PDFDocument): Promise<void> {
+  const apart = await findApart(context);
   const objects = context.enumerateIndirectObjects();
   const inShort = shortForms(objects.flatMap(([ref, object]) => (object instanceof PDFRawStream && !apart.has(ref) ? [object.contents] : [])));
   /** The first of each kind, by all that it says and holds. */
@@ -48,11 +49,15 @@ export function keepOnce({ context }: PDFDocument): void {
     if (object instanceof PDFArray) for (const [index, value] of object.asArray().entries()) object.set(index, pointToFirsts(value, depth + 1)!);
     return object;
   };
-  for (const [ref, object] of objects) if (apart.has(ref)) pointToFirsts(object, 0);
+  for (const [ref, object] of objects) {
+    if (!apart.has(ref)) continue;
+    pointToFirsts(object, 0);
+    await breathe();
+  }
 }
 
 /** All that is reached in any other way than as something to draw with. */
-function findApart(context: PDFContext): Set<PDFRef> {
+async function findApart(context: PDFContext): Promise<Set<PDFRef>> {
   const { Root, Info, Encrypt, ID } = context.trailerInfo;
   const apart = new Set<PDFRef>();
   const lists: PDFObject[] = [];
@@ -63,6 +68,7 @@ function findApart(context: PDFContext): Set<PDFRef> {
       if (apart.has(object)) continue;
       apart.add(object);
       open.push(context.lookup(object));
+      await breathe();
     } else if (object instanceof PDFDict) {
       for (const [key, value] of object.entries()) (DRAWN_WITH.includes(key) ? lists : open).push(value);
     } else {

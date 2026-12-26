@@ -43,6 +43,7 @@ export async function pack(doc: PDFDocument, signal?: AbortSignal, most = MOST):
   const room = { left: most };
   for (const [ref, object] of doc.context.enumerateIndirectObjects()) {
     if (object instanceof PDFRawStream && !isDescription(object.dict)) doc.context.assign(ref, await tightest(object, room, signal));
+    await breathe();
   }
 }
 

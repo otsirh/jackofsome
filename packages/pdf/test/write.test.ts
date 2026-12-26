@@ -99,7 +99,7 @@ async function attached(bytes: Uint8Array): Promise<string> {
 }
 
 describe('what the document still uses', () => {
-  const ways: [string, SaveOptions][] = [['as the file was', {}], ['whole and anew', { rewrite: true, objectsPerTick: Infinity }], ['loosely', { useObjectStreams: false }]];
+  const ways: [string, SaveOptions][] = [['as the file was', {}], ['whole and anew', { rewrite: true }], ['loosely', { useObjectStreams: false }]];
 
   test.each(ways)('stays, whatever else goes (written %s)', async (_, options) => {
     const made = await PDFDocument.create();

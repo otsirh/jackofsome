@@ -1,5 +1,5 @@
 import { PDFCrossRefSection, PDFCrossRefStream, PDFDict, PDFDocument, PDFName, PDFRef, type PDFContext, type SaveOptions } from '@cantoo/pdf-lib';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { rawPages, rawPdf } from '../../e2e/src/samples/rawPdf.ts';
 import { PageCopier } from '../src/copy/pages.ts';
 import { leaveBehind } from '../src/copy/shared.ts';
@@ -131,4 +131,14 @@ describe('a file with hundreds of thousands of objects', () => {
     doc.getPage(0).node.set(n('Annots'), doc.context.obj(drawings.map(() => ({ Type: 'Annot', Subtype: 'Link', Rect: [9, 9, 99, 99] }))));
     expect(await leaveBehind(doc, [0])).toEqual([0]);
   });
+});
+
+test('the page gets its turn after every fifty objects that are written, however these are packed', async () => {
+  // With one object that is not packed the number of them all is no multiple of fifty any more.
+  const doc = await holding(Array.from({ length: 5000 }));
+  const pauses = vi.spyOn(globalThis, 'setTimeout');
+  await save(doc);
+  // First they are packed, and then they are written.
+  expect(pauses.mock.calls.length).toBeGreaterThanOrEqual(200);
+  pauses.mockRestore();
 });

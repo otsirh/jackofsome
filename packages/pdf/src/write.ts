@@ -1,13 +1,13 @@
 import {
   CustomFontEmbedder, PDFArray, PDFCrossRefSection, PDFCrossRefStream, PDFDict, PDFDocument, PDFHeader, PDFInvalidObject, PDFNull, PDFPageTree,
-  PDFParser, PDFRef, PDFStream, waitForTick, type LoadOptions, type PDFContext, type PDFObject, type SaveOptions,
+  PDFParser, PDFRef, PDFStream, PDFWriter, waitForTick, type PDFContext, type PDFObject, type SaveOptions,
 } from '@cantoo/pdf-lib';
 import { asText } from './bytes.ts';
 import { keysFrom, Locked, type Keys } from './lock.ts';
 import { mendEntries, mendPages, type PageRef } from './page-tree.ts';
 import { Places } from './places.ts';
 
-export interface Reading extends Pick<LoadOptions, 'parseSpeed'> {
+export interface Reading {
   /** The pages that are shown, as pdf.js gives them (`page.ref`). The document then has exactly these. */
   pages?: PageRef[];
   /** Whether its list of contents is known to lead astray, so that the file is to be looked through instead. */
@@ -25,11 +25,10 @@ const files = new WeakMap<Uint8Array, boolean>();
  * null for a file that is not locked. What pdf.js shows is what the person works on, and pdf-lib reads many a file in
  * another way, or gives up on it. So here it is only given what `Places` has found, and that goes by pdf.js.
  */
-export async function load(bytes: Uint8Array, password: string | null, { pages, isListWrong = false, ...options }: Reading = {}): Promise<PDFDocument> {
+export async function load(bytes: Uint8Array, password: string | null, { pages, isListWrong = false }: Reading = {}): Promise<PDFDocument> {
   const file = bytes.subarray(headingIn(bytes));
   files.set(file, isListWrong);
-  const asItIs = { ...options, ignoreEncryption: true, updateMetadata: false };
-  const doc = await PDFDocument.load(file, { ...asItIs, password: password ?? undefined });
+  const doc = await PDFDocument.load(file, { ignoreEncryption: true, updateMetadata: false, password: password ?? undefined });
   if (doc.context.trailerInfo.Encrypt) throw new Locked(doc.context.lookup(doc.context.trailerInfo.Encrypt, PDFDict), PDFNull);
   mendPages(doc, pages);
   mendEntries(doc);
@@ -129,6 +128,24 @@ PDFPageTree.prototype.insertLeafNode = function (page, index) {
   if (index !== this.Count().asNumber()) return insertLeafNode.call(this, page, index);
   this.pushLeafNode(page);
   return undefined;
+};
+
+/**
+ * pdf-lib means to pause after every `objectsPerTick` objects that it writes, but does so only where their number is a
+ * multiple of that. Packed objects count fifty at a time, and with one other before them the page stood still until all of
+ * them were packed.
+ */
+const writers = PDFWriter.prototype as unknown as { objectsPerTick: number; shouldWaitForTick(count: number): boolean; serializeToBuffer(): Promise<Uint8Array> };
+const { serializeToBuffer } = writers;
+writers.serializeToBuffer = function () {
+  let written = 0;
+  this.shouldWaitForTick = (count) => {
+    written += count;
+    if (written < this.objectsPerTick) return false;
+    written = 0;
+    return true;
+  };
+  return serializeToBuffer.call(this);
 };
 
 /** A reference as it is written in a file: two numbers and an R. */

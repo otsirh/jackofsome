@@ -989,10 +989,11 @@ once a minute. So long work waits for neither of them to let the page take a cli
 sends to itself. Such a message comes at once in any tab.
 
 The two libraries have pauses of their own. pdf-lib sets a timer after every hundred objects that it reads and every
-fifty that it writes, and in the build it gets `breathe()` instead (`apps/web/vite-plugins.ts`). pdf.js wants a frame of
-the screen for every step of a drawing. In front that is right, because everything else on the page keeps moving, and
-with messages alone Firefox would hold back most of its frames. In a hidden tab `draw()` in `packages/pdf` lets it go on
-without them, also if the tab is hidden in the middle.
+fifty that it writes, and in the build it gets `breathe()` instead (`apps/web/vite-plugins.ts`). When it packs what it
+writes, it counts in a way that leaves these pauses out, so `packages/pdf/src/write.ts` counts for it. pdf.js wants a
+frame of the screen for every step of a drawing. In front that is right, because everything else on the page keeps
+moving, and with messages alone Firefox would hold back most of its frames. In a hidden tab `draw()` in `packages/pdf`
+lets it go on without them, also if the tab is hidden in the middle.
 
 Chromium makes files of pictures only while a page has nothing else to do, and in a hidden tab it does not begin with
 one until a second is over. A worker need not wait, so there it makes them (see [Images](#images)).
@@ -1985,4 +1986,5 @@ Limitations:
   loses those above that along this side even at the mildest setting.
 - It works in the page itself, and only in Chromium does a worker make the JPEGs. While a large scan is being processed,
   the screen responds with a delay: about half a second on a computer, two seconds if the scan is in inks, and more on a
-  phone.
+  phone. How long the document is makes little difference: 40,000 objects are read and written in steps of less than a
+  tenth of a second.

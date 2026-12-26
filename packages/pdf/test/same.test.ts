@@ -49,7 +49,7 @@ async function make(build: (doc: PDFDocument) => void): Promise<PDFDocument> {
 }
 async function onceIn(build: (doc: PDFDocument) => void): Promise<{ before: PDFDocument; after: PDFDocument }> {
   const [before, doc] = [await make(build), await make(build)];
-  keepOnce(doc);
+  await keepOnce(doc);
   return { before, after: await written(doc) };
 }
 const written = async (doc: PDFDocument) => load(await save(doc, { rewrite: true, useObjectStreams: false }), null);
@@ -209,7 +209,7 @@ test('drawings in drawings, thousands deep, do not take it down', async () => {
     for (let depth = 0; depth < 20_000; depth++) inner = putStream(doc, '/Fm Do', { Subtype: 'Form', Resources: { XObject: { Fm: inner } } });
     pageWith(doc, { XObject: { Fm: inner } });
   }
-  keepOnce(doc);
+  await keepOnce(doc);
   for (const page of doc.getPages()) {
     let depth = 0;
     let resources = page.node.lookup(n('Resources'), PDFDict);
@@ -230,7 +230,7 @@ test('an object that cannot be read goes on pointing to what it points to', asyn
   const pictures = doc.context.enumerateIndirectObjects().filter(([, object]) => object instanceof PDFRawStream && object.dict.has(n('Subtype'))).map(([ref]) => ref);
   const unread = `<< /Subtype /Form /Resources << /XObject << /Im ${pictures[1]} >> >> /Matrix [1 0 0 1 0 0`;
   doc.getPages()[0]!.node.lookup(n('Resources'), PDFDict).lookup(n('XObject'), PDFDict).set(n('Odd'), doc.context.register(PDFInvalidObject.of(new TextEncoder().encode(unread))));
-  keepOnce(doc);
+  await keepOnce(doc);
   const after = await written(doc);
   expect((after.context.lookup(pictures[1]) as PDFRawStream).contents).toEqual(bytes(5));
   expect(holding(after, bytes(5))).toBe(2);
@@ -251,7 +251,7 @@ test('what differs in one byte alone, the first or the last, is another thing, a
   memory[memory.length - 1]! ^= 1;
   const each = [0, 1, 2].map((index) => memory.subarray(index * 2003, (index + 1) * 2003));
   for (const contents of [...each, ...each]) pageWith(doc, { XObject: { Im: putStream(doc, contents, { Subtype: 'Image' }) } });
-  keepOnce(doc);
+  await keepOnce(doc);
   const after = await written(doc);
   expect(each.map((contents) => holding(after, contents))).toEqual([1, 1, 1]);
 });

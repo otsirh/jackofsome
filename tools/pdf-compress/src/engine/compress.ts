@@ -1,4 +1,4 @@
-import { ParseSpeeds, PDFCatalog, PDFName, PDFPageLeaf, PDFStream, type PDFDocument } from '@cantoo/pdf-lib';
+import { PDFCatalog, PDFName, PDFPageLeaf, PDFStream, type PDFDocument } from '@cantoo/pdf-lib';
 import { loadMended } from '@jackofsome/pdf/odd-form';
 import { keepOnce } from '@jackofsome/pdf/same';
 import { save as write } from '@jackofsome/pdf/write';
@@ -50,13 +50,10 @@ export interface Outcome {
  * once. The password is null for a file that is not locked, as `openDocument` tells. That gives
  * a copy with a form that pdf.js can read, but one of many files is read again as it came.
  */
-export function load(bytes: Uint8Array, password: string | null = null): Promise<PDFDocument> {
-  // Read in one go. In steps, a browser makes a tab in the background wait a second after each.
-  return loadMended(bytes, password, { parseSpeed: ParseSpeeds.Fastest });
-}
+export const load = (bytes: Uint8Array, password: string | null = null): Promise<PDFDocument> => loadMended(bytes, password);
 
-/** Written whole and anew, in one go for the same reason. */
-const save = (doc: PDFDocument) => write(doc, { rewrite: true, objectsPerTick: Infinity });
+/** Written whole and anew. */
+const save = (doc: PDFDocument) => write(doc, { rewrite: true });
 
 /** What a step down the levels usually leaves of the pictures. */
 const STEP = 0.8;
@@ -79,7 +76,7 @@ const GAIN = 0.95;
 export async function compress(doc: PDFDocument, original: number, options: Options): Promise<Outcome> {
   // Many programs pack a file loosely, or put the same thing into it for every page, and some leave in it what no page
   // shows any more. Without all that it is often a good deal smaller with nothing lost.
-  keepOnce(doc);
+  await keepOnce(doc);
   await pack(doc, options.signal);
   const packed = await save(doc);
   const without = packed.length > options.limit ? await leaveOutPrivate(doc, Math.max(options.limit, packed.length * GAIN)) : null;

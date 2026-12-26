@@ -1,5 +1,5 @@
 import { PDFArray, PDFDict, PDFHexString, PDFInvalidObject, PDFName, PDFString, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
-import { load, save, type Reading } from './write.ts';
+import { load, save } from './write.ts';
 
 const name = PDFName.of;
 const entry = (part: PDFObject | undefined, key: string) => (part instanceof PDFDict ? part.lookup(name(key)) : undefined);
@@ -28,11 +28,11 @@ function dropOddNames(doc: PDFDocument): boolean {
  * or a note, and does not even draw it. That happens if the name of a field is no text, or if a field is not where the file
  * says. What this gives back has none of these names, and every object in its place.
  */
-export async function loadMended(bytes: Uint8Array, password: string | null, options?: Reading): Promise<PDFDocument> {
-  const doc = await load(bytes, password, options);
+export async function loadMended(bytes: Uint8Array, password: string | null): Promise<PDFDocument> {
+  const doc = await load(bytes, password);
   if (dropOddNames(doc)) return doc;
   // The list of contents leads astray. If that kept it from a page, pdf.js would look through the file. For a field it does not.
-  const found = await load(bytes, password, { ...options, isListWrong: true }).catch(() => null);
+  const found = await load(bytes, password, { isListWrong: true }).catch(() => null);
   return found && dropOddNames(found) ? found : doc;
 }
 
