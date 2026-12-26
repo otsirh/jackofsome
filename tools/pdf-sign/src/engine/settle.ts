@@ -1,7 +1,8 @@
 import {
   PDFArray, PDFDict, PDFInvalidObject, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, type PDFObject, type PDFPageLeaf,
 } from '@cantoo/pdf-lib';
-import { Commands, isSpace, joined, unpacked } from '@jackofsome/pdf/content';
+import { Commands, isSpace, joined, nameOf, unpacked } from '@jackofsome/pdf/content';
+import { entry } from './entries.ts';
 
 const CONTENTS = PDFName.of('Contents');
 const RESOURCES = PDFName.of('Resources');
@@ -33,10 +34,12 @@ export function settle(page: PDFPageLeaf, isCutShort = false): boolean {
   } catch {
     // It is packed in a way pdf-lib does not know. All that can be done is to take it for well made.
   }
-  const settled = content && closed(content);
+  const read = content && followed(content);
+  const settled = content && closed(content, read);
   if (settled !== content) page.set(CONTENTS, context.obj([context.register(context.flateStream(settled!))]));
 
   const resources = context.lookup(page.getInheritableAttribute(RESOURCES));
+  pairWithin(page, read?.asked ?? [], resources);
   const listIn = (kind: PDFName) => (resources instanceof PDFDict ? resources.lookup(kind) : resources);
   const wrong = DRAWN_WITH.filter(({ kind }) => listIn(kind) && !(listIn(kind) instanceof PDFDict));
   if (wrong.length === 0 && !isCutShort) return false;
@@ -51,6 +54,77 @@ export function settle(page: PDFPageLeaf, isCutShort = false): boolean {
   for (const { kind } of wrong) own.delete(kind);
   page.set(RESOURCES, own);
   return false;
+}
+
+const ANNOTS = PDFName.of('Annots');
+const FORM = PDFName.of('Form');
+const FILTER = PDFName.of('Filter');
+
+/**
+ * Takes each Q that has no q out of the drawings on a page, and out of the looks of the notes on it. A pattern is a drawing as
+ * well, and in some fonts so is each letter. Other readers pass over it. pdf.js goes back to what was kept outside of the
+ * drawing, and where that ends it goes back once more. As long as the page had kept nothing by then, it did no harm. Now there
+ * is a q in front of it all, and the rest of the page would come out in another place, or not at all. A note may even need a
+ * font that the page had set, and without one pdf.js gives up the page.
+ *
+ * `asked` are the names that the page draws with. A list may have the drawings of all the pages of a file, so only those that
+ * are drawn are looked at.
+ */
+function pairWithin(page: PDFPageLeaf, asked: Iterable<PDFName>, resources: PDFObject | undefined): void {
+  const { context } = page;
+  /** What is drawn, and the list of whatever it is drawn on. It takes that if it has none of its own. */
+  const drawings = new Map<PDFRawStream, PDFObject | undefined>();
+  const add = (drawing: PDFObject | undefined, around: PDFObject | undefined) => {
+    if (!(drawing instanceof PDFRawStream) || drawings.has(drawing)) return;
+    const kind = entry(drawing.dict, 'Subtype');
+    // The bytes of a picture are no commands.
+    if (!kind || kind === FORM) drawings.set(drawing, around);
+  };
+  const addNamed = (names: Iterable<PDFName>, list: PDFObject | undefined) => {
+    for (const name of names) {
+      const [drawing, pattern, state, font] = ['XObject', 'Pattern', 'ExtGState', 'Font'].map((kind) => {
+        const all = entry(list, kind);
+        return all instanceof PDFDict ? all.lookup(name) : undefined;
+      });
+      for (const one of [drawing, pattern, entry(entry(state, 'SMask'), 'G')]) add(one, list);
+      // In some fonts each letter is a small drawing.
+      const letters = entry(font, 'CharProcs');
+      for (const letter of letters instanceof PDFDict ? letters.values() : []) add(context.lookup(letter), entry(font, 'Resources') ?? list);
+    }
+  };
+  addNamed(asked, resources);
+  const notes = page.lookup(ANNOTS);
+  for (const note of notes instanceof PDFArray ? notes.asArray() : []) {
+    const look = entry(entry(context.lookup(note), 'AP'), 'N');
+    // A box to tick has a look for each of its states.
+    for (const one of look instanceof PDFDict ? look.values() : [look]) add(context.lookup(one), resources);
+  }
+
+  // The list gets longer on the way.
+  for (const [drawing, around] of drawings) {
+    if (!askedIn.has(drawing)) askedIn.set(drawing, pairInside(drawing));
+    addNamed(askedIn.get(drawing)!, drawing.dict.lookup(RESOURCES) ?? around);
+  }
+}
+
+/** What each drawing asks for that has been put right. A letterhead or a font may be on every page, and once is enough. */
+const askedIn = new WeakMap<PDFRawStream, Iterable<PDFName>>();
+
+function pairInside(drawing: PDFRawStream): Iterable<PDFName> {
+  let content: Uint8Array;
+  try {
+    content = unpacked(drawing, { upToDamage: true });
+  } catch {
+    return [];
+  }
+  const { paired, asked } = followed(content);
+  if (paired !== content) {
+    const packed = drawing.dict.context.flateStream(paired);
+    for (const key of PACKING) drawing.dict.delete(key);
+    drawing.dict.set(FILTER, packed.dict.get(FILTER)!);
+    drawing.updateContents(packed.getContents());
+  }
+  return asked;
 }
 
 /** What says how a stream is packed. pdf.js goes by the short names as well. */
@@ -125,17 +199,19 @@ const ENDING: ReadonlySet<string> = new Set(Object.values(ENDS));
 const PATH: ReadonlySet<string> = new Set(['m', 'l', 'c', 'v', 'y', 'h', 're', 'W', 'W*']);
 const PATH_DONE: ReadonlySet<string> = new Set(['S', 's', 'f', 'F', 'f*', 'B', 'B*', 'b', 'b*', 'n']);
 
-/**
- * The same drawing, with everything that it leaves open closed at the end, and without a Q that has no q. Words that stand
- * together, as in `fQ`, are put apart. pdf.js tells them from each other, but Chrome and Preview take them for one that
- * means nothing. For them the Q would be missing, and what is added would come out under all that the page has set.
- */
-export function closed(content: Uint8Array): Uint8Array {
+/** The commands that ask for something by its name: a drawing, a state, a font, or a pattern to fill or to draw lines with. */
+const ASKING: ReadonlySet<string> = new Set(['Do', 'gs', 'Tf', 'scn', 'SCN']);
+
+/** Goes through the commands of a drawing. */
+function followed(content: Uint8Array) {
   const commands = new Commands(content);
   /** What will end the things that are open, the first one opened first. */
   const open: string[] = [];
+  /** The names of all that it asks for. */
+  const asked = new Set<PDFName>();
   let inPath = false;
-  let result = content;
+  /** The same drawing, with a blank for each Q that has no q. */
+  let paired = content;
   for (let command = commands.next(); command; command = commands.next()) {
     const end = ENDS[command];
     if (end) {
@@ -150,19 +226,29 @@ export function closed(content: Uint8Array): Uint8Array {
       if (last >= 0) {
         open.splice(last, 1);
       } else if (command === 'Q') {
-        // Readers pass over it. With a q in front of the content it would find something to give back.
-        if (result === content) result = content.slice();
-        result.fill(0x20, commands.from, commands.to);
+        // Readers pass over it. With a q in front of the content it would find something to give back. What is written before it
+        // stays: pdf.js and Preview give that to the next command if it lacks something, and step over it if not.
+        if (paired === content) paired = content.slice();
+        paired[commands.to - 1] = 0x20;
       }
+    } else if (ASKING.has(command)) {
+      asked.add(nameOf(commands.name));
     }
   }
   if (inPath) open.push('n');
+  return { paired, open, asked, from: commands.from, joints: commands.joints };
+}
 
+/**
+ * The same drawing, with everything that it leaves open closed at the end, and without a Q that has no q. Words that stand
+ * together, as in `fQ`, are put apart. pdf.js tells them from each other, but Chrome and Preview take them for one that
+ * means nothing. For them the Q would be missing, and what is added would come out under all that the page has set.
+ */
+export function closed(content: Uint8Array, { paired, open, from, joints } = followed(content)): Uint8Array {
   // Whatever is written after the last command would become a part of the next one, or swallow it. A
   // small picture without its end does so as well: readers take what is missing from what follows.
-  const { from, joints } = commands;
-  if (result === content && open.length === 0 && joints.length === 0 && content.subarray(from).every(isSpace)) return content;
-  return joined([apart(result.subarray(0, from), joints.filter((at) => at < from)), new TextEncoder().encode(open.reverse().join(' '))]);
+  if (paired === content && open.length === 0 && joints.length === 0 && content.subarray(from).every(isSpace)) return content;
+  return joined([apart(paired.subarray(0, from), joints.filter((at) => at < from)), new TextEncoder().encode(open.reverse().join(' '))]);
 }
 
 /** The same content with a line break at each of these places. */

@@ -168,6 +168,47 @@ describe('what is added to a page that pdf.js does not read to its end', () => {
   });
 });
 
+describe('a page with a Q too many', () => {
+  const drawing = (content: string, entries = '') => stream(content, `/Type /XObject /Subtype /Form /BBox [0 0 100 100] ${entries}`);
+  const square = (spare: string) => drawing(`0 0 1 rg 0 0 40 30 re f ${spare}`);
+  /** Goes to a place, draws something there and goes back, as LaTeX does with a figure. */
+  const around = (command: string) => stream(`${words('Before', 160)} 1 0 0 1 20 50 cm q ${command} Q 1 0 0 1 -20 -50 cm ${words('After', 20)}`);
+  const noted = (look: string) => file(stream(words('Before', 160)), '', {
+    3: page('/Contents 4 0 R /Annots [6 0 R]'),
+    6: '<< /Type /Annot /Subtype /Stamp /F 4 /Rect [20 50 80 70] /AP << /N 7 0 R >> >>',
+    7: drawing(look, '/Resources << /Font << /F1 5 0 R >> >>'),
+  });
+
+  test.each<[string, (spare: string) => Uint8Array]>([
+    ['a drawing', (spare) => file(around('/X1 Do'), '/XObject << /X1 6 0 R >>', { 6: square(spare) })],
+    ['a drawing within another one', (spare) => file(around('/X1 Do'), '/XObject << /X1 6 0 R >>', {
+      6: drawing('/X2 Do', '/Resources << /XObject << /X2 7 0 R >> >>'), 7: square(spare),
+    })],
+    ['a drawing that has itself in it', (spare) => file(around('/X1 Do'), '/XObject << /X1 6 0 R >>', {
+      6: drawing(`0 0 1 rg 0 0 40 30 re f ${spare}`, '/Resources << /XObject << /X1 6 0 R >> >>'),
+    })],
+    ['a mask', (spare) => file(around('/G1 gs 0 1 0 rg 0 0 40 40 re f'), '/ExtGState << /G1 << /SMask << /S /Luminosity /G 6 0 R >> >> >>', {
+      6: drawing(`1 g 0 0 40 30 re f ${spare}`, '/Group << /S /Transparency /CS /DeviceGray >>'),
+    })],
+    ['the look of a note', (spare) => noted(`BT /F1 12 Tf ${spare} 5 5 Td (Paid) Tj ET`)],
+    ['the look of a note, between a command and what it needs', (spare) => noted(`BT /F1 12 ${spare} Tf 5 5 Td (Paid) Tj ET`)],
+    ['the page itself, in such a place', (spare) => file(stream(`${words('Before', 160)} BT /F1 20 Tf 20 ${spare} 20 Td (After) Tj ET`))],
+    ['a letter that is a drawing', (spare) => lettered(stream(`${LETTER} ${spare}`))],
+    ['a pattern of which a single piece is seen', (spare) => patterned(stream(`0 0 1 rg 0 0 40 40 re f ${spare}`, PIECES))],
+    ['one of the looks of a note', (spare) => file(stream(words('Before', 160)), '', {
+      3: page('/Contents 4 0 R /Annots 8 0 R'),
+      6: '<< /Type /Annot /Subtype /Stamp /F 4 /Rect [20 50 80 70] /AS /On /AP << /N << /On 7 0 R /Off 9 0 R >> >> >>',
+      7: drawing(`BT /F1 12 Tf ${spare} 5 5 Td (Paid) Tj ET`, '/Resources << /Font << /F1 5 0 R >> >>'),
+      8: '[6 0 R]',
+      9: drawing(''),
+    })],
+  ])('looks as it is meant to when something is added to it: %s', async (_, make) => {
+    const look = await drawn(await sign(make('Q'), items));
+    expect(differing(look, await drawn(make('')), false)).toBe(0);
+    expect(differing(look, await drawn(await sign(file(stream('')), items)), true)).toBe(0);
+  });
+});
+
 test('a page that pdf.js reads to its end keeps its content as it is stored', async () => {
   const signed = await PDFDocument.load(await sign(file(stream(words('All of it', 160))), items));
   expect(partsOf(signed.getPage(0)).slice(0, 3)).toEqual(['q', words('All of it', 160), 'Q']);
@@ -209,6 +250,13 @@ describe('what cannot be seen in the finished file', () => {
     const doc = await PDFDocument.load(made);
     expect(partsOf(doc.getPage(0)).at(-1)).toContain('] TJ');
     expect(doc.getForm().getTextField('name').getText()).toBe('Anna');
+  });
+
+  test('is told where a drawing that nobody can mend closes more than it opens', async () => {
+    // The words after it come out upside down, and twice as large.
+    const figure = unknown('0 0 40 30 re f Q ', '/Type /XObject /Subtype /Form /BBox [0 0 100 100]');
+    const bytes = file(stream('.5 0 0 -.5 0 200 cm q 1 0 0 1 20 20 cm /X1 Do Q q BT /F1 40 Tf 1 0 0 -1 40 300 Tm (After) Tj ET Q'), '/XObject << /X1 6 0 R >>', { 6: figure });
+    expect((await failed(bytes, items)).unseenOn).toEqual([0]);
   });
 
   test('is told where a group on the page goes back too far', async () => {

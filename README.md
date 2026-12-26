@@ -1216,6 +1216,10 @@ else in place of its list of fonts or pictures, pdf.js draws nothing from the fi
 needs such a list, and with it all that nobody has seen would be there at once. So everything that such a page draws is
 put into a drawing of its own, which keeps what the page had. The drawing commands are read by
 `packages/pdf/src/content.ts` the way pdf.js reads them. The other PDF tools look at pages with it, too.
+A figure or a pattern on the page, the look of a note, or a letter in a font whose letters are drawings may also close
+more than it opens. Other readers pass over that. pdf.js then goes back to what the page around it has kept, and once
+something is added, the rest of the page would come out in another place, upside down or not at all. So that is put
+right as well, in all that the page draws.
 pdf.js also gives a page up at the first command that it cannot carry out, such as one that asks for a pattern that is
 not there. What a person adds comes last on the page. So the signature would be in the file, and nobody would see it in
 Firefox, on the many sites that show files with pdf.js, or here. That is why the finished file is looked at before the

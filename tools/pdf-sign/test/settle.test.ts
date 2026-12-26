@@ -42,9 +42,10 @@ describe('content', () => {
   });
 
   test.each([
-    // With the numbers before it, or they would be the first ones of the next command.
     ['Q 2 0 0 2 0 0 cm', '  2 0 0 2 0 0 cm\n\n'],
-    ['q Q 7 7 Q 5 w q', 'q Q       5 w q\nQ\n'],
+    // The numbers before it may be for the next command. If that needs none, readers step over them.
+    ['q Q 7 7 Q l', 'q Q 7 7   l\nn\n'],
+    ['q Q 7 7 Q 5 w q', 'q Q 7 7   5 w q\nQ\n'],
     ['q % Q\nQ (Q) Tj Q', 'q % Q\nQ (Q) Tj  \n\n'],
   ])('that closes what it did not open does not any more: %s', (content, result) => {
     expect(text(closed(bytes(content)))).toBe(result);
