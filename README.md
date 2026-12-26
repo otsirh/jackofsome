@@ -246,7 +246,9 @@ separate worker, under the page's policy (rule 3), and is downloaded (about 1.5 
 iPhone photos are in Display P3, and `sniff.ts` recognizes that from the file itself. Otherwise the colors come out paler.
 A decoder that does not come says nothing about the photo, which then waits for it (see "When a file of the site does
 not arrive"). For that `openImage()` takes a signal, which says when the photo is not wanted any more. `resize` does the
-other images first, so it gives none, gets a `LoadError`, and waits for `loadDecoder()` itself.
+other images first, so it gives none, gets a `LoadError`, and waits for `loadDecoder()` itself. In `pdf-pages` the HEIC
+photos stand in a line of their own, so that no other file waits for the decoder, which a filter in an office may never
+let through. When they come, their pages go to where they were given.
 
 A file may be cut off: a download or a copy that stopped half-way. No browser says so. Measured on 2026-12-25 with half
 a JPEG: Chrome refuses it without a reason, Firefox leaves the missing part white, and in Safari's engine the whole

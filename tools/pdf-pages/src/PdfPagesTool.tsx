@@ -1,11 +1,12 @@
 import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
   belongsToField, bringIntoView, Button, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace, isFolder, LeftOutContext,
-  MissingNotice, newFileName, openFolder, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, usePageFiles, useUnsavedGuard,
+  MissingNotice, newFileName, openFolder, realType, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, usePageFiles,
+  useUnsavedGuard,
   type History, type ToolProps,
 } from '@jackofsome/kit';
 import { PasswordDialog, PrintInstead, useOtherReasons } from '@jackofsome/pdf';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import type { Picture } from './engine/assemble.ts';
 import { hasUnsaved, movePages, SourceError, StillThereError, turnPages, type Page } from './engine/pages.ts';
 import { Icon } from './Icon.tsx';
@@ -30,15 +31,15 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const pages = history.present;
   /** Nothing has been opened yet. */
   const blank = pages.length === 0 && !history.canUndo;
-  /** Kept even when all their pages are deleted, because undo can bring those back. */
-  const [sources] = useState(() => new Map<string, Source>());
+  /** Kept even when all their pages are deleted, because undo can bring those back. Each with its number among all that were given. */
+  const [sources] = useState(() => new Map<string, Source & { number: number }>());
   const [selection, setSelection] = useState(NONE);
   /** Where a Shift-click range starts. */
   const anchor = useRef<string | null>(null);
 
   const [opening, setOpening] = useState(0);
   /** A file of the site did not arrive, and opening goes on only when it does. */
-  const held = useMissing() !== null;
+  const missing = useMissing();
   const [failures, setFailures] = useState<{ name: string; reason: AddFailure }[]>([]);
   /** Photos to add once the browser lets the page read what it draws. */
   const [refused, setRefused] = useState<File[]>([]);
@@ -62,16 +63,25 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const tellLeftOut = useContext(LeftOutContext);
   /** Gives up the files that are not open yet, once the person has left. */
   const leaving = useRef<AbortController>(null);
-  /** Files are opened one after another, so they stay in order and passwords are asked one at a time. */
+  /** Files are opened one after another, so passwords are asked one at a time. */
   const queue = useRef(Promise.resolve());
+  /** HEIC photos go on to a line of their own. Their decoder may be long in coming, or never come, and nothing else is to wait for it. */
+  const photos = useRef(Promise.resolve());
+  /** The number of the last file that had its turn. */
+  const given = useRef(0);
   const addFiles = (files: File[]) => {
     // The files the work starts from are not a step to undo. A file added to them is, also one that was chosen in the box at
     // the start, but only after the first had opened. So this asks for what there is now, and not for what was there then.
     const bring = sources.size === 0 ? history.rebase : history.insert;
     setFailures([]);
     setRefused([]);
-    setOpening((count) => count + files.length);
-    const open = async (file: File): Promise<void> => {
+    // Whoever gives a photo once more expects that it is tried once more.
+    missing?.again().catch(() => {});
+    const lineUp = (line: RefObject<Promise<void>>, open: () => Promise<void>) => {
+      setOpening((count) => count + 1);
+      line.current = line.current.then(open).finally(() => setOpening((count) => count - 1));
+    };
+    const open = async (file: File, number = ++given.current, line = queue): Promise<void> => {
       const { signal } = leaving.current!;
       if (signal.aborted) return;
       try {
@@ -81,6 +91,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
           for (const file of files) await open(file);
           return;
         }
+        if (line === queue && (await realType(file)) === 'image/heic') return lineUp(photos, () => open(file, number, photos));
         const source = await readSource(file, (_, wrong) => new Promise((resolve) => {
           const answer = (password: string | null) => {
             setQuestion(null);
@@ -90,9 +101,13 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         }), signal);
         if (!source) return;
         if (signal.aborted) return source.close();
-        sources.set(source.id, source);
+        sources.set(source.id, { ...source, number });
         const added = Array.from({ length: source.pageCount }, (_, index): Page => ({ id: `${source.id}:${index}`, source: source.id, index, turn: 0 }));
-        bring((present) => [...present, ...added]);
+        // Behind the last page of what was given before it. While a photo waited, what was given after it may have come in.
+        bring((present) => {
+          const at = present.findLastIndex((page) => sources.get(page.source)!.number < number) + 1;
+          return [...present.slice(0, at), ...added, ...present.slice(at)];
+        });
       } catch (error) {
         if (signal.aborted) return;
         if (error instanceof ReadBackError) return setRefused((list) => [...list, file]);
@@ -101,9 +116,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         setFailures((list) => [...list, { name: file.name, reason }]);
       }
     };
-    for (const file of files) {
-      queue.current = queue.current.then(() => open(file)).finally(() => setOpening((count) => count - 1));
-    }
+    for (const file of files) lineUp(queue, () => open(file));
   };
   const { over, take } = usePageFiles(blank ? null : addFiles);
 
@@ -291,7 +304,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         {/* Not with half of the files, but a lost connection does not keep anybody from what is here. */}
         <Button
           ref={downloadButton} className={`btn btn-primary ${css.download}`}
-          off={saving || (opening > 0 && !held) || pages.length === 0} onClick={() => void download()}
+          off={saving || (opening > 0 && !missing) || pages.length === 0} onClick={() => void download()}
         >
           {saving ? t.saving : t.download}
         </Button>
