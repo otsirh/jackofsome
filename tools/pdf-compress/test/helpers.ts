@@ -80,6 +80,67 @@ export function lzw(bytes: Uint8Array): Uint8Array {
   return Uint8Array.from(bits.match(/.{1,8}/g)!, (eight) => parseInt(eight.padEnd(8, '0'), 2));
 }
 
+/** Codes of LZW, each in as many bits as the reader of it expects by then. `early`: how many codes sooner than it has to a code gets another bit. */
+export function asCodes(codes: number[], early = 1): Uint8Array {
+  const out: number[] = [];
+  let [bits, held, sent] = [0, 0, 0];
+  for (const code of codes) {
+    // The next code that the reader is to give away, which it does with every code but the first.
+    const next = 257 + Math.max(1, sent) + early;
+    const width = next >= 2048 ? 12 : next >= 1024 ? 11 : next >= 512 ? 10 : 9;
+    bits = ((bits & 0xff) << width) | code;
+    for (held += width; held >= 8; held -= 8) out.push((bits >> (held - 8)) & 0xff);
+    sent = code === 256 ? 0 : sent + 1;
+  }
+  if (held > 0) out.push((bits << (8 - held)) & 0xff);
+  return Uint8Array.from(out);
+}
+
+/** The same packing as programs do it: a piece that has come before gets a code, and when all are given away it begins anew. */
+export function lzwInFull(bytes: Uint8Array, early = 1): Uint8Array {
+  const out = [256];
+  const codes = new Map<string, number>();
+  let piece = '';
+  const codeOf = (text: string) => codes.get(text) ?? text.charCodeAt(0);
+  for (const byte of bytes) {
+    const longer = piece + String.fromCharCode(byte);
+    if (longer.length === 1 || codes.has(longer)) {
+      piece = longer;
+      continue;
+    }
+    out.push(codeOf(piece));
+    codes.set(longer, 258 + codes.size);
+    if (codes.size === 4094 - 258) {
+      out.push(256);
+      codes.clear();
+    }
+    piece = String.fromCharCode(byte);
+  }
+  return asCodes([...out, ...(piece ? [codeOf(piece)] : []), 257], early);
+}
+
+/** Two letters a byte. */
+export const hex = (bytes: Uint8Array): Uint8Array => new TextEncoder().encode(`${Buffer.from(bytes).toString('hex')}>`);
+
+/** Runs of the same byte as a count and that byte, and everything else as a count and the bytes. */
+export function runs(bytes: Uint8Array): Uint8Array {
+  const out: number[] = [];
+  for (let at = 0; at < bytes.length; ) {
+    let same = 1;
+    while (same < 128 && bytes[at + same] === bytes[at]) same++;
+    if (same > 1) {
+      out.push(257 - same, bytes[at]!);
+      at += same;
+      continue;
+    }
+    let count = 1;
+    while (count < 128 && at + count < bytes.length && bytes[at + count] !== bytes[at + count + 1]) count++;
+    out.push(count - 1, ...bytes.subarray(at, at + count));
+    at += count;
+  }
+  return Uint8Array.from([...out, 128]);
+}
+
 /** A picture kept in the file, for pages to show by name. */
 export function picture(doc: PDFDocument, bytes: Uint8Array, entries: Entries): PDFRef {
   return doc.context.register(PDFRawStream.of(doc.context.obj({ Type: 'XObject', Subtype: 'Image', BitsPerComponent: 8, ...entries }), bytes));

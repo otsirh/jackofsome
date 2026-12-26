@@ -938,15 +938,31 @@ Limitations:
 
 The person sets a limit ("up to 2 MB"), and the tool finds by itself the gentlest settings with which the file fits
 it. Only the images in the file are saved anew. The text, fonts and drawings stay as they are, so the text can still be
-searched and copied. First the whole file is written anew without any loss (`engine/compress.ts`): older programs pack
-loosely, and sometimes this alone is enough. The saving is shared with pdf-sign (`packages/pdf/src/write.ts`), and
-before it everything the document no longer refers to is thrown away: the images of pages taken out with another
-program, and the remains of earlier versions of the file. No reader shows them, but they take up space.
+searched and copied.
 
-Among these remains is the old list of objects of a locked file, which says that the file is locked. If it stays in the
-unlocked one, every reader opens the file, but pdf-lib takes it for locked and refuses. Our files do not carry it, but
-other programs make such files. So all PDF tools ask pdf.js whether the file is locked (`packages/pdf/src/open.ts`),
-and not pdf-lib.
+Before an image is touched, everything comes off that costs nothing, and sometimes this alone is enough
+(`engine/compress.ts`). Whatever the document no longer refers to is thrown away: the images of pages taken out with
+another program, and the remains of earlier versions of the file. No reader shows them, but they take up space. This is
+shared with pdf-sign (`packages/pdf/src/write.ts`). And whatever is packed loosely is packed again (`engine/pack.ts`).
+Some programs do not pack at all, old ones write letters, runs or LZW, and macOS and iOS pack every PDF in haste: such a
+file gets 5 to 25 % smaller. The same bytes come out of it afterwards, so every reader shows, prints and finds the same.
+It stays that way, and quick, by a few rules:
+
+- A stream says in its second byte how much effort went into packing it. If it was the usual effort, packing it again
+  would gain about 1 %, so it is not even unpacked.
+- A stream that is damaged or breaks off stays byte for byte, because each reader makes something else of it. So does
+  one that is packed in a way that is not known here, and one whose content is in another file.
+- So does what the file says about itself (XMP). Programs look for it without knowing PDF, and in an archive (PDF/A) it
+  must not be packed.
+- An image that is packed as JPEG, CCITT, JBIG2 or JPEG 2000 stays as it is, and only what is around it goes.
+- It is the browser that packs (`CompressionStream`). The result is about 5 % smaller than with the packer that comes
+  with pdf-lib, and the page does not stand still meanwhile. No more than a gigabyte of one file is unpacked: a few
+  kilobytes may hold far more than that.
+
+Among the remains that are thrown away is the old list of objects of a locked file, which says that the file is locked.
+If it stays in the unlocked one, every reader opens the file, but pdf-lib takes it for locked and refuses. Our files do
+not carry it, but other programs make such files. So all PDF tools ask pdf.js whether the file is locked
+(`packages/pdf/src/open.ts`), and not pdf-lib.
 
 Which images are saved anew is decided by `engine/pictures.ts`: those in gray, in RGB or in the four inks of a printer
 (CMYK), also through an ICC profile or calibrated (`CalGray`, `CalRGB`), and those that pick such colors from a

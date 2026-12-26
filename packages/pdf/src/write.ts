@@ -173,7 +173,7 @@ function partsOf(object: PDFObject | undefined): PDFObject[] {
  * again with the rest. Among it is the old list of contents of a locked file, which says that
  * the file is locked: left in, it makes pdf-lib take the new file for a locked one.
  */
-function sweep(doc: PDFDocument): void {
+export function sweep(doc: PDFDocument): void {
   const { context } = doc;
   const { Root, Info, Encrypt, ID } = context.trailerInfo;
   const reached = new Set<PDFRef>();

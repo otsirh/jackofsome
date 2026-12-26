@@ -163,7 +163,7 @@ function packingOf(dict: PDFDict): { isJpeg: boolean; parms: PDFDict | undefined
 }
 
 /** A filter and its settings may stand alone or as a list. */
-function listed(value: PDFObject | undefined): (PDFObject | undefined)[] {
+export function listed(value: PDFObject | undefined): (PDFObject | undefined)[] {
   return value instanceof PDFArray ? value.asArray().map((_, index) => value.lookup(index)) : value === undefined ? [] : [value];
 }
 
