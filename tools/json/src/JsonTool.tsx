@@ -1,5 +1,8 @@
-import { CopyButton, downloadBytes, pieces, showInText, TextPane, useMessages, usePrinting, type ToolProps } from '@jackofsome/kit';
-import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  awaiting, CopyButton, downloadBytes, emptyBox, hasUnsavedText, keep, pieces, savedElsewhere, showInText, TextPane, useMessages, usePrinting,
+  type TextBox, type ToolProps,
+} from '@jackofsome/kit';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { beginning } from './beginning.ts';
 import css from './json.module.css';
 import { messages } from './messages.ts';
@@ -10,10 +13,17 @@ import { Tree, type Selection } from './Tree.tsx';
 
 type View = 'tree' | 'formatted' | 'minified';
 
+const useKept = keep({ box: emptyBox, view: 'tree' as View }, ({ box }) => hasUnsavedText(box));
+
 export default function JsonTool({ initialFile }: ToolProps) {
   const t = useMessages(messages);
-  const [source, setSource] = useState('');
+  const [{ box, view }, change] = useKept();
+  const source = box.text;
   const input = useRef<HTMLTextAreaElement>(null);
+  const setBox = (step: (box: TextBox) => TextBox) => change((kept) => ({ ...kept, box: step(kept.box) }));
+  useEffect(() => {
+    if (initialFile) setBox((box) => awaiting(box, initialFile));
+  }, [initialFile]);
 
   // Typing does not wait for a large text to be parsed and shown. Until then the page shows the text from before, and the
   // buttons beside it can be pressed. What they do goes by `latest`, the text in the box.
@@ -31,10 +41,13 @@ export default function JsonTool({ initialFile }: ToolProps) {
 
   return (
     <main className={css.tool}>
-      <TextPane label={t.input} placeholder={t.placeholder} value={source} onChange={setSource} file={initialFile} inputRef={input} />
+      <TextPane label={t.input} placeholder={t.placeholder} box={box} onChange={setBox} inputRef={input} />
       <section className={css.result} aria-live="polite">
         {result.ok ? (
-          <Result node={result.node} duplicateKeys={result.duplicateKeys} latest={latestNode} />
+          <Result
+            node={result.node} duplicateKeys={result.duplicateKeys} latest={latestNode} view={view}
+            onView={(view) => change((kept) => ({ ...kept, view }))} onSaved={() => setBox((box) => savedElsewhere(box, source))}
+          />
         ) : result.problem.code === 'empty' ? (
           <p className={css.empty}>{t.empty}</p>
         ) : (
@@ -55,11 +68,14 @@ interface ResultProps {
   duplicateKeys: string[];
   /** What is in the box at this moment: `node`, unless the page still has to catch up, or null if it is no JSON any more. */
   latest: () => JsonNode | null;
+  view: View;
+  onView: (view: View) => void;
+  /** All that `latest` gave at the press of a button is somewhere else now. */
+  onSaved: () => void;
 }
 
-function Result({ node, duplicateKeys, latest }: ResultProps) {
+function Result({ node, duplicateKeys, latest, view, onView, onSaved }: ResultProps) {
   const t = useMessages(messages);
-  const [view, setView] = useState<View>('tree');
   const [selection, setSelection] = useState<Selection | null>(null);
   // A layout effect, so that the buttons for a row go in the same moment as the row, and nobody can press them after that.
   useLayoutEffect(() => setSelection(null), [node]);
@@ -72,7 +88,9 @@ function Result({ node, duplicateKeys, latest }: ResultProps) {
   // If it is no JSON any more, nothing is saved. What is wrong with it, the page says as soon as it has caught up.
   const download = () => {
     const now = text();
-    if (now !== null) downloadBytes(new TextEncoder().encode(now), 'data.json', 'application/json');
+    if (now === null) return;
+    downloadBytes(new TextEncoder().encode(now), 'data.json', 'application/json');
+    onSaved();
   };
 
   // A screen reader reads out what comes new into the result: what is wrong with the text, or that it is valid. Not so all that is
@@ -82,18 +100,18 @@ function Result({ node, duplicateKeys, latest }: ResultProps) {
       <div className={css.bar} aria-live="off">
         <div className={css.group}>
           {(['tree', 'formatted', 'minified'] as const).map((value) => (
-            <button key={value} type="button" className="btn" aria-pressed={view === value} onClick={() => setView(value)}>{t[value]}</button>
+            <button key={value} type="button" className="btn" aria-pressed={view === value} onClick={() => onView(value)}>{t[value]}</button>
           ))}
         </div>
         <div className={css.group}>
-          <CopyButton text={text} />
+          <CopyButton text={text} onCopied={onSaved} />
           <button type="button" className="btn" onClick={download}>{t.download}</button>
         </div>
       </div>
       {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}>{t.duplicates(duplicateKeys.slice(0, 10).join(', '))}</p>}
       {view === 'tree' ? (
         <>
-          <SelectedRow selection={selection} isCurrent={() => latest() === node} />
+          <SelectedRow selection={selection} isCurrent={() => latest() === node} onSaved={onSaved} />
           <ul className={css.tree} aria-live="off">
             <Tree node={node} path="" depth={0} selected={selection?.path ?? null} onSelect={setSelection} />
           </ul>

@@ -11,9 +11,11 @@ interface Props {
   about?: unknown;
   /** There is nothing here that could be copied. */
   off?: boolean;
+  /** Called once the text is really there, and not already when the button is pressed. */
+  onCopied?: () => void;
 }
 
-export function CopyButton({ text, label, about, off = false }: Props) {
+export function CopyButton({ text, label, about, off = false, onCopied }: Props) {
   const t = useMessages(messages);
   const name = label ?? t.copy;
   const [result, setResult] = useState<{ says: 'copied' | 'copyFailed'; about: unknown } | null>(null);
@@ -31,6 +33,7 @@ export function CopyButton({ text, label, about, off = false }: Props) {
       // Missing altogether on a page that was not served securely.
       await navigator.clipboard.writeText(copied);
       setResult({ says: 'copied', about });
+      onCopied?.();
     } catch {
       setResult({ says: 'copyFailed', about });
     }
@@ -38,8 +41,8 @@ export function CopyButton({ text, label, about, off = false }: Props) {
 
   const says = result && result.about === about ? result.says : null;
   return (
-    // The style keeps room for the other of the two texts, so that nothing beside the button or under it moves for these two seconds.
-    <Button off={off} className="btn btn-copy" data-other={says === 'copied' ? name : t.copied} aria-live="polite" onClick={() => void copy()}>
+    // The style keeps room for all it can say, so that nothing beside the button or under it moves for these two seconds.
+    <Button off={off} className="btn btn-copy" data-texts={[name, t.copied, t.copyFailed].join('\n')} aria-live="polite" onClick={() => void copy()}>
       {says ? t[says] : name}
     </Button>
   );

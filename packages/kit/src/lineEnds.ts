@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type ChangeEvent, type ClipboardEvent } from 'react';
+import type { Change } from './textBox.ts';
 
 /** The text as a text box holds it. There every line end is \n, whatever it is in the file. */
 export const inBox = (text: string): string => text.replace(/\r\n?/g, '\n');
@@ -81,11 +82,14 @@ function lastLineEnd(text: string): string | undefined {
   return text.endsWith('\r\n', at + 1) ? '\r\n' : text[at];
 }
 
+/** What the browser calls the changes that are not typed. */
+const NOT_TYPED: Record<string, Change> = { insertFromPaste: 'pasted', insertFromDrop: 'pasted', historyUndo: 'undone', historyRedo: 'undone' };
+
 /**
  * For a text box with `text` in it. At the first letter typed, the box gives the whole text back with \n at the end of every
  * line. `onChange` gets it with the line ends that it has, and new lines get the same ones.
  */
-export function useLineEnds(text: string, onChange: (text: string) => void) {
+export function useLineEnds(text: string, onChange: (text: string, how: Change) => void) {
   const [edited, setEdited] = useState(() => opened(text));
   const pasted = useRef<string>(undefined);
   // The text can have been changed from outside since the last letter: by opening a file, or by swapping two boxes.
@@ -96,11 +100,12 @@ export function useLineEnds(text: string, onChange: (text: string) => void) {
     onPaste: ({ clipboardData }: ClipboardEvent) => {
       pasted.current = inBox(clipboardData.getData('text/plain'));
     },
-    onChange: ({ target }: ChangeEvent<HTMLTextAreaElement>) => {
+    onChange: ({ target, nativeEvent }: ChangeEvent<HTMLTextAreaElement>) => {
       const next = afterChange(now, target.value, pasted.current);
+      const how = target.value === pasted.current ? 'pastedOver' : NOT_TYPED[(nativeEvent as InputEvent).inputType] ?? 'typed';
       pasted.current = undefined;
       setEdited(next);
-      onChange(next.text);
+      onChange(next.text, how);
     },
   };
 }

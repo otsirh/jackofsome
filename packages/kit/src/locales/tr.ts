@@ -3,10 +3,12 @@ import type { Texts } from './en.ts';
 const texts: Texts = {
   copy: 'Kopyala',
   copied: 'Kopyalandı',
-  copyFailed: 'Kopyalanamadı',
+  copyFailed: 'Olmadı',
   openFile: 'Dosya aç',
   opening: 'Açılıyor…',
   clear: 'Temizle',
+  earlier: 'Önceki metniniz kaybolmadı.',
+  bringBack: 'Geri getir',
   notText: 'Bu bir metin dosyası değil.',
   notOpened: 'Bu tarayıcı dosyayı açamadı. Sayfayı yenileyip tekrar deneyin. Bu da işe yaramazsa tarayıcıyı güncelleyin veya başka bir tarayıcı kullanın.',
   saveFirst: 'Üzerinde çalıştığınız bir şey varsa yenilemeden önce kaydedin.',

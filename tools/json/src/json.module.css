@@ -73,9 +73,9 @@ button.toggle { cursor: pointer; }
 }
 
 /* JSON reads left to right in every language. The box does so also while it is empty: if it turned round, Firefox would
-   forget what can be undone. The hint in it is not JSON, and goes by its own letters. */
+   forget what can be undone. The hint in it is not JSON, and goes by its own letters. For Firefox the box has to say so too. */
 .tree, .text, .excerpt, .path, .tool textarea { direction: ltr; }
-.tool textarea::placeholder { unicode-bidi: plaintext; }
+.tool textarea:placeholder-shown, .tool textarea::placeholder { unicode-bidi: plaintext; }
 /* The box can be scrolled to the end of every line, so none has to wrap. showInText.ts counts on that. */
 .tool textarea:not(:placeholder-shown) { unicode-bidi: normal; white-space: pre; }
 /* In a line of more than about 10,000 letters Safari can neither measure nor mark a part, unless it draws text the fast

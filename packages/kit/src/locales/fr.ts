@@ -3,10 +3,12 @@ import type { Texts } from './en.ts';
 const texts: Texts = {
   copy: 'Copier',
   copied: 'Copié',
-  copyFailed: 'Copie impossible',
+  copyFailed: 'Échec',
   openFile: 'Ouvrir un fichier',
   opening: 'Ouverture…',
   clear: 'Effacer',
+  earlier: 'Votre texte précédent n’est pas perdu.',
+  bringBack: 'Le récupérer',
   notText: 'Ce n’est pas un fichier texte.',
   notOpened: 'Ce navigateur n’a pas pu ouvrir le fichier. Rechargez la page et réessayez. Si cela ne suffit pas, mettez le navigateur à jour ou utilisez-en un autre.',
   saveFirst: 'Si vous travaillez sur quelque chose, enregistrez-le avant de recharger.',

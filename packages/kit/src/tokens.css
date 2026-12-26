@@ -38,9 +38,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn-primary:hover { background: color-mix(in oklab, var(--accent), black 15%); }
 .btn-large { min-height: 52px; padding: 0 28px; font-size: 18px; }
-/* The other of its two texts, "Copy" and "Copied", lies unseen under the one that is shown, so the button stays as wide. */
+/* All its texts, such as "Copy" and "Copied", lie unseen under the one that is shown, each in a line of its own. So the button stays as wide. */
 .btn-copy { flex-direction: column; gap: 0; }
-.btn-copy::after { content: attr(data-other); height: 0; overflow: hidden; visibility: hidden; }
+.btn-copy::after { content: attr(data-texts); height: 0; overflow: hidden; visibility: hidden; white-space: pre-line; }
 
 .dropzone {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
@@ -92,6 +92,10 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
 .text-pane header label { flex: 1; font-weight: 500; }
 /* When showInText.ts scrolls the box, WebKit would move the page back by as much, to hold the text in it in its place. */
 .text-pane textarea { flex: 1; min-height: 220px; width: 100%; border: 0; background: none; resize: vertical; white-space: pre; unicode-bidi: plaintext; overflow-anchor: none; }
+/* The hint in the empty box. Left to themselves, Safari and Firefox make it so pale that not everyone can read it. And in a
+   box that goes by its letters, Firefox shows no hint at all on a page that is read from the right. */
+.text-pane textarea::placeholder { color: var(--muted); opacity: 1; }
+.text-pane textarea:where(:placeholder-shown) { unicode-bidi: normal; }
 /* See direction.ts. This is a style, because Firefox forgets what can be undone when the attribute `wrap` changes. With
    pre-wrap, Chromium's cursor would not get past the second row of a line that is read against the direction of the page. */
 .text-pane textarea:where([data-wrap]) { white-space: break-spaces; overflow-wrap: break-word; }
@@ -100,6 +104,9 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
 .text-pane-copy { position: absolute; white-space: pre; visibility: hidden; }
 .text-pane textarea:focus-visible { outline-offset: -2px; }
 .text-pane > p { padding: 0 14px 12px; }
+/* What can be brought back, and the button for it. */
+.text-pane-before { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 8px; }
+.text-pane-before .btn { margin: 0; }
 
 .btn-quiet { padding: 0 10px; border-color: transparent; background: none; color: var(--accent-text); }
 

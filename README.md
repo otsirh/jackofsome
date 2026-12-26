@@ -70,7 +70,8 @@ What is pasted where a password goes is for that field, and never a file to open
 Work that is open must not be lost to a file that was dropped by mistake. So with something on the page every tool
 says for itself what it still takes: `resize`, `pdf-pages` and `pdf-compress` add the files, `annotate` goes over to the
 new one, but asks first if there is something to lose, and `pdf-sign` and `pdf-redact` take nothing. A text in a
-`TextPane` gives way only to a file dropped on that very pane.
+`TextPane` gives way only to a file dropped on that very pane, or to one from the home page, and what somebody has typed
+can be brought back then (see "Work that is in no file").
 
 A tool that has room for one file takes the first of several (`atMost`), and the shell says above it which one that was.
 A dialog lies over the shell, so it says so itself (`onlyTaken` in the texts of the kit).
@@ -179,8 +180,8 @@ keeps it away, for the whole site at once.
 - On a button that is still there every press counts, because zooming, turning and undoing take several. If the second
   one would only take back what the first one did, or do it once more in the same place, the button says `data-once`:
   a page in `pdf-pages` and "Select all", "Box", "Signature", a radio button in a form, what can be folded in `json`,
-  "Swap" in `diff`. A button that opens the file picker of the browser is one of them without saying so: asked twice, a
-  browser may show the picker again once it is closed.
+  "Swap" in `diff`, "Bring it back" below a text box. A button that opens the file picker of the browser is one of them
+  without saying so: asked twice, a browser may show the picker again once it is closed.
 - Half a second after a press that counted, the next one does. So whoever deletes page after page in the same place gets
   on, but by no more than two in a second. Pressing once more is little against a page that is missing unnoticed.
 
@@ -204,6 +205,22 @@ tool says for itself which states are blank: no boxes, no marks, or the pages as
 
 What takes a while, such as a file that is being read, comes into the history with `insert` or `rebase`, and never with
 `set`: something may have been undone in the meantime, and `set` would take away that it can be redone.
+
+`json` and `diff` ask nothing inside the site, because nothing is lost there: they keep their texts and the options that
+were chosen until the tab is closed (`keep()` in the kit), and whoever comes back finds them as they were. All of that
+stays in memory. The storage of the browser and its history would outlive the tab. So the text of a large file takes up
+memory also while the person is elsewhere on the site. What is made of it, such as the tree, is let go and made anew.
+
+Closing the tab does lose the texts, and the browser asks first, wherever on the site one is by then. But most texts are
+opened from a file or pasted, and are still where they came from. So it asks only about one that somebody has typed or
+changed, and that has not been copied or downloaded as it is now (`textBox.ts` in the kit). It does not ask when the box
+is empty.
+
+When such a text gives way to a file, or to "Clear", the pane says that it is not lost and has a button that brings it
+back. So does Undo in the box, as long as nothing has been typed there since. Only the last such text is kept, and no
+longer than until a new one is begun in the empty box. The browser cannot undo this by itself: a text that a page puts
+into a box is no step for it. Worse, in Chromium and Safari the steps before it stay, and "Redo" would write letters of
+the old text into the new one. So `TextPane` puts up a new box for every text that nobody has typed into it.
 
 ### What a browser would keep
 
@@ -233,8 +250,8 @@ for a screen reader it is the same name (`FormField.tsx` in pdf-sign).
 
 **A longer text**, such as the notes in a contract, JSON or a text to compare, a browser writes to the disk, into the file
 with which it brings its tabs back. It is still there after the browser is closed, and nobody has any use of it, because
-in these tools the text does not come back. `autocomplete="off"` does keep a browser from this. The name that is typed
-for a signature, a single line, was not found there. But no browser promises that, so every field has it.
+in these tools a text does not come back with its tab. `autocomplete="off"` does keep a browser from this. The name that
+is typed for a signature, a single line, was not found there. But no browser promises that, so every field has it.
 
 **What is sent away while somebody types** goes past every rule of the page, because it is the browser that sends it. Edge
 looks at the spelling with the help of Microsoft, unless a person has switched that off, and it can guess the next words
@@ -1181,7 +1198,8 @@ Limitations:
 Compares line by line, and in the changed lines marks only the words that differ. `compare.ts` keeps the order and
 pairs lines by similarity, so an inserted line does not upset the comparison below it.
 Of two files dropped together, on the home page or in the tool, `order.ts` takes one for the old version: by the names,
-if they say so (`old` and `new`, `v1` and `v2`, a date), and otherwise by the dates of change.
+if they say so (`old` and `new`, `v1` and `v2`, a date), and otherwise by the dates of change. A single file from the
+home page goes into the box that is still empty, or else into the first.
 
 "Ignore spaces" ignores all of them, as `diff -w` does: "10 %" is the same as "10%", and "1 000" as "1000". They still
 show where a word ends, and each text is shown with its own. A line that is called changed always has something marked.
@@ -1213,7 +1231,8 @@ and then only the excerpt beside the box shows the place.
 
 The box reads from the left in every language, also while it is empty, and only the hint in it goes by its own letters.
 If the box turned round with the first letter, Firefox would forget what can be undone, and nothing would bring back a
-text that was deleted by mistake.
+text that was deleted by mistake. When the language is changed to Arabic or from it, the whole page turns round, and
+there Firefox does forget it. The text itself stays.
 
 Parsing and showing a large text takes a while, and typing does not wait for it. A button that is pressed before the page
 has caught up goes by the text in the box, and not by the one that is still shown. `parseLater()` parses each text once,
@@ -1235,7 +1254,7 @@ A click in the tree moves nothing in it, or a second one would meet another row.
 the selected row and the buttons that copy, is there from the start and always as high (`SelectedRow.tsx`). With no row
 selected it says what a click is for. A path that needs more than its two lines is shown from its end, and can be
 scrolled. For the same reason the box does not give up any of its height on a narrow screen when a row is unfolded, and
-a button that says "Copied" stays as wide as it was.
+a button that says for two seconds what came of it, "Copied" or "Failed", stays as wide as it was.
 
 ### annotate: mark up an image
 

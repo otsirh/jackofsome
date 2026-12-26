@@ -1,5 +1,7 @@
-import { broughtByKeyboard, pieces, TextPane, useMessages, usePrinting, useSettled, type ToolProps } from '@jackofsome/kit';
-import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import {
+  awaiting, broughtByKeyboard, emptyBox, hasUnsavedText, keep, pieces, TextPane, useMessages, usePrinting, useSettled, type TextBox, type ToolProps,
+} from '@jackofsome/kit';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { compare, fold, type Line, type Row, type Section } from './compare.ts';
 import css from './diff.module.css';
 import { messages } from './messages.ts';
@@ -8,17 +10,39 @@ import { MOST, roomOnPaper } from './paper.ts';
 
 const NARROW = '(max-width: 760px)';
 
+interface Side {
+  id: string;
+  box: TextBox;
+}
+
+interface Kept {
+  /** The two boxes, in the order they stand in. Swapping moves the boxes, so that a file on its way to one of them goes along. */
+  sides: Side[];
+  ignoreCase: boolean;
+  ignoreSpaces: boolean;
+  /** As long as nobody has chosen, it goes by how wide the page is. */
+  split?: boolean;
+}
+
+const useKept = keep<Kept>(
+  { sides: [{ id: 'one', box: emptyBox }, { id: 'other', box: emptyBox }], ignoreCase: false, ignoreSpaces: false },
+  ({ sides }) => sides.some(({ box }) => hasUnsavedText(box)),
+);
+
 export default function DiffTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
-  /** The two boxes, in the order they stand in. Swapping moves the boxes, so that a file on its way to one of them goes along. */
-  const [boxes, setBoxes] = useState(() => boxesFor(initialFiles));
-  const { text: left } = boxes[0]!;
-  const { text: right } = boxes[1]!;
+  const [isWide] = useState(() => !window.matchMedia(NARROW).matches);
+  const [{ sides, ignoreCase, ignoreSpaces, split = isWide }, change] = useKept();
+  const { text: left } = sides[0]!.box;
+  const { text: right } = sides[1]!.box;
+
+  const choose = (options: Partial<Kept>) => change((kept) => ({ ...kept, ...options }));
+  const setSides = (step: (sides: Side[]) => Side[]) => change((kept) => ({ ...kept, sides: step(kept.sides) }));
+  useEffect(() => {
+    if (initialFiles.length > 0) setSides((sides) => given(sides, initialFiles));
+  }, [initialFiles]);
   /** Two files that come together are the two versions, as long as there is room for both. */
-  const onPair = left === '' && right === '' ? (files: File[]) => setBoxes(boxesFor(files)) : undefined;
-  const [ignoreCase, setIgnoreCase] = useState(false);
-  const [ignoreSpaces, setIgnoreSpaces] = useState(false);
-  const [split, setSplit] = useState(() => !window.matchMedia(NARROW).matches);
+  const onPair = left === '' && right === '' ? (files: File[]) => setSides((sides) => given(sides, files)) : undefined;
 
   // Typing stays smooth: the comparison follows once the text settles.
   const input = useSettled(useMemo(() => ({ left, right }), [left, right]), 200);
@@ -43,24 +67,25 @@ export default function DiffTool({ initialFiles }: ToolProps) {
     <main className={css.tool}>
       {/* Texts that differ only in line ends are not called the same. */}
       <div className={css.inputs}>
-        {boxes.map(({ id, file, text }, index) => (
+        {sides.map(({ id, box }, index) => (
           <TextPane
-            key={id} label={index === 0 ? t.left : t.right} placeholder={t.placeholder} value={text} file={file} keepLineEnds onPair={onPair}
-            onChange={(text, from) => setBoxes((boxes) => boxes.map((box) => (box.id === id ? { ...box, text, from } : box)))}
+            key={id} label={index === 0 ? t.left : t.right} placeholder={t.placeholder} box={box} keepLineEnds onPair={onPair}
+            onChange={(step) => setSides((sides) => sides.map((side) => (side.id === id ? { id, box: step(side.box) } : side)))}
           />
         ))}
       </div>
 
-      {boxes.map(({ id, from }, index) => from && (
+      {/* Not once somebody has changed the text: it is not what is in the file any more. */}
+      {sides.map(({ id, box: { from, edited } }, index) => from && !edited && (
         <p key={id} className="print-only"><strong>{index === 0 ? t.left : t.right}</strong> <bdi>{from.name}</bdi></p>
       ))}
       <div className={css.controls}>
-        <button type="button" className="btn" data-once onClick={() => setBoxes(([one, other]) => [other!, one!])}>{t.swap}</button>
-        <label><input type="checkbox" checked={ignoreSpaces} onChange={(event) => setIgnoreSpaces(event.target.checked)} />{t.ignoreSpaces}</label>
-        <label><input type="checkbox" checked={ignoreCase} onChange={(event) => setIgnoreCase(event.target.checked)} />{t.ignoreCase}</label>
+        <button type="button" className="btn" data-once onClick={() => setSides(([one, other]) => [other!, one!])}>{t.swap}</button>
+        <label><input type="checkbox" checked={ignoreSpaces} onChange={(event) => choose({ ignoreSpaces: event.target.checked })} />{t.ignoreSpaces}</label>
+        <label><input type="checkbox" checked={ignoreCase} onChange={(event) => choose({ ignoreCase: event.target.checked })} />{t.ignoreCase}</label>
         <div className={css.views}>
-          <button type="button" className="btn" aria-pressed={split} onClick={() => setSplit(true)}>{t.split}</button>
-          <button type="button" className="btn" aria-pressed={!split} onClick={() => setSplit(false)}>{t.unified}</button>
+          <button type="button" className="btn" aria-pressed={split} onClick={() => choose({ split: true })}>{t.split}</button>
+          <button type="button" className="btn" aria-pressed={!split} onClick={() => choose({ split: false })}>{t.unified}</button>
         </div>
       </div>
 
@@ -84,10 +109,14 @@ export default function DiffTool({ initialFiles }: ToolProps) {
   );
 }
 
-/** `file` is the one to start with. `from` is the one that the text was read from, until somebody changes it: paper names it. */
-function boxesFor(files: File[]): { id: string; file?: File; text: string; from?: File }[] {
+/** Two files are the two versions. A single one goes to the side that is still empty, or else to the first. */
+function given(sides: Side[], files: File[]): Side[] {
   const [older, newer] = olderFirst(files);
-  return [{ id: 'one', file: older, text: '' }, { id: 'other', file: newer, text: '' }];
+  const free = sides.findIndex(({ box }) => box.text === '');
+  return sides.map(({ id, box }, index) => {
+    const file = newer ? [older, newer][index] : index === Math.max(free, 0) ? older : undefined;
+    return { id, box: file ? awaiting(box, file) : box };
+  });
 }
 
 /** Rows added to the page at a time, so huge differences do not freeze it. */

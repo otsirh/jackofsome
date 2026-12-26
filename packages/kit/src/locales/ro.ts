@@ -3,10 +3,12 @@ import type { Texts } from './en.ts';
 const texts: Texts = {
   copy: 'Copiază',
   copied: 'Copiat',
-  copyFailed: 'Nu s-a putut copia',
+  copyFailed: 'N-a mers',
   openFile: 'Deschide fișier',
   opening: 'Se deschide…',
   clear: 'Golește',
+  earlier: 'Textul tău anterior nu s-a pierdut.',
+  bringBack: 'Adu-l înapoi',
   notText: 'Acesta nu este un fișier text.',
   notOpened: 'Acest browser nu a putut deschide fișierul. Reîncarcă pagina și încearcă din nou. Dacă nu ajută, actualizează browserul sau folosește altul.',
   saveFirst: 'Dacă lucrezi la ceva, salvează înainte de a reîncărca.',
