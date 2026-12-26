@@ -3,17 +3,16 @@ import {
 } from '@jackofsome/image';
 import {
   Button, downloadBlob, Dropzone, FileError, fileType, formatBytes, formatChange, inItsPlace, isFolder, isMistake, kitMessages, LeftOutContext,
-  LoadError, MissingNotice, openFolder, parseLimit, splitUnit, toolStorage, unitName, UNITS, untilHere, useKeyboard, useLang, useMessages,
-  usePageFiles, useSettled,
+  LoadError, MissingNotice, openFolder, parseLimit, splitUnit, toolStorage, uniqueNames, unitName, UNITS, untilHere, useKeyboard, useLang,
+  useMessages, usePageFiles, useSettled, zip,
   type FileFailure, type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { convert, type Settings } from './convert.ts';
 import { Icon } from './Icon.tsx';
 import { messages } from './messages.ts';
-import { outputName, uniqueNames } from './names.ts';
+import { outputName } from './names.ts';
 import css from './resize.module.css';
-import { zip } from './zip.ts';
 
 const FORMATS = { 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WebP' } as const satisfies Record<OutputType, string>;
 const TYPES = Object.keys(FORMATS) as OutputType[];

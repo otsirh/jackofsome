@@ -106,8 +106,12 @@ A finished file is called after the one it was made from: `newFileName()` from `
 such as `-signed.pdf`, in place of the old extension. Left to the browsers, a name that is too long for the system
 loses that ending, or the file is not saved at all, and the page hears of neither. So the function cuts the old name
 itself, to 230 bytes together with the ending: Linux and Android take 255, and a browser adds to the name while it
-saves. Control characters, direction marks and the characters that Windows refuses go out too. The names inside the ZIP
-from `resize` follow the same rule.
+saves. Control characters, direction marks and the characters that Windows refuses go out too, and a name that Windows
+keeps for a device, such as `aux.png`, gets a `_` in front of it.
+
+Several files are handed over in one ZIP, which `zip()` from the same package writes itself. The names in it are made in
+the same way, and one that is there already gets a number (`uniqueNames()`). The archive passes for one made under Unix:
+in one from DOS the `unzip` of a Mac does not know Cyrillic letters, although they are marked as UTF-8.
 
 ### Download pressed twice
 
@@ -1099,8 +1103,8 @@ Turns images into JPG, PNG or WebP and shrinks them to a given file size or to a
 When the file has to fit a limit, `fit.ts` lowers the quality first, but only until it starts to show, and only then
 the dimensions: a large image at slightly lower quality keeps more than a small one at high quality. Saved again in
 its own format, an image never comes out heavier than the original. Images are processed one at a time, because each
-takes up memory for all of its pixels. Several finished images are downloaded in one ZIP, which `zip.ts` writes itself
-and without compression: the images are already compressed.
+takes up memory for all of its pixels. Several finished images are downloaded in one ZIP, without compression: the images
+are already compressed.
 
 A limit can be typed together with its unit, as any of the languages writes it: "2 MB", "500 кБ", "1200 px". The list
 beside the field then shows which unit was understood. Only the units that the form itself offers count (`splitUnit()`

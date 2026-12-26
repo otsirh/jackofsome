@@ -1,4 +1,4 @@
-import { crc32 } from '@jackofsome/kit';
+import { crc32 } from './crc32.ts';
 
 /** Fields are little-endian; `sizes` gives each one's bytes. */
 function record(sizes: number[], values: number[], name: Uint8Array): Uint8Array<ArrayBuffer> {
@@ -16,10 +16,17 @@ function record(sizes: number[], values: number[], name: Uint8Array): Uint8Array
 
 const UTF8_NAMES = 0x0800;
 const VERSION = 20;
+/**
+ * The archive says that it was made under Unix. In one from DOS the `unzip` of a Mac takes the names for an old alphabet,
+ * whatever the mark says, and breaks off at the first that is not in Latin letters.
+ */
+const UNIX = 3 << 8;
+/** From there the permissions are read too: a file that everybody can read, and its owner can change. */
+const PERMISSIONS = 0o100644 << 16;
 
 /**
- * A ZIP archive with the files stored as they are: images are compressed already, so
- * packing them again would only take time. Names must not repeat.
+ * A ZIP archive with the files stored as they are: images and PDFs are compressed already, so
+ * packing them again would only take time. Names must not repeat, see `uniqueNames()`.
  */
 export async function zip(files: { name: string; blob: Blob }[], modified = new Date()): Promise<Blob> {
   const time = (modified.getHours() << 11) | (modified.getMinutes() << 5) | (modified.getSeconds() >> 1);
@@ -33,7 +40,7 @@ export async function zip(files: { name: string; blob: Blob }[], modified = new 
     const crc = crc32(new Uint8Array(await blob.arrayBuffer()));
     const shared = [VERSION, UTF8_NAMES, 0, time, date, crc, blob.size, blob.size, encoded.length, 0];
     const local = record([4, 2, 2, 2, 2, 2, 4, 4, 4, 2, 2], [0x04034b50, ...shared], encoded);
-    directory.push(record([4, 2, 2, 2, 2, 2, 2, 4, 4, 4, 2, 2, 2, 2, 2, 4, 4], [0x02014b50, VERSION, ...shared, 0, 0, 0, 0, offset], encoded));
+    directory.push(record([4, 2, 2, 2, 2, 2, 2, 4, 4, 4, 2, 2, 2, 2, 2, 4, 4], [0x02014b50, UNIX | VERSION, ...shared, 0, 0, 0, PERMISSIONS, offset], encoded));
     parts.push(local, blob);
     offset += local.length + blob.size;
   }

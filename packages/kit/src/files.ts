@@ -87,6 +87,12 @@ function isSame(one: unknown, other: unknown): boolean {
 const LONGEST_NAME = 230;
 
 /**
+ * Windows keeps these for devices, whatever follows the first dot: a file called "aux.png" can neither be saved there nor
+ * be taken out of a ZIP. On Windows Chromium puts the same sign in front of it.
+ */
+const DEVICE = /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9¹²³]) *(\.|$)/i;
+
+/**
  * The name for a finished file: that of the file it was made from, with a new ending in place of its extension, such as
  * "-signed.pdf". A browser cuts a name that is too long from its end, which leaves a signed contract called like the one
  * that is not, or it saves nothing and does not say so. So the cut is made here, before the ending, and characters that
@@ -101,7 +107,8 @@ export function newFileName(oldName: string, ending: string): string {
     // Windows takes none of these. Chromium and Firefox put the same sign in their place.
     .replace(/[/\\:*?"<>|]/g, '_');
   // A file whose name starts with a dot is hidden from the person who looks for it.
-  const name = beginning(baseName(clean).replace(/^[\s.]*\./, ''), LONGEST_NAME - bytesIn(ending));
+  const seen = baseName(clean).replace(/^[\s.]*\./, '');
+  const name = beginning(DEVICE.test(seen + ending) ? `_${seen}` : seen, LONGEST_NAME - bytesIn(ending));
   const visible = /[^\s\p{Default_Ignorable_Code_Point}]/u.test(name);
   return `${visible ? name : 'file'}${ending}`;
 }
@@ -122,6 +129,26 @@ function beginning(text: string, bytes: number): string {
 }
 
 const bytesIn = (text: string) => new TextEncoder().encode(text).length;
+
+/** Names for files that go into one folder: a repeated one gets a number, as a browser's downloads do. */
+export function uniqueNames(names: string[]): string[] {
+  /** The names given so far, as they are compared, with the last number that went to each. */
+  const given = new Map<string, number>();
+  return names.map((name) => {
+    const extension = /\.[^.]+$/.exec(name)?.[0] ?? '';
+    let count = given.get(compared(name)) ?? 1;
+    let unique = name;
+    while (given.has(compared(unique))) unique = newFileName(name, ` (${++count})${extension}`);
+    given.set(compared(name), count).set(compared(unique), 1);
+    return unique;
+  });
+}
+
+/**
+ * The same for names that macOS or Windows takes for one: in another case, or with an accent apart from its letter.
+ * Small letters first and then capitals, because "ß" and "ẞ" share only the small one, and "ς" and "σ" only the capital.
+ */
+const compared = (name: string) => name.normalize('NFC').toLowerCase().toUpperCase();
 
 export class NotTextError extends Error {}
 

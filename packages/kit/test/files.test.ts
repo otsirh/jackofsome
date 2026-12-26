@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { fileType, isWordType, newFileName, NotTextError, readText, realType } from '../src/files.ts';
+import { fileType, isWordType, newFileName, NotTextError, readText, realType, uniqueNames } from '../src/files.ts';
 
 const file = (bytes: number[], name = 'a.txt') => new File([new Uint8Array(bytes)], name);
 const bytesIn = (text: string) => new TextEncoder().encode(text).length;
@@ -62,6 +62,21 @@ test('what a system or a browser does not take goes out of the name', () => {
   for (const code of [...direction, ...broken]) expect(newFileName(`a${String.fromCharCode(code)}b.pdf`, '.jpg'), code.toString(16)).toBe('ab.jpg');
 });
 
+test('a name that Windows keeps for a device gets a sign in front of it', () => {
+  // Nothing in such a file can be saved there, nor taken out of a ZIP, whatever follows the first dot.
+  for (const name of ['aux', 'CON', 'Prn', 'nul', 'com1', 'COM9', 'lpt5', 'com¹', 'LPT³', 'conin$', 'CONOUT$', 'aux ', 'con.2026', 'nul .a b.c']) {
+    expect(newFileName(`${name}.png`, '.jpg'), name).toBe(`_${name}.jpg`);
+  }
+  expect(newFileName('AUX', '.jpg')).toBe('_AUX.jpg');
+  expect(newFileName('con.2026.pdf', '-signed.pdf')).toBe('_con.2026-signed.pdf');
+  expect(newFileName(`con.${'x'.repeat(300)}.pdf`, '-signed.pdf')).toBe(`_con.${'x'.repeat(214)}-signed.pdf`);
+  // With the new ending it may be another name, and many only look like one of these.
+  expect(newFileName('aux.pdf', '-signed.pdf')).toBe('aux-signed.pdf');
+  for (const name of ['auxiliary', 'console', 'my aux', 'com', 'com10', 'com¹1', 'lpt', 'a.con', 'nul,', 'conin', 'сon']) {
+    expect(newFileName(`${name}.png`, '.jpg'), name).toBe(`${name}.jpg`);
+  }
+});
+
 test('a file without a name gets one, and none is hidden', () => {
   for (const name of ['', '.pdf', '..pdf', ' .pdf', '\u202e.pdf', '\u200b.pdf', '\n.pdf', `a${'\u0301'.repeat(200)}.pdf`]) {
     expect(newFileName(name, '-pages.pdf'), JSON.stringify(name)).toBe('file-pages.pdf');
@@ -70,6 +85,28 @@ test('a file without a name gets one, and none is hidden', () => {
   // A Mac, Linux and Android do not show a file whose name starts with a dot.
   expect(newFileName('.hidden.pdf', '-pages.pdf')).toBe('hidden-pages.pdf');
   expect(newFileName('../../etc/passwd.pdf', '-pages.pdf')).toBe('_.._etc_passwd-pages.pdf');
+});
+
+test('files that would overwrite each other in one folder get numbers', () => {
+  expect(uniqueNames(['a.jpg', 'b.jpg', 'a.jpg', 'A.JPG', 'a.jpg'])).toEqual(['a.jpg', 'b.jpg', 'a (2).jpg', 'A (3).JPG', 'a (4).jpg']);
+  expect(uniqueNames(['a.jpg', 'a.jpg', 'a (2).jpg'])).toEqual(['a.jpg', 'a (2).jpg', 'a (2) (2).jpg']);
+  expect(uniqueNames(['scan', 'scan'])).toEqual(['scan', 'scan (2)']);
+});
+
+test('long names that are cut to the same one get numbers within the same limit', () => {
+  // A thousand of them, because the last must not take longer to find than the first.
+  const names = uniqueNames(Array.from({ length: 1000 }, (_, index) => newFileName(`${'Снимка от морето '.repeat(10)}${index}.HEIC`, '.jpg')));
+  expect(new Set(names).size).toBe(1000);
+  expect(names[999]).toMatch(/^Снимка от морето .+ \(1000\)\.jpg$/);
+  for (const name of names) expect(new TextEncoder().encode(name).length).toBeLessThanOrEqual(230);
+});
+
+test('files that macOS or Windows would take for the same one get numbers', () => {
+  const pairs = [
+    ['й.jpg'.normalize('NFC'), 'й.jpg'.normalize('NFD')], // One letter, or a letter and its accent.
+    ['ΟΔΟΣ.jpg', 'οδος.jpg'], ['STRASSE.jpg', 'straße.jpg'], ['STRAẞE.jpg', 'straße.jpg'],
+  ] as const;
+  for (const [first, second] of pairs) expect(uniqueNames([first, second])).toEqual([first, second.replace('.', ' (2).')]);
 });
 
 test('text is read in the encodings Bulgarian files come in', async () => {

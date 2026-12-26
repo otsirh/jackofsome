@@ -1,5 +1,5 @@
-import { crc32 } from '@jackofsome/kit';
 import { expect, test } from 'vitest';
+import { crc32 } from '../src/crc32.ts';
 import { zip } from '../src/zip.ts';
 
 /** Reads an archive back the way an unpacker does: from the list at its end. */
@@ -31,6 +31,8 @@ async function unpack(archive: Blob) {
       packed: view.getUint32(at + 20, true),
       date: view.getUint16(at + 14, true),
       time: view.getUint16(at + 12, true),
+      system: bytes[at + 5],
+      permissions: view.getUint16(at + 40, true).toString(8),
     });
     at += 46 + nameLength;
   }
@@ -55,6 +57,13 @@ test('names in any alphabet are marked as UTF-8', async () => {
   const [entry] = await unpack(await zip([{ name: 'снимка от морето 🌊.jpg', blob: new Blob(['x']) }]));
   expect(entry!.name).toBe('снимка от морето 🌊.jpg');
   expect(entry!.flags & 0x0800).toBe(0x0800);
+});
+
+test('an archive passes for one made under Unix, or the `unzip` of a Mac breaks off at the first name that is not in Latin letters', async () => {
+  const [entry] = await unpack(await zip([{ name: 'снимка.jpg', blob: new Blob(['x']) }]));
+  expect(entry!.system).toBe(3);
+  // From there the permissions are looked for as well: a file that everybody can read, and its owner can change.
+  expect(entry!.permissions).toBe('100644');
 });
 
 test('files carry the time they were packed', async () => {

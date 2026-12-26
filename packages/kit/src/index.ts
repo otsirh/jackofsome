@@ -17,6 +17,7 @@ export * from './i18n.ts';
 export * from './numbers.ts';
 export * from './storage.ts';
 export * from './crc32.ts';
+export * from './zip.ts';
 export * from './guard.ts';
 export * from './keys.ts';
 export * from './keyboard.ts';
