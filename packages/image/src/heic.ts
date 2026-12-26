@@ -1,12 +1,16 @@
-import { loadOnce, readBytes, underPagePolicy, untilHere } from '@jackofsome/kit';
+import { afterAwake, LoadError, loadOnce, readBytes, underPagePolicy, untilHere } from '@jackofsome/kit';
 import wasmUrl from 'libheif-js/libheif-wasm/libheif.wasm?url';
 import type { Message, Reply } from './heic.worker.ts';
 import workerUrl from './heic.worker.ts?worker&url';
 
 /** How long the worker is kept after its last file. Letting it go also frees the memory libheif grew into. */
 const IDLE = 20_000;
+/** For how many seconds a photo waits for the decoder where there are others to go on with. Mostly it is here by then. */
+const PATIENCE = 1;
 
 let worker: Worker | null = null;
+/** The load of it that a photo has waited for in vain. The next ones do not wait for that any more. */
+let late: Promise<Worker> | null = null;
 let idle: ReturnType<typeof setTimeout> | undefined;
 let lastId = 0;
 const waiting = new Map<number, { resolve: (bitmap: ImageBitmap) => void; reject: (error: unknown) => void }>();
@@ -65,6 +69,20 @@ function running(created: Worker): Promise<void> {
   });
 }
 
+/** The decoder, or a `LoadError` also if it is long in coming. */
+async function soon(): Promise<Worker> {
+  const coming = loadDecoder();
+  let stop = () => {};
+  const patience = new Promise<null>((resolve) => {
+    if (coming === late) resolve(null);
+    else stop = afterAwake(PATIENCE, () => resolve(null));
+  });
+  const here = await Promise.race([coming, patience]).finally(() => stop());
+  if (here) return here;
+  late = coming;
+  throw new LoadError('slow', loadDecoder);
+}
+
 function stop(): void {
   worker?.terminate();
   worker = null;
@@ -88,7 +106,7 @@ export async function decodeHeic(file: Blob, givenUp?: AbortSignal): Promise<Ima
   try {
     return await new Promise<ImageBitmap>((resolve, reject) => {
       waiting.set(id, { resolve, reject });
-      const decoder = givenUp ? untilHere(loadDecoder, givenUp) : loadDecoder();
+      const decoder = givenUp ? untilHere(loadDecoder, givenUp) : soon();
       decoder.then((worker) => worker.postMessage({ id, bytes } satisfies Message, [bytes])).catch(reject);
     });
   } finally {

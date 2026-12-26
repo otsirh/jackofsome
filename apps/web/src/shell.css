@@ -10,6 +10,7 @@
 .shell-message h1 { display: inline; font: inherit; }
 .shell-trouble p { max-width: 44ch; margin-inline: auto; font-size: 1.125rem; text-wrap: balance; }
 .shell-trouble .btn { margin: 20px 5px 0; }
+.shell-loading .trouble { max-width: 44ch; margin: 12px auto 0; text-wrap: balance; }
 .shell-notice { margin: 0 20px 12px; overflow-wrap: anywhere; }
 
 .home { width: 100%; max-width: 53.75rem; margin: 0 auto; padding: 48px 20px 80px; }

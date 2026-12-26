@@ -1,8 +1,8 @@
 import { globSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  beInsideAnApp, brokenStencil, expect, grain, heic, HEIC_DECODER, jpeg, loseFiles, pdf, png, rawPages, rawPdf, stream, test, textFile,
-  withoutHeic, type Locator, type Page, type Site, type TestFile,
+  beInsideAnApp, brokenStencil, expect, grain, heic, HEIC_DECODER, holdFiles, jpeg, loseFiles, pdf, png, rawPages, rawPdf, stream, test,
+  textFile, withoutHeic, type Locator, type Page, type Site, type TestFile,
 } from '@jackofsome/e2e';
 
 // A small phone. It is also what is left of a window 1280 pixels wide for a person who enlarges the page to 400 %.
@@ -356,6 +356,7 @@ test('what floats over the work stays in the window, however long a name in it i
 });
 
 test('all that the home page says, and what stands in place of a tool, fits on a narrow screen', async ({ page, site }) => {
+  await page.clock.install();
   await site.open('/');
   await site.drop(await pdf(`${LONG}.pdf`, ['Contract']));
   await expect(said(page)).toContainText('What should we do with');
@@ -363,6 +364,12 @@ test('all that the home page says, and what stands in place of a tool, fits on a
   await site.drop([photo, textFile(`${LONG}.tiff`, 'x')]);
   await expect(said(page)).toContainText('There is no tool for this kind of image yet.');
   await site.expectToFit('a file that no tool opens');
+  await holdFiles(page, /\/assets\/JsonTool-/);
+  await page.locator('a[href="/json"]').click();
+  await expect(page.getByText('Loading…')).toBeVisible();
+  await page.clock.runFor(10_000);
+  await expect(said(page)).toContainText('The connection may be slow.');
+  await site.expectToFit('a tool that is long in coming');
 
   site.expectError(/^Missing file: http:.*\/no-such-tool$/);
   await site.open('/no-such-tool');

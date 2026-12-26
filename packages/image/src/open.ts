@@ -23,8 +23,8 @@ export function imageFailure(error: unknown): ImageFailure | null {
  * a `FileError` when it cannot be read.
  *
  * A decoder that does not arrive says nothing about the file. With a signal for when the image is given up, this waits
- * for it, as `untilHere` does for any file of the site. Without one it rejects with a `LoadError`, for whoever has other
- * images to go on with.
+ * for it, as `untilHere` does for any file of the site. Without one it rejects with a `LoadError`, also when the decoder is
+ * only long in coming, for whoever has other images to go on with.
  */
 export async function openImage(file: Blob, givenUp?: AbortSignal, longest?: number): Promise<ImageBitmap> {
   const drawing = await openSvg(file, longest);

@@ -57,6 +57,27 @@ test('when the site does not answer either, it is the connection', async () => {
   expect(load).toHaveBeenCalledTimes(1);
 });
 
+test('a site that says nothing has five seconds, and what the computer sleeps meanwhile does not count', async () => {
+  let wakeUp = () => {};
+  vi.stubGlobal('setInterval', (tick: () => void) => {
+    wakeUp = tick;
+  });
+  vi.stubGlobal('fetch', (_: string, { signal }: RequestInit) => new Promise((_, reject) => {
+    signal!.addEventListener('abort', () => reject(signal!.reason));
+  }));
+  const reason = vi.fn();
+  void reasonOf(loadOnce(missing)('json')).then(reason);
+  const pass = async (seconds: number) => {
+    for (let second = 0; second < seconds; second++) wakeUp();
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  await pass(0);
+  await pass(4);
+  expect(reason).not.toHaveBeenCalled();
+  await pass(1);
+  expect(reason).toHaveBeenCalledWith('offline');
+});
+
 test('a home page that starts with another script is a new version of the site', async () => {
   site = () => homePage('/assets/index-new.js');
   const load = vi.fn(missing);

@@ -3,6 +3,7 @@ import { useHeld } from './atWork.ts';
 import { builtIn } from './builtIn.ts';
 import { useLang } from './i18n.ts';
 import { LoadError } from './loading.ts';
+import { whenSlow } from './slow.ts';
 
 export interface TroubleProps {
   error: unknown;
@@ -41,11 +42,15 @@ export function Trouble({ error, onArrived, intro, caution, reload = () => locat
     arrive();
   }, [isHere, held]);
   const ask = async () => {
+    // It may hang this time, and then what was said before is not true any more.
+    const stop = whenSlow(() => missing && setProblem(new LoadError('slow', missing.again)));
     try {
       await missing?.again();
     } catch (error) {
       setProblem(error);
       return false;
+    } finally {
+      stop();
     }
     setIsHere(true);
     return true;
@@ -74,8 +79,8 @@ export function Trouble({ error, onArrived, intro, caution, reload = () => locat
 
   const canAsk = reason === 'offline' || reason === 'failed';
   // A file that still does not come may be stuck in the browser, and a new page can help. Without a connection it
-  // would only take away the one that is there.
-  const canReload = !canAsk || (reason === 'failed' && tries > 0);
+  // would only take away the one that is there, and one that is slow would have to come all over again.
+  const canReload = reason === 'updated' || reason === 'crashed' || (reason === 'failed' && tries > 0);
   return (
     <>
       {/* A new element for every try, or the same answer once more would look and sound as if nothing had happened. */}

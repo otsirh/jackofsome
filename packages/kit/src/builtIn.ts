@@ -1,6 +1,7 @@
 import type { Localized } from './i18n.ts';
 
 interface Texts {
+  slow: string;
   offline: string;
   updated: string;
   failed: string;
@@ -11,11 +12,12 @@ interface Texts {
 }
 
 /**
- * What the site can say when nothing more can be fetched. Every visitor downloads this in every language, with the
+ * What the site can say when nothing more can be fetched, or not yet. Every visitor downloads this in every language, with the
  * first file, so whatever can wait for its own language belongs in `locales`.
  */
 export const builtIn: Localized<Texts> = {
   bg: {
+    slow: 'Част от сайта още не се е заредила. Връзката може да е бавна. Щом се зареди, страницата ще продължи сама.',
     offline: 'Няма връзка. Ще опитаме пак веднага щом се върне.',
     updated: 'Сайтът има нова версия. Презареди страницата, за да я отвориш.',
     failed: 'Част от сайта не се зареди. Провери връзката и опитай пак.',
@@ -25,6 +27,7 @@ export const builtIn: Localized<Texts> = {
     language: 'Език',
   },
   en: {
+    slow: 'Part of the site has not loaded yet. The connection may be slow. The page goes on by itself as soon as the rest is here.',
     offline: 'There is no connection. We will try again as soon as it is back.',
     updated: 'There is a new version of the site. Reload the page to open it.',
     failed: 'Part of the site did not load. Check the connection and try again.',
@@ -34,6 +37,7 @@ export const builtIn: Localized<Texts> = {
     language: 'Language',
   },
   de: {
+    slow: 'Ein Teil der Website ist noch nicht geladen. Vielleicht ist die Verbindung langsam. Sobald er da ist, geht es von selbst weiter.',
     offline: 'Keine Verbindung. Sobald sie wieder da ist, versuchen wir es noch einmal.',
     updated: 'Es gibt eine neue Version der Website. Lade die Seite neu, um sie zu öffnen.',
     failed: 'Ein Teil der Website wurde nicht geladen. Prüfe die Verbindung und versuche es noch einmal.',
@@ -43,6 +47,7 @@ export const builtIn: Localized<Texts> = {
     language: 'Sprache',
   },
   es: {
+    slow: 'Una parte del sitio aún no se ha cargado. Puede que la conexión sea lenta. En cuanto se cargue, la página continuará sola.',
     offline: 'No hay conexión. Lo intentaremos de nuevo en cuanto vuelva.',
     updated: 'Hay una nueva versión del sitio. Recarga la página para abrirla.',
     failed: 'Una parte del sitio no se ha cargado. Comprueba la conexión e inténtalo de nuevo.',
@@ -52,6 +57,7 @@ export const builtIn: Localized<Texts> = {
     language: 'Idioma',
   },
   fr: {
+    slow: 'Une partie du site n’est pas encore chargée. La connexion est peut-être lente. Dès que ce sera fait, la page continuera d’elle-même.',
     offline: 'Pas de connexion. Nous réessaierons dès qu’elle sera rétablie.',
     updated: 'Il y a une nouvelle version du site. Rechargez la page pour l’ouvrir.',
     failed: 'Une partie du site ne s’est pas chargée. Vérifiez la connexion et réessayez.',
@@ -61,6 +67,7 @@ export const builtIn: Localized<Texts> = {
     language: 'Langue',
   },
   it: {
+    slow: 'Una parte del sito non si è ancora caricata. Forse la connessione è lenta. Appena sarà caricata, la pagina andrà avanti da sola.',
     offline: 'Nessuna connessione. Riproveremo appena torna.',
     updated: 'C’è una nuova versione del sito. Ricarica la pagina per aprirla.',
     failed: 'Una parte del sito non si è caricata. Controlla la connessione e riprova.',
@@ -70,6 +77,7 @@ export const builtIn: Localized<Texts> = {
     language: 'Lingua',
   },
   pl: {
+    slow: 'Część serwisu jeszcze się nie wczytała. Być może połączenie jest wolne. Gdy tylko się wczyta, strona sama ruszy dalej.',
     offline: 'Brak połączenia. Spróbujemy ponownie, gdy tylko wróci.',
     updated: 'Pojawiła się nowa wersja serwisu. Odśwież stronę, aby ją otworzyć.',
     failed: 'Część serwisu się nie wczytała. Sprawdź połączenie i spróbuj ponownie.',
@@ -79,6 +87,7 @@ export const builtIn: Localized<Texts> = {
     language: 'Język',
   },
   pt: {
+    slow: 'Uma parte do site ainda não carregou. Talvez a conexão esteja lenta. Assim que carregar, a página continuará sozinha.',
     offline: 'Sem conexão. Tentaremos de novo assim que ela voltar.',
     updated: 'Há uma nova versão do site. Recarregue a página para abri-la.',
     failed: 'Uma parte do site não carregou. Verifique a conexão e tente de novo.',
@@ -88,6 +97,7 @@ export const builtIn: Localized<Texts> = {
     language: 'Idioma',
   },
   ro: {
+    slow: 'O parte a site-ului nu s-a încărcat încă. Poate că conexiunea este lentă. Imediat ce se încarcă, pagina va continua singură.',
     offline: 'Nu există conexiune. Vom încerca din nou imediat ce revine.',
     updated: 'Există o versiune nouă a site-ului. Reîncarcă pagina ca să o deschizi.',
     failed: 'O parte a site-ului nu s-a încărcat. Verifică conexiunea și încearcă din nou.',
@@ -97,6 +107,7 @@ export const builtIn: Localized<Texts> = {
     language: 'Limbă',
   },
   tr: {
+    slow: 'Sitenin bir bölümü henüz yüklenmedi. Bağlantı yavaş olabilir. Yüklenir yüklenmez sayfa kendiliğinden devam edecek.',
     offline: 'Bağlantı yok. Geri gelir gelmez yeniden deneyeceğiz.',
     updated: 'Sitenin yeni bir sürümü var. Açmak için sayfayı yenileyin.',
     failed: 'Sitenin bir bölümü yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.',
@@ -106,6 +117,7 @@ export const builtIn: Localized<Texts> = {
     language: 'Dil',
   },
   el: {
+    slow: 'Ένα μέρος του ιστότοπου δεν έχει φορτωθεί ακόμη. Ίσως η σύνδεση είναι αργή. Μόλις φορτωθεί, η σελίδα θα συνεχίσει μόνη της.',
     offline: 'Δεν υπάρχει σύνδεση. Θα δοκιμάσουμε ξανά μόλις επανέλθει.',
     updated: 'Υπάρχει νέα έκδοση του ιστότοπου. Φόρτωσε ξανά τη σελίδα για να την ανοίξεις.',
     failed: 'Ένα μέρος του ιστότοπου δεν φορτώθηκε. Έλεγξε τη σύνδεση και δοκίμασε πάλι.',
@@ -115,6 +127,7 @@ export const builtIn: Localized<Texts> = {
     language: 'Γλώσσα',
   },
   ru: {
+    slow: 'Часть сайта ещё не загрузилась. Возможно, соединение медленное. Как только она загрузится, страница продолжит работу сама.',
     offline: 'Нет соединения. Попробуем снова, как только оно появится.',
     updated: 'Вышла новая версия сайта. Обновите страницу, чтобы открыть её.',
     failed: 'Часть сайта не загрузилась. Проверьте соединение и попробуйте снова.',
@@ -124,6 +137,7 @@ export const builtIn: Localized<Texts> = {
     language: 'Язык',
   },
   uk: {
+    slow: 'Частина сайту ще не завантажилася. Можливо, з’єднання повільне. Щойно вона завантажиться, сторінка продовжить роботу сама.',
     offline: 'Немає з’єднання. Спробуємо ще раз, щойно воно з’явиться.',
     updated: 'Вийшла нова версія сайту. Оновіть сторінку, щоб відкрити її.',
     failed: 'Частина сайту не завантажилася. Перевірте з’єднання та спробуйте ще раз.',
@@ -133,6 +147,7 @@ export const builtIn: Localized<Texts> = {
     language: 'Мова',
   },
   ar: {
+    slow: 'لم يتم تحميل جزء من الموقع بعد. قد يكون الاتصال بطيئًا. ستتابع الصفحة عملها تلقائيًا فور تحميله.',
     offline: 'لا يوجد اتصال. سنحاول مجددًا فور عودته.',
     updated: 'يوجد إصدار جديد من الموقع. يُرجى إعادة تحميل الصفحة لفتحه.',
     failed: 'لم يتم تحميل جزء من الموقع. يُرجى التحقق من الاتصال والمحاولة مجددًا.',
@@ -142,6 +157,7 @@ export const builtIn: Localized<Texts> = {
     language: 'اللغة',
   },
   hi: {
+    slow: 'साइट का एक हिस्सा अभी तक लोड नहीं हुआ है। हो सकता है कि कनेक्शन धीमा हो। लोड होते ही पेज अपने आप आगे बढ़ेगा।',
     offline: 'कनेक्शन नहीं है। वापस आते ही हम फिर से कोशिश करेंगे।',
     updated: 'साइट का नया वर्शन आ गया है। उसे खोलने के लिए पेज रीलोड करें।',
     failed: 'साइट का एक हिस्सा लोड नहीं हुआ। कनेक्शन जाँचें और फिर से कोशिश करें।',
@@ -151,6 +167,7 @@ export const builtIn: Localized<Texts> = {
     language: 'भाषा',
   },
   zh: {
+    slow: '网站有一部分尚未加载完成。网络连接可能较慢。加载完成后，页面会自动继续。',
     offline: '没有网络连接。恢复后会自动重试。',
     updated: '网站已有新版本。请重新加载页面以打开新版本。',
     failed: '网站有一部分未能加载。请检查网络连接后再试。',
@@ -160,6 +177,7 @@ export const builtIn: Localized<Texts> = {
     language: '语言',
   },
   ja: {
+    slow: 'サイトの一部がまだ読み込まれていません。接続が遅いのかもしれません。読み込まれ次第、自動的に続きます。',
     offline: '接続できません。つながり次第、もう一度試します。',
     updated: 'サイトの新しいバージョンがあります。ページを再読み込みして開いてください。',
     failed: 'サイトの一部を読み込めませんでした。接続を確認して、もう一度お試しください。',
@@ -169,6 +187,7 @@ export const builtIn: Localized<Texts> = {
     language: '言語',
   },
   ko: {
+    slow: '사이트의 일부를 아직 불러오지 못했어요. 연결이 느린 것일 수 있어요. 불러오는 대로 자동으로 이어서 진행돼요.',
     offline: '연결되어 있지 않아요. 연결되는 대로 다시 시도할게요.',
     updated: '사이트의 새 버전이 나왔어요. 페이지를 새로고침하면 열 수 있어요.',
     failed: '사이트의 일부를 불러오지 못했어요. 연결을 확인한 다음 다시 시도해 주세요.',

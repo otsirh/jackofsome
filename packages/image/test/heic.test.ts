@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 // Both sides of the decoder as they are, the one in the page and the one in the worker. Around them stand a browser and
 // a site made of a few lines, whose files may fail to arrive.
 
-/** The site either has a file, or sends its home page in place of it, or does not answer at all. */
-type Answer = 'file' | 'home page' | 'nothing';
+/** The site either has a file, or sends its home page in place of it, or does not answer at all. Or the connection hangs, and nobody knows. */
+type Answer = 'file' | 'home page' | 'nothing' | 'silence';
 let script: Answer;
 let program: Answer;
 /** The script that the home page starts with, or nothing if it does not come either. */
@@ -98,6 +98,7 @@ beforeEach(async () => {
     const isScript = address.includes('heic.worker');
     asked.push(`${isScript ? 'script' : 'program'}${cache === 'reload' ? ' past the caches' : ''}`);
     const answer = isScript ? script : program;
+    if (answer === 'silence') return new Promise(() => {});
     return answer === 'nothing' ? lost() : answer === 'home page' ? homePage() : new Response(Uint8Array.from(PROGRAM));
   });
   vi.resetModules();
@@ -156,6 +157,21 @@ test.each<[string, () => void]>([
     workers.at(-1)!.onerror!(new Event('error'));
     expect(atWork()).toBe(0);
   }
+});
+
+test('whoever has other photos to go on with hears after a second that the decoder is long in coming', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  program = 'silence';
+  const said = vi.fn();
+  void outcome(photo(3)).then(said);
+  await vi.waitFor(() => expect(asked).toEqual(['program']));
+  await vi.advanceTimersByTimeAsync(900);
+  expect(said).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(100);
+  expect(said).toHaveBeenCalledWith('slow');
+  // Of many photos only the first one waits, or the pictures behind them would wait a second for each.
+  expect(await outcome(photo(4))).toBe('slow');
+  expect(asked).toEqual(['program']);
 });
 
 test('a photo that can be given up waits for the decoder until then, and is opened once that is here', async () => {

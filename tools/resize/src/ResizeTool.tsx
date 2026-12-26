@@ -5,7 +5,7 @@ import {
 import {
   bringIntoView, Button, downloadBlob, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange, inItsPlace, isFolder,
   isMistake, kitMessages, LeftOutContext, LoadError, MissingNotice, Notices, openFolder, parseLimit, splitUnit, STAYS_HERE, toolStorage, unitName,
-  UNITS, untilHere, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
+  UNITS, untilHere, useDownloadAll, useKeyboard, useLang, useMessages, useMissing, usePageFiles, useSettled,
   type FileFailure, type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -66,7 +66,7 @@ interface Item {
   doneFor: string | null;
   /** Why nothing came of that. */
   failure: 'open' | 'browser' | 'tooLarge' | ImageFailure | FileFailure | null;
-  /** The decoder of HEIC photos did not arrive, and without it this one cannot be opened. */
+  /** The decoder of HEIC photos did not arrive, or is long in coming, and without it this one cannot be opened. */
   lacksDecoder: boolean;
   /** The last one, whatever has failed since: if the file is gone by now, nobody can make it again. */
   result: {
@@ -186,6 +186,8 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   }, [pending?.id, key]);
 
   const lacksDecoder = unfinished.some((item) => item.lacksDecoder);
+  /** Mostly the decoder is here in a moment. Until the page says that it is not, nobody gets the images without those that need it. */
+  const isAwaited = useMissing() === null && lacksDecoder;
   useEffect(() => {
     if (!lacksDecoder) return;
     // Given up when no photo needs it any more.
@@ -267,7 +269,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
           </button>
           <Button
             className="btn btn-primary" busy={packing ? fileList.packing : null}
-            off={packing || typing || pending !== null || done.length === 0}
+            off={packing || typing || pending !== null || isAwaited || done.length === 0}
             onClick={() => void downloadAll(done.map((item) => ({ name: nameOf(item), blob: item.result!.blob })))}
           >
             {items.length === 1 ? fileList.download : fileList.downloadAll}
@@ -283,6 +285,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
       <ul className="file-list">
         {items.map((item, index) => {
           const kind = FORMAT_NAMES[item.from];
+          const isInWork = item === pending || (isAwaited && item.lacksDecoder);
           const made = item.result?.madeFor === key;
           const failure = !made && item.doneFor === key ? item.failure : null;
           // Where nothing came of these settings, what was made with the ones before can still be had.
@@ -314,7 +317,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
                 </p>
               )}
               {failure && result && <p className={css.muted}>{fileList.before}</p>}
-              {!failure && !result && <p className={css.muted} role="status">{item === pending ? t.working : fileList.waiting}</p>}
+              {!failure && !result && <p className={css.muted} role="status">{isInWork ? t.working : fileList.waiting}</p>}
               {result?.capped && <p className={css.muted}>{t.capped}</p>}
               {item.animated && <p className={css.muted}>{t.still}</p>}
               {lacking(item.lacks).map((notice) => <p key={notice} className={css.muted}>{notice}</p>)}

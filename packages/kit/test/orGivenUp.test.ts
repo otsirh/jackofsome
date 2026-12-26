@@ -6,7 +6,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   stop = new AbortController();
 });
-afterEach(() => void vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 test('work that nobody gives up may take as long as it likes, and one that was given up holds up the next for three seconds', async () => {
   const ended = vi.fn();
@@ -38,4 +41,21 @@ test('what was given up while it waited for its turn does not begin', async () =
 test('what comes of the work, or goes wrong with it, is passed on', async () => {
   expect(await orGivenUp(async () => 'opened', stop.signal)).toBe('opened');
   await expect(orGivenUp(() => Promise.reject(new Error('damaged')), stop.signal)).rejects.toThrow('damaged');
+});
+
+test('a night in which the computer sleeps is no time for it to let go', async () => {
+  let wakeUp = () => {};
+  vi.stubGlobal('setInterval', (tick: () => void) => {
+    wakeUp = tick;
+  });
+  const ended = vi.fn();
+  orGivenUp(() => new Promise(() => {}), stop.signal).catch(ended);
+  stop.abort();
+  wakeUp();
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(ended).not.toHaveBeenCalled();
+  wakeUp();
+  wakeUp();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(ended).toHaveBeenCalledWith(stop.signal.reason);
 });

@@ -1,5 +1,7 @@
-/** For how long the next one waits for work that was given up, in milliseconds. */
-const LETTING_GO = 3000;
+import { afterAwake } from './awake.ts';
+
+/** For how many seconds the next one waits for work that was given up. */
+const LETTING_GO = 3;
 
 /**
  * For files that are worked on one after another. Opening one cannot be called off, and it holds its memory until it is
@@ -10,7 +12,7 @@ export async function orGivenUp<T>(work: () => Promise<T>, signal: AbortSignal):
   // It may have been given up while it waited for its turn.
   signal.throwIfAborted();
   const tooLong = new Promise<never>((_, reject) => {
-    signal.addEventListener('abort', () => setTimeout(() => reject(signal.reason as Error), LETTING_GO), { once: true });
+    signal.addEventListener('abort', () => afterAwake(LETTING_GO, () => reject(signal.reason as Error)), { once: true });
   });
   const result = await Promise.race([work(), tooLong]);
   signal.throwIfAborted();

@@ -3,7 +3,7 @@ import { convert, type Settings } from '../src/convert.ts';
 
 const settings: Settings = { type: 'image/jpeg', maxBytes: null, maxSide: null };
 
-beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout'] }));
+beforeEach(() => void vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }));
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();

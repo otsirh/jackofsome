@@ -1,6 +1,6 @@
 import {
   accentColors, bringIntoView, builtIn, direction, Dropzone, isLang, kitMessages, LangContext, LANGS, LeftOutContext, loadLanguage, loadOnce,
-  Notices, TakenContext, toolStorage, Trouble, UnseenNotice, useLang, useMessages, useNames, usePageFiles, useSettled,
+  Notices, TakenContext, toolStorage, Trouble, UnseenNotice, useLang, useMessages, useNames, usePageFiles, useSettled, useSlow,
   type Lang, type ToolManifest,
 } from '@jackofsome/kit';
 import {
@@ -70,6 +70,7 @@ function Page({ onChange }: { onChange: (lang: Lang) => void }) {
   const chosen = useRef(lang);
   /** The language that was chosen, until it is here. `error` says what keeps it. */
   const [awaited, setAwaited] = useState<{ lang: Lang; error?: unknown } | null>(null);
+  const slow = useSlow(awaited !== null && awaited.error === undefined);
 
   const arrived = (next: Lang) => {
     // Another one may have been chosen in the meantime.
@@ -96,15 +97,17 @@ function Page({ onChange }: { onChange: (lang: Lang) => void }) {
       <UnseenNotice />
       <Notices>
         <InsideApp />
-        {awaited?.error !== undefined && (
+        {awaited && (slow || awaited.error !== undefined) && (
           <div className="notice shell-notice" ref={bringIntoView}>
-            <Trouble
-              key={awaited.lang} error={awaited.error} intro={t.notYet} caution={t.saveFirst} onArrived={() => arrived(awaited.lang)}
-              reload={() => {
-                storage.set('lang', awaited.lang);
-                location.reload();
-              }}
-            />
+            {slow ? <p className="trouble" role="alert">{`${t.notYet} ${builtIn[lang].slow}`}</p> : (
+              <Trouble
+                key={awaited.lang} error={awaited.error} intro={t.notYet} caution={t.saveFirst} onArrived={() => arrived(awaited.lang)}
+                reload={() => {
+                  storage.set('lang', awaited.lang);
+                  location.reload();
+                }}
+              />
+            )}
           </div>
         )}
       </Notices>
@@ -291,10 +294,18 @@ export function ToolPage({ tool }: { tool: ToolManifest }) {
 /** In place of a tool until its code is here. What is dropped or pasted in the meantime is for the tool as well. */
 function Loading({ tool, setFiles }: { tool: ToolManifest; setFiles: Dispatch<SetStateAction<File[]>> }) {
   const t = useMessages(messages);
+  const { slow } = builtIn[useLang()];
+  const isSlow = useSlow();
   const atMost = tool.acceptsMany ? tool.atMost ?? Infinity : 1;
   // Where there is no room for all of them, those that came last are the ones that are meant.
   usePageFiles((files) => setFiles((before) => [...before, ...files].slice(-atMost)), { atMost });
-  return <p className="shell-message">{t.loading}</p>;
+  // The tool brings a `<main>` of its own.
+  return (
+    <div role="main" className="shell-message shell-loading">
+      <p>{t.loading}</p>
+      {isSlow && <p className="trouble" role="alert">{slow}</p>}
+    </div>
+  );
 }
 
 function Tool({ tool, files }: { tool: ToolManifest; files: File[] }) {

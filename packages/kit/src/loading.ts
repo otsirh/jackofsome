@@ -1,10 +1,13 @@
+import { afterAwake } from './awake.ts';
+
 /**
  * Why a file of the site itself did not arrive:
+ * - `slow`: nobody knows yet. It has been asked for, there is no answer after ten seconds, and it may still come;
  * - `offline`: there is no connection;
  * - `updated`: there is a new version of the site, and the files of the one on the screen are gone;
  * - `failed`: the site answers, but the file does not come.
  */
-export type LoadFailure = 'offline' | 'updated' | 'failed';
+export type LoadFailure = 'slow' | 'offline' | 'updated' | 'failed';
 
 export class LoadError extends Error {
   /** `again` asks for the same thing once more. */
@@ -118,14 +121,21 @@ export function keepAsking(load: () => Promise<unknown>, onArrived?: () => void)
 /** The script that the site starts with. It holds the names of all the others, so each version has another one. */
 const FIRST_SCRIPT = /<script type="module"[^>]* src="([^"]+)"/;
 
+/** For how many seconds the site may say nothing before that counts as no connection. */
+const PATIENCE = 5;
+
 /** Asks the site itself. A browser only knows whether there is some network, not whether it leads anywhere. */
 async function whyMissing(): Promise<LoadFailure> {
+  const question = new AbortController();
+  const stop = afterAwake(PATIENCE, () => question.abort());
   try {
-    const home = await fetch(import.meta.env.BASE_URL, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    const home = await fetch(import.meta.env.BASE_URL, { cache: 'no-store', signal: question.signal });
     const latest = FIRST_SCRIPT.exec(await home.text())?.[1];
     return latest && !document.querySelector(`script[src="${latest}"]`) ? 'updated' : 'failed';
   } catch {
     return 'offline';
+  } finally {
+    stop();
   }
 }
 

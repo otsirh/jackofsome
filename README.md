@@ -406,9 +406,9 @@ separate worker, under the page's policy (rule 3), and is downloaded (about 1.5 
 iPhone photos are in Display P3, and `sniff.ts` recognizes that from the file itself. Otherwise the colors come out paler.
 A decoder that does not come says nothing about the photo, which then waits for it (see "When a file of the site does
 not arrive"). For that `openImage()` takes a signal, which says when the photo is not wanted any more. `resize` does the
-other images first, so it gives none, gets a `LoadError`, and waits for `loadDecoder()` itself. In `pdf-pages` the HEIC
-photos stand in a line of their own, so that no other file waits for the decoder, which a filter in an office may never
-let through. When they come, their pages go to where they were given.
+other images first, so it gives none, gets a `LoadError`, also when the decoder is not here after a second, and waits for
+`loadDecoder()` itself. In `pdf-pages` the HEIC photos stand in a line of their own, so that no other file waits for the
+decoder, which a filter in an office may never let through. When they come, their pages go to where they were given.
 
 A file may be cut off: a download or a copy that stopped half-way. No browser says so. Measured on 2026-12-25 with half
 a JPEG: Chrome refuses it without a reason, Firefox leaves the missing part white, and in Safari's engine the whole
@@ -964,6 +964,25 @@ photos. It waits until that is here, and meanwhile `MissingNotice` says why, and
 images has that notice on every screen where it opens or shows them, and a dialog that does so has it `inPlace`. What
 nobody needs any more is given up with a signal, or the notice would still be there in the next tool.
 
+A request can also hang. On a train or between two cells the connection is there and nothing comes, and a browser takes
+minutes to call that a failure. So after ten seconds without an answer (`SLOW` in `packages/kit/src/slow.ts`) the page
+says that a part of the site has not loaded yet, that the connection may be slow, and that it goes on by itself. Nothing
+is cut off, because a large file may be on its way all the time, and there is no button, because nobody can do more than
+wait. `untilHere()` and `Trouble` see to that by themselves. Whoever waits in another way asks `useSlow()`: the shell for
+a tool and for a language, and pdf-sign for what it needs before it can save a file. What has failed is said first, since
+something can be done about it.
+
+To ask for the same file again would not help: a browser does not ask twice for a script that is on its way, and the
+second request would go down the same dead connection. Measured on 2026-12-26, over HTTP/2 and with a connection through
+which nothing came any more: Safari's engine noticed after 13 seconds and Firefox after 66, whatever the page did, and
+Chrome not within a minute. It looks only when something new is asked for after ten seconds of silence, and then it
+fetches all that hangs through another connection. So while a file is long in coming the page asks for next to nothing
+every ten seconds, and in Chrome the tool was there after 21.
+
+The time that a computer sleeps does not count. A laptop that was closed, or a phone that was put away, wakes up with
+every time limit long past, although nothing has had a chance to arrive. `afterAwake()` counts the calls of an interval
+instead: for all those that it missed, a browser makes up with a single one.
+
 In the build, `apps/web/src/preload.ts` takes the place of the code that Vite puts around every `import()`: a part of
 the site starts only when all of its files are here. Measured in the browsers themselves, on 2026-12-25: when a script
 does not come that another one imports, Safari does not ask for it again until the page is reloaded. When a page comes
@@ -1144,8 +1163,8 @@ test('a page is turned', async ({ page, site }) => {
   a test do. `site.giveFromDisk()` gives files that lie on the disk, and what it returns takes them away from there. A
   WebP or an AVIF is a `png()` that sharp has packed (`tools/annotate/e2e/photo-weight.spec.ts`).
 - **Files of the site get lost in the test:** with `loseFiles()` they get no answer, the home page comes in their place,
-  or a new version of the site has taken them away. With `holdFiles()` they are long in coming. Without any connection
-  there is `context.setOffline()`.
+  or a new version of the site has taken them away. With `holdFiles()` they are long in coming, and after
+  `page.clock.runFor(10_000)` the page has noticed. Without any connection there is `context.setOffline()`.
 - **Chromium itself is asked** whether it would keep the password of a file, or an address from a contract
   (`apps/web/e2e/kept-by-chromium.spec.ts`). Only the whole Chromium keeps such things. The command above fetches it
   together with the small one, in which all other tests run. GitHub fetches only the small one, and there these tests are

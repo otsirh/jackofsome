@@ -1,7 +1,7 @@
 import {
-  belongsToField, bringIntoView, Button, downloadBytes, forgetFailures, hasUnsavedWork, Hint, historyShortcut, ignoreHeldKey, isAtWork, keepAsking,
-  kitMessages, LoadError, loadOnce, MissingNotice, newFileName, Notices, Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages,
-  useSaid, useUnsavedGuard, useUpToDate, visiblePart, type History,
+  belongsToField, bringIntoView, builtIn, Button, downloadBytes, forgetFailures, hasUnsavedWork, Hint, historyShortcut, ignoreHeldKey, isAtWork,
+  keepAsking, kitMessages, LoadError, loadOnce, MissingNotice, newFileName, Notices, Still, takeHold, Trouble, useHistory, useKeyboard, useLang,
+  useMessages, useSaid, useSlow, useUnsavedGuard, useUpToDate, visiblePart, type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -73,7 +73,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   /** Where the history was when the last file was asked for. */
   const [saved, setSaved] = useState<History<Work>>(history);
-  const [exporting, setExporting] = useState(false);
+  /** The file is being made. Before it can be written, everything has to be here that this takes. */
+  const [exporting, setExporting] = useState<'loading' | 'writing' | null>(null);
+  const isSlow = useSlow(exporting === 'loading');
   const [problem, setProblem] = useState<string | null>(null);
   /** Something that the file needs did not arrive. Every time is a new message, so each has a key. */
   const [trouble, setTrouble] = useState<{ error: LoadError; key: string } | null>(null);
@@ -274,7 +276,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   /** `known` are the fields, the texts and the pages of which the person knows it, and wants the file all the same. */
   const download = async (known: (string | number)[] = []) => {
     const current = kept ? { ...history.present, items: written } : history.present;
-    setExporting(true);
+    setExporting('loading');
     setProblem(null);
     setTrouble(null);
     setUnwritten(null);
@@ -287,6 +289,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       try {
         // Only with the fonts here are the texts as wide as they will be in the file.
         await documentFonts(writtenTexts(pdf, current.items, changes), lang);
+        setExporting('writing');
         // A large one can take minutes, and the person may have left the file by then.
         if (!viewer.current) return;
         const cut = [...overfull(pdf.widgets), ...tooLong()].map(({ id }) => id);
@@ -333,7 +336,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       if (error instanceof LoadError) setTrouble({ error, key: crypto.randomUUID() });
       else setProblem(t.exportFailed);
     } finally {
-      setExporting(false);
+      setExporting(null);
     }
   };
 
@@ -489,7 +492,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.otherFile}</button>
           <Button
-            className="btn btn-primary" off={exporting} busy={!exporting ? null : fontsMissing ? t.loadingFont : t.preparing}
+            className="btn btn-primary" off={exporting !== null} busy={!exporting ? null : fontsMissing ? t.loadingFont : t.preparing}
             onClick={() => void download()}
           >
             <Icon name="download" />{t.download}
@@ -516,6 +519,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           </p>
         )}
         {made && <Outdated key={made.key} made={made.work} work={work} />}
+        {isSlow && <div className="notice" ref={bringIntoView}><p className="trouble" role="alert">{builtIn[lang].slow}</p></div>}
         {trouble && (
           <div key={trouble.key} className="notice" ref={bringIntoView}>
             <Trouble error={trouble.error} intro={t.notSaved} caution={t.reloadLoses} onArrived={() => void download()} />
