@@ -314,9 +314,14 @@ same time. So once something has been left out, every page that is shown is read
 document that nothing else is read in. A file with nothing wrong takes no longer than before: not one of these messages
 came in 2,141 pages of the 1,750 PDF files that are on a Mac with Xcode.
 
+Some programs fill in the fields of a form and leave the drawing of that to whoever opens the file. Preview does it,
+pdf.js does it only if the form says so, and leaves the fields empty otherwise. So `draw()` tells it what is in them
+(`lying.ts`), and it can be seen, and in pdf-redact covered.
+
 There are losses that nothing tells of, so such a page has no note: a scan in JBIG2 or fax that is damaged comes out
 white, or white from some line on, and drawing commands or a font that can still be unpacked after a few wrong bytes,
-but mean something else, come out as whatever they mean now.
+but mean something else, come out as whatever they mean now. A field that is filled in, but still has the drawing of the
+empty one, looks empty.
 
 ### Languages
 

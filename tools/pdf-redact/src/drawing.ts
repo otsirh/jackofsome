@@ -1,5 +1,5 @@
 import { CanvasLimitError, isSafe } from '@jackofsome/image';
-import { draw, type Drawing } from '@jackofsome/pdf';
+import { draw } from '@jackofsome/pdf';
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Rect, Size } from './boxes.ts';
 import { common, isEmpty, uncovered, within, type Area } from './engine/pixels.ts';
@@ -177,10 +177,8 @@ async function drawOnce(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: R
   watch(context, true);
 
   // A place of its own to get canvases from. Everything else that is drawn shares one, and that may be a page for the
-  // screen at the same time. pdf.js asks for it as soon as it is told to draw.
-  const transport = page._transport;
-  const shared = transport.canvasFactory;
-  const factory: CanvasFactory = new shared.constructor({});
+  // screen at the same time.
+  const factory: CanvasFactory = new page._transport.canvasFactory.constructor({});
   const { create, reset } = factory;
   const isPart = sheet.right < raster.width || sheet.bottom < raster.height;
   let hasBegun = false;
@@ -199,25 +197,19 @@ async function drawOnce(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: R
     watch(made.context, !hasBegun);
     return made;
   };
-  let drawing: Drawing;
-  try {
-    transport.canvasFactory = factory;
-    drawing = draw(page, {
-      canvas,
-      viewport: page.getViewport({ scale: 1 }),
-      transform: [raster.across, 0, 0, raster.down, -part.left, -part.top],
-      // Not on white. A page that says how colours are to blend is drawn on a canvas that is see-through, and rounds differently
-      // there: something that blends, under a box, would show in the last digit of every pale colour on the page.
-      background: 'transparent',
-      operationsFilter: () => {
-        hasBegun = true;
-        return !isTooLarge;
-      },
-    });
-  } finally {
-    transport.canvasFactory = shared;
-  }
-  const isWhole = await drawing.whole.catch((error: unknown) => {
+  const isWhole = await draw(page, {
+    canvas,
+    canvasFactory: factory,
+    viewport: page.getViewport({ scale: 1 }),
+    transform: [raster.across, 0, 0, raster.down, -part.left, -part.top],
+    // Not on white. A page that says how colours are to blend is drawn on a canvas that is see-through, and rounds differently
+    // there: something that blends, under a box, would show in the last digit of every pale colour on the page.
+    background: 'transparent',
+    operationsFilter: () => {
+      hasBegun = true;
+      return !isTooLarge;
+    },
+  }).whole.catch((error: unknown) => {
     console.error(error);
     return false;
   });

@@ -6,6 +6,7 @@ import { getDocument, PDFWorker, VerbosityLevel } from 'pdfjs-dist/legacy/build/
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { rawPdf, stream, type Stream } from '../../e2e/src/samples/rawPdf.ts';
+import { lyingOn, tellValues } from '../src/lying.ts';
 import type { OpenDocument } from '../src/open.ts';
 import { isReadWhole, listen, LOST, watch, WORDS } from '../src/whole.ts';
 
@@ -78,7 +79,7 @@ async function whole(bytes: Uint8Array): Promise<boolean[]> {
   const unwatch = watch(opened, () => open(bytes));
   const pages = await Promise.all(Array.from({ length: opened.doc.numPages }, (_, index) => opened.doc.getPage(index + 1)));
   // As in a tool that shows them, they are all read at the same time.
-  await Promise.all(pages.map((page) => page.getOperatorList().catch(() => {})));
+  await Promise.all(pages.map((page) => lyingOn(page).then((notes) => page.getOperatorList({ annotationMode: tellValues(page, notes) })).catch(() => {})));
   // Whoever draws a page waits for its pictures too.
   await vi.waitFor(() => expect(opened.heard).toContain('loss'), { timeout: 300 }).catch(() => {});
   const answers = await Promise.all(pages.map((page) => isReadWhole(page)));
@@ -117,6 +118,11 @@ test.each<[string, string | Stream, Objects?, string?]>([
   ['a letter that is a drawing, and is not there', WRITE, { 10: drawnLetters('/a 11 0 R /b 44 0 R'), 11: stream(`50 0 d0 ${FILL}`) }],
   ['a letter that is a drawing, and has a wrong first byte', WRITE, { 10: drawnLetters('/a 11 0 R /b 12 0 R'), 11: stream(`50 0 d0 ${FILL}`), 12: spoiled(`50 0 d0 ${FILL}`) }],
   ['a stamp whose first byte is wrong', FILL, { 10: '<< /Type /Annot /Subtype /Stamp /Rect [0 0 50 50] /F 4 /AP << /N 11 0 R >> >>', 11: spoiled(FILL, DRAWING) }, '/Annots [10 0 R]'],
+  ['what is filled in a field, which the file leaves to the reader to draw, but not with this font', FILL, {
+    1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [10 0 R] /DR << /Font << /Odd 11 0 R >> >> >> >>',
+    10: '<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V (Maria) /Rect [10 10 200 40] /DA (/Odd 12 Tf 0 g) >>',
+    11: '<< /Type /Font /Subtype /Type0 /BaseFont /Any /Encoding /Identity-H >>',
+  }, '/Annots [10 0 R]'],
   ['a stamp that cannot be read', FILL, { 10: '<< /Type /Annot /Subtype /Stamp /Rect [0 0 50 50] /F 4 /AP << /N 11 0 R >> >>', 11: stream(FILL, `${DRAWING} /Resources 5`) }, '/Annots [10 0 R]'],
 ])('a page is not whole without %s', async (_, draws, objects, more) => {
   // What lies on a page is on all of them.

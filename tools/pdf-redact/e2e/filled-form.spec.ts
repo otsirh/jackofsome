@@ -1,4 +1,4 @@
-import { expect, outsideFont, rawPages, rawPdf, stream, test } from '@jackofsome/e2e';
+import { expect, outsideFont, rawPages, rawPdf, stream, test, type Box } from '@jackofsome/e2e';
 
 /**
  * What somebody has filled in: ten lines, each a name in Chinese and a red bar under it. Programs name the font anew for
@@ -23,4 +23,36 @@ test('what somebody has filled in is seen on the page, or nobody would cover it'
   const barOf = (line: number) => look.at(width / 2, (height * (842 - 405 - line * 30)) / 842);
   expect(barOf(0)).toBeColor('#ff0000');
   expect(barOf(9)).toBeColor('#ff0000');
+});
+
+/** As a program fills it in that leaves the drawing to whoever opens the file. */
+const undrawn = (name: string, value: string, bottom: number) =>
+  `<< /Type /Annot /Subtype /Widget /F 4 /FT /Tx /T (${name}) /V ${value} /DA (/Font 40 Tf 0 g) /Rect [60 ${bottom} 535 ${bottom + 60}] >>`;
+const spelled = (text: string) => `<feff${Array.from(text, (letter) => letter.charCodeAt(0).toString(16).padStart(4, '0')).join('')}>`;
+
+test('what a program has filled in without drawing it is seen as well, and can be covered', async ({ page, site, looks }) => {
+  await site.open('/pdf-redact');
+  // The font of the form has no letters for the second name.
+  await site.drop(rawPdf('form.pdf', {
+    ...rawPages(['Form'], '/Annots [10 0 R 11 0 R]'),
+    1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [10 0 R 11 0 R] /DR << /Font << /Font 12 0 R >> >> >> >>',
+    10: undrawn('tenant', '(Maria Petrova)', 600),
+    11: undrawn('landlord', spelled('Иван Петров'), 400),
+    12: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+  }));
+  const paper = page.getByRole('region', { name: 'Page 1' });
+  await expect(paper.locator('canvas')).toBeVisible();
+  const [tenant, landlord] = [600, 400].map((bottom) => ({ x: 70, y: 842 - bottom - 50, width: 250, height: 40 })) as [Box, Box];
+  const seen = await looks.screen(paper.locator('canvas'));
+  const scale = seen.width / 595;
+  const onScreen = ({ x, y, width, height }: Box) => seen.part({ x: Math.round(x * scale), y: Math.round(y * scale), width: Math.round(width * scale), height: Math.round(height * scale) });
+  expect(onScreen(tenant)).not.toLookLike('#ffffff');
+  expect(onScreen(landlord)).not.toLookLike('#ffffff');
+
+  await site.drag(paper, [55, 842 - 665], [540, 842 - 595], 595);
+  const saved = await site.download(page.getByRole('button', { name: 'Download PDF' }));
+  await expect(page.getByRole('status')).toContainText('Maria Petrova');
+  const look = await looks.pdf(saved);
+  expect(look.part(tenant)).toLookLike('#000000');
+  expect(look.part(landlord)).not.toLookLike('#ffffff');
 });

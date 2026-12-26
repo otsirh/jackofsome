@@ -1,4 +1,5 @@
 import { AnnotationMode, OPS, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { lyingOn, tellValues } from './lying.ts';
 import type { OpenDocument } from './open.ts';
 
 /**
@@ -99,12 +100,12 @@ export function watch({ doc, heard }: OpenDocument, reopen: (givenUp: AbortSigna
 /** Has pdf.js read all that a page is drawn from, while nothing else is read. Whether nothing of that was left out. */
 async function readsAll(page: PDFPageProxy, annotationMode: number, heard: Heard[]): Promise<boolean> {
   const from = heard.length;
-  await page.getAnnotations();
+  const notes = await lyingOn(page);
   await page.getTextContent();
   // What stands ready for a page may be meant for others, and pdf.js looks through all of it before it begins. So what it says
   // up to there counts only here, where it goes through what the page itself draws.
   const isTextWhole = !heard.includes('loss', from);
-  const { fnArray, argsArray } = await page.getOperatorList({ annotationMode });
+  const { fnArray, argsArray } = await page.getOperatorList({ annotationMode: tellValues(page, notes, annotationMode) });
   // Pictures can still be on their way when all else is here.
   const awaited = new Set(fnArray.flatMap((step, index) => (step === OPS.dependency ? (argsArray[index] as string[]) : [])));
   await Promise.all([...awaited].map((id) => new Promise((resolve) => void placeOf(page, id).get(id, resolve))));
