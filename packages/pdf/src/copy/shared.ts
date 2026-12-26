@@ -144,12 +144,14 @@ class Reader {
 
   /** Whether a page to keep has it in a look of a note that is not to be seen there now, but under the pointer or on paper. */
   isInOtherLook(object: PDFRawStream): boolean {
-    return this.staying.some((page) => notesOf(page).some((note) => {
+    this.inOtherLooks ??= new Set(this.staying.flatMap(notesOf).flatMap((note) => {
       const shown = isHidden(note) ? undefined : lookOf(note);
-      return allLooksOf(note).some((look) => look !== shown && this.below(look).has(object));
+      return allLooksOf(note).flatMap((look) => (look === shown ? [] : [...this.below(look)]));
     }));
+    return this.inOtherLooks.has(object);
   }
 
+  private inOtherLooks?: ReadonlySet<PDFRawStream>;
   private readonly below = once((object: PDFObject | undefined): ReadonlySet<PDFRawStream> => new Set(streamsBelow(object)));
   /** All that a page may draw: whatever is in its list, whether it asks for that or not, its own content and its notes. */
   private readonly reach = once((page: PDFPageLeaf) => [resourcesOf(page), ...contentsOf(page), ...notesOf(page).map(lookOf)].map(this.below));
@@ -173,7 +175,7 @@ function sharedBy(staying: Iterable<PDFRawStream>, leaving: Iterable<PDFRawStrea
   const add = (stream: PDFRawStream, side: keyof Shared) => {
     const key = glance(stream);
     const alike = groups.get(key) ?? [];
-    let same = alike.find(({ stay, leave }) => haveSameBytes(stream, [...stay, ...leave][0]!));
+    let same = alike.find(({ stay, leave }) => haveSameBytes(stream, (stay[0] ?? leave[0])!));
     if (!same) groups.set(key, [...alike, same = { stay: [], leave: [] }]);
     same[side].push(stream);
   };

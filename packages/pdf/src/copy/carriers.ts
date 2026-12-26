@@ -499,6 +499,6 @@ export function* streamsBelow(top: PDFObject | undefined): Generator<PDFRawStrea
     met.add(object);
     if (object instanceof PDFRawStream) yield object;
     const dict = object instanceof PDFRawStream ? object.dict : object;
-    if (dict instanceof PDFDict) open.push(...LEADS.map((key) => dict.lookup(key)), ...KINDS.flatMap((kind) => valuesOf(dict.lookup(kind))));
+    if (dict instanceof PDFDict) for (const part of [...LEADS.map((key) => dict.lookup(key)), ...KINDS.flatMap((kind) => valuesOf(dict.lookup(kind)))]) open.push(part);
   }
 }

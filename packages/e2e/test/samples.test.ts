@@ -105,6 +105,12 @@ describe('a PDF by hand', () => {
     expect((await readPdf(rawPdf('a.pdf', rawPages([])))).pages).toEqual([]);
   });
 
+  test('may have as many objects as a long report', async () => {
+    const many = Object.fromEntries(Array.from({ length: 200_000 }, (_, index) => [8 + index, '<< >>']));
+    const { pages } = await readPdf(rawPdf('a.pdf', { ...objects, ...many }));
+    expect(pages[0]!.text).toBe('Hello');
+  });
+
   for (const revision of [2, 3, 4, 5] as const) {
     test(`is locked as in revision ${revision}`, async () => {
       for (const metadata of revision < 4 ? [true] : [true, false]) {

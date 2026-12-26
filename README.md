@@ -591,6 +591,28 @@ white, or white from some line on, and drawing commands or a font that can still
 but mean something else, come out as whatever they mean now. A field that is filled in, but still has the drawing of the
 empty one, looks empty.
 
+### Very long PDF files
+
+A report of a few thousand pages that a screen reader can read has an object for every paragraph and every cell of a
+table, which makes hundreds of thousands. So nothing may go through all of them once for each of them: with ten times as
+many that takes a hundred times as long. pdf-lib does so where it writes the list of contents, both the packed one and
+the table, and where it puts a page to the end. `packages/pdf/src/write.ts` replaces these three. To save a structure of
+200,000 objects took more than a minute and a half, and now takes two seconds. The files are the same, to the last byte.
+
+What to look out for: whatever is looked for more than once stands in a `Map` or a `Set`. And no list that comes from a
+file is handed to a call as its arguments, as in `push(...list)`: with more than about 120,000 Chromium ends in an error.
+The tests for that are called `many*.test.ts`. They have so much to do that the slow way would take minutes.
+
+Measured on 2026-12-26 on a computer and outside a browser: with 100,000 objects (parts of a structure, links, fields,
+small drawings or bookmarks) each of the four tools reads the file in under a second and writes it in under two and a
+half, and with 300,000 in under four and eight. That needs from 350 MB of memory for a structure up to a gigabyte for
+links, of which pdf-pages and pdf-redact hold the old ones and the new ones at the same time.
+
+What is left is in pdf.js, and in its worker, so the page goes on meanwhile. If all pages stand in one list, as in the
+files that pdf-lib writes, pdf.js goes through that list for every page: with 2000 pages it takes a seventh of a second,
+with 8000 two and a half seconds. And a field that does not say on which page it is (`/P`) is looked for on all of them:
+with 36,000 such fields a form opens in six seconds.
+
 ### Fonts that are not in the file
 
 Many PDF files in Japanese, Chinese and Korean do not hold their fonts, and the browser takes one of its own. Which one

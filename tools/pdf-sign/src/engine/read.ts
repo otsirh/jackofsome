@@ -39,6 +39,9 @@ const RADIOS_IN_UNISON = 1 << 25;
 const BEVELED = 3;
 const SUNKEN = 4;
 
+/** The type of the first widget with each key. Kept beside the widgets, because a form may have thousands of them to look through. */
+export type FieldTypes = Map<string, PdfjsWidget['fieldType']>;
+
 /** Reads a page's size and adds its form widgets, their current values, and what is written in all of its fields. */
 export async function readPage(
   page: PDFPageProxy,
@@ -46,8 +49,13 @@ export async function readPage(
   widgets: Widget[],
   values: Record<string, FieldValue>,
   written: WrittenField[] = [],
+  types: FieldTypes = new Map(widgets.map(({ field, kind }): [string, PdfjsWidget['fieldType']] => [field, TYPES[kind]]).reverse()),
 ): Promise<PageInfo> {
   const viewport = page.getViewport({ scale: 1 });
+  const add = (widget: Widget) => {
+    widgets.push(widget);
+    if (!types.has(widget.field)) types.set(widget.field, TYPES[widget.kind]);
+  };
 
   for (const data of (await page.getAnnotations()) as PdfjsWidget[]) {
     if (data.subtype !== 'Widget' || !data.fieldName) continue;
@@ -70,13 +78,13 @@ export async function readPage(
     if (rect.width < 1 || rect.height < 1) continue;
     // pdf.js draws these into the page itself, so an input on top would show them twice.
     if (data.readOnly && (data.fieldType === 'Tx' || data.fieldType === 'Btn')) continue;
-    const field = keyOf(data, widgets, values);
+    const field = keyOf(data, types, values);
     const base = { id: data.id, field, label: data.alternativeText || data.fieldName, page: index, rect, readOnly: data.readOnly };
 
     if (data.fieldType === 'Tx') {
       const [across, up] = [right - left, top - bottom];
       const [width, height] = data.rotation % 180 === 0 ? [across, up] : [up, across];
-      widgets.push({
+      add({
         ...base,
         kind: 'text',
         width,
@@ -94,16 +102,16 @@ export async function readPage(
       const onValue = (data.checkBox ? data.exportValue : data.buttonValue) ?? '';
       // A radio button that has no drawing has no value either, so it cannot be told to have the same one as another.
       const inUnison = !data.radioButton || (onValue !== '' && (data.fieldFlags & RADIOS_IN_UNISON) !== 0);
-      widgets.push({ ...base, kind: data.checkBox ? 'checkbox' : 'radio', onValue, inUnison });
+      add({ ...base, kind: data.checkBox ? 'checkbox' : 'radio', onValue, inUnison });
       const holdsValue = onValue !== '' && data.fieldValue === onValue;
       values[field] ||= holdsValue ? data.id : '';
     } else if (data.fieldType === 'Ch') {
-      widgets.push({ ...base, kind: 'choice', list: !data.combo, multiple: data.multiSelect ?? false, options });
+      add({ ...base, kind: 'choice', list: !data.combo, multiple: data.multiSelect ?? false, options });
       const current = Array.isArray(data.fieldValue) ? data.fieldValue : [];
       // Some writers store the visible label instead of the option's value.
       values[field] ??= current.map((value) => options.find((option) => option.value === value || option.label === value)?.value ?? value);
     } else if (data.fieldType === 'Sig') {
-      widgets.push({ ...base, kind: 'signature' });
+      add({ ...base, kind: 'signature' });
     }
   }
 
@@ -125,10 +133,8 @@ const TYPES: Record<Widget['kind'], PdfjsWidget['fieldType']> = { text: 'Tx', ch
  * same value. But a field of another type cannot share it, and a name can be one that every object
  * knows, such as "constructor". Such a field gets a key of its own.
  */
-function keyOf({ fieldName, fieldType }: PdfjsWidget, widgets: Widget[], values: Record<string, FieldValue>): string {
-  if (!(fieldName in values)) return fieldName;
-  const other = widgets.find((widget) => widget.field === fieldName);
-  return other && TYPES[other.kind] === fieldType ? fieldName : `${fieldName}\0${fieldType}`;
+function keyOf({ fieldName, fieldType }: PdfjsWidget, types: FieldTypes, values: Record<string, FieldValue>): string {
+  return !(fieldName in values) || types.get(fieldName) === fieldType ? fieldName : `${fieldName}\0${fieldType}`;
 }
 
 /**
@@ -140,11 +146,17 @@ function keyOf({ fieldName, fieldType }: PdfjsWidget, widgets: Widget[], values:
 export async function findOn(
   { widgets, values }: { widgets: Widget[]; values: Record<string, FieldValue> }, readStates: () => Promise<(button: Widget) => boolean>,
 ): Promise<void> {
-  const buttons = widgets.filter((widget): widget is ButtonWidget => widget.kind === 'radio' && !widget.inUnison);
-  const unclear = buttons.flatMap((button) => {
-    const group = buttons.filter(({ field }) => field === button.field);
-    if (values[button.field] !== button.id) return group.length === 1 ? [group] : [];
-    const alike = group.filter(({ onValue }) => onValue === button.onValue);
+  const groups = new Map<string, ButtonWidget[]>();
+  for (const widget of widgets) {
+    if (widget.kind !== 'radio' || widget.inUnison) continue;
+    const group = groups.get(widget.field) ?? [];
+    group.push(widget);
+    groups.set(widget.field, group);
+  }
+  const unclear = [...groups].flatMap(([field, group]) => {
+    const on = group.find(({ id }) => id === values[field]);
+    if (!on) return group.length === 1 ? [group] : [];
+    const alike = group.filter(({ onValue }) => onValue === on.onValue);
     return alike.length > 1 ? [alike] : [];
   });
   if (unclear.length === 0) return;

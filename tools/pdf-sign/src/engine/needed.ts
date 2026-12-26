@@ -21,10 +21,8 @@ export function writtenTexts(form: { widgets: Widget[]; redrawn: WrittenField[] 
       if (list) texts.push(options.map((option) => option.label).join('\n'));
     }
   }
-  if (Object.keys(changes).length > 0) {
-    texts.push(...form.redrawn.flatMap((field) => (changes[field.name] === undefined ? field.texts : [])));
-  }
-  return texts;
+  if (Object.keys(changes).length === 0) return texts;
+  return [...texts, ...form.redrawn.flatMap((field) => (changes[field.name] === undefined ? field.texts : []))];
 }
 
 /**

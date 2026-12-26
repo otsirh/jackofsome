@@ -1,6 +1,6 @@
 import {
-  CustomFontEmbedder, PDFArray, PDFDict, PDFDocument, PDFHeader, PDFInvalidObject, PDFNull, PDFParser, PDFRef, PDFStream,
-  waitForTick, type LoadOptions, type PDFContext, type PDFObject, type SaveOptions,
+  CustomFontEmbedder, PDFArray, PDFCrossRefSection, PDFCrossRefStream, PDFDict, PDFDocument, PDFHeader, PDFInvalidObject, PDFNull, PDFPageTree,
+  PDFParser, PDFRef, PDFStream, waitForTick, type LoadOptions, type PDFContext, type PDFObject, type SaveOptions,
 } from '@cantoo/pdf-lib';
 import { asText } from './bytes.ts';
 import { keysFrom, Locked, type Keys } from './lock.ts';
@@ -89,6 +89,47 @@ const inBlocks = (list: string): string =>
   list.replace(/\d+ beginbfchar\n([^]*)endbfchar\n/, (_, entries: string) =>
     (entries.match(/(?:<.+\n){1,100}/g) ?? [])
       .map((block) => `${block.split('\n').length - 1} beginbfchar\n${block}endbfchar\n`).join(''));
+
+/*
+ * What follows in pdf-lib takes time that grows with the square of what is in the file. With a few thousand objects nobody
+ * notices. But a long report that a screen reader can read has an object for every paragraph and every cell of a table, and
+ * to save 200,000 of them took more than a minute and a half.
+ */
+
+/** Something in the list of contents that is written at the end of a file. */
+interface Entry {
+  ref: PDFRef;
+}
+
+/**
+ * The entries stand in the order of their numbers, and pdf-lib looks for the place of each new one from the front, past all
+ * that are there. But they come in that order, so from the end the place is found at once.
+ */
+const packedLists = PDFCrossRefStream.prototype as unknown as { entries: Entry[]; appendEntry(entry: Entry): void };
+packedLists.appendEntry = function (entry) {
+  const { entries } = this;
+  let at = entries.length;
+  while (at > 0 && entries[at - 1]!.ref.objectNumber > entry.ref.objectNumber) at--;
+  entries.splice(at, 0, entry);
+};
+
+/** The table for old readers has a part for all numbers that follow each other. pdf-lib looks through all parts wherever some are left out. */
+const tables = PDFCrossRefSection.prototype as unknown as { subsections: Entry[][]; chunkIdx: number; chunkLength: number; append(entry: Entry): void };
+const { append } = tables;
+tables.append = function (entry) {
+  const last = this.subsections.at(-1)?.at(-1);
+  if (!last || entry.ref.objectNumber <= last.ref.objectNumber + 1) return append.call(this, entry);
+  this.chunkIdx = this.subsections.push([entry]) - 1;
+  this.chunkLength = 1;
+};
+
+/** A new page mostly goes to the end, and pdf-lib gets there past all the others. */
+const { insertLeafNode } = PDFPageTree.prototype;
+PDFPageTree.prototype.insertLeafNode = function (page, index) {
+  if (index !== this.Count().asNumber()) return insertLeafNode.call(this, page, index);
+  this.pushLeafNode(page);
+  return undefined;
+};
 
 /** A reference as it is written in a file: two numbers and an R. */
 const WRITTEN = /(\d+)\s+(\d+)\s+R/g;

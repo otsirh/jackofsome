@@ -1,7 +1,7 @@
 import { untilHere } from '@jackofsome/kit';
 import { checkSaving, isPortfolio, OpenError, openFile, openPlainly, whyNotOpened } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { drawnAnew, findOn, readPage } from './read.ts';
+import { drawnAnew, findOn, readPage, type FieldTypes } from './read.ts';
 import type { FieldValue, FieldValues, PageInfo, Widget, WrittenField } from './types.ts';
 
 export interface OpenedPdf {
@@ -57,8 +57,9 @@ async function read(doc: PDFDocumentProxy) {
   const widgets: Widget[] = [];
   const values: Record<string, FieldValue> = {};
   const written: WrittenField[] = [];
+  const types: FieldTypes = new Map();
   for (let index = 0; index < doc.numPages; index++) {
-    pages.push(await readPage(await doc.getPage(index + 1), index, widgets, values, written));
+    pages.push(await readPage(await doc.getPage(index + 1), index, widgets, values, written, types));
   }
   const [signatures, calculated] = await Promise.all([doc.getSignatures(), doc.getCalculationOrderIds()]);
   return {

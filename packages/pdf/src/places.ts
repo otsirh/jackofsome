@@ -134,7 +134,7 @@ export class Places implements Around {
       if (object instanceof PDFRawStream) open.push(object.dict);
       if (object instanceof PDFDict) for (const [key, value] of object.entries()) object.set(key, mended(value));
       if (object instanceof PDFArray) object.asArray().forEach((value, index) => object.set(index, mended(value)));
-      if (object instanceof PDFDict || object instanceof PDFArray) open.push(...(object instanceof PDFDict ? object.values() : object.asArray()));
+      if (object instanceof PDFDict || object instanceof PDFArray) for (const part of object instanceof PDFDict ? object.values() : object.asArray()) open.push(part);
     }
   }
 

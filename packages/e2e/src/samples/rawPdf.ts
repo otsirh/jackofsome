@@ -1,5 +1,5 @@
 import type { TestFile } from '../files.ts';
-import { joinBytes, latin1 } from './bytes.ts';
+import { latin1 } from './bytes.ts';
 import { makeLock, type LockOptions } from './lock.ts';
 
 /** A stream and the dictionary in front of it. Its length is filled in, unless the dictionary gives one, right or wrong. */
@@ -43,8 +43,9 @@ export function rawPdf(name: string, objects: Record<number, string | Stream>, {
     length += bytes.length;
   };
   const key = lock && makeLock(lock);
+  // These come with the smallest first.
   const numbers = Object.keys(objects).map(Number);
-  const size = Math.max(...numbers) + (key ? 2 : 1);
+  const size = numbers.at(-1)! + (key ? 2 : 1);
   const startOf = new Map<number, number>();
 
   // The second line tells programs that move files around that this one is not text.
@@ -74,7 +75,7 @@ export function rawPdf(name: string, objects: Record<number, string | Stream>, {
   const entry = (at: number | undefined) => (at === undefined ? '0000000000 65535 f \n' : `${String(at).padStart(10, '0')} 00000 n \n`);
   write(`xref\n0 ${size}\n${Array.from({ length: size }, (_, number) => entry(startOf.get(number))).join('')}`);
   write(`trailer\n<< /Size ${size} /Root 1 0 R ${key ? `/Encrypt ${size - 1} 0 R ${key.id} ` : ''}${trailer} >>\nstartxref\n${start}\n%%EOF\n`);
-  return { name, bytes: joinBytes(...parts) };
+  return { name, bytes: new Uint8Array(Buffer.concat(parts)) };
 }
 
 /**

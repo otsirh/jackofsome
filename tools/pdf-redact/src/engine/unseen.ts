@@ -1,5 +1,6 @@
 import {
-  PDFArray, PDFDict, pdfDocEncodingDecode, PDFDocument, PDFHexString, PDFInvalidObject, PDFName, PDFPageLeaf, PDFRawStream, PDFRef, PDFString, type PDFObject,
+  PDFArray, PDFDict, pdfDocEncodingDecode, PDFDocument, PDFHexString, PDFInvalidObject, PDFName, PDFPageLeaf, PDFPageTree, PDFRawStream, PDFRef, PDFString,
+  type PDFObject,
 } from '@cantoo/pdf-lib';
 import { unpacked } from '@jackofsome/pdf/content';
 import { withoutNotes } from '@jackofsome/pdf/notes';
@@ -204,13 +205,15 @@ function chosenIn(dict: PDFDict): (PDFObject | undefined)[] {
 function rowsOf(doc: PDFDocument, closed: ReadonlySet<PDFObject>, files: Streams['files']): Closed[] {
   if (closed.size === 0) return [];
   const pages = pagesOf(doc, closed);
-  const rows = new Map<string, Closed>();
+  const rows = new Map<string, { count: number; on: Set<number> }>();
   for (const object of closed) {
     const own = files.get(object) ?? '';
-    const { count, pages: others } = rows.get(own) ?? { count: 0, pages: [] };
-    rows.set(own, { ...(own && { name: own }), count: count + 1, pages: [...new Set([...others, ...pages.get(object) ?? []])].sort((a, b) => a - b) });
+    const row = rows.get(own) ?? { count: 0, on: new Set() };
+    row.count++;
+    for (const page of pages.get(object)!) row.on.add(page);
+    rows.set(own, row);
   }
-  return [...rows.values()];
+  return Array.from(rows, ([own, { count, on }]) => ({ ...(own && { name: own }), count, pages: [...on].sort((a, b) => a - b) }));
 }
 
 /** Which pages (zero-based) lead to each of these, but not by way of another page or of a note on that one. */
@@ -218,7 +221,9 @@ function pagesOf(doc: PDFDocument, sought: ReadonlySet<PDFObject>): Map<PDFObjec
   const pages = doc.getPages().map(({ node }) => node);
   const owner = new Map<PDFObject | undefined, number>();
   pages.forEach((page, index) => [page, ...below(page.lookup(name('Annots')))].forEach((own) => owner.set(own, index)));
-  const found = new Map<PDFObject, number[]>();
+  // What a page takes from above is its own as well. But the list of all pages, which is there too, belongs to none of them.
+  for (const page of pages) page.ascend((node) => node instanceof PDFPageTree && owner.set(node.lookup(name('Kids')), -1));
+  const found = new Map(Array.from(sought, (object): [PDFObject, number[]] => [object, []]));
   pages.forEach((page, index) => {
     const seen = new Set<PDFObject>();
     const open: (PDFObject | undefined)[] = [page];
@@ -226,9 +231,9 @@ function pagesOf(doc: PDFDocument, sought: ReadonlySet<PDFObject>): Map<PDFObjec
       const object = open.pop();
       if (!object || seen.has(object) || (owner.get(object) ?? index) !== index) continue;
       seen.add(object);
-      if (sought.has(object)) found.set(object, [...(found.get(object) ?? []), index]);
+      found.get(object)?.push(index);
       const inside = object instanceof PDFRawStream ? object.dict : object;
-      if (inside instanceof PDFDict || inside instanceof PDFArray) open.push(...below(inside));
+      if (inside instanceof PDFDict || inside instanceof PDFArray) for (const part of below(inside)) open.push(part);
     }
   });
   return found;

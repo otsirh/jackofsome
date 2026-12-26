@@ -225,7 +225,8 @@ function reachedFrom({ context }: PDFDocument, open: (PDFObject | undefined)[], 
     if (!next || met.has(next)) continue;
     met.add(next);
     const object = context.lookup(next);
-    if (object instanceof PDFArray) open.push(...object.asArray());
+    // One by one, since a list may be longer than what a call takes.
+    if (object instanceof PDFArray) for (const part of object.asArray()) open.push(part);
     if (!(object instanceof PDFDict)) continue;
     if (next instanceof PDFRef) found.add(next);
     open.push(...keys.map((key) => object.get(name(key))));
