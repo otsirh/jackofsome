@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { gzipSync } from 'node:zlib';
-import { ageBrowser, expect, readZip, test, textFile, type Looks, type Page, type Site, type TestFile } from '@jackofsome/e2e';
+import { ageBrowser, expect, readFont, readZip, test, textFile, type Looks, type Page, type Site, type TestFile } from '@jackofsome/e2e';
 
 const [RED, GREEN] = ['#c03030', '#30a050'];
 const NS = 'xmlns="http://www.w3.org/2000/svg"';
@@ -151,6 +151,47 @@ test('it is as large and as sharp as it is asked to be', async ({ page, site, lo
   expect([millimetres!.width, millimetres!.height]).toEqual([3000, 1500]);
   for (const [x, y] of [[0, 0], [700, 1499]] as const) expect(millimetres!.at(x, y)).toBe(RED);
   for (const [x, y] of [[2999, 700], [2999, 1499]] as const) expect(millimetres!.at(x, y)).toBe(GREEN);
+});
+
+test('it says which fonts of its letters are not there', async ({ page, site, browserName }) => {
+  const letters = (attributes: string, words = 'Name') => `<text y="15" ${attributes}>${words}</text>`;
+  const sheet = (css: string) => `<style>${css}</style>`;
+  /** Every computer has this one, because it is in the drawing. */
+  const own = sheet(`@font-face { font-family: 'Own Font'; src: url(data:font/ttf;base64,${Buffer.from(readFont()).toString('base64')}) }`);
+  const nowhere = / the font Nowhere Sans, so the text in this drawing looks different\./;
+  const drawings: [name: string, content: string, said: RegExp | null][] = [
+    // As PowerPoint writes it. The last one stands for any font without serifs, and that is not the one that was meant.
+    ['attribute.svg', letters('font-family="Nowhere Sans,Nowhere Sans_MSFontService,sans-serif"'), nowhere],
+    ['two.svg', letters('font-family="Nowhere Sans"') + letters('font-family="Nowhere &amp; Sons"'), / the fonts Nowhere Sans and Nowhere & Sons, so /],
+    ['short-form.svg', `<g style="font: italic 700 12px/1.5 'Nowhere Sans'">${letters('font-family="inherit"')}</g>`, nowhere],
+    // Illustrator gives everything a class, and that counts more than what is said of all letters.
+    ['sheet.svg', `${own}${sheet(`@namespace s url(http://www.w3.org/2000/svg); .st0, .st1 { font-family: 'NowhereSans-Bold' }
+      text, s|text { font-family: 'Own Font' }`)}${letters('class="st1"')}`, / the font NowhereSans-Bold, so /],
+    // As draw.io writes it.
+    ['web-page.svg', own + webPage('<p style="font-family: Own Font"><font face="Nowhere Sans">Name</font></p>'), nowhere],
+    // Excalidraw used to do this: the font is in a file on its site.
+    ['elsewhere.svg', sheet('@font-face { font-family: Virgil; src: url(Virgil.woff2) }') + letters('font-family="Virgil"'), / the font Virgil, so /],
+    // As CorelDRAW writes it. Only Safari knows a font that is made of drawings.
+    ['corel.svg', `<font id="F"><font-face font-family="Nowhere Sans" units-per-em="9"/><glyph unicode="N" horiz-adv-x="9" d="M0 0h9v9"/></font>
+      ${sheet('@font-face { font-family: Nowhere Sans; src: url(#F) format(svg) }')}${letters('font-family="Nowhere Sans"')}`,
+    browserName === 'webkit' ? null : nowhere],
+
+    ['general.svg', ['sans-serif', 'monospace, Nowhere Sans', 'system-ui'].map((name) => letters(`font-family="${name}"`)).join('')
+      + letters('style="font-family: var(--font, Nowhere Sans)"'), null],
+    ['second.svg', own + letters('font-family="Nowhere Sans, Own Font"'), null],
+    // Nobody sees what there is in these fonts.
+    ['unused.svg', `${sheet('.gone { font-family: Nowhere Sans }')}${letters('')}
+      <g font-family="Nowhere Sans"><title>Name</title>${webPage('<style>p { font-family: serif }</style><p>Name</p>')}</g>`, null],
+    ['hidden.svg', `${sheet('.st0 { display: none }')}<g class="st0"><g style="display: inline">${letters('font-family="Nowhere Sans"')}</g></g>
+      ${letters('visibility="hidden" font-family="Nowhere Sans"')}`, null],
+  ];
+  await ageBrowser(page);
+  await site.open('/resize');
+  await site.give(drawings.map(([name, content]) => textFile(name, svg(halves(20) + content))));
+  await expect(downloadAll(page)).toBeEnabled();
+  for (const [name, , said] of drawings) {
+    await expect(row(page, name).getByText(/^This browser does not have/), name).toHaveText(said ? [said] : []);
+  }
 });
 
 test('no script in it runs, and it gets nothing from anywhere', async ({ page, site, looks, baseURL, browserName }) => {

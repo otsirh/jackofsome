@@ -1,6 +1,7 @@
 import { freeCanvas, isSvg, readBytes, utf16Of } from '@jackofsome/kit';
-import { ReadBackError } from './readback.ts';
-import { drawCanvas, fitWithin, isBlank, safeSize, type Size } from './scale.ts';
+import { HAIR, ReadBackError } from './readback.ts';
+import { drawCanvas, fitWithin, isBlank, readPixels, safeSize, type Size } from './scale.ts';
+import { fontsAskedIn } from './svgFonts.ts';
 
 /** A drawing (SVG) that no picture can be made of. `imageMessages` has a sentence for each of the reasons. */
 export class DrawingError extends Error {
@@ -9,11 +10,18 @@ export class DrawingError extends Error {
   }
 }
 
+/** What is not in the picture of a drawing as it was meant. */
+export interface Lacks {
+  /** The drawing shows pictures that are in other files, and those are not here. */
+  pictures: boolean;
+  /** Its letters ask for these fonts, and the browser does not have them. */
+  fonts: string[];
+}
+
 interface About {
   /** The drawing moves, and the picture does not. */
   moves: boolean;
-  /** It shows pictures that are in other files, and those are not here. */
-  lacksPictures: boolean;
+  lacks: Lacks;
 }
 
 const drawings = new WeakMap<ImageBitmap, About>();
@@ -44,9 +52,11 @@ export async function openSvg(file: Blob, longest = 0): Promise<ImageBitmap | nu
   // As many as there is room for in the file are no reason to refuse it, and with some more a browser still finishes soon.
   if (countParts(root) > 200_000 + text.length / 4) throw new DrawingError('endless');
   const about = tidyUp(root);
+  // Good to know, but if it cannot be found out, that is no reason not to show the drawing.
+  about.lacks.fonts = await lackingFonts(root).catch(() => []);
   const canvas = await draw(root, pieces, resize(root, longest));
   try {
-    if (showsNothing(canvas)) throw new DrawingError(about.lacksPictures ? 'lacksPictures' : 'blank');
+    if (showsNothing(canvas)) throw new DrawingError(about.lacks.pictures ? 'lacksPictures' : 'blank');
     const image = await createImageBitmap(canvas);
     drawings.set(image, about);
     return image;
@@ -178,7 +188,7 @@ function countParts(root: Element): number {
 
 /** Takes out of a drawing what would make its picture depend on where it is opened, and tells what else there is to know. */
 function tidyUp(root: Element): About {
-  const about = { moves: root.querySelector('animate, animateMotion, animateTransform, set') !== null, lacksPictures: false };
+  const about: About = { moves: root.querySelector('animate, animateMotion, animateTransform, set') !== null, lacks: { pictures: false, fonts: [] } };
   for (const sheet of root.querySelectorAll('style')) {
     // As by day, on a dark screen too: the picture goes anywhere, and mostly on white.
     let css = sheet.textContent
@@ -198,9 +208,53 @@ function tidyUp(root: Element): About {
     if (/^\s*(#|data:|$)/i.test(address)) continue;
     // An image gets nothing out of another file, and in its place some browsers show a torn picture.
     part.remove();
-    about.lacksPictures = true;
+    about.lacks.pictures = true;
   }
   return about;
+}
+
+/** Where a font is not there, a browser takes one of these, or any other. */
+const OTHERS = ['serif', 'monospace'];
+/** The place for a line of letters. */
+const LINE: Size = { width: 2000, height: 30 };
+
+/**
+ * The fonts that the letters in a drawing ask for, and that are not there. The browser takes others, and does not say so.
+ *
+ * So it draws the same letters with one of the others alone, and with the font before it. Where that makes no difference,
+ * the font is not there. It does so in a drawing, because on the page there are other fonts than in one: those of the site,
+ * and none of the drawing itself.
+ */
+async function lackingFonts(root: Element): Promise<string[]> {
+  const { lists, letters, own } = fontsAskedIn(root);
+  if (lists.length === 0) return [];
+  const { width, height } = LINE;
+  const lines = [[], ...lists].flatMap((names) => OTHERS.map((other) => [...names.map((name) => `'${name}'`), other].join()));
+  const plain = (text: string) => text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`);
+  const image = await load(new Blob([
+    `<svg xmlns="${SVG}" width="${width}" height="${height * lines.length}"><style>${plain(own.rules)}</style>`,
+    ...own.parts.map((part) => new XMLSerializer().serializeToString(part)),
+    // Each in a drawing of its own, out of which nothing of it can hang down into the next one.
+    ...lines.map((fonts, at) => `<svg y="${at * height}" width="${width}" height="${height}">`
+      + `<text x="9" y="20" font-size="12" font-family="${plain(fonts)}">${plain(letters)}</text></svg>`),
+    '</svg>',
+  ], { type: 'image/svg+xml' }));
+  const canvas = drawCanvas({ width, height: height * lines.length }, (context) => context.drawImage(image, 0, 0));
+  try {
+    const { data } = readPixels(canvas.getContext('2d')!);
+    const size = width * height * 4;
+    /** Whether a line is as it would be without the font. Only how solid each pixel is: black letters have no other color. */
+    const isPlain = (line: number) => {
+      for (let at = 3; at < size; at += 4) {
+        if (Math.abs(data[line * size + at]! - data[(line % OTHERS.length) * size + at]!) > 2 * HAIR) return false;
+      }
+      return true;
+    };
+    const lacking = lists.filter((_, at) => OTHERS.every((_, other) => isPlain((at + 1) * OTHERS.length + other)));
+    return [...new Set(lacking.map(([name]) => name!.slice(0, 50)))];
+  } finally {
+    freeCanvas(canvas);
+  }
 }
 
 /** The place that the drawing had on a web page may still be written on it. It would move it out of the picture, or shrink it. */

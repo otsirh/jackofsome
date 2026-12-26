@@ -56,6 +56,7 @@ export async function pdf(name: string, pages: (string | PageSketch)[], { passwo
   return { name, bytes: await doc.save() };
 }
 
-function readFont(): Uint8Array {
+/** The file of a font, with Latin and Cyrillic letters. It is there on every computer. */
+export function readFont(): Uint8Array {
   return readFileSync(createRequire(import.meta.url).resolve('@expo-google-fonts/arimo/400Regular/Arimo_400Regular.ttf'));
 }

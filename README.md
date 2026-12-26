@@ -419,15 +419,20 @@ so the drawing itself keeps its own, and is put into another one that is as larg
 16 million letters is not, because that would take the browser three times as long, and twice the memory.
 
 It is drawn as by day. What moves by a style sheet stands still a while after its beginning, and what moves by
-`<animate>` at its first moment. Pictures in other files are left out, and the tool says so (`aboutDrawing()`). Where the
-computer lacks a font, the browser takes another, and does not say so. With a web page in the drawing
-(`<foreignObject>`), Chrome and Safari let nobody read the canvas, unless all of it is in its address. So the canvas is
-read once before a tool gets the picture, and not only when the work is to be saved. A photo in a drawing is one
-attribute of millions of letters, which Firefox begins to read anew with every piece of the file that comes in. So what
-is long is cut into pieces that have names (`<!ENTITY>`). Ten lines with `<use>`, or with patterns, masks or markers in
-one another, can ask for more squares than there are atoms, so what repeats itself is counted first. What does so through
-a style sheet or in a drawing within the drawing is not counted, nor are the dashes of a line, and these may keep the
-browser busy.
+`<animate>` at its first moment. Pictures in other files are left out, and the tool says so (`useLacking()`). It also
+names the fonts that are missing, because the browser takes others and says nothing. To find out, `svgFonts.ts` collects
+what the letters ask for, and a small drawing shows them twice: with a general font alone, and with that font before it.
+Where that makes no difference, the font is neither on the computer nor in the drawing. Measured on the page it would be
+wrong: the page has the fonts of the site, and not those in the drawing. Rules in `@media` and drawings within the
+drawing are not looked at.
+
+With a web page in the drawing (`<foreignObject>`), Chrome and Safari let nobody read the canvas, unless all of it is in
+its address. So the canvas is read once before a tool gets the picture, and not only when the work is to be saved. A
+photo in a drawing is one attribute of millions of letters, which Firefox begins to read anew with every piece of the
+file that comes in. So what is long is cut into pieces that have names (`<!ENTITY>`). Ten lines with `<use>`, or with
+patterns, masks or markers in one another, can ask for more squares than there are atoms, so what repeats itself is
+counted first. What does so through a style sheet or in a drawing within the drawing is not counted, nor are the dashes
+of a line, and these may keep the browser busy.
 
 ### Locked PDF files
 

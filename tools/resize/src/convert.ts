@@ -1,5 +1,5 @@
 import {
-  aboutDrawing, CanvasLimitError, drawScaled, encode, fitWithin, isAnimated, openImage, safeSize, type OutputType, type Size,
+  aboutDrawing, CanvasLimitError, drawScaled, encode, fitWithin, isAnimated, openImage, safeSize, type Lacks, type OutputType, type Size,
 } from '@jackofsome/image';
 import { freeCanvas, orGivenUp, readBytes, realType } from '@jackofsome/kit';
 import { fitBytes } from './fit.ts';
@@ -18,8 +18,8 @@ export interface Converted {
   original: Size | null;
   /** The picture in the file moves. The result does not: it is the first frame. */
   animated: boolean;
-  /** It is a drawing that shows pictures in other files, and those are not here. */
-  lacksPictures: boolean;
+  /** What is not in the result as it was meant, if the file is a drawing. */
+  lacks?: Lacks;
   /** A small JPEG to show in the list, if one was asked for. */
   preview: Blob | null;
   /** Null when the browser could not write the picture, even at a size that every browser has room for. */
@@ -65,10 +65,7 @@ export async function convert(file: File, settings: Settings, withPreview: boole
       // A byte limit may have made it smaller still, and then that limit is why, as it would be anywhere.
       capped = result?.size.width === safe.width && result.size.height === safe.height;
     }
-    return {
-      from, original: drawing ? null : original, animated: animated || Boolean(drawing?.moves), lacksPictures: Boolean(drawing?.lacksPictures),
-      preview, result, capped,
-    };
+    return { from, original: drawing ? null : original, animated: animated || Boolean(drawing?.moves), lacks: drawing?.lacks, preview, result, capped };
   } finally {
     versions.release();
     bitmap.close();

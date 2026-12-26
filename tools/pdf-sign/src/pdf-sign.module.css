@@ -72,7 +72,6 @@ select.formField:enabled:not([multiple]) {
 /* Dialogs */
 .damaged { margin-bottom: 14px; }
 .signatureBody { display: grid; gap: 12px; margin: 14px 0 8px; }
-.signatureBody :global(.notice) { overflow-wrap: anywhere; }
 /* Signatures end up on white paper, so they are made on white too. */
 .pad, .photo, .typed button { background: #fff; color: #51616e; color-scheme: light; }
 .pad { position: relative; height: 200px; border: 1px solid var(--line); border-radius: var(--radius); }

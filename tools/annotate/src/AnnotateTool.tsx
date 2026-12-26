@@ -1,4 +1,4 @@
-import { aboutDrawing, IMAGE_PICKER, imageFailure, imageMessages, isLossy, openImage, type ImageFailure } from '@jackofsome/image';
+import { aboutDrawing, IMAGE_PICKER, imageFailure, imageMessages, isLossy, openImage, useLacking, type ImageFailure } from '@jackofsome/image';
 import {
   bringIntoView, Dropzone, FileError, isMistake, kitMessages, MissingNotice, Notices, readBytes, useMessages, usePageFiles, useSettled,
   type FileFailure, type ToolProps,
@@ -20,6 +20,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
   const t = useMessages(messages);
   const { opening: openingText, notOpened, fileFailures } = useMessages(kitMessages);
   const problems = { ...t, ...useMessages(imageMessages), notOpened, ...fileFailures };
+  const lacking = useLacking();
   const [image, setImage] = useState<OpenedImage | null>(null);
   const [problem, setProblem] = useState<'openFailed' | 'notOpened' | 'nothingToPaste' | ImageFailure | FileFailure | null>(null);
   /** Set by the editor: whether replacing the image would lose work. */
@@ -80,7 +81,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
         <Notices>
           {slow ? <p className={css.problem} role="status">{openingText}</p>
             : problem && <p className={`error ${css.problem}`} role="alert" ref={bringIntoView}>{problems[problem]}</p>}
-          {aboutDrawing(image.bitmap)?.lacksPictures && <p className={`notice ${css.problem}`} role="status">{problems.lacksPictures}</p>}
+          {lacking(aboutDrawing(image.bitmap)?.lacks).map((notice) => <p key={notice} className={`notice ${css.problem}`} role="status">{notice}</p>)}
         </Notices>
         <Annotator
           // A new image starts with a clean editor.

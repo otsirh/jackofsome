@@ -10,9 +10,6 @@
 .download { margin-inline-start: auto; }
 .download svg { display: none; }
 .messages { display: grid; gap: 8px; justify-items: center; padding: 14px 20px 0; text-align: center; }
-/* The name of a file may be long, and have no spaces. This is an older word for `overflow-wrap: anywhere`, which Safari does not
-   take into account in Arabic, when it works out how wide a box has to be. */
-.attached { word-break: break-word; }
 .attached label { display: inline-flex; align-items: center; gap: 8px; min-height: 2.5rem; cursor: pointer; }
 /* 13 pixels, as in the browsers, and more with larger letters. */
 .attached input { min-width: .8125rem; min-height: .8125rem; }

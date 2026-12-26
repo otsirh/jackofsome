@@ -2,7 +2,7 @@ import { globSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   brokenStencil, expect, grain, heic, HEIC_DECODER, jpeg, loseFiles, pdf, png, rawPages, rawPdf, stream, test, textFile, withoutHeic,
-  type Page, type Site, type TestFile,
+  type Locator, type Page, type Site, type TestFile,
 } from '@jackofsome/e2e';
 
 // A small phone. It is also what is left of a window 1280 pixels wide for a person who enlarges the page to 400 %.
@@ -15,8 +15,10 @@ const LONG = 'Vertrag_'.repeat(12);
 const photo = png('photo.png', 600, 400, '#ffffff');
 const unknown = (name: string): TestFile => ({ name, bytes: Uint8Array.of(0, 1, 2) });
 const svg = (name: string, content: string) => textFile(`${name}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">${content}</svg>`);
-/** With a picture in it that is in another file, and not here. */
-const drawing = svg(LONG, '<rect width="600" height="400" fill="#fff"/><image width="60" height="40" href="photo.jpg"/>');
+/** Its letters are in a font that nobody has. They are white, so that nobody takes them for a signature. */
+const words = `<rect width="600" height="400" fill="#fff"/><text y="99" fill="#fff" font-family="${LONG}">Text</text>`;
+/** With a picture in it that is in another file as well. */
+const drawing = svg(LONG, `${words}<image width="60" height="40" href="photo.jpg"/>`);
 /** Signed, locked, a portfolio with another file in it, and with a field that a script would work out: there is something to say about each. */
 const contract = rawPdf(`${LONG}.pdf`, {
   ...rawPages(['Maria Petrova', 'Signed by Maria Petrova']),
@@ -38,6 +40,12 @@ const damaged = rawPdf('plan.pdf', {
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const said = (page: Page) => page.getByRole('alert');
+
+/** What there is to say about the drawing. */
+async function expectNotes(place: Page | Locator): Promise<void> {
+  await expect(place.getByText('Some pictures in this drawing are in other files')).toBeVisible();
+  await expect(place.getByText('This browser does not have the font')).toBeVisible();
+}
 
 async function unlock(page: Page): Promise<void> {
   await page.getByLabel('Password', { exact: true }).fill('secret');
@@ -64,7 +72,7 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await site.drag(canvas, [50, 50], [300, 200], 560);
     await button(page, 'Copy').click();
     await expect(said(page).last()).toContainText('The browser did not allow copying.');
-    await expect(page.getByText('Some pictures in this drawing are in other files')).toBeVisible();
+    await expectNotes(page);
     // Its hint is the longest.
     await button(page, 'Hide').click();
     await site.expectToFit('a drawing that lacks a picture, is cropped, has a mark and could not be copied, and another image that was left out');
@@ -175,7 +183,7 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     // With as many pages that some have a number of two figures.
     await site.drop([damaged, await pdf(`${LONG}.pdf`, Array(8).fill('Page')), drawing], page.locator('main'));
     await expect(page.getByText('Something on this page cannot be shown here.')).toBeVisible();
-    await expect(page.getByText('Some pictures in this drawing are in other files')).toBeVisible();
+    await expectNotes(page);
     await page.getByRole('button', { name: 'Page 2. ' }).click();
     await expect(button(page, 'Keep only selected')).toBeEnabled();
     await expect(page.getByRole('checkbox', { name: 'Include in the new file' })).toBeVisible();
@@ -268,7 +276,7 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await dialog.getByRole('tab', { name: 'Photo' }).click();
     await site.give(drawing, dialog);
     await expect(dialog.getByRole('alert')).toContainText('No signature was found in the photo.');
-    await expect(dialog.getByText('Some pictures in this drawing are in other files')).toBeVisible();
+    await expectNotes(dialog);
     await site.expectToFit('the dialog for one from a photo');
   },
 
@@ -285,7 +293,7 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     ]);
     await expect(said(page)).toHaveCount(4);
     await expect(button(page, 'Download all')).toBeEnabled();
-    await expect(page.getByText('Some pictures in this drawing are in other files')).toBeVisible();
+    await expectNotes(page);
     await site.expectToFit('images, and some that do not open');
     const limits = ['File up to', 'Longest side up to'].map((name) => page.getByRole('textbox', { name }));
     for (const limit of limits) await limit.fill('1 5');
@@ -310,6 +318,23 @@ test('every tool is looked at', () => {
 for (const [tool, walk] of Object.entries(WALKS)) {
   test(`all of ${tool} fits on a narrow screen`, async ({ page, site }) => walk(page, site));
 }
+
+test('what floats over the work stays in the window, however long a name in it is', async ({ page, site }) => {
+  // In this language Safari counts such a name as one word, though it parts it.
+  await site.open('/pdf-pages', { lang: 'ar' });
+  await site.drop(await pdf('plan.pdf', Array(8).fill('Page')));
+  const lastPage = page.getByRole('listitem').last().getByRole('button').first();
+  await expect(lastPage).toBeVisible();
+  const letGo = await site.holdNextFile();
+  await site.drop(svg('logo', words), page.locator('main'));
+  // Whoever has gone on before the answer comes hears there what is said at the top.
+  await lastPage.click();
+  await letGo();
+  const message = page.locator('.notice-unseen');
+  await expect(message).toContainText('Vertrag_');
+  const { x, width } = (await message.boundingBox())!;
+  expect([x, width]).toEqual([16, 320 - 2 * 16]);
+});
 
 test('all that the home page says, and what stands in place of a tool, fits on a narrow screen', async ({ page, site }) => {
   await site.open('/');

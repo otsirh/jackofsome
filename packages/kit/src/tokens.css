@@ -125,6 +125,8 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
 /* When both are there, this one is kept short, and the other one stands above it. */
 body:has(.notice-afloat) .notice-unseen p { -webkit-line-clamp: 3; }
 body:has(.notice-unseen) .notice-afloat { bottom: calc(7rem + 60px); }
+/* The name of a file or a font may be long, and have no spaces. This is an older word for `overflow-wrap: anywhere`, which Safari does not take into account in Arabic, when it works out how wide a box has to be. Not in a list of files: there a long word sends the buttons to the next line. */
+.notices, dialog .notice, .notice-afloat, .notice-unseen { word-break: break-word; }
 /* The place above the work where a tool says something: Notices.tsx. It holds its margins too, so that it ends where the work begins. */
 .notices { display: flow-root; }
 /* What the page is led to comes out from under the toolbar. */

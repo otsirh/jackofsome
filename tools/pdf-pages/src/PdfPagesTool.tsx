@@ -1,4 +1,4 @@
-import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
+import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice, useLacking } from '@jackofsome/image';
 import {
   belongsToField, bringIntoView, Button, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace, isFolder, LeftOutContext,
   MissingNotice, newFileName, Notices, openFolder, realType, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing,
@@ -29,6 +29,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
   const { portfolio } = useMessages(pdfMessages);
   const reasons = { ...t.failures, ...useMessages(imageMessages), ...useOtherReasons() };
+  const lacking = useLacking();
   const history = useHistory<Page[]>([]);
   const pages = history.present;
   /** Nothing has been opened yet. */
@@ -248,7 +249,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     used.some((source) => source.kind === 'pdf' && source.isPortfolio) && portfolio,
     used.some((source) => source.kind === 'pdf' && source.digitallySigned) && t.digitallySigned,
     used.some((source) => source.data.kind === 'pdf' && source.data.password) && t.unlocked,
-    used.some((source) => source.kind === 'image' && source.lacksPictures) && reasons.lacksPictures,
+    ...lacking(...used.map((source) => (source.kind === 'image' ? source.lacks : null))),
   ].filter((notice) => notice !== false);
   const showOnce = useShowOnce();
   const refusal = refused.length > 0 && <ReadBackNotice onRetry={() => addFiles(refused)} />;

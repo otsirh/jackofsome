@@ -1,4 +1,6 @@
-import { CanvasLimitError, IMAGE_PICKER, imageFailure, imageMessages, ReadBackError, ReadBackNotice, type ImageFailure } from '@jackofsome/image';
+import {
+  CanvasLimitError, IMAGE_PICKER, imageFailure, imageMessages, ReadBackError, ReadBackNotice, useLacking, type ImageFailure,
+} from '@jackofsome/image';
 import {
   bringIntoView, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages, MissingNotice, STAYS_HERE, useMessages, useOnePointer,
   usePixelRatio, useSettled, type FileFailure,
@@ -31,6 +33,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
   const t = useMessages(messages);
   const { onlyTaken, notOpened, fileFailures } = useMessages(kitMessages);
   const problems = { ...t, failed: t.photoFailed, ...useMessages(imageMessages), browser: notOpened, ...fileFailures };
+  const lacking = useLacking();
   const [mode, setMode] = useState<Mode>('draw');
   const id = useId();
   const [color, setColor] = useState<Color>('blue');
@@ -131,7 +134,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
               />
             </label>
             {photo.taken && <p className="notice" role="alert">{onlyTaken(photo.taken, 1)}</p>}
-            {photo.lacksPictures && <p className="notice" role="status">{problems.lacksPictures}</p>}
+            {lacking(photo.lacks).map((notice) => <p key={notice} className="notice" role="status">{notice}</p>)}
             {photo.problem === 'refused' ? <ReadBackNotice onRetry={photo.retry} />
               : photo.problem ? <p className="error" role="alert" ref={bringIntoView}>{problems[photo.problem]}</p>
               : photo.slow ? <p className={css.muted} role="status">{t.opening}</p>
@@ -358,5 +361,5 @@ function usePhoto() {
     // It was about the photo before, and this one may have to wait for a file of the site.
     setProblem(null);
   };
-  return { signature, problem, lacksPictures: photo?.lacksPictures, slow, taken, clean, setClean, choose, retry: () => setAttempt(attempt + 1) };
+  return { signature, problem, lacks: photo?.lacks, slow, taken, clean, setClean, choose, retry: () => setAttempt(attempt + 1) };
 }

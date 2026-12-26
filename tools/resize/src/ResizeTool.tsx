@@ -1,6 +1,6 @@
 import {
-  canEncode, IMAGE_PICKER, IMAGE_TYPES, imageFailure, imageMessages, loadDecoder, ReadBackError, ReadBackNotice,
-  type ImageFailure, type OutputType, type Size,
+  canEncode, IMAGE_PICKER, IMAGE_TYPES, imageFailure, imageMessages, loadDecoder, ReadBackError, ReadBackNotice, useLacking,
+  type ImageFailure, type Lacks, type OutputType, type Size,
 } from '@jackofsome/image';
 import {
   bringIntoView, Button, downloadBlob, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange, inItsPlace, isFolder,
@@ -59,7 +59,7 @@ interface Item {
   original: Size | null;
   /** The picture in the file moves, and only a still one comes out. */
   animated: boolean;
-  lacksPictures: boolean;
+  lacks?: Lacks;
   /** The settings that it was worked on with last. */
   doneFor: string | null;
   /** Why nothing came of that. */
@@ -81,6 +81,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
   const { notOpened, fileFailures, fileList } = useMessages(kitMessages);
   const failures = { ...t.failures, ...useMessages(imageMessages), browser: notOpened, ...fileFailures };
+  const lacking = useLacking();
   const lang = useLang();
   const [form, setForm] = useState(savedForm);
   const [items, setItems] = useState<Item[]>(() => initialFiles.map(newItem));
@@ -313,7 +314,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
               {!failure && !result && <p className={css.muted} role="status">{item === pending ? t.working : fileList.waiting}</p>}
               {result?.capped && <p className={css.muted}>{t.capped}</p>}
               {item.animated && <p className={css.muted}>{t.still}</p>}
-              {item.lacksPictures && <p className={css.muted}>{failures.lacksPictures}</p>}
+              {lacking(item.lacks).map((notice) => <p key={notice} className={css.muted}>{notice}</p>)}
             </FileRow>
           );
         })}
@@ -334,7 +335,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
 
 function newItem(file: File): Item {
   return {
-    id: crypto.randomUUID(), file, from: fileType(file), preview: null, original: null, animated: false, lacksPictures: false,
+    id: crypto.randomUUID(), file, from: fileType(file), preview: null, original: null, animated: false,
     doneFor: null, failure: null, lacksDecoder: false, result: null,
   };
 }

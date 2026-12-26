@@ -14,7 +14,7 @@ export type { CameraNotes } from './samples/camera.ts';
 export { brokenGradient, brokenPicture, brokenStencil, fax, jpeg2000 } from './samples/decoded.ts';
 export { displayP3 } from './samples/displayP3.ts';
 export type { LockOptions } from './samples/lock.ts';
-export { pdf, type Line, type PageSketch, type PdfOptions } from './samples/pdf.ts';
+export { pdf, readFont, type Line, type PageSketch, type PdfOptions } from './samples/pdf.ts';
 export { grain, heic, jpeg, png, quarters, type HeicOptions, type JpegOptions, type Paint, type PictureOptions } from './samples/pictures.ts';
 export { outsideFont, rawPages, rawPdf, stream, type RawOptions, type Stream } from './samples/rawPdf.ts';
 export type { OpenOptions, Place, Scheme, Site } from './site.ts';

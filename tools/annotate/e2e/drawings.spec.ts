@@ -8,14 +8,16 @@ const GREEN = '#208040';
 const logo = textFile('logo.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 550">
   <rect x="100" y="100" width="900" height="350" fill="${GREEN}"/><image href="photo.jpg" width="50" height="50"/>
   <foreignObject width="1100" height="550">
-    <p xmlns="http://www.w3.org/1999/xhtml" style="margin:300px 0 0 200px;font:100px Arial">Name</p>
+    <p xmlns="http://www.w3.org/1999/xhtml" style="margin:300px 0 0 200px;font:100px Nowhere Sans, sans-serif">Name</p>
   </foreignObject>
 </svg>`);
 
 test('a drawing is marked and saved with nothing behind it, and says what is missing in it', async ({ page, site, looks }) => {
   await site.open('/annotate');
   await site.drop(logo);
-  await expect(page.getByRole('status')).toContainText('Some pictures in this drawing are in other files, and those are not here.');
+  await expect(page.getByRole('status')).toHaveText([
+    /^Some pictures in this drawing are in other files, and those are not here\./, /^This browser does not have the font Nowhere Sans, /,
+  ]);
   await page.getByRole('button', { name: 'Box' }).click();
   await site.drag(page.getByRole('img', { name: 'Image with annotations' }), [100, 100], [500, 300], 1100);
   const saved = await site.download(page.getByRole('button', { name: 'Download' }));

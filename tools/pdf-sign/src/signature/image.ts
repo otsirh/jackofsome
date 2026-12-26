@@ -1,4 +1,4 @@
-import { aboutDrawing, drawCanvas, fitWithin, openImage, readPixels, toPngUrl } from '@jackofsome/image';
+import { aboutDrawing, drawCanvas, fitWithin, openImage, readPixels, toPngUrl, type Lacks } from '@jackofsome/image';
 import { freeCanvas, inPage } from '@jackofsome/kit';
 
 /** A signature as a tightly cropped, transparent PNG. */
@@ -97,8 +97,8 @@ export interface Photo {
    * the fifty million that its camera may give.
    */
   pixels: ImageData;
-  /** It is a drawing (SVG) that shows pictures in other files, and those are not here. */
-  lacksPictures: boolean;
+  /** What is not in it as it was meant, if it is a drawing (SVG). */
+  lacks?: Lacks;
 }
 
 /** Throws if the browser cannot decode the file as an image. A HEIC photo may have to wait for its decoder, until it is given up. */
@@ -108,7 +108,7 @@ export async function openPhoto(file: File, givenUp: AbortSignal): Promise<Photo
     const canvas = drawCanvas(fitWithin(bitmap, 1400), (context) => context.drawImage(bitmap, 0, 0, context.canvas.width, context.canvas.height));
     const pixels = readPixels(canvas.getContext('2d')!);
     freeCanvas(canvas);
-    return { pixels, lacksPictures: Boolean(aboutDrawing(bitmap)?.lacksPictures) };
+    return { pixels, lacks: aboutDrawing(bitmap)?.lacks };
   } finally {
     bitmap.close();
   }
