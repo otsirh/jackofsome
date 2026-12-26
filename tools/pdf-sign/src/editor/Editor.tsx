@@ -94,7 +94,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const toolbar = useRef<HTMLDivElement>(null);
   const viewer = useRef<HTMLDivElement>(null);
   const pageElements = useRef<(HTMLDivElement | null)[]>([]);
-  const { scale, zoomBy, zoomFit } = useZoom(viewer, Math.max(...pdf.pages.map((page) => page.width)));
+  const { scale, zoomBy, zoomFit } = useZoom({
+    viewer, pages: pageElements, widest: Math.max(...pdf.pages.map((page) => page.width)),
+    selected: () => viewer.current!.querySelector('[data-selected]'),
+  });
   const keyboard = useKeyboard(
     () => viewer.current!.querySelector<HTMLElement>('[data-draft] textarea, [data-selected]')
       ?? toolbar.current!.querySelector<HTMLElement>(`[data-tool="${tool}"]`),

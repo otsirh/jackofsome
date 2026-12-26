@@ -2,7 +2,7 @@ import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@
 import {
   belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, endTyping, hasCommandKey, hasUnsavedWork, Hint, historyShortcut,
   isFromRight, LINE_HEIGHT, newFileName, Notices, shortcutLetter, STAYS_HERE, typingBox, useAboveKeyboard, useExactLetters, useHistory, useKeyboard, useMessages,
-  useOnePointer, usePixelRatio, usePrinting, useSaid, useUnsavedGuard, useUpToDate, visiblePart, type History,
+  useOnePointer, usePixelRatio, usePrinting, useSaid, useSamePlace, useUnsavedGuard, useUpToDate, visiblePart, type History,
 } from '@jackofsome/kit';
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import css from './annotate.module.css';
@@ -129,10 +129,9 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   const pixels = useMemo(() => sizeThatFits({ width, height }), [width, height]);
 
   const toolButton = () => toolbar.current!.querySelector<HTMLElement>(`[data-tool="${tool}"]`);
-  const keyboard = useKeyboard(
-    () => frame.current!.querySelector<HTMLElement>(`textarea, [data-shape="${framed?.id ?? selectedId}"]`) ?? toolButton(),
-    framed ?? scene,
-  );
+  const atHand = () => frame.current!.querySelector<HTMLElement>(`textarea, [data-shape="${framed?.id ?? selectedId}"]`);
+  const keyboard = useKeyboard(() => atHand() ?? toolButton(), framed ?? scene);
+  useSamePlace({ viewer: frame, sheets: () => [canvas.current], selected: atHand, size: String(available) });
   const onShape = Boolean(keyboard.on?.closest('[data-shape]'));
   const keysId = useId();
   const { say, said } = useSaid();
@@ -617,7 +616,7 @@ function TextBox({ draft, view, scale, label, describedBy, onChange, onDone }: {
   useAboveKeyboard(input, draft);
   const { around, input: own } = typingBox(measureText(draft), scale, isFromRight(draft.text), useExactLetters());
   return (
-    <div className={css.textBox} style={{ ...around, left: (draft.x - view.x) * scale, top: (draft.y - view.y) * scale }}>
+    <div className={css.textBox} data-draft style={{ ...around, left: (draft.x - view.x) * scale, top: (draft.y - view.y) * scale }}>
       <textarea
         ref={input} dir="auto" aria-label={label} aria-describedby={describedBy} value={draft.text}
         {...STAYS_HERE}

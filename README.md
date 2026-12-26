@@ -768,6 +768,33 @@ can do puts it back. So the window is one thing there, and what is seen of it an
 
 All of this was seen in iOS 27.3. In the browser tests only Chromium lets two fingers do it.
 
+### The same place in a long document
+
+After "+", and when a phone is turned, every page of a document has another size. The browser leaves the page scrolled
+by as many pixels as before, and then page 7 stands where page 12 was. So whoever gives sheets their size by script has
+`useSamePlace()` in the kit keep the place:
+
+- What somebody types in or has selected stays where it is seen, and all of it in sight, above a keyboard as well.
+  Without that it is the middle of what is seen that stays. At the start of a document nobody has gone anywhere yet, and
+  its start stays in sight.
+- A page hears of a turn only when the window has its new size. So the place is taken down before, whenever something
+  moves, and not in pixels but as a share of a sheet.
+- An iPhone has an idea of its own where the page should be after a turn, by the sizes from before, and goes there when
+  it has finished turning, 0.3 seconds later. With its keyboard up, `visualViewport` hears of the turn 0.4 seconds after
+  the window, and only then is it known how much is seen (both in iOS 27.3). So for a second the place is worked out
+  again whenever something moves, and the page is put back there. That ends with the first press, turn of a wheel or
+  key, and when the site itself leads somewhere (`smoothly()`). Until then, what else scrolls to help keeps still
+  (`isTurning()`).
+- Of a text that somebody types it is the last line that stays, because that is where the next letter comes. On a phone
+  on its side there is less room above the keyboard than a line takes. Then it is in the middle, and what is cut off is
+  the space above and below its letters.
+- Where the toolbar ends is worked out, and not asked for (`sightOfWork()`). After the page has scrolled by itself, an
+  iPhone with its keyboard up tells for a few frames where the toolbar would be if it had scrolled along.
+- While the page is printed, its sheets are as wide as the paper, or are not there at all. Then the place is left alone.
+
+What the styles lay out needs none of this on a phone: in `diff` and `pdf-pages` an iPhone keeps the place by itself
+(seen in iOS 27.3). In a window on a computer that is made narrower, a text goes somewhere else, as on any page.
+
 ### High contrast
 
 Whoever sees badly can have Windows show every page in a few colors of their own (`forced-colors` in CSS). The browser

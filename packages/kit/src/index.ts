@@ -17,6 +17,7 @@ export { bringIntoView, smoothly, useShowOnce } from './bringIntoView.ts';
 export { Notices, Still } from './Notices.tsx';
 export * from './UnseenNotice.tsx';
 export * from './visiblePart.ts';
+export { useSamePlace } from './samePlace.ts';
 export * from './takeHold.ts';
 export * from './breathe.ts';
 export * from './worker.ts';

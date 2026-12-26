@@ -47,7 +47,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   const viewer = useRef<HTMLDivElement>(null);
   const pageElements = useRef<(HTMLDivElement | null)[]>([]);
-  const { scale, zoomBy, zoomFit } = useZoom(viewer, Math.max(...pdf.pages.map((page) => page.width)));
+  const { scale, zoomBy, zoomFit } = useZoom({
+    viewer, pages: pageElements, widest: Math.max(...pdf.pages.map((page) => page.width)),
+    selected: () => viewer.current!.querySelector('[data-selected]'),
+  });
 
   const boxButton = useRef<HTMLButtonElement>(null);
   const downloadButton = useRef<HTMLButtonElement>(null);

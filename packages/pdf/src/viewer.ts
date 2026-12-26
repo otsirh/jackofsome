@@ -1,24 +1,35 @@
-import { visiblePart, type Sight } from '@jackofsome/kit';
+import { useSamePlace, visiblePart, type Sight } from '@jackofsome/kit';
 import { useLayoutEffect, useState, type RefObject } from 'react';
 
 /** CSS pixels per PDF point at 100%. */
 export const ACTUAL_SIZE = 96 / 72;
 
-/** Pages fit the available width until the user zooms. `widest` is the widest page, in points. */
-export function useZoom(viewer: RefObject<HTMLElement | null>, widest: number) {
-  const [fit, setFit] = useState(ACTUAL_SIZE);
+interface Viewer {
+  viewer: RefObject<HTMLElement | null>;
+  pages: RefObject<(HTMLElement | null)[]>;
+  /** The widest page, in points. */
+  widest: number;
+  /** What the person has selected on a page, if there is anything. */
+  selected: () => Element | null;
+}
+
+/** Pages fit the available width until the user zooms. Whatever changes their size, a person stays at the same place of the document. */
+export function useZoom({ viewer, pages, widest, selected }: Viewer) {
+  const [width, setWidth] = useState<number | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
 
   useLayoutEffect(() => {
     const element = viewer.current!;
-    const measure = () => setFit(clamp((element.clientWidth - 32) / widest, 0.2, ACTUAL_SIZE * 1.25));
+    const measure = () => setWidth(element.clientWidth);
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     measure();
     return () => observer.disconnect();
-  }, [viewer, widest]);
+  }, [viewer]);
 
+  const fit = width === null ? ACTUAL_SIZE : clamp((width - 32) / widest, 0.2, ACTUAL_SIZE * 1.25);
   const scale = chosen ?? fit;
+  useSamePlace({ viewer, sheets: () => pages.current, selected, size: `${width} ${scale}` });
   return {
     scale,
     zoomBy: (factor: number) => setChosen(clamp(scale * factor, 0.2, 6)),

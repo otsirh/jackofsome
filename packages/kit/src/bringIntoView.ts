@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import { isAtWork, whenLetGo } from './atWork.ts';
+import { endTurn } from './samePlace.ts';
 import { visiblePart } from './visiblePart.ts';
 
 /** For so long the page may be on its way, in milliseconds. */
@@ -12,6 +13,7 @@ let arrives: ReturnType<typeof setTimeout>;
  * less of it is there at once.
  */
 export function smoothly(): ScrollBehavior {
+  endTurn();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return 'auto';
   window.addEventListener('pointerdown', standStill, { capture: true, once: true });
   // A press that comes later has nothing to stop.

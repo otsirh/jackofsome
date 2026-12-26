@@ -179,3 +179,39 @@ test('a message that floats over the page is seen on an enlarged one too, as lar
     return x > 0 && x < 40 && y > 0 && y < 844 / 2;
   }).toBe(true);
 });
+
+test('whoever looks at a part of an enlarged page still sees it when the phone is turned, and after "+"', async ({ page, site }) => {
+  await site.open('/pdf-sign');
+  await site.drop(await pdf('contract.pdf', Array.from({ length: 12 }, (_, index) => `Clause ${index + 1}`)));
+  const glass = await onGlass(page);
+  const sheet = page.getByRole('region', { name: 'Page 7', exact: true });
+  /** The point of the sheet in the middle of what is seen below the toolbar, as shares of its width and its height. */
+  const middle = () => sheet.evaluate((element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    const view = visualViewport!;
+    const end = view.offsetTop + view.height;
+    const start = Math.max(view.offsetTop, Math.min(end, document.querySelector('[role=toolbar]')!.getBoundingClientRect().bottom));
+    return { across: (view.offsetLeft + view.width / 2 - left) / width, down: ((start + end) / 2 - top) / height };
+  });
+  const width = () => sheet.evaluate((element) => element.getBoundingClientRect().width);
+  await sheet.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await glass.enlarge(sheet, 2.5);
+  await glass.draw(sheet, [[0.5, 0.5], [0.45, 0.45], [0.4, 0.4]]);
+  const before = await middle();
+  expect(before.across).toBeGreaterThan(0.52);
+  // A page hears of a movement in the next frame. Nobody turns a phone before that.
+  await page.waitForTimeout(200);
+
+  const changes: [string, () => Promise<void>][] = [
+    ['on its side', () => page.setViewportSize({ width: 844, height: 390 })],
+    ['upright again', () => page.setViewportSize({ width: 390, height: 844 })],
+    ['after "+"', () => page.getByRole('button', { name: 'Zoom in', exact: true }).evaluate((button: HTMLElement) => button.click())],
+  ];
+  for (const [name, change] of changes) {
+    const old = await width();
+    await change();
+    await expect.poll(width, name).not.toBe(old);
+    await expect.poll(middle, name).toBeNear(before, 0.02);
+    await page.waitForTimeout(200);
+  }
+});

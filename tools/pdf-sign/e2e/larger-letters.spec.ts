@@ -109,3 +109,25 @@ test('what stands on the page is as large as in the file, whatever size of lette
   await expect.poll(async () => (await paper(page).boundingBox())!.width).toBeLessThan(390);
   await expectAsSaved('in a narrow window', 1.5);
 });
+
+test('the last line of a text stays at its height when the window gets wider while somebody types it', async ({ page, site }) => {
+  await page.setViewportSize({ width: 400, height: 1400 });
+  await site.open('/pdf-sign');
+  await site.drop(await pdf('contract.pdf', Array.from({ length: 6 }, (_, index) => `Clause ${index + 1}`)));
+  const sheet = page.getByRole('region', { name: 'Page 3', exact: true });
+  await sheet.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await page.mouse.click(200, 900);
+  await page.keyboard.insertText('One\nTwo\nThree');
+  /** The middle of the line, as a share of the way from the toolbar to the lower end of the window. */
+  const height = () => page.locator('[data-draft]').evaluate((text) => {
+    const { bottom, height } = text.getBoundingClientRect();
+    const start = document.querySelector('[role=toolbar]')!.getBoundingClientRect().bottom;
+    return { share: (bottom - height / 6 - start) / (innerHeight - start) };
+  });
+  const before = await height();
+  const { width } = (await sheet.boundingBox())!;
+  await page.setViewportSize({ width: 1000, height: 1400 });
+  await expect.poll(async () => (await sheet.boundingBox())!.width).toBeGreaterThan(width * 2);
+  // For the browser a line is several times as high as on a page as small as before.
+  expect(await height()).toBeNear(before, 0.002);
+});
