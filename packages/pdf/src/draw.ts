@@ -33,7 +33,8 @@ export function draw(page: PDFPageProxy, how: Parameters<PDFPageProxy['render']>
     },
   });
   // Where pdf.js cannot read what lies on the page, such as its fields, it stops halfway and calls the page drawn. It says
-  // so only when it is asked for those.
-  const drawn = Promise.all([task.promise, page.getAnnotations()]);
+  // so only when it is asked for those. Not before the page is drawn: it reads the look of a field for both, from one and the
+  // same place in the file, and at the same time each would miss what the other one has read. The field would come out empty.
+  const drawn = task.promise.then(() => page.getAnnotations());
   return { whole: drawn.then(() => whole), cancel: () => task.cancel() };
 }
