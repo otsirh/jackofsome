@@ -19,6 +19,8 @@ export interface Beyond {
   /** This may lie outside the page. */
   hidden: Rect;
   seen: Rect;
+  /** If it belongs to a picture, where all of that is, or would be. */
+  picture?: Rect;
 }
 
 /** A part of a page that is to be covered. */

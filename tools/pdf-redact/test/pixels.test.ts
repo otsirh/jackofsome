@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { mend, uncovered, type Area } from '../src/engine/pixels.ts';
+import { common, isEmpty, mend, uncovered, type Area } from '../src/engine/pixels.ts';
 
 const holds = ({ left, top, right, bottom }: Area, x: number, y: number) => x >= left && x < right && y >= top && y < bottom;
 
@@ -25,12 +25,13 @@ test('what is left of an area without the others is every pixel of it that none 
 });
 
 describe('pixels that would tell something get the colour of the nearest one', () => {
-  /** A picture of one letter for each pixel: `?` is one to mend, `#` one under a box, and the others are each a colour of their own. */
-  const mended = (rows: string[], seen: Area = { left: 0, top: 0, right: rows[0]!.length, bottom: rows.length }): string[] => {
+  /** A picture of one letter for each pixel: `?` is one to mend, `#` one under a box, and the others are each a colour of their own. Of `seen` there may be several parts. */
+  const mended = (rows: string[], ...seen: Area[]): string[] => {
     const width = rows[0]!.length;
+    const parts = seen.length > 0 ? seen : [{ left: 0, top: 0, right: width, bottom: rows.length }];
     const data = new Uint8ClampedArray([...rows.join('')].flatMap((letter) => [letter.charCodeAt(0), 1, 2, 255]));
     const areas = (letter: string) => rows.flatMap((row, y) => [...row].flatMap((one, x): Area[] => (one === letter ? [{ left: x, top: y, right: x + 1, bottom: y + 1 }] : [])));
-    mend(data, width, areas('?').map((area) => ({ area, seen })), areas('#'));
+    mend(data, width, areas('?').flatMap((area) => parts.filter((seen) => !isEmpty(common(area, seen))).map((seen) => ({ area, seen }))), areas('#'));
     expect(data.filter((value, at) => at % 4 === 3 && value !== 255)).toHaveLength(0);
     const letters = String.fromCharCode(...data.filter((_, at) => at % 4 === 0)).replaceAll('\xff', ' ');
     return rows.map((_, y) => letters.slice(y * width, (y + 1) * width));
@@ -49,6 +50,11 @@ describe('pixels that would tell something get the colour of the nearest one', (
     // A picture with the white of the page around it.
     expect(mended(['wwwwwww', 'w?????w', 'w?abc?w', 'w?def?w', 'w?????w', 'wwwwwww'], { left: 1, top: 1, right: 6, bottom: 5 }))
       .toEqual(['wwwwwww', 'waabccw', 'waabccw', 'wddeffw', 'wddeffw', 'wwwwwww']);
+  });
+
+  test('or that of the part next to theirs, if nothing is known of their own', () => {
+    // Two gaps between the cells of a table, which are painted later. One goes on to where nothing is hidden, the other ends in it.
+    expect(mended(['xx?x', 'xx?x', 'a???', 'xxxx'], { left: 0, top: 2, right: 4, bottom: 3 }, { left: 2, top: 0, right: 3, bottom: 2 })).toEqual(['xxax', 'xxax', 'aaaa', 'xxxx']);
   });
 
   test('and white, if there is nothing else', () => {

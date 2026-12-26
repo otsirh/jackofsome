@@ -1,6 +1,6 @@
 import {
   clip, concatTransformationMatrix, degrees, drawObject, endPath, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFString,
-  popGraphicsState, pushGraphicsState, rectangle, StandardFonts, decodePDFRawStream, type PDFContext, type PDFFont, type PDFPage, type PDFRef,
+  popGraphicsState, pushGraphicsState, rectangle, rgb, StandardFonts, decodePDFRawStream, type PDFContext, type PDFFont, type PDFPage, type PDFRef,
 } from '@cantoo/pdf-lib';
 import { CanvasLimitError } from '@jackofsome/image';
 import { deflateSync, inflateSync } from 'node:zlib';
@@ -11,7 +11,7 @@ import { check, named } from '../src/engine/check.ts';
 import { textOf, tidy } from '../src/engine/hidden.ts';
 import { lettersOf } from '../src/engine/letters.ts';
 import { blacken, packed } from '../src/engine/pixels.ts';
-import { alsoPictures, loadOriginal, redact, UnreadablePagesError, type Picture } from '../src/engine/redact.ts';
+import { alsoPictures, beyondEdges, loadOriginal, redact, UnreadablePagesError, type Picture } from '../src/engine/redact.ts';
 import { repeatsOn, uncovered } from '../src/engine/repeats.ts';
 
 const n = PDFName.of;
@@ -409,6 +409,31 @@ describe('what several pages have in common', () => {
       expect(has(before, text), `${text} was never there`).toBe(true);
       expect(has(after, text), `${text} is still there`).toBe(false);
     }
+  });
+
+  test('is not left under the white margin of the next page, and lies right beyond the edge of it, also on a page that is turned', async () => {
+    const source = await make((doc) => {
+      const image = pictureOf(doc, 'SECRETPICTURE');
+      for (const index of [0, 1]) {
+        const page = doc.addPage([WIDTH, HEIGHT]);
+        // The picture moves up by the 360 points between the margins of 20.
+        place(page, image, [0, 360 * index - 700, WIDTH, 1080]);
+        for (const y of [0, 380]) page.drawRectangle({ x: 0, y, width: WIDTH, height: 20, color: rgb(1, 1, 1) });
+      }
+      doc.getPage(1).setRotation(degrees(90));
+    });
+    const boxes = new Map([[0, [{ x: 50, y: 350, width: 100, height: 20 }]]]);
+    const { others, bytes } = await run(source, boxes);
+    expect(others).toEqual([1]);
+    expect(has(await everything(source), 'SECRETPICTURE')).toBe(true);
+    expect(has(await everything(bytes), 'SECRETPICTURE')).toBe(false);
+
+    const shown = await open(source);
+    const file = await loadOriginal({ bytes: source, password: null, pages: await refsOf(shown) });
+    // To the reader, all that was up is now to the right. The other margin is far away from there.
+    expect((await beyondEdges(file, shown, boxes, [1])).get(1)).toEqual([{
+      hidden: { x: 389, y: 49, width: 22, height: 102 }, seen: { x: 0, y: 0, width: 380, height: WIDTH }, picture: { x: -340, y: 0, width: 1080, height: WIDTH },
+    }]);
   });
 
   test('stays if the others show it too: a contract keeps its text, whatever is covered on one page', async () => {

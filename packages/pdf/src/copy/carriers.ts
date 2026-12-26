@@ -1,7 +1,8 @@
 import { PDFDict, PDFName, PDFRawStream, type PDFDocument, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
-import { contentsOf, drawnOn, inside, isPicture, lookOf, notesOf, paints, resourcesOf, shownBox, type Drawn, type Limit } from './drawn.ts';
-import { around, at, corners, holds, inverse, isEmpty, moved, overlap, times, without, type Box, type Matrix, type Shape } from './geometry.ts';
+import { contentsOf, isDrawn, isPicture, lookOf, notesOf, once, paints, PICTURE, resourcesOf, shownBox, type Drawn, type Limit, type Step } from './drawn.ts';
+import { around, at, common, corners, holds, inset, inverse, isEmpty, isNothing, meet, moved, overlap, partIn, sizeOf, times, widthOf, without, type Box, type Matrix, type Shape } from './geometry.ts';
 import { UsedResources, valuesOf, withParents } from './resources.ts';
+import { hiding, MOST, openIn, SEAM, SLACK, Stack } from './stack.ts';
 
 export type { Box };
 
@@ -13,6 +14,10 @@ interface Part {
   /** Where its page draws it. None: that page cannot be read, so it may be anywhere, and all of it under a box. */
   drawn?: Drawn;
   under: Box;
+  /** All that its page paints. */
+  stack: Stack;
+  /** What of that lies on top of it, by `keyOf`. */
+  covers: () => ReadonlyMap<unknown, Step[]>;
 }
 
 /**
@@ -41,8 +46,10 @@ export function carriersOf(doc: PDFDocument, boxes: ReadonlyMap<number, readonly
 export interface Beyond {
   /** With a point more on each side. Most often it lies outside the page. */
   hidden: Box;
-  /** Where the page does show something of the thing: as far as its own edges, or as those that the thing is cut to there. */
+  /** Where the page does show something of the thing: as far as its own edges, those that the thing is cut to there, or those of what lies on top of it. */
   seen: Box;
+  /** Of a picture, where all of it would be. */
+  picture?: Box;
 }
 
 /**
@@ -57,8 +64,6 @@ export function beyondOf(doc: PDFDocument, boxes: ReadonlyMap<number, readonly B
   return new Map(pages.map((index) => [index, beyondEdges(all[index]!, boxes.get(index) ?? [], hidden, form)]));
 }
 
-/** More drawings than this on one page are no document any more, or one that draws itself without end. */
-const MOST = 20_000;
 const EVERYWHERE: Box = [-1e9, -1e9, 1e9, 1e9];
 
 function underAll(doc: PDFDocument, boxes: ReadonlyMap<number, readonly Box[]>) {
@@ -78,6 +83,7 @@ function partsUnder(page: PDFPageLeaf, boxes: readonly Box[]): Part[] {
     met.set(object, known);
     return known;
   };
+  const stack = new Stack(page);
   try {
     const found: { drawn: Drawn; under: readonly Box[] }[] = [];
     const add = (drawings: Iterable<Drawn>, all: readonly Box[]) => {
@@ -87,77 +93,204 @@ function partsUnder(page: PDFPageLeaf, boxes: readonly Box[]): Part[] {
         if (found.length > MOST) throw new Error('Too much is drawn on this page');
       }
     };
-    add(drawnOn(page), boxes);
+    add(stack.drawnIn(), boxes);
     // The list gets longer on the way. A tile of a pattern may be under a box in any of the places where it is repeated.
-    for (const { drawn, under } of found) add(inside(drawn), drawn.kind === 'pattern' ? [EVERYWHERE] : under);
-    return found.filter(({ drawn }) => says(drawn.object)).flatMap(({ drawn, under }) => under.map((box) => ({ object: drawn.object, drawn, under: box })));
+    for (const { drawn, under } of found) add(stack.drawnIn(drawn), drawn.kind === 'pattern' ? [EVERYWHERE] : under);
+    return found.filter(({ drawn }) => says(drawn.object)).flatMap(({ drawn, under: all }) =>
+      all.map((under) => ({ object: drawn.object, drawn, under, stack, covers: once(() => coversOf({ drawn, under, stack })) })));
   } catch {
     const all = [...ownedBy(page), resourcesOf(page)].flatMap((object) => [...streamsBelow(object)]);
-    return all.filter(says).map((object) => ({ object, under: EVERYWHERE }));
+    return all.filter(says).map((object) => ({ object, under: EVERYWHERE, stack, covers: () => new Map() }));
   }
 }
 
 /** Where on its page something is under the box, if it is. */
-function placeOf({ edges, matrix, box }: Drawn, under: Box): Box | undefined {
-  const place = overlap(overlap(box, under), edges ? moved(edges, matrix) : box);
-  return isEmpty(place) ? undefined : place;
+function placeOf({ edges, matrix, box }: Drawn, under: Box): Shape | undefined {
+  const place = overlap(box, under);
+  if (isEmpty(place)) return undefined;
+  const shape = edges ? partIn(corners(edges).map((corner) => at(corner, matrix)), place) : corners(place);
+  return isNothing(shape) ? undefined : shape;
 }
 
 /** Whether all of these parts can be seen on the page as well. */
 function showsAll(page: PDFPageLeaf, parts: Part[]): boolean {
   if (parts.length === 0) return true;
-  let left = parts;
-  let count = 0;
-  try {
-    // Goes only as deep into the drawings as it has to: a letterhead is met at once, whatever it is made of.
-    for (let level: Iterable<Drawn> = drawnOn(page); ;) {
-      const next: Drawn[] = [];
-      for (const drawn of level) {
-        left = left.filter((part) => !shows(drawn, part));
-        if (left.length === 0) return true;
-        next.push(drawn);
-        if (++count > MOST) return false;
-      }
-      if (next.length === 0) return false;
-      level = insideAll(next);
+  const stack = new Stack(page);
+  /** What is on the page itself, then what is drawn in that, and so on. It is read only as deep as it has to be: a letterhead is met at once, whatever it is made of. */
+  const levels: Map<PDFRawStream, Drawn[]>[] = [];
+  const level = (depth: number) => (levels[depth] ??= byObject(depth === 0 ? stack.drawnIn() : [...levels[depth - 1]!.values()].flat().flatMap((drawn) => drawnIn(drawn, stack))));
+  const find = (part: Part): Shown | undefined => {
+    for (let depth = 0; level(depth).size > 0; depth++) {
+      const found = shownAmong(part, level(depth), stack);
+      if (found) return found;
     }
+    return undefined;
+  };
+  try {
+    return alike(parts).every((same) => {
+      // If one of them can be seen with nothing at all on top of it, so can the others.
+      let isClear = false;
+      return same.every((part) => {
+        const found = isClear || find(part);
+        if (typeof found === 'object' && same.length > 1) isClear = isOpen(hiddenOf(found.here, found.there, part.under, stack));
+        return found;
+      });
+    });
   } catch {
-    return false; // When in doubt, it does not.
+    // When in doubt, it does not.
+    return false;
   }
 }
 
-function* insideAll(drawings: Drawn[]): Generator<Drawn> {
-  for (const drawn of drawings) yield* inside(drawn);
+/** What is drawn in a drawing. What is in a pattern can be seen wherever a whole cell of it is, and it may be hidden in one place and not in another. */
+function drawnIn(drawn: Drawn, stack: Stack): Drawn[] {
+  const open = drawn.kind === 'pattern' ? openIn(drawn.box, hiding(stack.over(drawn, drawn.box))) : [];
+  return [drawn, ...open.map((box) => ({ ...drawn, box }))].flatMap((place) => stack.drawnIn(place));
 }
 
-/** The edge of a page or a picture is seldom where it should be to the last point. Nothing can be read in what is as narrow as this. */
-const SLACK = 1;
+function byObject(drawings: Iterable<Drawn>): Map<PDFRawStream, Drawn[]> {
+  const places = new Map<PDFRawStream, Drawn[]>();
+  for (const drawn of drawings) {
+    const others = places.get(drawn.object);
+    if (others) others.push(drawn);
+    else places.set(drawn.object, [drawn]);
+  }
+  return places;
+}
+
+/** The place on this page and the one on the page with the box. */
+interface Shown {
+  here: Drawn;
+  there: Drawn;
+}
+
+/** In which of these places the part can be seen, if in any. */
+function shownAmong(part: Part, places: ReadonlyMap<PDFRawStream, Drawn[]>, stack: Stack): Shown | undefined {
+  const { object, drawn, under } = part;
+  const all = places.get(object) ?? [];
+  const here = drawn ? nearestFirst(all, drawn).find((here) => isBlank(here, part, hiddenOf(here, drawn, under, stack, part))) : all.find((here) => isWhole(here, stack));
+  if (here) return { here, there: drawn ?? here };
+  // If the page shows the drawing that the part is in as well as the other one, then so it does whatever is drawn there.
+  for (let there = drawn?.within; there; there = there.within) {
+    const here = places.get(there.object)?.find((here) => isOpen(hiddenOf(here, there!, under, stack, part)));
+    if (here) return { here, there };
+  }
+  return undefined;
+}
+
+/** Pages are often alike, and where the other one has something, this one most often has it as well. */
+function nearestFirst(places: Drawn[], { matrix: [,,,, x, y] }: Drawn): Drawn[] {
+  let nearest: Drawn | undefined;
+  let least = Infinity;
+  for (const place of places) {
+    const far = Math.abs(place.matrix[4] - x) + Math.abs(place.matrix[5] - y);
+    if (far < least) [nearest, least] = [place, far];
+  }
+  return nearest ? [nearest, ...places] : places;
+}
+
+/**
+ * Where something lies on top of what is under the box, in the place where this page would show it. What lies there on the
+ * page of the `part` as well does not count. Undefined if there is no such place.
+ */
+function hiddenOf(here: Drawn, there: Drawn, under: Box, stack: Stack, part?: Part): Generator<Shape> | undefined {
+  const place = placeOn(here, there, under);
+  if (!place) return undefined;
+  const { shape, move } = place;
+  const isKnown = part && alsoOver(part, move, around(placeOf(there, under)!));
+  return (function* () {
+    for (const other of hiding(stack.over(here, around(shape), isKnown))) {
+      const hidden = common(shape, other);
+      if (!isNothing(hidden)) yield hidden;
+    }
+  })();
+}
+
+const isOpen = (hidden: Generator<Shape> | undefined): boolean => hidden?.next().done === true;
+
+/**
+ * Whether there is nothing to be seen in these places. A letterhead is often a drawing as large as the page, with nothing in
+ * the middle, and there a photo or a table does not hide any of it. That holds only for a drawing that both pages have in the
+ * same place, for whoever looks at the others sees where it has something. Of any other nobody is to be told.
+ */
+function isBlank(here: Drawn, { drawn, stack }: Part, places: Generator<Shape> | undefined): boolean {
+  if (!places) return false;
+  const back = inverse(drawn!.matrix);
+  const isStanding = (drawn!.kind === 'drawing' || drawn!.kind === 'content') && back !== undefined && isStill(times(back, here.matrix), here.box);
+  for (const place of places) {
+    if (!isStanding || stack.inkOf(drawn!).some((ink) => widthOf(common(place, ink)) > Math.min(SLACK, widthOf(ink) / 2))) return false;
+  }
+  return true;
+}
+
+/** Tells of what lies on top of something whether it lies there in the same way on the page with the box. Then that much of it is no secret, or it is one on both. */
+const alsoOver = ({ covers }: Part, move: Matrix, place: Box) => (step: Step): boolean =>
+  covers().get(keyOf(step))?.some((other) => isSameStep(step, other, move, moved(place, move))) ?? false;
+
+/** What lies on top of something there. */
+function coversOf({ drawn, under, stack }: Pick<Part, 'drawn' | 'under' | 'stack'>): ReadonlyMap<unknown, Step[]> {
+  const covers = new Map<unknown, Step[]>();
+  for (const step of drawn ? stack.over(drawn, around(placeOf(drawn, under)!)) : []) {
+    const others = covers.get(keyOf(step));
+    if (others) others.push(step);
+    else covers.set(keyOf(step), [step]);
+  }
+  return covers;
+}
+
+/** Much may lie on top of something, and few of it is as long. */
+function keyOf(step: Step): unknown {
+  const what = whatIs(step);
+  return step.kind === 'paint' && what instanceof PDFRawStream ? what.contents.length : what;
+}
+
+const whatIs = (step: Step): unknown => (isDrawn(step) ? step.object : step.what());
+
+/** Whether it is painted here over all of the place that it is painted over there, and in the same way. */
+function isSameStep(here: Step, there: Step, move: Matrix, place: Box): boolean {
+  const [what, other] = [whatIs(here), whatIs(there)];
+  const back = inverse(move);
+  const [left, bottom, right, top] = there.box;
+  return (what === other || (here.kind === 'paint' && isSamePicture(what as PDFObject, other as PDFObject))) && back !== undefined
+    && isSameLimit({ what: 0, matrix: here.matrix }, { what: 0, matrix: there.matrix }, move, here.box)
+    && here.how.length === there.how.length && here.how.every((value, index) => value === there.how[index])
+    // It hides less there if something hides a part of it.
+    && there.limits.every((limit) => here.limits.some((same) => isSameLimit(same, limit, move, here.box)))
+    && corners(overlap(here.box, place)).every((corner) => holds([left - SLACK, bottom - SLACK, right + SLACK, top + SLACK], at(corner, back)));
+}
+
+/** A program may have saved a picture once more for every page that draws it, and what is see-through in it as well. */
+const isSamePicture = (one: PDFObject | undefined, other: PDFObject | undefined): boolean =>
+  one === other || (one instanceof PDFRawStream && other instanceof PDFRawStream
+    ? haveSameBytes(one, other) && ['SMask', 'Mask'].every((key) => isSamePicture(one.dict.lookup(name(key)), other.dict.lookup(name(key))))
+    : String(one) === String(other));
+
 /** Drawn smaller than this in proportion, it is there to be read by whoever makes it larger, but nobody would see that it is. */
 const SMALLEST = 0.5;
 
-/** Whether the page that draws this shows the part as well as its own page would without the box. */
-function shows(here: Drawn, { object, drawn, under }: Part): boolean {
-  if (here.object === object) return drawn ? showsAsWell(here, drawn, under) : isWhole(here);
-  // If it shows the drawing that the part is in as well as that page, then so it does whatever is drawn there.
-  for (let there = drawn?.within; there; there = there.within) if (here.object === there.object) return showsAsWell(here, there, under);
-  return false;
-}
-
-function isWhole({ edges, matrix, box: [left, bottom, right, top], limits }: Drawn): boolean {
+/** For something that is all under a box, as far as anybody knows. */
+function isWhole(here: Drawn, stack: Stack): boolean {
+  const { edges, matrix, box: [left, bottom, right, top], limits } = here;
   if (!edges || limits.length > 0) return false;
-  return corners(edges).every((corner) => holds([left - SLACK, bottom - SLACK, right + SLACK, top + SLACK], at(corner, matrix)));
+  const place = corners(edges).map((corner) => at(corner, matrix));
+  return place.every((corner) => holds([left - SLACK, bottom - SLACK, right + SLACK, top + SLACK], corner))
+    && [...hiding(stack.over(here, around(place)))].every((other) => isNothing(common(place, other)));
 }
 
-function showsAsWell(here: Drawn, there: Drawn, under: Box): boolean {
-  const place = placeOf(there, under);
-  if (!place) return true;
-  const back = inverse(there.matrix);
-  if (!back || !inverse(here.matrix)) return false;
+interface Place {
+  shape: Shape;
   /** From the page with the box to this one, so that what is drawn on both is in the same place. */
+  move: Matrix;
+}
+
+/** Where this page would show the part as well as its own page would without the box, if nothing lay on top of it. */
+function placeOn(here: Drawn, there: Drawn, under: Box): Place | undefined {
+  const place = placeOf(there, under);
+  const back = inverse(there.matrix);
+  if (!place || !back || !inverse(here.matrix)) return undefined;
   const move = times(back, here.matrix);
-  const slack = Math.min(SLACK, (place[2] - place[0]) / 4, (place[3] - place[1]) / 4);
-  const inner: Box = [place[0] + slack, place[1] + slack, place[2] - slack, place[3] - slack];
-  return isAsPlain(here, there, move) && corners(inner).every((corner) => holds(here.box, at(corner, move)));
+  const shape = inset(place, Math.min(SLACK, widthOf(place) / 4)).map((corner) => at(corner, move));
+  return isAsPlain(here, there, move) && shape.every((corner) => holds(here.box, corner)) ? { shape, move } : undefined;
 }
 
 /** Whether what is in the box of one place can be seen there as well as in the other. */
@@ -170,69 +303,128 @@ function isSameLimit(here: Limit, there: Limit, move: Matrix, page: Box): boolea
   if (here.what !== there.what) return false;
   const back = here.matrix && inverse(here.matrix);
   if (!back || !there.matrix) return !here.matrix && !there.matrix;
-  const change = times(times(back, there.matrix), move);
-  return corners(page).every((corner) => Math.hypot(...at(corner, change).map((value, index) => value - corner[index]!)) < SLACK / 2);
+  return isStill(times(times(back, there.matrix), move), page);
 }
+
+/** Whether nothing in the box gets to another place. */
+const isStill = (move: Matrix, box: Box): boolean =>
+  corners(box).every((corner) => Math.hypot(...at(corner, move).map((value, index) => value - corner[index]!)) < SLACK / 2);
 
 /** What parts of the things on a page lie beyond the edges of what it shows, and are under a box, its own or one of another page. */
 function beyondEdges(page: PDFPageLeaf, own: readonly Box[], hidden: Hidden, form: PDFDict | undefined): Beyond[] {
   if (hidden.on(page, form).length === 0) return [];
-  const places = new Map<PDFRawStream, Drawn[]>();
+  const stack = new Stack(page);
+  const all: Drawn[] = [];
   try {
-    const all = [...drawnOn(page)];
+    all.push(...stack.drawnIn());
     // The list gets longer on the way.
     for (const drawn of all) {
-      all.push(...inside(drawn));
+      all.push(...stack.drawnIn(drawn));
       if (all.length > MOST) throw new Error('Too much is drawn on this page');
-      if (isEmpty(drawn.box) || !inverse(drawn.matrix)) continue;
-      const others = places.get(drawn.object);
-      if (others) others.push(drawn);
-      else places.set(drawn.object, [drawn]);
     }
   } catch {
     // Nobody knows what it draws, and where. All around it may be something.
     return besides([corners(EVERYWHERE)], shownBox(page));
   }
-  return [...places].flatMap(([object, drawings]) => different(hidden.among([object])).flatMap((part) => beyondEach(drawings, part, own)));
+  const places = byObject(all.filter(({ box, matrix }) => !isEmpty(box) && inverse(matrix)));
+  return [...places].flatMap(([object, drawings]) => alike(hidden.among([object])).flatMap((same) => beyondEach(drawings, same, own, stack)));
 }
 
-/** Only one of those that are the same. A sign on a map may be under the box a thousand times, and on the other page as often. */
-function different(parts: Part[]): Part[] {
-  return [...new Map(parts.map((part): [unknown, Part] => {
-    const { drawn, under } = part;
+/** Those together that are the same. A sign on a map may be under the box a thousand times, and on the other page as often. */
+function alike(parts: Part[]): Part[][] {
+  const groups = new Map<unknown, Part[]>();
+  const numbers = new Map<PDFRawStream, number>();
+  for (const part of parts) {
+    const { object, drawn, under } = part;
+    const number = numbers.get(object) ?? numbers.size;
+    numbers.set(object, number);
     const place = drawn?.limits.length === 0 && placeOf(drawn, under);
     const back = place && inverse(drawn.matrix);
     // In its own measures, and with how large it is there.
-    return [back ? [...moved(place, back), ...drawn.matrix.slice(0, 4)].map((value) => value.toPrecision(6)).join() : part, part];
-  })).values()];
+    const key = back ? [number, ...[...place.flatMap((corner) => at(corner, back)), ...drawn.matrix.slice(0, 4)].map((value) => value.toPrecision(6))].join() : part;
+    const others = groups.get(key);
+    if (others) others.push(part);
+    else groups.set(key, [part]);
+  }
+  return [...groups.values()];
 }
 
-/** Where one part of a thing lies beyond an edge, by all the places where the page draws that thing. */
-function beyondEach(drawings: Drawn[], { drawn, under }: Part, own: readonly Box[]): Beyond[] {
+/** Where one part of a thing, or several that are alike, lies beyond an edge, by all the places where the page draws that thing. */
+function beyondEach(drawings: Drawn[], same: Part[], own: readonly Box[], stack: Stack): Beyond[] {
+  const [part] = same as [Part];
+  const { drawn, under } = part;
   const there = drawn ?? { ...drawings[0]!, box: EVERYWHERE, limits: [] };
   const place = placeOf(there, under);
   const back = inverse(there.matrix);
   if (!place || !back) return [];
-  let left = [corners(place)];
-  for (const here of drawings) {
+  const all = drawings.map((here) => {
     const move = times(back, here.matrix);
+    const area = around(place.map((corner) => at(corner, move)));
+    const over = [...stack.over(here, area, same.length === 1 ? alsoOver(part, move, around(place)) : undefined)];
+    return { here, move, area, ...windowsOf(here.box, over, stack.sheet) };
+  });
+  /** What of these shapes cannot be seen in the windows of a place. */
+  const beside = (shapes: Shape[], windows: Box[], move: Matrix) =>
+    windows.reduce((rest, box) => rest.flatMap((shape) => without(shape, corners(box).map((corner) => at(corner, inverse(move)!)), SEAM)), shapes);
+  let left = [place];
+  for (const { here, move, area, open } of all) {
     // What can be seen somewhere on this page is no secret on it, but not if a box of its own is in the way.
-    const isOpen = isAsPlain(here, there, move) && own.every((box) => isEmpty(overlap(overlap(moved(place, move), here.box), box)));
-    if (isOpen) left = left.flatMap((shape) => without(shape, corners(here.box).map((corner) => at(corner, inverse(move)!)), SEAM));
+    if (isAsPlain(here, there, move) && own.every((box) => isEmpty(overlap(overlap(area, here.box), box)))) left = beside(left, open, move);
     if (left.length === 0) return [];
   }
-  return drawings.flatMap((here) => besides(left.map((shape) => shape.map((corner) => at(corner, times(back, here.matrix)))), here.box));
+  return all.flatMap(({ here, move, open, sheer, outside }) => {
+    const onPage = (shapes: Shape[]) => shapes.map((shape) => shape.map((corner) => at(corner, move)));
+    const edges = [{ windows: open, shapes: left }, ...sheer.map((windows) => ({ windows, shapes: beside(left, windows, move) }))].flatMap(({ windows, shapes }) => {
+      // Each of many windows only has to know what is right behind its own edges.
+      const isNear = ({ hidden, seen }: Beyond) => windows.length === 1 || meet(hidden, wider(seen, FAR));
+      return windows.flatMap((box) => besides(onPage(shapes), box)).filter(isNear);
+    });
+    const cut = outside.length > 0 ? onPage(left).map((shape) => partIn(shape, here.box)).filter((shape) => !isNothing(shape)).map(around) : [];
+    const ends = cut.flatMap((hidden) => outside.filter((seen) => meet(hidden, wider(seen, SLACK))).map((seen): Beyond => ({ hidden, seen })));
+    return [...edges, ...ends].map((one) => (here.kind === 'picture' ? { ...one, picture: moved(PICTURE, here.matrix) } : one));
+  });
 }
 
-/** Where something drawn in strips is cut, one ends about where the next begins. What is as narrow as this is no gap between them. */
-const SEAM = 0.1;
+/** Nobody goes through more things than this one by one. */
+const SEVERAL = 20;
+
+/**
+ * Where there is something to be seen of a thing, by all that lies `over` it. What lies on top has edges as well. But along
+ * one that is round or turned nobody can say which pixels it goes through.
+ *
+ * `open` is where nothing does. What may let something through hides the place too, but the edges of what it lies on show
+ * under it: those of the page, or of a white margin. So these are the windows once more without all of that, and then with each
+ * by itself, because it may be the one that hides something under another one.
+ *
+ * `outside` is what lies around the box on the sheet, and under none of it either. If something ends right where the thing is
+ * cut, in the middle of a pixel, neither of them takes up all of that, and a little of what is hidden comes through.
+ */
+function windowsOf(box: Box, over: Step[], sheet: Box): { open: Box[]; sheer: Box[][]; outside: Box[] } {
+  const shapesOf = (steps: Step[]) => [...hiding(steps)].filter(fillsItsBox);
+  const all = shapesOf(over);
+  const open = openIn(box, all);
+  const outside = all.length > 0 ? openIn(overlap(wider(box, FAR), sheet), [corners(box), ...all]) : [];
+  const isSheer = (step: Step) => step.kind === 'paint' && !step.isSolid;
+  if (!over.some(isSheer)) return { open, sheer: [], outside };
+  const [solid, others] = [shapesOf(over.filter((step) => !isSheer(step))), shapesOf(over.filter(isSheer))];
+  const alone = others.length > 1 && others.length <= SEVERAL ? others : [];
+  return { open, sheer: [openIn(box, solid), ...alone.map((shape) => openIn(box, [...solid, shape]))], outside };
+}
+
+/** Whether it is an upright rectangle, or looks like one, as with round corners. */
+function fillsItsBox(shape: Shape): boolean {
+  const [left, bottom, right, top] = around(shape);
+  return Math.abs(sizeOf(shape)) > 0.9 * (right - left) * (top - bottom);
+}
+
+/** Nothing gets so far on the way to the pixels of a page, in points, however few there are of them. */
+const FAR = 20;
 
 /** What of these shapes lies beside what can be seen. */
 const besides = (shapes: Shape[], seen: Box): Beyond[] =>
-  shapes.flatMap((shape) => without(shape, corners(seen), SEAM)).map((shape) => {
-    const [left, bottom, right, top] = around(shape);
-    return { hidden: [left - SLACK, bottom - SLACK, right + SLACK, top + SLACK], seen };
-  });
+  shapes.flatMap((shape) => without(shape, corners(seen), SEAM)).map((shape) => ({ hidden: wider(around(shape), SLACK), seen }));
+
+const wider = ([left, bottom, right, top]: Box, by: number): Box => [left - by, bottom - by, right + by, top + by];
 
 /** All that is under the boxes. */
 class Hidden {
@@ -272,8 +464,7 @@ class Hidden {
 
   /** The parts of one object, or of others with the same bytes: a program may have saved a picture once more for every page that draws it. */
   private partsIn(object: PDFRawStream): Part[] {
-    const { contents } = object;
-    const same = (this.byLength.get(contents.length) ?? []).filter((other) => other === object || contents.every((byte, index) => byte === other.contents[index]));
+    const same = (this.byLength.get(object.contents.length) ?? []).filter((other) => haveSameBytes(object, other));
     return same.flatMap((other) => this.parts.get(other)!.map((part) => ({ ...part, object })));
   }
 
@@ -284,6 +475,9 @@ class Hidden {
     return parts;
   }
 }
+
+export const haveSameBytes = (one: PDFRawStream, other: PDFRawStream): boolean =>
+  one === other || (one.contents.length === other.contents.length && one.contents.every((byte, index) => byte === other.contents[index]));
 
 /** What a page has besides its list: its content, how its notes look, and the fields that they belong to. */
 const ownedBy = (page: PDFPageLeaf): (PDFObject | undefined)[] => [...contentsOf(page), ...notesOf(page).flatMap((note) => [...looksOf(note), ...withParents(note)])];

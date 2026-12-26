@@ -57,38 +57,49 @@ export interface Lost {
 
 /**
  * Gives each lost pixel the colour of the nearest one in its part of the picture that is neither lost nor under a box. So
- * nothing is left of what it had, and nobody sees that there was something. `data` is as it is for `blacken`.
+ * nothing is left of what it had, and nobody sees that there was something. Where all of a part is lost, as the gap between two
+ * cells of a table may be, the colour comes from the parts next to it. `data` is as it is for `blacken`.
  */
 export function mend(data: Uint8ClampedArray, width: number, lost: Lost[], boxes: Area[]): void {
-  const open = lost.flatMap(({ area, seen }) => uncovered(area, boxes).map((piece) => ({ ...piece, seen })));
+  const open = lost.flatMap(({ area, seen }) => uncovered(area, boxes).map((piece) => ({ area: piece, seen })));
+  /** Where each row of an area begins and ends. */
+  const rows = ({ left, top, right, bottom }: Area) => Array.from({ length: bottom - top }, (_, row) => [(top + row) * width + left, (top + row) * width + right] as const);
   const isKnown = new Uint8Array(data.length / 4).fill(1);
-  for (const { left, top, right, bottom } of [...open, ...boxes]) {
-    for (let y = top; y < bottom; y++) isKnown.fill(0, y * width + left, y * width + right);
-  }
+  for (const [from, to] of [...open.map(({ area }) => area), ...boxes].flatMap(rows)) isKnown.fill(0, from, to);
   // White, as the paper is, wherever there is nothing to take a colour from.
-  for (const { left, top, right, bottom } of open) {
-    for (let y = top; y < bottom; y++) data.fill(255, (y * width + left) * 4, (y * width + right) * 4);
-  }
-  // One pixel further in every time, and only from what was known before.
-  for (let next: [to: number, from: number][] = []; ; next = []) {
-    for (const { left, top, right, bottom, seen } of open) {
-      for (let y = top; y < bottom; y++) {
-        for (let x = left; x < right; x++) {
-          const at = y * width + x;
-          if (isKnown[at]) continue;
-          if (y + 1 < seen.bottom && isKnown[at + width]) next.push([at, at + width]);
-          else if (y > seen.top && isKnown[at - width]) next.push([at, at - width]);
-          else if (x + 1 < seen.right && isKnown[at + 1]) next.push([at, at + 1]);
-          else if (x > seen.left && isKnown[at - 1]) next.push([at, at - 1]);
+  for (const [from, to] of open.flatMap(({ area }) => rows(area))) data.fill(255, from * 4, to * 4);
+
+  const spread = (pieces: Lost[]) => {
+    // One pixel further in every time, and only from what was known before.
+    for (let next: [to: number, from: number][] = []; ; next = []) {
+      for (const { area: { left, top, right, bottom }, seen } of pieces) {
+        for (let y = top; y < bottom; y++) {
+          for (let x = left; x < right; x++) {
+            const at = y * width + x;
+            if (isKnown[at]) continue;
+            if (y + 1 < seen.bottom && isKnown[at + width]) next.push([at, at + width]);
+            else if (y > seen.top && isKnown[at - width]) next.push([at, at - width]);
+            else if (x + 1 < seen.right && isKnown[at + 1]) next.push([at, at + 1]);
+            else if (x > seen.left && isKnown[at - 1]) next.push([at, at - 1]);
+          }
         }
       }
+      if (next.length === 0) return;
+      for (const [to, from] of next) {
+        data.copyWithin(to * 4, from * 4, from * 4 + 4);
+        isKnown[to] = 1;
+      }
     }
-    if (next.length === 0) return;
-    for (const [to, from] of next) {
-      data.copyWithin(to * 4, from * 4, from * 4 + 4);
-      isKnown[to] = 1;
-    }
-  }
+  };
+  spread(open);
+
+  const rest = open.filter(({ area: { left, top } }) => !isKnown[top * width + left]);
+  if (rest.length === 0) return;
+  // What lies beside all of the parts may be what is hidden.
+  const isSeen = new Uint8Array(isKnown.length);
+  for (const [from, to] of lost.flatMap(({ seen }) => rows(seen))) isSeen.set(isKnown.subarray(from, to), from);
+  isKnown.set(isSeen);
+  spread(rest.map(({ area }) => ({ area, seen: { left: 0, top: 0, right: width, bottom: isKnown.length / width } })));
 }
 
 /**

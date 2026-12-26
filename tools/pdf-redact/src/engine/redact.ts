@@ -71,7 +71,7 @@ export async function beyondEdges(original: PDFDocument, shown: PDFDocumentProxy
       return { x, y };
     };
     const asSeen = ([left, bottom, right, top]: Box) => rectFrom(corner(left, bottom), corner(right, top));
-    found.set(index, edges.map(({ hidden, seen }) => ({ hidden: asSeen(hidden), seen: asSeen(seen) })));
+    found.set(index, edges.map(({ hidden, seen, picture }) => ({ hidden: asSeen(hidden), seen: asSeen(seen), picture: picture && asSeen(picture) })));
   }
   return found;
 }

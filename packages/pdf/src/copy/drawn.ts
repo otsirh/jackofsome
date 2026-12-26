@@ -1,6 +1,7 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
 import { Commands, joined, nameOf, unpacked } from '../content.ts';
-import { around, inverse, isEmpty, moved, overlap, SAME, times, type Box, type Matrix, type Point } from './geometry.ts';
+import { around, at, corners, inverse, isEmpty, moved, overlap, partIn, SAME, times, type Box, type Matrix, type Point, type Shape } from './geometry.ts';
+import { filledBy, linesAlong, PATH } from './paths.ts';
 
 const name = PDFName.of;
 const [RESOURCES, MATRIX, BBOX] = [name('Resources'), name('Matrix'), name('BBox')];
@@ -20,37 +21,75 @@ interface View {
   limits: Limit[];
 }
 
-/** Where a page draws something, and what can be seen of it there. */
-export interface Drawn extends View {
-  object: PDFRawStream;
-  kind: 'content' | 'drawing' | 'pattern' | 'picture';
+/** What there is to say of anything that comes onto a page. */
+interface Placed extends View {
+  /** Where its command ends in the content that it is in. What comes after it there lies on top of it. */
+  at: number;
   /** From its own measures to those of the page. */
   matrix: Matrix;
-  /** How far it goes, in its own measures. The content of a page has no end, and a pattern goes on and on. */
-  edges?: Box;
   /** What it is a part of. */
   within?: Drawn;
+  /** How it comes onto what is there, if it does not simply hide that: how much of it, how it is blended, and with which pattern it is painted. */
+  how: readonly unknown[];
+}
+
+/** Where a page draws something, and what can be seen of it there. */
+export interface Drawn extends Placed {
+  object: PDFRawStream;
+  kind: 'content' | 'drawing' | 'pattern' | 'picture';
+  /** How far it goes, in its own measures. The content of a page has no end, and a pattern goes on and on. */
+  edges?: Box;
   /** Where the names that are written in it come from: its own list if it has one, and those around it. */
   lists: PDFDict[];
+  /** If it is a mask, it is not painted itself. What has this limit shows where it is light. */
+  mask?: Limit;
 }
+
+/** Something else than a drawing: a shape, a line, a picture, colours that run into one another, or letters. Those leave in sight what is around them. */
+export interface Painted extends Placed {
+  kind: 'paint' | 'letters';
+  /** What it is, or how it is written. */
+  what: () => unknown;
+  /** Where on the page there may be something of it. */
+  shapes: () => Shape[];
+  /** It takes up all of these shapes, and nothing shines through it. That is said only where it is sure: of upright rectangles and pictures. */
+  isSolid?: boolean;
+}
+
+/** Anything that comes onto a page. */
+export type Step = Drawn | Painted;
 
 /** What a command changes for all that come after it, until a Q takes it back. */
 interface State extends View {
   matrix: Matrix;
   mask?: Limit;
-  isClear: boolean;
+  /** How much a shape hides of what is under it, and how much a line does, from 0 to 1. */
+  opacity: Record<Tool, number>;
+  /** How its colours are blended with those under it. */
+  blend: string;
+  /** How wide a line is, and what its ends look like. */
+  width: number;
+  ends: number;
   /** The letters that follow are not only drawn: what comes after them is cut to their shapes. */
   cutsToText: boolean;
-  /** The patterns that are drawn with instead of a colour. */
-  fill?: PDFObject;
-  stroke?: PDFObject;
+  /** How large they are, how far they stand above their line, and how far it is to the next one. */
+  size: number;
+  rise: number;
+  leading: number;
+  /** What is painted with: a pattern, or a colour as it is written. */
+  fill?: PDFObject | string;
+  stroke?: PDFObject | string;
 }
+type Tool = 'fill' | 'stroke';
+
+/** What is painted simply lies over what was there. */
+const PLAIN = '/Normal';
 
 const FILLS = new Set(['f', 'F', 'f*', 'B', 'B*', 'b', 'b*']);
 const STROKES = new Set(['S', 's', 'B', 'B*', 'b', 'b*']);
 const WRITES = new Set(['Tj', 'TJ', '\'', '"']);
 /** How many numbers these need. With fewer, readers pass over the command. */
-const NEEDS: Readonly<Record<string, number>> = { cm: 6, re: 4, m: 2, l: 2, c: 6, v: 4, y: 4 };
+const NEEDS: Readonly<Record<string, number>> = { cm: 6, w: 1, J: 1, Tf: 1, Ts: 1, TL: 1, Td: 2, TD: 2, Tm: 6, ...PATH };
 /** Commands of these kinds take a colour that is no pattern. */
 const [FILL_COLORS, STROKE_COLORS] = [new Set(['cs', 'sc', 'scn', 'g', 'rg', 'k']), new Set(['CS', 'SC', 'SCN', 'G', 'RG', 'K'])];
 const latin1 = new TextDecoder('latin1');
@@ -72,23 +111,42 @@ export function paints(content: PDFRawStream): boolean {
  * What a page draws, and what of it can be seen: its content, every picture and drawing in that, and the looks of its notes.
  * What is in those drawings is found by `inside`. Throws if the content cannot be read.
  */
-export function* drawnOn(page: PDFPageLeaf): Generator<Drawn> {
-  const resources = resourcesOf(page);
-  const start = { box: shownBox(page), limits: [], matrix: SAME, lists: resources ? [resources] : [] };
-  const parts = contentsOf(page);
-  yield* follow(parts.map((part) => unpacked(part)), start, parts as PDFRawStream[]);
+export const drawnOn = (page: PDFPageLeaf): Generator<Drawn> => drawnAmong(stepsOn(page));
 
+/** What is drawn in a drawing or a pattern. Throws if that cannot be read. */
+export const inside = (drawn: Drawn): Generator<Drawn> => drawnAmong(stepsIn(drawn));
+
+function* drawnAmong(steps: Iterable<Step>): Generator<Drawn> {
+  for (const step of steps) if (isDrawn(step)) yield step;
+}
+
+export const isDrawn = (step: Step): step is Drawn => 'object' in step;
+
+/** All that comes onto a page, one after another. */
+export function* stepsOn(page: PDFPageLeaf): Generator<Step> {
+  const resources = resourcesOf(page);
+  const start = { box: shownBox(page), limits: [], matrix: SAME, how: [], lists: resources ? [resources] : [] };
+  const parts = contentsOf(page);
+  const contents = parts.map((part) => unpacked(part));
+  yield* follow(contents, start, parts as PDFRawStream[]);
+
+  let place = contents.reduce((sum, { length }) => sum + length + 1, 0);
   for (const note of notesOf(page)) {
-    const look = isHidden(note) ? undefined : lookOf(note);
     const rect = boxIn(note.lookup(name('Rect')));
-    if (!look || !rect) continue;
-    const drawing = drawingOf(look, SAME, start);
+    place++;
+    if (isHidden(note) || !rect) continue;
+    const look = lookOf(note);
+    if (!look) {
+      if (isDrawnByReader(note)) yield { ...start, kind: 'paint', at: place, box: overlap(start.box, rect), what: () => note, shapes: () => [corners(overlap(start.box, rect))] };
+      continue;
+    }
+    const drawing = drawingOf(look, SAME, { ...start, at: place });
     // However large the look is, it is made to fill the place of the note (ISO 32000-2, 12.5.5).
     const own = moved(drawing.edges ?? [0, 0, 1, 1], drawing.matrix);
     const [width, height] = [own[2] - own[0], own[3] - own[1]];
     const [x, y] = isEmpty(own) ? [1, 1] : [(rect[2] - rect[0]) / width, (rect[3] - rect[1]) / height];
-    const place: Matrix = [x, 0, 0, y, rect[0] - own[0] * x, rect[1] - own[1] * y];
-    yield { ...drawing, matrix: times(drawing.matrix, place) };
+    const fit: Matrix = [x, 0, 0, y, rect[0] - own[0] * x, rect[1] - own[1] * y];
+    yield { ...drawing, matrix: times(drawing.matrix, fit) };
   }
 }
 
@@ -108,17 +166,17 @@ export function notesOf(page: PDFPageLeaf): PDFDict[] {
   return notes instanceof PDFArray ? notes.asArray().map((_, index) => notes.lookup(index)).filter((note) => note instanceof PDFDict) : [];
 }
 
-/** What is drawn in a drawing or a pattern. Throws if that cannot be read. */
-export function* inside(drawn: Drawn): Generator<Drawn> {
-  const { object, kind, matrix, edges, lists } = drawn;
+/** The same for a drawing or a pattern. */
+export function* stepsIn(drawn: Drawn): Generator<Step> {
+  const { object, kind, matrix, edges, how, lists } = drawn;
   if (kind === 'content' || kind === 'picture') return;
   const own = object.dict.lookup(RESOURCES);
   const start = kind === 'pattern' ? tileOf(drawn) : { matrix, ...(edges ? cutTo(drawn, matrix, edges) : drawn) };
-  yield* follow([unpacked(object)], { ...start, lists: own instanceof PDFDict ? [own, ...lists] : lists }, [], drawn);
+  yield* follow([unpacked(object)], { ...start, how, lists: own instanceof PDFDict ? [own, ...lists] : lists }, [], drawn);
 }
 
 /** Reads the commands of a content. Of each of its `parts` it says as well where it is drawn. */
-function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'lists'>, parts: PDFRawStream[], within?: Drawn): Generator<Drawn> {
+function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'how' | 'lists'>, parts: PDFRawStream[], within?: Drawn): Generator<Step> {
   const { lists } = start;
   const find = (kind: string, key: string): PDFObject | undefined => {
     for (const list of lists) {
@@ -129,29 +187,51 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'l
     return undefined;
   };
 
-  let now: State = { box: start.box, limits: start.limits, matrix: start.matrix, isClear: false, cutsToText: false };
+  let now: State = { box: start.box, limits: start.limits, matrix: start.matrix, opacity: { fill: 1, stroke: 1 }, blend: PLAIN, width: 1, ends: 0, cutsToText: false, size: 0, rise: 0, leading: 0 };
   const saved: State[] = [];
   /** The layers that are open: each of them is there or not, as whoever reads the file likes. */
   const layers: Limit[][] = [];
   let path = new Path();
   let cuts = false;
   let wroteCut = false;
-  const here = (view: View = now) => ({
-    box: view.box, limits: [...view.limits, ...(now.mask ? [now.mask] : []), ...(now.isClear ? [UNKNOWN()] : []), ...layers.flat()], matrix: now.matrix, lists, within,
-  });
-  /** A pattern lies on the page, or in the drawing it is used in, and not where the thing is that is filled with it. */
-  const tiles = function* (object: PDFObject | undefined, view: View): Generator<Drawn> {
-    if (object instanceof PDFRawStream) yield { ...here(view), object, kind: 'pattern', matrix: times(matrixIn(object), start.matrix) };
+  /** Where the line begins that is being written, in the measures of the moment. */
+  let line = SAME;
+  const go = (x: number, y: number) => {
+    line = times([1, 0, 0, 1, x, y], line);
   };
-
   const content = joined(contents);
   const commands = new Commands(content);
+  const how = (tool: Tool) => {
+    const [opacity, ink] = [now.opacity[tool], asSaid(now[tool])];
+    if (opacity === 1 && now.blend === PLAIN) return typeof now[tool] === 'object' ? [...start.how, ink] : start.how;
+    return [...start.how, opacity, now.blend, ink];
+  };
+  const here = (view: View = now) => ({
+    box: view.box, limits: [...view.limits, ...(now.mask ? [now.mask] : []), ...(now.opacity.fill < PALE ? [CLEAR] : []), ...layers.flat()],
+    matrix: now.matrix, lists, within, at: commands.to, how: how('fill'),
+  });
+  /** A pattern lies on the page, or in the drawing it is used in, and not where the thing is that is filled with it. */
+  const tiles = function* (object: PDFObject | string | undefined, view: View): Generator<Drawn> {
+    if (object instanceof PDFRawStream) yield { ...here(view), object, kind: 'pattern', matrix: times(matrixIn(object), start.matrix) };
+  };
+  /** Whatever this command paints, by the shapes of it. `isFull`: it takes up all of them. */
+  const paint = function* (tool: Tool, box: Box, what: () => unknown, shapes: () => Shape[], { matrix = now.matrix, isFull = false } = {}): Generator<Painted> {
+    if (now.opacity[tool] < PALE || isEmpty(box)) return;
+    const [step, means] = [here(), how(tool)];
+    yield {
+      ...step, kind: 'paint', box, how: means, what: once(what), isSolid: isFull && means.length === 0 && step.limits.length === 0,
+      shapes: once(() => shapes().map((shape) => partIn(shape.map((corner) => at(corner, matrix)), box))),
+    };
+  };
+  /** The same for a rectangle that is as large as the box. */
+  const paintAll = (box: Box, what: () => unknown, isFull: boolean) => paint('fill', box, what, () => [corners(box)], { matrix: SAME, isFull });
+
   const written = () => latin1.decode(content.subarray(commands.from, commands.to)).trim();
   let begin = 0;
   for (let command = commands.next(); command; command = commands.next()) {
     while (parts.length > 0 && begin < commands.to) {
       begin += contents[contents.length - parts.length]!.length + 1;
-      yield { ...here(), object: parts[0]!, kind: 'content' };
+      yield { ...here(), object: parts[0]!, kind: 'content', at: begin - 1 };
       parts = parts.slice(1);
     }
     const { numbers } = commands;
@@ -173,36 +253,86 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'l
     } else if (command === 'W' || command === 'W*') {
       cuts = true;
     } else if (command === 'n' || FILLS.has(command) || STROKES.has(command)) {
+      const own = content.subarray(path.from, commands.to);
+      const said = () => latin1.decode(own).trim();
+      const { box, matrix, width, ends } = now;
       if (FILLS.has(command) || cuts) {
-        const shape = latin1.decode(content.subarray(path.from, commands.to)).trim();
-        const inPath = path.box ? cutTo(now, now.matrix, path.box, path.isBox ? undefined : shape) : { ...now, limits: [...now.limits, UNKNOWN()] };
-        if (FILLS.has(command)) yield* tiles(now.fill, inPath);
+        const inPath = path.box ? cutTo(now, matrix, path.box, path.isBox ? undefined : said()) : { ...now, limits: [...now.limits, UNKNOWN()] };
+        if (FILLS.has(command)) {
+          yield* tiles(now.fill, inPath);
+          // Most of what is filled are upright rectangles, and there is no need to read those once more.
+          if (path.isBox && isUpright(matrix)) yield* paintAll(inPath.box, said, true);
+          else if (path.box) yield* paint('fill', inPath.box, said, () => filledBy(own));
+        }
         if (cuts) now = { ...now, ...inPath };
       }
-      if (STROKES.has(command)) yield* tiles(now.stroke, { ...now, limits: [...now.limits, UNKNOWN()] });
+      if (STROKES.has(command)) {
+        yield* tiles(now.stroke, { ...now, limits: [...now.limits, UNKNOWN()] });
+        const [left, bottom, right, top] = path.box ?? [0, 0, 0, 0];
+        const wider: Box = [left - width, bottom - width, right + width, top + width];
+        if (path.box) yield* paint('stroke', overlap(box, moved(wider, matrix)), () => `${width} ${said()}`, () => linesAlong(own, width, ends > 0));
+      }
       path = new Path();
       cuts = false;
     } else if (WRITES.has(command)) {
       for (const pattern of [now.fill, now.stroke]) yield* tiles(pattern, { ...now, limits: [...now.limits, UNKNOWN()] });
       wroteCut ||= now.cutsToText;
+      if (command === '\'' || command === '"') go(0, -now.leading);
+      const { box, size, rise } = now;
+      const matrix = times(line, now.matrix);
+      // Where they begin and end on their line depends on the font. So does how far they go above and below it, but no font goes as far as this.
+      const [below, above] = [rise - Math.abs(size), rise + 2 * Math.abs(size)];
+      yield {
+        ...here(), kind: 'letters', what: written,
+        shapes: () => [Number.isFinite(size) ? partIn(corners([-1e5, below, 1e5, above]).map((corner) => at(corner, matrix)), box) : corners(box)],
+      };
+    } else if (command === 'BT') {
+      line = SAME;
+    } else if (command === 'Tm') {
+      line = numbers.slice(-6) as Matrix;
+    } else if (command === 'Td' || command === 'TD') {
+      const [x, y] = numbers.slice(-2) as Point;
+      go(x, y);
+      if (command === 'TD') now = { ...now, leading: -y };
+    } else if (command === 'T*') {
+      go(0, -now.leading);
+    } else if (command === 'TL') {
+      now = { ...now, leading: numbers.at(-1)! };
+    } else if (command === 'Ts') {
+      now = { ...now, rise: numbers.at(-1)! };
+    } else if (command === 'Tf') {
+      now = { ...now, size: writesInLines(find('Font', commands.name)) ? numbers.at(-1)! : NaN };
     } else if (command === 'ET') {
       if (wroteCut) now = { ...now, limits: [...now.limits, UNKNOWN()] };
       wroteCut = false;
     } else if (command === 'Tr') {
       now = { ...now, cutsToText: (numbers.at(-1) ?? 0) >= 4 };
+    } else if (command === 'w') {
+      now = { ...now, width: numbers.at(-1)! };
+    } else if (command === 'J') {
+      now = { ...now, ends: numbers.at(-1)! };
     } else if (FILL_COLORS.has(command) || STROKE_COLORS.has(command)) {
-      const pattern = command.toLowerCase() === 'scn' && written().includes('/') ? find('Pattern', commands.name) : undefined;
-      now = { ...now, [FILL_COLORS.has(command) ? 'fill' : 'stroke']: pattern };
+      const colour = written();
+      const pattern = command.toLowerCase() === 'scn' && colour.includes('/') ? find('Pattern', commands.name) : undefined;
+      now = { ...now, [FILL_COLORS.has(command) ? 'fill' : 'stroke']: pattern ?? colour };
     } else if (command === 'gs') {
       const settings = find('ExtGState', commands.name);
       if (!(settings instanceof PDFDict)) continue;
-      const [mask, opacity] = [settings.lookup(name('SMask')), settings.lookup(name('ca'))];
-      if (opacity instanceof PDFNumber) now = { ...now, isClear: opacity.asNumber() <= 0 };
+      const [mask, blend] = [settings.lookup(name('SMask')), settings.lookup(name('BM'))];
+      const number = (key: string, before: number) => {
+        const value = settings.lookup(name(key));
+        return value instanceof PDFNumber ? value.asNumber() : before;
+      };
+      now = {
+        ...now, opacity: { fill: number('ca', now.opacity.fill), stroke: number('CA', now.opacity.stroke) }, blend: blend ? String(blend) : now.blend,
+        width: number('LW', now.width), ends: number('LC', now.ends), size: settings.has(name('Font')) ? NaN : now.size,
+      };
       if (mask) now = { ...now, mask: undefined };
       if (mask instanceof PDFDict) {
         const group = mask.lookup(name('G'));
-        if (group instanceof PDFRawStream) yield drawingOf(group, now.matrix, here());
-        now = { ...now, mask: { what: String(mask), matrix: now.matrix } };
+        const limit = { what: String(mask), matrix: now.matrix };
+        if (group instanceof PDFRawStream) yield { ...drawingOf(group, now.matrix, here()), mask: limit };
+        now = { ...now, mask: limit };
       }
     } else if (command === 'BMC' || command === 'BDC') {
       layers.push(command === 'BDC' && /^\/OC\b/.test(written()) ? [{ what: find('Properties', commands.name) ?? {} }] : []);
@@ -219,18 +349,52 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'l
       }
       // What is see-through in a picture is a picture of its own.
       for (const one of [object, object.dict.lookup(name('SMask')), object.dict.lookup(name('Mask'))]) {
-        if (one instanceof PDFRawStream) yield { ...view, object: one, kind: 'picture', edges: [0, 0, 1, 1] };
+        if (one instanceof PDFRawStream) yield { ...view, object: one, kind: 'picture', edges: PICTURE };
       }
+      const isFull = isUpright(now.matrix) && !SEE_THROUGH.some((key) => object.dict.has(key));
+      yield* paint('fill', overlap(now.box, moved(PICTURE, now.matrix)), () => object, () => [corners(PICTURE)], { isFull });
+    } else if (command === 'ID') {
+      yield* paint('fill', overlap(now.box, moved(PICTURE, now.matrix)), written, () => [corners(PICTURE)]);
+    } else if (command === 'sh') {
+      const shading = find('Shading', commands.name);
+      // Its colours may end before the box does.
+      yield* paintAll(now.box, () => asSaid(shading), false);
     }
   }
 }
 
+/** Whether letters of a font stand on a line, one beside the other, and are about as high as it says. Those that are drawings of their own may be of any size. */
+function writesInLines(font: PDFObject | undefined): boolean {
+  if (!(font instanceof PDFDict)) return false;
+  const [kind, order] = [font.lookup(name('Subtype')), font.lookup(name('Encoding'))];
+  return kind === name('Type0') ? order instanceof PDFName && order.asString().endsWith('H') : kind !== name('Type3');
+}
+
+/** Asked for again and again, and found out only the first time. */
+export function once<T>(find: () => T): () => T {
+  let found: [T] | undefined;
+  return () => (found ??= [find()])[0];
+}
+
+/** Many programs write the same small thing once more for every page. */
+const asSaid = (object: PDFObject | string | undefined) => (object instanceof PDFDict ? String(object) : object);
+
+/** A picture is one wide and one high, whatever the number of its pixels. */
+export const PICTURE: Box = [0, 0, 1, 1];
+
+/** With any of these, a picture may let through what is under it. */
+const SEE_THROUGH = ['SMask', 'Mask', 'ImageMask', 'SMaskInData'].map(name);
+
 /** Never the same as another one. */
 const UNKNOWN = (): Limit => ({ what: {} });
 
+/** Nobody sees anything of what hides less of the paper than this. */
+const PALE = 0.05;
+const CLEAR: Limit = { what: 'clear' };
+
 export const isPicture = ({ dict }: PDFRawStream): boolean => dict.lookup(name('Subtype')) === name('Image');
 
-const drawingOf = (object: PDFRawStream, matrix: Matrix, view: View & Pick<Drawn, 'lists' | 'within'>): Drawn => ({
+const drawingOf = (object: PDFRawStream, matrix: Matrix, view: View & Pick<Drawn, 'at' | 'how' | 'lists' | 'within'>): Drawn => ({
   ...view, object, kind: 'drawing', matrix: times(matrixIn(object), matrix), edges: boxIn(object.dict.lookup(BBOX)),
 });
 
@@ -315,6 +479,13 @@ export function shownBox(page: PDFPageLeaf): Box {
 export function isHidden(note: PDFDict): boolean {
   const flags = note.lookup(name('F'));
   return flags instanceof PDFNumber && (flags.asNumber() & (1 | 2 | 32)) !== 0;
+}
+
+/** Whether readers give a note a look of their own, if it has none. A link has nothing to look at, and an empty field only if it says so. */
+function isDrawnByReader(note: PDFDict): boolean {
+  const [kind, field] = [note.lookup(name('Subtype')), note.lookup(name('MK'))];
+  if (kind === name('Widget')) return field instanceof PDFDict && field.has(name('BG'));
+  return kind !== name('Link') && kind !== name('Popup');
 }
 
 /** How a note looks as it lies there. A box to tick has a look for each of its states. */

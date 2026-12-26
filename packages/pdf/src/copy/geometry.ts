@@ -41,6 +41,9 @@ export const moved = (box: Box, matrix: Matrix): Box => around(corners(box).map(
 /** What two boxes share, which may be nothing. */
 export const overlap = (a: Box, b: Box): Box => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
 
+/** Whether they share anything, if neither is empty. */
+export const meet = (a: Box, b: Box): boolean => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
 export const isEmpty = ([left, bottom, right, top]: Box): boolean => !(right > left && top > bottom);
 
 export const holds = ([left, bottom, right, top]: Box, [x, y]: Point): boolean => x >= left && x <= right && y >= bottom && y <= top;
@@ -59,25 +62,52 @@ export function cut(shape: Shape, side: (point: Point) => number): Shape {
   });
 }
 
-/** What is left of a shape, in pieces, without another one and all that is no further than `near` from it. */
-export function without(shape: Shape, other: Shape, near: number): Shape[] {
-  if (isNothing(other)) return [shape];
-  const turn = Math.sign(sizeOf(other));
-  const pieces: Shape[] = [];
-  let rest = shape;
-  for (const [index, [x, y]] of other.entries()) {
-    const [toX, toY] = other[(index + 1) % other.length]!;
+/** The part of a shape that is in a box. */
+export const partIn = (shape: Shape, [left, bottom, right, top]: Box): Shape =>
+  [([x]: Point) => x - left, ([x]: Point) => right - x, ([, y]: Point) => y - bottom, ([, y]: Point) => top - y].reduce(cut, shape);
+
+/** For each side of a shape how far a point is from it, counted inwards. */
+function sidesOf(shape: Shape): ((point: Point) => number)[] {
+  const turn = Math.sign(sizeOf(shape));
+  return shape.flatMap(([x, y], index) => {
+    const [toX, toY] = shape[(index + 1) % shape.length]!;
     const [across, up] = [toX - x, toY - y];
     const length = Math.hypot(across, up);
     // Two corners may have ended up in one place. Nobody can say then where the side between them leads.
-    if (length < ROUNDED) continue;
-    const inwards = (point: Point) => (turn * (across * (point[1] - y) - up * (point[0] - x))) / length + near;
-    pieces.push(cut(rest, (point) => -inwards(point)));
-    rest = cut(rest, inwards);
+    return length < ROUNDED ? [] : [(point: Point) => (turn * (across * (point[1] - y) - up * (point[0] - x))) / length];
+  });
+}
+
+/** What is left of a shape, in pieces, without another one and all that is no further than `near` from it. */
+export function without(shape: Shape, other: Shape, near: number): Shape[] {
+  if (isNothing(other) || areApart(shape, other, near)) return [shape];
+  const pieces: Shape[] = [];
+  let rest = shape;
+  for (const inwards of sidesOf(other)) {
+    pieces.push(cut(rest, (point) => -inwards(point) - near));
+    rest = cut(rest, (point) => inwards(point) + near);
   }
   // If they have nothing in common, it was cut up for nothing.
   return isNothing(rest) ? [shape] : pieces.filter((piece) => !isNothing(piece));
 }
+
+/** Whether one can tell at a glance that they are further from each other than this. There may be thousands of them. */
+function areApart(shape: Shape, other: Shape, near: number): boolean {
+  const [left, bottom, right, top] = around(other);
+  return !meet(around(shape), [left - near, bottom - near, right + near, top + near]);
+}
+
+/** What two shapes share, which may be nothing. */
+export const common = (shape: Shape, other: Shape): Shape => (isNothing(other) || areApart(shape, other, 0) ? [] : sidesOf(other).reduce(cut, shape));
+
+/** The same shape, narrower by so much on each side. */
+export const inset = (shape: Shape, by: number): Shape => sidesOf(shape).reduce((rest, inwards) => cut(rest, (point) => inwards(point) - by), shape);
+
+/** How wide a shape is, measured where it is narrowest. */
+export const widthOf = (shape: Shape): number => (isNothing(shape) ? 0 : Math.min(...sidesOf(shape).map((inwards) => Math.max(...shape.map(inwards)))));
+
+/** Whether none of the corners points inwards. */
+export const isBulging = (shape: Shape): boolean => !isNothing(shape) && sidesOf(shape).every((inwards) => shape.every((corner) => inwards(corner) > -ROUNDED));
 
 /** What is as small as this is only there because numbers are rounded. */
 const ROUNDED = 1e-6;

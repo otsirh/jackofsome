@@ -1,9 +1,9 @@
 import type { PDFDocument, PDFObject, PDFPageLeaf, PDFRawStream } from '@cantoo/pdf-lib';
 import { Commands, joined, unpacked } from '../content.ts';
 import { blank } from './blank.ts';
-import { streamsBelow } from './carriers.ts';
+import { haveSameBytes, streamsBelow } from './carriers.ts';
 import { contentsOf, drawnOn, inside, isHidden, isPicture, lookOf, notesOf, paints, resourcesOf, type Drawn } from './drawn.ts';
-import { at, corners, cut, inverse, isEmpty, isNothing, sizeOf, without, type Point, type Shape } from './geometry.ts';
+import { at, corners, inverse, isEmpty, isNothing, partIn, sizeOf, without, type Shape } from './geometry.ts';
 import { allLooksOf } from './resources.ts';
 
 /**
@@ -186,9 +186,6 @@ function sharedBy(staying: Iterable<PDFRawStream>, leaving: Iterable<PDFRawStrea
 const glance = ({ contents }: PDFRawStream): string =>
   `${contents.length} ${Array.from({ length: 100 }, (_, index) => contents[Math.floor((index * contents.length) / 100)])}`;
 
-const haveSameBytes = (one: PDFRawStream, other: PDFRawStream): boolean =>
-  one === other || (one.contents.length === other.contents.length && one.contents.every((byte, index) => byte === other.contents[index]));
-
 /**
  * Whether there are words in a content that not all readers know. Often one of them is two that have no space between, or a
  * number such as 1e-5. Readers make different things of that, and may draw what comes after it in different places.
@@ -204,9 +201,7 @@ function shapeOf({ matrix, box, edges }: Drawn): Shape {
   const back = inverse(matrix);
   if (!back || isEmpty(box)) return [];
   const shape = corners(box).map((corner) => at(corner, back));
-  if (!edges) return shape;
-  const [left, bottom, right, top] = edges;
-  return [([x]: Point) => x - left, ([x]: Point) => right - x, ([, y]: Point) => y - bottom, ([, y]: Point) => top - y].reduce(cut, shape);
+  return edges ? partIn(shape, edges) : shape;
 }
 
 /** The same for all of these places, each shape once: a thousand pages may show the same part. */

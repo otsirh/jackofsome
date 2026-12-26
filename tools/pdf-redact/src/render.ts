@@ -3,8 +3,8 @@ import { freeCanvas } from '@jackofsome/kit';
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Beyond, Rect } from './boxes.ts';
 import { drawPart, TooLargeError, UndrawnError } from './drawing.ts';
-import { blacken, common, isEmpty, mend, packed, within, type Area } from './engine/pixels.ts';
-import { partsOf, pixelsOf, pixelsWith, rastersOf, type Raster } from './engine/raster.ts';
+import { blacken, mend, packed, type Area } from './engine/pixels.ts';
+import { partsOf, rastersOf, type Raster } from './engine/raster.ts';
 import type { Part, Picture } from './engine/redact.ts';
 
 /** Of the JPEG. Lower, and the edges of small letters start to smear; higher, and the file grows for nothing the eye can see. */
@@ -53,11 +53,7 @@ async function pictureOfPart(page: PDFPageProxy, raster: Raster, part: Area, und
     if (!context) throw new CanvasLimitError('No room for another canvas');
     // On some pages pdf.js reads back what it has drawn so far and draws with that.
     assertReadsBack();
-    const spares = await drawPart(page, drawn, raster, part, [...under, ...beyond]);
-    const onPart = (area: Area) => within(common(area, part), part);
-    const covered = under.map((box, index) => onPart(pixelsWith(box, raster, spares[index]!))).filter((area) => !isEmpty(area));
-    const lost = beyond.map((edge, index) => ({ area: onPart(pixelsWith(edge, raster, spares[under.length + index]!)), seen: onPart(pixelsOf(edge.seen, raster)) }))
-      .filter(({ area }) => !isEmpty(area));
+    const { covered, lost } = await drawPart(page, drawn, raster, part, under, beyond);
 
     // pdf.js leaves its canvas the way the page left it: clipped, turned or see-through, for all
     // this code can tell. The boxes go on a canvas of their own, where a fill is sure to be a fill.
