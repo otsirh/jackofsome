@@ -10,7 +10,7 @@ const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
  */
 const MORE = ['page-has-heading-one', 'landmark-one-main', 'label-content-name-mismatch'];
 
-/** Where axe looks at a text in another way than a person sees it. It has no setting for either. */
+/** Where axe looks at a page in another way than a person sees it, or cannot look at all. It has no setting for any of them. */
 const CORRECTIONS = [
   // It guesses which fonts draw a whole word as one icon, and does not check the contrast of text in them. It takes
   // Arabic for such a font, because its letters join, and then says nothing about nearly all text on the page.
@@ -18,6 +18,9 @@ const CORRECTIONS = [
   // It asks what color the letters are filled with. In high contrast Chromium still answers with the one from our styles,
   // and draws them in another, which only `color` names.
   ["nodeStyle.getPropertyValue('-webkit-text-fill-color') || ", ''],
+  // It asks for the elements that name another one, and Playwright does so too when it looks for something by its name. The
+  // Firefox of Playwright crashes when both do, each from a world of its own. The attribute says the same.
+  ["prop: 'ariaLabelledByElements',", ''],
 ] as const;
 const axeSource = CORRECTIONS.reduce((source, [theirs, ours]) => {
   if (!source.includes(theirs)) throw new Error(`This version of axe has "${theirs}" in another place. Without the correction of it, texts are not checked rightly`);
@@ -37,8 +40,9 @@ export async function findBarriers(page: Page, except?: string): Promise<string[
 
 /** The same for what high contrast can hide: only the colors are others then. */
 export async function findFaded(page: Page, except?: string): Promise<string[]> {
+  const theirs = await page.evaluate(colorsOfChosen);
   return [
-    ...(await askAxe(page, (check) => check.withRules('color-contrast'), except)),
+    ...(await askAxe(page, (check) => check.withRules('color-contrast'), except)).filter((barrier) => !barrier.includes(theirs)),
     ...(await page.evaluate(findUnseenChoices)),
     ...(await page.evaluate(findEdgeless)),
   ];
@@ -96,6 +100,19 @@ function findUnseenChoices(): string[] {
       .filter((chosen) => others.some((other) => other.className === chosen.className && look(other) === look(chosen)))
       .map((chosen) => `"${chosen.getAttribute('aria-label') ?? chosen.textContent}" is chosen, and looks like what is not`);
   });
+}
+
+/**
+ * Runs in the page. The colors that this person has for what is chosen, as axe writes them. No page knows a better pair. The
+ * one that Firefox makes up when it is not to tell what the computer has, as in a test, is white on a light blue.
+ */
+function colorsOfChosen(): string {
+  const text = document.body.appendChild(document.createElement('span'));
+  text.style.cssText = 'forced-color-adjust: none; color: HighlightText; background: Highlight';
+  const { color, backgroundColor } = getComputedStyle(text);
+  text.remove();
+  const [letters, behind] = [color, backgroundColor].map((value) => `#${value.match(/\d+/g)!.map((part) => Number(part).toString(16).padStart(2, '0')).join('')}`);
+  return `foreground color: ${letters}, background color: ${behind},`;
 }
 
 /** Runs in the page. What floats over it with no line around. In high contrast there is no shadow, and it looks like a part of what is under it. */

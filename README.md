@@ -856,11 +856,12 @@ test('a page is turned', async ({ page, site }) => {
   before the page is opened, and then `page.clock.runFor(600)`.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
   colors, in English and in Arabic. It also asks for a heading, a main part and a name for every toolbar and row of
-  tabs, and that a screen reader reads out every message. In high contrast it checks whether the texts can still be read, whether what is
-  chosen looks different from what is not, and whether what floats over the page has a line around it. What it cannot
-  tell, such as whether text on a picture can be read, fails too, until a person has looked and the test leaves that
-  place out with `except`. A test with nothing else in it is tagged `@accessibility` and runs only in Chromium and on the
-  phone: what it looks at does not depend on the browser, but a narrow page is not a wide one.
+  tabs, and that a screen reader reads out every message. In high contrast it checks whether the texts can still be
+  read, whether what is chosen looks different from what is not, and whether what floats over the page has a line around
+  it. What it cannot tell, such as whether text on a picture can be read, fails too, until a person has looked and the
+  test leaves that place out with `except`. A test with nothing else in it is tagged `@accessibility` and does not run
+  in the Safari of a Mac. What it looks at does not depend on the browser, but the phone has a narrow page, and in high
+  contrast Chromium and Firefox each have colors of their own.
 - **Narrow pages:** `site.expectToFit('what is on the screen')` names everything that sticks out, is cut off, lies on
   something else, or is torn from what it belongs to. In every language it looks at the page as it is, with the text spread
   out, and with the text twice as large. `apps/web/e2e/narrow.spec.ts` goes through all tools with it, and a new message

@@ -9,8 +9,9 @@ const run = (process.env.E2E_RUN ??= String(process.pid));
 // What `--last-failed` goes by. By default it would sit among the results and stay there after a green run.
 process.env.PLAYWRIGHT_LAST_RUN_OUTPUT_FILE ??= join(ROOT, 'node_modules/.cache/playwright-last-run.json');
 
-// Structure and colours, which are what these look at, are the same in every browser. The wide and the narrow page are not.
-const ONCE_FOR_EACH_WIDTH = /@accessibility/;
+// Structure and colours, which are what these look at, are the same in every browser. Only in high contrast each has colours of
+// its own, and Safari has no such mode. The narrow page of a phone is not the wide one.
+const SAME_IN_SAFARI = /@accessibility/;
 
 export default defineConfig({
   // From the root on, because another checkout may sit in a folder inside this one, with the same tests in it.
@@ -41,14 +42,13 @@ export default defineConfig({
     { name: 'chromium', use: devices['Desktop Chrome'] },
     {
       name: 'firefox',
-      grepInvert: ONCE_FOR_EACH_WIDTH,
       use: {
         ...devices['Desktop Firefox'],
         // Playwright turns colour management off. With what the real Firefox has, a photo in Display P3 keeps its colours.
         launchOptions: { firefoxUserPrefs: { 'gfx.color_management.mode': 2, 'gfx.color_management.rendering_intent': 0 } },
       },
     },
-    { name: 'webkit', grepInvert: ONCE_FOR_EACH_WIDTH, use: devices['Desktop Safari'] },
+    { name: 'webkit', grepInvert: SAME_IN_SAFARI, use: devices['Desktop Safari'] },
     { name: 'phone', use: { ...devices['iPhone 14'], viewport: { width: 390, height: 844 } } },
   ],
   webServer: {

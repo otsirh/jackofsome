@@ -175,6 +175,17 @@ test('a toolbar without a name, a message that is not read out, a choice that lo
   expect(barriers.match(/high contrast, .*: color-contrast.* at \w+/g)).toEqual(['high contrast, light: color-contrast, which could not be decided, at b']);
 });
 
+test('what is chosen may have the colors that a person has for it, and Firefox bears that two ask for the name of something', { tag: '@accessibility' }, async ({ page, site }) => {
+  await site.open('/');
+  await page.locator('main').evaluate((main) => main.insertAdjacentHTML('beforeend', `
+    <p id="size">Size</p><select aria-labelledby="size"><option>MB</option></select>
+    <style>@media (forced-colors: active) { .chosen { forced-color-adjust: none; background: Highlight; color: HighlightText } }</style>
+    <p class="chosen">Chosen</p>
+  `));
+  await expect(page.getByRole('combobox', { name: 'Size' })).toBeVisible();
+  await site.expectAccessible();
+});
+
 test.describe('a finger', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chromium lets a test move a finger');
   test.use({ hasTouch: true });
