@@ -79,5 +79,6 @@ test('no tool reads a canvas past the check', () => {
   // What the browser tests are written with is not a part of the site.
   const reading = globSync('{apps,packages,tools}/*/src/**/*.{ts,tsx}', { cwd: root, exclude: ['packages/e2e/**'] })
     .filter((file) => /\.(getImageData|toBlob|toDataURL|convertToBlob)\(/.test(readFileSync(resolve(root, file), 'utf8')));
-  expect(reading.sort()).toEqual(['packages/image/src/readback.ts', 'packages/image/src/scale.ts']);
+  // The first of them is there for `encode()` alone, which makes the check before it.
+  expect(reading.sort()).toEqual(['encodeInWorker', 'readback', 'scale'].map((name) => `packages/image/src/${name}.ts`));
 });

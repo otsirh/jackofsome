@@ -1,4 +1,5 @@
 import { freeCanvas } from '@jackofsome/kit';
+import { encodeInWorker } from './encodeInWorker.ts';
 import { assertReadsBack, HAIR } from './readback.ts';
 
 export interface Size {
@@ -124,12 +125,26 @@ export type OutputType = 'image/jpeg' | 'image/png' | 'image/webp';
 const LONGEST: Record<OutputType, number> = { 'image/jpeg': 65_500, 'image/png': Infinity, 'image/webp': 16_383 };
 
 /**
+ * Whether the page would have to wait for a file of this format. Chromium, the only browser that has `userAgentData`, makes
+ * the other two on the page and only while that has nothing else to do. A page that is busy, or in the background, waits a
+ * second for each of them, and sometimes seven.
+ */
+const wouldWait = (type: OutputType) => type !== 'image/webp' && 'userAgentData' in navigator;
+
+/**
  * Null when the browser cannot do it: the canvas is larger than it or the format can hold,
  * or it does not write this format. Rejects with `ReadBackError` rather than write other pixels than the ones drawn.
+ * Until this answers, the canvas has to stay as it is.
  */
 export async function encode(canvas: HTMLCanvasElement, type: OutputType, quality?: number): Promise<Blob | null> {
   if (Math.max(canvas.width, canvas.height) > LONGEST[type]) return null;
   assertReadsBack();
+  if (wouldWait(type)) {
+    const file = await encodeInWorker(canvas, type, quality);
+    if (file?.type === type) return file;
+    // That took a while, and now it is the page that reads the canvas.
+    assertReadsBack();
+  }
   return write(canvas, type, quality);
 }
 

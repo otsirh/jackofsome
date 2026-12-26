@@ -14,14 +14,8 @@ async function shown(page: Page): Promise<TestFile> {
   return { name: 'screen.png', bytes: Buffer.from(address.split(',')[1]!, 'base64') };
 }
 
-/** The finished file. Chromium writes it in the pauses between frames, and on a page at rest it can take seven seconds to begin. So here they keep coming. */
-async function save(page: Page, site: Site): Promise<TestFile> {
-  await page.evaluate(() => {
-    const next = () => requestAnimationFrame(next);
-    next();
-  });
-  return site.download(page.getByRole('button', { name: 'Download' }));
-}
+/** The finished file. */
+const save = (page: Page, site: Site) => site.download(page.getByRole('button', { name: 'Download' }));
 
 const isSame = (one: TestFile, other: TestFile) => Buffer.from(one.bytes).equals(other.bytes);
 

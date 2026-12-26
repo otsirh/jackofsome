@@ -77,15 +77,16 @@ test('marks made while another image is on its way are not lost, nor for an imag
 test('an image that comes too late takes the place of nothing, and nobody is asked about it', async ({ page, site }) => {
   await site.open('/annotate');
   // As soon as an image is not wanted, it is let go of: a photo takes tens of megabytes.
-  const freed = await page.evaluateHandle(() => {
+  const freed = await page.evaluateHandle((width) => {
     const freed = { count: 0 };
     const { close } = ImageBitmap.prototype;
     ImageBitmap.prototype.close = function () {
-      freed.count++;
+      // Whatever else is let go of while the file is written is not one of the images.
+      if (this.width === width) freed.count++;
       close.call(this);
     };
     return freed;
-  });
+  }, WIDTH);
   const expectFreed = (count: number) => expect.poll(async () => (await freed.jsonValue()).count).toBe(count);
 
   const late = [await site.holdNextFile()];

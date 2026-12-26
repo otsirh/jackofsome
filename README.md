@@ -36,7 +36,8 @@ The rules that keep it simple:
    forbids connections to other origins (`apps/web/vite-plugins.ts`). A tool that really needs the network has to
    change this explicitly. A worker started directly from a file does not inherit the page's policy, so it is
    started with `underPagePolicy()` from `@jackofsome/kit`. The one of pdf.js is put together in the page for the same
-   reason (`packages/pdf/src/worker.ts`).
+   reason (`packages/pdf/src/worker.ts`), and so is the one that makes files of pictures
+   (`packages/image/src/encodeInWorker.ts`).
 4. **The home page hands out the work.** A dropped file goes to the tool whose `accepts` takes it. If there is more than
    one, the person chooses. Several files at once are routed by `acceptsMany`, and by `atMost` where a tool takes only
    so many. With a folder it is what is in it that counts. A name may say nothing, or something wrong, so `realType()`
@@ -426,6 +427,19 @@ checks that the canvas really holds pixels, `encode()` refuses an image that the
 gives a size that works in every browser. The check runs at every size, so that the second, smaller attempt does not
 come out empty too. For a canvas on the screen, `sizeThatFits()` gives the requested size, or the safe one if there
 is no room.
+
+Chromium makes a PNG or a JPEG in the page itself, and only while the page has nothing else to do. A busy page waits a
+second for each, or up to seven, and so does every page that has been in the background for some seconds. So there
+`encode()` has a worker make these two (`encodeInWorker.ts`), which begins at once. All the rest the page makes: Firefox
+and Safari let no picture wait, and in a worker none would be done sooner (measured on 2026-12-26). The file is the
+same, byte for byte, and these things keep it so:
+
+- The worker gets a copy of the picture in the memory of the page. The canvas may have it on the graphics card, and if
+  that breaks down before the worker has read it from there, it finds nothing, and writes an empty picture without a
+  word.
+- A browser that alters what a page reads back, as told below, may treat a worker differently. So before the first
+  picture the worker has to write two colors, and the page looks at whether they are the ones in the file.
+- If there is no worker, if it breaks, has not begun after two seconds or cannot make a picture, the page makes it.
 
 What is on a canvas is drawn for one screen. When the window is dragged to a sharper one, or the browser zooms in, it is
 blurred beside a text that is not. So whoever draws for the screen goes by `usePixelRatio()` from the kit and draws anew
@@ -957,6 +971,9 @@ fifty that it writes, and in the build it gets `breathe()` instead (`apps/web/vi
 the screen for every step of a drawing. In front that is right, because everything else on the page keeps moving, and
 with messages alone Firefox would hold back most of its frames. In a hidden tab `draw()` in `packages/pdf` lets it go on
 without them, also if the tab is hidden in the middle.
+
+Chromium makes files of pictures only while a page has nothing else to do, and in a hidden tab it does not begin with
+one until a second is over. A worker need not wait, so there it makes them (see [Images](#images)).
 
 ### Browser tests
 
@@ -1626,8 +1643,7 @@ Limitations:
 - The new file is made only if pdf.js (which shows the pages) and pdf-lib (which writes the file) find the same pages
   in the same order in the original. In a damaged file this may not be so (see [Damaged PDF files](#damaged-pdf-files)),
   and then the tool does not open it.
-- In a tab in the background the work may take longer: the system gives it less of the processor, and after some
-  seconds there Chromium needs about a second more to save the picture of each page with a box.
+- In a tab in the background the work may take longer: the system gives it less of the processor.
 
 ### diff: compare texts
 
@@ -1945,6 +1961,6 @@ Limitations:
   is, and the tool says that it did not manage all of them.
 - A JPEG has room for about 65,500 pixels along a side. A longer image, such as a scan of an endless roll of paper,
   loses those above that along this side even at the mildest setting.
-- It works in the page itself, without a worker. While a large scan is being processed, the screen responds with a
-  delay: about half a second on a computer, two seconds if the scan is in inks, and more on a phone.
-- While the tab is in the background, the browser saves the images very slowly, about a second per image.
+- It works in the page itself, and only in Chromium does a worker make the JPEGs. While a large scan is being processed,
+  the screen responds with a delay: about half a second on a computer, two seconds if the scan is in inks, and more on a
+  phone.

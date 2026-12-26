@@ -15,16 +15,21 @@ export function pageIn(answer: Answer, room = Infinity) {
     rows: number[][] = [];
     fillStyle = 'rgb(0 0 0)';
     getContext = () => this;
+    getContextAttributes = () => ({ alpha: true });
     get canvas() {
       return this;
     }
-    fillRect(_x: number, y: number) {
-      if (this.width * this.height <= room) this.rows[y] = [...this.fillStyle.match(/\d+/g)!.map(Number), 255];
+    fillRect(_x: number, y: number, _width: number, height: number) {
+      const color = [...this.fillStyle.match(/\d+/g)!.map(Number), 255];
+      if (this.width * this.height <= room) for (let row = y; row < y + height; row++) this.rows[row] = color;
     }
-    clearRect(_x: number, y: number) {
-      delete this.rows[y];
+    clearRect(_x: number, y: number, _width: number, height: number) {
+      for (let row = y; row < y + height; row++) delete this.rows[row];
     }
-    drawImage() {}
+    /** Of most pictures here only the size counts. Where one has nothing, what was there before stays. */
+    drawImage({ rows }: { rows?: number[][] }) {
+      rows?.forEach((color, row) => (this.rows[row] = color));
+    }
     getImageData(_x: number, top: number, width: number, height: number) {
       asked.push('getImageData');
       const drawn = Array.from({ length: height }, (_, y) => Array.from({ length: width }, () => this.rows[top + y] ?? [0, 0, 0, 0])).flat(2);
