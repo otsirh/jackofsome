@@ -44,6 +44,9 @@ const texts: Texts = {
   alsoPictures: (count: number) => (count === 1
     ? '1 altra pagina ora è un’immagine. Conteneva la stessa figura di una pagina con riquadro, quindi ciò che hai coperto era ancora lì dentro, anche se non si vedeva.'
     : `Altre ${count} pagine ora sono immagini. Contenevano la stessa figura di una pagina con riquadro, quindi ciò che hai coperto era ancora lì dentro, anche se non si vedeva.`),
+  changed: (count: number) => (count === 1
+    ? '1 altra pagina ora è un’immagine. Altrimenti nel nuovo file avrebbe avuto un aspetto diverso.'
+    : `Altre ${count} pagine ora sono immagini. Altrimenti nel nuovo file avrebbero avuto un aspetto diverso.`),
   closed: 'Nel nuovo file restano allegati o altri dati in cui non si può cercare. Ciò che hai coperto può essere anche lì:',
   closedData: 'dati di tipo sconosciuto',
   closedFiles: 'Apri gli allegati e controllali tu.',

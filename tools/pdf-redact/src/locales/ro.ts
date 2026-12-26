@@ -51,6 +51,11 @@ const texts: Texts = {
     few: `Încă ${count} pagini sunt acum imagini. Conțin aceeași ilustrație ca o pagină cu dreptunghi, așa că ce ai acoperit era încă în ele, fără să se vadă.`,
     other: `Încă ${count} de pagini sunt acum imagini. Conțin aceeași ilustrație ca o pagină cu dreptunghi, așa că ce ai acoperit era încă în ele, fără să se vadă.`,
   }),
+  changed: (count: number) => plural('ro', count, {
+    one: `Încă ${count} pagină este acum imagine. Altfel ar fi arătat diferit în fișierul nou.`,
+    few: `Încă ${count} pagini sunt acum imagini. Altfel ar fi arătat diferit în fișierul nou.`,
+    other: `Încă ${count} de pagini sunt acum imagini. Altfel ar fi arătat diferit în fișierul nou.`,
+  }),
   closed: 'În fișierul nou au rămas fișiere atașate sau alte date în care nu se poate căuta. Ce ai acoperit poate fi și acolo:',
   closedData: 'date de tip necunoscut',
   closedFiles: 'Deschide fișierele atașate și verifică-le tu.',

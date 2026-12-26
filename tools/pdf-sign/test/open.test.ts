@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import { changedPages } from '@jackofsome/pdf/changed';
 import { describe, expect, test, vi } from 'vitest';
 import { damaged, repeated, turnedDown } from '../../../packages/pdf/test/damaged.ts';
 import { versions } from '../../../packages/pdf/test/versions.ts';
@@ -28,8 +29,10 @@ describe('a damaged file that opens is also saved, with what was put on each pag
     const opened = await open(file);
     opened.close();
     const items = opened.pages.map((_, page): TextItem => ({ id: `${page}`, kind: 'text', page, x: 60, y: 60, text: `, signed on ${page + 1}`, size: 12 }));
-    const result = await exportPdf({ ...opened, changes: {}, items, loadFont: async () => font, lang: 'en' });
-    expect(await texts(result)).toEqual(shown.map((text, index) => `${text}, signed on ${index + 1}`));
+    const signed = (items: TextItem[]) => exportPdf({ ...opened, changes: {}, items, loadFont: async () => font, lang: 'en' });
+    expect(await texts(await signed(items))).toEqual(shown.map((text, index) => `${text}, signed on ${index + 1}`));
+    // The pages with nothing put on them look as they did.
+    expect(await changedPages(opened, await signed([items[0]!]), [...shown.keys()].slice(1))).toEqual([]);
   });
 });
 

@@ -44,6 +44,9 @@ const texts: Texts = {
   alsoPictures: (count: number) => (count === 1
     ? '1 autre page est désormais une image. Elle contenait la même illustration qu’une page avec un rectangle : ce que vous avez couvert s’y trouvait donc encore, sans être visible.'
     : `${count} autres pages sont désormais des images. Elles contenaient la même illustration qu’une page avec un rectangle : ce que vous avez couvert s’y trouvait donc encore, sans être visible.`),
+  changed: (count: number) => (count === 1
+    ? '1 autre page est désormais une image. Sinon, elle n’aurait pas eu le même aspect dans le nouveau fichier.'
+    : `${count} autres pages sont désormais des images. Sinon, elles n’auraient pas eu le même aspect dans le nouveau fichier.`),
   closed: 'Il reste dans le nouveau fichier des pièces jointes ou d’autres données où la recherche est impossible. Ce que vous avez couvert peut aussi s’y trouver :',
   closedData: 'données d’un type inconnu',
   closedFiles: 'Ouvrez les pièces jointes et vérifiez-les vous-même.',

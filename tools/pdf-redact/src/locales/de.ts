@@ -44,6 +44,9 @@ const texts: Texts = {
   alsoPictures: (count: number) => (count === 1
     ? '1 weitere Seite ist jetzt ein Bild. Sie enthält dieselbe Grafik wie eine Seite mit Balken. Das Verdeckte war deshalb noch darin, nur nicht zu sehen.'
     : `${count} weitere Seiten sind jetzt Bilder. Sie enthalten dieselbe Grafik wie eine Seite mit Balken. Das Verdeckte war deshalb noch darin, nur nicht zu sehen.`),
+  changed: (count: number) => (count === 1
+    ? '1 weitere Seite ist jetzt ein Bild. Sonst hätte sie in der neuen Datei anders ausgesehen.'
+    : `${count} weitere Seiten sind jetzt Bilder. Sonst hätten sie in der neuen Datei anders ausgesehen.`),
   closed: 'Die neue Datei enthält noch angehängte Dateien oder andere Daten, die sich nicht durchsuchen lassen. Auch darin kann stehen, was du verdeckt hast:',
   closedData: 'Daten unbekannter Art',
   closedFiles: 'Öffne die angehängten Dateien und sieh sie selbst durch.',

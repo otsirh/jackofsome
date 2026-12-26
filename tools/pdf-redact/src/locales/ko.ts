@@ -42,6 +42,7 @@ const texts: Texts = {
   done: '다운로드하고 확인했어요',
   nowPictures: (count: number) => `${count}페이지가 이제 그림이고, 가림 상자 아래에는 아무것도 없어요.`,
   alsoPictures: (count: number) => `다른 ${count}페이지도 이제 그림이에요. 가림 상자가 있는 페이지와 같은 이미지를 쓰고 있어서, 가린 내용이 보이지 않게 그 안에 남아 있었어요.`,
+  changed: (count: number) => `다른 ${count}페이지도 이제 그림이에요. 그대로 두었다면 새 파일에서 다르게 보였을 거예요.`,
   closed: '새 파일에는 내용을 검색할 수 없는 첨부 파일이나 다른 데이터가 남아 있어요. 가린 내용이 그 안에도 있을 수 있어요:',
   closedData: '알 수 없는 종류의 데이터',
   closedFiles: '첨부 파일은 열어서 직접 살펴보세요.',

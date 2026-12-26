@@ -42,6 +42,7 @@ const texts: Texts = {
   done: 'İndirildi ve denetlendi',
   nowPictures: (count: number) => `${count} sayfa artık resim; kutuların altında hiçbir şey yok.`,
   alsoPictures: (count: number) => `${count} sayfa daha artık resim. Kutu konan bir sayfayla aynı görseli içeriyor, bu yüzden örttüğünüz şey görünmese de hâlâ oradaydı.`,
+  changed: (count: number) => `${count} sayfa daha artık resim. Yoksa yeni dosyada farklı görünürdü.`,
   closed: 'Yeni dosyada hâlâ içinde arama yapılamayan ekli dosyalar veya başka veriler var. Örttüğünüz şey onların içinde de olabilir:',
   closedData: 'türü bilinmeyen veri',
   closedFiles: 'Ekli dosyaları açıp kendiniz gözden geçirin.',

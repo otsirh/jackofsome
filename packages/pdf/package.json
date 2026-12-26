@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./attached": "./src/copy/attached.ts",
     "./carriers": "./src/copy/carriers.ts",
+    "./changed": "./src/changed.ts",
     "./content": "./src/content.ts",
     "./copy": "./src/copy/pages.ts",
     "./duplicate": "./src/copy/duplicate.ts",

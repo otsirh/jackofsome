@@ -1,4 +1,6 @@
+import type { PDFDocument } from '@cantoo/pdf-lib';
 import { isReadWhole, openDocument } from '@jackofsome/pdf';
+import { changedPages } from '@jackofsome/pdf/changed';
 import type { Box } from './boxes.ts';
 import { check, named, sought, type Checked, type Leftover } from './engine/check.ts';
 import { textOf } from './engine/hidden.ts';
@@ -17,6 +19,8 @@ export interface Saved extends Checked {
   pictures: number;
   /** How many others had to, because what is under the boxes was in them too, out of sight. */
   alsoPictures: number;
+  /** And how many more, because they would have come out otherwise than they were shown. */
+  changed: number;
   /** What was under the boxes, and the finished file was searched for it. */
   searched: string[];
   /** What was under them too, but is so short that it was not. */
@@ -49,34 +53,48 @@ export async function save(
   const byPage = groupByPage(boxes);
 
   progress({ page: 1, pages: byPage.size });
-  const original = await loadOriginal({ bytes: pdf.bytes, password: pdf.password, pages: pdf.refs });
+  const whole = { bytes: pdf.bytes, password: pdf.password, pages: pdf.refs };
+  const original = await loadOriginal(whole);
   const others = await alsoPictures(original, pdf.doc, byPage);
-  const beyond = await beyondEdges(original, pdf.doc, byPage, [...byPage.keys(), ...others]);
 
   const pictures = new Map<number, Picture>();
   const hidden = new Set<string>();
   const besides = new Set<string>();
   const shown = new Map<number, string>();
-  for (const index of [...byPage.keys(), ...others]) {
-    progress({ page: pictures.size + 1, pages: byPage.size + others.length });
-    const own = byPage.get(index) ?? [];
-    const page = await pdf.doc.getPage(index + 1);
-    // The picture first. A page that cannot be drawn often cannot be read either, and only this says which page it is.
-    pictures.set(index, await pictureOf(page, own, beyond.get(index)!));
-    const text = await textOf(page, own);
-    text.hidden.forEach((line) => hidden.add(line));
-    text.besides.forEach((word) => besides.add(word));
-    shown.set(index, text.shown);
-    // pdf.js keeps what it decoded for a page until it is told to let go. A page on screen stays as it is.
-    page.cleanup();
+  /** The new file, with these pages as pictures too. The original is of no use afterwards. */
+  const make = async (original: PDFDocument, pages: number[]) => {
+    const beyond = await beyondEdges(original, pdf.doc, byPage, pages);
+    const all = pictures.size + pages.length;
+    for (const index of pages) {
+      progress({ page: pictures.size + 1, pages: all });
+      const own = byPage.get(index) ?? [];
+      const page = await pdf.doc.getPage(index + 1);
+      // The picture first. A page that cannot be drawn often cannot be read either, and only this says which page it is.
+      pictures.set(index, await pictureOf(page, own, beyond.get(index)!));
+      const text = await textOf(page, own);
+      text.hidden.forEach((line) => hidden.add(line));
+      text.besides.forEach((word) => besides.add(word));
+      shown.set(index, text.shown);
+      // pdf.js keeps what it decoded for a page until it is told to let go. A page on screen stays as it is.
+      page.cleanup();
+    }
+    return redact(original, pictures).catch(async (error: unknown) => {
+      // The way out is a box on each of these pages. But if one cannot be drawn whole, that would be turned down too, and this says so.
+      if (error instanceof UnreadablePagesError) for (const index of error.pages) await pictureOf(await pdf.doc.getPage(index + 1), [], []);
+      throw error;
+    });
+  };
+  let redacted = await make(original, [...byPage.keys(), ...others]);
+  // The other pages have been seen as well, and are expected to stay as they were. If one of them has come out otherwise, a
+  // picture of what was seen takes its place. If there can be none, this fails.
+  let changed = 0;
+  for (;;) {
+    progress('checking');
+    const otherwise = await changedPages(pdf, redacted, [...pdf.pages.keys()].filter((index) => !pictures.has(index)), givenUp);
+    if (otherwise.length === 0) break;
+    changed += otherwise.length;
+    redacted = await make(await loadOriginal(whole), otherwise);
   }
-
-  const redacted = await redact(original, pictures).catch(async (error: unknown) => {
-    // The way out is a box on each of these pages. But if one cannot be drawn whole, that would be turned down too, and this says so.
-    if (error instanceof UnreadablePagesError) for (const index of error.pages) await pictureOf(await pdf.doc.getPage(index + 1), [], []);
-    throw error;
-  });
-  progress('checking');
   // Opened the way anyone who gets the file will open it.
   const open = (file: Uint8Array) => openDocument(file, '', givenUp);
   const { doc, bytes, close } = await open(redacted);
@@ -90,7 +108,7 @@ export async function save(
       const isWhole = !notWhole.has(index) && (await isReadWhole(await pdf.doc.getPage(index + 1))) && (await isReadWhole(await doc.getPage(index + 1)));
       if (!isWhole) unseenOn.push(index);
     }
-    return { ...checked, unseenOn, bytes, pictures: byPage.size, alsoPictures: others.length, ...sought([...hidden]), named: named(pdf.fileName, texts) };
+    return { ...checked, unseenOn, bytes, pictures: byPage.size, alsoPictures: others.length, changed, ...sought([...hidden]), named: named(pdf.fileName, texts) };
   } finally {
     close();
   }

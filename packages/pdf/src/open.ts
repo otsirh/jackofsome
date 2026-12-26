@@ -4,7 +4,7 @@ import type { PDFDocument } from '@cantoo/pdf-lib';
 import { FileError, isWordType, LoadError, PackageError, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
 // The legacy build. The default one needs a browser from the last few months and fails in any older one.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { blamesFile } from './blame.ts';
+import { blamesFile, lacksRoom } from './blame.ts';
 import type { PageRef } from './page-tree.ts';
 import { spellings } from './password.ts';
 import { watch } from './whole.ts';
@@ -138,9 +138,8 @@ export async function checkSaving(bytes: Uint8Array, password: string | null, pa
   const writing = await untilHere(() => import('./write.ts'), givenUp);
   return writing.load(bytes, password, { pages }).catch((cause: unknown) => {
     // By now this browser has read the file, so it is the file, whatever kind of error pdf-lib ends with. Except if the
-    // browser has no room for it: that is all it says then, each in its own words.
-    const noRoom = cause instanceof RangeError && /allocation|out of memory/i.test(cause.message);
-    throw new OpenError(noRoom ? 'browser' : 'invalid', { cause });
+    // browser has no room for it.
+    throw new OpenError(lacksRoom(cause) ? 'browser' : 'invalid', { cause });
   });
 }
 
@@ -167,19 +166,31 @@ async function isLocked(doc: pdfjs.PDFDocumentProxy): Promise<boolean> {
   }
 }
 
+/** What `openDocument` was given back is opened as it is, only for a closer look. `file` is taken, and `how` is what pdf.js is to do otherwise. */
+export async function openPlainly(file: Uint8Array, password: string | null, how: object, givenUp?: AbortSignal): Promise<Pick<OpenDocument, 'doc' | 'close'>> {
+  const { task, close } = await load(file, password ?? '', true, givenUp, how);
+  try {
+    return { doc: await task.promise, close };
+  } catch (error) {
+    close();
+    throw error;
+  }
+}
+
 async function load(
-  bytes: Uint8Array, password: string, enableXfa: boolean, givenUp?: AbortSignal,
+  bytes: Uint8Array, password: string, enableXfa: boolean, givenUp?: AbortSignal, how?: object,
 ): Promise<{ task: pdfjs.PDFDocumentLoadingTask; heard: OwnWorker['heard']; close: () => void }> {
   // Where there are no workers, as in the unit tests, pdf.js does all of its work right here.
   const own = typeof Worker === 'undefined' ? null : await startWorker(bytes, givenUp);
   const task = pdfjs.getDocument({
     ...folders(),
     worker: own?.worker,
-    data: bytes.slice(), // The worker takes ownership of the buffer it is given.
+    data: how ? bytes : bytes.slice(), // The worker takes ownership of the buffer it is given.
     password,
     // Without this pdf.js never says that a file is an XFA form, and draws the
     // "Please wait…" page such files carry for readers that cannot open them.
     enableXfa,
+    ...how,
   });
   return { task, heard: own?.heard ?? [], close: () => void (own ? own.end(task) : task.destroy()) };
 }

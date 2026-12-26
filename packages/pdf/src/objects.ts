@@ -90,7 +90,8 @@ const LENGTH = name('Length');
 const NAME = name('Name');
 const [F, FILTER, DP, PARMS] = [name('F'), name('Filter'), name('DP'), name('DecodeParms')];
 const CRYPT = name('Crypt');
-const IDENTITY = name('Identity');
+/** The name for what is not locked. */
+export const IDENTITY = name('Identity');
 
 /** In which ways a stream is packed, one on top of the other, and what each of them needs to know. */
 export function waysOf(dict: PDFDict, around: Around): [way: PDFName, parms: PDFObject | undefined][] {
@@ -115,10 +116,11 @@ const bare = new WeakMap<PDFRawStream, () => Uint8Array>();
  */
 export const fileIn = (stream: PDFRawStream): Uint8Array => bare.get(stream)?.() ?? stream.contents;
 
-/** Unlocks what is in one object. A stream may say itself in which way it is locked, and `way` is the name of that. */
+/** Unlocks what is in one object. A stream may say itself in which way it is locked, and `named` goes by that. */
 export interface Key {
   text(locked: Uint8Array): Uint8Array;
-  stream(locked: Uint8Array, dict: PDFDict, way?: PDFName): Uint8Array;
+  stream(locked: Uint8Array, dict: PDFDict): Uint8Array;
+  named(locked: Uint8Array, way: PDFName): Uint8Array;
 }
 
 /**
@@ -129,8 +131,8 @@ export interface Key {
 export class Reader {
   /** Unlocks what is read from here on. */
   key?: Key;
-  /** Where the content of the last stream begins, if there is no key. */
-  contentFrom?: number;
+  /** Where the content of the last stream is. */
+  content?: { from: number; to: number };
 
   // The next two pieces. pdf.js always reads that far ahead, and what it cannot read there spoils what comes before it.
   private one: Piece;
@@ -229,9 +231,9 @@ export class Reader {
     this.advance();
     this.advance();
 
-    this.contentFrom = this.key ? undefined : from;
+    this.content = { from, to: Math.max(from, to) };
     const unlock = this.keyTo(dict);
-    const stream = PDFRawStream.of(dict, unlock(bytes.slice(from, Math.max(from, to))));
+    const stream = PDFRawStream.of(dict, unlock(bytes.slice(from, this.content.to)));
     if (!isRight) {
       const [ending] = /(?:\r?\n|\r)?$/.exec(asText(bytes.subarray(Math.max(from, to - 2), to)))!;
       bare.set(stream, () => unlock(bytes.slice(from, to - ending.length)));
@@ -271,7 +273,7 @@ export class Reader {
     // It says itself how it is locked, or that it is not.
     const parms = ways[own]![1];
     const lock = parms instanceof PDFDict ? valueIn(parms, around, NAME) : undefined;
-    const unlock = (content: Uint8Array) => key.stream(content, dict, lock instanceof PDFName ? lock : IDENTITY);
+    const unlock = (content: Uint8Array) => key.named(content, lock instanceof PDFName ? lock : IDENTITY);
     if (own > 0) {
       return (content) => {
         if (unlock(content) !== content) throw new Error('A stream is locked under something else');

@@ -44,6 +44,9 @@ const texts: Texts = {
   alsoPictures: (count: number) => (count === 1
     ? '1 página más es ahora una imagen. Compartía una ilustración con una página con recuadro, así que lo que has tapado seguía dentro, aunque no se viera.'
     : `${count} páginas más son ahora imágenes. Compartían una ilustración con una página con recuadro, así que lo que has tapado seguía dentro, aunque no se viera.`),
+  changed: (count: number) => (count === 1
+    ? '1 página más es ahora una imagen. De lo contrario, en el archivo nuevo se habría visto distinta.'
+    : `${count} páginas más son ahora imágenes. De lo contrario, en el archivo nuevo se habrían visto distintas.`),
   closed: 'En el archivo nuevo quedan archivos adjuntos u otros datos en los que no se puede buscar. Lo que has tapado también puede estar ahí:',
   closedData: 'datos de un tipo desconocido',
   closedFiles: 'Abre los archivos adjuntos y revísalos tú.',

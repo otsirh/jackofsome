@@ -69,8 +69,8 @@ export function keysFrom(keys: Keys): (number: number, generation: number) => Ke
     };
     return {
       text: (locked) => unlock(locked, strf),
-      stream(locked, dict, way) {
-        if (way) return unlock(locked, way);
+      named: unlock,
+      stream(locked, dict) {
         const type = dict.get(TYPE);
         // A file may leave open what it says about itself, for programs that sort files by it.
         if (type === METADATA && algorithm >= 4 && !encryptMetadata) return locked;

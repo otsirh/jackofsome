@@ -14,7 +14,9 @@ export interface Reading extends Pick<LoadOptions, 'parseSpeed'> {
   isListWrong?: boolean;
 }
 
-const HEADING = '%PDF-';
+/** Where a file begins. Something else may stand before its heading, and pdf.js counts all places from there on. */
+export const headingIn = (bytes: Uint8Array): number => Math.max(0, asText(bytes.subarray(0, 1024)).indexOf('%PDF-'));
+
 /** The files that are to be read as pdf.js reads them, and whether the list of contents of each is wrong. */
 const files = new WeakMap<Uint8Array, boolean>();
 
@@ -24,8 +26,7 @@ const files = new WeakMap<Uint8Array, boolean>();
  * another way, or gives up on it. So here it is only given what `Places` has found, and that goes by pdf.js.
  */
 export async function load(bytes: Uint8Array, password: string | null, { pages, isListWrong = false, ...options }: Reading = {}): Promise<PDFDocument> {
-  // Something else may stand before the heading. pdf.js counts all places from there on.
-  const file = bytes.subarray(Math.max(0, asText(bytes.subarray(0, 1024)).indexOf(HEADING)));
+  const file = bytes.subarray(headingIn(bytes));
   files.set(file, isListWrong);
   const asItIs = { ...options, ignoreEncryption: true, updateMetadata: false };
   const doc = await PDFDocument.load(file, { ...asItIs, password: password ?? undefined });

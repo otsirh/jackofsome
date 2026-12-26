@@ -42,6 +42,9 @@ const texts = {
   alsoPictures: (count: number) => (count === 1
     ? '1 more page is now a picture. It shares an image with a page that has a box, so what you covered was still in it, out of sight.'
     : `${count} more pages are now pictures. They share an image with a page that has a box, so what you covered was still in them, out of sight.`),
+  changed: (count: number) => (count === 1
+    ? '1 more page is now a picture. Otherwise it would have looked different in the new file.'
+    : `${count} more pages are now pictures. Otherwise they would have looked different in the new file.`),
   closed: 'The new file still has attached files or other data that cannot be searched. What you covered may be in there too:',
   closedData: 'data of an unknown kind',
   closedFiles: 'Open the attached files and look through them yourself.',

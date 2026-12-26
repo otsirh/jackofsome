@@ -44,6 +44,9 @@ const texts: Texts = {
   alsoPictures: (count: number) => (count === 1
     ? 'Mais 1 página agora é uma imagem. Ela tinha a mesma figura que uma página com tarja, por isso o que você cobriu ainda estava nela, sem aparecer.'
     : `Mais ${count} páginas agora são imagens. Elas tinham a mesma figura que uma página com tarja, por isso o que você cobriu ainda estava nelas, sem aparecer.`),
+  changed: (count: number) => (count === 1
+    ? 'Mais 1 página agora é uma imagem. Do contrário, ela ficaria diferente no novo arquivo.'
+    : `Mais ${count} páginas agora são imagens. Do contrário, elas ficariam diferentes no novo arquivo.`),
   closed: 'No novo arquivo ainda há anexos ou outros dados em que não dá para pesquisar. O que você cobriu também pode estar ali:',
   closedData: 'dados de tipo desconhecido',
   closedFiles: 'Abra os anexos e confira-os por conta própria.',

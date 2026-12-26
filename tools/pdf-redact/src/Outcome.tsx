@@ -42,7 +42,12 @@ export function Outcome({ result, onCover, covering, added, onDownload, onShow }
     </>
   );
   // Nobody asked for these.
-  const also = result.alsoPictures > 0 && <p>{t.alsoPictures(result.alsoPictures)}</p>;
+  const also = (
+    <>
+      {result.alsoPictures > 0 && <p>{t.alsoPictures(result.alsoPictures)}</p>}
+      {result.changed > 0 && <p>{t.changed(result.changed)}</p>}
+    </>
+  );
   // Also when nothing was searched for: a picture that was covered may be in there as well.
   const notLookedInto = closed.length > 0 && (
     <>

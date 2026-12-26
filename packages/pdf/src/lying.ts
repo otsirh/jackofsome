@@ -1,7 +1,7 @@
 import { AnnotationMode, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 /** What pdf.js tells of something that lies on a page, such as a field or a stamp, as far as it matters here. */
-interface Note {
+export interface Note {
   id: string;
   /** Only a field has one: `Tx` for a text, `Ch` for a choice. */
   fieldType?: string;

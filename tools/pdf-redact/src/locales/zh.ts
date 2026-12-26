@@ -42,6 +42,7 @@ const texts: Texts = {
   done: '已下载并检查',
   nowPictures: (count: number) => `${count} 页现在是图片，黑块下面什么都没有。`,
   alsoPictures: (count: number) => `另有 ${count} 页现在也是图片。其中的图像与带黑块的页面是同一张，你遮住的内容原本还在里面，只是看不见。`,
+  changed: (count: number) => `另有 ${count} 页现在也是图片，否则在新文件中看起来会不一样。`,
   closed: '新文件中仍有附件或其他数据，其中的内容无法搜索。你遮住的内容也可能在里面：',
   closedData: '未知类型的数据',
   closedFiles: '请打开附件自行查看。',

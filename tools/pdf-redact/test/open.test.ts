@@ -1,6 +1,7 @@
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import { changedPages } from '@jackofsome/pdf/changed';
 import { describe, expect, test, vi } from 'vitest';
 import { damaged, repeated, turnedDown } from '../../../packages/pdf/test/damaged.ts';
 import { versions } from '../../../packages/pdf/test/versions.ts';
@@ -33,6 +34,7 @@ describe('a damaged file that opens is also saved, with the picture in place of 
       expect(await alsoPictures(original, opened.doc, new Map([[index, [{ x: 0, y: 0, width, height }]]]))).toEqual([]);
       const result = await redact(original, new Map([[index, { width, height, parts: [{ x: 0, y: 0, width, height, bytes: JPEG }] }]]));
       expect(await texts(result)).toEqual(shown.with(index, ''));
+      expect(await changedPages(opened, result, [...shown.keys()].filter((other) => other !== index))).toEqual([]);
     }
     opened.close();
   });

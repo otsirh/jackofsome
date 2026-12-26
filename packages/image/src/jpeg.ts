@@ -430,8 +430,11 @@ function refine(data: Bits, codes: Uint16Array, start: number, end: number, know
 
 /** Where the next marker is. In picture data a zero after a byte of 0xff says that it is none. */
 function nextMarker(bytes: Uint8Array, at: number): number {
-  while (at < bytes.length && !(bytes[at] === 0xff && bytes[at + 1] !== 0 && bytes[at + 1] !== 0xff)) at++;
-  return at;
+  // Few of the bytes are 0xff, and `indexOf` passes over the others many times faster than a loop.
+  for (let found = bytes.indexOf(0xff, at); found >= 0; found = bytes.indexOf(0xff, found + 1)) {
+    if (bytes[found + 1] !== 0 && bytes[found + 1] !== 0xff) return found;
+  }
+  return bytes.length;
 }
 
 /** Hands out picture data bit by bit. Where that ends, at a marker or with the file, it goes on with zeros. */

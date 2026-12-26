@@ -592,9 +592,9 @@ describe('the name of the file', () => {
 
 describe('what the tool says it has searched for', () => {
   /** The texts of the panel at the end, as they are read out. */
-  const panel = async (hidden: string[], leftovers: Leftover[] = [], unreadOn: number[] = [], alsoPictures = 0, closed: Closed[] = [], unseenOn: number[] = []) => {
+  const panel = async (hidden: string[], leftovers: Leftover[] = [], unreadOn: number[] = [], alsoPictures = 0, closed: Closed[] = [], unseenOn: number[] = [], changed = 0) => {
     const outcome = createElement(Outcome, {
-      result: { bytes: new Uint8Array(), pictures: 1, alsoPictures, ...sought(hidden), leftovers, unreadOn, unseenOn, closed, named: false },
+      result: { bytes: new Uint8Array(), pictures: 1, alsoPictures, changed, ...sought(hidden), leftovers, unreadOn, unseenOn, closed, named: false },
       onCover: () => {}, covering: null, added: 0, onDownload: () => {}, onShow: () => {},
     });
     const { prelude } = await prerender(createElement(LangContext, { value: 'en' }, outcome));
@@ -644,6 +644,8 @@ describe('what the tool says it has searched for', () => {
   test('comes with a word about the other pages that became pictures, whatever was found', async () => {
     expect(await panel(['Иво'], [], [], 1)).toContain(`${en.nowPictures(1)} ${en.alsoPictures(1)} ${en.searched} `);
     expect(await panel(['Иво'], [{ text: 'Иво', pages: [1] }], [], 3)).toContain(en.alsoPictures(3));
+    expect(await panel(['Иво'], [], [], 0, [], [], 1)).toContain(`${en.nowPictures(1)} ${en.changed(1)} ${en.searched} `);
+    expect(await panel(['Иво'], [{ text: 'Иво', pages: [1] }], [], 1, [], [], 2)).toContain(`${en.alsoPictures(1)} ${en.changed(2)} `);
     expect(await panel(['Иво'])).toContain(`${en.nowPictures(1)} ${en.searched} `);
   });
 

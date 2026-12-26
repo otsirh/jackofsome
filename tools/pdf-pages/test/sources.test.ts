@@ -2,13 +2,14 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import { changedPages } from '@jackofsome/pdf/changed';
 import { describe, expect, test, vi } from 'vitest';
 import { stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { chosen, gone } from '../../../packages/kit/test/gone.ts';
 import { attachedInEveryWay, EVERY_WAY } from '../../../packages/pdf/test/attached.ts';
 import { damaged, repeated, turnedDown, written } from '../../../packages/pdf/test/damaged.ts';
 import { versions } from '../../../packages/pdf/test/versions.ts';
-import { assemble } from '../src/engine/assemble.ts';
+import { assemble, type SourceData } from '../src/engine/assemble.ts';
 import { readSource, type AskPassword } from '../src/sources.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
@@ -102,10 +103,11 @@ describe('a damaged file', () => {
     source!.close();
     return source!;
   };
+  const assembled = (source: Awaited<ReturnType<typeof add>>, pages: number[]) =>
+    assemble(new Map([['a', source.data]]), pages.map((index) => ({ id: `${index}`, source: 'a', index, turn: 0 })));
   /** What the pages of the new file say, when it is made of these pages of this one. */
   const made = async (source: Awaited<ReturnType<typeof add>>, pages: number[]) => {
-    const result = await assemble(new Map([['a', source.data]]), pages.map((index) => ({ id: `${index}`, source: 'a', index, turn: 0 })));
-    const doc = await getDocument({ data: result, verbosity: 0 }).promise;
+    const doc = await getDocument({ data: await assembled(source, pages), verbosity: 0 }).promise;
     return Promise.all(pages.map(async (_, index) => {
       const { items } = await (await doc.getPage(index + 1)).getTextContent();
       return items.map((item) => ('str' in item ? item.str : '')).join('');
@@ -118,6 +120,8 @@ describe('a damaged file', () => {
     // Every one of them can be shown.
     expect(source.data).toHaveProperty('pages.length', shown.length);
     expect(await made(source, [...shown.keys()].reverse())).toEqual(shown.toReversed());
+    // And they look as they did. That can only be compared where each has the same place.
+    expect(await changedPages(source.data as Extract<SourceData, { kind: 'pdf' }>, await assembled(source, [...shown.keys()]), [...shown.keys()])).toEqual([]);
   });
 
   test('that cannot be saved is not added, so that nobody works on it in vain', async () => {

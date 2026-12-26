@@ -30,6 +30,18 @@ interface Place {
   generation: number;
 }
 
+/** Where a stream is that is not in a pack: its object, and the content in it. With what it takes to unlock it there. */
+export interface StreamPlace {
+  at: number;
+  from: number;
+  to: number;
+  key?: Key;
+}
+
+const streams = new WeakMap<PDFRawStream, StreamPlace>();
+/** Where this stream was in its file, counted from the heading. Nothing if it does not come from one that was read here. */
+export const placeOfStream = (stream: PDFRawStream): StreamPlace | undefined => streams.get(stream);
+
 /** What is in a pack. The first thing that cannot be read is the end of it. */
 interface Pack {
   objects: PDFObject[];
@@ -59,8 +71,6 @@ export class Places implements Around {
   private readonly packs = new Map<number, Pack>();
   /** The references that are being followed right now. */
   private readonly followed = new Set<PDFRef>();
-  /** Where the content of a stream is, for those that are neither packed nor locked. */
-  private readonly contents = new WeakMap<PDFRawStream, { bytes: Uint8Array; from: number }>();
   /** The places of the lists of contents that are still to be read. */
   private lists: number[] = [];
   /** The packed ones among them that something other than another list has led to. */
@@ -213,8 +223,8 @@ export class Places implements Around {
       const [, next] = asText(this.file.subarray(at, end)).matchAll(/\d+\s+\d+\s*obj|endobj/g);
       if (next) return this.plain(ref, place, at + next.index);
     }
-    if (!(object instanceof PDFRawStream)) this.taken.set(number, object);
-    else if (reader.contentFrom !== undefined) this.contents.set(object, { bytes: reader.bytes, from: reader.contentFrom });
+    if (object instanceof PDFRawStream) streams.set(object, { at, ...reader.content!, key: reader.key });
+    else this.taken.set(number, object);
     return object;
   }
 
@@ -235,7 +245,8 @@ export class Places implements Around {
     if (first === undefined || count === undefined || count < 0) throw new Unreadable('This is no pack');
     const plain = unpack(stream as PDFRawStream, this);
     // If it is not really packed, the last object may go on in the file after the end of the stream.
-    const { bytes, from } = (plain === (stream as PDFRawStream).contents && this.contents.get(stream as PDFRawStream)) || { bytes: plain, from: 0 };
+    const place = streams.get(stream as PDFRawStream);
+    const { bytes, from } = place && !place.key && plain === (stream as PDFRawStream).contents ? { bytes: this.file, from: place.from } : { bytes: plain, from: 0 };
 
     // In front is the number of each object, and where it begins.
     const list = new Reader(this, bytes, from, from + plain.length);

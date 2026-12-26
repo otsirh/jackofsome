@@ -53,6 +53,12 @@ const texts: Texts = {
     many: `Jeszcze ${count} stron jest teraz obrazami. Zawierają tę samą grafikę co strona z prostokątem, więc to, co zakryto, nadal w nich było, choć niewidoczne.`,
     other: `Jeszcze ${count} strony są teraz obrazami. Zawierają tę samą grafikę co strona z prostokątem, więc to, co zakryto, nadal w nich było, choć niewidoczne.`,
   }),
+  changed: (count: number) => plural('pl', count, {
+    one: `Jeszcze ${count} strona jest teraz obrazem. W przeciwnym razie wyglądałaby w nowym pliku inaczej.`,
+    few: `Jeszcze ${count} strony są teraz obrazami. W przeciwnym razie wyglądałyby w nowym pliku inaczej.`,
+    many: `Jeszcze ${count} stron jest teraz obrazami. W przeciwnym razie wyglądałyby w nowym pliku inaczej.`,
+    other: `Jeszcze ${count} strony są teraz obrazami. W przeciwnym razie wyglądałyby w nowym pliku inaczej.`,
+  }),
   closed: 'W nowym pliku są jeszcze załączniki lub inne dane, których nie da się przeszukać. To, co zakryto, może być także w nich:',
   closedData: 'dane nieznanego rodzaju',
   closedFiles: 'Otwórz załączniki i przejrzyj je samodzielnie.',

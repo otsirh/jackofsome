@@ -9,3 +9,9 @@ export function blamesFile(error: unknown): boolean {
   const { name, details = name } = Object(error) as { name?: string; details?: string };
   return OF_THE_FILE.test(String(details));
 }
+
+/** Whether the browser has no room for something. That is all it says then, each in its own words, and no fault of the file. */
+export function lacksRoom(error: unknown): boolean {
+  const { name, message, details = `${name}: ${message}` } = Object(error) as { name?: string; message?: string; details?: string };
+  return /^(RangeError|InternalError).*(allocation|out of memory)/i.test(details);
+}

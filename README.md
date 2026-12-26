@@ -403,7 +403,8 @@ as it came, and mends it in the same way.
 Every kind of damage is a small file in `packages/pdf/test/damaged.ts`, and every way to have two versions of an object
 is one in `versions.ts`. The tests of all four PDF tools open them, change them and save them. Besides, five hundred
 files are damaged at random, and each of them has to come out as pdf.js shows it, or to be turned down. So if a new
-version of pdf.js reads something in another way, the tests say so.
+version of pdf.js reads something in another way, the tests say so. pdf-redact does not rely on any of this alone, and
+compares each finished file with what was shown (see [pdf-redact](#pdf-redact-redact-a-pdf)).
 
 What nobody can put right, or tell for sure, is turned down when it is opened, and not after the work on it: a file in
 which not all of the pages that are shown can be found, or one with something in it of which it is not known what
@@ -1094,6 +1095,21 @@ page before. `beyondOf` says where something from under a box goes on beyond the
 the edge of the page, of one of two columns, or of a picture that is cut to a part of the page. The pixels there that it
 can reach, usually less than a millimetre of them, get the color of the nearest ones that it cannot (`mend()` in
 `engine/pixels.ts`). In black they would be a line that nobody has drawn.
+
+A page that stays text has been seen too, and nobody looks at it again. That it comes out as it was shown is not left to
+the reading and the copying alone. Once the new file is made, `changedPages()` (`packages/pdf/src/changed.ts`) opens it
+and the original, and compares what pdf.js would draw each of these pages with: all the commands, the lines of every
+letter and what it stands for, the dots of every picture, and what the fields and notes say (`shown.ts`). Nothing is
+drawn for that, since some browsers alter what is read back from a canvas. Nor are large pictures unpacked: in both files
+a tiny one takes the place of each, with dots that stand for all the bytes of the large one (`swatches.ts`). A page that
+has come out otherwise becomes a picture of what was shown, and the tool says how many did.
+
+Measured on 2026-12-26 on a busy computer: with this, 300 pages are ready after 3.5 seconds instead of 2.3 in Chromium,
+1.3 instead of 0.9 in WebKit and 5.9 instead of 5.1 in Firefox, and 100 MB of scans after 3.5 instead of 2.6 in Chromium
+and 1.4 instead of 1.2 in WebKit. In Firefox the scans take about 3 seconds either way. pdf-pages and pdf-sign do
+without this. With many pages it would take several times as long there as making the file, and nobody relies on having
+seen everything that is in it. What they make comes from the same reading and copying, and their tests compare it like
+this for every kind of damage.
 
 At the end the tool opens the finished file and searches it (`engine/check.ts`) for the text that was under the boxes
 (`engine/hidden.ts`), and shows what it searched for. If the same text is somewhere else too (on another page, in a
