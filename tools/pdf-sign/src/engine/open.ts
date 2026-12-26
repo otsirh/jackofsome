@@ -60,14 +60,23 @@ export const openFinished: typeof openPlainly = async (file, password, how) => {
 };
 
 async function read(doc: PDFDocumentProxy) {
+  const passwords = new Set<string>();
+  let contents = await readPages(doc, passwords);
+  // The mark is about the field as a whole, but some files have it on one of its places only, and that can be the last one.
+  if (passwords.size > 0) contents = await readPages(doc, passwords);
+  const calculated = await doc.getCalculationOrderIds();
+  return { ...contents, hasCalculations: Boolean(calculated?.length) };
+}
+
+/** For `passwords` see `readPage()`. */
+async function readPages(doc: PDFDocumentProxy, passwords: Set<string>) {
   const pages: PageInfo[] = [];
   const widgets: Widget[] = [];
   const values: Record<string, FieldValue> = {};
   const written: WrittenField[] = [];
   const types: FieldTypes = new Map();
   for (let index = 0; index < doc.numPages; index++) {
-    pages.push(await readPage(await doc.getPage(index + 1), index, widgets, values, written, types));
+    pages.push(await readPage(await doc.getPage(index + 1), index, widgets, values, written, types, passwords));
   }
-  const calculated = await doc.getCalculationOrderIds();
-  return { pages, widgets, values, redrawn: drawnAnew(written), hasCalculations: Boolean(calculated?.length) };
+  return { pages, widgets, values, redrawn: drawnAnew(written) };
 }

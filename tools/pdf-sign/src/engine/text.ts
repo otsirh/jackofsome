@@ -27,6 +27,9 @@ export const MARK_STROKE = 2.6;
  */
 export const isComb = (asked: boolean, limit: number, width: number): boolean => asked && limit > 0 && limit <= width;
 
+/** What is shown for a password, on the screen and in the file. It is always of the same length, because the real one would tell something too. */
+export const MASK = '•'.repeat(8);
+
 /** The size a field gives for its letters. Zero if it leaves that open, or if nothing written in it could be read. */
 export const askedSize = (size: number, height: number): number => (size >= 1 && size <= 2 * height ? size : 0);
 

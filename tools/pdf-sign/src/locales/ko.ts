@@ -60,6 +60,7 @@ const texts: Texts = {
   digitallySigned: '이 파일에는 이미 디지털 서명이 있어요. 파일을 변경하면 그 서명은 무효가 돼요.',
   unlocked: '다운로드한 파일에는 암호가 없어요. 누구에게 보내는지 주의하세요.',
   calculations: '이 양식에는 자동으로 계산되는 입력란이 있어요. 여기에서는 직접 채워야 해요.',
+  asksForPassword: '이 양식에는 암호를 적는 입력란이 있어요. PDF에 적은 암호는 비밀로 지켜지지 않으므로, 그 입력란은 여기에서 채울 수 없어요.',
   unsupported: (page: number, text: string, chars: string) => `${page}페이지의 “${text}” 안에 PDF에 쓸 수 없는 문자가 있어요: ${chars}. 해당 문자를 지우고 다시 시도해 주세요.`,
   unknownSymbol: (code: string) => `${code} (알 수 없는 기호)`,
   exportFailed: '파일을 저장할 수 없어요. 변경 사항은 그대로 남아 있어요. 다시 시도해 주세요.',

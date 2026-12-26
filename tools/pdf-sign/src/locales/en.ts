@@ -59,6 +59,7 @@ const texts = {
   digitallySigned: 'This file already has a digital signature. Changing the file makes that signature invalid.',
   unlocked: 'The downloaded file will not have a password. Be careful who you send it to.',
   calculations: 'Some fields in this form are calculated automatically. Here you need to fill them in yourself.',
+  asksForPassword: 'This form asks for a password. In a PDF it would not stay secret, so the field for it cannot be filled in here.',
   unsupported: (page: number, text: string, chars: string) => `These characters on page ${page}, in “${text}”, cannot be written to the PDF: ${chars}. Remove them and try again.`,
   unknownSymbol: (code: string) => `${code} (unknown symbol)`,
   exportFailed: 'The file could not be saved. Your changes are still here. Try again.',

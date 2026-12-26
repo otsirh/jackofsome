@@ -37,6 +37,8 @@ input.formField, textarea.formField, .itemText, .draft textarea { text-rendering
 .fieldNote { position: absolute; z-index: 4; display: none; width: min(16.25rem, 100%); margin-top: 5px; padding: 6px 8px; background: #ffd65c; font: 500 .8125rem/1.35 var(--font); pointer-events: none; }
 .formField:focus + .fieldNote { display: block; }
 .formField:disabled { background: transparent; outline: 0; opacity: 1; color: #000; }
+/* The page may have the letters of the password under it. */
+.formField[data-password] { background: #e9edf0; cursor: default; }
 input.formField[type='checkbox'], input.formField[type='radio'] { appearance: none; padding: 0; cursor: pointer; }
 input.formField[data-round] { border-radius: 50%; }
 input.formField[type='checkbox']:checked {

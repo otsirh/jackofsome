@@ -2,7 +2,7 @@ import { broughtDown, ownPadding, STAYS_HERE, useExactLetters, useLang, useMessa
 import { useId, useMemo, type ComponentProps, type CSSProperties } from 'react';
 import { fieldText } from '../engine/characters.ts';
 import { isOn } from '../engine/read.ts';
-import { fieldFontSize, MIDDLE } from '../engine/text.ts';
+import { fieldFontSize, MASK, MIDDLE } from '../engine/text.ts';
 import type { ButtonWidget, FieldValue, TextWidget, Widget } from '../engine/types.ts';
 import { documentFontFamily, fitField, fontsHere } from '../fonts.ts';
 import { messages } from '../messages.ts';
@@ -53,6 +53,16 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
       >
         <span>{t.signHere}</span>
       </button>
+    );
+  }
+
+  if (widget.kind === 'password') {
+    // As a field of the type "password" it would have browsers take the page for a login, and offer to keep what is in it.
+    return (
+      <input
+        type="text" {...STAYS_HERE} {...common} disabled data-password value={widget.isFilled ? MASK : ''}
+        style={{ ...style, fontSize: Math.min(12, rect.height * 0.65) * scale }}
+      />
     );
   }
 

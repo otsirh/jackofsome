@@ -60,6 +60,7 @@ const texts: Texts = {
   digitallySigned: 'Bu dosyada zaten dijital imza var. Dosyayı değiştirmek imzayı geçersiz kılar.',
   unlocked: 'İndirilen dosyada parola olmayacak. Kime gönderdiğinize dikkat edin.',
   calculations: 'Bu formdaki bazı alanlar otomatik hesaplanır. Burada onları kendiniz doldurmalısınız.',
+  asksForPassword: 'Bu form bir parola istiyor. Parola bir PDF’de gizli kalmaz, bu yüzden o alan burada doldurulamaz.',
   unsupported: (page: number, text: string, chars: string) => `${page}. sayfadaki “${text}” metninde geçen şu karakterler PDF dosyasına yazılamıyor: ${chars}. Bunları silip tekrar deneyin.`,
   unknownSymbol: (code: string) => `${code} (bilinmeyen simge)`,
   exportFailed: 'Dosya kaydedilemedi. Değişiklikleriniz hâlâ burada. Tekrar deneyin.',

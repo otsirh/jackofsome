@@ -19,16 +19,17 @@ const svg = (name: string, content: string) => textFile(`${name}.svg`, `<svg xml
 const words = `<rect width="600" height="400" fill="#fff"/><text y="99" fill="#fff" font-family="${LONG}">Text</text>`;
 /** With a picture in it that is in another file as well. */
 const drawing = svg(LONG, `${words}<image width="60" height="40" href="photo.jpg"/>`);
-/** Signed, locked, a portfolio with another file in it, and with a field that a script would work out: there is something to say about each. */
+/** Signed, locked, a portfolio with another file in it, with a field that a script would work out and one for a password: there is something to say about each. */
 const contract = rawPdf(`${LONG}.pdf`, {
   ...rawPages(['Maria Petrova', 'Signed by Maria Petrova']),
-  1: `<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [20 0 R 21 0 R] /CO [21 0 R] /SigFlags 3 /DA (/Helv 12 Tf 0 g) >>
+  1: `<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [20 0 R 21 0 R 24 0 R] /CO [21 0 R] /SigFlags 3 /DA (/Helv 12 Tf 0 g) >>
     /Collection << /Type /Collection >> /Names << /EmbeddedFiles << /Names [(1) << /F (${LONG}.xml) /EF << /F 23 0 R >> >>] >> >> >>`,
-  4: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources 3 0 R /Contents 5 0 R /Annots [20 0 R 21 0 R] >>',
+  4: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources 3 0 R /Contents 5 0 R /Annots [20 0 R 21 0 R 24 0 R] >>',
   20: '<< /Type /Annot /Subtype /Widget /F 4 /FT /Sig /T (signature) /Rect [60 100 260 150] /V 22 0 R >>',
   21: `<< /Type /Annot /Subtype /Widget /F 4 /FT /Tx /T (total_${LONG}) /Rect [60 300 260 320] >>`,
   22: '<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 0 0 0] /Contents <00> >>',
   23: stream('<total>1200.00</total>'),
+  24: `<< /Type /Annot /Subtype /Widget /F 4 /FT /Tx /Ff ${1 << 13} /T (password) /Rect [60 260 260 280] >>`,
 }, { lock: { revision: 4, user: 'secret' } });
 /** On its second page is something that cannot be shown. */
 const damaged = rawPdf('plan.pdf', {
@@ -260,6 +261,7 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
 
     await site.drop(contract);
     await unlock(page);
+    await expect(page.getByText('This form asks for a password.')).toBeVisible();
     await button(page, 'Text').click();
     await site.clickAt(page.getByRole('region', { name: 'Page 1', exact: true }), [100, 100], 595);
     await page.keyboard.insertText(`${LONG} `.repeat(400));

@@ -47,7 +47,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const t = useMessages(messages);
   const pdfTexts = useMessages(pdfMessages);
   const lang = useLang();
-  const hasFields = useMemo(() => pdf.widgets.some((widget) => !widget.readOnly && widget.kind !== 'signature'), [pdf]);
+  const [hasFields, asksForPassword] = useMemo(() => {
+    const toFill = pdf.widgets.filter(({ readOnly }) => !readOnly);
+    return [toFill.some(({ kind }) => kind !== 'signature' && kind !== 'password'), toFill.some(({ kind }) => kind === 'password')];
+  }, [pdf]);
   const [tool, setTool] = useState<Tool>(hasFields ? 'select' : 'text');
 
   const history = useHistory<Work>({ items: [], changes: {} });
@@ -522,6 +525,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         {pdf.digitallySigned && <p className="notice" role="status">{t.digitallySigned}</p>}
         {pdf.password && <p className="notice" role="status">{t.unlocked}</p>}
         {pdf.hasCalculations && <p className="notice" role="status">{t.calculations}</p>}
+        {asksForPassword && <p className="notice" role="status">{t.asksForPassword}</p>}
         <Hint
           id={keysId} on={keyboard.on} tool={tool} text={hint} button={hint === t.hints.fields ? '' : t.keys[tool === 'select' ? 'select' : 'put']}
           keys={t.keys} things={['text', 'other', 'typing']} thing={thing}

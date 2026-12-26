@@ -60,6 +60,7 @@ const texts: Texts = {
   digitallySigned: '此文件已带有数字签名。修改文件会使该签名失效。',
   unlocked: '下载的文件将不带密码。发送给他人时请注意。',
   calculations: '此表单中有些字段本应自动计算。在这里需要你自己填写。',
+  asksForPassword: '此表单中有密码字段。写进 PDF 的密码无法保密，因此在这里不能填写。',
   unsupported: (page: number, text: string, chars: string) => `第 ${page} 页的“${text}”中，以下字符无法写入 PDF：${chars}。请删除后重试。`,
   unknownSymbol: (code: string) => `${code}（未知符号）`,
   exportFailed: '无法存储文件。你的修改仍然保留。请重试。',

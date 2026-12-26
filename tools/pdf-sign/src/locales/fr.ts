@@ -60,6 +60,7 @@ const texts: Texts = {
   digitallySigned: 'Ce fichier a déjà une signature numérique. Le modifier rend cette signature non valide.',
   unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',
   calculations: 'Certains champs de ce formulaire sont calculés automatiquement. Ici, vous devez les remplir vous-même.',
+  asksForPassword: 'Ce formulaire demande un mot de passe. Dans un PDF, il ne resterait pas secret : ce champ ne peut donc pas être rempli ici.',
   unsupported: (page: number, text: string, chars: string) => `Ces caractères à la page ${page}, dans « ${text} », ne peuvent pas être écrits dans le PDF : ${chars}. Supprimez-les et réessayez.`,
   unknownSymbol: (code: string) => `${code} (symbole inconnu)`,
   exportFailed: 'Impossible d’enregistrer le fichier. Vos modifications sont toujours là. Réessayez.',

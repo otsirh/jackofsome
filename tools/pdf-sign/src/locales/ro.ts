@@ -60,6 +60,7 @@ const texts: Texts = {
   digitallySigned: 'Fișierul are deja o semnătură digitală. Dacă îl modifici, semnătura devine nevalidă.',
   unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',
   calculations: 'Unele câmpuri din formular se calculează automat. Aici trebuie să le completezi manual.',
+  asksForPassword: 'Acest formular cere o parolă. Într-un PDF nu ar rămâne secretă, de aceea câmpul pentru ea nu poate fi completat aici.',
   unsupported: (page: number, text: string, chars: string) => `Aceste caractere de la pagina ${page}, din „${text}”, nu pot fi scrise în PDF: ${chars}. Elimină-le și încearcă din nou.`,
   unknownSymbol: (code: string) => `${code} (simbol necunoscut)`,
   exportFailed: 'Fișierul nu a putut fi salvat. Modificările sunt încă aici. Încearcă din nou.',

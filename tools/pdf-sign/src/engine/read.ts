@@ -17,6 +17,8 @@ interface PdfjsWidget {
   borderStyle: { width: number; style: number };
   borderColor: ArrayLike<number> | null;
   readOnly: boolean;
+  /** It says so of a field of any type, but it means something only for a text. */
+  password: boolean;
   hidden: boolean;
   hasAppearance: boolean;
   textContent?: string[];
@@ -42,7 +44,10 @@ const SUNKEN = 4;
 /** The type of the first widget with each key. Kept beside the widgets, because a form may have thousands of them to look through. */
 export type FieldTypes = Map<string, PdfjsWidget['fieldType']>;
 
-/** Reads a page's size and adds its form widgets, their current values, and what is written in all of its fields. */
+/**
+ * Reads a page's size and adds its form widgets, their current values, and what is written in all of its fields. A field is
+ * for a password if `passwords` has its name, and those that the page itself marks are added there.
+ */
 export async function readPage(
   page: PDFPageProxy,
   index: number,
@@ -50,6 +55,7 @@ export async function readPage(
   values: Record<string, FieldValue>,
   written: WrittenField[] = [],
   types: FieldTypes = new Map(widgets.map(({ field, kind }): [string, PdfjsWidget['fieldType']] => [field, TYPES[kind]]).reverse()),
+  passwords: Set<string> = new Set(),
 ): Promise<PageInfo> {
   const viewport = page.getViewport({ scale: 1 });
   const add = (widget: Widget) => {
@@ -59,12 +65,14 @@ export async function readPage(
 
   for (const data of (await page.getAnnotations()) as PdfjsWidget[]) {
     if (data.subtype !== 'Widget' || !data.fieldName) continue;
+    if (data.fieldType === 'Tx' && data.password) passwords.add(data.fieldName);
+    const isPassword = data.fieldType === 'Tx' && passwords.has(data.fieldName);
     const stored = [data.fieldValue ?? []].flat();
     const options = (data.options ?? []).map(({ exportValue, displayValue }) => ({
       value: exportValue ?? displayValue ?? '',
       label: displayValue ?? exportValue ?? '',
     }));
-    if (data.fieldType === 'Tx' && data.fieldValue) {
+    if (data.fieldType === 'Tx' && data.fieldValue && !isPassword) {
       written.push({ name: data.fieldName, texts: stored, drawn: !data.hasAppearance || data.textContent !== undefined });
     } else if (data.fieldType === 'Ch') {
       const shown = stored.map((value) => options.find((option) => option.value === value)?.label ?? value);
@@ -76,12 +84,15 @@ export async function readPage(
     const [x2, y2] = viewport.convertToViewportPoint(right, top) as [number, number];
     const rect: Rect = { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
     if (rect.width < 1 || rect.height < 1) continue;
-    // pdf.js draws these into the page itself, so an input on top would show them twice.
-    if (data.readOnly && (data.fieldType === 'Tx' || data.fieldType === 'Btn')) continue;
+    // pdf.js draws these into the page itself, so an input on top would show them twice. Only a password is not to be seen there.
+    if (data.readOnly && !isPassword && (data.fieldType === 'Tx' || data.fieldType === 'Btn')) continue;
     const field = keyOf(data, types, values);
     const base = { id: data.id, field, label: data.alternativeText || data.fieldName, page: index, rect, readOnly: data.readOnly };
 
-    if (data.fieldType === 'Tx') {
+    if (isPassword) {
+      add({ ...base, kind: 'password', isFilled: Boolean(data.fieldValue) });
+      values[field] ??= '';
+    } else if (data.fieldType === 'Tx') {
       const [across, up] = [right - left, top - bottom];
       const [width, height] = data.rotation % 180 === 0 ? [across, up] : [up, across];
       add({
@@ -126,7 +137,7 @@ function insetOf({ borderStyle: { width, style }, borderColor }: PdfjsWidget, sh
   return inset < shorter / 2 ? inset : bands;
 }
 
-const TYPES: Record<Widget['kind'], PdfjsWidget['fieldType']> = { text: 'Tx', checkbox: 'Btn', radio: 'Btn', choice: 'Ch', signature: 'Sig' };
+const TYPES: Record<Widget['kind'], PdfjsWidget['fieldType']> = { text: 'Tx', password: 'Tx', checkbox: 'Btn', radio: 'Btn', choice: 'Ch', signature: 'Sig' };
 
 /**
  * What the value of a field is kept under. That is its name, since fields of the same name have the

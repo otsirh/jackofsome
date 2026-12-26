@@ -60,6 +60,7 @@ const texts: Texts = {
   digitallySigned: 'Questo file ha già una firma digitale. Se lo modifichi, la firma non è più valida.',
   unlocked: 'Il file scaricato non avrà password. Fai attenzione a chi lo mandi.',
   calculations: 'Alcuni campi di questo modulo sono calcolati automaticamente. Qui devi compilarli tu.',
+  asksForPassword: 'Questo modulo chiede una password. In un PDF non resterebbe segreta, perciò quel campo qui non si può compilare.',
   unsupported: (page: number, text: string, chars: string) => `Questi caratteri a pagina ${page}, in “${text}”, non possono essere scritti nel PDF: ${chars}. Rimuovili e riprova.`,
   unknownSymbol: (code: string) => `${code} (simbolo sconosciuto)`,
   exportFailed: 'Impossibile salvare il file. Le tue modifiche sono ancora qui. Riprova.',

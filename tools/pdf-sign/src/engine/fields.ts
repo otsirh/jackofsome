@@ -1,9 +1,11 @@
 import {
-  AcroButtonFlags, PDFArray, PDFDict, PDFHexString, PDFInvalidObject, PDFName, PDFPageLeaf, PDFPageTree, PDFRawStream, PDFRef,
+  AcroButtonFlags, AcroTextFlags, PDFArray, PDFDict, PDFHexString, PDFInvalidObject, PDFName, PDFPageLeaf, PDFPageTree, PDFRawStream,
+  PDFRef,
   type PDFDocument, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { unpacked } from '@jackofsome/pdf/content';
 import { count, entry, inherited, numbers, sizeOf, text } from './entries.ts';
+import { MASK } from './text.ts';
 import type { Widget } from './types.ts';
 
 /** A field of the file, the way readers see it. */
@@ -16,6 +18,8 @@ export interface FormField {
   parts: PDFDict[];
   /** The parts that are places on a page. */
   widgets: PDFDict[];
+  /** Whether it is a text that nobody is to see. */
+  isPassword: boolean;
 }
 
 export interface FoundFields {
@@ -63,6 +67,12 @@ export function findFields(doc: PDFDocument, shown: Widget[]): FoundFields {
     const name = fullName(field.dict);
     named.set(name, [...(named.get(name) ?? []), field]);
   }
+  // As on the screen: one that is marked is enough for all the places of that name.
+  for (const fields of named.values()) {
+    const texts = fields.filter(({ kind }) => kind === 'text');
+    const isPassword = texts.some(({ parts }) => parts.some((part) => count(inherited(part, 'Ff')) & AcroTextFlags.Password));
+    for (const field of texts) field.isPassword = isPassword;
+  }
   const holders = new Map<string, Set<FormField>>();
   for (const widget of shown) {
     const isAlike = ({ kind }: FormField) => kind === (widget.kind === 'checkbox' || widget.kind === 'radio' ? 'button' : widget.kind);
@@ -105,7 +115,7 @@ function walk(doc: PDFDocument, from: PDFObject[]): Map<PDFDict, FormField> {
         mendParents(dict);
       }
       // What has a name is a field of its own. What has none is a part of the field above it, unless that only holds others.
-      const field: FormField = above?.kind && !hasName(dict) ? above : { kind: kindOf(dict), dict, parts: [], widgets: [] };
+      const field: FormField = above?.kind && !hasName(dict) ? above : { kind: kindOf(dict), dict, parts: [], widgets: [], isPassword: false };
       owners.set(dict, field);
       field.parts.push(dict);
       const kids = entry(dict, 'Kids');
@@ -128,7 +138,7 @@ export function kindOf(dict: PDFDict): FormField['kind'] {
 }
 
 /** What a field that nobody changed holds, the way one of its places shows it: a text, or any number of options. */
-export function valueIn({ kind }: FormField, place: PDFDict): string[] {
+export function valueIn({ kind, isPassword }: FormField, place: PDFDict): string[] {
   const value = inherited(place, 'V', 'DV');
   const listed = kind === 'choice' ? entry(place, 'I') : undefined;
   if (listed instanceof PDFArray && listed.size() > 0) {
@@ -136,11 +146,12 @@ export function valueIn({ kind }: FormField, place: PDFDict): string[] {
     return numbers(listed).flatMap((index) => options[index]?.value ?? []);
   }
   const values = kind === 'choice' && value instanceof PDFArray ? value.asArray().map((_, index) => value.lookup(index)) : [value];
-  return values.flatMap((one) => {
+  const texts = values.flatMap((one) => {
     if (one instanceof PDFName) return one.decodeText();
     // A long text can be a stream, which pdf.js does not read.
     return (one instanceof PDFRawStream ? text(PDFHexString.fromBytes(unpacked(one))) : text(one)) ?? [];
   });
+  return isPassword && texts.some(Boolean) ? [MASK] : texts;
 }
 
 /** What there is to choose from. An option can have a value of its own, apart from what is shown for it. */

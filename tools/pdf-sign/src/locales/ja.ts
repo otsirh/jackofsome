@@ -60,6 +60,7 @@ const texts: Texts = {
   digitallySigned: 'このファイルにはすでにデジタル署名があります。ファイルを変更すると、その署名は無効になります。',
   unlocked: 'ダウンロードするファイルにはパスワードがかかりません。送る相手にご注意ください。',
   calculations: 'このフォームには自動計算される欄があります。ここではご自身で入力してください。',
+  asksForPassword: 'このフォームにはパスワードの欄があります。PDFではパスワードの秘密を守れないため、その欄はここでは入力できません。',
   unsupported: (page: number, text: string, chars: string) => `${page}ページの「${text}」にある次の文字はPDFに書き込めません：${chars}。削除してから、もう一度お試しください。`,
   unknownSymbol: (code: string) => `${code}（不明な記号）`,
   exportFailed: 'ファイルを保存できませんでした。変更内容は残っています。もう一度お試しください。',

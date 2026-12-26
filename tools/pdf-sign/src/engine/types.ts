@@ -71,7 +71,17 @@ export interface SignatureWidget extends WidgetBase {
   kind: 'signature';
 }
 
-export type Widget = TextWidget | ButtonWidget | ChoiceWidget | SignatureWidget;
+/**
+ * A field for a password. Nothing can be written into it here, as the file would hold it for everyone to read. And what the
+ * file already has in it is not handed on.
+ */
+export interface PasswordWidget extends WidgetBase {
+  kind: 'password';
+  /** Whether the file has something in it. */
+  isFilled: boolean;
+}
+
+export type Widget = TextWidget | ButtonWidget | ChoiceWidget | SignatureWidget | PasswordWidget;
 
 /**
  * Text: the text. Choice: the chosen option values.

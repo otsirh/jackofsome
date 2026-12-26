@@ -1364,6 +1364,11 @@ Form fields are found by `engine/fields.ts` rather than by pdf-lib's own travers
 because of one broken spot (a field outside the list, a reference to nothing, a field without an appearance). This
 way, forms that were not made by the rules can be filled in too, and every field on the screen is written to its own
 field in the file.
+A field that the form marks as one for a password is switched off, and a message says why: a PDF holds what is in its
+fields for everyone to read. What the file already has in it stays there, but is shown nowhere. The field has dots in its
+place, the same number for every password, on the screen and in the file if that asks for all its fields to be drawn
+anew. The drawing that the file itself has of the field is not shown either, because the letters can be in it. One place
+that is marked is enough for all the places of that name. It may be on the last page, so such a form is read twice.
 A field that is filled in is drawn anew, and its frame with it. pdf-lib knows only plain frames, and leaves out one whose
 width the file does not say. `engine/frame.ts` draws them the way readers do for a field without a drawing of its own:
 dashed, underlined or shaded, and turned with the field. So the frames do not give away which fields were filled in here.
@@ -1426,7 +1431,8 @@ file all the same, the tool says which page it is on.
 Limitations:
 
 - The signature is an image, not an electronic signature (such as a qualified one).
-- XFA forms do not open, and automatic calculations in forms do not run. There is a message for both.
+- XFA forms do not open, automatic calculations in forms do not run, and a field for a password cannot be filled in. There
+  is a message for each.
 - Word files do not open. They have to be saved as PDF first, and the tool says so.
 - A file with a password is downloaded without the password.
 - You can write in all the languages in the menu, and in others that use the same scripts or one of those named above. For

@@ -170,6 +170,7 @@ async function wrongIn(pdf: OpenedPdf, changes: FieldValues): Promise<string[]> 
     }
     const { value: held, text } = places.get(widget.id)!;
     const value = entered ?? held ?? '';
+    if (widget.kind === 'password') return text.includes(value as string);
     const shown = widget.kind === 'choice'
       ? widget.options.find((option) => option.value === value[0])?.label ?? ''
       : (value as string).slice(0, widget.kind === 'text' && widget.comb ? widget.maxLength : undefined);
@@ -219,7 +220,8 @@ describe('an odd entry', () => {
     const opened = await openPdf(source);
     const changes: Record<string, FieldValue> = { normal: typed };
     for (const widget of opened.widgets) {
-      if (!widget.field.startsWith('left alone')) changes[widget.field] ??= something(widget, opened.values);
+      // One of the odd numbers says that a field is for a password, and nobody can write into that.
+      if (!widget.field.startsWith('left alone') && widget.kind !== 'password') changes[widget.field] ??= something(widget, opened.values);
     }
     const again = await reopen(await fill(opened, changes));
     expect(again.values).toEqual({ ...opened.values, ...changes });

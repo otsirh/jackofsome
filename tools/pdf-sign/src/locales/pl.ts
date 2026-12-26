@@ -60,6 +60,7 @@ const texts: Texts = {
   digitallySigned: 'Ten plik ma już podpis cyfrowy. Zmiana pliku unieważni ten podpis.',
   unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',
   calculations: 'Niektóre pola tego formularza są obliczane automatycznie. Tutaj musisz wypełnić je samodzielnie.',
+  asksForPassword: 'Ten formularz prosi o hasło. W pliku PDF nie pozostałoby ono tajne, dlatego tego pola nie można tu wypełnić.',
   unsupported: (page: number, text: string, chars: string) => `Tych znaków na stronie ${page}, w „${text}”, nie da się zapisać w PDF: ${chars}. Usuń je i spróbuj ponownie.`,
   unknownSymbol: (code: string) => `${code} (nieznany symbol)`,
   exportFailed: 'Nie udało się zapisać pliku. Twoje zmiany nadal tu są. Spróbuj ponownie.',
