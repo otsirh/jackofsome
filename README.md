@@ -1277,12 +1277,13 @@ Limitations:
 - Sizes are in thousands, not in 1024s, as in `resize`.
 - Memory: the browser keeps a copy of a single file, so that a new limit can start from it also when the one on the disk
   is gone. Of several it keeps none, because a phone may not have the room: each is read again when its turn comes, and
-  only what was made of it stays. While the tool works on a file, it is held twice at the start (as read, and written
-  anew without loss), later once. Separately, each image, while it is being scaled down, sits unpacked at 4 bytes per
-  pixel, and several times over: an A4 page at 300 dpi takes 100–200 MB, however small the file is. A 60 MB scan with 40
-  such pages reached 300 MB. This was measured on a computer and outside a browser, and for a phone it is an estimate: a
-  very large scan may not get through there. An image for which there is not enough memory stays as it is, and the tool
-  says that it did not manage all of them.
+  only what was made of it stays. So many take little more than one: in Chromium on a computer, a scan of 23 MB took the
+  page to 228 MB, and ten of them to 263 MB. While the tool works on a file, it is held twice at the start (as read, and
+  written anew without loss), later once. Separately, each image, while it is being scaled down, sits unpacked at 4
+  bytes per pixel, and several times over: an A4 page at 300 dpi takes 100–200 MB, however small the file is. A 60 MB
+  scan with 40 such pages reached 300 MB. This was measured on a computer and outside a browser, and for a phone it is
+  an estimate: a very large scan may not get through there. An image for which there is not enough memory stays as it
+  is, and the tool says that it did not manage all of them.
 - A JPEG has room for about 65,500 pixels along a side. A longer image, such as a scan of an endless roll of paper,
   loses those above that along this side even at the mildest setting.
 - It works in the page itself, without a worker. While a large scan is being processed, the screen responds with a
