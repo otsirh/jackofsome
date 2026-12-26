@@ -3,7 +3,7 @@ import { LoadError } from '@jackofsome/kit';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { expect, test, vi } from 'vitest';
-import { openDocument, openFile, whyNotOpened } from '../src/open.ts';
+import { checkSaving, openDocument, openFile, whyNotOpened } from '../src/open.ts';
 import { load, save } from '../src/write.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
@@ -96,6 +96,19 @@ test.each([
   close();
   expect(error).toMatchObject({ details: expect.stringContaining(kind) });
   expect(whyNotOpened(error)).toBe('invalid');
+});
+
+test.each([
+  ['it is damaged', new Error('Failed to parse PDF document (line:3 col:0 offset=42): No PDF header found'), 'invalid'],
+  ['pdf-lib trips over what is in it', new TypeError('this.catalog.Pages is not a function'), 'invalid'],
+  // Printing a sound file anew would not help against this.
+  ['Chromium has no room for it', new RangeError('Array buffer allocation failed'), 'browser'],
+  ['Safari has no room for it', new RangeError('Out of memory'), 'browser'],
+])('whose fault it is that a file cannot be saved: %s', async (_, cause, reason) => {
+  const loading = vi.spyOn(PDFDocument, 'load').mockRejectedValue(cause);
+  const error: unknown = await checkSaving(await make(), null, []).catch((error: unknown) => error);
+  loading.mockRestore();
+  expect(error).toMatchObject({ reason, cause });
 });
 
 test('a file is opened for what is in it, whatever it is called', async () => {

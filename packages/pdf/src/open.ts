@@ -98,8 +98,10 @@ export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenD
 export async function checkSaving(bytes: Uint8Array, password: string | null, pages: PageRef[]): Promise<void> {
   const writing = await untilHere(() => import('./write.ts'));
   await writing.load(bytes, password, { pages }).catch((cause: unknown) => {
-    // By now this browser has read the file, so it is the file, whatever kind of error pdf-lib ends with.
-    throw new OpenError('invalid', { cause });
+    // By now this browser has read the file, so it is the file, whatever kind of error pdf-lib ends with. Except if the
+    // browser has no room for it: that is all it says then, each in its own words.
+    const noRoom = cause instanceof RangeError && /allocation|out of memory/i.test(cause.message);
+    throw new OpenError(noRoom ? 'browser' : 'invalid', { cause });
   });
 }
 
