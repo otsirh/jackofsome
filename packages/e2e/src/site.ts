@@ -1,6 +1,6 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import type { Locator, Page } from '@playwright/test';
+import type { CDPSession, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Lang } from '@jackofsome/kit';
 import { findBarriers, findFaded } from './accessibility.ts';
@@ -29,6 +29,8 @@ const SHEETS = { A4: { width: 794, height: 1123 }, Letter: { width: 816, height:
 export class Site {
   /** What an input method shows in a text box and the person has not accepted yet. */
   private composed = '';
+  /** What gives the page another screen, only as long as this is there. */
+  private screen: CDPSession | undefined;
 
   constructor(private readonly page: Page, private readonly guard: Guard) {}
 
@@ -133,6 +135,27 @@ export class Site {
       await this.page.keyboard.press(keys);
     }
     throw new Error(`Nobody gets to ${target} with ${keys}`);
+  }
+
+  /** Zooms the browser: the page has less room, and the screen more pixels for each of its own. Only Chromium lets a test do this. */
+  async zoom(factor: number): Promise<void> {
+    const { width, height } = this.page.viewportSize()!;
+    await this.changeScreen(width / factor, height / factor, factor);
+  }
+
+  /**
+   * Drags the window to a screen with so many pixels for one of the page. Only Chromium lets a test do this, and it tells the
+   * page of the new screen only if the window gets another size as well. So that gets a little lower, and stays as wide as it was.
+   */
+  async moveToScreen(ratio: number): Promise<void> {
+    const { width, height } = this.page.viewportSize()!;
+    await this.changeScreen(width, height - ratio, ratio);
+  }
+
+  private async changeScreen(width: number, height: number, deviceScaleFactor: number): Promise<void> {
+    this.screen ??= await this.page.context().newCDPSession(this.page);
+    await this.screen.send('Emulation.setDeviceMetricsOverride', { width: Math.round(width), height: Math.round(height), deviceScaleFactor, mobile: false });
+    await expect.poll(() => this.page.evaluate(() => devicePixelRatio)).toBeCloseTo(deviceScaleFactor, 3);
   }
 
   /** Drags files from the desktop and drops them, on the dashed box unless another place is named. */

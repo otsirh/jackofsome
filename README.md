@@ -331,6 +331,13 @@ gives a size that works in every browser. The check runs at every size, so that 
 come out empty too. For a canvas on the screen, `sizeThatFits()` gives the requested size, or the safe one if there
 is no room.
 
+What is on a canvas is drawn for one screen. When the window is dragged to a sharper one, or the browser zooms in, it is
+blurred beside a text that is not. So whoever draws for the screen goes by `usePixelRatio()` from the kit and draws anew
+when that changes: a page or a thumbnail only while it is near, and the old picture stays until the new one is finished.
+The pages do not ask the browser one by one. With 3000 of them open, nothing would move for three seconds then. Safari
+says nothing of its zoom when it is asked about the screen (measured in the WebKit of macOS 27.3), so the hook looks at
+the ratio each time the page gets another size as well.
+
 A JPEG has no transparency, and where an image has nothing, the browser writes black. So an image that can be
 see-through gets white under it before it is saved as a JPEG. Whether anything in it is see-through, `isSeeThrough()`
 tells from its pixels. The kind of file does not say: a screenshot in HEIC often has a layer for transparency and is
@@ -752,6 +759,8 @@ test('a page is turned', async ({ page, site }) => {
 - **With a pen, and the hand on the glass:** `site.hands()` has a pen or a mouse on the screen together with fingers, and
   `PALMS` tells what a palm does there. With `flick()` the page hears only of the two ends of a stroke. Only Chromium lets
   a test do this.
+- **On another screen:** `site.moveToScreen()` drags the window to one with more or fewer pixels, and `site.zoom()` zooms
+  the browser. Only Chromium lets a test do this.
 - **An older browser:** `ageBrowser(page)` before the page is opened (see "Which browsers").
 - **What is printed can be read too:** `site.print()` is the PDF that Chromium makes of it. In every browser
   `site.onPaper()` lays the page out as for a sheet of A4 or Letter, and makes sure that no line is cut off at its end.

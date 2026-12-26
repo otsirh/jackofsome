@@ -85,16 +85,11 @@ test('what is on the pad stays sharp and in shape when only the pad gets another
 test('it gets sharper when the browser zooms in', async ({ page, site, browserName }) => {
   test.skip(browserName !== 'chromium', 'Only Chromium lets a test zoom');
   // So wide that the pages and the pad keep their size. Otherwise they would all be drawn anew because of that.
-  const [width, height] = [1600, 900];
-  await page.setViewportSize({ width, height });
+  await page.setViewportSize({ width: 1600, height: 900 });
   const pad = await openPad(page, site);
   await draw(page, pad, [20, 150], [200, 30]);
-  const browser = await page.context().newCDPSession(page);
   for (const zoom of [1.1, 1.25, 1]) {
-    // This is all that zooming is for a page. With only the ratio changed, Chromium would not tell the page of it.
-    const room = { width: Math.round(width / zoom), height: Math.round(height / zoom) };
-    await browser.send('Emulation.setDeviceMetricsOverride', { ...room, deviceScaleFactor: zoom, mobile: false });
-    await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBeCloseTo(zoom, 3);
+    await site.zoom(zoom);
     await expect.poll(() => sharpness(pad), `zoomed to ${zoom}`).toBeNear({ across: 1, down: 1 }, 0.01);
   }
 });

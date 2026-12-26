@@ -1,4 +1,4 @@
-import { freeCanvas } from '@jackofsome/kit';
+import { freeCanvas, showCanvas, usePixelRatio } from '@jackofsome/kit';
 import { AnnotationMode, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { draw, type Drawing } from './draw.ts';
@@ -26,6 +26,7 @@ export function PageCanvas({ doc, page, scale, fields = true, className, onShown
   const holder = useRef<HTMLDivElement>(null);
   const drawn = useRef<PDFPageProxy | null>(null);
   const [near, setNear] = useState(false);
+  const ratio = usePixelRatio();
   const [shown, setShown] = useState<Shown | null>(null);
   useEffect(() => {
     if (shown) onShown?.(shown);
@@ -40,13 +41,13 @@ export function PageCanvas({ doc, page, scale, fields = true, className, onShown
   // When the document is closed, its pages go at once, and the next document has room.
   useEffect(() => {
     const element = holder.current!;
-    return () => show(element, null);
+    return () => showCanvas(element, null);
   }, []);
 
   useEffect(() => {
     const element = holder.current!;
     if (!near) {
-      show(element, null);
+      showCanvas(element, null);
       setShown(null);
       // pdf.js keeps what it decoded for a page until it is told to let go.
       drawn.current?.cleanup();
@@ -59,7 +60,6 @@ export function PageCanvas({ doc, page, scale, fields = true, className, onShown
       const proxy = await doc.getPage(page + 1);
       if (stale) return;
       drawn.current = proxy;
-      const ratio = window.devicePixelRatio || 1;
       const plain = proxy.getViewport({ scale });
       const fit = Math.min(1, Math.sqrt(MAX_PIXELS / (plain.width * plain.height * ratio * ratio)));
       const viewport = proxy.getViewport({ scale: scale * ratio * fit });
@@ -71,8 +71,8 @@ export function PageCanvas({ doc, page, scale, fields = true, className, onShown
         if (stale) freeCanvas(canvas);
       });
       if (stale) return;
-      // Swapped in only when finished, so zooming does not flash white.
-      show(element, canvas);
+      // Swapped in only when finished, so neither zooming nor a sharper screen makes it flash white.
+      showCanvas(element, canvas);
       const whole = await drawing.whole;
       if (!stale) setShown(whole ? 'whole' : 'part');
     })().catch((error: unknown) => {
@@ -86,7 +86,7 @@ export function PageCanvas({ doc, page, scale, fields = true, className, onShown
       stale = true;
       drawing?.cancel();
     };
-  }, [doc, page, scale, fields, near]);
+  }, [doc, page, scale, fields, near, ratio]);
 
   return (
     <>
@@ -94,11 +94,4 @@ export function PageCanvas({ doc, page, scale, fields = true, className, onShown
       {near && <PageNote shown={shown} />}
     </>
   );
-}
-
-/** Puts a canvas in the holder, or takes out the one that is there. */
-function show(element: HTMLElement, canvas: HTMLCanvasElement | null): void {
-  const old = element.querySelectorAll('canvas');
-  element.replaceChildren(...(canvas ? [canvas] : []));
-  old.forEach(freeCanvas);
 }

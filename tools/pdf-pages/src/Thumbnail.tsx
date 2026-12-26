@@ -1,4 +1,4 @@
-import { freeCanvas } from '@jackofsome/kit';
+import { freeCanvas, showCanvas, usePixelRatio } from '@jackofsome/kit';
 import { draw, PageNote, type Drawing, type Shown } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import type { Turn } from './engine/pages.ts';
@@ -12,6 +12,10 @@ const SIZE = 200;
 export function Thumbnail({ source, index, turn }: { source: Source; index: number; turn: Turn }) {
   const holder = useRef<HTMLSpanElement>(null);
   const [near, setNear] = useState(false);
+  // Not less than 1: a canvas is as large on the page as it has pixels, unless its box is smaller, so when the browser is zoomed out
+  // the page would shrink inside its box. A photo has the pixels that it has, and nothing is done to it for another screen.
+  const ratio = Math.max(1, usePixelRatio());
+  const longest = SIZE * (source.kind === 'pdf' ? ratio : 1);
   /** Of a PDF. A photo is read when it is opened. */
   const [shown, setShown] = useState<Shown | null>(null);
   useEffect(() => {
@@ -29,7 +33,7 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
     const element = holder.current!;
     if (!near) {
       setShown(null);
-      return empty(element);
+      return showCanvas(element, null);
     }
     if (source.kind === 'image') {
       const image = new Image();
@@ -45,28 +49,32 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
       const page = await source.doc.getPage(index + 1);
       if (stale) return;
       const plain = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: (SIZE * (window.devicePixelRatio || 1)) / Math.max(plain.width, plain.height) });
+      const viewport = page.getViewport({ scale: longest / Math.max(plain.width, plain.height) });
       const canvas = document.createElement('canvas');
       canvas.className = 'paper';
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
       drawing = draw(page, { canvas, viewport });
       // The small picture is all that is needed of the page. What it took to draw it is let go.
-      await drawing.drawn.finally(() => page.cleanup());
+      await drawing.drawn.finally(() => {
+        page.cleanup();
+        if (stale) freeCanvas(canvas);
+      });
       if (stale) return;
-      element.replaceChildren(canvas);
+      showCanvas(element, canvas);
       const whole = await drawing.whole;
       if (!stale) setShown(whole ? 'whole' : 'part');
     })().catch((error: unknown) => {
       if (stale) return;
       console.error(error);
-      setShown('nothing');
+      // If there was a picture for another screen, that stays.
+      setShown((before) => before ?? 'nothing');
     });
     return () => {
       stale = true;
       drawing?.cancel();
     };
-  }, [source, index, near]);
+  }, [source, index, near, longest]);
 
   return (
     <>
@@ -74,9 +82,4 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
       {near && source.kind === 'pdf' && <PageNote shown={shown} />}
     </>
   );
-}
-
-function empty(element: HTMLElement): void {
-  element.querySelectorAll('canvas').forEach(freeCanvas);
-  element.replaceChildren();
 }

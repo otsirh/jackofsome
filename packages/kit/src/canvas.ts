@@ -7,6 +7,13 @@ export function freeCanvas(canvas: HTMLCanvasElement): void {
   canvas.width = canvas.height = 0;
 }
 
+/** Puts a canvas in its holder, or nothing, in place of what is there. At no moment is there neither the old one nor the new one. */
+export function showCanvas(holder: HTMLElement, canvas: HTMLCanvasElement | null): void {
+  const old = holder.querySelectorAll('canvas');
+  holder.replaceChildren(...(canvas ? [canvas] : []));
+  old.forEach(freeCanvas);
+}
+
 /**
  * For text on a canvas that nobody sees. While `work` draws or measures it, the canvas is in the page, and the text gets
  * the letters that it has on the screen. Those depend on the language: 直 is written one way in Japan and another way in

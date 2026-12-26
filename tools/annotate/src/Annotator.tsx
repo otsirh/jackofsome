@@ -1,7 +1,8 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
   belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut, newFileName,
-  shortcutLetter, STAYS_HERE, useHistory, useKeyboard, useMessages, useOnePointer, usePrinting, useSaid, useUnsavedGuard, visiblePart, type History,
+  shortcutLetter, STAYS_HERE, useHistory, useKeyboard, useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid, useUnsavedGuard,
+  visiblePart, type History,
 } from '@jackofsome/kit';
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import css from './annotate.module.css';
@@ -108,7 +109,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const available = useWidth(frame);
   const scale = Math.min(1, available / view.width);
-  const ratio = Math.min(window.devicePixelRatio || 1, 1 / scale > 1 ? 1 / scale : 1);
+  const ratio = Math.min(usePixelRatio(), 1 / scale > 1 ? 1 / scale : 1);
   const width = Math.round(view.width * scale * ratio);
   const height = Math.round(view.height * scale * ratio);
   /** The pixels the canvas gets. Asked only when the size changes: for a large one, the answer takes another canvas like it. */
