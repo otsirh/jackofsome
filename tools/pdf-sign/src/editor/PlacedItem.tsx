@@ -1,4 +1,4 @@
-import { useLang, useMessages, useOnePointer } from '@jackofsome/kit';
+import { broughtDown, useExactLetters, useLang, useMessages, useOnePointer } from '@jackofsome/kit';
 import { useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { MARK_GRID, MARK_PATHS, MARK_STROKE } from '../engine/text.ts';
 import type { Item } from '../engine/types.ts';
@@ -51,6 +51,7 @@ export function PlacedItem({
 }: Props) {
   const t = useMessages(messages);
   const lang = useLang();
+  const exact = useExactLetters();
   /** What is seen of it. */
   const item = held ?? kept;
   const element = useRef<HTMLDivElement>(null);
@@ -121,9 +122,15 @@ export function PlacedItem({
   let body;
   if (item.kind === 'text') {
     label = item.text;
-    style.fontSize = item.size * scale;
-    style.fontFamily = documentFontFamily(item.text, lang);
-    body = <span className={css.itemText}>{textBlock(item, page, lang).lines.join('\n')}</span>;
+    const { lines, width, height } = textBlock(item, page, lang);
+    style.width = width * scale;
+    style.height = height * scale;
+    const { fontSize, larger } = exact(item.size * scale);
+    body = (
+      <span className={css.itemText} style={{ width: `${100 * larger}%`, fontSize, fontFamily: documentFontFamily(item.text, lang), ...broughtDown(larger) }}>
+        {lines.join('\n')}
+      </span>
+    );
   } else if (item.kind === 'mark') {
     label = t[item.mark];
     style.width = style.height = item.size * scale;

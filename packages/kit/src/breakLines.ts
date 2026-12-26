@@ -82,14 +82,17 @@ function rulesHere() {
 }
 
 /** Whether a text goes on in a second line, in a box as wide as so many Chinese characters. The browser itself tells. */
-function isBroken(text: string, width = 0): boolean {
+const isBroken = (text: string, width = 0): boolean => heightOf(text, width) > 1.5 * heightOf('a', 1);
+
+function heightOf(text: string, width: number): number {
   const box = document.createElement('div');
-  box.style.cssText = `all: initial; position: absolute; width: ${width}em; white-space: pre-wrap; font: 10px/10px serif`;
+  // Smaller letters could come out wider than the box, where somebody has told the browser how small letters may be.
+  box.style.cssText = `all: initial; position: absolute; width: ${width}em; white-space: pre-wrap; font: 100px/1 serif`;
   box.textContent = text;
   document.body.append(box);
   const { height } = box.getBoundingClientRect();
   box.remove();
-  return height > 15;
+  return height;
 }
 
 /** Thai, Lao, Khmer and Burmese. They have no spaces between words, and only a dictionary can tell where one ends. */

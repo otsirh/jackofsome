@@ -1,5 +1,5 @@
 import { expect, pdf, readPdf, test, type Box, type Locator, type Page, type Place, type Site } from '@jackofsome/e2e';
-import { expectSame, expectSameLines, linesOnScreen, type Part } from './lines.ts';
+import { expectSame, expectSameLines, linesAt, linesOnScreen, type Part } from './lines.ts';
 
 // A text that comes to the edge of its page goes on in the next line, while it is typed as well as after it, and the file
 // has the lines that were seen. How the lines are broken, and what a page does with a text that is too high for it, is in
@@ -27,17 +27,10 @@ async function openPage(page: Page, site: Site): Promise<void> {
   await site.drop(await pdf('contract.pdf', [{ size: [WIDTH, HEIGHT] }]));
 }
 
-/** How high a line is in letters of 12 points. */
-const LINE = 14.4;
 /** Browsers put letters on whole pixels from top to bottom. On a phone, where all of the page is seen, one is nearly two points. */
 const PIXEL = 2;
 interface Written { name: string; at: Place; text: string }
-/**
- * The middle of each line of a text that was written where the person has clicked, and of the one after the last, where
- * nothing should be. The signs of the lines above and below can reach into the rest.
- */
-const linesAt = ({ name, at: [, y] }: Written, count: number): Part[] =>
-  Array.from({ length: count + 1 }, (_, index) => ({ name: `${name}, line ${index + 1}`, box: { x: 285, y: y + index * LINE - 2, width: 309, height: 6 } }));
+const linesOfOne = ({ name, at: [, y] }: Written, count: number): Part[] => linesAt(name, { x: 285, y, width: 309 }, count);
 
 /** Clicks at a place in points, and pastes a text there. */
 async function paste(page: Page, site: Site, at: Place, text: string): Promise<void> {
@@ -74,7 +67,7 @@ test('a text has the same lines while it is written, after it, and in the file',
   const counts = await texts(page).evaluateAll((all) => all.map((text) => (text as HTMLElement).innerText.split('\n').length));
   expect(Math.min(...counts)).toBeGreaterThan(2);
   // By now the fonts are there.
-  const saved = await expectSameLines({ page, site, looks }, written.flatMap((text, index) => linesAt(text, counts[index]!)), PIXEL);
+  const saved = await expectSameLines({ page, site, looks }, written.flatMap((text, index) => linesOfOne(text, counts[index]!)), PIXEL);
 
   const { items } = (await readPdf(saved)).pages[0]!;
   expect(Math.max(...items.map(({ x, width }) => x + width))).toBeLessThanOrEqual(WIDTH + 0.01);
@@ -86,7 +79,7 @@ test('a text has the same lines while it is written, after it, and in the file',
 
   // Opened again, each of them looks as before.
   for (const [index, text] of written.entries()) {
-    const lines = linesAt(text, counts[index]!);
+    const lines = linesOfOne(text, counts[index]!);
     const before = await linesOnScreen(page, looks, lines, WIDTH);
     expect(before.map(({ length }) => length), `Lines of “${text.name}”`).toEqual(lines.map((_, line) => (line < counts[index]! ? 1 : 0)));
     await texts(page).nth(index).click();

@@ -145,6 +145,10 @@ body:has(.notice-unseen) .notice-afloat { bottom: 172px; }
 .text-pane textarea:where([data-wrap]) { white-space: break-spaces; overflow-wrap: break-word; }
 /* The copy tells where a character stands in the box (showInText.ts), so the text in the two is laid out the same way. */
 .text-pane textarea, .text-pane-copy { padding: 12px 14px; font: 14px/1.6 var(--mono); tab-size: 4; }
+/* An iPhone enlarges the page for whoever goes to a field with smaller letters than these, and it stays so, wider than the screen. */
+@media (pointer: coarse) {
+  .text-pane textarea, .text-pane-copy { font-size: 16px; }
+}
 .text-pane-copy { position: absolute; white-space: pre; visibility: hidden; }
 .text-pane textarea:focus-visible { outline-offset: -2px; }
 .text-pane > p { padding: 0 14px 12px; }

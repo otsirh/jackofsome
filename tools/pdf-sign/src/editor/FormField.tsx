@@ -1,4 +1,4 @@
-import { ownPadding, STAYS_HERE, useLang, useMessages } from '@jackofsome/kit';
+import { broughtDown, ownPadding, STAYS_HERE, useExactLetters, useLang, useMessages } from '@jackofsome/kit';
 import { useId, useMemo, type ComponentProps, type CSSProperties } from 'react';
 import { fieldText } from '../engine/characters.ts';
 import { isOn } from '../engine/read.ts';
@@ -36,13 +36,9 @@ const onKey = () => {
 export function FormField({ widget, value, isChanged, chosen, scale, onChange, onSign }: Props) {
   const t = useMessages(messages);
   const lang = useLang();
+  const exact = useExactLetters();
   const { rect, label, readOnly } = widget;
-  const style: CSSProperties = {
-    left: rect.x * scale,
-    top: rect.y * scale,
-    width: rect.width * scale,
-    height: rect.height * scale,
-  };
+  const style = placeOf(widget, scale);
   // The title is the name of the field for a screen reader too. In an `aria-label` browsers look for words such as
   // "Street address" and "Card number", and offer to keep what is typed into a contract, whatever `autocomplete` says.
   const common = { className: css.formField, 'data-field': widget.id, title: label, disabled: readOnly };
@@ -60,13 +56,14 @@ export function FormField({ widget, value, isChanged, chosen, scale, onChange, o
       maxLength: widget.maxLength || undefined,
       ...typed((written, whole) => fieldText(widget, written, whole), onChange),
     };
-    if (!widget.comb) return <TextField widget={widget} text={text} isChanged={isChanged} scale={scale} style={style} />;
+    if (!widget.comb) return <TextField widget={widget} text={text} isChanged={isChanged} scale={scale} />;
+    const { fontSize, larger } = exact(fieldFontSize(widget) * widget.unit * scale);
     // One cell per character: a monospaced advance equal to the cell width.
-    const cell = style.width as number / widget.maxLength;
-    Object.assign(style, { fontSize: fieldFontSize(widget) * widget.unit * scale, fontFamily: 'monospace', letterSpacing: `calc(${cell}px - 1ch)`, paddingLeft: `calc(${cell / 2}px - .5ch)`, paddingRight: 0 });
+    const cell = (rect.width * scale * larger) / widget.maxLength;
+    const cells = { fontSize, fontFamily: 'monospace', letterSpacing: `calc(${cell}px - 1ch)`, paddingLeft: `calc(${cell / 2}px - .5ch)`, paddingRight: 0 };
     return (
       <input
-        type="text" {...STAYS_HERE} {...text} style={style}
+        type="text" {...STAYS_HERE} {...text} style={{ ...placeOf(widget, scale, larger), ...cells }}
         // Behind the last cell there is no room for the cursor. A browser makes some, and the first character would be gone.
         onScroll={({ currentTarget: field }) => {
           if (field.scrollWidth - field.clientWidth < cell) field.scrollLeft = 0;
@@ -76,15 +73,16 @@ export function FormField({ widget, value, isChanged, chosen, scale, onChange, o
   }
 
   if (widget.kind === 'choice') {
-    style.fontSize = Math.min(12, rect.height * 0.65) * scale;
+    const { fontSize, larger } = exact((widget.multiple ? 11 : Math.min(12, rect.height * 0.65)) * scale);
+    const fontFamily = documentFontFamily(widget.options.map((option) => option.label).join(' '), lang);
+    const list = { ...placeOf(widget, scale, larger), fontSize, fontFamily };
     const selected = value as string[];
     // The arrows and the first letters of a name go past other options on the way to the one that is meant.
     const choose = (values: string[]) => onChange(values, byKey ? 'key' : undefined);
-    style.fontFamily = documentFontFamily(widget.options.map((option) => option.label).join(' '), lang);
     if (widget.multiple) {
       return (
         <select
-          multiple autoComplete="off" {...common} style={{ ...style, fontSize: 11 * scale }} value={selected}
+          multiple autoComplete="off" {...common} style={list} value={selected}
           onKeyDown={onKey} onKeyPress={onKey}
           onChange={(event) => choose([...event.target.selectedOptions].map((option) => option.value))}
         >
@@ -94,7 +92,7 @@ export function FormField({ widget, value, isChanged, chosen, scale, onChange, o
     }
     return (
       <select
-        autoComplete="off" {...common} style={style} value={selected[0] ?? ''}
+        autoComplete="off" {...common} style={list} value={selected[0] ?? ''}
         onKeyDown={onKey} onKeyPress={onKey}
         onChange={(event) => choose(event.target.value ? [event.target.value] : [])}
       >
@@ -121,24 +119,39 @@ export function FormField({ widget, value, isChanged, chosen, scale, onChange, o
   );
 }
 
+/** Where a field is on the page. A box that is `larger`, for letters that would not be exact in another, comes out just as large. */
+function placeOf({ rect }: Widget, scale: number, larger = 1): CSSProperties {
+  return {
+    left: rect.x * scale,
+    top: rect.y * scale,
+    width: rect.width * scale * larger,
+    height: rect.height * scale * larger,
+    ...broughtDown(larger),
+    // Its lines get thinner with it, and the styles make up for that.
+    ...(larger > 1 && { '--larger': larger }),
+  };
+}
+
 interface TextProps extends Pick<Props, 'isChanged' | 'scale'> {
   widget: TextWidget;
   /** What the box to write in is like, whether it is for one line or for several. */
   text: ComponentProps<'input'> & ComponentProps<'textarea'> & { value: string };
-  style: CSSProperties;
 }
 
 /** A text has the size, the lines and the place that it will have in the file. */
-function TextField({ widget, text, isChanged, scale, style }: TextProps) {
+function TextField({ widget, text, isChanged, scale }: TextProps) {
   const t = useMessages(messages);
   const lang = useLang();
+  const exact = useExactLetters();
   const noteId = useId();
   const { rect, multiline, align, unit } = widget;
   const fit = useMemo(() => fitField(widget, text.value, lang), [widget, text.value, lang, fontsHere()]);
   // What was in the form before is not the person's to make shorter, and it keeps the drawing that it has in the file.
   const isCut = isChanged && !fit.isWhole;
-  const point = unit * scale;
-  const [fontSize, lineHeight] = [fit.size * point, fit.lineHeight * point];
+  const { fontSize, larger } = exact(fit.size * unit * scale);
+  const point = unit * scale * larger;
+  // What enlarges the letters by themselves does the same to a line.
+  const lineHeight = (fit.lineHeight / fit.size) * fontSize;
   const fontFamily = documentFontFamily(text.value, lang);
   let [above, left, right] = [0, fit.side * point, fit.side * point];
   if (multiline) {
@@ -157,9 +170,9 @@ function TextField({ widget, text, isChanged, scale, style }: TextProps) {
     'aria-invalid': isCut || undefined,
     'aria-describedby': isCut ? noteId : undefined,
     style: {
-      ...style,
-      width: rect.width * scale + beyond.left + beyond.right,
-      marginLeft: -beyond.left,
+      ...placeOf(widget, scale, larger),
+      width: rect.width * scale * larger + beyond.left + beyond.right,
+      marginLeft: -beyond.left / larger,
       padding: `${above}px ${right + beyond.right}px 0 ${left + beyond.left}px`,
       fontFamily,
       fontSize,

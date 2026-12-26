@@ -8,6 +8,16 @@ export interface Part {
   box: Box;
 }
 
+/** How high a line is in letters of 12 points. */
+const LINE = 14.4;
+
+/**
+ * The middle of each line of a text that was written where the person has clicked, and of the one after the last, where
+ * nothing should be. The signs of the lines above and below can reach into the rest.
+ */
+export const linesAt = (name: string, { x, y, width }: Omit<Box, 'height'>, count: number): Part[] =>
+  Array.from({ length: count + 1 }, (_, index) => ({ name: `${name}, line ${index + 1}`, box: { x, y: y + index * LINE - 2, width, height: 6 } }));
+
 /** A line of letters: where it starts and ends, in points from the corner of its part. */
 export interface Row { top: number; bottom: number; left: number; right: number }
 
@@ -36,8 +46,8 @@ function rowsIn({ look, left, top, scale }: View, { x, y, width, height }: Box):
 
 /** The screen as the person sees it, pixel by pixel. All of page 1 has to be in the window. */
 export async function linesOnScreen(page: Page, looks: Looks, parts: Part[], pageWidth: number): Promise<Row[][]> {
-  // The page starts at a part of a pixel.
-  const sheet = (await page.getByRole('region', { name: 'Page 1', exact: true }).boundingBox())!;
+  // The page starts at a part of a pixel. What it is called depends on the language.
+  const sheet = (await page.getByRole('region').first().boundingBox())!;
   const clip = { x: Math.floor(sheet.x), y: Math.floor(sheet.y), width: Math.ceil(sheet.width) + 1, height: Math.ceil(sheet.height) + 1 };
   const look = await looks.picture({ bytes: await page.screenshot({ scale: 'device', clip }) });
   const ratio = look.width / clip.width;

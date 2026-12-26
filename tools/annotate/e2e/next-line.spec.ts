@@ -1,59 +1,11 @@
-import { expect, png, test, type Box, type Look, type Looks, type Page, type Place, type Site } from '@jackofsome/e2e';
+import { expect, test, type Page } from '@jackofsome/e2e';
 import type { Lang } from '@jackofsome/kit';
+import { button, canvas, draft, drawn, expectSame, HEIGHT, LINE, linesFrom, openPaper, paste, RED, text, WIDTH } from './lines.ts';
 
 // A text that comes to the edge of the picture goes on in the next line, while it is typed as well as after it, and the
 // file has the lines that were seen. How they are broken is in `packages/kit/test/textBlock.test.ts` and in `test/next-line.test.ts`.
 
-const RED = '#e0261b';
-/** So small that every screen shows it as it is: each pixel is the same one in the file, and the letters have the same size. */
-const [WIDTH, HEIGHT] = [340, 500];
 const CLAUSE = 'Наемателят плаща месечния наем от 1 250,00 лв. по банков път до пето число на текущия месец.';
-
-const canvas = (page: Page) => page.locator('canvas');
-const draft = (page: Page) => page.locator('textarea');
-const text = (page: Page) => page.locator('[data-shape]');
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-/** How high a line is in letters of the middle size, which here has 17 pixels. */
-const LINE = 17 * 1.2;
-/**
- * The lines of a text that starts this far from the top, each as far as the middle of its height shows it. The signs of the
- * lines above and below can reach into the rest, and a comma is below it.
- */
-function linesFrom(look: Look, top: number, height = LINE): Box[] {
-  const middles = Array.from({ length: Math.floor((HEIGHT - top) / height) }, (_, index) => Math.round(top + (index + 0.4) * height));
-  return middles.flatMap((y) => {
-    const found = look.part({ x: 0, y, width: WIDTH, height: Math.round(0.25 * height) }).find(RED, 60);
-    return found ? [{ ...found, y: y + found.y }] : [];
-  });
-}
-/** What the picture holds on the screen, without the frame around a text that is selected. */
-async function drawn(page: Page, looks: Looks): Promise<Look> {
-  const bytes = await canvas(page).evaluate((canvas: HTMLCanvasElement) => new Promise<Uint8Array>((resolve) => {
-    canvas.toBlob(async (blob) => resolve(new Uint8Array(await blob!.arrayBuffer())));
-  }));
-  return looks.picture({ bytes });
-}
-
-async function openPaper(page: Page, site: Site): Promise<void> {
-  // All of it is seen at once.
-  await page.setViewportSize({ width: page.viewportSize()!.width, height: 1000 });
-  await site.open('/annotate');
-  await site.drop(png('paper.png', WIDTH, HEIGHT, '#ffffff'));
-  await button(page, 'Text').click();
-}
-
-/** Clicks at this place, and pastes a text there. */
-async function paste(page: Page, site: Site, at: Place, text: string): Promise<void> {
-  await site.clickAt(canvas(page), at, WIDTH);
-  await expect(draft(page)).toBeFocused();
-  await page.keyboard.insertText(text);
-}
-
-/** Each line is where it was, give or take so many pixels. */
-function expectSame(now: Box[], before: Box[], within: number, where: string): void {
-  expect(now.length, `How many lines there are ${where}`).toBe(before.length);
-  for (const [index, line] of before.entries()) expect(now[index], `Line ${index + 1} ${where}`).toBeNear(line, within);
-}
 
 for (const [name, at, words] of [
   ['a clause of a contract', [60, 60], CLAUSE],

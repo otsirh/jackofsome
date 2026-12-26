@@ -670,6 +670,21 @@ button is pressed, whether a box is checked, where a page ends.
 - What is about its color keeps it, with `forced-color-adjust: none`: the inks, and the colors to draw with. So does
   whatever has the class `paper`: a page of a document or a picture, with everything that lies on it.
 
+### Larger letters
+
+Whoever sees badly can have the browser draw no letter smaller than they can read, or enlarge the letters and nothing
+else. The buttons and the messages follow that. A text on a page of a document or on a picture does not, because it shows
+what comes out: larger than in the file, it would have other lines, and lie over what is next to it.
+
+- `useExactLetters()` in the kit asks the browser what it makes of small letters, and hears of it when that changes. It
+  gives a size that no setting touches, and how many times larger than wanted the text comes out with it. The box of the
+  text is made as many times larger too, and then brought down again as a whole. The fields of a form, the texts on a page
+  and the box for typing (`typingBox()`) go by this. Where the browser enlarges nothing, they are as they would be without
+  it. Only the cursor gets thinner. A canvas needs none of this, because no setting touches its letters.
+- An iPhone has no such setting, but it enlarges the page for a field with small letters (see above). For the fields of a
+  form that is a help, because nobody could read them otherwise. The boxes of json and diff have letters of 16 pixels
+  wherever a finger is what points, so that the page stays as it is.
+
 ### Narrow and low windows
 
 On a page 320 pixels wide everything fits, in every tool, state and language: nothing sticks out, is cut off, or makes the
@@ -895,6 +910,8 @@ test('a page is turned', async ({ page, site }) => {
 - **With a pen, and the hand on the glass:** `site.hands()` has a pen or a mouse on the screen together with fingers, and
   `PALMS` tells what a palm does there. With `flick()` the page hears only of the two ends of a stroke. Only Chromium lets
   a test do this.
+- **With larger letters set in the browser:** `firefoxUserPrefs`, as in `tools/pdf-sign/e2e/larger-letters.spec.ts`. In
+  WebKit a test cannot set them, and Chromium reads them from a profile, which only the whole one does.
 - **On another screen:** `site.moveToScreen()` drags the window to one with more or fewer pixels, and `site.zoom()` zooms
   the browser. Only Chromium lets a test do this.
 - **An older browser:** `ageBrowser(page)` before the page is opened (see "Which browsers").
