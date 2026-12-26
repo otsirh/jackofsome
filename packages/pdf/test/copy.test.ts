@@ -273,7 +273,10 @@ describe('what was noted inside a photo stays behind', () => {
   ]);
   const jpeg2000 = (...notes: string[]) => Buffer.concat([
     box('jP  ', Buffer.from('\r\n')), ...notes.map((note) => box('xml ', Buffer.from(note))),
-    box('jp2c', Buffer.concat([Buffer.from([0xff, 0x4f]), segment(0x51, 'its size'), ...notes.map((note) => segment(0x64, note)), segment(0x90, 'a part'), Buffer.from('pixels')])),
+    box('jp2c', Buffer.concat([
+      Buffer.from([0xff, 0x4f]), segment(0x51, 'its size'), segment(0x90, '\0\0\0\0\0\0\0\x01'), Buffer.from([0xff, 0x93]), Buffer.from('pixels'), Buffer.from([0xff, 0xd9]),
+      ...notes.map((note) => Buffer.from(note)),
+    ])),
   ]);
   type Dict = NonNullable<Parameters<PDFContext['stream']>[1]>;
   const picture = ({ context }: PDFDocument, content: Uint8Array | string, entries: Dict) =>
