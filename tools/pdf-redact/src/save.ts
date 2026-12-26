@@ -3,7 +3,7 @@ import type { Box } from './boxes.ts';
 import { check, named, sought, type Checked, type Leftover } from './engine/check.ts';
 import { textOf } from './engine/hidden.ts';
 import { alsoPictures, loadOriginal, redact, type Picture } from './engine/redact.ts';
-import { repeatsOf } from './engine/repeats.ts';
+import { repeatsOn, uncovered, type Repeat } from './engine/repeats.ts';
 import type { OpenedPdf } from './open.ts';
 import { pictureOf } from './render.ts';
 
@@ -38,8 +38,7 @@ export type Progress = PageOf | 'checking';
 
 /** The new file, already checked: with a picture in place of every page that has a box, or that hides what is under one. */
 export async function save(pdf: OpenedPdf, boxes: Box[], progress: (now: Progress) => void): Promise<Saved> {
-  const byPage = new Map<number, Box[]>();
-  for (const box of boxes) byPage.set(box.page, [...(byPage.get(box.page) ?? []), box]);
+  const byPage = groupByPage(boxes);
 
   progress({ page: 1, pages: byPage.size });
   const original = await loadOriginal({ bytes: pdf.bytes, password: pdf.password, pages: pdf.refs });
@@ -76,18 +75,39 @@ export async function save(pdf: OpenedPdf, boxes: Box[], progress: (now: Progres
   }
 }
 
-/** Boxes over what the check has found, on every page where it is still to be read. */
-export async function coverLeftovers(pdf: OpenedPdf, leftovers: Leftover[], boxes: Box[], progress: (now: PageOf) => void): Promise<Box[]> {
-  const pages = [...new Set(leftovers.flatMap((leftover) => leftover.pages))];
-  const added: Box[] = [];
-  for (const [index, number] of pages.entries()) {
-    progress({ page: index + 1, pages: pages.length });
+/**
+ * Boxes over what the check has found: all that there are for it, and which of them a list of boxes lacks. Finding the
+ * places takes a while, and boxes come and go meanwhile, as they do later on with undo and redo.
+ *
+ * `made` are the boxes that the file was made with. Where a text could be read in spite of them, the check has named the
+ * page. The places that were under them are looked for as well: once a box is gone, the text there can be read again.
+ */
+export async function coverLeftovers(pdf: Pick<OpenedPdf, 'doc'>, leftovers: Leftover[], made: Box[], progress: (now: PageOf) => void) {
+  const madeByPage = groupByPage(made);
+  const numbers = [...new Set([...leftovers.flatMap(({ pages }) => pages), ...madeByPage.keys()])];
+  const found = new Map<number, Repeat<Box>[]>();
+  for (const [index, number] of numbers.entries()) {
+    progress({ page: index + 1, pages: numbers.length });
     const page = await pdf.doc.getPage(number + 1);
-    // Only what was found on this one: of a number that is covered in part, the rest may have been left to be seen.
-    const texts = leftovers.filter((leftover) => leftover.pages.includes(number)).map(({ text }) => text);
-    const repeats = await repeatsOf(page, texts, boxes.filter((box) => box.page === number));
-    added.push(...repeats.map((repeat) => ({ ...repeat, id: crypto.randomUUID(), page: number })));
+    const own = madeByPage.get(number) ?? [];
+    const here = leftovers.filter(({ pages }) => pages.includes(number)).map(({ text }) => text);
+    const repeats = await repeatsOn(page, own.length > 0 ? leftovers.map(({ text }) => text) : here);
+    // Of a number that is covered in part, the rest may have been left to be seen.
+    const isMeant = (repeat: Repeat) => here.includes(repeat.text) || uncovered([repeat], own).length === 0;
+    found.set(number, repeats.filter(isMeant).map((repeat) => ({
+      ...repeat, boxes: repeat.boxes.map((box) => ({ ...box, id: crypto.randomUUID(), page: number })),
+    })));
     page.cleanup();
   }
-  return added;
+  const missingFrom = (boxes: Box[]): Box[] => {
+    const byPage = groupByPage(boxes);
+    return [...found].flatMap(([page, repeats]) => uncovered(repeats, byPage.get(page) ?? []));
+  };
+  return { all: [...found.values()].flat().flatMap(({ boxes }) => boxes), missingFrom };
+}
+
+function groupByPage(boxes: Box[]): Map<number, Box[]> {
+  const byPage = new Map<number, Box[]>();
+  for (const box of boxes) byPage.set(box.page, [...(byPage.get(box.page) ?? []), box]);
+  return byPage;
 }

@@ -1,7 +1,7 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
-  belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, hasCommandKey, Hint, historyShortcut, newFileName, shortcutLetter,
-  takeHold, useHistory, useKeyboard, useMessages, useSaid, useUnsavedGuard, visiblePart,
+  belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut, newFileName,
+  shortcutLetter, takeHold, useHistory, useKeyboard, useMessages, useSaid, useUnsavedGuard, visiblePart, type History,
 } from '@jackofsome/kit';
 import {
   useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type PointerEvent, type RefObject,
@@ -84,7 +84,8 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   const draftClosed = useRef(false);
   const gesture = useRef<Gesture | null>(null);
 
-  const [saved, setSaved] = useState(scene);
+  /** Where the history was when the image was last asked for, to be copied or downloaded. */
+  const [saved, setSaved] = useState<History<Scene>>(history);
   const [copied, setCopied] = useState(false);
   const [problem, setProblem] = useState<'tooLarge' | 'copyFailed' | 'downloadFailed' | null>(null);
   /** The browser had no room for the image at its full size, and what was copied or downloaded is smaller. */
@@ -92,7 +93,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   /** What to try again once the browser lets the page read what it has drawn. */
   const [refused, setRefused] = useState<'copy' | 'download' | null>(null);
 
-  const dirty = scene !== saved || Boolean(draft?.text.trim());
+  const dirty = hasUnsavedWork(history, saved, ({ shapes, crop }) => shapes.length === 0 && !crop) || Boolean(draft?.text.trim());
   useUnsavedGuard(dirty, t.unsaved);
   useEffect(() => {
     onDirty(dirty);
@@ -356,7 +357,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
       // Safari needs the promise itself, inside the click.
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': picture })]);
       setCapped((await result).capped);
-      setSaved(scene);
+      setSaved(history);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (error) {
@@ -377,7 +378,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
       const { blob, capped } = await renderImage(bitmap, scene.shapes, view, type);
       downloadBytes(new Uint8Array(await blob.arrayBuffer()), newFileName(image.name, `-marked.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`), blob.type);
       setCapped(capped);
-      setSaved(scene);
+      setSaved(history);
     } catch (error) {
       if (error instanceof ReadBackError) return setRefused('download');
       console.error(error);

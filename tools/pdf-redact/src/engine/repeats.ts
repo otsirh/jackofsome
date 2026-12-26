@@ -4,11 +4,18 @@ import { notesOf } from './hidden.ts';
 import { lettersOf } from './letters.ts';
 import { originsIn, placesOf, read } from './same.ts';
 
+/** A place where a page says a text: its letters, or the field that has it in it, and the boxes that would hide them. */
+export interface Repeat<B extends Cover = Cover> {
+  text: string;
+  letters: Rect[];
+  boxes: B[];
+}
+
 /**
- * Boxes for every place where a page says one of these texts and none of `boxes` hides it. The page is
- * read and compared the way the check does it, so what the check has found on it is found here too.
+ * Every place where a page says one of these texts. The page is read and compared the way the check does it,
+ * so what the check has found on it is found here too.
  */
-export async function repeatsOf(page: PDFPageProxy, texts: string[], boxes: Rect[]): Promise<Cover[]> {
+export async function repeatsOn(page: PDFPageProxy, texts: string[]): Promise<Repeat[]> {
   const size = page.getViewport({ scale: 1 });
   const notes = (await notesOf(page)).map(({ texts: lines, rect: { x, y, width, height } }) => ({
     text: `\n${lines.join('\n')}`,
@@ -21,16 +28,20 @@ export async function repeatsOf(page: PDFPageProxy, texts: string[], boxes: Rect
   const said = read(written.join(''));
   const from = originsIn(written);
 
-  const found: Cover[] = [];
-  const isCovered = ({ rect }: { rect: Rect }) => boxes.some((box) => covers(box, rect)) || found.some((box) => covers(box, rect));
   // The longest first: a number inside a line that is covered needs no box of its own.
-  for (const text of [...texts].sort((a, b) => read(b).squeezed.length - read(a).squeezed.length)) {
-    for (const [first, end] of placesOf(said, text)) {
-      const own = pieces.slice(from[first], from[end - 1]! + 1);
-      if (!own.every(isCovered)) found.push(...joined(own.map(({ rect }) => rect)).map((rect) => ({ ...rect, says: text })));
-    }
-  }
-  return found;
+  const longest = [...texts].sort((a, b) => read(b).squeezed.length - read(a).squeezed.length);
+  return longest.flatMap((text) => placesOf(said, text).map(([first, end]) => {
+    const letters = pieces.slice(from[first], from[end - 1]! + 1).map(({ rect }) => rect);
+    return { text, letters, boxes: joined(letters).map((rect) => ({ ...rect, says: text })) };
+  }));
+}
+
+/** Boxes for those of the places on a page that `boxes` do not hide. */
+export function uncovered<B extends Cover>(repeats: Repeat<B>[], boxes: Rect[]): B[] {
+  const added: B[] = [];
+  const isCovered = (letter: Rect) => boxes.some((box) => covers(box, letter)) || added.some((box) => covers(box, letter));
+  for (const { letters, boxes: own } of repeats) if (!letters.every(isCovered)) added.push(...own);
+  return added;
 }
 
 /**

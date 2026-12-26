@@ -81,6 +81,7 @@ test('leaving asks about pages that only undo would bring back, and not about th
   await leave();
   await expect.poll(() => questions).toEqual(['Your pages have not been downloaded. Discard them?']);
 
+  await button(page, 'Redo').click();
   await button(page, 'Select all').click();
   await button(page, 'Delete').click();
   await expect(page.getByText('No pages left.')).toBeVisible();

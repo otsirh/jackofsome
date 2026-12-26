@@ -12,7 +12,7 @@ import { textOf, tidy } from '../src/engine/hidden.ts';
 import { lettersOf } from '../src/engine/letters.ts';
 import { blacken, packed } from '../src/engine/pixels.ts';
 import { alsoPictures, loadOriginal, redact, UnreadablePagesError, type Picture } from '../src/engine/redact.ts';
-import { repeatsOf } from '../src/engine/repeats.ts';
+import { repeatsOn, uncovered } from '../src/engine/repeats.ts';
 
 const n = PDFName.of;
 const [WIDTH, HEIGHT, SIZE, LEFT, TOP, LINE] = [300, 400, 10, 20, 40, 20];
@@ -62,6 +62,8 @@ function saying(...says: string[]): { fonts: Fonts } {
 }
 
 const open = (bytes: Uint8Array, password = ''): Promise<PDFDocumentProxy> => getDocument({ data: bytes.slice(), password, verbosity: 0 }).promise;
+/** Boxes for every place where a page says one of these texts and none of `boxes` hides it. */
+const repeatsOf = async (page: PDFPageProxy, texts: string[], boxes: Rect[]) => uncovered(await repeatsOn(page, texts), boxes);
 /** The way the check opens a file of its own. */
 const opener = async (bytes: Uint8Array) => ({ doc: await open(bytes), close: () => {} });
 /** The pages as the reader names them, which is how the tool says which ones it showed. */

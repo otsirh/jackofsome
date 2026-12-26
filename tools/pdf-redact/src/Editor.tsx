@@ -1,6 +1,7 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  belongsToField, Button, downloadBytes, historyShortcut, MissingNotice, newFileName, untilHere, useHistory, useMessages, useUnsavedGuard,
+  belongsToField, Button, downloadBytes, hasUnsavedWork, historyShortcut, MissingNotice, newFileName, untilHere, useHistory, useMessages,
+  useUnsavedGuard, type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
@@ -35,10 +36,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const [refused, setRefused] = useState(false);
   /** The file that was made last, the boxes it was made with, and which ones were then added over what was found in it. */
   const [result, setResult] = useState<(Saved & { boxes: Box[]; added?: Set<string> }) | null>(null);
-  const [downloaded, setDownloaded] = useState(boxes.present);
+  /** Where the history was when the file that was downloaded last was asked for. */
+  const [downloaded, setDownloaded] = useState<History<Box[]>>(boxes);
   const upToDate = result?.boxes === boxes.present;
 
-  const dirty = boxes.present.length > 0 && boxes.present !== downloaded;
+  const dirty = hasUnsavedWork(boxes, downloaded, (present) => present.length === 0);
   useUnsavedGuard(dirty, t.unsaved);
 
   const viewer = useRef<HTMLDivElement>(null);
@@ -87,10 +89,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     loadSave().catch(() => {});
   }, []);
 
-  const deliver = (saved: Saved, made: Box[]) => {
+  const deliver = (saved: Saved, made: History<Box[]>) => {
     // Saving may have waited long for a file of the site, and whoever asked for it has left by now.
     if (!viewer.current) return;
-    downloadBytes(saved.bytes, saved.named ? 'redacted.pdf' : newFileName(pdf.fileName, '-redacted.pdf'), 'application/pdf', made);
+    downloadBytes(saved.bytes, saved.named ? 'redacted.pdf' : newFileName(pdf.fileName, '-redacted.pdf'), 'application/pdf', made.present);
     setDownloaded(made);
   };
   const download = async () => {
@@ -105,7 +107,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         const saved = await save(pdf, current, setProgress);
         setResult({ ...saved, boxes: current });
         // With the same text still to be read elsewhere, the person decides first.
-        if (saved.leftovers.length === 0) deliver(saved, current);
+        if (saved.leftovers.length === 0) deliver(saved, boxes);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (error) {
         if (error instanceof UnreadablePagesError) setProblem(t.unreadable(error.pages.map((page) => page + 1).join(', ')));
@@ -122,15 +124,22 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     }
   };
 
+  /** The boxes as they are by now, for what takes a while. */
+  const latest = useRef(boxes.present);
+  useEffect(() => {
+    latest.current = boxes.present;
+  });
   /** Boxes over all that the check found, which one undo takes away. */
-  const coverFound = async ({ leftovers }: Saved) => {
+  const coverFound = async ({ leftovers, boxes: made }: NonNullable<typeof result>) => {
     setProblem(null);
     try {
       const { coverLeftovers } = await loadSave();
-      const added = await coverLeftovers(pdf, leftovers, boxes.present, setCovering);
-      if (added.length === 0) return setProblem(t.noneAdded);
-      boxes.set((present) => [...present, ...added]);
-      setResult((current) => current && { ...current, added: new Set(added.map(({ id }) => id)) });
+      const { all, missingFrom } = await coverLeftovers(pdf, leftovers, made, setCovering);
+      if (missingFrom(latest.current).length === 0) return setProblem(t.noneAdded);
+      // A box may have been undone meanwhile. What redo leads to gets the new ones as well, and each state only those it lacks.
+      boxes.insert((present) => [...present, ...missingFrom(present)]);
+      // With those of an earlier time, which redo may bring back.
+      setResult((current) => current && { ...current, added: new Set([...(current.added ?? []), ...all.map(({ id }) => id)]) });
     } catch (error) {
       console.error(error);
       setProblem(t.noneAdded);
@@ -195,7 +204,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             onCover={() => void coverFound(result)}
             covering={covering && t.redacting(covering.page, covering.pages)}
             added={boxes.present.filter(({ id }) => result.added?.has(id)).length}
-            onDownload={upToDate && downloaded !== result.boxes ? () => deliver(result, result.boxes) : null}
+            onDownload={upToDate && downloaded.present !== result.boxes ? () => deliver(result, boxes) : null}
             onShow={(page) => pageElements.current[page]?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
           />
         )}

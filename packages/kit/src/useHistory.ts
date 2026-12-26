@@ -30,6 +30,24 @@ export function advance<T>(history: History<T>, step: HistoryStep<T>): History<T
 }
 
 /**
+ * Whether leaving would lose work that is in no file. It is one rule for all tools, so that they ask alike.
+ *
+ * `saved` is where the history was when the last file was asked for, or at the opening if there is none yet. `isBlank`
+ * tells the states in which nobody has done anything, such as the one right after the opening.
+ *
+ * What is on the screen counts, unless it is what went into that file. An empty screen stands for what undo would bring
+ * back to it. And what redo leads to counts, unless it was a step of the history by then: it is in the file, or it was
+ * taken back before the file was made.
+ */
+export function hasUnsavedWork<T>(now: History<T>, saved: History<T>, isBlank: (state: T) => boolean): boolean {
+  const shown = ({ past, present }: History<T>) => [...past, present].findLast((state) => !isBlank(state));
+  const work = shown(now);
+  if (work !== undefined && work !== shown(saved)) return true;
+  const known = new Set([...saved.past, saved.present, ...saved.future]);
+  return now.future.some((state) => !isBlank(state) && !known.has(state));
+}
+
+/**
  * Undoable state. `replace` changes the present without adding an undo step, for drags in progress.
  *
  * `insert` and `rebase` are for what comes in by itself, such as a file that takes a while to open. Meanwhile

@@ -15,18 +15,22 @@ const redo = { kind: 'redo' } as const;
 describe('leaving the page', () => {
   const opened = take(nothing, add('rebase', 'a'));
 
-  test('asks once there are pages that are in no file yet', () => {
+  test('asks once something has been done with the pages, and is in no file yet', () => {
     expect(hasUnsaved(nothing, nothing)).toBe(false);
-    expect(hasUnsaved(opened, nothing)).toBe(true);
+    // The pages of the first files are nothing to lose: those files are still where they were.
+    expect(hasUnsaved(opened, nothing)).toBe(false);
+    expect(hasUnsaved(take(opened, add('rebase', 'b')), nothing)).toBe(false);
+    expect(hasUnsaved(take(opened, add('insert', 'b')), nothing)).toBe(true);
     const turned = take(opened, turn);
     expect(hasUnsaved(turned, nothing)).toBe(true);
     expect(hasUnsaved(turned, turned)).toBe(false);
-    expect(hasUnsaved(take(turned, undo), turned)).toBe(true);
+    expect(hasUnsaved(take(turned, undo), turned)).toBe(false);
     expect(hasUnsaved(take(turned, undo, redo), turned)).toBe(false);
   });
 
   test('asks also about pages that only undo brings back', () => {
-    expect(hasUnsaved(take(opened, deleteAll), nothing)).toBe(true);
+    expect(hasUnsaved(take(opened, deleteAll), nothing)).toBe(false);
+    expect(hasUnsaved(take(opened, turn, deleteAll), nothing)).toBe(true);
     expect(hasUnsaved(take(opened, turn, deleteAll), opened)).toBe(true);
   });
 

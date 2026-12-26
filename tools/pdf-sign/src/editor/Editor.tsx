@@ -1,6 +1,7 @@
 import {
-  belongsToField, bringIntoView, Button, downloadBytes, forgetFailures, Hint, historyShortcut, keepAsking, LoadError, loadOnce, MissingNotice,
-  newFileName, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useUnsavedGuard, visiblePart,
+  belongsToField, bringIntoView, Button, downloadBytes, forgetFailures, hasUnsavedWork, Hint, historyShortcut, keepAsking, LoadError, loadOnce,
+  MissingNotice, newFileName, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useUnsavedGuard, visiblePart,
+  type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -55,7 +56,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const [signature, setSignature] = useState<Signature | null>(loadSignature);
   const [signing, setSigning] = useState<{ target: SignTarget } | null>(null);
 
-  const [saved, setSaved] = useState<{ items: Item[]; changes: FieldValues }>({ items: items.present, changes });
+  /** Where the history was when the last file was asked for, and what the form had in it. */
+  const [saved, setSaved] = useState<{ items: History<Item[]>; changes: FieldValues }>({ items, changes });
   const [exporting, setExporting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   /** Something that the file needs did not arrive. Every time is a new message, so each has a key. */
@@ -63,7 +65,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   /** What a text has in it that cannot be written. Apart from the others, as it is read together with that text. */
   const [unwritten, setUnwritten] = useState<string | null>(null);
 
-  const dirty = items.present !== saved.items || changes !== saved.changes || Boolean(draft?.text.trim());
+  // With something filled in, a form is not as it was opened, also when there is nothing else on it.
+  const isBlank = (present: Item[]) => present.length === 0 && Object.keys(changes).length === 0;
+  const dirty = hasUnsavedWork(items, saved.items, isBlank) || changes !== saved.changes || Boolean(draft?.text.trim());
   useUnsavedGuard(dirty, t.unsaved);
 
   const blanks = useBlanks(pdf);
@@ -242,7 +246,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         // A large one can take minutes, and the person may have left the file by then.
         if (!viewer.current) return;
         handOver(await exportPdf({ ...pdf, ...current, items: current.items.map(place), loadFont: documentFontBytes, lang }));
-        setSaved(current);
+        setSaved({ items: { ...items, present: current.items }, changes });
       } catch (error) {
         if (error instanceof LeftOutError) {
           console.error(error);

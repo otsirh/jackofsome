@@ -4,7 +4,7 @@
  */
 import { PDFDocument, PDFName, PDFRawStream, PDFString, type PDFContext, type PDFPage } from '@cantoo/pdf-lib';
 import { LangContext } from '@jackofsome/kit';
-import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { createElement } from 'react';
 import { prerender } from 'react-dom/static';
 import { describe, expect, test } from 'vitest';
@@ -12,7 +12,7 @@ import type { Cover, Rect } from '../src/boxes.ts';
 import { check, named, sought, type Leftover } from '../src/engine/check.ts';
 import { textOf, tidy } from '../src/engine/hidden.ts';
 import { loadOriginal, redact, type Picture } from '../src/engine/redact.ts';
-import { repeatsOf } from '../src/engine/repeats.ts';
+import { repeatsOn, uncovered } from '../src/engine/repeats.ts';
 import { isSought, read, says } from '../src/engine/same.ts';
 import type { Closed } from '../src/engine/unseen.ts';
 import en from '../src/locales/en.ts';
@@ -79,6 +79,8 @@ async function make(build: (doc: PDFDocument) => void | Promise<void>): Promise<
 }
 const open = (bytes: Uint8Array): Promise<PDFDocumentProxy> => getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
 const opener = async (bytes: Uint8Array) => ({ doc: await open(bytes), close: () => {} });
+/** Boxes for every place where a page says one of these texts and none of `boxes` hides it. */
+const repeatsOf = async (page: PDFPageProxy, texts: string[], boxes: Rect[]) => uncovered(await repeatsOn(page, texts), boxes);
 
 // ------------------------------------------------------------------- the tool
 

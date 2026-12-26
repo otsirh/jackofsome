@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { advance, type History, type HistoryStep } from '../src/useHistory.ts';
+import { describe, expect, test } from 'vitest';
+import { advance, hasUnsavedWork, type History, type HistoryStep } from '../src/useHistory.ts';
 
 const undo = { kind: 'undo' } as const;
 const redo = { kind: 'redo' } as const;
@@ -38,4 +38,60 @@ test('what comes in later is a step, and does not take away what can be redone',
   const late = take(blank, add('set', 'x'), add('set', 'y'), undo, add('insert', 'b'));
   expect(late).toEqual({ past: ['', 'x'], present: 'xb', future: ['xyb'] });
   expect(take(late, undo)).toEqual({ past: [''], present: 'x', future: ['xb', 'xyb'] });
+});
+
+describe('leaving', () => {
+  /**
+   * Whether it is asked about, after these steps from the opening on: a letter is a change, "clear" takes everything away
+   * by hand, and "file" is when the last one was asked for. As in the tools, the same again is still another state.
+   */
+  const isAsked = (steps: string): boolean => {
+    let now: History<string[]> = { past: [], present: [], future: [] };
+    let saved = now;
+    for (const step of steps.split(' ').filter(Boolean)) {
+      if (step === 'file') saved = now;
+      else if (step === 'undo' || step === 'redo') now = advance(now, { kind: step });
+      else now = advance(now, { kind: 'set', change: (made) => (step === 'clear' ? [] : [...made, step]) });
+    }
+    return hasUnsavedWork(now, saved, (made) => made.length === 0);
+  };
+  const expectAsked = (asked: boolean, ...histories: string[]) => {
+    for (const steps of histories) expect(isAsked(steps), steps).toBe(asked);
+  };
+
+  test('asks nothing as long as nothing has been done', () => {
+    expectAsked(false, '', 'clear', 'file');
+  });
+
+  test('asks about what is on the screen, and about what redo or undo would bring back to an empty one', () => {
+    expectAsked(true, 'a', 'a b undo', 'a undo', 'a b c undo undo undo', 'a clear', 'a clear undo undo');
+  });
+
+  test('asks nothing about what is in the last file, also when none of it is on the screen any more', () => {
+    expectAsked(false, 'a b file', 'a b file undo redo', 'a b file undo undo', 'a b file clear', 'a b file clear undo');
+  });
+
+  test('asks about what is not in the last file, however it came about', () => {
+    expectAsked(true, 'a file b', 'a file b undo', 'a file clear b', 'a file b clear', 'a file b undo undo', 'a file undo b undo');
+    // Less than there is in the file is a decision too, and may be why there should be another one.
+    expectAsked(true, 'a b file undo', 'a b file undo undo redo', 'a file b file undo');
+  });
+
+  test('asks nothing about what was taken back before the file was made', () => {
+    expectAsked(false, 'a b undo file', 'a b undo file undo', 'a b undo file redo undo', 'a undo file');
+    // Taken up again, it counts.
+    expectAsked(true, 'a b undo file redo', 'a undo file redo');
+  });
+
+  test('asks about what has changed because something came in by itself', () => {
+    const more: HistoryStep<string[]> = { kind: 'insert', change: (made) => [...made, 'x'] };
+    const saved: History<string[]> = { past: [[]], present: ['a'], future: [['a', 'b']] };
+    const now = advance(saved, more);
+    const isBlank = (made: string[]) => made.length === 0;
+    expect(hasUnsavedWork(now, saved, isBlank)).toBe(true);
+    // With what came in taken away again, redo would still bring it.
+    expect(hasUnsavedWork(advance(now, undo), saved, isBlank)).toBe(true);
+    expect(hasUnsavedWork(advance(now, undo), now, isBlank)).toBe(true);
+    expect(hasUnsavedWork(now, now, isBlank)).toBe(false);
+  });
 });

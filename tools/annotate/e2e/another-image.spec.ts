@@ -37,6 +37,23 @@ test('another image takes the place of unsaved marks only after a question', asy
   expect(saved.name).toBe('other-marked.png');
 });
 
+test('another image asks also about marks that were undone, because redo would bring them back', async ({ page, site }) => {
+  await site.open('/annotate');
+  await site.drop(shot);
+  await page.getByRole('button', { name: 'Box' }).click();
+  await site.drag(page.getByRole('img', { name: 'Image with annotations' }), [100, 100], [300, 200], WIDTH);
+  await undo(page).click();
+
+  const redo = page.getByRole('button', { name: 'Redo' });
+  const asked = questions(page, false, true);
+  await site.drop(other, beside(page));
+  await expect.poll(() => asked).toEqual([QUESTION]);
+  await expect(redo).toBeEnabled();
+  await site.drop(other, beside(page));
+  await expect(redo).toBeDisabled();
+  expect(asked).toEqual([QUESTION, QUESTION]);
+});
+
 test('marks made while another image is on its way are not lost, nor for an image that does not open', async ({ page, site }) => {
   await site.open('/annotate');
   await site.drop(shot);

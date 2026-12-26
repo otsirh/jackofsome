@@ -109,6 +109,25 @@ A new PDF and a ZIP have the time in them and are never the same twice, and two 
 For these the last argument, `madeFrom`, says what the file was made from: an object that stays the same one for as long
 as the file would be the same, such as the list of pages in `pdf-pages`.
 
+### Work that is in no file
+
+Before work is lost, a tool asks: when the person closes the tab or follows a link (`useUnsavedGuard()` from
+`@jackofsome/kit`), and before another file takes the place of the open one. Whether there is anything to lose is one
+rule, so that all of them ask alike: `hasUnsavedWork()`, beside `useHistory()` in the same package. It compares the
+history with where it was when the last file was asked for:
+
+- What is on the screen counts, unless it is what went into that file. That goes for less than the file has as well:
+  whoever takes a step back after the download probably wants another file.
+- An empty screen stands for what undo would bring back to it.
+- What redo leads to counts too, unless it was a step of the history by then: it is in the file, or was taken back before
+  the file was made.
+
+So nobody is asked who has only opened a file, nor who has downloaded the work and undone all of it after that. Each
+tool says for itself which states are blank: no boxes, no marks, or the pages as they were when they were opened.
+
+What takes a while, such as a file that is being read, comes into the history with `insert` or `rebase`, and never with
+`set`: something may have been undone in the meantime, and `set` would take away that it can be redone.
+
 ### Images
 
 The tools open images with `openImage()` from `packages/image`. Whatever the browser can read, the browser reads.
@@ -639,8 +658,10 @@ is now a picture, the check at the end reads only what can be seen there.
 At the end the tool opens the finished file and searches it (`engine/check.ts`) for the text that was under the boxes
 (`engine/hidden.ts`), and shows what it searched for. If the same text is somewhere else too (on another page, in a
 field, in a comment), the file does not download by itself: the person sees where it is and can cover it there too, by
-hand or with one button that puts boxes over all the places found (`engine/repeats.ts`). If the file's name contains
-it as well, the new file is called `redacted.pdf`.
+hand or with one button that puts boxes over all the places found (`engine/repeats.ts`). In a long file finding them
+takes a while, and a box may be undone meanwhile. What was under it is then covered like the rest, and redo still brings
+it back, together with the new boxes that are missing there. If the file's name contains it as well, the new file is
+called `redacted.pdf`.
 
 What counts as the same text is decided in one place for all of them (`engine/same.ts`). Spaces and letter case make no
 difference. A text of four letters or more is also found inside longer words. A shorter one would be there by chance, so

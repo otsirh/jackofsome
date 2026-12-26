@@ -36,6 +36,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
   const photo = usePhoto();
   /** The browser does not let the page read the signature that it drew. */
   const [refused, setRefused] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
 
   const ready = { draw: strokes.length > 0, type: name.trim() !== '', photo: photo.signature !== null }[mode];
   const finish = async () => {
@@ -46,6 +47,8 @@ export function SignatureDialog({ onDone, onClose }: Props) {
       if (mode === 'type') {
         // If the font cannot be fetched, the name is drawn as the buttons show it: in a font the browser has.
         await loadFont(font).catch(() => {});
+        // Whoever did not wait for it has closed the dialog, and wants no signature any more.
+        if (!body.current) return;
         signature = signatureFromText(name, font, COLORS[color]);
       }
     } catch (error) {
@@ -72,7 +75,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
         ))}
       </div>
 
-      <div className={css.signatureBody}>
+      <div className={css.signatureBody} ref={body}>
         {mode === 'draw' && <DrawPad strokes={strokes} onChange={setStrokes} color={COLORS[color]} hint={t.drawHint} />}
         {mode === 'type' && (
           <TypePad name={name} onName={setName} font={font} onFont={setFont} color={COLORS[color]} label={t.yourName} />
