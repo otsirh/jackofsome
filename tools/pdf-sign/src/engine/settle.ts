@@ -1,8 +1,11 @@
-import { PDFArray, PDFDict, PDFInvalidObject, PDFName, PDFStream, type PDFPageLeaf } from '@cantoo/pdf-lib';
+import {
+  PDFArray, PDFDict, PDFInvalidObject, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, type PDFObject, type PDFPageLeaf,
+} from '@cantoo/pdf-lib';
 import { Commands, isSpace, joined, unpacked } from '@jackofsome/pdf/content';
 
 const CONTENTS = PDFName.of('Contents');
 const RESOURCES = PDFName.of('Resources');
+const STRUCT_PARENTS = PDFName.of('StructParents');
 /** Where pdf-lib puts the names of what it draws, and the command that asks for something in there. */
 const DRAWN_WITH = [['Font', 'Tf'], ['XObject', 'Do'], ['ExtGState', 'gs']].map(([kind, command]) => ({ kind: PDFName.of(kind!), command: command! }));
 
@@ -11,8 +14,11 @@ const DRAWN_WITH = [['Font', 'Tf'], ['XObject', 'Do'], ['ExtGState', 'gs']].map(
  * no transformation, colour or clip of the page is still in force for what is drawn after it. That
  * holds only if the content itself closes all it opens, and closes nothing else. Readers show a
  * page that does not all the same, so nobody notices until something is added to it.
+ *
+ * `isCutShort` is for a page that pdf.js gives up on halfway: it never comes to what is drawn last, and that is all that is added.
+ * Returns whether all that the page draws by itself is in a drawing of its own now.
  */
-export function settle(page: PDFPageLeaf): void {
+export function settle(page: PDFPageLeaf, isCutShort = false): boolean {
   const { context } = page;
   const contents = page.lookup(CONTENTS);
   // A part that is not there is nothing to most readers, but Preview then shows an empty page.
@@ -33,31 +39,83 @@ export function settle(page: PDFPageLeaf): void {
   const resources = context.lookup(page.getInheritableAttribute(RESOURCES));
   const listIn = (kind: PDFName) => (resources instanceof PDFDict ? resources.lookup(kind) : resources);
   const wrong = DRAWN_WITH.filter(({ kind }) => listIn(kind) && !(listIn(kind) instanceof PDFDict));
-  if (wrong.length === 0) return;
+  if (wrong.length === 0 && !isCutShort) return false;
   // pdf.js gives up on a content where it asks for something in a list that is none, and at once if there is no telling
   // what is in the list. What comes after that nobody has seen, and with a list of its own the page would show it.
   const written = new TextDecoder('latin1').decode(settled);
-  if (wrong.some(({ kind, command }) => listIn(kind) instanceof PDFInvalidObject || written.includes(command))) return enclose(page, settled);
+  const hasToBe = wrong.some(({ kind, command }) => listIn(kind) instanceof PDFInvalidObject || written.includes(command));
+  if ((hasToBe || isCutShort) && enclose(page, settled)) return true;
+  if (hasToBe) throw new Error('Nobody can tell what this page draws');
   // Some programs write `/Font []` when there is none, and nothing asks for one.
   const own = resources instanceof PDFDict ? resources.clone(context) : context.obj({});
   for (const { kind } of wrong) own.delete(kind);
   page.set(RESOURCES, own);
+  return false;
 }
+
+/** What says how a stream is packed. pdf.js goes by the short names as well. */
+const PACKING = ['Filter', 'DecodeParms', 'F', 'DP'].map((key) => PDFName.of(key));
 
 /**
  * Puts all that the page draws into a drawing of its own, with everything that it is drawn with. Whatever goes wrong in
- * there ends there, as it did before, and what is drawn after it has lists to be named in.
+ * there ends there, as it did before, and what is drawn after it has lists to be named in. Returns whether that could be done.
+ * There is no `content` if a part of it is packed in a way that nobody here knows.
  */
-function enclose(page: PDFPageLeaf, content: Uint8Array | undefined): void {
-  if (!content) throw new Error('Nobody can tell what this page draws');
+function enclose(page: PDFPageLeaf, content: Uint8Array | undefined): boolean {
   const { context } = page;
-  const drawing = context.flateStream(content, {
-    Type: 'XObject', Subtype: 'Form', Resources: page.getInheritableAttribute(RESOURCES)!,
+  const parts = page.lookup(CONTENTS, PDFArray).asArray().map((part) => context.lookup(part));
+  const says = {
+    Type: 'XObject', Subtype: 'Form',
+    // A drawing without any would take those of the page, and find what is added in there.
+    Resources: page.getInheritableAttribute(RESOURCES) ?? {},
     // Nothing is cut off here. That is up to the page.
     BBox: [-32768, -32768, 32767, 32767],
-  });
-  page.set(RESOURCES, context.obj({ XObject: { Page: context.register(drawing) } }));
+  };
+  let drawing: PDFRawStream;
+  if (parts.length === 1 && parts[0] instanceof PDFRawStream) {
+    // It stays packed as it is. That takes no more room, and nobody has to know how to unpack it.
+    const { contents, dict } = parts[0];
+    drawing = context.stream(contents, says);
+    for (const key of PACKING) if (dict.has(key)) drawing.dict.set(key, dict.get(key)!);
+  } else if (content) {
+    drawing = context.flateStream(content, says);
+  } else {
+    return false;
+  }
+  const ref = context.register(drawing);
+  if (page.lookup(STRUCT_PARENTS) instanceof PDFNumber) {
+    drawing.dict.set(STRUCT_PARENTS, page.get(STRUCT_PARENTS)!);
+    nameDrawing(page, ref);
+  }
+  page.set(RESOURCES, context.obj({ XObject: { Page: ref } }));
   page.set(CONTENTS, context.obj([context.register(context.flateStream('/Page Do'))]));
+  return true;
+}
+
+const KIDS = PDFName.of('K');
+const ON_PAGE = PDFName.of('Pg');
+const NUMBER = PDFName.of('MCID');
+const IN_DRAWING = PDFName.of('Stm');
+
+/**
+ * For screen readers a file can say what on a page is a heading, for example, or a cell of a table. There each thing goes by its
+ * number on the page. Now that all of them are in a drawing, it has to say in which one.
+ */
+function nameDrawing(page: PDFPageLeaf, drawing: PDFRef): void {
+  const { context } = page;
+  const own = context.getObjectRef(page);
+  for (const [, element] of context.enumerateIndirectObjects()) {
+    if (!(element instanceof PDFDict)) continue;
+    const named = (kid: PDFObject): PDFObject => {
+      const thing = context.lookup(kid);
+      const [on, number] = thing instanceof PDFDict ? [thing.get(ON_PAGE) ?? element.get(ON_PAGE), thing.get(NUMBER)] : [element.get(ON_PAGE), thing];
+      const isMoved = on instanceof PDFRef && on === own && number instanceof PDFNumber && !(thing instanceof PDFDict && thing.has(IN_DRAWING));
+      return isMoved ? context.obj({ Type: 'MCR', Pg: on, Stm: drawing, MCID: number }) : kid;
+    };
+    const kids = element.lookup(KIDS);
+    if (kids instanceof PDFArray) kids.asArray().forEach((kid, index) => kids.set(index, named(kid)));
+    else if (kids) element.set(KIDS, named(element.get(KIDS)!));
+  }
 }
 
 /** What ends each thing that a command begins. */

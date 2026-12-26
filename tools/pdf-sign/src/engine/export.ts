@@ -4,6 +4,7 @@ import {
   setFillingRgbColor,
   type PDFDocument, type PDFFont, type PDFImage, type PDFObject,
 } from '@cantoo/pdf-lib';
+import type { openPlainly } from '@jackofsome/pdf';
 import { load, save } from '@jackofsome/pdf/write';
 import { fieldText, plainText, seenWith } from './characters.ts';
 import { count, entry, inherited } from './entries.ts';
@@ -11,6 +12,7 @@ import { contentFor, drawValue, nameFont, wholeText, type Drawing } from './fiel
 import { drawnStates, findFields, optionsOf, valueIn, widgetDict, type FormField } from './fields.ts';
 import { frameOf, placeOf } from './frame.ts';
 import { invert, multiply } from './geometry.ts';
+import { touchedIn, unseenIn, type Drawn, type Made } from './look.ts';
 import { isOn } from './read.ts';
 import { compose, type FontId } from './scripts.ts';
 import { separate } from './separate.ts';
@@ -32,6 +34,8 @@ export interface ExportInput {
   loadFont: (id: FontId) => Promise<Uint8Array>;
   /** Language of the interface; it settles how characters shared by Chinese, Japanese and Korean look. */
   lang: string;
+  /** What opens the finished file, for a look at it. */
+  open?: typeof openPlainly;
 }
 
 /** A text that will be in the file, and the item or the widget that shows it. */
@@ -55,16 +59,45 @@ export class PictureError extends Error {
   }
 }
 
-/** What was entered in these places could not be written there. Everything else is in the file, which is complete but for them. */
+/**
+ * What was entered in these places is not in the file, or what was put on these pages (zero-based) is there, but may not be
+ * seen. The file is complete but for that.
+ */
 export class LeftOutError extends Error {
-  constructor(readonly bytes: Uint8Array, readonly widgets: Widget[], cause: unknown) {
-    super(`These fields could not be filled in: ${widgets.map(({ field }) => field).join(', ')}`, { cause });
+  constructor(readonly bytes: Uint8Array, readonly widgets: Widget[], readonly unseenOn: number[], cause: unknown) {
+    super([
+      widgets.length > 0 && `These fields could not be filled in: ${widgets.map(({ field }) => field).join(', ')}`,
+      unseenOn.length > 0 && `What was added may not be seen on page ${unseenOn.map((page) => page + 1).join(', ')}`,
+    ].filter(Boolean).join('. '), { cause });
   }
 }
 
 const INK = rgb(0, 0, 0);
 
 export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
+  let made = await make(input);
+  let { cause } = made;
+  // Nothing is taken for seen before somebody has looked.
+  let unseen = { pages: touchedIn(made), widgets: [] as Widget[] };
+  try {
+    unseen = await unseenIn(made, input, input.open);
+    if (unseen.pages.length > 0) {
+      // Most often pdf.js gives up on what the page itself draws. Only such pages are touched for it, all others stay as stored.
+      const again = await make(input, new Set(unseen.pages));
+      unseen = await unseenIn(again, input, input.open);
+      made = again;
+    }
+  } catch (error) {
+    cause ??= error;
+  }
+  const leftOut = [...made.leftOut, ...unseen.widgets];
+  // Better an error than a file that quietly lacks what was typed.
+  if (leftOut.length > 0 || unseen.pages.length > 0) throw new LeftOutError(made.bytes, leftOut, unseen.pages, cause);
+  return made.bytes;
+}
+
+/** Writes the file. What these pages (zero-based) draw by themselves goes into a drawing of its own there. See `settle`. */
+async function make(input: ExportInput, cutShort: ReadonlySet<number> = new Set()): Promise<Made & { leftOut: Widget[]; cause?: unknown }> {
   const doc = await load(input.bytes, input.password, { pages: input.pages.map(({ ref }) => ref) });
   const writer = await TextWriter.create(doc, input.loadFont, input.lang);
 
@@ -78,13 +111,9 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
     const failing = writer.failing(written.text);
     if (failing.length > 0) throw new UnsupportedCharactersError(failing, written);
   }
-  const { leftOut, cause } = await fillFields(doc, writer, input.widgets, input.changes);
-  await drawItems(doc, writer, input.pages, input.items);
-
-  const bytes = await save(doc);
-  // Better an error than a file that quietly lacks what was typed.
-  if (leftOut.length > 0) throw new LeftOutError(bytes, leftOut, cause);
-  return bytes;
+  const form = await fillFields(doc, writer, input.widgets, input.changes);
+  const { drawn, enclosed } = await drawItems(doc, writer, input.pages, input.items, cutShort);
+  return { ...form, drawn, enclosed, bytes: await save(doc) };
 }
 
 function writtenTexts({ widgets, changes, items }: ExportInput): WrittenText[] {
@@ -109,14 +138,14 @@ const OFF = PDFName.of('Off');
 
 /**
  * Fills in the fields the user changed. One that cannot be written stays as it
- * was, and does not keep the others from being saved. Returns every place that
- * lacks what was entered there, and the first thing that went wrong.
+ * was, and does not keep the others from being saved. Returns the places that hold
+ * what was entered there, those that lack it, and the first thing that went wrong.
  */
 async function fillFields(
   doc: PDFDocument, writer: TextWriter, widgets: Widget[], changes: FieldValues,
-): Promise<{ leftOut: Widget[]; cause?: unknown }> {
+): Promise<Pick<Made, 'filled' | 'isFormUndrawn'> & { leftOut: Widget[]; cause?: unknown }> {
   const changed = widgets.filter((widget) => changes[widget.field] !== undefined);
-  if (changed.length === 0) return { leftOut: [] };
+  if (changed.length === 0) return { filled: [], leftOut: [], isFormUndrawn: false };
   const { all, holders } = findFields(doc, changed);
   const form = doc.getForm().acroForm.dict;
 
@@ -193,7 +222,8 @@ async function fillFields(
   };
   // Readers show some fields that nothing can be written into. They still have to draw those themselves.
   if (isNeeded && drawn.size === all.length && without(drawn, widgets).every(({ kind }) => kind === 'signature')) form.delete(flag);
-  return { leftOut: without(filled, changed), cause };
+  const leftOut = without(filled, changed);
+  return { filled: changed.filter((widget) => !leftOut.includes(widget)), leftOut, cause, isFormUndrawn: form.has(flag) };
 }
 
 function show(place: PDFDict, drawings: PDFDict | undefined): void {
@@ -319,15 +349,22 @@ function drawState({ context }: PDFDocument, target: PDFDict, state: PDFObject |
 
 // --------------------------------------------------------------- placed items
 
-async function drawItems(doc: PDFDocument, writer: TextWriter, pages: PageInfo[], items: Item[]): Promise<void> {
+/** Draws what was put on the pages, and tells what there has to be to see on each of them. */
+async function drawItems(
+  doc: PDFDocument, writer: TextWriter, pages: PageInfo[], items: Item[], cutShort: ReadonlySet<number>,
+): Promise<Pick<Made, 'drawn' | 'enclosed'>> {
   separate(doc, new Set(items.map((item) => item.page)));
   const images = new Map<string, PDFImage>();
+  const all = new Map<number, Drawn[]>();
+  const enclosed = new Set<number>();
 
   for (const [index, info] of pages.entries()) {
     const own = items.filter((item) => item.page === index);
     if (own.length === 0) continue;
     const page = doc.getPage(index);
-    settle(page.node);
+    if (settle(page.node, cutShort.has(index))) enclosed.add(index);
+    const drawn: Drawn[] = [];
+    all.set(index, drawn);
     const keys = new Map<PDFFont, string>();
     const fontKey = (font: PDFFont) => {
       let key = keys.get(font);
@@ -356,6 +393,12 @@ async function drawItems(doc: PDFDocument, writer: TextWriter, pages: PageInfo[]
             ...writer.show(line, item.size, fontKey),
             endText(), popGraphicsState(),
           );
+          let from = x;
+          for (const { glyphs, width, font } of line.runs) {
+            const to = from + (width * font.unit * item.size) / 1000;
+            drawn.push({ what: 'letters', size: glyphs.length, from: [from, info.height - y], to: [to, info.height - y] });
+            from = to;
+          }
         }
       } else if (item.kind === 'mark') {
         page.drawSvgPath(MARK_PATHS[item.mark], {
@@ -366,14 +409,22 @@ async function drawItems(doc: PDFDocument, writer: TextWriter, pages: PageInfo[]
           borderWidth: MARK_STROKE,
           borderLineCap: LineCapStyle.Round,
         });
+        const places = MARK_PATHS[item.mark].match(/\d+/g)!.map((place) => (Number(place) * item.size) / MARK_GRID);
+        const [across, down] = [0, 1].map((side) => places.filter((_, at) => at % 2 === side)) as [number[], number[]];
+        drawn.push({
+          what: 'lines', size: 0,
+          from: [item.x + Math.min(...across), item.y + Math.min(...down)], to: [item.x + Math.max(...across), item.y + Math.max(...down)],
+        });
       } else {
         let image = images.get(item.src);
         if (!image) images.set(item.src, (image = await embed(doc, item)));
         page.drawImage(image, { x: item.x, y: top - item.height, width: item.width, height: item.height });
+        drawn.push({ what: 'picture', size: image.width * image.height, from: [item.x, item.y], to: [item.x + item.width, item.y + item.height] });
       }
     }
     page.pushOperators(popGraphicsState());
   }
+  return { drawn: all, enclosed };
 }
 
 async function embed(doc: PDFDocument, item: ImageItem): Promise<PDFImage> {

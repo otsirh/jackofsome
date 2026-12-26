@@ -64,6 +64,7 @@ const texts: Texts = {
   unknownSymbol: (code: string) => `${code} (알 수 없는 기호)`,
   exportFailed: '파일을 저장할 수 없어요. 변경 사항은 그대로 남아 있어요. 다시 시도해 주세요.',
   leftOut: (fields: string) => `파일에는 다음 입력란에 채운 내용이 빠져 있어요: ${fields}. 파일을 보내기 전에 다른 프로그램에서 채워 주세요.`,
+  unseen: (pages: string) => `${pages}페이지에 추가한 내용이 일부 프로그램에서는 보이지 않을 수 있어요. 다른 프로그램에서 문서를 PDF로 인쇄한 다음 새 파일로 시도해 주세요.`,
   noRoom: `글이 너무 길어 입력란에 다 들어가지 않고, 끝부분이 파일에 보이지 않아요. ${shorten}`,
   cutOff: (fields: string) => `다음 입력란은 글이 너무 길어 끝부분이 파일에 보이지 않아요: ${fields}. ${shorten}`,
   tooLong: (page: number) => `${page}페이지의 글이 너무 길어 페이지에 다 들어가지 않고, 끝부분은 파일에 담기지 않아요. 내용을 줄이거나 나머지를 다른 페이지에 써 주세요.`,

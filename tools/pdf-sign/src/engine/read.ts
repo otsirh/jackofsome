@@ -131,6 +131,30 @@ function keyOf({ fieldName, fieldType }: PdfjsWidget, widgets: Widget[], values:
   return other && TYPES[other.kind] === fieldType ? fieldName : `${fieldName}\0${fieldType}`;
 }
 
+/**
+ * Finds the radio button that is on where pdf.js does not know. It goes by a value alone, and takes
+ * that from the object above the button. But buttons can exclude each other and still stand for the
+ * same, and then the value fits all of them. And one can be a field of its own below another one,
+ * whose value is not about it. In both cases the drawing that the file shows for each of them tells.
+ */
+export async function findOn(
+  { widgets, values }: { widgets: Widget[]; values: Record<string, FieldValue> }, readStates: () => Promise<(button: Widget) => boolean>,
+): Promise<void> {
+  const buttons = widgets.filter((widget): widget is ButtonWidget => widget.kind === 'radio' && !widget.inUnison);
+  const unclear = buttons.flatMap((button) => {
+    const group = buttons.filter(({ field }) => field === button.field);
+    if (values[button.field] !== button.id) return group.length === 1 ? [group] : [];
+    const alike = group.filter(({ onValue }) => onValue === button.onValue);
+    return alike.length > 1 ? [alike] : [];
+  });
+  if (unclear.length === 0) return;
+  const isShownOn = await readStates();
+  for (const group of unclear) {
+    const on = group.find(isShownOn);
+    if (on) values[on.field] = on.id;
+  }
+}
+
 /** Whether a button is on when `chosen` is the one its field's value names. The screen and the file have to agree on it, so both ask here. */
 export function isOn(button: ButtonWidget, chosen: ButtonWidget | undefined): boolean {
   return button.id === chosen?.id || (button.inUnison && button.onValue === chosen?.onValue);

@@ -64,6 +64,7 @@ const texts: Texts = {
   unknownSymbol: (code: string) => `${code}（不明な記号）`,
   exportFailed: 'ファイルを保存できませんでした。変更内容は残っています。もう一度お試しください。',
   leftOut: (fields: string) => `次の欄に入力した内容は、ファイルに入っていません：${fields}。ファイルを送る前に、別のアプリで記入してください。`,
+  unseen: (pages: string) => `${pages}ページに追加した内容は、アプリによっては表示されないことがあります。別のアプリで文書をPDFに出力して、新しいファイルをお試しください。`,
   noRoom: `文字が多すぎて欄に収まらず、最後の部分がファイルに表示されません。${shorten}`,
   cutOff: (fields: string) => `次の欄は文字が多すぎて収まらず、最後の部分がファイルに表示されません：${fields}。${shorten}`,
   tooLong: (page: number) => `${page}ページの文字が多すぎてページに収まらず、最後の部分はファイルに入りません。短くするか、続きを別のページに書いてください。`,

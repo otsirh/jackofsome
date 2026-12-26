@@ -138,14 +138,17 @@ export interface OwnWorker {
 
 /**
  * A worker for one document. If its files are not here yet, this waits for them, as the document does later for its own.
- * Once whoever wants to have it open has left, nothing is waited for any more.
+ * Once whoever wants to have it open has left, nothing is waited for any more. Null stands for a document that has been
+ * open before: what it needs was asked for then, and to look through a large one takes a while.
  */
-export async function startWorker(bytes: Uint8Array, givenUp?: AbortSignal): Promise<OwnWorker> {
+export async function startWorker(bytes: Uint8Array | null, givenUp?: AbortSignal): Promise<OwnWorker> {
   const { pdfjs, address, atOnce } = await untilHere(() => start(), givenUp);
-  // Ahead of time: by the time a page that needs them is looked at, or the file is saved, the connection may be gone.
-  const { standardFontDataUrl, wasmUrl } = folders();
-  const ahead = [...SIGNS.map((name) => standardFontDataUrl + name), ...[...decodersFor(bytes)].map((name) => wasmUrl + name)];
-  for (const url of ahead) fileFor(url).catch(() => {});
+  if (bytes) {
+    // Ahead of time: by the time a page that needs them is looked at, or the file is saved, the connection may be gone.
+    const { standardFontDataUrl, wasmUrl } = folders();
+    const ahead = [...SIGNS.map((name) => standardFontDataUrl + name), ...[...decodersFor(bytes)].map((name) => wasmUrl + name)];
+    for (const url of ahead) fileFor(url).catch(() => {});
+  }
 
   const port = new Worker(address, { type: 'module' });
   const tell = (message: FromPage) => port.postMessage(message);

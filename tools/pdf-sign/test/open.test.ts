@@ -7,7 +7,7 @@ import { changedPages } from '@jackofsome/pdf/changed';
 import { describe, expect, test, vi } from 'vitest';
 import { damaged, repeated, turnedDown } from '../../../packages/pdf/test/damaged.ts';
 import { versions } from '../../../packages/pdf/test/versions.ts';
-import { exportPdf } from '../src/engine/export.ts';
+import { exportPdf, type LeftOutError } from '../src/engine/export.ts';
 import { openPdf } from '../src/engine/open.ts';
 import type { TextItem } from '../src/engine/types.ts';
 
@@ -24,12 +24,22 @@ async function texts(bytes: Uint8Array): Promise<string[]> {
   }));
 }
 
+/** Of these pdf.js draws no page at all, although it can say what is written there. */
+const UNDRAWN = ['something in a pack cannot be read, and what a page draws comes after it', 'a pack is not in the order in which it says that it is'];
+
 describe('a damaged file that opens is also saved, with what was put on each page', () => {
-  test.each([...damaged, ...versions, repeated])('%s', async (_, file, shown) => {
+  test.each([...damaged, ...versions, repeated])('%s', async (what, file, shown) => {
     const opened = await open(file);
     opened.close();
     const items = opened.pages.map((_, page): TextItem => ({ id: `${page}`, kind: 'text', page, x: 60, y: 60, text: `, signed on ${page + 1}`, size: 12 }));
-    const signed = (items: TextItem[]) => exportPdf({ ...opened, changes: {}, items, loadFont: async () => font, lang: 'en' });
+    const signed = async (items: TextItem[]) => {
+      const made = exportPdf({ ...opened, changes: {}, items, loadFont: async () => font, lang: 'en' });
+      if (!UNDRAWN.includes(what)) return made;
+      // Then nobody sees there what was put on it either. The person is told so, and can have the file all the same.
+      const { unseenOn, bytes } = await made.catch((error: unknown) => error) as LeftOutError;
+      expect(unseenOn).toEqual(items.map(({ page }) => page));
+      return bytes;
+    };
     expect(await texts(await signed(items))).toEqual(shown.map((text, index) => `${text}, signed on ${index + 1}`));
     // The pages with nothing put on them look as they did.
     expect(await changedPages(opened, await signed([items[0]!]), [...shown.keys()].slice(1))).toEqual([]);

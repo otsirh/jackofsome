@@ -154,8 +154,15 @@ describe('a page', () => {
   test('cannot be drawn on if nobody can tell what it draws, nor what is in a list of it', async () => {
     const { page } = await made();
     const { context } = page.doc;
-    page.node.set(n('Contents'), context.register(context.stream('?', { Filter: 'Whatever' })));
+    const part = context.register(context.stream('?', { Filter: 'Whatever' }));
     page.node.set(n('Resources'), context.obj({ Font: context.register(PDFInvalidObject.of(bytes(')'))) }));
+    page.node.set(n('Contents'), context.obj([part, part]));
     expect(() => settle(page.node)).toThrow('Nobody can tell');
+    // One part alone becomes that drawing as it is, and nobody has to know what is in it.
+    page.node.set(n('Contents'), part);
+    settle(page.node);
+    expect(contentsOf(page)).toEqual(['/Page Do']);
+    const drawing = page.node.Resources()!.lookup(n('XObject'), PDFDict).lookup(n('Page')) as PDFRawStream;
+    expect(drawing.dict.get(n('Filter'))).toBe(n('Whatever'));
   });
 });

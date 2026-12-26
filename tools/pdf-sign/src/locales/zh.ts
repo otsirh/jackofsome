@@ -64,6 +64,7 @@ const texts: Texts = {
   unknownSymbol: (code: string) => `${code}（未知符号）`,
   exportFailed: '无法存储文件。你的修改仍然保留。请重试。',
   leftOut: (fields: string) => `文件中缺少你在以下字段填写的内容：${fields}。请先用其他程序填好，再发送文件。`,
+  unseen: (pages: string) => `有些程序可能不会显示你在第 ${pages} 页添加的内容。请用其他程序将文档打印为 PDF，再试试新文件。`,
   noRoom: `文字太长，字段放不下，末尾部分不会显示在文件中。${shorten}`,
   cutOff: (fields: string) => `以下字段中的文字太长，末尾部分不会显示在文件中：${fields}。${shorten}`,
   tooLong: (page: number) => `第 ${page} 页上的文字太长，页面放不下，末尾部分不会写入文件。请缩短文字，或把其余内容写在另一页上。`,

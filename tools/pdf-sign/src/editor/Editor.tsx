@@ -8,7 +8,7 @@ import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type Mouse
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
 import { around, named } from '../engine/characters.ts';
 import { writtenTexts } from '../engine/needed.ts';
-import type { OpenedPdf } from '../engine/open.ts';
+import { openFinished, type OpenedPdf } from '../engine/open.ts';
 import { BASELINE, LINE_HEIGHT } from '../engine/text.ts';
 import type { ButtonWidget, FieldValue, Item, Rect, TextItem, Widget } from '../engine/types.ts';
 import { documentFontBytes, documentFontFamily, documentFonts, fitField, textBlock, textWidth, useDocumentFonts } from '../fonts.ts';
@@ -78,6 +78,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const [unwritten, setUnwritten] = useState<string | null>(null);
   /** The fields and the texts of which the end would be missing when there was to be a file. The person is asked first. */
   const [cutOff, setCutOff] = useState<string[]>([]);
+  /** The pages (zero-based) on which not every program would show what was added. The person is asked here too, and `known` is what else they know. */
+  const [unseen, setUnseen] = useState<{ pages: number[]; known: (string | number)[] } | null>(null);
+  /** The pages that could not be drawn here. Other programs use pdf.js as well, and what is added to such a page is not seen in them either. */
+  const undrawn = useRef(new Set<number>());
 
   const isBlank = ({ items, changes }: Work) => items.length === 0 && Object.keys(changes).length === 0;
   const dirty = hasUnsavedWork(history, saved, isBlank) || Boolean(draft?.text.trim());
@@ -258,23 +262,18 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const namesOf = (widgets: Widget[]) => [...new Set(widgets.map(({ label, page }) => `${label} (${t.page(page + 1)})`))];
 
   const isUpToDate = useUpToDate({ items: written, changes }, sameWork);
-  /** `known` are those of which the person knows it, and wants the file all the same. */
-  const download = async (known: string[] = []) => {
+  /** `known` are the fields, the texts and the pages of which the person knows it, and wants the file all the same. */
+  const download = async (known: (string | number)[] = []) => {
     const current = kept ? { ...history.present, items: written } : history.present;
     setExporting(true);
     setProblem(null);
     setTrouble(null);
     setUnwritten(null);
     setCutOff([]);
+    setUnseen(null);
     forgetFailures();
     try {
       const { exportPdf, LeftOutError, PictureError, UnsupportedCharactersError } = await loadExport();
-      const handOver = (bytes: Uint8Array) => {
-        // Writing a long one takes a while, and the person may have left it meanwhile.
-        if (!viewer.current) return Promise.resolve(false);
-        const suffix = current.items.some((item) => item.kind === 'image') ? 'signed' : 'filled';
-        return downloadBytes(bytes, newFileName(pdf.fileName, `-${suffix}.pdf`), 'application/pdf', undefined, isUpToDate);
-      };
       try {
         // Only with the fonts here are the texts as wide as they will be in the file.
         await documentFonts(writtenTexts(pdf, current.items, changes), lang);
@@ -289,14 +288,22 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         // A text goes into the file in the lines that it has on the screen.
         const inFile = current.items.map(place).map((item) =>
           (item.kind === 'text' ? { ...item, text: inLines(item, pdf.pages[item.page]!).lines.join('\n') } : item));
-        const bytes = await exportPdf({ ...pdf, ...current, items: inFile, loadFont: documentFontBytes, lang });
-        void handOver(bytes).then((isTaken) => isTaken && setSaved({ ...history, present: current }));
+        const { bytes, widgets, unseenOn } = await exportPdf({ ...pdf, ...current, items: inFile, loadFont: documentFontBytes, lang, open: openFinished })
+          .then((bytes) => ({ bytes, widgets: [], unseenOn: [] }), (error: unknown) => {
+            if (!(error instanceof LeftOutError)) throw error;
+            console.error(error);
+            return error;
+          });
+        const lost = inFile.map(({ page }) => page).filter((page) => undrawn.current.has(page));
+        const pages = [...new Set([...unseenOn, ...lost])].sort((one, other) => one - other);
+        if (pages.some((page) => !known.includes(page))) return setUnseen({ pages, known });
+        // Writing a long one takes a while, and the person may have left it meanwhile.
+        if (!viewer.current) return;
+        const suffix = current.items.some((item) => item.kind === 'image') ? 'signed' : 'filled';
+        const taken = downloadBytes(bytes, newFileName(pdf.fileName, `-${suffix}.pdf`), 'application/pdf', undefined, isUpToDate);
+        if (widgets.length > 0) return setProblem(t.leftOut(namesOf(widgets).join(', ')));
+        void taken.then((isTaken) => isTaken && setSaved({ ...history, present: current }));
       } catch (error) {
-        if (error instanceof LeftOutError) {
-          console.error(error);
-          void handOver(error.bytes);
-          return setProblem(t.leftOut(namesOf(error.widgets).join(', ')));
-        }
         if (error instanceof PictureError) {
           console.error(error);
           // Or the same one would be placed again.
@@ -490,6 +497,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
       <Notices className={css.messages}>
         {problem && <p className="error" role="alert" ref={bringIntoView}>{problem}</p>}
+        {unseen && (
+          <p className="error" role="alert" ref={bringIntoView}>
+            {`${t.unseen(unseen.pages.map((page) => page + 1).join(', '))} `}
+            <button type="button" className={css.link} onClick={() => void download([...unseen.known, ...unseen.pages])}>{t.downloadAnyway}</button>
+          </p>
+        )}
         {trouble && (
           <div key={trouble.key} className="notice" ref={bringIntoView}>
             <Trouble error={trouble.error} intro={t.notSaved} caution={t.reloadLoses} onArrived={() => void download()} />
@@ -521,7 +534,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             style={{ width: info.width * scale, height: info.height * scale }}
           >
             {/* The form fields are real inputs on top, so the page is drawn without them. */}
-            <PageCanvas doc={pdf.doc} page={page} scale={scale} fields={false} className={css.canvas} />
+            <PageCanvas
+              doc={pdf.doc} page={page} scale={scale} fields={false} className={css.canvas}
+              onShown={(shown) => void undrawn.current[shown === 'nothing' ? 'add' : 'delete'](page)}
+            />
             <div
               className={css.layer}
               data-tool={tool}

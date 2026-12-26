@@ -1216,6 +1216,17 @@ else in place of its list of fonts or pictures, pdf.js draws nothing from the fi
 needs such a list, and with it all that nobody has seen would be there at once. So everything that such a page draws is
 put into a drawing of its own, which keeps what the page had. The drawing commands are read by
 `packages/pdf/src/content.ts` the way pdf.js reads them. The other PDF tools look at pages with it, too.
+pdf.js also gives a page up at the first command that it cannot carry out, such as one that asks for a pattern that is
+not there. What a person adds comes last on the page. So the signature would be in the file, and nobody would see it in
+Firefox, on the many sites that show files with pdf.js, or here. That is why the finished file is looked at before the
+person gets it (`engine/look.ts`): pdf.js opens it and reads the pages that got something, and every text, mark and
+picture has to be there and in its place, whatever layers of the file are switched on, and every field has to hold and
+show what was entered. If something is missing on a page, the file is made once more, and there all that the page draws
+by itself goes into a drawing of its own: when pdf.js gives up a drawing, it goes on with what comes after it. Every
+other page keeps its content as it is stored. If that does not help, the person hears which page it is, and is asked
+before there is a file. The look does not go by the reason, so it finds mistakes of ours as well. Nothing is drawn for
+it, and pictures larger than those that were added are not unpacked: with 300 pages, and something on three of them, it
+takes 0.1 to 0.3 seconds (measured on 2026-12-26 in Chromium, on a busy computer).
 A file may list one page in several places, and what is drawn on it in one of them would come out in all. So first
 `engine/separate.ts` gives each of its places a page of its own, with the same content. A form on it stays one form:
 what is filled in on one of these pages is on the others too.
@@ -1455,7 +1466,8 @@ Measured on 2026-12-26 on a busy computer: with this, 300 pages are ready after 
 and 1.4 instead of 1.2 in WebKit. In Firefox the scans take about 3 seconds either way. pdf-pages and pdf-sign do
 without this. With many pages it would take several times as long there as making the file, and nobody relies on having
 seen everything that is in it. What they make comes from the same reading and copying, and their tests compare it like
-this for every kind of damage.
+this for every kind of damage. pdf-sign only looks whether all that was added can be seen (see
+[pdf-sign](#pdf-sign-fill-in-and-sign-a-pdf)).
 
 At the end the tool opens the finished file and searches it (`engine/check.ts`) for the text that was under the boxes
 (`engine/hidden.ts`), and shows what it searched for. If the same text is somewhere else too (on another page, in a

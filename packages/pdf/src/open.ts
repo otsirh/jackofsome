@@ -179,7 +179,7 @@ async function load(
   bytes: Uint8Array, password: string, enableXfa: boolean, givenUp?: AbortSignal, how?: object,
 ): Promise<{ task: PDFDocumentLoadingTask; heard: OwnWorker['heard']; close: () => void }> {
   // Where there are no workers, as in the unit tests, pdf.js does all of its work right here.
-  const own = typeof Worker === 'undefined' ? null : await startWorker(bytes, givenUp);
+  const own = typeof Worker === 'undefined' ? null : await startWorker(how ? null : bytes, givenUp);
   // A worker has waited for this as well, so by now it is here.
   const { getDocument } = await loadPdfjs();
   const task = getDocument({

@@ -1,8 +1,8 @@
 import { untilHere } from '@jackofsome/kit';
-import { checkSaving, isPortfolio, OpenError, openFile, whyNotOpened } from '@jackofsome/pdf';
+import { checkSaving, isPortfolio, OpenError, openFile, openPlainly, whyNotOpened } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { drawnAnew, readPage } from './read.ts';
-import type { ButtonWidget, FieldValue, FieldValues, PageInfo, Widget, WrittenField } from './types.ts';
+import { drawnAnew, findOn, readPage } from './read.ts';
+import type { FieldValue, FieldValues, PageInfo, Widget, WrittenField } from './types.ts';
 
 export interface OpenedPdf {
   fileName: string;
@@ -41,6 +41,17 @@ export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Pr
   }
 }
 
+/**
+ * Opens the finished file for a look at it. All that was added is in there. What else a page needs of the site is not waited
+ * for: the connection may be gone by now.
+ */
+export const openFinished: typeof openPlainly = async (file, password, how) => {
+  const opening = new AbortController();
+  const opened = await openPlainly(file, password, how, opening.signal);
+  opening.abort();
+  return opened;
+};
+
 async function read(doc: PDFDocumentProxy) {
   const pages: PageInfo[] = [];
   const widgets: Widget[] = [];
@@ -54,28 +65,4 @@ async function read(doc: PDFDocumentProxy) {
     pages, widgets, values, redrawn: drawnAnew(written), digitallySigned: Boolean(signatures?.length), hasCalculations: Boolean(calculated?.length),
     isPortfolio: await isPortfolio(doc),
   };
-}
-
-/**
- * Finds the radio button that is on where pdf.js does not know. It goes by a value alone, and takes
- * that from the object above the button. But buttons can exclude each other and still stand for the
- * same, and then the value fits all of them. And one can be a field of its own below another one,
- * whose value is not about it. In both cases the drawing that the file shows for each of them tells.
- */
-async function findOn(
-  { widgets, values }: Awaited<ReturnType<typeof read>>, readStates: () => Promise<(button: Widget) => boolean>,
-): Promise<void> {
-  const buttons = widgets.filter((widget): widget is ButtonWidget => widget.kind === 'radio' && !widget.inUnison);
-  const unclear = buttons.flatMap((button) => {
-    const group = buttons.filter(({ field }) => field === button.field);
-    if (values[button.field] !== button.id) return group.length === 1 ? [group] : [];
-    const alike = group.filter(({ onValue }) => onValue === button.onValue);
-    return alike.length > 1 ? [alike] : [];
-  });
-  if (unclear.length === 0) return;
-  const isOn = await readStates();
-  for (const group of unclear) {
-    const on = group.find(isOn);
-    if (on) values[on.field] = on.id;
-  }
 }
