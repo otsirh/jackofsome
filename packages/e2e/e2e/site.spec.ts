@@ -153,6 +153,16 @@ test('text that is hard to read is found in both languages and both schemes', { 
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(233, 237, 240)');
 });
 
+test('what fades in is looked at once it is there, and what never stops is not waited for', { tag: '@accessibility' }, async ({ page, site }) => {
+  await site.open('/');
+  await page.locator('main').evaluate((main) => main.insertAdjacentHTML('beforeend', `
+    <style>@keyframes come { from { opacity: 0 } }</style>
+    <p style="animation: come 3s">The file is saved</p>
+    <hr style="animation: come 1s infinite">
+  `));
+  await site.expectAccessible();
+});
+
 test('a toolbar without a name, a message that is not read out, a choice that looks like the rest, and what high contrast takes away are found', { tag: '@accessibility' }, async ({ page, site, browserName }) => {
   await site.open('/');
   await page.locator('main').evaluate((main) => main.insertAdjacentHTML('beforeend', `

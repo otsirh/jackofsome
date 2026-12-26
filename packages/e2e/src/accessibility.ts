@@ -49,6 +49,7 @@ export async function findFaded(page: Page, except?: string): Promise<string[]> 
 }
 
 async function askAxe(page: Page, choose: (check: AxeBuilder) => AxeBuilder, except?: string): Promise<string[]> {
+  await page.evaluate(untilAllHasCome);
   // The other mode opens a second page to put its results together. That is for pages with frames from elsewhere.
   const check = choose(new AxeBuilder({ page, axeSource })).setLegacyMode();
   if (except) check.exclude(except);
@@ -59,6 +60,12 @@ async function askAxe(page: Page, choose: (check: AxeBuilder) => AxeBuilder, exc
     // What axe could not tell counts as well, or nobody would look at it. Only a sign with no letters in it, such as a minus, is let through.
     ...incomplete.flatMap(({ id, nodes }) => describe(nodes.filter(({ any }) => !any.some(({ data }) => data?.messageKey === 'nonBmp')), `${id}, which could not be decided,`)),
   ];
+}
+
+/** Runs in the page. A message fades in, and as long as it does, its letters are pale. Then it stays. */
+async function untilAllHasCome(): Promise<void> {
+  const ends = document.getAnimations().filter(({ playState, effect }) => playState === 'running' && effect!.getComputedTiming().endTime !== Infinity);
+  await Promise.allSettled(ends.map((animation) => animation.finished));
 }
 
 /** Runs in the page. What says that it holds several things together, and not what they are. axe does not ask for that. */
