@@ -1,9 +1,12 @@
 import { createHash } from 'node:crypto';
-import { cpSync, createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { cpSync, createReadStream, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, normalize, resolve, sep } from 'node:path';
-import type { Plugin } from 'vite';
+import { transformWithOxc, type Plugin, type Rolldown } from 'vite';
 
 const ROOT = resolve(import.meta.dirname, '../..');
+
+/** Files in these folders that are kept for a time without a connection before anyone asks for them, from `jackofsome.ahead`. */
+const ahead = new Set<string>();
 
 /** `<folder>/<name>` → folder on disk, from `jackofsome.assets` in every tool's and package's package.json. */
 function collectAssets(): Map<string, string> {
@@ -12,12 +15,13 @@ function collectAssets(): Map<string, string> {
     const packageFile = join(home, 'package.json');
     if (!existsSync(packageFile)) continue;
     const id = basename(home);
-    const declared: Record<string, string> = JSON.parse(readFileSync(packageFile, 'utf8')).jackofsome?.assets ?? {};
-    for (const [name, source] of Object.entries(declared)) {
+    const declared: { assets?: Record<string, string>; ahead?: string[] } = JSON.parse(readFileSync(packageFile, 'utf8')).jackofsome ?? {};
+    for (const [name, source] of Object.entries(declared.assets ?? {})) {
       const folder = [join(home, 'node_modules', source), join(ROOT, 'node_modules', source)].find(existsSync);
       if (!folder) throw new Error(`"${id}" declares a missing asset folder: ${source}`);
       assets.set(`${id}/${name}`, folder);
     }
+    for (const file of declared.ahead ?? []) ahead.add(`${id}/${file}`);
   }
   return assets;
 }
@@ -150,6 +154,86 @@ export function headers(): Plugin {
       },
     },
   };
+}
+
+/** Texts in one language, of the shell too. */
+const TEXTS_IN = /\/src\/locales\/(\w+)\.ts$/;
+/** From this size on a file is fetched only when somebody needs it, unless it is a script: the fonts with thousands of characters, the HEIC decoder. */
+const HEAVY = 1_000_000;
+
+/**
+ * Writes `service-worker.js`, which keeps the site in the browser: `src/service-worker.ts`, and in front of it the list
+ * of all that this build has. README says how it works, under "Without a connection".
+ *
+ * `retired` is the way out if there should be no such worker any more. A browser keeps the one that it has until another
+ * takes its place, so it is not enough to leave the file out: the build then writes one that takes itself away. So does
+ * the dev server, always, because there may be one in the browser from a build that was served on the same port.
+ */
+export function serviceWorker({ retired = false } = {}): Plugin {
+  let outDir = '';
+  return {
+    name: 'jackofsome-service-worker',
+    // For `keepSite()`.
+    config: (_, { command }) => ({ define: { 'import.meta.env.KEEPS_SITE': JSON.stringify(command === 'build' && !retired) } }),
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    configureServer(server) {
+      server.middlewares.use('/service-worker.js', async (_, response) => {
+        response.setHeader('Content-Type', 'text/javascript');
+        response.end(await workerFrom('retired-service-worker.ts'));
+      });
+    },
+    writeBundle: {
+      // The last of all, because it goes by what is in the folder: that is what will be uploaded.
+      order: 'post',
+      sequential: true,
+      async handler(_, bundle) {
+        const code = retired ? await workerFrom('retired-service-worker.ts') : await withList(await workerFrom('service-worker.ts'), outDir, bundle);
+        writeFileSync(join(outDir, 'service-worker.js'), code);
+      },
+    },
+  };
+}
+
+/** The list in front of the worker. What is in it says the worker itself, at `VERSION`. */
+async function withList(code: string, outDir: string, bundle: Rolldown.OutputBundle): Promise<string> {
+  const read = (path: string) => readFileSync(join(outDir, path));
+  const paths = readdirSync(outDir, { recursive: true, encoding: 'utf8' }).filter((path) => statSync(join(outDir, path)).isFile());
+  const built = paths.map((path) => path.replaceAll(sep, '/')).sort();
+
+  const missing = [...ahead].filter((file) => !built.includes(`${TOOL_ASSETS}/${file}`));
+  if (missing.length > 0) throw new Error(`Declared as needed ahead, and not there: ${missing.join(', ')}`);
+  /** Everyone, those who read a language, or nobody. */
+  const whoNeeds = (file: string, size: number) => {
+    if (file.startsWith(TOOL_ASSETS)) return ahead.has(file.slice(TOOL_ASSETS.length + 1)) ? 'all' : undefined;
+    const chunk = bundle[file];
+    const language = chunk?.type === 'chunk' && TEXTS_IN.exec(chunk.facadeModuleId ?? '')?.[1];
+    return language || (size < HEAVY || /\.m?js$/.test(file) ? 'all' : undefined);
+  };
+  const files = Object.fromEntries(
+    built.filter((file) => /^(tool-)?assets\//.test(file)).map((file) => {
+      const bytes = read(file);
+      const checksum = createHash('sha256').update(bytes).digest('base64').slice(0, 16);
+      return [file, [checksum, whoNeeds(file, bytes.length)].filter(Boolean)];
+    }),
+  );
+  const pages = Object.fromEntries(
+    built.filter((file) => /^[\w-]+\.html$/.test(file) && file !== '404.html').map((file) => [file.replace(/(index)?\.html$/, ''), read(file).toString()]),
+  );
+  // What goes along with every page, from the rule for all addresses.
+  const rule = /^\/\*\n((?: {2}.*\n)+)/m.exec(read('_headers').toString())![1]!;
+  const headers = Object.fromEntries(rule.trim().split(/\n\s*/).map((line) => line.split(/: (.*)/)));
+  headers['Content-Type'] = 'text/html; charset=utf-8';
+
+  const name = createHash('sha256').update(JSON.stringify([files, pages, headers, code])).digest('hex').slice(0, 8);
+  return `const VERSION = ${JSON.stringify({ name, files, pages, headers })};\n${code}`;
+}
+
+/** A script that needs no other, which is all that every browser takes for a service worker. The types are gone, and the comments stay. */
+export async function workerFrom(file: 'service-worker.ts' | 'retired-service-worker.ts'): Promise<string> {
+  const path = join(import.meta.dirname, 'src', file);
+  return (await transformWithOxc(readFileSync(path, 'utf8'), path, { target: 'es2023' })).code;
 }
 
 /**

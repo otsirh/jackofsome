@@ -31,6 +31,8 @@ export default defineConfig({
     locale: 'en-US',
     timezoneId: 'Europe/Sofia',
     actionTimeout: 15_000,
+    // The tests that are about it use `testWithWorker`, which says why the others do not.
+    serviceWorkers: 'block',
     // It has the page as it was at every step. A film of it on top would cost more than most tests do.
     trace: { mode: 'retain-on-failure', screenshots: false },
     screenshot: 'only-on-failure',

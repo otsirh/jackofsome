@@ -31,9 +31,11 @@ export class Guard {
       if (!guard.staysHere(request.url())) guard.add(`Request to another address: ${request.method()} ${request.url()}`);
     });
     context.on('response', (response) => {
+      const request = response.request();
       const type = response.headers()['content-type'] ?? '';
       // Some hosts answer an address they do not know with their first page. In place of a script, that is a missing file too.
-      const isPage = type.startsWith('text/html') && response.request().resourceType() !== 'document' && new URL(response.url()).pathname !== '/';
+      // A service worker asks for pages as well. What it hands on comes by here once more, as the answer to the page.
+      const isPage = type.startsWith('text/html') && request.resourceType() !== 'document' && !request.serviceWorker() && new URL(response.url()).pathname !== '/';
       if (response.status() >= 400 || isPage) guard.add(`Missing file: ${response.url()}`);
     });
     context.on('download', (download) => guard.downloads.add(download));

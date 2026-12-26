@@ -99,14 +99,19 @@ test('the browser can show every icon of the site', async ({ page, site }) => {
   expect(icons).toEqual(expect.arrayContaining(['/favicon.ico 32', '/icon-512.png 512']));
 });
 
-test('the site opens without a word in the console', async ({ page, site }) => {
-  const said: string[] = [];
-  page.on('console', (message) => said.push(message.text()));
-  await site.open('/');
-  await page.getByRole('link', { name: 'Fill and sign PDF' }).click();
-  await expect(page.locator('.tool main')).toBeVisible();
-  // Not even a warning, such as the one for every name in our headers that the browser does not know.
-  expect(said).toEqual([]);
+test.describe('with nothing held back', () => {
+  // Where Playwright stops the service worker, it says so in the console.
+  test.use({ serviceWorkers: 'allow' });
+
+  test('the site opens without a word in the console', async ({ page, site }) => {
+    const said: string[] = [];
+    page.on('console', (message) => said.push(message.text()));
+    await site.open('/');
+    await page.getByRole('link', { name: 'Fill and sign PDF' }).click();
+    await expect(page.locator('.tool main')).toBeVisible();
+    // Not even a warning, such as the one for every name in our headers that the browser does not know.
+    expect(said).toEqual([]);
+  });
 });
 
 test('the browser lets the page do nothing that a person would mind', async ({ page, site, browserName }) => {

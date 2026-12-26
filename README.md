@@ -30,7 +30,8 @@ The rules that keep it simple:
 2. **Each tool loads only when it is opened.** The hundredth does not slow down the first. What a tool needs later,
    such as the code that writes the file and the fonts that go into it, is fetched as soon as the need is known: a
    deploy removes the old files, a train goes into a tunnel, and whoever is working at that moment must still be able
-   to save.
+   to save. The files that the browser keeps (see "Without a connection") do not change that: on a first visit there are
+   none yet.
 3. **Files never leave the browser.** There is no server, and the Content-Security-Policy in the finished build
    forbids connections to other origins (`apps/web/vite-plugins.ts`). A tool that really needs the network has to
    change this explicitly. A worker started directly from a file does not inherit the page's policy, so it is
@@ -50,10 +51,12 @@ The rules that keep it simple:
 3. The name and description in all languages are in `about.ts`, and the on-screen texts in `src/locales/<language>.ts`.
 4. `npm install`.
 5. A test in `e2e/` that goes from a file dropped on the home page to what the tool gives back (see "Browser tests").
+   And the same in short in `apps/web/e2e/offline.spec.ts`, which has every tool do its work without a connection.
 
 The address `/<id>`, the card on the home page and the page for search engines appear by themselves. Static files from
 npm packages (wasm and the like) are declared in `jackofsome.assets` in `package.json` and reached with
-`toolAssetUrl()`. Their address changes with their content.
+`toolAssetUrl()`. Their address changes with their content. Those that the tool cannot do its work without are named in
+`jackofsome.ahead` too, and are then there without a connection.
 
 ### Dropped and pasted files
 
@@ -403,6 +406,60 @@ What a document will need is fetched as soon as it is opened, so that the work c
 worker, which pdf-redact starts anew for its check, what converts colors, the signs, and the decoders for the kinds of
 scans that are in the file. The tables for the letters are 1.6 MB together, so each is left for when it is needed.
 
+### Without a connection
+
+After the first visit the site opens and works without a network: the home page, every tool, the chosen language. A
+service worker of our own keeps the files of the site in the browser (`apps/web/src/service-worker.ts`). The build puts
+the list of all that it has made in front of it, with a checksum for every file (`serviceWorker()` in
+`apps/web/vite-plugins.ts`), so a new tool or a new kind of file needs nothing more to be in there.
+
+**What is kept, and when.** Nothing before the page is there. Once it is shown and has loaded, it tells the worker its
+language (`apps/web/src/keepSite.ts`). The worker then fetches what is missing, one file after another, and lets
+whatever the page asks for meanwhile go first. This is about 2 MB, once: the scripts and styles, the texts in this
+language, and every other file under 1 MB. After a deploy it is only what has changed. The heavy files, which are the
+fonts for Chinese, Japanese and Korean and the HEIC decoder, come when somebody first needs them, and stay from then on.
+Of the static files of a tool only those come ahead that its `package.json` names in `jackofsome.ahead`. Whoever has
+told the browser to save data gets nothing ahead, and has the site as it was before there was a worker. A page that is
+opened again appears as quickly as without one, give or take 50 ms, and in WebKit sooner (measured on 2026-12-26).
+
+**A page works with the files of its own version.** The name of a file comes from its content, so the files of all
+versions lie side by side in one store, and a page always gets the right one. A page that was opened before a deploy goes
+on like that for as long as it is open, also days later and beside newer ones. What only an older version needs is thrown
+away when the site is opened and no page of it was open before. The pages themselves come from the site whenever it
+answers within three seconds. So a new version is there at the next visit, and never before it. What is kept takes over
+only when the site does not answer. The pages are stored after everything that they need, so they always come from a
+version that is here as a whole.
+
+**The risk, and why there is a worker all the same.** A service worker stays in a browser until another one takes its
+place, and everything that a page asks for goes through it. One with a mistake in it could keep the site broken for
+people whom no reload helps. Weighed against a site that is only gone when the network is, that would be too much, if
+the way out were not certain. It is, for these reasons:
+
+- The browser itself asks for `/service-worker.js` at every visit, past the worker and past its own cache. Tried on
+  2026-12-26 in Chromium, Firefox and WebKit, with an old page open all the time: a worker that fails every request, that
+  answers with errors, that gives out an old page for good, that throws or that does not start any more was replaced by
+  the next deploy, and the third visit at the latest got the new page.
+- One that never answers is the exception. No browser even asks for a newer one then. So in ours every page has its
+  answer after a minute at the latest, be it an error, and no request waits for the store without an end.
+- It never waits to take over from an older one, for nothing at all, not even for its own files.
+- The pages come from the site first. So even a worker that is never replaced keeps nobody from a new version.
+- Nothing gets into the store but a file from the list, and only if it is the right one to the last byte. So no page of
+  a hotel network is kept in place of a script, and nothing that a person has opened can ever be in there. When it is
+  read, it is checked once more. Every test with a worker looks into the store at its end.
+
+**The way out.** A mistake in the worker is mended like any other: the next deploy replaces it. If there should be no
+worker any more, `serviceWorker({ retired: true })` in `apps/web/vite.config.ts` has the build write one that takes
+itself away, with all that was kept (`apps/web/src/retired-service-worker.ts`), and the pages then start none. It has to
+stay there for good: whoever comes back only after a year still has the old one. To leave the file out does not help,
+because a browser keeps the worker that it has. The dev server always gives out the retired one, so a worker that is
+left from a build on the same port goes away by itself.
+
+**Where it does not reach.** What nobody has needed yet and is not fetched ahead, which is another language or one of the
+heavy files, takes a connection once. If a page that is older than the last deploy needs such a file, it says that there
+is a new version. Safari deletes what a site has stored if the person has not been there for seven days. Some browsers
+have no service workers in a private window. Then, and on the first visit, all is as described above, under "When a file
+of the site does not arrive".
+
 ### Which browsers
 
 Chrome and Edge from version 109 on, Firefox from 115, and Safari from 16.4, which on an iPhone means iOS 16.4. Many a
@@ -492,6 +549,9 @@ test('a page is turned', async ({ page, site }) => {
 - **An older browser:** `ageBrowser(page)` before the page is opened (see "Which browsers").
 - **What is printed can be read too:** `site.print()` is the PDF that Chromium makes of it. In every browser
   `site.onPaper()` lays the page out as for a sheet of A4 or Letter, and makes sure that no line is cut off at its end.
+- **There is no service worker in the tests,** because what goes through one cannot be taken away from the page in every
+  browser. The tests that are about it use `testWithWorker` instead of `test`. Each of them has a host of its own, which
+  can go away, fall silent or get a new version of the site (`packages/e2e/src/host.ts`).
 - **It waits for what a person would wait for,** and never for a while. A test that passes only sometimes is a mistake to
   be found, so nothing is tried a second time.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark

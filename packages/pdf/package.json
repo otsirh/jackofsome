@@ -19,7 +19,15 @@
       "standard_fonts": "pdfjs-dist/standard_fonts",
       "wasm": "pdfjs-dist/wasm",
       "iccs": "pdfjs-dist/iccs"
-    }
+    },
+    "ahead": [
+      "iccs/CGATS001Compat-v2-micro.icc",
+      "standard_fonts/FoxitDingbats.pfb",
+      "standard_fonts/FoxitSymbol.pfb",
+      "wasm/jbig2.wasm",
+      "wasm/openjpeg.wasm",
+      "wasm/qcms_bg.wasm"
+    ]
   },
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",

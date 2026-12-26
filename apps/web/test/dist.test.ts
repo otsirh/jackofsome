@@ -3,10 +3,13 @@
  * the very code that answers for them at Cloudflare. That runs here, without a network.
  */
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { globSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { Script } from 'node:vm';
+import { brotliCompressSync, constants } from 'node:zlib';
 import { create, type Font } from '@cantoo/fontkit';
 import { likeCloudflare, readConfig } from '@jackofsome/e2e/cloudflare';
 import { LANGS, type Localized } from '@jackofsome/kit';
@@ -108,7 +111,7 @@ test.each([['/pdf-sign/', '/pdf-sign'], ['/pdf-sign.html', '/pdf-sign'], ['/inde
 
 test('every answer says what a browser may do with it', async () => {
   const script = (await read('/')).script!;
-  for (const address of [...pages, script, '/icon.svg', '/nothing']) {
+  for (const address of [...pages, script, '/service-worker.js', '/icon.svg', '/nothing']) {
     const { headers } = await ask(address);
     expect(headers.get('Content-Security-Policy'), address).toMatch(/^default-src 'self'; .*; frame-ancestors 'none'$/);
     expect(headers.get('Strict-Transport-Security'), address).toBe('max-age=31536000');
@@ -154,7 +157,7 @@ test('a file that is not there is asked for again', async () => {
 });
 
 test('a page is asked for every time', async () => {
-  for (const address of [...pages, '/licenses.txt', '/robots.txt', '/sitemap.xml', '/manifest.webmanifest', '/icon.svg', '/favicon.ico']) {
+  for (const address of [...pages, '/service-worker.js', '/licenses.txt', '/robots.txt', '/sitemap.xml', '/manifest.webmanifest', '/icon.svg', '/favicon.ico']) {
     const answer = await ask(address);
     expect(answer.status, address).toBe(200);
     expect(answer.headers.get('Cache-Control'), address).toBe('public, max-age=0, must-revalidate');
@@ -268,4 +271,54 @@ test('the files that the list of licenses names are there, just as they came', a
   const packages = join(ROOT, 'node_modules');
   expect(readFileSync(join(dist, library![0]!)).equals(readFileSync(join(packages, 'libheif-js/libheif-wasm/libheif.wasm')))).toBe(true);
   for (const font of fonts!) expect(readFileSync(join(dist, font)).equals(readFileSync(join(packages, 'pdfjs-dist/standard_fonts', basename(font))))).toBe(true);
+});
+
+/** What the service worker says is in the build, and who needs it before asking for it: `all`, or those who read a language. */
+async function readWorker() {
+  const code = await (await ask('/service-worker.js')).text();
+  const list: { files: Record<string, [checksum: string, ahead?: string]>; pages: Record<string, string>; headers: Record<string, string> } =
+    JSON.parse(/^const VERSION = (.*);\n/.exec(code)![1]!);
+  const ahead = (lang: string) => Object.keys(list.files).filter((file) => ['all', lang].includes(list.files[file]![1]!));
+  return { code, ahead, ...list };
+}
+
+test('the service worker knows every file that a page may ask for, to the last byte', async () => {
+  const { code, files, pages: kept, headers } = await readWorker();
+  // Firefox takes no module in this place, and whoever has a worker already would then never get another one.
+  expect(() => new Script(code)).not.toThrow();
+
+  const built = globSync('{assets,tool-assets}/**', { cwd: dist, withFileTypes: true }).filter((file) => file.isFile());
+  const checksums = built.map((file) => {
+    const path = join(file.parentPath, file.name);
+    return [relative(dist, path), createHash('sha256').update(readFileSync(path)).digest('base64').slice(0, 16)];
+  });
+  expect(built.length).toBeGreaterThan(300);
+  expect(Object.fromEntries(Object.entries(files).map(([file, [checksum]]) => [file, checksum]))).toEqual(Object.fromEntries(checksums));
+
+  // What it gives out without a connection is what the site itself would answer.
+  expect(Object.keys(kept).map((name) => `/${name}`).sort()).toEqual([...pages].sort());
+  for (const address of pages) {
+    const answer = await ask(address);
+    expect(kept[address.slice(1)], address).toBe(await answer.text());
+    for (const [name, value] of Object.entries(headers)) expect(value, name).toContain(answer.headers.get(name));
+  }
+  expect(headers).toHaveProperty('Content-Security-Policy');
+});
+
+test('the first visit brings the tools in one language, and no more than a photo or two would weigh', async () => {
+  const { files, ahead } = await readWorker();
+  const texts = (lang: string) => ahead(lang).filter((file) => !ahead('none').includes(file));
+  for (const lang of Object.keys(LANGS)) {
+    // The shell, every tool, and what they share.
+    expect(texts(lang).length, lang).toBe(texts('en').length);
+    for (const file of texts(lang)) expect(file).toMatch(new RegExp(`^assets/${lang}-`));
+  }
+  expect(texts('en').length).toBeGreaterThan(tools.length);
+
+  // As Cloudflare packs them. What weighs more by far, such as the Chinese font, comes when somebody needs it.
+  const packed = ahead('en').map((file) => brotliCompressSync(readFileSync(join(dist, file)), { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } }).length);
+  const total = packed.reduce((sum, size) => sum + size, 0);
+  expect(total).toBeGreaterThan(1_000_000);
+  expect(total).toBeLessThan(2_500_000);
+  expect(Object.keys(files).filter((file) => /NotoSans(SC|KR|JP)|libheif/.test(file) && ahead('en').includes(file))).toEqual([]);
 });

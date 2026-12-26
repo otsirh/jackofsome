@@ -20,7 +20,9 @@ const page = (script: string, title = 'jackofsome') => `<!doctype html>
   </body>
 </html>
 `;
-const BUILT: Record<string, string> = { 'index.html': page('index-new'), 'assets/index-new.js': 'start();', 'assets/index.css': 'body {}' };
+const BUILT: Record<string, string> = {
+  'index.html': page('index-new'), 'assets/index-new.js': 'start();', 'assets/index.css': 'body {}', 'service-worker.js': 'keep();',
+};
 /** What a site answers that has all of the build but the home page. */
 const withPage = (html: string) => (file: string) => (file === 'index.html' ? html : BUILT[file]);
 
@@ -65,7 +67,7 @@ const timesAskedFor = (wanted: string) => asked.filter(({ file }) => file === wa
 
 test('a site that answers with the build is live at the first try', async () => {
   expect(await look()).toMatchObject({ code: 0, said: expect.stringContaining('answers with this build') });
-  expect(asked.map(({ file }) => file)).toEqual(['index.html', 'assets/index-new.js', 'assets/index.css']);
+  expect(asked.map(({ file }) => file)).toEqual(['index.html', 'assets/index-new.js', 'assets/index.css', 'service-worker.js']);
   // Cloudflare may turn away a program that does not say what it is.
   for (const { by } of asked) expect(by).toMatch(/jackofsome/);
 });
@@ -83,6 +85,8 @@ test.each<[string, typeof answer, RegExp]>([
   // This is how some hosts answer for a file that they do not have.
   ['the home page in place of a script', (file) => BUILT[file.endsWith('.js') ? 'index.html' : file], /index-new\.js/],
   ['nothing in place of the styles', (file) => (file.endsWith('.css') ? undefined : BUILT[file]), /index\.css.*404/],
+  // Nobody would notice: the page is the new one, and the worker that people have stays with them.
+  ['an older service worker', (file) => (file === 'service-worker.js' ? 'keepOlder();' : BUILT[file]), /service-worker\.js/],
 ])('a site that goes on answering with %s fails the deploy', async (_what, answers, says) => {
   answer = answers;
   expect(await look()).toMatchObject({ code: 1, said: expect.stringMatching(says) });

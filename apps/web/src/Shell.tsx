@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { handOut, type Answer } from './handOut.ts';
+import { keepSite } from './keepSite.ts';
 import { messages } from './messages.ts';
 import { tools } from './registry.ts';
 import { Safe, TroublePage } from './Trouble.tsx';
@@ -130,6 +131,7 @@ export function Home() {
   const problems = { ...t, ...useMessages(kitMessages).fileFailures };
   const navigate = useNavigate();
   useTitle('jackofsome');
+  useEffect(() => keepSite(lang), [lang]);
 
   const [dropped, setDropped] = useState<File[]>([]);
   /** Null as long as the dropped files are being looked into. */
@@ -261,6 +263,8 @@ function Loading({ tool, setFiles }: { tool: ToolManifest; setFiles: Dispatch<Se
 
 function Tool({ tool, files }: { tool: ToolManifest; files: File[] }) {
   const { default: Component } = use(codeOf(tool));
+  const lang = useLang();
+  useEffect(() => keepSite(lang), [lang]);
   return <Component initialFile={files[0] ?? null} initialFiles={files} />;
 }
 

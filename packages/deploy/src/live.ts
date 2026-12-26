@@ -17,6 +17,8 @@ const page = await readFile(join(folder, 'index.html'), 'utf8');
 /** What the site starts with: its first script and its styles. */
 const files = Array.from(page.matchAll(/ (?:src|href)="\/(assets\/[^"]+)"/g), ([, file]) => file!);
 if (files.length === 0) throw new Error(`The home page in ${folder} names no files.`);
+// People keep the one that they have until this address gives them another, so it matters more than any other file.
+files.push('service-worker.js');
 
 for (let attempt = 1; ; attempt++) {
   const difference = await findDifference().catch((error: Error) => String(error.cause ?? error));
