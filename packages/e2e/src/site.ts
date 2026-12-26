@@ -6,6 +6,7 @@ import type { Lang } from '@jackofsome/kit';
 import { findBarriers } from './accessibility.ts';
 import { asList, fileType, forPage, toPayload, type TestFile } from './files.ts';
 import type { Guard } from './guard.ts';
+import { Hands } from './hands.ts';
 
 export type Scheme = 'light' | 'dark';
 
@@ -237,6 +238,18 @@ export class Site {
     await touch('touchEnd');
     await browser.detach();
     await this.page.evaluate(comeToRest);
+  }
+
+  /**
+   * A pen or a mouse, and fingers beside it on the same glass. The places are as in `clickAt`. Only Chromium lets a test
+   * have them all at once, in a context with `hasTouch`.
+   */
+  async hands(area: Locator, width?: number): Promise<Hands> {
+    await area.scrollIntoViewIfNeeded();
+    const { x, y, ...size } = (await area.boundingBox())!;
+    const scale = width === undefined ? 1 : size.width / width;
+    const browser = await this.page.context().newCDPSession(this.page);
+    return new Hands(browser, ([across, down]) => ({ x: x + across * scale, y: y + down * scale }));
   }
 
   /**

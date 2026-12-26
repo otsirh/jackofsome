@@ -30,8 +30,10 @@ interface Shown {
  * To the keyboard and to a screen reader, a canvas is one picture. So over everything that is drawn on it lies an
  * element that they can go to. The pointer goes through them, to the canvas.
  */
-export function ShapeLayer({ shapes, letters, typedId, selectedId, onSelect, onEdit, ...shown }: Shown & {
+export function ShapeLayer({ shapes, preview, letters, typedId, selectedId, onSelect, onEdit, ...shown }: Shown & {
   shapes: Shape[];
+  /** What the pointer makes of one of them, for as long as it holds it. One that it is only drawing is not among them yet. */
+  preview: Shape | null;
   /** Another one when a text can come out wider or narrower than before: in another language, or with a font that has arrived. */
   letters: string;
   /** The text that is open in the text box. */
@@ -48,8 +50,9 @@ export function ShapeLayer({ shapes, letters, typedId, selectedId, onSelect, onE
   };
   // Not with every step of a mouse that draws: to measure a text is work for the browser.
   const places = useMemo(() => shapes.map((shape) => bounds(shape, measureText)), [shapes, letters]);
-  return shapes.map((shape, index) => {
-    const place = places[index]!;
+  return shapes.map((placed, index) => {
+    const shape = preview?.id === placed.id ? preview : placed;
+    const place = shape === placed ? places[index]! : bounds(shape, measureText);
     const selected = shape.id === selectedId;
     // What was cropped away is still there, to come back with the whole image, but nobody can see it.
     if (shape.id === typedId || !(selected || inSight(place, shown.view))) return null;

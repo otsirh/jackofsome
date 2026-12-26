@@ -1,6 +1,7 @@
 export type { Locator, Page, Route } from '@playwright/test';
 export { expect } from './expect.ts';
 export { textFile, textOf, type TestFile } from './files.ts';
+export { type Hands, type Palm, PALMS } from './hands.ts';
 export { HEIC_DECODER, withoutHeic } from './heicDecoder.ts';
 export { testWithWorker, type Host } from './host.ts';
 export type { Box, Look, Looks } from './looks.ts';

@@ -1,11 +1,9 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
   belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut, newFileName,
-  shortcutLetter, takeHold, useHistory, useKeyboard, useMessages, usePrinting, useSaid, useUnsavedGuard, visiblePart, type History,
+  shortcutLetter, useHistory, useKeyboard, useMessages, useOnePointer, usePrinting, useSaid, useUnsavedGuard, visiblePart, type History,
 } from '@jackofsome/kit';
-import {
-  useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type PointerEvent, type RefObject,
-} from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import css from './annotate.module.css';
 import type { OpenedImage } from './AnnotateTool.tsx';
 import { contrast, drawMark, drawScene, FONT, measureText, renderImage } from './draw.ts';
@@ -39,14 +37,19 @@ interface Scene {
   crop: Rect | null;
 }
 
+/**
+ * What a press on the picture has begun. It happens on release, and until then it is only shown: so nothing is left
+ * behind by two fingers that make the page larger, nor by a palm.
+ */
 type Gesture =
-  /** Happens on release, so that pinching to zoom does not leave a number behind. */
+  /** Away from the text that is being typed or the shape that is selected. That only finishes with it. */
+  | { kind: 'away' }
   | { kind: 'place'; shape: StepShape | TextShape }
+  | { kind: 'crop'; start: Point; area: Rect | null }
   | { kind: 'draw'; start: Point; shape: Shape }
-  | { kind: 'crop'; start: Point }
-  /** `wasSelected`: before this press, which selects it. */
-  | { kind: 'move'; start: Point; from: Shape; moved: boolean; wasSelected: boolean }
-  | { kind: 'handle'; index: number; from: Shape; moved: boolean };
+  /** `shape` is what becomes of `from`. The two are the same until there is something to change. */
+  | { kind: 'move'; start: Point; from: Shape; shape: Shape }
+  | { kind: 'handle'; index: number; from: Shape; shape: Shape };
 
 interface Props {
   image: OpenedImage;
@@ -73,7 +76,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   const [markerColor, setMarkerColor] = useState<Color>('yellow');
   const [size, setSize] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  /** What the current drag will add; not part of the scene until it ends. */
+  /** What the current drag will add or change; not part of the scene until it ends. */
   const [preview, setPreview] = useState<Shape | null>(null);
   const [cropping, setCropping] = useState<Rect | null>(null);
   /** What a crop will leave, while the keyboard moves its edges, and the view it was started in. */
@@ -142,7 +145,12 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     const context = element.getContext('2d')!;
     context.clearRect(0, 0, pixels.width, pixels.height);
     const visible = scene.shapes.filter((shape) => shape.id !== draft?.id);
-    drawScene(context, bitmap, preview ? [...visible, preview] : visible, view);
+    if (preview) {
+      // What is changed stays between the others. What is new comes on top of them.
+      const place = visible.findIndex((shape) => shape.id === preview.id);
+      visible.splice(place < 0 ? visible.length : place, 1, preview);
+    }
+    drawScene(context, bitmap, visible, view);
     // Drawn again also when the page may read the image after all: what hides and highlights takes its colour from there.
   }, [bitmap, scene, view, preview, draft?.id, pixels, fontArrived, refused, lang, printing]);
 
@@ -250,108 +258,101 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
 
   // ---------------------------------------------------------------- pointer
 
-  /** Fingers need a larger target than a mouse. */
-  const tolerance = (event: PointerEvent) => (event.pointerType === 'touch' ? 18 : 8) / scale;
-
-  const onPointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
-    if (event.button !== 0 || gesture.current) return;
-    takeHold();
+  /** What a press begins. `reach` is how far from a shape it still means that shape. */
+  const gestureAt = (point: Point, reach: number): Gesture => {
     // Clicking away from a text only finishes it.
-    if (draft) return closeDraft(true);
-    // From here on it is the pointer that takes hold of things. The keyboard would be left on another one.
-    if (document.activeElement?.closest('[data-shape]')) (document.activeElement as HTMLElement).blur();
-    setCropFrame(null);
-    const point = position(event);
-    const reach = tolerance(event);
-    const begin = (next: Gesture) => {
-      gesture.current = next;
-      event.currentTarget.setPointerCapture(event.pointerId);
-    };
-
+    if (draft) return { kind: 'away' };
     if (selected && tool !== 'crop') {
       const index = handles(selected).findIndex((handle) => Math.hypot(handle.x - point.x, handle.y - point.y) <= reach);
-      if (index >= 0) return begin({ kind: 'handle', index, from: selected, moved: false });
+      if (index >= 0) return { kind: 'handle', index, from: selected, shape: selected };
     }
     // While drawing, only what was just drawn can be moved, so shapes can be drawn over each other.
     const candidates = tool === 'select' || tool === 'text' ? scene.shapes : selected ? [selected] : [];
     const hit = tool === 'crop' ? null
       : tool === 'select' ? shapeAt(candidates, point, reach, measureText)
       : candidates.findLast((shape) => (tool !== 'text' || shape.kind === 'text') && touches(shape, point, reach, measureText)) ?? null;
-    if (hit) {
-      begin({ kind: 'move', start: point, from: hit, moved: false, wasSelected: hit.id === selectedId });
-      setSelectedId(hit.id);
-      return;
-    }
+    if (hit) return { kind: 'move', start: point, from: hit, shape: hit };
 
-    setSelectedId(null);
     const base = newBase();
-    if (tool === 'crop') begin({ kind: 'crop', start: point });
-    else if (tool === 'arrow') begin({ kind: 'draw', start: point, shape: { ...base, kind: 'arrow', from: point, to: point } });
-    else if (tool === 'pen') begin({ kind: 'draw', start: point, shape: { ...base, kind: 'pen', points: [point] } });
-    else if (tool === 'box' || tool === 'ellipse' || tool === 'marker' || tool === 'hide') {
-      begin({ kind: 'draw', start: point, shape: { ...base, kind: tool, ...point, width: 0, height: 0 } });
-    } else if (tool === 'step') {
-      begin({ kind: 'place', shape: newStep(point) });
-    } else if (tool === 'text') {
-      begin({ kind: 'place', shape: newText(point) });
+    switch (tool) {
+      case 'select': return { kind: 'away' };
+      case 'crop': return { kind: 'crop', start: point, area: null };
+      case 'step': return { kind: 'place', shape: newStep(point) };
+      case 'text': return { kind: 'place', shape: newText(point) };
+      case 'arrow': return { kind: 'draw', start: point, shape: { ...base, kind: tool, from: point, to: point } };
+      case 'pen': return { kind: 'draw', start: point, shape: { ...base, kind: tool, points: [point] } };
+      default: return { kind: 'draw', start: point, shape: { ...base, kind: tool, ...point, width: 0, height: 0 } };
     }
   };
-
-  const onPointerMove = (event: PointerEvent<HTMLCanvasElement>) => {
-    const current = gesture.current;
-    if (!current || current.kind === 'place') return;
-    const point = position(event);
-    if (current.kind === 'crop') {
-      setCropping(clipTo(rectFrom(current.start, event.shiftKey ? constrain(current.start, point, 'square') : point), view));
-    } else if (current.kind === 'draw') {
-      let { shape } = current;
-      if (shape.kind === 'arrow') shape = { ...shape, to: event.shiftKey ? constrain(current.start, point, 'angle') : point };
-      else if (shape.kind === 'pen') shape = { ...shape, points: [...shape.points, point] };
-      else if (isArea(shape)) shape = { ...shape, ...rectFrom(current.start, event.shiftKey ? constrain(current.start, point, 'square') : point) };
-      current.shape = shape;
-      setPreview(shape);
-    } else if (current.kind === 'handle') {
-      update(dragHandle(current.from, current.index, point, event.shiftKey), current.moved);
-      current.moved = true;
-    } else {
-      const dx = point.x - current.start.x;
-      const dy = point.y - current.start.y;
-      if (!current.moved && Math.hypot(dx, dy) * scale < 3) return;
-      update(moveBy(current.from, dx, dy), current.moved);
-      current.moved = true;
-    }
-  };
-
-  const onPointerUp = (event: PointerEvent<HTMLCanvasElement>) => {
-    const current = gesture.current;
-    gesture.current = null;
-    if (!current) return;
-    if (current.kind === 'place') {
-      if (current.shape.kind === 'text') return openDraft(current.shape);
-      add(current.shape);
-      setSelectedId(current.shape.id);
-    } else if (current.kind === 'crop') {
-      setCropping(null);
-      const end = event.shiftKey ? constrain(current.start, position(event), 'square') : position(event);
-      cropTo(clipTo(rectFrom(current.start, end), view));
-    } else if (current.kind === 'draw') {
-      setPreview(null);
-      const { shape } = current;
-      const area = bounds(shape, measureText);
-      // A click without a drag draws nothing.
-      if (Math.max(area.width, area.height) * scale < 5) return;
-      add(shape);
-      if (shape.kind !== 'pen') setSelectedId(shape.id);
-    } else if (current.kind === 'move' && !current.moved && current.from.kind === 'text' && (tool === 'text' || current.wasSelected)) {
-      // With the arrow, the first click on a text selects it, to move, recolour or delete, and the next one opens it.
-      openDraft(current.from);
-    }
-  };
-  const onPointerCancel = () => {
+  /** Forgets the press. Nothing has come of it yet. */
+  const dropGesture = () => {
     gesture.current = null;
     setPreview(null);
     setCropping(null);
   };
+
+  const onPointerDown = useOnePointer({
+    begin: (event) => {
+      // From here on it is the pointer that takes hold of things. The keyboard would be left on another one.
+      if (document.activeElement?.closest('[data-shape]')) (document.activeElement as HTMLElement).blur();
+      setCropFrame(null);
+      // Fingers need a larger target than a mouse.
+      const begun = gestureAt(position(event), (event.pointerType === 'touch' ? 18 : 8) / scale);
+      gesture.current = begun;
+      if (begun.kind === 'move') setPreview(begun.shape);
+    },
+    move: (event) => {
+      const current = gesture.current!;
+      const point = position(event);
+      if (current.kind === 'away' || current.kind === 'place') return;
+      if (current.kind === 'crop') {
+        current.area = clipTo(rectFrom(current.start, event.shiftKey ? constrain(current.start, point, 'square') : point), view);
+        return setCropping(current.area);
+      }
+      if (current.kind === 'draw') {
+        const { start, shape } = current;
+        if (shape.kind === 'arrow') current.shape = { ...shape, to: event.shiftKey ? constrain(start, point, 'angle') : point };
+        else if (shape.kind === 'pen') current.shape = { ...shape, points: [...shape.points, point] };
+        else if (isArea(shape)) current.shape = { ...shape, ...rectFrom(start, event.shiftKey ? constrain(start, point, 'square') : point) };
+      } else if (current.kind === 'handle') {
+        current.shape = dragHandle(current.from, current.index, point, event.shiftKey);
+      } else {
+        const dx = point.x - current.start.x;
+        const dy = point.y - current.start.y;
+        if (current.shape === current.from && Math.hypot(dx, dy) * scale < 3) return;
+        current.shape = moveBy(current.from, dx, dy);
+      }
+      setPreview(current.shape);
+    },
+    end: () => {
+      const current = gesture.current!;
+      dropGesture();
+      if (current.kind === 'away') return draft ? closeDraft(true) : setSelectedId(null);
+      if (current.kind === 'crop') {
+        setSelectedId(null);
+        if (current.area) cropTo(current.area);
+        return;
+      }
+      const { kind, shape } = current;
+      if (kind === 'place') {
+        if (shape.kind === 'text') return openDraft(shape);
+        add(shape);
+      } else if (kind === 'draw') {
+        const area = bounds(shape, measureText);
+        // A click without a drag draws nothing.
+        if (Math.max(area.width, area.height) * scale < 5) return setSelectedId(null);
+        add(shape);
+        if (shape.kind === 'pen') return setSelectedId(null);
+      } else if (shape !== current.from) {
+        update(shape);
+      } else if (kind === 'move' && shape.kind === 'text' && (tool === 'text' || shape.id === selectedId)) {
+        // With the arrow, the first click on a text selects it, to move, recolour or delete, and the next one opens it.
+        return openDraft(shape);
+      }
+      setSelectedId(shape.id);
+    },
+    drop: dropGesture,
+  }, { zooms: true });
 
   // ----------------------------------------------------------------- export
 
@@ -521,12 +522,10 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
               ref={canvas} role="img" aria-label={t.canvas} data-tool={tool}
               // Otherwise the browser takes focus back from a text box that has just opened.
               onMouseDown={(event) => event.preventDefault()}
-              onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}
-              // Comes after every drag, also one whose end never arrived, which would leave the canvas deaf.
-              onLostPointerCapture={onPointerCancel}
+              onPointerDown={onPointerDown}
             />
             <ShapeLayer
-              shapes={scene.shapes} letters={`${lang} ${fontArrived}`} typedId={draft?.id} selectedId={preview ? null : selectedId}
+              shapes={scene.shapes} preview={preview} letters={`${lang} ${fontArrived}`} typedId={draft?.id} selectedId={preview?.id ?? selectedId}
               view={view} scale={scale} keysId={keysId} onSelect={setSelectedId} onChange={update}
               onEdit={(text) => {
                 openDraft(text);

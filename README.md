@@ -408,6 +408,23 @@ A browser takes the focus away from a button that is `disabled` as well: "Undo" 
 while the file is being made. So the tools use `<Button off={…}>` from the kit instead. While the keyboard is on it, it
 keeps the focus and does nothing. `packages/kit/test/button.test.ts` finds a button that is switched off without it.
 
+### With a pen, a finger or a mouse
+
+Whoever writes with a pen on a tablet lays the hand on the glass, and the page hears of both. So where something is
+drawn by hand, in annotate and in the signature dialog of pdf-sign, one rule says whose the line is (`useOnePointer()` in
+the kit):
+
+- A line belongs to the pointer that began it. Nobody else adds to it or ends it. It goes to where that pointer lets go,
+  also if a busy phone tells the page of nothing in between.
+- A pen and a mouse go before a touch, which may be the palm. As soon as one of them comes, what the touch has begun is
+  dropped. As long as a pen is near the glass, and for two seconds after that, a touch begins nothing.
+- What the system takes back (`pointercancel`) does not count: it does so with a palm that it has recognized. And two
+  fingers that make the picture in annotate larger leave nothing of what the first of them has begun.
+- Whoever has no pen draws with a finger.
+
+What is dropped must leave no trace. So in annotate a press changes nothing before the release: until then, what it will
+add or change is only shown.
+
 ### When a file of the site does not arrive
 
 A train, a hotel network or a deploy while the page is open: a file of the site itself may not come. `loadOnce()` and
@@ -594,6 +611,9 @@ test('a page is turned', async ({ page, site }) => {
   left out.
 - **Without a mouse:** `site.tabTo()` goes to something with the Tab key, and knows that Safari stops at buttons only
   with Option held down. After `site.putMouseAway()` a test fails if the page hears of a mouse or a finger.
+- **With a pen, and the hand on the glass:** `site.hands()` has a pen or a mouse on the screen together with fingers, and
+  `PALMS` tells what a palm does there. With `flick()` the page hears only of the two ends of a stroke. Only Chromium lets
+  a test do this.
 - **An older browser:** `ageBrowser(page)` before the page is opened (see "Which browsers").
 - **What is printed can be read too:** `site.print()` is the PDF that Chromium makes of it. In every browser
   `site.onPaper()` lays the page out as for a sheet of A4 or Letter, and makes sure that no line is cut off at its end.

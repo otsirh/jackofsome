@@ -1,6 +1,6 @@
 import { CanvasLimitError, CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  bringIntoView, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages, MissingNotice, takeHold, useMessages,
+  bringIntoView, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages, MissingNotice, useMessages, useOnePointer,
   useSettled, type FileFailure,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
@@ -193,35 +193,30 @@ function DrawPad({ strokes, onChange, color, hint }: {
       y: Math.min(box.height, Math.max(0, event.clientY - box.top)),
     };
   };
-  const finish = () => {
-    if (!current.current) return;
-    const stroke = current.current;
-    current.current = null;
-    onChange([...strokes, stroke]);
-  };
+  const onPointerDown = useOnePointer({
+    begin: (event) => {
+      current.current = [point(event)];
+      paint();
+    },
+    move: (event) => {
+      const samples = event.getCoalescedEvents?.() ?? [];
+      current.current!.push(...(samples.length > 0 ? samples : [event]).map(point));
+      paint();
+    },
+    end: () => {
+      onChange([...strokes, current.current!]);
+      current.current = null;
+    },
+    drop: () => {
+      current.current = null;
+      paint();
+    },
+  });
 
   return (
     <div className={css.pad}>
       {strokes.length === 0 && <span className={css.padHint}>{hint}</span>}
-      <canvas
-        ref={canvas}
-        aria-label={hint}
-        onPointerDown={(event) => {
-          if (event.button !== 0 || current.current) return;
-          takeHold();
-          event.currentTarget.setPointerCapture(event.pointerId);
-          current.current = [point(event)];
-          paint();
-        }}
-        onPointerMove={(event) => {
-          if (!current.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
-          const samples = event.nativeEvent.getCoalescedEvents?.() ?? [];
-          current.current.push(...(samples.length > 0 ? samples : [event.nativeEvent]).map(point));
-          paint();
-        }}
-        onPointerUp={finish}
-        onPointerCancel={finish}
-      />
+      <canvas ref={canvas} aria-label={hint} onPointerDown={onPointerDown} />
     </div>
   );
 }
