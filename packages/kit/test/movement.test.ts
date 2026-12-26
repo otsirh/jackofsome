@@ -1,6 +1,7 @@
 import { globSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { smoothly } from '../src/bringIntoView.ts';
 
 const root = resolve(import.meta.dirname, '../../..');
 const filesWith = (text: RegExp) => (
@@ -13,4 +14,44 @@ test('nothing scrolls smoothly past the kit, or it would also for people who get
 
 test('nothing but the kit has an animation: transitions are switched off for those people, and this would not be', () => {
   expect(filesWith(/@keyframes|\banimation:|\.animate\(/)).toEqual(['packages/kit/src/tokens.css']);
+});
+
+test('a press stops the page where it is as long as it glides, and does nothing to it later', () => {
+  vi.useFakeTimers();
+  const [press, been] = [() => window.dispatchEvent(new Event('pointerdown')), [] as number[]];
+  const page = Object.assign(new EventTarget(), {
+    scrollY: 0,
+    scrollTo: ({ top, behavior }: ScrollToOptions) => {
+      expect(behavior).toBe('instant');
+      been.push((page.scrollY = top!));
+    },
+  });
+  vi.stubGlobal('window', page);
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+
+  for (const place of [0, 480.5]) {
+    expect(smoothly()).toBe('smooth');
+    page.scrollY = place;
+    been.length = 0;
+    press();
+    press();
+    // Firefox stops only if there is somewhere to go.
+    expect(been).toEqual([expect.any(Number), place]);
+    expect(been[0]).not.toBe(place);
+  }
+
+  // By now it is there. The first of two glides does not end the time for the second.
+  been.length = 0;
+  smoothly();
+  vi.advanceTimersByTime(1500);
+  smoothly();
+  vi.advanceTimersByTime(1500);
+  press();
+  expect(been).toHaveLength(2);
+  smoothly();
+  vi.advanceTimersByTime(2000);
+  press();
+  expect(been).toHaveLength(2);
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });

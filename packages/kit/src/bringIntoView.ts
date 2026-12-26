@@ -2,6 +2,10 @@ import { useState, useSyncExternalStore } from 'react';
 import { isAtWork, whenLetGo } from './atWork.ts';
 import { visiblePart } from './visiblePart.ts';
 
+/** For so long the page may be on its way, in milliseconds. */
+const LONGEST_WAY = 2000;
+let arrives: ReturnType<typeof setTimeout>;
+
 /**
  * How the page goes to another place by itself. It glides, so that the eye can follow, and stops as soon as somebody presses
  * on something: that must not go on under the hand. Movement makes some people sick, and whoever has asked the system for
@@ -10,12 +14,19 @@ import { visiblePart } from './visiblePart.ts';
 export function smoothly(): ScrollBehavior {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return 'auto';
   window.addEventListener('pointerdown', standStill, { capture: true, once: true });
+  // A press that comes later has nothing to stop.
+  clearTimeout(arrives);
+  arrives = setTimeout(() => window.removeEventListener('pointerdown', standStill, { capture: true }), LONGEST_WAY);
   return 'smooth';
 }
 
-/** In Firefox only another smooth scroll ends the one before, and in Safari only one that is not. */
+/**
+ * Firefox goes on gliding if it is only told to stay where it is, so it is sent somewhere else and back. A second glide to
+ * the same place would stop it as well, but if the page becomes shorter meanwhile, the next press goes past its button.
+ */
 function standStill(): void {
-  for (const behavior of ['smooth', 'instant'] as const) window.scrollTo({ top: window.scrollY, behavior });
+  const here = window.scrollY;
+  for (const top of [here > 0 ? here - 1 : 1, here]) window.scrollTo({ top, behavior: 'instant' });
 }
 
 /**
