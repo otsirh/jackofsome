@@ -53,7 +53,7 @@ test('a file is taken for what it is, and not for what it is called', async () =
 
 describe('a damaged file', () => {
   const add = async (bytes: Uint8Array) => {
-    const source = await readSource(new File([new Uint8Array(bytes)], 'damaged.pdf', { type: 'application/pdf' }), async () => null);
+    const source = await read(new File([new Uint8Array(bytes)], 'damaged.pdf', { type: 'application/pdf' }), async () => null);
     source!.close();
     return source!;
   };
