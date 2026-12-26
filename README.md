@@ -273,6 +273,11 @@ and the work keeps its place on the screen:
 The bottom of the window is not always in sight: the keyboard of a phone covers it, and the page may have been made
 larger. So what floats there has `ref={floatInSight}`, which keeps it at the bottom of what is seen.
 
+The box for a text on a page or on a picture opens where somebody has pressed, and a phone brings its keyboard up over
+that place. `useAboveKeyboard()` takes the page along, by no more than it has to. Safari does not do so by itself: such
+a box gets the focus with `preventScroll`, because on a computer the page is to stay where it is. This was tried in iOS
+27.3 on 2026-12-26.
+
 `packages/kit/src/atWork.ts` knows what the hands are at, for the whole site at once. A button that asks for something is
 known by its looks: the one that stands out and the one right before it, or one in a message. New files ask for something
 as well, and so does another language.

@@ -153,6 +153,17 @@ export class Site {
     await this.changeScreen(width, height - ratio, ratio);
   }
 
+  /**
+   * Brings up the keyboard of a phone, so many pixels high, or takes it away again with 0. The window stays as it is, and less
+   * of it is seen. No browser lets a test open a real one, so the page is only told of it, and nothing covers what lies there.
+   */
+  async openKeyboard(height: number): Promise<void> {
+    await this.page.evaluate((height) => {
+      Object.defineProperty(visualViewport, 'height', { configurable: true, value: innerHeight - height });
+      visualViewport!.dispatchEvent(new Event('resize'));
+    }, height);
+  }
+
   private async changeScreen(width: number, height: number, deviceScaleFactor: number): Promise<void> {
     this.screen ??= await this.page.context().newCDPSession(this.page);
     await this.screen.send('Emulation.setDeviceMetricsOverride', { width: Math.round(width), height: Math.round(height), deviceScaleFactor, mobile: false });

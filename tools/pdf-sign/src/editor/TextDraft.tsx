@@ -1,4 +1,4 @@
-import { belongsToInputMethod, STAYS_HERE, typingBox, useExactLetters, useLang, useMessages } from '@jackofsome/kit';
+import { belongsToInputMethod, STAYS_HERE, typingBox, useAboveKeyboard, useExactLetters, useLang, useMessages } from '@jackofsome/kit';
 import { useEffect, useRef } from 'react';
 import { plainText } from '../engine/characters.ts';
 import { startsRight } from '../engine/scripts.ts';
@@ -33,6 +33,7 @@ export function TextDraft({ draft, describedBy, page, scale, onType, onResize, o
     element.focus({ preventScroll: true });
     element.setSelectionRange(element.value.length, element.value.length);
   }, [draft.id]);
+  useAboveKeyboard(input, draft);
 
   const { around, input: own } = typingBox(textBlock(draft, page, lang), scale, startsRight(draft.text), useExactLetters());
   return (

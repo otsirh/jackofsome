@@ -85,13 +85,8 @@ test('a message that comes while somebody types is not under the keyboard of the
   await button(page, 'Loading font…').waitFor();
   await site.clickAt(layer(page, 3), [300, 100], WIDTH);
 
-  /** The window stays as it is, and less of it is seen. No browser lets a test open such a keyboard. */
-  const openKeyboard = (height: number) => page.evaluate((height) => {
-    Object.defineProperty(visualViewport, 'height', { configurable: true, value: innerHeight - height });
-    visualViewport!.dispatchEvent(new Event('resize'));
-  }, height);
   const { height } = page.viewportSize()!;
-  await openKeyboard(300);
+  await site.openKeyboard(300);
   letThrough();
   const message = page.locator('.notice-unseen');
   await expect(message).toContainText('The file could not be saved.');
@@ -101,7 +96,7 @@ test('a message that comes while somebody types is not under the keyboard of the
   };
   expect(await end()).toBe(height - 300 - 16);
   for (const keyboard of [340, 0]) {
-    await openKeyboard(keyboard);
+    await site.openKeyboard(keyboard);
     await expect.poll(end).toBe(height - keyboard - 16);
   }
 });

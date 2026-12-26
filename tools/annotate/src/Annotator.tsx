@@ -1,8 +1,8 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
   belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut, isFromRight,
-  LINE_HEIGHT, newFileName, Notices, shortcutLetter, STAYS_HERE, typingBox, useExactLetters, useHistory, useKeyboard, useMessages, useOnePointer,
-  usePixelRatio, usePrinting, useSaid, useUnsavedGuard, useUpToDate, visiblePart, type History,
+  LINE_HEIGHT, newFileName, Notices, shortcutLetter, STAYS_HERE, typingBox, useAboveKeyboard, useExactLetters, useHistory, useKeyboard, useMessages,
+  useOnePointer, usePixelRatio, usePrinting, useSaid, useUnsavedGuard, useUpToDate, visiblePart, type History,
 } from '@jackofsome/kit';
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import css from './annotate.module.css';
@@ -595,6 +595,7 @@ function TextBox({ draft, view, scale, label, describedBy, onChange, onDone }: {
     element.focus({ preventScroll: true });
     element.setSelectionRange(element.value.length, element.value.length);
   }, []);
+  useAboveKeyboard(input, draft);
   const { around, input: own } = typingBox(measureText(draft), scale, isFromRight(draft.text), useExactLetters());
   return (
     <div className={css.textBox} style={{ ...around, left: (draft.x - view.x) * scale, top: (draft.y - view.y) * scale }}>
