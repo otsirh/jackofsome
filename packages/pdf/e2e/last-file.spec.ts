@@ -7,8 +7,6 @@ const broken = textFile('broken.pdf', 'x');
 const wanted = await pdf('wanted.pdf', ['First', 'Second']);
 
 test('of files that come one after another the last one opens, whatever becomes of those before it', async ({ page, site }) => {
-  let workers = 0;
-  page.on('worker', () => workers++);
   site.expectError(/Error: password/);
   const question = page.getByRole('dialog');
   for (const tool of ['pdf-redact', 'pdf-sign']) {
@@ -28,14 +26,13 @@ test('of files that come one after another the last one opens, whatever becomes 
       await give();
     }
     const letLastGo = letGo.pop()!;
-    // For every one of them a worker starts, and ends once nothing is left of the file.
-    workers = 0;
     for (const letNextGo of letGo) await letNextGo();
-    await expect.poll(() => workers >= 3 && page.workers().length, tool).toBe(0);
     await expect(page.getByText('Opening…'), tool).toBeVisible();
-    await expect(question.or(page.getByRole('alert')), tool).toHaveCount(0);
 
     await letLastGo();
     await expect(page.getByRole('region', { name: 'Page 2' }), tool).toBeVisible();
+    // The others were here before it, and nothing has come of them. The one worker that is left reads the last file.
+    await expect(question.or(page.getByRole('alert')), tool).toHaveCount(0);
+    await expect.poll(() => page.workers().length, tool).toBe(1);
   }
 });

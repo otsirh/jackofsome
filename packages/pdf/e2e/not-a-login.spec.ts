@@ -46,6 +46,8 @@ test('the password of a file is never sent as a login is, and is gone before its
   await page.getByText('Show password').click();
   await field(page).fill('wrong, and seen');
   await page.getByRole('button', { name: 'Open' }).click();
+  // In the field that has come in place of this one.
+  await expect.poll(async () => (await seen.jsonValue()).left.length).toBe(3);
   await expect(field(page)).toHaveValue('wrong, and seen');
   await field(page).fill('secret');
   await field(page).press('Enter');

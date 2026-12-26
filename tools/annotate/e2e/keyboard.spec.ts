@@ -18,10 +18,14 @@ const said = (page: Page) => page.locator('main .said');
 
 /** Opens a picture the way a person does who has only a keyboard. */
 async function openPicture(page: Page, site: Site, picture = shot): Promise<void> {
+  await page.clock.install();
   await site.putMouseAway();
   await site.open('/annotate');
   await site.tabTo(button(page, 'Choose an image'));
   await site.pick(picture, () => page.keyboard.press('Enter'));
+  // The first tool has the keyboard now. Whoever has only just come to it takes more than a moment to press something.
+  await expect(button(page, 'Arrow')).toBeFocused();
+  await page.clock.runFor(600);
 }
 
 /** Chooses a tool, and presses its button once more. The one for arrows is chosen from the start. */
