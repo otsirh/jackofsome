@@ -1,7 +1,7 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
   belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut, newFileName,
-  shortcutLetter, useHistory, useKeyboard, useMessages, useOnePointer, usePrinting, useSaid, useUnsavedGuard, visiblePart, type History,
+  shortcutLetter, STAYS_HERE, useHistory, useKeyboard, useMessages, useOnePointer, usePrinting, useSaid, useUnsavedGuard, visiblePart, type History,
 } from '@jackofsome/kit';
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import css from './annotate.module.css';
@@ -577,7 +577,7 @@ function TextBox({ draft, scale, style, label, describedBy, onChange, onDone }: 
   return (
     <textarea
       ref={input} className={css.textBox} aria-label={label} aria-describedby={describedBy} value={draft.text}
-      autoComplete="off" spellCheck={false} wrap="off"
+      {...STAYS_HERE} wrap="off"
       style={{
         ...style, width: style.width + size, fontFamily: FONT, fontSize: size, lineHeight: LINE_HEIGHT, color: draft.color,
         WebkitTextStroke: `${size * 0.16}px ${contrast(draft.color)}`,

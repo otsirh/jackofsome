@@ -1,4 +1,4 @@
-import { Dialog, useMessages } from '@jackofsome/kit';
+import { Dialog, STAYS_HERE, useMessages } from '@jackofsome/kit';
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { messages } from './messages.ts';
 
@@ -79,7 +79,7 @@ export function PasswordDialog({ file, wrong, onPassword, onCancel }: Props) {
             type={shown ? 'text' : 'password'}
             // An Arabic page would otherwise show `secret!` as `!secret`.
             dir="auto"
-            autoComplete="off" spellCheck={false} autoCapitalize="off" autoCorrect="off"
+            {...STAYS_HERE} autoCapitalize="off" autoCorrect="off"
             // What is pasted here is for this field. The page behind it would take a picture for another file to open.
             onPaste={(event) => event.stopPropagation()}
           />

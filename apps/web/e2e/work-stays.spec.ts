@@ -97,7 +97,7 @@ test('what is open while a language is on its way stays, even if the rest of tha
   await page.route('**/assets/de-*.js', (route) => void slow.push(route));
   site.expectError(/module|Failed to load resource/);
   await site.languageMenu.selectOption('de');
-  await page.getByRole('link', { name: 'Organize PDF pages' }).click();
+  await site.follow('Organize PDF pages');
   await site.drop(contract);
   await site.pick(locked, page.getByRole('button', { name: 'Add files' }));
   await password.fill('secret');

@@ -5,6 +5,7 @@ import { direction, useLang, useMessages } from './i18n.ts';
 import { useLineEnds } from './lineEnds.ts';
 import { messages } from './messages.ts';
 import { FileError, type FileFailure } from './reading.ts';
+import { STAYS_HERE } from './staysHere.ts';
 import { usePageFiles } from './usePageFiles.ts';
 import { useSettled } from './useSettled.ts';
 
@@ -90,7 +91,7 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
       </header>
       <textarea
         ref={inputRef} id={id} placeholder={placeholder} data-wrap={wraps || undefined} {...typing}
-        autoComplete="off" spellCheck={false} autoCapitalize="off" autoCorrect="off"
+        {...STAYS_HERE} autoCapitalize="off" autoCorrect="off"
       />
       {slow ? <p role="status">{t.opening}</p>
         : failure && <p className="error" role="alert">{failure === 'notText' ? t.notText : t.fileFailures[failure]}</p>}

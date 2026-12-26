@@ -51,6 +51,14 @@ export class Site {
     await this.page.evaluate(() => document.fonts.ready.then(() => {}));
   }
 
+  /** Clicks a link to another part of the site and waits until that is there. Right after the click the page before still takes what is dropped. */
+  async follow(name: string): Promise<void> {
+    const before = (await this.page.locator('main').elementHandle())!;
+    await this.page.getByRole('link', { name }).click();
+    await before.waitForElementState('hidden');
+    await this.page.locator('main').waitFor();
+  }
+
   /** Chooses a language from the menu at the top. Whatever is on the page stays there. */
   async chooseLanguage(lang: Lang): Promise<void> {
     const { scheme } = await this.looks();

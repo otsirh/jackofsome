@@ -3,8 +3,8 @@ import {
 } from '@jackofsome/image';
 import {
   Button, downloadBlob, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange, inItsPlace, isFolder, isMistake,
-  kitMessages, LeftOutContext, LoadError, MissingNotice, openFolder, parseLimit, splitUnit, toolStorage, unitName, UNITS, untilHere,
-  useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
+  kitMessages, LeftOutContext, LoadError, MissingNotice, openFolder, parseLimit, splitUnit, STAYS_HERE, toolStorage, unitName, UNITS,
+  untilHere, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
   type FileFailure, type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
@@ -228,7 +228,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
           <div className={css.field}>
             <label id={`${id}-bytes-label`} htmlFor={`${id}-bytes`}>{t.maxBytes}</label>
             <input
-              id={`${id}-bytes`} type="text" inputMode="decimal" autoComplete="off" size={6} placeholder={NO_LIMIT}
+              id={`${id}-bytes`} type="text" inputMode="decimal" {...STAYS_HERE} size={6} placeholder={NO_LIMIT}
               value={form.bytes} aria-invalid={unreadable.bytes || undefined} aria-describedby={unreadable.bytes ? `${id}-bytes-problem` : undefined}
               onChange={(event) => change({ bytes: event.target.value, unit })}
             />
@@ -244,7 +244,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
           <div className={css.field}>
             <label htmlFor={`${id}-side`}>{t.maxSide}</label>
             <input
-              id={`${id}-side`} type="text" inputMode="numeric" autoComplete="off" size={6} placeholder={NO_LIMIT}
+              id={`${id}-side`} type="text" inputMode="numeric" {...STAYS_HERE} size={6} placeholder={NO_LIMIT}
               value={form.side} aria-invalid={unreadable.side || undefined}
               aria-describedby={unreadable.side ? `${id}-pixels ${id}-side-problem` : `${id}-pixels`}
               onChange={(event) => change({ side: event.target.value })}

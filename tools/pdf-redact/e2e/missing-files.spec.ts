@@ -121,7 +121,7 @@ test('what waited for a file of the site is not downloaded any more once the per
   await expect(page.getByRole('button', { name: 'Checking…' })).toBeDisabled();
   // The only way out of a file that phones have too.
   await page.getByRole('link', { name: 'jackofsome' }).click();
-  await page.getByRole('link', { name: 'Redact PDF' }).click();
+  await site.follow('Redact PDF');
   await site.drop(await pdf('second.pdf', ['Letter']));
   await expect(paper(page)).toBeVisible();
   // What the file before this one has to wait for is given up with it.
@@ -146,7 +146,7 @@ test('what the finished file waits for is given up as well once the person has l
   await expect(page.getByRole('button', { name: 'Checking…' })).toBeDisabled();
 
   await page.getByRole('link', { name: 'jackofsome' }).click();
-  await page.getByRole('link', { name: 'Redact PDF' }).click();
+  await site.follow('Redact PDF');
   await site.drop(await pdf('second.pdf', ['Letter']));
   await expect(paper(page)).toBeVisible();
   await expect(missing(page)).toBeHidden();

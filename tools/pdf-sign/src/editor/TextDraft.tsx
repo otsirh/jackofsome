@@ -1,4 +1,4 @@
-import { belongsToInputMethod, useLang, useMessages } from '@jackofsome/kit';
+import { belongsToInputMethod, STAYS_HERE, useLang, useMessages } from '@jackofsome/kit';
 import { useEffect, useRef } from 'react';
 import { plainText } from '../engine/characters.ts';
 import { startsRight } from '../engine/scripts.ts';
@@ -54,8 +54,7 @@ export function TextDraft({ draft, describedBy, scale, onType, onResize, onCommi
         aria-label={t.text}
         aria-describedby={describedBy}
         value={draft.text}
-        autoComplete="off"
-        spellCheck={false}
+        {...STAYS_HERE}
         {...typed(plainText, onType)}
       />
       <ItemTools below={draft.y * scale < 56} onResize={onResize} onRemove={onRemove} />

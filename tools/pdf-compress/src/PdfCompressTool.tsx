@@ -1,7 +1,7 @@
 import { ReadBackNotice } from '@jackofsome/image';
 import {
-  Button, Dropzone, FileIcon, FilesTotal, formatBytes, inItsPlace, kitMessages, MissingNotice, parseLimit, splitUnit, toolStorage, unitName, UNITS,
-  useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
+  Button, Dropzone, FileIcon, FilesTotal, formatBytes, inItsPlace, kitMessages, MissingNotice, parseLimit, splitUnit, STAYS_HERE, toolStorage, unitName,
+  UNITS, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { PasswordDialog, pdfMessages, useOtherReasons } from '@jackofsome/pdf';
@@ -121,7 +121,7 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
         <div className={css.field}>
           <label id={`${id}-label`} htmlFor={`${id}-limit`}>{t.limit}</label>
           <input
-            id={`${id}-limit`} type="text" inputMode="decimal" autoComplete="off" size={6} autoFocus={form.bytes === ''}
+            id={`${id}-limit`} type="text" inputMode="decimal" {...STAYS_HERE} size={6} autoFocus={form.bytes === ''}
             value={form.bytes} aria-invalid={unreadable || undefined} aria-describedby={unreadable ? `${id}-problem` : undefined}
             onChange={(event) => change({ bytes: event.target.value, unit })}
           />

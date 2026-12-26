@@ -213,8 +213,15 @@ for a screen reader it is the same name (`FormField.tsx` in pdf-sign).
 **A longer text**, such as the notes in a contract, JSON or a text to compare, a browser writes to the disk, into the file
 with which it brings its tabs back. It is still there after the browser is closed, and nobody has any use of it, because
 in these tools the text does not come back. `autocomplete="off"` does keep a browser from this. The name that is typed
-for a signature, a single line, was not found there. But no browser promises that, so every field has it
-(`packages/kit/test/not-kept.test.ts`).
+for a signature, a single line, was not found there. But no browser promises that, so every field has it.
+
+**What is sent away while somebody types** goes past every rule of the page, because it is the browser that sends it. Edge
+looks at the spelling with the help of Microsoft, unless a person has switched that off, and it can guess the next words
+of a sentence there as well. Chrome asks Google, if a person has chosen the "enhanced" spell check. That is what
+[Microsoft](https://learn.microsoft.com/en-us/legal/microsoft-edge/privacy) and
+[Google](https://support.google.com/chrome/answer/12027911) say themselves. `spellcheck="false"` and
+`writingsuggestions="false"` tell them to leave a field alone. So every field that a person writes in gets all three from
+`STAYS_HERE` in the kit, and a test looks for one that does not (`packages/kit/test/not-kept.test.ts`).
 
 ### Printing
 

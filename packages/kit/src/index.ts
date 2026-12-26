@@ -24,6 +24,7 @@ export * from './guard.ts';
 export * from './keys.ts';
 export * from './secondPress.ts';
 export * from './keyboard.ts';
+export * from './staysHere.ts';
 export * from './Button.tsx';
 export * from './Hint.tsx';
 export * from './useSaid.tsx';

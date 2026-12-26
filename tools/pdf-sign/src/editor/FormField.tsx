@@ -1,4 +1,4 @@
-import { useLang, useMessages } from '@jackofsome/kit';
+import { STAYS_HERE, useLang, useMessages } from '@jackofsome/kit';
 import { useId, useMemo, type ComponentProps, type CSSProperties } from 'react';
 import { fieldText } from '../engine/characters.ts';
 import { isOn } from '../engine/read.ts';
@@ -53,7 +53,7 @@ export function FormField({ widget, value, isChanged, chosen, scale, onChange, o
     // One cell per character: a monospaced advance equal to the cell width.
     const cell = style.width as number / widget.maxLength;
     Object.assign(style, { fontSize: fieldFontSize(widget) * widget.unit * scale, fontFamily: 'monospace', letterSpacing: `calc(${cell}px - 1ch)`, paddingLeft: `calc(${cell / 2}px - .5ch)`, paddingRight: 0 });
-    return <input type="text" autoComplete="off" {...text} style={style} />;
+    return <input type="text" {...STAYS_HERE} {...text} style={style} />;
   }
 
   if (widget.kind === 'choice') {
@@ -148,7 +148,7 @@ function TextField({ widget, text, isChanged, scale, style }: TextProps) {
   };
   return (
     <>
-      {multiline ? <textarea autoComplete="off" {...box} /> : <input type="text" autoComplete="off" {...box} />}
+      {multiline ? <textarea {...STAYS_HERE} {...box} /> : <input type="text" {...STAYS_HERE} {...box} />}
       {isCut && (
         <span
           id={noteId} className={css.fieldNote} role="alert" dir="auto"

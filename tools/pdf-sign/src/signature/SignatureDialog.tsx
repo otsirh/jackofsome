@@ -1,6 +1,6 @@
 import { CanvasLimitError, CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  bringIntoView, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages, MissingNotice, useMessages, useOnePointer,
+  bringIntoView, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages, MissingNotice, STAYS_HERE, useMessages, useOnePointer,
   usePixelRatio, useSettled, type FileFailure,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
@@ -255,7 +255,7 @@ function TypePad({ name, onName, font, onFont, color, label }: {
     <>
       <label className="dialog-field">
         {label}
-        <input autoComplete="off" autoFocus value={name} maxLength={60} onChange={(event) => onName(event.target.value)} />
+        <input {...STAYS_HERE} autoFocus value={name} maxLength={60} onChange={(event) => onName(event.target.value)} />
       </label>
       <div className={css.typed}>
         {SIGNATURE_FONTS.map((family) => (

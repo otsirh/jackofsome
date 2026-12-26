@@ -11,7 +11,7 @@ for (const tool of ['pdf-sign', 'pdf-redact', 'pdf-pages', 'pdf-compress']) {
     await expect(missing).toBeVisible();
 
     await page.getByRole('link', { name: 'jackofsome' }).click();
-    await page.getByRole('link', { name: 'Mark up an image' }).click();
+    await site.follow('Mark up an image');
     await site.drop(png('shot.png', 300, 200));
     await expect(page.getByRole('img', { name: 'Image with annotations' })).toBeVisible();
     await expect(missing).toBeHidden();
