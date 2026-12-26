@@ -36,6 +36,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn-primary:hover { background: color-mix(in oklab, var(--accent), black 15%); }
 .btn-large { min-height: 52px; padding: 0 28px; font-size: 18px; }
+/* The other of its two texts, "Copy" and "Copied", lies unseen under the one that is shown, so the button stays as wide. */
+.btn-copy { flex-direction: column; gap: 0; }
+.btn-copy::after { content: attr(data-other); height: 0; overflow: hidden; visibility: hidden; }
 
 .dropzone {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;

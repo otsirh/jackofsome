@@ -8,6 +8,7 @@ const texts: Texts = {
   formatted: 'Formatat',
   minified: 'Un rând',
   download: 'Descarcă',
+  hint: 'Fă clic pe un rând ca să-i copiezi calea sau valoarea.',
   copyPath: 'Copiază calea',
   copyValue: 'Copiază valoarea',
   empty: 'JSON-ul formatat va apărea aici.',

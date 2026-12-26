@@ -14,11 +14,24 @@
 .text { flex: 1; margin: 0; padding: 12px 14px; overflow: auto; font: 14px/1.6 var(--mono); }
 .text[data-wrap] { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.selection { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-block: 8px; padding-inline: 14px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
-.selection code { flex: 1 1 160px; overflow-wrap: anywhere; font: 14px/1.4 var(--mono); }
+.selection { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; padding-block: 8px; padding-inline: 14px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
+/* The hint and the row, one over the other. The one that is not shown keeps its room: SelectedRow.tsx says why. */
+.selection > * { grid-area: 1 / 1; }
+.selection[data-empty] > div, .selection:not([data-empty]) > p { visibility: hidden; }
+.selection > p { color: var(--muted); line-height: 1.25; }
+.selection > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* The buttons stay beside each other, so where their texts are long, those wrap. */
+.selection .group { flex-wrap: nowrap; }
+.selection .group button { white-space: normal; line-height: 1.15; }
+/* As high as the buttons, which is enough for two lines. Of a longer path the end is seen, where one row differs from the
+   next. The rest goes on up to the border, so one sees that there is more, and can be scrolled to. */
+.path { flex: 1 1 160px; display: flex; flex-direction: column-reverse; height: 48px; margin-top: -8px; padding-top: 8px; overflow-y: auto; overflow-wrap: anywhere; font: 14px/1.25 var(--mono); }
+.path code { margin-block: auto; font: inherit; }
 
 .tree { margin: 0; padding: 8px; list-style: none; font: 14px/1.5 var(--mono); }
 .tree ul { margin: 0 0 0 11px; padding: 0 0 0 9px; list-style: none; border-left: 1px solid var(--line); }
+/* On the way back up with the keyboard the rows come in at the upper edge of the window. The line above the tree lies there, and would cover them. */
+.tree button { scroll-margin-top: 110px; }
 .row { display: flex; align-items: flex-start; border-radius: 5px; }
 .row:hover { background: var(--bg); }
 .row[data-selected] { background: color-mix(in oklab, var(--accent) 18%, var(--surface)); }
@@ -36,7 +49,8 @@ button.toggle { cursor: pointer; }
 .more:hover { text-decoration: underline; }
 
 @media (max-width: 860px) {
-  .tool { grid-template-columns: minmax(0, 1fr); padding-inline: 12px; }
+  /* If the box shared the room that is left with the tree, it would shrink when a row is unfolded, and move the row away from under the pointer. */
+  .tool { grid-template: auto 1fr / minmax(0, 1fr); padding-inline: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .toggle svg { transition: none; }
@@ -56,7 +70,7 @@ button.toggle { cursor: pointer; }
 }
 
 /* JSON reads left to right in every language. The hint in the empty box is not JSON. */
-.tree, .text, .excerpt, .selection code { direction: ltr; }
+.tree, .text, .excerpt, .path { direction: ltr; }
 /* The box can be scrolled to the end of every line then, so none has to wrap. showInText.ts counts on that. */
 .tool textarea:not(:placeholder-shown) { direction: ltr; unicode-bidi: normal; white-space: pre; }
 /* In a line of more than about 10,000 letters Safari can neither measure nor mark a part, unless it draws text the fast

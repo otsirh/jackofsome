@@ -7,6 +7,7 @@ const texts: Texts = {
   formatted: 'Con formato',
   minified: 'Una línea',
   download: 'Descargar',
+  hint: 'Haz clic en una fila para copiar su ruta o su valor.',
   copyPath: 'Copiar ruta',
   copyValue: 'Copiar valor',
   empty: 'Aquí aparecerá el JSON con formato.',

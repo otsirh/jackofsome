@@ -7,6 +7,7 @@ const texts: Texts = {
   formatted: '정렬됨',
   minified: '한 줄',
   download: '다운로드',
+  hint: '줄을 클릭하면 경로나 값을 복사할 수 있어요.',
   copyPath: '경로 복사',
   copyValue: '값 복사',
   empty: '정렬된 JSON이 여기에 표시돼요.',

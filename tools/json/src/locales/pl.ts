@@ -8,6 +8,7 @@ const texts: Texts = {
   formatted: 'Sformatowany',
   minified: 'Jeden wiersz',
   download: 'Pobierz',
+  hint: 'Kliknij wiersz, aby skopiować jego ścieżkę lub wartość.',
   copyPath: 'Kopiuj ścieżkę',
   copyValue: 'Kopiuj wartość',
   empty: 'Tutaj pojawi się sformatowany JSON.',

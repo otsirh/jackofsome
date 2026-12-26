@@ -7,6 +7,7 @@ const texts: Texts = {
   formatted: '整形',
   minified: '1行',
   download: 'ダウンロード',
+  hint: '行をクリックすると、パスや値をコピーできます。',
   copyPath: 'パスをコピー',
   copyValue: '値をコピー',
   empty: '整形されたJSONがここに表示されます。',

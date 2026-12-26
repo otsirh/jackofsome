@@ -6,6 +6,7 @@ const texts = {
   formatted: 'Formatted',
   minified: 'One line',
   download: 'Download',
+  hint: 'Click a row to copy its path or value.',
   copyPath: 'Copy path',
   copyValue: 'Copy value',
   empty: 'The formatted JSON will appear here.',

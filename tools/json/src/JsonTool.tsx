@@ -3,6 +3,7 @@ import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 're
 import css from './json.module.css';
 import { messages } from './messages.ts';
 import { parseLater, printJson, type JsonNode, type Problem } from './parse.ts';
+import { SelectedRow } from './SelectedRow.tsx';
 import { Tree, type Selection } from './Tree.tsx';
 
 type View = 'tree' | 'formatted' | 'minified';
@@ -90,22 +91,7 @@ function Result({ node, duplicateKeys, latest }: ResultProps) {
       {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}>{t.duplicates(duplicateKeys.slice(0, 10).join(', '))}</p>}
       {view === 'tree' ? (
         <>
-          {selection && (
-            <div className={css.selection}>
-              <code>{selection.path || t.root}</code>
-              {/* With a change in the text the selection goes, also while the page does not show that yet. */}
-              {selection.path && (
-                <CopyButton key={`path ${selection.path}`} label={t.copyPath} text={() => (latest() === node ? selection.path : null)} />
-              )}
-              <CopyButton
-                key={`value ${selection.path}`} label={t.copyValue}
-                text={() => {
-                  if (latest() !== node) return null;
-                  return selection.node.kind === 'string' ? selection.node.value : printJson(selection.node, '  ');
-                }}
-              />
-            </div>
-          )}
+          <SelectedRow selection={selection} isCurrent={() => latest() === node} />
           <ul className={css.tree}>
             <Tree node={node} path="" depth={0} selected={selection?.path ?? null} onSelect={setSelection} />
           </ul>

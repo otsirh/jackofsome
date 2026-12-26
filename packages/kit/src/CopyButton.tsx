@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Button } from './Button.tsx';
 import { useMessages } from './i18n.ts';
 import { messages } from './messages.ts';
 
@@ -6,11 +7,16 @@ interface Props {
   /** A function when the text takes work to make: it is then made only if it is asked for. Null if there is none after all. */
   text: string | (() => string | null);
   label?: string;
+  /** What the text belongs to, if one button serves one thing after another. It says "Copied" only of the one it was pressed for. */
+  about?: unknown;
+  /** There is nothing here that could be copied. */
+  off?: boolean;
 }
 
-export function CopyButton({ text, label }: Props) {
+export function CopyButton({ text, label, about, off = false }: Props) {
   const t = useMessages(messages);
-  const [result, setResult] = useState<'copied' | 'copyFailed' | null>(null);
+  const name = label ?? t.copy;
+  const [result, setResult] = useState<{ says: 'copied' | 'copyFailed'; about: unknown } | null>(null);
   useEffect(() => {
     if (!result) return;
     const timer = setTimeout(() => setResult(null), 2000);
@@ -24,15 +30,17 @@ export function CopyButton({ text, label }: Props) {
       if (copied === null) return setResult(null);
       // Missing altogether on a page that was not served securely.
       await navigator.clipboard.writeText(copied);
-      setResult('copied');
+      setResult({ says: 'copied', about });
     } catch {
-      setResult('copyFailed');
+      setResult({ says: 'copyFailed', about });
     }
   };
 
+  const says = result && result.about === about ? result.says : null;
   return (
-    <button type="button" className="btn" aria-live="polite" onClick={() => void copy()}>
-      {result ? t[result] : (label ?? t.copy)}
-    </button>
+    // The style keeps room for the other of the two texts, so that nothing beside the button or under it moves for these two seconds.
+    <Button off={off} className="btn btn-copy" data-other={says === 'copied' ? name : t.copied} aria-live="polite" onClick={() => void copy()}>
+      {says ? t[says] : name}
+    </Button>
   );
 }

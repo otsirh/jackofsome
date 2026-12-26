@@ -951,6 +951,12 @@ has caught up goes by the text in the box, and not by the one that is still show
 for the page or for the button, whichever comes first. If it is no JSON any more, nothing is handed over, and the page says
 what is wrong with it. With every change in the text the selected row goes, so its path and value are not copied either.
 
+A click in the tree moves nothing in it, or a second one would meet another row. So the line above it, with the path of
+the selected row and the buttons that copy, is there from the start and always as high (`SelectedRow.tsx`). With no row
+selected it says what a click is for. A path that needs more than its two lines is shown from its end, and can be
+scrolled. For the same reason the box does not give up any of its height on a narrow screen when a row is unfolded, and
+a button that says "Copied" stays as wide as it was.
+
 ### annotate: mark up an image
 
 Every mark is an object (`shapes.ts`) with coordinates in pixels of the original image. `draw.ts` draws both the

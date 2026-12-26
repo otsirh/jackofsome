@@ -7,6 +7,7 @@ const texts: Texts = {
   formatted: 'Biçimli',
   minified: 'Tek satır',
   download: 'İndir',
+  hint: 'Yolunu veya değerini kopyalamak için bir satıra tıklayın.',
   copyPath: 'Yolu kopyala',
   copyValue: 'Değeri kopyala',
   empty: 'Biçimlendirilmiş JSON burada görünecek.',

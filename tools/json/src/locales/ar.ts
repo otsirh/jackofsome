@@ -8,6 +8,7 @@ const texts: Texts = {
   formatted: 'منسّق',
   minified: 'سطر واحد',
   download: 'تنزيل',
+  hint: 'انقر على سطر لنسخ مساره أو قيمته.',
   copyPath: 'نسخ المسار',
   copyValue: 'نسخ القيمة',
   empty: 'سيظهر JSON المنسّق هنا.',

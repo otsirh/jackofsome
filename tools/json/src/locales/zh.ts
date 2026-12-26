@@ -7,6 +7,7 @@ const texts: Texts = {
   formatted: '格式化',
   minified: '单行',
   download: '下载',
+  hint: '点按任意一行，即可拷贝其路径或值。',
   copyPath: '拷贝路径',
   copyValue: '拷贝值',
   empty: '格式化后的 JSON 将显示在这里。',
