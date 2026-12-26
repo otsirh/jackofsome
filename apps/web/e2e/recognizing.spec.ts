@@ -24,7 +24,7 @@ test('a photo without an extension is saved as a photo', async ({ page, site }) 
   await site.drop(called('IMG_0042', photo));
   await page.getByRole('alert').getByRole('button', { name: 'Mark up an image' }).click();
   const saved = await site.download(page.getByRole('button', { name: 'Download' }));
-  // Every other picture becomes a PNG, which would be many times as heavy.
+  // As a PNG it would be many times as heavy.
   expect(saved.name).toBe('IMG_0042-marked.jpg');
 });
 

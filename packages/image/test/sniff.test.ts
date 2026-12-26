@@ -1,5 +1,6 @@
+import sharp, { type Sharp } from 'sharp';
 import { describe, expect, test } from 'vitest';
-import { heicColorSpace, isAnimated, isHeic } from '../src/sniff.ts';
+import { heicColorSpace, isAnimated, isHeic, isLossy } from '../src/sniff.ts';
 import {
   bmp, box, dice, film, ftyp, gif, gifFrame, heif, jpeg, join, noise, png, pngFrame, pngFrameHead, pngFrames, pngRemark, u16, u32, VERSION, webp, zeros,
 } from './files.ts';
@@ -155,4 +156,73 @@ test('counting the frames of a damaged file does not stop the picture from openi
   // A list of frames that ends, and the file with it, before it says how many there are.
   const untold = ['stsz', 'stbl', 'minf', 'mdia', 'trak', 'moov'].reduce((inner, type) => box(type, inner), zeros(4));
   expect(isAnimated(join(ftyp('avis', 'msf1'), untold))).toBe(false);
+});
+
+/** The same picture as another program packs it. */
+const picture = () => sharp(png());
+const seeThrough = () => picture().ensureAlpha(0.5).withIccProfile('p3');
+/** Its frames differ. Of two that are alike sharp makes a picture that stands still. */
+const moving = () => sharp([png(), jpeg({ width: 40, height: 30 })], { join: { animated: true } });
+/** One colour for every four pixels, as cameras and phones have it. Other programs leave each pixel its own. */
+const FEWER_COLORS = { chromaSubsampling: '4:2:0' };
+
+const PACKED: [string, Sharp, lossy: boolean | null][] = [
+  ['a JPEG', picture().jpeg(), true],
+  ['a WebP', picture().webp(), true],
+  ['a WebP with more than the picture in it', seeThrough().webp(), true],
+  ['a WebP that moves', moving().webp(), true],
+  ['an AVIF', picture().avif(FEWER_COLORS), true],
+  ['an AVIF with more than the picture in it', seeThrough().avif(FEWER_COLORS), true],
+  ['a PNG', picture().png(), false],
+  ['a GIF', picture().gif(), false],
+  ['a WebP without loss', picture().webp({ lossless: true }), false],
+  ['a WebP without loss and with more than the picture in it', seeThrough().webp({ lossless: true }), false],
+  ['a WebP without loss that moves', moving().webp({ lossless: true }), false],
+  ['an AVIF with a colour for every pixel', picture().avif(), null],
+  ['an AVIF without loss', picture().avif({ lossless: true }), null],
+  ['a TIFF', picture().tiff(), null],
+];
+
+test.each(PACKED)('whether %s has already lost something', async (_, packed, lossy) => {
+  expect(isLossy(await packed.toBuffer())).toBe(lossy);
+});
+
+test('a photo from an iPhone has lost something, and a BMP has not', () => {
+  expect(isLossy(heic(nclx(12)))).toBe(true);
+  expect(isLossy(bmp())).toBe(false);
+});
+
+test('of a WebP that moves, the first frame counts', () => {
+  /** What stands in a file after its first twelve bytes stands in a frame after its place and its time. */
+  const frame = (...pieces: Parameters<typeof webp>): (typeof pieces)[number] => ['ANMF', join(noise(16), webp(...pieces).subarray(12))];
+  const film = (...frames: Parameters<typeof webp>) => webp(['VP8X', noise(10)], ['ICCP', noise(501)], ['ANIM', noise(6)], ...frames);
+  const [lossy, whole] = [frame(['ALPH', noise(301)], ['VP8 ', noise(500)]), frame(['VP8L', noise(500)])];
+  expect(isLossy(film(lossy, whole))).toBe(true);
+  expect(isLossy(film(whole, lossy))).toBe(false);
+});
+
+test('an AVIF tells so only by its colours, and a gray one has none', () => {
+  /** With a picture or a layer for each of these flags. */
+  const avifOf = (...flags: number[]) => join(ftyp(...AVIF), box('meta', VERSION, box('iprp', box('ipco', ...flags.map((flag) => box('av1C', [0x81, 0, flag, 0]))))));
+  const [EVERY, HALF, QUARTER, GRAY] = [0x00, 0x08, 0x0c, 0x1c];
+  for (const flags of [[HALF], [QUARTER], [QUARTER, GRAY], [GRAY, QUARTER]]) expect(isLossy(avifOf(...flags)), String(flags)).toBe(true);
+  for (const flags of [[], [GRAY], [EVERY], [EVERY, GRAY], [EVERY, QUARTER], [QUARTER, EVERY]]) expect(isLossy(avifOf(...flags)), String(flags)).toBeNull();
+});
+
+test('what cannot be made out does not tell, and does not stop the picture from opening', async () => {
+  expect(isLossy(zeros(0))).toBeNull();
+  expect(isLossy(join('this is no picture, and nobody knows what it has lost'))).toBeNull();
+  expect(isLossy(webp(['VP8X', noise(10)], ['EXIF', noise(90)]))).toBeNull();
+  expect(isLossy(join(ftyp('avis', 'msf1'), film(2), box('mdat', noise(800))))).toBeNull();
+  const next = dice(5);
+  for (const [name, packed] of PACKED) {
+    const whole = await packed.toBuffer();
+    const cut = Array.from(whole.subarray(0, 600), (_, length) => whole.subarray(0, length));
+    const changed = Array.from({ length: 200 }, () => {
+      const bytes = Uint8Array.from(whole);
+      for (let left = 1 + next(4); left > 0; left--) bytes[next(Math.min(600, bytes.length))] = next(256);
+      return bytes;
+    });
+    expect(() => [...cut, ...changed].forEach((bytes) => isLossy(bytes)), name).not.toThrow();
+  }
 });

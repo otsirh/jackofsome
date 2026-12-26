@@ -1,6 +1,6 @@
-import { CutOffError, IMAGE_PICKER, imageMessages, openImage } from '@jackofsome/image';
+import { CutOffError, IMAGE_PICKER, imageMessages, isLossy, openImage } from '@jackofsome/image';
 import {
-  Dropzone, FileError, isMistake, kitMessages, MissingNotice, realType, useMessages, usePageFiles, useSettled,
+  Dropzone, FileError, isMistake, kitMessages, MissingNotice, readBytes, useMessages, usePageFiles, useSettled,
   type FileFailure, type ToolProps,
 } from '@jackofsome/kit';
 import { useEffect, useRef, useState } from 'react';
@@ -10,7 +10,9 @@ import { messages } from './messages.ts';
 
 export interface OpenedImage {
   name: string;
-  type: string;
+  /** How many bytes there were in its file, and whether it has lost something to come to so few: null if the file did not tell. */
+  size: number;
+  lossy: boolean | null;
   bitmap: ImageBitmap;
 }
 
@@ -35,12 +37,12 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
     // It was about the image before, and this one may have to wait for a file of the site.
     setProblem(null);
     try {
+      const lossy = isLossy(await readBytes(file));
       const bitmap = await openImage(file, signal);
-      const type = await realType(new File([file], name, { type: file.type }));
       // Only now: an image that does not open takes the place of nothing, and there may be more to lose by the time it does.
       if (signal.aborted || (dirty.current && !window.confirm(t.unsaved))) return bitmap.close();
       dirty.current = false;
-      setImage({ name, type, bitmap });
+      setImage({ name, size: file.size, lossy, bitmap });
     } catch (error) {
       if (signal.aborted) return;
       console.error(error);

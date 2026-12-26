@@ -128,17 +128,28 @@ export function contrast(color: string): string {
 }
 
 /**
+ * A PNG that weighs so many times as much as a JPEG is too heavy. Of letters and drawings the browsers make it at most
+ * 2.3 times as heavy, and of a photo 3 to 11 times.
+ */
+const HEAVY = 3;
+
+/**
  * The finished image: at full resolution, or if the browser has no room for that, `capped` at a size that every
  * browser has room for. Drawn from scratch, so it carries no camera or location data.
+ * Without a `type`, it is a PNG unless that is many times heavier than a JPEG, as it is of a photo, and also than the
+ * `fileSize` bytes that the image came in. A photo that has lost nothing so far takes about as many, and stays whole.
  * A JPEG has no transparency. If anything in the finished image is see-through, it is a PNG instead, as its `blob` says.
  * Rejects with `CanvasLimitError` if there is no room even for the smaller one.
  */
-export async function renderImage(image: ImageBitmap, shapes: Shape[], view: Rect, type: OutputType): Promise<{ blob: Blob; capped: boolean }> {
+export async function renderImage(
+  image: ImageBitmap, shapes: Shape[], view: Rect, type: OutputType | null, fileSize = 0,
+): Promise<{ blob: Blob; capped: boolean }> {
   const render = async (size: Size): Promise<Blob> => {
     const canvas = drawCanvas(size, (context) => inPage(context.canvas, () => drawScene(context, image, shapes, view, 'high')));
     try {
       const context = canvas.getContext('2d')!;
-      const format = type === 'image/jpeg' && isSeeThrough(context) ? 'image/png' : type;
+      const wanted = type ?? 'image/jpeg';
+      const format = wanted === 'image/jpeg' && isSeeThrough(context) ? 'image/png' : wanted;
       if (format === 'image/jpeg') {
         // What is all but solid would still come out darker, because in place of nothing a JPEG has black.
         context.globalCompositeOperation = 'destination-over';
@@ -147,7 +158,10 @@ export async function renderImage(image: ImageBitmap, shapes: Shape[], view: Rec
       }
       const blob = await encode(canvas, format, 0.92);
       if (!blob) throw new CanvasLimitError('The browser cannot write a picture this large');
-      return blob;
+      if (type || format === 'image/png') return blob;
+      const own = (fileSize * view.width * view.height) / (image.width * image.height);
+      const png = await encode(canvas, 'image/png');
+      return png && png.size < HEAVY * Math.max(blob.size, own) ? png : blob;
     } finally {
       // As large as the photo itself, and made again for every copy and download.
       freeCanvas(canvas);

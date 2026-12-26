@@ -221,15 +221,49 @@ function framesOfFilm(view: DataView): number {
 }
 
 /**
+ * Whether a picture has already lost something to take up less room, as nearly every photo has. Null if its file does
+ * not tell. Of a picture that moves, the first frame counts, because that is the one that is opened.
+ */
+export function isLossy(bytes: Uint8Array): boolean | null {
+  if (bytes.length < 16) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const start = letters(view, 0);
+  if (start === '\x89PNG' || start === 'GIF8' || start.startsWith('BM')) return false;
+  if (start.startsWith('\xff\xd8') || isHeic(bytes)) return true;
+  if (start === 'RIFF' && letters(view, 8) === 'WEBP') return isLossyWebp(view);
+  // An AVIF does not say so. But if it has fewer colours than pixels, it has lost the others. A gray one never had any.
+  const flags = propertiesOf(view).filter(({ type, from, to }) => type === 'av1C' && from + 2 < to).map(({ from }) => view.getUint8(from + 2));
+  const colored = flags.filter((flag) => !(flag & 0x10));
+  return colored.length > 0 && colored.every((flag) => flag & 0x0c) ? true : null;
+}
+
+/** A WebP has two ways to pack a picture, and only one of them loses anything. */
+function isLossyWebp(view: DataView): boolean | null {
+  for (let at = 12; at + 8 <= view.byteLength;) {
+    const type = letters(view, at);
+    if (type === 'VP8 ') return true;
+    if (type === 'VP8L') return false;
+    const size = view.getUint32(at + 4, true);
+    // The picture of a frame is inside of it, after its place and its time.
+    at += type === 'ANMF' ? 24 : 8 + size + (size & 1);
+  }
+  return null;
+}
+
+/** What a HEIC or an AVIF says of the pictures in it. Which of them each thing is about stands elsewhere. */
+function propertiesOf(view: DataView): Box[] {
+  const meta = child(view, { type: '', from: 0, to: view.byteLength }, 'meta');
+  const properties = child(view, child(view, meta, 'iprp', 4), 'ipco');
+  return properties ? [...boxes(view, properties.from, properties.to)] : [];
+}
+
+/**
  * The colours a HEIC file is in. iPhone photos are in Display P3, which reaches further than
  * sRGB: read as sRGB, as libheif hands them over, they come out duller than they are.
  */
 export function heicColorSpace(bytes: Uint8Array): PredefinedColorSpace {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const meta = child(view, { type: '', from: 0, to: bytes.length }, 'meta');
-  const properties = child(view, child(view, meta, 'iprp', 4), 'ipco');
-  if (!properties) return 'srgb';
-  for (const box of boxes(view, properties.from, properties.to)) {
+  for (const box of propertiesOf(view)) {
     if (box.type !== 'colr' || box.to - box.from < 6) continue;
     const kind = letters(view, box.from);
     // 12 is the number video standards give to the P3 primaries.

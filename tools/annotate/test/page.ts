@@ -59,10 +59,11 @@ const lay = ([red, green, blue, solid]: Color, below: Color) => mix([[[red, gree
  * a browser with a graphics card takes them from a copy that it has already made smaller.
  *
  * A text has no pixels here, only the language whose letters it gets: that of the page, and none on a canvas that is not
- * in it. Returns the page, whose language may be changed.
+ * in it. Returns the page, whose language may be changed, and also how many bytes a picture takes as a file of each type.
+ * With zero of them it cannot be written.
  */
 export function pageWithRoomFor(room: number) {
-  const page = { lang: 'en' };
+  const page: { lang: string; weights: Record<string, number> } = { lang: 'en', weights: {} };
   const inPage = new Set<Canvas>();
   class Canvas implements Picture {
     lines: Line[] = [];
@@ -215,10 +216,11 @@ export function pageWithRoomFor(room: number) {
       const pixels = Array.from({ length: across * down }, (_, at) => this.at(left + (at % across) * step, top + Math.floor(at / across) * step));
       return { data: Uint8ClampedArray.from(pixels.flat()) };
     }
-    toBlob(done: (file: Blob) => void, type: string) {
-      const file = new Blob(['picture'], { type });
+    toBlob(done: (file: Blob | null) => void, type: string) {
+      const { [type]: weight = 1 } = page.weights;
+      const file = new Blob([new Uint8Array(weight)], { type });
       files.set(file, this.copy());
-      done(file);
+      done(weight ? file : null);
     }
   }
   vi.stubGlobal('document', { createElement: () => new Canvas(), body: { append: (canvas: Canvas) => inPage.add(canvas) } });

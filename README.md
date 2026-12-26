@@ -427,7 +427,7 @@ test('a page is turned', async ({ page, site }) => {
   any size, turn, colors and camera notes, `heic()` with transparency or without. After `withoutHeic()`, no browser
   reads the last one by itself. `site.dropFolder()` drops a real folder with such files in it, which only Chromium lets
   a test do. `site.giveFromDisk()` gives a file that lies on the disk, and what it returns takes the file away from
-  there.
+  there. A WebP or an AVIF is a `png()` that sharp has packed (`tools/annotate/e2e/photo-weight.spec.ts`).
 - **Files of the site get lost in the test:** with `loseFiles()` they get no answer, the home page comes in their place,
   or a new version of the site has taken them away. Without any connection there is `context.setOffline()`.
 - **Without a mouse:** `site.tabTo()` goes to something with the Tab key, and knows that Safari stops at buttons only
@@ -852,10 +852,21 @@ even Arabic gets another font. A canvas has its language from the page, and outs
 finished file is put into the page, out of sight, while it is drawn (`inPage` in the kit), and so are the one that
 measures text and, in pdf-sign, the one for a typed signature.
 
-A photo (JPEG or HEIC) is saved as a JPEG, because as a PNG it would be many times heavier, and any other image as a
-PNG. But an iPhone writes HEIC files with nothing around their subject, when a person lifts it out of a photo. So a
-photo too is saved as a PNG if anything in the finished image is see-through. If that part is cropped away or hidden,
-it is a JPEG again. The clipboard always gets a PNG.
+A photo is saved as a JPEG, because as a PNG it would be many times heavier, and a screenshot as a PNG, because a JPEG
+takes the edge off small letters, above all colored ones. What tells them apart is whether the file has already lost
+something to take up less room (`isLossy()` in `packages/image`). A JPEG, a HEIC and most WebP and AVIF files have, and
+what a JPEG of good quality takes away after that cannot be seen. A PNG, a GIF, a BMP and a WebP packed without loss
+have not, and lose nothing here either.
+
+The rest do not tell: an AVIF that keeps the color of every pixel, which may be a photo or a page full of colored
+letters, and rarer kinds such as TIFF, which only Safari opens. These are made in both types, and the PNG is saved
+unless it is more than three times as heavy as the JPEG and as the file that was opened (`renderImage()` in `draw.ts`).
+The others are not weighed like that: it takes several times as long as the JPEG alone, and an image near the limit
+could change its type with every mark.
+
+An iPhone writes HEIC files with nothing around their subject, when a person lifts it out of a photo. So a photo too is
+saved as a PNG if anything in the finished image is see-through. If that part is cropped away or hidden, it is a JPEG
+again. The clipboard always gets a PNG.
 
 If the browser has no room for the image at full size, it is downloaded and copied scaled down to a size that works in
 every browser, with the marks in their places, and the tool says so. If there is no room for that one either, there is

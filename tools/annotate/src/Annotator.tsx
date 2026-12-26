@@ -374,8 +374,8 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     setRefused(null);
     try {
       // A photo stays a photo: as a PNG it would be many times heavier. One that is see-through comes back as a PNG all the same.
-      const type = ['image/jpeg', 'image/heic', 'image/heif'].includes(image.type) ? 'image/jpeg' : 'image/png';
-      const { blob, capped } = await renderImage(bitmap, scene.shapes, view, type);
+      const type = image.lossy === null ? null : image.lossy ? 'image/jpeg' : 'image/png';
+      const { blob, capped } = await renderImage(bitmap, scene.shapes, view, type, image.size);
       downloadBytes(new Uint8Array(await blob.arrayBuffer()), newFileName(image.name, `-marked.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`), blob.type);
       setCapped(capped);
       setSaved(history);
