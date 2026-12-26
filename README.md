@@ -532,7 +532,7 @@ and Netlify read it themselves. On another host, the same headers are set in tha
 ### pdf-sign: fill in and sign a PDF
 
 pdf.js shows the pages and reads the fields, pdf-lib writes the changes into the original file. Opening with pdf-lib
-is in `packages/pdf/src/write.ts`, shared by all PDF tools. Saving is there too, shared with pdf-compress.
+is in `packages/pdf/src/write.ts`, shared by all PDF tools. Saving is there too, shared with pdf-compress and pdf-pages.
 The Arimo font is embedded because the standard PDF fonts have no Cyrillic. Arabic, Hindi, Chinese, Japanese and
 Korean have Noto Sans fonts: each is downloaded only when such a character appears in the text (the Chinese one is
 about 10 MB), and only the characters used go into the file. Which font is for what is in `engine/scripts.ts`, shared
@@ -624,6 +624,11 @@ which everything has a word of its own: the new file must have those of the kept
 Form fields can still be filled in, and internal links lead to the page's new place. A page that a file lists in
 several places comes out as that many pages, for each to be turned by itself (`copy/duplicate.ts`, shared with
 pdf-sign).
+
+Files made by one program bring the same logo, letterhead and color profile, each its own. In the new file these are
+there once (`packages/pdf/src/same.ts`, shared with pdf-compress): forty invoices of 120 kB each, saved on a Mac, come to
+265 kB instead of 4.8 MB. A font that was cut down to the letters of one file is another one in the next, so each keeps
+its own.
 
 A page brings along what it shows and does, and nothing else. Programs keep things of their own in a PDF: Illustrator
 hangs its whole document on the first page, with all of its pages, packed so that no search sees into it, and a deleted
@@ -943,11 +948,16 @@ searched and copied.
 Before an image is touched, everything comes off that costs nothing, and sometimes this alone is enough
 (`engine/compress.ts`). Whatever the document no longer refers to is thrown away: the images of pages taken out with
 another program, and the remains of earlier versions of the file. No reader shows them, but they take up space. This is
-shared with pdf-sign (`packages/pdf/src/write.ts`). And whatever is packed loosely is packed again (`engine/pack.ts`).
-Some programs do not pack at all, old ones write letters, runs or LZW, and macOS and iOS pack every PDF in haste: such a
-file gets 5 to 25 % smaller. The same bytes come out of it afterwards, so every reader shows, prints and finds the same.
-It stays that way, and quick, by a few rules:
+shared with pdf-sign and pdf-pages (`packages/pdf/src/write.ts`). What is there several times is kept once
+(`packages/pdf/src/same.ts`): a program that puts files together often leaves every page a font, a logo and a letterhead
+of its own, all the same. And whatever is packed loosely is packed again (`engine/pack.ts`). Some programs do not pack at
+all, old ones write letters, runs or LZW, and macOS and iOS pack every PDF in haste: such a file gets 5 to 25 % smaller.
+The same bytes come out of it afterwards, so every reader shows, prints and finds the same. It stays that way, and
+quick, by a few rules:
 
+- Only what pages are drawn with is taken together, and only if everything that it leads to is the same as well, to the
+  last byte. A page, a note, a field, a layer or a part of the structure is told from another by which object it is. So
+  these stay apart however alike they are, and so does a drawing that the structure finds by its number.
 - A stream says in its second byte how much effort went into packing it. If it was the usual effort, packing it again
   would gain about 1 %, so it is not even unpacked.
 - A stream that is damaged or breaks off stays byte for byte, because each reader makes something else of it. So does

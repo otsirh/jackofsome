@@ -1,4 +1,5 @@
 import { ParseSpeeds, type PDFDocument } from '@cantoo/pdf-lib';
+import { keepOnce } from '@jackofsome/pdf/same';
 import { load as open, save as write } from '@jackofsome/pdf/write';
 import { readJpeg, withoutNotes } from './jpeg.ts';
 import { densityOf, levels, sizeAt, type Level } from './levels.ts';
@@ -72,8 +73,9 @@ const GAIN = 0.95;
  * `original` is the size of the file that `doc` was opened from. The document is changed.
  */
 export async function compress(doc: PDFDocument, original: number, options: Options): Promise<Outcome> {
-  // Many programs pack a file loosely, and some leave in it what no page shows any more. Packed again and written anew it
-  // is often a good deal smaller with nothing lost.
+  // Many programs pack a file loosely, or put the same thing into it for every page, and some leave in it what no page
+  // shows any more. Without all that it is often a good deal smaller with nothing lost.
+  keepOnce(doc);
   await pack(doc, options.signal);
   const plain = await save(doc);
   const pictures = findPictures(doc);

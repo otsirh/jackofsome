@@ -1,8 +1,9 @@
 import { degrees, PDFDocument, PDFPage } from '@cantoo/pdf-lib';
 import type { PageRef } from '@jackofsome/pdf';
 import { PageCopier } from '@jackofsome/pdf/copy';
+import { keepOnce } from '@jackofsome/pdf/same';
 import { leaveBehind } from '@jackofsome/pdf/shared';
-import { load } from '@jackofsome/pdf/write';
+import { load, save } from '@jackofsome/pdf/write';
 import { SourceError, StillThereError, type Page } from './pages.ts';
 
 export type SourceData =
@@ -83,7 +84,9 @@ export async function assemble(
   }
 
   copier.finish();
-  const bytes = await result.save({ updateFieldAppearances: false });
+  // Files made by one program bring the same fonts and the same letterhead, each its own.
+  keepOnce(result);
+  const bytes = await save(result);
   signal?.throwIfAborted();
   if (carrying.size > 0) throw new StillThereError(pages.filter((page) => carrying.has(page)), bytes);
   return bytes;

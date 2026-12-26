@@ -155,7 +155,7 @@ export async function save(doc: PDFDocument, options: Omit<SaveOptions, 'updateF
 const WRITTEN = /(\d+)\s+(\d+)\s+R/g;
 
 /** What an object is made of, and what it points to. */
-function partsOf(object: PDFObject | undefined): PDFObject[] {
+export function partsOf(object: PDFObject | undefined): PDFObject[] {
   if (object instanceof PDFDict) return object.values();
   if (object instanceof PDFArray) return object.asArray();
   if (object instanceof PDFStream) return [object.dict];

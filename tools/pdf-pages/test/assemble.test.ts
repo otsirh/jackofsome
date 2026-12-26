@@ -281,6 +281,21 @@ describe('resources that pages share', () => {
     expect(resourceNames(doc.getPage(0), 'XObject').sort()).toEqual(['Kept', 'Other']);
   });
 
+  test('what every file brings a copy of is in the new one once', async () => {
+    const invoice = (index: number) => make((doc) => {
+      const file = doc.context.register(doc.context.stream('the letters of the font', { Length1: 23 }));
+      const font = doc.context.register(doc.context.obj({ Type: 'Font', Subtype: 'TrueType', BaseFont: 'Own', FontDescriptor: { Type: 'FontDescriptor', FontName: 'Own', FontFile2: file } }));
+      const head = drawing(doc, '0 0 9 9 re f % LETTERHEAD', { Resources: { Font: { F1: font } } });
+      drawn(doc, `/Head Do BT /F1 12 Tf 20 200 Td (Invoice ${index}) Tj ET`, doc.context.obj({ Font: { F1: font }, XObject: { Head: head } }));
+    });
+    const ids = Array.from({ length: 12 }, (_, index) => `${index + 1}`);
+    const sources = new Map(await Promise.all(ids.map(async (id) => [id, pdf(await invoice(Number(id)))] as const)));
+    const result = await assemble(sources, ids.map((id) => page(id, 0)));
+    expect(await texts(result)).toEqual(ids.map((id) => `Invoice ${id}`));
+    const all = await everything(result);
+    for (const text of ['the letters of the font', 'letterhead']) expect(all.split(text), text).toHaveLength(2);
+  });
+
   test('pages that share nothing more than they use still share it', async () => {
     const source = await make((doc) => {
       const shared = doc.context.register(doc.context.obj({ XObject: { Logo: drawing(doc, '% LOGO') } }));
@@ -340,16 +355,28 @@ describe('layers', () => {
 const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 10, 0, 20, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xd9]);
 
 describe('what is on several pages, and each of them shows another part of it', () => {
+  const PARTS = ['ONFIRSTPAGE', 'ONSECONDPAGE', 'ONTHIRDPAGE'];
+  /** Three pages with a picture as high as all of them. Each letter is a pixel. */
+  const tall = () => make((doc) => {
+    const pixels = PARTS.map((words) => `${'.'.repeat(300)}${words.padEnd(20, '.')}${'.'.repeat(280)}`).join('');
+    const picture = doc.context.stream(pixels, { Type: 'XObject', Subtype: 'Image', Width: 20, Height: 90, ColorSpace: 'DeviceGray', BitsPerComponent: 8 });
+    const resources = doc.context.obj({ XObject: { Im: doc.context.register(picture) } });
+    for (const down of [800, 400, 0]) drawn(doc, `q 300 0 0 1200 0 ${-down} cm /Im Do Q`, resources);
+  });
+
   test('a picture comes along with only the parts that the chosen pages show', async () => {
-    // As high as three pages. Each letter is a pixel.
-    const pixels = ['ONFIRSTPAGE', 'ONSECONDPAGE', 'ONTHIRDPAGE'].map((words) => `${'.'.repeat(300)}${words.padEnd(20, '.')}${'.'.repeat(280)}`).join('');
-    const source = await make((doc) => {
-      const picture = doc.context.stream(pixels, { Type: 'XObject', Subtype: 'Image', Width: 20, Height: 90, ColorSpace: 'DeviceGray', BitsPerComponent: 8 });
-      const resources = doc.context.obj({ XObject: { Im: doc.context.register(picture) } });
-      for (const down of [800, 400, 0]) drawn(doc, `q 300 0 0 1200 0 ${-down} cm /Im Do Q`, resources);
-    });
-    const all = await everything(await assemble(new Map([['a', pdf(source)]]), [page('a', 2), page('a', 0)]));
-    expect(['ONFIRSTPAGE', 'ONSECONDPAGE', 'ONTHIRDPAGE'].map((words) => contains(all, words))).toEqual([true, false, true]);
+    const all = await everything(await assemble(new Map([['a', pdf(await tall())]]), [page('a', 2), page('a', 0)]));
+    expect(PARTS.map((words) => contains(all, words))).toEqual([true, false, true]);
+  });
+
+  test('of a picture that several files have, each part that is shown is there once', async () => {
+    const source = pdf(await tall());
+    const result = await assemble(new Map([['a', source], ['b', source], ['c', source]]), [page('a', 0), page('b', 0), page('c', 2)]);
+    const [a, b, c] = (await PDFDocument.load(result)).getPages().map(({ node }) => node.Resources()!.lookup(n('XObject'), PDFDict).values()[0]);
+    expect(a).toBe(b);
+    expect(a).not.toBe(c);
+    const all = await everything(result);
+    expect(PARTS.map((words) => all.split(words.toLowerCase()).length - 1)).toEqual([1, 0, 1]);
   });
 
   /** The two halves of a double page, cut in two by a program that left all of it on both of them. Behind them a page with a link to the left one. */
