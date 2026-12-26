@@ -81,6 +81,12 @@ export function parseJson(source: string): ParseResult {
   }
 }
 
+/** A text that is parsed when somebody first asks what is in it, and only once. */
+export function parseLater(source: string): { source: string; parsed: () => ParseResult } {
+  let result: ParseResult | undefined;
+  return { source, parsed: () => (result ??= parseJson(source)) };
+}
+
 /**
  * Three or more letters that never join each other: Latin, Greek, Cyrillic, Arabic, Chinese, Japanese and Korean.
  * One that is missing here is only slower to count. Hindi is left out, because it has marks at almost every letter.

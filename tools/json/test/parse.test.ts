@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { childPath, parseJson, printJson, type JsonNode } from '../src/parse.ts';
+import { childPath, parseJson, parseLater, printJson, type JsonNode } from '../src/parse.ts';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -143,6 +143,15 @@ test('a browser without a Segmenter reads JSON too, and takes a letter and its a
   expect(parseJson('{"a": 1}')).toMatchObject({ ok: true });
   expect(parseJson('{"и\u0306😀": tru}')).toMatchObject({ ok: false, problem: { line: 1, column: 8, found: 't' } });
   expect(parseJson('\u0301')).toMatchObject({ ok: false, problem: { line: 1, column: 1, found: '\u0301' } });
+});
+
+test('a text can wait to be parsed until somebody asks what is in it, and is parsed only once', () => {
+  // The place of a mistake is not found without it.
+  const segment = vi.spyOn(Intl.Segmenter.prototype, 'segment');
+  const later = parseLater('[tru]');
+  expect(segment).not.toHaveBeenCalled();
+  expect(later.parsed()).toEqual(parseJson('[tru]'));
+  expect(later.parsed()).toBe(later.parsed());
 });
 
 test('repeated keys are noticed', () => {

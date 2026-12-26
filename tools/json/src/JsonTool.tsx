@@ -1,8 +1,8 @@
 import { CopyButton, downloadBytes, showInText, TextPane, useMessages, type ToolProps } from '@jackofsome/kit';
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import css from './json.module.css';
 import { messages } from './messages.ts';
-import { parseJson, printJson, type JsonNode, type Problem } from './parse.ts';
+import { parseLater, printJson, type JsonNode, type Problem } from './parse.ts';
 import { Tree, type Selection } from './Tree.tsx';
 
 type View = 'tree' | 'formatted' | 'minified';
@@ -12,23 +12,34 @@ export default function JsonTool({ initialFile }: ToolProps) {
   const [source, setSource] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
 
-  const settled = useDeferredValue(source);
-  const result = useMemo(() => parseJson(settled), [settled]);
+  // Typing does not wait for a large text to be parsed and shown. Until then the page shows the text from before, and the
+  // buttons beside it can be pressed. What they do goes by `latest`, the text in the box.
+  const latest = useMemo(() => parseLater(source), [source]);
+  const settled = useDeferredValue(latest);
+  const result = settled.parsed();
+  const latestNode = () => {
+    const now = latest.parsed();
+    return now.ok ? now.node : null;
+  };
+  const showProblem = () => {
+    const now = latest.parsed();
+    if (!now.ok) showInText(input.current!, now.problem.offset, now.problem.found.length);
+  };
 
   return (
     <main className={css.tool}>
       <TextPane label={t.input} placeholder={t.placeholder} value={source} onChange={setSource} file={initialFile} inputRef={input} />
       <section className={css.result} aria-live="polite">
         {result.ok ? (
-          <Result node={result.node} duplicateKeys={result.duplicateKeys} />
+          <Result node={result.node} duplicateKeys={result.duplicateKeys} latest={latestNode} />
         ) : result.problem.code === 'empty' ? (
           <p className={css.empty}>{t.empty}</p>
         ) : (
           <div className={css.problem}>
             <p className="error">{t.problems[result.problem.code](result.problem.found)}</p>
             <p>{t.where(result.problem.line, result.problem.column)}</p>
-            <Excerpt source={settled} problem={result.problem} />
-            <button type="button" className="btn" onClick={() => showInText(input.current!, result.problem.offset, result.problem.found.length)}>{t.show}</button>
+            <Excerpt source={settled.source} problem={result.problem} />
+            <button type="button" className="btn" onClick={showProblem}>{t.show}</button>
           </div>
         )}
       </section>
@@ -36,15 +47,32 @@ export default function JsonTool({ initialFile }: ToolProps) {
   );
 }
 
-function Result({ node, duplicateKeys }: { node: JsonNode; duplicateKeys: string[] }) {
+interface ResultProps {
+  node: JsonNode;
+  duplicateKeys: string[];
+  /** What is in the box at this moment: `node`, unless the page still has to catch up, or null if it is no JSON any more. */
+  latest: () => JsonNode | null;
+}
+
+function Result({ node, duplicateKeys, latest }: ResultProps) {
   const t = useMessages(messages);
   const [view, setView] = useState<View>('tree');
   const [selection, setSelection] = useState<Selection | null>(null);
-  useEffect(() => setSelection(null), [node]);
+  // A layout effect, so that the buttons for a row go in the same moment as the row, and nobody can press them after that.
+  useLayoutEffect(() => setSelection(null), [node]);
   const indent = view === 'minified' ? '' : '  ';
   const shown = useMemo(() => (view === 'tree' ? null : printJson(node, indent)), [node, view, indent]);
   // The tree copies and downloads as formatted text, which is written out only when that is asked for.
-  const text = () => shown ?? printJson(node, indent);
+  const text = () => {
+    const now = latest();
+    if (now === null) return null;
+    return now === node && shown !== null ? shown : printJson(now, indent);
+  };
+  // If it is no JSON any more, nothing is saved. What is wrong with it, the page says as soon as it has caught up.
+  const download = () => {
+    const now = text();
+    if (now !== null) downloadBytes(new TextEncoder().encode(now), 'data.json', 'application/json');
+  };
 
   return (
     <>
@@ -56,7 +84,7 @@ function Result({ node, duplicateKeys }: { node: JsonNode; duplicateKeys: string
         </div>
         <div className={css.group}>
           <CopyButton text={text} />
-          <button type="button" className="btn" onClick={() => downloadBytes(new TextEncoder().encode(text()), 'data.json', 'application/json')}>{t.download}</button>
+          <button type="button" className="btn" onClick={download}>{t.download}</button>
         </div>
       </div>
       {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}>{t.duplicates(duplicateKeys.slice(0, 10).join(', '))}</p>}
@@ -65,10 +93,16 @@ function Result({ node, duplicateKeys }: { node: JsonNode; duplicateKeys: string
           {selection && (
             <div className={css.selection}>
               <code>{selection.path || t.root}</code>
-              {selection.path && <CopyButton key={`path ${selection.path}`} text={selection.path} label={t.copyPath} />}
+              {/* With a change in the text the selection goes, also while the page does not show that yet. */}
+              {selection.path && (
+                <CopyButton key={`path ${selection.path}`} label={t.copyPath} text={() => (latest() === node ? selection.path : null)} />
+              )}
               <CopyButton
                 key={`value ${selection.path}`} label={t.copyValue}
-                text={() => (selection.node.kind === 'string' ? selection.node.value : printJson(selection.node, '  '))}
+                text={() => {
+                  if (latest() !== node) return null;
+                  return selection.node.kind === 'string' ? selection.node.value : printJson(selection.node, '  ');
+                }}
               />
             </div>
           )}
