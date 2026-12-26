@@ -128,18 +128,18 @@ svg { flex: none; }
 body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none; }
 /* The message itself is at the top of the page, and this is what it begins with. In the first moment a press still goes to what lies under it: nobody can mean what they have not seen yet. */
 .notice-unseen { animation: comes .4s; }
-/* With letters twice as large, the longest message would be higher than the window of a small phone. */
-.notice-unseen p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 8; }
+/* With letters twice as large, the longest message would be higher than the window of a small phone. And while somebody types there may be room for `--lines` only: floatInSight.ts. */
+.notice-unseen { --most: 8; }
+:is(.notice-afloat, .notice-unseen) p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, var(--most, none)); }
 @keyframes comes { from { opacity: 0; } from, to { pointer-events: none; } }
-/* When both are there, this one is kept short, and the other one stands above it. */
-body:has(.notice-afloat) .notice-unseen p { -webkit-line-clamp: 3; }
-body:has(.notice-unseen) .notice-afloat { bottom: calc(7rem + 60px); }
+/* When both are there, one stands above the other, and this one is kept short. */
+body:has(.notice-afloat) .notice-unseen { --most: 3; }
 /* The name of a file or a font may be long, and have no spaces. This is an older word for `overflow-wrap: anywhere`, which Safari does not take into account in Arabic, when it works out how wide a box has to be. Not in a list of files: there a long word sends the buttons to the next line. */
 .notices, dialog .notice, .notice-afloat, .notice-unseen { word-break: break-word; }
 /* The place above the work where a tool says something: Notices.tsx. It holds its margins too, so that it ends where the work begins. */
 .notices { display: flow-root; }
 /* What the page is led to comes out from under the toolbar. */
-.notices * { scroll-margin: var(--below-toolbar, 10.625rem) 0 20px; }
+.notices * { scroll-margin: var(--below-toolbar, 10.625rem) 16px 20px; }
 /* A page of a document, or a picture. High contrast leaves the colors on it alone. */
 .paper { forced-color-adjust: none; }
 /* Lies on a page of a document, which has a place of its own on the screen. */

@@ -52,9 +52,12 @@ export function useShowOnce() {
   };
 }
 
-/** One that takes more than half of the window is shown from its start. */
+/**
+ * One that takes more than half of the window is shown from its start. On a page that was made larger with two fingers every
+ * message is wider than what is seen, and there its lines are shown from their start.
+ */
 export function leadTo(message: HTMLElement): void {
-  message.scrollIntoView({ behavior: smoothly(), block: message.offsetHeight > innerHeight / 2 ? 'start' : 'center' });
+  message.scrollIntoView({ behavior: smoothly(), block: message.offsetHeight > innerHeight / 2 ? 'start' : 'center', inline: 'start' });
 }
 
 /** The messages that came while the person was at work and that they have not seen yet, the oldest first. */

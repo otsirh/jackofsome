@@ -172,4 +172,10 @@ test('a message that floats over the page is seen on an enlarged one too, as lar
   await expect.poll(() => glass.box(message)).toBeNear(usual, PIXEL);
   await glass.tap('Show');
   await expect(message).toHaveCount(0);
+  // The message itself is as large as the page, and wider than what is seen. It is shown from the start of its lines.
+  const said = page.getByRole('alert');
+  await expect.poll(async () => {
+    const { x, y } = await glass.box(said);
+    return x > 0 && x < 40 && y > 0 && y < 844 / 2;
+  }).toBe(true);
 });

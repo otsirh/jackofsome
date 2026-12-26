@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 import { smoothly } from './bringIntoView.ts';
-import { visibleWindow } from './visiblePart.ts';
+import { reachOf, visibleWindow } from './visiblePart.ts';
 
 /**
  * How much of the page is seen below the text, in pixels. Safari has a strip of up to 18 over the lower end of the window
@@ -60,12 +60,11 @@ function raise(input: HTMLTextAreaElement): void {
   const sight = visibleWindow();
   // On a phone that lies on its side there is hardly room for the line itself.
   const room = Math.min(ROOM_BELOW, (sight.bottom - sight.top) / 4);
-  const parts = [frame, ...frame.querySelectorAll('button')].map((part) => part.getBoundingClientRect());
-  let bottom = Math.max(...parts.map((part) => part.bottom));
-  if (bottom - Math.min(...parts.map((part) => part.top)) > sight.bottom - sight.top - room) {
+  let { top, bottom } = reachOf(frame);
+  if (bottom - top > sight.bottom - sight.top - room) {
     // Not all of it has room. Then the end of the text is where the letters appear, and elsewhere the browser follows them.
     if (input.selectionEnd < input.value.length) return;
-    bottom = parts[0]!.bottom;
+    ({ bottom } = frame.getBoundingClientRect());
   }
   const hidden = bottom + room - sight.bottom;
   if (hidden > 0) window.scrollBy({ top: hidden, behavior: smoothly() });

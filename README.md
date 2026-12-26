@@ -271,7 +271,11 @@ and the work keeps its place on the screen:
   this.
 
 The bottom of the window is not always in sight: the keyboard of a phone covers it, and the page may have been made
-larger. So what floats there has `ref={floatInSight}`, which keeps it at the bottom of what is seen.
+larger. So what floats there has `ref={floatInSight}`, which keeps it at the bottom of what is seen, and off whatever has
+the focus. A phone with its keyboard up leaves 370 pixels, and a message of four lines lay over the field that somebody
+was filling in. Now it stands under the toolbar if there is more room, says less if there is little, and waits under the
+keyboard if there is none. What has buttons of its own around a text that is being typed says `data-draft`, and then they
+stay free too.
 
 The box for a text on a page or on a picture opens where somebody has pressed, and a phone brings its keyboard up over
 that place. `useAboveKeyboard()` takes the page along, by no more than it has to. Safari does not do so by itself: such

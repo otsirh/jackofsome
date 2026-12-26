@@ -24,3 +24,16 @@ export function visibleWindow(): Sight {
   const [left, top] = [pageLeft + page.left, pageTop + page.top];
   return { left, top, right: left + width, bottom: top + height };
 }
+
+/** What a person sees of the work itself: the window without the toolbar, wherever that is by now. */
+export function sightOfWork(): Sight {
+  const sight = visibleWindow();
+  const toolbar = document.querySelector('.toolbar')?.getBoundingClientRect().bottom ?? sight.top;
+  return { ...sight, top: Math.max(sight.top, Math.min(toolbar, sight.bottom)) };
+}
+
+/** From where to where something on the page reaches, with the buttons that belong to it. They can stand above or below it. */
+export function reachOf(element: Element): Pick<Sight, 'top' | 'bottom'> {
+  const parts = [element, ...element.querySelectorAll('button')].map((part) => part.getBoundingClientRect());
+  return { top: Math.min(...parts.map(({ top }) => top)), bottom: Math.max(...parts.map(({ bottom }) => bottom)) };
+}
