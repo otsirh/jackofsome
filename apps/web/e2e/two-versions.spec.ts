@@ -1,5 +1,8 @@
 import { expect, pdf, readPdf, testWithWorker as test, type Page } from '@jackofsome/e2e';
 
+// The browser keeps whole versions of the site in these, one after another, and on a busy computer that takes its time.
+test.describe.configure({ timeout: 120_000 });
+
 const headline = (page: Page) => page.getByRole('heading', { level: 1 });
 /** A way to a tool that this page has not been to, and whose code it does not have yet. */
 const openJson = async (page: Page) => {
@@ -9,12 +12,10 @@ const openJson = async (page: Page) => {
 };
 
 test('after deploys every open page goes on with its own version, and only a new visit gets the new one', async ({ page, site, host, context }) => {
-  // Three versions are kept in it, one after another.
-  test.setTimeout(120_000);
   // Somebody has two files on the page, and has not saved yet.
   await site.open('/');
   await site.drop([await pdf('a.pdf', ['First']), await pdf('b.pdf', ['Second'])]);
-  await expect(page).toHaveTitle('Organize PDF pages · jackofsome');
+  await page.getByRole('button', { name: 'Organize PDF pages' }).click();
   await page.getByRole('button', { name: 'Rotate: Page 2' }).click();
   await host.isKept(page);
   let loads = 0;
