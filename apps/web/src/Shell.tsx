@@ -7,7 +7,7 @@ import {
   startTransition, Suspense, use, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction,
 } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
-import { handOut, type Answer } from './handOut.ts';
+import { handOut, type Answer, type Given } from './handOut.ts';
 import { InsideApp } from './InsideApp.tsx';
 import { keepKeyboard } from './keepKeyboard.ts';
 import { keepSite } from './keepSite.ts';
@@ -140,7 +140,7 @@ export function Home() {
   useTitle('jackofsome');
   useEffect(() => keepSite(lang), [lang]);
 
-  const [dropped, setDropped] = useState<File[]>([]);
+  const [dropped, setDropped] = useState<readonly Given[]>([]);
   /** Null as long as the dropped files are being looked into. */
   const [answer, setAnswer] = useState<Answer | null>(null);
   const looking = dropped.length > 0 && !answer;
@@ -151,10 +151,18 @@ export function Home() {
     handoff = files;
     navigate(`/${tool.id}`);
   };
-  const open = (files: File[]) => {
+  const open = (files: readonly Given[]) => {
     setAnswer(null);
     setDropped(files);
   };
+  // Those that the system opens the installed site with, see `file_handlers` in manifest.webmanifest. The browser keeps them until
+  // somebody asks for them, and gives them once. Only Chromium does this so far.
+  useEffect(() => {
+    const { launchQueue } = window as Window & { launchQueue?: { setConsumer(take: (launch: { files: readonly Given[] }) => void): void } };
+    launchQueue?.setConsumer(({ files }) => {
+      if (files.length > 0) open(files);
+    });
+  }, []);
   useEffect(() => {
     if (dropped.length === 0) return;
     let stale = false;

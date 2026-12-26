@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import { gone } from '../../../packages/kit/test/gone.ts';
-import { handOut } from '../src/handOut.ts';
+import { handOut, type Given } from '../src/handOut.ts';
 
 /** A file that begins like this. Each character is one byte. */
 const file = (name: string, start = 'x', type = '') => new File([Uint8Array.from(start, (character) => character.charCodeAt(0))], name, { type, lastModified: 1_000_000 });
 /** The home page's answer: the tools that take the files, or why none does. */
-async function answer(...files: File[]) {
+async function answer(...files: Given[]) {
   const { tools, problem } = await handOut(files);
   return tools.length > 0 ? tools.map(({ id }) => id).sort() : problem;
 }
@@ -37,6 +37,17 @@ test('a file that cannot be read any more goes to no tool, and of several it is 
   expect(await answer(file('a.pdf', PDF), gone('b.pdf'))).toEqual({ reason: 'unreadable', name: 'b.pdf' });
   // This is a folder on the disk, and has not gone anywhere.
   expect(await answer(gone('Letter.pages'))).toEqual({ reason: 'office' });
+});
+
+test('files that are opened with the installed site are fetched first, and what is gone by then is said as of any other', async () => {
+  const handle = (file: File) => ({ name: file.name, getFile: async () => file });
+  const lost = { name: 'b.pdf', getFile: () => Promise.reject(new DOMException('', 'NotFoundError')) };
+  const [pdf, png] = [handle(file('a.pdf', PDF)), handle(file('a.png', PNG))];
+  expect(await answer(pdf)).toEqual(PDF_TOOLS);
+  expect(await answer(pdf, png)).toEqual(['pdf-pages']);
+  expect((await handOut([pdf, png])).files.map(({ name, type }) => [name, type])).toEqual([['a.pdf', ''], ['a.png', '']]);
+  expect(await answer(lost)).toEqual({ reason: 'unreadable' });
+  expect(await answer(png, lost)).toEqual({ reason: 'unreadable', name: 'b.pdf' });
 });
 
 test('two texts of any kind are compared, and three are too many', async () => {

@@ -105,6 +105,22 @@ does so only after 0.4 seconds, because a message that comes and goes would only
 Whatever nobody takes, the shell turns away, files as well as links (`ignoreStrayDrops()` in `Shell.tsx`): left to
 itself, a browser opens them, in a new tab or in place of the page. Only text fields still take text and links.
 
+### Files that are opened with the site
+
+Whoever has installed the site on a computer, as Chrome and Edge offer to do, finds it there under "Open with" for every
+kind of file that a tool takes. Such files come to the home page and go the same way as dropped ones. They are only
+read, and nothing is ever written back into them. The system learns the kinds from `file_handlers` in
+`apps/web/public/manifest.webmanifest`. What the tools take is in their own manifests, and
+`apps/web/test/openWith.test.ts` makes sure that the two say the same.
+
+The browser tests have a stand-in for a browser that does this. With the site really installed it was tried in Chromium
+158 on 2026-12-26, which needs no window for it if it is asked by its DevTools protocol (`PWA.install`,
+`PWA.launchFilesInApp`).
+
+There is no `share_target`, with which a phone would offer the site for sharing a file as well: the browser sends such a
+file to the address of the site, only a service worker can keep it from leaving, and if the browser has let go of that
+one, the file goes to the server.
+
 ### Names of finished files
 
 A finished file is called after the one it was made from: `newFileName()` from `@jackofsome/kit` puts the new ending,

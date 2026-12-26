@@ -270,7 +270,8 @@ export function baseName(fileName: string): string {
   return fileName.replace(/\.[^.\s]*[a-z][^.\s]*\s*$/i, '');
 }
 
-const EXTENSION_TYPES: Record<string, string> = {
+/** The type of a file by the end of its name. */
+export const EXTENSION_TYPES: Record<string, string> = {
   pdf: 'application/pdf',
   json: 'application/json',
   // A JSON on each line, which makes no JSON of the whole.

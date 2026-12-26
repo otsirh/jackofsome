@@ -15,8 +15,22 @@ export interface Answer {
 /** In place of its type, for a file that cannot be read any more. No tool takes it. */
 const UNREADABLE = 'unreadable';
 
+/**
+ * A file, or where to get it from, if the system has opened the installed site with it. That could be written to as well,
+ * but nothing here ever does: the file stays as it is.
+ */
+export type Given = File | Pick<FileSystemFileHandle, 'name' | 'getFile'>;
+
 /** Finds the tools for these files by what the files really are, which is not always what they are called. */
-export async function handOut(files: File[]): Promise<Answer> {
+export async function handOut(given: readonly Given[]): Promise<Answer> {
+  const files: File[] = [];
+  for (const one of given) {
+    try {
+      files.push(one instanceof File ? one : await one.getFile());
+    } catch {
+      return { files: [], tools: [], problem: { reason: 'unreadable', name: given.length > 1 ? one.name : undefined } };
+    }
+  }
   if (files.some(isFolder)) return handOutFolders(files);
   const several = files.length > 1;
   const types = await Promise.all(files.map((file) => realType(file).catch(() => UNREADABLE)));
