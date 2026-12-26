@@ -1,3 +1,5 @@
+import { fitBlock, roomFor, type MeasureLine, type TextBlock } from '@jackofsome/kit';
+
 /** Everything is in pixels of the original image, so what is saved does not depend on the screen. */
 export interface Point {
   x: number;
@@ -19,17 +21,24 @@ interface Base {
 export type ArrowShape = Base & { kind: 'arrow'; from: Point; to: Point };
 export type AreaShape = Base & Rect & { kind: 'box' | 'ellipse' | 'marker' | 'hide' };
 export type PenShape = Base & { kind: 'pen'; points: Point[] };
-export type TextShape = Base & Point & { kind: 'text'; text: string };
+export type TextShape = Base & Point & {
+  kind: 'text';
+  text: string;
+  /** What its lines have to fit into: where it ends, they go on in the next one. Without this, a line is as long as it was typed. */
+  room?: Pick<Rect, 'width' | 'height'>;
+};
 export type StepShape = Base & Point & { kind: 'step'; number: number };
 export type Shape = ArrowShape | AreaShape | PenShape | TextShape | StepShape;
 
-/** Width of a line of text at a font size. Passed in because only the browser can measure. */
-export type MeasureText = (line: string, fontSize: number) => number;
+/** The lines of a text, and how large they are in all. Passed in because only the browser can measure. */
+export type MeasureText = (text: TextShape) => TextBlock;
 
-export const LINE_HEIGHT = 1.2;
 export const fontSize = (shape: { size: number }) => shape.size * 6;
 export const stepRadius = (shape: { size: number }) => shape.size * 4;
 export const arrowHead = (shape: { size: number }) => shape.size * 5;
+
+const ANY_ROOM = { width: Infinity, height: Infinity };
+export const inLines = (text: TextShape, measure: MeasureLine): TextBlock => fitBlock(text.text, [fontSize(text)], text.room ?? ANY_ROOM, measure);
 
 export function isArea(shape: Shape): shape is AreaShape {
   return shape.kind === 'box' || shape.kind === 'ellipse' || shape.kind === 'marker' || shape.kind === 'hide';
@@ -86,9 +95,8 @@ export function bounds(shape: Shape, measure: MeasureText): Rect {
       return { x: left, y: top, width: xs.reduce((a, b) => Math.max(a, b)) - left, height: ys.reduce((a, b) => Math.max(a, b)) - top };
     }
     case 'text': {
-      const lines = shape.text.split('\n');
-      const size = fontSize(shape);
-      return { x: shape.x, y: shape.y, width: Math.max(...lines.map((line) => measure(line, size))), height: lines.length * size * LINE_HEIGHT };
+      const { width, height } = measure(shape);
+      return { x: shape.x, y: shape.y, width, height };
     }
     case 'step': {
       const radius = stepRadius(shape);
@@ -126,6 +134,30 @@ export function bringInside(shape: Shape, view: Rect, measure: MeasureText): Sha
     Math.max(view.x, Math.min(x, view.x + view.width - width)) - x,
     Math.max(view.y, Math.min(y, view.y + view.height - height)) - y,
   );
+}
+
+/**
+ * A text in this size, with the room that its lines then have: up to the edge of the picture from where it is now. One that
+ * has come to the edge already keeps the room that it has, so moving it does not break its lines anew. In larger letters
+ * it takes more, as far as there is more.
+ */
+export function withRoom(text: TextShape, size: number, view: Rect, measure: MeasureText): TextShape {
+  const isBroken = measure(text).next < Infinity;
+  const width = roomFor(
+    { toEdge: view.x + view.width - text.x, width: view.width }, fontSize({ size }),
+    isBroken ? { room: text.room!.width, size: fontSize(text) } : undefined,
+  );
+  return { ...text, size, room: { width, height: view.height } };
+}
+
+/**
+ * What comes of a text that is written here: all of it is in the picture, if there is room. So it moves away from the edges,
+ * and if it is too high, it gets the next smaller one of these sizes.
+ */
+export function settle(text: TextShape, sizes: readonly number[], view: Rect, measure: MeasureText): TextShape {
+  const smaller = sizes.filter((size) => size < text.size).sort((a, b) => b - a).map((size) => ({ ...text, size }));
+  const fits = [text, ...smaller].find((text) => measure(text).isWhole) ?? smaller.at(-1) ?? text;
+  return bringInside(fits, view, measure) as TextShape;
 }
 
 /** What starts in the middle of what is seen when there is no mouse to draw it with, in pixels of the screen. */

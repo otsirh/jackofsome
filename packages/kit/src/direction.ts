@@ -1,5 +1,5 @@
 /** Hebrew, Arabic and all other scripts that are read from the right, and the invisible marks that can turn a line that way. */
-const FROM_RIGHT = /[\u0590-\u08ff\u200f\u2066-\u2068\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u;
+export const FROM_RIGHT = /[\u0590-\u08ff\u200f\u2066-\u2068\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u;
 /** Any letter, and the mark that stands for one that is read from the left. */
 const LETTER = /[\p{L}\u200e]/u;
 

@@ -58,6 +58,7 @@ const texts: Texts = {
   downloadFailed: 'No se pudo guardar la imagen. Tus cambios siguen aquí. Prueba a recortar una parte más pequeña.',
   tooLarge: 'Esta imagen es demasiado grande para este navegador. Tus cambios siguen aquí. Prueba a recortar una parte más pequeña.',
   capped: 'Este navegador no tiene espacio para una imagen tan grande, así que ha salido más pequeña.',
+  tooLong: 'El texto es demasiado largo para la imagen y le faltará el final. Acórtalo.',
   unsaved: 'Tienes cambios que no has copiado ni descargado. ¿Descartarlos?',
   canvas: 'Imagen con anotaciones',
 };

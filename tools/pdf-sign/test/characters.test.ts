@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { sizeOf } from '../src/editor/place.ts';
+import { linesOnPage } from '../src/editor/place.ts';
 import { around, named, plainText, seenWith } from '../src/engine/characters.ts';
 import { exportPdf } from '../src/engine/export.ts';
 import { marksFont } from '../src/engine/marks.ts';
@@ -73,6 +73,8 @@ async function written(text: string) {
   return { drawn: [...lines.values()].join('\n'), width, value: values.name, loaded };
 }
 const both = (text: string) => ({ drawn: text, value: text });
+/** Every letter is as wide as it is large. */
+const roomFor = (text: string) => linesOnPage(placed(text), { width: 595, height: 842 }, (line, size) => line.length * size);
 
 const everyCharacter = Array.from({ length: 0x110000 }, (_, code) => String.fromCodePoint(code));
 
@@ -88,12 +90,12 @@ describe('what comes along with a copied text', () => {
   ])('%s breaks the line, and the room for the text has both lines', async (_, char) => {
     const text = `Sofia${char}Plovdiv`;
     expect(await written(text)).toMatchObject(both('Sofia\nPlovdiv'));
-    expect(sizeOf(placed(text), (line) => line.length)).toEqual({ width: 70, height: 2 * LINE_HEIGHT * 10 });
+    expect(roomFor(text)).toMatchObject({ width: 70, height: 2 * LINE_HEIGHT * 10 });
   });
 
   test('a tab is four spaces, and the room for the text has them', async () => {
     expect(await written('Sofia\t25')).toEqual(await written('Sofia    25'));
-    expect(sizeOf(placed('Sofia\t25'), (line) => line.length).width).toBe(110);
+    expect(roomFor('Sofia\t25').width).toBe(110);
   });
 
   test.each([

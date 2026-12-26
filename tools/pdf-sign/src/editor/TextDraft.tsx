@@ -1,11 +1,12 @@
-import { belongsToInputMethod, STAYS_HERE, useLang, useMessages } from '@jackofsome/kit';
+import { belongsToInputMethod, STAYS_HERE, typingBox, useLang, useMessages } from '@jackofsome/kit';
 import { useEffect, useRef } from 'react';
 import { plainText } from '../engine/characters.ts';
 import { startsRight } from '../engine/scripts.ts';
 import type { TextItem } from '../engine/types.ts';
-import { documentFontFamily } from '../fonts.ts';
+import { documentFontFamily, textBlock } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
+import type { Size } from './place.ts';
 import { ItemTools } from './PlacedItem.tsx';
 import { typed } from './typed.ts';
 
@@ -13,6 +14,8 @@ interface Props {
   draft: TextItem;
   /** The id of the text on how to finish. */
   describedBy: string;
+  /** The size of the page, in points. */
+  page: Size;
   scale: number;
   onType: (text: string) => void;
   onResize: (larger: boolean) => void;
@@ -21,7 +24,7 @@ interface Props {
 }
 
 /** Text while it is being typed. It becomes an item once the user is done. */
-export function TextDraft({ draft, describedBy, scale, onType, onResize, onCommit, onRemove }: Props) {
+export function TextDraft({ draft, describedBy, page, scale, onType, onResize, onCommit, onRemove }: Props) {
   const t = useMessages(messages);
   const lang = useLang();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -31,12 +34,12 @@ export function TextDraft({ draft, describedBy, scale, onType, onResize, onCommi
     element.setSelectionRange(element.value.length, element.value.length);
   }, [draft.id]);
 
+  const { around, input: own } = typingBox(textBlock(draft, page, lang), scale, startsRight(draft.text));
   return (
     <div
       className={css.draft}
       data-draft
-      data-right={startsRight(draft.text) || undefined}
-      style={{ left: draft.x * scale, top: draft.y * scale, fontSize: draft.size * scale, fontFamily: documentFontFamily(draft.text, lang) }}
+      style={{ ...around, left: draft.x * scale, top: draft.y * scale, fontFamily: documentFontFamily(draft.text, lang) }}
       onClick={(event) => event.stopPropagation()}
       // The buttons are a part of it: with the keyboard they are gone to from the text, which stays open.
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && onCommit()}
@@ -46,14 +49,13 @@ export function TextDraft({ draft, describedBy, scale, onType, onResize, onCommi
         if (event.key === 'Escape' && !belongsToInputMethod(event.nativeEvent)) (event.target as HTMLElement).blur();
       }}
     >
-      {/* The hidden copy gives the box its size; the textarea fills it. */}
-      <span className={css.itemText} aria-hidden="true">{draft.text + '\u200b'}</span>
       <textarea
         ref={input}
         dir="auto"
         aria-label={t.text}
         aria-describedby={describedBy}
         value={draft.text}
+        style={own}
         {...STAYS_HERE}
         {...typed(plainText, onType)}
       />

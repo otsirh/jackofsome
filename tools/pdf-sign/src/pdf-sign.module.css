@@ -28,7 +28,7 @@
 .formField, .signField { position: absolute; margin: 0; border: 0; border-radius: 0; outline: 1px solid rgb(33 70 199 / .35); color: #000; }
 .formField { padding: 0 2px; background: #e6ecff; font-family: inherit; line-height: 1.2; resize: none; }
 /* As wide as in the file, where no letter is moved to a whole pixel. */
-input.formField, textarea.formField { text-rendering: geometricPrecision; }
+input.formField, textarea.formField, .itemText, .draft textarea { text-rendering: geometricPrecision; }
 .formField:hover, .signField:hover { outline-color: #2146c7; }
 .formField:focus-visible, .signField:focus-visible { outline: 2px solid #2146c7; outline-offset: 0; }
 .formField[aria-invalid] { outline: 2px solid #a86f00; }
@@ -67,10 +67,7 @@ select.formField:enabled:not([multiple]) {
 .itemTools button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
 .itemTools button:focus-visible { outline-color: #fff; outline-offset: -4px; }
 .draft { position: absolute; z-index: 3; outline: 1.5px solid #2146c7; outline-offset: 2px; }
-.draft .itemText { visibility: hidden; min-width: 3ch; }
-.draft textarea { position: absolute; inset: 0; width: calc(100% + 1ch); height: 100%; padding: 0; border: 0; outline: 0; background: none; font: inherit; color: inherit; white-space: pre; overflow: hidden; resize: none; text-align: start; }
-/* The spare width is for the caret, which is on the other side in Arabic and Hebrew. */
-.draft[data-right] textarea { left: -1ch; }
+.draft textarea { border: 0; outline: 0; background: none; font: inherit; color: inherit; resize: none; text-align: start; }
 
 /* Dialogs */
 .damaged { margin-bottom: 14px; }

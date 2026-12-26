@@ -66,6 +66,7 @@ const texts: Texts = {
   leftOut: (fields: string) => `Die Datei wurde ohne deine Eingaben in diesen Feldern heruntergeladen: ${fields}. Fülle sie mit einem anderen Programm aus, bevor du die Datei verschickst.`,
   noRoom: `Dieser Text ist zu lang für das Feld, und sein Ende wird in der Datei nicht zu sehen sein. ${shorten}`,
   cutOff: (fields: string) => `Der Text in diesen Feldern ist zu lang, und sein Ende wäre in der Datei nicht zu sehen: ${fields}. ${shorten}`,
+  tooLong: (page: number) => `Der Text auf Seite ${page} ist zu lang für die Seite, und sein Ende wird in der Datei fehlen. Kürze ihn, oder schreibe den Rest auf eine andere Seite.`,
   downloadAnyway: 'Trotzdem herunterladen',
   notSaved: 'Die Datei wurde noch nicht gespeichert. Deine Änderungen sind noch da.',
   reloadLoses: 'Beim Neuladen gehen deine Änderungen verloren.',

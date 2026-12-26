@@ -6,6 +6,9 @@ type Box = HTMLInputElement | HTMLTextAreaElement;
 /** Where an input method is at work, with which Japanese, Chinese and Korean are typed. */
 const composing = new WeakSet<Box>();
 
+/** A page has room for no more than 140 lines, in the smallest letters. */
+const MANY_LINES = 200;
+
 /**
  * For a box to write in: whatever comes into it is cleaned at once, so that it shows what the file will have.
  *
@@ -30,12 +33,16 @@ export const typed = (
     /**
      * Of a pasted text a field takes no more than its form allows. Marks that nobody can see would count, and push
      * the last digits of a number out. So the text goes in cleaned, in the one way that Undo knows about.
+     *
+     * In that way browsers put it in line by line, as if it was typed. The page would stand still for many seconds with
+     * a whole document. Such a text they paste by themselves, at once, and it is cleaned after that.
      */
     onPaste(event: ClipboardEvent<Box>) {
       const pasted = event.clipboardData.getData('text/plain');
       // What joins two letters or keeps them apart can also be pasted by itself, between them.
       const text = clean(pasted, event.currentTarget.value + pasted);
-      if (text !== pasted && document.execCommand('insertText', false, text)) event.preventDefault();
+      const isLong = text.split('\n', MANY_LINES).length === MANY_LINES;
+      if (text !== pasted && !isLong && document.execCommand('insertText', false, text)) event.preventDefault();
     },
     /** Everything else: keys, a text that is dragged in, the emoji of a phone. */
     onChange({ target: box, nativeEvent }: ChangeEvent<Box>) {

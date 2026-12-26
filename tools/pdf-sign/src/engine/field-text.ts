@@ -4,6 +4,7 @@ import {
   setFontAndSize, setTextMatrix,
   type PDFOperator, type PDFRef,
 } from '@cantoo/pdf-lib';
+import { steer } from '@jackofsome/kit';
 import { fieldText } from './characters.ts';
 import { colorOf, count, entry, inherited, number, text } from './entries.ts';
 import { kindOf, optionsOf, type FormField } from './fields.ts';
@@ -76,7 +77,7 @@ export function drawValue(form: PDFDict, place: PDFDict, content: Content, write
   } else {
     const fit = fitText({ width, height, inset, multiline, fontSize }, fieldText({ maxLength: 0, multiline }, content), (line) => writer.layout(line, context).width);
     size = fit.size;
-    for (const [index, line] of fit.paragraphs.flatMap((paragraph) => layOut(paragraph, context, writer)).entries()) {
+    for (const [index, line] of fit.paragraphs.flatMap(steer).map((line) => writer.layout(line, context)).entries()) {
       const free = width - 2 * fit.side - line.width * size;
       // A line that is too long is seen from where it starts, whatever side the form asks for.
       const share = free > 0 ? align / 2 : line.rtl ? 1 : 0;
@@ -131,27 +132,6 @@ function dictIn(dict: PDFDict, name: string): PDFDict {
   const made = dict.context.obj({});
   dict.set(PDFName.of(name), made);
   return made;
-}
-
-/** What gives a text its direction: a letter, or a mark in place of one. */
-const STRONG = /[\p{L}\u061c\u200e\u200f]/gu;
-/** The mark that does the same as this letter, and is not seen. */
-const markFor = (letter = '') => letter && (/\p{sc=Arab}/u.test(letter) ? '\u061c' : /[\p{sc=Hebr}\u200f]/u.test(letter) ? '\u200f' : '\u200e');
-
-/**
- * The lines of a paragraph, each laid out as a part of it. Where a line starts, and on which side its signs and numbers
- * stand, also depends on the letters around it. They are in other lines, so marks take their place.
- */
-function layOut(paragraph: string[], context: string, writer: TextWriter): Line[] {
-  const strong = paragraph.map((line) => line.match(STRONG) ?? []);
-  const first = markFor(strong.find(({ length }) => length > 0)?.[0]);
-  let before = '';
-  return paragraph.map((line, index) => {
-    const after = markFor(strong.slice(index + 1).find(({ length }) => length > 0)?.[0]);
-    const laidOut = writer.layout(first + before + line + after, context);
-    before = markFor(strong[index]!.at(-1)) || before;
-    return laidOut;
-  });
 }
 
 /** How a text goes into its field. What is chosen from a menu is a line like any other. */

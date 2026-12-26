@@ -1,10 +1,11 @@
 import { degrees, PDFDocument, PDFName, PDFNumber, type PDFPage } from '@cantoo/pdf-lib';
+import type { MeasureLine } from '@jackofsome/kit';
 import { pageAt } from '@jackofsome/pdf';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
-import { dragCorner, keepOnPage, resized, same, sizeOf, type LineWidth, type Size } from '../src/editor/place.ts';
+import { dragCorner, keepOnPage, linesOnPage, resized, same, sizeOf, withRoom, type InLines, type Size } from '../src/editor/place.ts';
 import { exportPdf } from '../src/engine/export.ts';
 import { multiply } from '../src/engine/geometry.ts';
 import { readPage } from '../src/engine/read.ts';
@@ -21,20 +22,23 @@ const mark: MarkItem = { id: 'mark', page: 0, kind: 'mark', mark: 'check', x: 10
 const image: ImageItem = { id: 'image', page: 0, kind: 'image', src: PIXEL, x: 100, y: 200, width: 150, height: 60 };
 const kinds: [string, Item][] = [['a text', text], ['a mark', mark], ['a signature', image]];
 
+const inLines = (measure: MeasureLine): InLines => (item, page) => linesOnPage(item, page, measure);
 /** Here every letter is half as wide as the font size. */
-const halves: LineWidth = (line) => line.length / 2;
+const halves = inLines((line, size) => (line.length * size) / 2);
+const linesOf = (item: Item, page = A4): string[] => halves(item as TextItem, page).lines;
 const place = <T extends Item>(item: T, page = A4): T => keepOnPage(item, page, halves);
-const press = (item: Item, larger: boolean, times: number): Item =>
-  Array.from({ length: times }).reduce<Item>((now) => place(resized(now, larger)), item);
+/** What was asked for after so many presses of "Larger" or "Smaller". What the page makes of that, `place` says. */
+const press = <T extends Item>(item: T, larger: boolean, times = 1): T =>
+  Array.from({ length: times }).reduce<T>((now) => resized(now, larger, A4, halves), item);
 /** How far the item goes past the edge of its page, at most. */
 const past = (item: Item, page = A4): number => {
-  const { width, height } = sizeOf(item, halves);
+  const { width, height } = sizeOf(item, page, halves);
   return Math.max(-item.x, -item.y, item.x + width - page.width, item.y + height - page.height);
 };
 
 describe('an item is whole on its page', () => {
   test.each(kinds)('%s can touch each edge, and not go past it', (_, item) => {
-    const { width, height } = sizeOf(item, halves);
+    const { width, height } = sizeOf(item, A4, halves);
     expect(place({ ...item, x: -900 })).toEqual({ ...item, x: 0 });
     expect(place({ ...item, y: -900 })).toEqual({ ...item, y: 0 });
     expect(place({ ...item, x: 900 })).toEqual({ ...item, x: A4.width - width });
@@ -45,9 +49,8 @@ describe('an item is whole on its page', () => {
     expect(place(item)).toEqual(item);
   });
 
-  test('what is larger than the page is made smaller, and keeps its shape', () => {
+  test('a signature or a mark that is larger than the page is made smaller, and keeps its shape', () => {
     expect(place({ ...image, width: 1190, height: 400 })).toMatchObject({ x: 0, width: 595, height: 200 });
-    expect(place({ ...text, text: 'a'.repeat(200) })).toMatchObject({ x: 0, size: 5.95 });
     expect(place({ ...mark, size: 96 }, { width: 60, height: 40 })).toMatchObject({ y: 0, size: 40 });
   });
 
@@ -60,6 +63,103 @@ describe('an item is whole on its page', () => {
   });
 });
 
+/** So many words of nine letters. Ten points wide, a line of A4 has room for 9 of them in 12 points: 89 letters, 99 with one more. */
+const words = (count: number) => Array(count).fill('абвгдежзи').join(' ');
+/** What a person has typed after a click so many points from the left. */
+const typed = (x: number, words: string): TextItem => ({ ...withRoom({ ...text, x, text: '' }, A4, halves), text: words });
+
+describe('a long text goes on in the next line', () => {
+  test('from where the person has clicked to the edge of the page', () => {
+    // 495 points of room, for 82 letters.
+    const item = typed(100, words(20));
+    expect(place(item)).toEqual(item);
+    expect(linesOf(item)).toEqual([words(8), words(8), words(4)]);
+    // A line that the person has ended stays ended, and a word is broken only if it is longer than a line.
+    expect(linesOf(typed(100, `${words(1)}\n${words(9)}\n\n${'0'.repeat(90)}`))).toEqual([words(1), words(8), words(1), '', '0'.repeat(82), '0'.repeat(8)]);
+  });
+
+  test('next to that edge it has room for thirty letters all the same, and moves away for it', () => {
+    const [narrow, short] = [typed(560, words(12)), typed(560, words(3))];
+    // Three words are 29 letters. They stay on one line, as any short text does.
+    expect(linesOf(short)).toEqual([words(3)]);
+    expect(place(short)).toMatchObject({ x: 595 - 29 * 6, size: 12 });
+    expect(linesOf(narrow)).toEqual(Array(4).fill(words(3)));
+    expect(place(narrow)).toMatchObject({ x: 595 - 29 * 6, size: 12 });
+  });
+
+  test('gets smaller letters only if it is higher than the page, and none that cannot be read on paper', () => {
+    const sizeOfWords = (count: number) => place(typed(100, words(count))).size;
+    // Of 12 points, 58 lines of 8 words have room, and of 11 points 63 of 9 words.
+    expect([58 * 8, 58 * 8 + 1, 63 * 8, 63 * 9 + 1].map(sizeOfWords)).toEqual([12, 11, 11, 10]);
+    // Of 5 points, 140 lines of 19 words.
+    expect(halves(typed(100, words(140 * 19)), A4)).toMatchObject({ size: 5, isWhole: true });
+    expect(halves(typed(100, words(140 * 19 + 1)), A4)).toMatchObject({ size: 5, isWhole: false });
+    expect(place(typed(100, words(9999)))).toMatchObject({ x: 100, y: 842 - 140 * 6, size: 5 });
+  });
+
+  test('moved, it keeps its lines, also over to a wider page', () => {
+    const item = typed(100, words(20));
+    const lines = linesOf(item);
+    for (const to of [{ x: 0 }, { x: 900 }, { y: 0 }, { x: 5, y: 900 }]) expect(linesOf(place({ ...item, ...to }))).toEqual(lines);
+    const wide = { width: 2000, height: 1500 };
+    expect(linesOf(place({ ...item, x: 1500 }, wide), wide)).toEqual(lines);
+    // A page has no room for more than it is wide, and back on the other one the text is as it was.
+    const narrow = { width: 200, height: 400 };
+    const there = place({ ...item, x: 0 }, narrow);
+    expect(linesOf(there, narrow)).toEqual([...Array(6).fill(words(3)), words(2)]);
+    expect(linesOf(place(there))).toEqual(lines);
+  });
+
+  test('in larger letters its lines are broken anew if they come to the edge of the page, and not before', () => {
+    expect(linesOf(press(typed(100, words(20)), true))).toEqual([words(7), words(7), words(6)]);
+
+    // A column next to the right edge, 192 points wide at most, is taken over to the left.
+    const lines = Array(4).fill(words(3));
+    const column = place({ ...typed(560, words(12)), x: 50 });
+    for (const times of [0, 1, 5, 12, 22]) expect(linesOf(press(column, true, times)), `${times} times`).toEqual(lines);
+    expect(linesOf(press(column, false, 5))).toEqual(lines);
+    // At the edge it moves away from it, for as long as there is room.
+    expect(place(press(column, true, 25))).toMatchObject({ x: 50, size: 37 });
+    expect(place(press(column, true, 29))).toMatchObject({ x: 595 - 29 * 20.5, size: 41 });
+    expect(linesOf(press(column, true, 29))).toEqual(lines);
+    expect(linesOf(press(column, true, 30))).toEqual(Array(6).fill(words(2)));
+
+    // One that was moved up to the edge grows to the other side.
+    const moved = { ...typed(100, words(20)), x: 900 };
+    expect(linesOf(press(moved, true, 2))).toEqual(linesOf(moved));
+    expect(place(press(moved, true, 2))).toMatchObject({ x: 595 - 79 * 7, size: 14 });
+  });
+
+  test('larger and smaller again, it is as before', () => {
+    for (const x of [0, 100, 400, 560]) for (const count of [1, 3, 12, 20]) for (const larger of [true, false]) {
+      const item = typed(x, words(count));
+      const back = press(press(item, larger, 3), !larger, 3);
+      expect(linesOf(back), `${count} words at ${x}`).toEqual(linesOf(item));
+      expect(same(place(back), place(item)), `${count} words at ${x}`).toBe(true);
+    }
+  });
+
+  test('with letters made smaller by the page, "Smaller" goes on from them, and the lines stay', () => {
+    for (const [x, count] of [[100, 700], [560, 300]] as const) {
+      const item = typed(x, words(count));
+      const [before, after] = [halves(item, A4), halves(press(item, false), A4)];
+      expect(before.size).toBeLessThan(12);
+      expect(after).toMatchObject({ size: before.size - 1, isWhole: true });
+      expect(after.lines.length).toBeLessThanOrEqual(before.lines.length);
+    }
+  });
+
+  test('opened again, a line that is not broken has room up to the edge from where it is now, and broken ones stay', () => {
+    const next = (item: TextItem, more: string) => place({ ...withRoom(item, A4, halves), text: item.text + more });
+    const signed = place({ ...typed(560, words(1)), x: 50 });
+    expect(linesOf(next(signed, ` ${words(8)}`))).toEqual([words(9)]);
+    const column = place({ ...typed(400, words(12)), x: 50 });
+    expect(linesOf(next(column, ` ${words(1)}`))).toEqual([...Array(4).fill(words(3)), words(1)]);
+    // Nothing about it has changed if it is only opened.
+    for (const item of [signed, column]) expect(same(item, place(withRoom(item, A4, halves)))).toBe(true);
+  });
+});
+
 describe('the sizes have limits', () => {
   test('"Smaller" stops while there is something to see and to take hold of', () => {
     expect(press(image, false, 60)).toMatchObject({ width: expect.closeTo(16), height: expect.closeTo(6.4) });
@@ -68,9 +168,10 @@ describe('the sizes have limits', () => {
   });
 
   test('"Larger" stops at the page', () => {
-    expect(press(image, true, 130)).toMatchObject({ x: 0, width: expect.closeTo(595), height: expect.closeTo(238) });
-    expect(press({ ...text, text: 'a'.repeat(50) }, true, 130)).toMatchObject({ x: 0, size: expect.closeTo(595 / 25) });
-    expect(press(text, true, 130)).toMatchObject({ x: 595 - 11 * 48, size: 96 });
+    expect(place(press(image, true, 130))).toMatchObject({ x: 0, width: expect.closeTo(595), height: expect.closeTo(238) });
+    // Of 50 points, 14 lines of 23 letters have room.
+    expect(place(press(typed(100, 'a'.repeat(14 * 22)), true, 130))).toMatchObject({ size: 50 });
+    expect(place(press(text, true, 130))).toMatchObject({ x: 595 - 11 * 48, size: 96 });
     expect(press(mark, true, 130)).toMatchObject({ x: 100, size: 96 });
   });
 
@@ -88,7 +189,7 @@ describe('the sizes have limits', () => {
   test('they are the same for a tall and thin signature', () => {
     const tall = { ...image, width: 2, height: 90 };
     expect(press(tall, false, 60)).toMatchObject({ height: expect.closeTo(16) });
-    expect(press(tall, true, 130)).toMatchObject({ y: 0, height: expect.closeTo(842) });
+    expect(place(press(tall, true, 130))).toMatchObject({ y: 0, height: expect.closeTo(842) });
     expect(dragCorner(tall, -900, A4).height).toBeCloseTo(16);
     expect(dragCorner(tall, 900, A4).height).toBeCloseTo(842 - 200);
   });
@@ -101,9 +202,9 @@ describe('the sizes have limits', () => {
   });
 
   test('at the limit there is no change to undo, and a letter more is one', () => {
-    const largest = press(image, true, 130);
-    expect(same(largest, place(resized(largest, true)))).toBe(true);
-    expect(same(image, place(resized(image, true)))).toBe(false);
+    const largest = place(press(image, true, 130));
+    expect(same(largest, place(press(largest, true)))).toBe(true);
+    expect(same(image, place(press(image, true)))).toBe(false);
     expect(same({ ...text, text: '1.0001' }, { ...text, text: '1.0002' })).toBe(false);
   });
 });
@@ -123,7 +224,7 @@ test('no row of drags, arrows, sizes and letters loses an item', () => {
   for (let round = 0; round < 60; round++) {
     let item = place(pick(kinds)[1]);
     for (let step = 0; step < 60; step++) {
-      const { width, height } = sizeOf(item, halves);
+      const { width, height } = sizeOf(item, sizes[item.page]!, halves);
       const seen = `round ${round}, step ${step}: ${JSON.stringify(item)}`;
       expect(past(item, sizes[item.page]), seen).toBeLessThan(1e-6);
       expect(Math.max(width, height), seen).toBeGreaterThan(4.9);
@@ -132,9 +233,9 @@ test('no row of drags, arrows, sizes and letters loses an item', () => {
       const asked = pick<() => Item>([
         () => ({ ...item, x: item.x + by }),
         () => ({ ...item, y: item.y + by }),
-        () => resized(item, by > 0),
+        () => resized(item, by > 0, sizes[item.page]!, halves),
         () => (item.kind === 'image' ? dragCorner(item, between(-3000, 3000), sizes[item.page]!) : item),
-        () => (item.kind === 'text' ? { ...item, text: pick([item.text + pick(['w', ' ', '\n']), item.text.slice(0, -1) || 'I']) } : item),
+        () => (item.kind === 'text' ? { ...withRoom(item, sizes[item.page]!, halves), text: pick([item.text + pick(['w', ' ', '\n']), item.text.slice(0, -1) || 'I']) } : item),
       ])();
       item = place(asked, sizes[asked.page]);
 
@@ -149,9 +250,9 @@ test('no row of drags, arrows, sizes and letters loses an item', () => {
       });
       const pages = boxes.map((box) => ({ getBoundingClientRect: () => box }) as HTMLElement);
       const to = pageAt(between(-3000, 4000), between(-3000, 4000), pages, scale, sight);
-      const before = sizeOf(item, halves);
+      const before = sizeOf(item, sizes[item.page]!, halves);
       const dropped = place({ ...item, page: to.page, x: to.x - roll() * before.width, y: to.y - roll() * before.height }, sizes[to.page]);
-      const after = sizeOf(dropped, halves);
+      const after = sizeOf(dropped, sizes[to.page]!, halves);
       if (to.seen && after.width === before.width) {
         const [x, y] = [boxes[to.page]!.left + dropped.x * scale, boxes[to.page]!.top + dropped.y * scale];
         const shown = [x + after.width * scale - sight.left, sight.right - x, y + after.height * scale - sight.top, sight.bottom - y];
@@ -207,7 +308,7 @@ test.each<[string, [number, number], (page: PDFPage) => void]>([
   const loadFont = async () => new Uint8Array(readFileSync(createRequire(import.meta.url).resolve('@expo-google-fonts/arimo/400Regular/Arimo_400Regular.ttf')));
   const writer = await TextWriter.create(await PDFDocument.create(), loadFont, 'en');
   const items = [text, image].map((item) =>
-    keepOnPage({ ...item, page: 1, x: 5000, y: 5000 }, pages[1]!, (line, whole) => writer.layout(line, whole).width));
+    keepOnPage({ ...item, page: 1, x: 5000, y: 5000 }, pages[1]!, inLines((line, size) => writer.layout(line).width * size)));
   const bytes = await exportPdf({ bytes: source, password: null, pages, widgets: [], changes: {}, items, loadFont, lang: 'en' });
 
   expect(await shownOn(bytes, 0)).toEqual({ texts: [], pictures: [] });

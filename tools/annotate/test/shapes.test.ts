@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import {
-  bounds, bringInside, clipTo, constrain, dragHandle, handleAt, handles, inSight, moveBy, moveHandle, moveWithin, nextStep, rectFrom, shapeAt, startShape,
-  wholePixels, type AreaShape, type ArrowShape, type Shape, type StepShape, type TextShape,
+  bounds, bringInside, clipTo, constrain, dragHandle, handleAt, handles, inLines, inSight, moveBy, moveHandle, moveWithin, nextStep, rectFrom, shapeAt,
+  startShape, wholePixels, type AreaShape, type ArrowShape, type Shape, type StepShape, type TextShape,
 } from '../src/shapes.ts';
 
-const measure = (line: string, size: number) => line.length * size * 0.5;
+const measure = (text: TextShape) => inLines(text, (line, size) => line.length * size * 0.5);
 const base = { color: '#f00', size: 4 };
 const box: AreaShape = { ...base, id: 'box', kind: 'box', x: 100, y: 100, width: 200, height: 100 };
 const arrow: ArrowShape = { ...base, id: 'arrow', kind: 'arrow', from: { x: 0, y: 0 }, to: { x: 100, y: 0 } };

@@ -11,7 +11,7 @@ import { writtenTexts } from '../engine/needed.ts';
 import type { OpenedPdf } from '../engine/open.ts';
 import { BASELINE, LINE_HEIGHT } from '../engine/text.ts';
 import type { ButtonWidget, FieldValue, Item, Rect, TextItem, Widget } from '../engine/types.ts';
-import { documentFontBytes, documentFontFamily, documentFonts, fitField, textWidth, useDocumentFonts } from '../fonts.ts';
+import { documentFontBytes, documentFontFamily, documentFonts, fitField, textBlock, textWidth, useDocumentFonts } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import type { Signature } from '../signature/image.ts';
@@ -21,7 +21,7 @@ import { fillIn, type Entry, type Work } from './entry.ts';
 import { FormField } from './FormField.tsx';
 import { today } from './today.ts';
 import { Icon, type IconName } from './Icon.tsx';
-import { keepOnPage, resized, same, sizeOf, type LineWidth } from './place.ts';
+import { keepOnPage, resized, same, sizeOf, withRoom, type InLines } from './place.ts';
 import { PlacedItem } from './PlacedItem.tsx';
 import { TextDraft } from './TextDraft.tsx';
 
@@ -76,8 +76,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const [trouble, setTrouble] = useState<{ error: LoadError; key: string } | null>(null);
   /** What a text has in it that cannot be written. Apart from the others, as it is read together with that text. */
   const [unwritten, setUnwritten] = useState<string | null>(null);
-  /** The places in the form that had no room for all of their text when there was to be a file. The person is asked first. */
-  const [cutOff, setCutOff] = useState<Widget[]>([]);
+  /** The fields and the texts of which the end would be missing when there was to be a file. The person is asked first. */
+  const [cutOff, setCutOff] = useState<string[]>([]);
 
   const isBlank = ({ items, changes }: Work) => items.length === 0 && Object.keys(changes).length === 0;
   const dirty = hasUnsavedWork(history, saved, isBlank) || Boolean(draft?.text.trim());
@@ -102,12 +102,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   const setItems = (apply: (items: Item[]) => Item[], live = false) =>
     history[live ? 'replace' : 'set']((work) => ({ ...work, items: apply(work.items) }));
-  const lineWidth: LineWidth = (line, text) => textWidth(line, documentFontFamily(text, lang));
+  const inLines: InLines = (item, page) => textBlock(item, page, lang);
   /**
    * The history keeps what was asked for, by the pointer, the arrows or more text. This is what comes of it,
    * on the screen and in the file.
    */
-  const place = <T extends Item>(item: T): T => keepOnPage(item, pdf.pages[item.page]!, lineWidth);
+  const place = <T extends Item>(item: T): T => keepOnPage(item, pdf.pages[item.page]!, inLines);
   const placed = items.map(place);
   /**
    * The text that is being typed, as it will be kept. Spaces at the end of a line cannot be seen. Safari places an Arabic
@@ -137,8 +137,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     setItems((items) => items.map((item) => (item.id === next.id ? next : item)), live);
     return true;
   };
-  const resize = (item: Item, larger: boolean) => {
-    const next = resized(item, larger);
+  const resize = ({ id, page }: Item, larger: boolean) => {
+    const next = resized(items.find((item) => item.id === id)!, larger, pdf.pages[page]!, inLines);
     change(next);
     if (next.kind === 'text') setTextSize(next.size);
   };
@@ -178,7 +178,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     const size = line ? Math.min(textSize, Math.max(5, Math.round(line.size))) : textSize;
     // Elsewhere the click marks the middle of the letters.
     const baseline = line ? line.baseline : y + 0.3 * size;
-    const item: TextItem = { id, page, kind: 'text', x: line?.x ?? x, y: baseline - BASELINE * size, size, text: '' };
+    const item = withRoom({ id, page, kind: 'text', x: line?.x ?? x, y: baseline - BASELINE * size, size, text: '' }, pdf.pages[page]!, inLines);
     if (tool === 'date') add({ ...item, text: today(lang) });
     else {
       setSelected(null);
@@ -252,10 +252,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   /** Those of these places in the form that have no room for all that was typed into them. */
   const overfull = (widgets: Widget[]) => widgets.filter((widget) =>
     widget.kind === 'text' && !widget.comb && widget.field in changes && !fitField(widget, changes[widget.field] as string, lang).isWhole);
+  /** The texts that are too long for their page even in the smallest letters. */
+  const tooLong = () => written.filter((item) => item.kind === 'text' && !inLines(item, pdf.pages[item.page]!).isWhole);
   const namesOf = (widgets: Widget[]) => [...new Set(widgets.map(({ label, page }) => `${label} (${t.page(page + 1)})`))];
 
-  /** `known` are places where a text is cut off, and the person wants the file all the same. */
-  const download = async (known: Widget[] = []) => {
+  /** `known` are those of which the person knows it, and wants the file all the same. */
+  const download = async (known: string[] = []) => {
     const current = kept ? { ...history.present, items: written } : history.present;
     setExporting(true);
     setProblem(null);
@@ -276,13 +278,16 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         await documentFonts(writtenTexts(pdf, current.items, changes), lang);
         // A large one can take minutes, and the person may have left the file by then.
         if (!viewer.current) return;
-        const cut = overfull(pdf.widgets);
-        const news = cut.find((widget) => !known.includes(widget));
+        const cut = [...overfull(pdf.widgets), ...tooLong()].map(({ id }) => id);
+        const news = cut.find((id) => !known.includes(id));
         if (news) {
           setCutOff(cut);
-          return showWhere(news.id);
+          return showWhere(news);
         }
-        handOver(await exportPdf({ ...pdf, ...current, items: current.items.map(place), loadFont: documentFontBytes, lang }));
+        // A text goes into the file in the lines that it has on the screen.
+        const inFile = current.items.map(place).map((item) =>
+          (item.kind === 'text' ? { ...item, text: inLines(item, pdf.pages[item.page]!).lines.join('\n') } : item));
+        handOver(await exportPdf({ ...pdf, ...current, items: inFile, loadFont: documentFontBytes, lang }));
         setSaved({ ...history, present: current });
       } catch (error) {
         if (error instanceof LeftOutError) {
@@ -327,7 +332,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     const item = to.items.find((item) => !from.items.includes(item)) ?? from.items.find((item) => !to.items.includes(item));
     const onPage = item && place(item);
     const changed = onPage
-      ? [{ ...onPage, ...sizeOf(onPage, lineWidth) }]
+      ? [{ ...onPage, ...sizeOf(onPage, pdf.pages[onPage.page]!, inLines) }]
       : pdf.widgets.filter(({ field }) => from.changes[field] !== to.changes[field]).map(({ page, rect }) => ({ page, ...rect }));
     const sight = findSight();
     const isSeen = changed.some(({ page, x, y, width, height }) => {
@@ -424,7 +429,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   };
 
   // Shorter by now, a text may have room, and then there is nothing left to ask.
-  const stillCut = namesOf(overfull(cutOff));
+  const stillCut = namesOf(overfull(pdf.widgets.filter(({ id }) => cutOff.includes(id))));
+  const [beyondPage] = tooLong();
   const hint = tool === 'select' && hasFields && items.length === 0 ? t.hints.fields : t.hints[tool];
   /** What the keyboard is on, for the hint. */
   const thing = draft && keyboard.on ? 'typing' : onItem && (placed.find(({ id }) => id === selected)?.kind === 'text' ? 'text' : 'other');
@@ -466,10 +472,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         </div>
         <Still>
           {unwritten && <p className="error" role="alert">{unwritten}</p>}
-          {stillCut.length > 0 && (
+          {(stillCut.length > 0 || beyondPage) && (
             <p className="error" role="alert">
-              {t.cutOff(stillCut.length > 5 ? `${stillCut.slice(0, 5).join(', ')}…` : stillCut.join(', '))}{' '}
-              <button type="button" className={css.link} onClick={() => void download(cutOff)}>{t.downloadAnyway}</button>
+              {stillCut.length > 0 && `${t.cutOff(stillCut.length > 5 ? `${stillCut.slice(0, 5).join(', ')}…` : stillCut.join(', '))} `}
+              {beyondPage && `${t.tooLong(beyondPage.page + 1)} `}
+              {cutOff.length > 0 && <button type="button" className={css.link} onClick={() => void download(cutOff)}>{t.downloadAnyway}</button>}
             </p>
           )}
         </Still>
@@ -535,11 +542,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                   onResize={(larger) => resize(item, larger)}
                   onRemove={() => remove(item.id)}
                   onEdit={() => {
-                    // As it was asked for: a line that had to be smaller gets its size back if it is broken in two.
+                    // As it was asked for: a text that had to be smaller gets its size back when it is shorter.
                     const asked = items.find(({ id }) => id === item.id);
                     if (asked?.kind !== 'text') return;
                     setSelected(null);
-                    setDraft(asked);
+                    setDraft(withRoom(asked, info, inLines));
                     keyboard.takeFocus();
                   }}
                 />
@@ -548,12 +555,13 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                 <TextDraft
                   draft={place(draft)}
                   describedBy={`${keysId}-typing`}
+                  page={info}
                   scale={scale}
                   onType={(text) => setDraft({ ...draft, text })}
                   onResize={(larger) => {
-                    const { size } = resized(place(draft), larger);
-                    setDraft({ ...draft, size });
-                    setTextSize(size);
+                    const next = resized(draft, larger, info, inLines);
+                    setDraft(next);
+                    setTextSize(next.size);
                   }}
                   onCommit={commitDraft}
                   onRemove={() => {

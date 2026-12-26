@@ -58,6 +58,7 @@ const texts: Texts = {
   downloadFailed: 'Nie udało się zapisać obrazu. Twoje zmiany nadal tu są. Spróbuj przyciąć mniejszy fragment.',
   tooLarge: 'Ten obraz jest za duży dla tej przeglądarki. Twoje zmiany nadal tu są. Spróbuj przyciąć mniejszy fragment.',
   capped: 'Ta przeglądarka nie ma miejsca na tak duży obraz, dlatego wyszedł mniejszy.',
+  tooLong: 'Tekst jest za długi i nie zmieści się na obrazie, więc zabraknie jego końca. Skróć go.',
   unsaved: 'Masz zmiany, które nie zostały skopiowane ani pobrane. Odrzucić je?',
   canvas: 'Obraz z adnotacjami',
 };

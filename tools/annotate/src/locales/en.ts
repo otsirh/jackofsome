@@ -57,6 +57,7 @@ const texts = {
   downloadFailed: 'The image could not be saved. Your changes are still here. Try cropping a smaller part.',
   tooLarge: 'This image is too large for this browser. Your changes are still here. Try cropping a smaller part.',
   capped: 'This browser has no room for an image this large, so it came out smaller.',
+  tooLong: 'The text is too long for the image, and its end will be missing. Make it shorter.',
   unsaved: 'You have changes you have not copied or downloaded. Discard them?',
   canvas: 'Image with annotations',
 };

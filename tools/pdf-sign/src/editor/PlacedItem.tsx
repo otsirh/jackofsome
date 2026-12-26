@@ -2,7 +2,7 @@ import { useLang, useMessages, useOnePointer } from '@jackofsome/kit';
 import { useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { MARK_GRID, MARK_PATHS, MARK_STROKE } from '../engine/text.ts';
 import type { Item } from '../engine/types.ts';
-import { documentFontFamily } from '../fonts.ts';
+import { documentFontFamily, textBlock } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import { Icon } from './Icon.tsx';
@@ -123,7 +123,7 @@ export function PlacedItem({
     label = item.text;
     style.fontSize = item.size * scale;
     style.fontFamily = documentFontFamily(item.text, lang);
-    body = <span className={css.itemText}>{item.text}</span>;
+    body = <span className={css.itemText}>{textBlock(item, page, lang).lines.join('\n')}</span>;
   } else if (item.kind === 'mark') {
     label = t[item.mark];
     style.width = style.height = item.size * scale;

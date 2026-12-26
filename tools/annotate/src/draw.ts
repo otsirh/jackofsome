@@ -1,19 +1,25 @@
 import { CanvasLimitError, drawCanvas, encode, isSeeThrough, safeSize, type OutputType, type Size } from '@jackofsome/image';
-import { freeCanvas, inPage } from '@jackofsome/kit';
+import { freeCanvas, inPage, isFromRight, LINE_HEIGHT, rememberBlocks } from '@jackofsome/kit';
 import { drawCover, drawPicture, lookAt } from './cover.ts';
-import { arrowHead, fontSize, LINE_HEIGHT, stepRadius, type ArrowShape, type Rect, type Shape, type TextShape } from './shapes.ts';
+import { arrowHead, inLines, stepRadius, type ArrowShape, type MeasureText, type Rect, type Shape, type TextShape } from './shapes.ts';
 
 /** One drawing routine for the screen and for the saved image, so that they do not differ. */
 export const FONT = '"Golos Text Variable", system-ui, sans-serif';
 const fontOf = (size: number) => `600 ${size}px ${FONT}`;
 
 const measuring = document.createElement('canvas').getContext('2d')!;
-export function measureText(line: string, size: number): number {
-  return inPage(measuring.canvas, () => {
-    measuring.font = fontOf(size);
-    return measuring.measureText(line).width;
-  });
-}
+let known = rememberBlocks();
+/** For when a font has arrived. In its letters a text is wider or narrower than before. */
+export const measureAgain = () => void (known = rememberBlocks());
+
+export const measureText: MeasureText = (text) => {
+  const { size, room } = text;
+  return known([document.documentElement.lang, size, room?.width, room?.height, text.text].join(' '), () =>
+    inPage(measuring.canvas, () => inLines(text, (line, size) => {
+      measuring.font = fontOf(size);
+      return measuring.measureText(line).width;
+    })));
+};
 
 /**
  * Draws the part of the image in `view`, with the marks on it, over the whole canvas. If the canvas is the smaller one,
@@ -108,18 +114,24 @@ function drawArrow(context: CanvasRenderingContext2D, shape: ArrowShape): void {
 }
 
 function drawText(context: CanvasRenderingContext2D, shape: TextShape): void {
-  const size = fontSize(shape);
+  const { lines, size, width } = measureText(shape);
   context.font = fontOf(size);
   const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = context.measureText('x');
   // The same baseline as a line of HTML text, so nothing moves when typing ends.
   const baseline = (size * LINE_HEIGHT - up - down) / 2 + up;
   context.lineWidth = size * 0.16;
   context.strokeStyle = contrast(shape.color);
-  shape.text.split('\n').forEach((line, index) => {
-    const y = shape.y + baseline + index * size * LINE_HEIGHT;
-    context.strokeText(line, shape.x, y); // An outline keeps it readable on any background.
-    context.fillText(line, shape.x, y);
+  const drawn = lines.map((line, index) => {
+    const fromRight = isFromRight(line);
+    // These marks put a line in order from the right. Firefox can be told to do that itself only since version 126.
+    const text = fromRight ? `\u202b${line}\u202c` : line;
+    const x = shape.x + (fromRight ? width - context.measureText(text).width : 0);
+    return { text, x, y: shape.y + baseline + index * size * LINE_HEIGHT };
   });
+  // An outline keeps it readable on any background. All of them come first: that of a line would cover the signs under the
+  // letters of the one above it.
+  for (const { text, x, y } of drawn) context.strokeText(text, x, y);
+  for (const { text, x, y } of drawn) context.fillText(text, x, y);
 }
 
 /** White or near-black, whichever reads better next to a #rrggbb colour. */

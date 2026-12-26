@@ -66,6 +66,7 @@ const texts: Texts = {
   leftOut: (fields: string) => `Fișierul a fost descărcat fără ce ai completat în aceste câmpuri: ${fields}. Completează-le cu alt program înainte să trimiți fișierul.`,
   noRoom: `Acest text este prea lung pentru câmp, iar sfârșitul lui nu se va vedea în fișier. ${shorten}`,
   cutOff: (fields: string) => `Textul din aceste câmpuri este prea lung, iar sfârșitul lui nu s-ar vedea în fișier: ${fields}. ${shorten}`,
+  tooLong: (page: number) => `Textul de pe pagina ${page} este prea lung ca să încapă pe ea, iar sfârșitul lui nu va fi în fișier. Scurtează-l sau scrie restul pe altă pagină.`,
   downloadAnyway: 'Descarcă oricum',
   notSaved: 'Fișierul nu a fost încă salvat. Modificările sunt tot aici.',
   reloadLoses: 'La reîncărcare, modificările tale se vor pierde.',

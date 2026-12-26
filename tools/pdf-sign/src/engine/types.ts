@@ -99,6 +99,8 @@ export interface TextItem extends ItemBase {
   kind: 'text';
   text: string;
   size: number;
+  /** How wide its lines can be: one that has no room goes on in the next. Without this, that is as wide as the page. */
+  room?: number;
 }
 
 export interface MarkItem extends ItemBase {

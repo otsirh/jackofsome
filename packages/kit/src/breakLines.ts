@@ -125,6 +125,35 @@ export function* breakLines(text: string, width: number, measure: (line: string)
   }
 }
 
+export interface Lines {
+  /** Those of each paragraph. What has no room is missing. */
+  paragraphs: string[][];
+  isWhole: boolean;
+  /** The widest of what has room on a line, and the narrowest of what has none. At any width between the two the lines are the same. */
+  widest: number;
+  next: number;
+}
+
+/** Breaks a text into lines of this width, and into no more than so many. */
+export function linesIn(text: string, width: number, rows: number, measure: (line: string) => number): Lines {
+  const result: Lines = { paragraphs: [], isWhole: true, widest: 0, next: Infinity };
+  const measured = (line: string) => {
+    const needed = measure(line);
+    if (needed <= width) result.widest = Math.max(result.widest, needed);
+    else result.next = Math.min(result.next, needed);
+    return needed;
+  };
+  for (const paragraph of text.split('\n')) {
+    const lines: string[] = [];
+    result.paragraphs.push(lines);
+    for (const line of breakLines(paragraph, width, measured)) {
+      if (rows-- === 0) return { ...result, isWhole: false };
+      lines.push(line);
+    }
+  }
+  return result;
+}
+
 /** What a line can be made of: words, each with the spaces after it, and single characters in Chinese. */
 function piecesOf(paragraph: string, places: RegExp): string[] {
   const pieces = paragraph.split(places);

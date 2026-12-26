@@ -58,6 +58,7 @@ const texts: Texts = {
   downloadFailed: 'Das Bild konnte nicht gespeichert werden. Deine Änderungen sind noch da. Schneide einen kleineren Teil aus.',
   tooLarge: 'Dieses Bild ist zu groß für diesen Browser. Deine Änderungen sind noch da. Schneide einen kleineren Teil aus.',
   capped: 'Dieser Browser hat keinen Platz für ein so großes Bild, deshalb ist es kleiner geworden.',
+  tooLong: 'Der Text ist zu lang für das Bild, und sein Ende wird fehlen. Kürze ihn.',
   unsaved: 'Du hast Änderungen, die nicht kopiert oder heruntergeladen sind. Verwerfen?',
   canvas: 'Bild mit Markierungen',
 };

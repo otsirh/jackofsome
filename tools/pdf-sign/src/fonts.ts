@@ -6,14 +6,15 @@ import devanagariUrl from '@expo-google-fonts/noto-sans-devanagari/400Regular/No
 import jpUrl from '@expo-google-fonts/noto-sans-jp/400Regular/NotoSansJP_400Regular.ttf?url';
 import krUrl from '@expo-google-fonts/noto-sans-kr/400Regular/NotoSansKR_400Regular.ttf?url';
 import scUrl from '@expo-google-fonts/noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf?url';
-import { keepAsking, loadOnce } from '@jackofsome/kit';
+import { keepAsking, loadOnce, rememberBlocks, type TextBlock } from '@jackofsome/kit';
 import { useEffect, useReducer } from 'react';
+import { linesOnPage, type Size } from './editor/place.ts';
 import { marksFont } from './engine/marks.ts';
 import { missingFonts } from './engine/needed.ts';
 import { FONT_RANGES, fontOrder, type DrawingFontId, type FontId } from './engine/scripts.ts';
 import { fitText, type Fit } from './engine/text.ts';
 import { charactersOf } from './engine/truetype.ts';
-import type { TextWidget } from './engine/types.ts';
+import type { TextItem, TextWidget } from './engine/types.ts';
 
 /** The fonts written into the PDF. The editor shows text in the same files. */
 const documentUrls: Record<FontId, string> = {
@@ -48,6 +49,16 @@ export const fontsHere = (): number => here.size;
 export function fitField(widget: TextWidget, text: string, lang: string): Fit {
   const family = documentFontFamily(text, lang);
   return fitText(widget, text, (line) => textWidth(line, family));
+}
+
+const known = rememberBlocks();
+
+/** A text in the lines that it has on a page of this size, in the fonts that are here. */
+export function textBlock(item: TextItem, page: Size, lang: string): TextBlock {
+  return known([item.size, item.room, page.width, page.height, lang, fontsHere(), item.text].join(' '), () => {
+    const family = documentFontFamily(item.text, lang);
+    return linesOnPage(item, page, (line, size) => textWidth(line, family) * size);
+  });
 }
 
 function show(id: DrawingFontId, bytes: Uint8Array<ArrayBuffer>): void {

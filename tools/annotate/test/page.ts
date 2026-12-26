@@ -11,9 +11,11 @@ export interface Picture {
   at(x: number, y: number): Color;
 }
 
-/** A line of text on a picture, and the language whose letters it is written in: '' if the canvas had none. */
+/** A line of text on a picture, where it begins, and the language whose letters it is written in: '' if the canvas had none. */
 interface Line {
   text: string;
+  x: number;
+  y: number;
   lang: string;
 }
 
@@ -195,8 +197,8 @@ export function pageWithRoomFor(room: number) {
     }
 
     strokeText() {}
-    fillText(text: string) {
-      this.lines = [...this.lines, { text, lang: this.spoken }];
+    fillText(text: string, x: number, y: number) {
+      this.lines = [...this.lines, { text, x, y, lang: this.spoken }];
     }
     /** Letters are ten pixels wide, and nine in Korean. On a Mac they are narrower in it, too. */
     measureText(text: string) {
@@ -223,6 +225,12 @@ export function pageWithRoomFor(room: number) {
       done(weight ? file : null);
     }
   }
-  vi.stubGlobal('document', { createElement: () => new Canvas(), body: { append: (canvas: Canvas) => inPage.add(canvas) } });
+  /** Any other element takes no room. The breaker of lines looks at some, to learn how the browser breaks them. */
+  const box = () => ({ style: {}, getBoundingClientRect: () => ({ height: 0 }), remove: () => {} });
+  vi.stubGlobal('document', {
+    documentElement: page,
+    createElement: (name: string) => (name === 'canvas' ? new Canvas() : box()),
+    body: { append: (element: unknown) => element instanceof Canvas && inPage.add(element) },
+  });
   return page;
 }

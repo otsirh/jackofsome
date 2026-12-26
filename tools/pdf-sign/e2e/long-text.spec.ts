@@ -1,12 +1,11 @@
-import { expect, rawPdf, readPdf, test, type Box, type Look, type Looks, type Page, type Site } from '@jackofsome/e2e';
+import { expect, rawPdf, readPdf, test, type Box, type Page, type Site } from '@jackofsome/e2e';
+import { expectSameLines } from './lines.ts';
 
 // What a person types into a form stands in the file as they have seen it: in the same size, in the same lines and in the
 // same place. A text that is too long for its field gets smaller letters, and if that is not enough, the person is told.
 
 const RENT = 'The tenant pays the rent by bank transfer on the first working day of every month, with the costs for water and the lift.';
 const DOWNLOAD = { name: 'Download PDF' };
-
-interface Row { top: number; bottom: number; left: number; right: number }
 
 interface Field {
   name: string;
@@ -39,55 +38,10 @@ async function openForm(page: Page, site: Site, fields: Field[]): Promise<void> 
 
 const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
 
-/** A picture that shows the page: where its corner is, and how many pixels a point of it takes. */
-interface View { look: Look; left: number; top: number; scale: number }
-
-/** The rows of letters in a field: where each starts and ends, in points from the corner of the field. */
-function rowsIn({ look, left, top, scale }: View, { x, y, width, height }: Box): Row[] {
-  const [startX, startY] = [Math.ceil(left + x * scale), Math.ceil(top + y * scale)];
-  const part = look.part({ x: startX, y: startY, width: Math.floor(width * scale) - 1, height: Math.floor(height * scale) - 1 });
-  const across = (pixels: number) => (startX + pixels - left) / scale - x;
-  const down = (pixels: number) => (startY + pixels - top) / scale - y;
-  const rows: Row[] = [];
-  let isEmpty = true;
-  for (let line = 0; line < part.height; line++) {
-    const dark = Array.from({ length: part.width }, (_, column) => column).filter((column) => part.pixels[(line * part.width + column) * 4]! < 128);
-    if (dark.length > 0) {
-      if (isEmpty) rows.push({ top: down(line), bottom: 0, left: width, right: 0 });
-      const row = rows.at(-1)!;
-      Object.assign(row, { bottom: down(line + 1), left: Math.min(row.left, across(dark[0]!)), right: Math.max(row.right, across(dark.at(-1)! + 1)) });
-    }
-    isEmpty = dark.length === 0;
-  }
-  return rows;
-}
-
 async function fillIn(page: Page, site: Site, fields: (Field & { text: string })[]): Promise<void> {
   await openForm(page, site, fields);
   for (const { name, text } of fields) await field(page, name).fill(text);
   await field(page, fields[0]!.name).blur();
-}
-
-/** Looks at every line of these parts of the page, on the screen and in the file. */
-async function expectSameLines({ page, site, looks }: { page: Page; site: Site; looks: Looks }, parts: { name: string; box: Box }[]): Promise<void> {
-  await page.mouse.move(1, 1);
-  const saved = await site.download(page.getByRole('button', DOWNLOAD));
-
-  // The screen as the person sees it, pixel by pixel. The page starts at a part of a pixel. The file can be looked at more closely.
-  const sheet = (await page.getByRole('region', { name: 'Page 1', exact: true }).boundingBox())!;
-  const clip = { x: Math.floor(sheet.x), y: Math.floor(sheet.y), width: Math.ceil(sheet.width) + 1, height: Math.ceil(sheet.height) + 1 };
-  const shot = await looks.picture({ bytes: await page.screenshot({ scale: 'device', clip }) });
-  const ratio = shot.width / clip.width;
-  const screen: View = { look: shot, left: (sheet.x - clip.x) * ratio, top: (sheet.y - clip.y) * ratio, scale: (sheet.width / WIDTH) * ratio };
-  const file: View = { look: await looks.pdf(saved, { scale: 3 }), left: 0, top: 0, scale: 3 };
-  for (const { name, box } of parts) {
-    const [seen, written] = [rowsIn(screen, box), rowsIn(file, box)];
-    expect.soft(written.length, `Lines of “${name}”`).toBe(seen.length);
-    for (const side of ['top', 'bottom', 'left', 'right'] as const) {
-      const apart = seen.map((row, index) => Math.abs(row[side] - (written[index]?.[side] ?? NaN)));
-      expect.soft(Math.max(...apart), `How many points the ${side} of each line of “${name}” is from where it was seen: ${apart.map((points) => points.toFixed(2)).join(', ')}`).toBeLessThanOrEqual(1);
-    }
-  }
 }
 
 test('a text has the same lines in the same place on the screen and in the file', async ({ page, site, looks }) => {

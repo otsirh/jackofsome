@@ -5,6 +5,8 @@ export * from './reading.ts';
 export * from './folders.ts';
 export * from './canvas.ts';
 export * from './breakLines.ts';
+export * from './textBlock.ts';
+export * from './typingBox.ts';
 export { isAtWork, watchHands } from './atWork.ts';
 export { bringIntoView, smoothly, useShowOnce } from './bringIntoView.ts';
 export { Notices, Still } from './Notices.tsx';

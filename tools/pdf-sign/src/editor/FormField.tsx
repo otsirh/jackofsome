@@ -1,4 +1,4 @@
-import { STAYS_HERE, useLang, useMessages } from '@jackofsome/kit';
+import { ownPadding, STAYS_HERE, useLang, useMessages } from '@jackofsome/kit';
 import { useId, useMemo, type ComponentProps, type CSSProperties } from 'react';
 import { fieldText } from '../engine/characters.ts';
 import { isOn } from '../engine/read.ts';
@@ -7,7 +7,7 @@ import type { ButtonWidget, FieldValue, TextWidget, Widget } from '../engine/typ
 import { documentFontFamily, fitField, fontsHere } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
-import { baselineOf, ownPadding } from './quirks.ts';
+import { baselineOf } from './quirks.ts';
 import { typed } from './typed.ts';
 
 interface Props {

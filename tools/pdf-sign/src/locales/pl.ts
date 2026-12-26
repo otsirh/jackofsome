@@ -66,6 +66,7 @@ const texts: Texts = {
   leftOut: (fields: string) => `Plik został pobrany bez tego, co wpisano w tych polach: ${fields}. Wypełnij je w innym programie, zanim wyślesz plik.`,
   noRoom: `Ten tekst jest za długi na to pole i jego końca nie będzie widać w pliku. ${shorten}`,
   cutOff: (fields: string) => `Tekst w tych polach jest za długi i jego końca nie byłoby widać w pliku: ${fields}. ${shorten}`,
+  tooLong: (page: number) => `Tekst na stronie ${page} jest za długi, żeby się na niej zmieścić, i jego końca nie będzie w pliku. Skróć go albo napisz resztę na innej stronie.`,
   downloadAnyway: 'Pobierz mimo to',
   notSaved: 'Plik nie został jeszcze zapisany. Twoje zmiany nadal tu są.',
   reloadLoses: 'Po odświeżeniu Twoje zmiany przepadną.',

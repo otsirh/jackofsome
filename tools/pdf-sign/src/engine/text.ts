@@ -1,4 +1,4 @@
-import { breakLines } from '@jackofsome/kit';
+import { LINE_HEIGHT, linesIn } from '@jackofsome/kit';
 import type { TextWidget } from './types.ts';
 
 /**
@@ -7,7 +7,7 @@ import type { TextWidget } from './types.ts';
  */
 export const ASCENT = 0.905;
 export const DESCENT = 0.212;
-export const LINE_HEIGHT = 1.2;
+export { LINE_HEIGHT };
 /** Distance from the top of a line box to the baseline, in ems. */
 export const BASELINE = (LINE_HEIGHT - (ASCENT + DESCENT)) / 2 + ASCENT;
 /** How far below the middle of a line its baseline is, in ems, however high the line is. */
@@ -107,27 +107,12 @@ export function fitText(
   const inLines = (text: string, size: number): Pick<Fit, 'paragraphs' | 'isWhole' | 'wider'> => {
     if (!multiline) return { paragraphs: [[text]], isWhole: wide * size <= width - 2 * least, wider: 0 };
     const room = (width - 2 * side) / size;
-    /** The widest of what has room on a line, and the narrowest of what has none. At any width between the two the lines are the same. */
-    let [widest, next] = [0, Infinity];
-    const measured = (line: string) => {
-      const needed = seen(line);
-      if (needed <= room) widest = Math.max(widest, needed);
-      else next = Math.min(next, needed);
-      return needed;
-    };
-    let rows = Math.max(1, Math.floor((height - 2 * side) / fieldLineHeight(size)));
-    const paragraphs: string[][] = [];
-    for (const paragraph of text.split('\n')) {
-      const lines: string[] = [];
-      paragraphs.push(lines);
-      for (const line of breakLines(paragraph, room, measured)) {
-        if (rows-- === 0) return { paragraphs, isWhole: false, wider: 0 };
-        lines.push(line);
-      }
-    }
+    const rows = Math.max(1, Math.floor((height - 2 * side) / fieldLineHeight(size)));
+    const { paragraphs, isWhole, widest, next } = linesIn(text, room, rows, seen);
+    if (!isWhole) return { paragraphs, isWhole, wider: 0 };
     // A hundredth of the line is more than any browser is off by.
     const spare = Math.min(room / 100, side / size, (next - widest) / 2);
-    return { paragraphs, isWhole: true, wider: (Math.min(Math.max(room, widest + spare), next - spare) - room) * size };
+    return { paragraphs, isWhole, wider: (Math.min(Math.max(room, widest + spare), next - spare) - room) * size };
   };
   const texts = multiline ? [...new Set([text, ...QUOTATION_MARKS.map((marks) => asInPreview(text, marks))])] : [text];
   // Preview takes the nearest whole size, which can be larger. One line it makes fit by itself.

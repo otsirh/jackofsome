@@ -68,6 +68,11 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     // Its hint is the longest.
     await button(page, 'Hide').click();
     await site.expectToFit('a drawing that lacks a picture, is cropped, has a mark and could not be copied, and another image that was left out');
+    await button(page, 'Text').click();
+    await site.clickAt(canvas, [100, 100], 560);
+    await page.keyboard.insertText(`${LONG} `.repeat(60));
+    await expect(said(page).filter({ hasText: 'The text is too long for the image' })).toBeVisible();
+    await site.expectToFit('a text that is too long for the image');
     // As in a browser that lets no site read what it has drawn, unless the person allows it.
     await page.evaluate(() => void (CanvasRenderingContext2D.prototype.getImageData = (_x, _y, width, height) => new ImageData(width, height)));
     await button(page, 'Download').click();
@@ -233,6 +238,14 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
 
     await site.drop(contract);
     await unlock(page);
+    await button(page, 'Text').click();
+    await site.clickAt(page.getByRole('region', { name: 'Page 1', exact: true }), [100, 100], 595);
+    await page.keyboard.insertText(`${LONG} `.repeat(400));
+    await page.keyboard.press('Escape');
+    await expect(said(page)).toContainText('The text on page 1 is too long to fit on it');
+    await site.expectToFit('a text that is too long for its page');
+    await button(page, 'Undo').click();
+    await button(page, 'Select').click();
     const total = page.getByRole('textbox', { name: 'total' });
     await total.fill('\u{1F44D}');
     await button(page, 'Download PDF').click();

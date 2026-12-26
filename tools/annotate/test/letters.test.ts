@@ -18,14 +18,14 @@ test('the finished image has the letters of the language that the page is in', a
   for (const lang of ['ja', 'zh', 'bg']) {
     page.lang = lang;
     const { blob } = await draw.renderImage(photo, [text], whole, 'image/png');
-    expect(open(blob).lines).toEqual([{ text: '直', lang }, { text: '骨', lang }]);
+    expect(open(blob).lines).toMatchObject([{ text: '直', lang }, { text: '骨', lang }]);
   }
 });
 
 test('a text is measured in the letters of that language, too', () => {
   const widths = ['ja', 'ko', 'ja'].map((lang) => {
     page.lang = lang;
-    return draw.measureText('直骨', 24);
+    return draw.measureText({ ...text, text: '直骨' }).width;
   });
   expect(widths).toEqual([20, 18, 20]);
 });

@@ -58,6 +58,7 @@ const texts: Texts = {
   downloadFailed: 'Imaginea nu a putut fi salvată. Modificările sunt încă aici. Încearcă să decupezi o parte mai mică.',
   tooLarge: 'Această imagine este prea mare pentru acest browser. Modificările sunt încă aici. Încearcă să decupezi o parte mai mică.',
   capped: 'Acest browser nu are loc pentru o imagine atât de mare, așa că a ieșit mai mică.',
+  tooLong: 'Textul este prea lung pentru imagine, iar sfârșitul lui va lipsi. Scurtează-l.',
   unsaved: 'Ai modificări necopiate și nedescărcate. Renunți la ele?',
   canvas: 'Imagine cu adnotări',
 };

@@ -65,6 +65,7 @@ const texts = {
   leftOut: (fields: string) => `The file was downloaded without what you entered in these fields: ${fields}. Fill them in with another program before you send the file.`,
   noRoom: `This text is too long for the field, and its end will not be seen in the file. ${shorten}`,
   cutOff: (fields: string) => `The text in these fields is too long, and its end would not be seen in the file: ${fields}. ${shorten}`,
+  tooLong: (page: number) => `The text on page ${page} is too long to fit on it, and its end will not be in the file. Make it shorter, or write the rest on another page.`,
   downloadAnyway: 'Download anyway',
   notSaved: 'The file has not been saved yet. Your changes are still here.',
   reloadLoses: 'Your changes will be lost when you reload.',

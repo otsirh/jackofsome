@@ -1,19 +1,19 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
-  belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut, newFileName,
-  Notices, shortcutLetter, STAYS_HERE, useHistory, useKeyboard, useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid,
-  useUnsavedGuard, visiblePart, type History,
+  belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut, isFromRight,
+  LINE_HEIGHT, newFileName, Notices, shortcutLetter, STAYS_HERE, typingBox, useHistory, useKeyboard, useMessages, useOnePointer, usePixelRatio,
+  usePrinting, useSaid, useUnsavedGuard, visiblePart, type History,
 } from '@jackofsome/kit';
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import css from './annotate.module.css';
 import type { OpenedImage } from './AnnotateTool.tsx';
-import { contrast, drawMark, drawScene, FONT, measureText, renderImage } from './draw.ts';
+import { contrast, drawMark, drawScene, FONT, measureAgain, measureText, renderImage } from './draw.ts';
 import { Icon, type IconName } from './Icon.tsx';
 import { messages } from './messages.ts';
 import { ARROW_KEYS, KEYS, keysFor, ShapeElement, ShapeLayer } from './ShapeLayer.tsx';
 import {
-  bounds, bringInside, clipTo, constrain, dragHandle, fontSize, handleAt, isArea, LINE_HEIGHT, moveBy, moveWithin, nextStep, rectFrom, shapeAt,
-  startShape, touches, type Point, type Rect, type Shape, type StepShape, type TextShape,
+  bounds, bringInside, clipTo, constrain, dragHandle, fontSize, handleAt, isArea, moveBy, moveWithin, nextStep, rectFrom, settle, shapeAt,
+  startShape, touches, withRoom, type Point, type Rect, type Shape, type StepShape, type TextShape,
 } from './shapes.ts';
 
 const TOOLS = ['arrow', 'box', 'ellipse', 'marker', 'pen', 'text', 'step', 'hide', 'crop', 'select'] as const satisfies IconName[];
@@ -83,7 +83,8 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   /** What a crop will leave, while the keyboard moves its edges, and the view it was started in. */
   const [cropFrame, setCropFrame] = useState<{ shape: Shape; view: Rect } | null>(null);
   const framed = cropFrame?.view === view ? cropFrame.shape : null;
-  const [draft, setDraft] = useState<TextShape | null>(null);
+  /** The text that is being typed, as it is asked for: from where the person has clicked, in the size that they have chosen. */
+  const [asked, setAsked] = useState<TextShape | null>(null);
   /** A text box can say it is done twice: on a click elsewhere, and again as it leaves the page. */
   const draftClosed = useRef(false);
   const gesture = useRef<Gesture | null>(null);
@@ -96,6 +97,16 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   const [capped, setCapped] = useState(false);
   /** What to try again once the browser lets the page read what it has drawn. */
   const [refused, setRefused] = useState<'copy' | 'download' | null>(null);
+
+  const sizes = SIZES.map((width) => width * unit);
+  /** What comes of a text. One that was there before stays where it is, until there are other words in it or it has another size. */
+  const settled = (text: TextShape): TextShape => {
+    const before = scene.shapes.find((shape) => shape.id === text.id);
+    const isAsBefore = before?.kind === 'text' && before.text === text.text && before.size === text.size;
+    return isAsBefore ? { ...before, color: text.color } : settle(text, sizes, view, measureText);
+  };
+  const draft = asked && settled(asked);
+  const tooLong = [...scene.shapes.filter((shape) => shape.id !== draft?.id), draft].some((shape) => shape?.kind === 'text' && !measureText(shape).isWhole);
 
   const dirty = hasUnsavedWork(history, saved, ({ shapes, crop }) => shapes.length === 0 && !crop) || Boolean(draft?.text.trim());
   useUnsavedGuard(dirty, t.unsaved);
@@ -186,24 +197,23 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   const openDraft = (shape: TextShape) => {
     draftClosed.current = false;
     setSelectedId(null);
-    setDraft(shape);
+    setAsked(shape);
   };
   /** Ends typing. Without `keep` the text is thrown away, also one that was there before. */
   const closeDraft = (keep: boolean) => {
-    if (!draft || draftClosed.current) return;
+    if (!asked || draftClosed.current) return;
     draftClosed.current = true;
-    const original = scene.shapes.find((shape) => shape.id === draft.id);
-    const text = keep ? draft.text.trimEnd() : '';
-    setDraft(null);
+    const original = scene.shapes.find((shape) => shape.id === asked.id);
+    const text = keep ? asked.text.trimEnd() : '';
+    setAsked(null);
     if (text.trim() === '') {
-      if (original) remove(draft.id);
+      if (original) remove(asked.id);
       return;
     }
-    const shape = { ...draft, text };
-    // With a mouse the text is where the person has clicked. From the middle, a long line does not fit to the right.
-    if (!original) add(keyboard.on ? bringInside(shape, view, measureText) : shape);
+    const shape = settled({ ...asked, text });
+    if (!original) add(shape);
     else if (JSON.stringify(original) !== JSON.stringify(shape)) update(shape);
-    setSelectedId(draft.id);
+    setSelectedId(asked.id);
   };
 
   const activeColor = selected?.color ?? COLORS[tool === 'marker' ? markerColor : color];
@@ -211,13 +221,14 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     const target = draft ?? selected;
     if ((target?.kind ?? tool) === 'marker') setMarkerColor(name);
     else setColor(name);
-    if (draft) setDraft({ ...draft, color: COLORS[name] });
+    if (asked) setAsked({ ...asked, color: COLORS[name] });
     else if (selected) update({ ...selected, color: COLORS[name] });
   };
   const chooseSize = (index: number) => {
     setSize(index);
-    if (draft) setDraft({ ...draft, size: SIZES[index]! * unit });
-    else if (selected) update({ ...selected, size: SIZES[index]! * unit });
+    const size = sizes[index]!;
+    if (asked) setAsked(withRoom(asked, size, view, measureText));
+    else if (selected) update(selected.kind === 'text' ? settled(withRoom(selected, size, view, measureText)) : { ...selected, size });
   };
 
   // --------------------------------------------------------------- new ones
@@ -227,7 +238,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     const box = canvas.current!.getBoundingClientRect();
     return { x: view.x + (clientX - box.left) / scale, y: view.y + (clientY - box.top) / scale };
   };
-  const newBase = () => ({ id: crypto.randomUUID(), color: COLORS[tool === 'marker' ? markerColor : color], size: SIZES[size]! * unit });
+  const newBase = () => ({ id: crypto.randomUUID(), color: COLORS[tool === 'marker' ? markerColor : color], size: sizes[size]! });
   const newStep = (at: Point): StepShape => ({ ...newBase(), kind: 'step', ...at, number: nextStep(scene.shapes) });
   const newText = ({ x, y }: Point): TextShape => {
     const base = newBase();
@@ -474,7 +485,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
           {SIZES.map((width, index) => (
             <button
               key={width} type="button" className={css.size} title={t.sizes[index]} aria-label={t.sizes[index]}
-              aria-pressed={((draft ?? selected)?.size ?? SIZES[size]! * unit) === width * unit}
+              aria-pressed={((draft ?? selected)?.size ?? sizes[size]) === sizes[index]}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => chooseSize(index)}
             >
@@ -513,6 +524,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
 
       <Notices className={css.messages}>
         {problem && <p className="error" role="alert" ref={bringIntoView}>{t[problem]}</p>}
+        {tooLong && <p className="error" role="alert" ref={bringIntoView}>{t.tooLong}</p>}
         {capped && <div className={css.notice}><p className="notice" role="status" ref={bringIntoView}>{t.capped}</p></div>}
         {refused && <div className={css.notice}><ReadBackNotice onRetry={() => void (refused === 'copy' ? copy() : download())} /></div>}
         <Hint
@@ -555,8 +567,8 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
             )}
             {draft && (
               <TextBox
-                key={draft.id} draft={draft} scale={scale} style={toScreen(bounds(draft, measureText))} label={t.tools.text} describedBy={`${keysId}-typing`}
-                onChange={(text) => setDraft({ ...draft, text })} onDone={() => closeDraft(true)}
+                key={draft.id} draft={draft} view={view} scale={scale} label={t.tools.text} describedBy={`${keysId}-typing`}
+                onChange={(text) => setAsked({ ...withRoom(asked, asked.size, view, measureText), text })} onDone={() => closeDraft(true)}
               />
             )}
           </div>
@@ -566,10 +578,10 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   );
 }
 
-function TextBox({ draft, scale, style, label, describedBy, onChange, onDone }: {
+function TextBox({ draft, view, scale, label, describedBy, onChange, onDone }: {
   draft: TextShape;
+  view: Rect;
   scale: number;
-  style: { left: number; top: number; width: number; height: number };
   label: string;
   describedBy: string;
   onChange: (text: string) => void;
@@ -581,21 +593,23 @@ function TextBox({ draft, scale, style, label, describedBy, onChange, onDone }: 
     element.focus({ preventScroll: true });
     element.setSelectionRange(element.value.length, element.value.length);
   }, []);
-  const size = fontSize(draft) * scale;
+  const { around, input: own } = typingBox(measureText(draft), scale, isFromRight(draft.text));
   return (
-    <textarea
-      ref={input} className={css.textBox} aria-label={label} aria-describedby={describedBy} value={draft.text}
-      {...STAYS_HERE} wrap="off"
-      style={{
-        ...style, width: style.width + size, fontFamily: FONT, fontSize: size, lineHeight: LINE_HEIGHT, color: draft.color,
-        WebkitTextStroke: `${size * 0.16}px ${contrast(draft.color)}`,
-      }}
-      onChange={(event) => onChange(event.target.value)}
-      onBlur={onDone}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !belongsToInputMethod(event.nativeEvent)) event.currentTarget.blur();
-      }}
-    />
+    <div className={css.textBox} style={{ ...around, left: (draft.x - view.x) * scale, top: (draft.y - view.y) * scale }}>
+      <textarea
+        ref={input} dir="auto" aria-label={label} aria-describedby={describedBy} value={draft.text}
+        {...STAYS_HERE}
+        style={{
+          ...own, fontFamily: FONT, lineHeight: LINE_HEIGHT, color: draft.color,
+          WebkitTextStroke: `${fontSize(draft) * scale * 0.16}px ${contrast(draft.color)}`,
+        }}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onDone}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && !belongsToInputMethod(event.nativeEvent)) event.currentTarget.blur();
+        }}
+      />
+    </div>
   );
 }
 
@@ -632,7 +646,11 @@ function useFont(typed: string | undefined): number {
   const [arrived, again] = useReducer((times: number) => times + 1, 0);
   useLayoutEffect(() => {
     // The text is already measured, and so the browser has begun to fetch what it needs for it.
-    if (document.fonts.status === 'loading') void document.fonts.ready.then(again);
+    if (document.fonts.status !== 'loading') return;
+    void document.fonts.ready.then(() => {
+      measureAgain();
+      again();
+    });
   }, [typed]);
   return arrived;
 }

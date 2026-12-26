@@ -30,7 +30,8 @@
 .messages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 16px; min-height: 56px; padding: 8px 20px; background: var(--sunken); text-align: center; }
 .messages :global(.error), .notice { flex-basis: 100%; }
 .notice { display: grid; justify-items: center; margin-bottom: 8px; }
-.stage { flex: 1; padding: 0 20px 48px; background: var(--sunken); }
+/* The box in which somebody writes next to the edge of the image reaches past it, and should not let the page scroll sideways. */
+.stage { flex: 1; padding: 0 20px 48px; overflow-x: clip; background: var(--sunken); }
 .frame { width: 100%; }
 .picture { position: relative; margin: 0 auto; box-shadow: 0 1px 6px rgb(0 0 0 / .35); }
 /* One finger draws, two fingers scroll and zoom. */
@@ -52,8 +53,9 @@
 /* It can reach to the edges of the image, and past them its focus would not be seen. */
 .cropping:focus-visible { outline: 2px solid #fff; }
 .cropping:focus-visible::before { inset: 2px; }
-.textBox { position: absolute; margin: 0; padding: 0; border: 0; outline: 2px dashed #1f62e0; outline-offset: 4px; background: none; font-weight: 600; white-space: pre; overflow: hidden; resize: none; paint-order: stroke fill; }
-.textBox:focus-visible { outline: 2px dashed #1f62e0; outline-offset: 4px; }
+.textBox { position: absolute; outline: 2px dashed #1f62e0; outline-offset: 4px; font-weight: 600; }
+/* Its letters are as wide as on the canvas, where they are not rounded to the pixels of the screen, and where a tab is a space. */
+.textBox textarea { border: 0; outline: 0; background: none; resize: none; paint-order: stroke fill; text-align: start; text-rendering: geometricPrecision; tab-size: 1; }
 
 @media (max-width: 760px) {
   .toolbar { padding: 6px 10px; gap: 4px; }

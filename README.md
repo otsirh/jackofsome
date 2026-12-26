@@ -1044,8 +1044,12 @@ coordinates.
 Whatever is placed on a page stays whole on it (`editor/place.ts`). It can touch the edge of the sheet, which a
 signature sometimes has to, but not go past it: the file ends there, and the rest would be missing without a word. This
 holds for texts, marks and signatures alike, however they are moved or resized. Dragged, an item belongs to the page
-under the pointer, or to the nearest one in sight. A text that is typed up to the edge moves away from it, and one
-that is larger than the page gets smaller letters.
+under the pointer, or to the nearest one in sight.
+A text that comes to the edge of the page goes on in the next line, from where the person has clicked. Next to the edge
+that would be a column of single letters. So there the text first moves away from it, until a line has room for some
+thirty letters (`roomFor()` in the kit). Moving a text does not break its lines anew, and larger letters do only if they
+would go over the edge. A text that is too high for the page gets smaller letters, down to 5 points. If there is no room
+even then, the tool says so, and asks before it makes the file.
 A signature drawn by hand stays whole on its pad when the phone is turned or the window gets narrower: what does not fit
 any more is shown smaller (`signature/fit.ts`), and what is added lands under the finger all the same. The strokes keep
 the size in which they were drawn, so the signature on the page does not depend on that. For a screen with more pixels
@@ -1084,11 +1088,14 @@ lines in the same place. A text has the size that the form asks for as long as t
 smaller, down to 5 points: that does no harm, and half a text does. If there is no room even then, the tool says so at
 the field, and asks before it makes the file. The whole text is in the file in any case, as the value of the field. The
 lines come from `breakLines()` in `packages/kit`. It ends them where the browser does that it runs in, so whatever draws
-or writes a text with several lines can have it from there. Some of what a browser does to a text in a field cannot be
-turned off by its style, such as letters that stand on whole pixels. `editor/quirks.ts` asks the browser about that, and
-the field makes up for it. Browsers also round the widths of letters, which could take a word to another line. So where
-one only just has room on its line, or only just has none, there is a little more or less room on the screen than in the
-file.
+or writes a text with several lines can have it from there. A text on the page or on a picture has its lines from
+`fitBlock()` next to it, in this tool and in annotate. There the browser breaks none: the screen shows the lines that go
+into the file. Only the box for typing breaks its own, and `typingBox()` makes it just as wide as it has to be for the
+same ones, with room on all sides for signs that stand far above or below their letters.
+Some of what a browser does to a text in a field cannot be turned off by its style, such as letters that stand on whole
+pixels. `editor/quirks.ts` asks the browser about that, and the field makes up for it. Browsers also round the widths of
+letters, which could take a word to another line. So where one only just has room on its line, or only just has none,
+there is a little more or less room on the screen than in the file.
 Preview and Safari do not show the drawing of a text, but draw it anew by the style that is stored with it in `/DA`. So
 the color has to be there in a way that they can read, and the font has to be one that they have: Arial, whose letters
 are as wide as Arimo's. How far apart the lines are is up to them alone, so here they are just as far apart. They also
@@ -1524,6 +1531,12 @@ menu or the one that a browser translates into. 直 is written one way in Japan 
 even Arabic gets another font. A canvas has its language from the page, and outside of it none. So the one for the
 finished file is put into the page, out of sight, while it is drawn (`inPage` in the kit), and so are the one that
 measures text and, in pdf-sign, the one for a typed signature.
+
+A text that comes to the edge of the picture goes on in the next line, as in pdf-sign (`withRoom()` and `settle()`). If it
+is too high for the picture, it gets the next smaller one of the three sizes, and if that does not help either, the tool
+says that the end is missing. A canvas breaks no lines, and does not find out by itself which way one is read. Firefox
+can be told only since version 126, so `drawText()` puts two marks around a line of Arabic or Hebrew that have the same
+effect everywhere.
 
 A photo is saved as a JPEG, because as a PNG it would be many times heavier, and a screenshot as a PNG, because a JPEG
 takes the edge off small letters, above all colored ones. What tells them apart is whether the file has already lost
