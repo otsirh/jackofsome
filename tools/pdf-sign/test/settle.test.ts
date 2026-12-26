@@ -18,6 +18,8 @@ describe('content', () => {
     'ET EMC EX n f',
     // A text does not hold another one, so one ET ends both.
     'BT BT ET',
+    // Marks keep words apart as well as a space does.
+    'q/F1 9 Tf[(a)-1.5.5(b)]TJ<51>Tj(Q)Tj%Q\nQ',
     '',
   ])('that closes what it opens is the same: %s', (content) => {
     const given = bytes(content);
@@ -43,6 +45,17 @@ describe('content', () => {
     ['q Q 7 7 Q 5 w q', 'q Q       5 w q\nQ\n'],
     ['q % Q\nQ (Q) Tj Q', 'q % Q\nQ (Q) Tj  \n\n'],
   ])('that closes what it did not open does not any more: %s', (content, result) => {
+    expect(text(closed(bytes(content)))).toBe(result);
+  });
+
+  test.each([
+    ['q 1 0 0RG5 w9 9 m0 9 lSQ', 'q 1 0 0\nRG\n5 w\n9 9 m\n0 9 l\nS\nQ\n\n'],
+    ['fqBT(a) TjET', 'f\nq\nBT(a) Tj\nET\nQ\n'],
+    ['fQ 5 w', 'f\n  5 w\n\n'],
+    // The data of a small picture is no words, even without a space before it.
+    ['qBI /W 1 ID fQ BTET EI Q', 'q\nBI /W 1 ID fQ BTET EI Q\n\n'],
+    ['qBI /W 1 IDfQ BTET EI Q', 'q\nBI /W 1 IDfQ BTET EI Q\n\n'],
+  ])('has its words put apart where only pdf.js tells them from each other: %s', (content, result) => {
     expect(text(closed(bytes(content)))).toBe(result);
   });
 

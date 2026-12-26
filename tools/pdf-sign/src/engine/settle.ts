@@ -46,7 +46,11 @@ const ENDING: ReadonlySet<string> = new Set(Object.values(ENDS));
 const PATH: ReadonlySet<string> = new Set(['m', 'l', 'c', 'v', 'y', 'h', 're', 'W', 'W*']);
 const PATH_DONE: ReadonlySet<string> = new Set(['S', 's', 'f', 'F', 'f*', 'B', 'B*', 'b', 'b*', 'n']);
 
-/** The same drawing, with everything that it leaves open closed at the end, and without a Q that has no q. */
+/**
+ * The same drawing, with everything that it leaves open closed at the end, and without a Q that has no q. Words that stand
+ * together, as in `fQ`, are put apart. pdf.js tells them from each other, but Chrome and Preview take them for one that
+ * means nothing. For them the Q would be missing, and what is added would come out under all that the page has set.
+ */
 export function closed(content: Uint8Array): Uint8Array {
   const commands = new Commands(content);
   /** What will end the things that are open, the first one opened first. */
@@ -77,7 +81,19 @@ export function closed(content: Uint8Array): Uint8Array {
 
   // Whatever is written after the last command would become a part of the next one, or swallow it. A
   // small picture without its end does so as well: readers take what is missing from what follows.
-  const { from } = commands;
-  if (result === content && open.length === 0 && content.subarray(from).every(isSpace)) return content;
-  return joined([result.subarray(0, from), new TextEncoder().encode(open.reverse().join(' '))]);
+  const { from, joints } = commands;
+  if (result === content && open.length === 0 && joints.length === 0 && content.subarray(from).every(isSpace)) return content;
+  return joined([apart(result.subarray(0, from), joints.filter((at) => at < from)), new TextEncoder().encode(open.reverse().join(' '))]);
+}
+
+/** The same content with a line break at each of these places. */
+function apart(content: Uint8Array, places: number[]): Uint8Array {
+  const result = new Uint8Array(content.length + places.length).fill(10);
+  let from = 0;
+  places.forEach((to, breaks) => {
+    result.set(content.subarray(from, to), from + breaks);
+    from = to;
+  });
+  result.set(content.subarray(from), from + places.length);
+  return result;
 }

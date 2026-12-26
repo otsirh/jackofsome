@@ -353,6 +353,18 @@ describe('what only a page that is left out shows of a picture is no longer in i
     expect(numbersOf(picturesIn(doc)[0]!, rows)).toEqual(nearest(ROWS, [0, 40]));
   });
 
+  test('also if the page that is left out draws it without a space before the next command', async () => {
+    // Not from `noise`: the test with random parts below goes on from the last number that was drawn.
+    const rows = Array.from({ length: ROWS }, (_, row) => new Uint8Array(ACROSS).fill(row));
+    const doc = await read((made) => {
+      const Im = picture(made, rows);
+      draw(made, part(0), { XObject: { Im } });
+      draw(made, part(1).replace('Do Q', 'DoQ'), { XObject: { Im } });
+    });
+    expect(await leaveBehind(doc, [0])).toEqual([]);
+    expect(numbersOf(picturesIn(doc)[0]!, rows)).toEqual(nearest(ROWS, [0, 40]));
+  });
+
   test.each<[what: string, damage: (contents: Buffer) => Uint8Array]>([
     ['has a line break after it', (contents) => Buffer.concat([contents, Buffer.from('\r\n\r\n')])],
     ['has a wrong checksum', (contents) => contents.fill(0, contents.length - 4)],
@@ -471,6 +483,7 @@ describe('a page is named if it carries something of another one all the same', 
     // Two readers make different things of these. The second time the picture may be further up, or as small as a point.
     ['has a number that is none', `${part(0)} q 300 6.1e-17 0 1200 0 -400 cm /Im Do Q`, {}],
     ['has two commands written as one', `${part(0)}q 300 0 0 1200 0 -400 cm /Im Do Q`, {}],
+    ['draws it without a space before the next command', part(0).replace('Do Q', 'DoQ'), {}],
   ])('because its content %s, and nobody knows what is where on it', async (_, content, more) => {
     const doc = await read((made) => {
       const Im = picture(made, noise(GRAY));

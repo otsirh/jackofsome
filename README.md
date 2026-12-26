@@ -587,9 +587,11 @@ most of. A signature that comes without paper, saved by another program or lifte
 it is.
 Before anything is drawn on a page, `engine/settle.ts` closes what the page's own drawing leaves open: a
 transformation, a clip, a hidden layer. Readers show such a page all the same, so nobody notices until something is
-added, and that then comes out somewhere else, in another size, or not at all. A page that closes everything itself
-keeps its content as it is stored. So does one whose content pdf-lib cannot unpack: it is taken for well made. The
-drawing commands are read by `packages/pdf/src/content.ts`, shared with pdf-compress.
+added, and that then comes out somewhere else, in another size, or not at all. Commands without a space between them, as
+in `fQ`, are put apart there: pdf.js tells them from each other, but Chrome and Preview take them for one word and step
+over it, and would then miss the end of a transformation. A page that closes everything itself keeps its content as it
+is stored. So does one whose content pdf-lib cannot unpack: it is taken for well made. The drawing commands are read by
+`packages/pdf/src/content.ts` the way pdf.js reads them. The other PDF tools look at pages with it, too.
 A file may list one page in several places, and what is drawn on it in one of them would come out in all. So first
 `engine/separate.ts` gives each of its places a page of its own, with the same content. A form on it stays one form:
 what is filled in on one of these pages is on the others too.

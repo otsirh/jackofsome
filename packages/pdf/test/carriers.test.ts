@@ -82,6 +82,18 @@ describe('a page carries what is under a box on another one', () => {
     expect(await mixed(0)).toEqual([]);
   });
 
+  test('if what draws it stands right behind another word', async () => {
+    // Some programs save the space there.
+    expect(await carriers((doc) => {
+      const Im = picture(doc);
+      for (const index of [0, 1]) draw(doc, part(index).replace(' cm /Im Do Q', 'cm/Im DoQ'), { XObject: { Im } });
+    })).toEqual([1]);
+    expect(await carriers((doc) => {
+      const spread = stream(doc, text('Maria Petrova').replace('Tj ET', 'TjET'));
+      for (const left of [0, 150]) draw(doc, [spread], { Font }, { CropBox: [left, 0, left + 150, HEIGHT] });
+    })).toEqual([1]);
+  });
+
   test('if the page with the box spells the name of the picture in another way', async () => {
     // Any letter of a name may be written as its number.
     expect(await carriers((doc) => {

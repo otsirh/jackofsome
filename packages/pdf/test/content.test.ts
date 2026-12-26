@@ -1,6 +1,8 @@
 import { decodePDFRawStream, PDFDocument, type PDFContext } from '@cantoo/pdf-lib';
 import { deflateSync } from 'node:zlib';
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
+import { rawPages, rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';
 import { AT_ONCE, Commands, firstBytes, joined, unpacked } from '../src/content.ts';
 
 const bytes = (text: string) => new Uint8Array(Buffer.from(text, 'latin1'));
@@ -17,6 +19,13 @@ function pieces(content: string): [string, string][] {
   }
 }
 const words = (content: string) => pieces(content).map(([command]) => command).filter(Boolean);
+/** Each command with the numbers written for it. */
+function numbered(content: string): [string, ...number[]][] {
+  const commands = new Commands(bytes(content));
+  const found: [string, ...number[]][] = [];
+  for (let command = commands.next(); command; command = commands.next()) found.push([command, ...commands.numbers]);
+  return found;
+}
 
 describe('drawing commands', () => {
   test('come one by one, with the numbers and the name written for them', () => {
@@ -40,13 +49,96 @@ describe('drawing commands', () => {
   });
 
   test('a word that is no command is stepped over, however long', () => {
-    expect(words(`true 5 null foo Q ${'x'.repeat(300_000)} f qQ -- S`)).toEqual(['Q', 'f', 'S']);
+    expect(words(`true 5 null Exq Q ${'x'.repeat(300_000)} f -- S`)).toEqual(['Q', 'f', 'S']);
   });
 
   test.each([
     ['a text', '(Q ( Q ) Q'], ['a text in hex digits', '<51 Q'], ['a list', '[ (a) [ Q ] Q'], ['a dictionary', '/P << /A [ Q ] Q'], ['a comment', '% Q'],
   ])('%s that never ends takes all the rest', (_, rest) => {
     expect(pieces(`q f ${rest}`)).toEqual([['q', 'q'], ['f', ' f'], ['', ` ${rest}`]]);
+  });
+});
+
+// Some programs save the space between them. pdf.js reads such a page as if it was there, and that is what a person sees.
+describe('words that stand together', () => {
+  test.each([
+    ['(a)TjETQq', ['Tj', 'ET', 'Q', 'q']],
+    // The longest one counts: `BT`, and not `B`.
+    ['BTB*BXBBMCBDCEMCf*fW*WT*TJscnscsSCNSCSd0d1d', ['BT', 'B*', 'BX', 'B', 'BMC', 'BDC', 'EMC', 'f*', 'f', 'W*', 'W', 'T*', 'TJ', 'scn', 'sc', 's', 'SCN', 'SC', 'S', 'd0', 'd1', 'd']],
+    // A word that is no command hides the one behind it, but not the one before it.
+    ['Qxq fo BMq TjX Xq EMQ Tq rf S', ['Q', 'f', 'q', 'Tj', 'S']],
+    ['trueq falseQ nullf', ['q', 'Q', 'f']],
+    // One byte that is no letter is a word of its own, and several are the beginning of one.
+    ['\x80q \x01Q \x80\x81f S', ['q', 'Q', 'S']],
+  ])('are told apart where a command ends: %s', (content, commands) => {
+    expect(words(content)).toEqual(commands);
+  });
+
+  test.each<[string, [string, ...number[]][]]>([
+    ['1 0 0RG0 0 m10 10 l.5w', [['RG', 1, 0, 0], ['m', 0, 0], ['l', 10, 10], ['w', 0.5]]],
+    ['1.5.3 5+5 .5.5-3 l', [['l', 1.5, 0.3, 5, 5, 0.5, 0.53]]],
+    ['--5 -.5 5-3 5- 5.-3 l', [['l', -5, -0.5, 53, 5, 5.3]]],
+    ['-\n5 +\r\n5 -\r.5 l', [['l', -5, 5, -0.5]]],
+    ['- . --. -\n. +(a) l', [['l', 0, 0, 0, 0, 0]]],
+    ['5e3 5x l', [['l', 5, 5]]],
+    // Those in a list are for the list.
+    ['[3 2]0 d/P<</MCID 5>>BDC7Tw', [['d', 0], ['BDC'], ['Tw', 7]]],
+  ])('are told apart where a number ends: %s', (content, commands) => {
+    expect(numbered(content)).toEqual(commands);
+  });
+
+  test('that nobody can read are stepped over as one', () => {
+    // pdf.js gives up on the page at each of them. Other readers go on.
+    expect(numbered('-q Q +-5 l .x S 5 ---5 w 7 ..5q -[(a)] d')).toEqual([['Q'], ['l'], ['S'], ['w', 5], ['d', 7, 0]]);
+  });
+
+  test('are odd, because not all readers understand them, and so are other words that some do not', () => {
+    const odd = (content: string) => {
+      const commands = new Commands(bytes(content));
+      while (commands.next());
+      return [commands.hasOdd, commands.hasOddNumber];
+    };
+    expect(odd('q 1 0 0 1 -5. +.5 cm[(a)1.5.3 x]TJ/F1 9 Tf BI /IM true ID fQ 5-3\nEI Q')).toEqual([false, false]);
+    for (const content of ['fQ', 'Q1 0 0 rg', 'xyz', 'true', '\x80q']) expect(odd(content), content).toEqual([true, false]);
+    // Whoever reads another number has all that comes after it in another place.
+    for (const content of ['5 0cm', '1.5.3 w', '6.1e-17 w', '5-3 w', '5- w', '--5 w', '-\n5 w', '- w', '. w', '-q', 'BI /W 9ID a\nEI']) {
+      expect(odd(content), content).toEqual([true, true]);
+    }
+  });
+
+  test('are read as pdf.js reads them, in contents made at random', async () => {
+    let seed = 1;
+    const pick = <T>(all: readonly T[]): T => {
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+      return all[(seed >>> 16) % all.length]!;
+    };
+    // Commands that pdf.js hands on as they are written: what it calls them, and how many numbers they need.
+    const COMMANDS: Record<string, [keyof typeof OPS, number]> = {
+      q: ['save', 0], Q: ['restore', 0], cm: ['transform', 6], J: ['setLineCap', 1], j: ['setLineJoin', 1], M: ['setMiterLimit', 1], i: ['setFlatness', 1],
+      BT: ['beginText', 0], ET: ['endText', 0], Tc: ['setCharSpacing', 1], Tw: ['setWordSpacing', 1], TL: ['setLeading', 1], Ts: ['setTextRise', 1],
+      Td: ['moveText', 2], TD: ['setLeadingMoveText', 2], 'T*': ['nextLine', 0], d0: ['setCharWidth', 2],
+    };
+    const NUMBERS = ['0', '7', '-3', '--4', '+5', '.5', '6.', '-.25', '5-3', '-1.5-', '-\n8', '- ', '.\n', '00.10', '1234567.891'];
+    const OTHERS = ['', '', '', '', 'Xq ', 'EMQ ', 'BM', 'fal', 'true', 'nul', '%Q\n', '\x80', '\x80\xffQ '];
+    const contents = Array.from({ length: 200 }, () => {
+      const parts = Array.from({ length: 20 }, () => {
+        const command = pick(Object.keys(COMMANDS));
+        const numbers = Array.from({ length: COMMANDS[command]![1] }, () => pick(NUMBERS));
+        return [numbers.join(pick([' ', '\n', '\t% 5 Q\r'])), command, pick(OTHERS)].join(pick(['', '', ' ']));
+      });
+      // Always the same one at the end, to see that no other is missing there: pdf.js itself adds a Q for each q that has none.
+      return `${parts.join('')} 9 i`;
+    });
+
+    const objects = rawPages(contents);
+    contents.forEach((content, index) => (objects[5 + 2 * index] = stream(content)));
+    const doc = await getDocument({ data: rawPdf('random.pdf', objects).bytes, verbosity: 0 }).promise;
+    for (const [index, content] of contents.entries()) {
+      const { fnArray, argsArray } = await (await doc.getPage(index + 1)).getOperatorList();
+      const ours = numbered(content).map(([command, ...numbers]) => [OPS[COMMANDS[command]![0]], ...numbers]);
+      const theirs = ours.map((_, at) => [fnArray[at], ...(argsArray[at] ?? [])]);
+      expect({ content, read: ours }).toEqual({ content, read: theirs });
+    }
   });
 });
 
@@ -57,6 +149,9 @@ describe('a small picture among the commands', () => {
     // As in any packed data, the two letters come up by chance.
     ['its own end in it', 'a EI \xf3\x01 Q\n'],
     ['its own end in it, in letters only', '9EI\n8zz!Q EI\n`abc\n'],
+    ['its own end and a word like a command in it', 'a EI fog\nq\n'],
+    ['its own end and a command in it, in dark colours', 'a EI B \x1f\x05\n'],
+    ['its own end over and over', `${'EI '.repeat(30)}\x05\n`],
     ['its own end and a command in it, in letters that end by themselves', 'abEI\nQ/5EI\nq~>', '/F /A85'],
     ['the same, packed before', 'abEI\nQ/5EI\nq~>\n', '/Filter [ /ASCII85Decode /FlateDecode ]'],
   ])('is one command, with %s', (_, data, filter = '') => {
@@ -68,6 +163,9 @@ describe('a small picture among the commands', () => {
     expect(words('BI /W 1 ID a\nEI\nBI /W 1 ID b\nEI')).toEqual(['ID', 'ID']);
     expect(pieces('BI /W 1 ID a\nEI\r\n')).toEqual([['ID', 'BI /W 1 ID a\nEI'], ['', '\r\n']]);
     expect(words('BI /W 1 ID a\nEI\tf BI /W 1 ID a\nEI/F1 9 Tf')).toEqual(['ID', 'Tf']);
+    // Before words that stand together, too, and even if they go on for longer than is looked at.
+    expect(words('BI /W 1ID a\nEI Qq2 0 0 2 0 0cm BI /W 1ID b\nEI')).toEqual(['ID', 'Q', 'q', 'cm', 'ID']);
+    expect(words(`BI /W 1 ID a\nEI Q${'0.123456789012 '.repeat(6)}c BI /W 1 ID b\nEI`)).toEqual(['ID', 'Q', 'c', 'ID']);
   });
 
   test('takes all the rest if it never ends', () => {

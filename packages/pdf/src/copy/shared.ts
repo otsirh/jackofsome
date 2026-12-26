@@ -190,8 +190,8 @@ const haveSameBytes = (one: PDFRawStream, other: PDFRawStream): boolean =>
   one === other || (one.contents.length === other.contents.length && one.contents.every((byte, index) => byte === other.contents[index]));
 
 /**
- * Whether there are words in a content that are no commands. Often one of them is two that have no space between, or a number
- * such as 1e-5. Readers make different things of that, and may draw what comes after it in different places.
+ * Whether there are words in a content that not all readers know. Often one of them is two that have no space between, or a
+ * number such as 1e-5. Readers make different things of that, and may draw what comes after it in different places.
  */
 function wordsOf(content: Uint8Array): Pick<Commands, 'hasOdd' | 'hasOddNumber'> {
   const commands = new Commands(content);

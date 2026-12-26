@@ -33,6 +33,11 @@ test('transformations add up, and are put back by Q', async () => {
   expect(await drawn('Q Q 40 0 0 30 0 0 cm /Im0 Do')).toEqual({ Im0: [40, 30] });
 });
 
+test('commands that stand together count as well', async () => {
+  // Some programs save the space there.
+  expect(await drawn('q 10 0 0 10 0 0cm 0 0 9 9 re fq 30 0 0 20 0 0cm /Im0 DoQQ')).toEqual({ Im0: [300, 200] });
+});
+
 test('of all the places a picture is shown, the largest counts', async () => {
   const sizes = await shown((doc) => {
     const photo = jpeg(doc, 10, 10, 100);
