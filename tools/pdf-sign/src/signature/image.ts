@@ -42,6 +42,20 @@ export function paintStrokes(context: CanvasRenderingContext2D, strokes: Stroke[
   }
 }
 
+/** What strokes take up, together with the ink around their points: half the thickness of the pen, and its soft edge. */
+export function boundsOf(strokes: Stroke[]) {
+  const ink = 2;
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  // Not Math.max(...points): a long scribble has more of them than a call takes arguments.
+  for (const { x, y } of strokes.flat()) {
+    left = Math.min(left, x - ink);
+    top = Math.min(top, y - ink);
+    right = Math.max(right, x + ink);
+    bottom = Math.max(bottom, y + ink);
+  }
+  return { left, top, right, bottom };
+}
+
 /** Whether a stroke is a dot and no line. Even a hand that means to hold still moves by a pixel or two during a click. */
 export const isDot = (stroke: Stroke): boolean => stroke.every(({ x, y }) => Math.hypot(x - stroke[0]!.x, y - stroke[0]!.y) < 4);
 
@@ -51,16 +65,12 @@ export const isDot = (stroke: Stroke): boolean => stroke.every(({ x, y }) => Mat
  */
 export function signatureFromStrokes(strokes: Stroke[], color: string): Signature | null {
   if (strokes.every(isDot)) return null;
-  // Not Math.max(...points): a long scribble has more of them than a call takes arguments.
-  let width = 0;
-  let height = 0;
-  for (const point of strokes.flat()) {
-    width = Math.max(width, point.x);
-    height = Math.max(height, point.y);
-  }
-  const size = { width: Math.ceil((width + 4) * OUTPUT_SCALE), height: Math.ceil((height + 4) * OUTPUT_SCALE) };
+  // Not from the corner of the pad on: what was added on a pad of another size can lie to the left of it, or above it.
+  const { left, top, right, bottom } = boundsOf(strokes);
+  const size = { width: Math.ceil((right - left) * OUTPUT_SCALE), height: Math.ceil((bottom - top) * OUTPUT_SCALE) };
   return crop(drawCanvas(size, (context) => {
     context.scale(OUTPUT_SCALE, OUTPUT_SCALE);
+    context.translate(-left, -top);
     paintStrokes(context, strokes, color);
   }));
 }

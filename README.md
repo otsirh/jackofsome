@@ -752,6 +752,10 @@ signature sometimes has to, but not go past it: the file ends there, and the res
 holds for texts, marks and signatures alike, however they are moved or resized. Dragged, an item belongs to the page
 under the pointer, or to the nearest one in sight. A text that is typed up to the edge moves away from it, and one
 that is larger than the page gets smaller letters.
+A signature drawn by hand stays whole on its pad when the phone is turned or the window gets narrower: what does not fit
+any more is shown smaller (`signature/fit.ts`), and what is added lands under the finger all the same. The strokes keep
+the size in which they were drawn, so the signature on the page does not depend on that. For a screen with more pixels
+the pad is drawn anew (`usePixelRatio()` in the kit).
 From a photo of a signature, the paper is taken away (`signature/image.ts`): it is whatever brightness the photo has
 most of. A signature that comes without paper, saved by another program or lifted out of a photo on an iPhone, stays as
 it is. If no ink is left, the dialog says what helps, and that the photo can be used with its background. A few specks

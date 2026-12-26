@@ -1,12 +1,13 @@
 import { CanvasLimitError, CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
   bringIntoView, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages, MissingNotice, useMessages, useOnePointer,
-  useSettled, type FileFailure,
+  usePixelRatio, useSettled, type FileFailure,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
+import { fit, type View } from './fit.ts';
 import { openPhoto, paintStrokes, signatureFromPhoto, signatureFromStrokes, signatureFromText, type Signature, type Stroke } from './image.ts';
 import { isRemembered, loadSignature, saveSignature } from './store.ts';
 
@@ -172,25 +173,42 @@ function DrawPad({ strokes, onChange, color, hint }: {
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const current = useRef<Stroke | null>(null);
+  const ratio = usePixelRatio();
+  /** Where the strokes are shown on a pad of this size. As long as it keeps its size, nothing may move away under the hand. */
+  const view = useRef<View & { width: number; height: number }>({ width: 0, height: 0, scale: 1, x: 0, y: 0 });
 
   const paint = () => {
-    const element = canvas.current;
-    if (!element) return;
+    const element = canvas.current!;
+    const { width, height } = element.getBoundingClientRect();
+    const drawn = current.current ? [...strokes, current.current] : strokes;
+    if (drawn.length === 0 || width !== view.current.width || height !== view.current.height) {
+      view.current = { width, height, ...fit(drawn, width, height) };
+    }
+    const { scale, x, y } = view.current;
     const context = element.getContext('2d')!;
-    const ratio = window.devicePixelRatio || 1;
-    element.width = element.clientWidth * ratio;
-    element.height = element.clientHeight * ratio;
+    element.width = Math.round(width * ratio);
+    element.height = Math.round(height * ratio);
     context.scale(ratio, ratio);
-    paintStrokes(context, current.current ? [...strokes, current.current] : strokes, color);
+    context.translate(x, y);
+    context.scale(scale, scale);
+    paintStrokes(context, drawn, color);
   };
   useLayoutEffect(paint);
+  // The pad can get another size without being rendered, and what is on the canvas would be stretched to it.
+  const onResize = useEffectEvent(paint);
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(() => onResize());
+    observer.observe(canvas.current!);
+    return () => observer.disconnect();
+  }, []);
 
   const point = (event: { clientX: number; clientY: number }) => {
     const box = canvas.current!.getBoundingClientRect();
+    const { scale, x, y } = view.current;
     // The pad follows the pointer beyond its edges too. The line stops at the edge, so the signature is what the pad shows.
     return {
-      x: Math.min(box.width, Math.max(0, event.clientX - box.left)),
-      y: Math.min(box.height, Math.max(0, event.clientY - box.top)),
+      x: (Math.min(box.width, Math.max(0, event.clientX - box.left)) - x) / scale,
+      y: (Math.min(box.height, Math.max(0, event.clientY - box.top)) - y) / scale,
     };
   };
   const onPointerDown = useOnePointer({
