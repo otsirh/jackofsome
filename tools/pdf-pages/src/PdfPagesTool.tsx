@@ -229,9 +229,16 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     used.some((source) => source.kind === 'pdf' && source.digitallySigned) && t.digitallySigned,
     used.some((source) => source.data.kind === 'pdf' && source.data.password) && t.unlocked,
   ].filter((notice) => notice !== false);
+  /** Undo can bring back what has been said about a file. That is no reason to take anybody away from the pages they are at. */
+  const said = useRef(new Set<string>());
+  const showOnce = (notice: string) => (element: HTMLElement | null) => {
+    if (!element || said.current.has(notice)) return;
+    said.current.add(notice);
+    bringIntoView(element);
+  };
   const refusal = refused.length > 0 && <ReadBackNotice onRetry={() => addFiles(refused)} />;
   const failureList = failures.length > 0 && (
-    <ul className={css.failures} role="alert">
+    <ul className={css.failures} role="alert" ref={bringIntoView}>
       {failures.map(({ name, reason }, index) => <li key={index} className="error"><strong>{name}:</strong> {reasons[reason]}</li>)}
     </ul>
   );
@@ -293,7 +300,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       <div className={css.messages}>
         {refusal}
         {failureList}
-        {problem && <p className="error" role="alert">{problem}</p>}
+        {problem && <p className="error" role="alert" ref={bringIntoView}>{problem}</p>}
         {undrawn.length > 0 && <ReadBackNotice onRetry={() => void download(undrawn)} />}
         {still && (
           <div className="notice" ref={bringIntoView}>
@@ -305,7 +312,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
             <Button className="btn" off={saving} onClick={() => handOver(still.bytes, still.made)}>{t.downloadAnyway}</Button>
           </div>
         )}
-        {notices.map((notice) => <p key={notice} className="notice">{notice}</p>)}
+        {notices.map((notice) => <p key={notice} className="notice" ref={showOnce(notice)}>{notice}</p>)}
         <p className={css.muted} role="status">{opening > 0 ? t.opening : pages.length === 0 ? t.empty : t.hint}</p>
       </div>
 
