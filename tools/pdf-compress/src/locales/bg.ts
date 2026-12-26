@@ -1,9 +1,9 @@
 import type { Texts } from './en.ts';
 
 const texts: Texts = {
-  dropTitle: 'Пусни PDF тук',
-  choose: 'Избери PDF',
-  local: 'Файлът остава в браузъра ти. Не се качва никъде.',
+  dropTitle: 'Пусни PDF файлове тук',
+  choose: 'Избери PDF файлове',
+  local: 'Файловете остават в браузъра ти. Не се качват никъде.',
   opening: 'Отваряне…',
   failures: {
     word: 'Това е Word файл. Запази го като PDF и го добави пак.',

@@ -1,9 +1,9 @@
 import type { Texts } from './en.ts';
 
 const texts: Texts = {
-  dropTitle: 'Trascina qui un PDF',
-  choose: 'Scegli un PDF',
-  local: 'Il file resta nel tuo browser. Non viene mai caricato.',
+  dropTitle: 'Trascina qui file PDF',
+  choose: 'Scegli PDF',
+  local: 'I file restano nel tuo browser. Non vengono mai caricati.',
   opening: 'Apertura…',
   failures: {
     word: 'Questo è un file Word. Salvalo come PDF e aggiungilo di nuovo.',

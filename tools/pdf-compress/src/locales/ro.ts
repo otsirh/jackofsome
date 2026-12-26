@@ -2,9 +2,9 @@ import type { Texts } from './en.ts';
 import { plural } from '@jackofsome/kit';
 
 const texts: Texts = {
-  dropTitle: 'Trage un PDF aici',
-  choose: 'Alege un PDF',
-  local: 'Fișierul rămâne în browserul tău. Nu este încărcat nicăieri.',
+  dropTitle: 'Trage aici fișiere PDF',
+  choose: 'Alege PDF-uri',
+  local: 'Fișierele rămân în browserul tău. Nu sunt încărcate nicăieri.',
   opening: 'Se deschide…',
   failures: {
     word: 'Acesta este un fișier Word. Salvează-l ca PDF și adaugă-l din nou.',

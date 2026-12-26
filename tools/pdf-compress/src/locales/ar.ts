@@ -2,9 +2,9 @@ import type { Texts } from './en.ts';
 import { plural } from '@jackofsome/kit';
 
 const texts: Texts = {
-  dropTitle: 'أفلِت ملف PDF هنا',
-  choose: 'اختيار ملف PDF',
-  local: 'يبقى الملف في متصفحك ولا يُرفع أبدًا.',
+  dropTitle: 'أفلِت ملفات PDF هنا',
+  choose: 'اختيار ملفات PDF',
+  local: 'تبقى الملفات في متصفحك ولا تُرفع أبدًا.',
   opening: 'جارٍ الفتح…',
   failures: {
     word: 'هذا ملف Word. يُرجى حفظه بصيغة PDF ثم إضافته مجددًا.',

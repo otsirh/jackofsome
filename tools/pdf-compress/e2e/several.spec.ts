@@ -176,7 +176,7 @@ test('a file that never comes holds up nobody once it is taken off the list', as
   // sooner, it is a double click.
   await page.clock.runFor(600);
   await page.getByRole('button', { name: 'Remove: here.pdf' }).click();
-  await expect(page.getByText('Drop a PDF here')).toBeVisible();
+  await expect(page.getByText('Drop PDFs here')).toBeVisible();
 });
 
 test('a new limit is one for every file, and until each fits it nothing is handed over', async ({ page, site }) => {

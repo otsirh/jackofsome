@@ -1,5 +1,5 @@
 import { CanvasLimitError, drawScaled, encode, fitWithin, isAnimated, openImage, safeSize, type OutputType, type Size } from '@jackofsome/image';
-import { freeCanvas, readBytes, realType } from '@jackofsome/kit';
+import { freeCanvas, orGivenUp, readBytes, realType } from '@jackofsome/kit';
 import { fitBytes } from './fit.ts';
 
 export interface Settings {
@@ -32,11 +32,7 @@ const PREVIEW = 192;
  * Rejects when the file cannot be opened, and with the signal's reason soon after it is aborted.
  */
 export async function convert(file: File, settings: Settings, withPreview: boolean, signal: AbortSignal): Promise<Converted> {
-  signal.throwIfAborted();
-  // Read before it is opened: from then on all of its pixels are in memory, and there may be no room for the file as well.
-  const animated = isAnimated(await readBytes(file));
-  const from = await realType(file);
-  const bitmap = await openImage(file);
+  const { animated, from, bitmap } = await orGivenUp(() => open(file, signal), signal);
   const { type } = settings;
   const versions = renderer(bitmap, type, signal);
   try {
@@ -68,6 +64,17 @@ export async function convert(file: File, settings: Settings, withPreview: boole
     versions.release();
     bitmap.close();
   }
+}
+
+async function open(file: File, signal: AbortSignal) {
+  // Read before it is opened: from then on all of its pixels are in memory, and there may be no room for the file as well.
+  const animated = isAnimated(await readBytes(file));
+  const from = await realType(file);
+  // It may come long after it was given up, and by then another one is being worked on.
+  signal.throwIfAborted();
+  const bitmap = await openImage(file);
+  if (signal.aborted) bitmap.close();
+  return { animated, from, bitmap };
 }
 
 async function thumbnail(bitmap: ImageBitmap, original: Size): Promise<Blob | null> {

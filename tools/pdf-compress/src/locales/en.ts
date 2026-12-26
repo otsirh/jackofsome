@@ -1,7 +1,7 @@
 const texts = {
-  dropTitle: 'Drop a PDF here',
-  choose: 'Choose a PDF',
-  local: 'The file stays in your browser. It is never uploaded.',
+  dropTitle: 'Drop PDFs here',
+  choose: 'Choose PDFs',
+  local: 'The files stay in your browser. They are never uploaded.',
   opening: 'Opening…',
   failures: {
     word: 'This is a Word file. Save it as a PDF and add it again.',

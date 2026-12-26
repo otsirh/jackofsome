@@ -2,9 +2,9 @@ import type { Texts } from './en.ts';
 import { plural } from '@jackofsome/kit';
 
 const texts: Texts = {
-  dropTitle: 'Déposez un PDF ici',
-  choose: 'Choisir un PDF',
-  local: 'Le fichier reste dans votre navigateur. Il n’est jamais envoyé.',
+  dropTitle: 'Déposez des PDF ici',
+  choose: 'Choisir des PDF',
+  local: 'Les fichiers restent dans votre navigateur. Ils ne sont jamais envoyés.',
   opening: 'Ouverture…',
   failures: {
     word: 'C’est un fichier Word. Enregistrez-le en PDF et ajoutez-le à nouveau.',

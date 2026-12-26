@@ -1,9 +1,9 @@
 import type { Texts } from './en.ts';
 
 const texts: Texts = {
-  dropTitle: 'Solte um PDF aqui',
-  choose: 'Escolher PDF',
-  local: 'O arquivo fica no seu navegador. Ele nunca é enviado.',
+  dropTitle: 'Solte PDFs aqui',
+  choose: 'Escolher PDFs',
+  local: 'Os arquivos ficam no seu navegador. Eles nunca são enviados.',
   opening: 'Abrindo…',
   failures: {
     word: 'Este é um arquivo do Word. Salve como PDF e adicione de novo.',

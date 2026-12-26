@@ -5,7 +5,7 @@ test('a PDF without pages is turned down, and the next file opens', async ({ pag
   await site.open('/pdf-compress');
   await site.drop(rawPdf('export.pdf', rawPages([])));
   await expect(page.getByRole('alert')).toHaveText('No pages were found in this PDF. Create it again, or ask the sender for a new one.');
-  await expect(page.getByText('Drop a PDF here')).toBeVisible();
+  await expect(page.getByText('Drop PDFs here')).toBeVisible();
   await expect(page.getByLabel('File up to').or(page.getByRole('dialog'))).toHaveCount(0);
 
   await site.drop(rawPdf('contract.pdf', rawPages(['First', 'Second', 'Third'])));

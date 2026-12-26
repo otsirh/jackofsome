@@ -1,5 +1,5 @@
 import { ReadBackError } from '@jackofsome/image';
-import { FileError, isFolder, LeftOutContext, openFolder, readBytes, untilHere } from '@jackofsome/kit';
+import { FileError, isFolder, LeftOutContext, openFolder, orGivenUp, readBytes, untilHere } from '@jackofsome/kit';
 import { whyNotOpened } from '@jackofsome/pdf';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { recode } from './codec.ts';
@@ -110,21 +110,3 @@ async function smaller({ file, size, password }: Opened, limit: number, signal: 
 
 /** All of it, because in some browsers only that shows that a part is missing. */
 const canBeRead = (file: Blob): Promise<boolean> => readBytes(file).then(() => true, (error: unknown) => !(error instanceof FileError));
-
-/** For how long the next one waits for a run that was given up, in milliseconds. */
-const LETTING_GO = 3000;
-
-/**
- * Opening a file cannot be called off, and it holds its memory until it is done. So the next one waits for that. But a file
- * that has to come from iCloud first may take minutes, and once it is given up, the others are not to stand still for it.
- */
-async function orGivenUp<T>(work: () => Promise<T>, signal: AbortSignal): Promise<T> {
-  // It may have been given up while it waited for its turn.
-  signal.throwIfAborted();
-  const tooLong = new Promise<never>((_, reject) => {
-    signal.addEventListener('abort', () => setTimeout(() => reject(signal.reason as Error), LETTING_GO), { once: true });
-  });
-  const result = await Promise.race([work(), tooLong]);
-  signal.throwIfAborted();
-  return result;
-}

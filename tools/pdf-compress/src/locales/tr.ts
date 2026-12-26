@@ -1,9 +1,9 @@
 import type { Texts } from './en.ts';
 
 const texts: Texts = {
-  dropTitle: 'Buraya bir PDF bırakın',
+  dropTitle: 'PDF dosyalarını buraya bırakın',
   choose: 'PDF seç',
-  local: 'Dosya tarayıcınızda kalır. Hiçbir yere yüklenmez.',
+  local: 'Dosyalar tarayıcınızda kalır. Hiçbir yere yüklenmez.',
   opening: 'Açılıyor…',
   failures: {
     word: 'Bu bir Word dosyası. PDF olarak kaydedip tekrar ekleyin.',

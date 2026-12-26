@@ -125,7 +125,9 @@ one ZIP.
   a page that takes too much.
 - What is wrong with a file is said in its own row, and the others go on. When the work on one fails, what was made of
   it with the settings before can still be had: if the file is gone by now, nobody can make it again.
-- A row that is taken off the list lets go of everything that belongs to it, and the work on it is given up.
+- A row that is taken off the list lets go of everything that belongs to it, and the work on it is given up. Opening a
+  file cannot be called off, and one that first has to come from iCloud or a network drive may take minutes, or never
+  come. So the next one waits three seconds for it to let go of its memory, and then goes on without it (`orGivenUp()`).
 
 ### Download pressed twice
 

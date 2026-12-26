@@ -1,9 +1,9 @@
 import type { Texts } from './en.ts';
 
 const texts: Texts = {
-  dropTitle: 'PDF hier ablegen',
-  choose: 'PDF wählen',
-  local: 'Die Datei bleibt in deinem Browser. Sie wird nie hochgeladen.',
+  dropTitle: 'PDFs hier ablegen',
+  choose: 'PDFs wählen',
+  local: 'Die Dateien bleiben in deinem Browser. Sie werden nie hochgeladen.',
   opening: 'Wird geöffnet…',
   failures: {
     word: 'Das ist eine Word-Datei. Speichere sie als PDF und füge sie erneut hinzu.',

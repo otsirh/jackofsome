@@ -2,9 +2,9 @@ import type { Texts } from './en.ts';
 import { plural } from '@jackofsome/kit';
 
 const texts: Texts = {
-  dropTitle: 'Перетащите PDF сюда',
+  dropTitle: 'Перетащите сюда PDF-файлы',
   choose: 'Выбрать PDF',
-  local: 'Файл остаётся в браузере и никуда не загружается.',
+  local: 'Файлы остаются в браузере и никуда не загружаются.',
   opening: 'Открытие…',
   failures: {
     word: 'Это файл Word. Сохраните его как PDF и добавьте снова.',
