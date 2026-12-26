@@ -309,7 +309,8 @@ come out as it was shown, so `load()` in `packages/pdf/src/write.ts` puts right 
 If the name of a field in the form is not text, pdf.js gives up on every page that has something lying on it, field or
 not. `openDocument()` then takes such names out of the form (`odd-form.ts`) and opens the file once more. What it gives
 back are the bytes that are shown, and whatever a tool makes is made of these. It takes pdf-lib, which is fetched only
-for such a file. Firefox shows PDFs with pdf.js too, so no tool writes such a name into a new file.
+for such a file. Firefox shows PDFs with pdf.js too, so no tool writes such a name into a new file. pdf-compress takes
+them out once more when it writes, because it reads each of several files again as it came.
 
 Every kind of damage is a small file in `packages/pdf/test/damaged.ts`. The tests of all four PDF tools open it, change
 it and save it.

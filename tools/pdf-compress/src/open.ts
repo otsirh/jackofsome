@@ -4,7 +4,7 @@ import { openDocument, openFile, type OpenDocument } from '@jackofsome/pdf';
 export interface Opened {
   /** What to start from for every limit: a copy, as the file was when it was opened, or the file itself. */
   file: File;
-  /** How many bytes it had. In Chrome a file that is gone by now may say 0. */
+  /** How many bytes the file has that the person gave. In Chrome it may say 0 once it is gone, and a copy whose form was mended has another size. */
   size: number;
   /** Null if the file is not locked. Empty if it is locked only against changes and opens without one. */
   password: string | null;
@@ -33,7 +33,10 @@ export async function check(file: File, typed: string, { keep = true, givenUp }:
     const signatures = await doc.getSignatures();
     const { name, type, lastModified } = file;
     const kept = keep ? new File([bytes as Uint8Array<ArrayBuffer>], name, { type, lastModified }) : file;
-    return { file: kept, size: bytes.length, password, pages: doc.numPages, shown: await shownIn(doc), digitallySigned: Boolean(signatures?.length) };
+    return {
+      file: kept, size: file.size || bytes.length, password, pages: doc.numPages, shown: await shownIn(doc),
+      digitallySigned: Boolean(signatures?.length),
+    };
   } finally {
     close();
   }

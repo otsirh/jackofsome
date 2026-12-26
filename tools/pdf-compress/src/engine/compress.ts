@@ -1,4 +1,5 @@
 import { ParseSpeeds, PDFCatalog, PDFName, PDFPageLeaf, PDFStream, type PDFDocument } from '@cantoo/pdf-lib';
+import { dropOddNames } from '@jackofsome/pdf/odd-form';
 import { keepOnce } from '@jackofsome/pdf/same';
 import { load as open, save as write } from '@jackofsome/pdf/write';
 import { readJpeg, withoutNotes } from './jpeg.ts';
@@ -75,6 +76,8 @@ const GAIN = 0.95;
  * `original` is the size of the file that `doc` was opened from. The document is changed.
  */
 export async function compress(doc: PDFDocument, original: number, options: Options): Promise<Outcome> {
+  // `openDocument` gives a copy without these, but one of many files is read again as it came.
+  dropOddNames(doc);
   // Many programs pack a file loosely, or put the same thing into it for every page, and some leave in it what no page
   // shows any more. Without all that it is often a good deal smaller with nothing lost.
   keepOnce(doc);

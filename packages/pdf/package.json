@@ -10,6 +10,7 @@
     "./duplicate": "./src/copy/duplicate.ts",
     "./lying": "./src/lying.ts",
     "./notes": "./src/copy/notes.ts",
+    "./odd-form": "./src/odd-form.ts",
     "./same": "./src/same.ts",
     "./shared": "./src/copy/shared.ts",
     "./write": "./src/write.ts"

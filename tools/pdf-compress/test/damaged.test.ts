@@ -1,3 +1,4 @@
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { expect, test, vi } from 'vitest';
@@ -18,6 +19,16 @@ test.each([...damaged, repeated])('a damaged file comes out with the pages that 
   const opened = await open(file);
   expect(opened.shown).toHaveLength(shown.length);
   await confirmPages(result, opened);
+});
+
+test('the name of a field that keeps pdf.js from showing the pages does not get into the new file', async () => {
+  const file = written({
+    1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [10 0 R] >> >>',
+    10: '<< /FT /Tx /T [1] /V (Maria) /Kids [11 0 R] >>', 11: '<< /Type /Annot /Subtype /Widget /Parent 10 0 R /Rect [60 600 260 620] >>',
+  });
+  const fieldsOf = async (data: Uint8Array) => (await getDocument({ data: data.slice() }).promise).getFieldObjects();
+  await expect(fieldsOf(file)).rejects.toThrow();
+  await expect(fieldsOf(await made(file))).resolves.toBeDefined();
 });
 
 const list = (...pages: number[]) => `<< /Type /Pages /Kids [${pages.map((page) => `${page} 0 R`).join(' ')}] /Count ${pages.length} >>`;
