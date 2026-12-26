@@ -17,7 +17,7 @@
 .finish > :global(.btn) { padding: 0 16px; }
 .link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
 
-.color { width: 32px; height: 32px; padding: 0; border: 1px solid var(--muted); border-radius: 50%; cursor: pointer; }
+.color { width: 32px; height: 32px; padding: 0; border: 1px solid var(--muted); border-radius: 50%; cursor: pointer; forced-color-adjust: none; }
 .color[aria-pressed='true'] { outline: 3px solid var(--accent-text); outline-offset: 2px; }
 .color:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .size { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid transparent; border-radius: var(--radius); background: none; cursor: pointer; }
@@ -67,6 +67,15 @@
   .finish .link { margin-inline-end: auto; }
   .stage { padding-inline: 10px; }
   .shape, .handle { scroll-margin-top: 250px; }
+}
+
+@media (forced-colors: active) {
+  .color[aria-pressed='true'] { outline-color: Highlight; }
+  /* The two rings may be of nearly the same color here. */
+  .color:focus-visible { outline: 3px dashed CanvasText; }
+  .size span { background: ButtonText; }
+  .size[aria-pressed='true'] { border-color: Highlight; background: Highlight; }
+  .size[aria-pressed='true'] span { background: HighlightText; }
 }
 
 /* On paper there is only the picture, as large as it is, or as fits on one sheet. */

@@ -517,7 +517,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
 
       <div className={css.stage}>
         <div className={css.frame} ref={frame}>
-          <div className={css.picture} style={{ width: view.width * scale, height: view.height * scale }}>
+          <div className={`paper ${css.picture}`} style={{ width: view.width * scale, height: view.height * scale }}>
             <canvas
               ref={canvas} role="img" aria-label={t.canvas} data-tool={tool}
               // Otherwise the browser takes focus back from a text box that has just opened.

@@ -235,7 +235,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             <div
               key={page}
               ref={(element) => void (pageElements.current[page] = element)}
-              className={css.page}
+              className={`paper ${css.page}`}
               role="region"
               aria-label={t.page(page + 1)}
               style={{ width: size.width * scale, height: size.height * scale }}

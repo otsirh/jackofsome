@@ -35,6 +35,11 @@
 
 .tool { --accent-text: light-dark(var(--accent), color-mix(in oklab, var(--accent), white 55%)); flex: 1; display: flex; flex-direction: column; min-height: 0; }
 
+/* In high contrast a tool has no color of its own, and its icon is drawn like the words beside it. */
+@media (forced-colors: active) {
+  .home-tools svg { background: none; stroke: currentColor; }
+}
+
 /* On paper the browser puts the title and the address in the margin by itself. In a box that stretches over the window, or
    that lays its parts out in a row or a grid, the sheets would be cut where they should not be. */
 @media print {

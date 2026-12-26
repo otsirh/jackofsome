@@ -35,6 +35,7 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
       const image = new Image();
       image.src = source.url;
       image.alt = '';
+      image.className = 'paper';
       image.draggable = false;
       return element.replaceChildren(image);
     }
@@ -46,6 +47,7 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
       const plain = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({ scale: (SIZE * (window.devicePixelRatio || 1)) / Math.max(plain.width, plain.height) });
       const canvas = document.createElement('canvas');
+      canvas.className = 'paper';
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
       drawing = draw(page, { canvas, viewport });

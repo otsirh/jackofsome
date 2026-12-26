@@ -76,6 +76,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* What is said for as long as it lasts, wherever the person is in a long document. Not beside another message about a file of the site that is missing: that one says more, and one is enough. */
 .notice-afloat { position: fixed; z-index: 20; inset-inline: 16px; bottom: 16px; width: fit-content; max-width: 760px; margin-inline: auto; box-shadow: 0 4px 16px rgb(0 0 0 / .35); }
 body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none; }
+/* A page of a document, or a picture. High contrast leaves the colors on it alone. */
+.paper { forced-color-adjust: none; }
 /* Lies on a page of a document, which has a place of its own on the screen. */
 .page-note { position: absolute; inset-inline: 0; top: 0; padding: 4px 8px; background: var(--notice); color: var(--ink); font-size: 13px; text-align: center; }
 .error { color: var(--danger); font-weight: 500; }
@@ -121,6 +123,19 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
   .file-actions .btn, .files-add { width: 40px; padding: 0; }
   .file-actions .btn span, .files-add span { display: none; }
   .files-total { margin-inline-end: auto; }
+}
+
+/* High contrast, as in the contrast themes of Windows: the browser puts the few colors that the person has chosen in the place
+   of all of ours, and what only a background tells is gone. What has to keep its own colors, because they are what it is
+   about, says so with `forced-color-adjust: none`. */
+@media (forced-colors: active) {
+  /* Where all is of one color, only a line shows where a page ends, and a message that floats over it. */
+  .paper, .notice-afloat { outline: 1px solid CanvasText; }
+  /* Whatever else a tool does to its buttons, the one that is chosen has to stand out. */
+  .btn:is([aria-pressed='true'], [aria-selected='true']) {
+    forced-color-adjust: none; background: Highlight !important; border-color: Highlight !important; color: HighlightText !important; outline-color: CanvasText;
+  }
+  .dropzone-over { border-color: Highlight; }
 }
 
 /* What only paper has to say, such as how many lines are missing on it. */

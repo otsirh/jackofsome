@@ -5,18 +5,37 @@ import axe, { type NodeResult } from 'axe-core';
 /** WCAG 2.0, 2.1 and 2.2, levels A and AA. */
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-/**
- * axe guesses which fonts draw a whole word as one icon, and does not check the contrast of text in them. It takes
- * Arabic for such a font, because its letters join, and then says nothing about nearly all text on the page.
- */
-const GUESS = 'function _isIconLigature(textVNode) {';
-const axeSource = axe.source.replace(GUESS, `${GUESS} return false;`);
-if (axeSource === axe.source) throw new Error('This version of axe has its guess about icon fonts in another place. Without turning it off, Arabic is not checked');
+/** Where axe looks at a text in another way than a person sees it. It has no setting for either. */
+const CORRECTIONS = [
+  // It guesses which fonts draw a whole word as one icon, and does not check the contrast of text in them. It takes
+  // Arabic for such a font, because its letters join, and then says nothing about nearly all text on the page.
+  ['function _isIconLigature(textVNode) {', 'function _isIconLigature(textVNode) { return false;'],
+  // It asks what color the letters are filled with. In high contrast Chromium still answers with the one from our styles,
+  // and draws them in another, which only `color` names.
+  ["nodeStyle.getPropertyValue('-webkit-text-fill-color') || ", ''],
+] as const;
+const axeSource = CORRECTIONS.reduce((source, [theirs, ours]) => {
+  if (!source.includes(theirs)) throw new Error(`This version of axe has "${theirs}" in another place. Without the correction of it, texts are not checked rightly`);
+  return source.replace(theirs, ours);
+}, axe.source);
 
 /** Whatever on the page a person with a disability could not see, reach or make sense of, one line for each. */
 export async function findBarriers(page: Page, except?: string): Promise<string[]> {
+  return [...(await askAxe(page, (check) => check.withTags(RULES), except)), ...(await page.evaluate(findUnseenChoices))];
+}
+
+/** The same for what high contrast can hide: only the colors are others then. */
+export async function findFaded(page: Page, except?: string): Promise<string[]> {
+  return [
+    ...(await askAxe(page, (check) => check.withRules('color-contrast'), except)),
+    ...(await page.evaluate(findUnseenChoices)),
+    ...(await page.evaluate(findEdgeless)),
+  ];
+}
+
+async function askAxe(page: Page, choose: (check: AxeBuilder) => AxeBuilder, except?: string): Promise<string[]> {
   // The other mode opens a second page to put its results together. That is for pages with frames from elsewhere.
-  const check = new AxeBuilder({ page, axeSource }).withTags(RULES).setLegacyMode();
+  const check = choose(new AxeBuilder({ page, axeSource })).setLegacyMode();
   if (except) check.exclude(except);
   const { violations, incomplete } = await check.analyze();
   const describe = (nodes: NodeResult[], rule: string) => nodes.map(({ target, failureSummary }) => `${rule} at ${target.join(' ')}. ${failureSummary?.replace(/\s+/g, ' ')}`);
@@ -25,4 +44,40 @@ export async function findBarriers(page: Page, except?: string): Promise<string[
     // What axe could not tell counts as well, or nobody would look at it. Only a sign with no letters in it, such as a minus, is let through.
     ...incomplete.flatMap(({ id, nodes }) => describe(nodes.filter(({ any }) => !any.some(({ data }) => data?.messageKey === 'nonBmp')), `${id}, which could not be decided,`)),
   ];
+}
+
+/**
+ * Runs in the page. What is chosen, and looks just like another of its kind that is not. axe asks only whether a screen
+ * reader is told. Of a kind are those with the same class.
+ */
+function findUnseenChoices(): string[] {
+  const look = (element: Element) => {
+    // Of a copy: around the one that was clicked last the browser may draw a line, and that says something else.
+    const copy = element.cloneNode() as Element;
+    element.after(copy);
+    const style = getComputedStyle(copy);
+    const line = (part: 'border-top' | 'outline') => {
+      const [width, kind, color] = ['width', 'style', 'color'].map((what) => style.getPropertyValue(`${part}-${what}`));
+      return width === '0px' || kind === 'none' ? '' : `${width} ${kind} ${color}`;
+    };
+    const seen = [style.backgroundColor, style.color, line('border-top'), line('outline')].join();
+    copy.remove();
+    return seen;
+  };
+  return ['aria-pressed', 'aria-selected'].flatMap((state) => {
+    const others = [...document.querySelectorAll(`[${state}=false]`)];
+    return [...document.querySelectorAll(`[${state}=true]`)]
+      .filter((chosen) => others.some((other) => other.className === chosen.className && look(other) === look(chosen)))
+      .map((chosen) => `"${chosen.getAttribute('aria-label') ?? chosen.textContent}" is chosen, and looks like what is not`);
+  });
+}
+
+/** Runs in the page. What floats over it with no line around. In high contrast there is no shadow, and it looks like a part of what is under it. */
+function findEdgeless(): string[] {
+  return [...document.querySelectorAll('main *')]
+    .filter((element) => {
+      const { position, borderTopStyle, outlineStyle } = getComputedStyle(element);
+      return position === 'fixed' && element.getClientRects().length > 0 && borderTopStyle === 'none' && outlineStyle === 'none';
+    })
+    .map((element) => `"${element.textContent.slice(0, 40)}" floats over the page, and nothing shows where it ends`);
 }

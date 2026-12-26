@@ -59,6 +59,10 @@ button.toggle { cursor: pointer; }
   .toggle svg { transition: none; }
 }
 
+@media (forced-colors: active) {
+  .row[data-selected] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
 /* On paper there is only the tree, or the text. */
 @media print {
   .tool, .result, .row { display: block; }

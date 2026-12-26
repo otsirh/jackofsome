@@ -55,3 +55,8 @@
 @media (prefers-reduced-motion: reduce) {
   .thumbnail { transition: none; }
 }
+@media (forced-colors: active) {
+  .tile[data-selected] .sheet { border-color: Highlight; background: Highlight; }
+  .tile[data-drop]::before { background: Highlight; }
+  .ghost { outline: 1px solid CanvasText; }
+}

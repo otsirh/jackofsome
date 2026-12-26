@@ -106,7 +106,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
         {mode === 'photo' && (
           <>
             <label
-              className={css.photo}
+              className={`paper ${css.photo}`}
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {
                 event.preventDefault();
@@ -232,7 +232,7 @@ function DrawPad({ strokes, onChange, color, hint }: {
   });
 
   return (
-    <div className={css.pad}>
+    <div className={`paper ${css.pad}`}>
       {strokes.length === 0 && <span className={css.padHint}>{hint}</span>}
       <canvas ref={canvas} aria-label={hint} onPointerDown={onPointerDown} />
     </div>

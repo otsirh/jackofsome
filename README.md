@@ -482,6 +482,18 @@ the kit):
 What is dropped must leave no trace. So in annotate a press changes nothing before the release: until then, what it will
 add or change is only shown.
 
+### High contrast
+
+Whoever sees badly can have Windows show every page in a few colors of their own (`forced-colors` in CSS). The browser
+then puts them in the place of all the colors of the site, and what only a background or a shadow tells is gone: which
+button is pressed, whether a box is checked, where a page ends.
+
+- `tokens.css` says it again, in the color that the person has for it, for every `.btn` with `aria-pressed` or
+  `aria-selected`, and draws a line around a page and around a message that floats over it. A tool that shows something
+  else by a color alone has a block of its own at the end of its styles.
+- What is about its color keeps it, with `forced-color-adjust: none`: the inks, and the colors to draw with. So does
+  whatever has the class `paper`: a page of a document or a picture, with everything that lies on it.
+
 ### When a file of the site does not arrive
 
 A train, a hotel network or a deploy while the page is open: a file of the site itself may not come. `loadOnce()` and
@@ -697,10 +709,11 @@ test('a page is turned', async ({ page, site }) => {
   the first one counts. A test that means both lets the clock of the page go on in between: `page.clock.install()`
   before the page is opened, and then `page.clock.runFor(600)`.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
-  colors, in English and in Arabic. What it cannot tell, such as whether text on a picture can be read, fails too, until
-  a person has looked and the test leaves that place out with `except`. A test with nothing else in it is tagged
-  `@accessibility` and runs only in Chromium and on the phone: what it looks at does not depend on the browser, but a
-  narrow page is not a wide one.
+  colors, in English and in Arabic. In high contrast it checks whether the texts can still be read, and whether what is
+  chosen looks different from what is not. What it cannot tell, such as whether text on a picture can be read, fails
+  too, until a person has looked and the test leaves that place out with `except`. A test with nothing else in it is
+  tagged `@accessibility` and runs only in Chromium and on the phone: what it looks at does not depend on the browser,
+  but a narrow page is not a wide one.
 - **A mistake of the site that is not mended yet** has a test of how it should be, marked `test.fail()`. Once it is
   mended, the run says that the test passes, and the mark goes.
 

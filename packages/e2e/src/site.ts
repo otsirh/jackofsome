@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Lang } from '@jackofsome/kit';
-import { findBarriers } from './accessibility.ts';
+import { findBarriers, findFaded } from './accessibility.ts';
 import { asList, fileType, forPage, toPayload, type TestFile } from './files.ts';
 import type { Guard } from './guard.ts';
 import { Hands } from './hands.ts';
@@ -331,7 +331,8 @@ export class Site {
 
   /**
    * Checks what is on the screen against WCAG 2.0, 2.1 and 2.2, levels A and AA: in light and in dark, in English
-   * and in Arabic, without opening the page again. Afterwards the page is in the language and colours it was in.
+   * and in Arabic, without opening the page again. Then whether it can be read, and what is chosen seen, in the light and
+   * the dark palette of high contrast. Afterwards the page is in the language and colours it was in.
    * What axe cannot decide counts too. `except` is a selector of what to leave out: a mistake of the site that has a
    * failing test of its own, or a place where axe cannot tell, such as text on a picture, and a person has looked.
    */
@@ -346,6 +347,15 @@ export class Site {
       }
     }
     await this.chooseLanguage(before.lang);
+    // Safari has no such mode. The WebKit of Playwright says that it does, and leaves every color as it is.
+    if (this.page.context().browser()!.browserType().name() !== 'webkit') {
+      await this.page.emulateMedia({ forcedColors: 'active' });
+      for (const scheme of ['light', 'dark'] as const) {
+        await this.chooseScheme(scheme);
+        barriers.push(...(await findFaded(this.page, except)).map((barrier) => `high contrast, ${scheme}: ${barrier}`));
+      }
+      await this.page.emulateMedia({ forcedColors: null });
+    }
     await this.chooseScheme(before.scheme);
     expect(barriers, 'What stands in the way of people with disabilities').toEqual([]);
   }
