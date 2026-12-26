@@ -30,7 +30,7 @@ describe('a damaged file that opens is also saved, with the picture in place of 
       const original = await loadOriginal({ ...opened, pages: opened.refs });
       // None of the others has anything from under this box that it does not show.
       expect(await alsoPictures(original, opened.doc, new Map([[index, [{ x: 0, y: 0, width, height }]]]))).toEqual([]);
-      const result = await redact(original, new Map([[index, { bytes: JPEG, width, height }]]));
+      const result = await redact(original, new Map([[index, { width, height, parts: [{ x: 0, y: 0, width, height, bytes: JPEG }] }]]));
       expect(await texts(result)).toEqual(shown.with(index, ''));
     }
     opened.close();

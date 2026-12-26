@@ -5,16 +5,19 @@ import { carriersOf, type Box } from '@jackofsome/pdf/carriers';
 import { PageCopier } from '@jackofsome/pdf/copy';
 import { load } from '@jackofsome/pdf/write';
 import { Util, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import type { Rect } from '../boxes.ts';
+import type { Rect, Size } from '../boxes.ts';
 
-/** A page as it looks with its boxes on, and the size of the page in points. */
-export interface Picture {
+/** A page as it looks with its boxes on: its size in points, and the parts it is made of, each drawn over the ones before it. */
+export interface Picture extends Size {
+  parts: Part[];
+}
+
+/** A picture and its place on the page, in points from the top left corner. */
+export interface Part extends Rect {
   /** A JPEG. With `pixels`, the pixels themselves instead, a row after another and deflated. */
   bytes: Uint8Array;
   /** How many of them there are, and whether each is one byte of gray or three of colour. */
   pixels?: { width: number; height: number; gray: boolean };
-  width: number;
-  height: number;
 }
 
 export interface Original {
@@ -77,19 +80,23 @@ export async function redact(original: PDFDocument, pictures: ReadonlyMap<number
   const result = await PDFDocument.create();
 
   const redacted = new Map<number, PDFPage>();
-  for (const [index, { bytes, pixels, width, height }] of pictures) {
+  for (const [index, { width, height, parts }] of pictures) {
     const page = PDFPage.create(result);
     page.setSize(width, height);
-    if (pixels) {
-      // pdf-lib embeds pictures only from JPEG and PNG files. Pixels go in as the image they already are.
-      const image = result.context.register(result.context.stream(bytes, {
-        Type: 'XObject', Subtype: 'Image', Width: pixels.width, Height: pixels.height,
-        ColorSpace: pixels.gray ? 'DeviceGray' : 'DeviceRGB', BitsPerComponent: 8, Filter: 'FlateDecode',
-      }));
-      page.pushOperators(pushGraphicsState(), concatTransformationMatrix(width, 0, 0, height, 0, 0), drawObject(page.node.newXObject('Image', image)), popGraphicsState());
-    } else {
-      // Safari puts notes of its own into every JPEG that it makes.
-      page.drawImage(await result.embedJpg(bareJpeg(bytes, { profile: true }) ?? bytes), { x: 0, y: 0, width, height });
+    for (const { bytes, pixels, ...part } of parts) {
+      // A PDF counts from the foot of the page.
+      const place = { x: part.x, y: height - part.y - part.height, width: part.width, height: part.height };
+      if (pixels) {
+        // pdf-lib embeds pictures only from JPEG and PNG files. Pixels go in as the image they already are.
+        const image = result.context.register(result.context.stream(bytes, {
+          Type: 'XObject', Subtype: 'Image', Width: pixels.width, Height: pixels.height,
+          ColorSpace: pixels.gray ? 'DeviceGray' : 'DeviceRGB', BitsPerComponent: 8, Filter: 'FlateDecode',
+        }));
+        page.pushOperators(pushGraphicsState(), concatTransformationMatrix(place.width, 0, 0, place.height, place.x, place.y), drawObject(page.node.newXObject('Image', image)), popGraphicsState());
+      } else {
+        // Safari puts notes of its own into every JPEG that it makes.
+        page.drawImage(await result.embedJpg(bareJpeg(bytes, { profile: true }) ?? bytes), place);
+      }
     }
     redacted.set(index, page);
   }

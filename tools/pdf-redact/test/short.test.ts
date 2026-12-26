@@ -89,7 +89,7 @@ const over = (line: number, text: string): Rect => ({
   x: LEFT, y: TOP + line * LINE - SIZE, width: [...text].reduce((sum, letter) => sum + (letter === ' ' ? SPACE : SIZE), 0), height: SIZE * 1.3,
 });
 const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 10, 0, 20, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xd9]);
-const picture: Picture = { bytes: JPEG, width: WIDTH, height: HEIGHT };
+const picture: Picture = { width: WIDTH, height: HEIGHT, parts: [{ x: 0, y: 0, width: WIDTH, height: HEIGHT, bytes: JPEG }] };
 
 /** What the tool does with a file and its boxes: reads what is under them, makes the new file, and checks it. */
 async function run(source: Uint8Array, boxes: Map<number, Cover[]>) {

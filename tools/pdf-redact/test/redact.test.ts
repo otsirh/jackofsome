@@ -21,7 +21,7 @@ const ADVANCE = SIZE * 0.6;
 
 /** The smallest valid JPEG header is enough: only its size is read here. A real picture is drawn in the browser. */
 const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 10, 0, 20, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xd9]);
-const picture: Picture = { bytes: JPEG, width: WIDTH, height: HEIGHT };
+const picture: Picture = { width: WIDTH, height: HEIGHT, parts: [{ x: 0, y: 0, width: WIDTH, height: HEIGHT, bytes: JPEG }] };
 
 async function make(build: (doc: PDFDocument, font: PDFFont) => void | Promise<void>): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -176,17 +176,24 @@ test('a page saved as its pixels is shown as those pixels, gray or in colour', a
   const colour = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255]];
   const [first, second] = [await packed(readBack(gray)), await packed(readBack(colour))];
   expect([first!.gray, second!.gray]).toEqual([true, false]);
+  const whole = { x: 0, y: 0, width: WIDTH, height: HEIGHT };
+  // The second page is one of those that are saved in parts: the lower one lies over the end of the upper one.
+  const [upper, lower] = [{ ...whole, height: 220 }, { ...whole, y: 200, height: 200 }];
   const pictures = new Map<number, Picture>([
-    [0, { bytes: first!.bytes, pixels: { width: 3, height: 2, gray: true }, width: WIDTH, height: HEIGHT }],
-    [1, { bytes: second!.bytes, pixels: { width: 2, height: 2, gray: false }, width: WIDTH, height: HEIGHT }],
+    [0, { width: WIDTH, height: HEIGHT, parts: [{ ...whole, bytes: first!.bytes, pixels: { width: 3, height: 2, gray: true } }] }],
+    [1, { width: WIDTH, height: HEIGHT, parts: [{ ...upper, bytes: first!.bytes, pixels: { width: 3, height: 2, gray: true } }, { ...lower, bytes: second!.bytes, pixels: { width: 2, height: 2, gray: false } }] }],
   ]);
   const bytes = await redact(await loadOriginal({ bytes: source, password: null, pages: await refsOf(await open(source)) }), pictures);
   const result = await open(bytes);
   expect(await texts(result)).toEqual(['', '']);
   for (const text of ['8501011234', 'BG80BNBG96611020345678']) expect(has(await everything(bytes), text)).toBe(false);
 
-  expect(await painted(await result.getPage(1))).toEqual({ width: 3, height: 2, across: WIDTH, up: HEIGHT, pixels: gray });
-  expect(await painted(await result.getPage(2))).toEqual({ width: 2, height: 2, across: WIDTH, up: HEIGHT, pixels: colour });
+  // On a page everything is counted from its foot.
+  expect(await painted(await result.getPage(1))).toEqual([{ width: 3, height: 2, place: [WIDTH, 0, 0, HEIGHT, 0, 0], pixels: gray }]);
+  expect(await painted(await result.getPage(2))).toEqual([
+    { width: 3, height: 2, place: [WIDTH, 0, 0, 220, 0, HEIGHT - 220], pixels: gray },
+    { width: 2, height: 2, place: [WIDTH, 0, 0, 200, 0, 0], pixels: colour },
+  ]);
 });
 
 /** A picture as a canvas hands it back: red, green and blue of every pixel, each of them solid unless it says otherwise. */
@@ -247,19 +254,19 @@ describe('a box is saved only if it came back black', () => {
   });
 });
 
-/** The one picture a page draws, as a reader decodes it: its pixels from the top left, and how large it is put on the page. */
+/** The pictures a page draws, one after another, as a reader decodes them: their pixels from the top left, and the place of each on the page. */
 async function painted(page: PDFPageProxy) {
   const { fnArray, argsArray } = await page.getOperatorList();
   const images = fnArray.flatMap((fn, index) => (fn === OPS.paintImageXObject ? [index] : []));
-  expect(images).toHaveLength(1);
-  const [id, width, height] = argsArray[images[0]!] as [string, number, number];
-  const { data } = await new Promise<{ data: Uint8ClampedArray }>((resolve) => page.objs.get(id, resolve));
-  const each = data.length / (width * height);
-  const pixels = Array.from({ length: width * height }, (_, index) => [...data.subarray(index * each, index * each + 3)]);
-  // The picture is a unit square until this stretches it over the page.
-  const placed = fnArray.lastIndexOf(OPS.transform, images[0]!);
-  const [across, , , up] = argsArray[placed] as number[];
-  return { width, height, across, up, pixels };
+  return Promise.all(images.map(async (image) => {
+    const [id, width, height] = argsArray[image] as [string, number, number];
+    const { data } = await new Promise<{ data: Uint8ClampedArray }>((resolve) => page.objs.get(id, resolve));
+    const each = data.length / (width * height);
+    const pixels = Array.from({ length: width * height }, (_, index) => [...data.subarray(index * each, index * each + 3)]);
+    // The picture is a unit square until this stretches it over its place.
+    const place = [...(argsArray[fnArray.lastIndexOf(OPS.transform, image)] as number[])];
+    return { width, height, place, pixels };
+  }));
 }
 
 test('nothing else that could give it away is taken from the original', async () => {

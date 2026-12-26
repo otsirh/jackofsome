@@ -18,6 +18,9 @@ export const common = (one: Area, other: Area): Area => ({
   bottom: Math.min(one.bottom, other.bottom),
 });
 
+/** The same area, but counted from the corner of a part that it is in. */
+export const within = ({ left, top, right, bottom }: Area, part: Area): Area => ({ left: left - part.left, top: top - part.top, right: right - part.left, bottom: bottom - part.top });
+
 /** What is left of an area without all that the others cover, in as many pieces as it takes. */
 export function uncovered(area: Area, others: Area[]): Area[] {
   return others.reduce((pieces, other) => pieces.flatMap((piece) => {

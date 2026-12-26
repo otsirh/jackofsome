@@ -9,7 +9,7 @@ import { deflateSync } from 'node:zlib';
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
 import { check } from '../src/engine/check.ts';
-import { loadOriginal, redact } from '../src/engine/redact.ts';
+import { loadOriginal, redact, type Picture } from '../src/engine/redact.ts';
 
 const n = PDFName.of;
 const NAME = 'Maria Petrova';
@@ -37,6 +37,8 @@ const jpeg = (...notes: string[]) => Uint8Array.from([
   0xff, 0xd8, ...notes.flatMap((note) => segment(0xe1, ...bytes(`Exif\0\0${note}`))),
   ...segment(0xc0, 8, 0, 10, 0, 20, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0), ...segment(0xda, 3, 1, 0, 2, 0, 3, 0, 0, 63, 0), 1, 2, 3, 0xff, 0xd9,
 ]);
+/** What a page with a box becomes. */
+const pageOf = (jpeg: Uint8Array): Picture => ({ width: 100, height: 100, parts: [{ x: 0, y: 0, width: 100, height: 100, bytes: jpeg }] });
 /** Puts a picture on the page. */
 const show = ({ doc, node }: PDFPage, content: Uint8Array, Filter = 'DCTDecode') => {
   node.set(n('Resources'), doc.context.obj({ XObject: { Im1: doc.context.register(doc.context.stream(content, { Subtype: 'Image', Filter })) } }));
@@ -177,7 +179,7 @@ test('a name that is covered on one page does not stay in the notes of a photo o
   const file = await source.save();
   expect(Buffer.from(file).includes(NAME)).toBe(true);
   const refs = await open(file).then((doc) => Promise.all([1, 2].map(async (number) => (await doc.getPage(number)).ref)));
-  const made = await redact(await loadOriginal({ bytes: file, password: null, pages: refs }), new Map([[0, { bytes: jpeg(), width: 100, height: 100 }]]));
+  const made = await redact(await loadOriginal({ bytes: file, password: null, pages: refs }), new Map([[0, pageOf(jpeg())]]));
   expect(Buffer.from(made).includes(NAME)).toBe(false);
   // The photo itself is there, next to the picture that the first page has become.
   expect(await picturesIn(made)).toEqual([jpeg(), jpeg()]);
@@ -189,7 +191,7 @@ test('the picture that a page becomes has nothing in it but the picture', async 
   source.addPage();
   const [ref] = source.getPages().map(({ ref: own }) => ({ num: own.objectNumber, gen: own.generationNumber }));
   // Safari notes the size in every JPEG that it writes. The check would have to name that as something it cannot read.
-  const pictures = new Map([[0, { bytes: jpeg('MM\0*\x08'), width: 100, height: 100 }]]);
+  const pictures = new Map([[0, pageOf(jpeg('MM\0*\x08'))]]);
   const made = await redact(await loadOriginal({ bytes: await source.save(), password: null, pages: [ref!] }), pictures);
   expect(await picturesIn(made)).toEqual([jpeg()]);
   expect((await check(made, await open(made), [], new Map([[0, '']]), opener)).closed).toEqual([]);
@@ -202,7 +204,7 @@ test('with a box on its page, a file that nobody can look into stays behind', as
   const file = await source.save();
   const refs = await open(file).then((doc) => Promise.all([1, 2].map(async (number) => (await doc.getPage(number)).ref)));
   const withBoxesOn = async (...pages: number[]) => {
-    const made = await redact(await loadOriginal({ bytes: file, password: null, pages: refs }), new Map(pages.map((index) => [index, { bytes: jpeg(), width: 100, height: 100 }])));
+    const made = await redact(await loadOriginal({ bytes: file, password: null, pages: refs }), new Map(pages.map((index) => [index, pageOf(jpeg())])));
     return (await check(made, await open(made), ['Invoice'], new Map(pages.map((index) => [index, ''])), opener)).closed;
   };
   expect(await withBoxesOn(0)).toEqual([{ name: 'budget.xlsx', count: 1, pages: [1] }]);

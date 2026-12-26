@@ -10,10 +10,12 @@ async function redact(page: Page, site: Site, file: TestFile, width: number, box
   await site.drop(file);
   const paper = page.getByRole('region', { name: 'Page 1', exact: true });
   await paper.waitFor();
-  const place = (await paper.boundingBox())!;
-  const point = place.width / width;
+  const point = (await paper.boundingBox())!.width / width;
   const drawn: Box[] = [];
   for (const { x, y, width, height } of boxes) {
+    // On a long page it has to come into the window first, with both of its corners.
+    for (const [across, down] of [[x + width, y + height], [x, y]] as const) await paper.hover({ position: { x: across * point, y: down * point } });
+    const place = (await paper.boundingBox())!;
     const [left, right] = [x, x + width].map((side) => Math.round(place.x + side * point)) as [number, number];
     const [top, bottom] = [y, y + height].map((side) => Math.round(place.y + side * point)) as [number, number];
     await page.mouse.move(left, top);
@@ -252,4 +254,36 @@ test('neither the size of a box nor the colours of the page tell what is under i
   const secret = await redact(page, site, sheet([first, second, { ...third, width: last.x + last.width - third.x }]), width, boxes);
   expect(secret.drawn).toEqual(plain.drawn);
   expect(isSame(plain.saved, secret.saved), 'the same to the byte').toBe(true);
+});
+
+test('two long pages that differ only under boxes next to where their pictures meet give the same file', async ({ page, site }) => {
+  // So long that it is saved in several pictures, one below the other. This is where the second begins and ends.
+  const [width, height] = [100, 6100];
+  const [begins, ends] = [2800 / SCALE, (2 * 2800 + 64) / SCALE];
+  // One box ends a point above it, and one begins a point below. So there is nothing to be seen of them in that picture.
+  const boxes = [{ x: 25, y: begins - 21, width: 50, height: 20 }, { x: 25, y: ends + 1, width: 50, height: 20 }];
+  // Under each lies a picture of few dots, which is to be smooth. A row of them ends just inside the edge of the box.
+  const [left, across, down, columns, rows] = [10, 5, 3, 16, 14];
+  const tops = [begins - 1.2 - 10 * down, ends + 1.2 - 4 * down];
+  const shows = tops.map((top, index) => `q ${columns * across} 0 0 ${rows * down} ${left} ${height - top - rows * down} cm /X${index} Do Q`).join('\n');
+  const pictures = '/XObject << /X0 5 0 R /X1 6 0 R >>';
+  const sheet = (content: string, under: Box[]) => rawPdf('sheet.pdf', {
+    1: '<< /Type /Catalog /Pages 2 0 R >>',
+    2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    3: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents 4 0 R /Resources << ${pictures} /Pattern << /P 7 0 R >> >> >>`,
+    4: stream(content),
+    ...Object.fromEntries(tops.map((top, index) => [5 + index, stream(Uint8Array.from({ length: columns * rows }, (_, at) => {
+      const [x, y] = [left + (at % columns) * across, top + Math.floor(at / columns) * down];
+      return under.some((box) => x >= box.x && x + across <= box.x + box.width && y >= box.y && y + down <= box.y + box.height) ? 0 : 200;
+    }), `/Type /XObject /Subtype /Image /Width ${columns} /Height ${rows} /ColorSpace /DeviceGray /BitsPerComponent 8 /Interpolate true`)])),
+    7: stream(shows, `/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${width} ${height}] /XStep ${width} /YStep ${height} /Resources << ${pictures} >>`),
+  });
+  // On the page itself, and in a pattern as large as the page, with which a line as wide is drawn.
+  for (const content of [shows, `/Pattern CS /P SCN ${width} w ${width / 2} 0 m ${width / 2} ${height} l S`]) {
+    const plain = await redact(page, site, sheet(content, []), width, boxes);
+    const secret = await redact(page, site, sheet(content, plain.drawn), width, boxes);
+    expect(secret.drawn).toEqual(plain.drawn);
+    expect(isSame(plain.saved, secret.saved), `the same to the byte: ${content}`).toBe(true);
+    expect(Buffer.from(plain.saved.bytes).toString('latin1'), 'the pictures meet where the boxes are').toMatch(/\/Width 278\s+\/Height 2864\b/);
+  }
 });

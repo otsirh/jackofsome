@@ -1,8 +1,8 @@
-import { CanvasLimitError } from '@jackofsome/image';
+import { CanvasLimitError, isSafe } from '@jackofsome/image';
 import { draw, type Drawing } from '@jackofsome/pdf';
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Rect, Size } from './boxes.ts';
-import { common, isEmpty, uncovered, type Area } from './engine/pixels.ts';
+import { common, isEmpty, uncovered, within, type Area } from './engine/pixels.ts';
 import { pixelsUnder, SPARE, type Raster } from './engine/raster.ts';
 import { isSmaller, REACH, reachIn, reachOf, type Reach } from './engine/reach.ts';
 
@@ -14,9 +14,13 @@ export class UndrawnError extends Error {
   }
 }
 
-/** Where pdf.js gets the canvases that it needs for itself. */
+/** With so many pixels, something on the page would need a larger canvas than every browser has. */
+export class TooLargeError extends Error {}
+
+/** Where pdf.js gets the canvases that it needs for itself, and where it has them made larger or smaller. */
 interface CanvasFactory {
   create(width: number, height: number): { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D };
+  reset(made: ReturnType<CanvasFactory['create']>, width: number, height: number): void;
 }
 
 /** A piece of a picture on a canvas. */
@@ -46,8 +50,8 @@ const MOST = 3;
 const MOST_FOR_PATTERN = 8;
 
 /**
- * Draws a page from edge to edge of a canvas. For each box it gives back how much larger that has to be, in pixels, so that
- * nothing beside it depends on what is under it.
+ * Draws a part of a page from edge to edge of a canvas. For each box it gives back how much larger that has to be, in pixels,
+ * so that nothing beside it depends on what is under it.
  *
  * A picture seldom has the pixels of the page, and is made larger or smaller to fit. The browser then mixes the ones that lie
  * next to each other, and along the edge of a box some of them are under it. This happens more than once: pdf.js halves a
@@ -56,20 +60,25 @@ const MOST_FOR_PATTERN = 8;
  * from its place a dot can be by then (`engine/reach.ts`), and makes each box as large as what lies along its edge asks for.
  * A scan with the usual 150 to 600 dots an inch asks for up to a pixel and a half more than a box gets anyway.
  */
-export async function drawPage(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: Raster, boxes: Rect[]): Promise<number[]> {
-  const spares = await drawOnce(page, canvas, raster, boxes, false);
+export async function drawPart(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: Raster, part: Area, boxes: Rect[]): Promise<number[]> {
+  const spares = await drawOnce(page, canvas, raster, part, boxes, false);
   // Only a very coarse picture that is to be smooth asks for so much. It is drawn once more, with every dot for itself.
-  return spares.every((spare) => spare <= MOST) ? spares : drawOnce(page, canvas, raster, boxes, true);
+  return spares.every((spare) => spare <= MOST) ? spares : drawOnce(page, canvas, raster, part, boxes, true);
 }
 
-async function drawOnce(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: Raster, boxes: Rect[], isCoarseSharp: boolean): Promise<number[]> {
+async function drawOnce(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: Raster, part: Area, boxes: Rect[], isCoarseSharp: boolean): Promise<number[]> {
   const { drawImage, createPattern } = CanvasRenderingContext2D.prototype;
-  const sheet: Area = { left: 0, top: 0, right: raster.width, bottom: raster.height };
+  // All of this is counted from the corner of the part. The boxes beyond its edges matter too: they can grow into it.
+  const [sheet, paper] = [part, { left: 0, top: 0, right: raster.width, bottom: raster.height }].map((area) => within(area, part)) as [Area, Area];
   const spares = boxes.map(() => SPARE);
-  const areas = boxes.map((box) => pixelsUnder(box, raster, SPARE));
+  const areas = boxes.map((box) => within(pixelsUnder(box, raster, SPARE), part));
   // What is under the boxes with all of it cannot show beside them, and must not count: their size would tell something about it.
-  const boxesOn = (place: Area) => {
-    const seen = common(place, sheet);
+  const boxesOn = ({ left, top, right, bottom }: Area) => {
+    // pdf.js makes none of its canvases larger than this one. So what ends right at the edge of the part may go on beyond it.
+    const seen = common({
+      left: left === sheet.left ? paper.left : left, top: top === sheet.top ? paper.top : top,
+      right: right === sheet.right ? paper.right : right, bottom: bottom === sheet.bottom ? paper.bottom : bottom,
+    }, paper);
     const near = areas.flatMap((area, index) => (isEmpty(common(area, seen)) ? [] : index));
     return uncovered(seen, near.map((index) => areas[index]!)).length > 0 ? near : [];
   };
@@ -159,8 +168,8 @@ async function drawOnce(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: R
     }
   };
 
-  canvas.width = raster.width;
-  canvas.height = raster.height;
+  canvas.width = sheet.right;
+  canvas.height = sheet.bottom;
   // pdf.js gets this same one when it asks. It would ask for one that is not see-through, on which some systems draw
   // letters with coloured edges for the dots of a screen, and those reach a pixel further.
   const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -172,10 +181,20 @@ async function drawOnce(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: R
   const transport = page._transport;
   const shared = transport.canvasFactory;
   const factory: CanvasFactory = new shared.constructor({});
-  const { create } = factory;
+  const { create, reset } = factory;
+  const isPart = sheet.right < raster.width || sheet.bottom < raster.height;
   let hasBegun = false;
+  /** Then the rest need not be drawn. An error from in between would come a second time while pdf.js tidies up. */
+  let isTooLarge = false;
+  // However small the part, a stencil is drawn on a canvas as large as all of it is on the page, and a picture with many more
+  // dots is halved on one. If that is too large, some browsers leave it empty.
+  const sized = (width: number, height: number): [number, number] => {
+    isTooLarge ||= isPart && !isSafe({ width, height });
+    return isTooLarge ? [1, 1] : [width, height];
+  };
+  factory.reset = (made, width, height) => reset.call(factory, made, ...sized(width, height));
   factory.create = (width, height) => {
-    const made = create.call(factory, width, height);
+    const made = create.call(factory, ...sized(width, height));
     // A page with something see-through on it is drawn on a canvas like its own, which pdf.js makes before all else.
     watch(made.context, !hasBegun);
     return made;
@@ -186,11 +205,14 @@ async function drawOnce(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: R
     drawing = draw(page, {
       canvas,
       viewport: page.getViewport({ scale: 1 }),
-      transform: [raster.across, 0, 0, raster.down, 0, 0],
+      transform: [raster.across, 0, 0, raster.down, -part.left, -part.top],
       // Not on white. A page that says how colours are to blend is drawn on a canvas that is see-through, and rounds differently
       // there: something that blends, under a box, would show in the last digit of every pale colour on the page.
       background: 'transparent',
-      operationsFilter: () => (hasBegun = true),
+      operationsFilter: () => {
+        hasBegun = true;
+        return !isTooLarge;
+      },
     });
   } finally {
     transport.canvasFactory = shared;
@@ -199,6 +221,7 @@ async function drawOnce(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: R
     console.error(error);
     return false;
   });
+  if (isTooLarge) throw new TooLargeError('Something on the page needs too large a canvas');
   if (!isWhole) throw new UndrawnError(page.pageNumber);
   return spares;
 }
