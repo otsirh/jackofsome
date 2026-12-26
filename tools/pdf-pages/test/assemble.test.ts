@@ -426,6 +426,23 @@ test('a photo becomes an A4 page that fits it', async () => {
   expect(added.getRotation().angle).toBe(90);
 });
 
+test('a photo that was added twice is in the new file once, on both of its pages', async () => {
+  // As large as a photo is: with a small one the pages around it would be most of the file.
+  const photo = (last: number): SourceData => ({ kind: 'image', bytes: Uint8Array.from([...JPEG, ...Array<number>(50_000).fill(1), last]), width: 20, height: 10 });
+  const made = async (second: SourceData) => assemble(new Map([['a', photo(1)], ['b', second]]), [page('a', 0), page('b', 0, 90)]);
+  const [same, other] = [await made(photo(1)), await made(photo(2))];
+  expect(other.length / same.length).toBeGreaterThan(1.9);
+
+  const pictures = async (bytes: Uint8Array) => (await PDFDocument.load(bytes)).getPages()
+    .map(({ node }) => node.Resources()!.lookup(n('XObject'), PDFDict).values().map((ref) => node.context.lookup(ref)));
+  const [[first], [second]] = await pictures(same) as [PDFObject[], PDFObject[]];
+  expect(first).toBeInstanceOf(PDFRawStream);
+  expect(second).toBe(first);
+  expect(new Set((await pictures(other)).flat()).size).toBe(2);
+  // Each page still turns it its own way.
+  expect((await PDFDocument.load(same)).getPages().map((added) => added.getRotation().angle)).toEqual([0, 90]);
+});
+
 test('a broken file is named', async () => {
   const error = await assemble(new Map([['bad', pdf(new Uint8Array([1, 2, 3]))]]), [page('bad', 0)]).catch((caught: unknown) => caught);
   expect(error).toBeInstanceOf(SourceError);

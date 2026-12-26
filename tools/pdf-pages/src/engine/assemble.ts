@@ -84,7 +84,9 @@ export async function assemble(
   }
 
   copier.finish();
-  // Files made by one program bring the same fonts and the same letterhead, each its own.
+  // Photos wait for the saving to be put in. Until then nobody can see that two of them are the same.
+  await result.flush();
+  // Files made by one program bring the same fonts and the same letterhead, each its own. And a photo may have been added twice.
   keepOnce(result);
   const bytes = await save(result);
   signal?.throwIfAborted();

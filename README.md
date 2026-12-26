@@ -886,7 +886,7 @@ pdf-sign).
 Files made by one program bring the same logo, letterhead and color profile, each its own. In the new file these are
 there once (`packages/pdf/src/same.ts`, shared with pdf-compress): forty invoices of 120 kB each, saved on a Mac, come to
 265 kB instead of 4.8 MB. A font that was cut down to the letters of one file is another one in the next, so each keeps
-its own.
+its own. A photo that was added twice is there once too.
 
 A page brings along what it shows and does, and nothing else. Programs keep things of their own in a PDF: Illustrator
 hangs its whole document on the first page, with all of its pages, packed so that no search sees into it, and a deleted
