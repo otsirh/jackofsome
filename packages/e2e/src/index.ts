@@ -1,4 +1,4 @@
-export type { Locator, Page } from '@playwright/test';
+export type { Locator, Page, Route } from '@playwright/test';
 export { expect } from './expect.ts';
 export { textFile, textOf, type TestFile } from './files.ts';
 export { HEIC_DECODER, withoutHeic } from './heicDecoder.ts';

@@ -70,6 +70,8 @@ test.describe('that holds for a file that takes a moment to be made, and has the
     const file = await site.download(download);
     await page.clock.setFixedTime('2026-12-25T10:00:05');
     await pressAgain(page, download);
+    // Not in the middle of it: once it is done, a message may move the page that the test draws on.
+    await expect(download).toBeEnabled();
     return file;
   };
 

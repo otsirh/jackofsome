@@ -1,4 +1,4 @@
-import { expect, pdf, test, type Locator } from '@jackofsome/e2e';
+import { expect, pdf, test, type Locator, type Route } from '@jackofsome/e2e';
 
 /** The colour of a signature unless another one is chosen. */
 const BLUE = '#1c3296';
@@ -91,19 +91,21 @@ test('that the browser withholds a picture is said beside the pages, not in plac
 test('what is open while a language is on its way stays, even if the rest of that language does not come', async ({ page, site }) => {
   await site.open('/');
   const password = page.getByRole('dialog').getByLabel('Password', { exact: true });
-  // The texts of the page itself are slow, and after them nothing comes any more.
-  await page.route('**/assets/de-*.js', (route) => route.abort());
-  await page.route('**/assets/de-*.js', async (route) => {
-    await expect(password).toHaveValue('secret');
-    await route.continue();
-  }, { times: 1 });
+  const notYet = page.getByText('The language has not changed yet.');
+  // The texts of the home page are slow, and after them nothing comes any more.
+  const slow: Route[] = [];
+  await page.route('**/assets/de-*.js', (route) => void slow.push(route));
   site.expectError(/module|Failed to load resource/);
   await site.languageMenu.selectOption('de');
   await page.getByRole('link', { name: 'Organize PDF pages' }).click();
   await site.drop(contract);
   await site.pick(locked, page.getByRole('button', { name: 'Add files' }));
   await password.fill('secret');
-  await expect(page.getByText('The language has not changed yet.')).toBeVisible();
+  expect(slow.length).toBeGreaterThan(0);
+  await expect(notYet).toBeHidden();
+  await page.route('**/assets/de-*.js', (route) => route.abort());
+  for (const route of slow) await route.continue();
+  await expect(notYet).toBeVisible();
   await expect(password).toHaveValue('secret');
   await expect(password).toBeFocused();
   await expect(page.getByRole('listitem')).toHaveCount(5);
