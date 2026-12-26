@@ -17,7 +17,7 @@ test('a form waits for the parts of the site that it takes to open and to save i
   // Chromium has words of its own for it as well.
   site.expectError(/Error: failed|Failed to load resource/);
   await site.open('/pdf-sign');
-  const bringBackOpening = await loseFiles(page, /\/assets\/closer-look-/, 'no answer');
+  const bringBackOpening = await loseFiles(page, /\/assets\/odd-form-/, 'no answer');
   const bringBackSaving = await loseFiles(page, /\/assets\/export-/, 'no answer');
   await site.drop(form);
   await expect(missing(page)).toBeVisible();

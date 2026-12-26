@@ -287,6 +287,11 @@ come out as it was shown, so `load()` in `packages/pdf/src/write.ts` puts right 
 - What stands before the beginning of the PDF, and what comes after the last list of contents that is whole, is left
   out: pdf.js does not look at it either.
 
+If the name of a field in the form is not text, pdf.js gives up on every page that has something lying on it, field or
+not. `openDocument()` then takes such names out of the form (`odd-form.ts`) and opens the file once more. What it gives
+back are the bytes that are shown, and whatever a tool makes is made of these. It takes pdf-lib, which is fetched only
+for such a file. Firefox shows PDFs with pdf.js too, so no tool writes such a name into a new file.
+
 Every kind of damage is a small file in `packages/pdf/test/damaged.ts`. The tests of all four PDF tools open it, change
 it and save it.
 
@@ -716,10 +721,9 @@ An odd entry in a field, such as a word where a number belongs, spoils nothing b
 what a form says as readers do: an entry of the wrong kind is as good as none. Only a color that goes up to 255 is taken
 by that scale, because cut off at 1, as readers do it, most colors turn almost white. A field that cannot be written all
 the same stays as it was, everything else is saved, and the tool says which field it is and on which page.
-pdf.js gives up on every page with a field if the name of one is not text, and of radio buttons that stand for the same
-it cannot tell which one is on. Then `engine/closer-look.ts` looks into the file with pdf-lib while it is opened. That
-is fetched only for such a file, because all the others open without that library. Names that are not text are left out
-of the finished file, or Firefox, whose reader is pdf.js, would show its pages empty.
+Of radio buttons that stand for the same, pdf.js cannot tell which one is on. Then `engine/closer-look.ts` looks into
+the file with pdf-lib while it is opened. That is fetched only for such a file, because all the others open without that
+library.
 A signature that the person asks to be remembered stays in this browser only (`signature/store.ts`). It is used again
 only if it is exactly as it was written, which the checksums in the PNG tell, and its size is taken from the picture,
 not from what is written next to it. That a picture opens says too little: browsers show a damaged one as well as they
@@ -913,11 +917,11 @@ Limitations:
 - The title, the author and the rest of the metadata, the table of contents (bookmarks), files attached without a mark on
   a page, the document's scripts and the structure for screen readers are not carried over. An electronic signature stays
   only as a picture, without the signer's certificate. A file with a password is downloaded without the password.
-- pdf.js leaves out a picture that it cannot read, and stops halfway if it cannot read what lies on the page, such as a
-  field whose name is no text. It does not say so. The page on the screen then has a note, and if it has to become a
-  picture, the file is not saved, or something would be lost without a word (`draw()` in `packages/pdf`). Two kinds of
-  pictures it leaves out without a trace, so there is no note for them: a stencil, which is a picture in a single color,
-  and a small picture that is written into the drawing of the page.
+- pdf.js leaves out a picture that it cannot read, and stops halfway if the browser does not draw something, such as a
+  gradient with a circle smaller than nothing. It does not say so. The page on the screen then has a note, and if it has
+  to become a picture, the file is not saved, or something would be lost without a word (`draw()` in `packages/pdf`).
+  Two kinds of pictures it leaves out without a trace, so there is no note for them: a stencil, which is a picture in a
+  single color, and a small picture that is written into the drawing of the page.
 - A pattern whose cells are larger than the page and lie on each other by the thousands, so that it would take more than
   half a million steps to draw, is left out too. The page then has the same note, and is not made into a picture either.
 - Pages without a box carry everything that is on them: comments, files attached with a mark, filled-in fields, invisible

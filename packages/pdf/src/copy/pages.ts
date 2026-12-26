@@ -2,6 +2,7 @@ import {
   PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFPage, PDFPageLeaf, PDFRawStream, PDFRef, PDFString,
   type PDFDocument, type PDFObject,
 } from '@cantoo/pdf-lib';
+import { dropOddName } from '../odd-form.ts';
 import { Copier } from './copier.ts';
 import { duplicate, inherited } from './duplicate.ts';
 import { UsedResources } from './resources.ts';
@@ -283,7 +284,10 @@ function pruneFields(doc: PDFDocument, widgets: ReadonlySet<PDFRef>): PDFRef[] {
   for (const widget of widgets) {
     let ref = widget;
     for (let level = 0; level < 50; level++) {
-      const parent = (context.lookup(ref) as PDFDict).get(name('Parent'));
+      const field = context.lookup(ref) as PDFDict;
+      // The new form lists every field, also one that the old one left out, and nobody minded its name.
+      dropOddName(field);
+      const parent = field.get(name('Parent'));
       if (!(parent instanceof PDFRef) || !(context.lookup(parent) instanceof PDFDict)) break;
       ref = parent;
     }

@@ -25,6 +25,11 @@ export class OpenError extends Error {
 export interface OpenDocument {
   doc: pdfjs.PDFDocumentProxy;
   /**
+   * The file that is shown, and whatever is made of it has to be made of these. It is the original, except if its form
+   * kept pdf.js from showing it: then that is mended.
+   */
+  bytes: Uint8Array;
+  /**
    * The password that unlocked the file, as `load` from `@jackofsome/pdf/write` is to be given it:
    * not what was typed, but the one of its `spellings` that the file is locked with. Empty if the
    * file is locked only against changes and opens without one, null if it is not locked.
@@ -43,14 +48,11 @@ export function whyNotOpened(error: unknown): OpenFailure {
   return blamesFile(error) ? 'invalid' : 'browser';
 }
 
-/**
- * Opens the file that a person has chosen, and goes by what is in it: a PDF may be called .docx, and a Word file .pdf.
- * `bytes` is the file as it came.
- */
-export async function openFile(file: File, typed = ''): Promise<OpenDocument & { bytes: Uint8Array }> {
+/** Opens the file that a person has chosen, and goes by what is in it: a PDF may be called .docx, and a Word file .pdf. */
+export async function openFile(file: File, typed = ''): Promise<OpenDocument> {
   const bytes = await readBytes(file);
   try {
-    return { ...(await openDocument(bytes, typed)), bytes };
+    return await openDocument(bytes, typed);
   } catch (error) {
     // Many official forms are Word files, so the tools say what to do with one.
     const isWord = error instanceof OpenError && error.reason === 'invalid' && isWordType(await realType(file));
@@ -77,7 +79,10 @@ export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenD
     const doc = await task.promise;
     if (doc.isPureXfa) throw new OpenError('xfa');
     if (!(await hasPages(doc))) throw new OpenError('no-pages');
-    return { doc, password: (await isLocked(doc)) ? password : null, close };
+    const opened = { doc, bytes, password: (await isLocked(doc)) ? password : null, close };
+    // pdf.js reads the whole form before it draws the first page with something on it, and remembers what it has read. If it
+    // cannot, all such pages are lost.
+    return await doc.getFieldObjects().then(() => opened, () => withFormMended(opened));
   } catch (error) {
     close();
     if (error instanceof OpenError) throw error;
@@ -90,6 +95,23 @@ export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenD
     const opens = await plain.task.promise.then(() => true, () => false);
     plain.close();
     throw new OpenError(opens ? 'xfa' : whyNotOpened(error), { cause: error });
+  }
+}
+
+/** The same file with a form that pdf.js can read. If there is no mending it, the file is shown as it is, and the pages say that they cannot be. */
+async function withFormMended(opened: OpenDocument): Promise<OpenDocument> {
+  const { mendForm } = await untilHere(() => import('./odd-form.ts'));
+  const bytes = await mendForm(opened.bytes, opened.password).catch(() => null);
+  if (!bytes) return opened;
+  const { task, close } = await load(bytes, '', true);
+  try {
+    const doc = await task.promise;
+    await doc.getFieldObjects();
+    opened.close();
+    return { ...opened, doc, bytes, close };
+  } catch {
+    close();
+    return opened;
   }
 }
 

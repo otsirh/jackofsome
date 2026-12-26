@@ -1,8 +1,7 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, PDFStream } from '@cantoo/pdf-lib';
-import { openDocument } from '@jackofsome/pdf';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { AnnotationMode, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { AnnotationMode, getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { describe, expect, test, vi } from 'vitest';
@@ -254,8 +253,11 @@ describe('an odd entry', () => {
 });
 
 describe('a name that is no text', () => {
-  const annotationsIn = async (pdf: File | Uint8Array) =>
-    (await (await openDocument(pdf instanceof File ? new Uint8Array(await pdf.arrayBuffer()) : pdf)).doc.getPage(1)).getAnnotations();
+  /** As pdf.js reads them by itself. `openDocument` would mend the form first. */
+  const annotationsIn = async (pdf: File | Uint8Array) => {
+    const data = new Uint8Array(pdf instanceof File ? await pdf.arrayBuffer() : pdf);
+    return (await (await getDocument({ data }).promise).getPage(1)).getAnnotations();
+  };
   /** Two radio buttons, and the first of them has a name of its own. */
   const group = (T: string) => (id: number): Dict[] => [
     { ...RADIO, T: '(way)', Kids: `[${ref(id + 1)} ${ref(id + 2)}]` }, { ...box('a'), T, Parent: ref(id) }, { ...box('b'), Parent: ref(id) },

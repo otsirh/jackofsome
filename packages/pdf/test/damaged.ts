@@ -95,6 +95,18 @@ const endedWith = (word: string) => asBytes(asText(written()).replace(/(\(Second
 
 const ALL = ['First', 'Second', 'Third'];
 
+/** The three pages with a form: a field on the first of them, and one with this name on the second. */
+const withField = (name: string) => {
+  const field = (own: string) => `<< /Type /Annot /Subtype /Widget /F 4 /FT /Tx /T ${own} /Rect [60 600 260 620] >>`;
+  return written({
+    1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [10 0 R 11 0 R] >> >>',
+    3: `${page(6).slice(0, -2)}/Annots [10 0 R] >>`, 4: `${page(7).slice(0, -2)}/Annots [11 0 R] >>`, 10: field('(name)'), 11: field(name),
+  });
+};
+const sound = asText(withField('(city)'));
+const placeOfField = (more: number) => `${String(sound.indexOf('\n11 0 obj') + 1 + more).padStart(10, '0')} 00000 n`;
+const misplaced = sound.replace(placeOfField(0), placeOfField(5));
+
 /** What is wrong with a file, the file, and what pdf.js shows of it, page by page. */
 type Damaged = [what: string, file: Uint8Array, shown: string[]];
 
@@ -184,6 +196,10 @@ export const damaged: Damaged[] = [
   ['the fonts of two pages are missing', written({
     4: page(7).replace('/F1 9 0 R', '/F1 10 0 R'), 5: page(8).replace('/F1 9 0 R', '/F1 99999999999999999999 0 R'),
   }), ALL],
+  // pdf.js reads the whole form before it draws a page with a field on it, and gives up on all such pages if it cannot.
+  ['the name of a field is nothing', withField('null'), ALL],
+  ['the name of a field is a list', withField('[1]'), ALL],
+  ['a field is not where the file says that it is', asBytes(misplaced), ALL],
   // The file around it.
   ['it does not begin as a PDF', asBytes(asText(written()).replace('%PDF', 'XPDF')), ALL],
   ['it does not say which PDF it is', asBytes(asText(written()).replace('%PDF-1.7', '%PDF-???')), ALL],

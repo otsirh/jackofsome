@@ -1,5 +1,5 @@
 import { untilHere } from '@jackofsome/kit';
-import { checkSaving, openDocument, OpenError, openFile, whyNotOpened } from '@jackofsome/pdf';
+import { checkSaving, OpenError, openFile, whyNotOpened } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { drawnAnew, readPage } from './read.ts';
 import type { ButtonWidget, FieldValue, FieldValues, PageInfo, Widget, WrittenField } from './types.ts';
@@ -23,25 +23,14 @@ export interface OpenedPdf {
   close: () => void;
 }
 
-/** Seldom needed, and it takes a library of its own, so it is fetched only then. */
-const closerLook = () => untilHere(() => import('./closer-look.ts'));
-
 export async function openPdf(file: File, typed = ''): Promise<OpenedPdf> {
-  const { password, ...opened } = await openFile(file, typed);
-  let { bytes, doc, close } = opened;
+  const { doc, bytes, password, close } = await openFile(file, typed);
   try {
-    const contents = await read(doc).catch(async (error: unknown) => {
-      const copy = await closerLook().then(({ withoutOddNames }) => withoutOddNames(bytes, password)).catch(() => undefined);
-      if (!copy) throw error;
-      close();
-      // It has to be saved the way it is shown.
-      bytes = copy;
-      ({ doc, close } = await openDocument(bytes));
-      return read(doc);
-    });
+    const contents = await read(doc);
     await checkSaving(bytes, password, contents.pages.map(({ ref }) => ref));
-    // If it cannot be told, the buttons stay as pdf.js has them.
-    await findOn(contents, () => closerLook().then(({ readStates }) => readStates(bytes, password))).catch(() => {});
+    // Seldom needed, and it takes a library of its own, so it is fetched only then. If it cannot be told, the buttons stay
+    // as pdf.js has them.
+    await findOn(contents, () => untilHere(() => import('./closer-look.ts')).then(({ readStates }) => readStates(bytes, password))).catch(() => {});
     return { fileName: file.name, bytes, password, doc, ...contents, close };
   } catch (error) {
     close();

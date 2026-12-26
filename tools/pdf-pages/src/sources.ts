@@ -34,12 +34,12 @@ export async function readSource(file: File, askPassword: AskPassword, givenUp: 
   if (isWordType(type)) throw new AddError('word');
   if (type.startsWith('image/')) return readImage(file, givenUp);
 
-  let bytes: Uint8Array<ArrayBuffer> | undefined;
+  let original: Uint8Array | undefined;
   let typed = '';
   while (true) {
     try {
-      bytes ??= await readBytes(file);
-      const { doc, password, close } = await openDocument(bytes, typed);
+      original ??= await readBytes(file);
+      const { doc, bytes, password, close } = await openDocument(original, typed);
       try {
         // If one of them cannot be shown, the others can be taken from the file all the same.
         const pages = await refsOf(doc).catch(() => undefined);
