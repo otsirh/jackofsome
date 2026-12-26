@@ -171,7 +171,10 @@ async function embed(doc: PDFDocument, bytes: Uint8Array): Promise<LoadedFont> {
       const shapes = run.glyphs.map(({ id, codePoints, advanceWidth }, index) => {
         const { xAdvance, xOffset, yOffset } = run.positions[index]!;
         width += xAdvance;
-        return { id, codePoints, width: xAdvance === 0 ? 0 : advanceWidth, x: width - xAdvance + xOffset, y: yOffset };
+        // In Bengali the font makes some letters wider, and draws the line above them that much longer. Written as a move
+        // of its own, so much room would be a space to other programs. Less than that is for letters that go together badly.
+        const isWidened = xAdvance - advanceWidth > font.unitsPerEm / 20;
+        return { id, codePoints, width: isWidened || xAdvance === 0 ? xAdvance : advanceWidth, x: width - xAdvance + xOffset, y: yOffset };
       });
       // In the order they are written, a letter comes before its dots and signs.
       const letters: (typeof shapes)[] = [];
@@ -468,7 +471,8 @@ export class TextWriter {
         places: run.places.map((place) => place * ratio),
         width: run.width * ratio,
       };
-    });
+      // Where a joiner has no letter before it, there is nothing to draw, and nothing is needed of its font.
+    }).filter(({ glyphs }) => glyphs.length > 0);
     const width = runs.reduce((sum, run) => sum + (run.width * run.font.unit) / 1000, 0);
     return { runs, width, rtl: (paragraphs[0]?.level ?? 0) % 2 === 1 };
   }

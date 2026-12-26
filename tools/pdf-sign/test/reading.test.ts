@@ -55,6 +55,7 @@ describe('a text is read as it was written', () => {
     ['Hebrew with its points', 'שָׁלוֹם'],
     ['Hindi', 'हिन्दी में क्षत्रिय र्कि'],
     ['Bengali, with vowel signs on both sides of a letter', 'কোকিল আমাকে ডাকে কৌতূহলী'],
+    ['Bengali, with letters that the font makes wider by a fifth of the size', 'চক্রবর্তী যুক্তরাজ্য মরক্কো স্কুল ক্রীড়া'],
     ['Punjabi', 'ਗੁਰਪ੍ਰੀਤ ਸਿੰਘ'],
     ['Gujarati', 'વિદ્યાર્થી અઙ્ગુલિ'],
     ['Tamil, with vowel signs on both sides of a letter', 'கொழும்பு செல்வா கௌரி'],
@@ -324,4 +325,9 @@ test('the list of what the glyphs stand for has at most 100 entries in a block, 
   // Beside the 250 letters there is a space, which the field has in place of a line break.
   expect(blocks).toEqual([[[100, 100], [100, 100], [51, 51]]]);
   expect((await piecesIn(bytes)).slice(0, 10)).toEqual(lines);
+});
+
+test('a font of which nothing is drawn does not go into the file: macOS does not take a list of no widths', async () => {
+  // A joiner that joins nothing. With no letter before it, it would be written in the font for Latin letters.
+  expect(Array.from((await fontsIn(await written('\u200dक्षत्रिय'))).keys(), (name) => name.replace(/-\d+$/, ''))).toEqual(['NotoSansDevanagari-Regular']);
 });

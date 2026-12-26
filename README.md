@@ -1079,7 +1079,9 @@ draws an Arabic letter with several shapes: its body, its dots, its vowel signs.
 glyph that says which letter it is. Without that a name could be read in the file, but neither found nor copied. Firefox
 takes a line from the right for finished where the font changes, and gives its words back in another order. So in a text
 that starts with Arabic letters the numbers come from the Arabic font too, or nobody would find a house number after its
-street. How programs make a text out of the glyphs of a line, and what they need for it, is in `test/reading.test.ts`.
+street. In Bengali the font makes some letters wider by a fifth of the size. That goes into the width of the glyph,
+because so much room between two of them is a space to other programs, and চক্রবর্তী (Chakraborty) would be two words. How
+programs make a text out of the glyphs of a line, and what they need for it, is in `test/reading.test.ts`.
 Where a vowel sign goes on its letter is written in the font, and fontkit reads some of that wrongly: for a sign at the
 end of the word for God in Arabic it fails, and nothing could be saved. `mendSigns()` puts that right from outside. A
 font also wants the signs of a letter in a certain order, or the dot of a Hebrew one comes out on its other side, which
