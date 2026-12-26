@@ -22,17 +22,17 @@ export default function PdfRedactTool({ initialFile }: ToolProps) {
 
   useEffect(() => {
     if (!request) return;
-    let stale = false;
+    const leaving = new AbortController();
     let opened: OpenedPdf | null = null;
     setState({ step: 'opening' });
-    openPdf(request.file, request.password).then(
+    openPdf(request.file, request.password, leaving.signal).then(
       (pdf) => {
-        if (stale) return pdf.close();
+        if (leaving.signal.aborted) return pdf.close();
         opened = pdf;
         setState({ step: 'edit', pdf });
       },
       (error: unknown) => {
-        if (stale) return;
+        if (leaving.signal.aborted) return;
         console.error(error);
         const reason = whyNotOpened(error);
         if (reason === 'password' || reason === 'wrong-password') {
@@ -43,7 +43,7 @@ export default function PdfRedactTool({ initialFile }: ToolProps) {
       },
     );
     return () => {
-      stale = true;
+      leaving.abort();
       opened?.close();
     };
   }, [request]);

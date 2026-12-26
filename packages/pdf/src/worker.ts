@@ -115,9 +115,12 @@ export interface OwnWorker {
   end: (task: PDFDocumentLoadingTask) => Promise<void>;
 }
 
-/** A worker for one document. If its files are not here yet, this waits for them, as the document does later for its own. */
-export async function startWorker(bytes: Uint8Array): Promise<OwnWorker> {
-  const { address, atOnce } = await untilHere(() => start());
+/**
+ * A worker for one document. If its files are not here yet, this waits for them, as the document does later for its own.
+ * Once whoever wants to have it open has left, nothing is waited for any more.
+ */
+export async function startWorker(bytes: Uint8Array, givenUp?: AbortSignal): Promise<OwnWorker> {
+  const { address, atOnce } = await untilHere(() => start(), givenUp);
   // Ahead of time: by the time a page that needs them is looked at, or the file is saved, the connection may be gone.
   const { standardFontDataUrl, wasmUrl } = folders();
   const ahead = [...SIGNS.map((name) => standardFontDataUrl + name), ...[...decodersFor(bytes)].map((name) => wasmUrl + name)];
@@ -136,6 +139,8 @@ export async function startWorker(bytes: Uint8Array): Promise<OwnWorker> {
   });
 
   const closing = new AbortController();
+  if (givenUp?.aborted) closing.abort();
+  givenUp?.addEventListener('abort', () => closing.abort());
   port.addEventListener('message', ({ data }: MessageEvent<FromWorker>) => {
     if (!('file' in data)) return;
     const { file, url } = data;

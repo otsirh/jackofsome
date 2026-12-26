@@ -18,8 +18,9 @@ export interface OpenedPdf {
   close: () => void;
 }
 
-export async function openPdf(file: File, typed = ''): Promise<OpenedPdf> {
-  const { doc, bytes, password, close } = await openFile(file, typed);
+/** Whatever it waits for is given up with the signal. */
+export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Promise<OpenedPdf> {
+  const { doc, bytes, password, close } = await openFile(file, typed, givenUp);
   try {
     const pages: Size[] = [];
     const refs: PageRef[] = [];
@@ -31,7 +32,7 @@ export async function openPdf(file: File, typed = ''): Promise<OpenedPdf> {
     }
     // Then nothing says whether the other reader means the same page, and the new file is not made on a guess.
     if (refs.includes(null)) throw new OpenError('invalid');
-    await checkSaving(bytes, password, refs);
+    await checkSaving(bytes, password, refs, givenUp);
     const signatures = await doc.getSignatures();
     return { fileName: file.name, bytes, password, doc, pages, refs, digitallySigned: Boolean(signatures?.length), close };
   } catch (error) {

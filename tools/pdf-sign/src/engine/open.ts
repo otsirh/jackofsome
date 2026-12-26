@@ -23,14 +23,15 @@ export interface OpenedPdf {
   close: () => void;
 }
 
-export async function openPdf(file: File, typed = ''): Promise<OpenedPdf> {
-  const { doc, bytes, password, close } = await openFile(file, typed);
+/** Whatever it waits for is given up with the signal. */
+export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Promise<OpenedPdf> {
+  const { doc, bytes, password, close } = await openFile(file, typed, givenUp);
   try {
     const contents = await read(doc);
-    await checkSaving(bytes, password, contents.pages.map(({ ref }) => ref));
+    await checkSaving(bytes, password, contents.pages.map(({ ref }) => ref), givenUp);
     // Seldom needed, and it takes a library of its own, so it is fetched only then. If it cannot be told, the buttons stay
     // as pdf.js has them.
-    await findOn(contents, () => untilHere(() => import('./closer-look.ts')).then(({ readStates }) => readStates(bytes, password))).catch(() => {});
+    await findOn(contents, () => untilHere(() => import('./closer-look.ts'), givenUp).then(({ readStates }) => readStates(bytes, password))).catch(() => {});
     return { fileName: file.name, bytes, password, doc, ...contents, close };
   } catch (error) {
     close();

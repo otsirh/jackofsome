@@ -28,7 +28,7 @@ export class AddError extends Error {
 /** Asks the user for a file's password. Null when they give up on the file. */
 export type AskPassword = (name: string, wrong: boolean) => Promise<string | null>;
 
-/** Null when the user cancelled the password. A HEIC photo may have to wait for its decoder, until it is given up. */
+/** Null when the user cancelled the password. A file may have to wait for a part of the site, until it is given up. */
 export async function readSource(file: File, askPassword: AskPassword, givenUp: AbortSignal): Promise<Source | null> {
   const type = await realType(file);
   if (isWordType(type)) throw new AddError('word');
@@ -39,11 +39,11 @@ export async function readSource(file: File, askPassword: AskPassword, givenUp: 
   while (true) {
     try {
       original ??= await readBytes(file);
-      const { doc, bytes, password, close } = await openDocument(original, typed);
+      const { doc, bytes, password, close } = await openDocument(original, typed, givenUp);
       try {
         // If one of them cannot be shown, the others can be taken from the file all the same.
         const pages = await refsOf(doc).catch(() => undefined);
-        if (pages) await checkSaving(bytes, password, pages);
+        if (pages) await checkSaving(bytes, password, pages, givenUp);
         const signatures = await doc.getSignatures();
         return {
           id: crypto.randomUUID(), kind: 'pdf', name: file.name, pageCount: doc.numPages, doc, close,

@@ -89,22 +89,29 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     loadSave().catch(() => {});
   }, []);
 
+  /** Aborted when the document is left. A file of the site that is still missing is not waited for any longer. */
+  const leaving = useRef<AbortController>(null);
+  useEffect(() => {
+    leaving.current = new AbortController();
+    return () => leaving.current?.abort();
+  }, []);
+
   const deliver = (saved: Saved, made: History<Box[]>) => {
-    // Saving may have waited long for a file of the site, and whoever asked for it has left by now.
-    if (!viewer.current) return;
     downloadBytes(saved.bytes, saved.named ? 'redacted.pdf' : newFileName(pdf.fileName, '-redacted.pdf'), 'application/pdf', made.present);
     setDownloaded(made);
   };
   const download = async () => {
+    const { signal } = leaving.current!;
     const current = boxes.present;
     setProblem(null);
     setRefused(false);
     setResult(null);
     setProgress({ page: 1, pages: new Set(current.map((box) => box.page)).size });
     try {
-      const { save, CanvasLimitError, UndrawnError, UnreadablePagesError } = await untilHere(loadSave);
+      const { save, CanvasLimitError, UndrawnError, UnreadablePagesError } = await untilHere(loadSave, signal);
       try {
-        const saved = await save(pdf, current, setProgress);
+        const saved = await save(pdf, current, setProgress, signal);
+        if (signal.aborted) return;
         setResult({ ...saved, boxes: current });
         // With the same text still to be read elsewhere, the person decides first.
         if (saved.leftovers.length === 0) deliver(saved, boxes);
@@ -117,6 +124,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         else throw error;
       }
     } catch (error) {
+      if (signal.aborted) return;
       console.error(error);
       setProblem(t.saveFailed);
     } finally {

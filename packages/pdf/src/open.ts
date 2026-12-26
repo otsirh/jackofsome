@@ -49,10 +49,10 @@ export function whyNotOpened(error: unknown): OpenFailure {
 }
 
 /** Opens the file that a person has chosen, and goes by what is in it: a PDF may be called .docx, and a Word file .pdf. */
-export async function openFile(file: File, typed = ''): Promise<OpenDocument> {
+export async function openFile(file: File, typed = '', givenUp?: AbortSignal): Promise<OpenDocument> {
   const bytes = await readBytes(file);
   try {
-    return await openDocument(bytes, typed);
+    return await openDocument(bytes, typed, givenUp);
   } catch (error) {
     // Many official forms are Word files, so the tools say what to do with one.
     const isWord = error instanceof OpenError && error.reason === 'invalid' && isWordType(await realType(file));
@@ -62,12 +62,13 @@ export async function openFile(file: File, typed = ''): Promise<OpenDocument> {
 
 /**
  * Opens a PDF for reading and drawing. If that fails, `whyNotOpened` tells the reason from the error. If a file of the site is
- * missing for it, this waits for that, and so does whatever is asked of the document later. See `untilHere`.
+ * missing for it, this waits for that, and so does whatever is asked of the document later. See `untilHere`. All of this is
+ * given up when the document is closed, and with the signal.
  */
-export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenDocument> {
+export async function openDocument(bytes: Uint8Array, typed = '', givenUp?: AbortSignal): Promise<OpenDocument> {
   const untried = spellings(typed);
   let password = untried.shift()!;
-  const { task, close } = await load(bytes, password, true);
+  const { task, close } = await load(bytes, password, true, givenUp);
   // The worker keeps the file while it asks for another password, so only the password is sent again.
   task.onPassword = (answer: (password: string | Error) => void) => {
     const next = untried.shift();
@@ -82,7 +83,7 @@ export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenD
     const opened = { doc, bytes, password: (await isLocked(doc)) ? password : null, close };
     // pdf.js reads the whole form before it draws the first page with something on it, and remembers what it has read. If it
     // cannot, all such pages are lost.
-    return await doc.getFieldObjects().then(() => opened, () => withFormMended(opened));
+    return await doc.getFieldObjects().then(() => opened, () => withFormMended(opened, givenUp));
   } catch (error) {
     close();
     if (error instanceof OpenError) throw error;
@@ -91,7 +92,7 @@ export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenD
     }
     // pdf.js reads an XFA form only in a file that is nothing else, and some of them it cannot
     // take. A file that opens once the form is left alone is such a form, and not a damaged file.
-    const plain = await load(bytes, password, false);
+    const plain = await load(bytes, password, false, givenUp);
     const opens = await plain.task.promise.then(() => true, () => false);
     plain.close();
     throw new OpenError(opens ? 'xfa' : whyNotOpened(error), { cause: error });
@@ -99,11 +100,11 @@ export async function openDocument(bytes: Uint8Array, typed = ''): Promise<OpenD
 }
 
 /** The same file with a form that pdf.js can read. If there is no mending it, the file is shown as it is, and the pages say that they cannot be. */
-async function withFormMended(opened: OpenDocument): Promise<OpenDocument> {
-  const { mendForm } = await untilHere(() => import('./odd-form.ts'));
+async function withFormMended(opened: OpenDocument, givenUp?: AbortSignal): Promise<OpenDocument> {
+  const { mendForm } = await untilHere(() => import('./odd-form.ts'), givenUp);
   const bytes = await mendForm(opened.bytes, opened.password).catch(() => null);
   if (!bytes) return opened;
-  const { task, close } = await load(bytes, '', true);
+  const { task, close } = await load(bytes, '', true, givenUp);
   try {
     const doc = await task.promise;
     await doc.getFieldObjects();
@@ -119,8 +120,8 @@ async function withFormMended(opened: OpenDocument): Promise<OpenDocument> {
  * Fails if the file cannot be saved. pdf.js, which shows it, forgives more than pdf-lib, which writes it, and that has
  * to come out before anybody works on the file, not after. `pages` are the ones that are shown.
  */
-export async function checkSaving(bytes: Uint8Array, password: string | null, pages: PageRef[]): Promise<void> {
-  const writing = await untilHere(() => import('./write.ts'));
+export async function checkSaving(bytes: Uint8Array, password: string | null, pages: PageRef[], givenUp?: AbortSignal): Promise<void> {
+  const writing = await untilHere(() => import('./write.ts'), givenUp);
   await writing.load(bytes, password, { pages }).catch((cause: unknown) => {
     // By now this browser has read the file, so it is the file, whatever kind of error pdf-lib ends with. Except if the
     // browser has no room for it: that is all it says then, each in its own words.
@@ -152,9 +153,11 @@ async function isLocked(doc: pdfjs.PDFDocumentProxy): Promise<boolean> {
   }
 }
 
-async function load(bytes: Uint8Array, password: string, enableXfa: boolean): Promise<{ task: pdfjs.PDFDocumentLoadingTask; close: () => void }> {
+async function load(
+  bytes: Uint8Array, password: string, enableXfa: boolean, givenUp?: AbortSignal,
+): Promise<{ task: pdfjs.PDFDocumentLoadingTask; close: () => void }> {
   // Where there are no workers, as in the unit tests, pdf.js does all of its work right here.
-  const own = typeof Worker === 'undefined' ? null : await startWorker(bytes);
+  const own = typeof Worker === 'undefined' ? null : await startWorker(bytes, givenUp);
   const task = pdfjs.getDocument({
     ...folders(),
     worker: own?.worker,

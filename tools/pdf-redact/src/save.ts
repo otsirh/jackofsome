@@ -36,8 +36,11 @@ export interface PageOf {
 /** The page that is being drawn, and then the look through the finished file. */
 export type Progress = PageOf | 'checking';
 
-/** The new file, already checked: with a picture in place of every page that has a box, or that hides what is under one. */
-export async function save(pdf: OpenedPdf, boxes: Box[], progress: (now: Progress) => void): Promise<Saved> {
+/**
+ * The new file, already checked: with a picture in place of every page that has a box, or that hides what is under one.
+ * Whatever this waits for is given up with the signal.
+ */
+export async function save(pdf: OpenedPdf, boxes: Box[], progress: (now: Progress) => void, givenUp: AbortSignal): Promise<Saved> {
   const byPage = groupByPage(boxes);
 
   progress({ page: 1, pages: byPage.size });
@@ -65,10 +68,11 @@ export async function save(pdf: OpenedPdf, boxes: Box[], progress: (now: Progres
   const redacted = await redact(original, pictures);
   progress('checking');
   // Opened the way anyone who gets the file will open it.
-  const { doc, bytes, close } = await openDocument(redacted);
+  const open = (file: Uint8Array) => openDocument(file, '', givenUp);
+  const { doc, bytes, close } = await open(redacted);
   try {
     const texts = [...hidden, ...besides];
-    const checked = await check(bytes, doc, texts, shown, openDocument);
+    const checked = await check(bytes, doc, texts, shown, open);
     return { ...checked, bytes, pictures: byPage.size, alsoPictures: others.length, ...sought([...hidden]), named: named(pdf.fileName, texts) };
   } finally {
     close();

@@ -23,10 +23,10 @@ interface Page {
 /**
  * Finds out whether the file is a PDF that this password opens, and keeps a copy of it. Every new limit starts from the
  * file as it came, and by then it may have been moved, or the smaller one may have been saved in its place.
- * A file that cannot be worked on fails with an OpenError that says why.
+ * A file that cannot be worked on fails with an OpenError that says why. Whatever this waits for is given up with the signal.
  */
-export async function check(file: File, typed: string): Promise<Opened> {
-  const { doc, bytes, password, close } = await openFile(file, typed);
+export async function check(file: File, typed: string, givenUp?: AbortSignal): Promise<Opened> {
+  const { doc, bytes, password, close } = await openFile(file, typed, givenUp);
   try {
     const signatures = await doc.getSignatures();
     const { name, type, lastModified } = file;
@@ -42,8 +42,8 @@ export async function check(file: File, typed: string): Promise<Opened> {
  * wrote these, and the two may understand a damaged file in different ways. This tool never shows a page, so a wrong
  * one would come out only where the file is sent.
  */
-export async function confirmPages(bytes: Uint8Array, { shown }: Opened): Promise<void> {
-  const { doc, close } = await openDocument(bytes);
+export async function confirmPages(bytes: Uint8Array, { shown }: Opened, givenUp?: AbortSignal): Promise<void> {
+  const { doc, close } = await openDocument(bytes, '', givenUp);
   try {
     const now = await shownIn(doc);
     const isSame = ({ ref, frame }: Page, index: number) => {

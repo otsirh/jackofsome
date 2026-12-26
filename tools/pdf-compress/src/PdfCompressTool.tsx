@@ -77,16 +77,16 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
 
   useEffect(() => {
     if (!request) return;
-    let stale = false;
+    const leaving = new AbortController();
     // The file before it is let go of at once, with what was made of it: this is the one that is wanted now.
     setState({ step: 'opening' });
     setResult(null);
     // Ahead of time, so that the work does not wait for it. If this fails, the work asks again.
     loadEngine().catch(() => {});
-    check(request.file, request.password).then(
-      (opened) => stale || setState({ step: 'ready', opened }),
+    check(request.file, request.password, leaving.signal).then(
+      (opened) => leaving.signal.aborted || setState({ step: 'ready', opened }),
       (error: unknown) => {
-        if (stale) return;
+        if (leaving.signal.aborted) return;
         const reason = whyNotOpened(error);
         if (reason === 'password' || reason === 'wrong-password') {
           setState({ step: 'password', file: request.file, wrong: reason === 'wrong-password' });
@@ -96,9 +96,7 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
         }
       },
     );
-    return () => {
-      stale = true;
-    };
+    return () => leaving.abort();
   }, [request]);
 
   const reset = () => {
@@ -142,7 +140,7 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
       return compress(doc, file.size, { limit: goal, recode, signal: stop.signal, onProgress: (now) => stop.signal.aborted || setProgress(now) });
     }).then(async (outcome) => {
       // By now the document is let go of, which leaves the room to open the new one.
-      if (outcome.bytes) await confirmPages(outcome.bytes, opened);
+      if (outcome.bytes) await confirmPages(outcome.bytes, opened, stop.signal);
       return outcome;
     });
     queue.current = work.then(() => {}, () => {});
