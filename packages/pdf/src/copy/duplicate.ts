@@ -1,4 +1,6 @@
-import { AcroButtonFlags, PDFArray, PDFDict, PDFName, PDFNumber, PDFPage, PDFRef, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import {
+  AcroButtonFlags, PDFArray, PDFDict, PDFName, PDFNumber, PDFPage, PDFPageLeaf, PDFPageTree, PDFRef, type PDFDocument, type PDFObject,
+} from '@cantoo/pdf-lib';
 
 const name = PDFName.of;
 const PARENT = name('Parent');
@@ -91,7 +93,8 @@ function fieldAbove(doc: PDFDocument, ref: PDFRef, widget: PDFDict): PDFDict {
   field.set(name('Kids'), context.obj([...kids]));
   for (const kid of kids) {
     const dict = context.lookup(kid);
-    if (dict instanceof PDFDict) dict.set(PARENT, above);
+    // Pages have a parent too, and would be lost without it. Now and then a field lists one all the same.
+    if (dict instanceof PDFDict && !(dict instanceof PDFPageLeaf || dict instanceof PDFPageTree)) dict.set(PARENT, above);
   }
 
   const form = doc.catalog.lookup(name('AcroForm'));

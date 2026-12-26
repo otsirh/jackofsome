@@ -522,6 +522,19 @@ describe('a page that the file lists twice comes out as two pages', () => {
     for (const [, widget] of widgets) expect(widget.get(n('Parent'))).toBe(ref);
   });
 
+  test.each<[string, (doc: PDFDocument, page: PDFPage) => PDFObject]>([
+    ['the page', (_, page) => page.ref], ['the list of pages', (doc) => doc.catalog.get(n('Pages'))!],
+  ])('with a field that takes %s for one of its widgets', async (_, kid) => {
+    const { saved, first, last } = await twice((doc, page) => {
+      const field = doc.getForm().createTextField('name');
+      field.addToPage(page);
+      merge(page, field);
+      field.acroField.dict.set(n('Kids'), doc.context.obj([kid(doc, page)]));
+    });
+    expect(saved.getPageCount()).toBe(3);
+    for (const page of [first, last]) expect(annotationsOf(page).map(([, widget]) => String(widget.lookup(n('Parent'), PDFDict).get(n('FT'))))).toEqual(['/Tx']);
+  });
+
   test('with a list of cities that gets no longer', async () => {
     const { saved } = await twice((doc, page) => {
       const list = doc.getForm().createDropdown('city');

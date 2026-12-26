@@ -203,7 +203,7 @@ describe('an odd entry', () => {
   /** What is of no use for either. */
   const OTHERS = ['TM', 'RV', 'DS', 'P', 'NM', 'M', 'AP/D', 'C', 'H', 'A', 'AA', 'DR', 'OC', 'StructParent', 'Contents', 'Lang', 'BM', 'CA'];
   const FORM_KEYS: Record<string, string[]> = {
-    AcroForm: [], 'AcroForm/Fields': [`[${ref(CATALOG)} ${ref(PAGE)} ${ref(PAGES)}]`],
+    Type: ['/Page', '/Pages', '/Font'], AcroForm: [], 'AcroForm/Fields': [`[${ref(CATALOG)} ${ref(PAGE)} ${ref(PAGES)}]`],
     'AcroForm/DA': [], 'AcroForm/Q': [], 'AcroForm/DR': [], 'AcroForm/CO': [], 'AcroForm/SigFlags': [], 'AcroForm/NeedAppearances': [],
   };
 
@@ -386,6 +386,30 @@ test('places that neither the form nor their field lists are put back in both li
   expect(fields.toString()).toBe('[ 10 0 R ]');
   expect(fields.lookup(0, PDFDict).get(PDFName.of('Kids'))?.toString()).toBe('[ 11 0 R 12 0 R ]');
   expect([...(await placesOf(await reopen(bytes))).values()].map(({ text }) => text)).toEqual([typed, typed]);
+});
+
+describe('a field that is shown in two places', () => {
+  const list = (...ids: number[]) => `[${ids.map(ref).join(' ')}]`;
+  test.each<[string, (id: number, field: Dict, first: Dict, second: Dict) => Dict[]]>([
+    ['it and its places are three objects', (id, field, first, second) => [{ ...field, Kids: list(id + 1, id + 2) }, { ...first, Parent: ref(id) }, { ...second, Parent: ref(id) }]],
+    ['it is one object with the first place, and lists itself', (id, field, first, second) => [{ ...field, ...first, Kids: list(id, id + 1) }, { ...second, Parent: ref(id) }]],
+    ['it is one object with the first place, and lists only the second', (id, field, first, second) => [{ ...field, ...first, Kids: list(id + 1) }, { ...second, Parent: ref(id) }]],
+    ['each place is a field with the same name', (_, field, first, second) => [{ ...field, ...first }, { ...field, ...second }]],
+  ])('holds and shows in both what was entered in one of them: %s', async (_, objects) => {
+    const form = formOf();
+    add(form, (id) => objects(id, { ...LINE, T: '(line)' }, at(700), at(600)));
+    add(form, (id) => objects(id, { ...CHOICE, T: '(choice)' }, at(500), at(400)));
+    add(form, (id) => objects(id, { ...BOX, T: '(box)' }, box(), box()));
+    add(form, (id) => objects(id, { ...RADIO, T: '(way)' }, box('a'), box('b')));
+    const opened = await openPdf(file(form));
+    expect(opened.widgets.map(({ field }) => field)).toEqual(['line', 'line', 'choice', 'choice', 'box', 'box', 'way', 'way']);
+    for (const place of [0, 1]) {
+      const changes = Object.fromEntries(opened.widgets.filter((_, index) => index % 2 === place).map((widget) => [widget.field, something(widget, opened.values)]));
+      const again = await reopen(await fill(opened, changes));
+      expect(again.values).toMatchObject({ line: typed, choice: ['1'], way: changes.way });
+      expect(await wrongIn(again, changes)).toEqual([]);
+    }
+  });
 });
 
 // pdf-lib by itself cannot read an object with such a number in it. pdf.js can.
