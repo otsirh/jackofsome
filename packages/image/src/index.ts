@@ -1,5 +1,6 @@
 export * from './types.ts';
 export * from './open.ts';
+export { aboutDrawing } from './svg.ts';
 export { loadDecoder } from './heic.ts';
 export { isAnimated, isLossy } from './sniff.ts';
 export * from './scale.ts';

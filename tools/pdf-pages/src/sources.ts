@@ -1,4 +1,4 @@
-import { CutOffError, drawScaled, encode, fitWithin, openImage, ReadBackError } from '@jackofsome/image';
+import { aboutDrawing, drawScaled, encode, fitWithin, imageFailure, openImage, ReadBackError, type ImageFailure } from '@jackofsome/image';
 import { FileError, freeCanvas, isMistake, isWordType, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
 import { checkSaving, isPortfolio, openDocument, whyNotOpened, type PageRef } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -18,10 +18,10 @@ export type Source = Common & (
     /** The names of the files that are attached to it as a whole. */
     attached: string[];
   }
-  | { kind: 'image'; url: string }
+  | { kind: 'image'; url: string; lacksPictures: boolean }
 );
 
-export type AddFailure = 'word' | 'xfa' | 'no-pages' | 'invalid' | 'image' | 'cutOff' | 'missing' | 'browser' | FileFailure;
+export type AddFailure = 'word' | 'xfa' | 'no-pages' | 'invalid' | 'image' | 'missing' | 'browser' | ImageFailure | FileFailure;
 
 export class AddError extends Error {
   constructor(readonly reason: AddFailure, options?: ErrorOptions) {
@@ -85,6 +85,7 @@ const LONGEST_SIDE = 2200;
 async function readImage(file: File, givenUp: AbortSignal): Promise<Source> {
   try {
     const bitmap = await openImage(file, givenUp);
+    const lacksPictures = Boolean(aboutDrawing(bitmap)?.lacksPictures);
     const { width, height } = fitWithin(bitmap, LONGEST_SIDE);
     const canvas = drawScaled(bitmap, { width, height }, '#fff'); // JPEG has no transparency.
     bitmap.close();
@@ -93,11 +94,11 @@ async function readImage(file: File, givenUp: AbortSignal): Promise<Source> {
     if (!blob) throw new Error('The browser could not encode the image');
     const url = URL.createObjectURL(blob);
     return {
-      id: crypto.randomUUID(), kind: 'image', name: file.name, pageCount: 1, url, close: () => URL.revokeObjectURL(url),
+      id: crypto.randomUUID(), kind: 'image', name: file.name, pageCount: 1, url, lacksPictures, close: () => URL.revokeObjectURL(url),
       data: { kind: 'image', bytes: new Uint8Array(await blob.arrayBuffer()), width, height },
     };
   } catch (error) {
     if (error instanceof ReadBackError || error instanceof FileError) throw error;
-    throw new AddError(error instanceof CutOffError ? 'cutOff' : isMistake(error) ? 'browser' : 'image', { cause: error });
+    throw new AddError(imageFailure(error) ?? (isMistake(error) ? 'browser' : 'image'), { cause: error });
   }
 }

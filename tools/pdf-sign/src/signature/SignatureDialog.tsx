@@ -1,4 +1,4 @@
-import { CanvasLimitError, CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
+import { CanvasLimitError, IMAGE_PICKER, imageFailure, imageMessages, ReadBackError, ReadBackNotice, type ImageFailure } from '@jackofsome/image';
 import {
   bringIntoView, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages, MissingNotice, STAYS_HERE, useMessages, useOnePointer,
   usePixelRatio, useSettled, type FileFailure,
@@ -8,7 +8,9 @@ import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import { fit, type View } from './fit.ts';
-import { openPhoto, paintStrokes, signatureFromPhoto, signatureFromStrokes, signatureFromText, type Signature, type Stroke } from './image.ts';
+import {
+  openPhoto, paintStrokes, signatureFromPhoto, signatureFromStrokes, signatureFromText, type Photo, type Signature, type Stroke,
+} from './image.ts';
 import { isRemembered, loadSignature, saveSignature } from './store.ts';
 
 const COLORS = { blue: '#1c3296', black: '#111418' } as const;
@@ -28,7 +30,7 @@ interface Props {
 export function SignatureDialog({ onDone, onClose }: Props) {
   const t = useMessages(messages);
   const { onlyTaken, notOpened, fileFailures } = useMessages(kitMessages);
-  const problems = { ...t, failed: t.photoFailed, cutOff: useMessages(imageMessages).cutOff, browser: notOpened, ...fileFailures };
+  const problems = { ...t, failed: t.photoFailed, ...useMessages(imageMessages), browser: notOpened, ...fileFailures };
   const [mode, setMode] = useState<Mode>('draw');
   const id = useId();
   const [color, setColor] = useState<Color>('blue');
@@ -129,6 +131,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
               />
             </label>
             {photo.taken && <p className="notice" role="alert">{onlyTaken(photo.taken, 1)}</p>}
+            {photo.lacksPictures && <p className="notice" role="status">{problems.lacksPictures}</p>}
             {photo.problem === 'refused' ? <ReadBackNotice onRetry={photo.retry} />
               : photo.problem ? <p className="error" role="alert" ref={bringIntoView}>{problems[photo.problem]}</p>
               : photo.slow ? <p className={css.muted} role="status">{t.opening}</p>
@@ -301,12 +304,12 @@ function usePhoto() {
   // Most photos are there in a moment, and what is shown only for that long flickers.
   const slow = useSettled(opening, 400) && opening;
   /** What was opened last. Without it, the file would have to be there still when the background is wanted back. */
-  const [photo, setPhoto] = useState<ImageData | null>(null);
+  const [photo, setPhoto] = useState<Photo | null>(null);
   /** The name of the photo, if it came together with others, which are left out. The shell's own message would be behind the dialog. */
   const [taken, setTaken] = useState<string | null>(null);
   const [clean, setClean] = useState(true);
   const [signature, setSignature] = useState<Signature | null>(null);
-  const [problem, setProblem] = useState<'failed' | 'cutOff' | 'browser' | 'noInk' | 'blankPhoto' | NotDrawn | FileFailure | null>(null);
+  const [problem, setProblem] = useState<'failed' | 'browser' | 'noInk' | 'blankPhoto' | NotDrawn | ImageFailure | FileFailure | null>(null);
   const [attempt, setAttempt] = useState(1);
 
   useEffect(() => {
@@ -326,8 +329,8 @@ function usePhoto() {
         if (error instanceof ReadBackError) return setProblem('refused');
         // It takes the place of nothing: the signature from the photo before it stays.
         setFile(null);
-        if (error instanceof CutOffError) return setProblem('cutOff');
-        if (error instanceof FileError) return setProblem(error.reason);
+        const failure = imageFailure(error) ?? (error instanceof FileError ? error.reason : null);
+        if (failure) return setProblem(failure);
         if (error instanceof CanvasLimitError) return setProblem(whyNotDrawn(error));
         console.error(error);
         setProblem(isMistake(error) ? 'browser' : 'failed');
@@ -338,7 +341,7 @@ function usePhoto() {
   useEffect(() => {
     if (!photo) return;
     try {
-      const found = signatureFromPhoto(photo, clean);
+      const found = signatureFromPhoto(photo.pixels, clean);
       const isFound = typeof found !== 'string';
       setSignature(isFound ? found : null);
       setProblem(isFound ? null : found);
@@ -355,5 +358,5 @@ function usePhoto() {
     // It was about the photo before, and this one may have to wait for a file of the site.
     setProblem(null);
   };
-  return { signature, problem, slow, taken, clean, setClean, choose, retry: () => setAttempt(attempt + 1) };
+  return { signature, problem, lacksPictures: photo?.lacksPictures, slow, taken, clean, setClean, choose, retry: () => setAttempt(attempt + 1) };
 }

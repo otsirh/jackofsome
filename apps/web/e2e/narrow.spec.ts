@@ -14,6 +14,9 @@ test.beforeEach(() => test.slow());
 const LONG = 'Vertrag_'.repeat(12);
 const photo = png('photo.png', 600, 400, '#ffffff');
 const unknown = (name: string): TestFile => ({ name, bytes: Uint8Array.of(0, 1, 2) });
+const svg = (name: string, content: string) => textFile(`${name}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">${content}</svg>`);
+/** With a picture in it that is in another file, and not here. */
+const drawing = svg(LONG, '<rect width="600" height="400" fill="#fff"/><image width="60" height="40" href="photo.jpg"/>');
 /** Signed, locked, a portfolio with another file in it, and with a field that a script would work out: there is something to say about each. */
 const contract = rawPdf(`${LONG}.pdf`, {
   ...rawPages(['Maria Petrova', 'Signed by Maria Petrova']),
@@ -53,7 +56,7 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await expect(said(page)).toContainText('There is no copied image');
     await site.expectToFit('nothing to paste');
 
-    await site.drop([{ ...photo, name: `${LONG}.png` }, photo]);
+    await site.drop([drawing, photo]);
     const canvas = page.locator('canvas');
     await button(page, 'Crop').click();
     await site.drag(canvas, [20, 20], [580, 380], 600);
@@ -61,9 +64,10 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await site.drag(canvas, [50, 50], [300, 200], 560);
     await button(page, 'Copy').click();
     await expect(said(page).last()).toContainText('The browser did not allow copying.');
+    await expect(page.getByText('Some pictures in this drawing are in other files')).toBeVisible();
     // Its hint is the longest.
     await button(page, 'Hide').click();
-    await site.expectToFit('an image that is cropped, has a mark and could not be copied, and another one that was left out');
+    await site.expectToFit('a drawing that lacks a picture, is cropped, has a mark and could not be copied, and another image that was left out');
     // As in a browser that lets no site read what it has drawn, unless the person allows it.
     await page.evaluate(() => void (CanvasRenderingContext2D.prototype.getImageData = (_x, _y, width, height) => new ImageData(width, height)));
     await button(page, 'Download').click();
@@ -151,8 +155,9 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await page.clock.runFor(600);
     await unlock(page);
     // With as many pages that some have a number of two figures.
-    await site.drop([damaged, await pdf(`${LONG}.pdf`, Array(8).fill('Page'))], page.locator('main'));
+    await site.drop([damaged, await pdf(`${LONG}.pdf`, Array(8).fill('Page')), drawing], page.locator('main'));
     await expect(page.getByText('Something on this page cannot be shown here.')).toBeVisible();
+    await expect(page.getByText('Some pictures in this drawing are in other files')).toBeVisible();
     await page.getByRole('button', { name: 'Page 2. ' }).click();
     await expect(button(page, 'Keep only selected')).toBeEnabled();
     await expect(page.getByRole('checkbox', { name: 'Include in the new file' })).toBeVisible();
@@ -226,8 +231,9 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await dialog.getByLabel('Name').fill(LONG);
     await site.expectToFit('the dialog for one that is typed');
     await dialog.getByRole('tab', { name: 'Photo' }).click();
-    await site.give(photo, dialog);
+    await site.give(drawing, dialog);
     await expect(dialog.getByRole('alert')).toContainText('No signature was found in the photo.');
+    await expect(dialog.getByText('Some pictures in this drawing are in other files')).toBeVisible();
     await site.expectToFit('the dialog for one from a photo');
   },
 
@@ -236,10 +242,16 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await withoutHeic(page);
     await site.open('/resize');
     await site.expectToFit('no image yet');
-    await site.drop([unknown(`${LONG}.jpg`), jpeg(`${LONG}.jpeg`, 800, 600, grain), photo]);
-    await expect(said(page)).toBeVisible();
+    await site.drop([
+      unknown(`${LONG}.jpg`), jpeg(`${LONG}.jpeg`, 800, 600, grain), photo, drawing,
+      // Three that no picture can be made of: one with a letter that is none, one that is a part of itself, and one with nothing in it.
+      { name: 'letter.svg', bytes: Buffer.from('<svg><title>\xff</title></svg>', 'latin1') },
+      textFile('endless.svg', '<svg id="a"><use href="#a"/></svg>'), svg('empty', ''),
+    ]);
+    await expect(said(page)).toHaveCount(4);
     await expect(button(page, 'Download all')).toBeEnabled();
-    await site.expectToFit('images, and one that does not open');
+    await expect(page.getByText('Some pictures in this drawing are in other files')).toBeVisible();
+    await site.expectToFit('images, and some that do not open');
     const limits = ['File up to', 'Longest side up to'].map((name) => page.getByRole('textbox', { name }));
     for (const limit of limits) await limit.fill('1 5');
     await expect(said(page).filter({ hasText: 'This size cannot be read.' })).toHaveCount(2);

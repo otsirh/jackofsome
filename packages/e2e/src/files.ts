@@ -9,7 +9,7 @@ export interface TestFile {
 const TYPES: Record<string, string> = {
   csv: 'text/csv', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', heic: 'image/heic',
   jpeg: 'image/jpeg', jpg: 'image/jpeg', json: 'application/json', md: 'text/markdown', pdf: 'application/pdf', png: 'image/png',
-  txt: 'text/plain', webp: 'image/webp', zip: 'application/zip',
+  svg: 'image/svg+xml', svgz: 'image/svg+xml', txt: 'text/plain', webp: 'image/webp', zip: 'application/zip',
 };
 
 export function fileType({ name, type }: TestFile): string {

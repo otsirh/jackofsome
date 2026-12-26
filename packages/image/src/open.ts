@@ -1,22 +1,34 @@
 import { LoadError, readBytes } from '@jackofsome/kit';
 import { decodeHeic } from './heic.ts';
 import { isHeic } from './sniff.ts';
+import { DrawingError, openSvg } from './svg.ts';
 import { inspect } from './whole.ts';
 
 /** The file ends before its picture does. What a browser would make of it is no result: half a picture, or a black one. */
 export class CutOffError extends Error {}
 
+/** Why an image is not opened, where its file is the reason. `imageMessages` has a sentence for each. */
+export type ImageFailure = DrawingError['reason'];
+
+export function imageFailure(error: unknown): ImageFailure | null {
+  if (error instanceof CutOffError) return 'cutOff';
+  return error instanceof DrawingError ? error.reason : null;
+}
+
 /**
  * Opens an image the right way up, in any format the browser shows. HEIC, which only Safari
  * shows, is decoded here instead; that decoder is fetched when the first such file arrives.
- * Rejects when the file is not an image that can be opened, with a `CutOffError` when it is one but not all of it, and with
+ * A drawing (SVG) has no pixels of its own. It gets as many as make it sharp, and a longer side of at least `longest`.
+ * Rejects when the file is not an image that can be opened, with an error that `imageFailure` knows when it is one, and with
  * a `FileError` when it cannot be read.
  *
  * A decoder that does not arrive says nothing about the file. With a signal for when the image is given up, this waits
  * for it, as `untilHere` does for any file of the site. Without one it rejects with a `LoadError`, for whoever has other
  * images to go on with.
  */
-export async function openImage(file: Blob, givenUp?: AbortSignal): Promise<ImageBitmap> {
+export async function openImage(file: Blob, givenUp?: AbortSignal, longest?: number): Promise<ImageBitmap> {
+  const drawing = await openSvg(file, longest);
+  if (drawing) return drawing;
   const { file: whole, lacks } = await inspect(file);
   if (lacks === 'picture') throw new CutOffError();
   try {

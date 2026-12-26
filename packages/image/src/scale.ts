@@ -170,14 +170,19 @@ export function readPixels(context: CanvasRenderingContext2D, top = 0, rows = co
  * Whether what is behind a canvas would show through it anywhere. Only the pixels say so: many a file has room for
  * that, and is solid all the same. Throws like `readPixels`.
  */
-export function isSeeThrough(context: CanvasRenderingContext2D): boolean {
+export const isSeeThrough = (context: CanvasRenderingContext2D) => hasPixel(context, 0, 254 - HAIR);
+
+/** Whether there is nothing at all to see on a canvas. Throws like `readPixels`. */
+export const isBlank = (context: CanvasRenderingContext2D) => !hasPixel(context, HAIR + 1, 255);
+
+/** Whether any pixel is as solid as this: 0 is not there at all, and 255 hides whatever is behind it. */
+function hasPixel(context: CanvasRenderingContext2D, from: number, to: number): boolean {
   const { width, height } = context.canvas;
   // Four megabytes at a time. All at once would take as much memory again as the picture itself, and a phone may not have it.
   const rows = Math.ceil(2 ** 20 / width);
-  const solid = 255 - HAIR;
   for (let top = 0; top < height; top += rows) {
     const { data } = readPixels(context, top, Math.min(rows, height - top));
-    for (let at = 3; at < data.length; at += 4) if (data[at]! < solid) return true;
+    for (let at = 3; at < data.length; at += 4) if (data[at]! >= from && data[at]! <= to) return true;
   }
   return false;
 }

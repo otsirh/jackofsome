@@ -1,4 +1,4 @@
-import { drawCanvas, fitWithin, openImage, readPixels, toPngUrl } from '@jackofsome/image';
+import { aboutDrawing, drawCanvas, fitWithin, openImage, readPixels, toPngUrl } from '@jackofsome/image';
 import { freeCanvas, inPage } from '@jackofsome/kit';
 
 /** A signature as a tightly cropped, transparent PNG. */
@@ -91,18 +91,24 @@ export function signatureFromText(text: string, font: string, color: string): Si
   }));
 }
 
-/**
- * The pixels of a photo, no more of them than a signature needs. They are kept for as long as the person is at it, and a
- * phone has no room for all the fifty million that its camera may give. Throws if the browser cannot decode the file as an
- * image. A HEIC photo may have to wait for its decoder, until it is given up.
- */
-export async function openPhoto(file: File, givenUp: AbortSignal): Promise<ImageData> {
+export interface Photo {
+  /**
+   * No more of them than a signature needs. They are kept for as long as the person is at it, and a phone has no room for all
+   * the fifty million that its camera may give.
+   */
+  pixels: ImageData;
+  /** It is a drawing (SVG) that shows pictures in other files, and those are not here. */
+  lacksPictures: boolean;
+}
+
+/** Throws if the browser cannot decode the file as an image. A HEIC photo may have to wait for its decoder, until it is given up. */
+export async function openPhoto(file: File, givenUp: AbortSignal): Promise<Photo> {
   const bitmap = await openImage(file, givenUp);
   try {
     const canvas = drawCanvas(fitWithin(bitmap, 1400), (context) => context.drawImage(bitmap, 0, 0, context.canvas.width, context.canvas.height));
-    const photo = readPixels(canvas.getContext('2d')!);
+    const pixels = readPixels(canvas.getContext('2d')!);
     freeCanvas(canvas);
-    return photo;
+    return { pixels, lacksPictures: Boolean(aboutDrawing(bitmap)?.lacksPictures) };
   } finally {
     bitmap.close();
   }

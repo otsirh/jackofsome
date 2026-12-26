@@ -174,9 +174,15 @@ export async function readText(file: File, lang: Lang, { keepLineEnds = false } 
   return keepLineEnds ? text : text.replace(/\r\n?/g, '\n');
 }
 
+/** Which UTF-16 a text is in, by the mark that it starts with. Undefined for one in any other encoding. */
+export function utf16Of([first, second]: Uint8Array): 'utf-16le' | 'utf-16be' | undefined {
+  if (first === 0xff && second === 0xfe) return 'utf-16le';
+  return first === 0xfe && second === 0xff ? 'utf-16be' : undefined;
+}
+
 function decode(bytes: Uint8Array, lang: Lang): string {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+  const utf16 = utf16Of(bytes);
+  if (utf16) return new TextDecoder(utf16).decode(bytes);
   if (bytes.includes(0)) throw new NotTextError();
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -251,6 +257,7 @@ const EXTENSION_TYPES: Record<string, string> = {
   heic: 'image/heic',
   heif: 'image/heif',
   svg: 'image/svg+xml',
+  svgz: 'image/svg+xml',
   eps: 'image/x-eps',
   tif: 'image/tiff',
   tiff: 'image/tiff',
@@ -322,6 +329,15 @@ const HEAD = 4096;
 const TEXT = /^(\xff\xfe|\xfe\xff)|^[^\0-\x08\x0e-\x1a\x1c-\x1f]+$/;
 
 /**
+ * The first tag of a drawing, or the doctype that names it, behind the declaration and the remarks that may come first. Each
+ * of those ends where it first can: a file could be made of so many ends that nobody would ever get through them.
+ */
+const DRAWING = /^\s*(<\?((?!\?>)[^])*\?>\s*|<!--((?!-->)[^])*-->\s*)*<(!DOCTYPE\s+|[\w.-]+:)?svg[\s/>[]/;
+
+/** Whether a text begins as a drawing (SVG) does. */
+export const isSvg = (text: string) => DRAWING.test(text);
+
+/**
  * What a file really is. Names say nothing (`scan`, `document.bin`) or something wrong (a PDF called .txt), so the
  * way the file begins comes first. Text alone proves little: if the name or the system says something we know, that
  * stands. A web page saved as .pdf goes to a PDF tool, which can say what is wrong with it. Of a file that cannot be read
@@ -329,15 +345,18 @@ const TEXT = /^(\xff\xfe|\xfe\xff)|^[^\0-\x08\x0e-\x1a\x1c-\x1f]+$/;
  */
 export async function realType(file: File): Promise<string> {
   const claimed = fileType(file);
-  const head = await readBytes(file, HEAD).then((bytes) => String.fromCharCode(...bytes), (error: unknown) => {
+  const bytes = await readBytes(file, HEAD).catch((error: unknown) => {
     if (error instanceof FileError) throw error;
     // A document that is a folder on the disk. Its name is all there is then.
-    return '';
+    return new Uint8Array();
   });
+  const head = String.fromCharCode(...bytes);
   const found = STARTS.find(([start]) => start.test(head))?.[1];
   if (found) return tellsMore(claimed, found) ? claimed : found;
   // What Apple's programs write is a ZIP file or a folder, never a text: `server.key` is no presentation.
   const stands = Object.values(KNOWN_TYPES).includes(claimed) && !claimed.startsWith('application/vnd.apple.');
+  // A drawing says what it is as clearly as a photo does, but it is a text too, and one called .txt is meant to be read as that.
+  if (isSvg(new TextDecoder(utf16Of(bytes)).decode(bytes)) && !(stands && claimed.startsWith('text/'))) return 'image/svg+xml';
   if (stands || !TEXT.test(head)) return claimed;
   return isJson(head) ? 'application/json' : 'text/plain';
 }

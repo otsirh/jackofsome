@@ -14,6 +14,7 @@ const PDF = '%PDF-1.7\n%\xe2\xe3\xcf\xd3\n';
 const PNG = '\x89PNG\r\n\x1a\n\0\0\0\rIHDR';
 const JPEG = '\xff\xd8\xff\xe0\0\x10JFIF\0';
 const TIFF = 'II*\0\x08\0\0\0';
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg"/>';
 const WORD = `PK\x03\x04${'\0'.repeat(22)}\x11\0\0\0word/document.xml`;
 const PDF_TOOLS = ['pdf-compress', 'pdf-pages', 'pdf-redact', 'pdf-sign'];
 const IMAGE_TOOLS = ['annotate', 'resize'];
@@ -68,6 +69,16 @@ test('a name that says nothing, or something wrong, does not keep a file from it
   expect(await answer(file('a.pdf', PDF), file('b.pdf', PNG))).toEqual(['pdf-pages']);
 });
 
+test('a drawing (SVG) is a picture, although it is written as text', async () => {
+  expect(await answer(file('logo.svg', SVG, 'image/svg+xml'))).toEqual(IMAGE_TOOLS);
+  expect(await answer(file('logo.svgz', '\x1f\x8b\x08\0'))).toEqual(IMAGE_TOOLS);
+  expect(await answer(file('logo', `<?xml version="1.0"?>\n<!-- made by hand -->\n${SVG}`))).toEqual(IMAGE_TOOLS);
+  expect(await answer(file('a.svg', SVG), file('b.svg', SVG))).toEqual(['pdf-pages', 'resize']);
+  expect(await answer(file('a.svg', SVG), file('b.pdf', PDF), file('c.jpg', JPEG))).toEqual(['pdf-pages']);
+  // Whoever calls it a text wants to see its letters.
+  expect(await answer(file('logo.txt', SVG, 'text/plain'))).toEqual(['diff']);
+});
+
 describe('what the tools are given', () => {
   test('a file with a name that says nothing brings along what was found inside', async () => {
     const { files } = await handOut([file('photo', JPEG)]);
@@ -90,7 +101,7 @@ test('what nothing here opens comes with advice, if there is any', async () => {
     expect(await answer(file(name)), name).toEqual({ reason: 'office' });
   }
   for (const name of ['a.pages', 'a.numbers', 'a.key']) expect(await answer(file(name, 'PK\x03\x04\x14\0')), name).toEqual({ reason: 'office' });
-  for (const name of ['a.tif', 'a.tiff', 'a.jxl', 'a.svg']) expect(await answer(file(name)), name).toEqual({ reason: 'image' });
+  for (const name of ['a.tif', 'a.tiff', 'a.jxl']) expect(await answer(file(name)), name).toEqual({ reason: 'image' });
   expect(await answer(file('IMG_0042.CR2', TIFF, 'image/x-canon-cr2'))).toEqual({ reason: 'image' });
   expect(await answer(file('drawing.psd', '8BPS\0\x01', 'image/vnd.adobe.photoshop'))).toEqual({ reason: 'image' });
   // Giving a file another name does not turn it into a PDF.

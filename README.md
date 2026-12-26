@@ -16,7 +16,7 @@ npm run dev
 apps/web/          The shell: home page, addresses, language. Knows nothing about PDF.
 packages/kit/      Shared: the ToolManifest contract, styles, dialog, files, translations, storage.
 packages/pdf/      Opening a PDF, passwords, saving, drawing, copying and reading pages. Shared by the PDF tools.
-packages/image/    Opening images, including HEIC, scaling down and saving. Shared by the image tools.
+packages/image/    Opening images, including HEIC and SVG, scaling down and saving. Shared by the image tools.
 packages/e2e/      What the browser tests are written with. Not a part of the site.
 packages/deploy/   What uploads the site, and checks that it is live. Not a part of the site.
 tools/<id>/        One folder per tool. Everything that belongs to it is inside.
@@ -41,8 +41,8 @@ The rules that keep it simple:
    one, the person chooses. Several files at once are routed by `acceptsMany`, and by `atMost` where a tool takes only
    so many. With a folder it is what is in it that counts. A name may say nothing, or something wrong, so `realType()`
    in `packages/kit/src/files.ts` looks at how the file begins. Text that is of no other kind, such as a log or source
-   code, counts as `text/plain`. The tools go by the contents too: a PDF called `.docx` opens, and a Word file called
-   `.pdf` is told what it is.
+   code, counts as `text/plain`. A drawing (SVG) is text too, but goes where pictures go, unless it is called `.txt`. The
+   tools go by the contents too: a PDF called `.docx` opens, and a Word file called `.pdf` is told what it is.
 
 ### A new tool
 
@@ -367,12 +367,27 @@ reads directly. Measured in the browsers themselves, on 2026-12-25:
   the reading happens in the click itself, so the button reads first. Otherwise only a small picture icon appears at
   the start of the address bar.
 
-A tool that saves something it has drawn shows `ReadBackNotice` on `ReadBackError`, and one that opens images shows the
-text `cutOff` on `CutOffError`. The texts of both are in `imageMessages` (see "Languages").
+A tool that saves something it has drawn shows `ReadBackNotice` on `ReadBackError`. One that opens images asks
+`imageFailure()` whether the file is the reason why it does not open, such as one that is cut off, and shows the text of
+that name. The texts of both are in `imageMessages` (see "Languages").
 
 libheif is under LGPL-3.0, and so is libde265 inside it. That license wants anyone to be able to put another version of
 the library in the place of this one. So in the finished site it is unmodified and in a file of its own,
 `libheif-*.wasm`. Only the script that loads it stands together with a little of our code, in `heic.worker-*.js`.
+
+### Drawings (SVG)
+
+A drawing is a stranger's document, which may have scripts, links and whole web pages in it. So it never becomes a part
+of the page: the browser reads it with `DOMParser` into a document of its own and draws it through an `<img>`, and in
+neither of the two does a script run or anything get fetched. In between, `svg.ts` gives it a size, on which browsers do
+not agree: `width` and `height`, else the shape of its `viewBox`, else 300 by 150, enlarged to at least 2200 pixels, and
+in `resize` to as many as are asked for. It is drawn as by day, and what moves stands still a while after its beginning.
+Pictures in other files are left out, and the tool says so (`aboutDrawing()`). Where the computer lacks a font, the
+browser takes another, and does not say so. With a web page in the drawing (`<foreignObject>`), Chrome and Safari let
+nobody read the canvas, unless all of it is in its address. So the canvas is read once before a tool gets the picture,
+and not only when the work is to be saved. Ten lines with `<use>`, or with patterns, masks or markers in one another, can
+ask for more squares than there are atoms, so what repeats itself is counted first. What does so through a style sheet or
+in a drawing within the drawing is not counted, and may keep the browser busy.
 
 ### Locked PDF files
 
@@ -1062,7 +1077,7 @@ A sample form for trying things out: `node tools/pdf-sign/test/make-sample.ts sa
 
 ### pdf-pages: arrange PDF pages
 
-Merges PDF files and images (HEIC too), and moves, rotates and deletes pages. The new file is put together in
+Merges PDF files and images (HEIC and SVG too), and moves, rotates and deletes pages. The new file is put together in
 `engine/assemble.ts` with copying of our own (`packages/pdf/src/copy/`, shared with pdf-redact). pdf-lib's own copying
 follows the links between pages, and a deleted page can stay hidden in the file. Here a reference to a page that was
 not chosen becomes empty. Many programs give one list of resources to all pages, and the same one to the drawings on
@@ -1395,7 +1410,7 @@ a button that says for two seconds what came of it, "Copied" or "Failed", stays 
 
 Every mark is an object (`shapes.ts`) with coordinates in pixels of the original image. `draw.ts` draws both the
 screen and the finished file, so that the two do not differ. The finished file is drawn anew and carries no data from
-the camera, such as the location. HEIC images open in every browser (see "Images" above).
+the camera, such as the location. HEIC and SVG open in every browser (see "Images" and "Drawings" above).
 
 For text, one routine is not enough: which letters it gets depends on the language of the page, be it the one from the
 menu or the one that a browser translates into. 直 is written one way in Japan and another way in China, and in Firefox
@@ -1454,7 +1469,8 @@ keeps it.
 Limitations:
 
 - The new files do not carry the camera's data: neither the location nor the date the photo was taken.
-- Of an animation (GIF, PNG, WebP, AVIF or HEIC), only the first frame remains, and its row says so.
+- Of an animation (GIF, PNG, WebP, AVIF or HEIC), only the first frame remains, and of a drawing (SVG) that moves, only
+  one moment. Its row says so.
 - Colors become sRGB. An image in Display P3 loses its most saturated colors.
 - Sizes are in thousands, not in 1024s: 1 MB is 1,000,000 bytes. This way the file also fits where the limit is counted
   the other way.

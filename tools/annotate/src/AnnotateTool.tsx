@@ -1,4 +1,4 @@
-import { CutOffError, IMAGE_PICKER, imageMessages, isLossy, openImage } from '@jackofsome/image';
+import { aboutDrawing, IMAGE_PICKER, imageFailure, imageMessages, isLossy, openImage, type ImageFailure } from '@jackofsome/image';
 import {
   Dropzone, FileError, isMistake, kitMessages, MissingNotice, readBytes, useMessages, usePageFiles, useSettled,
   type FileFailure, type ToolProps,
@@ -21,7 +21,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
   const { opening: openingText, notOpened, fileFailures } = useMessages(kitMessages);
   const problems = { ...t, ...useMessages(imageMessages), notOpened, ...fileFailures };
   const [image, setImage] = useState<OpenedImage | null>(null);
-  const [problem, setProblem] = useState<'openFailed' | 'cutOff' | 'notOpened' | 'nothingToPaste' | FileFailure | null>(null);
+  const [problem, setProblem] = useState<'openFailed' | 'notOpened' | 'nothingToPaste' | ImageFailure | FileFailure | null>(null);
   /** Set by the editor: whether replacing the image would lose work. */
   const dirty = useRef(false);
   /** Gives up the image that was given last. One after it may be open sooner, and is the one that is wanted then. */
@@ -46,7 +46,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
     } catch (error) {
       if (signal.aborted) return;
       console.error(error);
-      setProblem(error instanceof CutOffError ? 'cutOff' : error instanceof FileError ? error.reason : isMistake(error) ? 'notOpened' : 'openFailed');
+      setProblem(imageFailure(error) ?? (error instanceof FileError ? error.reason : isMistake(error) ? 'notOpened' : 'openFailed'));
     } finally {
       if (!signal.aborted) setOpening(false);
     }
@@ -79,6 +79,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
       <>
         {slow ? <p className={css.problem} role="status">{openingText}</p>
           : problem && <p className={`error ${css.problem}`} role="alert">{problems[problem]}</p>}
+        {aboutDrawing(image.bitmap)?.lacksPictures && <p className={`notice ${css.problem}`} role="status">{problems.lacksPictures}</p>}
         <Annotator
           // A new image starts with a clean editor.
           key={`${image.name}:${bitmapId(image.bitmap)}`}

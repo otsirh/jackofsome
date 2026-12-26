@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { ReadBackError } from '../src/readback.ts';
-import { CanvasLimitError, drawCanvas, drawScaled, encode, fitWithin, halvings, isSeeThrough, safeSize, sizeThatFits, type Size } from '../src/scale.ts';
+import { CanvasLimitError, drawCanvas, drawScaled, encode, fitWithin, halvings, isBlank, isSeeThrough, safeSize, sizeThatFits, type Size } from '../src/scale.ts';
 import { pageIn } from './page.ts';
 
 afterEach(() => void vi.unstubAllGlobals());
@@ -132,6 +132,15 @@ test('the noise that a browser adds to what a page reads back does not', () => {
   // Safari, guarding against fingerprinting, takes up to three steps off a solid pixel.
   expect(isSeeThrough(drawing(size, (x) => 255 - (x % 4)).context)).toBe(false);
   expect(isSeeThrough(drawing(size, () => 251).context)).toBe(true);
+});
+
+test('nor does it make a picture of a blank canvas, but the faintest pixel does', () => {
+  pageIn(faithful);
+  const size = { width: 2 ** 19, height: 5 };
+  expect(isBlank(drawing(size, (x) => x % 4).context)).toBe(true);
+  for (const [left, top] of [[0, 0], [1000, 2], [2 ** 19 - 1, 4]] as const) {
+    expect(isBlank(drawing(size, (x, y) => (x === left && y === top ? 4 : 0)).context), `at ${left}, ${top}`).toBe(false);
+  }
 });
 
 test('to find that out, no second picture as large as the first has to fit in memory', () => {

@@ -287,6 +287,63 @@ describe('what a file really is', () => {
     expect(await realType(starting(content, name, type))).toBe('application/json');
   });
 
+  describe('a drawing (SVG), which is written as text', () => {
+    const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 20"><path d="M0 0H9"/></svg>';
+    const inUtf16 = (text: string, [low, high]: [number, number]) => Array.from(text, (character) => String.fromCharCode(...[low, high].map((shift) => (character.charCodeAt(0) >> shift) & 255))).join('');
+    const DRAWINGS: [string, string][] = [
+      ['alone', SVG],
+      ['after a declaration', `<?xml version="1.0" encoding="UTF-8" standalone="no"?>\r\n${SVG}`],
+      ['after an empty line', `\n  ${SVG}`],
+      ['after a mark of UTF-8', `\xef\xbb\xbf${SVG}`],
+      ['after remarks', `<!-- Generator: a program > 27.0 --><!-- <html> -->\n${SVG}`],
+      ['after a doctype', `<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n${SVG}`],
+      ['after a doctype with rules of its own', `<?xml version="1.0"?>\n<!DOCTYPE svg [\n<!-- it's ]> -->\n<!ENTITY ns "http://example.com/]>">\n<!ELEMENT a (#PCDATA)>\n]>\n${SVG}`],
+      ['after a doctype so long that the drawing itself is not seen', `<!DOCTYPE svg PUBLIC "" "" [\n${'<!ENTITY ns "http://example.com/">\n'.repeat(200)}]>\n${SVG}`],
+      ['with a prefix', '<svg:svg xmlns:svg="http://www.w3.org/2000/svg"/>'],
+      ['in UTF-16', `\xff\xfe${inUtf16(`<?xml version="1.0" encoding="UTF-16"?><!-- \u043c -->${SVG}`, [0, 8])}`],
+      ['in the other UTF-16', `\xfe\xff${inUtf16(SVG, [8, 0])}`],
+    ];
+
+    test.each(DRAWINGS)('%s', async (_, start) => {
+      for (const [name, claimed] of [['logo', ''], ['logo.svg', 'image/svg+xml'], ['logo.svg (1)', 'image/svg+xml'], ['logo.xml', 'text/xml'], ['logo.png', 'image/png'], ['logo.pdf', 'application/pdf'], ['logo', 'application/octet-stream']]) {
+        expect(await realType(starting(start, name!, claimed)), name).toBe('image/svg+xml');
+      }
+    });
+
+    test('stays a text where its name says that this is how it is meant', async () => {
+      for (const [name, type] of [['logo.txt', 'text/plain'], ['logo.md', 'text/markdown'], ['logo.csv', 'text/csv']]) {
+        expect(await realType(starting(SVG, name!, type)), name).toBe(type);
+      }
+    });
+
+    test('packed, it goes by its name', () => {
+      expect(fileType(file([0x1f, 0x8b], 'logo.svgz'))).toBe('image/svg+xml');
+      expect(fileType(new File([], 'LOGO.SVGZ', { type: 'application/gzip' }))).toBe('image/svg+xml');
+    });
+
+    test.each([
+      ['a web page with a drawing in it', `<!DOCTYPE html>\n<html><body>${SVG}</body></html>`],
+      ['a page that is XML', `<?xml version="1.0"?>\n<html xmlns="http://www.w3.org/1999/xhtml"><body>${SVG}</body></html>`],
+      ['other XML', '<?xml version="1.0"?>\n<svgs/>'],
+      ['other XML with a doctype', `<!DOCTYPE plist PUBLIC "" "">\n<plist version="1.0"/>`],
+      ['a text about one', `The file begins with ${SVG}`],
+      ['a remark that hides one', `<!-- ${SVG} -->\n<other/>`],
+      ['a remark without an end', `<!-- ${SVG}`],
+      ['a doctype that says nothing', `<!DOCTYPE`],
+    ])('is not found in %s', async (_, start) => {
+      expect(await realType(starting(start, 'logo'))).toBe('text/plain');
+    });
+
+    test('is looked for in no time, even in a file that is made to take for ever', async () => {
+      // Each of these parts could end in many places. Trying them all together would take longer than the world is old.
+      for (const start of ['<!-- a --', '<?a ?', '<!DOCTYPE svg [<!-- a --', '<!DOCTYPE a [<?a ?', '<!DOCTYPE a ["'].map((piece) => `${piece}>`.repeat(4096 / (piece.length + 1)))) {
+        const before = performance.now();
+        await realType(starting(start, 'logo'));
+        expect(performance.now() - before, start.slice(0, 20)).toBeLessThan(1000);
+      }
+    });
+  });
+
   test('text under a name that says something else proves nothing, and the tool for that kind says what is wrong', async () => {
     expect(await realType(starting('<!doctype html><title>Log in</title>', 'invoice.pdf', 'application/pdf'))).toBe('application/pdf');
     expect(await realType(starting('Not found', 'photo.jpg', 'image/jpeg'))).toBe('image/jpeg');

@@ -1,5 +1,6 @@
 import {
-  canEncode, CutOffError, IMAGE_PICKER, IMAGE_TYPES, imageMessages, loadDecoder, ReadBackError, ReadBackNotice, type OutputType, type Size,
+  canEncode, IMAGE_PICKER, IMAGE_TYPES, imageFailure, imageMessages, loadDecoder, ReadBackError, ReadBackNotice,
+  type ImageFailure, type OutputType, type Size,
 } from '@jackofsome/image';
 import {
   Button, downloadBlob, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange, inItsPlace, isFolder, isMistake,
@@ -58,10 +59,11 @@ interface Item {
   original: Size | null;
   /** The picture in the file moves, and only a still one comes out. */
   animated: boolean;
+  lacksPictures: boolean;
   /** The settings that it was worked on with last. */
   doneFor: string | null;
   /** Why nothing came of that. */
-  failure: 'open' | 'cutOff' | 'browser' | 'tooLarge' | FileFailure | null;
+  failure: 'open' | 'browser' | 'tooLarge' | ImageFailure | FileFailure | null;
   /** The decoder of HEIC photos did not arrive, and without it this one cannot be opened. */
   lacksDecoder: boolean;
   /** The last one, whatever has failed since: if the file is gone by now, nobody can make it again. */
@@ -78,7 +80,7 @@ interface Item {
 export default function ResizeTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
   const { notOpened, fileFailures, fileList } = useMessages(kitMessages);
-  const failures = { ...t.failures, cutOff: useMessages(imageMessages).cutOff, browser: notOpened, ...fileFailures };
+  const failures = { ...t.failures, ...useMessages(imageMessages), browser: notOpened, ...fileFailures };
   const lang = useLang();
   const [form, setForm] = useState(savedForm);
   const [items, setItems] = useState<Item[]>(() => initialFiles.map(newItem));
@@ -154,7 +156,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
       if (error instanceof ReadBackError) return setRefused(true);
       if (error instanceof LoadError) return setItems((list) => list.map((item) => (item.id === id ? { ...item, lacksDecoder: true } : item)));
       console.error(error);
-      finish({ failure: error instanceof CutOffError ? 'cutOff' : error instanceof FileError ? error.reason : isMistake(error) ? 'browser' : 'open' });
+      finish({ failure: imageFailure(error) ?? (error instanceof FileError ? error.reason : isMistake(error) ? 'browser' : 'open') });
     };
     if (isFolder(file)) {
       openFolder(file, IMAGE_TYPES).then(({ files, leftOut }) => {
@@ -167,12 +169,12 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
     const work = queue.current.then(() => convert(file, settings, !pending.preview, stop.signal));
     queue.current = work.then(() => {}, () => {});
     work.then(
-      ({ from, original, animated, preview, result, capped }) => {
+      ({ preview, result, capped, ...about }) => {
         if (stop.signal.aborted) return;
         const address = preview && URL.createObjectURL(preview);
         if (address) previews.current.add(address);
         const outcome = result ? { result: { ...result, capped, madeFor: key } } : { failure: 'tooLarge' as const };
-        finish({ from, original, animated, ...outcome, ...(address && { preview: address }) });
+        finish({ ...about, ...outcome, ...(address && { preview: address }) });
       },
       fail,
     );
@@ -301,13 +303,15 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
                   <strong>{formatBytes(result.blob.size, lang)}</strong>
                   {resized && <span dir="ltr">{result.size.width} × {result.size.height}</span>}
                   <span>{FORMAT_NAMES[result.blob.type]}</span>
-                  <span dir="ltr" className={growth > 0 ? css.grew : css.shrank}>{formatChange(growth, lang)}</span>
+                  {/* A drawing is not made of pixels, and next to those it hardly weighs anything. */}
+                  {item.original && <span dir="ltr" className={growth > 0 ? css.grew : css.shrank}>{formatChange(growth, lang)}</span>}
                 </p>
               )}
               {failure && result && <p className={css.muted}>{fileList.before}</p>}
               {!failure && !result && <p className={css.muted} role="status">{item === pending ? t.working : fileList.waiting}</p>}
               {result?.capped && <p className={css.muted}>{t.capped}</p>}
               {item.animated && <p className={css.muted}>{t.still}</p>}
+              {item.lacksPictures && <p className={css.muted}>{failures.lacksPictures}</p>}
             </FileRow>
           );
         })}
@@ -328,7 +332,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
 
 function newItem(file: File): Item {
   return {
-    id: crypto.randomUUID(), file, from: fileType(file), preview: null, original: null, animated: false,
+    id: crypto.randomUUID(), file, from: fileType(file), preview: null, original: null, animated: false, lacksPictures: false,
     doneFor: null, failure: null, lacksDecoder: false, result: null,
   };
 }
@@ -336,4 +340,5 @@ function newItem(file: File): Item {
 /** What people call the formats, rather than what the files are registered as. */
 const FORMAT_NAMES: Record<string, string> = {
   ...FORMATS, 'image/gif': 'GIF', 'image/avif': 'AVIF', 'image/bmp': 'BMP', 'image/heic': 'HEIC', 'image/heif': 'HEIF',
+  'image/svg+xml': 'SVG',
 };

@@ -1,8 +1,9 @@
 import { LoadError } from '@jackofsome/kit';
+import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { gone } from '../../kit/test/gone.ts';
 import { decodeHeic } from '../src/heic.ts';
-import { CutOffError, openImage } from '../src/open.ts';
+import { CutOffError, imageFailure, openImage } from '../src/open.ts';
 import { bmp, box, dice, END, ftyp, gif, gifFrame, gifHead, heif, jpeg, join, noise, png, pngFrame, webp, zeros, type HeifOptions, type Item } from './files.ts';
 
 afterEach(() => void vi.unstubAllGlobals());
@@ -181,10 +182,27 @@ test('when our own decoder has not arrived, that is the reason given, and not th
 });
 
 test('when it refuses anything else, that is passed on', async () => {
-  const others = ['', 'this is no picture', 'BMW and Audi are in this list', '<svg xmlns="http://www.w3.org/2000/svg"/>', join([0x49, 0x49, 42, 0], noise(100)), zeros(3000), png(), gif(gifFrame()), bmp()];
+  const others = ['', 'this is no picture', 'BMW and Audi are in this list', '<!doctype html><p><svg xmlns="http://www.w3.org/2000/svg"/></p>', gzipSync('a'.repeat(2 ** 26 + 1)), join([0x49, 0x49, 42, 0], noise(100)), zeros(3000), png(), gif(gifFrame()), bmp()];
   for (const [index, content] of others.entries()) {
     const refusal = strictBrowser();
     await expect(openImage(fileOf(content)), `number ${index}`).rejects.toBe(refusal);
+  }
+});
+
+// What a browser has to read first is in `tools/resize/e2e/drawings.spec.ts`.
+test('a drawing (SVG) may be refused before its text is there', async () => {
+  const refused: [Uint8Array, string][] = [
+    // Written in the letters of old Windows, and it does not say so.
+    [Buffer.from('<svg><title>\xcf\xf0</title></svg>', 'latin1'), 'mistake'],
+    [Buffer.from('<?xml version="1.0" encoding = "no-such"?><svg/>'), 'mistake'],
+    // A small file that would fill all memory there is.
+    [gzipSync(`<svg>${' '.repeat(2 ** 26)}</svg>`), 'endless'],
+  ];
+  for (const [content, reason] of refused) {
+    const handed = trustingBrowser();
+    const error: unknown = await openImage(fileOf(content)).then(() => 'opened', (error: unknown) => error);
+    expect(imageFailure(error)).toBe(reason);
+    expect(handed).toEqual([]);
   }
 });
 

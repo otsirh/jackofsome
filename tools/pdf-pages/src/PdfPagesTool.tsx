@@ -28,7 +28,7 @@ const NONE: ReadonlySet<string> = new Set();
 export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
   const { portfolio } = useMessages(pdfMessages);
-  const reasons = { ...t.failures, cutOff: useMessages(imageMessages).cutOff, ...useOtherReasons() };
+  const reasons = { ...t.failures, ...useMessages(imageMessages), ...useOtherReasons() };
   const history = useHistory<Page[]>([]);
   const pages = history.present;
   /** Nothing has been opened yet. */
@@ -248,6 +248,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     used.some((source) => source.kind === 'pdf' && source.isPortfolio) && portfolio,
     used.some((source) => source.kind === 'pdf' && source.digitallySigned) && t.digitallySigned,
     used.some((source) => source.data.kind === 'pdf' && source.data.password) && t.unlocked,
+    used.some((source) => source.kind === 'image' && source.lacksPictures) && reasons.lacksPictures,
   ].filter((notice) => notice !== false);
   /** Undo can bring back what has been said about a file. That is no reason to take anybody away from the pages they are at. */
   const said = useRef(new Set<string>());

@@ -2,7 +2,7 @@ import { globSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ReadBackError, readsBack } from '../src/readback.ts';
-import { canEncode, encode, isSeeThrough, readPixels, toPngUrl } from '../src/scale.ts';
+import { canEncode, encode, isBlank, isSeeThrough, readPixels, toPngUrl } from '../src/scale.ts';
 import { pageIn, type Answer } from './page.ts';
 
 afterEach(() => void vi.unstubAllGlobals());
@@ -55,9 +55,10 @@ test('nothing is read from a canvas in a browser that is not believed', async ()
   await expect(encode(canvas, 'image/png')).rejects.toThrow(ReadBackError);
   expect(() => readPixels(context)).toThrow(ReadBackError);
   expect(() => isSeeThrough(context)).toThrow(ReadBackError);
+  expect(() => isBlank(context)).toThrow(ReadBackError);
   expect(() => toPngUrl(canvas)).toThrow(ReadBackError);
   // Only the check itself, once for each.
-  expect(asked).toEqual(['getImageData', 'getImageData', 'getImageData', 'getImageData']);
+  expect(asked).toEqual(Array(5).fill('getImageData'));
   // It does write the format, though, and a tool may offer it.
   expect(await canEncode('image/webp')).toBe(true);
 });
