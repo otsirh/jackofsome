@@ -946,6 +946,10 @@ mark at the start is none. `showInText` in `packages/kit` brings the place into 
 scroll to marked text by themselves. Safari can leave a line of many thousand letters blank if there is an emoji in it,
 and then only the excerpt beside the box shows the place.
 
+The box reads from the left in every language, also while it is empty, and only the hint in it goes by its own letters.
+If the box turned round with the first letter, Firefox would forget what can be undone, and nothing would bring back a
+text that was deleted by mistake.
+
 Parsing and showing a large text takes a while, and typing does not wait for it. A button that is pressed before the page
 has caught up goes by the text in the box, and not by the one that is still shown. `parseLater()` parses each text once,
 for the page or for the button, whichever comes first. If it is no JSON any more, nothing is handed over, and the page says
