@@ -1,6 +1,6 @@
 import {
-  AnnotationFlags, decodePDFRawStream, degrees, PDFArray, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRef,
-  PDFString, type PDFObject, type PDFPage, type PDFPageLeaf, type PDFRawStream, type PDFTextField, type PDFWidgetAnnotation,
+  AnnotationFlags, decodePDFRawStream, degrees, PDFArray, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFInvalidObject, PDFName, PDFNull,
+  PDFNumber, PDFRef, PDFString, type PDFObject, type PDFPage, type PDFPageLeaf, type PDFRawStream, type PDFTextField, type PDFWidgetAnnotation,
 } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
 import { createHash } from 'node:crypto';
@@ -625,6 +625,8 @@ describe('items on a page whose own drawing is not closed, or closed too often',
     ['a part packed in a way nobody knows', [{ bytes: Buffer.from('?'), filter: 'Whatever' }]],
     ['parts that are not there', [`${HALF} q`, TEXT], (page, [first, second]) => page.node.set(n('Contents'), page.doc.context.obj([first!, PDFRef.of(999), null, second!]))],
     ['a list of parts that is kept apart', [`${HALF} q`, TEXT], ({ node, doc }) => node.set(n('Contents'), doc.context.register(node.Contents()!))],
+    ['a list of fonts that is none', [`q ${HALF} ${TEXT} Q`], ({ node }) => node.Resources()!.set(n('Font'), node.context.obj([]))],
+    ['a list of pictures that nobody can read', [`q ${HALF} ${TEXT} Q`], ({ node }) => node.Resources()!.set(n('XObject'), node.context.register(PDFInvalidObject.of(Buffer.from(')'))))],
     ['no content', [], ({ node }) => node.delete(n('Contents'))],
     ['no parts', []],
     ['content that is null', [], ({ node }) => node.set(n('Contents'), PDFNull)],

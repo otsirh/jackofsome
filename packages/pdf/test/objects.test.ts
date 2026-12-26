@@ -1,4 +1,4 @@
-import { PDFDict, PDFDocument, PDFInvalidObject, PDFName, PDFRef, PDFStream } from '@cantoo/pdf-lib';
+import { PDFDict, PDFInvalidObject, PDFRef, PDFStream } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
 import { rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';
@@ -11,7 +11,7 @@ async function described(file: Uint8Array, password?: string) {
   return Object.fromEntries((info as { Custom?: Map<string, unknown> }).Custom ?? []);
 }
 
-/** A file with this in its description. The word in it that means nothing makes pdf-lib give up on all of it. */
+/** A file with this in its description. The word in it that means nothing makes pdf-lib by itself give up on all of it. */
 const describedAs = (says: string) => rawPdf('odd.pdf', {
   1: '<< /Type /Catalog /Pages 2 0 R >>',
   2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -19,7 +19,7 @@ const describedAs = (says: string) => rawPdf('odd.pdf', {
   4: `<< /Spoiled Word /Before 3 ${says} /After 7 >>`,
 }, { trailer: '/Info 4 0 R' }).bytes;
 
-describe('a value that pdf-lib cannot read is written the way pdf.js reads it', () => {
+describe('a value is written the way pdf.js reads it', () => {
   test.each([
     ['5', 5], ['-5', -5], ['.5', 0.5], ['5.', 5], ['+5', 5], ['--5', -5], ['90-', 90], ['1-2', 12], ['-.5-5', -0.55], ['-\n5', -5],
     ['1.2.3', 1.2], ['1e5', 1], ['0x10', 0], ['4x', 4], ['7 8', 7], ['3 0 Rx', 3],
@@ -27,7 +27,7 @@ describe('a value that pdf-lib cannot read is written the way pdf.js reads it', 
     ['true', true], ['True', undefined], ['trueish', undefined], ['null', undefined], ['Word', undefined],
     ['(a(b)c)', 'a(b)c'], [String.raw`(a\)b)`, 'a)b'], [String.raw`(\101)`, 'A'], ['(% no comment)', '% no comment'],
     ['<4 1x4 2>', 'AB'], ['<414>', 'A@'],
-    ['/Name', { name: 'Name' }], ['/A#42#4', { name: 'AB#4' }], ['/', { name: '' }],
+    ['/Name', { name: 'Name' }], ['/A#42#4', { name: 'AB#4' }], ['/A##42', { name: 'A##42' }], ['/A#4zB', { name: 'A#4zB' }], ['/A#z42', { name: 'A#z42' }], ['/', { name: '' }],
     ['[1 2-] % a comment\n', undefined], ['[1 >> 2]', undefined], ['<< /In [ << /Side 1- >> ] >>', undefined],
     [']]', undefined], ['{ 1 }', undefined], ['3 0 R', undefined],
   ])('%s', async (spelling, value) => {
@@ -44,11 +44,46 @@ describe('a value that pdf-lib cannot read is written the way pdf.js reads it', 
     expect(await described(file)).toEqual({});
     const doc = await load(file, null);
     expect(doc.context.lookup(PDFRef.of(4))).toBeInstanceOf(PDFInvalidObject);
-    expect(Buffer.from(await save(doc)).toString('latin1')).toContain(`/Before 3 /Odd ${spelling} /After 7 >>`);
+    const result = await save(doc);
+    expect(Buffer.from(result).toString('latin1')).toContain(`/Before 3 /Odd ${spelling} /After 7 >>`);
+    // Also if what comes after it in the new file would end what has no end in the old one.
+    expect(await described(result)).toEqual({});
+  });
+
+  test.each([
+    // What means nothing is not the same as nothing: there is something, and it is of no use.
+    ['[Word]', '[ true ]'], ['[1 >> 2]', '[ 1 true 2 ]'], ['[{ } null]', '[ true true null ]'],
+    // After this word pdf.js expects the bytes of a picture, and does not read ahead.
+    ['[ID 5]', '[ true null 5 ]'],
+    ['[-0 1.50 100000000000000000000]', '[ 0 1.5 100000000000000000000 ]'],
+  ])('%s is written as %s', async (spelling, value) => {
+    const doc = await load(describedAs(`/Odd ${spelling}`), null);
+    const file = Buffer.from(await save(doc, { useObjectStreams: false })).toString('latin1');
+    expect(file).toContain(`/Odd ${value}`);
+  });
+
+  test('a text that nothing ends, in an object of its own, has nothing of the objects after it', async () => {
+    const file = rawPdf('odd.pdf', {
+      1: '<< /Type /Catalog /Pages 2 0 R >>',
+      2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>',
+      4: '<< /Odd 5 0 R /After 7 >>',
+      5: '(open',
+      6: '(left out)',
+    }, { trailer: '/Info 4 0 R' }).bytes;
+    // For pdf.js it goes on up to the end of the file, over whatever is there.
+    expect((await described(file)).Odd).toMatch(/^open\n.*left out/s);
+    expect(await described(await save(await load(file, null)))).toEqual({ Odd: 'open\n', After: 7 });
+  });
+
+  test('a file is turned down if there is a picture where a value belongs: nobody can tell what is what in it', async () => {
+    const file = describedAs('/Odd BI /W 1 /H 1 /BPC 8 /CS /G ID x EI');
+    expect(await described(file)).toMatchObject({ Before: 3 });
+    await expect(load(file, null)).rejects.toThrow('Nobody can tell what this is');
   });
 });
 
-describe('a stream whose end pdf-lib does not find', () => {
+describe('a stream that does not end with the word for it', () => {
   /** A page that draws this, with another word of nine letters in place of "endstream" after it. */
   const drawing = (content: string, word: string) => {
     const { bytes } = rawPdf('odd.pdf', {
@@ -74,7 +109,7 @@ describe('a stream whose end pdf-lib does not find', () => {
   });
 });
 
-test('a file with many large pictures that have such a value is put right in one go', async () => {
+test('a file with many large pictures that say something odd is read in one go', async () => {
   // Every byte of these pictures is the one with which an object begins. To look for each of them would take minutes.
   const picture = (number: number) => stream(new Uint8Array(50_000).fill('<'.charCodeAt(0)), `/Odd Word /Number ${number}`);
   const { bytes } = rawPdf('odd.pdf', {
@@ -99,12 +134,3 @@ test('what stands in the content of a stream is not taken for an object of the f
   expect(doc.context.lookup(PDFRef.of(4), PDFStream).getContentsString()).toBe('0 0 9 9 re f');
 });
 
-test('a file is turned down if such a value is packed and locked in it', async () => {
-  const doc = await PDFDocument.create();
-  const odd = doc.context.register(doc.context.obj({ Odd: PDFInvalidObject.of(new Uint8Array(Buffer.from('Word'))) }));
-  doc.addPage().node.set(PDFName.of('More'), odd);
-  doc.encrypt({ userPassword: 'secret' });
-  const file = await doc.save({ useObjectStreams: true });
-  expect((await getDocument({ data: file.slice(), password: 'secret', verbosity: 0 }).promise).numPages).toBe(1);
-  await expect(load(file, 'secret')).rejects.toThrow('What is packed in a locked file');
-});

@@ -9,7 +9,7 @@ interface Lock {
   /** The two passwords, as the bytes that some program made of them. Nothing in a file says how it did that. */
   user: Uint8Array;
   owner: Uint8Array;
-  /** False when the description of the file is left open, which counts in the key. */
+  /** False when the description of the file is left open, which counts in the key. Revisions 2 and 3 cannot do that. */
   metadata?: boolean;
   /** False when the file has no name of its own (`/ID`), which has to be there, and counts in the key of the older revisions. */
   named?: boolean;
@@ -19,45 +19,70 @@ interface Lock {
   title?: string;
   /** Something more that the page, what it draws and the description of the file say of themselves. */
   more?: string;
+  /** True when everything that the lock says is written in an object of its own. */
+  inPieces?: boolean;
+  /** True when the key has 40 bits. That is too short for revision 4, and pdf.js fills it up with zeros. */
+  short?: boolean;
+  /** The text in a later version of what the page draws. The list of contents leads to the one before it. */
+  later?: string;
+  /** The way in which what the page draws is locked, if that says so itself. Revisions 2 and 3 cannot do that. */
+  way?: 'StdCF' | 'Identity';
 }
 
 export const TEXT = 'Locked away';
 export const TITLE = 'A locked title';
+/** What the file says about itself for other programs. */
+export const DESCRIPTION = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"></rdf:RDF></x:xmpmeta>';
 
 /**
  * A file of one page, locked by hand the way ISO 32000-2 describes in 7.6. pdf-lib does not write
  * revision 5, and it makes the bytes of a password itself, always in the same way.
  */
-export function locked({ revision, user, owner, metadata = true, named = true, texts = true, title, more = '' }: Lock): Uint8Array {
+export function locked({ revision, user, owner, metadata = true, named = true, texts = true, title, more = '', inPieces = false, short = false, later, way }: Lock): Uint8Array {
   const id = randomBytes(named ? 16 : 0);
   const permissions = Buffer.from('c4faffff', 'hex');
   const { key, entries } = revision < 5
-    ? oldLock(revision, user, owner, metadata, permissions, id)
+    ? oldLock(revision, user, owner, metadata, permissions, id, revision === 2 || short ? 5 : 16)
     : newLock(revision, user.subarray(0, 127), owner.subarray(0, 127), metadata, permissions);
 
   const seal = (object: number, text: Buffer) => {
     if (revision >= 5) return aes(key, text);
-    const own = hash('md5', key, Buffer.from([object, 0, 0, 0, 0]), Buffer.from(revision === 4 ? 'sAlT' : '')).subarray(0, Math.min(key.length + 5, 16));
+    const whole = revision === 4 ? Buffer.concat([key, Buffer.alloc(16)]).subarray(0, 16) : key;
+    const own = hash('md5', whole, Buffer.from([object, 0, 0, 0, 0]), Buffer.from(revision === 4 ? 'sAlT' : '')).subarray(0, Math.min(whole.length + 5, 16));
     return revision === 4 ? aes(own, text) : rc4(own, text);
   };
-  const content = seal(4, Buffer.from(`BT /F1 18 Tf 60 750 Td (${TEXT}) Tj ET`));
+  const drawing = (text: string) => {
+    const plain = Buffer.from(`BT /F1 18 Tf 60 750 Td (${text}) Tj ET`);
+    const content = way === 'Identity' ? plain : seal(4, plain);
+    const says = way ? `/Filter [/Crypt] /DecodeParms [<< /Name /${way} >>]` : '';
+    return `<< /Length ${content.length} ${says} ${more} >>\nstream\n${content.toString('latin1')}\nendstream`;
+  };
   const sealedTitle = title === undefined
     ? `<${(texts ? seal(6, Buffer.from(TITLE)) : Buffer.from(TITLE)).toString('hex')}>`
     : `(${seal(6, Buffer.from(`\ufeff${title}`, 'utf16le').swap16()).toString('latin1').replace(/[\\()]/g, '\\$&').replaceAll('\r', '\\r')})`;
-  const filter = `/CF << /StdCF << /CFM /${revision === 4 ? 'AESV2' : 'AESV3'} /AuthEvent /DocOpen /Length ${key.length} >> >> /StmF /StdCF /StrF /${texts ? 'StdCF' : 'Identity'}`;
+  const description = metadata || revision < 4 ? seal(7, Buffer.from(DESCRIPTION)) : Buffer.from(DESCRIPTION);
+  const pieces: string[] = [];
+  const say = (what: string) => (inPieces ? `${8 + pieces.push(what)} 0 R` : what);
+  const filter = () => {
+    const way = say(`<< /CFM ${say(revision === 4 ? '/AESV2' : '/AESV3')} /AuthEvent /DocOpen /Length ${key.length} >>`);
+    return `/CF ${say(`<< /StdCF ${way} >>`)} /StmF ${say('/StdCF')} /StrF ${say(texts ? '/StdCF' : '/Identity')}`;
+  };
   const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Catalog /Pages 2 0 R /Metadata 7 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R ${more} >>`,
-    `<< /Length ${content.length} ${more} >>\nstream\n${content.toString('latin1')}\nendstream`,
+    drawing(TEXT),
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     `<< /Title ${sealedTitle} ${more} >>`,
+    `<< /Type /Metadata /Subtype /XML /Length ${description.length} >>\nstream\n${description.toString('latin1')}\nendstream`,
     [
-      `<< /Filter /Standard /V ${{ 2: 1, 3: 2, 4: 4, 5: 5, 6: 5 }[revision]} /R ${revision} /Length ${key.length * 8} /P ${permissions.readInt32LE()}`,
-      ...Object.entries(entries).map(([name, value]) => `/${name} <${value.toString('hex')}>`),
-      revision >= 4 ? filter : '', metadata ? '' : '/EncryptMetadata false', '>>',
+      `<< /Filter ${say('/Standard')} /V ${say(String({ 2: 1, 3: 2, 4: 4, 5: 5, 6: 5 }[revision]))} /R ${say(String(revision))}`,
+      `/Length ${say(String(key.length * 8))} /P ${say(String(permissions.readInt32LE()))}`,
+      ...Object.entries(entries).map(([name, value]) => `/${name} ${say(`<${value.toString('hex')}>`)}`),
+      revision >= 4 ? filter() : '', metadata ? '' : `/EncryptMetadata ${say('false')}`, '>>',
     ].join(' '),
   ];
+  objects.push(...pieces);
 
   let file = '%PDF-1.7\n';
   const offsets = objects.map((object, index) => {
@@ -65,10 +90,11 @@ export function locked({ revision, user, owner, metadata = true, named = true, t
     file += `${index + 1} 0 obj\n${object}\nendobj\n`;
     return `${String(offset).padStart(10, '0')} 00000 n \n`;
   });
+  if (later) file += `4 0 obj\n${drawing(later)}\nendobj\n`;
   const start = file.length;
   file += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.join('')}`;
   const name = named ? `/ID [<${id.toString('hex')}> <${id.toString('hex')}>]` : '';
-  file += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info 6 0 R /Encrypt 7 0 R ${name} >>\nstartxref\n${start}\n%%EOF\n`;
+  file += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info 6 0 R /Encrypt 8 0 R ${name} >>\nstartxref\n${start}\n%%EOF\n`;
   return new Uint8Array(Buffer.from(file, 'latin1'));
 }
 
@@ -82,12 +108,11 @@ interface Keys {
 const PADDING = Buffer.from('28bf4e5e4e758a4164004e56fffa01082e2e00b6d0683e802f0ca9fe6453697a', 'hex');
 
 /** Revisions 2 to 4: the key comes out of the password itself. From the third on, every step is done many times. */
-function oldLock(revision: Revision, user: Uint8Array, owner: Uint8Array, metadata: boolean, permissions: Buffer, id: Buffer): Keys {
-  const length = revision === 2 ? 5 : 16;
+function oldLock(revision: Revision, user: Uint8Array, owner: Uint8Array, metadata: boolean, permissions: Buffer, id: Buffer, length: number): Keys {
   const filled = (password: Uint8Array) => Buffer.concat([password, PADDING]).subarray(0, 32);
   const toKey = (...parts: Uint8Array[]) => {
     let key = hash('md5', ...parts).subarray(0, length);
-    if (revision > 2) for (let time = 0; time < 50; time++) key = hash('md5', key);
+    if (revision > 2) for (let time = 0; time < 50; time++) key = hash('md5', key).subarray(0, length);
     return key;
   };
   const mix = (key: Buffer, data: Buffer) => {

@@ -162,8 +162,8 @@ export function drawnStates(box: PDFDict): PDFDict | undefined {
 
 /**
  * A parent that is not there is no parent, and neither is one that leads back
- * to its own child, or is the page. Readers stop at all of them. One that only
- * pdf-lib cannot read stays: readers may understand it.
+ * to its own child, or is the page. Readers stop at all of them. One that
+ * cannot be read here stays: another reader may understand it.
  */
 function mendParents(dict: PDFDict): void {
   const chain = new Set<PDFDict>();

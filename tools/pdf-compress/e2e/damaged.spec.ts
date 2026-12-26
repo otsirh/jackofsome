@@ -16,11 +16,23 @@ test('a file comes out with its own pages, and not with those of an old list tha
   expect((await readPdf(saved)).pages.map(({ text }) => text)).toEqual(['First', 'Second']);
 });
 
-test('a new file is not handed over if one of its pages is not the one that was in the file', async ({ page, site }) => {
+test('a page comes out as it is in the file, and not as another version of it that the list of contents does not lead to', async ({ page, site }) => {
+  await site.open('/pdf-compress', LIMIT);
+  // The second page is there once more, turned. pdf-lib by itself would take the last one that it meets.
+  await site.drop(damaged({ 9: 'null\nendobj\n6 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources 3 0 R /Contents 7 0 R /Rotate 90 >>' }));
+  const saved = await site.download(page.getByRole('button', { name: 'Download' }));
+  expect((await readPdf(saved)).pages.map(({ text, rotate }) => [text, rotate])).toEqual([['First', 0], ['Second', 0]]);
+});
+
+test('a new file is not handed over if it has a page that the file does not show', async ({ page, site }) => {
   site.expectError(/The new file has other pages/);
   await site.open('/pdf-compress', LIMIT);
-  // The second page is there once more, turned. The list of contents does not lead there, but pdf-lib takes the last one that it meets.
-  await site.drop(damaged({ 9: 'null\nendobj\n6 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources 3 0 R /Contents 7 0 R /Rotate 90 >>' }));
+  // It lists one page more than it counts, and its second page does not say that it is one. So the last page would come out too.
+  await site.drop(damaged({
+    2: '<< /Type /Pages /Kids [4 0 R 6 0 R 9 0 R] /Count 2 >>',
+    6: '<< /Parent 2 0 R /MediaBox [0 0 595 842] /Resources 3 0 R /Contents 7 0 R >>',
+    9: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>',
+  }));
   await expect(page.getByText('The file could not be made smaller. If it opens in another program, print it to PDF from there')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download' })).toBeDisabled();
 });

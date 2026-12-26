@@ -184,10 +184,12 @@ class List {
         for (const one of asked) kept.set(one, entries.get(one)!);
         result.set(kind, kept);
         isFewer ||= asked.size < entries.keys().length;
-      } else if (NOT_BY_NAME.has(kind)) {
+      } else if (asked || NOT_BY_NAME.has(kind)) {
+        // Also one that should be a list and is none. pdf.js gives up on the content where it asks for something in there.
+        // Without it a text that nobody has seen on the page would be shown, in some other font.
         result.set(kind, value);
       } else {
-        // A kind that no reader knows, or one that is not a list. Nothing can ask for what is in it.
+        // No reader knows this kind, so nothing can ask for what is in it.
         isFewer = true;
       }
     }

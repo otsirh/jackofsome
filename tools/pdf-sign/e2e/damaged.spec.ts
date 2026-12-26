@@ -14,10 +14,13 @@ test('what is written on a page stays on that page, also if the file does not sa
 });
 
 test('a file that cannot be saved is turned down when it is opened, and not after the work on it', async ({ page, site }) => {
-  site.expectError(/The file does not say where its pages are/);
+  site.expectError(/Nobody can tell what this is/);
   await site.open('/pdf-sign');
-  // Its first object has no end. That is enough for it to be shown, and too little to write it again.
-  await site.drop(rawPdf('damaged.pdf', { ...rawPages(['Contract']), 1: '<< /Type /Catalog /Pages 2 0 R' }));
+  // There is a small picture where a value belongs. The page is shown all the same, but nobody can tell what to write there.
+  await site.drop(rawPdf('damaged.pdf', {
+    ...rawPages(['Contract']),
+    3: '<< /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> /Odd BI /W 1 /H 1 /BPC 8 /CS /G ID x EI >>',
+  }));
   await expect(page.getByRole('alert')).toContainText('If it opens in another program, print it to PDF from there');
 });
 

@@ -39,6 +39,7 @@ test.each([
   ['the name of a field is a list', form('[1]'), ''],
   ['the name of a field is a list, and the file is locked', form('[1]', { lock: { revision: 4, user: 'secret' } }), 'secret'],
   ['a field is not where the file says that it is', misplaced(), ''],
+  ['the name of a field is nothing, and the file is cut off in its list of contents', asBytes(asText(form('null')).split(' >>\nstartxref')[0]!), ''],
 ])('what lies on the pages can be read, and they are saved as they are shown, although %s', async (_, file, typed) => {
   const { doc, bytes, password, close } = await openDocument(file, typed);
   const pages = await pagesOf(doc);
@@ -60,8 +61,8 @@ test('a form with nothing wrong in it is worked on as it came', async () => {
 });
 
 test('a form that cannot be mended is opened as it is', async () => {
-  // It is cut off in its list of contents, and only pdf.js can read it.
-  const file = asBytes(asText(form('null')).split(' >>\nstartxref')[0]!);
+  // Nobody can say what this field is.
+  const file = asBytes(asText(form('null')).replace('7 0 obj\n<<', '7 0 obj\n)<'));
   const { doc, bytes, close } = await openDocument(file);
   close();
   expect(doc.numPages).toBe(2);

@@ -4,7 +4,8 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { describe, expect, test, vi } from 'vitest';
-import { cutOff, damaged, repeated } from '../../../packages/pdf/test/damaged.ts';
+import { damaged, repeated, turnedDown } from '../../../packages/pdf/test/damaged.ts';
+import { versions } from '../../../packages/pdf/test/versions.ts';
 import { exportPdf } from '../src/engine/export.ts';
 import { openPdf } from '../src/engine/open.ts';
 import type { TextItem } from '../src/engine/types.ts';
@@ -23,7 +24,7 @@ async function texts(bytes: Uint8Array): Promise<string[]> {
 }
 
 describe('a damaged file that opens is also saved, with what was put on each page', () => {
-  test.each([...damaged, repeated])('%s', async (_, file, shown) => {
+  test.each([...damaged, ...versions, repeated])('%s', async (_, file, shown) => {
     const opened = await open(file);
     opened.close();
     const items = opened.pages.map((_, page): TextItem => ({ id: `${page}`, kind: 'text', page, x: 60, y: 60, text: `, signed on ${page + 1}`, size: 12 }));
@@ -33,6 +34,6 @@ describe('a damaged file that opens is also saved, with what was put on each pag
 });
 
 test('a file that cannot be saved does not open, so that nobody works on it in vain', async () => {
-  expect(await texts(cutOff)).toEqual(['First', 'Second', 'Third']);
-  await expect(open(cutOff)).rejects.toMatchObject({ reason: 'invalid' });
+  expect(await texts(turnedDown)).toEqual(['First', 'Second', 'Third']);
+  await expect(open(turnedDown)).rejects.toMatchObject({ reason: 'invalid' });
 });

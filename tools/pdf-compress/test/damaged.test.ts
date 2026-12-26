@@ -3,6 +3,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { expect, test, vi } from 'vitest';
 import { damaged, repeated, written } from '../../../packages/pdf/test/damaged.ts';
+import { versions } from '../../../packages/pdf/test/versions.ts';
 import { compress, load } from '../src/engine/compress.ts';
 import { check, confirmPages } from '../src/open.ts';
 import { codec, texts } from './helpers.ts';
@@ -13,7 +14,7 @@ const open = (bytes: Uint8Array) => check(new File([new Uint8Array(bytes)], 'dam
 // These files are too small to get any smaller, so the original is given out as a larger one.
 const made = async (file: Uint8Array) => (await compress(await load(file), Infinity, { limit: Infinity, recode: codec().recode })).bytes!;
 
-test.each([...damaged, repeated])('a damaged file comes out with the pages that are shown: %s', async (_, file, shown) => {
+test.each([...damaged, ...versions, repeated])('a damaged file comes out with the pages that are shown: %s', async (_, file, shown) => {
   const result = await made(file);
   expect(await texts(result)).toEqual(shown);
   const opened = await open(file);
@@ -21,11 +22,13 @@ test.each([...damaged, repeated])('a damaged file comes out with the pages that 
   await confirmPages(result, opened);
 });
 
-test('the name of a field that keeps pdf.js from showing the pages does not get into the new file', async () => {
-  const file = written({
+test.each([
+  ['its name is a list', written({
     1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [10 0 R] >> >>',
     10: '<< /FT /Tx /T [1] /V (Maria) /Kids [11 0 R] >>', 11: '<< /Type /Annot /Subtype /Widget /Parent 10 0 R /Rect [60 600 260 620] >>',
-  });
+  })],
+  ['it is not where the file says', damaged.find(([what]) => what === 'a field is not where the file says that it is')![1]],
+])('a field that keeps pdf.js from showing the pages does not do so in the new file: %s', async (_, file) => {
   const fieldsOf = async (data: Uint8Array) => (await getDocument({ data: data.slice() }).promise).getFieldObjects();
   await expect(fieldsOf(file)).rejects.toThrow();
   await expect(fieldsOf(await made(file))).resolves.toBeDefined();

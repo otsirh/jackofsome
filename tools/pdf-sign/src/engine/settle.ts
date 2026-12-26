@@ -1,10 +1,10 @@
-import { PDFArray, PDFDict, PDFName, PDFStream, type PDFPageLeaf } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFInvalidObject, PDFName, PDFStream, type PDFPageLeaf } from '@cantoo/pdf-lib';
 import { Commands, isSpace, joined, unpacked } from '@jackofsome/pdf/content';
 
 const CONTENTS = PDFName.of('Contents');
 const RESOURCES = PDFName.of('Resources');
-/** Where pdf-lib puts the names of what it draws. */
-const DRAWN_WITH = ['Font', 'XObject', 'ExtGState'].map((kind) => PDFName.of(kind));
+/** Where pdf-lib puts the names of what it draws, and the command that asks for something in there. */
+const DRAWN_WITH = [['Font', 'Tf'], ['XObject', 'Do'], ['ExtGState', 'gs']].map(([kind, command]) => ({ kind: PDFName.of(kind!), command: command! }));
 
 /**
  * Makes a page safe to draw on. pdf-lib puts the content of the page between a q and a Q, so that
@@ -20,23 +20,44 @@ export function settle(page: PDFPageLeaf): void {
     .filter((part) => context.lookup(part) instanceof PDFStream);
   // The list is always a new one. Pages may share theirs, and what is drawn on one would be on all of them.
   page.set(CONTENTS, context.obj(parts));
-  // Some programs write `/Font []` when there is none. Readers pass over it, and pdf-lib fails on it.
-  const resources = page.Resources();
-  const wrong = DRAWN_WITH.filter((kind) => resources?.has(kind) && !(resources.lookup(kind) instanceof PDFDict));
-  if (resources && wrong.length > 0) {
-    const own = resources.clone(context);
-    for (const kind of wrong) own.delete(kind);
-    page.set(RESOURCES, own);
-  }
 
-  let content: Uint8Array;
+  let content: Uint8Array | undefined;
   try {
     content = joined(parts.map((part) => unpacked(context.lookup(part), { upToDamage: true })));
   } catch {
-    return; // It is packed in a way pdf-lib does not know. All that can be done is to take it for well made.
+    // It is packed in a way pdf-lib does not know. All that can be done is to take it for well made.
   }
-  const settled = closed(content);
-  if (settled !== content) page.set(CONTENTS, context.obj([context.register(context.flateStream(settled))]));
+  const settled = content && closed(content);
+  if (settled !== content) page.set(CONTENTS, context.obj([context.register(context.flateStream(settled!))]));
+
+  const resources = context.lookup(page.getInheritableAttribute(RESOURCES));
+  const listIn = (kind: PDFName) => (resources instanceof PDFDict ? resources.lookup(kind) : resources);
+  const wrong = DRAWN_WITH.filter(({ kind }) => listIn(kind) && !(listIn(kind) instanceof PDFDict));
+  if (wrong.length === 0) return;
+  // pdf.js gives up on a content where it asks for something in a list that is none, and at once if there is no telling
+  // what is in the list. What comes after that nobody has seen, and with a list of its own the page would show it.
+  const written = new TextDecoder('latin1').decode(settled);
+  if (wrong.some(({ kind, command }) => listIn(kind) instanceof PDFInvalidObject || written.includes(command))) return enclose(page, settled);
+  // Some programs write `/Font []` when there is none, and nothing asks for one.
+  const own = resources instanceof PDFDict ? resources.clone(context) : context.obj({});
+  for (const { kind } of wrong) own.delete(kind);
+  page.set(RESOURCES, own);
+}
+
+/**
+ * Puts all that the page draws into a drawing of its own, with everything that it is drawn with. Whatever goes wrong in
+ * there ends there, as it did before, and what is drawn after it has lists to be named in.
+ */
+function enclose(page: PDFPageLeaf, content: Uint8Array | undefined): void {
+  if (!content) throw new Error('Nobody can tell what this page draws');
+  const { context } = page;
+  const drawing = context.flateStream(content, {
+    Type: 'XObject', Subtype: 'Form', Resources: page.getInheritableAttribute(RESOURCES)!,
+    // Nothing is cut off here. That is up to the page.
+    BBox: [-32768, -32768, 32767, 32767],
+  });
+  page.set(RESOURCES, context.obj({ XObject: { Page: context.register(drawing) } }));
+  page.set(CONTENTS, context.obj([context.register(context.flateStream('/Page Do'))]));
 }
 
 /** What ends each thing that a command begins. */

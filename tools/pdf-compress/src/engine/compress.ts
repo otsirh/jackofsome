@@ -1,7 +1,7 @@
 import { ParseSpeeds, PDFCatalog, PDFName, PDFPageLeaf, PDFStream, type PDFDocument } from '@cantoo/pdf-lib';
-import { dropOddNames } from '@jackofsome/pdf/odd-form';
+import { loadMended } from '@jackofsome/pdf/odd-form';
 import { keepOnce } from '@jackofsome/pdf/same';
-import { load as open, save as write } from '@jackofsome/pdf/write';
+import { save as write } from '@jackofsome/pdf/write';
 import { readJpeg, withoutNotes } from './jpeg.ts';
 import { densityOf, levels, sizeAt, type Level } from './levels.ts';
 import { pack } from './pack.ts';
@@ -47,11 +47,12 @@ export interface Outcome {
 
 /**
  * Opens a file for `compress`. The bytes are copied, so the caller can let go of them at
- * once. The password is null for a file that is not locked, as `openDocument` tells.
+ * once. The password is null for a file that is not locked, as `openDocument` tells. That gives
+ * a copy with a form that pdf.js can read, but one of many files is read again as it came.
  */
 export function load(bytes: Uint8Array, password: string | null = null): Promise<PDFDocument> {
   // Read in one go. In steps, a browser makes a tab in the background wait a second after each.
-  return open(bytes, password, { parseSpeed: ParseSpeeds.Fastest });
+  return loadMended(bytes, password, { parseSpeed: ParseSpeeds.Fastest });
 }
 
 /** Written whole and anew, in one go for the same reason. */
@@ -76,8 +77,6 @@ const GAIN = 0.95;
  * `original` is the size of the file that `doc` was opened from. The document is changed.
  */
 export async function compress(doc: PDFDocument, original: number, options: Options): Promise<Outcome> {
-  // `openDocument` gives a copy without these, but one of many files is read again as it came.
-  dropOddNames(doc);
   // Many programs pack a file loosely, or put the same thing into it for every page, and some leave in it what no page
   // shows any more. Without all that it is often a good deal smaller with nothing lost.
   keepOnce(doc);

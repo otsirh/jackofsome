@@ -3,6 +3,7 @@ import {
   type PDFContext, type PDFDocument, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { uniqueNames } from '@jackofsome/kit';
+import { fileIn } from '../objects.ts';
 import { areSame } from '../same.ts';
 import { namesIn, textIn } from './names.ts';
 
@@ -54,7 +55,7 @@ export function attachedTo({ catalog }: PDFDocument): Attached[] {
     const file: Attached = {
       name: [...SYSTEMS.map((system) => textIn(spec.lookup(system))), key].map(withoutFolder).find(Boolean) ?? 'unnamed',
       about: entriesOf(spec, 'Desc', 'AFRelationship'),
-      contents: stream.contents,
+      contents: fileIn(stream),
       packing: {
         ...entriesOf(stream.dict, 'Subtype', 'Filter', 'DecodeParms'),
         ...(params instanceof PDFDict && { Params: entriesOf(params, 'Size', 'CreationDate', 'ModDate', 'CheckSum') }),

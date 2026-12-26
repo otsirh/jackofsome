@@ -1,7 +1,8 @@
 import {
-  PDFArray, PDFCatalog, PDFDict, PDFInvalidObject, PDFName, PDFNumber, PDFPageLeaf, PDFPageTree, PDFRef, PDFStream,
+  PDFArray, PDFCatalog, PDFDict, PDFInvalidObject, PDFName, PDFNull, PDFNumber, PDFPageLeaf, PDFPageTree, PDFRef, PDFStream,
   type PDFContext, type PDFDocument, type PDFObject,
 } from '@cantoo/pdf-lib';
+import { Word } from './objects.ts';
 
 /** Which object of the file a page is, as pdf.js says it (`page.ref`). Null: the page is not an object of its own. */
 export type PageRef = { num: number; gen: number } | null;
@@ -16,8 +17,10 @@ const COUNT = name('Count');
 const CONTENTS = name('Contents');
 const RESOURCES = name('Resources');
 const ANNOTS = name('Annots');
-/** What a page takes from above, unless it says it itself. */
-const INHERITED = [RESOURCES, ...['MediaBox', 'CropBox', 'Rotate'].map(name)];
+const MEDIA_BOX = name('MediaBox');
+const ROTATE = name('Rotate');
+/** What a page takes from above, unless it says it itself. In pdf.js that goes for its notes too. */
+const INHERITED = [RESOURCES, ANNOTS, MEDIA_BOX, name('CropBox'), ROTATE];
 
 /**
  * Mends a damaged list of pages, so that the document has the pages that are shown, in the same order, and no others.
@@ -72,21 +75,27 @@ export function mendPages(doc: PDFDocument, shown?: PageRef[]): void {
 }
 
 /**
- * Leaves out what a page has of the wrong kind, such as `/Annots << >>` from a program that writes all that is empty in
- * the same way. To pdf.js it is nothing. pdf-lib fails on it, or cannot tell what the page draws, and that comes out
- * only when the file is saved.
+ * Puts right what a page has of the wrong kind, such as `/Annots << >>` from a program that writes all that is empty in the
+ * same way. To pdf.js it is nothing. pdf-lib fails on it, or cannot tell what the page draws, and that comes out only when
+ * the file is saved. What could not be read stays: pdf.js does not show such a page, and without it, it would.
  */
-export function mendEntries(context: PDFContext): void {
-  // Content that could not be read stays. Nobody can say that there is nothing in it.
-  const isContent = (part: PDFObject | undefined) => [PDFStream, PDFInvalidObject].some((kind) => context.lookup(part) instanceof kind);
-  for (const [, node] of context.enumerateIndirectObjects()) {
-    if (!(node instanceof PDFPageLeaf || node instanceof PDFPageTree)) continue;
-    if (!(node.lookup(ANNOTS) instanceof PDFArray)) node.delete(ANNOTS);
-    if (!(node.lookup(RESOURCES) instanceof PDFDict)) node.delete(RESOURCES);
-    const contents = node.lookup(CONTENTS);
-    const parts = contents instanceof PDFArray ? contents.asArray() : contents ? [node.get(CONTENTS)!] : [];
-    if (!parts.every(isContent)) node.set(CONTENTS, context.obj(parts.filter(isContent)));
-  }
+export function mendEntries({ context, catalog }: PDFDocument): void {
+  dropWords(catalog);
+  dropWords(context.lookup(context.trailerInfo.Info));
+  catalog.Pages().traverse((page) => {
+    if (!(page instanceof PDFPageLeaf)) return;
+    takeFromAbove(page);
+    dropWords(page);
+    const contents = page.lookup(CONTENTS);
+    const parts = contents instanceof PDFArray ? contents.asArray() : contents ? [page.get(CONTENTS)!] : [];
+    const isContent = (part: PDFObject) => [PDFStream, PDFInvalidObject].some((kind) => context.lookup(part) instanceof kind);
+    if (!parts.every(isContent)) page.set(CONTENTS, context.obj(parts.filter(isContent)));
+  });
+}
+
+/** A word where a value belongs. In what is said of a page, or of the whole file, that is nothing to pdf.js. */
+function dropWords(said: PDFObject | undefined): void {
+  if (said instanceof PDFDict) for (const [key, value] of said.entries()) if (value instanceof Word) said.delete(key);
 }
 
 const refOf = (page: PageRef) => page && PDFRef.of(page.num, page.gen);
@@ -173,25 +182,65 @@ function pick(shown: PageRef[], found: Found[], context: PDFContext): Found[] {
 }
 
 /**
- * What a page says, and what it takes from above. That goes by what the page itself says is above it, as in pdf.js,
- * even if the list says otherwise.
+ * A page and what is above it, one after the other. That goes by what each of them says itself, as in pdf.js, even if the
+ * list says otherwise.
  */
-function withInherited(page: PDFDict): Map<PDFName, PDFObject> {
+function lineOf(page: PDFDict): PDFDict[] {
   const line = new Set<PDFDict>();
   let node: PDFObject | undefined = page;
   for (; node instanceof PDFDict && !line.has(node); node = node.lookup(PARENT)) line.add(node);
   if (node instanceof PDFInvalidObject) throw new Error('What the pages take from above cannot be read');
+  return [...line];
+}
+
+/** What a page says, and what it takes from above. */
+function withInherited(page: PDFDict): Map<PDFName, PDFObject> {
+  takeFromAbove(page);
   const entries = page.asMap();
+  const line = lineOf(page);
   for (const key of INHERITED) {
-    for (const node of line) {
-      let value = node.get(key, true);
-      if (!value) continue;
-      // Written once, however many pages take it.
-      if (value instanceof PDFDict && node !== page) node.set(key, (value = page.context.register(value)));
-      entries.set(key, value);
-      // The nearest one counts, also if there is nothing in it.
-      break;
-    }
+    const node = line.find((node) => node.get(key, true));
+    let value = node?.get(key, true);
+    if (!node || !value) continue;
+    // Written once, however many pages take it.
+    if (value instanceof PDFDict && node !== page) node.set(key, (value = page.context.register(value)));
+    entries.set(key, value);
   }
   return entries;
+}
+
+/**
+ * Has the page say itself what pdf.js takes for it from above, wherever pdf-lib would take something else. For both of them
+ * the nearest counts that says anything, but pdf-lib passes over a null, and to pdf.js that says that there is nothing. And
+ * pdf.js puts all lists of resources together. By the standard the nearest one counts alone, so without the others a text
+ * would come out in another font than the one in which it was shown, or in other letters.
+ */
+function takeFromAbove(page: PDFDict): void {
+  const { context } = page;
+  const line = lineOf(page);
+  const said = (key: PDFName) => line.flatMap((node) => node.get(key, true) ?? []);
+  for (const key of INHERITED) {
+    const entries = said(key);
+    if (entries.length === 0) continue;
+    const [nearest, ...others] = entries.map((entry) => context.lookup(entry));
+    // pdf.js then gives up on the page, wherever in the line that is.
+    const lost = entries.find((entry) => context.lookup(entry) instanceof PDFInvalidObject);
+    if (lost) {
+      page.set(key, lost);
+    } else if (key === RESOURCES) {
+      const above = others.reverse().flatMap((list) => (list instanceof PDFDict ? [...list.asMap()] : []));
+      const own = nearest instanceof PDFDict ? nearest.asMap() : undefined;
+      // If it is no list, the page has nothing to draw with, and must not get it now: so it has none of each kind.
+      const all = new Map([...above.map(([kind, list]) => [kind, own ? list : context.obj({})] as const), ...(own ?? [])]);
+      if (!own || all.size > own.size) page.set(key, PDFDict.fromMapWithContext(all, context));
+    } else if (key === ANNOTS) {
+      // Each page gets a list of its own: a note that is put on one of them is not on the others.
+      if (!(nearest instanceof PDFArray)) page.set(key, context.obj([]));
+      else if (!page.has(key)) page.set(key, nearest.clone());
+    } else if (!nearest || nearest === PDFNull || nearest instanceof Word) {
+      // The size of a letter, and no turn. What is cut off is up to the size.
+      const sheet = () => context.obj([0, 0, 612, 792]);
+      page.set(key, key === ROTATE ? context.obj(0) : key === MEDIA_BOX ? sheet() : said(MEDIA_BOX)[0] ?? sheet());
+    }
+  }
 }

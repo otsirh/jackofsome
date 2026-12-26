@@ -45,6 +45,16 @@ test.each<NonNullable<RawOptions['lock']>['revision']>([2, 3, 4, 5])('it comes a
   expect(await listedIn(await save(result))).toEqual(EVERY_WAY);
 });
 
+test.each<NonNullable<RawOptions['lock']>['revision'] | 'not at all'>(['not at all', 2, 3, 4, 5])('it comes along to the byte also if the document is wrong about its length (locked: %s)', async (revision) => {
+  const { bytes } = rawPdf('invoice.pdf', {
+    ...rawPages(['Invoice']),
+    1: '<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(1) << /F (factur-x.xml) /EF << /F 20 0 R >> >>] >> >> >>',
+    20: stream(INVOICE, '/Length 3'),
+  }, revision === 'not at all' ? {} : { lock: { revision, user: '' } });
+  const [file] = attachedTo(await load(bytes, revision === 'not at all' ? null : ''));
+  expect(Buffer.from(file!.contents).toString('latin1')).toBe(INVOICE);
+});
+
 test('the data of an invoice is still its data, with all that is said of it, and under the very name that programs look for', async () => {
   const saved = await carriedOver(attachedInEveryWay());
   const { catalog, context } = await PDFDocument.load(saved);

@@ -388,14 +388,23 @@ test('places that neither the form nor their field lists are put back in both li
   expect([...(await placesOf(await reopen(bytes))).values()].map(({ text }) => text)).toEqual([typed, typed]);
 });
 
-describe('a field that cannot be written', () => {
-  /** pdf-lib cannot read an object with such a number in it. pdf.js can. */
-  const ENDLESS = '9'.repeat(400);
+// pdf-lib by itself cannot read an object with such a number in it. pdf.js can.
+test('a field with a number of 400 digits in it is filled in like any other', async () => {
+  const StructParent = '9'.repeat(400);
+  const form = formOf({ ...at(700), ...LINE, T: '(odd)', StructParent });
+  add(form, (id) => [
+    { ...RADIO, T: '(way)', V: '/a', Kids: `[${ref(id + 1)} ${ref(id + 2)}]` }, { ...box('a'), AS: '/a', Parent: ref(id) }, { ...box('b'), Parent: ref(id), StructParent },
+  ]);
+  const opened = await openPdf(file(form));
+  const changes = { odd: typed, way: opened.widgets[2]!.id };
+  expect((await reopen(await fill(opened, changes))).values).toEqual(changes);
+});
 
+describe('a field that cannot be written', () => {
+  // A place that is written into the list of the page is no object that could be found again.
   test('is named, and all else is in the file', async () => {
-    const form = formOf(NORMAL, { ...at(600), ...LINE, T: '(odd)', TU: '(Your name)', StructParent: ENDLESS });
-    // This one stands in the list of the page itself. It is no object that could be found again.
-    form.places.push(written({ ...at(500), ...LINE, T: '(loose)' }));
+    const form = formOf(NORMAL);
+    form.places.push(written({ ...at(600), ...LINE, T: '(odd)', TU: '(Your name)' }), written({ ...at(500), ...LINE, T: '(loose)' }));
     const opened = await openPdf(file(form));
     const error = await fill(opened, { normal: typed, odd: typed, loose: typed }).catch((error: unknown) => error as LeftOutError) as LeftOutError;
     expect(error).toBeInstanceOf(LeftOutError);
@@ -405,9 +414,8 @@ describe('a field that cannot be written', () => {
 
   test('is a radio button: then its group stays as it was', async () => {
     const form = formOf(NORMAL);
-    add(form, (id) => [
-      { ...RADIO, T: '(way)', V: '/a', Kids: `[${ref(id + 1)} ${ref(id + 2)}]` }, { ...box('a'), AS: '/a', Parent: ref(id) }, { ...box('b'), Parent: ref(id), StructParent: ENDLESS },
-    ]);
+    add(form, (id) => [{ ...RADIO, T: '(way)', V: '/a', Kids: `[${ref(id + 1)}]` }, { ...box('a'), AS: '/a', Parent: ref(id) }]);
+    form.places.push(written({ ...box('b'), Parent: form.fields.at(-1)! }));
     const opened = await openPdf(file(form));
     const [, first, second] = opened.widgets;
     expect(opened.values.way).toBe(first!.id);
@@ -418,12 +426,13 @@ describe('a field that cannot be written', () => {
   });
 
   const flagIn = async (bytes: Uint8Array) => (await PDFDocument.load(bytes)).catalog.lookup(PDFName.of('AcroForm'), PDFDict).has(PDFName.of('NeedAppearances'));
+  const other: Dict = { ...at(600), ...LINE, T: '(other)' };
   test.each([
-    ['an object that cannot be read', { StructParent: ENDLESS }], ['a text that cannot be unpacked', { V: ref(BROKEN) }],
-  ])('is one that nobody touched, with %s: readers go on drawing the form themselves', async (_, odd) => {
-    const fine = await fill(await openPdf(file(formOf(NORMAL, { ...at(600), ...LINE, T: '(fine)' }), drawnByReaders)), { normal: typed });
+    ['no object of its own', { ...formOf(NORMAL), places: [ref(FIRST), written(other)] }], ['a text that cannot be unpacked', formOf(NORMAL, { ...other, V: ref(BROKEN) })],
+  ])('is one that nobody touched, with %s: readers go on drawing the form themselves', async (_, form) => {
+    const fine = await fill(await openPdf(file(formOf(NORMAL, other), drawnByReaders)), { normal: typed });
     expect(await flagIn(fine)).toBe(false);
-    const bytes = await fill(await openPdf(file(formOf(NORMAL, { ...at(600), ...LINE, T: '(odd)', ...odd }), drawnByReaders)), { normal: typed });
+    const bytes = await fill(await openPdf(file(form, drawnByReaders)), { normal: typed });
     expect(await flagIn(bytes)).toBe(true);
     expect((await reopen(bytes)).values.normal).toBe(typed);
   });

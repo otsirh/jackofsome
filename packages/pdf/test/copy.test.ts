@@ -1,5 +1,5 @@
 import {
-  PDFArray, PDFDict, PDFDocument, PDFName, PDFNull, PDFPage, PDFRawStream, PDFRef, PDFStream, PDFString, decodePDFRawStream,
+  PDFArray, PDFDict, PDFDocument, PDFInvalidObject, PDFName, PDFNull, PDFPage, PDFRawStream, PDFRef, PDFStream, PDFString, decodePDFRawStream,
   type PDFContext, type PDFField, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { deflateSync } from 'node:zlib';
@@ -142,6 +142,28 @@ test('pages whose content cannot be read are named', async () => {
     drawn(doc, '').node.set(n('Contents'), doc.context.register(doc.context.stream('0 0 9 9 re f', { Filter: 'JPXDecode' })));
   });
   expect((await keep(source, [0, 1])).unread).toEqual([1]);
+});
+
+// pdf.js gives up on a content that asks for something in such a list. Without the list it would show the text after that.
+describe('a page keeps a list that is of no use', () => {
+  const kept = async (list: (context: PDFContext) => PDFObject) => {
+    const doc = await PDFDocument.create();
+    const resources = doc.context.obj({});
+    resources.set(n('Font'), list(doc.context));
+    drawn(doc, 'BT /F1 9 Tf (Never shown) Tj ET', resources);
+    const { saved, all } = await keep(doc, [0]);
+    return { font: saved.getPage(0).node.Resources()!.lookup(n('Font')), all };
+  };
+
+  test('because it is no list', async () => {
+    expect((await kept((context) => context.obj([]))).font).toBeInstanceOf(PDFArray);
+  });
+
+  test('because nobody can read it, and then without what is written there', async () => {
+    const { font, all } = await kept((context) => context.register(PDFInvalidObject.of(Buffer.from('<< /F1 (Hidden) )'))));
+    expect(font).toBeInstanceOf(PDFInvalidObject);
+    expect(has(all, 'Hidden')).toBe(false);
+  });
 });
 
 test('content stored as differences from a guess is not taken for commands', async () => {

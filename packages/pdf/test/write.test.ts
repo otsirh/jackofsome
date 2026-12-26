@@ -227,14 +227,16 @@ describe('a locked file', () => {
     const source = await unlocked.save({ updateFieldAppearances: false });
     await expect(PDFDocument.load(source)).rejects.toThrow('encrypted');
     expect(await texts(source)).toEqual(['Locked away', 'And its second page']);
-    // Taken for locked it does not open, with no password that there is.
-    await expect(load(source, password)).rejects.toThrow();
 
-    const result = await save(await load(source, null));
-    expect(await texts(result)).toEqual(['Locked away', 'And its second page']);
-    const reread = await PDFDocument.load(result);
-    expect(reread.isEncrypted).toBe(false);
-    expect(reread.getTitle()).toBe('Молба');
-    expect(written(result)).not.toContain('/Encrypt');
+    // Its list of contents does not lead to that lock, so a password makes no difference.
+    for (const given of [null, password]) {
+      const result = await save(await load(source, given));
+      expect(await texts(result)).toEqual(['Locked away', 'And its second page']);
+      const reread = await PDFDocument.load(result);
+      expect(reread.isEncrypted).toBe(false);
+      // That program lost the title: it is in there, but nothing leads to it, and no reader shows it.
+      expect(reread.getTitle()).toBeUndefined();
+      expect(written(result)).not.toContain('/Encrypt');
+    }
   });
 });

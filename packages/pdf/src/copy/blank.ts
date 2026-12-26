@@ -1,6 +1,7 @@
 import { decodePDFRawStream, PDFArray, PDFBool, PDFDict, PDFName, PDFNumber, PDFRawStream, type PDFObject } from '@cantoo/pdf-lib';
 import { blankJpeg, type Span } from '@jackofsome/image/blankJpeg';
 import { breathe } from '@jackofsome/kit';
+import { guess } from '../bytes.ts';
 import type { Shape } from './geometry.ts';
 import { withoutWrapping } from './notes.ts';
 import { Seen } from './seen.ts';
@@ -259,17 +260,4 @@ function blanking(layout: Layout, shapes: Shape[], signal?: AbortSignal): Transf
     },
     flush: finish,
   });
-}
-
-/** What a byte may be, going by the ones that are known: to the left of it, above it, and above the one to the left (PNG, 9.2). */
-function guess(kind: number, left: number, above: number, corner: number): number {
-  if (kind === 0) return 0;
-  if (kind === 1) return left;
-  if (kind === 2) return above;
-  if (kind === 3) return (left + above) >> 1;
-  // Whichever of the three is the nearest to where they lead, if the picture goes on as evenly as that.
-  const byLeft = Math.abs(above - corner);
-  const byAbove = Math.abs(left - corner);
-  const byCorner = Math.abs(left + above - 2 * corner);
-  return byLeft <= byAbove && byLeft <= byCorner ? left : byAbove <= byCorner ? above : corner;
 }

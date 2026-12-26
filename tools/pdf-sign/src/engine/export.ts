@@ -191,7 +191,7 @@ async function fillFields(
     const parts = new Set<PDFDict | undefined>([...fields].flatMap((field) => field.parts));
     return from.filter((widget) => !parts.has(widgetDict(doc, widget)));
   };
-  // Readers understand some objects that pdf-lib cannot read. They still have to draw those themselves.
+  // Readers show some fields that nothing can be written into. They still have to draw those themselves.
   if (isNeeded && drawn.size === all.length && without(drawn, widgets).every(({ kind }) => kind === 'signature')) form.delete(flag);
   return { leftOut: without(filled, changed), cause };
 }

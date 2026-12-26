@@ -362,38 +362,55 @@ field macOS allows Latin keyboards only, so `парола` can be pasted there b
 macOS 27, on 2026-12-25: the other keyboards come back as soon as the field shows its text. Chromium, Brave and Firefox
 contain the same system calls, but there it has not been tried.
 
-A file may lock its pages in one way and its texts in another. pdf-lib unlocks all of it in one way, and the pages would
-come out blank, so such a file is turned down when it is opened.
+A file may lock its pages in one way and its texts in another, leave one of the two open, or say of a single stream how
+it is locked. pdf-lib unlocks all of it in one way, and the pages would come out blank. So for each of them it is told
+which way that is (`lock.ts`), and that goes by pdf.js too.
 
 ### Damaged PDF files
 
-pdf.js, which shows the pages, forgives far more than pdf-lib, which writes the file. What a person can work on has to
-come out as it was shown, so `load()` in `packages/pdf/src/write.ts` puts right what pdf-lib would take otherwise:
+pdf.js shows the pages, and pdf-lib writes the file. What a person can work on has to come out as it was shown, and
+nothing may come out with it that was not shown. But left to itself, pdf-lib reads many a file in another way:
 
-- It is told which objects of the file the shown pages are (`page.ref` in pdf.js). If the list of pages has a mistake in
-  it, the document gets a new list with exactly these (`page-tree.ts`). One with nothing wrong in it is never changed.
-- For one value that it cannot read, such as `/Rotate 90-`, pdf-lib gives up on all that is said together with it, and
-  if it does not find the end of a stream, on all of the stream. That is then written once more, with what pdf.js takes
-  (`respell.ts`).
-- What a page has of the wrong kind, such as `/Annots << >>`, is left out. To pdf.js it is nothing, and pdf-lib fails on
-  it.
-- What stands before the beginning of the PDF, and what comes after the last list of contents that is whole, is left
-  out: pdf.js does not look at it either.
+- A file may hold an object more than once: a change can be saved at its end, and the old version stays where it was.
+  Which one counts is said by the list of contents (`xref`). pdf.js goes by that list. pdf-lib does not look at it, and
+  takes the last version that it comes across.
+- pdf.js forgives far more. For one value that it cannot read, such as `/Rotate 90-`, pdf-lib gives up on all that is
+  said together with it.
 
-If the name of a field in the form is not text, pdf.js gives up on every page that has something lying on it, field or
-not. `openDocument()` then takes such names out of the form (`odd-form.ts`) and opens the file once more. What it gives
-back are the bytes that are shown, and whatever a tool makes is made of these. It takes pdf-lib, which is fetched only
-for such a file. Firefox shows PDFs with pdf.js too, so no tool writes such a name into a new file. pdf-compress takes
-them out once more when it writes, because it reads each of several files again as it came.
+So `load()` in `packages/pdf/src/write.ts` gives pdf-lib only what it has read from the file itself, step by step as
+pdf.js does it, also where a step is odd:
 
-Every kind of damage is a small file in `packages/pdf/test/damaged.ts`. The tests of all four PDF tools open it, change
-it and save it.
+- `places.ts` finds out where each object is, as the class `XRef` does: from the tables and the packed lists, from the
+  older ones that they lead to, and from the packs that hold several objects. If they lead to something else on the way
+  to the first page or to the last one (`trust.ts`), pdf.js does not go by them any more, and looks through the file by
+  itself. Then this does so too, by the same rules. What no list leads to is not in the new file.
+- `objects.ts` reads the objects as the classes `Lexer` and `Parser` do. What pdf.js cannot read cannot be read in the
+  new file either: if it were left out, a page could show more than it did.
+- `unpack.ts` and `inflate.ts` unpack the lists and the packs. If one of them is damaged, pdf.js goes on with what
+  comes before the damage, to the byte.
+- `page-tree.ts` is told which objects of the file the shown pages are (`page.ref` in pdf.js). If the list of pages has
+  a mistake in it, the document gets a new list with exactly these. One with nothing wrong in it is never changed. What
+  a page takes from above in pdf.js, but would not in pdf-lib, it then says itself. What it has of the wrong kind, such
+  as `/Annots << >>`, is left out: to pdf.js it is nothing, and pdf-lib fails on it.
 
-What cannot be put right is turned down when it is opened, and not after the work on it: a file in which pdf-lib does
-not find all of the pages that are shown, or one that it gives up on or cannot unlock as a whole. That is what
-`checkSaving()` is for: it opens the file for writing at once, and lets go of it again. Measured on 2026-12-26 in
-Chromium: with 3000 pages pdf-sign and pdf-redact open a quarter of a second later because of it (after 1.2 and 1.3
-seconds) and pdf-pages three quarters (after 1.1), and with 100 MB of scans all three about a tenth (after 0.5).
+If the name of a field in the form is not text, or a field is not where the list of contents says, pdf.js gives up on
+every page that has something lying on it, field or not. `openDocument()` then takes such names out of the form, looks
+through the file for such a field (`odd-form.ts`) and opens the file once more. What it gives back are the bytes that
+are shown, and whatever a tool makes is made of these. It takes pdf-lib, which is fetched only for such a file. Firefox
+shows PDFs with pdf.js too, so no tool writes such a name into a new file. pdf-compress reads each of several files again
+as it came, and mends it in the same way.
+
+Every kind of damage is a small file in `packages/pdf/test/damaged.ts`, and every way to have two versions of an object
+is one in `versions.ts`. The tests of all four PDF tools open them, change them and save them. Besides, five hundred
+files are damaged at random, and each of them has to come out as pdf.js shows it, or to be turned down. So if a new
+version of pdf.js reads something in another way, the tests say so.
+
+What nobody can put right, or tell for sure, is turned down when it is opened, and not after the work on it: a file in
+which not all of the pages that are shown can be found, or one with something in it of which it is not known what
+pdf.js makes of it. That is what `checkSaving()` is for: it opens the file for writing at once, and lets go of it
+again. Measured on 2026-12-26 in Chromium: with 3000 pages pdf-sign and pdf-redact open a quarter of a second later
+because of it (after 1.2 and 1.3 seconds) and pdf-pages three quarters (after 1.1), and with 100 MB of scans all three
+about a tenth (after 0.5).
 
 pdf-compress never shows a page, so a wrong one would come out only where the file is sent. It opens each new file once
 more, and hands it over only if its pages are those of the original, in the same order (`confirmPages()`). With 3000
@@ -884,10 +901,13 @@ would become a blot of three centimeters on the page. If the font for a typed na
 and says so, and whoever closes the dialog or changes something meanwhile has called the signature off.
 Before anything is drawn on a page, `engine/settle.ts` closes what the page's own drawing leaves open: a
 transformation, a clip, a hidden layer. Readers show such a page all the same, so nobody notices until something is
-added, and that then comes out somewhere else, in another size, or not at all. Commands without a space between them, as
-in `fQ`, are put apart there: pdf.js tells them from each other, but Chrome and Preview take them for one word and step
-over it, and would then miss the end of a transformation. A page that closes everything itself keeps its content as it
-is stored. So does one whose content pdf-lib cannot unpack: it is taken for well made. The drawing commands are read by
+added, and that then comes out somewhere else, in another size, or not at all. Commands without a space between them,
+as in `fQ`, are put apart there: pdf.js tells them from each other, but Chrome and Preview take them for one word and
+step over it, and would then miss the end of a transformation. A page that closes everything itself keeps its content
+as it is stored. So does one whose content pdf-lib cannot unpack: it is taken for well made. Where a page has something
+else in place of its list of fonts or pictures, pdf.js draws nothing from the first text or picture on. A signature
+needs such a list, and with it all that nobody has seen would be there at once. So everything that such a page draws is
+put into a drawing of its own, which keeps what the page had. The drawing commands are read by
 `packages/pdf/src/content.ts` the way pdf.js reads them. The other PDF tools look at pages with it, too.
 A file may list one page in several places, and what is drawn on it in one of them would come out in all. So first
 `engine/separate.ts` gives each of its places a page of its own, with the same content. A form on it stays one form:

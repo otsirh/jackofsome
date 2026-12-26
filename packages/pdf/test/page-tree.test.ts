@@ -1,9 +1,11 @@
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFPageLeaf, PDFPageTree, PDFRef, StandardFonts } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFPageLeaf, PDFPageTree, PDFRef, StandardFonts, type PDFPage } from '@cantoo/pdf-lib';
+import { isDeepStrictEqual } from 'node:util';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { PageRef } from '../src/page-tree.ts';
 import { load, save } from '../src/write.ts';
-import { cutOff, damaged, written } from './damaged.ts';
+import { damaged, turnedDown, written } from './damaged.ts';
+import { NEVER, versions } from './versions.ts';
 
 const n = PDFName.of;
 
@@ -34,8 +36,20 @@ function expectRight(doc: PDFDocument, ref = doc.catalog.get(n('Pages')) as PDFR
   return count;
 }
 
+/** Whether pdf-lib can write on a page. It cannot where something else stands in the place of a list of fonts or drawings. */
+function isReady({ node }: PDFPage): boolean {
+  const lists = ['Font', 'XObject', 'ExtGState'].map((kind) => node.Resources()?.lookup(n(kind)));
+  return lists.every((list) => !list || list instanceof PDFDict);
+}
+/** In these files one of the pages is like that. How pdf-sign writes on it all the same is tested there. */
+const NOT_READY = [
+  'there is a word where the fonts of a page are listed',
+  'something in a pack cannot be read, and what a page draws comes after it',
+  'a pack is not in the order in which it says that it is',
+];
+
 describe('the pages that are shown are the ones that are changed and saved', () => {
-  test.each([['there is nothing wrong with it', written(), ['First', 'Second', 'Third']] as const, ...damaged])('in a file in which %s', async (_, file, shown) => {
+  test.each([['there is nothing wrong with it', written(), ['First', 'Second', 'Third']] as const, ...damaged, ...versions])('in a file in which %s', async (what, file, shown) => {
     const { pages, refs } = await look(file);
     expect(pages.map(({ text }) => text)).toEqual(shown);
 
@@ -46,11 +60,84 @@ describe('the pages that are shown are the ones that are changed and saved', () 
       if (ref) expect(doc.getPages()[index]!.ref).toBe(PDFRef.of(ref.num, ref.gen));
     }
     const font = await doc.embedFont(StandardFonts.Helvetica);
-    for (const [index, page] of doc.getPages().entries()) page.drawText(`, number ${index + 1}`, { x: 60, y: 300, size: 12, font });
+    const added = doc.getPages().map((page, index) => (isReady(page) ? `, number ${index + 1}` : ''));
+    expect(added.includes('')).toBe(NOT_READY.includes(what));
+    for (const [index, page] of doc.getPages().entries()) if (added[index]) page.drawText(added[index], { x: 60, y: 300, size: 12, font });
     const result = await save(doc);
 
-    expect((await look(result)).pages).toEqual(pages.map((page, index) => ({ ...page, text: `${page.text}, number ${index + 1}` })));
+    expect((await look(result)).pages).toEqual(pages.map((page, index) => ({ ...page, text: `${page.text}${added[index]}` })));
     expect(expectRight(await PDFDocument.load(result))).toBe(shown.length);
+    // What was not shown is not in it at all, also where no page shows it.
+    expect(Buffer.from(result).toString('latin1')).not.toContain(NEVER);
+  });
+});
+
+const MISTAKES = ['endobj', 'endstream', '>>', '<<', '(', ')', '[', ']', '%', '/', '-', ' ', '\n', 'null', ' 0 R', '5 0 obj', '/Prev 0', '0', '1', '2', '8', '9'];
+/** Puts up to three mistakes into a file, next to the words that hold it together. For the same number they are always the same. */
+function spoiled(file: Uint8Array, seed: number): Uint8Array {
+  const next = (below: number) => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 16) % below;
+  let text = Buffer.from(file).toString('latin1');
+  const places = [...text.matchAll(/obj|stream|xref|trailer|<<|>>|\d{10}|\d R|\/[A-Z]/g)].map(({ index }) => index);
+  for (let left = 1 + next(3); left > 0; left--) {
+    const at = places[next(places.length)]! + next(6);
+    text = text.slice(0, at) + MISTAKES[next(MISTAKES.length)] + text.slice(at + next(4));
+  }
+  return new Uint8Array(Buffer.from(text, 'latin1'));
+}
+
+describe('a file that is damaged at random', () => {
+  // pdf.js reads several pages ahead, and nobody waits for an error in one that is not needed in the end. In a browser such
+  // an error stays in the worker, but here it would count as one of the tests.
+  const listeners = process.listeners('unhandledRejection');
+  beforeAll(() => void process.removeAllListeners('unhandledRejection').on('unhandledRejection', () => {}));
+  afterAll(async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+    process.removeAllListeners('unhandledRejection');
+    for (const listener of listeners) process.on('unhandledRejection', listener);
+  });
+
+  test('comes out as it was shown, or is turned down', async () => {
+    const files = [written(), ...versions.map(([, file]) => file)];
+    const count = { opened: 0, turnedDown: 0 };
+    const changed: number[] = [];
+    for (let seed = 1; seed <= 500; seed++) {
+      const file = spoiled(files[seed % files.length]!, seed);
+      const shown = await look(file).catch(() => null);
+      if (!shown) continue;
+      count.opened++;
+      const doc = await load(file, null, { pages: shown.refs }).catch(() => null);
+      if (!doc) count.turnedDown++;
+      else if (!isDeepStrictEqual((await look(await save(doc))).pages, shown.pages)) changed.push(seed);
+    }
+    expect(changed).toEqual([]);
+    expect(count.opened).toBeGreaterThan(300);
+    // Nearly all of these have lost their first page. pdf.js shows an empty one in its place.
+    expect(count.turnedDown).toBeLessThan(count.opened / 10);
+  });
+});
+
+describe('the notes on a page', () => {
+  const note = (words: string) => `<< /Type /Annot /Subtype /Text /Rect [100 100 120 120] /Contents (${words}) >>`;
+  const notesOn = async (file: Uint8Array) => {
+    const doc = await getDocument({ data: file.slice(), verbosity: 0 }).promise;
+    return Promise.all(Array.from({ length: doc.numPages }, async (_, index) => (await (await doc.getPage(index + 1)).getAnnotations()).map(({ contentsObj }) => contentsObj.str)));
+  };
+
+  // Notes are not among what a page takes from above by the standard, but pdf.js shows them.
+  test('can be listed above it, and are then on each page that has none of its own', async () => {
+    const own = (content: number, notes = '') => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${content} 0 R ${notes} >>`;
+    const file = written({
+      2: '<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 /Annots [10 0 R] >>',
+      3: own(6), 4: own(7, '/Annots [11 0 R]'), 5: own(8, '/Annots null'),
+      10: note('From above'), 11: note('Its own'),
+    });
+    const shown = [['From above'], ['Its own'], []];
+    expect(await notesOn(file)).toEqual(shown);
+    const doc = await load(file, null);
+    expect(doc.getPages().map(({ node }) => node.Annots()?.size() ?? 0)).toEqual([1, 1, 0]);
+    // One that is put on a page is on that page only.
+    doc.getPage(0).node.addAnnot(PDFRef.of(11));
+    expect(await notesOn(await save(doc))).toEqual([['From above', 'Its own'], ['Its own'], []]);
   });
 });
 
@@ -172,25 +259,15 @@ describe('a file is turned down', () => {
   });
 
   test('if what its pages take from above is lost', async () => {
-    // Without its last brackets pdf.js reads the list on into the next object, and finds a size there. pdf-lib does not.
-    const list = '<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 /MediaBox [0 0 300 400]';
-    const file = written({ 2: list, 3: '<< /Type /Page /Parent 2 0 R /Contents 6 0 R >>' });
-    const { pages, refs } = await look(file);
-    expect(pages.map(({ width, height }) => [width, height])).toEqual([[300, 400], [595, 842], [595, 842]]);
-    await expect(load(file, null, { pages: refs })).rejects.toThrow('take from above');
+    const file = written({
+      2: '<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 7 >>', 4: '<< /Type /Page /Parent 10 0 R /MediaBox [0 0 595 842] /Contents 7 0 R >>', 10: '<< /Odd ) >>',
+    });
+    await expect(load(file, null, { pages: [ref(3), ref(4), ref(5)] })).rejects.toThrow('take from above');
   });
 
-  test('if nothing says any more where its pages are', async () => {
-    // Without its last brackets pdf.js still finds the list of pages in it, and pdf-lib cannot read it.
-    const file = written({ 1: '<< /Type /Catalog /Pages 2 0 R' });
-    const { pages, refs } = await look(file);
+  test('if nobody can tell what is in it, and that at once, not when there is something to save', async () => {
+    const { pages, refs } = await look(turnedDown);
     expect(pages.map(({ text }) => text)).toEqual(['First', 'Second', 'Third']);
-    await expect(load(file, null, { pages: refs })).rejects.toThrow('does not say where its pages are');
-  });
-
-  test('if pdf-lib gives up on it, and that at once, not when there is something to save', async () => {
-    const { pages, refs } = await look(cutOff);
-    expect(pages.map(({ text }) => text)).toEqual(['First', 'Second', 'Third']);
-    await expect(load(cutOff, null, { pages: refs })).rejects.toThrow();
+    await expect(load(turnedDown, null, { pages: refs })).rejects.toThrow('Nobody can tell what this is');
   });
 });

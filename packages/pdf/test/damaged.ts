@@ -76,11 +76,17 @@ function unended(number: number, file: string): string {
 
 const cutBefore = (whole: string, mark: string) => asBytes(whole.slice(0, whole.lastIndexOf(mark)));
 
-/** The font of all three pages, which says something odd besides. In it a T is read as "->". */
-const oddFont = {
-  9: '<< /Type /Font /Foo Bar /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 10 0 R >>',
-  10: stream('1 begincodespacerange <00> <ff> endcodespacerange 1 beginbfchar <54> <002d003e> endbfchar'),
-};
+/** In a font that says this, a T is read as "->". */
+const ARROW = stream('1 begincodespacerange <00> <ff> endcodespacerange 1 beginbfchar <54> <002d003e> endbfchar');
+/** The font of all three pages, which says something odd besides. */
+const oddFont = { 9: '<< /Type /Font /Foo Bar /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 10 0 R >>', 10: ARROW };
+
+/** The three pages. The list above them has another font for all, with arrows, and a size and a turn. The last page only says this. */
+const below = (says: string): Uint8Array => written({
+  2: '<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 /MediaBox [0 0 400 720] /Rotate 90 /Resources << /Font << /F1 10 0 R >> >> >>',
+  5: `<< /Type /Page /Parent 2 0 R /Contents 8 0 R ${says} >>`,
+  10: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 11 0 R >>', 11: ARROW,
+});
 
 /**
  * A later change of the font, packed, and cut off where the next object is said to begin. pdf.js cannot read it and takes
@@ -108,7 +114,7 @@ const placeOfField = (more: number) => `${String(sound.indexOf('\n11 0 obj') + 1
 const misplaced = sound.replace(placeOfField(0), placeOfField(5));
 
 /** What is wrong with a file, the file, and what pdf.js shows of it, page by page. */
-type Damaged = [what: string, file: Uint8Array, shown: string[]];
+export type Damaged = [what: string, file: Uint8Array, shown: string[]];
 
 export const damaged: Damaged[] = [
   // The list of pages, which is a tree in a PDF.
@@ -192,6 +198,14 @@ export const damaged: Damaged[] = [
     4: `<< /Type /Page /Parent 2 0 R ${A4} /Contents [null 7 0 R] /Resources << /Font << /F1 9 0 R >> >> >>`,
     5: `<< /Type /Page /Parent 2 0 R ${A4} /Contents << >> /Resources << >> >>`,
   }), ['First', 'Second', '']],
+  ['there is a word where the fonts of a page are listed', written({ 4: page(7).replace(/<< \/F1 9 0 R >>/, 'Foo') }), ['First', '', 'Third']],
+  // What a page takes from above. pdf.js puts all lists of fonts and pictures together, and a null hides what is above it.
+  ['a page takes all from above', below(''), ['First', 'Second', '->hird']],
+  ['a page lists something to draw with, but the font for it is listed above', below('/Resources << /ProcSet [/PDF /Text] >>'), ['First', 'Second', '->hird']],
+  ['a page says null where there is a font, a size and a turn above', below('/Resources null /MediaBox null /Rotate null'), ALL],
+  ['a page has an empty list where there is a font above', below('/Resources []'), ALL],
+  // pdf-lib leaves such objects out of the new file.
+  ['what two pages draw says that it is a list of contents, or a pack of objects', written({ 7: text('Second', '/Type /XRef'), 8: text('Third', '/Type /ObjStm') }), ALL],
   // The next new object would get the number of the first one, and the page would be written in whatever that is.
   ['the fonts of two pages are missing', written({
     4: page(7).replace('/F1 9 0 R', '/F1 10 0 R'), 5: page(8).replace('/F1 9 0 R', '/F1 99999999999999999999 0 R'),
@@ -207,6 +221,10 @@ export const damaged: Damaged[] = [
   ['it says wrong where its list of contents is', asBytes(asText(written()).replace(/startxref\n\d+/, 'startxref\n12')), ALL],
   ['it is cut off in its last line', cutBefore(asText(written()), `\n${asText(written()).lastIndexOf('xref\n0 ')}`), ALL],
   ['it is cut off in its last change', cutBefore(changed(asText(written())), 'trailer'), ALL],
+  ['it is cut off in its trailer', cutBefore(asText(written()), ' >>\nstartxref'), ALL],
+  // Without its last brackets such an object goes on in the next one, and has what is said there too.
+  ['the last brackets of its catalog are missing', written({ 1: '<< /Type /Catalog /Pages 2 0 R' }), ALL],
+  ['the last brackets of its list of pages are missing', written({ 2: '<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 /MediaBox [0 0 300 400]' }), ALL],
 ];
 
 /** Here one object is several pages, so what is written on one of them is on all, unless a tool makes separate pages of it. */
@@ -214,5 +232,5 @@ export const repeated: Damaged = ['it has a page in several places, and that pag
   2: '<< /Type /Pages /Kids [10 0 R 5 0 R] /Count 5 >>', 10: '<< /Type /Pages /Parent 2 0 R /Kids [3 0 R 4 0 R 4 0 R 5 0 R] /Count 4 >>',
 }), ['First', 'Second', 'Second', 'Third', 'Third']];
 
-/** pdf.js shows all three pages of it, and pdf-lib gives up on it: it is cut off in its list of contents. */
-export const cutOff = cutBefore(asText(written()), ' >>\nstartxref');
+/** pdf.js shows all three pages of it, but there is a small picture where a value belongs, and nobody can tell what is what in that. */
+export const turnedDown = written({ 9: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Foo BI /W 1 /H 1 /BPC 8 /CS /G ID x EI >>' });

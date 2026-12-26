@@ -2,6 +2,7 @@ import {
   decodePDFRawStream, PDFArray, PDFDict, PDFName, PDFNumber, PDFOperatorNames, PDFRawStream, UnsupportedEncodingError,
   type PDFObject,
 } from '@cantoo/pdf-lib';
+import { KIND } from './bytes.ts';
 
 /**
  * So many bytes of a stream are unpacked at most, if all of them have to be there at once. No drawing takes as many. But
@@ -62,13 +63,14 @@ export function joined(parts: Uint8Array[]): Uint8Array {
   return whole;
 }
 
-/** The name in the library for one that is written in a content. Any byte of it may stand there as a # and its number. */
-export const nameOf = (written: string): PDFName => PDFName.of(written.replace(/#([0-9A-Fa-f]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))));
-
-/** What a byte is to the reader of drawing commands: 1 for white space, 2 for a mark that ends a word. */
-const KIND = new Uint8Array(256);
-for (const byte of [0, 9, 10, 12, 13, 32]) KIND[byte] = 1;
-for (const mark of '()<>[]{}/%') KIND[mark.charCodeAt(0)] = 2;
+/** The name in the library for one that is written in a file or in a content. Any byte of it may stand there as a # and its number. */
+export function nameOf(written: string): PDFName {
+  if (!written.includes('#')) return PDFName.of(written);
+  // Without a number after it a # is one, and what comes next is taken together with it, as in pdf.js.
+  const read = written.replace(/#(?:([\da-f]{2})|[\da-f]?[^]?)/gi, (all, hex?: string) => (hex ? String.fromCharCode(parseInt(hex, 16)) : all));
+  // The library reads a # once more by itself.
+  return PDFName.of(read.replaceAll('#', '#23'));
+}
 
 /** White space does nothing but keep words apart. */
 export const isSpace = (byte: number): boolean => KIND[byte] === 1;

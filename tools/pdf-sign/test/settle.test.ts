@@ -1,4 +1,6 @@
-import { decodePDFRawStream, PDFArray, PDFDocument, PDFName, PDFNull, PDFRef, type PDFPage, type PDFRawStream } from '@cantoo/pdf-lib';
+import {
+  decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFInvalidObject, PDFName, PDFNull, PDFRef, type PDFObject, type PDFPage, type PDFRawStream,
+} from '@cantoo/pdf-lib';
 import { describe, expect, test } from 'vitest';
 import { closed, settle } from '../src/engine/settle.ts';
 
@@ -108,5 +110,52 @@ describe('a page', () => {
     page.node.set(n('Contents'), page.doc.context.obj(parts));
     settle(page.node);
     expect(partsOf(page)).toEqual(parts);
+  });
+
+  describe.each([['Font', '/F1 9 Tf'], ['XObject', '/X1 Do'], ['ExtGState', '/G1 gs']])('whose list for %s is none', (kind, command) => {
+    const OTHER = { ColorSpace: { C1: 'DeviceGray' } };
+    async function without(list: (page: PDFPage) => PDFObject, content: string) {
+      const { page, parts } = await made(content);
+      const { context } = page.doc;
+      const resources = context.obj(OTHER);
+      resources.set(n(kind), list(page));
+      page.node.set(n('Resources'), context.register(resources));
+      settle(page.node);
+      const isAsStored = partsOf(page).every((part, index) => part === parts[index]);
+      const contents = contentsOf(page);
+      // Whatever becomes of it, something can be drawn on the page now.
+      expect(() => page.drawText('Here')).not.toThrow();
+      return { isAsStored, contents, resources, own: page.node.Resources()! };
+    }
+    const none = ({ doc }: PDFPage) => doc.context.obj([]);
+    const unreadable = ({ doc }: PDFPage) => doc.context.register(PDFInvalidObject.of(bytes(')')));
+
+    test('loses that list if it asks for nothing in there', async () => {
+      const { isAsStored, resources, own } = await without(none, '5 w');
+      expect(isAsStored).toBe(true);
+      expect(own.has(n('ColorSpace'))).toBe(true);
+      // Another page may have the same list.
+      expect(resources.lookup(n(kind))).toBeInstanceOf(PDFArray);
+    });
+
+    // pdf.js gives up there, so nobody has seen what comes after it.
+    test.each([
+      ['if it asks for something in there', none, `5 w ${command} 6 w`], ['if there is no telling what is in the list', unreadable, '5 w 6 w'],
+    ])('is drawn as one thing of its own, with that list, %s', async (_, list, content) => {
+      const { contents, resources, own } = await without(list, content);
+      expect(contents).toEqual(['/Page Do']);
+      const drawing = own.lookup(n('XObject'), PDFDict).lookup(n('Page')) as PDFRawStream;
+      expect(text(decodePDFRawStream(drawing).decode())).toBe(content);
+      expect(drawing.dict.lookup(n('Resources'))).toBe(resources);
+      expect(own.has(n('ColorSpace'))).toBe(false);
+    });
+  });
+
+  test('cannot be drawn on if nobody can tell what it draws, nor what is in a list of it', async () => {
+    const { page } = await made();
+    const { context } = page.doc;
+    page.node.set(n('Contents'), context.register(context.stream('?', { Filter: 'Whatever' })));
+    page.node.set(n('Resources'), context.obj({ Font: context.register(PDFInvalidObject.of(bytes(')'))) }));
+    expect(() => settle(page.node)).toThrow('Nobody can tell');
   });
 });

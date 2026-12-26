@@ -1,7 +1,8 @@
 import {
-  PDFArray, PDFCatalog, PDFDict, PDFName, PDFNull, PDFPageLeaf, PDFPageTree, PDFRawStream, PDFRef, PDFStream,
+  PDFArray, PDFCatalog, PDFDict, PDFInvalidObject, PDFName, PDFNull, PDFPageLeaf, PDFPageTree, PDFRawStream, PDFRef, PDFStream,
   type PDFContext, type PDFObject,
 } from '@cantoo/pdf-lib';
+import { unreadable } from '../objects.ts';
 import { withoutNotes } from './notes.ts';
 
 const name = PDFName.of;
@@ -96,6 +97,9 @@ export class Copier {
       return PDFRawStream.of(this.dictionary(own.dict, 0), own.getContents());
     }
     if (object instanceof PDFDict) return this.dictionary(object, steps);
+    // No reader can make anything of it, and that has to stay so: without it, the page may show more than it did. What is
+    // written there does not come along, because nobody has seen it.
+    if (object instanceof PDFInvalidObject) return unreadable();
     return object;
   }
 
