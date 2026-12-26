@@ -577,7 +577,8 @@ function TextBox({ draft, scale, style, label, describedBy, onChange, onDone }: 
   const size = fontSize(draft) * scale;
   return (
     <textarea
-      ref={input} className={css.textBox} aria-label={label} aria-describedby={describedBy} value={draft.text} spellCheck={false} wrap="off"
+      ref={input} className={css.textBox} aria-label={label} aria-describedby={describedBy} value={draft.text}
+      autoComplete="off" spellCheck={false} wrap="off"
       style={{
         ...style, width: style.width + size, fontFamily: FONT, fontSize: size, lineHeight: LINE_HEIGHT, color: draft.color,
         WebkitTextStroke: `${size * 0.16}px ${contrast(draft.color)}`,

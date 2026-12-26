@@ -242,7 +242,7 @@ function TypePad({ name, onName, font, onFont, color, label }: {
     <>
       <label className="dialog-field">
         {label}
-        <input autoFocus value={name} maxLength={60} onChange={(event) => onName(event.target.value)} />
+        <input autoComplete="off" autoFocus value={name} maxLength={60} onChange={(event) => onName(event.target.value)} />
       </label>
       <div className={css.typed}>
         {SIGNATURE_FONTS.map((family) => (

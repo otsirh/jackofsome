@@ -29,10 +29,14 @@ export function FormField({ widget, value, chosen, scale, onChange, onSign }: Pr
     width: rect.width * scale,
     height: rect.height * scale,
   };
-  const common = { className: css.formField, 'data-field': widget.id, 'aria-label': label, title: label, disabled: readOnly };
+  // The title is the name of the field for a screen reader too. In an `aria-label` browsers look for words such as
+  // "Street address" and "Card number", and offer to keep what is typed into a contract, whatever `autocomplete` says.
+  const common = { className: css.formField, 'data-field': widget.id, title: label, disabled: readOnly };
 
   if (widget.kind === 'signature') {
-    return <button type="button" {...common} className={css.signField} style={style} onClick={onSign}><span>{t.signHere}</span></button>;
+    return (
+      <button type="button" {...common} aria-label={label} className={css.signField} style={style} onClick={onSign}><span>{t.signHere}</span></button>
+    );
   }
 
   if (widget.kind === 'text') {
@@ -44,7 +48,7 @@ export function FormField({ widget, value, chosen, scale, onChange, onSign }: Pr
       ...typed((written, whole) => fieldText(widget, written, whole), onChange),
     };
     Object.assign(style, { fontSize: size, textAlign: widget.align, fontFamily: documentFontFamily(text.value, lang) });
-    if (widget.multiline) return <textarea dir="auto" {...text} style={style} />;
+    if (widget.multiline) return <textarea autoComplete="off" dir="auto" {...text} style={style} />;
     if (widget.comb) {
       // One cell per character: a monospaced advance equal to the cell width.
       const cell = style.width as number / widget.maxLength;
@@ -60,7 +64,7 @@ export function FormField({ widget, value, chosen, scale, onChange, onSign }: Pr
     if (widget.multiple) {
       return (
         <select
-          multiple {...common} style={{ ...style, fontSize: 11 * scale }} value={selected}
+          multiple autoComplete="off" {...common} style={{ ...style, fontSize: 11 * scale }} value={selected}
           onChange={(event) => onChange([...event.target.selectedOptions].map((option) => option.value))}
         >
           {widget.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -68,7 +72,10 @@ export function FormField({ widget, value, chosen, scale, onChange, onSign }: Pr
       );
     }
     return (
-      <select {...common} style={style} value={selected[0] ?? ''} onChange={(event) => onChange(event.target.value ? [event.target.value] : [])}>
+      <select
+        autoComplete="off" {...common} style={style} value={selected[0] ?? ''}
+        onChange={(event) => onChange(event.target.value ? [event.target.value] : [])}
+      >
         {!widget.options.some((option) => option.value === '') && <option value="" />}
         {widget.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>

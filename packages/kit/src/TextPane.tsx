@@ -90,7 +90,7 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
       </header>
       <textarea
         ref={inputRef} id={id} placeholder={placeholder} data-wrap={wraps || undefined} {...typing}
-        spellCheck={false} autoCapitalize="off" autoCorrect="off"
+        autoComplete="off" spellCheck={false} autoCapitalize="off" autoCorrect="off"
       />
       {slow ? <p role="status">{t.opening}</p>
         : failure && <p className="error" role="alert">{failure === 'notText' ? t.notText : t.fileFailures[failure]}</p>}

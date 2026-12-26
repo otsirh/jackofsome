@@ -54,6 +54,7 @@ export function TextDraft({ draft, describedBy, scale, onType, onResize, onCommi
         aria-label={t.text}
         aria-describedby={describedBy}
         value={draft.text}
+        autoComplete="off"
         spellCheck={false}
         {...typed(plainText, onType)}
       />

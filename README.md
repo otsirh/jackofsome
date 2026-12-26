@@ -141,6 +141,38 @@ tool says for itself which states are blank: no boxes, no marks, or the pages as
 What takes a while, such as a file that is being read, comes into the history with `insert` or `rebase`, and never with
 `set`: something may have been undone in the meantime, and `set` would take away that it can be redone.
 
+### What a browser would keep
+
+Browsers offer to keep what people type, and to fill it in on other sites and other devices. What is typed here belongs
+to a contract or a bank statement, and must not turn up anywhere else. `autocomplete="off"` alone does not see to that:
+each browser goes by something else. All of this was tried on 2026-12-26 in Chromium 158, Brave 159 and Firefox 162.
+
+**The password of a file** is taken for the login to an account on the site. `PasswordDialog` has an answer for each:
+
+- Chromium and Brave do not ask about the code of a card. They know one by a word such as `verification` in the `id` of
+  its field, so that word is in ours. Nor do they fill in there what they have kept.
+- Firefox asks as soon as a form is sent, also if the page stops that at once, and when a field with something in it
+  leaves the page. So this form is never sent: the press of "Open" does the work, and browsers turn Enter into one. And
+  the field is emptied before it goes. What Firefox has kept, it fills in only where a form leads to the site. This one
+  leads to `about:blank`.
+- Safari asks only if it finds a word such as "login" around the field. It finds none, in any tool and any language. The
+  `name` of the field has to stay `password`: with another one Safari takes the Greek field for a code from a message.
+  Safari cannot be asked like the others. Its own script and its own words, from macOS 27.3, were run in Playwright's
+  WebKit.
+
+Except in Safari, a small key stays in the address bar, with which a person can still keep the password. Only a text
+field whose letters CSS turns into dots is without it, but there a screen reader is given the letters, and not the dots.
+
+**An address or a card in a form** is known by words such as "Street address" and "Card number". Chromium, Brave and
+Firefox look for them in an `aria-label` too, but not in a `title`. So a field of a form has its name only there, and
+for a screen reader it is the same name (`FormField.tsx` in pdf-sign).
+
+**A longer text**, such as the notes in a contract, JSON or a text to compare, a browser writes to the disk, into the file
+with which it brings its tabs back. It is still there after the browser is closed, and nobody has any use of it, because
+in these tools the text does not come back. `autocomplete="off"` does keep a browser from this. The name that is typed
+for a signature, a single line, was not found there. But no browser promises that, so every field has it
+(`packages/kit/test/not-kept.test.ts`).
+
 ### Printing
 
 On paper there is what the person made: the comparison, the JSON, the picture with its marks. What belongs to the screen
@@ -451,6 +483,10 @@ test('a page is turned', async ({ page, site }) => {
   there. A WebP or an AVIF is a `png()` that sharp has packed (`tools/annotate/e2e/photo-weight.spec.ts`).
 - **Files of the site get lost in the test:** with `loseFiles()` they get no answer, the home page comes in their place,
   or a new version of the site has taken them away. Without any connection there is `context.setOffline()`.
+- **Chromium itself is asked** whether it would keep the password of a file, or an address from a contract
+  (`apps/web/e2e/kept-by-chromium.spec.ts`). Only the whole Chromium keeps such things. The command above fetches it
+  together with the small one, in which all other tests run. GitHub fetches only the small one, and there these tests are
+  left out.
 - **Without a mouse:** `site.tabTo()` goes to something with the Tab key, and knows that Safari stops at buttons only
   with Option held down. After `site.putMouseAway()` a test fails if the page hears of a mouse or a finger.
 - **An older browser:** `ageBrowser(page)` before the page is opened (see "Which browsers").
