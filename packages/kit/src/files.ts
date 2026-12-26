@@ -1,5 +1,5 @@
 import type { Lang } from './i18n.ts';
-import { readBytes } from './reading.ts';
+import { FileError, readBytes } from './reading.ts';
 
 /** The same as `downloadBlob()`, for a file that is not a blob yet. */
 export function downloadBytes(bytes: Uint8Array, fileName: string, type: string, madeFrom: unknown = bytes): void {
@@ -287,12 +287,16 @@ const TEXT = /^(\xff\xfe|\xfe\xff)|^[^\0-\x08\x0e-\x1a\x1c-\x1f]+$/;
 /**
  * What a file really is. Names say nothing (`scan`, `document.bin`) or something wrong (a PDF called .txt), so the
  * way the file begins comes first. Text alone proves little: if the name or the system says something we know, that
- * stands. A web page saved as .pdf goes to a PDF tool, which can say what is wrong with it.
+ * stands. A web page saved as .pdf goes to a PDF tool, which can say what is wrong with it. Of a file that cannot be read
+ * any more this says so, with a `FileError`: whatever its name is, nothing can come of it.
  */
 export async function realType(file: File): Promise<string> {
   const claimed = fileType(file);
-  // Nothing can be read from a folder, or from a file that is no longer there. The name is all there is then.
-  const head = await file.slice(0, HEAD).arrayBuffer().then((bytes) => String.fromCharCode(...new Uint8Array(bytes)), () => '');
+  const head = await readBytes(file, HEAD).then((bytes) => String.fromCharCode(...bytes), (error: unknown) => {
+    if (error instanceof FileError) throw error;
+    // A document that is a folder on the disk. Its name is all there is then.
+    return '';
+  });
   const found = STARTS.find(([start]) => start.test(head))?.[1];
   if (found) return tellsMore(claimed, found) ? claimed : found;
   // What Apple's programs write is a ZIP file or a folder, never a text: `server.key` is no presentation.

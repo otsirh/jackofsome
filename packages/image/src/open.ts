@@ -1,4 +1,4 @@
-import { LoadError } from '@jackofsome/kit';
+import { LoadError, readBytes } from '@jackofsome/kit';
 import { decodeHeic } from './heic.ts';
 import { isHeic } from './sniff.ts';
 import { inspect } from './whole.ts';
@@ -9,7 +9,8 @@ export class CutOffError extends Error {}
 /**
  * Opens an image the right way up, in any format the browser shows. HEIC, which only Safari
  * shows, is decoded here instead; that decoder is fetched when the first such file arrives.
- * Rejects when the file is not an image that can be opened, and with a `CutOffError` when it is one but not all of it.
+ * Rejects when the file is not an image that can be opened, with a `CutOffError` when it is one but not all of it, and with
+ * a `FileError` when it cannot be read.
  *
  * A decoder that does not arrive says nothing about the file. With a signal for when the image is given up, this waits
  * for it, as `untilHere` does for any file of the site. Without one it rejects with a `LoadError`, for whoever has other
@@ -29,7 +30,8 @@ async function decode(file: Blob, givenUp?: AbortSignal): Promise<ImageBitmap> {
   try {
     return await createImageBitmap(file);
   } catch (error) {
-    if (!isHeic(new Uint8Array(await file.slice(0, 64).arrayBuffer()))) throw error;
+    // This also finds out if the file has gone away by now. The browser's error is the same as for one that is damaged.
+    if (!isHeic(await readBytes(file, 64))) throw error;
     return decodeHeic(file, givenUp);
   }
 }

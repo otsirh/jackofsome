@@ -31,8 +31,8 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
     // It was about the image before, and this one may have to wait for a file of the site.
     setProblem(null);
     try {
-      const type = await realType(new File([file], name, { type: file.type }));
       const bitmap = await openImage(file, signal);
+      const type = await realType(new File([file], name, { type: file.type }));
       // Only now: an image that does not open takes the place of nothing, and there may be more to lose by the time it does.
       if (signal.aborted || (dirty.current && !window.confirm(t.unsaved))) return bitmap.close();
       dirty.current = false;

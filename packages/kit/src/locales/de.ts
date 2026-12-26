@@ -13,6 +13,7 @@ const texts: Texts = {
     folder: 'Das ist ein Ordner. Öffne ihn und lege die Datei ab, die du brauchst.',
     nothing: 'In diesem Ordner ist nichts, was sich hier öffnen lässt.',
     tooMany: 'In diesem Ordner und seinen Unterordnern sind zu viele Dateien. Lege einen kleineren Ordner ab oder nur die Dateien, die du brauchst.',
+    unreadable: 'Die Datei ließ sich nicht lesen. Vielleicht wurde sie nach dem Auswählen verschoben, gelöscht oder geändert. Wähle sie noch einmal aus.',
   },
 };
 

@@ -1,4 +1,4 @@
-import { loadOnce, underPagePolicy, untilHere } from '@jackofsome/kit';
+import { loadOnce, readBytes, underPagePolicy, untilHere } from '@jackofsome/kit';
 import wasmUrl from 'libheif-js/libheif-wasm/libheif.wasm?url';
 import type { Message, Reply } from './heic.worker.ts';
 import workerUrl from './heic.worker.ts?worker&url';
@@ -82,7 +82,7 @@ function rest(): void {
  * If the decoder is not here, that says nothing about the file: see `openImage` for what happens then.
  */
 export async function decodeHeic(file: Blob, givenUp?: AbortSignal): Promise<ImageBitmap> {
-  const bytes = await file.arrayBuffer();
+  const { buffer: bytes } = await readBytes(file);
   clearTimeout(idle);
   const id = ++lastId;
   try {

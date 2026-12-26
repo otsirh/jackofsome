@@ -21,6 +21,7 @@ const texts: Texts = {
     tooLarge: 'Dieses Bild ist zu groß für diesen Browser. Stelle für die lange Seite eine kleinere Grenze ein.',
     packing: 'Die Dateien ließen sich nicht zusammenpacken. Lade sie einzeln.',
   },
+  before: 'Das wurde mit den vorherigen Einstellungen erstellt.',
   capped: 'Dieser Browser hat keinen Platz für ein so großes Bild, deshalb ist es kleiner geworden.',
   still: 'Aus einer Animation wird ein Standbild.',
   clean: 'Die neuen Dateien enthalten nichts von der Kamera, etwa den Aufnahmeort.',

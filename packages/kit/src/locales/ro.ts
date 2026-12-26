@@ -13,6 +13,7 @@ const texts: Texts = {
     folder: 'Acesta este un dosar. Deschide-l și trage fișierul de care ai nevoie.',
     nothing: 'În acest dosar nu este nimic care să poată fi deschis aici.',
     tooMany: 'Sunt prea multe fișiere în acest dosar și în dosarele din el. Trage un dosar mai mic sau doar fișierele de care ai nevoie.',
+    unreadable: 'Fișierul nu a putut fi citit. Poate că a fost mutat, șters sau modificat după ce a fost ales. Alege-l din nou.',
   },
 };
 

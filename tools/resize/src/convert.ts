@@ -1,5 +1,5 @@
 import { CanvasLimitError, drawScaled, encode, fitWithin, isAnimated, openImage, safeSize, type OutputType, type Size } from '@jackofsome/image';
-import { freeCanvas, realType } from '@jackofsome/kit';
+import { freeCanvas, readBytes, realType } from '@jackofsome/kit';
 import { fitBytes } from './fit.ts';
 
 export interface Settings {
@@ -34,7 +34,7 @@ const PREVIEW = 192;
 export async function convert(file: File, settings: Settings, withPreview: boolean, signal: AbortSignal): Promise<Converted> {
   signal.throwIfAborted();
   // Read before it is opened: from then on all of its pixels are in memory, and there may be no room for the file as well.
-  const animated = isAnimated(new Uint8Array(await file.arrayBuffer()));
+  const animated = isAnimated(await readBytes(file));
   const from = await realType(file);
   const bitmap = await openImage(file);
   const { type } = settings;

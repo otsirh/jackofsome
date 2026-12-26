@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
@@ -68,6 +68,14 @@ export class Site {
   /** Gives files to the page the way its file picker does. Name a part of the page if it has more than one picker. */
   async give(files: TestFile | TestFile[], within: Locator | Page = this.page): Promise<void> {
     await within.locator('input[type=file]').setInputFiles(asList(files).map(toPayload));
+  }
+
+  /** Gives the page a file from the disk, where a page reads it only when it needs it. What this returns takes it away from there. */
+  async giveFromDisk(file: TestFile, within: Locator | Page = this.page): Promise<() => Promise<void>> {
+    const path = test.info().outputPath(file.name);
+    await writeFile(path, file.bytes);
+    await within.locator('input[type=file]').setInputFiles(path);
+    return () => rm(path);
   }
 
   /** Clicks a button that opens the system's file picker, or does something else that opens it, and chooses the files there. */
@@ -308,9 +316,7 @@ function holdNextRead(): () => Promise<void> {
     Blob.prototype.arrayBuffer = async function () {
       Blob.prototype.arrayBuffer = arrayBuffer;
       await gate;
-      const bytes = await arrayBuffer.call(this);
-      done();
-      return bytes;
+      return arrayBuffer.call(this).finally(done);
     };
   });
   return async () => {

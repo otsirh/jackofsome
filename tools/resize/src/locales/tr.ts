@@ -21,6 +21,7 @@ const texts: Texts = {
     tooLarge: 'Bu görsel bu tarayıcı için çok büyük. Uzun kenar için daha küçük bir sınır girin.',
     packing: 'Dosyalar bir araya getirilemedi. Tek tek indirin.',
   },
+  before: 'Bu, önceki ayarlarla yapıldı.',
   capped: 'Bu tarayıcıda bu kadar büyük bir görsel için yer yok, bu yüzden görsel küçültüldü.',
   still: 'Animasyon sabit bir görsele dönüşür.',
   clean: 'Yeni dosyalar kameradan hiçbir bilgi taşımaz; örneğin fotoğrafın nerede çekildiğini.',

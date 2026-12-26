@@ -1,5 +1,6 @@
 import { LoadError } from '@jackofsome/kit';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { gone } from '../../kit/test/gone.ts';
 import { decodeHeic } from '../src/heic.ts';
 import { CutOffError, openImage } from '../src/open.ts';
 import { bmp, box, dice, END, ftyp, gif, gifFrame, gifHead, heif, jpeg, join, noise, png, pngFrame, webp, zeros, type HeifOptions, type Item } from './files.ts';
@@ -185,6 +186,19 @@ test('when it refuses anything else, that is passed on', async () => {
     const refusal = strictBrowser();
     await expect(openImage(fileOf(content)), `number ${index}`).rejects.toBe(refusal);
   }
+});
+
+test('a file that cannot be read any more is not called a bad picture, whenever it went away', async () => {
+  trustingBrowser();
+  await expect(openImage(gone('photo.png'))).rejects.toMatchObject({ reason: 'unreadable' });
+
+  // Between the look into it and the moment when the browser reads it for itself. That refuses it like a damaged one.
+  const photo = new File([png() as BlobPart], 'photo.png');
+  vi.stubGlobal('createImageBitmap', () => {
+    Object.assign(photo, gone('photo.png'));
+    return Promise.reject(new DOMException('', 'InvalidStateError'));
+  });
+  await expect(openImage(photo)).rejects.toMatchObject({ reason: 'unreadable' });
 });
 
 test('damage of any kind is no reason to fail in another way', async () => {

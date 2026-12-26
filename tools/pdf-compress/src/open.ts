@@ -2,6 +2,7 @@ import { openDocument, openFile, type OpenDocument } from '@jackofsome/pdf';
 
 /** A file that is known to be a PDF this tool can work on. */
 export interface Opened {
+  /** A copy, as the file was when it was opened. */
   file: File;
   /** Null if the file is not locked. Empty if it is locked only against changes and opens without one. */
   password: string | null;
@@ -20,15 +21,17 @@ interface Page {
 }
 
 /**
- * Finds out whether the file is a PDF that this password opens. Nothing of the file is kept:
- * it is read again for each new limit, so that it does not take memory twice in between.
+ * Finds out whether the file is a PDF that this password opens, and keeps a copy of it. Every new limit starts from the
+ * file as it came, and by then it may have been moved, or the smaller one may have been saved in its place.
  * A file that cannot be worked on fails with an OpenError that says why.
  */
 export async function check(file: File, typed: string): Promise<Opened> {
-  const { doc, password, close } = await openFile(file, typed);
+  const { doc, bytes, password, close } = await openFile(file, typed);
   try {
     const signatures = await doc.getSignatures();
-    return { file, password, pages: doc.numPages, shown: await shownIn(doc), digitallySigned: Boolean(signatures?.length) };
+    const { name, type, lastModified } = file;
+    const kept = new File([bytes as Uint8Array<ArrayBuffer>], name, { type, lastModified });
+    return { file: kept, password, pages: doc.numPages, shown: await shownIn(doc), digitallySigned: Boolean(signatures?.length) };
   } finally {
     close();
   }

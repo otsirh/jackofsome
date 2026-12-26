@@ -60,14 +60,21 @@ interface Item {
   original: Size | null;
   /** The picture in the file moves, and only a still one comes out. */
   animated: boolean;
-  /** The settings that the outcome below is for. */
+  /** The settings that it was worked on with last. */
   doneFor: string | null;
-  result: { blob: Blob; size: Size } | null;
-  /** The browser had no room for the size asked for, and the result is smaller. */
-  capped: boolean;
+  /** Why nothing came of that. */
   failure: 'open' | 'cutOff' | 'browser' | 'tooLarge' | FileFailure | null;
   /** The decoder of HEIC photos did not arrive, and without it this one cannot be opened. */
   lacksDecoder: boolean;
+  /** The last one, whatever has failed since: if the file is gone by now, nobody can make it again. */
+  result: {
+    blob: Blob;
+    size: Size;
+    /** The browser had no room for the size asked for, and this one is smaller. */
+    capped: boolean;
+    /** The settings that it was made with. */
+    madeFor: string;
+  } | null;
 }
 
 export default function ResizeTool({ initialFiles }: ToolProps) {
@@ -136,7 +143,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   // One image at a time, in order: each takes memory for all of its pixels while it is worked on.
   // That includes one given up halfway, which is why the next waits for it to let go.
   const queue = useRef(Promise.resolve());
-  const unfinished = items.filter((item) => item.doneFor !== key);
+  const unfinished = items.filter(({ doneFor, result }) => doneFor !== key && result?.madeFor !== key);
   // One that has to wait for the decoder lets the others go first.
   const pending = refused || !settings ? null : unfinished.find((item) => !item.lacksDecoder) ?? null;
   useEffect(() => {
@@ -145,7 +152,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
     const stop = new AbortController();
     const { id, file } = pending;
     const finish = (outcome: Partial<Item>) =>
-      setItems((list) => list.map((item) => (item.id === id ? { ...item, result: null, capped: false, failure: null, ...outcome, doneFor: key } : item)));
+      setItems((list) => list.map((item) => (item.id === id ? { ...item, failure: null, ...outcome, doneFor: key } : item)));
     const fail = (error: unknown) => {
       if (stop.signal.aborted) return;
       if (error instanceof ReadBackError) return setRefused(true);
@@ -168,7 +175,8 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
         if (stop.signal.aborted) return;
         const address = preview && URL.createObjectURL(preview);
         if (address) previews.current.add(address);
-        finish({ from, original, animated, result, capped, failure: result ? null : 'tooLarge', ...(address && { preview: address }) });
+        const outcome = result ? { result: { ...result, capped, madeFor: key } } : { failure: 'tooLarge' as const };
+        finish({ from, original, animated, ...outcome, ...(address && { preview: address }) });
       },
       fail,
     );
@@ -189,8 +197,8 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
 
   // -------------------------------------------------------------- download
 
-  const done = items.filter((item) => item.doneFor === key && item.result);
-  const nameOf = (item: Item) => outputName(item.file.name, type);
+  const done = items.filter((item) => item.result?.madeFor === key);
+  const nameOf = ({ file, result }: Item) => outputName(file.name, result!.blob.type as OutputType);
   const downloadAll = async () => {
     setPackingFailed(false);
     if (done.length === 1) return downloadBlob(done[0]!.result!.blob, nameOf(done[0]!));
@@ -287,11 +295,14 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
 
       <ul className={css.list}>
         {items.map((item, index) => {
-          const ready = item.doneFor === key;
           const { name } = item.file;
           const kind = FORMAT_NAMES[item.from];
-          const growth = ready && item.result ? item.result.blob.size / item.file.size - 1 : 0;
-          const resized = item.result && (item.result.size.width !== item.original?.width || item.result.size.height !== item.original.height);
+          const made = item.result?.madeFor === key;
+          const failure = !made && item.doneFor === key ? item.failure : null;
+          // Where nothing came of these settings, what was made with the ones before can still be had.
+          const result = made || failure ? item.result : null;
+          const growth = result ? result.blob.size / item.file.size - 1 : 0;
+          const resized = result && (result.size.width !== item.original?.width || result.size.height !== item.original.height);
           return (
             <li key={item.id} className={css.row} data-number={index + 1}>
               <span className={css.preview}>{item.preview && <img src={item.preview} alt="" />}</span>
@@ -302,27 +313,26 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
                   {item.original && <span dir="ltr">{item.original.width} × {item.original.height}</span>}
                   {kind && <span>{kind}</span>}
                 </p>
-                {ready && item.result ? (
+                {failure && <p className="error" role="alert">{failures[failure]}</p>}
+                {result && (
                   <p className={`${css.facts} ${css.result}`}>
                     <Icon name="becomes" />
-                    <strong>{formatBytes(item.result.blob.size, lang)}</strong>
-                    {resized && <span dir="ltr">{item.result.size.width} × {item.result.size.height}</span>}
-                    <span>{FORMATS[type]}</span>
+                    <strong>{formatBytes(result.blob.size, lang)}</strong>
+                    {resized && <span dir="ltr">{result.size.width} × {result.size.height}</span>}
+                    <span>{FORMAT_NAMES[result.blob.type]}</span>
                     <span dir="ltr" className={growth > 0 ? css.grew : css.shrank}>{formatChange(growth, lang)}</span>
                   </p>
-                ) : ready && item.failure ? (
-                  <p className="error" role="alert">{failures[item.failure]}</p>
-                ) : (
-                  <p className={css.muted} role="status">{item === pending ? t.working : t.waiting}</p>
                 )}
-                {ready && item.capped && <p className={css.muted}>{t.capped}</p>}
+                {failure && result && <p className={css.muted}>{t.before}</p>}
+                {!failure && !result && <p className={css.muted} role="status">{item === pending ? t.working : t.waiting}</p>}
+                {result?.capped && <p className={css.muted}>{t.capped}</p>}
                 {item.animated && <p className={css.muted}>{t.still}</p>}
               </div>
               <div className={css.actions}>
-                {items.length > 1 && (
+                {(items.length > 1 || (failure && result)) && (
                   <Button
-                    className="btn" title={t.download} aria-label={`${t.download}: ${name}`} off={typing || !(ready && item.result)}
-                    onClick={() => downloadBlob(item.result!.blob, nameOf(item))}
+                    className="btn" title={t.download} aria-label={`${t.download}: ${name}`} off={typing || !result}
+                    onClick={() => downloadBlob(result!.blob, nameOf(item))}
                   >
                     <Icon name="download" /><span>{t.download}</span>
                   </Button>
@@ -350,7 +360,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
 function newItem(file: File): Item {
   return {
     id: crypto.randomUUID(), file, from: fileType(file), preview: null, original: null, animated: false,
-    doneFor: null, result: null, capped: false, failure: null, lacksDecoder: false,
+    doneFor: null, failure: null, lacksDecoder: false, result: null,
   };
 }
 

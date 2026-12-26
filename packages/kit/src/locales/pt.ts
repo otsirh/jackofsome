@@ -13,6 +13,7 @@ const texts: Texts = {
     folder: 'Isto é uma pasta. Abra a pasta e solte o arquivo de que você precisa.',
     nothing: 'Não há nada nesta pasta que possa ser aberto aqui.',
     tooMany: 'Há arquivos demais nesta pasta e nas subpastas. Solte uma pasta menor ou só os arquivos de que você precisa.',
+    unreadable: 'Não foi possível ler o arquivo. Talvez ele tenha sido movido, excluído ou alterado depois de escolhido. Escolha o arquivo de novo.',
   },
 };
 

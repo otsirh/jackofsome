@@ -1,5 +1,5 @@
 import { CutOffError, drawScaled, encode, fitWithin, openImage, ReadBackError } from '@jackofsome/image';
-import { freeCanvas, isMistake, isWordType, readBytes, realType, type FileFailure } from '@jackofsome/kit';
+import { FileError, freeCanvas, isMistake, isWordType, readBytes, realType, type FileFailure } from '@jackofsome/kit';
 import { checkSaving, openDocument, whyNotOpened, type PageRef } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { SourceData } from './engine/assemble.ts';
@@ -90,7 +90,7 @@ async function readImage(file: File, givenUp: AbortSignal): Promise<Source> {
       data: { kind: 'image', bytes: new Uint8Array(await blob.arrayBuffer()), width, height },
     };
   } catch (error) {
-    if (error instanceof ReadBackError) throw error;
+    if (error instanceof ReadBackError || error instanceof FileError) throw error;
     throw new AddError(error instanceof CutOffError ? 'cutOff' : isMistake(error) ? 'browser' : 'image', { cause: error });
   }
 }

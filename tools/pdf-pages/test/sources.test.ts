@@ -3,6 +3,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { describe, expect, test, vi } from 'vitest';
+import { chosen, gone } from '../../../packages/kit/test/gone.ts';
 import { cutOff, damaged, repeated, written } from '../../../packages/pdf/test/damaged.ts';
 import { assemble } from '../src/engine/assemble.ts';
 import { readSource, type AskPassword } from '../src/sources.ts';
@@ -39,6 +40,16 @@ test('a locked file is added with all of its pages once the password is right', 
   const source = await read(await file(3, 'secret'), async () => 'secret');
   source!.close();
   expect(source).toMatchObject({ name: 'export.pdf', kind: 'pdf', pageCount: 3, data: { password: 'secret' } });
+});
+
+test('a file that cannot be read any more is not called damaged, whenever it went away', async () => {
+  const ask = async () => null;
+  for (const name of ['export.pdf', 'photo.jpg', 'scan']) await expect(read(gone(name), ask), name).rejects.toMatchObject({ reason: 'unreadable' });
+
+  // It could still be seen that this one is a photo.
+  const found = [Uint8Array.from({ length: 5000 }, (_, index) => [0xff, 0xd8, 0xff][index] ?? 0).buffer];
+  const photo = chosen('photo.jpg', async () => found.pop() ?? Promise.reject(new DOMException('', 'NotFoundError')));
+  await expect(read(photo, ask)).rejects.toMatchObject({ reason: 'unreadable' });
 });
 
 test('a file is taken for what it is, and not for what it is called', async () => {

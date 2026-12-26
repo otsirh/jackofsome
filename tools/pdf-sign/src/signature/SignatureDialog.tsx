@@ -92,7 +92,14 @@ export function SignatureDialog({ onDone, onClose }: Props) {
               }}
             >
               {photo.signature ? <img src={photo.signature.src} alt={t.signatureItem} /> : <span>{t.choosePhoto}</span>}
-              <input type="file" accept={IMAGE_PICKER.join()} onChange={(event) => photo.choose(event.target.files?.[0] ?? null)} />
+              <input
+                type="file" accept={IMAGE_PICKER.join()}
+                onChange={(event) => {
+                  photo.choose(event.target.files?.[0] ?? null);
+                  // One that could not be read may be chosen again, and a browser says nothing if the same file is still in here.
+                  event.target.value = '';
+                }}
+              />
             </label>
             {photo.problem === 'refused' ? <ReadBackNotice onRetry={photo.retry} />
               : photo.problem ? <p className="error" role="alert">{problems[photo.problem]}</p>

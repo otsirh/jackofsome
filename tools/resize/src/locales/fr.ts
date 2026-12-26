@@ -21,6 +21,7 @@ const texts: Texts = {
     tooLarge: 'Cette image est trop grande pour ce navigateur. Indiquez une limite plus petite pour le grand côté.',
     packing: 'Les fichiers n’ont pas pu être regroupés. Téléchargez-les un par un.',
   },
+  before: 'Ceci a été fait avec les réglages précédents.',
   capped: 'Ce navigateur n’a pas la place pour une image aussi grande : elle a donc été réduite.',
   still: 'Une animation devient une image fixe.',
   clean: 'Les nouveaux fichiers ne gardent rien de l’appareil photo, par exemple le lieu de la prise de vue.',

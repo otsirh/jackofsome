@@ -12,11 +12,14 @@ export interface Answer {
   problem?: { reason: 'word' | 'office' | 'image' | 'unsupported' | 'unsupportedTogether' | FileFailure; name?: string };
 }
 
+/** In place of its type, for a file that cannot be read any more. No tool takes it. */
+const UNREADABLE = 'unreadable';
+
 /** Finds the tools for these files by what the files really are, which is not always what they are called. */
 export async function handOut(files: File[]): Promise<Answer> {
   if (files.some(isFolder)) return handOutFolders(files);
   const several = files.length > 1;
-  const types = await Promise.all(files.map(realType));
+  const types = await Promise.all(files.map((file) => realType(file).catch(() => UNREADABLE)));
   const able = tools.filter(({ accepts, acceptsMany = [], atMost = Infinity }) => (
     several ? files.length <= atMost && types.every((type) => acceptsMany.includes(type)) : accepts.includes(types[0]!)
   ));
@@ -52,7 +55,8 @@ async function handOutFolders(dropped: File[]): Promise<Answer> {
 }
 
 /** Which advice helps with a file that no tool opens, if any does. */
-function advice(type: string): 'word' | 'office' | 'image' | null {
+function advice(type: string): 'word' | 'office' | 'image' | 'unreadable' | null {
+  if (type === UNREADABLE) return 'unreadable';
   if (isWordType(type)) return 'word';
   if (isOfficeType(type)) return 'office';
   return type.startsWith('image/') && !tools.some(({ accepts }) => accepts.includes(type)) ? 'image' : null;

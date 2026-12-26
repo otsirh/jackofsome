@@ -13,6 +13,7 @@ const texts: Texts = {
     folder: 'Bu bir klasör. Klasörü açıp ihtiyacınız olan dosyayı bırakın.',
     nothing: 'Bu klasörde burada açılabilecek bir şey yok.',
     tooMany: 'Bu klasörde ve alt klasörlerinde çok fazla dosya var. Daha küçük bir klasör ya da yalnızca ihtiyacınız olan dosyaları bırakın.',
+    unreadable: 'Dosya okunamadı. Seçildikten sonra taşınmış, silinmiş veya değiştirilmiş olabilir. Dosyayı yeniden seçin.',
   },
 };
 

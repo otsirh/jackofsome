@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { gone } from '../../../packages/kit/test/gone.ts';
 import { handOut } from '../src/handOut.ts';
 
 /** A file that begins like this. Each character is one byte. */
@@ -27,6 +28,13 @@ test('what was known by its name goes where it always went', async () => {
   expect(await answer(file('a.json', '{}'))).toEqual(['json']);
   expect(await answer(file('a.pdf', PDF), file('b.pdf', PDF), file('c.png', PNG))).toEqual(['pdf-pages']);
   expect(await answer(file('a.png', PNG), file('b.heic'))).toEqual(['pdf-pages', 'resize']);
+});
+
+test('a file that cannot be read any more goes to no tool, and of several it is named', async () => {
+  for (const name of ['a.pdf', 'a.jpg', 'scan']) expect(await answer(gone(name)), name).toEqual({ reason: 'unreadable' });
+  expect(await answer(file('a.pdf', PDF), gone('b.pdf'))).toEqual({ reason: 'unreadable', name: 'b.pdf' });
+  // This is a folder on the disk, and has not gone anywhere.
+  expect(await answer(gone('Letter.pages'))).toEqual({ reason: 'office' });
 });
 
 test('two texts of any kind are compared, and three are too many', async () => {

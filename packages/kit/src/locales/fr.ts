@@ -13,6 +13,7 @@ const texts: Texts = {
     folder: 'C’est un dossier. Ouvrez-le et déposez le fichier dont vous avez besoin.',
     nothing: 'Ce dossier ne contient rien qui puisse s’ouvrir ici.',
     tooMany: 'Ce dossier et ses sous-dossiers contiennent trop de fichiers. Déposez un dossier plus petit, ou seulement les fichiers dont vous avez besoin.',
+    unreadable: 'Le fichier n’a pas pu être lu. Il a peut-être été déplacé, supprimé ou modifié depuis qu’il a été choisi. Choisissez-le à nouveau.',
   },
 };
 

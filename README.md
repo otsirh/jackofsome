@@ -76,6 +76,13 @@ shows some folders as one file, such as a document of Pages, and those are not l
 folders it is taken for the wrong folder, perhaps the whole disk, and the person is asked for a smaller one. The tools
 that have room for one file say that this is a folder.
 
+A page is only told where a file is, and reads it when it needs to. By then the file may have been moved, or the stick
+that it was on may be out, and every browser has words of its own for that. So each file is read with `readBytes()`,
+which fails with a `FileError` when there is nothing to read any more, and `fileFailures` in the texts of the kit has a
+sentence for every reason. Such a file is not called damaged. A browser that is asked for a picture does not tell the
+two apart, so `openImage()` asks the file itself. What was there before stays: `pdf-compress` keeps the file that it has
+opened, and `resize` the last result.
+
 Of files that come one after another the last one counts: nobody should have to wait until the wrong one is open. So the
 box stays on the screen while a file is being opened, and a file that is ready later than the one that came after it
 takes the place of nothing. Each tool sees to that itself, and for as long as its code is still loading, the shell does
@@ -413,7 +420,8 @@ test('a page is turned', async ({ page, site }) => {
   one, with `rawPages()` for what is ordinary in it, also locked with a password in the old ways, `png()` and `jpeg()` of
   any size, turn, colors and camera notes, `heic()` with transparency or without. After `withoutHeic()`, no browser
   reads the last one by itself. `site.dropFolder()` drops a real folder with such files in it, which only Chromium lets
-  a test do.
+  a test do. `site.giveFromDisk()` gives a file that lies on the disk, and what it returns takes the file away from
+  there.
 - **Files of the site get lost in the test:** with `loseFiles()` they get no answer, the home page comes in their place,
   or a new version of the site has taken them away. Without any connection there is `context.setOffline()`.
 - **Without a mouse:** `site.tabTo()` goes to something with the Tab key, and knows that Safari stops at buttons only
@@ -982,11 +990,13 @@ Limitations:
   whether the result still conforms to the standard has not been checked with a validator.
 - XFA forms and Word files do not open, and it works with one file at a time.
 - Sizes are in thousands, not in 1024s, as in `resize`.
-- Memory: at the start the file is held twice (as read, and written anew without loss), later once. Separately, each
-  image, while it is being scaled down, sits unpacked at 4 bytes per pixel, and several times over: an A4 page at 300
-  dpi takes 100–200 MB, however small the file is. A 60 MB scan with 40 such pages reached 300 MB. This was measured on
-  a computer and outside a browser, and for a phone it is an estimate: a very large scan may not get through there. An
-  image for which there is not enough memory stays as it is, and the tool says that it did not manage all of them.
+- Memory: the browser keeps a copy of the file, so that a new limit can start from it also when the one on the disk is
+  gone. While the tool works, the file is held twice at the start (as read, and written anew without loss), later once.
+  Separately, each image, while it is being scaled down, sits unpacked at 4 bytes per pixel, and several times over: an
+  A4 page at 300 dpi takes 100–200 MB, however small the file is. A 60 MB scan with 40 such pages reached 300 MB. This
+  was measured on a computer and outside a browser, and for a phone it is an estimate: a very large scan may not get
+  through there. An image for which there is not enough memory stays as it is, and the tool says that it did not manage
+  all of them.
 - A JPEG has room for about 65,500 pixels along a side. A longer image, such as a scan of an endless roll of paper,
   loses those above that along this side even at the mildest setting.
 - It works in the page itself, without a worker. While a large scan is being processed, the screen responds with a

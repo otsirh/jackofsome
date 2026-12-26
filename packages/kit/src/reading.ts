@@ -1,5 +1,5 @@
 /** Why nothing comes of a file, whatever tool it is given to. `kitMessages` has a sentence for each. */
-export type FileFailure = 'folder' | 'nothing' | 'tooMany';
+export type FileFailure = 'folder' | 'nothing' | 'tooMany' | 'unreadable';
 
 export class FileError extends Error {
   constructor(readonly reason: FileFailure, options?: ErrorOptions) {
@@ -37,12 +37,28 @@ export function filesOf(data: DataTransfer | null): File[] {
   return files;
 }
 
-/** All that is in a file. */
-export async function readBytes(file: Blob): Promise<Uint8Array<ArrayBuffer>> {
+/**
+ * All that is in a file, or as much of its beginning as is asked for. Every file is read through here, because the page has
+ * only been told where it is: by now it may have been moved, or be on a stick that is out. That is `unreadable`, and such a
+ * file is not called damaged. A browser that is asked for a picture does not tell the two apart.
+ */
+export async function readBytes(file: Blob, length = file.size): Promise<Uint8Array<ArrayBuffer>> {
   if (isFolder(file)) throw new FileError('folder');
+  const read = async (length: number) => {
+    // The whole file is never asked for as a part. In Chrome one that is gone may have a size of 0, and then a part of it is
+    // read without an error.
+    const part = length < file.size ? file.slice(0, length) : file;
+    const bytes = new Uint8Array(await part.arrayBuffer());
+    // Firefox gives what it still finds, and does not say that there was more.
+    if (bytes.length < length) throw new FileError('unreadable');
+    return bytes;
+  };
   try {
-    return new Uint8Array(await file.arrayBuffer());
+    return await read(Math.min(length, file.size));
   } catch (error) {
-    throw file instanceof File && isPackage(file.name) ? new PackageError('package', { cause: error }) : error;
+    if (file instanceof File && isPackage(file.name)) throw new PackageError('package', { cause: error });
+    // One that the page has no room for is still where it was.
+    const isThere = await read(1).then(() => true, () => false);
+    throw isThere ? error : new FileError('unreadable', { cause: error });
   }
 }

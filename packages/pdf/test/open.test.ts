@@ -3,6 +3,7 @@ import { FileError, LoadError } from '@jackofsome/kit';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { expect, test, vi } from 'vitest';
+import { gone } from '../../kit/test/gone.ts';
 import { checkSaving, openDocument, openFile, whyNotOpened } from '../src/open.ts';
 import { load, save } from '../src/write.ts';
 
@@ -135,6 +136,10 @@ test('a file is opened for what is in it, whatever it is called', async () => {
   const locked = new File([(await make('secret')) as Uint8Array<ArrayBuffer>], 'contract.doc');
   await expect(openFile(locked)).rejects.toMatchObject({ reason: 'password' });
   (await openFile(locked, 'secret')).close();
+});
+
+test('a file that cannot be read any more is not called damaged', async () => {
+  expect(whyNotOpened(await openFile(gone('contract.pdf')).catch((error: unknown) => error))).toBe('unreadable');
 });
 
 test.each([0, -1, 1, 5, null])('a file without pages says so, whatever it gives as their number: %s', async (count) => {
