@@ -4,7 +4,7 @@ import { FileError, LoadError } from '@jackofsome/kit';
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { expect, test, vi } from 'vitest';
 import { gone } from '../../kit/test/gone.ts';
-import { checkSaving, openDocument, openFile, whyNotOpened } from '../src/open.ts';
+import { checkSaving, openDocument, openFile, openPlainly, whyNotOpened } from '../src/open.ts';
 import { load, save } from '../src/write.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
@@ -100,7 +100,8 @@ test.each([
   ['XRefEntryException', '5\v0 obj\nnull\nendobj\n'],
   ['ParserEOFException', '5 0 obj\n<< /Type /Page'],
 ])('a page that is damaged is the fault of the file, also when the file is open by then: %s', async (kind, page) => {
-  const { doc, close } = await openDocument(withSecondPage(page));
+  // Opened as it is. Otherwise such a page is left out.
+  const { doc, close } = await openPlainly(withSecondPage(page), null, {});
   const error: unknown = await doc.getPage(2).catch((error: unknown) => error);
   close();
   expect(error).toMatchObject({ details: expect.stringContaining(kind) });

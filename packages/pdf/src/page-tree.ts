@@ -41,6 +41,42 @@ export function mendPages(doc: PDFDocument, shown?: PageRef[]): void {
   const found = leavesOf(catalog.lookup(PAGES), context);
   const pages = shown ? pick(shown, found, context) : found;
   if (!shown && findsAll(doc, pages)) return;
+  setPages(doc, pages);
+}
+
+/** What came of a list of pages that was made anew. */
+export interface Relisted {
+  /** How many pages it has. */
+  found: number;
+  /** Whether there should be others, that are not in the file or cannot be read. */
+  lacksPages: boolean;
+  /** Whether there is something in the file where one of those should be. */
+  isAstray: boolean;
+}
+
+/**
+ * Lists every page that is in the file, each as an object of its own. This is for a list in which pdf.js does not get to all
+ * of them: it goes no further than to a place that leads nowhere, or to a page that it has met before.
+ */
+export function relist(doc: PDFDocument): Relisted {
+  const { context, catalog } = doc;
+  if (!(catalog instanceof PDFDict)) throw new Error('The file does not say where its pages are');
+  const old = catalog.lookup(PAGES);
+  const count = old instanceof PDFDict && old.lookup(COUNT);
+  const lost: (PDFObject | undefined)[] = [];
+  const pages = leavesOf(old, context, lost);
+  setPages(doc, pages);
+  return {
+    found: pages.length,
+    // Whoever takes a page out may leave its place in the list, and count only the others. Then nobody misses it.
+    lacksPages: count instanceof PDFNumber ? count.asNumber() > pages.length : lost.length > 0,
+    isAstray: lost.some((object) => object instanceof PDFInvalidObject),
+  };
+}
+
+/** Gives the document a new list, with these pages in it. */
+function setPages(doc: PDFDocument, pages: Found[]): void {
+  const { context, catalog } = doc;
   const list = PDFPageTree.withContext(context);
   const listRef = context.register(list);
   // What each of them takes from above is read before anything changes: a page may be above another one.
@@ -135,23 +171,26 @@ interface Found {
   dict: PDFDict;
 }
 
-/** Whatever pdf.js takes for a page: what says that it is one, and what lists nothing. */
-function leavesOf(entry: PDFObject | undefined, context: PDFContext, above: PDFDict[] = []): Found[] {
+/** Whatever pdf.js takes for a page: what says that it is one, and what lists nothing. All else that is listed goes into `lost`. */
+function leavesOf(entry: PDFObject | undefined, context: PDFContext, lost: (PDFObject | undefined)[] = [], above: PDFDict[] = []): Found[] {
   const ref = entry instanceof PDFRef ? entry : null;
   const dict = context.lookup(entry);
-  if (!(dict instanceof PDFDict)) return [];
-  const kids = dict.lookup(KIDS);
-  if (!kids || (ref && dict.lookup(TYPE) === PAGE)) return isPage(dict) ? [{ ref, dict }] : [];
-  // A branch may be listed in several places, but one that is in itself would have no end.
-  if (!(kids instanceof PDFArray) || above.includes(dict)) return [];
-  return kids.asArray().flatMap((kid) => leavesOf(kid, context, [...above, dict]));
+  if (dict instanceof PDFDict) {
+    const kids = dict.lookup(KIDS);
+    const isLeaf = !kids || (ref && dict.lookup(TYPE) === PAGE);
+    if (isLeaf && isPage(dict)) return [{ ref, dict }];
+    // A branch may be listed in several places, but one that is in itself would have no end.
+    if (!isLeaf && kids instanceof PDFArray && !above.includes(dict)) return kids.asArray().flatMap((kid) => leavesOf(kid, context, lost, [...above, dict]));
+  }
+  lost.push(dict);
+  return [];
 }
 
 /** Something else may have got into the list, a font for one. Made into a page, it would be lost where it is used. */
 function isPage(object: PDFObject | undefined): object is PDFDict {
   if (!(object instanceof PDFDict)) return false;
   const type = object.lookup(TYPE);
-  return !type || type === PAGE || type === PAGES || object.has(PARENT);
+  return !type || type === PAGE || type === PAGES || object.has(PARENT) || object.has(MEDIA_BOX);
 }
 
 /** Whether pdf-lib finds these pages without any help. Not asked with `getPages()`, which remembers what it has found. */

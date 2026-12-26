@@ -70,7 +70,7 @@ async function open(bytes: Uint8Array): Promise<OpenDocument> {
     ports.delete(port);
     void task.destroy();
   };
-  return { doc: await task.promise, bytes, password: null, heard, close };
+  return { doc: await task.promise, bytes, password: null, isRelisted: false, lacksPages: false, heard, close };
 }
 
 /** Of every page, whether pdf.js has left nothing out of it. */

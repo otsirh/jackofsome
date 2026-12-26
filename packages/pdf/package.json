@@ -10,6 +10,7 @@
     "./content": "./src/content.ts",
     "./copy": "./src/copy/pages.ts",
     "./duplicate": "./src/copy/duplicate.ts",
+    "./lost-pages": "./src/lost-pages.ts",
     "./lying": "./src/lying.ts",
     "./notes": "./src/copy/notes.ts",
     "./odd-form": "./src/odd-form.ts",

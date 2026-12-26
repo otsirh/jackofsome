@@ -102,9 +102,9 @@ export function useFiles(initialFiles: File[], limit: number | null) {
 }
 
 /** Makes a file fit in the limit. When this is over, the document that it takes for that is let go of. */
-async function smaller({ file, size, password }: Opened, limit: number, signal: AbortSignal, onProgress: (progress: Progress) => void): Promise<Outcome> {
+async function smaller({ file, size, password, isRelisted }: Opened, limit: number, signal: AbortSignal, onProgress: (progress: Progress) => void): Promise<Outcome> {
   const { compress, load } = await untilHere(loadEngine, signal);
-  const doc = await load(await orGivenUp(() => readBytes(file), signal), password);
+  const doc = await load(await orGivenUp(() => readBytes(file), signal), password, isRelisted);
   return compress(doc, size, { limit, recode, signal, onProgress });
 }
 

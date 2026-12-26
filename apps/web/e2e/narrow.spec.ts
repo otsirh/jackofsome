@@ -19,11 +19,12 @@ const svg = (name: string, content: string) => textFile(`${name}.svg`, `<svg xml
 const words = `<rect width="600" height="400" fill="#fff"/><text y="99" fill="#fff" font-family="${LONG}">Text</text>`;
 /** With a picture in it that is in another file as well. */
 const drawing = svg(LONG, `${words}<image width="60" height="40" href="photo.jpg"/>`);
-/** Signed, locked, a portfolio with another file in it, with a field that a script would work out and one for a password: there is something to say about each. */
+/** Signed, locked, not complete, a portfolio with another file in it, with a field that a script would work out and one for a password: there is something to say about each. */
 const contract = rawPdf(`${LONG}.pdf`, {
   ...rawPages(['Maria Petrova', 'Signed by Maria Petrova']),
   1: `<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [20 0 R 21 0 R 24 0 R] /CO [21 0 R] /SigFlags 3 /DA (/Helv 12 Tf 0 g) >>
     /Collection << /Type /Collection >> /Names << /EmbeddedFiles << /Names [(1) << /F (${LONG}.xml) /EF << /F 23 0 R >> >>] >> >> >>`,
+  2: '<< /Type /Pages /Kids [4 0 R 6 0 R 99 0 R] /Count 3 >>',
   4: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources 3 0 R /Contents 5 0 R /Annots [20 0 R 21 0 R 24 0 R] >>',
   20: '<< /Type /Annot /Subtype /Widget /F 4 /FT /Sig /T (signature) /Rect [60 100 260 150] /V 22 0 R >>',
   21: `<< /Type /Annot /Subtype /Widget /F 4 /FT /Tx /T (total_${LONG}) /Rect [60 300 260 320] >>`,
@@ -48,9 +49,11 @@ async function expectNotes(place: Page | Locator): Promise<void> {
   await expect(place.getByText('This browser does not have the font')).toBeVisible();
 }
 
+/** Opens the contract. */
 async function unlock(page: Page): Promise<void> {
   await page.getByLabel('Password', { exact: true }).fill('secret');
   await button(page, 'Open').click();
+  await expect(page.getByText('This PDF is not complete')).toBeVisible();
 }
 
 const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {

@@ -4,12 +4,16 @@ import { checkSaving, coverOf, openDocument, openFile, type Cover, type OpenDocu
 export interface Opened {
   /** What to start from for every limit: a copy, as the file was when it was opened, or the file itself. */
   file: File;
-  /** How many bytes the file has that the person gave. In Chrome it may say 0 once it is gone, and a copy whose form was mended has another size. */
+  /** How many bytes the file has that the person gave. In Chrome it may say 0 once it is gone, and a copy that was mended has another size. */
   size: number;
   /** Null if the file is not locked. Empty if it is locked only against changes and opens without one. */
   password: string | null;
   pages: number;
-  /** The same pages, for `confirmPages`, without those that are missing in a damaged file. */
+  /** Not all of its pages could be found by way of its list, so whoever reads it again has to list them anew. */
+  isRelisted: boolean;
+  /** Some of them are missing. */
+  lacksPages: boolean;
+  /** The pages that are there, for `confirmPages`, without those that nobody can read. */
   shown: Page[];
   /** Set if its page is only a cover, and what it is about is attached to it. */
   cover: Cover | null;
@@ -29,13 +33,13 @@ interface Page {
  * A file that cannot be worked on fails with an OpenError that says why. Whatever this waits for is given up with the signal.
  */
 export async function check(file: File, typed: string, { keep = true, givenUp }: { keep?: boolean; givenUp?: AbortSignal } = {}): Promise<Opened> {
-  const { doc, bytes, password, close } = await openFile(file, typed, givenUp);
+  const { doc, bytes, password, isRelisted, lacksPages, close } = await openFile(file, typed, givenUp);
   try {
     const { name, type, lastModified } = file;
     const kept = keep ? new File([bytes as Uint8Array<ArrayBuffer>], name, { type, lastModified }) : file;
     // A file that pdf-lib cannot read is spoken of when it is worked on, and not here.
     const cover = await coverOf(doc, () => checkSaving(bytes, password, undefined, givenUp).catch(() => null), givenUp);
-    return { file: kept, size: file.size || bytes.length, password, pages: doc.numPages, shown: await shownIn(doc), cover };
+    return { file: kept, size: file.size || bytes.length, password, pages: doc.numPages, isRelisted, lacksPages, shown: await shownIn(doc), cover };
   } finally {
     close();
   }
@@ -47,7 +51,7 @@ export async function check(file: File, typed: string, { keep = true, givenUp }:
  * one would come out only where the file is sent.
  */
 export async function confirmPages(bytes: Uint8Array, { shown }: Opened, givenUp?: AbortSignal): Promise<void> {
-  const { doc, close } = await openDocument(bytes, '', givenUp);
+  const { doc, isRelisted, close } = await openDocument(bytes, '', givenUp);
   try {
     const now = await shownIn(doc);
     const isSame = ({ ref, frame }: Page, index: number) => {
@@ -56,7 +60,8 @@ export async function confirmPages(bytes: Uint8Array, { shown }: Opened, givenUp
       // writes only as many as count, and pdf.js then reads one that is not quite the same.
       return (ref === null || ref === made.ref) && frame.every((value, at) => Math.abs(value - made.frame[at]!) < 0.01);
     };
-    if (now.length !== shown.length || !shown.every(isSame)) throw new Error('The new file has other pages');
+    // It is handed over as it is, and not as it was mended here.
+    if (isRelisted || now.length !== shown.length || !shown.every(isSame)) throw new Error('The new file has other pages');
   } finally {
     close();
   }

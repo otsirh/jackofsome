@@ -6,7 +6,7 @@ import type { FieldValue, FieldValues, PageInfo, Widget, WrittenField } from './
 
 export interface OpenedPdf {
   fileName: string;
-  /** The original, but for names that kept it from being shown. The export starts from it, not from what is on screen. */
+  /** The original, but for names and a list of pages that kept it from being shown. The export starts from it, not from what is on screen. */
   bytes: Uint8Array;
   /** The one that the file came with. Null if it was not locked. Empty if it was locked only against changes and opened without one. */
   password: string | null;
@@ -16,6 +16,8 @@ export interface OpenedPdf {
   values: FieldValues;
   /** What is drawn anew in the file as soon as a field is changed. */
   redrawn: WrittenField[];
+  /** Some of its pages are missing, and the new file will not have them either. */
+  lacksPages: boolean;
   /** It carries digital signatures, which any change invalidates. */
   digitallySigned: boolean;
   /** Set if its page is only a cover, and what it is about is attached to it. */
@@ -27,7 +29,7 @@ export interface OpenedPdf {
 
 /** Whatever it waits for is given up with the signal. */
 export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Promise<OpenedPdf> {
-  const { doc, bytes, password, close } = await openFile(file, typed, givenUp);
+  const { doc, bytes, password, lacksPages, close } = await openFile(file, typed, givenUp);
   try {
     const contents = await read(doc);
     const written = await checkSaving(bytes, password, contents.pages.map(({ ref }) => ref), givenUp);
@@ -41,7 +43,7 @@ export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Pr
     // Seldom needed, and it takes a library of its own, so it is fetched only then. If it cannot be told, the buttons stay
     // as pdf.js has them.
     await findOn(contents, () => untilHere(() => import('./closer-look.ts'), givenUp).then(({ readStates }) => readStates(bytes, password))).catch(() => {});
-    return { fileName: file.name, bytes, password, doc, ...contents, digitallySigned, cover: await coverOf(doc, () => written, givenUp), close };
+    return { fileName: file.name, bytes, password, doc, lacksPages, ...contents, digitallySigned, cover: await coverOf(doc, () => written, givenUp), close };
   } catch (error) {
     close();
     throw new OpenError(whyNotOpened(error), { cause: error });

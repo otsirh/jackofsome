@@ -109,9 +109,11 @@ const withField = (name: string) => {
     3: `${page(6).slice(0, -2)}/Annots [10 0 R] >>`, 4: `${page(7).slice(0, -2)}/Annots [11 0 R] >>`, 10: field('(name)'), 11: field(name),
   });
 };
-const sound = asText(withField('(city)'));
-const placeOfField = (more: number) => `${String(sound.indexOf('\n11 0 obj') + 1 + more).padStart(10, '0')} 00000 n`;
-const misplaced = sound.replace(placeOfField(0), placeOfField(5));
+/** A file whose list of contents says that this object is a little further on. */
+function misplaced(number: number, file: string): Uint8Array {
+  const place = (more: number) => `${String(file.indexOf(`\n${number} 0 obj`) + 1 + more).padStart(10, '0')} 00000 n`;
+  return asBytes(file.replace(place(0), place(5)));
+}
 
 /** What is wrong with a file, the file, and what pdf.js shows of it, page by page. */
 export type Damaged = [what: string, file: Uint8Array, shown: string[]];
@@ -148,6 +150,7 @@ export const damaged: Damaged[] = [
   }), ALL],
   ['a page is written into the list itself', written({ 2: `<< /Type /Pages /Kids [3 0 R ${page(7)} 5 0 R] /Count 3 >>` }), ALL],
   ['the pages do not say where they are listed', written({ 3: page(6, `/Type /Page ${A4}`), 4: page(7, `/Type /Page ${A4}`), 5: page(8, `/Type /Page ${A4}`) }), ALL],
+  ['a page says neither that it is one nor where it is listed', written({ 4: page(7, `/Type /Pag- ${A4}`) }), ALL],
   ['two pages say that they are listed in each other', written({ 3: page(6, `/Type /Page /Parent 4 0 R ${A4}`), 4: page(7, `/Type /Page /Parent 3 0 R ${A4}`) }), ALL],
   ['the pages say that they are listed in something else', written({
     2: '<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 /MediaBox [0 0 400 720] /Rotate 90 >>',
@@ -213,7 +216,7 @@ export const damaged: Damaged[] = [
   // pdf.js reads the whole form before it draws a page with a field on it, and gives up on all such pages if it cannot.
   ['the name of a field is nothing', withField('null'), ALL],
   ['the name of a field is a list', withField('[1]'), ALL],
-  ['a field is not where the file says that it is', asBytes(misplaced), ALL],
+  ['a field is not where the file says that it is', misplaced(11, asText(withField('(city)'))), ALL],
   // The file around it.
   ['it does not begin as a PDF', asBytes(asText(written()).replace('%PDF', 'XPDF')), ALL],
   ['it does not say which PDF it is', asBytes(asText(written()).replace('%PDF-1.7', '%PDF-???')), ALL],
@@ -231,6 +234,60 @@ export const damaged: Damaged[] = [
 export const repeated: Damaged = ['it has a page in several places, and that page names another list as its parent', written({
   2: '<< /Type /Pages /Kids [10 0 R 5 0 R] /Count 5 >>', 10: '<< /Type /Pages /Parent 2 0 R /Kids [3 0 R 4 0 R 4 0 R 5 0 R] /Count 4 >>',
 }), ['First', 'Second', 'Second', 'Third', 'Third']];
+
+const list = (kids: string, count: number): Objects => ({ 2: `<< /Type /Pages /Kids [${kids}] /Count ${count} >>` });
+const under = (branch: number, content: number) => page(content, `/Type /Page /Parent ${branch} 0 R ${A4}`);
+/** The three pages in two branches. On its way to the last one pdf.js does not come by the second one. */
+const inBranches = (second = '4 0 R'): Uint8Array => written({
+  ...list('10 0 R 11 0 R', 3),
+  10: `<< /Type /Pages /Parent 2 0 R /Kids [3 0 R ${second}] /Count 2 >>`, 11: '<< /Type /Pages /Parent 2 0 R /Kids [5 0 R] /Count 1 >>',
+  3: under(10, 6), 4: under(10, 7), 5: under(11, 8),
+});
+const cutOff = (file: Uint8Array) => cutBefore(asText(file), ' >>\nstartxref');
+/** The way a program takes something out that does not write the whole file anew: it is only marked as free. */
+function deleted(number: number, file: string): Uint8Array {
+  const place = String(file.indexOf(`\n${number} 0 obj`) + 1).padStart(10, '0');
+  return asBytes(file.replace(`${place} 00000 n`, '0000000000 00001 f'));
+}
+/** A download that was broken off: whatever had come by then is in its place, and in the place of the rest are zeros. */
+function notArrived(number: number, file: string): Uint8Array {
+  const from = file.indexOf(`\n${number} 0 obj`) + 1;
+  const to = file.indexOf('endobj', from);
+  return asBytes(`${file.slice(0, from)}${'\0'.repeat(to - from)}${file.slice(to)}`);
+}
+
+/**
+ * A page is not in the file. pdf.js does not get past the place where it should be, so by itself it does not show what comes
+ * after that either. Here stand all the pages that are left.
+ */
+export const lacking: Damaged[] = [
+  ['its first page is missing', written(list('77 0 R 4 0 R 5 0 R', 3)), ['Second', 'Third']],
+  ['a page in the middle is missing', written(list('3 0 R 77 0 R 5 0 R', 3)), ['First', 'Third']],
+  ['its last page is missing', written(list('3 0 R 4 0 R 77 0 R', 3)), ['First', 'Second']],
+  ['two pages in a row are missing', written(list('3 0 R 77 0 R 78 0 R 5 0 R', 4)), ['First', 'Third']],
+  ['there is nothing where a page is listed', written(list('3 0 R null 5 0 R', 3)), ['First', 'Third']],
+  ['something else is listed in place of a page', written(list('3 0 R [200 200 0 0] 5 0 R', 3)), ['First', 'Third']],
+  ['a page cannot be read', written({ 4: ')' }), ['First', 'Third']],
+  ['a part of it has not arrived, and a page was in that', notArrived(4, asText(written())), ['First', 'Third']],
+  // Whoever has taken it out does not want it back.
+  ['a page is marked as deleted, and still in it', deleted(4, asText(written())), ['First', 'Third']],
+  ['a page in a branch is missing', inBranches('77 0 R'), ['First', 'Third']],
+  ['a whole branch is missing', written(list('3 0 R 77 0 R 5 0 R', 4)), ['First', 'Third']],
+  ['a page is missing, and nothing says how many there should be', written({ 2: '<< /Type /Pages /Kids [3 0 R 77 0 R 5 0 R] >>' }), ['First', 'Third']],
+  // pdf.js looks through such a file by itself, and puts an empty page in the place of the first one.
+  ['it is cut off in its trailer, and its first page is missing', cutOff(written(list('77 0 R 4 0 R 5 0 R', 3))), ['Second', 'Third']],
+  ['it is cut off in its trailer, and its last page is missing', cutOff(written(list('3 0 R 4 0 R 77 0 R', 3))), ['First', 'Second']],
+];
+
+/** Every page is in the file, but pdf.js does not find all of them by itself either. */
+export const overlooked: Damaged[] = [
+  // It takes the list for one that goes in circles.
+  ['its last page is the one before it once more', written(list('3 0 R 4 0 R 4 0 R', 3)), ['First', 'Second', 'Second']],
+  ['its last page is an earlier one once more', written(list('3 0 R 4 0 R 5 0 R 4 0 R', 4)), ['First', 'Second', 'Third', 'Second']],
+  ['a page in a branch is not where the file says that it is', misplaced(4, asText(inBranches())), ALL],
+  // Whoever took it out has counted those that are left, so nobody misses it.
+  ['a page that was taken out of it is still listed', written(list('3 0 R null 5 0 R', 2)), ['First', 'Third']],
+];
 
 /** pdf.js shows all three pages of it, but there is a small picture where a value belongs, and nobody can tell what is what in that. */
 export const turnedDown = written({ 9: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Foo BI /W 1 /H 1 /BPC 8 /CS /G ID x EI >>' });

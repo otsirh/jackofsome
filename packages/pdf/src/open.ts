@@ -26,10 +26,14 @@ export class OpenError extends Error {
 export interface OpenDocument {
   doc: PDFDocumentProxy;
   /**
-   * The file that is shown, and whatever is made of it has to be made of these. It is the original, except if its form
-   * kept pdf.js from showing it: then that is mended.
+   * The file that is shown, and whatever is made of it has to be made of these. It is the original, except if its form or
+   * its list of pages kept pdf.js from showing all of it: then that is mended.
    */
   bytes: Uint8Array;
+  /** Whether pdf.js did not get to all pages of the original, so that they are listed anew. See `mendList`. */
+  isRelisted: boolean;
+  /** Whether some of its pages are missing: they are not in the file, or cannot be read. The tools have to say so. */
+  lacksPages: boolean;
   /**
    * The password that unlocked the file, as `load` from `@jackofsome/pdf/write` is to be given it:
    * not what was typed, but the one of its `spellings` that the file is locked with. Empty if the
@@ -72,6 +76,7 @@ export async function openDocument(bytes: Uint8Array, typed = '', givenUp?: Abor
   const untried = spellings(typed);
   let password = untried.shift()!;
   const { task, heard, close } = await load(bytes, password, true, givenUp);
+  let letGo = close;
   // The worker keeps the file while it asks for another password, so only the password is sent again.
   task.onPassword = (answer: (password: string | Error) => void) => {
     const next = untried.shift();
@@ -82,12 +87,14 @@ export async function openDocument(bytes: Uint8Array, typed = '', givenUp?: Abor
   try {
     const doc = await task.promise;
     if (doc.isPureXfa) throw new OpenError('xfa');
-    if (!(await hasPages(doc))) throw new OpenError('no-pages');
-    const opened = { doc, bytes, password: (await isLocked(doc)) ? password : null, heard, close };
+    const original = { doc, bytes, password: (await isLocked(doc)) ? password : null, isRelisted: false, lacksPages: false, heard, close };
+    const opened = (await findsPages(doc)) ? original : await withPagesListed(original, givenUp);
+    letGo = opened.close;
+    if (!(await hasPages(opened.doc))) throw new OpenError('no-pages');
     // pdf.js reads the whole form before it draws the first page with something on it, and remembers what it has read. If it
     // cannot, all such pages are lost.
-    const readable = await doc.getFieldObjects().then(() => opened, () => withFormMended(opened, givenUp));
-    const unwatch = watch(readable, (givenUp) => openDocument(readable.bytes, readable.password ?? '', givenUp));
+    const readable = await opened.doc.getFieldObjects().then(() => opened, () => withFormMended(opened, givenUp));
+    const unwatch = watch(readable, (givenUp) => openAgain(readable, givenUp));
     givenUp?.addEventListener('abort', unwatch);
     return {
       ...readable,
@@ -97,7 +104,7 @@ export async function openDocument(bytes: Uint8Array, typed = '', givenUp?: Abor
       },
     };
   } catch (error) {
-    close();
+    letGo();
     if (error instanceof OpenError) throw error;
     if (error instanceof (await loadPdfjs()).PasswordException) {
       throw new OpenError(typed ? 'wrong-password' : 'password', { cause: error });
@@ -118,20 +125,47 @@ async function faultIn(bytes: Uint8Array, givenUp?: AbortSignal): Promise<OpenFa
   return (await isLockedOtherwise(bytes)) ? 'other-lock' : 'invalid';
 }
 
+/** The same file with a list of all pages that are in it. If none can be made, it is shown as far as pdf.js gets. */
+async function withPagesListed(opened: OpenDocument, givenUp?: AbortSignal): Promise<OpenDocument> {
+  const { mendList } = await untilHere(() => import('./lost-pages.ts'), givenUp);
+  const mended = await mendList(opened.bytes, opened.password).catch(() => null);
+  return mended ? inPlaceOf(opened, { ...mended, isRelisted: true }, async () => {}, givenUp) : opened;
+}
+
 /** The same file with a form that pdf.js can read. If there is no mending it, the file is shown as it is, and the pages say that they cannot be. */
 async function withFormMended(opened: OpenDocument, givenUp?: AbortSignal): Promise<OpenDocument> {
   const { mendForm } = await untilHere(() => import('./odd-form.ts'), givenUp);
   const bytes = await mendForm(opened.bytes, opened.password).catch(() => null);
-  if (!bytes) return opened;
-  const { task, heard, close } = await load(bytes, '', true, givenUp);
+  return bytes ? inPlaceOf(opened, { bytes }, (doc) => doc.getFieldObjects(), givenUp) : opened;
+}
+
+/** Opens what was mended, and closes what is open. That stays only if pdf.js cannot open the other one, or not do this with it. */
+async function inPlaceOf(
+  opened: OpenDocument, mended: Partial<OpenDocument> & { bytes: Uint8Array }, use: (doc: PDFDocumentProxy) => Promise<unknown>, givenUp?: AbortSignal,
+): Promise<OpenDocument> {
+  const { task, heard, close } = await load(mended.bytes, '', true, givenUp);
   try {
     const doc = await task.promise;
-    await doc.getFieldObjects();
+    await use(doc);
     opened.close();
-    return { ...opened, doc, bytes, heard, close };
+    return { ...opened, ...mended, doc, heard, close };
   } catch {
     close();
     return opened;
+  }
+}
+
+/** Another copy of what is open. Nothing in it has to be mended, or can be. */
+async function openAgain({ bytes, password }: OpenDocument, givenUp: AbortSignal): Promise<Pick<OpenDocument, 'doc' | 'heard' | 'close'>> {
+  const { task, heard, close } = await load(bytes, password ?? '', true, givenUp);
+  try {
+    const doc = await task.promise;
+    // pdf.js reads the form together with the first page that has something on it. What it says of the form is not about that page.
+    await doc.getFieldObjects().catch(() => {});
+    return { doc, heard, close };
+  } catch (error) {
+    close();
+    throw error;
   }
 }
 
@@ -147,6 +181,19 @@ export async function checkSaving(bytes: Uint8Array, password: string | null, pa
     // browser has no room for it.
     throw new OpenError(lacksRoom(cause) ? 'browser' : await faultIn(bytes, givenUp), { cause });
   });
+}
+
+/**
+ * Whether pdf.js gets to every page, and each is an object of the file. If the first one is missing, it may give an empty
+ * page in its place that is none, and say nothing. A page that it has given it keeps, so whoever asks for them next does not
+ * have to wait for them again.
+ */
+async function findsPages(doc: PDFDocumentProxy): Promise<boolean> {
+  // One after another: asked for all of them at once, it does not find a page that is listed twice.
+  for (let number = 1; number <= doc.numPages; number++) {
+    if (await doc.getPage(number).then(({ ref }) => !ref, blamesFile)) return false;
+  }
+  return true;
 }
 
 /**

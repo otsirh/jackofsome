@@ -1,4 +1,5 @@
 import { PDFCatalog, PDFName, PDFPageLeaf, PDFStream, type PDFDocument } from '@cantoo/pdf-lib';
+import { mendList } from '@jackofsome/pdf/lost-pages';
 import { loadMended } from '@jackofsome/pdf/odd-form';
 import { keepOnce } from '@jackofsome/pdf/same';
 import { isSigned } from '@jackofsome/pdf/signatures';
@@ -50,10 +51,12 @@ export interface Outcome {
 
 /**
  * Opens a file for `compress`. The bytes are copied, so the caller can let go of them at
- * once. The password is null for a file that is not locked, as `openDocument` tells. That gives
- * a copy with a form that pdf.js can read, but one of many files is read again as it came.
+ * once. The password is null for a file that is not locked, as `openDocument` tells, and so it
+ * does whether the pages have to be listed anew. That gives a copy in which this is done, with
+ * a form that pdf.js can read, but one of many files is read again as it came.
  */
-export const load = (bytes: Uint8Array, password: string | null = null): Promise<PDFDocument> => loadMended(bytes, password);
+export const load = async (bytes: Uint8Array, password: string | null = null, isRelisted = false): Promise<PDFDocument> =>
+  loadMended(isRelisted ? (await mendList(bytes, password)).bytes : bytes, password);
 
 /** Written whole and anew. */
 const save = (doc: PDFDocument) => write(doc, { rewrite: true });

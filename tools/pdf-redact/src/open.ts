@@ -5,7 +5,7 @@ import type { Size } from './boxes.ts';
 
 export interface OpenedPdf {
   fileName: string;
-  /** The untouched original. The new file is made from it, not from what is on screen. */
+  /** The original, mended only where nobody could show it. The new file is made from it, not from what is on screen. */
   bytes: Uint8Array;
   /** Null if the file is not locked. Empty if it is locked only against changes and opens without one. */
   password: string | null;
@@ -14,6 +14,8 @@ export interface OpenedPdf {
   pages: Size[];
   /** And which object of the file it is: the new file is made by another reader, which has to find the same pages. */
   refs: PageRef[];
+  /** Some of its pages are missing. Nobody has seen them, and nothing of them gets into the new file. */
+  lacksPages: boolean;
   /** It carries digital signatures, which do not hold for a file that was changed. */
   digitallySigned: boolean;
   /** Set if its page is only a cover, and what it is about is attached to it. */
@@ -25,7 +27,7 @@ export interface OpenedPdf {
 
 /** Whatever it waits for is given up with the signal. */
 export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Promise<OpenedPdf> {
-  const { doc, bytes, password, close } = await openFile(file, typed, givenUp);
+  const { doc, bytes, password, lacksPages, close } = await openFile(file, typed, givenUp);
   try {
     const pages: Size[] = [];
     const refs: PageRef[] = [];
@@ -41,7 +43,7 @@ export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Pr
     const { isSigned } = await untilHere(() => import('@jackofsome/pdf/signatures'), givenUp);
     const { lockedFiles } = await untilHere(() => import('@jackofsome/pdf/attached'), givenUp);
     return {
-      fileName: file.name, bytes, password, doc, pages, refs, close,
+      fileName: file.name, bytes, password, doc, pages, refs, lacksPages, close,
       digitallySigned: isSigned(written), cover: await coverOf(doc, () => written, givenUp), hasLockedFiles: lockedFiles(written).size > 0,
     };
   } catch (error) {

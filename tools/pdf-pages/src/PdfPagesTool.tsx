@@ -29,7 +29,7 @@ const NONE: ReadonlySet<string> = new Set();
 
 export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
-  const { portfolio, wrapper, lockedFiles } = useMessages(pdfMessages);
+  const { pagesMissing, portfolio, wrapper, lockedFiles } = useMessages(pdfMessages);
   const reasons = { ...t.failures, ...useMessages(imageMessages), ...useOtherReasons() };
   const lacking = useLacking();
   const history = useHistory<Page[]>([]);
@@ -339,6 +339,10 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
             <Button className="btn" off={saving} onClick={() => handOver(still.bytes, still.made)}>{t.downloadAnyway}</Button>
           </div>
         )}
+        {/* Of several files, each has a notice of its own: which one to get again is what matters. */}
+        {used.map(({ id, name, ...source }) => source.kind === 'pdf' && source.lacksPages && (
+          <p key={id} className="notice" role="status" ref={showOnce(`${id} lacks pages`)}><strong>{name}:</strong> {pagesMissing}</p>
+        ))}
         {notices.map((notice) => <p key={notice} className="notice" role="status" ref={showOnce(notice)}>{notice}</p>)}
         <AttachedNotice sources={used} taken={withAttached} onChange={setWithAttached} off={saving} showOnce={showOnce} />
         <p className={css.muted} role="status">{opening > 0 ? t.opening : pages.length === 0 ? t.empty : t.hint}</p>

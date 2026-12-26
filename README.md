@@ -585,12 +585,24 @@ pdf.js does it, also where a step is odd:
   a page takes from above in pdf.js, but would not in pdf-lib, it then says itself. What it has of the wrong kind, such
   as `/Annots << >>`, is left out: to pdf.js it is nothing, and pdf-lib fails on it.
 
+A file may also list a page that is not in it: a download was cut off, or a program took pages out carelessly. pdf.js
+does not get past such a place in the list, so the pages after it are lost as well. Nor does it get past a page that it
+has met before, although a file may list one twice. So `openDocument()` asks for every page first. That takes no longer:
+the tools need them all anyway, and pdf.js keeps what it has found. If one of them cannot be had, the file gets a list
+of all the pages that are there (`relist()` in `page-tree.ts`), and is opened once more (`lost-pages.ts`). If it counts
+more pages than that, every tool says that some are missing, and that the new file will have only those that are left.
+If it does not, somebody took the page out and left its place in the list, and there is nothing to say. Where something
+stands in the place of a page that cannot be read, the whole file is looked through for it. A page that is marked as
+deleted stays away: whoever deleted it does not want it back.
+
 If the name of a field in the form is not text, or a field is not where the list of contents says, pdf.js gives up on
 every page that has something lying on it, field or not. `openDocument()` then takes such names out of the form, looks
-through the file for such a field (`odd-form.ts`) and opens the file once more. What it gives back are the bytes that
-are shown, and whatever a tool makes is made of these. It takes pdf-lib, which is fetched only for such a file. Firefox
-shows PDFs with pdf.js too, so no tool writes such a name into a new file. pdf-compress reads each of several files again
-as it came, and mends it in the same way.
+through the file for such a field (`odd-form.ts`) and opens the file once more. Firefox shows PDFs with pdf.js too, so
+no tool writes such a name into a new file.
+
+In both cases what `openDocument()` gives back are the bytes that are shown, and whatever a tool makes is made of these.
+It takes pdf-lib, which is fetched only for such a file. pdf-compress reads each of several files again as it came, and
+mends it in the same way.
 
 Every kind of damage is a small file in `packages/pdf/test/damaged.ts`, and every way to have two versions of an object
 is one in `versions.ts`. The tests of all four PDF tools open them, change them and save them. Besides, five hundred
@@ -1699,6 +1711,8 @@ Limitations:
 - The title, the author and the rest of the metadata, the table of contents (bookmarks), files attached without a mark on
   a page, the document's scripts and the structure for screen readers are not carried over. An electronic signature stays
   only as a picture, without the signer's certificate. A file with a password is downloaded without the password.
+- If pages are missing in the file, the tool says so and works on those that are left. The new file is made only of pages
+  that were shown, so nothing of a missing one is in it, also if parts of that are still in the original.
 - What cannot be shown on a page (see [Damaged PDF files](#damaged-pdf-files)) nobody knows to put a box on, and it
   stays in the new file. The page on the screen has a note. The new file is also asked, and if there is something like
   that on a page without a box, the tool names the page and hands the file over only if the person wants it all the

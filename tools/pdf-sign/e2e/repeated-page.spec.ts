@@ -1,4 +1,4 @@
-import { expect, pdf, readPdf, test, type Page } from '@jackofsome/e2e';
+import { expect, pdf, rawPages, rawPdf, readPdf, test, type Page } from '@jackofsome/e2e';
 
 const WIDTH = 595;
 
@@ -38,4 +38,17 @@ test('what is put on a page that the file lists twice is in one place, and what 
   expect(pages.map(({ items }) => items.map(({ text }) => text))).toEqual([['Application'], ['Application', 'Copy'], ['Last page']]);
   const filled = [['Name', 'Maria'], ['Answer', 'no'], ['Answer', 'no']];
   expect(pages.map(({ annotations }) => annotations.map(({ field, value }) => [field, value]))).toEqual([filled, filled, []]);
+});
+
+test('a page that the file lists twice can be signed in one place only, also if the second one is the end', async ({ page, site }) => {
+  await site.open('/pdf-sign');
+  // pdf.js by itself takes such a list for one that goes in circles.
+  await site.drop(rawPdf('twice.pdf', { ...rawPages(['Once', 'Twice']), 2: '<< /Type /Pages /Kids [4 0 R 6 0 R 6 0 R] /Count 3 >>' }));
+  await expect(page.getByRole('region', { name: /^Page \d$/ })).toHaveCount(3);
+  await expect(page.getByText('This PDF is not complete')).toBeHidden();
+  await site.clickAt(paper(page, 3), [120, 300], WIDTH);
+  await page.keyboard.type('Signed');
+  await page.keyboard.press('Escape');
+  const { pages } = await readPdf(await site.download(page.getByRole('button', { name: 'Download PDF' })));
+  expect(pages.map(({ items }) => items.map(({ text }) => text))).toEqual([['Once'], ['Twice'], ['Twice', 'Signed']]);
 });

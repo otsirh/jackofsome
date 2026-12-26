@@ -27,7 +27,15 @@ const files = new WeakMap<Uint8Array, boolean>();
  * another way, or gives up on it. So here it is only given what `Places` has found, and that goes by pdf.js.
  * If only the attached files are locked, they still are in what this gives back (see `lockedFiles`), and so is the lock.
  */
-export async function load(bytes: Uint8Array, password: string | null, { pages, isListWrong = false }: Reading = {}): Promise<PDFDocument> {
+export async function load(bytes: Uint8Array, password: string | null, { pages, isListWrong }: Reading = {}): Promise<PDFDocument> {
+  const doc = await loadAsItIs(bytes, password, isListWrong);
+  mendPages(doc, pages);
+  mendEntries(doc);
+  return doc;
+}
+
+/** The same, but with nothing done yet about what is wrong with its pages. */
+export async function loadAsItIs(bytes: Uint8Array, password: string | null, isListWrong = false): Promise<PDFDocument> {
   const file = bytes.subarray(headingIn(bytes));
   files.set(file, isListWrong);
   const read = async (key?: string) => {
@@ -43,8 +51,6 @@ export async function load(bytes: Uint8Array, password: string | null, { pages, 
     if (!open) throw error;
     return open;
   });
-  mendPages(doc, pages);
-  mendEntries(doc);
   return doc;
 }
 

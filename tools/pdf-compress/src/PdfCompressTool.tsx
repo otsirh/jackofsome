@@ -171,6 +171,7 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
               : refused || <Standing item={only} limit={limit} isNext={only === next} progress={progress} />}
           </section>
           <div className={css.messages}>
+            {only.opened!.lacksPages && <p className="notice" role="status">{pdfTexts.pagesMissing}</p>}
             {only.opened!.cover && <p className="notice" role="status">{pdfTexts[only.opened!.cover]}</p>}
             {only.made && only.made.limit === limit && <Cautions made={only.made} opened={only.opened!} />}
             <p className={css.muted}>{t.kept}</p>

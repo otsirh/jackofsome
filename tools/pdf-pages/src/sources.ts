@@ -15,6 +15,8 @@ interface Common {
 export type Source = Common & (
   | {
     kind: 'pdf'; doc: PDFDocumentProxy; digitallySigned: boolean;
+    /** Some of its pages are missing, and there are no tiles for them. */
+    lacksPages: boolean;
     /** Set if its page is only a cover, and what it is about is attached to it. */
     cover: Cover | null;
     /** The names of the files that are attached to it as a whole. */
@@ -47,7 +49,7 @@ export async function readSource(file: File, askPassword: AskPassword, givenUp: 
   while (true) {
     try {
       original ??= await readBytes(file);
-      const { doc, bytes, password, close } = await openDocument(original, typed, givenUp);
+      const { doc, bytes, password, lacksPages, close } = await openDocument(original, typed, givenUp);
       try {
         // If one of them cannot be shown, the others can be taken from the file all the same.
         const pages = await refsOf(doc).catch(() => undefined);
@@ -56,7 +58,7 @@ export async function readSource(file: File, askPassword: AskPassword, givenUp: 
         const { attachedTo, lockedFiles } = await untilHere(() => import('@jackofsome/pdf/attached'), givenUp);
         const { isSigned } = await untilHere(() => import('@jackofsome/pdf/signatures'), givenUp);
         return {
-          id: crypto.randomUUID(), kind: 'pdf', name: file.name, pageCount: doc.numPages, doc, close,
+          id: crypto.randomUUID(), kind: 'pdf', name: file.name, pageCount: doc.numPages, doc, close, lacksPages,
           digitallySigned: read !== null && isSigned(read), cover: await coverOf(doc, () => read, givenUp),
           attached: read ? attachedTo(read).map(({ name }) => name) : [], hasLockedFiles: read !== null && lockedFiles(read).size > 0,
           data: { kind: 'pdf', bytes, password, pages },

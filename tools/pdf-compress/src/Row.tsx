@@ -48,6 +48,7 @@ export function Row({ number, item, limit, isNext, progress, isAlone, typing, on
       ) : (
         failure && <p className="error" role="alert">{reasons[failure]}</p>
       )}
+      {opened?.lacksPages && <p className="notice" role="status">{pdfTexts.pagesMissing}</p>}
       {opened?.cover && <p className="notice" role="status">{pdfTexts[opened.cover]}</p>}
       {opened && limit !== null && <Standing item={item} limit={limit} isNext={isNext} progress={progress} />}
       {isEarlier && result && (

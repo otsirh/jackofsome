@@ -521,6 +521,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             <Trouble error={trouble.error} intro={t.notSaved} caution={t.reloadLoses} onArrived={() => void download()} />
           </div>
         )}
+        {pdf.lacksPages && <p className="notice" role="status">{pdfTexts.pagesMissing}</p>}
         {pdf.cover && <p className="notice" role="status">{pdfTexts[pdf.cover]}</p>}
         {pdf.digitallySigned && <p className="notice" role="status">{t.digitallySigned}</p>}
         {pdf.password && <p className="notice" role="status">{t.unlocked}</p>}

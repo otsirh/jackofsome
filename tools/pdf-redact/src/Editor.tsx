@@ -249,6 +249,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             onShow={(page) => pageElements.current[page]?.scrollIntoView({ behavior: smoothly(), block: 'start' })}
           />
         )}
+        {pdf.lacksPages && <p className="notice" role="status">{pdfTexts.pagesMissing}</p>}
         {pdf.cover && <p className="notice" role="status">{pdfTexts[pdf.cover]}</p>}
         {pdf.hasLockedFiles && <p className="notice" role="status">{pdfTexts.lockedFiles}</p>}
         {pdf.digitallySigned && <p className="notice" role="status">{t.digitallySigned}</p>}

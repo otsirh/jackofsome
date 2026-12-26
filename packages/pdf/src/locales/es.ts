@@ -11,6 +11,7 @@ const texts: Texts = {
   notYet: 'Esta página aún no se puede mostrar completa.',
   unread: 'Algo de esta página no se puede mostrar aquí. Sigue en el archivo.',
   unshown: 'Esta página no se puede mostrar aquí. Su contenido sigue en el archivo.',
+  pagesMissing: 'Este PDF no está completo: faltan algunas páginas. El archivo nuevo solo tendrá las páginas que quedan. Si necesitas las que faltan, descarga el PDF de nuevo o pide que te envíen otro.',
   print: 'Para imprimir, descarga el PDF e imprime ese archivo.',
   portfolio: 'Este PDF es una cartera (portfolio): sus documentos son archivos adjuntos y esta herramienta solo trabaja con la portada. Guarda los que necesites con Adobe Reader y ábrelos aquí.',
   wrapper: 'Este PDF es solo una portada. El documento en sí está dentro y protegido: solo pueden abrirlo ciertas personas o ciertos programas, y esta herramienta no puede. Si se te abre con otro programa y su propietario lo permite, guarda desde allí una copia sin esa protección o imprímelo como PDF, y abre aquí el archivo nuevo.',

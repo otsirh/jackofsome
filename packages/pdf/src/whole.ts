@@ -43,6 +43,8 @@ export function listen(port: Pick<Worker, 'addEventListener'>): Heard[] {
   return heard;
 }
 
+type Copy = Pick<OpenDocument, 'doc' | 'heard' | 'close'>;
+
 /** For every open document, by what each of its pages knows it by, how to find out whether a page of it is read whole. */
 const files = new WeakMap<object, (page: number, annotationMode: number) => Promise<boolean>>();
 
@@ -59,10 +61,10 @@ export async function isReadWhole(page: PDFPageProxy, annotationMode: number = A
  * several at the same time. So from then on each page that is asked about is read again, on its own, in another copy. And as
  * it says only once that it cannot read a font, for example, a copy serves up to the first page that is not whole.
  */
-export function watch({ doc, heard }: OpenDocument, reopen: (givenUp: AbortSignal) => Promise<OpenDocument>): () => void {
+export function watch({ doc, heard }: OpenDocument, reopen: (givenUp: AbortSignal) => Promise<Copy>): () => void {
   const answers = new Map<string, Promise<boolean>>();
   let last: Promise<unknown> = Promise.resolve();
-  let fresh: Promise<OpenDocument> | null = null;
+  let fresh: Promise<Copy> | null = null;
   const closing = new AbortController();
   const letGo = () => {
     fresh?.then(({ close }) => close(), () => {});
