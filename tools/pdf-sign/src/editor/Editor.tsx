@@ -366,7 +366,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
               <Icon name={name} /><span className={css.toolLabel}>{t[name]}</span>
             </button>
           ))}
-          <button type="button" className="btn" title={t.sign} onClick={() => sign(null)}>
+          <button type="button" className="btn" data-once title={t.sign} onClick={() => sign(null)}>
             <Icon name="sign" /><span className={css.toolLabelKeep}>{t.sign}</span>
           </button>
           {signature && (

@@ -265,7 +265,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         </div>
         <div className={css.group}>
           <Button
-            className="btn btn-quiet" off={pages.length === 0}
+            className="btn btn-quiet" off={pages.length === 0} data-once
             onClick={() => setSelection(none ? new Set(pages.map((page) => page.id)) : NONE)}
           >
             {none ? t.selectAll : t.selectNone}

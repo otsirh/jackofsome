@@ -161,6 +161,7 @@ test('a file that comes while a password is being typed does not take the dialog
 });
 
 test('a file that never comes holds up nobody once it is taken off the list', async ({ page, site }) => {
+  await page.clock.install();
   await site.open('/pdf-compress', upTo(10));
   // As if it first had to come from iCloud, without a connection.
   await site.holdNextFile();
@@ -171,7 +172,9 @@ test('a file that never comes holds up nobody once it is taken off the list', as
   await expect(names(page)).toHaveText(['here.pdf']);
   await expect(row(page, 'here.pdf')).toContainText(SMALLER);
 
-  // With nothing left in the list it is as at the start.
+  // With nothing left in the list it is as at the start. This button has come to the place of the other one, and pressed
+  // sooner, it is a double click.
+  await page.clock.runFor(600);
   await page.getByRole('button', { name: 'Remove: here.pdf' }).click();
   await expect(page.getByText('Drop a PDF here')).toBeVisible();
 });
@@ -259,6 +262,7 @@ test('the PDFs in a folder are taken as well', async ({ page, site, browserName 
 });
 
 test('without a mouse nobody is left on nothing', async ({ page, site }) => {
+  await page.clock.install();
   await site.putMouseAway();
   await site.open('/pdf-compress', upTo(10));
   await site.give([locked('one.pdf', 'One', 'first'), locked('two.pdf', 'Two', 'second'), loose('three.pdf', 'Three')]);
@@ -269,6 +273,7 @@ test('without a mouse nobody is left on nothing', async ({ page, site }) => {
   await page.keyboard.press('Enter');
   // The next one that is locked is likely to be wanted next.
   await expect(enter('two.pdf')).toBeFocused();
+  await page.clock.runFor(600);
   await page.keyboard.press('Enter');
   await page.keyboard.type('second');
   await page.keyboard.press('Enter');

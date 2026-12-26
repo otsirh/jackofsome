@@ -10,6 +10,12 @@ async function press(page: Page, site: Site, target: Locator): Promise<void> {
   await page.keyboard.press('Enter');
 }
 
+/** Presses Enter on what has the focus now, once there was time to see what that is. Pressed sooner, it is a double click. */
+async function pressNext(page: Page): Promise<void> {
+  await page.clock.runFor(600);
+  await page.keyboard.press('Enter');
+}
+
 async function expectOff(target: Locator): Promise<void> {
   await expect(target).toBeDisabled();
   await expect(target).toBeFocused();
@@ -97,6 +103,7 @@ test('a button with nothing left to do keeps the focus, and does nothing', async
 test.describe('when one of several goes away with the focus on it, the one that takes its place has it', () => {
   test('pdf-pages', async ({ page, site }) => {
     const pages = page.getByRole('listitem');
+    await page.clock.install();
     await site.open('/pdf-pages');
     await site.drop(await pdf('contract.pdf', ['One', 'Two', 'Three', 'Four']));
     await site.tabTo(button(page, 'Delete: Page 2'));
@@ -116,19 +123,20 @@ test.describe('when one of several goes away with the focus on it, the one that 
     // Behind the last one there is none, and the one before it is next.
     await press(page, site, button(page, 'Delete: Page 2'));
     await expect(button(page, 'Delete: Page 1')).toBeFocused();
-    await page.keyboard.press('Enter');
+    await pressNext(page);
     await expect(pages).toHaveCount(0);
     await expect(button(page, 'Add files')).toBeFocused();
   });
 
   test('resize', async ({ page, site }) => {
+    await page.clock.install();
     await site.open('/resize');
     await site.drop(['one', 'two', 'three'].map((name) => png(`${name}.png`, 60, 40)));
     await press(page, site, button(page, 'Remove: two.png'));
     await expect(button(page, 'Remove: three.png')).toBeFocused();
-    await page.keyboard.press('Enter');
+    await pressNext(page);
     await expect(button(page, 'Remove: one.png')).toBeFocused();
-    await page.keyboard.press('Enter');
+    await pressNext(page);
     await expect(button(page, 'Choose images')).toBeFocused();
   });
 });

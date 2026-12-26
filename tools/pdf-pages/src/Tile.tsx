@@ -30,7 +30,7 @@ export function Tile({ page, source, number, last, selected, dragged, drop, onPo
   return (
     <li className={css.tile} data-number={number} data-selected={selected || undefined} data-dragged={dragged || undefined} data-drop={drop}>
       <button
-        type="button" className={css.sheet} aria-pressed={selected} aria-label={`${t.page(number)}. ${origin}`}
+        type="button" className={css.sheet} data-once aria-pressed={selected} aria-label={`${t.page(number)}. ${origin}`}
         onPointerDown={onPointerDown} onClick={(event) => onSelect(event.shiftKey)}
         // Holding a finger would open the browser's menu for the picture.
         onContextMenu={(event) => event.preventDefault()}

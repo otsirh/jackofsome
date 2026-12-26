@@ -22,6 +22,7 @@ export * from './zip.ts';
 export * from './useDownloadAll.ts';
 export * from './guard.ts';
 export * from './keys.ts';
+export * from './secondPress.ts';
 export * from './keyboard.ts';
 export * from './Button.tsx';
 export * from './Hint.tsx';

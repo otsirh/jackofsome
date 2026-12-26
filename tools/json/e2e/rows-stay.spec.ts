@@ -24,6 +24,7 @@ const LONG = 'one of those keys that are a whole sentence, and longer than a pho
 
 for (const [screen, width] of [['a wide', 1200], ['a narrow', 320]] as const) {
   test(`a click on a row moves nothing on ${screen} screen, and the second one of a double click meets the same row`, async ({ page, site }) => {
+    await page.clock.install();
     await page.setViewportSize({ width, height: 800 });
     await site.open('/json');
     await openTree(page, { list: [1, 2], city: 'Varna', [LONG]: { [LONG]: { [LONG]: true } } });
@@ -44,6 +45,8 @@ for (const [screen, width] of [['a wide', 1200], ['a narrow', 320]] as const) {
         expect(await places(page)).toEqual(before);
         await row.dblclick();
         await expect(path(page)).toHaveText(says);
+        // On a narrow screen the next row is scrolled to where this one was, and pressed sooner, that is a double click.
+        await page.clock.runFor(600);
       }
       // All of it has no path that could be copied, and still nothing moves.
       await page.getByRole('listitem').first().getByRole('button').nth(1).click();

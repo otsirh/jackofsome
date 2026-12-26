@@ -143,6 +143,28 @@ A new PDF and a ZIP have the time in them and are never the same twice, and two 
 For these the last argument, `madeFrom`, says what the file was made from: an object that stays the same one for as long
 as the file would be the same, such as the list of pages in `pdf-pages`.
 
+### Everything else pressed twice
+
+The same people double-click the bin of a page, and so does a hand that shakes. By the second click the next page has
+taken that place, or a dialog has opened there, or the page of a PDF has come out, on which a click puts something.
+Nobody can have seen that yet. So the page never hears of such a press: `ignoreSecondPress()` from `@jackofsome/kit`
+keeps it away, for the whole site at once.
+
+- A press is the second one if it comes less than half a second after the page has shown what the first one did, at most
+  30 pixels away from it, and what was pressed first is not there any more. The clicks of a mouse are counted by the
+  browser, at the speed set in the system, so for them it can be longer.
+- Enter and the space bar have no place, they press what has the focus. Theirs is the second one if the page itself has
+  led the focus there since the first one (see "Without a mouse").
+- On a button that is still there every press counts, because zooming, turning and undoing take several. If the second
+  one would only take back what the first one did, or do it once more in the same place, the button says `data-once`:
+  a page in `pdf-pages` and "Select all", "Box", "Signature", a radio button in a form, what can be folded in `json`,
+  "Swap" in `diff`. A button that opens the file picker of the browser is one of them without saying so: asked twice, a
+  browser may show the picker again once it is closed.
+- Half a second after a press that counted, the next one does. So whoever deletes page after page in the same place gets
+  on, but by no more than two in a second. Pressing once more is little against a page that is missing unnoticed.
+
+A check box goes on and off with a double click, as it does everywhere else.
+
 ### Work that is in no file
 
 Before work is lost, a tool asks: when the person closes the tab or follows a link (`useUnsavedGuard()` from
@@ -400,7 +422,8 @@ their lists:
   frame shows where one is, and Enter does nothing. Here it goes to the thing in the hand, or else to the tool. In a list
   it goes to the page or the image that has taken the place of the one that was deleted.
 - A key that is held down repeats itself, also in the place where its first press has led. There it is ignored until it
-  is pressed anew, or Enter would fill the text box that it has opened with empty lines.
+  is pressed anew, or Enter would fill the text box that it has opened with empty lines. Pressed anew at once, it does
+  not press a button there either: see "Everything else pressed twice".
 
 Each thing has a name for screen readers, and a description of what can be done with it (`keys` in the texts of a tool).
 
@@ -636,6 +659,9 @@ test('a page is turned', async ({ page, site }) => {
   can go away, fall silent or get a new version of the site (`packages/e2e/src/host.ts`).
 - **It waits for what a person would wait for,** and never for a while. A test that passes only sometimes is a mistake to
   be found, so nothing is tried a second time.
+- **It is faster than a person,** and two presses in one place right after each other are a double click, of which only
+  the first one counts. A test that means both lets the clock of the page go on in between: `page.clock.install()`
+  before the page is opened, and then `page.clock.runFor(600)`.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
   colors, in English and in Arabic. What it cannot tell, such as whether text on a picture can be read, fails too, until
   a person has looked and the test leaves that place out with `except`. A test with nothing else in it is tagged

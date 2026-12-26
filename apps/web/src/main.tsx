@@ -1,6 +1,7 @@
 import '@fontsource-variable/golos-text';
 import '@jackofsome/kit/tokens.css';
 import './shell.css';
+import { ignoreSecondPress } from '@jackofsome/kit';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
@@ -32,6 +33,7 @@ router.subscribe(({ location }) => {
 });
 
 keepChanges();
+ignoreSecondPress();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

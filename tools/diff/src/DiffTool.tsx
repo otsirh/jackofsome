@@ -55,7 +55,7 @@ export default function DiffTool({ initialFiles }: ToolProps) {
         <p key={id} className="print-only"><strong>{index === 0 ? t.left : t.right}</strong> <bdi>{from.name}</bdi></p>
       ))}
       <div className={css.controls}>
-        <button type="button" className="btn" onClick={() => setBoxes(([one, other]) => [other!, one!])}>{t.swap}</button>
+        <button type="button" className="btn" data-once onClick={() => setBoxes(([one, other]) => [other!, one!])}>{t.swap}</button>
         <label><input type="checkbox" checked={ignoreSpaces} onChange={(event) => setIgnoreSpaces(event.target.checked)} />{t.ignoreSpaces}</label>
         <label><input type="checkbox" checked={ignoreCase} onChange={(event) => setIgnoreCase(event.target.checked)} />{t.ignoreCase}</label>
         <div className={css.views}>

@@ -90,6 +90,7 @@ export function FormField({ widget, value, isChanged, chosen, scale, onChange, o
       checked={on}
       style={style}
       data-round={widget.kind === 'radio' || undefined}
+      data-once={widget.kind === 'radio' || undefined}
       onChange={() => onChange(on ? '' : widget.id)}
       // Browsers do not report a click on a radio that is already on; it clears the choice.
       onClick={widget.kind === 'radio' && on ? () => onChange('') : undefined}
