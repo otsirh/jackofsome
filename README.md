@@ -526,9 +526,9 @@ position (`packages/kit/src/keys.ts`). So Ctrl+Z works on both a German and a Bu
 
 A key pressed in a field is for that field: the arrows in the language menu choose a language, and do not move what is
 selected on the page. So whoever listens for keys on the window first asks `belongsToField()`, in the same file. A menu
-and a check box have no undo of their own, and leave Ctrl+Z to the page. In pdf-sign those of the form do not, because
-its history does not know what is filled in there. Who gets which key is written down as a table in
-`packages/kit/test/keys.test.ts`. As long as a dialog is open, the page behind it gets none.
+and a check box have no undo of their own, and leave Ctrl+Z to the page. In pdf-sign a text field of the form does so too
+as long as nobody is typing in it. Who gets which key is written down as a table in `packages/kit/test/keys.test.ts`. As
+long as a dialog is open, the page behind it gets none.
 
 Japanese, Chinese and Korean are typed with an input method. While it is at work, Escape takes a suggestion back and
 Enter accepts it, and neither of them is for the page. So whoever acts on a key in a text box first asks
@@ -1044,6 +1044,17 @@ letters that are too wide for their cells still move, or the end of the text cou
 A list that looks as the browser likes is at least 18 pixels high in Safari, and 15 on an iPhone, whatever its style
 says. It would lie on the field under it, and in a narrow one there would be no room for what is chosen. So a list has
 no look of the browser's, and the arrow in it is ours.
+Undo goes back through everything in the order in which it was done, on the pages and in the form (`editor/entry.ts`). A
+tick or a choice in a list is one step, without the options that the arrows went past on the way. A text is one step too,
+from its first letter until the field is left. Only when much of it is cleared at once, or one letter after the other,
+is that a step of its own: then even an answer that was only just typed can be had back. What Undo changes may be out of
+sight by now, and is brought into view.
+While somebody types, Ctrl+Z is the browser's own undo, for a slip within the text. Back at the start of the text it has
+nothing more to do, and the next press is for the page. But the browser would go on, into fields that were left long ago,
+and it does not know what has been put into them since: Chromium and Safari then mix old letters into the new ones. So
+the page stops it there, and takes its own step instead. That goes for "Undo" in the menu of the browser as well. What
+the browser has not put into a field itself, it cannot take back at all: a character that the page has replaced, or a
+text from a program that fills in forms. After those, Ctrl+Z is for the page at once.
 An odd entry in a field, such as a word where a number belongs, spoils nothing but itself. `engine/entries.ts` reads
 what a form says as readers do: an entry of the wrong kind is as good as none. Only a color that goes up to 255 is taken
 by that scale, because cut off at 1, as readers do it, most colors turn almost white. A field that cannot be written all

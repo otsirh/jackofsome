@@ -23,6 +23,11 @@ test('a whole drag is one step', () => {
   expect(take(blank, add('set', 'a'), add('replace', 'b'), add('replace', 'c'), undo)).toEqual({ past: [], present: '', future: ['abc'] });
 });
 
+test('a step that leads back to where it began is none', () => {
+  const back: HistoryStep<string> = { kind: 'replace', change: () => 'a' };
+  expect(take(blank, add('set', 'a'), add('set', 'b'), add('replace', 'c'), back)).toEqual({ past: [''], present: 'a', future: [] });
+});
+
 test('what the work starts from is not a step, so undo stops at it', () => {
   const opened = take(blank, add('rebase', 'a'), add('rebase', 'b'));
   expect(opened).toEqual({ past: [], present: 'ab', future: [] });

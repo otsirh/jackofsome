@@ -4,23 +4,24 @@ import {
   useUnsavedGuard, visiblePart, type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
-import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
 import { around, named } from '../engine/characters.ts';
 import { writtenTexts } from '../engine/needed.ts';
 import type { OpenedPdf } from '../engine/open.ts';
 import { BASELINE, LINE_HEIGHT } from '../engine/text.ts';
-import type { ButtonWidget, FieldValues, Item, Rect, TextItem, Widget } from '../engine/types.ts';
+import type { ButtonWidget, FieldValue, Item, Rect, TextItem, Widget } from '../engine/types.ts';
 import { documentFontBytes, documentFontFamily, documentFonts, fitField, textWidth, useDocumentFonts } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import type { Signature } from '../signature/image.ts';
 import { SignatureDialog } from '../signature/SignatureDialog.tsx';
 import { loadSignature } from '../signature/store.ts';
+import { fillIn, type Entry, type Work } from './entry.ts';
 import { FormField } from './FormField.tsx';
 import { today } from './today.ts';
 import { Icon, type IconName } from './Icon.tsx';
-import { keepOnPage, resized, same } from './place.ts';
+import { keepOnPage, resized, same, sizeOf, type LineWidth } from './place.ts';
 import { PlacedItem } from './PlacedItem.tsx';
 import { TextDraft } from './TextDraft.tsx';
 
@@ -32,6 +33,9 @@ const loadExport = loadOnce((_: void) => import('../engine/export.ts'));
 
 const TOOLS = ['select', 'text', 'check', 'cross', 'date'] as const satisfies IconName[];
 type Tool = (typeof TOOLS)[number];
+
+/** What the browser calls its own Undo and Redo. */
+const OWN_UNDO: Record<string, 'undo' | 'redo'> = { historyUndo: 'undo', historyRedo: 'redo' };
 
 const MARK_SIZE = 14;
 const SIGNATURE_WIDTH = 150;
@@ -46,8 +50,14 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const hasFields = useMemo(() => pdf.widgets.some((widget) => !widget.readOnly && widget.kind !== 'signature'), [pdf]);
   const [tool, setTool] = useState<Tool>(hasFields ? 'select' : 'text');
 
-  const items = useHistory<Item[]>([]);
-  const [changes, setChanges] = useState<FieldValues>({});
+  const history = useHistory<Work>({ items: [], changes: {} });
+  const { items, changes } = history.present;
+  /** What is being typed into the form. */
+  const entry = useRef<Entry | null>(null);
+  /** Whether the browser is taking something back right now. */
+  const isUndoing = useRef(false);
+  /** What Undo or Redo has led from, and what to. */
+  const [turned, setTurned] = useState<[from: Work, to: Work] | null>(null);
   const [draft, setDraft] = useState<TextItem | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   /** The item in the hand, and the page it was taken from. */
@@ -57,8 +67,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const [signature, setSignature] = useState<Signature | null>(loadSignature);
   const [signing, setSigning] = useState<{ target: SignTarget } | null>(null);
 
-  /** Where the history was when the last file was asked for, and what the form had in it. */
-  const [saved, setSaved] = useState<{ items: History<Item[]>; changes: FieldValues }>({ items, changes });
+  /** Where the history was when the last file was asked for. */
+  const [saved, setSaved] = useState<History<Work>>(history);
   const [exporting, setExporting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   /** Something that the file needs did not arrive. Every time is a new message, so each has a key. */
@@ -68,9 +78,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   /** The places in the form that had no room for all of their text when there was to be a file. The person is asked first. */
   const [cutOff, setCutOff] = useState<Widget[]>([]);
 
-  // With something filled in, a form is not as it was opened, also when there is nothing else on it.
-  const isBlank = (present: Item[]) => present.length === 0 && Object.keys(changes).length === 0;
-  const dirty = hasUnsavedWork(items, saved.items, isBlank) || changes !== saved.changes || Boolean(draft?.text.trim());
+  const isBlank = ({ items, changes }: Work) => items.length === 0 && Object.keys(changes).length === 0;
+  const dirty = hasUnsavedWork(history, saved, isBlank) || Boolean(draft?.text.trim());
   useUnsavedGuard(dirty, t.unsaved);
 
   const blanks = useBlanks(pdf);
@@ -82,7 +91,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const keyboard = useKeyboard(
     () => viewer.current!.querySelector<HTMLElement>('[data-draft] textarea, [data-selected]')
       ?? toolbar.current!.querySelector<HTMLElement>(`[data-tool="${tool}"]`),
-    items.present,
+    items,
   );
   const onItem = Boolean(keyboard.on?.closest('[data-item]'));
   const { say, said } = useSaid();
@@ -90,29 +99,31 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   // ------------------------------------------------------------------ items
 
+  const setItems = (apply: (items: Item[]) => Item[], live = false) =>
+    history[live ? 'replace' : 'set']((work) => ({ ...work, items: apply(work.items) }));
+  const lineWidth: LineWidth = (line, text) => textWidth(line, documentFontFamily(text, lang));
   /**
    * The history keeps what was asked for, by the pointer, the arrows or more text. This is what comes of it,
    * on the screen and in the file.
    */
-  const place = <T extends Item>(item: T): T =>
-    keepOnPage(item, pdf.pages[item.page]!, (line, text) => textWidth(line, documentFontFamily(text, lang)));
-  const placed = items.present.map(place);
+  const place = <T extends Item>(item: T): T => keepOnPage(item, pdf.pages[item.page]!, lineWidth);
+  const placed = items.map(place);
   /**
    * The text that is being typed, as it will be kept. Spaces at the end of a line cannot be seen. Safari places an Arabic
    * line as if they were not there, and the file would not.
    */
   const kept = draft && { ...draft, text: draft.text.replace(/[^\S\n]+$/gm, '').trimEnd() };
   /** What the file gets if it is saved now, with the text that is still being typed. */
-  const written = kept ? [...items.present.filter(({ id }) => id !== kept.id), kept] : items.present;
+  const written = kept ? [...items.filter(({ id }) => id !== kept.id), kept] : items;
   // Until a font has come, another one stands in for it, and a text can be narrower than it will be.
   const fontsMissing = useDocumentFonts(writtenTexts(pdf, written, changes), lang);
 
   const add = (item: Item) => {
-    items.set((present) => [...present, item]);
+    setItems((items) => [...items, item]);
     setSelected(item.id);
   };
   const remove = (id: string) => {
-    items.set((present) => present.filter((item) => item.id !== id));
+    setItems((items) => items.filter((item) => item.id !== id));
     setSelected(null);
     // Delete can be pressed with the item in the hand.
     setHeld(null);
@@ -122,9 +133,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const change = (next: Item, live = false): boolean => {
     const before = placed.find((item) => item.id === next.id);
     if (!live && before && same(before, place(next))) return false;
-    const apply = (present: Item[]) => present.map((item) => (item.id === next.id ? next : item));
-    if (live) items.replace(apply);
-    else items.set(apply);
+    setItems((items) => items.map((item) => (item.id === next.id ? next : item)), live);
     return true;
   };
   const resize = (item: Item, larger: boolean) => {
@@ -135,10 +144,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   const commitDraft = () => {
     if (!kept) return;
-    const original = items.present.find((item) => item.id === kept.id);
+    const original = items.find((item) => item.id === kept.id);
     setDraft(null);
     if (!kept.text && original) remove(kept.id);
-    else if (kept.text && !original) items.set((present) => [...present, kept]);
+    else if (kept.text && !original) setItems((items) => [...items, kept]);
     else if (kept.text) change(kept);
     // The keyboard goes from the text box to the text, which can be moved then.
     if (kept.text && keyboard.on) setSelected(kept.id);
@@ -176,12 +185,14 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     }
   };
 
-  /** The page under the pointer, and the place on it. Under the toolbar, as out of the window, an item could not be seen. */
-  const locate = ({ clientX, clientY }: { clientX: number; clientY: number }) => {
+  /** Where a person sees the pages. Under the toolbar, as out of the window, nothing on them could be seen. */
+  const findSight = () => {
     const sight = visiblePart(viewer.current!);
-    const top = Math.max(sight.top, toolbar.current!.getBoundingClientRect().bottom);
-    return pageAt(clientX, clientY, pageElements.current, scale, { ...sight, top });
+    return { ...sight, top: Math.max(sight.top, toolbar.current!.getBoundingClientRect().bottom) };
   };
+  /** The page under the pointer, and the place on it. */
+  const locate = ({ clientX, clientY }: { clientX: number; clientY: number }) =>
+    pageAt(clientX, clientY, pageElements.current, scale, findSight());
   /** What is drawn on a page: its items, and the one taken from it, for as long as that is in the hand. */
   const itemsOn = (page: number) =>
     placed.filter((item) => item.id !== draft?.id && (item.page === page || (item.id === held?.id && held.page === page)));
@@ -244,7 +255,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   /** `known` are places where a text is cut off, and the person wants the file all the same. */
   const download = async (known: Widget[] = []) => {
-    const current = { items: written, changes };
+    const current = kept ? { ...history.present, items: written } : history.present;
     setExporting(true);
     setProblem(null);
     setTrouble(null);
@@ -271,7 +282,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           return showWhere(news.id);
         }
         handOver(await exportPdf({ ...pdf, ...current, items: current.items.map(place), loadFont: documentFontBytes, lang }));
-        setSaved({ items: { ...items, present: current.items }, changes });
+        setSaved({ ...history, present: current });
       } catch (error) {
         if (error instanceof LeftOutError) {
           console.error(error);
@@ -298,29 +309,88 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     }
   };
 
+  // ------------------------------------------------------------------- undo
+
+  /** Undo or Redo. What it changes may be out of sight by now, and is shown then. */
+  const turn = (way: 'undo' | 'redo') => {
+    const next = way === 'undo' ? history.past.at(-1) : history.future[0];
+    if (!next) return;
+    entry.current = null;
+    history[way]();
+    setTurned([history.present, next]);
+  };
+  // After `useKeyboard()`, which would stay with what has the focus.
+  useEffect(() => {
+    if (!turned) return;
+    const [from, to] = turned;
+    const item = to.items.find((item) => !from.items.includes(item)) ?? from.items.find((item) => !to.items.includes(item));
+    const onPage = item && place(item);
+    const changed = onPage
+      ? [{ ...onPage, ...sizeOf(onPage, lineWidth) }]
+      : pdf.widgets.filter(({ field }) => from.changes[field] !== to.changes[field]).map(({ page, rect }) => ({ page, ...rect }));
+    const sight = findSight();
+    const isSeen = changed.some(({ page, x, y, width, height }) => {
+      const sheet = pageElements.current[page]!.getBoundingClientRect();
+      const [across, down] = [sheet.left + (x + width / 2) * scale, sheet.top + (y + height / 2) * scale];
+      return across > sight.left && across < sight.right && down > sight.top && down < sight.bottom;
+    });
+    const [first] = changed;
+    if (!first || isSeen) return;
+    // What was taken away is no longer there to be scrolled to.
+    const { page, x, y, width, height } = first;
+    const spot = document.createElement('div');
+    spot.style.cssText = `position: absolute; left: ${x * scale}px; top: ${y * scale}px; width: ${width * scale}px; height: ${height * scale}px;
+      scroll-margin-top: ${toolbar.current!.offsetHeight}px`;
+    pageElements.current[page]!.append(spot);
+    spot.scrollIntoView({ block: 'center', inline: 'center' });
+    spot.remove();
+  }, [turned]);
+
   // -------------------------------------------------------------- shortcuts
 
+  /** Whether this is a field of the form in which nobody is typing. Then it has nothing of its own to take back. */
+  const isAtRest = (target: EventTarget | null) => {
+    const { field } = (target as HTMLElement).dataset;
+    return field !== undefined && !(entry.current?.widget.id === field && entry.current.now === history.present);
+  };
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    const step = historyShortcut(event);
+    if (belongsToField(event) && !(step && isAtRest(event.target))) return;
+    if (step) {
+      event.preventDefault();
+      // The drag would go on without its step to undo.
+      if (held) return;
+      turn(step);
+    } else if (event.key === 'Escape') {
+      setSelected(null);
+      // From an item the keyboard goes back to the tool, which is there for the next one.
+      if (onItem) keyboard.takeFocus();
+      else setTool('select');
+    }
+  });
+  /**
+   * The browser has its own undo in a menu too, and goes on with it into the fields where somebody has typed before. But it
+   * does not know what has been put there since, and would mix up the two. So that is for the page as well.
+   */
+  const onBeforeInput = useEffectEvent((event: InputEvent) => {
+    const way = OWN_UNDO[event.inputType];
+    if (!way) return;
+    const isNext = isUndoing.current;
+    isUndoing.current = true;
+    setTimeout(() => (isUndoing.current = false));
+    if (!isAtRest(event.target)) return;
+    event.preventDefault();
+    // One press takes back one thing, and not what lies behind a text or a signature that is only being made.
+    if (!isNext && !draft && !signing) turn(way);
+  });
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      // What is filled into the form is not in this history. Ctrl+Z there would leave it, and take back a mark instead.
-      if (belongsToField(event) || (event.target as HTMLElement).closest(`.${css.formField}`)) return;
-      const step = historyShortcut(event);
-      if (step) {
-        event.preventDefault();
-        // The drag would go on without its step to undo.
-        if (held) return;
-        if (step === 'undo') items.undo();
-        else items.redo();
-      } else if (event.key === 'Escape') {
-        setSelected(null);
-        // From an item the keyboard goes back to the tool, which is there for the next one.
-        if (onItem) keyboard.takeFocus();
-        else setTool('select');
-      }
-    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [held, items.redo, items.undo, onItem]);
+    window.addEventListener('beforeinput', onBeforeInput);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('beforeinput', onBeforeInput);
+    };
+  }, []);
 
   // ----------------------------------------------------------------- render
 
@@ -329,11 +399,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       widget.kind === 'checkbox' || widget.kind === 'radio' ? [[widget.id, widget]] : [])),
     [pdf],
   );
-  const setField = (field: string, value: string | string[]) => setChanges((current) => ({ ...current, [field]: value }));
+  const valueIn = ({ changes }: Work, { field }: Widget): FieldValue => changes[field] ?? pdf.values[field] ?? '';
   const renderField = (widget: Widget) => {
     // A field that is already digitally signed shows that signature; leave it be.
     if (widget.kind === 'signature' && (pdf.digitallySigned || placed.some((item) => covers(item, widget)))) return null;
-    const value = changes[widget.field] ?? pdf.values[widget.field] ?? '';
+    const value = valueIn(history.present, widget);
     return (
       <FormField
         key={widget.id}
@@ -342,7 +412,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         isChanged={widget.field in changes}
         chosen={typeof value === 'string' ? buttonsById.get(value) : undefined}
         scale={scale}
-        onChange={(next) => setField(widget.field, next)}
+        onChange={(value, typing, isCleaned) => {
+          const more = fillIn(history, entry.current, { widget, value, typing }, (work) => valueIn(work, widget));
+          // Where the browser has nothing it could take back, Ctrl+Z is for the page.
+          entry.current = isCleaned ? null : more;
+        }}
         onSign={() => sign({ page: widget.page, rect: widget.rect })}
       />
     );
@@ -350,7 +424,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   // Shorter by now, a text may have room, and then there is nothing left to ask.
   const stillCut = namesOf(overfull(cutOff));
-  const hint = tool === 'select' && hasFields && items.present.length === 0 ? t.hints.fields : t.hints[tool];
+  const hint = tool === 'select' && hasFields && items.length === 0 ? t.hints.fields : t.hints[tool];
   /** What the keyboard is on, for the hint. */
   const thing = draft && keyboard.on ? 'typing' : onItem && (placed.find(({ id }) => id === selected)?.kind === 'text' ? 'text' : 'other');
 
@@ -375,8 +449,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           )}
         </div>
         <div className={css.group}>
-          <Button className="btn" aria-label={t.undo} title={t.undo} off={!items.canUndo} onClick={items.undo}><Icon name="undo" /></Button>
-          <Button className="btn" aria-label={t.redo} title={t.redo} off={!items.canRedo} onClick={items.redo}><Icon name="redo" /></Button>
+          <Button className="btn" aria-label={t.undo} title={t.undo} off={!history.canUndo} onClick={() => turn('undo')}><Icon name="undo" /></Button>
+          <Button className="btn" aria-label={t.redo} title={t.redo} off={!history.canRedo} onClick={() => turn('redo')}><Icon name="redo" /></Button>
         </div>
         <div className={css.group}>
           <button type="button" className="btn" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomBy(1 / 1.2)}><Icon name="minus" /></button>
@@ -416,7 +490,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         {said}
       </div>
 
-      <div className={css.viewer} ref={viewer}>
+      <div
+        className={css.viewer} ref={viewer}
+        // Whoever leaves a field is done with it. When another window comes to the front, they are still there.
+        onBlur={(event) => event.target !== document.activeElement && (entry.current = null)}
+      >
         {pdf.pages.map((info, page) => (
           <div
             key={page}
@@ -454,7 +532,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                   onRemove={() => remove(item.id)}
                   onEdit={() => {
                     // As it was asked for: a line that had to be smaller gets its size back if it is broken in two.
-                    const asked = items.present.find(({ id }) => id === item.id);
+                    const asked = items.find(({ id }) => id === item.id);
                     if (asked?.kind !== 'text') return;
                     setSelected(null);
                     setDraft(asked);
@@ -476,7 +554,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                   onCommit={commitDraft}
                   onRemove={() => {
                     setDraft(null);
-                    if (items.present.some((item) => item.id === draft.id)) remove(draft.id);
+                    if (items.some((item) => item.id === draft.id)) remove(draft.id);
                   }}
                 />
               )}

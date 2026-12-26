@@ -1,6 +1,6 @@
 import { expect, pdf, test } from '@jackofsome/e2e';
 
-test('Ctrl+Z takes a mark back when it is pressed in the language menu, and not when it is pressed in the form', async ({ page, site }) => {
+test('Ctrl+Z takes back what was done last, wherever the focus is: a tick in the form, or a mark on the page', async ({ page, site }) => {
   await site.open('/pdf-sign');
   await site.drop(await pdf('form.pdf', [{
     text: 'Form',
@@ -11,12 +11,15 @@ test('Ctrl+Z takes a mark back when it is pressed in the language menu, and not 
   const mark = page.getByRole('group', { name: 'Check' });
   await expect(mark).toHaveCount(1);
 
-  // The history does not know of the tick, and would take back the mark instead.
+  // After a click the focus is on the tick, and in Safari on nothing. The space bar is pressed where it is.
   const agreed = page.getByRole('checkbox', { name: 'agreed' });
-  await agreed.press('Space');
-  await expect(agreed).toBeChecked();
-  await page.keyboard.press('Control+z');
-  await expect(mark).toHaveCount(1);
+  for (const tick of [() => agreed.click(), () => agreed.press('Space')]) {
+    await tick();
+    await expect(agreed).toBeChecked();
+    await page.keyboard.press('Control+z');
+    await expect(agreed).not.toBeChecked();
+    await expect(mark).toHaveCount(1);
+  }
 
   // This is where the focus is after a language has been chosen.
   await site.languageMenu.focus();

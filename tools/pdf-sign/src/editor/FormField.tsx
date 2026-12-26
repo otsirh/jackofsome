@@ -18,9 +18,20 @@ interface Props {
   /** The widget named by the value of a checkbox or radio field. */
   chosen: ButtonWidget | undefined;
   scale: number;
-  onChange: (value: FieldValue) => void;
+  /**
+   * `typing` is there as long as more of the same can follow: with every letter, and not with a choice. For what was cleaned
+   * see `typed()`.
+   */
+  onChange: (value: FieldValue, typing?: string, isCleaned?: boolean) => void;
   onSign: () => void;
 }
+
+/** Whether a key is just being dealt with. What a list reports now, it has done itself. A choice from its menu comes later. */
+let byKey = false;
+const onKey = () => {
+  byKey = true;
+  setTimeout(() => (byKey = false));
+};
 
 export function FormField({ widget, value, isChanged, chosen, scale, onChange, onSign }: Props) {
   const t = useMessages(messages);
@@ -67,12 +78,15 @@ export function FormField({ widget, value, isChanged, chosen, scale, onChange, o
   if (widget.kind === 'choice') {
     style.fontSize = Math.min(12, rect.height * 0.65) * scale;
     const selected = value as string[];
+    // The arrows and the first letters of a name go past other options on the way to the one that is meant.
+    const choose = (values: string[]) => onChange(values, byKey ? 'key' : undefined);
     style.fontFamily = documentFontFamily(widget.options.map((option) => option.label).join(' '), lang);
     if (widget.multiple) {
       return (
         <select
           multiple autoComplete="off" {...common} style={{ ...style, fontSize: 11 * scale }} value={selected}
-          onChange={(event) => onChange([...event.target.selectedOptions].map((option) => option.value))}
+          onKeyDown={onKey} onKeyPress={onKey}
+          onChange={(event) => choose([...event.target.selectedOptions].map((option) => option.value))}
         >
           {widget.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
@@ -81,7 +95,8 @@ export function FormField({ widget, value, isChanged, chosen, scale, onChange, o
     return (
       <select
         autoComplete="off" {...common} style={style} value={selected[0] ?? ''}
-        onChange={(event) => onChange(event.target.value ? [event.target.value] : [])}
+        onKeyDown={onKey} onKeyPress={onKey}
+        onChange={(event) => choose(event.target.value ? [event.target.value] : [])}
       >
         {!widget.options.some((option) => option.value === '') && <option value="" />}
         {widget.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}

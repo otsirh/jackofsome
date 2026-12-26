@@ -20,8 +20,11 @@ export function advance<T>(history: History<T>, step: HistoryStep<T>): History<T
       return future.length === 0 ? history : { past: [...past, present], present: future[0]!, future: future.slice(1) };
     case 'set':
       return { past: [...past, present], present: step.change(present), future: [] };
-    case 'replace':
-      return { ...history, present: step.change(present) };
+    case 'replace': {
+      const next = step.change(present);
+      // Back where the step began, there is nothing to take back any more.
+      return next === past.at(-1) ? { ...history, past: past.slice(0, -1), present: next } : { ...history, present: next };
+    }
     case 'insert':
       return { past: [...past, present], present: step.change(present), future: future.map(step.change) };
     case 'rebase':
@@ -48,7 +51,8 @@ export function hasUnsavedWork<T>(now: History<T>, saved: History<T>, isBlank: (
 }
 
 /**
- * Undoable state. `replace` changes the present without adding an undo step, for drags in progress.
+ * Undoable state. `replace` changes the present without adding an undo step, for drags in progress. If it brings back the
+ * very state from before the last step, that step is gone.
  *
  * `insert` and `rebase` are for what comes in by itself, such as a file that takes a while to open. Meanwhile
  * other things may have been done and undone, so what can be redone stays, and gets it too. `insert` is a step
