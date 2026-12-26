@@ -1,7 +1,7 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  belongsToField, Button, downloadBytes, hasUnsavedWork, historyShortcut, MissingNotice, newFileName, smoothly, untilHere, useHistory, useKeyboard,
-  useMessages, useUnsavedGuard, type History,
+  belongsToField, bringIntoView, Button, downloadBytes, hasUnsavedWork, historyShortcut, MissingNotice, newFileName, Notices, smoothly, untilHere,
+  useHistory, useKeyboard, useMessages, useUnsavedGuard, type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
@@ -36,7 +36,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   /** The browser does not let the page read what it draws. */
   const [refused, setRefused] = useState(false);
   /** The file that was made last, the boxes it was made with, and which ones were then added over what was found in it. */
-  const [result, setResult] = useState<(Saved & { boxes: Box[]; added?: Set<string> }) | null>(null);
+  const [result, setResult] = useState<(Saved & { key: string; boxes: Box[]; added?: Set<string> }) | null>(null);
   /** Where the history was when the file that was downloaded last was asked for. */
   const [downloaded, setDownloaded] = useState<History<Box[]>>(boxes);
   const upToDate = result?.boxes === boxes.present;
@@ -122,10 +122,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       try {
         const saved = await save(pdf, current, notWhole.current, setProgress, signal);
         if (signal.aborted) return;
-        setResult({ ...saved, boxes: current });
+        setResult({ ...saved, key: crypto.randomUUID(), boxes: current });
         // With the same text still to be read elsewhere, or something that nobody has seen, the person decides first.
         if (saved.leftovers.length === 0 && saved.unseenOn.length === 0) deliver(saved, boxes);
-        window.scrollTo({ top: 0, behavior: smoothly() });
       } catch (error) {
         if (error instanceof UnreadablePagesError) setProblem(t.unreadable(error.pages.map((page) => page + 1).join(', ')));
         else if (error instanceof UndrawnError) setProblem(t.undrawn(error.page));
@@ -217,13 +216,14 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         </div>
       </div>
 
-      <div className={css.messages}>
-        {problem && <p className="error" role="alert">{problem}</p>}
+      <Notices className={css.messages}>
+        {problem && <p className="error" role="alert" ref={bringIntoView}>{problem}</p>}
         {refused && <ReadBackNotice onRetry={() => void download()} />}
-        {/* A list of places still to cover stays while they are being covered. "Checked" is only true of the boxes it was said of. */}
-        {result && (upToDate || result.leftovers.length > 0) && (
+        {result && (
           <Outcome
+            key={result.key}
             result={result}
+            upToDate={upToDate}
             onCover={() => void coverFound(result)}
             covering={covering && t.redacting(covering.page, covering.pages)}
             added={boxes.present.filter(({ id }) => result.added?.has(id)).length}
@@ -236,7 +236,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         {pdf.password && <p className="notice" role="status">{t.unlocked}</p>}
         <p>{t.pictures}</p>
         <p className={css.hint}>{t.hint}</p>
-      </div>
+      </Notices>
 
       <div className={css.viewer} ref={viewer}>
         {pdf.pages.map((size, page) => {

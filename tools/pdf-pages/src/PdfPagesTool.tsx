@@ -1,8 +1,8 @@
 import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
   belongsToField, bringIntoView, Button, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace, isFolder, LeftOutContext,
-  MissingNotice, newFileName, openFolder, realType, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, usePageFiles,
-  useUnsavedGuard,
+  MissingNotice, newFileName, Notices, openFolder, realType, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing,
+  usePageFiles, useShowOnce, useUnsavedGuard,
   type History, type ToolProps,
 } from '@jackofsome/kit';
 import { PasswordDialog, pdfMessages, PrintInstead, useOtherReasons } from '@jackofsome/pdf';
@@ -250,13 +250,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     used.some((source) => source.data.kind === 'pdf' && source.data.password) && t.unlocked,
     used.some((source) => source.kind === 'image' && source.lacksPictures) && reasons.lacksPictures,
   ].filter((notice) => notice !== false);
-  /** Undo can bring back what has been said about a file. That is no reason to take anybody away from the pages they are at. */
-  const said = useRef(new Set<string>());
-  const showOnce = (...what: string[]) => (notice: HTMLElement | null) => {
-    if (!notice || what.every((one) => said.current.has(one))) return;
-    for (const one of what) said.current.add(one);
-    bringIntoView(notice);
-  };
+  const showOnce = useShowOnce();
   const refusal = refused.length > 0 && <ReadBackNotice onRetry={() => addFiles(refused)} />;
   const failureList = failures.length > 0 && (
     <ul className={css.failures} role="alert" ref={bringIntoView}>
@@ -322,7 +316,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         </Button>
       </div>
 
-      <div className={css.messages}>
+      <Notices className={css.messages}>
         {refusal}
         {failureList}
         {problem && <p className="error" role="alert" ref={bringIntoView}>{problem}</p>}
@@ -340,7 +334,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         {notices.map((notice) => <p key={notice} className="notice" role="status" ref={showOnce(notice)}>{notice}</p>)}
         <AttachedNotice sources={used} taken={withAttached} onChange={setWithAttached} off={saving} showOnce={showOnce} />
         <p className={css.muted} role="status">{opening > 0 ? t.opening : pages.length === 0 ? t.empty : t.hint}</p>
-      </div>
+      </Notices>
 
       <ul className={css.grid} ref={grid}>
         {pages.map((page, index) => (

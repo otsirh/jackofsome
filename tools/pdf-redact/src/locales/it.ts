@@ -37,6 +37,7 @@ const texts: Texts = {
   undrawn: (page: number) => `Il file non è stato salvato. Qui la pagina ${page} non si può mostrare per intero, e una parte sarebbe andata persa. Stampa il documento come PDF da un altro programma e prova con il nuovo file.`,
   noRoom: 'Il browser ha esaurito la memoria mentre disegnava una pagina. Chiudi altre schede e riprova.',
   saveFailed: 'Impossibile salvare il file. I tuoi riquadri sono ancora qui. Riprova.',
+  outdated: 'Il file è stato creato senza le tue ultime modifiche. Scaricalo di nuovo.',
   unsaved: 'Hai riquadri non scaricati. Vuoi eliminarli?',
 
   done: 'Scaricato e verificato',

@@ -38,6 +38,7 @@ const texts: Texts = {
   undrawn: (page: number) => `Plik nie został zapisany. Strony ${page} nie można tu pokazać w całości i część jej treści by przepadła. Wydrukuj dokument do PDF z innego programu i spróbuj z nowym plikiem.`,
   noRoom: 'Przeglądarce zabrakło pamięci podczas rysowania strony. Zamknij inne karty i spróbuj ponownie.',
   saveFailed: 'Nie udało się zapisać pliku. Twoje prostokąty nadal tu są. Spróbuj ponownie.',
+  outdated: 'Plik powstał bez Twoich ostatnich zmian. Pobierz go ponownie.',
   unsaved: 'Masz niepobrane prostokąty. Odrzucić je?',
 
   done: 'Pobrano i sprawdzono',

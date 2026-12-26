@@ -9,6 +9,8 @@ const texts: Texts = {
   clear: '清除',
   earlier: '之前的文本没有丢失。',
   bringBack: '恢复',
+  show: '查看',
+  close: '关闭',
   notText: '这不是文本文件。',
   notOpened: '此浏览器未能打开这个文件。请重新加载页面后再试。如果还是不行，请更新浏览器或换一个浏览器。',
   saveFirst: '如果你正在处理文件，请在重新加载前保存。',

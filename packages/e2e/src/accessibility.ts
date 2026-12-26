@@ -68,9 +68,12 @@ function findNameless(): string[] {
     .map((element) => `the ${element.getAttribute('role')} "${element.textContent.slice(0, 40)}" has no name`);
 }
 
-/** Runs in the page. What looks like a message, and is not read out when it comes. Who listens to the page is somewhere else on it then. */
+/**
+ * Runs in the page. What looks like a message, and is not read out when it comes. Who listens to the page is somewhere else on
+ * it then. One that only repeats what has been read out says so with `aria-live="off"`.
+ */
 function findUnsaid(): string[] {
-  const readOut = '[role=alert], [role=status], [aria-live=polite], [aria-live=assertive]';
+  const readOut = '[role=alert], [role=status], [aria-live]';
   return [...document.querySelectorAll('.notice, .error')]
     .filter((message) => message.getClientRects().length > 0 && !message.closest(readOut) && !message.querySelector(readOut))
     .map((message) => `the message "${message.textContent.slice(0, 60)}" is not read out`);

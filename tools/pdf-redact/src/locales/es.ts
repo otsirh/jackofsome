@@ -37,6 +37,7 @@ const texts: Texts = {
   undrawn: (page: number) => `El archivo no se guardó. La página ${page} no se puede mostrar completa aquí, y una parte de ella se habría perdido. Imprime el documento como PDF desde otro programa y prueba con el archivo nuevo.`,
   noRoom: 'El navegador se quedó sin memoria al dibujar una página. Cierra otras pestañas e inténtalo de nuevo.',
   saveFailed: 'No se pudo guardar el archivo. Tus recuadros siguen aquí. Inténtalo de nuevo.',
+  outdated: 'El archivo se creó sin tus últimos cambios. Descárgalo de nuevo.',
   unsaved: 'Tienes recuadros que no has descargado. ¿Descartarlos?',
 
   done: 'Descargado y comprobado',

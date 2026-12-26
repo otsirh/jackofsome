@@ -1,6 +1,6 @@
 import {
   accentColors, bringIntoView, builtIn, direction, Dropzone, isLang, kitMessages, LangContext, LANGS, LeftOutContext, loadLanguage, loadOnce,
-  TakenContext, toolStorage, Trouble, useLang, useMessages, useNames, usePageFiles, useSettled,
+  Notices, TakenContext, toolStorage, Trouble, UnseenNotice, useLang, useMessages, useNames, usePageFiles, useSettled,
   type Lang, type ToolManifest,
 } from '@jackofsome/kit';
 import {
@@ -92,17 +92,20 @@ function Page({ onChange }: { onChange: (lang: Lang) => void }) {
   return (
     <>
       <Header lang={awaited?.lang ?? lang} onChoose={choose} />
-      {awaited?.error !== undefined && (
-        <div className="notice shell-notice">
-          <Trouble
-            key={awaited.lang} error={awaited.error} intro={t.notYet} caution={t.saveFirst} onArrived={() => arrived(awaited.lang)}
-            reload={() => {
-              storage.set('lang', awaited.lang);
-              location.reload();
-            }}
-          />
-        </div>
-      )}
+      <UnseenNotice />
+      <Notices>
+        {awaited?.error !== undefined && (
+          <div className="notice shell-notice" ref={bringIntoView}>
+            <Trouble
+              key={awaited.lang} error={awaited.error} intro={t.notYet} caution={t.saveFirst} onArrived={() => arrived(awaited.lang)}
+              reload={() => {
+                storage.set('lang', awaited.lang);
+                location.reload();
+              }}
+            />
+          </div>
+        )}
+      </Notices>
       <Safe key={pathname}>
         <Suspense>
           <Outlet />
@@ -227,16 +230,18 @@ export function ToolPage({ tool }: { tool: ToolManifest }) {
     <div className="tool" style={accent(tool)}>
       {/* The page shows by itself which tool it is. Who listens to it goes from one heading to the next to find out. */}
       <h1 className="said">{tool.name[lang]}</h1>
-      {taken.length > 0 && (
-        <p className="notice shell-notice" role="alert" ref={bringIntoView}>
-          {onlyTaken(list(taken.map(({ name }) => name)), taken.length)}
-        </p>
-      )}
-      {leftOut.length > 0 && (
-        <p className="notice shell-notice" role="alert" ref={bringIntoView}>
-          {t.leftOut(list(leftOut), leftOut.length)}
-        </p>
-      )}
+      <Notices>
+        {taken.length > 0 && (
+          <p className="notice shell-notice" role="alert" ref={bringIntoView}>
+            {onlyTaken(list(taken.map(({ name }) => name)), taken.length)}
+          </p>
+        )}
+        {leftOut.length > 0 && (
+          <p className="notice shell-notice" role="alert" ref={bringIntoView}>
+            {t.leftOut(list(leftOut), leftOut.length)}
+          </p>
+        )}
+      </Notices>
       {/* In here, so that the files from the home page are still at hand if the tool arrives only at the second try. */}
       <Safe>
         <TakenContext

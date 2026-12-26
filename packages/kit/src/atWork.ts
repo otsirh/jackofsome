@@ -1,0 +1,107 @@
+import { useSyncExternalStore } from 'react';
+import { belongsToField, hasCommandKey, shortcutLetter } from './keys.ts';
+
+/**
+ * What asks the page for something: the button that stands out, one right before it, those in a message, and the menu of
+ * languages at the top. Whoever has pressed one of these waits for the answer.
+ */
+const ASKING = '.btn-primary, .btn:has(+ .btn-primary), :is(.notice, [role=alert], [role=status]) :is(button, label), header select';
+/** Pressed alone they do nothing. They are also the first that is heard of whoever goes to another window for a while. */
+const MODIFIERS = ['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'];
+/**
+ * How long a pointer still counts as down after it was let go, in milliseconds. The click comes only then, that of a finger
+ * a little later still, and it has to meet what was pressed.
+ */
+const CLICK_COMES = 100;
+
+/** The person has scrolled, drawn or typed since they last asked for something. */
+let goneOn = false;
+/** The mouse, the pens and the fingers that are down, each with its kind. */
+const down = new Map<number, string>();
+let isHeld = false;
+let release: ReturnType<typeof setTimeout>;
+const listeners = new Set<() => void>();
+
+const listen = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+function hold(next: boolean): void {
+  if (next === isHeld) return;
+  isHeld = next;
+  for (const listener of [...listeners]) listener();
+}
+
+function letGo(...pointers: number[]): void {
+  for (const pointer of pointers) down.delete(pointer);
+  clearTimeout(release);
+  release = setTimeout(() => down.size === 0 && hold(false), CLICK_COMES);
+}
+const allOf = (type: string): number[] => [...down.keys()].filter((pointer) => down.get(pointer) === type);
+
+/** Whether the person has gone on working since they last asked for something. Then they are not to be taken away from there. */
+export const isAtWork = (): boolean => goneOn;
+
+/** Whether somebody holds on to something with the mouse, a pen or a finger. Until it is let go, nothing may move under it. */
+export const useHeld = (): boolean => useSyncExternalStore(listen, () => isHeld);
+
+/** Does this at once, or as soon as whatever is held has been let go. */
+export function whenLetGo(act: () => void): void {
+  if (!isHeld) return act();
+  const stop = listen(() => {
+    stop();
+    act();
+  });
+}
+
+const asks = (target: EventTarget | null): boolean => Boolean((target as Element).closest(ASKING));
+
+/** Knows from now on what the hands of the person are at, for the whole site and before any tool hears of it. */
+export function watchHands(): void {
+  const on = <Type extends keyof WindowEventMap>(types: Type[], act: (event: WindowEventMap[Type]) => void) => {
+    for (const type of types) window.addEventListener(type, act, { capture: true, passive: true });
+  };
+
+  on(['pointerdown'], ({ target, button, isPrimary, pointerId, pointerType }) => {
+    // The first of its kind: what was down before has left, and the page was not told, because what it was on has gone.
+    if (isPrimary) letGo(...allOf(pointerType));
+    // Many press a button twice, and the second time it may be switched off, and tell of no click any more.
+    goneOn = !asks(target);
+    // On the scrollbar of the window nobody tells when it is let go.
+    if (!goneOn || button !== 0 || target === document.documentElement) return;
+    down.set(pointerId, pointerType);
+    hold(true);
+  });
+  on(['pointermove'], ({ buttons, pointerId }) => {
+    // It was let go where the page could not see it, over the menu of the right button for one.
+    if (buttons === 0 && down.has(pointerId)) letGo(pointerId);
+  });
+  on(['pointerup', 'pointercancel'], ({ type, pointerId, pointerType }) => {
+    // A finger that scrolls is taken from the page, but it is still on the glass. Only its touch tells when it is not.
+    if (type === 'pointerup' || pointerType !== 'touch') letGo(pointerId);
+  });
+  on(['touchend', 'touchcancel'], ({ touches }) => {
+    if (touches.length === 0) letGo(...allOf('touch'));
+  });
+
+  on(['wheel', 'touchmove'], () => (goneOn = true));
+  on(['keydown'], (event) => {
+    if (event.repeat || MODIFIERS.includes(event.key)) return;
+    // Where nothing can be typed, Ctrl+C is as good as the button that copies.
+    goneOn = !hasCommandKey(event) || shortcutLetter(event) !== 'c' || belongsToField(event);
+  });
+  // Enter and the space bar press a button too, and that is a click as well. With the arrows a menu only changes.
+  on(['click', 'change'], ({ target }) => {
+    if (asks(target)) goneOn = false;
+  });
+  // With new files the work begins anew.
+  on(['drop', 'paste', 'change'], (event) => {
+    if (bringsFiles(event)) goneOn = false;
+  });
+}
+
+function bringsFiles({ type, target, dataTransfer, clipboardData }: Partial<DragEvent & ClipboardEvent>): boolean {
+  if (type === 'change') return (target as HTMLInputElement).type === 'file';
+  return Boolean((dataTransfer ?? clipboardData)?.files.length);
+}

@@ -37,6 +37,7 @@ const texts: Texts = {
   undrawn: (page: number) => `Le fichier n’a pas été enregistré. La page ${page} ne peut pas être affichée en entier ici, et une partie de son contenu aurait été perdue. Imprimez le document en PDF depuis un autre programme et essayez le nouveau fichier.`,
   noRoom: 'Le navigateur a manqué de mémoire en dessinant une page. Fermez d’autres onglets et réessayez.',
   saveFailed: 'Impossible d’enregistrer le fichier. Vos rectangles sont toujours là. Réessayez.',
+  outdated: 'Le fichier a été créé sans vos dernières modifications. Téléchargez-le de nouveau.',
   unsaved: 'Vous avez des rectangles non téléchargés. Les abandonner ?',
 
   done: 'Téléchargé et vérifié',

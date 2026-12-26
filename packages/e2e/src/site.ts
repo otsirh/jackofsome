@@ -233,17 +233,22 @@ export class Site {
     return this.page.evaluate(() => String(getSelection()));
   }
 
-  /** Presses the mouse at one place and lets it go at another. The places are as in `clickAt`. */
-  async drag(area: Locator, from: Place, to: Place, width?: number): Promise<void> {
+  /**
+   * Presses the mouse at one place and lets it go at another. The places are as in `clickAt`. `meanwhile` is what happens
+   * when it is halfway there.
+   */
+  async drag(area: Locator, from: Place, to: Place, width?: number, meanwhile?: () => Promise<unknown>): Promise<void> {
     // Each scrolls there if it has to, and makes sure that nothing lies on top.
     await area.hover({ position: await onScreen(area, to, width) });
     await area.hover({ position: await onScreen(area, from, width) });
     const { x, y } = (await area.boundingBox())!;
-    const end = await onScreen(area, to, width);
+    const [start, end] = [await onScreen(area, from, width), await onScreen(area, to, width)];
     await this.page.mouse.down();
     // A hand rests for a moment before it moves. Chromium and Safari drag what is selected only after such a press.
     await this.page.waitForTimeout(200);
-    await this.page.mouse.move(x + end.x, y + end.y, { steps: 8 });
+    await this.page.mouse.move(x + (start.x + end.x) / 2, y + (start.y + end.y) / 2, { steps: 4 });
+    await meanwhile?.();
+    await this.page.mouse.move(x + end.x, y + end.y, { steps: 4 });
     await this.page.mouse.up();
   }
 

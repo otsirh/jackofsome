@@ -38,6 +38,7 @@ const texts: Texts = {
   undrawn: (page: number) => `Fișierul nu a fost salvat. Pagina ${page} nu poate fi afișată aici în întregime, iar o parte din ea s-ar fi pierdut. Tipărește documentul în PDF din alt program și încearcă fișierul nou.`,
   noRoom: 'Browserul a rămas fără memorie în timp ce desena o pagină. Închide alte file și încearcă din nou.',
   saveFailed: 'Fișierul nu a putut fi salvat. Dreptunghiurile sunt încă aici. Încearcă din nou.',
+  outdated: 'Fișierul a fost creat fără ultimele tale modificări. Descarcă-l din nou.',
   unsaved: 'Ai dreptunghiuri nedescărcate. Renunți la ele?',
 
   done: 'Descărcat și verificat',

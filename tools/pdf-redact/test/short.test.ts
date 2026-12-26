@@ -595,7 +595,7 @@ describe('what the tool says it has searched for', () => {
   const panel = async (hidden: string[], leftovers: Leftover[] = [], unreadOn: number[] = [], alsoPictures = 0, closed: Closed[] = [], unseenOn: number[] = [], changed = 0) => {
     const outcome = createElement(Outcome, {
       result: { bytes: new Uint8Array(), pictures: 1, alsoPictures, changed, ...sought(hidden), leftovers, unreadOn, unseenOn, closed, named: false },
-      onCover: () => {}, covering: null, added: 0, onDownload: () => {}, onShow: () => {},
+      upToDate: true, onCover: () => {}, covering: null, added: 0, onDownload: () => {}, onShow: () => {},
     });
     const { prelude } = await prerender(createElement(LangContext, { value: 'en' }, outcome));
     return (await new Response(prelude).text()).replace(/<li[^>]*>/g, ' * ').replace(/<!--.*?-->|<svg.*?<\/svg>/g, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');

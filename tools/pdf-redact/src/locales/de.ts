@@ -37,6 +37,7 @@ const texts: Texts = {
   undrawn: (page: number) => `Die Datei wurde nicht gespeichert. Seite ${page} lässt sich hier nicht vollständig anzeigen, und ein Teil davon wäre verloren gegangen. Drucke das Dokument in einem anderen Programm als PDF und probiere die neue Datei.`,
   noRoom: 'Dem Browser ist beim Zeichnen einer Seite der Speicher ausgegangen. Schließe andere Tabs und versuche es erneut.',
   saveFailed: 'Die Datei konnte nicht gespeichert werden. Deine Balken sind noch da. Versuche es erneut.',
+  outdated: 'Die Datei wurde ohne deine letzten Änderungen erstellt. Lade sie erneut herunter.',
   unsaved: 'Du hast Balken, die nicht heruntergeladen sind. Verwerfen?',
 
   done: 'Heruntergeladen und geprüft',

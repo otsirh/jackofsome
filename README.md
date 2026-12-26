@@ -204,6 +204,28 @@ keeps it away, for the whole site at once.
 
 A check box goes on and off with a double click, as it does everywhere else.
 
+### A message while somebody works
+
+What has come of something is said above the work: that a file is ready, that it could not be saved, which files were
+left out. That may come a while after the button was pressed, and it would push the page down under a box that is just
+being drawn over a name. So these messages stand in `<Notices>` from `@jackofsome/kit`, in the tools and in the shell,
+and the work keeps its place on the screen:
+
+- **As long as the mouse, a pen or a finger is down, nothing comes there and nothing goes.** What the toolbar of pdf-sign
+  says is in `<Still>`, which does the same. And a page that glides somewhere by itself stops at a press: whatever
+  scrolls it asks `smoothly()` how.
+- **What comes and what goes moves the page along,** so that the work stays where it is. Browsers do that too, but not
+  near the top of a page: measured on 2026-12-26 in Chromium, Firefox and WebKit. At the very top a page cannot be
+  scrolled up any further, and the place of what has gone stays empty until something else is said.
+- **Whoever has done nothing since the button was pressed is led to the message:** `ref={bringIntoView}`. Whoever has gone
+  on, which is to scroll, to type or to press something on the page, stays there. `UnseenNotice` then shows at the bottom
+  of the window how the message begins, with a button that leads there. A screen reader reads the message itself when it
+  comes, and not this.
+
+`packages/kit/src/atWork.ts` knows what the hands are at, for the whole site at once. A button that asks for something is
+known by its looks: the one that stands out and the one right before it, or one in a message. New files ask for something
+as well, and so does another language.
+
 ### Work that is in no file
 
 Before work is lost, a tool asks: when the person closes the tab or follows a link (`useUnsavedGuard()` from
@@ -873,12 +895,12 @@ test('a page is turned', async ({ page, site }) => {
   before the page is opened, and then `page.clock.runFor(600)`.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
   colors, in English and in Arabic. It also asks for a heading, a main part and a name for every toolbar and row of
-  tabs, and that a screen reader reads out every message. In high contrast it checks whether the texts can still be
-  read, whether what is chosen looks different from what is not, and whether what floats over the page has a line around
-  it. What it cannot tell, such as whether text on a picture can be read, fails too, until a person has looked and the
-  test leaves that place out with `except`. A test with nothing else in it is tagged `@accessibility` and does not run
-  in the Safari of a Mac. What it looks at does not depend on the browser, but the phone has a narrow page, and in high
-  contrast Chromium and Firefox each have colors of their own.
+  tabs, and that a screen reader reads out every message. One that only repeats another says so with `aria-live="off"`.
+  In high contrast it checks whether the texts can still be read, whether what is chosen looks different from what is
+  not, and whether what floats over the page has a line around it. What it cannot tell, such as whether text on a picture
+  can be read, fails too, until a person has looked and the test leaves that place out with `except`. A test with nothing
+  else in it is tagged `@accessibility` and does not run in the Safari of a Mac. What it looks at does not depend on the
+  browser, but the phone has a narrow page, and in high contrast Chromium and Firefox each have colors of their own.
 - **Narrow pages:** `site.expectToFit('what is on the screen')` names everything that sticks out, is cut off, lies on
   something else, or is torn from what it belongs to. In every language it looks at the page as it is, with the text spread
   out, and with the text twice as large. `apps/web/e2e/narrow.spec.ts` goes through all tools with it, and a new message

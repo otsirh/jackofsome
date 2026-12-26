@@ -1,6 +1,6 @@
 import {
-  belongsToField, bringIntoView, Button, downloadBytes, forgetFailures, hasUnsavedWork, Hint, historyShortcut, ignoreHeldKey, keepAsking,
-  LoadError, loadOnce, MissingNotice, newFileName, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid,
+  belongsToField, bringIntoView, Button, downloadBytes, forgetFailures, hasUnsavedWork, Hint, historyShortcut, ignoreHeldKey, isAtWork, keepAsking,
+  LoadError, loadOnce, MissingNotice, newFileName, Notices, Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid,
   useUnsavedGuard, visiblePart, type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
@@ -201,9 +201,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     element?.focus({ preventScroll: true });
     return element;
   };
-  /** Where the person has something to do before there can be a file. If a font took its time, they may be at work on a page again by now. */
+  /** Where the person has something to do before there can be a file. If a font took its time, they may be at work again by now. */
   const showWhere = (id: string) => {
-    if (viewer.current?.contains(document.activeElement)) return;
+    if (isAtWork()) return;
     bringIntoView(focusOn(id));
     // Enter that is still held down on the button would add empty lines to the text there.
     ignoreHeldKey();
@@ -463,16 +463,18 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             <Icon name="download" />{!exporting ? t.download : fontsMissing ? t.loadingFont : t.preparing}
           </Button>
         </div>
-        {unwritten && <p className="error" role="alert">{unwritten}</p>}
-        {stillCut.length > 0 && (
-          <p className="error" role="alert">
-            {t.cutOff(stillCut.length > 5 ? `${stillCut.slice(0, 5).join(', ')}…` : stillCut.join(', '))}{' '}
-            <button type="button" className={css.link} onClick={() => void download(cutOff)}>{t.downloadAnyway}</button>
-          </p>
-        )}
+        <Still>
+          {unwritten && <p className="error" role="alert">{unwritten}</p>}
+          {stillCut.length > 0 && (
+            <p className="error" role="alert">
+              {t.cutOff(stillCut.length > 5 ? `${stillCut.slice(0, 5).join(', ')}…` : stillCut.join(', '))}{' '}
+              <button type="button" className={css.link} onClick={() => void download(cutOff)}>{t.downloadAnyway}</button>
+            </p>
+          )}
+        </Still>
       </div>
 
-      <div className={css.messages}>
+      <Notices className={css.messages}>
         {problem && <p className="error" role="alert" ref={bringIntoView}>{problem}</p>}
         {trouble && (
           <div key={trouble.key} className="notice" ref={bringIntoView}>
@@ -488,7 +490,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           keys={t.keys} things={['text', 'other', 'typing']} thing={thing}
         />
         {said}
-      </div>
+      </Notices>
 
       <div
         className={css.viewer} ref={viewer}

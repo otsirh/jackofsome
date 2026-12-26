@@ -9,6 +9,8 @@ const texts: Texts = {
   clear: 'Temizle',
   earlier: 'Önceki metniniz kaybolmadı.',
   bringBack: 'Geri getir',
+  show: 'Göster',
+  close: 'Kapat',
   notText: 'Bu bir metin dosyası değil.',
   notOpened: 'Bu tarayıcı dosyayı açamadı. Sayfayı yenileyip tekrar deneyin. Bu da işe yaramazsa tarayıcıyı güncelleyin veya başka bir tarayıcı kullanın.',
   saveFirst: 'Üzerinde çalıştığınız bir şey varsa yenilemeden önce kaydedin.',

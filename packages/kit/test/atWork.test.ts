@@ -1,0 +1,162 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+let kit: typeof import('../src/atWork.ts');
+const act = vi.fn();
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  vi.stubGlobal('window', new EventTarget());
+  // No dialog is open.
+  vi.stubGlobal('document', { documentElement: SCROLLBAR, querySelector: () => null });
+  // What was going on in one test is not remembered in the next.
+  vi.resetModules();
+  kit = await import('../src/atWork.ts');
+  kit.watchHands();
+  return () => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  };
+});
+const wait = (milliseconds: number) => vi.advanceTimersByTime(milliseconds);
+
+const PAGE = { closest: () => null };
+const TEXT_BOX = { ...PAGE, tagName: 'TEXTAREA' };
+const DOWNLOAD = { closest: () => DOWNLOAD };
+/** On the scrollbar of the window a press belongs to the root of the page. */
+const SCROLLBAR = { closest: () => null };
+
+/** The page hears of it, in the way that browsers tell. */
+function tell(type: string, details: Record<string, unknown> = {}): void {
+  const event = new Event(type);
+  const all = { target: PAGE, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1, ...details };
+  for (const [name, value] of Object.entries(all)) Object.defineProperty(event, name, { value });
+  window.dispatchEvent(event);
+}
+const click = (target: object) => {
+  tell('pointerdown', { target });
+  tell('pointerup', { target, buttons: 0 });
+  tell('click', { target });
+};
+const files = (count: number) => ({ dataTransfer: { files: { length: count } } });
+
+describe('whoever has asked for something is at work again', () => {
+  beforeEach(() => {
+    click(PAGE);
+    expect(kit.isAtWork()).toBe(true);
+    click(DOWNLOAD);
+    expect(kit.isAtWork()).toBe(false);
+  });
+
+  test.each([
+    ['presses anything else', 'pointerdown', {}],
+    ['writes', 'keydown', { key: 'a' }],
+    ['copies what is written', 'keydown', { key: 'c', metaKey: true, target: TEXT_BOX }],
+    ['scrolls with a wheel', 'wheel', {}],
+    ['scrolls with a finger', 'touchmove', {}],
+    ['takes the scrollbar', 'pointerdown', { target: SCROLLBAR }],
+  ])('once the person %s', (_, type, details) => {
+    tell(type, details);
+    expect(kit.isAtWork()).toBe(true);
+  });
+
+  test.each([
+    ['moves the mouse', 'pointermove', { buttons: 0 }],
+    ['goes to another window', 'keydown', { key: 'Meta' }],
+    ['still holds the key that pressed the button', 'keydown', { key: 'Enter', repeat: true }],
+    ['sees the page move by itself', 'scroll', {}],
+  ])('but not because the person %s', (_, type, details) => {
+    tell(type, details);
+    expect(kit.isAtWork()).toBe(false);
+  });
+});
+
+test.each([
+  ['the button', [['keydown', { key: 'Enter', target: DOWNLOAD }], ['click', { target: DOWNLOAD }]]],
+  ['a menu', [['keydown', { key: 'ArrowDown', target: DOWNLOAD }], ['change', { target: DOWNLOAD }]]],
+  ['a shortcut', [['keydown', { key: 'c', ctrlKey: true }]]],
+] as const)('the keyboard asks for something as well, with %s', (_, events) => {
+  tell('keydown', { key: 'Tab' });
+  expect(kit.isAtWork()).toBe(true);
+  for (const [type, details] of events) tell(type, details);
+  expect(kit.isAtWork()).toBe(false);
+});
+
+test('a second press on a button that is switched off by then is still a wait for the same thing', () => {
+  click(DOWNLOAD);
+  tell('pointerdown', { target: DOWNLOAD });
+  expect(kit.isAtWork()).toBe(false);
+});
+
+test('new files are something to wait for, and dropped text is not', () => {
+  click(PAGE);
+  tell('drop', files(0));
+  expect(kit.isAtWork()).toBe(true);
+  tell('drop', files(1));
+  expect(kit.isAtWork()).toBe(false);
+});
+
+describe('what has to wait until all is let go', () => {
+  const press = (pointerId = 1, pointerType = 'mouse', isPrimary = true) => tell('pointerdown', { pointerId, pointerType, isPrimary });
+  /** Only then has the click come that belongs to it. */
+  const isDone = () => {
+    expect(act).not.toHaveBeenCalled();
+    wait(100);
+    return act.mock.calls.length === 1;
+  };
+
+  test('is done at once if nothing is held', () => {
+    kit.whenLetGo(act);
+    expect(act).toHaveBeenCalledOnce();
+  });
+
+  test('is done after the click', () => {
+    press();
+    kit.whenLetGo(act);
+    wait(5000);
+    tell('pointerup', { buttons: 0 });
+    expect(isDone()).toBe(true);
+  });
+
+  test('waits for the last finger', () => {
+    press(1, 'touch');
+    press(2, 'touch', false);
+    kit.whenLetGo(act);
+    tell('pointerup', { pointerId: 1, pointerType: 'touch', buttons: 0 });
+    expect(isDone()).toBe(false);
+    tell('pointerup', { pointerId: 2, pointerType: 'touch', buttons: 0 });
+    expect(isDone()).toBe(true);
+  });
+
+  test('waits for a finger that scrolls, although the browser has taken it from the page', () => {
+    press(1, 'touch');
+    kit.whenLetGo(act);
+    tell('pointercancel', { pointerType: 'touch', buttons: 0 });
+    expect(isDone()).toBe(false);
+    tell('touchend', { touches: [] });
+    expect(isDone()).toBe(true);
+  });
+
+  test('does not wait for ever for a finger of which nothing more is heard', () => {
+    press(1, 'touch');
+    kit.whenLetGo(act);
+    press(2, 'touch');
+    tell('pointerup', { pointerId: 2, pointerType: 'touch', buttons: 0 });
+    expect(isDone()).toBe(true);
+  });
+
+  test('does not wait for ever for a button that was let go where the page could not see it', () => {
+    press();
+    kit.whenLetGo(act);
+    tell('pointermove', { buttons: 0 });
+    expect(isDone()).toBe(true);
+  });
+
+  test.each([['on the scrollbar', { target: SCROLLBAR }], ['with the right button', { button: 2 }], ['on a button that asks for it', { target: DOWNLOAD }]])(
+    'does not wait for a press %s', (_, details) => {
+      tell('pointerdown', details);
+      kit.whenLetGo(act);
+      expect(act).toHaveBeenCalledOnce();
+    },
+  );
+});

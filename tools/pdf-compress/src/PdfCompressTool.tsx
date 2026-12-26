@@ -1,7 +1,7 @@
 import { ReadBackNotice } from '@jackofsome/image';
 import {
-  Button, Dropzone, FileIcon, FilesTotal, formatBytes, inItsPlace, kitMessages, MissingNotice, parseLimit, splitUnit, STAYS_HERE, toolStorage, unitName,
-  UNITS, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
+  bringIntoView, Button, Dropzone, FileIcon, FilesTotal, formatBytes, inItsPlace, kitMessages, MissingNotice, Notices, parseLimit, splitUnit,
+  STAYS_HERE, toolStorage, unitName, UNITS, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { PasswordDialog, pdfMessages, useOtherReasons } from '@jackofsome/pdf';
@@ -171,9 +171,11 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
         </>
       ) : (
         <>
-          {packingFailed && <p className={`error ${css.above}`} role="alert">{fileList.packingFailed}</p>}
-          {limit === null && <p className={`${css.muted} ${css.above}`}>{t.askLimitEach}</p>}
-          {refused && <div className={css.above}>{refused}</div>}
+          <Notices>
+            {packingFailed && <p className={`error ${css.above}`} role="alert" ref={bringIntoView}>{fileList.packingFailed}</p>}
+            {limit === null && <p className={`${css.muted} ${css.above}`}>{t.askLimitEach}</p>}
+            {refused && <div className={css.above}>{refused}</div>}
+          </Notices>
           <ul className="file-list">
             {items.map((item, index) => (
               <Row

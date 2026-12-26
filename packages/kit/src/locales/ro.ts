@@ -9,6 +9,8 @@ const texts: Texts = {
   clear: 'Golește',
   earlier: 'Textul tău anterior nu s-a pierdut.',
   bringBack: 'Adu-l înapoi',
+  show: 'Arată',
+  close: 'Închide',
   notText: 'Acesta nu este un fișier text.',
   notOpened: 'Acest browser nu a putut deschide fișierul. Reîncarcă pagina și încearcă din nou. Dacă nu ajută, actualizează browserul sau folosește altul.',
   saveFirst: 'Dacă lucrezi la ceva, salvează înainte de a reîncărca.',

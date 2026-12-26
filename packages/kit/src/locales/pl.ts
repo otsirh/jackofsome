@@ -9,6 +9,8 @@ const texts: Texts = {
   clear: 'Wyczyść',
   earlier: 'Twój poprzedni tekst nie przepadł.',
   bringBack: 'Przywróć go',
+  show: 'Pokaż',
+  close: 'Zamknij',
   notText: 'To nie jest plik tekstowy.',
   notOpened: 'W tej przeglądarce nie udało się otworzyć pliku. Odśwież stronę i spróbuj ponownie. Jeśli to nie pomoże, zaktualizuj przeglądarkę lub użyj innej.',
   saveFirst: 'Jeśli nad czymś pracujesz, zapisz to przed odświeżeniem.',

@@ -1,8 +1,8 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
   belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut, newFileName,
-  shortcutLetter, STAYS_HERE, useHistory, useKeyboard, useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid, useUnsavedGuard,
-  visiblePart, type History,
+  Notices, shortcutLetter, STAYS_HERE, useHistory, useKeyboard, useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid,
+  useUnsavedGuard, visiblePart, type History,
 } from '@jackofsome/kit';
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import css from './annotate.module.css';
@@ -511,7 +511,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         </div>
       </div>
 
-      <div className={css.messages}>
+      <Notices className={css.messages}>
         {problem && <p className="error" role="alert" ref={bringIntoView}>{t[problem]}</p>}
         {capped && <div className={css.notice}><p className="notice" role="status" ref={bringIntoView}>{t.capped}</p></div>}
         {refused && <div className={css.notice}><ReadBackNotice onRetry={() => void (refused === 'copy' ? copy() : download())} /></div>}
@@ -521,7 +521,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         />
         {said}
         {scene.crop && <button type="button" className={css.link} onClick={() => setCrop(null)}>{t.uncrop}</button>}
-      </div>
+      </Notices>
 
       <div className={css.stage}>
         <div className={css.frame} ref={frame}>

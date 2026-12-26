@@ -3,9 +3,9 @@ import {
   type ImageFailure, type OutputType, type Size,
 } from '@jackofsome/image';
 import {
-  Button, downloadBlob, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange, inItsPlace, isFolder, isMistake,
-  kitMessages, LeftOutContext, LoadError, MissingNotice, openFolder, parseLimit, splitUnit, STAYS_HERE, toolStorage, unitName, UNITS,
-  untilHere, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
+  bringIntoView, Button, downloadBlob, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange, inItsPlace, isFolder,
+  isMistake, kitMessages, LeftOutContext, LoadError, MissingNotice, Notices, openFolder, parseLimit, splitUnit, STAYS_HERE, toolStorage, unitName,
+  UNITS, untilHere, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
   type FileFailure, type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
@@ -271,8 +271,10 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
         </div>
       </div>
 
-      {packingFailed && <p className={`error ${css.problem}`} role="alert">{fileList.packingFailed}</p>}
-      {refused && <div className={css.refused}><ReadBackNotice onRetry={() => setRefused(false)} /></div>}
+      <Notices>
+        {packingFailed && <p className={`error ${css.problem}`} role="alert" ref={bringIntoView}>{fileList.packingFailed}</p>}
+        {refused && <div className={css.refused}><ReadBackNotice onRetry={() => setRefused(false)} /></div>}
+      </Notices>
 
       <ul className="file-list">
         {items.map((item, index) => {

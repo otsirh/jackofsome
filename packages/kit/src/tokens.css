@@ -105,8 +105,22 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .notice .btn { margin-top: 10px; }
 .notice .btn:not(:last-child) { margin-inline-end: 8px; }
 /* What is said for as long as it lasts, wherever the person is in a long document. Not beside another message about a file of the site that is missing: that one says more, and one is enough. */
-.notice-afloat { position: fixed; z-index: 20; inset-inline: 16px; bottom: 16px; width: fit-content; max-width: 760px; margin-inline: auto; box-shadow: 0 4px 16px rgb(0 0 0 / .35); }
+.notice-afloat, .notice-unseen { position: fixed; z-index: 20; inset-inline: 16px; bottom: 16px; width: fit-content; max-width: 760px; margin-inline: auto; box-shadow: 0 4px 16px rgb(0 0 0 / .35); }
 body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none; }
+/* The message itself is at the top of the page, and this is what it begins with. In the first moment a press still goes to what lies under it: nobody can mean what they have not seen yet. */
+.notice-unseen { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; animation: comes .4s; }
+/* With letters twice as large, the longest message would be higher than the window of a small phone. */
+.notice-unseen p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 8; }
+.notice-unseen .btn { margin-top: 0; }
+.notice-unseen .file-remove { margin-inline-start: auto; }
+@keyframes comes { from { opacity: 0; } from, to { pointer-events: none; } }
+/* When both are there, this one is kept short, and the other one stands above it. */
+body:has(.notice-afloat) .notice-unseen p { -webkit-line-clamp: 3; }
+body:has(.notice-unseen) .notice-afloat { bottom: 172px; }
+/* The place above the work where a tool says something: Notices.tsx. It holds its margins too, so that it ends where the work begins. */
+.notices { display: flow-root; }
+/* What the page is led to comes out from under the toolbar. */
+.notices * { scroll-margin: var(--below-toolbar, 170px) 0 20px; }
 /* A page of a document, or a picture. High contrast leaves the colors on it alone. */
 .paper { forced-color-adjust: none; }
 /* Lies on a page of a document, which has a place of its own on the screen. */
@@ -174,7 +188,7 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
    about, says so with `forced-color-adjust: none`. */
 @media (forced-colors: active) {
   /* Where all is of one color, only a line shows where a page ends, and a message that floats over it. */
-  .paper, .notice-afloat { outline: 1px solid CanvasText; }
+  .paper, .notice-afloat, .notice-unseen { outline: 1px solid CanvasText; }
   /* Whatever else a tool does to its buttons, the one that is chosen has to stand out. */
   .btn:is([aria-pressed='true'], [aria-selected='true']) {
     forced-color-adjust: none; background: Highlight !important; border-color: Highlight !important; color: HighlightText !important; outline-color: CanvasText;
@@ -194,7 +208,7 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
 /* White with dark letters, whatever the colours of the system are, and without what is there to be pressed. */
 @media print {
   :root { color-scheme: light; --bg: #ffffff; }
-  .btn, .notice-afloat, .said { display: none; }
+  .btn, .notice-afloat, .notice-unseen, .said { display: none; }
   /* The name of a file has no spaces at times, and would run off the sheet. */
   .print-only { overflow-wrap: anywhere; }
   /* In place of a tool. Nothing that comes after it is printed, whatever the styles of the tool say. */

@@ -205,6 +205,15 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await expect(page.getByRole('heading', { name: 'Downloaded and checked' })).toBeVisible();
     await site.expectToFit('what was looked for in the new file');
 
+    // Whoever draws a box while the file is made hears where they are what is said at the top.
+    const letGo = await site.holdNextFile();
+    await button(page, 'Download PDF').click();
+    await site.drag(page.getByRole('region', { name: 'Page 2' }), [50, 200], [220, 235], 595);
+    await site.download(letGo);
+    await expect(page.locator('.notice-unseen')).toContainText('The file was made without your latest changes.');
+    await site.expectToFit('a file without the latest changes');
+    await expect(page.locator('.notice-unseen')).toBeVisible();
+
     await site.open('/pdf-redact');
     await site.drop(damaged);
     await site.drag(page.getByRole('region', { name: 'Page 1' }), [50, 75], [220, 110], 595);

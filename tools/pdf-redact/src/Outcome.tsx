@@ -1,4 +1,5 @@
-import { Button, useMessages } from '@jackofsome/kit';
+import { Button, useMessages, useShowOnce } from '@jackofsome/kit';
+import { useState } from 'react';
 import type { Leftover } from './engine/check.ts';
 import { read, says } from './engine/same.ts';
 import { Icon } from './Icon.tsx';
@@ -8,6 +9,8 @@ import type { Saved } from './save.ts';
 
 interface Props {
   result: Saved;
+  /** The boxes are still the ones the file was made with. */
+  upToDate: boolean;
   /** Puts boxes over what was found on the pages. */
   onCover: () => void;
   /** How far that has come, while it goes on. */
@@ -21,8 +24,12 @@ interface Props {
 }
 
 /** What the look through the finished file found. */
-export function Outcome({ result, onCover, covering, added, onDownload, onShow }: Props) {
+export function Outcome({ result, upToDate, onCover, covering, added, onDownload, onShow }: Props) {
   const t = useMessages(messages);
+  const ref = useShowOnce()('outcome');
+  /** Somebody has seen it while it was true of the boxes. */
+  const [wasTrue, setWasTrue] = useState(upToDate);
+  if (upToDate && !wasTrue) setWasTrue(true);
 
   const { leftovers, searched, tooShort, unread, unreadOn, unseenOn, closed } = result;
   const list = (texts: string[]) => (
@@ -73,13 +80,14 @@ export function Outcome({ result, onCover, covering, added, onDownload, onShow }
     </>
   );
 
+  // The list of places still to cover stays while they are being covered.
   if (leftovers.length > 0) {
     const canCover = added === 0 && leftovers.some(({ pages }) => pages.length > 0);
     // A number found together with the line it stood in is said once. So is a text that is there twice, spaced in two ways.
     const isIn = (one: Leftover, other: Leftover) => String(other.pages) === String(one.pages) && says(read(other.text), one.text);
     const said = leftovers.filter((one, index) => !leftovers.some((other, at) => at !== index && isIn(one, other) && (at < index || !isIn(other, one))));
     return (
-      <section className={css.outcome} data-kind="warning" role="alert">
+      <section ref={ref} className={css.outcome} data-kind="warning" role="alert">
         <h2><Icon name="warning" />{t.stillThere}</h2>
         <p>{t.stillThereWhy}</p>
         <ul className={css.found}>
@@ -107,8 +115,10 @@ export function Outcome({ result, onCover, covering, added, onDownload, onShow }
     );
   }
 
+  // "Checked" is only true of the boxes it was said of. Whoever has changed them before that could take it for true of the new ones.
+  if (!upToDate) return !wasTrue && <p ref={ref} className="notice" role="status">{t.outdated}</p>;
   return (
-    <section className={css.outcome} data-kind={unseen ? 'warning' : 'done'} role={unseen ? 'alert' : 'status'}>
+    <section ref={ref} className={css.outcome} data-kind={unseen ? 'warning' : 'done'} role={unseen ? 'alert' : 'status'}>
       <h2><Icon name={unseen ? 'warning' : 'done'} />{unseen ? t.unseen : t.done}</h2>
       {unseen}
       {unseen && <div className={css.choices}>{downloadAnyway}</div>}
