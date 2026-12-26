@@ -15,6 +15,7 @@ const texts: Texts = {
   duplicates: (keys: string) => `同じオブジェクト内で重複しているキー：${keys}。ほとんどのプログラムは最後の値だけを保持します。`,
   where: (line: number, column: number) => `${line}行目、${column}列目`,
   show: 'テキストで表示',
+  ordinarySpaces: '通常の空白に置き換える',
   more: (count: number) => `さらに${count}件を表示`,
   missing: (count: number) => `ほか${count}件は印刷されていません`,
   beginning: '表示されているのはテキストの先頭部分だけです。「コピー」か「ダウンロード」で全文を取得できます。',
@@ -39,6 +40,9 @@ const texts: Texts = {
     'bad-number': () => 'この数値の書き方が正しくありません。',
     'extra-content': () => 'JSONの終わりの後に余分なテキストがあります。',
     'too-deep': () => 'ネストが深すぎるため、ここでは表示できません。',
+    'odd-space': (name: string) => `ここに使えるのは通常の空白だけですが、これは別の文字です：${name}。`,
+    unseen: (name: string) => `この文字はここには使えません：${name}。削除してください。`,
+    'look-alike': (found: string, needed: string, name: string) => `「${found}」は「${needed}」に似ていますが、別の文字です：${name}。JSONではここに「${needed}」が必要です。`,
   },
 };
 

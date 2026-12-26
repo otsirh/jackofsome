@@ -114,6 +114,12 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await page.getByRole('textbox').fill(`{"${LONG}": 1,}`);
     await expect(page.getByText('There is an extra comma after the last item.')).toBeVisible();
     await site.expectToFit('a mistake in the text');
+    await page.getByRole('textbox').fill(`{"${LONG}":\u00a01}`);
+    await expect(button(page, 'Replace with ordinary spaces')).toBeVisible();
+    await site.expectToFit('a space of another kind');
+    await page.getByRole('textbox').fill(`{"${LONG}": tru\u0435}`);
+    await expect(page.getByText('but it is another character')).toBeVisible();
+    await site.expectToFit('a letter that only looks right');
     await button(page, 'Clear').click();
     await expect(page.getByText('Your earlier text is not lost.')).toBeVisible();
     await site.expectToFit('a text that can be brought back');

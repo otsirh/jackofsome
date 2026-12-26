@@ -16,6 +16,7 @@ const texts: Texts = {
   duplicates: (keys: string) => `Ключі, що повторюються в одному об’єкті: ${keys}. Більшість програм зберігають лише останнє значення.`,
   where: (line: number, column: number) => `Рядок ${line}, стовпець ${column}`,
   show: 'Показати в тексті',
+  ordinarySpaces: 'Замінити звичайними пробілами',
   more: (count: number) => `Показати ще ${count}`,
   missing: (count: number) => `Ще ${count} не надруковано`,
   beginning: 'Це лише початок тексту. Увесь текст можна отримати кнопками «Копіювати» та «Завантажити».',
@@ -43,6 +44,9 @@ const texts: Texts = {
     'bad-number': () => 'Це число записано неправильно.',
     'extra-content': () => 'Після кінця JSON є ще текст.',
     'too-deep': () => 'Вкладеність надто глибока, щоб показати тут.',
+    'odd-space': (name: string) => `Тут може бути лише звичайний пробіл, а це інший символ: ${name}.`,
+    unseen: (name: string) => `Цьому символу тут не місце: ${name}. Видаліть його.`,
+    'look-alike': (found: string, needed: string, name: string) => `«${found}» схоже на «${needed}», але це інший символ: ${name}. Тут має бути «${needed}».`,
   },
 };
 

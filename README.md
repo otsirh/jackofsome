@@ -191,7 +191,9 @@ keeps it away, for the whole site at once.
   30 pixels away from it, and what was pressed first is not there any more. The clicks of a mouse are counted by the
   browser, at the speed set in the system, so for them it can be longer.
 - Enter and the space bar have no place, they press what has the focus. Theirs is the second one if the page itself has
-  led the focus there since the first one (see "Without a mouse").
+  led the focus there since the first one (see "Without a mouse"). That goes for a text box as well, where Enter would
+  put a line break in the place of what is marked. Only whoever has held the key down there until it repeated itself has
+  seen where it led, and the next press counts at once.
 - On a button that is still there every press counts, because zooming, turning and undoing take several. If the second
   one would only take back what the first one did, or do it once more in the same place, the button says `data-once`:
   a page in `pdf-pages` and "Select all", "Box", "Signature", a radio button in a form, what can be folded in `json`,
@@ -578,7 +580,7 @@ for their lists:
   that.
 - A key that is held down repeats itself, also in the place where its first press has led. There it is ignored until it
   is pressed anew, or Enter would fill the text box that it has opened with empty lines. Pressed anew at once, it does
-  not press a button there either: see "Everything else pressed twice".
+  not press a button there either, and writes nothing into a text box: see "Everything else pressed twice".
 
 Each thing has a name for screen readers, and a description of what can be done with it (`keys` in the texts of a tool).
 
@@ -1434,6 +1436,18 @@ The line and the column of a mistake are the ones a person sees in the box: an e
 mark at the start is none. `showInText` in `packages/kit` brings the place into view, because most browsers do not
 scroll to marked text by themselves. Safari can leave a line of many thousand letters blank if there is an emoji in it,
 and then only the excerpt beside the box shows the place.
+
+What cannot be seen, or only looks right, is called by its name: a no-break space from a web page, the Cyrillic е in
+`true`, the wide comma of a Chinese keyboard. Where only a space can stand, one press makes ordinary spaces of all such
+characters. `ordinarySpaces()` finds them by the same rules by which the text is read, between its parts and up to the
+next other mistake. After that nobody can tell what is inside quotes, and there every character has to stay as it is.
+What cannot be seen inside a number or a word is not meant as a space: a space there would make two of what looks like
+one. So the page only says what it is, and that it has to go.
+
+Undo takes the press back in one step (`replaceInText.ts`). A browser sees to that only where the cursor is, so the box
+gets the focus. The page stays where it is all the same, and a phone does not put its keyboard over it. Chromium and
+Safari put text into a box line by line, which takes time that grows with the square of the lines: 12 seconds for 4,000
+of them (Chromium, on a busy computer, on 2026-12-26). As HTML the same text is there at once, so they get that.
 
 The box reads from the left in every language, also while it is empty, and only the hint in it goes by its own letters.
 If the box turned round with the first letter, Firefox would forget what can be undone, and nothing would bring back a

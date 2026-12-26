@@ -15,6 +15,7 @@ const texts: Texts = {
   duplicates: (keys: string) => `Aynı nesnede tekrarlanan anahtarlar: ${keys}. Çoğu program yalnızca son değeri tutar.`,
   where: (line: number, column: number) => `Satır ${line}, sütun ${column}`,
   show: 'Metinde göster',
+  ordinarySpaces: 'Normal boşluklarla değiştir',
   more: (count: number) => `${count} tane daha göster`,
   missing: (count: number) => `${count} tane daha yazdırılmadı`,
   beginning: 'Bu, metnin yalnızca başı. “Kopyala” ve “İndir” metnin tamamını verir.',
@@ -39,6 +40,9 @@ const texts: Texts = {
     'bad-number': () => 'Bu sayı doğru yazılmamış.',
     'extra-content': () => 'JSON bittikten sonra fazladan metin var.',
     'too-deep': () => 'İç içe yapı burada gösterilemeyecek kadar derin.',
+    'odd-space': (name: string) => `Burada yalnızca normal bir boşluk olabilir, ama bu başka bir karakter: ${name}.`,
+    unseen: (name: string) => `Bu karakter buraya ait değil: ${name}. Onu silin.`,
+    'look-alike': (found: string, needed: string, name: string) => `“${found}”, “${needed}” gibi görünüyor, ama başka bir karakter: ${name}. JSON için burada “${needed}” gerekir.`,
   },
 };
 

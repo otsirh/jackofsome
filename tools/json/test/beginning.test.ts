@@ -70,7 +70,7 @@ test('of a letter that is longer than any letter something is shown all the same
 });
 
 test('a browser without a Segmenter does not cut an accent or half an emoji off either', async () => {
-  vi.stubGlobal('Intl', {});
+  vi.stubGlobal('Intl', Object.create(Intl, { Segmenter: { value: undefined } }));
   vi.resetModules();
   const { beginning } = await import('../src/beginning.ts');
   for (const letter of ['e\u0301', '😀']) {

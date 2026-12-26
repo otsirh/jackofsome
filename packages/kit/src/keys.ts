@@ -73,8 +73,8 @@ export function belongsToField(event: Pressed & Pick<KeyboardEvent, 'target'>): 
  * For when a key has led somewhere else. While it is held down it repeats itself, and now it would do so there: Enter that
  * has opened a text box would fill it with empty lines, and Enter that has closed a dialog would press the next button.
  * So until a key is pressed anew, the page does not hear of it, and neither does a field: this alone does not ask
- * `belongsToField` first. For the button that has the focus now, not even that is enough if it comes too quickly: see
- * `ignoreSecondPress`.
+ * `belongsToField` first. For the button or the text box that has the focus now, not even that is enough if it comes too
+ * quickly: see `ignoreSecondPress`.
  */
 export function ignoreHeldKey(): void {
   window.addEventListener('keydown', ignoreHeld, true);

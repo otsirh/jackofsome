@@ -16,6 +16,7 @@ const texts: Texts = {
   duplicates: (keys: string) => `Повторяющиеся ключи в одном объекте: ${keys}. Большинство программ сохраняют только последнее значение.`,
   where: (line: number, column: number) => `Строка ${line}, столбец ${column}`,
   show: 'Показать в тексте',
+  ordinarySpaces: 'Заменить обычными пробелами',
   more: (count: number) => `Показать ещё ${count}`,
   missing: (count: number) => `Ещё ${count} не напечатано`,
   beginning: 'Это только начало текста. Весь текст можно получить кнопками «Копировать» и «Скачать».',
@@ -43,6 +44,9 @@ const texts: Texts = {
     'bad-number': () => 'Это число записано неправильно.',
     'extra-content': () => 'После конца JSON есть ещё текст.',
     'too-deep': () => 'Слишком глубокая вложенность, чтобы показать здесь.',
+    'odd-space': (name: string) => `Здесь может быть только обычный пробел, а это другой символ: ${name}.`,
+    unseen: (name: string) => `Этому символу здесь не место: ${name}. Удалите его.`,
+    'look-alike': (found: string, needed: string, name: string) => `«${found}» похоже на «${needed}», но это другой символ: ${name}. Здесь должно быть «${needed}».`,
   },
 };
 

@@ -16,6 +16,7 @@ const texts: Texts = {
   duplicates: (keys: string) => `Chei repetate în același obiect: ${keys}. Majoritatea programelor păstrează doar ultima valoare.`,
   where: (line: number, column: number) => `Rândul ${line}, coloana ${column}`,
   show: 'Arată în text',
+  ordinarySpaces: 'Înlocuiește cu spații obișnuite',
   more: (count: number) => `Arată încă ${count}`,
   missing: (count: number) => `Neimprimate: încă ${count}`,
   beginning: 'Acesta este doar începutul textului. Cu „Copiază” sau „Descarcă” îl obții în întregime.',
@@ -43,6 +44,9 @@ const texts: Texts = {
     'bad-number': () => 'Acest număr nu este scris corect.',
     'extra-content': () => 'Mai există text după sfârșitul JSON-ului.',
     'too-deep': () => 'Are prea multe niveluri ca să fie afișat aici.',
+    'odd-space': (name: string) => `Aici poate sta doar un spațiu obișnuit, dar acesta este alt caracter: ${name}.`,
+    unseen: (name: string) => `Acest caracter nu are ce căuta aici: ${name}. Șterge-l.`,
+    'look-alike': (found: string, needed: string, name: string) => `„${found}” seamănă cu „${needed}”, dar este alt caracter: ${name}. Aici JSON are nevoie de „${needed}”.`,
   },
 };
 

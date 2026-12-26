@@ -21,6 +21,8 @@ interface Press {
   followed: boolean;
   /** Where the page has taken the focus since. */
   ledTo: Element | null;
+  /** In a text box there, the key was held down until it repeated itself. By then one has seen where it led, and means the next press. */
+  held: boolean;
 }
 
 /** The last press that counted. Null if it was on nothing that is there to be pressed. */
@@ -73,7 +75,8 @@ function onClick(event: MouseEvent): void {
   const { detail, clientX: x, clientY: y } = event;
   // A key and a screen reader make a click too, but one that nobody counts.
   const press: Press = {
-    on, once: opensPicker || on.matches('[data-once]'), point: detail > 0 ? { x, y } : null, shown: Infinity, followed: false, ledTo: null,
+    on, once: opensPicker || on.matches('[data-once]'), point: detail > 0 ? { x, y } : null,
+    shown: Infinity, followed: false, ledTo: null, held: false,
   };
   last = press;
   // The page gets to this only when it is through with what was asked for. In a document of thousands of pages that takes a
@@ -93,13 +96,19 @@ function isSecond({ detail, timeStamp, clientX, clientY }: MouseEvent, on: Eleme
   return Math.hypot(clientX - x, clientY - y) <= NEAR && !first.on.contains(document.elementFromPoint(x, y));
 }
 
-function onKeyDown({ key, repeat, timeStamp }: KeyboardEvent): void {
+function onKeyDown(event: KeyboardEvent): void {
+  const { key, repeat, timeStamp, target } = event;
   if (!last) return;
-  if (repeat) {
-    // Held down, Enter clicks on and on, and nothing about those clicks says so.
-    if (key === 'Enter') last.shown = timeStamp;
-    return;
-  }
+  // Held down, Enter clicks on and on, and nothing about those clicks says so.
+  if (repeat && key === 'Enter') last.shown = timeStamp;
   // Whoever has gone on with another key, or from the mouse to the keys, knows where to.
-  if (last.point || (key !== 'Enter' && key !== ' ')) last = null;
+  if (!repeat && (last.point || (key !== 'Enter' && key !== ' '))) last = null;
+  // In a text box no click comes of it, but a line break or a space, also in the place of what is marked there.
+  else if (!last.point && target === last.ledTo && last.ledTo?.matches('textarea, input')) {
+    if (repeat || (!last.held && timeStamp - last.shown < DOUBLE_CLICK)) {
+      event.preventDefault();
+      event.stopPropagation();
+      last.held = repeat;
+    } else last = null;
+  }
 }

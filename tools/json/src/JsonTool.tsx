@@ -1,6 +1,6 @@
 import {
-  awaiting, CopyButton, downloadBytes, emptyBox, hasUnsavedText, keep, pieces, savedElsewhere, showInText, TextPane, useMessages, usePrinting,
-  type TextBox, type ToolProps,
+  awaiting, CopyButton, downloadBytes, emptyBox, hasUnsavedText, keep, kindOf, lookOf, pieces, savedElsewhere, showInText, TextPane, useMessages,
+  useNameOf, usePrinting, type TextBox, type ToolProps,
 } from '@jackofsome/kit';
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { beginning } from './beginning.ts';
@@ -8,7 +8,8 @@ import { fileName } from './fileName.ts';
 import css from './json.module.css';
 import { messages } from './messages.ts';
 import { MOST_TEXT } from './paper.ts';
-import { parseLater, printJson, type JsonNode, type Problem } from './parse.ts';
+import { ordinarySpaces, parseLater, printJson, type JsonNode, type Problem } from './parse.ts';
+import { replaceInText } from './replaceInText.ts';
 import { SelectedRow } from './SelectedRow.tsx';
 import { Tree, type Selection } from './Tree.tsx';
 
@@ -39,6 +40,10 @@ export default function JsonTool({ initialFile }: ToolProps) {
     const now = latest.parsed();
     if (!now.ok) showInText(input.current!, now.problem.offset, now.problem.found.length);
   };
+  const makeOrdinary = () => {
+    const spaces = ordinarySpaces(latest.source);
+    if (spaces) replaceInText(input.current!, spaces);
+  };
 
   return (
     <main className={css.tool}>
@@ -53,10 +58,13 @@ export default function JsonTool({ initialFile }: ToolProps) {
           <p className={css.empty}>{t.empty}</p>
         ) : (
           <div className={css.problem}>
-            <p className="error">{t.problems[result.problem.code](result.problem.found)}</p>
+            <p className="error"><Said problem={result.problem} /></p>
             <p>{t.where(result.problem.line, result.problem.column)}</p>
             <Excerpt source={settled.source} problem={result.problem} />
-            <button type="button" className="btn" onClick={showProblem}>{t.show}</button>
+            <div className={css.group}>
+              {result.problem.code === 'odd-space' && <button type="button" className="btn" onClick={makeOrdinary}>{t.ordinarySpaces}</button>}
+              <button type="button" className="btn" onClick={showProblem}>{t.show}</button>
+            </div>
           </div>
         )}
       </section>
@@ -155,6 +163,18 @@ function TextView({ node, indent }: { node: JsonNode; indent: string }) {
   );
 }
 
+/** What is wrong. A character that cannot be seen, or that only looks right, is called by its name. */
+function Said({ problem: { code, found, needed = '' } }: { problem: Problem }) {
+  const t = useMessages(messages);
+  const nameOf = useNameOf();
+  const name = () => nameOf(found, kindOf(found, needed) ?? 'other');
+  switch (code) {
+    case 'odd-space': case 'unseen': return t.problems[code](name());
+    case 'look-alike': return t.problems[code](found, needed, name());
+    default: return t.problems[code](found);
+  }
+}
+
 /** The broken line with the exact spot marked, cut short when the line is long. */
 function Excerpt({ source, problem: { offset, found } }: { source: string; problem: Problem }) {
   const before = source.slice(source.lastIndexOf('\n', offset - 1) + 1, offset);
@@ -163,7 +183,7 @@ function Excerpt({ source, problem: { offset, found } }: { source: string; probl
   const whole = (text: string) => text.replace(/\p{Surrogate}/gu, '');
   return (
     <pre className={css.excerpt}>
-      {before.length > 40 && '…'}{whole(before.slice(-40))}<mark>{found.trim() || ' '}</mark>
+      {before.length > 40 && '…'}{whole(before.slice(-40))}<mark>{lookOf(found).trim() ? found : ' '}</mark>
       {whole(after.slice(0, 40))}{after.length > 40 && '…'}
     </pre>
   );

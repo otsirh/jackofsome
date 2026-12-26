@@ -15,6 +15,7 @@ const texts: Texts = {
   duplicates: (keys: string) => `Повтарящи се ключове в един обект: ${keys}. Повечето програми пазят само последната стойност.`,
   where: (line: number, column: number) => `Ред ${line}, позиция ${column}`,
   show: 'Покажи в текста',
+  ordinarySpaces: 'Замени с обикновени интервали',
   more: (count: number) => `Покажи още ${count}`,
   missing: (count: number) => (count === 1 ? `Още ${count} не е отпечатан` : `Още ${count} не са отпечатани`),
   beginning: 'Това е само началото на текста. С „Копирай“ и „Свали“ получаваш целия.',
@@ -39,6 +40,9 @@ const texts: Texts = {
     'bad-number': () => 'Това число не е записано правилно.',
     'extra-content': () => 'Има още текст след края на JSON-а.',
     'too-deep': () => 'Вложен е на твърде много нива, за да се покаже тук.',
+    'odd-space': (name: string) => `Тук може да има само обикновен интервал, а това е друг знак: ${name}.`,
+    unseen: (name: string) => `Този знак не е на мястото си: ${name}. Изтрий го.`,
+    'look-alike': (found: string, needed: string, name: string) => `„${found}“ прилича на „${needed}“, но е друг знак: ${name}. Тук трябва да има „${needed}“.`,
   },
 };
 

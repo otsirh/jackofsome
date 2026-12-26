@@ -137,6 +137,45 @@ describe('of two quick presses only the first one counts, if something else has 
     }
   });
 
+  test('with a key also if the page has taken the focus to a text box, where the key would write something', () => {
+    const box = { matches: (selector: string) => selector.includes('textarea') };
+    const type = (key: string, repeat = false) => tell('keydown', { key, repeat, target: box });
+    /** What comes of it if the key is held down for so long that it repeats itself. */
+    const hold = (key: string) => [type(key), ...[500, 30, 30, 600].map((pause) => {
+      wait(pause);
+      return type(key, true);
+    })];
+    for (const key of ['Enter', ' ']) {
+      focused = button();
+      expect(pressKey(key)).toBe(true);
+      leadTo(box);
+      wait(200);
+      expect(hold(key)).toEqual([false, false, false, false, false]);
+      wait(600);
+      // Now it is meant, and so is every line that comes of it.
+      expect(hold(key)).toEqual([true, true, true, true, true]);
+      wait(5000);
+    }
+    // Whoever holds a key down until it repeats itself has seen it by then, and means the next press.
+    focused = button();
+    expect(pressKey()).toBe(true);
+    leadTo(box);
+    expect(type('Enter', true)).toBe(false);
+    wait(50);
+    expect(hold('Enter')).toEqual([true, true, true, true, true]);
+    wait(5000);
+    // Whoever has begun to write there has seen it too.
+    focused = button();
+    expect(pressKey()).toBe(true);
+    leadTo(box);
+    expect(['a', ' ', 'Enter'].map((key) => type(key))).toEqual([true, true, true]);
+    // And whoever has used a mouse does not press a key by mistake.
+    button();
+    expect(click()).toBe(true);
+    leadTo(box);
+    expect(hold('Enter')).toEqual([true, true, true, true, true]);
+  });
+
   test('also if that is no button, but a page on which a click puts something', () => {
     button();
     expect(click()).toBe(true);

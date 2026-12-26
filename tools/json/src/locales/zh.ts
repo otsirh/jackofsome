@@ -15,6 +15,7 @@ const texts: Texts = {
   duplicates: (keys: string) => `同一对象中有重复的键：${keys}。大多数程序只保留最后一个值。`,
   where: (line: number, column: number) => `第 ${line} 行，第 ${column} 列`,
   show: '在文本中显示',
+  ordinarySpaces: '替换为普通空格',
   more: (count: number) => `再显示 ${count} 项`,
   missing: (count: number) => `另有 ${count} 项未打印`,
   beginning: '这里只显示文本的开头部分。使用“拷贝”或“下载”可获得全部内容。',
@@ -39,6 +40,9 @@ const texts: Texts = {
     'bad-number': () => '这个数字的写法不正确。',
     'extra-content': () => 'JSON 结束后还有多余的文本。',
     'too-deep': () => '嵌套层级太深，无法在此显示。',
+    'odd-space': (name: string) => `此处只能是普通空格，但这是另一种字符：${name}。`,
+    unseen: (name: string) => `此处不应出现这个字符：${name}。请将其删除。`,
+    'look-alike': (found: string, needed: string, name: string) => `“${found}”看起来像“${needed}”，但它是另一个字符：${name}。此处 JSON 需要“${needed}”。`,
   },
 };
 

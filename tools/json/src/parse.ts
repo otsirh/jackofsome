@@ -1,3 +1,5 @@
+import { BLANK, lookOf, UNSEEN } from '@jackofsome/kit';
+
 /**
  * Our own parser instead of JSON.parse, for three reasons: it says where and
  * why a text is broken, it keeps numbers exactly as written (JSON.parse turns
@@ -31,7 +33,13 @@ export type ProblemCode =
   | 'bad-escape'
   | 'bad-number'
   | 'extra-content'
-  | 'too-deep';
+  | 'too-deep'
+  /** Between the parts there is something that nobody can see, or that is only as empty as a space. */
+  | 'odd-space'
+  /** The same inside a word or a number, where a space would be wrong too. */
+  | 'unseen'
+  /** What is there only looks like what is needed. */
+  | 'look-alike';
 
 export interface Problem {
   code: ProblemCode;
@@ -41,6 +49,8 @@ export interface Problem {
   column: number;
   /** The character found there, if any. */
   found: string;
+  /** What it was taken for, if it only looks like it. */
+  needed?: string;
 }
 
 export interface ParseSuccess {
@@ -51,20 +61,31 @@ export interface ParseSuccess {
 export type ParseResult = ({ ok: true } & ParseSuccess) | { ok: false; problem: Problem };
 
 class ParseFailure extends Error {
-  constructor(code: ProblemCode, offset: number) {
+  constructor(code: ProblemCode, offset: number, needed?: string) {
     super(code);
     this.code = code;
     this.offset = offset;
+    this.needed = needed;
   }
   readonly code: ProblemCode;
   readonly offset: number;
+  readonly needed: string | undefined;
 }
 
 const MAX_DEPTH = 1000;
 const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 const WORD = /[\p{L}\p{N}_$.+-]+/uy;
 const SPACE = /[ \t\r\n]*/y;
+/** What is taken for a space too, because it is as empty as one, or cannot be seen at all. */
+const ODD_SPACE = new RegExp(`(?![\t\r\n])[${BLANK}${UNSEEN}]`, 'uy');
+const EVERY_ODD_SPACE = new RegExp(ODD_SPACE, 'gu');
+const ANY_SPACE = new RegExp(`[ ${BLANK}${UNSEEN}]*`, 'uy');
+/** The rest of a word or a number that only seems to have an end here, because what stands before the rest cannot be seen. */
+const GOES_ON = new RegExp(`(?:(?![\t\r\n])[${UNSEEN}])+[\\p{L}\\p{N}_$.+-]`, 'uy');
 const PLAIN = /[^"\\\u0000-\u001f]*/y;
+/** All up to the next space or sign, as a person sees it. No word is longer, and no number that anybody wrote by hand. */
+const STRETCH = new RegExp(`[^ \\n\\r${BLANK},:{}[\\]"，、،：｛｝［］＂]{0,100}`, 'uy');
+const WORD_OR_NUMBER = new RegExp(`^(?:true|false|null|${NUMBER.source})$`);
 const ESCAPES: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
 
 export function parseJson(source: string): ParseResult {
@@ -72,13 +93,36 @@ export function parseJson(source: string): ParseResult {
     return { ok: true, ...new Parser(source).run() };
   } catch (error) {
     if (!(error instanceof ParseFailure)) throw error;
-    const { code, offset } = error;
+    const { code, offset, needed } = error;
     const lines = source.slice(0, offset).split(/\r\n?|\n/);
     // A byte order mark at the start of the text cannot be seen.
     const before = count(lines.at(-1)!.replace(/^\ufeff/, ''));
     const [found = ''] = characters(source.slice(offset, offset + 100));
-    return { ok: false, problem: { code, offset, line: lines.length, column: before + 1, found } };
+    return { ok: false, problem: { code, offset, line: lines.length, column: before + 1, found, ...(needed && { needed }) } };
   }
+}
+
+/**
+ * Makes ordinary spaces of all that stands between the parts and can only be meant as one: the stretch of the text that this
+ * changes, and what it becomes. It goes only as far as the next other mistake. After that nobody can tell what is inside
+ * quotes, and there every character has to stay as it is.
+ */
+export function ordinarySpaces(source: string): { start: number; end: number; text: string } | null {
+  const parser = new Parser(source, ANY_SPACE);
+  try {
+    parser.run();
+  } catch (error) {
+    if (!(error instanceof ParseFailure)) throw error;
+  }
+  const start = parser.oddSpaces[0]?.offset;
+  if (start === undefined) return null;
+  let text = '';
+  let end = start;
+  for (const { offset, found } of parser.oddSpaces) {
+    text += source.slice(end, offset) + found.replace(EVERY_ODD_SPACE, ' ');
+    end = offset + found.length;
+  }
+  return { start, end, text };
 }
 
 /** A text that is parsed when somebody first asks what is in it, and only once. */
@@ -112,9 +156,13 @@ class Parser {
   private position = 0;
   private duplicates = new Set<string>();
   private readonly source: string;
+  private readonly spaces: RegExp;
+  /** Where there are others than JSON has: each time from the first of them to the last. Read by its rules, a text has none. */
+  readonly oddSpaces: { offset: number; found: string }[] = [];
 
-  constructor(source: string) {
+  constructor(source: string, spaces = SPACE) {
     this.source = source;
+    this.spaces = spaces;
   }
 
   run(): ParseSuccess {
@@ -123,7 +171,10 @@ class Parser {
     if (this.position === this.source.length) this.fail('empty');
     const node = this.value(0);
     this.space();
-    if (this.position < this.source.length) this.fail('extra-content');
+    if (this.position < this.source.length) {
+      this.notSeen();
+      this.fail('extra-content');
+    }
     return { node, duplicateKeys: [...this.duplicates] };
   }
 
@@ -136,10 +187,15 @@ class Parser {
     if (char !== undefined && /[-\d]/.test(char)) return this.number();
     const start = this.position;
     const word = this.match(WORD);
-    if (word === 'true' || word === 'false') return { kind: 'boolean', raw: word };
-    if (word === 'null') return { kind: 'null', raw: word };
+    if (!this.match(GOES_ON)) {
+      if (word === 'true' || word === 'false') return { kind: 'boolean', raw: word };
+      if (word === 'null') return { kind: 'null', raw: word };
+    }
     this.position = start;
-    this.unexpected();
+    this.notSeen();
+    this.lookAlike(start);
+    this.position = start;
+    this.unexpected('{[');
   }
 
   private object(depth: number): JsonNode {
@@ -154,7 +210,7 @@ class Parser {
       if (seen.has(key)) this.duplicates.add(key);
       seen.add(key);
       this.space();
-      if (!this.take(':')) this.unexpected('missing-colon');
+      if (!this.take(':')) this.unexpected(':', 'missing-colon');
       this.space();
       entries.push({ key, raw, value: this.value(depth + 1) });
       if (!this.separator('}')) return { kind: 'object', entries };
@@ -179,7 +235,7 @@ class Parser {
     const comma = this.position;
     if (!this.take(',')) {
       const char = this.source[this.position];
-      this.unexpected(char !== undefined && /["{[\p{L}\p{N}-]/u.test(char) ? 'missing-comma' : undefined);
+      this.unexpected(`,${close}`, char !== undefined && /["{[\p{L}\p{N}-]/u.test(char) ? 'missing-comma' : undefined);
     }
     this.space();
     if (this.source[this.position] === close) this.fail('trailing-comma', comma);
@@ -217,25 +273,52 @@ class Parser {
     const raw = this.match(NUMBER);
     const end = this.position;
     // Catches 007, 1. and 12abc, which start like a number but are not one.
-    if (raw === '' || this.match(WORD) !== '') this.fail('bad-number', start);
+    if (raw === '' || this.match(WORD) !== '' || this.match(GOES_ON) !== '') {
+      this.lookAlike(start);
+      this.fail('bad-number', start);
+    }
     this.position = end;
     return { kind: 'number', raw };
   }
 
   private notAKey(): never {
     const char = this.source[this.position];
-    if (char !== undefined && /[\p{L}\p{N}_$]/u.test(char)) this.fail('unquoted-key');
-    this.unexpected();
+    this.unexpected('}', char !== undefined && /[\p{L}\p{N}_$]/u.test(char) ? 'unquoted-key' : undefined);
   }
 
-  /** Names the common mistakes; `code` is what to say about anything else. */
-  private unexpected(code: ProblemCode = 'unexpected'): never {
-    const char = this.source[this.position];
-    const next = this.source[this.position + 1];
+  /** Names the common mistakes; `needed` are the signs that can be here, and `code` is what to say about anything else. */
+  private unexpected(needed: string, code: ProblemCode = 'unexpected'): never {
+    this.notSeen();
+    const [char, next] = this.source.slice(this.position, this.position + 2);
     if (char === undefined) this.fail('unexpected-end');
     if (char === '/' && (next === '/' || next === '*')) this.fail('comment');
-    if (/['‘’“”„`]/.test(char)) this.fail('single-quotes');
+    if (/['‘’“”„`＂＇]/.test(char)) this.fail('single-quotes');
+    // The commas of a Japanese and of an Arabic keyboard do not look like this one, but they are meant as it.
+    const plain = /[、،]/.test(char) ? ',' : lookOf(char);
+    if (plain !== char && needed.includes(plain)) this.fail('look-alike', this.position, plain);
     this.fail(code);
+  }
+
+  /** Fails if there is something here that nobody can see. */
+  private notSeen(): void {
+    const start = this.position;
+    if (this.match(ODD_SPACE)) this.fail('odd-space', start);
+  }
+
+  /**
+   * Fails inside the word or the number that begins at `start` if it only looks right. Its first letter is as it should be,
+   * and nobody would find the mistake there.
+   */
+  private lookAlike(start: number): void {
+    this.position = start;
+    const text = this.match(STRETCH);
+    if (!WORD_OR_NUMBER.test(lookOf(text))) return;
+    let offset = start;
+    for (const char of text) {
+      const plain = lookOf(char);
+      if (plain !== char) this.fail(plain === '' ? 'unseen' : 'look-alike', offset, plain);
+      offset += char.length;
+    }
   }
 
   private take(char: string): boolean {
@@ -245,7 +328,10 @@ class Parser {
   }
 
   private space(): void {
-    this.match(SPACE);
+    const start = this.position;
+    const spaces = this.match(this.spaces);
+    const odd = this.spaces === SPACE ? null : /[^ \t\r\n](?:.*[^ \t\r\n])?/s.exec(spaces);
+    if (odd) this.oddSpaces.push({ offset: start + odd.index, found: odd[0] });
   }
 
   private match(pattern: RegExp): string {
@@ -255,8 +341,8 @@ class Parser {
     return found;
   }
 
-  private fail(code: ProblemCode, offset = this.position): never {
-    throw new ParseFailure(code, offset);
+  private fail(code: ProblemCode, offset = this.position, needed?: string): never {
+    throw new ParseFailure(code, offset, needed);
   }
 }
 

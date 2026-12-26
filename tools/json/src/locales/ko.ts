@@ -15,6 +15,7 @@ const texts: Texts = {
   duplicates: (keys: string) => `한 객체 안에서 중복된 키: ${keys}. 대부분의 프로그램은 마지막 값만 유지해요.`,
   where: (line: number, column: number) => `${line}행 ${column}열`,
   show: '텍스트에서 보기',
+  ordinarySpaces: '일반 공백으로 바꾸기',
   more: (count: number) => `${count}개 더 보기`,
   missing: (count: number) => `나머지 ${count}개는 인쇄되지 않았어요`,
   beginning: '텍스트의 앞부분만 표시돼요. “복사”나 “다운로드”를 누르면 전체를 받을 수 있어요.',
@@ -39,6 +40,9 @@ const texts: Texts = {
     'bad-number': () => '숫자 형식이 올바르지 않아요.',
     'extra-content': () => 'JSON이 끝난 뒤에 텍스트가 더 있어요.',
     'too-deep': () => '너무 깊게 중첩되어 여기에 표시할 수 없어요.',
+    'odd-space': (name: string) => `여기에는 일반 공백만 올 수 있는데, 이건 다른 문자예요: ${name}`,
+    unseen: (name: string) => `여기에 있으면 안 되는 문자예요: ${name}. 지워 주세요.`,
+    'look-alike': (found: string, needed: string, name: string) => `“${needed}”처럼 보이지만 다른 문자예요: “${found}”, ${name}. JSON에는 여기에 “${needed}” 문자가 필요해요.`,
   },
 };
 

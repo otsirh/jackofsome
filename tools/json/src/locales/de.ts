@@ -15,6 +15,7 @@ const texts: Texts = {
   duplicates: (keys: string) => `Mehrfach vorhandene Schlüssel in einem Objekt: ${keys}. Die meisten Programme behalten nur den letzten Wert.`,
   where: (line: number, column: number) => `Zeile ${line}, Spalte ${column}`,
   show: 'Im Text zeigen',
+  ordinarySpaces: 'Durch normale Leerzeichen ersetzen',
   more: (count: number) => `${count} weitere anzeigen`,
   missing: (count: number) => `${count} weitere nicht gedruckt`,
   beginning: 'Das ist nur der Anfang des Textes. Mit „Kopieren“ oder „Herunterladen“ bekommst du ihn ganz.',
@@ -39,6 +40,9 @@ const texts: Texts = {
     'bad-number': () => 'Diese Zahl ist nicht richtig geschrieben.',
     'extra-content': () => 'Nach dem Ende des JSON folgt noch Text.',
     'too-deep': () => 'Zu tief verschachtelt, um hier angezeigt zu werden.',
+    'odd-space': (name: string) => `Hier darf nur ein normales Leerzeichen stehen, das ist aber ein anderes Zeichen: ${name}.`,
+    unseen: (name: string) => `Dieses Zeichen gehört nicht hierher: ${name}. Lösche es.`,
+    'look-alike': (found: string, needed: string, name: string) => `„${found}“ sieht aus wie „${needed}“, ist aber ein anderes Zeichen: ${name}. JSON braucht hier „${needed}“.`,
   },
 };
 

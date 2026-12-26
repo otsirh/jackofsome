@@ -151,7 +151,7 @@ test('the whole character is found, whatever it is made of', () => {
 });
 
 test('a browser without a Segmenter reads JSON too, and takes a letter and its accent for one', async () => {
-  vi.stubGlobal('Intl', {});
+  vi.stubGlobal('Intl', Object.create(Intl, { Segmenter: { value: undefined } }));
   vi.resetModules();
   const { parseJson } = await import('../src/parse.ts');
   expect(parseJson('{"a": 1}')).toMatchObject({ ok: true });

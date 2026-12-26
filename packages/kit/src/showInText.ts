@@ -1,3 +1,5 @@
+import { ignoreHeldKey } from './keys.ts';
+
 /**
  * Marks characters in the box of a `TextPane` and brings them into view.
  *
@@ -6,6 +8,7 @@
  */
 export function showInText(box: HTMLTextAreaElement, start: number, length: number): void {
   box.focus();
+  ignoreHeldKey();
   box.setSelectionRange(start, start + length);
 
   const copy = document.createElement('div');

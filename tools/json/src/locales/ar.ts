@@ -16,6 +16,7 @@ const texts: Texts = {
   duplicates: (keys: string) => `مفاتيح مكررة داخل كائن واحد: ${keys}. تحتفظ معظم البرامج بالقيمة الأخيرة فقط.`,
   where: (line: number, column: number) => `السطر ${line}، العمود ${column}`,
   show: 'إظهار في النص',
+  ordinarySpaces: 'استبدال بمسافات عادية',
   more: (count: number) => `عرض ${count} أخرى`,
   missing: (count: number) => `لم تُطبع ${count} أخرى`,
   beginning: 'هذه بداية النص فقط. للحصول عليه كاملًا استخدم «نسخ» أو «تنزيل».',
@@ -43,6 +44,9 @@ const texts: Texts = {
     'bad-number': () => 'هذا الرقم غير مكتوب بشكل صحيح.',
     'extra-content': () => 'يوجد نص إضافي بعد نهاية JSON.',
     'too-deep': () => 'التداخل أعمق من أن يُعرض هنا.',
+    'odd-space': (name: string) => `لا يمكن أن تأتي هنا إلا مسافة عادية، لكن هذا رمز آخر: ${name}.`,
+    unseen: (name: string) => `لا مكان لهذا الرمز هنا: ${name}. يجب حذفه.`,
+    'look-alike': (found: string, needed: string, name: string) => `يشبه «${found}» الرمز «${needed}»، لكنه رمز آخر: ${name}. يحتاج JSON هنا إلى «${needed}».`,
   },
 };
 

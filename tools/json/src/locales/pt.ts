@@ -15,6 +15,7 @@ const texts: Texts = {
   duplicates: (keys: string) => `Chaves repetidas no mesmo objeto: ${keys}. A maioria dos programas mantém só o último valor.`,
   where: (line: number, column: number) => `Linha ${line}, coluna ${column}`,
   show: 'Mostrar no texto',
+  ordinarySpaces: 'Substituir por espaços comuns',
   more: (count: number) => `Mostrar mais ${count}`,
   missing: (count: number) => (count === 1 ? `Mais ${count} não foi impresso` : `Mais ${count} não foram impressos`),
   beginning: 'Este é só o começo do texto. Com “Copiar” ou “Baixar”, você obtém o texto inteiro.',
@@ -39,6 +40,9 @@ const texts: Texts = {
     'bad-number': () => 'Este número não está escrito corretamente.',
     'extra-content': () => 'Há mais texto depois do fim do JSON.',
     'too-deep': () => 'Os níveis são profundos demais para mostrar aqui.',
+    'odd-space': (name: string) => `Aqui só pode haver um espaço comum, mas este é outro caractere: ${name}.`,
+    unseen: (name: string) => `Este caractere não deveria estar aqui: ${name}. Apague-o.`,
+    'look-alike': (found: string, needed: string, name: string) => `“${found}” parece “${needed}”, mas é outro caractere: ${name}. Aqui o JSON precisa de “${needed}”.`,
   },
 };
 

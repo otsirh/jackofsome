@@ -16,6 +16,7 @@ const texts: Texts = {
   duplicates: (keys: string) => `Powtórzone klucze w jednym obiekcie: ${keys}. Większość programów zachowuje tylko ostatnią wartość.`,
   where: (line: number, column: number) => `Wiersz ${line}, kolumna ${column}`,
   show: 'Pokaż w tekście',
+  ordinarySpaces: 'Zamień na zwykłe spacje',
   more: (count: number) => `Pokaż jeszcze ${count}`,
   missing: (count: number) => `Na wydruku pominięto jeszcze ${count}`,
   beginning: 'To tylko początek tekstu. Całość dostaniesz przyciskiem „Kopiuj” lub „Pobierz”.',
@@ -43,6 +44,9 @@ const texts: Texts = {
     'bad-number': () => 'Ta liczba jest błędnie zapisana.',
     'extra-content': () => 'Po końcu JSON-a jest jeszcze tekst.',
     'too-deep': () => 'Zagnieżdżenie jest zbyt głębokie, aby je tu pokazać.',
+    'odd-space': (name: string) => `Tutaj może być tylko zwykła spacja, a to jest inny znak: ${name}.`,
+    unseen: (name: string) => `Tego znaku nie powinno tu być: ${name}. Usuń go.`,
+    'look-alike': (found: string, needed: string, name: string) => `„${found}” wygląda jak „${needed}”, ale to inny znak: ${name}. JSON wymaga tutaj „${needed}”.`,
   },
 };
 

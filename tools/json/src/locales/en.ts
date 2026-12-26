@@ -14,6 +14,7 @@ const texts = {
   duplicates: (keys: string) => `Keys repeated within one object: ${keys}. Most programs keep only the last value.`,
   where: (line: number, column: number) => `Line ${line}, column ${column}`,
   show: 'Show in text',
+  ordinarySpaces: 'Replace with ordinary spaces',
   more: (count: number) => `Show ${count} more`,
   missing: (count: number) => `${count} more ${count === 1 ? 'is' : 'are'} not printed`,
   beginning: 'This is only the beginning of the text. “Copy” and “Download” give you all of it.',
@@ -38,6 +39,9 @@ const texts = {
     'bad-number': () => 'This number is not written correctly.',
     'extra-content': () => 'There is more text after the end of the JSON.',
     'too-deep': () => 'This is nested too deeply to be shown here.',
+    'odd-space': (name: string) => `Only an ordinary space can be here, but this is another character: ${name}.`,
+    unseen: (name: string) => `This character does not belong here: ${name}. Delete it.`,
+    'look-alike': (found: string, needed: string, name: string) => `“${found}” looks like “${needed}”, but it is another character: ${name}. JSON needs “${needed}” here.`,
   },
 };
 

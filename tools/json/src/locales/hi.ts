@@ -15,6 +15,7 @@ const texts: Texts = {
   duplicates: (keys: string) => `एक ही ऑब्जेक्ट में दोहराई गई कुंजियाँ: ${keys}। ज़्यादातर प्रोग्राम सिर्फ़ आख़िरी वैल्यू रखते हैं।`,
   where: (line: number, column: number) => `लाइन ${line}, कॉलम ${column}`,
   show: 'टेक्स्ट में दिखाएँ',
+  ordinarySpaces: 'सामान्य स्पेस से बदलें',
   more: (count: number) => `${count} और दिखाएँ`,
   missing: (count: number) => `${count} और प्रिंट नहीं ${count === 1 ? 'हुआ' : 'हुए'}`,
   beginning: 'यह टेक्स्ट की सिर्फ़ शुरुआत है। पूरा टेक्स्ट “कॉपी करें” या “डाउनलोड करें” से मिलेगा।',
@@ -39,6 +40,9 @@ const texts: Texts = {
     'bad-number': () => 'यह संख्या सही तरह से नहीं लिखी गई है।',
     'extra-content': () => 'JSON ख़त्म होने के बाद और टेक्स्ट है।',
     'too-deep': () => 'यह इतनी गहराई तक नेस्ट किया गया है कि यहाँ दिखाया नहीं जा सकता।',
+    'odd-space': (name: string) => `यहाँ सिर्फ़ सामान्य स्पेस आ सकता है, लेकिन यह कोई और वर्ण है: ${name}।`,
+    unseen: (name: string) => `यह वर्ण यहाँ नहीं होना चाहिए: ${name}। इसे हटाएँ।`,
+    'look-alike': (found: string, needed: string, name: string) => `“${found}” दिखने में “${needed}” जैसा है, लेकिन यह दूसरा वर्ण है: ${name}। यहाँ JSON को “${needed}” चाहिए।`,
   },
 };
 

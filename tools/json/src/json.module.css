@@ -8,7 +8,8 @@
 
 .problem { display: grid; justify-items: start; gap: 12px; padding: 20px; }
 .problem :global(.error) { font-size: 18px; }
-.excerpt { max-width: 100%; margin: 0; padding: 10px 14px; overflow-x: auto; background: var(--bg); border-radius: var(--radius); font: 14px/1.6 var(--mono); tab-size: 4; }
+/* It wraps, or on a phone the place that is marked could be out of sight. A space that is marked keeps its width at the end of a row too. */
+.excerpt { max-width: 100%; margin: 0; padding: 10px 14px; background: var(--bg); border-radius: var(--radius); font: 14px/1.6 var(--mono); tab-size: 4; white-space: break-spaces; overflow-wrap: anywhere; }
 .excerpt mark { padding: 2px 1px; border-radius: 3px; background: var(--danger); color: var(--surface); }
 
 .text { flex: 1; margin: 0; padding: 12px 14px; overflow: auto; font: 14px/1.6 var(--mono); }
