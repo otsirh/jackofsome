@@ -29,7 +29,7 @@ const NONE: ReadonlySet<string> = new Set();
 
 export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
-  const { portfolio } = useMessages(pdfMessages);
+  const { portfolio, wrapper } = useMessages(pdfMessages);
   const reasons = { ...t.failures, ...useMessages(imageMessages), ...useOtherReasons() };
   const lacking = useLacking();
   const history = useHistory<Page[]>([]);
@@ -251,7 +251,8 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
 
   const used = [...new Set(pages.map((page) => page.source))].map((id) => sources.get(id)!);
   const notices = [
-    used.some((source) => source.kind === 'pdf' && source.isPortfolio) && portfolio,
+    used.some((source) => source.kind === 'pdf' && source.cover === 'portfolio') && portfolio,
+    used.some((source) => source.kind === 'pdf' && source.cover === 'wrapper') && wrapper,
     used.some((source) => source.kind === 'pdf' && source.digitallySigned) && t.digitallySigned,
     used.some((source) => source.data.kind === 'pdf' && source.data.password) && t.unlocked,
     ...lacking(...used.map((source) => (source.kind === 'image' ? source.lacks : null))),

@@ -7,11 +7,13 @@ const texts: Texts = {
   wrong: 'Mot de passe incorrect. Réessayez.',
   open: 'Ouvrir',
   cancel: 'Annuler',
+  otherLock: 'Ce PDF est protégé. Seuls certains programmes ou certaines personnes peuvent l’ouvrir, et aucun mot de passe ne l’ouvre ici. S’il s’ouvre chez vous dans un autre programme et que son propriétaire l’autorise, enregistrez-en depuis celui-ci une copie sans cette protection ou imprimez-le en PDF, puis ouvrez le nouveau fichier ici.',
   notYet: 'Cette page ne peut pas encore être affichée en entier.',
   unread: 'Un élément de cette page ne peut pas être affiché ici. Il reste dans le fichier.',
   unshown: 'Cette page ne peut pas être affichée ici. Son contenu reste dans le fichier.',
   print: 'Pour imprimer, téléchargez le PDF et imprimez ce fichier.',
   portfolio: 'Ce PDF est un porte-documents (portfolio) : ses documents sont des fichiers joints, et cet outil ne travaille que sur sa page de couverture. Enregistrez ceux dont vous avez besoin avec Adobe Reader, puis ouvrez-les ici.',
+  wrapper: 'Ce PDF n’est qu’une page de couverture. Le document lui-même est à l’intérieur et il est protégé : seuls certains programmes ou certaines personnes peuvent l’ouvrir, mais pas cet outil. S’il s’ouvre chez vous dans un autre programme et que son propriétaire l’autorise, enregistrez-en depuis celui-ci une copie sans cette protection ou imprimez-le en PDF, puis ouvrez le nouveau fichier ici.',
 };
 
 export default texts;

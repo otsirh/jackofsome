@@ -40,7 +40,7 @@ const LEAST_BYTES = 1000;
 export default function PdfCompressTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
   const { fileList } = useMessages(kitMessages);
-  const { portfolio } = useMessages(pdfMessages);
+  const pdfTexts = useMessages(pdfMessages);
   const otherReasons = useOtherReasons();
   const lang = useLang();
   const [form, setForm] = useState(savedForm);
@@ -171,7 +171,7 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
               : refused || <Standing item={only} limit={limit} isNext={only === next} progress={progress} />}
           </section>
           <div className={css.messages}>
-            {only.opened!.isPortfolio && <p className="notice" role="status">{portfolio}</p>}
+            {only.opened!.cover && <p className="notice" role="status">{pdfTexts[only.opened!.cover]}</p>}
             {only.made && only.made.limit === limit && <Cautions made={only.made} opened={only.opened!} />}
             <p className={css.muted}>{t.kept}</p>
           </div>

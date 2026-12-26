@@ -16,7 +16,7 @@ vi.mock('@jackofsome/pdf', async (original) => ({
   ...(await original<object>()),
   openFile: async () => ({ doc: { numPages: 1, getPage: async () => page, getSignatures: async () => null, getCalculationOrderIds: async () => null }, close: () => {} }),
   checkSaving: async () => {},
-  isPortfolio: async () => false,
+  coverOf: async () => null,
 }));
 
 test('a form with a great many radio buttons opens, and it is known which of them are on', async () => {

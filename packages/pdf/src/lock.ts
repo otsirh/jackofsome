@@ -6,7 +6,7 @@ const TYPE = name('Type');
 const METADATA = name('Metadata');
 const EMBEDDED_FILE = name('EmbeddedFile');
 const FILTERS = name('CF');
-const METHOD = name('CFM');
+export const METHOD = name('CFM');
 
 /** The file is locked, and there is no key yet. The first name of the file is a part of the key. */
 export class Locked extends Error {

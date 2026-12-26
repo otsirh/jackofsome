@@ -1,6 +1,6 @@
 import { aboutDrawing, drawScaled, encode, fitWithin, imageFailure, openImage, ReadBackError, type ImageFailure, type Lacks } from '@jackofsome/image';
 import { FileError, freeCanvas, isMistake, isWordType, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
-import { checkSaving, isPortfolio, openDocument, whyNotOpened, type PageRef } from '@jackofsome/pdf';
+import { checkSaving, coverOf, openDocument, whyNotOpened, type Cover, type PageRef } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { SourceData } from './engine/assemble.ts';
 
@@ -14,14 +14,16 @@ interface Common {
 
 export type Source = Common & (
   | {
-    kind: 'pdf'; doc: PDFDocumentProxy; digitallySigned: boolean; isPortfolio: boolean;
+    kind: 'pdf'; doc: PDFDocumentProxy; digitallySigned: boolean;
+    /** Set if its page is only a cover, and what it is about is attached to it. */
+    cover: Cover | null;
     /** The names of the files that are attached to it as a whole. */
     attached: string[];
   }
   | { kind: 'image'; url: string; lacks?: Lacks }
 );
 
-export type AddFailure = 'word' | 'xfa' | 'no-pages' | 'invalid' | 'image' | 'missing' | 'browser' | ImageFailure | FileFailure;
+export type AddFailure = 'word' | 'xfa' | 'no-pages' | 'other-lock' | 'invalid' | 'image' | 'missing' | 'browser' | ImageFailure | FileFailure;
 
 export class AddError extends Error {
   constructor(readonly reason: AddFailure, options?: ErrorOptions) {
@@ -53,7 +55,7 @@ export async function readSource(file: File, askPassword: AskPassword, givenUp: 
         const signatures = await doc.getSignatures();
         return {
           id: crypto.randomUUID(), kind: 'pdf', name: file.name, pageCount: doc.numPages, doc, close,
-          digitallySigned: Boolean(signatures?.length), isPortfolio: await isPortfolio(doc), attached: read ? attachedTo(read).map(({ name }) => name) : [],
+          digitallySigned: Boolean(signatures?.length), cover: await coverOf(doc, () => read, givenUp), attached: read ? attachedTo(read).map(({ name }) => name) : [],
           data: { kind: 'pdf', bytes, password, pages },
         };
       } catch (error) {

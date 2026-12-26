@@ -25,7 +25,7 @@ interface Props {
 /** A file among several, with all that there is to say about it: the others go on, whatever is wrong with this one. */
 export function Row({ number, item, limit, isNext, progress, isAlone, typing, onPassword, onRemove }: Props) {
   const t = useMessages(messages);
-  const { title: locked, portfolio } = useMessages(pdfMessages);
+  const pdfTexts = useMessages(pdfMessages);
   const { fileList } = useMessages(kitMessages);
   const reasons = { ...t.failures, ...useOtherReasons() };
   const { file, opened, failure, made } = item;
@@ -42,13 +42,13 @@ export function Row({ number, item, limit, isNext, progress, isAlone, typing, on
       {!opened && !failure && <p className={css.muted} role="status">{isNext ? t.opening : fileList.waiting}</p>}
       {isLocked(failure) ? (
         <div className="notice">
-          <p role="status">{locked}</p>
+          <p role="status">{pdfTexts.title}</p>
           <button type="button" className="btn" data-enter-password aria-label={`${t.enterPassword}: ${file.name}`} onClick={onPassword}>{t.enterPassword}</button>
         </div>
       ) : (
         failure && <p className="error" role="alert">{reasons[failure]}</p>
       )}
-      {opened?.isPortfolio && <p className="notice" role="status">{portfolio}</p>}
+      {opened?.cover && <p className="notice" role="status">{pdfTexts[opened.cover]}</p>}
       {opened && limit !== null && <Standing item={item} limit={limit} isNext={isNext} progress={progress} />}
       {isEarlier && result && (
         <>

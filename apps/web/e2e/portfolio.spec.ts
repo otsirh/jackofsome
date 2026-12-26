@@ -9,6 +9,14 @@ const portfolio = rawPdf('offers.pdf', {
 
 const SAYS = 'This PDF is a portfolio: the documents in it are attached files, and this tool works only on its cover.';
 
+/** The way the rights management of Microsoft does it: the document itself is attached as well, and only certain people can open it. */
+const wrapper = rawPdf('contract.pdf', {
+  ...rawPages(['This document is protected. To read it, open it in Adobe Reader.']),
+  1: '<< /Type /Catalog /Pages 2 0 R /Collection << /Type /Collection /View /H >> /AF [9 0 R] /Names << /EmbeddedFiles << /Names [(1) 9 0 R] >> >> >>',
+  9: '<< /Type /Filespec /UF (MicrosoftIRMServices Protected PDF.pdf) /EF << /F 10 0 R >> /AFRelationship /EncryptedPayload >>',
+  10: stream('%PDF-1.7'),
+});
+
 for (const tool of ['pdf-sign', 'pdf-pages', 'pdf-compress', 'pdf-redact']) {
   test(`${tool} says that it has only the cover of a portfolio`, async ({ page, site }) => {
     // A screen reader reads it out as well.
@@ -21,6 +29,13 @@ for (const tool of ['pdf-sign', 'pdf-pages', 'pdf-compress', 'pdf-redact']) {
     await site.drop(await pdf('offer.pdf', ['Offer']));
     await expect(page.getByRole('button', { name: /^Download/ }).first()).toBeVisible();
     await expect(notice).toBeHidden();
+  });
+
+  test(`${tool} says that the document itself is protected if it has only its cover`, async ({ page, site }) => {
+    await site.open(`/${tool}`);
+    await site.drop(wrapper);
+    await expect(page.getByRole('status').filter({ hasText: 'This PDF is only a cover. The document itself is inside it and protected' })).toBeInViewport();
+    await expect(page.getByText(SAYS)).toHaveCount(0);
   });
 }
 

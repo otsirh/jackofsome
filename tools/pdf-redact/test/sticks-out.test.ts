@@ -53,7 +53,7 @@ async function download(objects: Objects, rects: (Rect & { says?: string })[]) {
   const page = await doc.getPage(1);
   const { width, height } = page.getViewport({ scale: 1 });
   const pdf: OpenedPdf = {
-    doc, bytes, password: null, refs: [page.ref!], pages: [{ width, height }], fileName: 'code.pdf', heard: [], digitallySigned: false, isPortfolio: false, close: () => {},
+    doc, bytes, password: null, refs: [page.ref!], pages: [{ width, height }], fileName: 'code.pdf', heard: [], digitallySigned: false, cover: null, close: () => {},
   } as never;
   const boxes = rects.map((rect, index): Box => ({ ...rect, id: `by hand ${index}`, page: 0 }));
   const make = (boxes: Box[]) => save(pdf, boxes, new Set(), () => {}, new AbortController().signal);

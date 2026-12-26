@@ -76,6 +76,12 @@ export function attachedTo({ catalog }: PDFDocument): Attached[] {
   return files;
 }
 
+/**
+ * Whether the document itself is attached to this one, and only certain people or programs can open it (ISO 32000-2, 7.6.7).
+ * The rights management of Microsoft makes such files.
+ */
+export const isWrapper = (doc: PDFDocument): boolean => attachedTo(doc).some(({ about }) => about.AFRelationship === name('EncryptedPayload'));
+
 const withoutFolder = (path: string | undefined) => path?.split(/[\\/]/).at(-1);
 
 /** Some entries of a dictionary, as far as they are nothing but names, numbers and texts, and lead to nothing else. */

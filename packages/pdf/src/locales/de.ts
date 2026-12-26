@@ -7,11 +7,13 @@ const texts: Texts = {
   wrong: 'Falsches Passwort. Versuche es noch einmal.',
   open: 'Öffnen',
   cancel: 'Abbrechen',
+  otherLock: 'Dieses PDF ist geschützt. Nur bestimmte Personen oder Programme können es öffnen, und ein Passwort hilft hier nicht. Wenn es sich bei dir in einem anderen Programm öffnen lässt und der Eigentümer es erlaubt, speichere dort eine Kopie ohne diesen Schutz oder drucke es als PDF und öffne die neue Datei hier.',
   notYet: 'Diese Seite kann noch nicht vollständig angezeigt werden.',
   unread: 'Etwas auf dieser Seite kann hier nicht angezeigt werden. Es bleibt in der Datei.',
   unshown: 'Diese Seite kann hier nicht angezeigt werden. Ihr Inhalt bleibt in der Datei.',
   print: 'Lade zum Drucken das PDF herunter und drucke dann diese Datei.',
   portfolio: 'Dieses PDF ist ein Portfolio: Die Dokumente darin sind angehängte Dateien, und dieses Werkzeug bearbeitet nur das Deckblatt. Speichere die Dokumente, die du brauchst, mit Adobe Reader und öffne sie hier.',
+  wrapper: 'Dieses PDF ist nur ein Deckblatt. Das eigentliche Dokument steckt darin und ist geschützt: Nur bestimmte Personen oder Programme können es öffnen, dieses Werkzeug nicht. Wenn es sich bei dir in einem anderen Programm öffnen lässt und der Eigentümer es erlaubt, speichere dort eine Kopie ohne diesen Schutz oder drucke es als PDF und öffne die neue Datei hier.',
 };
 
 export default texts;

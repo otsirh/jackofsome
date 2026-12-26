@@ -1,4 +1,4 @@
-import { isPortfolio, openDocument, openFile, type OpenDocument } from '@jackofsome/pdf';
+import { checkSaving, coverOf, openDocument, openFile, type Cover, type OpenDocument } from '@jackofsome/pdf';
 
 /** A file that is known to be a PDF this tool can work on. */
 export interface Opened {
@@ -12,8 +12,8 @@ export interface Opened {
   /** The same pages, for `confirmPages`, without those that are missing in a damaged file. */
   shown: Page[];
   digitallySigned: boolean;
-  /** What it is about is attached to it. */
-  isPortfolio: boolean;
+  /** Set if its page is only a cover, and what it is about is attached to it. */
+  cover: Cover | null;
 }
 
 /** What tells a page from the others in its file. */
@@ -35,9 +35,11 @@ export async function check(file: File, typed: string, { keep = true, givenUp }:
     const signatures = await doc.getSignatures();
     const { name, type, lastModified } = file;
     const kept = keep ? new File([bytes as Uint8Array<ArrayBuffer>], name, { type, lastModified }) : file;
+    // A file that pdf-lib cannot read is spoken of when it is worked on, and not here.
+    const cover = await coverOf(doc, () => checkSaving(bytes, password, undefined, givenUp).catch(() => null), givenUp);
     return {
       file: kept, size: file.size || bytes.length, password, pages: doc.numPages, shown: await shownIn(doc),
-      digitallySigned: Boolean(signatures?.length), isPortfolio: await isPortfolio(doc),
+      digitallySigned: Boolean(signatures?.length), cover,
     };
   } finally {
     close();

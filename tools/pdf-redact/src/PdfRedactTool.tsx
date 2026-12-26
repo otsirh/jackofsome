@@ -9,7 +9,7 @@ import css from './pdf-redact.module.css';
 export { messages };
 
 type State =
-  | { step: 'choose'; error?: 'invalid' | 'word' | 'xfa' | 'no-pages' | 'missing' | 'browser' | FileFailure }
+  | { step: 'choose'; error?: 'invalid' | 'other-lock' | 'word' | 'xfa' | 'no-pages' | 'missing' | 'browser' | FileFailure }
   | { step: 'opening' }
   | { step: 'password'; file: File; wrong: boolean }
   | { step: 'edit'; pdf: OpenedPdf };

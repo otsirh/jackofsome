@@ -5,7 +5,7 @@ import type { Opened } from '../src/open.ts';
 const file = (name: string, bytes = 1000) => new File(['x'.repeat(bytes)], name, { type: 'application/pdf' });
 /** A file that is open, with a copy of it as a single one has. */
 const opened = (original: File): Opened => ({
-  file: new File([original], original.name), size: original.size, password: null, pages: 1, shown: [], digitallySigned: false, isPortfolio: false,
+  file: new File([original], original.name), size: original.size, password: null, pages: 1, shown: [], digitallySigned: false, cover: null,
 });
 /** What came of it for this limit. */
 const made = (limit: number, bytes: number | null): Made => ({

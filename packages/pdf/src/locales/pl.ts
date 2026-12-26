@@ -7,11 +7,13 @@ const texts: Texts = {
   wrong: 'Błędne hasło. Spróbuj ponownie.',
   open: 'Otwórz',
   cancel: 'Anuluj',
+  otherLock: 'Ten PDF jest zabezpieczony. Mogą go otworzyć tylko określone osoby lub programy, a tutaj nie otworzy go żadne hasło. Jeśli otwiera się u Ciebie w innym programie, a właściciel na to pozwala, zapisz tam kopię bez tego zabezpieczenia lub wydrukuj go do PDF i otwórz nowy plik tutaj.',
   notYet: 'Tej strony nie można jeszcze pokazać w całości.',
   unread: 'Czegoś na tej stronie nie można tu pokazać. Pozostaje to w pliku.',
   unshown: 'Tej strony nie można tu pokazać. Jej zawartość pozostaje w pliku.',
   print: 'Aby wydrukować, pobierz PDF i wydrukuj ten plik.',
   portfolio: 'Ten PDF to portfolio: dokumenty w nim są załącznikami, a to narzędzie pracuje tylko na jego okładce. Zapisz te, których potrzebujesz, w programie Adobe Reader i otwórz je tutaj.',
+  wrapper: 'Ten PDF to tylko okładka. Właściwy dokument jest w środku i jest zabezpieczony: mogą go otworzyć tylko określone osoby lub programy, a to narzędzie nie. Jeśli otwiera się u Ciebie w innym programie, a właściciel na to pozwala, zapisz tam kopię bez tego zabezpieczenia lub wydrukuj go do PDF i otwórz nowy plik tutaj.',
 };
 
 export default texts;

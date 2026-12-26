@@ -523,6 +523,13 @@ A file may lock its pages in one way and its texts in another, leave one of the 
 it is locked. pdf-lib unlocks all of it in one way, and the pages would come out blank. So for each of them it is told
 which way that is (`lock.ts`), and that goes by pdf.js too.
 
+Not every lock has a password. A company locks a file for the owners of certain certificates, or with the rights
+management of Microsoft, a shop locks a book for its own reader, and some ways to lock with a password are not known to
+pdf.js. To pdf.js all of these are files with something wrong in them. So if a file does not open, `other-lock.ts` looks
+up what it says of its lock. If no password opens that one here, the reason is `other-lock` and not `invalid`: the tools
+say that only certain people or programs can open the file, and what may help, a copy without the lock from a program in
+which it opens, if its owner allows that.
+
 ### Damaged PDF files
 
 pdf.js shows the pages, and pdf-lib writes the file. What a person can work on has to come out as it was shown, and
@@ -639,7 +646,12 @@ for a guess.
 
 Acrobat can put documents of any kind together in one PDF. They are attached to it, and its only page says that a reader
 is needed that lists them. That page is all that these tools can work on, so all four say so when they are given such a
-file (`packages/pdf/src/isPortfolio.ts`).
+file (`packages/pdf/src/cover.ts`).
+
+The rights management of Microsoft makes files that are built in the same way: the only thing attached is the document
+itself, locked for certain people, and the page tells that to everybody else (ISO 32000-2, 7.6.7). To save it with Adobe
+Reader and open it here, as the tools advise for the documents of a portfolio, would lead nowhere. So for such a file
+they say what may help with a locked one.
 
 ### Languages
 
@@ -1016,11 +1028,12 @@ What holds it:
 So it is held against a list, written from memory on 2026-12-25, and not against the browsers themselves: none of that
 age has been tried.
 
-A file is called damaged only if pdf.js has said so (`packages/pdf/src/blame.ts`). Whatever else goes wrong while a PDF
-is opened comes out of `whyNotOpened()` as `browser`, and the tool says that this browser could not open the file, and
-what to do. The browser is not blamed for a file of the site that does not come: opening waits for it, as told above, and
-if one ever gets that far, the reason is `missing`. Nor is it blamed for a folder. What the tools say for all of these is
-in `useOtherReasons()`.
+A file is called damaged only if pdf.js has said so (`packages/pdf/src/blame.ts`), and if it does not have a lock that
+nobody can open here (see [Locked PDF files](#locked-pdf-files)). Whatever else goes wrong while a PDF is opened comes
+out of `whyNotOpened()` as `browser`, and the tool says that this browser could not open the file, and what to do. The
+browser is not blamed for a file of the site that does not come: opening waits for it, as told above, and if one ever
+gets that far, the reason is `missing`. Nor is it blamed for a folder. What the tools say for all of these is in
+`useOtherReasons()`.
 
 For pictures, `isMistake()` in `@jackofsome/kit` tells the file from the browser. When a PDF cannot be saved, the tools
 say only that, and what to do: pdf-lib ends in the same errors for a damaged file as for a mistake of ours.

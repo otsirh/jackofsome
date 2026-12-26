@@ -11,10 +11,11 @@ import { folders, startWorker, type OwnWorker } from './worker.ts';
 export type { PageRef };
 
 /**
- * `missing`: a file of the site did not come. `browser`: nothing is known to be wrong with the file either, but this browser lacks
- * something that is needed, or the mistake is ours.
+ * `other-lock`: no password opens the file here, because it is locked for certain people or programs. `missing`: a file of the
+ * site did not come. `browser`: nothing is known to be wrong with the file either, but this browser lacks something that is
+ * needed, or the mistake is ours.
  */
-export type OpenFailure = 'password' | 'wrong-password' | 'xfa' | 'no-pages' | 'word' | 'invalid' | 'missing' | 'browser' | FileFailure;
+export type OpenFailure = 'password' | 'wrong-password' | 'other-lock' | 'xfa' | 'no-pages' | 'word' | 'invalid' | 'missing' | 'browser' | FileFailure;
 
 export class OpenError extends Error {
   constructor(readonly reason: OpenFailure, options?: ErrorOptions) {
@@ -106,8 +107,15 @@ export async function openDocument(bytes: Uint8Array, typed = '', givenUp?: Abor
     const plain = await load(bytes, password, false, givenUp);
     const opens = await plain.task.promise.then(() => true, () => false);
     plain.close();
-    throw new OpenError(opens ? 'xfa' : whyNotOpened(error), { cause: error });
+    const reason = opens ? 'xfa' : whyNotOpened(error);
+    throw new OpenError(reason === 'invalid' ? await faultIn(bytes, givenUp) : reason, { cause: error });
   }
+}
+
+/** What is wrong with a file that cannot be read. If it has a lock that nobody here can open, it is not known to be damaged. */
+async function faultIn(bytes: Uint8Array, givenUp?: AbortSignal): Promise<OpenFailure> {
+  const { isLockedOtherwise } = await untilHere(() => import('./other-lock.ts'), givenUp);
+  return (await isLockedOtherwise(bytes)) ? 'other-lock' : 'invalid';
 }
 
 /** The same file with a form that pdf.js can read. If there is no mending it, the file is shown as it is, and the pages say that they cannot be. */
@@ -134,10 +142,10 @@ async function withFormMended(opened: OpenDocument, givenUp?: AbortSignal): Prom
  */
 export async function checkSaving(bytes: Uint8Array, password: string | null, pages?: PageRef[], givenUp?: AbortSignal): Promise<PDFDocument> {
   const writing = await untilHere(() => import('./write.ts'), givenUp);
-  return writing.load(bytes, password, { pages }).catch((cause: unknown) => {
+  return writing.load(bytes, password, { pages }).catch(async (cause: unknown) => {
     // By now this browser has read the file, so it is the file, whatever kind of error pdf-lib ends with. Except if the
     // browser has no room for it.
-    throw new OpenError(lacksRoom(cause) ? 'browser' : 'invalid', { cause });
+    throw new OpenError(lacksRoom(cause) ? 'browser' : await faultIn(bytes, givenUp), { cause });
   });
 }
 

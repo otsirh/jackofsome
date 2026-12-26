@@ -1,5 +1,5 @@
 import { untilHere } from '@jackofsome/kit';
-import { checkSaving, isPortfolio, OpenError, openFile, openPlainly, whyNotOpened } from '@jackofsome/pdf';
+import { checkSaving, coverOf, OpenError, openFile, openPlainly, whyNotOpened, type Cover } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { drawnAnew, findOn, readPage, type FieldTypes } from './read.ts';
 import type { FieldValue, FieldValues, PageInfo, Widget, WrittenField } from './types.ts';
@@ -18,8 +18,8 @@ export interface OpenedPdf {
   redrawn: WrittenField[];
   /** It carries digital signatures, which any change invalidates. */
   digitallySigned: boolean;
-  /** What it is about is attached to it. */
-  isPortfolio: boolean;
+  /** Set if its page is only a cover, and what it is about is attached to it. */
+  cover: Cover | null;
   /** Some fields are computed by scripts, which are not run here. */
   hasCalculations: boolean;
   close: () => void;
@@ -30,11 +30,11 @@ export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Pr
   const { doc, bytes, password, close } = await openFile(file, typed, givenUp);
   try {
     const contents = await read(doc);
-    await checkSaving(bytes, password, contents.pages.map(({ ref }) => ref), givenUp);
+    const written = await checkSaving(bytes, password, contents.pages.map(({ ref }) => ref), givenUp);
     // Seldom needed, and it takes a library of its own, so it is fetched only then. If it cannot be told, the buttons stay
     // as pdf.js has them.
     await findOn(contents, () => untilHere(() => import('./closer-look.ts'), givenUp).then(({ readStates }) => readStates(bytes, password))).catch(() => {});
-    return { fileName: file.name, bytes, password, doc, ...contents, close };
+    return { fileName: file.name, bytes, password, doc, ...contents, cover: await coverOf(doc, () => written, givenUp), close };
   } catch (error) {
     close();
     throw new OpenError(whyNotOpened(error), { cause: error });
@@ -64,6 +64,5 @@ async function read(doc: PDFDocumentProxy) {
   const [signatures, calculated] = await Promise.all([doc.getSignatures(), doc.getCalculationOrderIds()]);
   return {
     pages, widgets, values, redrawn: drawnAnew(written), digitallySigned: Boolean(signatures?.length), hasCalculations: Boolean(calculated?.length),
-    isPortfolio: await isPortfolio(doc),
   };
 }

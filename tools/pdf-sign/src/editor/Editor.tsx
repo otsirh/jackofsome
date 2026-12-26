@@ -45,7 +45,7 @@ type SignTarget = { page: number; rect: Rect } | null;
 
 export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }) {
   const t = useMessages(messages);
-  const { portfolio } = useMessages(pdfMessages);
+  const pdfTexts = useMessages(pdfMessages);
   const lang = useLang();
   const hasFields = useMemo(() => pdf.widgets.some((widget) => !widget.readOnly && widget.kind !== 'signature'), [pdf]);
   const [tool, setTool] = useState<Tool>(hasFields ? 'select' : 'text');
@@ -519,7 +519,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             <Trouble error={trouble.error} intro={t.notSaved} caution={t.reloadLoses} onArrived={() => void download()} />
           </div>
         )}
-        {pdf.isPortfolio && <p className="notice" role="status">{portfolio}</p>}
+        {pdf.cover && <p className="notice" role="status">{pdfTexts[pdf.cover]}</p>}
         {pdf.digitallySigned && <p className="notice" role="status">{t.digitallySigned}</p>}
         {pdf.password && <p className="notice" role="status">{t.unlocked}</p>}
         {pdf.hasCalculations && <p className="notice" role="status">{t.calculations}</p>}

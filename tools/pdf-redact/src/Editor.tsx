@@ -25,7 +25,7 @@ const NEW_BOX = { width: 170, height: 36 };
 
 export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }) {
   const t = useMessages(messages);
-  const { portfolio } = useMessages(pdfMessages);
+  const pdfTexts = useMessages(pdfMessages);
   const boxes = useHistory<Box[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const chosen = boxes.present.find((box) => box.id === selected);
@@ -249,7 +249,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             onShow={(page) => pageElements.current[page]?.scrollIntoView({ behavior: smoothly(), block: 'start' })}
           />
         )}
-        {pdf.isPortfolio && <p className="notice" role="status">{portfolio}</p>}
+        {pdf.cover && <p className="notice" role="status">{pdfTexts[pdf.cover]}</p>}
         {pdf.digitallySigned && <p className="notice" role="status">{t.digitallySigned}</p>}
         {pdf.password && <p className="notice" role="status">{t.unlocked}</p>}
         <p>{t.pictures}</p>

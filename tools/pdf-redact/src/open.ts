@@ -1,4 +1,4 @@
-import { checkSaving, isPortfolio, OpenError, openFile, whyNotOpened, type PageRef } from '@jackofsome/pdf';
+import { checkSaving, coverOf, OpenError, openFile, whyNotOpened, type Cover, type PageRef } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Size } from './boxes.ts';
 
@@ -15,8 +15,8 @@ export interface OpenedPdf {
   refs: PageRef[];
   /** It carries digital signatures, which do not hold for a file that was changed. */
   digitallySigned: boolean;
-  /** What it is about is attached to it. */
-  isPortfolio: boolean;
+  /** Set if its page is only a cover, and what it is about is attached to it. */
+  cover: Cover | null;
   close: () => void;
 }
 
@@ -34,9 +34,9 @@ export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Pr
     }
     // Then nothing says whether the other reader means the same page, and the new file is not made on a guess.
     if (refs.includes(null)) throw new OpenError('invalid');
-    await checkSaving(bytes, password, refs, givenUp);
+    const written = await checkSaving(bytes, password, refs, givenUp);
     const signatures = await doc.getSignatures();
-    return { fileName: file.name, bytes, password, doc, pages, refs, digitallySigned: Boolean(signatures?.length), isPortfolio: await isPortfolio(doc), close };
+    return { fileName: file.name, bytes, password, doc, pages, refs, digitallySigned: Boolean(signatures?.length), cover: await coverOf(doc, () => written, givenUp), close };
   } catch (error) {
     close();
     throw new OpenError(whyNotOpened(error), { cause: error });
