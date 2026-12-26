@@ -6,7 +6,7 @@ const texts = {
   open: 'Open',
   cancel: 'Cancel',
   notYet: 'This page cannot be shown whole yet.',
-  unread: 'A picture on this page cannot be read, so it is not shown here.',
+  unread: 'Something on this page cannot be shown here. It stays in the file.',
   unshown: 'This page cannot be shown here. What is on it stays in the file.',
   print: 'To print, download the PDF and print that file.',
 };

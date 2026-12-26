@@ -305,6 +305,19 @@ pdf-compress never shows a page, so a wrong one would come out only where the fi
 more, and hands it over only if its pages are those of the original, in the same order (`confirmPages()`). With 3000
 pages that takes half a second when the file is opened, and a little more for each new one.
 
+What pdf.js cannot read on a page it leaves out: a picture, a font, or all that comes after one odd command. It draws
+the rest and calls the page drawn. Whoever looks at it takes it for whole, or for empty, and in pdf-redact puts no box
+on it. So `draw()`, with which every tool shows its pages, also says whether that is all of the page, and if not, the
+page has a note. pdf.js speaks of it only in the console of its worker. There the page gets to hear of it (`worker.ts`),
+and `whole.ts` has the list of what counts. Which page it is about, pdf.js does not say, because it reads several at the
+same time. So once something has been left out, every page that is shown is read again by itself, in a copy of the
+document that nothing else is read in. A file with nothing wrong takes no longer than before: not one of these messages
+came in 2,141 pages of the 1,750 PDF files that are on a Mac with Xcode.
+
+There are losses that nothing tells of, so such a page has no note: a scan in JBIG2 or fax that is damaged comes out
+white, or white from some line on, and drawing commands or a font that can still be unpacked after a few wrong bytes,
+but mean something else, come out as whatever they mean now.
+
 ### Languages
 
 The list is `LANGS` in `packages/kit/src/i18n.ts`. Every tool and package keeps its texts in `src/locales/`, one file
@@ -917,11 +930,12 @@ Limitations:
 - The title, the author and the rest of the metadata, the table of contents (bookmarks), files attached without a mark on
   a page, the document's scripts and the structure for screen readers are not carried over. An electronic signature stays
   only as a picture, without the signer's certificate. A file with a password is downloaded without the password.
-- pdf.js leaves out a picture that it cannot read, and stops halfway if the browser does not draw something, such as a
-  gradient with a circle smaller than nothing. It does not say so. The page on the screen then has a note, and if it has
-  to become a picture, the file is not saved, or something would be lost without a word (`draw()` in `packages/pdf`).
-  Two kinds of pictures it leaves out without a trace, so there is no note for them: a stencil, which is a picture in a
-  single color, and a small picture that is written into the drawing of the page.
+- What cannot be shown on a page (see [Damaged PDF files](#damaged-pdf-files)) nobody knows to put a box on, and it
+  stays in the new file. The page on the screen has a note. The new file is also asked, and if there is something like
+  that on a page without a box, the tool names the page and hands the file over only if the person wants it all the
+  same. A page that has to become a picture is not made into one, or something would be lost without a word: then the
+  file is not saved. Of a page that nobody has looked at, only the text is read for this. If it is a picture that is
+  damaged there, the tool does not say so.
 - A pattern whose cells are larger than the page and lie on each other by the thousands, so that it would take more than
   half a million steps to draw, is left out too. The page then has the same note, and is not made into a picture either.
 - Pages without a box carry everything that is on them: comments, files attached with a mark, filled-in fields, invisible
@@ -968,7 +982,7 @@ Limitations:
 - The width of the box hints at how long the hidden text is. And how much larger it came out than it was drawn can hint
   at a cropped picture or a repeated pattern under it.
 - A page without a box whose content cannot be read stops the work, because it is not clear what it carries. The tool
-  says which one it is, and with a box on it, it becomes a picture too.
+  says which one it is, and with a box on it, it becomes a picture too, if all of it can be shown.
 - The new file is made only if pdf.js (which shows the pages) and pdf-lib (which writes the file) find the same pages
   in the same order in the original. In a damaged file this may not be so (see [Damaged PDF files](#damaged-pdf-files)),
   and then the tool does not open it.

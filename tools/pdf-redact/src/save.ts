@@ -1,8 +1,8 @@
-import { openDocument } from '@jackofsome/pdf';
+import { isReadWhole, openDocument } from '@jackofsome/pdf';
 import type { Box } from './boxes.ts';
 import { check, named, sought, type Checked, type Leftover } from './engine/check.ts';
 import { textOf } from './engine/hidden.ts';
-import { alsoPictures, loadOriginal, redact, type Picture } from './engine/redact.ts';
+import { alsoPictures, loadOriginal, redact, UnreadablePagesError, type Picture } from './engine/redact.ts';
 import { repeatsOn, uncovered, type Repeat } from './engine/repeats.ts';
 import type { OpenedPdf } from './open.ts';
 import { pictureOf } from './render.ts';
@@ -23,6 +23,8 @@ export interface Saved extends Checked {
   tooShort: string[];
   /** What has letters in it that could not be read, so it may be there all the same. */
   unread: string[];
+  /** Zero-based pages that stay as they are and have something on them that cannot be shown. Nobody knows to put a box on that. */
+  unseenOn: number[];
   /** The name of the original says it too, so the new file must not be called after it. */
   named: boolean;
 }
@@ -38,9 +40,12 @@ export type Progress = PageOf | 'checking';
 
 /**
  * The new file, already checked: with a picture in place of every page that has a box, or that hides what is under one.
- * Whatever this waits for is given up with the signal.
+ * `notWhole` are the pages (zero-based) of which not everything could be shown on the screen. Whatever this waits for is
+ * given up with the signal.
  */
-export async function save(pdf: OpenedPdf, boxes: Box[], progress: (now: Progress) => void, givenUp: AbortSignal): Promise<Saved> {
+export async function save(
+  pdf: OpenedPdf, boxes: Box[], notWhole: ReadonlySet<number>, progress: (now: Progress) => void, givenUp: AbortSignal,
+): Promise<Saved> {
   const byPage = groupByPage(boxes);
 
   progress({ page: 1, pages: byPage.size });
@@ -65,7 +70,11 @@ export async function save(pdf: OpenedPdf, boxes: Box[], progress: (now: Progres
     page.cleanup();
   }
 
-  const redacted = await redact(original, pictures);
+  const redacted = await redact(original, pictures).catch(async (error: unknown) => {
+    // The way out is a box on each of these pages. But if one cannot be drawn whole, that would be turned down too, and this says so.
+    if (error instanceof UnreadablePagesError) for (const index of error.pages) await pictureOf(await pdf.doc.getPage(index + 1), []);
+    throw error;
+  });
   progress('checking');
   // Opened the way anyone who gets the file will open it.
   const open = (file: Uint8Array) => openDocument(file, '', givenUp);
@@ -73,7 +82,14 @@ export async function save(pdf: OpenedPdf, boxes: Box[], progress: (now: Progres
   try {
     const texts = [...hidden, ...besides];
     const checked = await check(bytes, doc, texts, shown, open);
-    return { ...checked, bytes, pictures: byPage.size, alsoPictures: others.length, ...sought([...hidden]), named: named(pdf.fileName, texts) };
+    const unseenOn: number[] = [];
+    for (const index of pdf.pages.keys()) {
+      if (pictures.has(index)) continue;
+      // As it was shown, and as it came out: by now the text of every page has been read there, also of those that nobody looked at.
+      const isWhole = !notWhole.has(index) && (await isReadWhole(await pdf.doc.getPage(index + 1))) && (await isReadWhole(await doc.getPage(index + 1)));
+      if (!isWhole) unseenOn.push(index);
+    }
+    return { ...checked, unseenOn, bytes, pictures: byPage.size, alsoPictures: others.length, ...sought([...hidden]), named: named(pdf.fileName, texts) };
   } finally {
     close();
   }

@@ -24,7 +24,7 @@ interface Props {
 export function Outcome({ result, onCover, covering, added, onDownload, onShow }: Props) {
   const t = useMessages(messages);
 
-  const { leftovers, searched, tooShort, unread, unreadOn, closed } = result;
+  const { leftovers, searched, tooShort, unread, unreadOn, unseenOn, closed } = result;
   const list = (texts: string[]) => (
     <ul className={css.sought}>
       {texts.map((text) => <li key={text} className={css.words} dir="auto">{text}</li>)}
@@ -33,6 +33,14 @@ export function Outcome({ result, onCover, covering, added, onDownload, onShow }
   const buttonsTo = (pages: number[]) => pages.map((page) => (
     <button key={page} type="button" className="btn" onClick={() => onShow(page)}>{t.page(page + 1)}</button>
   ));
+  const downloadAnyway = onDownload && <button type="button" className="btn" onClick={onDownload}><Icon name="download" />{t.downloadAnyway}</button>;
+  // Also when something was found: whoever covers that has still not seen this.
+  const unseen = unseenOn.length > 0 && (
+    <>
+      <p>{t.unseenOn(unseenOn.map((page) => page + 1).join(', '))}</p>
+      <ul className={css.found}><li>{buttonsTo(unseenOn)}</li></ul>
+    </>
+  );
   // Nobody asked for these.
   const also = result.alsoPictures > 0 && <p>{t.alsoPictures(result.alsoPictures)}</p>;
   // Also when nothing was searched for: a picture that was covered may be in there as well.
@@ -84,8 +92,9 @@ export function Outcome({ result, onCover, covering, added, onDownload, onShow }
           {canCover && (
             <Button className="btn btn-primary" off={covering !== null} onClick={onCover}><Icon name="box" />{covering ?? t.coverThere}</Button>
           )}
-          {onDownload && <button type="button" className="btn" onClick={onDownload}><Icon name="download" />{t.downloadAnyway}</button>}
+          {downloadAnyway}
         </div>
+        {unseen}
         {also}
         {notLookedInto}
         {byHand}
@@ -94,12 +103,14 @@ export function Outcome({ result, onCover, covering, added, onDownload, onShow }
   }
 
   return (
-    <section className={css.outcome} data-kind="done" role="status">
-      <h2><Icon name="done" />{t.done}</h2>
+    <section className={css.outcome} data-kind={unseen ? 'warning' : 'done'} role={unseen ? 'alert' : 'status'}>
+      <h2><Icon name={unseen ? 'warning' : 'done'} />{unseen ? t.unseen : t.done}</h2>
+      {unseen}
+      {unseen && <div className={css.choices}>{downloadAnyway}</div>}
       <p>{t.nowPictures(result.pictures)}</p>
       {also}
       {notLookedInto}
-      {searched.length > 0 && <><p>{closed.length > 0 ? t.searchedRest : t.searched}</p>{list(searched)}</>}
+      {searched.length > 0 && <><p>{unseen || closed.length > 0 ? t.searchedRest : t.searched}</p>{list(searched)}</>}
       {byHand}
       {searched.length + tooShort.length + unread.length === 0 && <p>{t.nothingToSearch}</p>}
       {result.named && <p>{t.renamed}</p>}

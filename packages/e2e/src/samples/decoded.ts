@@ -22,6 +22,10 @@ export function jpeg2000(): Stream {
 /** For `rawPdf()`: says that it is a JPEG 2000, and is nothing of the kind. */
 export const brokenPicture = (): Stream => picture(new Uint8Array(64), 64, 'JPXDecode', 8);
 
+/** For `rawPdf()`: a stencil, for a page to paint through in black. It says that it is packed, and is not. pdf.js draws the rest of the page and says nothing. */
+export const brokenStencil = (): Stream =>
+  stream(new Uint8Array(64), '/Type /XObject /Subtype /Image /Width 16 /Height 16 /ImageMask true /BitsPerComponent 1 /Filter /FlateDecode');
+
 /** For a page of `rawPdf()`, among its shadings: one of the two circles is smaller than nothing. Browsers refuse to draw it, and pdf.js then gives up the page. */
 export const brokenGradient = '<< /ShadingType 3 /ColorSpace /DeviceGray /Coords [0 0 -10 100 100 50] /Function << /FunctionType 2 /Domain [0 1] /N 1 >> >>';
 

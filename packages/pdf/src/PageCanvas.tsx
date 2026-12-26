@@ -17,14 +17,19 @@ interface Props {
   fields?: boolean;
   /** For the holder. The tool gives it its place and size, and stretches the canvas inside over it. */
   className?: string;
+  /** Told what there is to see of the page, each time that this changes. */
+  onShown?: (shown: Shown) => void;
 }
 
 /** Draws a page of an open document, and only while it is near the screen. If it cannot be shown whole, that stands on it. */
-export function PageCanvas({ doc, page, scale, fields = true, className }: Props) {
+export function PageCanvas({ doc, page, scale, fields = true, className, onShown }: Props) {
   const holder = useRef<HTMLDivElement>(null);
   const drawn = useRef<PDFPageProxy | null>(null);
   const [near, setNear] = useState(false);
   const [shown, setShown] = useState<Shown | null>(null);
+  useEffect(() => {
+    if (shown) onShown?.(shown);
+  }, [shown]);
 
   // Only pages close to the screen hold a bitmap, so long documents stay light.
   useEffect(() => {
@@ -62,13 +67,14 @@ export function PageCanvas({ doc, page, scale, fields = true, className }: Props
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
       drawing = draw(proxy, { canvas, viewport, annotationMode: fields ? AnnotationMode.ENABLE : AnnotationMode.ENABLE_FORMS });
-      const whole = await drawing.whole.finally(() => {
+      await drawing.drawn.finally(() => {
         if (stale) freeCanvas(canvas);
       });
       if (stale) return;
       // Swapped in only when finished, so zooming does not flash white.
       show(element, canvas);
-      setShown(whole ? 'whole' : 'part');
+      const whole = await drawing.whole;
+      if (!stale) setShown(whole ? 'whole' : 'part');
     })().catch((error: unknown) => {
       if (stale) return;
       console.error(error);

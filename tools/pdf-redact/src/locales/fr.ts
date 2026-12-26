@@ -66,6 +66,9 @@ const texts: Texts = {
   coveredThere: (count: number) => `Rectangles ajoutés : ${count}. Vérifiez le résultat, puis téléchargez de nouveau.`,
   noneAdded: 'Aucun rectangle n’a été ajouté. S’il reste quelque chose à couvrir, couvrez-le vous-même, puis téléchargez de nouveau.',
   downloadAnyway: 'Télécharger tel quel',
+
+  unseen: 'Tout ne peut pas être affiché',
+  unseenOn: (pages: string) => `À la page ${pages}, quelque chose ne peut pas être affiché ici, vous ne l’avez donc peut-être pas vu. Cela reste dans le fichier que vous téléchargez. Ouvrez l’original dans un autre programme et regardez cette page. Si quelque chose doit y disparaître, imprimez le document en PDF depuis ce programme et recommencez avec le nouveau fichier.`,
 };
 
 export default texts;

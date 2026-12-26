@@ -592,10 +592,10 @@ describe('the name of the file', () => {
 
 describe('what the tool says it has searched for', () => {
   /** The texts of the panel at the end, as they are read out. */
-  const panel = async (hidden: string[], leftovers: Leftover[] = [], unreadOn: number[] = [], alsoPictures = 0, closed: Closed[] = []) => {
+  const panel = async (hidden: string[], leftovers: Leftover[] = [], unreadOn: number[] = [], alsoPictures = 0, closed: Closed[] = [], unseenOn: number[] = []) => {
     const outcome = createElement(Outcome, {
-      result: { bytes: new Uint8Array(), pictures: 1, alsoPictures, ...sought(hidden), leftovers, unreadOn, closed, named: false },
-      onCover: () => {}, covering: null, added: 0, onDownload: null, onShow: () => {},
+      result: { bytes: new Uint8Array(), pictures: 1, alsoPictures, ...sought(hidden), leftovers, unreadOn, unseenOn, closed, named: false },
+      onCover: () => {}, covering: null, added: 0, onDownload: () => {}, onShow: () => {},
     });
     const { prelude } = await prerender(createElement(LangContext, { value: 'en' }, outcome));
     return (await new Response(prelude).text()).replace(/<li[^>]*>/g, ' * ').replace(/<!--.*?-->|<svg.*?<\/svg>/g, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
@@ -659,6 +659,18 @@ describe('what the tool says it has searched for', () => {
     expect(await panel(['Иво'], [{ text: 'Иво', pages: [1] }], [], 0, closed)).toContain(named);
     // Without an attached file there is nothing that the person could open.
     expect(await panel(['Иво'], [], [], 0, [data])).toContain(`${en.closed} * ${en.closedData} × 2 Page 1 Page 3 ${en.closedNext} `);
+  });
+
+  test('comes after the pages on which something could not be shown, for there nobody knew to put a box', async () => {
+    const unseen = `${en.unseenOn('2, 5')} * Page 2 Page 5 `;
+    const text = await panel(['Иво'], [], [], 0, [], [1, 4]);
+    expect(text).toContain(` ${en.unseen} ${unseen}${en.downloadAnyway} ${en.nowPictures(1)} ${en.searchedRest} * Иво `);
+    expect(text).not.toContain(en.done);
+    expect(text).not.toContain(en.searched);
+    // Also when something was found, and whoever covers that has still not seen this.
+    expect(await panel(['Иво'], [{ text: 'Иво', pages: [1] }], [], 0, [], [1, 4])).toContain(unseen);
+    // A file that was seen whole is ready.
+    expect(await panel(['Иво'])).toContain(` ${en.done} ${en.nowPictures(1)} ${en.searched} `);
   });
 
   test('names a short text next to a longer one that only has the same letters in it', async () => {

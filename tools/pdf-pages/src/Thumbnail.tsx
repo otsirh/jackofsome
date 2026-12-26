@@ -50,10 +50,11 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
       canvas.height = Math.ceil(viewport.height);
       drawing = draw(page, { canvas, viewport });
       // The small picture is all that is needed of the page. What it took to draw it is let go.
-      const whole = await drawing.whole.finally(() => page.cleanup());
+      await drawing.drawn.finally(() => page.cleanup());
       if (stale) return;
       element.replaceChildren(canvas);
-      setShown(whole ? 'whole' : 'part');
+      const whole = await drawing.whole;
+      if (!stale) setShown(whole ? 'whole' : 'part');
     })().catch((error: unknown) => {
       if (stale) return;
       console.error(error);

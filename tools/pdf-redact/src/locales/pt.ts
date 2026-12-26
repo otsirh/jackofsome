@@ -66,6 +66,9 @@ const texts: Texts = {
   coveredThere: (count: number) => `Tarjas adicionadas: ${count}. Confira o resultado e baixe de novo.`,
   noneAdded: 'Nenhuma tarja foi adicionada. Se algo ainda estiver descoberto, cubra à mão e baixe de novo.',
   downloadAnyway: 'Baixar como está',
+
+  unseen: 'Nem tudo pode ser mostrado',
+  unseenOn: (pages: string) => `Na página ${pages} há algo que não pode ser mostrado aqui, por isso talvez você não tenha visto. Continua no arquivo que você baixa. Abra o original em outro programa e veja essa página. Se algo ali precisar desaparecer, imprima o documento em PDF por esse programa e recomece com o novo arquivo.`,
 };
 
 export default texts;

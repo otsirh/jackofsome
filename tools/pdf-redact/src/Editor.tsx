@@ -84,6 +84,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   // ------------------------------------------------------------------- file
 
+  /** The pages of which not everything could be shown when they were drawn last. */
+  const notWhole = useRef(new Set<number>());
+
   useEffect(() => {
     // If this fails, the download asks again.
     loadSave().catch(() => {});
@@ -110,11 +113,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     try {
       const { save, CanvasLimitError, UndrawnError, UnreadablePagesError } = await untilHere(loadSave, signal);
       try {
-        const saved = await save(pdf, current, setProgress, signal);
+        const saved = await save(pdf, current, notWhole.current, setProgress, signal);
         if (signal.aborted) return;
         setResult({ ...saved, boxes: current });
-        // With the same text still to be read elsewhere, the person decides first.
-        if (saved.leftovers.length === 0) deliver(saved, boxes);
+        // With the same text still to be read elsewhere, or something that nobody has seen, the person decides first.
+        if (saved.leftovers.length === 0 && saved.unseenOn.length === 0) deliver(saved, boxes);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (error) {
         if (error instanceof UnreadablePagesError) setProblem(t.unreadable(error.pages.map((page) => page + 1).join(', ')));
@@ -236,7 +239,13 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
               style={{ width: size.width * scale, height: size.height * scale }}
             >
               {own.length > 0 && <span className={css.badge}>{t.becomesPicture}</span>}
-              <PageCanvas doc={pdf.doc} page={page} scale={scale} className={css.canvas} />
+              <PageCanvas
+                doc={pdf.doc}
+                page={page}
+                scale={scale}
+                className={css.canvas}
+                onShown={(shown) => void (shown === 'whole' ? notWhole.current.delete(page) : notWhole.current.add(page))}
+              />
               <PageLayer
                 size={size}
                 scale={scale}

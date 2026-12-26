@@ -64,6 +64,9 @@ const texts: Texts = {
   coveredThere: (count: number) => `Eklenen kutu: ${count}. Sonucu gözden geçirin ve yeniden indirin.`,
   noneAdded: 'Hiç kutu eklenmedi. Hâlâ açıkta kalan bir şey varsa elle örtün ve yeniden indirin.',
   downloadAnyway: 'Olduğu gibi indir',
+
+  unseen: 'Her şey gösterilemiyor',
+  unseenOn: (pages: string) => `Sayfa ${pages} üzerinde burada gösterilemeyen bir şey var, bu yüzden onu görmemiş olabilirsiniz. İndirdiğiniz dosyada kalır. Orijinali başka bir programda açıp o sayfaya bakın. Orada kaybolması gereken bir şey varsa belgeyi o programdan PDF olarak yazdırıp yeni dosyayla baştan başlayın.`,
 };
 
 export default texts;

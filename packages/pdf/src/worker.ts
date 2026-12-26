@@ -1,15 +1,16 @@
 // Before pdf.js, which calls them.
 import { wereNeeded } from './standIns.ts';
 import { LoadError, loadOnce, toolAssetUrl, untilHere } from '@jackofsome/kit';
-import { PDFWorker, type PDFDocumentLoadingTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { PDFWorker, VerbosityLevel, type PDFDocumentLoadingTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import standInsUrl from './standIns.worker.ts?worker&url';
+import { listen, LOST } from './whole.ts';
 
 /** Files of the site by their address. Null is one that has to be done without. */
 type Files = Record<string, ArrayBuffer | null>;
 /** What the page and its worker tell each other, beside the messages of pdf.js. */
 type FromPage = { atOnce: Files } | { file: number; bytes: ArrayBuffer | null };
-type FromWorker = { file: number; url: string };
+type FromWorker = { file: number; url: string } | { lost: true };
 
 /** Where pdf.js finds the files that only some documents need. */
 export const folders = () => ({
@@ -49,6 +50,20 @@ function askThePage(): void {
   } as unknown as typeof XMLHttpRequest;
 }
 
+/** Runs there as well. What pdf.js leaves out of a page, it says only in the console. So this tells the page of it. */
+function tellOfLosses(lost: RegExp): void {
+  const { warn } = console;
+  const hear = (message: unknown) => {
+    if (lost.test(String(message))) self.postMessage({ lost: true } satisfies FromWorker);
+  };
+  console.warn = (message: unknown) => {
+    hear(message);
+    warn(message);
+  };
+  // It is made to say these only for this. In the console they would be too many.
+  console.info = hear;
+}
+
 const tried = new Set<string>();
 /** A file of the site. It is kept: the next document needs the same ones, and the connection may be gone by then. */
 const siteFile = loadOnce(async (url: string): Promise<ArrayBuffer> => {
@@ -85,7 +100,8 @@ const start = loadOnce(async (_: void) => {
     wereNeeded ? siteFile(standInsUrl) : '', siteFile(workerUrl), ...colours.map(siteFileOrNone),
   ]);
   // The worker is what reads a stranger's file. Started from a script made in the page, it is under the page's policy.
-  const address = URL.createObjectURL(new Blob([standIns, `(${askThePage})();\n`, script], { type: 'text/javascript' }));
+  const before = `(${askThePage})();\n(${tellOfLosses})(${LOST});\n`;
+  const address = URL.createObjectURL(new Blob([standIns, before, script], { type: 'text/javascript' }));
   return { address, atOnce: Object.fromEntries(colours.map((url, index) => [url, files[index]!])) };
 });
 
@@ -111,6 +127,8 @@ export function decodersFor(bytes: Uint8Array): Set<string> {
 
 export interface OwnWorker {
   worker: PDFWorker;
+  /** What is heard from it. See `listen`. */
+  heard: ReturnType<typeof listen>;
   /** Closes the document, and ends the worker with it. */
   end: (task: PDFDocumentLoadingTask) => Promise<void>;
 }
@@ -147,9 +165,12 @@ export async function startWorker(bytes: Uint8Array, givenUp?: AbortSignal): Pro
     // pdf.js does not close a document before each of its questions has an answer.
     untilHere(() => fileFor(url), closing.signal).then((bytes) => tell({ file, bytes }), () => tell({ file, bytes: null }));
   });
-  const worker = PDFWorker.create({ port });
+  const heard = listen(port);
+  // It says nearly everything for `tellOfLosses` only: `info()` of pdf.js reaches no console.
+  const worker = PDFWorker.create({ port, verbosity: VerbosityLevel.INFOS });
   return {
     worker,
+    heard,
     async end(task) {
       closing.abort();
       try {

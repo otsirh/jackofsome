@@ -6,7 +6,8 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { blamesFile } from './blame.ts';
 import type { PageRef } from './page-tree.ts';
 import { spellings } from './password.ts';
-import { folders, startWorker } from './worker.ts';
+import { watch } from './whole.ts';
+import { folders, startWorker, type OwnWorker } from './worker.ts';
 
 export type { PageRef };
 
@@ -35,6 +36,8 @@ export interface OpenDocument {
    * file is locked only against changes and opens without one, null if it is not locked.
    */
   password: string | null;
+  /** What was heard so far from the worker that reads it. `isReadWhole` goes by it. */
+  heard: OwnWorker['heard'];
   close: () => void;
 }
 
@@ -68,7 +71,7 @@ export async function openFile(file: File, typed = '', givenUp?: AbortSignal): P
 export async function openDocument(bytes: Uint8Array, typed = '', givenUp?: AbortSignal): Promise<OpenDocument> {
   const untried = spellings(typed);
   let password = untried.shift()!;
-  const { task, close } = await load(bytes, password, true, givenUp);
+  const { task, heard, close } = await load(bytes, password, true, givenUp);
   // The worker keeps the file while it asks for another password, so only the password is sent again.
   task.onPassword = (answer: (password: string | Error) => void) => {
     const next = untried.shift();
@@ -80,10 +83,19 @@ export async function openDocument(bytes: Uint8Array, typed = '', givenUp?: Abor
     const doc = await task.promise;
     if (doc.isPureXfa) throw new OpenError('xfa');
     if (!(await hasPages(doc))) throw new OpenError('no-pages');
-    const opened = { doc, bytes, password: (await isLocked(doc)) ? password : null, close };
+    const opened = { doc, bytes, password: (await isLocked(doc)) ? password : null, heard, close };
     // pdf.js reads the whole form before it draws the first page with something on it, and remembers what it has read. If it
     // cannot, all such pages are lost.
-    return await doc.getFieldObjects().then(() => opened, () => withFormMended(opened, givenUp));
+    const readable = await doc.getFieldObjects().then(() => opened, () => withFormMended(opened, givenUp));
+    const unwatch = watch(readable, (givenUp) => openDocument(readable.bytes, readable.password ?? '', givenUp));
+    givenUp?.addEventListener('abort', unwatch);
+    return {
+      ...readable,
+      close() {
+        unwatch();
+        readable.close();
+      },
+    };
   } catch (error) {
     close();
     if (error instanceof OpenError) throw error;
@@ -104,12 +116,12 @@ async function withFormMended(opened: OpenDocument, givenUp?: AbortSignal): Prom
   const { mendForm } = await untilHere(() => import('./odd-form.ts'), givenUp);
   const bytes = await mendForm(opened.bytes, opened.password).catch(() => null);
   if (!bytes) return opened;
-  const { task, close } = await load(bytes, '', true, givenUp);
+  const { task, heard, close } = await load(bytes, '', true, givenUp);
   try {
     const doc = await task.promise;
     await doc.getFieldObjects();
     opened.close();
-    return { ...opened, doc, bytes, close };
+    return { ...opened, doc, bytes, heard, close };
   } catch {
     close();
     return opened;
@@ -155,7 +167,7 @@ async function isLocked(doc: pdfjs.PDFDocumentProxy): Promise<boolean> {
 
 async function load(
   bytes: Uint8Array, password: string, enableXfa: boolean, givenUp?: AbortSignal,
-): Promise<{ task: pdfjs.PDFDocumentLoadingTask; close: () => void }> {
+): Promise<{ task: pdfjs.PDFDocumentLoadingTask; heard: OwnWorker['heard']; close: () => void }> {
   // Where there are no workers, as in the unit tests, pdf.js does all of its work right here.
   const own = typeof Worker === 'undefined' ? null : await startWorker(bytes, givenUp);
   const task = pdfjs.getDocument({
@@ -167,5 +179,5 @@ async function load(
     // "Please wait…" page such files carry for readers that cannot open them.
     enableXfa,
   });
-  return { task, close: () => void (own ? own.end(task) : task.destroy()) };
+  return { task, heard: own?.heard ?? [], close: () => void (own ? own.end(task) : task.destroy()) };
 }

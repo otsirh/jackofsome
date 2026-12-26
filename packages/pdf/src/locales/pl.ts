@@ -8,7 +8,7 @@ const texts: Texts = {
   open: 'Otwórz',
   cancel: 'Anuluj',
   notYet: 'Tej strony nie można jeszcze pokazać w całości.',
-  unread: 'Na tej stronie jest obraz, którego nie da się odczytać, więc go tu nie widać.',
+  unread: 'Czegoś na tej stronie nie można tu pokazać. Pozostaje to w pliku.',
   unshown: 'Tej strony nie można tu pokazać. Jej zawartość pozostaje w pliku.',
   print: 'Aby wydrukować, pobierz PDF i wydrukuj ten plik.',
 };

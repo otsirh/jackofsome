@@ -8,7 +8,7 @@ const texts: Texts = {
   open: 'Abrir',
   cancel: 'Cancelar',
   notYet: 'Esta página ainda não pode ser mostrada por inteiro.',
-  unread: 'Uma imagem desta página não pode ser lida, por isso não aparece aqui.',
+  unread: 'Algo nesta página não pode ser mostrado aqui. Continua no arquivo.',
   unshown: 'Esta página não pode ser mostrada aqui. O conteúdo dela continua no arquivo.',
   print: 'Para imprimir, baixe o PDF e imprima esse arquivo.',
 };

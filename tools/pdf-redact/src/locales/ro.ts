@@ -73,6 +73,9 @@ const texts: Texts = {
   coveredThere: (count: number) => `Dreptunghiuri adăugate: ${count}. Verifică rezultatul și descarcă din nou.`,
   noneAdded: 'Nu s-a adăugat niciun dreptunghi. Dacă a mai rămas ceva neacoperit, acoperă-l manual și descarcă din nou.',
   downloadAnyway: 'Descarcă așa cum este',
+
+  unseen: 'Nu totul poate fi afișat',
+  unseenOn: (pages: string) => `La pagina ${pages} este ceva ce nu poate fi afișat aici, așa că poate nu l-ai văzut. Rămâne în fișierul pe care îl descarci. Deschide originalul cu alt program și uită-te la pagina aceea. Dacă ceva de acolo trebuie să dispară, tipărește documentul în PDF din acel program și ia-o de la capăt cu fișierul nou.`,
 };
 
 export default texts;

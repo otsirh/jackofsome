@@ -65,6 +65,9 @@ const texts = {
   coveredThere: (count: number) => `Boxes added: ${count}. Take a look and download again.`,
   noneAdded: 'No boxes were added. If any of it is still uncovered, cover it by hand and download again.',
   downloadAnyway: 'Download as it is',
+
+  unseen: 'Not everything can be shown',
+  unseenOn: (pages: string) => `On page ${pages} there is something that cannot be shown here, so you may not have seen it. It stays in the file you download. Open the original in another program and look at that page. If something there has to disappear, print the document to PDF from that program and start again with the new file.`,
 };
 
 export type Texts = typeof texts;

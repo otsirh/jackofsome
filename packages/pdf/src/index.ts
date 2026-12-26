@@ -6,4 +6,5 @@ export * from './PasswordDialog.tsx';
 export * from './PageCanvas.tsx';
 export * from './PrintInstead.tsx';
 export * from './viewer.ts';
+export { isReadWhole } from './whole.ts';
 export { messages as pdfMessages } from './messages.ts';

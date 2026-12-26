@@ -75,6 +75,9 @@ const texts: Texts = {
   coveredThere: (count: number) => `Dodane prostokąty: ${count}. Sprawdź wynik i pobierz ponownie.`,
   noneAdded: 'Nie dodano żadnych prostokątów. Jeśli coś jest jeszcze odkryte, zakryj to ręcznie i pobierz ponownie.',
   downloadAnyway: 'Pobierz bez zmian',
+
+  unseen: 'Nie wszystko można pokazać',
+  unseenOn: (pages: string) => `Na stronie ${pages} jest coś, czego nie można tu pokazać, więc być może nic o tym nie wiesz. Pozostaje to w pliku, który pobierasz. Otwórz oryginał w innym programie i przejrzyj tę stronę. Jeśli coś ma z niej zniknąć, wydrukuj dokument do PDF z tamtego programu i zacznij od nowa z nowym plikiem.`,
 };
 
 export default texts;

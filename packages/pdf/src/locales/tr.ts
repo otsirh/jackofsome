@@ -8,7 +8,7 @@ const texts: Texts = {
   open: 'Aç',
   cancel: 'İptal',
   notYet: 'Bu sayfa henüz tam olarak gösterilemiyor.',
-  unread: 'Bu sayfadaki bir görsel okunamıyor, bu yüzden burada görünmüyor.',
+  unread: 'Bu sayfadaki bir şey burada gösterilemiyor. Dosyada kalır.',
   unshown: 'Bu sayfa burada gösterilemiyor. İçeriği dosyada kalır.',
   print: 'Yazdırmak için PDF’yi indirin ve o dosyayı yazdırın.',
 };

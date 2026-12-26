@@ -99,6 +99,26 @@ test('what waited for a file of the site is not downloaded any more once the per
   expect((await site.download(download(page))).name).toBe('second-redacted.pdf');
 });
 
+test('what the finished file waits for is given up as well once the person has left', async ({ page, site }) => {
+  site.expectError(/^Missing file: .*openjpeg/);
+  page.on('dialog', (dialog) => dialog.accept());
+  await site.open('/pdf-redact');
+  await loseFiles(page, /openjpeg/, 'the home page');
+  // There is a word on the last page that is no command, and nobody has looked at it. So every page of the new file is read
+  // once more, and the one before the last has a picture that takes a decoder.
+  await site.drop(contract([PLAIN, ...Array<string>(6).fill(''), 'q 64 0 0 64 300 642 cm /Jpeg2000 Do Q', 'strange'], decoded()));
+  await cover(page, site);
+  await download(page).click();
+  await expect(missing(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+
+  await page.getByRole('link', { name: 'jackofsome' }).click();
+  await page.getByRole('link', { name: 'Redact PDF' }).click();
+  await site.drop(await pdf('second.pdf', ['Letter']));
+  await expect(paper(page)).toBeVisible();
+  await expect(missing(page)).toBeHidden();
+});
+
 test('once a file is open, everything can be done without a connection', async ({ page, site, context, looks }) => {
   await site.open('/pdf-redact');
   // The last page is so far down that nothing of it has been drawn by then. The box in the form is not ticked, so no page

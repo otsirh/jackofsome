@@ -6,7 +6,7 @@ import { common, isEmpty, uncovered, within, type Area } from './engine/pixels.t
 import { pixelsUnder, SPARE, type Raster } from './engine/raster.ts';
 import { isSmaller, REACH, reachIn, reachOf, type Reach } from './engine/reach.ts';
 
-/** The page cannot be drawn, or not all of it: a picture on it cannot be read. It would be lost, and nobody would notice. */
+/** The page cannot be drawn, or not all of it. What is missing would be lost, and nobody would notice. */
 export class UndrawnError extends Error {
   /** As people count them. */
   constructor(readonly page: number) {

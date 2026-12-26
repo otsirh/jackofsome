@@ -10,7 +10,7 @@ export { readPdf, unpackPdf, type PdfAnnotation, type PdfContent, type PdfPage, 
 export { readCameraNotes } from './readCameraNotes.ts';
 export { readZip } from './readZip.ts';
 export type { CameraNotes } from './samples/camera.ts';
-export { brokenGradient, brokenPicture, fax, jpeg2000 } from './samples/decoded.ts';
+export { brokenGradient, brokenPicture, brokenStencil, fax, jpeg2000 } from './samples/decoded.ts';
 export { displayP3 } from './samples/displayP3.ts';
 export type { LockOptions } from './samples/lock.ts';
 export { pdf, type Line, type PageSketch, type PdfOptions } from './samples/pdf.ts';

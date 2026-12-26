@@ -64,6 +64,9 @@ const texts: Texts = {
   coveredThere: (count: number) => `已添加 ${count} 个黑块。请检查，然后重新下载。`,
   noneAdded: '没有添加黑块。如果还有未遮住的内容，请手动遮住，然后重新下载。',
   downloadAnyway: '按现状下载',
+
+  unseen: '有内容无法显示',
+  unseenOn: (pages: string) => `第 ${pages} 页有内容在这里无法显示，所以你可能没有看到。下载的文件中仍保留着这些内容。请用其他程序打开原文件，查看这一页。如果其中有内容需要去掉，请用该程序将文档打印为 PDF，再用新文件重新开始。`,
 };
 
 export default texts;
