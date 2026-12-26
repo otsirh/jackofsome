@@ -57,20 +57,26 @@ describe('the page at a point of the window', () => {
 });
 
 describe('what a person sees', () => {
-  const viewer = page(0, -500, 1000, 2000);
-  const pinched = (offsetLeft: number, offsetTop: number, width: number, height: number) =>
-    // Safari then gives the size of the visible part as that of the window, and other browsers do not.
-    vi.stubGlobal('window', { innerWidth: width, innerHeight: height, visualViewport: { offsetLeft, offsetTop, width, height } });
+  /** The window after a pinch: it shows this much of the page, which is scrolled down by 500. Without one it is 1000 by 700. */
+  const pinched = (offsetLeft: number, offsetTop: number, width: number, height: number, isIphone: boolean) => {
+    // An iPhone measures the places of elements from the corner of what is seen, and all others from that of the window.
+    const [right, down] = isIphone ? [offsetLeft, offsetTop] : [0, 0];
+    vi.stubGlobal('document', { documentElement: page(-right, -500 - down, 1000, 2000) });
+    // Safari on a computer too gives the size of the visible part as that of the window.
+    vi.stubGlobal('window', { innerWidth: width, innerHeight: height, visualViewport: { offsetLeft, offsetTop, pageLeft: offsetLeft, pageTop: 500 + offsetTop, width, height } });
+    const moved = (left: number, top: number, width: number, height: number) => page(left - right, top - down, width, height);
+    return { moved, viewer: moved(0, -500, 1000, 2000), pages: [moved(100, -300, 800, 600), moved(300, 320, 400, 500)] };
+  };
 
-  test('is as much of the pages as fits in the window', () => {
-    pinched(0, 0, 1000, 700);
+  test.each([['an iPhone', true], ['any other device', false]])('is as much of the pages as fits in the window, on %s', (_, isIphone) => {
+    const { viewer, moved } = pinched(0, 0, 1000, 700, isIphone);
     expect(visiblePart(viewer)).toEqual({ left: 0, top: 0, right: 1000, bottom: 700 });
-    expect(visiblePart(page(0, 160, 1000, 300))).toEqual({ left: 0, top: 160, right: 1000, bottom: 460 });
+    expect(visiblePart(moved(0, 160, 1000, 300))).toEqual({ left: 0, top: 160, right: 1000, bottom: 460 });
   });
 
-  test('is less than that after a pinch, and something new goes in the middle of it', () => {
-    pinched(600, 400, 250, 175);
-    expect(visiblePart(viewer)).toEqual({ left: 600, top: 400, right: 850, bottom: 575 });
+  test.each([['an iPhone', true], ['any other device', false]])('is less than that after a pinch, and something new goes in the middle of it, on %s', (_, isIphone) => {
+    const { viewer, pages } = pinched(600, 400, 250, 175, isIphone);
+    expect(visiblePart(viewer)).toEqual(isIphone ? { left: 0, top: 0, right: 250, bottom: 175 } : { left: 600, top: 400, right: 850, bottom: 575 });
     expect(visibleCenter(viewer, pages, 2)).toMatchObject({ page: 1, x: (725 - 300) / 2, y: (487.5 - 320) / 2 });
   });
 });

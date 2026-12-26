@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ignoreHeldKey } from './keys.ts';
+import { openInSight } from './openInSight.ts';
 
 interface Props {
   title: string;
@@ -12,10 +13,11 @@ export function Dialog({ title, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   // `useEffect` would close it only when it is already out of the page, and then the browser does not give the focus back.
   useLayoutEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
+    const dialog = ref.current!;
+    const letGo = openInSight(dialog);
     return () => {
-      dialog?.close();
+      letGo();
+      dialog.close();
       // The Enter that closed it is not meant for the button that has the focus now.
       ignoreHeldKey();
     };

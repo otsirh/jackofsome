@@ -570,6 +570,23 @@ the kit):
 What is dropped must leave no trace. So in annotate a press changes nothing before the release: until then, what it will
 add or change is only shown.
 
+### On a page that has been made larger
+
+Two fingers make a page larger, on a trackpad too. An iPhone does so by itself when somebody goes into a field whose
+letters are smaller than 16 pixels, as most fields of a form are. It then leaves the page like that, and nothing a page
+can do puts it back. So the window is one thing there, and what is seen of it another:
+
+- Whatever comes in the middle goes by what is seen: `visibleWindow()` and `visiblePart()` in the kit. An iPhone counts
+  the places of elements from the corner of that, the other browsers from the corner of the window, and `offsetLeft` of
+  `visualViewport` is counted from the window in all of them. So both functions start from the page itself.
+- A dialog keeps its usual size, and opens in the middle of what is seen (`openInSight()`). It has to be there before it
+  opens. Otherwise Chromium moves the page to the first button in it, and whatever the dialog is for lands elsewhere.
+  If the page gets smaller while it is open, it gets larger by as much.
+- So in a dialog `getBoundingClientRect()` may be smaller than what the styles say. The pad for the signature takes its
+  size from the styles, and the place of a finger as a share of its width.
+
+All of this was seen in iOS 27.3. In the browser tests only Chromium lets two fingers do it.
+
 ### High contrast
 
 Whoever sees badly can have Windows show every page in a few colors of their own (`forced-colors` in CSS). The browser

@@ -197,7 +197,8 @@ function DrawPad({ strokes, onChange, color, hint }: {
 
   const paint = () => {
     const element = canvas.current!;
-    const { width, height } = element.getBoundingClientRect();
+    // Not `getBoundingClientRect()`: on a page that has been made larger, the dialog is shown smaller than it is laid out.
+    const [width, height] = [parseFloat(getComputedStyle(element).width), parseFloat(getComputedStyle(element).height)];
     const drawn = current.current ? [...strokes, current.current] : strokes;
     if (drawn.length === 0 || width !== view.current.width || height !== view.current.height) {
       view.current = { width, height, ...fit(drawn, width, height) };
@@ -222,11 +223,12 @@ function DrawPad({ strokes, onChange, color, hint }: {
 
   const point = (event: { clientX: number; clientY: number }) => {
     const box = canvas.current!.getBoundingClientRect();
-    const { scale, x, y } = view.current;
+    const { width, height, scale, x, y } = view.current;
+    const [across, down] = [(event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height];
     // The pad follows the pointer beyond its edges too. The line stops at the edge, so the signature is what the pad shows.
     return {
-      x: (Math.min(box.width, Math.max(0, event.clientX - box.left)) - x) / scale,
-      y: (Math.min(box.height, Math.max(0, event.clientY - box.top)) - y) / scale,
+      x: (width * Math.min(1, Math.max(0, across)) - x) / scale,
+      y: (height * Math.min(1, Math.max(0, down)) - y) / scale,
     };
   };
   const onPointerDown = useOnePointer({
