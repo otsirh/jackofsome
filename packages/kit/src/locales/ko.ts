@@ -17,6 +17,15 @@ const texts: Texts = {
     tooMany: '이 폴더와 그 안의 폴더에 파일이 너무 많아요. 더 작은 폴더나 필요한 파일만 놓아 주세요.',
     unreadable: '파일을 읽을 수 없었어요. 선택한 뒤에 옮겨지거나 삭제되거나 바뀌었을 수 있어요. 다시 선택해 주세요.',
   },
+  fileList: {
+    download: '다운로드',
+    downloadAll: '모두 다운로드',
+    packing: '준비 중…',
+    packingFailed: '파일을 하나로 묶지 못했어요. 하나씩 다운로드해 주세요.',
+    remove: '제거',
+    waiting: '대기 중…',
+    before: '이것은 이전 설정으로 만든 거예요.',
+  },
 };
 
 export default texts;

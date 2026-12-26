@@ -18,6 +18,15 @@ const texts: Texts = {
     tooMany: 'Há arquivos demais nesta pasta e nas subpastas. Solte uma pasta menor ou só os arquivos de que você precisa.',
     unreadable: 'Não foi possível ler o arquivo. Talvez ele tenha sido movido, excluído ou alterado depois de escolhido. Escolha o arquivo de novo.',
   },
+  fileList: {
+    download: 'Baixar',
+    downloadAll: 'Baixar tudo',
+    packing: 'Preparando…',
+    packingFailed: 'Não foi possível juntar os arquivos. Baixe um por um.',
+    remove: 'Remover',
+    waiting: 'Aguardando…',
+    before: 'Isto foi feito com as configurações anteriores.',
+  },
 };
 
 export default texts;

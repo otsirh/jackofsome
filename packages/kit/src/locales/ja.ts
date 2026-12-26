@@ -17,6 +17,15 @@ const texts: Texts = {
     tooMany: 'このフォルダとその中のフォルダには、ファイルが多すぎます。もっと小さいフォルダか、必要なファイルだけをドロップしてください。',
     unreadable: 'ファイルを読み取れませんでした。選んだあとに移動、削除、または変更された可能性があります。もう一度選んでください。',
   },
+  fileList: {
+    download: 'ダウンロード',
+    downloadAll: 'すべてダウンロード',
+    packing: '準備中…',
+    packingFailed: 'ファイルをまとめられませんでした。1つずつダウンロードしてください。',
+    remove: '削除',
+    waiting: '待機中…',
+    before: 'これは前の設定で作成したものです。',
+  },
 };
 
 export default texts;

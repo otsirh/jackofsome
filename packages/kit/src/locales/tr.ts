@@ -18,6 +18,15 @@ const texts: Texts = {
     tooMany: 'Bu klasörde ve alt klasörlerinde çok fazla dosya var. Daha küçük bir klasör ya da yalnızca ihtiyacınız olan dosyaları bırakın.',
     unreadable: 'Dosya okunamadı. Seçildikten sonra taşınmış, silinmiş veya değiştirilmiş olabilir. Dosyayı yeniden seçin.',
   },
+  fileList: {
+    download: 'İndir',
+    downloadAll: 'Tümünü indir',
+    packing: 'Hazırlanıyor…',
+    packingFailed: 'Dosyalar bir araya getirilemedi. Tek tek indirin.',
+    remove: 'Kaldır',
+    waiting: 'Bekliyor…',
+    before: 'Bu, önceki ayarlarla yapıldı.',
+  },
 };
 
 export default texts;

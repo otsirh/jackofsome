@@ -18,6 +18,15 @@ const texts: Texts = {
     tooMany: 'Sunt prea multe fișiere în acest dosar și în dosarele din el. Trage un dosar mai mic sau doar fișierele de care ai nevoie.',
     unreadable: 'Fișierul nu a putut fi citit. Poate că a fost mutat, șters sau modificat după ce a fost ales. Alege-l din nou.',
   },
+  fileList: {
+    download: 'Descarcă',
+    downloadAll: 'Descarcă tot',
+    packing: 'Se pregătește…',
+    packingFailed: 'Fișierele nu au putut fi puse laolaltă. Descarcă-le pe rând.',
+    remove: 'Elimină',
+    waiting: 'Așteaptă…',
+    before: 'Acest fișier a fost făcut cu setările dinainte.',
+  },
 };
 
 export default texts;

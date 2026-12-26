@@ -16,6 +16,15 @@ const texts = {
     tooMany: 'There are too many files in this folder and in the folders inside it. Drop a smaller one, or only the files that you need.',
     unreadable: 'The file could not be read. It may have been moved, deleted or changed since it was chosen. Choose it again.',
   },
+  fileList: {
+    download: 'Download',
+    downloadAll: 'Download all',
+    packing: 'Preparing…',
+    packingFailed: 'The files could not be put together. Download them one by one.',
+    remove: 'Remove',
+    waiting: 'Waiting…',
+    before: 'This was made with the settings before.',
+  },
 };
 
 export type Texts = typeof texts;

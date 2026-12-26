@@ -17,6 +17,15 @@ const texts: Texts = {
     tooMany: '这个文件夹及其子文件夹中的文件太多。请拖入小一些的文件夹，或只拖入需要的文件。',
     unreadable: '无法读取文件。它可能在选择之后被移动、删除或更改了。请重新选择。',
   },
+  fileList: {
+    download: '下载',
+    downloadAll: '全部下载',
+    packing: '正在准备…',
+    packingFailed: '无法把文件打包在一起。请逐个下载。',
+    remove: '移除',
+    waiting: '等待中…',
+    before: '这是用之前的设置生成的。',
+  },
 };
 
 export default texts;

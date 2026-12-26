@@ -99,6 +99,27 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
 
 .btn-quiet { padding: 0 10px; border-color: transparent; background: none; color: var(--accent-text); }
 
+/* The list of a tool that works on several files: FileList.tsx. */
+.file-list { display: grid; gap: 8px; width: 100%; max-width: 980px; margin: 0 auto; padding: 14px 20px 0; list-style: none; }
+.file-row { display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.file-about { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.file-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.file-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.file-actions { display: flex; align-items: center; gap: 4px; }
+.file-remove { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--muted); cursor: pointer; }
+.file-remove:hover { background: color-mix(in oklab, var(--ink) 9%, transparent); color: var(--ink); }
+.files-total { display: flex; align-items: center; gap: 6px; padding-inline-end: 6px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.files-total strong { color: var(--ink); font-weight: 600; }
+[dir='rtl'] [data-icon='becomes'] { scale: -1 1; }
+
+@media (max-width: 760px) {
+  .file-list { padding-inline: 12px; }
+  .file-row { gap: 10px; padding: 10px; }
+  .file-actions .btn, .files-add { width: 40px; padding: 0; }
+  .file-actions .btn span, .files-add span { display: none; }
+  .files-total { margin-inline-end: auto; }
+}
+
 /* What only paper has to say, such as how many lines are missing on it. */
 @media screen {
   .print-only { display: none; }

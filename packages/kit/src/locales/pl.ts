@@ -18,6 +18,15 @@ const texts: Texts = {
     tooMany: 'W tym folderze i jego podfolderach jest za dużo plików. Upuść mniejszy folder albo tylko te pliki, których potrzebujesz.',
     unreadable: 'Nie udało się odczytać pliku. Mógł zostać przeniesiony, usunięty lub zmieniony po wybraniu. Wybierz go jeszcze raz.',
   },
+  fileList: {
+    download: 'Pobierz',
+    downloadAll: 'Pobierz wszystkie',
+    packing: 'Przygotowywanie…',
+    packingFailed: 'Nie udało się spakować plików razem. Pobierz je pojedynczo.',
+    remove: 'Usuń',
+    waiting: 'Czeka…',
+    before: 'To powstało przy poprzednich ustawieniach.',
+  },
 };
 
 export default texts;

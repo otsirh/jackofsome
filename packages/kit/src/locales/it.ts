@@ -18,6 +18,15 @@ const texts: Texts = {
     tooMany: 'In questa cartella e nelle sue sottocartelle ci sono troppi file. Trascinane una più piccola, o solo i file che ti servono.',
     unreadable: 'Non è stato possibile leggere il file. Forse è stato spostato, eliminato o modificato dopo la scelta. Sceglilo di nuovo.',
   },
+  fileList: {
+    download: 'Scarica',
+    downloadAll: 'Scarica tutto',
+    packing: 'Preparazione…',
+    packingFailed: 'Non è stato possibile riunire i file. Scaricali uno alla volta.',
+    remove: 'Rimuovi',
+    waiting: 'In attesa…',
+    before: 'Questo è stato fatto con le impostazioni precedenti.',
+  },
 };
 
 export default texts;

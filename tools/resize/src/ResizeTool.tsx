@@ -2,14 +2,13 @@ import {
   canEncode, CutOffError, IMAGE_PICKER, IMAGE_TYPES, imageMessages, loadDecoder, ReadBackError, ReadBackNotice, type OutputType, type Size,
 } from '@jackofsome/image';
 import {
-  Button, downloadBlob, Dropzone, FileError, fileType, formatBytes, formatChange, inItsPlace, isFolder, isMistake, kitMessages, LeftOutContext,
-  LoadError, MissingNotice, openFolder, parseLimit, splitUnit, toolStorage, uniqueNames, unitName, UNITS, untilHere, useKeyboard, useLang,
-  useMessages, usePageFiles, useSettled, zip,
+  Button, downloadBlob, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange, inItsPlace, isFolder, isMistake,
+  kitMessages, LeftOutContext, LoadError, MissingNotice, openFolder, parseLimit, splitUnit, toolStorage, unitName, UNITS, untilHere,
+  useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
   type FileFailure, type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { convert, type Settings } from './convert.ts';
-import { Icon } from './Icon.tsx';
 import { messages } from './messages.ts';
 import { outputName } from './names.ts';
 import css from './resize.module.css';
@@ -78,13 +77,11 @@ interface Item {
 
 export default function ResizeTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
-  const { notOpened, fileFailures } = useMessages(kitMessages);
+  const { notOpened, fileFailures, fileList } = useMessages(kitMessages);
   const failures = { ...t.failures, cutOff: useMessages(imageMessages).cutOff, browser: notOpened, ...fileFailures };
   const lang = useLang();
   const [form, setForm] = useState(savedForm);
   const [items, setItems] = useState<Item[]>(() => initialFiles.map(newItem));
-  const [packing, setPacking] = useState(false);
-  const [packingFailed, setPackingFailed] = useState(false);
   /** The browser does not let the page read what it draws. Nothing is worked on until the person has it try again. */
   const [refused, setRefused] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -198,20 +195,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
 
   const done = items.filter((item) => item.result?.madeFor === key);
   const nameOf = ({ file, result }: Item) => outputName(file.name, result!.blob.type as OutputType);
-  const downloadAll = async () => {
-    setPackingFailed(false);
-    if (done.length === 1) return downloadBlob(done[0]!.result!.blob, nameOf(done[0]!));
-    setPacking(true);
-    try {
-      const names = uniqueNames(done.map(nameOf));
-      downloadBlob(await zip(done.map((item, index) => ({ name: names[index]!, blob: item.result!.blob }))), 'images.zip', items);
-    } catch (error) {
-      console.error(error);
-      setPackingFailed(true);
-    } finally {
-      setPacking(false);
-    }
-  };
+  const { packing, failed: packingFailed, downloadAll } = useDownloadAll('images.zip');
 
   // ---------------------------------------------------------------- render
 
@@ -272,29 +256,24 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
           </div>
         </div>
         <div className={css.finish}>
-          {done.length > 0 && (
-            <p className={css.total} role="status">
-              <span>{formatBytes(before, lang)}</span><Icon name="becomes" /><strong>{formatBytes(after, lang)}</strong>
-            </p>
-          )}
-          <button type="button" className={`btn ${css.add}`} title={t.add} aria-label={t.add} onClick={() => input.current!.click()}>
-            <Icon name="add" /><span>{t.add}</span>
+          {done.length > 0 && <FilesTotal before={before} after={after} />}
+          <button type="button" className="btn files-add" title={t.add} aria-label={t.add} onClick={() => input.current!.click()}>
+            <FileIcon name="add" /><span>{t.add}</span>
           </button>
           <Button
             className="btn btn-primary" off={packing || typing || pending !== null || done.length === 0}
-            onClick={() => void downloadAll()}
+            onClick={() => void downloadAll(done.map((item) => ({ name: nameOf(item), blob: item.result!.blob })), items)}
           >
-            {packing ? t.packing : items.length === 1 ? t.download : t.downloadAll}
+            {packing ? fileList.packing : items.length === 1 ? fileList.download : fileList.downloadAll}
           </Button>
         </div>
       </div>
 
-      {packingFailed && <p className={`error ${css.problem}`} role="alert">{t.failures.packing}</p>}
+      {packingFailed && <p className={`error ${css.problem}`} role="alert">{fileList.packingFailed}</p>}
       {refused && <div className={css.refused}><ReadBackNotice onRetry={() => setRefused(false)} /></div>}
 
-      <ul className={css.list}>
+      <ul className="file-list">
         {items.map((item, index) => {
-          const { name } = item.file;
           const kind = FORMAT_NAMES[item.from];
           const made = item.result?.madeFor === key;
           const failure = !made && item.doneFor === key ? item.failure : null;
@@ -303,42 +282,33 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
           const growth = result ? result.blob.size / item.file.size - 1 : 0;
           const resized = result && (result.size.width !== item.original?.width || result.size.height !== item.original.height);
           return (
-            <li key={item.id} className={css.row} data-number={index + 1}>
-              <span className={css.preview}>{item.preview && <img src={item.preview} alt="" />}</span>
-              <div className={css.about}>
-                <p className={css.name} title={name}><bdi>{name}</bdi></p>
-                <p className={css.facts}>
-                  {!isFolder(item.file) && <span>{formatBytes(item.file.size, lang)}</span>}
+            <FileRow
+              key={item.id} number={index + 1} name={item.file.name} size={isFolder(item.file) ? null : item.file.size}
+              preview={<span className={css.preview}>{item.preview && <img src={item.preview} alt="" />}</span>}
+              facts={
+                <>
                   {item.original && <span dir="ltr">{item.original.width} × {item.original.height}</span>}
                   {kind && <span>{kind}</span>}
+                </>
+              }
+              download={items.length > 1 || (failure && result) ? { off: typing || !result, onClick: () => downloadBlob(result!.blob, nameOf(item)) } : null}
+              onRemove={() => remove(item)}
+            >
+              {failure && <p className="error" role="alert">{failures[failure]}</p>}
+              {result && (
+                <p className={`file-facts ${css.result}`}>
+                  <FileIcon name="becomes" />
+                  <strong>{formatBytes(result.blob.size, lang)}</strong>
+                  {resized && <span dir="ltr">{result.size.width} × {result.size.height}</span>}
+                  <span>{FORMAT_NAMES[result.blob.type]}</span>
+                  <span dir="ltr" className={growth > 0 ? css.grew : css.shrank}>{formatChange(growth, lang)}</span>
                 </p>
-                {failure && <p className="error" role="alert">{failures[failure]}</p>}
-                {result && (
-                  <p className={`${css.facts} ${css.result}`}>
-                    <Icon name="becomes" />
-                    <strong>{formatBytes(result.blob.size, lang)}</strong>
-                    {resized && <span dir="ltr">{result.size.width} × {result.size.height}</span>}
-                    <span>{FORMAT_NAMES[result.blob.type]}</span>
-                    <span dir="ltr" className={growth > 0 ? css.grew : css.shrank}>{formatChange(growth, lang)}</span>
-                  </p>
-                )}
-                {failure && result && <p className={css.muted}>{t.before}</p>}
-                {!failure && !result && <p className={css.muted} role="status">{item === pending ? t.working : t.waiting}</p>}
-                {result?.capped && <p className={css.muted}>{t.capped}</p>}
-                {item.animated && <p className={css.muted}>{t.still}</p>}
-              </div>
-              <div className={css.actions}>
-                {(items.length > 1 || (failure && result)) && (
-                  <Button
-                    className="btn" title={t.download} aria-label={`${t.download}: ${name}`} off={typing || !result}
-                    onClick={() => downloadBlob(result!.blob, nameOf(item))}
-                  >
-                    <Icon name="download" /><span>{t.download}</span>
-                  </Button>
-                )}
-                <button type="button" className={css.remove} title={t.remove} aria-label={`${t.remove}: ${name}`} onClick={() => remove(item)}><Icon name="remove" /></button>
-              </div>
-            </li>
+              )}
+              {failure && result && <p className={css.muted}>{fileList.before}</p>}
+              {!failure && !result && <p className={css.muted} role="status">{item === pending ? t.working : fileList.waiting}</p>}
+              {result?.capped && <p className={css.muted}>{t.capped}</p>}
+              {item.animated && <p className={css.muted}>{t.still}</p>}
+            </FileRow>
           );
         })}
       </ul>

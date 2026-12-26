@@ -18,6 +18,15 @@ const texts: Texts = {
     tooMany: 'In diesem Ordner und seinen Unterordnern sind zu viele Dateien. Lege einen kleineren Ordner ab oder nur die Dateien, die du brauchst.',
     unreadable: 'Die Datei ließ sich nicht lesen. Vielleicht wurde sie nach dem Auswählen verschoben, gelöscht oder geändert. Wähle sie noch einmal aus.',
   },
+  fileList: {
+    download: 'Herunterladen',
+    downloadAll: 'Alle herunterladen',
+    packing: 'Wird vorbereitet…',
+    packingFailed: 'Die Dateien ließen sich nicht zusammenpacken. Lade sie einzeln.',
+    remove: 'Entfernen',
+    waiting: 'Wartet…',
+    before: 'Das wurde mit den vorherigen Einstellungen erstellt.',
+  },
 };
 
 export default texts;

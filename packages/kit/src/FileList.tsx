@@ -1,0 +1,79 @@
+import type { ReactNode } from 'react';
+import { Button } from './Button.tsx';
+import { useLang, useMessages } from './i18n.ts';
+import { messages } from './messages.ts';
+import { formatBytes } from './numbers.ts';
+
+const PATHS = {
+  add: 'M12 5v14M5 12h14',
+  remove: 'M6 6l12 12M18 6L6 18',
+  download: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  becomes: 'M4 12h15M13 6l6 6-6 6',
+} as const;
+
+export function FileIcon({ name }: { name: keyof typeof PATHS }) {
+  return (
+    <svg
+      viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" data-icon={name}
+      fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+interface Props {
+  /** Where it stands in the list, counted from 1. */
+  number: number;
+  name: string;
+  /** How large the file is that it came as. Null for a folder that is not open yet. */
+  size: number | null;
+  preview?: ReactNode;
+  /** What is known of the file besides its size. */
+  facts?: ReactNode;
+  /** What came of it so far. */
+  children?: ReactNode;
+  /** Hands over what was made of this one alone. Null where the button for all of them does the same. */
+  download: { off: boolean; onClick: () => void } | null;
+  onRemove: () => void;
+}
+
+/**
+ * A file in the list of a tool that works on several, with what came of it, so that nobody has to look for the one that
+ * something went wrong with. The rows stand in a `<ul className="file-list">`.
+ */
+export function FileRow({ number, name, size, preview, facts, children, download, onRemove }: Props) {
+  const { fileList: t } = useMessages(messages);
+  const lang = useLang();
+  return (
+    <li className="file-row" data-number={number}>
+      {preview}
+      <div className="file-about">
+        <p className="file-name" title={name}><bdi>{name}</bdi></p>
+        <p className="file-facts">
+          {size !== null && <span>{formatBytes(size, lang)}</span>}
+          {facts}
+        </p>
+        {children}
+      </div>
+      <div className="file-actions">
+        {download && (
+          <Button className="btn" title={t.download} aria-label={`${t.download}: ${name}`} off={download.off} onClick={download.onClick}>
+            <FileIcon name="download" /><span>{t.download}</span>
+          </Button>
+        )}
+        <button type="button" className="file-remove" title={t.remove} aria-label={`${t.remove}: ${name}`} onClick={onRemove}><FileIcon name="remove" /></button>
+      </div>
+    </li>
+  );
+}
+
+/** How much all the finished files of a list took before, and how much they take now. */
+export function FilesTotal({ before, after }: { before: number; after: number }) {
+  const lang = useLang();
+  return (
+    <p className="files-total" role="status">
+      <span>{formatBytes(before, lang)}</span><FileIcon name="becomes" /><strong>{formatBytes(after, lang)}</strong>
+    </p>
+  );
+}
