@@ -14,6 +14,7 @@ const texts: Texts = {
   print: 'Per stampare, scarica il PDF e stampa quel file.',
   portfolio: 'Questo PDF è un portfolio: i suoi documenti sono file allegati e questo strumento lavora solo sulla copertina. Salva quelli che ti servono con Adobe Reader e aprili qui.',
   wrapper: 'Questo PDF è solo una copertina. Il documento vero e proprio è al suo interno ed è protetto: possono aprirlo solo certe persone o certi programmi, non questo strumento. Se da te si apre con un altro programma e il proprietario lo permette, salva da lì una copia senza questa protezione o stampalo come PDF, e apri qui il nuovo file.',
+  lockedFiles: 'I file allegati a questo PDF sono protetti da password. Non saranno nel nuovo file, ma puoi sempre aprirli dall’originale, per esempio con Adobe Reader.',
 };
 
 export default texts;

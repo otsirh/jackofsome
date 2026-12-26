@@ -2,7 +2,7 @@ import {
   PDFArray, PDFDict, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRawStream, PDFRef, type PDFContext, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { asBytes, asText, lastPlaceOf } from './bytes.ts';
-import { Locked, lockIn } from './lock.ts';
+import { isForFilesOnly, Locked, lockIn } from './lock.ts';
 import { asObject, CutOff, integerIn, isInteger, isWord, Misplaced, Reader, Unreadable, unreadable, valueIn, Word, type Around, type Key } from './objects.ts';
 import { leadsToPages, type FastStart } from './trust.ts';
 import { unpack } from './unpack.ts';
@@ -83,6 +83,8 @@ export class Places implements Around {
   private hasStray = false;
   /** What locks the file, as it is written there. */
   private lock?: string;
+  /** The same for a new file, if the attached files are locked and nobody has a key. They come out of here as they are. */
+  private kept?: PDFDict;
 
   /** `file` begins with its heading, if it has one. */
   constructor(
@@ -114,7 +116,7 @@ export class Places implements Around {
     const entries = context.obj(Object.fromEntries(['Root', 'Info', 'ID'].map((key) => [key, trailer.get(name(key))])));
     for (const [key, value] of entries.entries()) if (value instanceof PDFRef) entries.set(key, this.refTo(value.objectNumber, value.generationNumber));
     if (this.hasStray) this.mendStrays([entries, ...context.enumerateIndirectObjects().map(([, object]) => object)], known);
-    context.trailerInfo = { Root: entries.get(ROOT), Info: entries.get(name('Info')), ID: entries.get(ID) };
+    context.trailerInfo = { Root: entries.get(ROOT), Info: entries.get(name('Info')), Encrypt: this.kept && context.register(this.kept), ID: entries.get(ID) };
   }
 
   /**
@@ -215,7 +217,7 @@ export class Places implements Around {
       if (Number.isNaN(value)) throw new Misplaced('Something else is there');
       return PDFNumber.of(value);
     }
-    if (this.lock) reader.key = this.keyFor!(number, generation);
+    if (this.lock) reader.key = this.keyFor?.(number, generation);
     const object = asObject(reader.next());
     if (reader.isOpenText) {
       // Nothing ends this text, and pdf.js takes the rest of the file for a part of it. All of that would be there to read in
@@ -309,11 +311,12 @@ export class Places implements Around {
     const lock = lockIn(written, this);
     const ids = valueIn(trailer, this, ID);
     const id = (ids instanceof PDFArray && ids.get(0)) || PDFHexString.of('');
-    if (!this.keyFor) throw new Locked(lock, id);
+    if (!this.keyFor && !isForFilesOnly(lock)) throw new Locked(lock, id);
     const own = `${lock} ${id}`;
     if (this.lock === own) return;
     if (this.lock) throw new Error('The file is locked in two ways');
     this.lock = own;
+    if (!this.keyFor) this.kept = lock;
     // What was read up to here was still locked.
     this.forget();
   }

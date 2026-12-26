@@ -29,6 +29,12 @@ export function lockIn(written: PDFDict, around: Around): PDFDict {
   return lock;
 }
 
+/** Whether nothing is locked but the files that are attached. Everybody can open the pages then, and needs a password only for one of those. */
+export function isForFilesOnly(lock: PDFDict): boolean {
+  const isOpen = (key: string) => [undefined, name('Identity')].includes(lock.get(name(key)) as PDFName | undefined);
+  return lock.get(name('Filter')) === name('Standard') && [4, 5].includes(integerIn(lock.get(name('V')))!) && isOpen('StmF') && isOpen('StrF');
+}
+
 /** There are the ways to lock something in it, and what each of them needs. Nothing goes deeper than that. */
 function inOnePiece(dict: PDFDict, around: Around, depth = 2): PDFDict {
   const whole = PDFDict.withContext(around.context);

@@ -250,6 +250,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           />
         )}
         {pdf.cover && <p className="notice" role="status">{pdfTexts[pdf.cover]}</p>}
+        {pdf.hasLockedFiles && <p className="notice" role="status">{pdfTexts.lockedFiles}</p>}
         {pdf.digitallySigned && <p className="notice" role="status">{t.digitallySigned}</p>}
         {pdf.password && <p className="notice" role="status">{t.unlocked}</p>}
         <p>{t.pictures}</p>

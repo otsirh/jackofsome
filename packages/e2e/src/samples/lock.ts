@@ -14,6 +14,8 @@ export interface LockOptions {
   owner?: string | Uint8Array;
   /** False leaves the description of the file unlocked, which goes into the key. */
   metadata?: boolean;
+  /** True locks only the files that are attached, and the pages open for everybody. Revisions 2 and 3 cannot do that. */
+  onlyFiles?: boolean;
 }
 
 interface Lock {
@@ -67,7 +69,7 @@ function aesBare(mode: 'cbc' | 'ecb', key: Uint8Array, data: Uint8Array): Buffer
   return Buffer.concat([cipher.update(data), cipher.final()]);
 }
 
-export function makeLock({ revision, user, owner = 'owner', metadata = true }: LockOptions): Lock {
+export function makeLock({ revision, user, owner = 'owner', metadata = true, onlyFiles = false }: LockOptions): Lock {
   const id = made('id', 16);
   const permissions = Buffer.alloc(4);
   permissions.writeInt32LE(PERMISSIONS);
@@ -75,7 +77,8 @@ export function makeLock({ revision, user, owner = 'owner', metadata = true }: L
   const { key, entries } = revision === 5 ? newKey(asBytes(user), asBytes(owner), permissions, metadata) : oldKey(revision, asBytes(user), asBytes(owner), permissions, id, metadata);
 
   const method = revision === 4 ? '/AESV2 /Length 16' : '/AESV3 /Length 32';
-  const filters = `/CF << /StdCF << /CFM ${method} /AuthEvent /DocOpen >> >> /StmF /StdCF /StrF /StdCF${metadata ? '' : ' /EncryptMetadata false'}`;
+  const [event, locked] = onlyFiles ? ['/EFOpen', '/StmF /Identity /StrF /Identity /EFF /StdCF'] : ['/DocOpen', '/StmF /StdCF /StrF /StdCF'];
+  const filters = `/CF << /StdCF << /CFM ${method} /AuthEvent ${event} >> >> ${locked}${metadata ? '' : ' /EncryptMetadata false'}`;
   return {
     dictionary: `<< /Filter /Standard /V ${{ 2: 1, 3: 2, 4: 4, 5: 5 }[revision]} /R ${revision} /Length ${key.length * 8} /P ${PERMISSIONS} ${Object.entries(entries).map(([name, value]) => `/${name} ${hex(value)}`).join(' ')}${revision >= 4 ? ` ${filters}` : ''} >>`,
     id: `/ID [${hex(id)} ${hex(id)}]`,

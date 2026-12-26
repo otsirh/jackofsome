@@ -5,7 +5,7 @@ import {
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
 import { rawPages, rawPdf, stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
-import { listedIn } from '../../../packages/pdf/test/attached.ts';
+import { attachedInEveryWay, listedIn } from '../../../packages/pdf/test/attached.ts';
 import { assemble, type SourceData } from '../src/engine/assemble.ts';
 import { movePages, SourceError, StillThereError, turnPages, type Page, type Turn } from '../src/engine/pages.ts';
 
@@ -485,6 +485,14 @@ describe('files that are attached to a document as a whole', () => {
     const result = await together(sources, ['a'], new Set(['a', 'b']));
     expect(await listedIn(result)).toEqual({});
     expect(contains(await everything(result), 'SECRET')).toBe(false);
+  });
+
+  test('stay behind if they are locked apart from the rest, for nobody could open them in the new file', async () => {
+    const sources = { a: pdf(attachedInEveryWay({ lock: { revision: 5, user: 'secret', onlyFiles: true } }), '') };
+    const result = await together(sources, ['a'], new Set(['a']));
+    expect(await texts(result)).toEqual(['Invoice']);
+    expect(await listedIn(result)).toEqual({});
+    expect(contains(await everything(result), 'EmbeddedFile')).toBe(false);
   });
 
   test('are all there when two invoices are put together, and what both bring is there once', async () => {

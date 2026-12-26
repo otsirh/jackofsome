@@ -25,12 +25,24 @@ const files = new WeakMap<Uint8Array, boolean>();
  * Opens a file with pdf-lib, to change it and write it again. The password is the one that `openDocument` gives back,
  * null for a file that is not locked. What pdf.js shows is what the person works on, and pdf-lib reads many a file in
  * another way, or gives up on it. So here it is only given what `Places` has found, and that goes by pdf.js.
+ * If only the attached files are locked, they still are in what this gives back (see `lockedFiles`), and so is the lock.
  */
 export async function load(bytes: Uint8Array, password: string | null, { pages, isListWrong = false }: Reading = {}): Promise<PDFDocument> {
   const file = bytes.subarray(headingIn(bytes));
   files.set(file, isListWrong);
-  const doc = await PDFDocument.load(file, { ignoreEncryption: true, updateMetadata: false, password: password ?? undefined });
-  if (doc.context.trailerInfo.Encrypt) throw new Locked(doc.context.lookup(doc.context.trailerInfo.Encrypt, PDFDict), PDFNull);
+  const read = async (key?: string) => {
+    const doc = await PDFDocument.load(file, { ignoreEncryption: true, updateMetadata: false, password: key });
+    const { Root, Encrypt } = doc.context.trailerInfo;
+    // All that is known of a locked file is its lock.
+    if (!Root) throw new Locked(doc.context.lookup(Encrypt, PDFDict), PDFNull);
+    return doc;
+  };
+  const doc = await read(password ?? undefined).catch(async (error: unknown) => {
+    // To pdf.js a file with only its attached files locked opens without a password. That is not to say that the empty one is right.
+    const open = password === '' ? await read().catch(() => null) : null;
+    if (!open) throw error;
+    return open;
+  });
   mendPages(doc, pages);
   mendEntries(doc);
   return doc;

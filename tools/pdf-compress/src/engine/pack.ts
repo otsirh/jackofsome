@@ -1,5 +1,6 @@
 import { mergeUint8Arrays, PDFArray, PDFDict, PDFName, PDFNull, PDFNumber, PDFRawStream, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 import { breathe } from '@jackofsome/kit';
+import { lockedFiles } from '@jackofsome/pdf/attached';
 import { AT_ONCE } from '@jackofsome/pdf/content';
 import { sweep } from '@jackofsome/pdf/write';
 import { from85, fromHex, fromLzw, fromRuns, type Undo } from './filters.ts';
@@ -35,14 +36,15 @@ interface Room {
 /**
  * Packs again what the file holds loosely, so that the same bytes come out of fewer: what is not packed at all, what is
  * written in letters or in the way of old programs, and what was packed in haste, as macOS and iOS do with every PDF that
- * they make. What gets no smaller stays as it is, and so does what is damaged, or packed in a way that is not known here.
+ * they make. What gets no smaller stays as it is, and so does what is damaged, locked, or packed in a way that is not known here.
  */
 export async function pack(doc: PDFDocument, signal?: AbortSignal, most = MOST): Promise<void> {
   // What nothing points to does not come into the new file, and is not worth the time.
   sweep(doc);
   const room = { left: most };
+  const locked = lockedFiles(doc);
   for (const [ref, object] of doc.context.enumerateIndirectObjects()) {
-    if (object instanceof PDFRawStream && !isDescription(object.dict)) doc.context.assign(ref, await tightest(object, room, signal));
+    if (object instanceof PDFRawStream && !isDescription(object.dict) && !locked.has(object)) doc.context.assign(ref, await tightest(object, room, signal));
     await breathe();
   }
 }

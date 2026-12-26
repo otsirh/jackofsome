@@ -14,6 +14,7 @@ const texts: Texts = {
   print: '如需打印，请下载 PDF，然后打印该文件。',
   portfolio: '此 PDF 是一个文件包（Portfolio）：其中的文档都是附件，这个工具只能处理它的封面。请用 Adobe Reader 保存需要的文档，再在这里打开。',
   wrapper: '此 PDF 只是一个封面。文档本身在它里面，并且受保护：只有特定的人或程序才能打开，这个工具打不开。如果能用其他程序打开，并且文件所有者允许，请在其中保存一份不受保护的副本，或打印为 PDF，再在这里打开新文件。',
+  lockedFiles: '此 PDF 的附件受密码保护。新文件中不会包含它们，但仍可以从原文件中打开，例如用 Adobe Reader。',
 };
 
 export default texts;

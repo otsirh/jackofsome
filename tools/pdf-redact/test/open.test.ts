@@ -3,6 +3,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { changedPages } from '@jackofsome/pdf/changed';
 import { describe, expect, test, vi } from 'vitest';
+import { attachedInEveryWay } from '../../../packages/pdf/test/attached.ts';
 import { damaged, repeated, turnedDown } from '../../../packages/pdf/test/damaged.ts';
 import { versions } from '../../../packages/pdf/test/versions.ts';
 import { alsoPictures, loadOriginal, redact } from '../src/engine/redact.ts';
@@ -38,6 +39,13 @@ describe('a damaged file that opens is also saved, with the picture in place of 
     }
     opened.close();
   });
+});
+
+test('it is known of an open file whether what is attached to it is still locked, and so would be of no use in the new one', async () => {
+  const locked = await open(attachedInEveryWay({ lock: { revision: 4, user: 'secret', onlyFiles: true } }));
+  const ordinary = await open(attachedInEveryWay());
+  for (const { close } of [locked, ordinary]) close();
+  expect([locked, ordinary].map(({ hasLockedFiles }) => hasLockedFiles)).toEqual([true, false]);
 });
 
 test.each([

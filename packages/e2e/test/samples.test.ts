@@ -138,6 +138,15 @@ describe('a PDF by hand', () => {
     expect(whole).toContain(gray.toString('latin1'));
   }, 10_000);
 
+  test.each([4, 5] as const)('with only its attached files locked, it opens without a password, and they do not (revision %i)', async (revision) => {
+    const file = rawPdf('a.pdf', {
+      ...objects, 1: objects[1].replace('>>', '/Names << /EmbeddedFiles << /Names [(1) << /F (a.txt) /EF << /F 8 0 R >> >>] >> >> >>'), 8: stream('attached', '/Type /EmbeddedFile'),
+    }, { trailer: '/Info 7 0 R', lock: { revision, user: 'secret', onlyFiles: true } });
+    expect(unpackPdf(file)).not.toContain('attached');
+    await expect(readPdf(file)).rejects.toThrow('No password given');
+    await expect(readPdf(file, { password: 'secret' })).resolves.toMatchObject({ pages: [{ text: 'Hello' }], info: described, isLocked: true, attached: { 'a.txt': 'attached' } });
+  });
+
   test('locked only against changes, it opens without a password', async () => {
     const { pages, isLocked } = await readPdf(rawPdf('a.pdf', objects, { lock: { revision: 4, user: '' } }));
     expect(pages[0]!.text).toBe('Hello');

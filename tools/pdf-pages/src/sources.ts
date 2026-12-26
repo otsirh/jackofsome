@@ -19,6 +19,8 @@ export type Source = Common & (
     cover: Cover | null;
     /** The names of the files that are attached to it as a whole. */
     attached: string[];
+    /** Others are still locked, also some with a mark on a page. No new file can have those. */
+    hasLockedFiles: boolean;
   }
   | { kind: 'image'; url: string; lacks?: Lacks }
 );
@@ -51,11 +53,12 @@ export async function readSource(file: File, askPassword: AskPassword, givenUp: 
         const pages = await refsOf(doc).catch(() => undefined);
         const checked = checkSaving(bytes, password, pages, givenUp);
         const read = await (pages ? checked : checked.catch(() => null));
-        const { attachedTo } = await untilHere(() => import('@jackofsome/pdf/attached'), givenUp);
+        const { attachedTo, lockedFiles } = await untilHere(() => import('@jackofsome/pdf/attached'), givenUp);
         const { isSigned } = await untilHere(() => import('@jackofsome/pdf/signatures'), givenUp);
         return {
           id: crypto.randomUUID(), kind: 'pdf', name: file.name, pageCount: doc.numPages, doc, close,
-          digitallySigned: read !== null && isSigned(read), cover: await coverOf(doc, () => read, givenUp), attached: read ? attachedTo(read).map(({ name }) => name) : [],
+          digitallySigned: read !== null && isSigned(read), cover: await coverOf(doc, () => read, givenUp),
+          attached: read ? attachedTo(read).map(({ name }) => name) : [], hasLockedFiles: read !== null && lockedFiles(read).size > 0,
           data: { kind: 'pdf', bytes, password, pages },
         };
       } catch (error) {

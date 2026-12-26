@@ -16,7 +16,7 @@ export interface RawOptions {
   /** More of the trailer, such as `/Info 6 0 R`. */
   trailer?: string;
   version?: string;
-  /** Encrypts every string and stream, the way the standard security handler does. */
+  /** Encrypts every string and stream, the way the standard security handler does, or only what stands below an `/EF`. */
   lock?: LockOptions;
 }
 
@@ -43,6 +43,7 @@ export function rawPdf(name: string, objects: Record<number, string | Stream>, {
     length += bytes.length;
   };
   const key = lock && makeLock(lock);
+  const files = lock?.onlyFiles ? filesIn(objects) : null;
   // These come with the smallest first.
   const numbers = Object.keys(objects).map(Number);
   const size = numbers.at(-1)! + (key ? 2 : 1);
@@ -53,12 +54,12 @@ export function rawPdf(name: string, objects: Record<number, string | Stream>, {
   for (const number of numbers) {
     startOf.set(number, length);
     const object = objects[number]!;
-    const seal = (text: string) => (key ? sealStrings(text, (bytes) => key.seal(number, bytes)) : text);
+    const seal = (text: string) => (key && !files ? sealStrings(text, (bytes) => key.seal(number, bytes)) : text);
     write(`${number} 0 obj\n`);
     if (typeof object === 'string') {
       write(seal(object));
     } else {
-      const body = key ? key.seal(number, object.body) : object.body;
+      const body = key && (!files || files.has(number)) ? key.seal(number, object.body) : object.body;
       const given = /\/Length\b/.test(object.dictionary) ? '' : `/Length ${body.length} `;
       write(`<< ${given}${seal(object.dictionary)} >>\nstream\n`);
       write(body);
@@ -98,6 +99,11 @@ export function rawPages(texts: string[], page = ''): Record<number, string | St
     ])),
   };
 }
+
+/** The numbers of the files that are attached to the document or to a note. */
+const filesIn = (objects: Record<number, string | Stream>): Set<number> => new Set(Object.values(objects)
+  .flatMap((object) => (typeof object === 'string' ? object : object.dictionary).match(/\/EF <<[^>]*>>/g) ?? [])
+  .flatMap((files) => Array.from(files.matchAll(/(\d+) 0 R/g), ([, number]) => Number(number))));
 
 /** `<<`, which starts a dictionary, a string in hex, or one in round brackets. Those inside it come in pairs, or after a backslash. */
 const STRINGS = /<<|<([\da-f\s]*)>|\(((?:\\[^]|[^\\()]|\((?:\\[^]|[^\\()])*\))*)\)/gi;

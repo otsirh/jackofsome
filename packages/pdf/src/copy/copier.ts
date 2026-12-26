@@ -55,6 +55,7 @@ const NAMES_BELOW = new Map<PDFName, number>([
 export class Copier {
   private readonly copied = new Map<PDFRef, PDFRef>();
   private readonly pending: [from: PDFRef, to: PDFRef, steps: number][] = [];
+  private readonly notTaken: ReadonlySet<PDFName>;
 
   constructor(
     private readonly from: PDFContext,
@@ -65,6 +66,8 @@ export class Copier {
     private readonly leftOut: ReadonlySet<PDFRef>,
   ) {
     for (const [source, target] of pages) this.copied.set(source, target);
+    // If the attached files are still locked, the lock does not come along, and nobody could open them without it.
+    this.notTaken = from.trailerInfo.Encrypt ? new Set([...NOT_SHOWN, name('EF'), name('RF')]) : NOT_SHOWN;
   }
 
   /** Where something went, if anything that was copied led to it. */
@@ -106,7 +109,7 @@ export class Copier {
   private dictionary(source: PDFDict, steps: number): PDFDict {
     const dict = PDFDict.withContext(this.to);
     for (const [key, value] of source.entries()) {
-      if (steps !== 1 && NOT_SHOWN.has(key)) continue;
+      if (steps !== 1 && this.notTaken.has(key)) continue;
       const copy = this.convert(value, steps > 0 ? steps - 1 : NAMES_BELOW.get(key));
       // In a damaged file a page may be where a font should be, and then pdf.js draws no text. If there were nothing, it would
       // take some other font, and a text would be there to read that nobody has seen. So there still is something else.

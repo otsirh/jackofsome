@@ -18,6 +18,8 @@ export interface OpenedPdf {
   digitallySigned: boolean;
   /** Set if its page is only a cover, and what it is about is attached to it. */
   cover: Cover | null;
+  /** Files are attached to it, or to a page, that are still locked. No new file can have those. */
+  hasLockedFiles: boolean;
   close: () => void;
 }
 
@@ -37,7 +39,11 @@ export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Pr
     if (refs.includes(null)) throw new OpenError('invalid');
     const written = await checkSaving(bytes, password, refs, givenUp);
     const { isSigned } = await untilHere(() => import('@jackofsome/pdf/signatures'), givenUp);
-    return { fileName: file.name, bytes, password, doc, pages, refs, digitallySigned: isSigned(written), cover: await coverOf(doc, () => written, givenUp), close };
+    const { lockedFiles } = await untilHere(() => import('@jackofsome/pdf/attached'), givenUp);
+    return {
+      fileName: file.name, bytes, password, doc, pages, refs, close,
+      digitallySigned: isSigned(written), cover: await coverOf(doc, () => written, givenUp), hasLockedFiles: lockedFiles(written).size > 0,
+    };
   } catch (error) {
     close();
     throw new OpenError(whyNotOpened(error), { cause: error });

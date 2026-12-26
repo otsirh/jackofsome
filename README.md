@@ -530,6 +530,13 @@ up what it says of its lock. If no password opens that one here, the reason is `
 say that only certain people or programs can open the file, and what may help, a copy without the lock from a program in
 which it opens, if its owner allows that.
 
+With a password Acrobat can also lock nothing but the files that are attached. Everybody opens the pages then, here as
+well, and nobody is asked for it. pdf-sign and pdf-compress leave the attached files and the lock as they are, to the
+byte (`lockedFiles()` in `packages/pdf/src/copy/attached.ts`), and they open with their password as before. pdf-pages
+and pdf-redact put a new document together, where these files would be bytes that nobody can read. So there they stay
+behind, also those that have a mark on a page, and both tools say so. The mark itself stays. If the attached files are
+locked for the owners of certificates, pdf.js does not show the pages either, and the reason is `other-lock`.
+
 ### Signed PDF files
 
 A digital signature is made of the bytes of a file as it was when somebody signed it, so it does not hold for any file
@@ -1694,9 +1701,10 @@ Limitations:
   damaged there, the tool does not say so.
 - A pattern whose cells are larger than the page and lie on each other by the thousands, so that it would take more than
   half a million steps to draw, is left out too. The page then has the same note, and is not made into a picture either.
-- Pages without a box carry everything that is on them: comments, files attached with a mark, filled-in fields, invisible
-  text from recognition (OCR), text outside the visible part of the page. A font shared with a redacted page stays: it
-  holds the shapes of the letters used, not the text.
+- Pages without a box carry everything that is on them: comments, files attached with a mark (except those that are
+  locked, see [Locked PDF files](#locked-pdf-files)), filled-in fields, invisible text from recognition (OCR), text
+  outside the visible part of the page. A font shared with a redacted page stays: it holds the shapes of the letters
+  used, not the text.
 - The check searches for every line under the boxes, and separately for the long numbers and email addresses in it. It
   reads the text of the pages, the fields, the comments and the link addresses. Then it looks past them
   (`engine/unseen.ts`): at the strings in the file, such as bookmarks and the choices in a list, at what is drawn

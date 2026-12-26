@@ -6,6 +6,7 @@ import {
 import { JpegImage } from 'pdfjs-dist/legacy/image_decoders/pdf.image_decoders.mjs';
 import { deflateSync } from 'node:zlib';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { rawPages, rawPdf, stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { attachedInEveryWay, EVERY_WAY, listedIn } from '../../../packages/pdf/test/attached.ts';
 import { compress, load, type Recode } from '../src/engine/compress.ts';
 import { encodeJpeg } from '../src/engine/encode.ts';
@@ -60,6 +61,25 @@ test.each([[''], ['secret']])('files that are attached to the document stay in i
   const result = await run(source, 1000, codec().recode, { password });
   expect(result.bytes).not.toBeNull();
   expect(await listedIn(result.file)).toEqual(EVERY_WAY);
+});
+
+test('attached files that are locked apart from the rest stay as they are, for nobody knows how they could be packed', async () => {
+  const source = attachedInEveryWay({ lock: { revision: 4, user: 'secret', onlyFiles: true } });
+  const result = await run(source, 1000, codec().recode, { password: '' });
+  expect(result.bytes).not.toBeNull();
+  expect(await listedIn(result.file, 'secret')).toEqual(EVERY_WAY);
+
+  // Whatever can be taken for a row of runs soon seems to be over, and the rest of it would be thrown away.
+  const runs = Buffer.concat(Array.from({ length: 300 }, (_, index) => Buffer.concat([Uint8Array.of(127), noise(128, index + 1)])).concat(Buffer.of(128)));
+  const file = rawPdf('invoice.pdf', {
+    ...rawPages(['Invoice'], '/Annots [<< /Type /Annot /Subtype /FileAttachment /Rect [9 9 9 9] /FS << /UF (b) /EF << /F 11 0 R >> >> >>]'),
+    1: '<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(1) << /F (a) /EF << /F 10 0 R >> >>] >> >> >>',
+    // One of them does not say that it is a file.
+    10: stream(runs, '/Type /EmbeddedFile /Filter /RunLengthDecode'), 11: stream(runs, '/Filter /RunLengthDecode'), 12: stream('Old '.repeat(5000)),
+  }, { lock: { revision: 4, user: 'secret', onlyFiles: true } });
+  const { file: made } = await run(file.bytes, 1000, codec().recode, { password: '' });
+  const locked = async (bytes: Uint8Array) => (await load(bytes, '')).context.enumerateIndirectObjects().flatMap(([ref, object]) => ([10, 11].includes(ref.objectNumber) ? [(object as PDFRawStream).contents] : []));
+  expect(await locked(made)).toEqual(await locked(file.bytes));
 });
 
 describe('the file never comes out larger', () => {

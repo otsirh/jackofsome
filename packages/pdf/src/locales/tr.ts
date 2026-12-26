@@ -14,6 +14,7 @@ const texts: Texts = {
   print: 'Yazdırmak için PDF’yi indirin ve o dosyayı yazdırın.',
   portfolio: 'Bu PDF bir portföy: içindeki belgeler ekli dosyalardır ve bu araç yalnızca kapak sayfasıyla çalışır. İhtiyacınız olanları Adobe Reader ile kaydedip burada açın.',
   wrapper: 'Bu PDF yalnızca bir kapak sayfası. Asıl belge onun içinde ve korumalı: yalnızca belirli kişiler veya programlar açabilir, bu araç açamaz. Sizde başka bir programda açılıyorsa ve sahibi izin veriyorsa oradan bu koruma olmadan bir kopyasını kaydedin veya PDF olarak yazdırıp yeni dosyayı burada açın.',
+  lockedFiles: 'Bu PDF dosyasının ekleri parola korumalı. Yeni dosyada yer almayacaklar, ancak onları özgün dosyadan, örneğin Adobe Reader ile, hâlâ açabilirsiniz.',
 };
 
 export default texts;

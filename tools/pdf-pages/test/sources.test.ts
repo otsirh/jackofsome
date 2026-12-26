@@ -85,6 +85,13 @@ describe('what is attached to a file', () => {
     expect(await add(written())).toMatchObject({ attached: [], cover: null });
   });
 
+  test('is said to stay behind, and not offered, if it is locked apart from the rest', async () => {
+    const lock = { revision: 4, user: 'secret' } as const;
+    expect(await add(attachedInEveryWay({ lock: { ...lock, onlyFiles: true } }))).toMatchObject({ attached: [], hasLockedFiles: true, data: { password: '' } });
+    expect(await add(attachedInEveryWay({ lock }), 'secret')).toMatchObject({ hasLockedFiles: false });
+    expect(await add(written())).toMatchObject({ hasLockedFiles: false });
+  });
+
   test('is known also if one of the pages cannot be shown', async () => {
     const file = written({ 1: `<< /Type /Catalog /Pages 2 0 R ${attached} >>`, 2: '<< /Type /Pages /Kids [3 0 R 11 0 R 5 0 R] /Count 3 >>', 10: stream('<xml/>') });
     expect(await add(file)).toMatchObject({ attached: ['factur-x.xml'], data: { pages: undefined } });

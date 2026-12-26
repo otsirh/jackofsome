@@ -38,6 +38,8 @@ export const EVERY_WAY = Object.fromEntries(WAYS.map(([, name, content]) => [nam
  */
 export function attachedInEveryWay(options?: RawOptions): Uint8Array {
   const numberOf = (index: number) => 100 + 2 * index;
+  // Where nothing but these files is locked, pdf.js goes by what each says that it is.
+  const type = options?.lock?.onlyFiles ? '/Type /EmbeddedFile ' : '';
   // One entry out of two stands in the list itself, and not in an object of its own.
   const entry = ([, , , spec]: (typeof WAYS)[number], index: number) => `<< /Type /Filespec ${spec} /EF << /F ${numberOf(index) + 1} 0 R >> >>`;
   const pairs = WAYS.map((way, index) => `(${String(index).padStart(2, '0')}) ${index % 2 === 0 ? `${numberOf(index)} 0 R` : entry(way, index)}`);
@@ -49,7 +51,7 @@ export function attachedInEveryWay(options?: RawOptions): Uint8Array {
     22: '<< /Kids [24 0 R] /Limits [(00) (04)] >>',
     23: `<< /Names [${pairs.slice(5).join(' ')}] /Limits [(05) (${String(WAYS.length - 1).padStart(2, '0')})] >>`,
     24: `<< /Names [${pairs.slice(0, 5).join(' ')}] /Limits [(00) (04)] >>`,
-    ...Object.fromEntries(WAYS.flatMap((way, index) => [[numberOf(index), entry(way, index)], [numberOf(index) + 1, way[4]]])),
+    ...Object.fromEntries(WAYS.flatMap((way, index) => [[numberOf(index), entry(way, index)], [numberOf(index) + 1, { ...way[4], dictionary: type + way[4].dictionary }]])),
   }, options).bytes;
 }
 

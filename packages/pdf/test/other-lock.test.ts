@@ -18,6 +18,7 @@ const CERTIFICATE = '<< /Filter /Adobe.PubSec /SubFilter /adbe.pkcs7.s5 /V 4 /Le
 test.each([
   ['for the owners of certificates', CERTIFICATE],
   ['for the owners of certificates, by an old program', '<< /Filter /Adobe.PubSec /SubFilter /adbe.pkcs7.s4 /V 2 /Length 128 /Recipients [<30>] >>'],
+  ['for the owners of certificates, but for its pages', CERTIFICATE.replace(/\/StmF.*>>$/, '/StmF /Identity /StrF /Identity /EFF /DefaultCryptFilter >>')],
   ['by the rights management of Microsoft', '<< /Filter /MicrosoftIRMServices /MicrosoftIRMVersion 1 /PublishingLicense (License) >>'],
   ['by a shop for books', '<< /Filter /EBX_HANDLER /V 4 /Length 128 /CF << /Book << /CFM /AESV2 /Length 16 >> >> /StmF /Book /StrF /Book >>'],
   ['by FileOpen', '<< /Filter /FOPN_fLock /V 1 /Length 40 >>'],

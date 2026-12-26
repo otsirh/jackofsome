@@ -1,10 +1,11 @@
 import {
-  PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFString,
+  PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFString,
   type PDFContext, type PDFDocument, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { uniqueNames } from '@jackofsome/kit';
 import { fileIn } from '../objects.ts';
 import { areSame } from '../same.ts';
+import { partsOf } from '../write.ts';
 import { namesIn, textIn } from './names.ts';
 
 const name = PDFName.of;
@@ -35,9 +36,11 @@ const SYSTEMS = ['UF', 'F', 'Unix', 'Mac', 'DOS'].map(name);
 /**
  * The files that are attached to the document as a whole, in the order in which it lists them. A file with a mark on a page
  * is not among them, since it belongs to that page. Neither is one that hangs on a page, a picture or a formula without any
- * mark, because no reader tells that it is there.
+ * mark, because no reader tells that it is there, nor one that is still locked.
  */
-export function attachedTo({ catalog }: PDFDocument): Attached[] {
+export function attachedTo(doc: PDFDocument): Attached[] {
+  const { catalog } = doc;
+  const locked = lockedFiles(doc);
   const names = catalog.lookup(name('Names'));
   const listed = names instanceof PDFDict ? [...namesIn(names.lookup(name('EmbeddedFiles')))] : [];
   const own = catalog.lookup(name('AF'));
@@ -50,7 +53,7 @@ export function attachedTo({ catalog }: PDFDocument): Attached[] {
     const streams = spec.lookup(name('EF'));
     const stream = streams instanceof PDFDict && SYSTEMS.map((system) => streams.lookup(system)).find((file) => file instanceof PDFRawStream);
     // It may only say where the file is, or what it leads to is lost.
-    if (!stream) continue;
+    if (!stream || locked.has(stream)) continue;
     const params = stream.dict.lookup(name('Params'));
     const file: Attached = {
       name: [...SYSTEMS.map((system) => textIn(spec.lookup(system))), key].map(withoutFolder).find(Boolean) ?? 'unnamed',
@@ -74,6 +77,25 @@ export function attachedTo({ catalog }: PDFDocument): Attached[] {
     }
   }
   return files;
+}
+
+/**
+ * The files in it that are still locked, also those with a mark on a page. A PDF may lock nothing but these: it opens without a
+ * password, and nobody is asked for theirs. They can stay where they are, since the lock is in the document as well, as long
+ * as nobody changes a byte of them. In another one they are of no use.
+ */
+export function lockedFiles({ context }: PDFDocument): ReadonlySet<PDFObject> {
+  const found = new Set<PDFObject>();
+  const open = context.trailerInfo.Encrypt ? context.enumerateIndirectObjects().map(([, object]) => object) : [];
+  while (open.length > 0) {
+    const object = open.pop()!;
+    // It does not have to say what it is.
+    if (object instanceof PDFRawStream && object.dict.lookup(name('Type')) === name('EmbeddedFile')) found.add(object);
+    const files = object instanceof PDFDict ? object.lookup(name('EF')) : undefined;
+    if (files instanceof PDFDict) for (const system of files.keys()) if (files.lookup(system) instanceof PDFRawStream) found.add(files.lookup(system)!);
+    open.push(...partsOf(object).filter((part) => !(part instanceof PDFRef)));
+  }
+  return found;
 }
 
 /**

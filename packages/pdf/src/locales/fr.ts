@@ -14,6 +14,7 @@ const texts: Texts = {
   print: 'Pour imprimer, téléchargez le PDF et imprimez ce fichier.',
   portfolio: 'Ce PDF est un porte-documents (portfolio) : ses documents sont des fichiers joints, et cet outil ne travaille que sur sa page de couverture. Enregistrez ceux dont vous avez besoin avec Adobe Reader, puis ouvrez-les ici.',
   wrapper: 'Ce PDF n’est qu’une page de couverture. Le document lui-même est à l’intérieur et il est protégé : seuls certains programmes ou certaines personnes peuvent l’ouvrir, mais pas cet outil. S’il s’ouvre chez vous dans un autre programme et que son propriétaire l’autorise, enregistrez-en depuis celui-ci une copie sans cette protection ou imprimez-le en PDF, puis ouvrez le nouveau fichier ici.',
+  lockedFiles: 'Les fichiers joints à ce PDF sont protégés par un mot de passe. Ils ne seront pas dans le nouveau fichier, mais vous pouvez toujours les ouvrir depuis l’original, par exemple avec Adobe Reader.',
 };
 
 export default texts;

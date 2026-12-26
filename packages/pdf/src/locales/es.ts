@@ -14,6 +14,7 @@ const texts: Texts = {
   print: 'Para imprimir, descarga el PDF e imprime ese archivo.',
   portfolio: 'Este PDF es una cartera (portfolio): sus documentos son archivos adjuntos y esta herramienta solo trabaja con la portada. Guarda los que necesites con Adobe Reader y ábrelos aquí.',
   wrapper: 'Este PDF es solo una portada. El documento en sí está dentro y protegido: solo pueden abrirlo ciertas personas o ciertos programas, y esta herramienta no puede. Si se te abre con otro programa y su propietario lo permite, guarda desde allí una copia sin esa protección o imprímelo como PDF, y abre aquí el archivo nuevo.',
+  lockedFiles: 'Los archivos adjuntos a este PDF están protegidos con contraseña. No estarán en el archivo nuevo, pero puedes seguir abriéndolos desde el original, por ejemplo con Adobe Reader.',
 };
 
 export default texts;

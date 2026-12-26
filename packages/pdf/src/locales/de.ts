@@ -14,6 +14,7 @@ const texts: Texts = {
   print: 'Lade zum Drucken das PDF herunter und drucke dann diese Datei.',
   portfolio: 'Dieses PDF ist ein Portfolio: Die Dokumente darin sind angehängte Dateien, und dieses Werkzeug bearbeitet nur das Deckblatt. Speichere die Dokumente, die du brauchst, mit Adobe Reader und öffne sie hier.',
   wrapper: 'Dieses PDF ist nur ein Deckblatt. Das eigentliche Dokument steckt darin und ist geschützt: Nur bestimmte Personen oder Programme können es öffnen, dieses Werkzeug nicht. Wenn es sich bei dir in einem anderen Programm öffnen lässt und der Eigentümer es erlaubt, speichere dort eine Kopie ohne diesen Schutz oder drucke es als PDF und öffne die neue Datei hier.',
+  lockedFiles: 'Die an dieses PDF angehängten Dateien sind passwortgeschützt. In der neuen Datei sind sie nicht enthalten, aber aus dem Original kannst du sie weiterhin öffnen, zum Beispiel mit Adobe Reader.',
 };
 
 export default texts;
