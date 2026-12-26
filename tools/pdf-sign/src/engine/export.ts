@@ -7,7 +7,7 @@ import {
 import { load, save } from '@jackofsome/pdf/write';
 import { fieldText, plainText, seenWith } from './characters.ts';
 import { count, entry, inherited } from './entries.ts';
-import { contentFor, drawValue, wholeText, type Drawing } from './field-text.ts';
+import { contentFor, drawValue, nameFont, wholeText, type Drawing } from './field-text.ts';
 import { drawnStates, findFields, optionsOf, valueIn, widgetDict, type FormField } from './fields.ts';
 import { frameOf, placeOf } from './frame.ts';
 import { invert, multiply } from './geometry.ts';
@@ -17,7 +17,7 @@ import { separate } from './separate.ts';
 import { settle } from './settle.ts';
 import { BASELINE, LINE_HEIGHT, MARK_GRID, MARK_PATHS, MARK_STROKE } from './text.ts';
 import { TextWriter } from './writer.ts';
-import type { ButtonWidget, ChoiceWidget, FieldValue, FieldValues, ImageItem, Item, PageInfo, Widget } from './types.ts';
+import type { ButtonWidget, FieldValues, ImageItem, Item, PageInfo, Widget } from './types.ts';
 
 export interface ExportInput {
   bytes: Uint8Array;
@@ -94,8 +94,8 @@ function writtenTexts({ widgets, changes, items }: ExportInput): WrittenText[] {
   for (const widget of widgets) {
     const value = changes[widget.field];
     if (value === undefined) continue;
+    // The names of what there is to choose come from the form, and nobody could change them here. They are drawn as far as can be.
     if (widget.kind === 'text') add(widget, value as string);
-    if (widget.kind === 'choice') chosenLabels(widget, value).forEach((label) => add(widget, label));
   }
   return texts;
 }
@@ -178,7 +178,7 @@ async function fillFields(
         return;
       }
       // Nothing about the field is changed before all of it is drawn.
-      const drawings = field.widgets.flatMap((place) => drawValue(form, place, contentOf(field, place), value !== undefined, writer) ?? []);
+      const drawings = field.widgets.flatMap((place) => drawValue(form, place, contentOf(field, place), writer) ?? []);
       for (const { place, stream } of drawings) show(place, form.context.obj({ N: stream }));
       if (value) store(form, field, value, drawings);
     });
@@ -186,6 +186,7 @@ async function fillFields(
     drawn.add(field);
     if (value) filled.add(field);
   }
+  if (entered.size > 0) nameFont(form, writer);
   const without = (fields: Set<FormField>, from: Widget[]) => {
     const parts = new Set<PDFDict | undefined>([...fields].flatMap((field) => field.parts));
     return from.filter((widget) => !parts.has(widgetDict(doc, widget)));
@@ -224,10 +225,6 @@ function store(form: PDFDict, field: FormField, value: string[], drawings: Drawi
   for (const [name, said] of [['Q', inherited(dict, 'Q') ?? entry(form, 'Q')], ['MaxLen', inherited(dict, 'MaxLen')]] as const) {
     if (said instanceof PDFNumber) dict.set(PDFName.of(name), said);
   }
-}
-
-function chosenLabels(widget: ChoiceWidget, value: FieldValue): string[] {
-  return (value as string[]).map((chosen) => widget.options.find((option) => option.value === chosen)?.label ?? chosen);
 }
 
 /**

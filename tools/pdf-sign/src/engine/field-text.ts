@@ -1,15 +1,14 @@
 import {
-  AcroChoiceFlags, AcroTextFlags, clip, componentsToColor, concatTransformationMatrix, defaultOptionListAppearanceProvider,
-  defaultTextFieldAppearanceProvider, endPath, PDFHexString, popGraphicsState, pushGraphicsState, rectangle,
-  setFillingColor, setFontAndSize,
-  type PDFDict, type PDFFont, type PDFOperator, type PDFOptionList, type PDFRef, type PDFTextField,
-  type PDFWidgetAnnotation,
+  AcroChoiceFlags, AcroTextFlags, beginMarkedContent, beginText, clip, componentsToColor, concatTransformationMatrix, endMarkedContent,
+  endPath, endText, fill, PDFDict, PDFName, popGraphicsState, pushGraphicsState, rectangle, setFillingColor, setFillingRgbColor,
+  setFontAndSize, setTextMatrix,
+  type PDFOperator, type PDFRef,
 } from '@cantoo/pdf-lib';
+import { fieldText } from './characters.ts';
 import { colorOf, count, entry, inherited, number, text } from './entries.ts';
 import { kindOf, optionsOf, type FormField } from './fields.ts';
 import { frameOf } from './frame.ts';
-import { wrapWide } from './scripts.ts';
-import { ASCENT, askedSize, DESCENT, fieldFontSize, isComb } from './text.ts';
+import { ASCENT, askedSize, BASELINE, DESCENT, fieldFontSize, fitText, isComb, LINE_HEIGHT, MIDDLE, sizeToRedraw } from './text.ts';
 import type { Line, TextWriter } from './writer.ts';
 
 /** What a field shows: a line or lines of text, or all that a list has to choose from and what is chosen of it. */
@@ -36,109 +35,135 @@ export interface Drawing {
 }
 
 /**
- * Draws what a field shows in one of its places, in the frame it has there.
- * Undefined if that place is not on the page. `form` is what all the fields
- * have in common. A text that the user entered is as large as on the screen.
- *
- * pdf-lib places the lines and aligns them; it measures text with our writer,
- * and the text it would have shown is swapped for what the writer shows. What
- * it has to know about the field it is told here, and not left to look for in
- * the file, where the first odd entry would stop it.
+ * Draws what a field shows in one of its places, in the frame it has there. Undefined if that place is not on the page.
+ * `form` is what all the fields have in common.
  */
-export function drawValue(form: PDFDict, place: PDFDict, content: Content, isEntered: boolean, writer: TextWriter): Drawing | undefined {
+export function drawValue(form: PDFDict, place: PDFDict, content: Content, writer: TextWriter): Drawing | undefined {
   const frame = frameOf(place);
   if (!frame) return undefined;
   const { width, height, turn, box, inset, operators } = frame;
+  const { multiline, cells, align } = layoutOf(form, place, width);
+  const { color, size: fontSize } = styleOf(form, place);
   const context = wholeText(content);
-  const { multiline, comb, limit, align } = layoutOf(form, place, width);
-  const { color, size: given } = styleOf(form, place);
+  /** The size, and then the lines: how far each starts from the left, and how far its letters stand from the top. */
+  let size: number;
+  const lines: { line: Line; left: number; baseline: number }[] = [];
+  /** What is behind the text. */
+  const ground: PDFOperator[] = [];
 
-  // Whatever the file leaves open and is not settled here, pdf-lib makes as large as there is room for.
-  let size = askedSize(given, height);
-  if (size === 0 && isEntered && typeof content === 'string') {
-    size = fieldFontSize({ fontSize: 0, multiline, rect: { height } });
-    if (!multiline) {
-      size = Math.min(size, (height - 2 * inset) / (ASCENT + DESCENT));
-      // The text keeps a point away from the frame, and three from the edge if the frame is thin.
-      const room = width - 2 * Math.max(3, inset + 1);
-      if (!comb) size = Math.min(size, (size * room) / Math.max(1, writer.layout(context).width * size));
-      size = Math.max(4, size);
+  if (typeof content !== 'string') {
+    size = fieldFontSize({ fontSize, multiline: true, height });
+    const row = LINE_HEIGHT * size;
+    const { options, chosen } = content;
+    const rows = Math.max(1, Math.floor((height - 2 * inset) / row));
+    const at = options.findIndex((option) => chosen.includes(option));
+    // Only a part of a long list is seen. It has to be the one with what is chosen.
+    const first = at < rows ? 0 : Math.min(at, options.length - rows);
+    for (const [index, option] of options.slice(first).entries()) {
+      const top = inset + index * row;
+      if (top >= height) break;
+      if (chosen.includes(option)) ground.push(setFillingRgbColor(0.6, 0.757, 0.855), rectangle(inset, height - top - row, width - 2 * inset, row), fill());
+      lines.push({ line: writer.layout(option, context), left: inset + 2, baseline: top + BASELINE * size });
+    }
+  } else if (cells > 0) {
+    // Each character has a cell, so there is nothing that could be too long.
+    size = askedSize(fontSize, height) || Math.max(4, Math.min(fieldFontSize({ fontSize, multiline, height }), (height - 2 * inset) / (ASCENT + DESCENT)));
+    const cell = (width - 2 * inset) / cells;
+    for (const [index, character] of inCells(content, cells).entries()) {
+      const line = writer.layout(character, context);
+      lines.push({ line, left: inset + (index + 0.5) * cell - (line.width * size) / 2, baseline: height / 2 + MIDDLE * size });
+    }
+  } else {
+    const fit = fitText({ width, height, inset, multiline, fontSize }, fieldText({ maxLength: 0, multiline }, content), (line) => writer.layout(line, context).width);
+    size = fit.size;
+    for (const [index, line] of fit.paragraphs.flatMap((paragraph) => layOut(paragraph, context, writer)).entries()) {
+      const free = width - 2 * fit.side - line.width * size;
+      // A line that is too long is seen from where it starts, whatever side the form asks for.
+      const share = free > 0 ? align / 2 : line.rtl ? 1 : 0;
+      lines.push({ line, left: fit.side + free * share, baseline: fit.top + (index + 0.5) * fit.lineHeight + MIDDLE * size });
     }
   }
-  let style = `${setFillingColor(componentsToColor(color)!)} ${setFontAndSize(writer.base.name, size)}`;
 
-  const lines: Line[] = [];
-  const font = {
-    name: writer.base.name,
-    heightAtSize: writer.base.heightAtSize.bind(writer.base),
-    widthOfTextAtSize: (line: string, at: number) => writer.layout(line, context).width * at,
-    // Stands for the line until the operators are rewritten below.
-    encodeText: (line: string) => PDFHexString.of((lines.push(writer.layout(line, context)) - 1).toString(16).padStart(8, '0')),
-  } as unknown as PDFFont;
-  // A field that is upright, and has only empty room where the frame goes.
-  const plain = {
-    getRectangle: () => ({ x: 0, y: 0, width, height }),
-    getBorderStyle: () => ({ getWidth: () => inset }),
-    getAppearanceCharacteristics: () => undefined,
-    getDefaultAppearance: () => style,
-    // pdf-lib gives the color a line to itself. Preview and Safari would not see it there, and they do not show
-    // the drawing of a text: they draw it anew by this style. So it would be black on every Mac and iPhone.
-    setDefaultAppearance: (settled: string) => {
-      style = settled.replace('\n', ' ');
-    },
-  } as unknown as PDFWidgetAnnotation;
-
-  let drawn: PDFOperator[];
-  if (typeof content === 'string') {
-    const fits = (line: string) => writer.layout(line, context).width * size < width - (inset + 1) * 2;
-    const shown = multiline ? wrapWide(content, fits) : comb ? fitCells(content, limit) : content;
-    const field = {
-      acroField: plain, getText: () => shown, isMultiline: () => multiline, isCombed: () => comb, getMaxLength: () => limit, getAlignment: () => align,
-    } as unknown as PDFTextField;
-    drawn = defaultTextFieldAppearanceProvider(field, plain, font) as PDFOperator[];
-  } else {
-    const field = {
-      acroField: plain, getOptions: () => content.options, getSelected: () => content.chosen, isSorted: () => false,
-    } as unknown as PDFOptionList;
-    drawn = defaultOptionListAppearanceProvider(field, plain, font) as PDFOperator[];
-  }
-
-  // pdf-lib names this one whether or not a letter of it is shown.
-  const used = new Map([[writer.base.name, writer.base.ref]]);
-  let at = 0;
-  const rewritten = drawn.flatMap((operator) => {
-    const code = operator.toString();
-    // pdf-lib cuts the text a little inside the frame, and with it the tails of the letters in a low field.
-    if (code === 'W') return [];
-    const setFont = /^\/\S+ (\S+) Tf$/.exec(code);
-    if (setFont) at = Number(setFont[1]);
-    const shown = /^<([0-9a-f]{8})> Tj$/.exec(code);
-    if (!shown) return [operator];
-    return writer.show(lines[Number.parseInt(shown[1]!, 16)]!, at, ({ name, ref }) => {
+  const used = new Map<string, PDFRef>();
+  const shown = lines.flatMap(({ line, left, baseline }) => [
+    setTextMatrix(1, 0, 0, 1, left, height - baseline),
+    ...writer.show(line, size, ({ name, ref }) => {
       used.set(name, ref);
       return `/${name}`;
-    });
-  });
-
+    }),
+  ]);
+  const paint = setFillingColor(componentsToColor(color)!);
   const stream = form.context.register(form.context.formXObject([
     concatTransformationMatrix(...turn),
     pushGraphicsState(), ...operators, popGraphicsState(),
     rectangle(inset, inset, width - 2 * inset, height - 2 * inset), clip(), endPath(),
-    ...rewritten,
+    beginMarkedContent('Tx'), pushGraphicsState(), ...ground, beginText(), paint, ...shown, endText(), popGraphicsState(), endMarkedContent(),
   ], { BBox: box, Resources: { Font: Object.fromEntries(used) } }));
-  return { place, stream, style };
+  // On one line: Preview and Safari do not show the drawing of a text, they draw it anew by this, and would not see a
+  // color that has a line to itself. The text would be black on every Mac and iPhone.
+  return { place, stream, style: `${paint} ${setFontAndSize(writer.base.name, sizeToRedraw({ height, multiline }, size))}` };
+}
+
+/**
+ * Has the form know the font that the drawings name in their style. It is Arial, whose letters are as wide as ours. Without
+ * it Preview and Safari take Helvetica, where the ones of Cyrillic and Greek are wider: the lines would be others, and in a
+ * full field the last one would be missing.
+ */
+export function nameFont(form: PDFDict, writer: TextWriter): void {
+  const name = PDFName.of(writer.base.name);
+  const fonts = dictIn(dictIn(form, 'DR'), 'Font');
+  if (fonts.has(name)) return;
+  const letters = new TextDecoder('windows-1252').decode(Uint8Array.from({ length: 224 }, (_, index) => 32 + index));
+  fonts.set(name, form.context.register(form.context.obj({
+    Type: 'Font', Subtype: 'TrueType', BaseFont: 'ArialMT', Encoding: 'WinAnsiEncoding', FirstChar: 32, LastChar: 255,
+    Widths: Array.from(letters, (letter) => Math.round(writer.layout(letter).width * 1000)),
+    FontDescriptor: {
+      Type: 'FontDescriptor', FontName: 'ArialMT', Flags: 32, FontBBox: [-665, -325, 2000, 1040], ItalicAngle: 0,
+      Ascent: 1000 * ASCENT, Descent: -1000 * DESCENT, CapHeight: 716, StemV: 88,
+    },
+  })));
+}
+
+/** The dictionary that another one has under this name. If there is none, or something else, it gets a new one. */
+function dictIn(dict: PDFDict, name: string): PDFDict {
+  const said = entry(dict, name);
+  if (said instanceof PDFDict) return said;
+  const made = dict.context.obj({});
+  dict.set(PDFName.of(name), made);
+  return made;
+}
+
+/** What gives a text its direction: a letter, or a mark in place of one. */
+const STRONG = /[\p{L}\u061c\u200e\u200f]/gu;
+/** The mark that does the same as this letter, and is not seen. */
+const markFor = (letter = '') => letter && (/\p{sc=Arab}/u.test(letter) ? '\u061c' : /[\p{sc=Hebr}\u200f]/u.test(letter) ? '\u200f' : '\u200e');
+
+/**
+ * The lines of a paragraph, each laid out as a part of it. Where a line starts, and on which side its signs and numbers
+ * stand, also depends on the letters around it. They are in other lines, so marks take their place.
+ */
+function layOut(paragraph: string[], context: string, writer: TextWriter): Line[] {
+  const strong = paragraph.map((line) => line.match(STRONG) ?? []);
+  const first = markFor(strong.find(({ length }) => length > 0)?.[0]);
+  let before = '';
+  return paragraph.map((line, index) => {
+    const after = markFor(strong.slice(index + 1).find(({ length }) => length > 0)?.[0]);
+    const laidOut = writer.layout(first + before + line + after, context);
+    before = markFor(strong[index]!.at(-1)) || before;
+    return laidOut;
+  });
 }
 
 /** How a text goes into its field. What is chosen from a menu is a line like any other. */
-function layoutOf(form: PDFDict, place: PDFDict, width: number): { multiline: boolean; comb: boolean; limit: number; align: number } {
-  if (kindOf(place) !== 'text') return { multiline: false, comb: false, limit: 0, align: 0 };
+function layoutOf(form: PDFDict, place: PDFDict, width: number): { multiline: boolean; cells: number; align: number } {
+  if (kindOf(place) !== 'text') return { multiline: false, cells: 0, align: 0 };
   const flags = count(inherited(place, 'Ff'));
   const has = (flag: AcroTextFlags) => (flags & flag) !== 0;
   const multiline = has(AcroTextFlags.Multiline);
   const limit = count(inherited(place, 'MaxLen'));
   const comb = has(AcroTextFlags.Comb) && !multiline && !has(AcroTextFlags.Password) && !has(AcroTextFlags.FileSelect);
   const sides = [inherited(place, 'Q'), entry(form, 'Q')].map(number);
-  return { multiline, comb: isComb(comb, limit, width), limit, align: sides.find((side) => side === 0 || side === 1 || side === 2) ?? 0 };
+  return { multiline, cells: isComb(comb, limit, width) ? limit : 0, align: sides.find((side) => side === 0 || side === 1 || side === 2) ?? 0 };
 }
 
 /** Color operators, by the number of components they take. */
@@ -164,16 +189,8 @@ function styleOf(form: PDFDict, place: PDFDict): { color: number[]; size: number
   return { color, size };
 }
 
-/**
- * A comb has a cell for each character the field allows, and pdf-lib refuses
- * to draw a value that needs more. A file can come with one; the cells then
- * show what fits. pdf-lib counts a tab as four characters, so it becomes one.
- */
-function fitCells(text: string, cells: number): string {
-  let fit = '';
-  for (const character of text.replace(/[\t\u0085\u2028\u2029]/g, ' ')) {
-    if (fit.length + character.length > cells) break;
-    fit += character;
-  }
-  return fit;
+/** The characters that a comb has cells for. The value of a file can have more of them than the form allows. */
+function inCells(text: string, cells: number): string[] {
+  let taken = 0;
+  return [...text.replace(/\s|\u0085/g, ' ')].filter((character) => (taken += character.length) <= cells);
 }

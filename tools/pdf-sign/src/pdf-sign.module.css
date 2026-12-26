@@ -20,6 +20,8 @@
 .viewer { flex: 1; display: flex; flex-direction: column; align-items: safe center; gap: 20px; padding: 16px 16px 80px; overflow-x: auto; background: var(--sunken); }
 /* The document is paper: it stays white, with dark text, in either theme. */
 .page { position: relative; flex: none; background: #fff; color: #000; color-scheme: light; box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
+/* Text on it is as large and as wide as in the file. A phone would enlarge it, and Chrome makes brackets in Chinese narrower next to each other. */
+.page { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; text-spacing-trim: space-all; }
 .canvas, .layer { position: absolute; inset: 0; }
 .canvas canvas { display: block; width: 100%; height: 100%; }
 .layer[data-tool='text'] { cursor: text; }
@@ -28,9 +30,14 @@
 /* Form fields */
 .formField, .signField { position: absolute; margin: 0; border: 0; border-radius: 0; outline: 1px solid rgb(33 70 199 / .35); color: #000; }
 .formField { padding: 0 2px; background: #e6ecff; font-family: inherit; line-height: 1.2; resize: none; }
-textarea.formField { padding: 2px; }
+/* As wide as in the file, where no letter is moved to a whole pixel. */
+input.formField, textarea.formField { text-rendering: geometricPrecision; }
 .formField:hover, .signField:hover { outline-color: #2146c7; }
 .formField:focus-visible, .signField:focus-visible { outline: 2px solid #2146c7; outline-offset: 0; }
+.formField[aria-invalid] { outline: 2px solid #a86f00; }
+/* Over the fields below, for as long as the person is at this one. A click goes through to them. */
+.fieldNote { position: absolute; z-index: 4; display: none; width: min(260px, 100%); margin-top: 5px; padding: 6px 8px; background: #ffd65c; font: 500 13px/1.35 var(--font); pointer-events: none; }
+.formField:focus + .fieldNote { display: block; }
 .formField:disabled { background: transparent; outline: 0; opacity: 1; color: #000; }
 input.formField[type='checkbox'], input.formField[type='radio'] { appearance: none; padding: 0; cursor: pointer; }
 input.formField[data-round] { border-radius: 50%; }

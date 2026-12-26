@@ -2,6 +2,7 @@ import type { Texts } from './en.ts';
 
 const removeBackground = '白い背景を削除';
 const move = `矢印キーで移動します。Shiftキーを押しながらだと大きく動きます。Tabキーでサイズのボタンに移ります。Deleteキーで削除し、Escキーでツールに戻ります。`;
+const shorten = '短くするか、「テキスト」を選んで続きを欄の外に書いてください。';
 
 const texts: Texts = {
   dropTitle: 'ここにPDFをドロップ',
@@ -63,6 +64,9 @@ const texts: Texts = {
   unknownSymbol: (code: string) => `${code}（不明な記号）`,
   exportFailed: 'ファイルを保存できませんでした。変更内容は残っています。もう一度お試しください。',
   leftOut: (fields: string) => `次の欄に入力した内容は、ダウンロードしたファイルに入っていません：${fields}。ファイルを送る前に、別のアプリで記入してください。`,
+  noRoom: `文字が多すぎて欄に収まらず、最後の部分がファイルに表示されません。${shorten}`,
+  cutOff: (fields: string) => `次の欄は文字が多すぎて収まらず、最後の部分がファイルに表示されません：${fields}。${shorten}`,
+  downloadAnyway: 'このままダウンロード',
   notSaved: 'ファイルはまだ保存されていません。変更内容は残っています。',
   reloadLoses: '再読み込みすると、変更内容は失われます。',
   unsaved: 'ダウンロードしていない変更があります。破棄しますか？',

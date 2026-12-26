@@ -2,6 +2,7 @@ import type { Texts } from './en.ts';
 
 const removeBackground = 'Quitar el fondo blanco';
 const move = `Usa las flechas del teclado para mover, con Mayús en pasos más grandes. Con Tab llegas a los botones de tamaño. Supr elimina y Esc lleva de vuelta a las herramientas.`;
+const shorten = 'Acórtalo, o elige “Texto” y escribe el resto fuera del campo.';
 
 const texts: Texts = {
   dropTitle: 'Suelta un PDF aquí',
@@ -63,6 +64,9 @@ const texts: Texts = {
   unknownSymbol: (code: string) => `${code} (símbolo desconocido)`,
   exportFailed: 'No se pudo guardar el archivo. Tus cambios siguen aquí. Inténtalo de nuevo.',
   leftOut: (fields: string) => `El archivo se descargó sin lo que pusiste en estos campos: ${fields}. Rellénalos con otro programa antes de enviar el archivo.`,
+  noRoom: `Este texto es demasiado largo para el campo y el final no se verá en el archivo. ${shorten}`,
+  cutOff: (fields: string) => `El texto de estos campos es demasiado largo y el final no se vería en el archivo: ${fields}. ${shorten}`,
+  downloadAnyway: 'Descargar de todos modos',
   notSaved: 'El archivo aún no se ha guardado. Tus cambios siguen aquí.',
   reloadLoses: 'Al recargar se perderán tus cambios.',
   unsaved: 'Tienes cambios que no has descargado. ¿Descartarlos?',

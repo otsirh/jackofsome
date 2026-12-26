@@ -11,7 +11,7 @@ import { writtenTexts } from '../engine/needed.ts';
 import type { OpenedPdf } from '../engine/open.ts';
 import { BASELINE, LINE_HEIGHT } from '../engine/text.ts';
 import type { ButtonWidget, FieldValues, Item, Rect, TextItem, Widget } from '../engine/types.ts';
-import { documentFontBytes, documentFontFamily, documentFonts, textWidth, useDocumentFonts } from '../fonts.ts';
+import { documentFontBytes, documentFontFamily, documentFonts, fitField, textWidth, useDocumentFonts } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import type { Signature } from '../signature/image.ts';
@@ -64,6 +64,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const [trouble, setTrouble] = useState<{ error: LoadError; key: string } | null>(null);
   /** What a text has in it that cannot be written. Apart from the others, as it is read together with that text. */
   const [unwritten, setUnwritten] = useState<string | null>(null);
+  /** The places in the form that had no room for all of their text when there was to be a file. The person is asked first. */
+  const [cutOff, setCutOff] = useState<Widget[]>([]);
 
   // With something filled in, a form is not as it was opened, also when there is nothing else on it.
   const isBlank = (present: Item[]) => present.length === 0 && Object.keys(changes).length === 0;
@@ -187,6 +189,13 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     element?.focus({ preventScroll: true });
     return element;
   };
+  /** Where the person has something to do before there can be a file. If a font took its time, they may be at work on a page again by now. */
+  const showWhere = (id: string) => {
+    if (viewer.current?.contains(document.activeElement)) return;
+    bringIntoView(focusOn(id));
+    // Enter that is still held down on the button would add empty lines to the text there.
+    ignoreHeldKey();
+  };
   // An item let go on another page is another element there. The keyboard goes over to it.
   useEffect(() => {
     if (!held) return;
@@ -227,12 +236,19 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   useEffect(() => keepAsking(loadExport), []);
 
-  const download = async () => {
+  /** Those of these places in the form that have no room for all that was typed into them. */
+  const overfull = (widgets: Widget[]) => widgets.filter((widget) =>
+    widget.kind === 'text' && !widget.comb && widget.field in changes && !fitField(widget, changes[widget.field] as string, lang).isWhole);
+  const namesOf = (widgets: Widget[]) => [...new Set(widgets.map(({ label, page }) => `${label} (${t.page(page + 1)})`))];
+
+  /** `known` are places where a text is cut off, and the person wants the file all the same. */
+  const download = async (known: Widget[] = []) => {
     const current = { items: written, changes };
     setExporting(true);
     setProblem(null);
     setTrouble(null);
     setUnwritten(null);
+    setCutOff([]);
     forgetFailures();
     try {
       const { exportPdf, LeftOutError, PictureError, UnsupportedCharactersError } = await loadExport();
@@ -247,14 +263,19 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         await documentFonts(writtenTexts(pdf, current.items, changes), lang);
         // A large one can take minutes, and the person may have left the file by then.
         if (!viewer.current) return;
+        const cut = overfull(pdf.widgets);
+        const news = cut.find((widget) => !known.includes(widget));
+        if (news) {
+          setCutOff(cut);
+          return showWhere(news.id);
+        }
         handOver(await exportPdf({ ...pdf, ...current, items: current.items.map(place), loadFont: documentFontBytes, lang }));
         setSaved({ items: { ...items, present: current.items }, changes });
       } catch (error) {
         if (error instanceof LeftOutError) {
           console.error(error);
           handOver(error.bytes);
-          const fields = new Set(error.widgets.map(({ label, page }) => `${label} (${t.page(page + 1)})`));
-          return setProblem(t.leftOut([...fields].join(', ')));
+          return setProblem(t.leftOut(namesOf(error.widgets).join(', ')));
         }
         if (error instanceof PictureError) {
           console.error(error);
@@ -265,8 +286,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         if (!(error instanceof UnsupportedCharactersError)) throw error;
         const { characters, where: { id, page, text } } = error;
         setUnwritten(t.unsupported(page + 1, around(characters[0]!, text), named(characters, t.unknownSymbol)));
-        // If a font took its time, the person may be at work on a page again by now.
-        if (!viewer.current?.contains(document.activeElement)) bringIntoView(focusOn(id));
+        showWhere(id);
       }
     } catch (error) {
       console.error(error);
@@ -318,6 +338,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         key={widget.id}
         widget={widget}
         value={value}
+        isChanged={widget.field in changes}
         chosen={typeof value === 'string' ? buttonsById.get(value) : undefined}
         scale={scale}
         onChange={(next) => setField(widget.field, next)}
@@ -326,6 +347,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     );
   };
 
+  // Shorter by now, a text may have room, and then there is nothing left to ask.
+  const stillCut = namesOf(overfull(cutOff));
   const hint = tool === 'select' && hasFields && items.present.length === 0 ? t.hints.fields : t.hints[tool];
   /** What the keyboard is on, for the hint. */
   const thing = draft && keyboard.on ? 'typing' : onItem && (placed.find(({ id }) => id === selected)?.kind === 'text' ? 'text' : 'other');
@@ -366,6 +389,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           </Button>
         </div>
         {unwritten && <p className="error" role="alert">{unwritten}</p>}
+        {stillCut.length > 0 && (
+          <p className="error" role="alert">
+            {t.cutOff(stillCut.length > 5 ? `${stillCut.slice(0, 5).join(', ')}…` : stillCut.join(', '))}{' '}
+            <button type="button" className={css.link} onClick={() => void download(cutOff)}>{t.downloadAnyway}</button>
+          </p>
+        )}
       </div>
 
       <div className={css.messages}>

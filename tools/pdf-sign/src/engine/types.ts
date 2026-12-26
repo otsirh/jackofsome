@@ -35,6 +35,13 @@ interface WidgetBase {
 
 export interface TextWidget extends WidgetBase {
   kind: 'text';
+  /** The way it is read, which is on its side if the file turns it, and in the points of its own page. */
+  width: number;
+  height: number;
+  /** What its frame takes from it on each side. */
+  inset: number;
+  /** How large such a point is shown. It is 1, but for a page that is too large for the usual ones. */
+  unit: number;
   multiline: boolean;
   /** 0 = unlimited. */
   maxLength: number;

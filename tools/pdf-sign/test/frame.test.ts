@@ -7,10 +7,11 @@ import { createRequire } from 'node:module';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
 import { exportPdf } from '../src/engine/export.ts';
+import { frameOf } from '../src/engine/frame.ts';
 import { multiply } from '../src/engine/geometry.ts';
 import { readPage } from '../src/engine/read.ts';
 import { ASCENT, DESCENT } from '../src/engine/text.ts';
-import type { FieldValue, Matrix, Widget } from '../src/engine/types.ts';
+import type { FieldValue, Matrix, TextWidget, Widget } from '../src/engine/types.ts';
 
 const n = PDFName.of;
 const font = new Uint8Array(readFileSync(createRequire(import.meta.url).resolve('@expo-google-fonts/arimo/400Regular/Arimo_400Regular.ttf')));
@@ -285,8 +286,9 @@ describe('the text of a field with a frame', () => {
 
   test('gets letters that fit across if the file leaves their size open', async () => {
     const fields = [5, 2, 0].map((width) => `/FT /Tx /MK << ${LINE} >> /Border [0 0 ${width}] /DA (/Helv 0 Tf 0 g)`);
-    const [thick, thin, none] = await textIn(await filled(await file(...fields), () => TEXT));
-    expect(thick!.text).toBe(TEXT);
+    const text = 'Щъркел, жрец';
+    const [thick, thin, none] = await textIn(await filled(await file(...fields), () => text));
+    expect(thick!.text).toBe(text);
     expect(thick!.left).toBeGreaterThan(left + 5);
     expect(thick!.right).toBeLessThan(right - 5);
     // Beside the letters there is room enough for a thin one, so they are not smaller because of it.
@@ -310,6 +312,22 @@ describe('the text of a field with a frame', () => {
       expect(line.right).toBeLessThan(right - 4);
     }
   });
+});
+
+test('the screen knows of the same room in a field as the file', async () => {
+  const frames = [
+    '', '/BS << >>', '/BS << /W 2 >>', '/BS << /W 0.5 >>', '/BS << /W 2 /S /B >>', '/BS << /W 3 /S /I >>', '/BS << /W 1 /S /U >>', '/BS << /W 9 /S /B >>', '/BS << /W -1 >>',
+    '/Border [0 0 4]', '/Border [0 0 99]',
+  ];
+  const looks = ['', '/MK << /R 90 >>', '/MK << /R -90 /BC [0] >>', '/MK << /R 180 >>', '/MK << /R 45 >>'];
+  // A frame of no width that has a color is left out here. pdf.js does not tell it from one that is 1 wide.
+  const fields = [...frames.flatMap((frame) => looks.map((look) => `/FT /Tx ${frame} ${look}`)), '/FT /Tx /Border [0 0 0]'];
+  const bytes = await file(...fields);
+  const widgets: Widget[] = [];
+  await readPage(await (await getDocument({ data: bytes.slice(), verbosity: 0 }).promise).getPage(1), 0, widgets, {});
+  const inFile = widgetsOf(await PDFDocument.load(bytes)).map((widget) => frameOf(widget)!);
+  const room = ({ width, height, inset }: { width: number; height: number; inset: number }) => ({ width, height, inset });
+  expect(widgets.map((widget, index) => [fields[index], room(widget as TextWidget)])).toEqual(inFile.map((frame, index) => [fields[index], room(frame)]));
 });
 
 describe('a box that has no drawing for when it is on', () => {

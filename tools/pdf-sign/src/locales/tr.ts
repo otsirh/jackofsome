@@ -2,6 +2,7 @@ import type { Texts } from './en.ts';
 
 const removeBackground = 'Beyaz arka planı kaldır';
 const move = `Ok tuşlarıyla taşıyın, daha büyük adımlar için Shift tuşunu basılı tutun. Tab tuşu boyut düğmelerine götürür. Delete siler, Esc araçlara geri götürür.`;
+const shorten = 'Metni kısaltın ya da “Metin” aracını seçip kalanını alanın dışına yazın.';
 
 const texts: Texts = {
   dropTitle: 'Buraya bir PDF bırakın',
@@ -63,6 +64,9 @@ const texts: Texts = {
   unknownSymbol: (code: string) => `${code} (bilinmeyen simge)`,
   exportFailed: 'Dosya kaydedilemedi. Değişiklikleriniz hâlâ burada. Tekrar deneyin.',
   leftOut: (fields: string) => `Dosya, şu alanlara girdikleriniz olmadan indirildi: ${fields}. Dosyayı göndermeden önce bu alanları başka bir programla doldurun.`,
+  noRoom: `Bu metin alana sığmayacak kadar uzun ve sonu dosyada görünmeyecek. ${shorten}`,
+  cutOff: (fields: string) => `Şu alanlardaki metin sığmayacak kadar uzun ve sonu dosyada görünmeyecek: ${fields}. ${shorten}`,
+  downloadAnyway: 'Yine de indir',
   notSaved: 'Dosya henüz kaydedilmedi. Değişiklikleriniz hâlâ burada.',
   reloadLoses: 'Sayfayı yenilerseniz değişiklikleriniz kaybolur.',
   unsaved: 'İndirmediğiniz değişiklikler var. Silinsin mi?',

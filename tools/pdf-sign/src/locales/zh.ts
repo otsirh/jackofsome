@@ -2,6 +2,7 @@ import type { Texts } from './en.ts';
 
 const removeBackground = '移除白色背景';
 const move = `按方向键移动，同时按住 Shift 键可加大步幅。按 Tab 键可移到调整大小的按钮。按 Delete 键删除，按 Esc 键返回工具。`;
+const shorten = '请缩短文字，或选择“文本”，把其余内容写在字段以外。';
 
 const texts: Texts = {
   dropTitle: '将 PDF 拖到这里',
@@ -63,6 +64,9 @@ const texts: Texts = {
   unknownSymbol: (code: string) => `${code}（未知符号）`,
   exportFailed: '无法存储文件。你的修改仍然保留。请重试。',
   leftOut: (fields: string) => `下载的文件中缺少你在以下字段填写的内容：${fields}。请先用其他程序填好，再发送文件。`,
+  noRoom: `文字太长，字段放不下，末尾部分不会显示在文件中。${shorten}`,
+  cutOff: (fields: string) => `以下字段中的文字太长，末尾部分不会显示在文件中：${fields}。${shorten}`,
+  downloadAnyway: '仍然下载',
   notSaved: '文件尚未存储。你的修改仍然保留。',
   reloadLoses: '重新加载后，你的修改将会丢失。',
   unsaved: '你有尚未下载的修改。要放弃吗？',

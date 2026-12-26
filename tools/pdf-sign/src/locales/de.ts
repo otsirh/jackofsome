@@ -2,6 +2,7 @@ import type { Texts } from './en.ts';
 
 const removeBackground = 'Weißen Hintergrund entfernen';
 const move = `Zum Verschieben nimm die Pfeiltasten, mit der Umschalttaste geht es in größeren Schritten. Mit Tab kommst du zu den Schaltflächen für die Größe. Entf löscht, und Esc führt zurück zu den Werkzeugen.`;
+const shorten = 'Kürze ihn, oder wähle „Text“ und schreibe den Rest außerhalb des Feldes.';
 
 const texts: Texts = {
   dropTitle: 'PDF hier ablegen',
@@ -63,6 +64,9 @@ const texts: Texts = {
   unknownSymbol: (code: string) => `${code} (unbekanntes Zeichen)`,
   exportFailed: 'Die Datei konnte nicht gespeichert werden. Deine Änderungen sind noch da. Versuche es erneut.',
   leftOut: (fields: string) => `Die Datei wurde ohne deine Eingaben in diesen Feldern heruntergeladen: ${fields}. Fülle sie mit einem anderen Programm aus, bevor du die Datei verschickst.`,
+  noRoom: `Dieser Text ist zu lang für das Feld, und sein Ende wird in der Datei nicht zu sehen sein. ${shorten}`,
+  cutOff: (fields: string) => `Der Text in diesen Feldern ist zu lang, und sein Ende wäre in der Datei nicht zu sehen: ${fields}. ${shorten}`,
+  downloadAnyway: 'Trotzdem herunterladen',
   notSaved: 'Die Datei wurde noch nicht gespeichert. Deine Änderungen sind noch da.',
   reloadLoses: 'Beim Neuladen gehen deine Änderungen verloren.',
   unsaved: 'Du hast Änderungen, die nicht heruntergeladen sind. Verwerfen?',

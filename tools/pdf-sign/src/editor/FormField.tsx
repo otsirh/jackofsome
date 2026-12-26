@@ -1,17 +1,20 @@
 import { useLang, useMessages } from '@jackofsome/kit';
-import type { CSSProperties } from 'react';
+import { useId, useMemo, type ComponentProps, type CSSProperties } from 'react';
 import { fieldText } from '../engine/characters.ts';
 import { isOn } from '../engine/read.ts';
-import { fieldFontSize } from '../engine/text.ts';
-import type { ButtonWidget, FieldValue, Widget } from '../engine/types.ts';
-import { documentFontFamily } from '../fonts.ts';
+import { fieldFontSize, MIDDLE } from '../engine/text.ts';
+import type { ButtonWidget, FieldValue, TextWidget, Widget } from '../engine/types.ts';
+import { documentFontFamily, fitField, fontsHere } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
+import { baselineOf, ownPadding } from './quirks.ts';
 import { typed } from './typed.ts';
 
 interface Props {
   widget: Widget;
   value: FieldValue;
+  /** Whether the person has given it this value. */
+  isChanged: boolean;
   /** The widget named by the value of a checkbox or radio field. */
   chosen: ButtonWidget | undefined;
   scale: number;
@@ -19,7 +22,7 @@ interface Props {
   onSign: () => void;
 }
 
-export function FormField({ widget, value, chosen, scale, onChange, onSign }: Props) {
+export function FormField({ widget, value, isChanged, chosen, scale, onChange, onSign }: Props) {
   const t = useMessages(messages);
   const lang = useLang();
   const { rect, label, readOnly } = widget;
@@ -40,21 +43,17 @@ export function FormField({ widget, value, chosen, scale, onChange, onSign }: Pr
   }
 
   if (widget.kind === 'text') {
-    const size = fieldFontSize(widget) * scale;
     const text = {
       ...common,
       value: value as string,
       maxLength: widget.maxLength || undefined,
       ...typed((written, whole) => fieldText(widget, written, whole), onChange),
     };
-    Object.assign(style, { fontSize: size, textAlign: widget.align, fontFamily: documentFontFamily(text.value, lang) });
-    if (widget.multiline) return <textarea autoComplete="off" dir="auto" {...text} style={style} />;
-    if (widget.comb) {
-      // One cell per character: a monospaced advance equal to the cell width.
-      const cell = style.width as number / widget.maxLength;
-      Object.assign(style, { fontFamily: 'monospace', letterSpacing: `calc(${cell}px - 1ch)`, paddingLeft: `calc(${cell / 2}px - .5ch)`, paddingRight: 0, textAlign: 'left' });
-    }
-    return <input type="text" autoComplete="off" dir={widget.comb ? undefined : 'auto'} {...text} style={style} />;
+    if (!widget.comb) return <TextField widget={widget} text={text} isChanged={isChanged} scale={scale} style={style} />;
+    // One cell per character: a monospaced advance equal to the cell width.
+    const cell = style.width as number / widget.maxLength;
+    Object.assign(style, { fontSize: fieldFontSize(widget) * widget.unit * scale, fontFamily: 'monospace', letterSpacing: `calc(${cell}px - 1ch)`, paddingLeft: `calc(${cell / 2}px - .5ch)`, paddingRight: 0 });
+    return <input type="text" autoComplete="off" {...text} style={style} />;
   }
 
   if (widget.kind === 'choice') {
@@ -95,5 +94,68 @@ export function FormField({ widget, value, chosen, scale, onChange, onSign }: Pr
       // Browsers do not report a click on a radio that is already on; it clears the choice.
       onClick={widget.kind === 'radio' && on ? () => onChange('') : undefined}
     />
+  );
+}
+
+interface TextProps extends Pick<Props, 'isChanged' | 'scale'> {
+  widget: TextWidget;
+  /** What the box to write in is like, whether it is for one line or for several. */
+  text: ComponentProps<'input'> & ComponentProps<'textarea'> & { value: string };
+  style: CSSProperties;
+}
+
+/** A text has the size, the lines and the place that it will have in the file. */
+function TextField({ widget, text, isChanged, scale, style }: TextProps) {
+  const t = useMessages(messages);
+  const lang = useLang();
+  const noteId = useId();
+  const { rect, multiline, align, unit } = widget;
+  const fit = useMemo(() => fitField(widget, text.value, lang), [widget, text.value, lang, fontsHere()]);
+  // What was in the form before is not the person's to make shorter, and it keeps the drawing that it has in the file.
+  const isCut = isChanged && !fit.isWhole;
+  const point = unit * scale;
+  const [fontSize, lineHeight] = [fit.size * point, fit.lineHeight * point];
+  const fontFamily = documentFontFamily(text.value, lang);
+  let [above, left, right] = [0, fit.side * point, fit.side * point];
+  if (multiline) {
+    // The first line makes up for the letters standing higher or lower in their lines than in the file.
+    above = Math.max(0, (fit.top + fit.lineHeight / 2 + MIDDLE * fit.size) * point - baselineOf(`${fontSize}px/${lineHeight}px ${fontFamily}`));
+    // The lines stay where they are. Only the side that is free gets more or less room, or both if they are in the middle.
+    const share = { left: 0, center: 0.5, right: 1 }[align];
+    left -= fit.wider * point * share + ownPadding();
+    right -= fit.wider * point * (1 - share) + ownPadding();
+  }
+  // On a small page the browser can leave more empty than there should be. The box gets wider by that.
+  const beyond = { left: Math.max(0, -left), right: Math.max(0, -right) };
+  const box = {
+    ...text,
+    dir: 'auto',
+    'aria-invalid': isCut || undefined,
+    'aria-describedby': isCut ? noteId : undefined,
+    style: {
+      ...style,
+      width: rect.width * scale + beyond.left + beyond.right,
+      marginLeft: -beyond.left,
+      padding: `${above}px ${right + beyond.right}px 0 ${left + beyond.left}px`,
+      fontFamily,
+      fontSize,
+      lineHeight: `${lineHeight}px`,
+      textAlign: align,
+      // A scroll bar would take room from the lines, and there is nothing to scroll to.
+      overflow: fit.isWhole ? 'hidden' : undefined,
+    },
+  };
+  return (
+    <>
+      {multiline ? <textarea autoComplete="off" {...box} /> : <input type="text" autoComplete="off" {...box} />}
+      {isCut && (
+        <span
+          id={noteId} className={css.fieldNote} role="alert" dir="auto"
+          style={{ left: `clamp(0px, ${rect.x * scale}px, 100% - 260px)`, top: (rect.y + rect.height) * scale }}
+        >
+          {t.noRoom}
+        </span>
+      )}
+    </>
   );
 }

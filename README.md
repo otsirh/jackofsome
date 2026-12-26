@@ -782,8 +782,21 @@ field in the file.
 A field that is filled in is drawn anew, and its frame with it. pdf-lib knows only plain frames, and leaves out one whose
 width the file does not say. `engine/frame.ts` draws them the way readers do for a field without a drawing of its own:
 dashed, underlined or shaded, and turned with the field. So the frames do not give away which fields were filled in here.
+How a text goes into its field is in `engine/text.ts`. The screen and the file both ask there, so the file has the same
+lines in the same place. A text has the size that the form asks for as long as there is room. After that its letters get
+smaller, down to 5 points: that does no harm, and half a text does. If there is no room even then, the tool says so at
+the field, and asks before it makes the file. The whole text is in the file in any case, as the value of the field. The
+lines come from `breakLines()` in `packages/kit`. It ends them where the browser does that it runs in, so whatever draws
+or writes a text with several lines can have it from there. Some of what a browser does to a text in a field cannot be
+turned off by its style, such as letters that stand on whole pixels. `editor/quirks.ts` asks the browser about that, and
+the field makes up for it. Browsers also round the widths of letters, which could take a word to another line. So where
+one only just has room on its line, or only just has none, there is a little more or less room on the screen than in the
+file.
 Preview and Safari do not show the drawing of a text, but draw it anew by the style that is stored with it in `/DA`. So
-the color has to be there in a way that they can read, too.
+the color has to be there in a way that they can read, and the font has to be one that they have: Arial, whose letters
+are as wide as Arimo's. How far apart the lines are is up to them alone, so here they are just as far apart. They also
+end some lines elsewhere, going by the language of the Mac, and leave out the last one without a word if it does not
+fit. So a text has to have room in their lines as well. All of this was measured on macOS 27.
 An odd entry in a field, such as a word where a number belongs, spoils nothing but itself. `engine/entries.ts` reads
 what a form says as readers do: an entry of the wrong kind is as good as none. Only a color that goes up to 255 is taken
 by that scale, because cut off at 1, as readers do it, most colors turn almost white. A field that cannot be written all

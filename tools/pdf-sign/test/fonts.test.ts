@@ -43,6 +43,9 @@ const whole = (name: string) => new Response(font(name));
 const noConnection = () => Promise.reject(new TypeError('Failed to fetch'));
 const problemOf = (promise: Promise<unknown>) => promise.then(() => null, (error) => error);
 
+/** All letters are as wide as they are high. Next to each other two signs of Chinese share the empty half between them, as in Chrome. */
+const measureText = (text: string) => ({ width: 100 * [...text].length - 50 * (text.match(/[、。」）](?=[、。「」（）\u3000])|\u3000(?=[「（])/g)?.length ?? 0) });
+
 beforeEach(async () => {
   faces = [];
   takesFonts = isLatest = true;
@@ -52,7 +55,7 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', asked);
   vi.stubGlobal('FontFace', Face);
   vi.stubGlobal('document', {
-    createElement: () => ({ getContext: () => ({}) }),
+    createElement: () => ({ getContext: () => ({ measureText }) }),
     querySelector: () => (isLatest ? {} : null),
     fonts: { add: (face: Face) => faces.push(face) },
   });
@@ -107,4 +110,12 @@ test('a new version of the site has the same fonts, so nobody is asked to reload
 test('the file gets its letters also from a browser that takes no fonts from pages', async () => {
   takesFonts = false;
   expect(font('Arimo_400Regular.ttf').equals(await fonts.documentFontBytes('base'))).toBe(true);
+});
+
+test('signs of Chinese are as wide next to each other as in the file, also where a canvas has them narrower', () => {
+  expect(measureText('）、').width).toBe(150);
+  expect(fonts.textWidth('）、', 'serif')).toBe(2);
+  expect(fonts.textWidth('（株）「東京」、\u3000（注）。', 'serif')).toBe(13);
+  expect(fonts.textWidth('Sofia', 'serif')).toBe(5);
+  expect(fonts.textWidth('', 'serif')).toBe(0);
 });

@@ -2,6 +2,7 @@ import type { Texts } from './en.ts';
 
 const removeBackground = 'إزالة الخلفية البيضاء';
 const move = `استخدم مفاتيح الأسهم للتحريك، ومع Shift بخطوات أكبر. ينقلك Tab إلى أزرار الحجم. يحذفه مفتاح Delete، ويعيدك Esc إلى الأدوات.`;
+const shorten = 'اختصره، أو اختر «نص» واكتب الباقي خارج الحقل.';
 
 const texts: Texts = {
   dropTitle: 'أفلِت ملف PDF هنا',
@@ -63,6 +64,9 @@ const texts: Texts = {
   unknownSymbol: (code: string) => `${code} (رمز غير معروف)`,
   exportFailed: 'تعذّر حفظ الملف. تغييراتك لا تزال هنا. يُرجى المحاولة مجددًا.',
   leftOut: (fields: string) => `تم تنزيل الملف من دون ما أدخلته في هذه الحقول: ${fields}. يُرجى ملؤها ببرنامج آخر قبل إرسال الملف.`,
+  noRoom: `هذا النص أطول مما يتسع له الحقل، ولن تظهر نهايته في الملف. ${shorten}`,
+  cutOff: (fields: string) => `النص في هذه الحقول أطول مما تتسع له، ولن تظهر نهايته في الملف: ${fields}. ${shorten}`,
+  downloadAnyway: 'التنزيل على أي حال',
   notSaved: 'لم يُحفظ الملف بعد. تغييراتك لا تزال هنا.',
   reloadLoses: 'ستفقد تغييراتك عند إعادة التحميل.',
   unsaved: 'لديك تغييرات لم تُنزَّل. هل تريد تجاهلها؟',

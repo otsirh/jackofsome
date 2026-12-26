@@ -11,7 +11,9 @@ import { useEffect, useReducer } from 'react';
 import { marksFont } from './engine/marks.ts';
 import { missingFonts } from './engine/needed.ts';
 import { FONT_RANGES, fontOrder, type DrawingFontId, type FontId } from './engine/scripts.ts';
+import { fitText, type Fit } from './engine/text.ts';
 import { charactersOf } from './engine/truetype.ts';
+import type { TextWidget } from './engine/types.ts';
 
 /** The fonts written into the PDF. The editor shows text in the same files. */
 const documentUrls: Record<FontId, string> = {
@@ -25,16 +27,28 @@ export const documentFontFamily = (text: string, lang: string): string =>
 
 const context = document.createElement('canvas').getContext('2d')!;
 
+/** After a sign of Chinese or Japanese. Chrome makes two of them next to each other narrower on a canvas, and in the file they are not. */
+const AFTER_SIGN = /(?<=[\u3000-\u301f\u30fb\uff00-\uff60])/;
+
 /** How wide a text is in this font family, at a font size of 1. */
 export function textWidth(text: string, family: string): number {
   context.font = `100px ${family}`;
-  return context.measureText(text).width / 100;
+  return text.split(AFTER_SIGN).reduce((width, part) => width + context.measureText(part).width, 0) / 100;
 }
 
 /** The document fonts that have arrived, each with the characters it has. */
 const here = new Map<FontId, ReadonlySet<number>>();
 /** Those that have not come once, or have come as something else. */
 const doubtful = new Set<FontId>();
+
+/** How many have arrived. What was measured before that has to be measured again. */
+export const fontsHere = (): number => here.size;
+
+/** How a text goes into a field of the form, in the fonts that are here. */
+export function fitField(widget: TextWidget, text: string, lang: string): Fit {
+  const family = documentFontFamily(text, lang);
+  return fitText(widget, text, (line) => textWidth(line, family));
+}
 
 function show(id: DrawingFontId, bytes: Uint8Array<ArrayBuffer>): void {
   const face = new FontFace(documentFamily(id), bytes, id === 'base' ? {} : { unicodeRange: FONT_RANGES[id] });

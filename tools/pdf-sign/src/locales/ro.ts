@@ -2,6 +2,7 @@ import type { Texts } from './en.ts';
 
 const removeBackground = 'Elimină fundalul alb';
 const move = `Mută cu săgețile de pe tastatură, iar cu Shift în pași mai mari. Cu Tab ajungi la butoanele pentru mărime. Delete șterge, iar Esc te duce înapoi la instrumente.`;
+const shorten = 'Scurtează-l sau alege „Text” și scrie restul în afara câmpului.';
 
 const texts: Texts = {
   dropTitle: 'Trage un PDF aici',
@@ -63,6 +64,9 @@ const texts: Texts = {
   unknownSymbol: (code: string) => `${code} (simbol necunoscut)`,
   exportFailed: 'Fișierul nu a putut fi salvat. Modificările sunt încă aici. Încearcă din nou.',
   leftOut: (fields: string) => `Fișierul a fost descărcat fără ce ai completat în aceste câmpuri: ${fields}. Completează-le cu alt program înainte să trimiți fișierul.`,
+  noRoom: `Acest text este prea lung pentru câmp, iar sfârșitul lui nu se va vedea în fișier. ${shorten}`,
+  cutOff: (fields: string) => `Textul din aceste câmpuri este prea lung, iar sfârșitul lui nu s-ar vedea în fișier: ${fields}. ${shorten}`,
+  downloadAnyway: 'Descarcă oricum',
   notSaved: 'Fișierul nu a fost încă salvat. Modificările sunt tot aici.',
   reloadLoses: 'La reîncărcare, modificările tale se vor pierde.',
   unsaved: 'Ai modificări nedescărcate. Renunți la ele?',

@@ -12,6 +12,10 @@ interface PdfjsWidget {
   fieldValue: string | string[] | null;
   alternativeText: string;
   rect: number[];
+  /** By how much the file turns it on its page. */
+  rotation: number;
+  borderStyle: { width: number; style: number };
+  borderColor: ArrayLike<number> | null;
   readOnly: boolean;
   hidden: boolean;
   hasAppearance: boolean;
@@ -31,6 +35,9 @@ interface PdfjsWidget {
 }
 
 const RADIOS_IN_UNISON = 1 << 25;
+/** How pdf.js names the frames that look raised and sunken. */
+const BEVELED = 3;
+const SUNKEN = 4;
 
 /** Reads a page's size and adds its form widgets, their current values, and what is written in all of its fields. */
 export async function readPage(
@@ -67,12 +74,18 @@ export async function readPage(
     const base = { id: data.id, field, label: data.alternativeText || data.fieldName, page: index, rect, readOnly: data.readOnly };
 
     if (data.fieldType === 'Tx') {
+      const [across, up] = [right - left, top - bottom];
+      const [width, height] = data.rotation % 180 === 0 ? [across, up] : [up, across];
       widgets.push({
         ...base,
         kind: 'text',
+        width,
+        height,
+        inset: insetOf(data, Math.min(width, height)),
+        unit: page.userUnit,
         multiline: data.multiLine ?? false,
         maxLength: data.maxLen ?? 0,
-        comb: isComb(data.comb ?? false, data.maxLen ?? 0, rect.width),
+        comb: isComb(data.comb ?? false, data.maxLen ?? 0, width),
         fontSize: data.defaultAppearanceData?.fontSize ?? 0,
         align: (['left', 'center', 'right'] as const)[data.textAlignment ?? 0] ?? 'left',
       });
@@ -95,6 +108,14 @@ export async function readPage(
   }
 
   return { width: viewport.width, height: viewport.height, transform: viewport.transform as Matrix, ref: page.ref };
+}
+
+/** What the frame takes from a field on each side. For the file `frameOf` says it, and a test holds the two together. */
+function insetOf({ borderStyle: { width, style }, borderColor }: PdfjsWidget, shorter: number): number {
+  const bands = style === BEVELED || style === SUNKEN ? 2 : 1;
+  // A frame that has a color and no width is 1 wide.
+  const inset = Math.max(0, width || (borderColor ? 1 : 0)) * bands;
+  return inset < shorter / 2 ? inset : bands;
 }
 
 const TYPES: Record<Widget['kind'], PdfjsWidget['fieldType']> = { text: 'Tx', checkbox: 'Btn', radio: 'Btn', choice: 'Ch', signature: 'Sig' };

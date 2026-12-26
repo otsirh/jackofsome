@@ -1,5 +1,5 @@
 import { plainText } from '../engine/characters.ts';
-import { LINE_HEIGHT } from '../engine/text.ts';
+import { LINE_HEIGHT, SMALLEST } from '../engine/text.ts';
 import type { ImageItem, Item, Rect } from '../engine/types.ts';
 
 /*
@@ -14,8 +14,7 @@ export type Size = Pick<Rect, 'width' | 'height'>;
 /** How wide a line of this text is at a font size of 1. */
 export type LineWidth = (line: string, text: string) => number;
 
-/** Font sizes for text, and the sides of the marks. */
-const SMALLEST = 5;
+/** Of the letters of a text, and of the sides of a mark. */
 const LARGEST = 96;
 /** The longer side of a signature. Smaller than this, there would be nothing to take hold of. */
 const SMALLEST_IMAGE = 16;

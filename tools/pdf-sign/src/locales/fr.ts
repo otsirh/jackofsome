@@ -2,6 +2,7 @@ import type { Texts } from './en.ts';
 
 const removeBackground = 'Supprimer le fond blanc';
 const move = `Pour déplacer, utilisez les flèches du clavier, avec Maj à plus grands pas. Tab mène aux boutons de taille. Suppr efface, et Échap ramène aux outils.`;
+const shorten = 'Raccourcissez-le, ou choisissez « Texte » et écrivez la suite en dehors du champ.';
 
 const texts: Texts = {
   dropTitle: 'Déposez un PDF ici',
@@ -63,6 +64,9 @@ const texts: Texts = {
   unknownSymbol: (code: string) => `${code} (symbole inconnu)`,
   exportFailed: 'Impossible d’enregistrer le fichier. Vos modifications sont toujours là. Réessayez.',
   leftOut: (fields: string) => `Le fichier a été téléchargé sans ce que vous avez saisi dans ces champs : ${fields}. Remplissez-les avec un autre logiciel avant d’envoyer le fichier.`,
+  noRoom: `Ce texte est trop long pour le champ, et la fin ne sera pas visible dans le fichier. ${shorten}`,
+  cutOff: (fields: string) => `Le texte de ces champs est trop long, et la fin ne serait pas visible dans le fichier : ${fields}. ${shorten}`,
+  downloadAnyway: 'Télécharger quand même',
   notSaved: 'Le fichier n’est pas encore enregistré. Vos modifications sont toujours là.',
   reloadLoses: 'Vos modifications seront perdues si vous rechargez la page.',
   unsaved: 'Vous avez des modifications non téléchargées. Les abandonner ?',

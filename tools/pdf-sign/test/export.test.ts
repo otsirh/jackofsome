@@ -12,7 +12,7 @@ import { getDocument, Util } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { exportPdf, UnsupportedCharactersError, type ExportInput } from '../src/engine/export.ts';
 import { isOn, readPage } from '../src/engine/read.ts';
-import { startsRight, wrapWide, type FontId } from '../src/engine/scripts.ts';
+import { startsRight, type FontId } from '../src/engine/scripts.ts';
 import { ASCENT, BASELINE, DESCENT, LINE_HEIGHT } from '../src/engine/text.ts';
 import type { ButtonWidget, FieldValues, Item, PageInfo, Widget } from '../src/engine/types.ts';
 import { TextWriter } from '../src/engine/writer.ts';
@@ -1024,7 +1024,7 @@ describe('scripts other than Latin, Cyrillic and Greek', () => {
   });
 
   test.each([0, 90, 180, 270, -90, -180, 450, 45, -45, 89.9])('text keeps its place in a field that is turned by %s°, as its page is', async (angle) => {
-    // Chinese, because that is broken into lines here, and not by pdf-lib. This one fits.
+    // It has room on one line.
     const text = '这一行文字在字段里放得下不需要换行';
     const doc = await PDFDocument.create();
     const page = doc.addPage([600, 800]);
@@ -1042,7 +1042,7 @@ describe('scripts other than Latin, Cyrillic and Greek', () => {
     flat.getForm().flatten({ updateFieldAppearances: false });
     const { rect } = result.widgets[0]!;
     const lines = await textOn(await flat.save());
-    expect(lines.map((line) => [line.text, Math.round(line.x - rect.x), Math.round(line.y - rect.y)])).toEqual([[text, 1, 17]]);
+    expect(lines.map((line) => [line.text, Math.round(line.x - rect.x), Math.round(line.y - rect.y)])).toEqual([[text, 3, 14]]);
   });
 });
 
@@ -1096,13 +1096,5 @@ describe('text layout', () => {
     expect(startsRight('12. سلام')).toBe(true);
     expect(startsRight('Да سلام')).toBe(false);
     expect(startsRight('')).toBe(false);
-  });
-
-  test('wide text breaks between characters, but not before a full stop', () => {
-    const wrap = (text: string, most: number) => wrapWide(text, (line) => [...line].length <= most).split('\n');
-    expect(wrap('一二三四五六七', 3)).toEqual(['一二三', '四五六', '七']);
-    expect(wrap('一二三。四', 3)).toEqual(['一二', '三。四']);
-    expect(wrap('一二 abcd', 5)).toEqual(['一二', 'abcd']);
-    expect(wrap('обикновен текст', 3)).toEqual(['обикновен текст']);
   });
 });

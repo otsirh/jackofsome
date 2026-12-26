@@ -1,5 +1,6 @@
 const removeBackground = 'Remove the white background';
 const move = `The arrow keys move it, with Shift in larger steps. Tab takes you to the buttons for its size. Delete removes it, and Esc leads back to the tools.`;
+const shorten = 'Make it shorter, or choose “Text” and write the rest outside the field.';
 
 const texts = {
 
@@ -62,6 +63,9 @@ const texts = {
   unknownSymbol: (code: string) => `${code} (unknown symbol)`,
   exportFailed: 'The file could not be saved. Your changes are still here. Try again.',
   leftOut: (fields: string) => `The file was downloaded without what you entered in these fields: ${fields}. Fill them in with another program before you send the file.`,
+  noRoom: `This text is too long for the field, and its end will not be seen in the file. ${shorten}`,
+  cutOff: (fields: string) => `The text in these fields is too long, and its end would not be seen in the file: ${fields}. ${shorten}`,
+  downloadAnyway: 'Download anyway',
   notSaved: 'The file has not been saved yet. Your changes are still here.',
   reloadLoses: 'Your changes will be lost when you reload.',
   unsaved: 'You have changes you have not downloaded. Discard them?',

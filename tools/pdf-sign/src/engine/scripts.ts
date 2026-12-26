@@ -65,33 +65,3 @@ const nearness = (mark: string) => (NEAREST.includes(mark) ? NEAREST.indexOf(mar
 
 /** Whether text starts from the right, going by its first letter, like `dir="auto"`. */
 export const startsRight = (text: string): boolean => /^\P{L}*[\p{sc=Arab}\p{sc=Hebr}]/u.test(text);
-
-const WIDE = /[\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}\u3000-\u303f\uff00-\uffef]/u;
-const NOT_FIRST = /[\p{M}\p{Pe}\p{Pf}、。，．：；！？・ー々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ…,.:;!?%]/u;
-const NOT_LAST = /[\p{Ps}\p{Pi}]/u;
-
-/**
- * Breaks lines the way browsers do for Chinese, Japanese and Korean, which
- * may break between any two characters. pdf-lib only breaks at spaces.
- */
-export function wrapWide(text: string, fits: (line: string) => boolean): string {
-  if (!WIDE.test(text)) return text;
-  return text.split('\n').flatMap((paragraph) => {
-    const lines: string[] = [];
-    let line = '';
-    let lastBreak = 0;
-    let previous = '';
-    for (const char of paragraph) {
-      const wide = (WIDE.test(previous) || WIDE.test(char)) && !NOT_FIRST.test(char) && !NOT_LAST.test(previous);
-      if (line !== '' && char !== ' ' && (previous === ' ' || wide)) lastBreak = line.length;
-      line += char;
-      previous = char;
-      if (lastBreak > 0 && !fits(line.trimEnd())) {
-        lines.push(line.slice(0, lastBreak).trimEnd());
-        line = line.slice(lastBreak);
-        lastBreak = 0;
-      }
-    }
-    return [...lines, line];
-  }).join('\n');
-}

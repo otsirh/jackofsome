@@ -2,6 +2,7 @@ import type { Texts } from './en.ts';
 
 const removeBackground = '흰 배경 제거';
 const move = `화살표 키로 옮기고, Shift 키를 함께 누르면 더 크게 움직여요. Tab 키로 크기 버튼으로 갈 수 있어요. Delete 키로 삭제하고, Esc 키로 도구로 돌아가요.`;
+const shorten = '내용을 줄이거나, “텍스트”를 선택해 나머지를 입력란 밖에 써 주세요.';
 
 const texts: Texts = {
   dropTitle: '여기에 PDF를 놓으세요',
@@ -63,6 +64,9 @@ const texts: Texts = {
   unknownSymbol: (code: string) => `${code} (알 수 없는 기호)`,
   exportFailed: '파일을 저장할 수 없어요. 변경 사항은 그대로 남아 있어요. 다시 시도해 주세요.',
   leftOut: (fields: string) => `다운로드한 파일에는 다음 입력란에 채운 내용이 빠져 있어요: ${fields}. 파일을 보내기 전에 다른 프로그램에서 채워 주세요.`,
+  noRoom: `글이 너무 길어 입력란에 다 들어가지 않고, 끝부분이 파일에 보이지 않아요. ${shorten}`,
+  cutOff: (fields: string) => `다음 입력란은 글이 너무 길어 끝부분이 파일에 보이지 않아요: ${fields}. ${shorten}`,
+  downloadAnyway: '그래도 다운로드',
   notSaved: '파일이 아직 저장되지 않았어요. 변경 사항은 그대로 남아 있어요.',
   reloadLoses: '새로고침하면 변경 사항이 사라져요.',
   unsaved: '다운로드하지 않은 변경 사항이 있어요. 버릴까요?',
