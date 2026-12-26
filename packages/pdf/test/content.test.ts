@@ -1,7 +1,7 @@
-import { PDFDocument, type PDFContext } from '@cantoo/pdf-lib';
+import { decodePDFRawStream, PDFDocument, type PDFContext } from '@cantoo/pdf-lib';
 import { deflateSync } from 'node:zlib';
 import { describe, expect, test } from 'vitest';
-import { Commands, joined, unpacked } from '../src/content.ts';
+import { AT_ONCE, Commands, firstBytes, joined, unpacked } from '../src/content.ts';
 
 const bytes = (text: string) => new Uint8Array(Buffer.from(text, 'latin1'));
 const text = (content: Uint8Array) => Buffer.from(content).toString('latin1');
@@ -126,5 +126,21 @@ describe('unpacking', async () => {
     const spoiled = context.stream(bytes('no such packing'), { Filter: 'FlateDecode' });
     expect(() => unpacked(spoiled)).toThrow();
     expect(unpacked(spoiled, { upToDamage: true })).toHaveLength(0);
+  });
+
+  test('refuses what is longer than any drawing, or gives as much of it as there may be room for', () => {
+    const endless = context.stream(new Uint8Array(AT_ONCE + 1), {});
+    expect(() => unpacked(endless)).toThrow();
+    expect(unpacked(endless, { upToDamage: true })).toHaveLength(AT_ONCE);
+  });
+
+  test('goes no further than it is asked to, and makes no room for what is not there', () => {
+    const zeros = context.stream(deflateSync(new Uint8Array(20_000_000)), { Filter: 'FlateDecode' });
+    const some = firstBytes(decodePDFRawStream(zeros), 5000);
+    expect(some).toHaveLength(5000);
+    expect(some.buffer.byteLength).toBeLessThan(10_000_000);
+    for (const Filter of ['FlateDecode', undefined]) {
+      expect(firstBytes(decodePDFRawStream(context.stream(packed, Filter ? { Filter } : {})), 2 ** 50)).toHaveLength(Filter ? 16 : packed.length);
+    }
   });
 });

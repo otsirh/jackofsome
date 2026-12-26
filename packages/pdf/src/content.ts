@@ -4,6 +4,21 @@ import {
 } from '@cantoo/pdf-lib';
 
 /**
+ * So many bytes of a stream are unpacked at most, if all of them have to be there at once. No drawing takes as many. But
+ * a few kilobytes may hold gigabytes, and those would take the browser down.
+ */
+export const AT_ONCE = 2 ** 28;
+
+/** What comes out of a stream first, up to `most` bytes. */
+export function firstBytes(packed: ReturnType<typeof decodePDFRawStream>, most = AT_ONCE): Uint8Array {
+  // Asked for in steps: the library makes room for as much as it is asked for, and there may be far less in the stream.
+  for (let size = 512; ; size *= 2) {
+    const bytes = packed.peekBytes(Math.min(size, most)) as Uint8Array;
+    if (bytes.length < size) return bytes;
+  }
+}
+
+/**
  * The drawing commands in a stream, unpacked. Throws if they cannot be had in full. Of a damaged
  * stream readers show all that comes before the damage, and with `upToDamage` that is the answer.
  */
@@ -11,14 +26,16 @@ export function unpacked(stream: PDFObject | undefined, { upToDamage = false } =
   // As in some blank pages: nothing was packed, and is said to be. Readers do not ask how, and see nothing.
   if (stream instanceof PDFRawStream && stream.contents.length === 0) return new Uint8Array();
   if (!(stream instanceof PDFRawStream) || isPredicted(stream)) throw new Error('This content cannot be read');
-  let decoder: { buffer?: Uint8Array; decode(): Uint8Array } | undefined;
+  let packed: (ReturnType<typeof decodePDFRawStream> & { buffer?: Uint8Array }) | undefined;
   try {
-    decoder = decodePDFRawStream(stream);
-    return decoder.decode();
+    packed = decodePDFRawStream(stream);
+    const bytes = firstBytes(packed);
+    if (bytes.length === AT_ONCE && !upToDamage) throw new Error('There is more in this content than there is room for');
+    return bytes;
   } catch (error) {
     if (!upToDamage || error instanceof UnsupportedEncodingError) throw error;
     // pdf-lib keeps what it has unpacked so far, but has no way to ask for it. The rest of its buffer is zeros.
-    const buffer = decoder?.buffer ?? new Uint8Array();
+    const buffer = packed?.buffer ?? new Uint8Array();
     return buffer.subarray(0, buffer.findLastIndex((byte) => byte !== 0) + 1);
   }
 }

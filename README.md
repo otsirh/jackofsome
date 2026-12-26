@@ -966,8 +966,8 @@ quick, by a few rules:
   must not be packed.
 - An image that is packed as JPEG, CCITT, JBIG2 or JPEG 2000 stays as it is, and only what is around it goes.
 - It is the browser that packs (`CompressionStream`). The result is about 5 % smaller than with the packer that comes
-  with pdf-lib, and the page does not stand still meanwhile. No more than a gigabyte of one file is unpacked: a few
-  kilobytes may hold far more than that.
+  with pdf-lib, and the page does not stand still meanwhile. No more than a gigabyte of one file is unpacked, and no
+  more of an image than its pixels take: a few kilobytes may hold far more than that.
 
 If that is not enough, the next thing to go is what programs keep in the file for themselves (`PieceInfo`), before any
 image gets coarser. No reader shows it. Illustrator puts its whole drawing there, and Photoshop all of the layers: in the

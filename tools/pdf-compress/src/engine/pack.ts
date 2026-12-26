@@ -1,5 +1,6 @@
 import { mergeUint8Arrays, PDFArray, PDFDict, PDFName, PDFNull, PDFNumber, PDFRawStream, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 import { breathe } from '@jackofsome/kit';
+import { AT_ONCE } from '@jackofsome/pdf/content';
 import { sweep } from '@jackofsome/pdf/write';
 import { from85, fromHex, fromLzw, fromRuns, type Undo } from './filters.ts';
 import { listed } from './pictures.ts';
@@ -15,8 +16,6 @@ const FOR_PICTURES: PDFObject[] = ['DCTDecode', 'CCITTFaxDecode', 'JBIG2Decode',
 
 /** So many bytes of one file are unpacked at most. A small file may hold more than there is time for, but no real one does. */
 const MOST = 2 ** 30;
-/** And so many of one stream, if all of it has to be there at once. Only what Flate has packed is unpacked piece by piece. */
-const HELD = 2 ** 28;
 /** What takes no more bytes than this gets no smaller: it takes nearly as many to say how something is packed. */
 const TINY = 30;
 /** So many bytes are packed in one go. Unpacked, even these may be a thousand times as many. */
@@ -83,7 +82,7 @@ async function* formsOf(contents: Uint8Array, steps: Step[] | null, room: Room, 
     if (isInHaste(contents)) yield { contents: await deflate(contents, signal, room), steps };
   } else if (OTHERS.has(step.filter)) {
     const [early, predictor] = step.filter === LZW ? [settingOf(step, 'EarlyChange'), settingOf(step, 'Predictor')] : [1, 1];
-    const plain = predictor !== null && (early === 0 || early === 1) ? OTHERS.get(step.filter)!(contents, Math.min(room.left, HELD), early) : null;
+    const plain = predictor !== null && (early === 0 || early === 1) ? OTHERS.get(step.filter)!(contents, Math.min(room.left, AT_ONCE), early) : null;
     if (!plain) return;
     room.left -= plain.length;
     if (predictor === 1) {

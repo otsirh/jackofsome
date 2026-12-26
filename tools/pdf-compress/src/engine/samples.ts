@@ -1,4 +1,5 @@
 import { decodePDFRawStream, PDFName, PDFNumber, type PDFDict, type PDFRawStream } from '@cantoo/pdf-lib';
+import { firstBytes } from '@jackofsome/pdf/content';
 
 /** The way in which rows were changed to pack better, by its number in the PDF: 1 for none. Null for one that is not read here. */
 export function predictorOf(parms: PDFDict | undefined, width: number, components: number, bits = 8): number | null {
@@ -28,17 +29,17 @@ export function readSamples(stream: PDFRawStream, parms: PDFDict | undefined, wi
   const predictor = predictorOf(parms, width, components, bits);
   if (predictor === null) return null;
 
-  let bytes = unpack(stream);
+  let bytes = unpack(stream, (predictor >= 10 ? row + 1 : row) * height);
   if (!bytes) return null;
   if (predictor === 2) bytes = fromDifferences(bytes, row, step);
   else if (predictor >= 10) bytes = fromGuesses(bytes, row, step, height);
   return bytes && bytes.length >= row * height ? bytes.subarray(0, row * height) : null;
 }
 
-/** What is packed in a stream, in one way or in several. Null if it is damaged. Throws when there is no room for it. */
-export function unpack(stream: PDFRawStream): Uint8Array | null {
+/** What is packed in a stream, in one way or in several, up to `most` bytes. Null if that is damaged. Throws when there is no room for it. */
+export function unpack(stream: PDFRawStream, most?: number): Uint8Array | null {
   try {
-    return decodePDFRawStream(stream).decode();
+    return firstBytes(decodePDFRawStream(stream), most);
   } catch (error) {
     // The library finds fault with the packing in plain errors. Any other comes from the browser, which has no room for what is in it.
     if (error instanceof RangeError || !(error instanceof Error)) throw error;

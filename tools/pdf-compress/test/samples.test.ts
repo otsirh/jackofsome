@@ -56,3 +56,17 @@ test('too few samples, a way of guessing nobody knows or damaged packing: not re
   // More than there should be is no harm: some writers end a picture with a spare byte.
   expect(readSamples(packed(new Uint8Array([...samples, 0, 0])), undefined, 10, 4, 3)).toEqual(samples);
 });
+
+test('of what is packed in a picture, no more is unpacked than its pixels take', () => {
+  const samples = grain(20, 7, 3);
+  // A few kilobytes that hold twenty megabytes, as in a file made to take a reader down.
+  const far = new Uint8Array(20_000_000);
+  far.set(samples);
+  const read = readSamples(packed(far), undefined, 20, 7, 3)!;
+  expect(read).toEqual(samples);
+  expect(read.buffer.byteLength).toBeLessThan(10_000_000);
+});
+
+test('a picture that says it is far larger than it is has too few samples, and that is all that is wrong with it', () => {
+  for (const said of [undefined, parms({ Predictor: 15, Colors: 3, Columns: 2 ** 20 })]) expect(readSamples(packed(grain(10, 4, 3)), said, 2 ** 20, 2 ** 20, 3)).toBeNull();
+});
