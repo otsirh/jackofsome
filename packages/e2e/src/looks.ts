@@ -91,10 +91,25 @@ export class Looks {
     return this.picture({ bytes: await part.screenshot({ scale: 'css' }) });
   }
 
-  /** A page of a PDF, the first if `page` is left out. At `scale` 1 a point is a pixel. */
-  async pdf(file: Pick<TestFile, 'bytes'>, { page: number = 1, scale = 1, password }: { page?: number; scale?: number; password?: string } = {}): Promise<Look> {
+  /** What a canvas of the site holds, to the last pixel, also where something lies over it. */
+  async drawnOn(canvas: Locator): Promise<Look> {
+    return this.picture({
+      bytes: await canvas.evaluate((canvas: HTMLCanvasElement) => new Promise<Uint8Array>((resolve) => {
+        canvas.toBlob(async (blob) => resolve(new Uint8Array(await blob!.arrayBuffer())));
+      })),
+    });
+  }
+
+  /**
+   * A page of a PDF, the first if `page` is left out. At `scale` 1 a point is a pixel. For a font that is not in the file, the
+   * browser takes one of its own, and `lang` is the language that it goes by.
+   */
+  async pdf(
+    file: Pick<TestFile, 'bytes'>,
+    { page: number = 1, scale = 1, password, lang }: { page?: number; scale?: number; password?: string; lang?: string } = {},
+  ): Promise<Look> {
     const page = await (this.reader ??= this.newReader());
-    return toLook(await page.evaluate(async ({ bytes, number, scale, password }) => {
+    return toLook(await page.evaluate(async ({ bytes, number, scale, password, lang }) => {
       const { pdfjs } = window as unknown as { pdfjs: typeof Pdfjs };
       const task = pdfjs.getDocument({ data: bytes, password, cMapUrl: '/cmaps/', standardFontDataUrl: '/standard_fonts/', wasmUrl: '/wasm/', iccUrl: '/iccs/' });
       const page = await (await task.promise).getPage(number);
@@ -102,11 +117,12 @@ export class Looks {
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(viewport.width);
       canvas.height = Math.round(viewport.height);
+      if (lang) canvas.lang = lang;
       await page.render({ canvas, viewport }).promise;
       const { width, height, data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
       await task.destroy();
       return { width, height, pixels: new Uint8Array(data.buffer) };
-    }, { bytes: forPage(file), number, scale, password }));
+    }, { bytes: forPage(file), number, scale, password, lang }));
   }
 
   async close(): Promise<void> {

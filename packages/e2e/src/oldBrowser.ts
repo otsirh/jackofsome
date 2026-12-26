@@ -57,6 +57,8 @@ const LEARNED: [where: string, names: string, chrome: number, firefox: number, s
   ['URLSearchParams.prototype', 'size', 113, 112, 17],
   ['CanvasRenderingContext2D.prototype', 'reset', 99, 113, 17],
   ['OffscreenCanvasRenderingContext2D.prototype', 'reset', 99, 113, 17],
+  ['CanvasRenderingContext2D.prototype', 'lang', 140, 145, 26.2],
+  ['OffscreenCanvasRenderingContext2D.prototype', 'lang', 140, 145, 26.2],
   ['globalThis', 'ImageDecoder', 94, 133, 27],
   ['globalThis', 'VideoFrame', 94, 130, 16.4],
 

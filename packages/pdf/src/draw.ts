@@ -1,5 +1,6 @@
 import { breathe } from '@jackofsome/kit';
 import { OPS, RenderingCancelledException, type PDFPageProxy, type RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { mendLetters } from './letters.ts';
 import { hasLook, lyingOn, tellValues } from './lying.ts';
 import { mendPatterns, type Graphics } from './patterns.ts';
 import { isReadWhole, placeOf } from './whole.ts';
@@ -73,7 +74,7 @@ export function draw(page: PDFPageProxy, { canvasFactory, ...how }: How): Drawin
         // Asked before each step. A step of its own waits for a picture, wherever that is drawn, in a pattern or a letter too.
         // pdf.js comes back to it when the picture is here, or null in its place.
         operationsFilter: (index, operations) => {
-          if (!hasBegun) mendPatterns(insideOf(task!).gfx, () => (whole = false));
+          if (!hasBegun) mendPatterns(mendLetters(insideOf(task!).gfx), () => (whole = false));
           hasBegun = true;
           const { fnArray, argsArray } = operations;
           if (fnArray[index] === OPS.dependency) {

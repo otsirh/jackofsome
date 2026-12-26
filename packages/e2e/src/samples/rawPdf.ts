@@ -114,10 +114,10 @@ function sealStrings(text: string, seal: (bytes: Uint8Array) => Uint8Array): str
 
 /**
  * For `rawPdf()`: a font that is not in the file, in three objects from this number on. Which letters its codes stand for,
- * a table of the site says: `<738B4F1F>` is 王伟.
+ * a table of the site says: `<738B4F1F>` is 王伟. It is a Chinese font, unless another collection is asked for.
  */
-export const outsideFont = (first: number): Record<number, string> => ({
-  [first]: `<< /Type /Font /Subtype /Type0 /BaseFont /STSong-Light /Encoding /UniGB-UCS2-H /DescendantFonts [${first + 1} 0 R] >>`,
-  [first + 1]: `<< /Type /Font /Subtype /CIDFontType0 /BaseFont /STSong-Light /DW 1000 /CIDSystemInfo << /Registry (Adobe) /Ordering (GB1) /Supplement 2 >> /FontDescriptor ${first + 2} 0 R >>`,
-  [first + 2]: '<< /Type /FontDescriptor /FontName /STSong-Light /Flags 6 /FontBBox [-25 -254 1000 880] /ItalicAngle 0 /Ascent 880 /Descent -120 /CapHeight 880 /StemV 93 >>',
+export const outsideFont = (first: number, { name = 'STSong-Light', ordering = 'GB1', encoding = 'UniGB-UCS2-H', widths = '' } = {}): Record<number, string> => ({
+  [first]: `<< /Type /Font /Subtype /Type0 /BaseFont /${name} /Encoding /${encoding} /DescendantFonts [${first + 1} 0 R] >>`,
+  [first + 1]: `<< /Type /Font /Subtype /CIDFontType0 /BaseFont /${name} /DW 1000 ${widths} /CIDSystemInfo << /Registry (Adobe) /Ordering (${ordering}) /Supplement 2 >> /FontDescriptor ${first + 2} 0 R >>`,
+  [first + 2]: `<< /Type /FontDescriptor /FontName /${name} /Flags 6 /FontBBox [-25 -254 1000 880] /ItalicAngle 0 /Ascent 880 /Descent -120 /CapHeight 880 /StemV 93 >>`,
 });

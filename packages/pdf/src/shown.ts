@@ -1,6 +1,7 @@
 import { OPS, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { lacksRoom } from './blame.ts';
 import { Digest } from './digest.ts';
+import { withoutLanguage } from './letters.ts';
 import { tellValues, type Note } from './lying.ts';
 
 /** What pdf.js would draw something with: commands, and what each of them is given. */
@@ -255,8 +256,11 @@ function inAnyOrder(looks: { rect: Rect; digest: string }[]): string[] {
 
 const isFont = (object: unknown): object is Font => typeof object === 'object' && object !== null && 'loadedName' in object;
 
-/** All of a font that has to do with how it looks, but for the lines of its letters. */
+/**
+ * All of a font that has to do with how it looks, but for the lines of its letters. The language of the letters is the same in a
+ * new file, unless it was guessed from what the old one says of itself as a whole. That is no reason to make a picture of a page.
+ */
 const whatCounts = ({ systemFontInfo, fallbackName, missingFile, isInvalidPDFjsFont, isType3Font, fontMatrix, black, bold, italic, remeasure, vertical }: Font) => [
   systemFontInfo && [systemFontInfo.baseFontName, systemFontInfo.src, systemFontInfo.style],
-  fallbackName, missingFile, isInvalidPDFjsFont, isType3Font, fontMatrix, black, bold, italic, remeasure, vertical,
+  withoutLanguage(fallbackName), missingFile, isInvalidPDFjsFont, isType3Font, fontMatrix, black, bold, italic, remeasure, vertical,
 ];

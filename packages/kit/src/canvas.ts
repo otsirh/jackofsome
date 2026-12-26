@@ -28,5 +28,6 @@ export function inPage<T>(canvas: HTMLCanvasElement, work: () => T): T {
     return work();
   } finally {
     canvas.remove();
+    canvas.hidden = false;
   }
 }

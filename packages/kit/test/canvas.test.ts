@@ -20,6 +20,8 @@ test('a canvas is in the page while something is drawn on it, and out of sight',
   });
   expect(result).toBe('drawn');
   expect(page.size).toBe(0);
+  // It may be for the page after all, once it is finished.
+  expect(canvas.hidden).toBe(false);
 });
 
 test('it does not stay there if the drawing fails', () => {

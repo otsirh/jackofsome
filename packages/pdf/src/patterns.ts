@@ -1,5 +1,6 @@
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { inverse, moved, SAME, times, type Box, type Matrix } from './copy/geometry.ts';
+import { mendLetters, type Writer } from './letters.ts';
 
 /** How pdf.js draws something: the number of each step, and what that step is given. */
 interface Steps {
@@ -24,7 +25,7 @@ interface Pattern {
 }
 
 /** What draws a page in pdf.js, or a cell of a pattern on it. */
-export interface Graphics {
+export interface Graphics extends Writer {
   getColorN_Pattern: (step: number, how: unknown[]) => Pattern;
 }
 
@@ -50,9 +51,9 @@ export function mendPatterns(graphics: Graphics, lose: () => void): Graphics {
     const pattern = getColorN_Pattern.call(graphics, step, how);
     // The other kind are colours that run into one another.
     if (how[0] !== 'TilingPattern') return pattern;
-    // There can be patterns in a cell too.
+    // There can be patterns in a cell too, and letters.
     const { createCanvasGraphics } = pattern.canvasGraphicsFactory;
-    pattern.canvasGraphicsFactory.createCanvasGraphics = (...given) => mendPatterns(createCanvasGraphics(...given), lose);
+    pattern.canvasGraphicsFactory.createCanvasGraphics = (...given) => mendPatterns(mendLetters(createCanvasGraphics(...given)), lose);
 
     const { ctx: { canvas }, bbox, patternBaseMatrix, operatorList: cell } = pattern;
     const [width, height] = [Math.abs(pattern.xstep), Math.abs(pattern.ystep)];

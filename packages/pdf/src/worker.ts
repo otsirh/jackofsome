@@ -3,13 +3,14 @@ import { wereNeeded } from './standIns.ts';
 import { LoadError, loadOnce, toolAssetUrl, untilHere } from '@jackofsome/kit';
 import { PDFWorker, VerbosityLevel, type PDFDocumentLoadingTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import { tellLanguages } from './letters.ts';
 import standInsUrl from './standIns.worker.ts?worker&url';
 import { listen, LOST } from './whole.ts';
 
 /** Files of the site by their address. Null is one that has to be done without. */
 type Files = Record<string, ArrayBuffer | null>;
 /** What the page and its worker tell each other, beside the messages of pdf.js. */
-type FromPage = { atOnce: Files } | { file: number; bytes: ArrayBuffer | null };
+type FromPage = { atOnce: Files; lang: string } | { file: number; bytes: ArrayBuffer | null };
 type FromWorker = { file: number; url: string } | { lost: true };
 
 /** Where pdf.js finds the files that only some documents need. */
@@ -101,7 +102,9 @@ const start = loadOnce(async (_: void) => {
   ]);
   // The worker is what reads a stranger's file. Started from a script made in the page, it is under the page's policy.
   const before = `(${askThePage})();\n(${tellOfLosses})(${LOST});\n`;
-  const address = URL.createObjectURL(new Blob([standIns, before, script], { type: 'text/javascript' }));
+  // What reads the fonts, pdf.js keeps to itself. Only the same script can reach it.
+  const after = `\n(${tellLanguages})(PartialEvaluator);\n`;
+  const address = URL.createObjectURL(new Blob([standIns, before, script, after], { type: 'text/javascript' }));
   return { address, atOnce: Object.fromEntries(colours.map((url, index) => [url, files[index]!])) };
 });
 
@@ -146,7 +149,8 @@ export async function startWorker(bytes: Uint8Array, givenUp?: AbortSignal): Pro
 
   const port = new Worker(address, { type: 'module' });
   const tell = (message: FromPage) => port.postMessage(message);
-  tell({ atOnce });
+  // While the document is open, a letter stays the same, and what is saved is what was seen. So this does not change with the site.
+  tell({ atOnce, lang: document.documentElement.lang });
   // pdf.js speaks up as soon as it runs. If it cannot, it has nobody listen for that in a worker that it did not start.
   await new Promise<void>((resolve, reject) => {
     port.addEventListener('message', () => resolve(), { once: true });

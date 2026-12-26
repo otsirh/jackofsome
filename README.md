@@ -454,6 +454,23 @@ white, or white from some line on, and drawing commands or a font that can still
 but mean something else, come out as whatever they mean now. A field that is filled in, but still has the drawing of the
 empty one, looks empty.
 
+### Fonts that are not in the file
+
+Many PDF files in Japanese, Chinese and Korean do not hold their fonts, and the browser takes one of its own. Which one
+is right depends on the language: 直 is written one way in Japan and another way in China. pdf.js draws without any, and
+on a Mac in English all three engines then take Chinese letters, also for a contract from Japan. So `draw()` gives each
+text the language of its font (`packages/pdf/src/letters.ts`), be it for the screen, for a thumbnail or for the picture
+that pdf-redact puts into the file.
+
+A font mostly says which characters it is for: `Adobe-Japan1`, `90ms-RKSJ-H`. If it does not, the language of the whole
+file counts, and only after that the one that the site is in. This is settled when the file is opened, so the finished
+file has the letters that were on the screen, also if the site has changed its language in between. Only the worker of
+pdf.js sees the fonts as they are in the file. There the language is put behind the names of the font, which the page
+gets anyway. And a font for such characters keeps its kind there: they are all of one width, so pdf.js takes it for that
+of a typewriter, and a contract in Mincho would come out in Gothic. When pdf-redact compares the new file with what was
+shown, the language is left out (`shown.ts`): the new file does not say one as a whole, and a page would lose its text
+for a guess.
+
 ### PDF portfolios
 
 Acrobat can put documents of any kind together in one PDF. They are attached to it, and its only page says that a reader
