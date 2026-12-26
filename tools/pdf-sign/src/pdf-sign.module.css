@@ -52,7 +52,7 @@ input.formField[type='radio']:checked { background: radial-gradient(circle, #000
 /* Placed items */
 .item { position: absolute; cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; }
 /* What the keyboard goes to or moves comes out from under the toolbar, together with its own buttons. For a mouse nothing scrolls. */
-.item:focus-visible, .itemTools button:focus-visible { scroll-margin: 170px 20px 20px; }
+.item:focus-visible, .itemTools button:focus-visible, .formField:focus-visible, .signField:focus-visible { scroll-margin: 170px 20px 20px; }
 .item:hover { outline: 1px dashed #2146c7; outline-offset: 2px; }
 .item[data-selected] { z-index: 2; outline: 1.5px solid #2146c7; outline-offset: 2px; }
 .item > svg, .item > img { display: block; width: 100%; height: 100%; }

@@ -459,6 +459,9 @@ for their lists:
   it goes to the page or the image that has taken the place of the one that was deleted. For what a tool does not think
   of, the shell watches over the whole page (`keepKeyboard.ts`): when a file has opened, a message has gone or a tool has
   come in the place of the home page, the focus goes to the next thing that is there now.
+- The toolbar stays at the top while everything else goes by beneath it, and a browser does not know that it covers what
+  the keyboard goes to. So whatever can have the focus there has a `scroll-margin` a little higher than the toolbar. In a
+  list whose things say in `data-number` where they stand, the kit has seen to that.
 - A key that is held down repeats itself, also in the place where its first press has led. There it is ignored until it
   is pressed anew, or Enter would fill the text box that it has opened with empty lines. Pressed anew at once, it does
   not press a button there either: see "Everything else pressed twice".
