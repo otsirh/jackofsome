@@ -72,10 +72,11 @@ select.formField:enabled:not([multiple]) {
 
 /* Dialogs */
 .damaged { margin-bottom: 14px; }
-.signatureBody { display: grid; gap: 12px; margin: 14px 0 8px; }
+.signatureBody { --pad: 200px; margin: 14px 0 8px; }
+.signatureBody, .typePad, .besidePhoto { display: grid; gap: 12px; }
 /* Signatures end up on white paper, so they are made on white too. */
 .pad, .photo, .typed button { background: #fff; color: #51616e; color-scheme: light; }
-.pad { position: relative; height: 200px; border: 1px solid var(--line); border-radius: var(--radius); }
+.pad { position: relative; height: var(--pad); border: 1px solid var(--line); border-radius: var(--radius); }
 .pad::after { content: ''; position: absolute; left: 24px; right: 24px; bottom: 48px; border-bottom: 1px solid #c3ccd3; pointer-events: none; }
 .pad canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 .padHint { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 20px 20px; text-align: center; pointer-events: none; }
@@ -85,9 +86,9 @@ select.formField:enabled:not([multiple]) {
 .typed button[aria-pressed='true'] { background: #fff; outline: 2px solid var(--accent-text); outline-offset: 1px; }
 /* Of a long name the start is enough to choose by. */
 .typed span { min-width: 0; padding-inline: 6px; overflow-x: clip; background: #fff; font-size: 2.375rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; forced-color-adjust: none; }
-.photo { position: relative; display: grid; place-items: center; height: 200px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--radius); text-decoration: underline; cursor: pointer; }
+.photo { position: relative; display: grid; place-items: center; height: var(--pad); padding: 12px; border: 1px dashed var(--line); border-radius: var(--radius); text-decoration: underline; cursor: pointer; }
 .photo:focus-within { outline: 2px solid var(--accent-text); }
-.photo img { max-width: 100%; max-height: 174px; }
+.photo img { max-width: 100%; max-height: calc(var(--pad) - 26px); }
 .photo input { position: absolute; inset: 0; width: 100%; opacity: 0; pointer-events: none; }
 
 @media (forced-colors: active) {
@@ -125,13 +126,25 @@ select.formField:enabled:not([multiple]) {
   /* Whoever turns the phone to have more room for signing sees the button that places the signature, too. */
   :global(.dialog)[open]:has(.signatureBody) {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
-    width: min(47.5rem, calc(100vw - 16px)); max-width: none; max-height: calc(100dvh - 16px); padding: 12px 16px;
+    width: min(47.5rem, calc(100vw - 16px)); max-width: none; max-height: calc(100dvh - 16px); padding: 10px 16px;
   }
   :global(.dialog):has(.signatureBody) > * { margin: 0; }
   .damaged, .signatureBody { flex-basis: 100%; }
   .signatureBody ~ :global(.dialog-check) { flex: 1 1 min-content; overflow-wrap: break-word; }
-  .pad { height: clamp(110px, calc(100dvh - 13.25rem), 200px); }
+  /* What stood below the pad stands beside it, and it gets all of the height. Three buttons, one under the other, are as high as it is at least. */
+  .signatureBody { --pad: clamp(8rem, calc(100dvh - 9rem), 200px); grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; }
+  .signatureBody > :nth-child(n + 3) { grid-column: 1 / -1; }
+  .signatureBody > .row { flex-direction: column; gap: 4px; }
   .pad::after { bottom: 25%; }
+  .typePad { gap: 8px; }
+  .typePad :global(.dialog-field) { grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
+  .typed { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .besidePhoto { width: min(20rem, 42vw); gap: 4px; }
+}
+@media (min-width: 35em) and (width < 41em) and (max-height: 30em) {
+  /* In some languages the title would take a row of its own here, and so do the words below. It is still the name of the dialog. */
+  :global(.dialog):has(.signatureBody) h2 { display: none; }
+  .signatureBody { --pad: clamp(8rem, calc(100dvh - 10.5rem), 200px); }
 }
 
 /* Positions on the page are measured from the left in every language. */

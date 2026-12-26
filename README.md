@@ -773,7 +773,8 @@ twice as large. What can be as wide as it likes, such as an enlarged page of a P
   whatever they say.
 - In a low window, such as that of a phone lying on its side, they are one row, no more than 60 pixels high. What gives
   way for that, each tool says in its own styles: words beside an icon, the link to another file. In annotate the colors
-  go to the side of the image.
+  go to the side of the image, and in the dialog for a signature they go to the side of the pad. So all of that dialog is
+  seen in 265 pixels too, which is what Safari leaves of a small iPhone on its side.
 - Low means up to 480 pixels high and between 560 and 1000 wide, and with larger letters all of that is more. A phone
   upright is narrower, and most tablets on their side are wider. So the row does not change while somebody types, although
   the keyboard makes the window lower in some browsers.

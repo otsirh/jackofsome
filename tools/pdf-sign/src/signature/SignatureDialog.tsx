@@ -133,17 +133,19 @@ export function SignatureDialog({ onDone, onClose }: Props) {
                 }}
               />
             </label>
-            {photo.taken && <p className="notice" role="alert">{onlyTaken(photo.taken, 1)}</p>}
-            {lacking(photo.lacks).map((notice) => <p key={notice} className="notice" role="status">{notice}</p>)}
-            {photo.problem === 'refused' ? <ReadBackNotice onRetry={photo.retry} />
-              : photo.problem ? <p className="error" role="alert" ref={bringIntoView}>{problems[photo.problem]}</p>
-              : photo.slow ? <p className={css.muted} role="status">{t.opening}</p>
-              : <p className={css.muted}>{t.photoHint}</p>}
-            <MissingNotice inPlace />
-            <label className="dialog-check">
-              <input type="checkbox" checked={photo.clean} onChange={(event) => photo.setClean(event.target.checked)} />
-              {t.removeBackground}
-            </label>
+            <div className={css.besidePhoto}>
+              {photo.taken && <p className="notice" role="alert">{onlyTaken(photo.taken, 1)}</p>}
+              {lacking(photo.lacks).map((notice) => <p key={notice} className="notice" role="status">{notice}</p>)}
+              {photo.problem === 'refused' ? <ReadBackNotice onRetry={photo.retry} />
+                : photo.problem ? <p className="error" role="alert" ref={bringIntoView}>{problems[photo.problem]}</p>
+                : photo.slow ? <p className={css.muted} role="status">{t.opening}</p>
+                : <p className={css.muted}>{t.photoHint}</p>}
+              <MissingNotice inPlace />
+              <label className="dialog-check">
+                <input type="checkbox" checked={photo.clean} onChange={(event) => photo.setClean(event.target.checked)} />
+                {t.removeBackground}
+              </label>
+            </div>
           </>
         )}
         {mode !== 'photo' && (
@@ -278,7 +280,7 @@ function TypePad({ name, onName, font, onFont, color, label }: {
   }, []);
 
   return (
-    <>
+    <div className={css.typePad}>
       <label className="dialog-field">
         {label}
         <input {...STAYS_HERE} autoFocus value={name} maxLength={60} onChange={(event) => onName(event.target.value)} />
@@ -290,7 +292,7 @@ function TypePad({ name, onName, font, onFont, color, label }: {
           </button>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
