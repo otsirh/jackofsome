@@ -11,7 +11,7 @@ import { Icon, type IconName } from './Icon.tsx';
 import { messages } from './messages.ts';
 import { ARROW_KEYS, KEYS, keysFor, ShapeElement, ShapeLayer } from './ShapeLayer.tsx';
 import {
-  bounds, bringInside, clipTo, constrain, dragHandle, fontSize, handles, isArea, LINE_HEIGHT, moveBy, moveWithin, nextStep, rectFrom, shapeAt,
+  bounds, bringInside, clipTo, constrain, dragHandle, fontSize, handleAt, isArea, LINE_HEIGHT, moveBy, moveWithin, nextStep, rectFrom, shapeAt,
   startShape, touches, type Point, type Rect, type Shape, type StepShape, type TextShape,
 } from './shapes.ts';
 
@@ -263,7 +263,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     // Clicking away from a text only finishes it.
     if (draft) return { kind: 'away' };
     if (selected && tool !== 'crop') {
-      const index = handles(selected).findIndex((handle) => Math.hypot(handle.x - point.x, handle.y - point.y) <= reach);
+      const index = handleAt(selected, point, reach);
       if (index >= 0) return { kind: 'handle', index, from: selected, shape: selected };
     }
     // While drawing, only what was just drawn can be moved, so shapes can be drawn over each other.

@@ -67,7 +67,20 @@
  */
 @media (pointer: coarse) {
   .box[data-selected]::before { content: ''; position: absolute; inset: -12px; }
-  .handle::after { content: ''; position: absolute; inset: -10px; }
+  /*
+   * A box over a line of text is lower on a phone than two corners are high, and a finger on the upper one would take hold
+   * of the lower one. So each reaches inwards no further than to the middle of the box, and outwards as far as it takes
+   * for a place of 24 pixels that is its own.
+   */
+  .box[data-selected] { container-type: size; }
+  .handle { pointer-events: none; }
+  .handle::after {
+    --in-x: max(-10px, 5px - 50cqw); --out-x: min(-10px, 50cqw - 17px);
+    --in-y: max(-10px, 5px - 50cqh); --out-y: min(-10px, 50cqh - 17px);
+    content: ''; position: absolute; inset: var(--out-y) var(--in-x) var(--in-y) var(--out-x); pointer-events: auto;
+  }
+  .handle:is([data-corner='1'], [data-corner='2'])::after { left: var(--in-x); right: var(--out-x); }
+  .handle:is([data-corner='2'], [data-corner='3'])::after { top: var(--in-y); bottom: var(--out-y); }
 }
 
 @media (max-width: 640px) {

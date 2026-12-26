@@ -82,7 +82,8 @@ test('everyone can use it', { tag: '@accessibility' }, async ({ page, site }) =>
   await site.open('/pdf-redact');
   await site.expectAccessible();
   await site.drop(contract(`Signed by ${NAME}`));
-  // Not as low as the line: on a phone its corners would be too close to each other for a finger, until one zooms in.
+  // Not as low as the line: on a phone axe sees only how close the dots of its corners are to each other, and not how much
+  // room each has for a finger. That is what corners.spec.ts looks at.
   await site.drag(paper(page), [155, 60], [300, 130], WIDTH);
   await site.expectAccessible();
   await page.getByRole('button', { name: 'Download PDF' }).click();

@@ -152,6 +152,13 @@ export function handles(shape: Shape): Point[] {
   return [{ x, y }, { x: x + width, y }, { x: x + width, y: y + height }, { x, y: y + height }];
 }
 
+/** Which of them a press means, or -1. In a low box and a short arrow several are within reach, above all of a finger. */
+export function handleAt(shape: Shape, point: Point, reach: number): number {
+  const distances = handles(shape).map(({ x, y }) => Math.hypot(x - point.x, y - point.y));
+  const nearest = Math.min(...distances);
+  return nearest <= reach ? distances.indexOf(nearest) : -1;
+}
+
 export function dragHandle(shape: Shape, index: number, to: Point, straight: boolean): Shape {
   if (shape.kind === 'arrow') {
     const other = index === 0 ? shape.to : shape.from;

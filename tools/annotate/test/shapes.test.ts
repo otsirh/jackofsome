@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  bounds, bringInside, clipTo, constrain, dragHandle, handles, inSight, moveBy, moveHandle, moveWithin, nextStep, rectFrom, shapeAt, startShape,
+  bounds, bringInside, clipTo, constrain, dragHandle, handleAt, handles, inSight, moveBy, moveHandle, moveWithin, nextStep, rectFrom, shapeAt, startShape,
   wholePixels, type AreaShape, type ArrowShape, type Shape, type StepShape, type TextShape,
 } from '../src/shapes.ts';
 
@@ -45,6 +45,13 @@ test('dragging a corner past the opposite one turns the box over', () => {
   expect(dragHandle(box, 0, { x: 400, y: 300 }, false)).toMatchObject({ x: 300, y: 200, width: 100, height: 100 });
   expect(handles(arrow)).toHaveLength(2);
   expect(dragHandle(arrow, 1, { x: 5, y: 6 }, false)).toMatchObject({ from: { x: 0, y: 0 }, to: { x: 5, y: 6 } });
+});
+
+test('of several corners within reach of a finger, the nearest is taken', () => {
+  const low: AreaShape = { ...box, height: 10 };
+  handles(low).forEach((corner, index) => expect(handleAt(low, { x: corner.x + 2, y: corner.y + 2 }, 18)).toBe(index));
+  expect(handleAt(low, { x: 200, y: 105 }, 18)).toBe(-1);
+  expect(handleAt(text, text, 18)).toBe(-1);
 });
 
 test('text bounds cover its longest line and all of its lines', () => {
