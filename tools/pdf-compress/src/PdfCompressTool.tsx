@@ -5,7 +5,7 @@ import {
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { PasswordDialog, pdfMessages, useOtherReasons } from '@jackofsome/pdf';
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { isDue, isLocked, readyFor } from './files.ts';
 import { messages } from './messages.ts';
 import css from './pdf-compress.module.css';
@@ -85,8 +85,10 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
 
   const ready = readyFor(items, limit);
   const allNew = ready.filter(({ isNew }) => isNew);
-  const { packing, failed: packingFailed, downloadAll } = useDownloadAll('documents.zip');
-  const download = () => downloadAll(allNew.length === ready.length ? ready : stillThere(ready), items);
+  /** What the archive is made of. With something else it is another one. */
+  const contents = useMemo(() => ({ items, typed }), [items, typed]);
+  const { packing, failed: packingFailed, downloadAll } = useDownloadAll('documents.zip', contents);
+  const download = () => downloadAll(allNew.length === ready.length ? ready : stillThere(ready));
 
   // ----------------------------------------------------------------- render
 

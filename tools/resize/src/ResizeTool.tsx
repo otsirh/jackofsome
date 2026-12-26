@@ -8,7 +8,7 @@ import {
   UNITS, untilHere, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
   type FileFailure, type ToolProps, type Unit,
 } from '@jackofsome/kit';
-import { useContext, useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { convert, type Settings } from './convert.ts';
 import { messages } from './messages.ts';
 import { outputName } from './names.ts';
@@ -198,7 +198,9 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
 
   const done = items.filter((item) => item.result?.madeFor === key);
   const nameOf = ({ file, result }: Item) => outputName(file.name, result!.blob.type as OutputType);
-  const { packing, failed: packingFailed, downloadAll } = useDownloadAll('images.zip');
+  /** What the archive is made of. With something else it is another one. */
+  const contents = useMemo(() => ({ items, type, typedBytes, typedSide }), [items, type, typedBytes, typedSide]);
+  const { packing, failed: packingFailed, downloadAll } = useDownloadAll('images.zip', contents);
 
   // ---------------------------------------------------------------- render
 
@@ -264,7 +266,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
           <Button
             className="btn btn-primary" busy={packing ? fileList.packing : null}
             off={packing || typing || pending !== null || done.length === 0}
-            onClick={() => void downloadAll(done.map((item) => ({ name: nameOf(item), blob: item.result!.blob })), items)}
+            onClick={() => void downloadAll(done.map((item) => ({ name: nameOf(item), blob: item.result!.blob })))}
           >
             {items.length === 1 ? fileList.download : fileList.downloadAll}
           </Button>
@@ -295,7 +297,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
                   {kind && <span>{kind}</span>}
                 </>
               }
-              download={items.length > 1 || (failure && result) ? { off: typing || !result, onClick: () => downloadBlob(result!.blob, nameOf(item)) } : null}
+              download={items.length > 1 || (failure && result) ? { off: typing || !result, onClick: () => void downloadBlob(result!.blob, nameOf(item)) } : null}
               onRemove={() => remove(item)}
             >
               {failure && <p className="error" role="alert">{failures[failure]}</p>}

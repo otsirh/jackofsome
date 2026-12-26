@@ -37,10 +37,10 @@ const texts: Texts = {
   undrawn: (page: number) => `Dosya kaydedilmedi. Sayfa ${page} burada tam olarak gösterilemiyor ve bir kısmı kaybolacaktı. Belgeyi başka bir programdan PDF olarak yazdırıp yeni dosyayı deneyin.`,
   noRoom: 'Tarayıcının bir sayfayı çizerken belleği yetmedi. Diğer sekmeleri kapatıp tekrar deneyin.',
   saveFailed: 'Dosya kaydedilemedi. Kutularınız hâlâ burada. Tekrar deneyin.',
-  outdated: 'Dosya son değişiklikleriniz olmadan oluşturuldu. Yeniden indirin.',
   unsaved: 'İndirmediğiniz kutular var. Silinsin mi?',
 
   done: 'İndirildi ve denetlendi',
+  checked: 'Denetlendi',
   nowPictures: (count: number) => `${count} sayfa artık resim; kutuların altında hiçbir şey yok.`,
   alsoPictures: (count: number) => `${count} sayfa daha artık resim. Kutu konan bir sayfayla aynı görseli içeriyor, bu yüzden örttüğünüz şey görünmese de hâlâ oradaydı.`,
   changed: (count: number) => `${count} sayfa daha artık resim. Yoksa yeni dosyada farklı görünürdü.`,

@@ -14,6 +14,7 @@ const texts: Texts = {
   notText: 'Bu bir metin dosyası değil.',
   notOpened: 'Bu tarayıcı dosyayı açamadı. Sayfayı yenileyip tekrar deneyin. Bu da işe yaramazsa tarayıcıyı güncelleyin veya başka bir tarayıcı kullanın.',
   saveFirst: 'Üzerinde çalıştığınız bir şey varsa yenilemeden önce kaydedin.',
+  outdated: 'Dosya son değişiklikleriniz olmadan oluşturuldu. Yeniden indirin.',
   onlyTaken: (names: string, count: number) =>
     `Burada aynı anda yalnızca ${count > 1 ? 'iki' : 'bir'} dosya açılabilir. ${names} dışındakiler alınmadı.`,
   others: (count: number) => `${count} dosya daha`,

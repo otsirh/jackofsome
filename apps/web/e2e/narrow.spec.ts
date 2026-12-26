@@ -1,8 +1,8 @@
 import { globSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  brokenStencil, expect, grain, heic, HEIC_DECODER, jpeg, loseFiles, pdf, png, rawPages, rawPdf, stream, test, textFile, withoutHeic,
-  type Locator, type Page, type Site, type TestFile,
+  beInsideAnApp, brokenStencil, expect, grain, heic, HEIC_DECODER, jpeg, loseFiles, pdf, png, rawPages, rawPdf, stream, test, textFile,
+  withoutHeic, type Locator, type Page, type Site, type TestFile,
 } from '@jackofsome/e2e';
 
 // A small phone. It is also what is left of a window 1280 pixels wide for a person who enlarges the page to 400 %.
@@ -355,4 +355,22 @@ test('all that the home page says, and what stands in place of a tool, fits on a
     await site.open('/resize');
     await site.expectToFit(`${instead} when a tool is asked for`);
   }
+});
+
+test('what is said to whoever has the page open inside another app fits on a narrow screen', async ({ page, site, browserName }) => {
+  test.skip(browserName === 'firefox', 'No app shows a page with the engine of Firefox');
+  const sheet = await beInsideAnApp(page);
+  await site.open('/');
+  await expect(page.getByText('This page is open inside another app')).toBeVisible();
+  await site.expectToFit('the notice on the home page');
+
+  await site.open('/pdf-pages');
+  await site.drop(await pdf(`${LONG}.pdf`, ['Contract', 'Annex']));
+  await sheet.next('too late');
+  await button(page, 'Download PDF').click();
+  await expect(said(page)).toContainText('is ready.');
+  await site.expectToFit('a finished file that waits for another press');
+  await button(page, 'Delete: Page 2').click();
+  await expect(said(page)).toContainText('The file was made without your latest changes.');
+  await site.expectToFit('a file that waits and does not have the latest changes');
 });

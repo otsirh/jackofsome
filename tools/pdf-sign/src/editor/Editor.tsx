@@ -1,7 +1,7 @@
 import {
   belongsToField, bringIntoView, Button, downloadBytes, forgetFailures, hasUnsavedWork, Hint, historyShortcut, ignoreHeldKey, isAtWork, keepAsking,
   LoadError, loadOnce, MissingNotice, newFileName, Notices, Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid,
-  useUnsavedGuard, visiblePart, type History,
+  useUnsavedGuard, useUpToDate, visiblePart, type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -21,7 +21,7 @@ import { fillIn, type Entry, type Work } from './entry.ts';
 import { FormField } from './FormField.tsx';
 import { today } from './today.ts';
 import { Icon, type IconName } from './Icon.tsx';
-import { keepOnPage, resized, same, sizeOf, withRoom, type InLines } from './place.ts';
+import { keepOnPage, resized, same, sameWork, sizeOf, withRoom, type InLines } from './place.ts';
 import { PlacedItem } from './PlacedItem.tsx';
 import { TextDraft } from './TextDraft.tsx';
 
@@ -256,6 +256,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const tooLong = () => written.filter((item) => item.kind === 'text' && !inLines(item, pdf.pages[item.page]!).isWhole);
   const namesOf = (widgets: Widget[]) => [...new Set(widgets.map(({ label, page }) => `${label} (${t.page(page + 1)})`))];
 
+  const isUpToDate = useUpToDate({ items: written, changes }, sameWork);
   /** `known` are those of which the person knows it, and wants the file all the same. */
   const download = async (known: string[] = []) => {
     const current = kept ? { ...history.present, items: written } : history.present;
@@ -269,9 +270,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       const { exportPdf, LeftOutError, PictureError, UnsupportedCharactersError } = await loadExport();
       const handOver = (bytes: Uint8Array) => {
         // Writing a long one takes a while, and the person may have left it meanwhile.
-        if (!viewer.current) return;
+        if (!viewer.current) return Promise.resolve(false);
         const suffix = current.items.some((item) => item.kind === 'image') ? 'signed' : 'filled';
-        downloadBytes(bytes, newFileName(pdf.fileName, `-${suffix}.pdf`), 'application/pdf');
+        return downloadBytes(bytes, newFileName(pdf.fileName, `-${suffix}.pdf`), 'application/pdf', undefined, isUpToDate);
       };
       try {
         // Only with the fonts here are the texts as wide as they will be in the file.
@@ -287,12 +288,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         // A text goes into the file in the lines that it has on the screen.
         const inFile = current.items.map(place).map((item) =>
           (item.kind === 'text' ? { ...item, text: inLines(item, pdf.pages[item.page]!).lines.join('\n') } : item));
-        handOver(await exportPdf({ ...pdf, ...current, items: inFile, loadFont: documentFontBytes, lang }));
-        setSaved({ ...history, present: current });
+        const bytes = await exportPdf({ ...pdf, ...current, items: inFile, loadFont: documentFontBytes, lang });
+        void handOver(bytes).then((isTaken) => isTaken && setSaved({ ...history, present: current }));
       } catch (error) {
         if (error instanceof LeftOutError) {
           console.error(error);
-          handOver(error.bytes);
+          void handOver(error.bytes);
           return setProblem(t.leftOut(namesOf(error.widgets).join(', ')));
         }
         if (error instanceof PictureError) {

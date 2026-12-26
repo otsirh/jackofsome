@@ -1,7 +1,7 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
   belongsToField, bringIntoView, Button, downloadBytes, hasUnsavedWork, historyShortcut, MissingNotice, newFileName, Notices, smoothly, untilHere,
-  useHistory, useKeyboard, useMessages, useUnsavedGuard, type History,
+  useHistory, useKeyboard, useMessages, useUnsavedGuard, useUpToDate, type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
@@ -40,6 +40,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   /** Where the history was when the file that was downloaded last was asked for. */
   const [downloaded, setDownloaded] = useState<History<Box[]>>(boxes);
   const upToDate = result?.boxes === boxes.present;
+  const isTaken = result?.boxes === downloaded.present;
 
   const dirty = hasUnsavedWork(boxes, downloaded, (present) => present.length === 0);
   useUnsavedGuard(dirty, t.unsaved);
@@ -106,9 +107,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     return () => leaving.current?.abort();
   }, []);
 
+  const isUpToDate = useUpToDate(boxes.present);
   const deliver = (saved: Saved, made: History<Box[]>) => {
-    downloadBytes(saved.bytes, saved.named ? 'redacted.pdf' : newFileName(pdf.fileName, '-redacted.pdf'), 'application/pdf', made.present);
-    setDownloaded(made);
+    const name = saved.named ? 'redacted.pdf' : newFileName(pdf.fileName, '-redacted.pdf');
+    void downloadBytes(saved.bytes, name, 'application/pdf', made.present, isUpToDate).then((isTaken) => isTaken && setDownloaded(made));
   };
   const download = async () => {
     const { signal } = leaving.current!;
@@ -224,10 +226,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             key={result.key}
             result={result}
             upToDate={upToDate}
+            isTaken={isTaken}
             onCover={() => void coverFound(result)}
             covering={covering && t.redacting(covering.page, covering.pages)}
             added={boxes.present.filter(({ id }) => result.added?.has(id)).length}
-            onDownload={upToDate && downloaded.present !== result.boxes ? () => deliver(result, boxes) : null}
+            onDownload={upToDate && !isTaken ? () => deliver(result, boxes) : null}
             onShow={(page) => pageElements.current[page]?.scrollIntoView({ behavior: smoothly(), block: 'start' })}
           />
         )}

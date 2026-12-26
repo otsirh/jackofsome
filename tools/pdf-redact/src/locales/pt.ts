@@ -37,10 +37,10 @@ const texts: Texts = {
   undrawn: (page: number) => `O arquivo não foi salvo. A página ${page} não pode ser mostrada por inteiro aqui, e parte dela se perderia. Imprima o documento em PDF por outro programa e tente com o novo arquivo.`,
   noRoom: 'O navegador ficou sem memória ao desenhar uma página. Feche outras abas e tente de novo.',
   saveFailed: 'Não foi possível salvar o arquivo. Suas tarjas continuam aqui. Tente de novo.',
-  outdated: 'O arquivo foi criado sem suas últimas alterações. Baixe de novo.',
   unsaved: 'Há tarjas que não foram baixadas. Descartar?',
 
   done: 'Baixado e verificado',
+  checked: 'Verificado',
   nowPictures: (count: number) => (count === 1 ? '1 página agora é uma imagem, sem nada embaixo das tarjas.' : `${count} páginas agora são imagens, sem nada embaixo das tarjas.`),
   alsoPictures: (count: number) => (count === 1
     ? 'Mais 1 página agora é uma imagem. Ela tinha a mesma figura que uma página com tarja, por isso o que você cobriu ainda estava nela, sem aparecer.'

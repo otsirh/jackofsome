@@ -14,6 +14,7 @@ const texts: Texts = {
   notText: 'Acesta nu este un fișier text.',
   notOpened: 'Acest browser nu a putut deschide fișierul. Reîncarcă pagina și încearcă din nou. Dacă nu ajută, actualizează browserul sau folosește altul.',
   saveFirst: 'Dacă lucrezi la ceva, salvează înainte de a reîncărca.',
+  outdated: 'Fișierul a fost creat fără ultimele tale modificări. Descarcă-l din nou.',
   onlyTaken: (names: string, count: number) =>
     `Aici poți deschide doar câte ${count > 1 ? 'două fișiere' : 'un fișier'} o dată. Totul în afară de ${names} a fost lăsat deoparte.`,
   others: (count: number) => `încă ${count}`,

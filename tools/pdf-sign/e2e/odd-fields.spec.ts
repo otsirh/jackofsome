@@ -1,4 +1,4 @@
-import { expect, rawPdf, readPdf, stream, test, type TestFile } from '@jackofsome/e2e';
+import { beInsideAnApp, expect, rawPdf, readPdf, stream, test, type TestFile } from '@jackofsome/e2e';
 
 /** One field in one place, 200 by 20 points. */
 const field = (bottom: number, kind: string, name: string, more = '') =>
@@ -71,6 +71,21 @@ test('a field that cannot be written is named, and all else is in the file', asy
 
   await expect(page.getByRole('alert')).toContainText('without what you entered in these fields: Your phone (Page 2).');
   expect(await valuesIn(saved)).toEqual([['name', 'Мария Петрова'], ['phone', 'old']]);
+});
+
+test('inside another app such a file may have to wait, and what is not in it is told before anybody can send it', async ({ page, site, browserName }) => {
+  test.skip(browserName === 'firefox', 'No app shows a page with the engine of Firefox');
+  site.expectError(/could not be filled in/);
+  const sheet = await beInsideAnApp(page);
+  await page.setViewportSize({ width: 390, height: 660 });
+  await site.open('/pdf-sign');
+  await site.drop(withLost(field(250, 'Tx', '(phone)', '/TU (Your phone)')));
+  await page.getByRole('textbox', { name: 'Your phone' }).fill('0888 123 456');
+  await sheet.next('too late');
+  await page.getByRole('button', { name: 'Download PDF' }).click();
+
+  await expect(page.getByRole('alert').filter({ hasText: 'form-filled.pdf is ready.' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('alert').filter({ hasText: 'The file was made without what you entered in these fields: Your phone (Page 2).' })).toBeInViewport({ ratio: 1 });
 });
 
 test('a long name of such a field does not make the page wider than a phone', async ({ page, site }) => {

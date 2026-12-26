@@ -18,6 +18,9 @@ const texts: Texts = {
   home: 'Başa dön',
   notYet: 'Dil henüz değişmedi.',
   saveFirst: 'Üzerinde çalıştığınız bir şey varsa yenilemeden önce kaydedin.',
+  insideApp: 'Bu sayfa başka bir uygulamanın içinde açık ve dosyalar buradan kaydedilmeyebilir. Sayfayı tarayıcınızda açın:',
+  copyAddress: 'Adresi kopyala',
+  ready: (name: string) => `${name} hazır.`,
   licenses: 'Açık kaynak lisansları',
 };
 

@@ -18,6 +18,9 @@ const texts: Texts = {
   home: '返回首页',
   notYet: '语言尚未切换。',
   saveFirst: '如果你正在处理文件，请在重新加载前保存。',
+  insideApp: '此页面是在其他应用中打开的，文件可能无法从这里存储。请在浏览器中打开：',
+  copyAddress: '拷贝地址',
+  ready: (name: string) => `${name} 已准备好。`,
   licenses: '开源许可',
 };
 

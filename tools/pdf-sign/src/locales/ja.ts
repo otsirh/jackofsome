@@ -63,7 +63,7 @@ const texts: Texts = {
   unsupported: (page: number, text: string, chars: string) => `${page}ページの「${text}」にある次の文字はPDFに書き込めません：${chars}。削除してから、もう一度お試しください。`,
   unknownSymbol: (code: string) => `${code}（不明な記号）`,
   exportFailed: 'ファイルを保存できませんでした。変更内容は残っています。もう一度お試しください。',
-  leftOut: (fields: string) => `次の欄に入力した内容は、ダウンロードしたファイルに入っていません：${fields}。ファイルを送る前に、別のアプリで記入してください。`,
+  leftOut: (fields: string) => `次の欄に入力した内容は、ファイルに入っていません：${fields}。ファイルを送る前に、別のアプリで記入してください。`,
   noRoom: `文字が多すぎて欄に収まらず、最後の部分がファイルに表示されません。${shorten}`,
   cutOff: (fields: string) => `次の欄は文字が多すぎて収まらず、最後の部分がファイルに表示されません：${fields}。${shorten}`,
   tooLong: (page: number) => `${page}ページの文字が多すぎてページに収まらず、最後の部分はファイルに入りません。短くするか、続きを別のページに書いてください。`,

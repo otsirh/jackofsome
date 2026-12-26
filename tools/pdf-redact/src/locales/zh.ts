@@ -37,10 +37,10 @@ const texts: Texts = {
   undrawn: (page: number) => `文件未存储。第 ${page} 页在这里无法完整显示，存储后会缺少部分内容。请用其他程序将文档打印为 PDF，再试试新文件。`,
   noRoom: '浏览器在绘制页面时内存不足。请关闭其他标签页后重试。',
   saveFailed: '无法存储文件。你的黑块仍然保留。请重试。',
-  outdated: '文件中没有你最近的修改。请重新下载。',
   unsaved: '你有尚未下载的黑块。要放弃吗？',
 
   done: '已下载并检查',
+  checked: '已检查',
   nowPictures: (count: number) => `${count} 页现在是图片，黑块下面什么都没有。`,
   alsoPictures: (count: number) => `另有 ${count} 页现在也是图片。其中的图像与带黑块的页面是同一张，你遮住的内容原本还在里面，只是看不见。`,
   changed: (count: number) => `另有 ${count} 页现在也是图片，否则在新文件中看起来会不一样。`,

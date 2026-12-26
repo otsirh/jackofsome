@@ -2,7 +2,7 @@ import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@
 import {
   belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut, isFromRight,
   LINE_HEIGHT, newFileName, Notices, shortcutLetter, STAYS_HERE, typingBox, useExactLetters, useHistory, useKeyboard, useMessages, useOnePointer,
-  usePixelRatio, usePrinting, useSaid, useUnsavedGuard, visiblePart, type History,
+  usePixelRatio, usePrinting, useSaid, useUnsavedGuard, useUpToDate, visiblePart, type History,
 } from '@jackofsome/kit';
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import css from './annotate.module.css';
@@ -389,6 +389,8 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
       setProblem(reason instanceof CanvasLimitError ? 'tooLarge' : 'copyFailed');
     }
   };
+  // A text that is still being typed is in no file.
+  const isUpToDate = useUpToDate<object>(draft?.text.trim() ? {} : scene);
   const download = async () => {
     setProblem(null);
     setCapped(false);
@@ -397,9 +399,9 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
       // A photo stays a photo: as a PNG it would be many times heavier. One that is see-through comes back as a PNG all the same.
       const type = image.lossy === null ? null : image.lossy ? 'image/jpeg' : 'image/png';
       const { blob, capped } = await renderImage(bitmap, scene.shapes, view, type, image.size);
-      downloadBytes(new Uint8Array(await blob.arrayBuffer()), newFileName(image.name, `-marked.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`), blob.type);
+      const name = newFileName(image.name, `-marked.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`);
+      void downloadBytes(new Uint8Array(await blob.arrayBuffer()), name, blob.type, undefined, isUpToDate).then((isTaken) => isTaken && setSaved(history));
       setCapped(capped);
-      setSaved(history);
     } catch (error) {
       if (error instanceof ReadBackError) return setRefused('download');
       console.error(error);

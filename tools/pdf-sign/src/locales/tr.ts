@@ -63,7 +63,7 @@ const texts: Texts = {
   unsupported: (page: number, text: string, chars: string) => `${page}. sayfadaki “${text}” metninde geçen şu karakterler PDF dosyasına yazılamıyor: ${chars}. Bunları silip tekrar deneyin.`,
   unknownSymbol: (code: string) => `${code} (bilinmeyen simge)`,
   exportFailed: 'Dosya kaydedilemedi. Değişiklikleriniz hâlâ burada. Tekrar deneyin.',
-  leftOut: (fields: string) => `Dosya, şu alanlara girdikleriniz olmadan indirildi: ${fields}. Dosyayı göndermeden önce bu alanları başka bir programla doldurun.`,
+  leftOut: (fields: string) => `Dosya, şu alanlara girdikleriniz olmadan oluşturuldu: ${fields}. Dosyayı göndermeden önce bu alanları başka bir programla doldurun.`,
   noRoom: `Bu metin alana sığmayacak kadar uzun ve sonu dosyada görünmeyecek. ${shorten}`,
   cutOff: (fields: string) => `Şu alanlardaki metin sığmayacak kadar uzun ve sonu dosyada görünmeyecek: ${fields}. ${shorten}`,
   tooLong: (page: number) => `${page}. sayfadaki metin sayfaya sığmayacak kadar uzun ve sonu dosyada olmayacak. Metni kısaltın ya da kalanını başka bir sayfaya yazın.`,

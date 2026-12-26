@@ -201,6 +201,132 @@ test('a PDF has no type on an iPhone, which would show it in place of the page',
   expect(types()).toEqual(['application/octet-stream', 'image/png']);
 });
 
+describe('inside another app', () => {
+  /** What the share sheet was given. */
+  let shared: File[];
+  /** What becomes of the next ones, in turn. Without a word on it the person takes them. */
+  let outcomes: ('AbortError' | 'NotAllowedError')[];
+  let takeWaiting: typeof import('../src/shareSheet.ts').takeWaiting;
+  const canShare = vi.fn();
+  /** Every time a new object, as a tool has a new one for everything that is changed. */
+  let work: object;
+
+  beforeEach(async () => {
+    [shared, outcomes, work] = [[], [], {}];
+    canShare.mockReset().mockReturnValue(true);
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    vi.stubGlobal('navigator', {
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148', maxTouchPoints: 5, canShare,
+      share: async ({ files }: { files: File[] }) => {
+        shared.push(...files);
+        const outcome = outcomes.shift();
+        if (outcome) throw new DOMException('', outcome);
+      },
+    });
+    Object.assign(window, { GestureEvent: class {} });
+    ({ takeWaiting } = await import('../src/shareSheet.ts'));
+  });
+  const sign = (text = 'signed', name = 'signed.pdf') => {
+    const now = work;
+    return downloadBytes(new TextEncoder().encode(text), name, 'application/pdf', now, () => work === now);
+  };
+  const names = () => shared.map(({ name }) => name);
+  /** Whether it is over by now, and if so, whether the person has the file. */
+  const stateOf = (taken: Promise<boolean>) => Promise.race([taken, Promise.resolve('nobody knows yet')]);
+
+  test('a file goes to the share sheet under its name and of its own type, and no link is followed', async () => {
+    await expect(sign()).resolves.toBe(true);
+    expect([shared[0]!.name, shared[0]!.type, await shared[0]!.text()]).toEqual(['signed.pdf', 'application/pdf', 'signed']);
+    // Asked about this very file: a browser may take pictures and no archives.
+    expect(canShare).toHaveBeenCalledWith({ files: shared });
+    expect(saved).toEqual([]);
+  });
+
+  test('what cannot be shared goes to the link as anywhere else, and nobody knows whether it was saved', async () => {
+    canShare.mockReturnValue(false);
+    await expect(sign()).resolves.toBe(false);
+    // On Android such a view knows nothing of sharing.
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 10; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36' });
+    wait(5000);
+    save();
+    // The second press of a double click gives no second file there either.
+    save();
+    expect(saved.map(({ name }) => name)).toEqual(['signed.pdf', 'data.json']);
+    expect(shared).toEqual([]);
+  });
+
+  test('a double click opens one sheet', async () => {
+    const both = [sign(), sign()];
+    await expect(Promise.all(both)).resolves.toEqual([true, true]);
+    expect(names()).toEqual(['signed.pdf']);
+  });
+
+  test('whoever closes the sheet has no file, and gets it at the next press, however soon that comes', async () => {
+    outcomes = ['AbortError'];
+    await expect(sign()).resolves.toBe(false);
+    await expect(sign()).resolves.toBe(true);
+    expect(names()).toEqual(['signed.pdf', 'signed.pdf']);
+  });
+
+  test('a file that is refused, because it was not ready soon enough, waits for a press of its own', async () => {
+    outcomes = ['NotAllowedError', 'AbortError'];
+    const taken = sign();
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(stateOf(taken)).resolves.toBe('nobody knows yet');
+    // The sheet is opened and closed again. The file is still there.
+    await takeWaiting();
+    await expect(stateOf(taken)).resolves.toBe('nobody knows yet');
+    await takeWaiting();
+    await expect(taken).resolves.toBe(true);
+    expect(await Promise.all(shared.map((file) => file.text()))).toEqual(['signed', 'signed', 'signed']);
+    // Now it is nowhere any more.
+    await takeWaiting();
+    expect(shared).toHaveLength(3);
+  });
+
+  test('a file that was there at once was not refused for being late, so it does not wait', async () => {
+    outcomes = ['NotAllowedError'];
+    await expect(downloadBlob(new Blob(['a']), 'a.jpg')).resolves.toBe(false);
+    await takeWaiting();
+    expect(names()).toEqual(['a.jpg']);
+  });
+
+  test('what was changed since is in no file that waits, so that one is not handed over', async () => {
+    outcomes = ['NotAllowedError'];
+    const taken = sign();
+    await vi.advanceTimersByTimeAsync(0);
+    const before = work;
+    work = {};
+    await takeWaiting();
+    expect(shared).toHaveLength(1);
+    // Undone, it is the work that is in the file.
+    work = before;
+    await takeWaiting();
+    await expect(taken).resolves.toBe(true);
+  });
+
+  test('a file that waits gives way to a newer one of its name, and to the next one that has to wait', async () => {
+    outcomes = ['NotAllowedError'];
+    const first = sign();
+    await vi.advanceTimersByTimeAsync(0);
+    // Such as the next one in a list. The person takes it, and the first one still waits.
+    await expect(sign('annex', 'annex.pdf')).resolves.toBe(true);
+    await expect(stateOf(first)).resolves.toBe('nobody knows yet');
+    work = {};
+    outcomes = ['NotAllowedError', 'NotAllowedError'];
+    const second = sign('signed anew');
+    await expect(first).resolves.toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    const third = sign('annex', 'annex.pdf');
+    await expect(second).resolves.toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    // The work has changed, and a file of it is called something else by now.
+    work = {};
+    await expect(sign('annex, signed', 'annex-signed.pdf')).resolves.toBe(true);
+    await expect(third).resolves.toBe(false);
+  });
+});
+
 test('a press that led to no file does not count', () => {
   // To a question or a mistake, and the tool never got as far as a file.
   click(() => {});
@@ -236,6 +362,6 @@ test('no tool hands over a file past the kit', () => {
   const root = resolve(import.meta.dirname, '../../..');
   // What the browser tests are written with is not a part of the site.
   const handing = globSync('{apps,packages,tools}/*/src/**/*.{ts,tsx}', { cwd: root, exclude: ['packages/e2e/**'] })
-    .filter((file) => /\.download = |<a\b[^>]*\sdownload\b|showSaveFilePicker/.test(readFileSync(resolve(root, file), 'utf8')));
-  expect(handing).toEqual(['packages/kit/src/files.ts']);
+    .filter((file) => /\.download = |<a\b[^>]*\sdownload\b|showSaveFilePicker|navigator\.share\(/.test(readFileSync(resolve(root, file), 'utf8')));
+  expect(handing).toEqual(['packages/kit/src/files.ts', 'packages/kit/src/shareSheet.ts']);
 });

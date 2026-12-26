@@ -18,6 +18,9 @@ const texts: Texts = {
   home: '처음으로',
   notYet: '언어가 아직 바뀌지 않았어요.',
   saveFirst: '작업 중인 것이 있다면 새로고침하기 전에 저장해 주세요.',
+  insideApp: '이 페이지는 다른 앱 안에서 열려 있어서 파일이 저장되지 않을 수 있어요. 브라우저에서 열어 주세요:',
+  copyAddress: '주소 복사',
+  ready: (name: string) => `${name} 파일이 준비됐어요.`,
   licenses: '오픈소스 라이선스',
 };
 

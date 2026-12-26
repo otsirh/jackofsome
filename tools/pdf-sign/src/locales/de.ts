@@ -63,7 +63,7 @@ const texts: Texts = {
   unsupported: (page: number, text: string, chars: string) => `Diese Zeichen auf Seite ${page}, in „${text}“, können nicht ins PDF geschrieben werden: ${chars}. Entferne sie und versuche es erneut.`,
   unknownSymbol: (code: string) => `${code} (unbekanntes Zeichen)`,
   exportFailed: 'Die Datei konnte nicht gespeichert werden. Deine Änderungen sind noch da. Versuche es erneut.',
-  leftOut: (fields: string) => `Die Datei wurde ohne deine Eingaben in diesen Feldern heruntergeladen: ${fields}. Fülle sie mit einem anderen Programm aus, bevor du die Datei verschickst.`,
+  leftOut: (fields: string) => `Die Datei wurde ohne deine Eingaben in diesen Feldern erstellt: ${fields}. Fülle sie mit einem anderen Programm aus, bevor du die Datei verschickst.`,
   noRoom: `Dieser Text ist zu lang für das Feld, und sein Ende wird in der Datei nicht zu sehen sein. ${shorten}`,
   cutOff: (fields: string) => `Der Text in diesen Feldern ist zu lang, und sein Ende wäre in der Datei nicht zu sehen: ${fields}. ${shorten}`,
   tooLong: (page: number) => `Der Text auf Seite ${page} ist zu lang für die Seite, und sein Ende wird in der Datei fehlen. Kürze ihn, oder schreibe den Rest auf eine andere Seite.`,

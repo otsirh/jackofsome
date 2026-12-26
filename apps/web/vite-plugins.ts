@@ -81,9 +81,9 @@ export function toolAssets(): Plugin {
 
 /**
  * What a person would mind, and this site has no use for: that a page sees, hears or finds them, or gets to their screen,
- * their devices, their money or their passkeys. The clipboard is not here, because the tools copy and paste. A photo
- * taken on a phone comes through the file picker, which none of this touches. Of the three engines only Chromium obeys
- * the header.
+ * their devices, their money or their passkeys. The clipboard is not here, because the tools copy and paste, and neither is
+ * `web-share`: inside another app a file cannot be had in any other way. A photo taken on a phone comes through the file
+ * picker, which none of this touches. Of the three engines only Chromium obeys the header.
  *
  * Only names that Chromium has had for years belong here. Brave and other browsers made from it leave some of the newer
  * features out, and for every name that they do not know they write a warning into the console of each page. The name

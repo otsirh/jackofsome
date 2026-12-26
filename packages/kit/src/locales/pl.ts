@@ -14,6 +14,7 @@ const texts: Texts = {
   notText: 'To nie jest plik tekstowy.',
   notOpened: 'W tej przeglądarce nie udało się otworzyć pliku. Odśwież stronę i spróbuj ponownie. Jeśli to nie pomoże, zaktualizuj przeglądarkę lub użyj innej.',
   saveFirst: 'Jeśli nad czymś pracujesz, zapisz to przed odświeżeniem.',
+  outdated: 'Plik powstał bez Twoich ostatnich zmian. Pobierz go ponownie.',
   onlyTaken: (names: string, count: number) =>
     `Tutaj można otworzyć tylko ${count > 1 ? 'dwa pliki' : 'jeden plik'} naraz. Wszystko oprócz ${names} zostało pominięte.`,
   others: (count: number) => `jeszcze ${count}`,

@@ -118,15 +118,18 @@ svg { flex: none; }
 .notice p + p { margin-top: 6px; }
 .notice .btn { margin-top: 10px; }
 .notice .btn:not(:last-child) { margin-inline-end: 8px; }
+/* With a cross to close it by. That and the other button stand beside the text if there is room for both of them. */
+.notice-closable { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.notice-closable > div { flex: auto; display: flex; align-items: center; }
+.notice-closable .btn { margin-top: 0; }
+.notice-closable .file-remove { flex: none; margin-inline-start: auto; }
 /* What is said for as long as it lasts, wherever the person is in a long document: floatInSight.ts keeps it where it is seen. Not beside another message about a file of the site that is missing: that one says more, and one is enough. */
 .notice-afloat, .notice-unseen { position: fixed; z-index: 20; inset-inline: 16px; bottom: 16px; width: fit-content; max-width: 47.5rem; margin-inline: auto; transform-origin: 50% 100%; box-shadow: 0 4px 16px rgb(0 0 0 / .35); }
 body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none; }
 /* The message itself is at the top of the page, and this is what it begins with. In the first moment a press still goes to what lies under it: nobody can mean what they have not seen yet. */
-.notice-unseen { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; animation: comes .4s; }
+.notice-unseen { animation: comes .4s; }
 /* With letters twice as large, the longest message would be higher than the window of a small phone. */
 .notice-unseen p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 8; }
-.notice-unseen .btn { margin-top: 0; }
-.notice-unseen .file-remove { margin-inline-start: auto; }
 @keyframes comes { from { opacity: 0; } from, to { pointer-events: none; } }
 /* When both are there, this one is kept short, and the other one stands above it. */
 body:has(.notice-afloat) .notice-unseen p { -webkit-line-clamp: 3; }

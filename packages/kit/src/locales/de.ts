@@ -14,6 +14,7 @@ const texts: Texts = {
   notText: 'Das ist keine Textdatei.',
   notOpened: 'Dieser Browser konnte die Datei nicht öffnen. Lade die Seite neu und versuche es noch einmal. Wenn das nicht hilft, aktualisiere den Browser oder nimm einen anderen.',
   saveFirst: 'Wenn du gerade an etwas arbeitest, speichere es vor dem Neuladen.',
+  outdated: 'Die Datei wurde ohne deine letzten Änderungen erstellt. Lade sie erneut herunter.',
   onlyTaken: (names: string, count: number) =>
     `Hier ${count > 1 ? 'lassen sich nur zwei Dateien' : 'lässt sich nur eine Datei'} auf einmal öffnen. Alles außer ${names} wurde ausgelassen.`,
   others: (count: number) => `${count} weitere`,

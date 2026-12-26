@@ -14,6 +14,7 @@ const texts: Texts = {
   notText: 'テキストファイルではありません。',
   notOpened: 'このブラウザではファイルを開けませんでした。ページを再読み込みして、もう一度お試しください。それでも開けない場合は、ブラウザを更新するか、別のブラウザをお使いください。',
   saveFirst: '作業中のものがあれば、再読み込みする前に保存してください。',
+  outdated: 'ファイルに最後の変更が入っていません。もう一度ダウンロードしてください。',
   onlyTaken: (names: string, count: number) => `ここで一度に開けるファイルは${count > 1 ? '2つ' : '1つ'}だけです。${names}以外は取り込まれませんでした。`,
   others: (count: number) => `ほか${count}件`,
   fileFailures: {

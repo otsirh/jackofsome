@@ -12,6 +12,7 @@ const texts = {
   notText: 'This is not a text file.',
   notOpened: 'This browser could not open the file. Reload the page and try again. If that does not help, update the browser or use another one.',
   saveFirst: 'If you are working on something, save it before you reload.',
+  outdated: 'The file was made without your latest changes. Download it again.',
   onlyTaken: (names: string, count: number) =>
     `Only ${count > 1 ? 'two files' : 'one file'} at a time can be opened here. Everything but ${names} was left out.`,
   others: (count: number) => `${count} more`,

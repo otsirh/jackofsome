@@ -1,4 +1,4 @@
-import { Button, useMessages, useShowOnce } from '@jackofsome/kit';
+import { Button, kitMessages, useMessages, useShowOnce } from '@jackofsome/kit';
 import { useState } from 'react';
 import type { Leftover } from './engine/check.ts';
 import { read, says } from './engine/same.ts';
@@ -11,6 +11,8 @@ interface Props {
   result: Saved;
   /** The boxes are still the ones the file was made with. */
   upToDate: boolean;
+  /** The person has the file. Inside another app that can take a while, see `downloadBlob()`. */
+  isTaken: boolean;
   /** Puts boxes over what was found on the pages. */
   onCover: () => void;
   /** How far that has come, while it goes on. */
@@ -24,14 +26,17 @@ interface Props {
 }
 
 /** What the look through the finished file found. */
-export function Outcome({ result, upToDate, onCover, covering, added, onDownload, onShow }: Props) {
+export function Outcome({ result, upToDate, isTaken, onCover, covering, added, onDownload, onShow }: Props) {
   const t = useMessages(messages);
-  const ref = useShowOnce()('outcome');
+  const { outdated } = useMessages(kitMessages);
+  const showOnce = useShowOnce();
   /** Somebody has seen it while it was true of the boxes. */
   const [wasTrue, setWasTrue] = useState(upToDate);
   if (upToDate && !wasTrue) setWasTrue(true);
 
   const { leftovers, searched, tooShort, unread, unreadOn, unseenOn, closed } = result;
+  // If the file is on its way and nobody has it yet, the shell may have more to say, and the page has to stay with that.
+  const ref = isTaken || leftovers.length > 0 || unseenOn.length > 0 ? showOnce('outcome') : undefined;
   const list = (texts: string[]) => (
     <ul className={css.sought}>
       {texts.map((text) => <li key={text} className={css.words} dir="auto">{text}</li>)}
@@ -116,10 +121,11 @@ export function Outcome({ result, upToDate, onCover, covering, added, onDownload
   }
 
   // "Checked" is only true of the boxes it was said of. Whoever has changed them before that could take it for true of the new ones.
-  if (!upToDate) return !wasTrue && <p ref={ref} className="notice" role="status">{t.outdated}</p>;
+  // Of a file that nobody has yet, the shell says it.
+  if (!upToDate) return isTaken && !wasTrue && <p ref={ref} className="notice" role="status">{outdated}</p>;
   return (
     <section ref={ref} className={css.outcome} data-kind={unseen ? 'warning' : 'done'} role={unseen ? 'alert' : 'status'}>
-      <h2><Icon name={unseen ? 'warning' : 'done'} />{unseen ? t.unseen : t.done}</h2>
+      <h2><Icon name={unseen ? 'warning' : 'done'} />{unseen ? t.unseen : isTaken ? t.done : t.checked}</h2>
       {unseen}
       {unseen && <div className={css.choices}>{downloadAnyway}</div>}
       <p>{t.nowPictures(result.pictures)}</p>

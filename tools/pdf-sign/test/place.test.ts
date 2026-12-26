@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
-import { dragCorner, keepOnPage, linesOnPage, resized, same, sizeOf, withRoom, type InLines, type Size } from '../src/editor/place.ts';
+import { dragCorner, keepOnPage, linesOnPage, resized, same, sameWork, sizeOf, withRoom, type InLines, type Size } from '../src/editor/place.ts';
 import { exportPdf } from '../src/engine/export.ts';
 import { multiply } from '../src/engine/geometry.ts';
 import { readPage } from '../src/engine/read.ts';
@@ -321,4 +321,21 @@ test.each<[string, [number, number], (page: PDFPage) => void]>([
   expect(pictures).toHaveLength(1);
   expect(pictures[0]).toMatchObject({ right: expect.closeTo(width, 1), bottom: expect.closeTo(height, 1) });
   expect(pictures[0]!.x).toBeCloseTo(width - Math.min(150, width), 1);
+});
+
+describe('a file still has the work on the screen in it', () => {
+  const changes = {};
+  const work = { items: [text, mark], changes };
+
+  test('if nothing but the order is another, or a text is there that nobody has written yet', () => {
+    // The text that somebody is typing comes last, and is another object at every letter.
+    expect(sameWork(work, { items: [mark, { ...text }], changes })).toBe(true);
+    expect(sameWork(work, { items: [...work.items, { ...text, id: 'new', text: '' }], changes })).toBe(true);
+  });
+
+  test('and not once a letter, a place, an item or a field has changed', () => {
+    const others: Item[][] = [[{ ...text, text: 'Sofia' }, mark], [text, { ...mark, x: 120 }], [text], [text, mark, image], [text, image]];
+    for (const items of others) expect(sameWork(work, { items, changes })).toBe(false);
+    expect(sameWork(work, { ...work, changes: {} })).toBe(false);
+  });
 });

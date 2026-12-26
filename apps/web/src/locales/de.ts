@@ -19,6 +19,9 @@ const texts: Texts = {
   home: 'Zur Startseite',
   notYet: 'Die Sprache wurde noch nicht geändert.',
   saveFirst: 'Wenn du gerade an etwas arbeitest, speichere es vor dem Neuladen.',
+  insideApp: 'Diese Seite ist in einer anderen App geöffnet, und dort lassen sich Dateien womöglich nicht speichern. Öffne die Seite in deinem Browser:',
+  copyAddress: 'Adresse kopieren',
+  ready: (name: string) => `${name} ist fertig.`,
   licenses: 'Open-Source-Lizenzen',
 };
 

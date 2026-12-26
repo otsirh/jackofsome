@@ -18,6 +18,9 @@ const texts: Texts = {
   home: 'Voltar ao início',
   notYet: 'O idioma ainda não mudou.',
   saveFirst: 'Se estiver trabalhando em algo, salve antes de recarregar.',
+  insideApp: 'Esta página está aberta dentro de outro aplicativo, e talvez os arquivos não sejam salvos por aqui. Abra a página no seu navegador:',
+  copyAddress: 'Copiar endereço',
+  ready: (name: string) => `${name} está pronto.`,
   licenses: 'Licenças de código aberto',
 };
 

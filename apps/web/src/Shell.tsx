@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { handOut, type Answer } from './handOut.ts';
+import { InsideApp } from './InsideApp.tsx';
 import { keepKeyboard } from './keepKeyboard.ts';
 import { keepSite } from './keepSite.ts';
 import { messages } from './messages.ts';
@@ -94,6 +95,7 @@ function Page({ onChange }: { onChange: (lang: Lang) => void }) {
       <Header lang={awaited?.lang ?? lang} onChoose={choose} />
       <UnseenNotice />
       <Notices>
+        <InsideApp />
         {awaited?.error !== undefined && (
           <div className="notice shell-notice" ref={bringIntoView}>
             <Trouble

@@ -2,6 +2,7 @@ import { fitBlock, roomFor, type MeasureLine, type TextBlock } from '@jackofsome
 import { plainText } from '../engine/characters.ts';
 import { SMALLEST } from '../engine/text.ts';
 import type { ImageItem, Item, Rect, TextItem } from '../engine/types.ts';
+import type { Work } from './entry.ts';
 
 /*
  * An item is always whole on its page. It can touch the edge of the sheet, which a signature sometimes has
@@ -95,6 +96,16 @@ export function same(a: Item, b: Item): boolean {
   const other: Record<string, unknown> = { ...b };
   return Object.entries(a).every(([key, value]) =>
     key === 'room' || (typeof value === 'number' ? Math.abs(value - Number(other[key])) < 0.001 : value === other[key]));
+}
+
+/**
+ * Whether the same comes of both in the file. A text that is still being typed is another object at every letter, and comes
+ * last until it is done. One without letters is not in the file at all.
+ */
+export function sameWork(one: Work, other: Work): boolean {
+  const inFile = ({ items }: Work) => items.filter((item) => item.kind !== 'text' || item.text);
+  const [items, others] = [inFile(one), inFile(other)];
+  return one.changes === other.changes && items.length === others.length && items.every((item) => others.some((twin) => same(item, twin)));
 }
 
 function clamp(value: number, min: number, max: number): number {

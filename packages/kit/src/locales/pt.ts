@@ -14,6 +14,7 @@ const texts: Texts = {
   notText: 'Este não é um arquivo de texto.',
   notOpened: 'Este navegador não conseguiu abrir o arquivo. Recarregue a página e tente de novo. Se não adiantar, atualize o navegador ou use outro.',
   saveFirst: 'Se estiver trabalhando em algo, salve antes de recarregar.',
+  outdated: 'O arquivo foi criado sem suas últimas alterações. Baixe de novo.',
   onlyTaken: (names: string, count: number) =>
     `Aqui só dá para abrir ${count > 1 ? 'dois arquivos' : 'um arquivo'} por vez. Tudo menos ${names} ficou de fora.`,
   others: (count: number) => `mais ${count}`,

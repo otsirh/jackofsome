@@ -23,6 +23,9 @@ const texts: Texts = {
   home: 'Înapoi la început',
   notYet: 'Limba nu s-a schimbat încă.',
   saveFirst: 'Dacă lucrezi la ceva, salvează înainte de a reîncărca.',
+  insideApp: 'Pagina este deschisă în altă aplicație și s-ar putea ca fișierele să nu se salveze de aici. Deschide-o în browser:',
+  copyAddress: 'Copiază adresa',
+  ready: (name: string) => `${name} este gata.`,
   licenses: 'Licențe open source',
 };
 

@@ -2,7 +2,7 @@ import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice
 import {
   belongsToField, bringIntoView, Button, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace, isFolder, LeftOutContext,
   MissingNotice, newFileName, Notices, openFolder, realType, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing,
-  usePageFiles, useShowOnce, useUnsavedGuard,
+  usePageFiles, useShowOnce, useUnsavedGuard, useUpToDate,
   type History, type ToolProps,
 } from '@jackofsome/kit';
 import { PasswordDialog, pdfMessages, PrintInstead, useOtherReasons } from '@jackofsome/pdf';
@@ -186,9 +186,10 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     if (still) setStill(null);
   }, [contents]);
 
+  const isUpToDate = useUpToDate(contents);
   const handOver = (bytes: Uint8Array, made: History<Page[]>, madeFrom?: unknown) => {
-    downloadBytes(bytes, newFileName(sources.get(made.present[0]!.source)!.name, '-pages.pdf'), 'application/pdf', madeFrom);
-    setSaved(made);
+    const name = newFileName(sources.get(made.present[0]!.source)!.name, '-pages.pdf');
+    void downloadBytes(bytes, name, 'application/pdf', madeFrom, isUpToDate).then((isTaken) => isTaken && setSaved(made));
   };
   const download = async (asPictures: Page[] = []) => {
     const { signal } = (making.current = new AbortController());

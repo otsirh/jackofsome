@@ -165,6 +165,33 @@ over a PDF of no particular type (`application/octet-stream`), and Safari saves 
 was seen in iOS 27.3. Playwright's phone does not do it by itself, so in the browser tests it is made to complain about
 such a PDF (`packages/e2e/src/iphone.ts`).
 
+### Open inside another app
+
+Whoever follows a link in Messenger, in Viber or in a mail program often does not come to their browser, but to a view
+inside that app. Whether a file can be saved there is up to the app. In the web view of macOS 27, which has the engine
+of Safari, nothing came of a link to a file, or the file took the place of the tool and the work was gone: whatever the
+link said, and also from inside a frame. The share sheet does not depend on the app. In the web view of iOS 27.3 it has
+the file under its name, and "Save to Files" (all tried on 2026-12-26). So this is what the site does there, and nowhere
+else:
+
+- **It says so before anybody begins to work** (`apps/web/src/InsideApp.tsx`), with its address and a button that copies
+  it. Nothing is in the way of whoever goes on all the same, because some apps do save files.
+- **"Download" opens the share sheet of the system,** where the file can be saved or sent on. `downloadBlob()` does
+  that, so it goes for every tool. A page that cannot share, as on Android, follows the link as before. Nobody can tell
+  then what has become of the file, so the notice comes back.
+- **A file that was finished too late waits.** The sheet opens only right after a press, in Safari's engine within two
+  seconds. After that the shell says that the file is ready, with a button that hands it over at once. A tool that takes
+  a while to make a file passes `useUpToDate()` along with it, so that one without the latest changes is not handed
+  over.
+- **The work is in a file only when the person has it.** This is what `downloadBlob()` returns in the end. Whoever
+  closes the sheet does not have it, and hears no reproach.
+
+A page cannot ask where it is open, so `isInsideApp()` goes by the name of the browser. That of a view on an iPhone or a
+Mac lacks the word "Safari", that of one on Android has `wv` in it, and some apps add a name of their own. A warning in
+a browser that saves files would do more harm than a view that nobody has noticed, so whatever is in doubt is a browser
+(the names are in `packages/kit/test/insideApp.test.ts`). Messenger, Viber and the others have not been tried
+themselves, and neither has Android.
+
 ### Download pressed twice
 
 Many people press every button twice, and would get two files and wonder which one is right. So `downloadBytes()` and
@@ -178,8 +205,8 @@ the browser counts, at the speed set in the system. Keys and fingers nobody coun
 something was dropped, pasted or chosen, the next press is a new one.
 
 A new PDF and a ZIP have the time in them and are never the same twice, and two blobs cannot be compared on the spot.
-For these the last argument, `madeFrom`, says what the file was made from: an object that stays the same one for as long
-as the file would be the same, such as the list of pages in `pdf-pages`.
+For these the argument `madeFrom` says what the file was made from: an object that stays the same one for as long as the
+file would be the same, such as the list of pages in `pdf-pages`.
 
 ### Everything else pressed twice
 
@@ -239,7 +266,7 @@ as well, and so does another language.
 Before work is lost, a tool asks: when the person closes the tab or follows a link (`useUnsavedGuard()` from
 `@jackofsome/kit`), and before another file takes the place of the open one. Whether there is anything to lose is one
 rule, so that all of them ask alike: `hasUnsavedWork()`, beside `useHistory()` in the same package. It compares the
-history with where it was when the last file was asked for:
+history with where it was when the last file that the person has got was asked for:
 
 - What is on the screen counts, unless it is what went into that file. That goes for less than the file has as well:
   whoever takes a step back after the download probably wants another file.
@@ -940,6 +967,9 @@ test('a page is turned', async ({ page, site }) => {
 - **On another screen:** `site.moveToScreen()` drags the window to one with more or fewer pixels, and `site.zoom()` zooms
   the browser. Only Chromium lets a test do this.
 - **An older browser:** `ageBrowser(page)` before the page is opened (see "Which browsers").
+- **Inside another app:** after `beInsideAnApp(page)` a page has the name of a view in an app, and a share sheet of the
+  test's own. `sheet.next('too late')` says what becomes of the next file there, and `sheet.files()` is what was shared.
+  A link to a file fails the test, because in some apps the file would take the place of the page.
 - **What is printed can be read too:** `site.print()` is the PDF that Chromium makes of it. In every browser
   `site.onPaper()` lays the page out as for a sheet of A4 or Letter, and makes sure that no line is cut off at its end.
 - **There is no service worker in the tests,** because what goes through one cannot be taken away from the page in every
@@ -1040,9 +1070,9 @@ and Netlify read it themselves. On another host, the same headers are set in tha
 
 - The policy from rule 3. As a header it covers workers too, and forbids embedding the site in someone else's page.
 - What a person would mind and the site does not use is off, such as the camera, the location and USB devices. The
-  clipboard stays. A photo from a phone comes through the file picker, which this does not touch. Only what Chromium has
-  had for years is in the list: Brave and others made from it leave some of the newer features out, and warn in the
-  console of every page about each name that they do not know.
+  clipboard stays, and so does sharing. A photo from a phone comes through the file picker, which this does not touch.
+  Only what Chromium has had for years is in the list: Brave and others made from it leave some of the newer features
+  out, and warn in the console of every page about each name that they do not know.
 - For a year the browser opens the site only over HTTPS. This is without `includeSubDomains` and `preload`: they bind
   the whole domain and are hard to take back.
 - Files that are named after their content are kept for a year, so a second visit to a tool asks for 3 to 5 files

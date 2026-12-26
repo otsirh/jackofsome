@@ -21,11 +21,13 @@ export function UnseenNotice() {
     forget(message);
   };
   return (
-    <div className="notice notice-unseen" aria-live="off" ref={floatInSight}>
+    <div className="notice notice-closable notice-unseen" aria-live="off" ref={floatInSight}>
       {/* Taken over each time this is rendered, once the message itself has been: it may be in another language by now. */}
       <p ref={(line) => void (line && (line.textContent = startOf(message).textContent))} />
-      <button type="button" className="btn" onClick={show}>{t.show}</button>
-      <button type="button" className="file-remove" data-once title={t.close} aria-label={t.close} onClick={() => forget(message)}><FileIcon name="remove" /></button>
+      <div>
+        <button type="button" className="btn" onClick={show}>{t.show}</button>
+        <button type="button" className="file-remove" data-once title={t.close} aria-label={t.close} onClick={() => forget(message)}><FileIcon name="remove" /></button>
+      </div>
     </div>
   );
 }

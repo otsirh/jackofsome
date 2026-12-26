@@ -63,7 +63,7 @@ const texts: Texts = {
   unsupported: (page: number, text: string, chars: string) => `Tych znaków na stronie ${page}, w „${text}”, nie da się zapisać w PDF: ${chars}. Usuń je i spróbuj ponownie.`,
   unknownSymbol: (code: string) => `${code} (nieznany symbol)`,
   exportFailed: 'Nie udało się zapisać pliku. Twoje zmiany nadal tu są. Spróbuj ponownie.',
-  leftOut: (fields: string) => `Plik został pobrany bez tego, co wpisano w tych polach: ${fields}. Wypełnij je w innym programie, zanim wyślesz plik.`,
+  leftOut: (fields: string) => `Plik powstał bez tego, co wpisano w tych polach: ${fields}. Wypełnij je w innym programie, zanim wyślesz plik.`,
   noRoom: `Ten tekst jest za długi na to pole i jego końca nie będzie widać w pliku. ${shorten}`,
   cutOff: (fields: string) => `Tekst w tych polach jest za długi i jego końca nie byłoby widać w pliku: ${fields}. ${shorten}`,
   tooLong: (page: number) => `Tekst na stronie ${page} jest za długi, żeby się na niej zmieścić, i jego końca nie będzie w pliku. Skróć go albo napisz resztę na innej stronie.`,

@@ -35,10 +35,10 @@ const texts = {
   undrawn: (page: number) => `The file was not saved. Page ${page} cannot be shown whole here, and something on it would have been lost. Print the document to PDF from another program and try the new file.`,
   noRoom: 'The browser ran out of memory while drawing a page. Close other tabs and try again.',
   saveFailed: 'The file could not be saved. Your boxes are still here. Try again.',
-  outdated: 'The file was made without your latest changes. Download it again.',
   unsaved: 'You have boxes you have not downloaded. Discard them?',
 
   done: 'Downloaded and checked',
+  checked: 'Checked',
   nowPictures: (count: number) => (count === 1 ? '1 page is now a picture, with nothing under its boxes.' : `${count} pages are now pictures, with nothing under their boxes.`),
   alsoPictures: (count: number) => (count === 1
     ? '1 more page is now a picture. It shares an image with a page that has a box, so what you covered was still in it, out of sight.'

@@ -1,13 +1,16 @@
 import type { Lang } from './i18n.ts';
+import { isInsideApp } from './insideApp.ts';
 import { FileError, readBytes } from './reading.ts';
+import { remindOfNotice, share } from './shareSheet.ts';
 
 /** The same as `downloadBlob()`, for a file that is not a blob yet. */
-export function downloadBytes(bytes: Uint8Array, fileName: string, type: string, madeFrom: unknown = bytes): void {
-  downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }), fileName, madeFrom);
+export function downloadBytes(bytes: Uint8Array, fileName: string, type: string, madeFrom: unknown = bytes, isUpToDate?: () => boolean): Promise<boolean> {
+  return downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }), fileName, madeFrom, isUpToDate);
 }
 
 /**
- * Hands a finished file over to the browser, which saves it.
+ * Hands a finished file over to the browser, which saves it. In the end it says whether the person has got it: from a
+ * browser at once, and from inside another app only after a while, or never. Until then the work is in no file.
  *
  * Many people press every button twice, and then wonder which of the two files is the right one. So a file is handed over
  * once, until the person asks for it anew. What has changed is another file, however fast it is asked for.
@@ -15,28 +18,55 @@ export function downloadBytes(bytes: Uint8Array, fileName: string, type: string,
  * A file with the time in it, as a new PDF or a ZIP has, is never the same twice, and two blobs cannot be compared on the
  * spot. For these `madeFrom` says what the file was made from: an object that stays the same one for as long as the file
  * would be the same.
+ *
+ * A file that takes a while to be made may have to wait for another press, see `share()`. For such a one `isUpToDate` tells
+ * whether the work is still the same by then, see `useUpToDate()`.
  */
-export function downloadBlob(blob: Blob, fileName: string, madeFrom: unknown = blob): void {
+export function downloadBlob(blob: Blob, fileName: string, madeFrom: unknown = blob, isUpToDate?: () => boolean): Promise<boolean> {
   if (last?.name === fileName && isSame(last.madeFrom, madeFrom)) {
     last.at = last.pressed;
-    return;
+    return last.taken;
+  }
+  const taken = handOver(blob, fileName, isUpToDate);
+  const now = performance.now();
+  const current = (last = { name: fileName, madeFrom, taken, at: now, pressed: now });
+  // Heard here before the tool hears of them. Adding them once more changes nothing.
+  for (const type of ['click', 'keydown']) window.addEventListener(type, onPress, true);
+  for (const type of ['drop', 'paste', 'change']) window.addEventListener(type, forget, true);
+  setTimeout(() => {
+    // It may hold on to a whole file.
+    if (last === current) forget();
+  }, 60_000);
+  return taken;
+}
+
+/**
+ * Inside another app it depends on that app what becomes of a link to a file. In the web view of macOS 27, which has the
+ * engine of Safari, nothing comes of it, or the file takes the place of the page, and with it all the work: whatever the
+ * link says, and also from inside a frame. So there no link is followed if the browser can share the file.
+ */
+function handOver(blob: Blob, fileName: string, isUpToDate?: () => boolean): Promise<boolean> {
+  const isInside = isInsideApp();
+  if (isInside) {
+    const file = new File([blob], fileName, { type: blob.type });
+    // On Android a page in an app has nothing to share with.
+    if (navigator.canShare?.({ files: [file] })) {
+      return share(file, isUpToDate).then((isTaken) => {
+        // Then it may be asked for anew at once.
+        if (!isTaken) forget();
+        return isTaken;
+      });
+    }
   }
   const url = URL.createObjectURL(toSave(blob));
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
   link.click();
-  const now = performance.now();
-  const current = (last = { name: fileName, madeFrom, at: now, pressed: now });
-  // Heard here before the tool hears of them. Adding them once more changes nothing.
-  for (const type of ['click', 'keydown']) window.addEventListener(type, onPress, true);
-  for (const type of ['drop', 'paste', 'change']) window.addEventListener(type, forget, true);
-  setTimeout(() => {
-    // Not before: Safari reads the blob after click() returns.
-    URL.revokeObjectURL(url);
-    // It may hold on to a whole file.
-    if (last === current) forget();
-  }, 60_000);
+  // Not before: Safari reads the blob after click() returns.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  if (isInside) remindOfNotice();
+  return Promise.resolve(!isInside);
 }
 
 /**
@@ -53,6 +83,8 @@ function toSave(blob: Blob): Blob {
 let last: {
   name: string;
   madeFrom: unknown;
+  /** Whether the person has got it. */
+  taken: Promise<boolean>;
   /** When it was handed over, or when it was asked for the last time in a row. */
   at: number;
   /** When the person last pressed anything. */

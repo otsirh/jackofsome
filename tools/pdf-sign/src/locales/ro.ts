@@ -63,7 +63,7 @@ const texts: Texts = {
   unsupported: (page: number, text: string, chars: string) => `Aceste caractere de la pagina ${page}, din „${text}”, nu pot fi scrise în PDF: ${chars}. Elimină-le și încearcă din nou.`,
   unknownSymbol: (code: string) => `${code} (simbol necunoscut)`,
   exportFailed: 'Fișierul nu a putut fi salvat. Modificările sunt încă aici. Încearcă din nou.',
-  leftOut: (fields: string) => `Fișierul a fost descărcat fără ce ai completat în aceste câmpuri: ${fields}. Completează-le cu alt program înainte să trimiți fișierul.`,
+  leftOut: (fields: string) => `Fișierul a fost creat fără ce ai completat în aceste câmpuri: ${fields}. Completează-le cu alt program înainte să trimiți fișierul.`,
   noRoom: `Acest text este prea lung pentru câmp, iar sfârșitul lui nu se va vedea în fișier. ${shorten}`,
   cutOff: (fields: string) => `Textul din aceste câmpuri este prea lung, iar sfârșitul lui nu s-ar vedea în fișier: ${fields}. ${shorten}`,
   tooLong: (page: number) => `Textul de pe pagina ${page} este prea lung ca să încapă pe ea, iar sfârșitul lui nu va fi în fișier. Scurtează-l sau scrie restul pe altă pagină.`,

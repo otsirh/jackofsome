@@ -1,6 +1,8 @@
 export * from './tool.ts';
 export * from './accent.ts';
 export * from './files.ts';
+export { isInsideApp } from './insideApp.ts';
+export { closeNotice, dismissWaiting, takeWaiting, useSaidInsideApp, useUpToDate } from './shareSheet.ts';
 export * from './reading.ts';
 export * from './folders.ts';
 export * from './canvas.ts';

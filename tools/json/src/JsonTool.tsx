@@ -1,6 +1,6 @@
 import {
   awaiting, CopyButton, downloadBytes, emptyBox, hasUnsavedText, keep, kindOf, lookOf, pieces, savedElsewhere, showInText, TextPane, useMessages,
-  useNameOf, usePrinting, type TextBox, type ToolProps,
+  useNameOf, usePrinting, useUpToDate, type TextBox, type ToolProps,
 } from '@jackofsome/kit';
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { beginning } from './beginning.ts';
@@ -36,6 +36,8 @@ export default function JsonTool({ initialFile }: ToolProps) {
     const now = latest.parsed();
     return now.ok ? now.node : null;
   };
+  // The tree is downloaded in lines, as it is under "Formatted".
+  const isUpToDate = useUpToDate({ source, view }, (one, other) => one.source === other.source && (one.view === 'minified') === (other.view === 'minified'));
   const showProblem = () => {
     const now = latest.parsed();
     if (!now.ok) showInText(input.current!, now.problem.offset, now.problem.found.length);
@@ -51,7 +53,7 @@ export default function JsonTool({ initialFile }: ToolProps) {
       <section className={css.result} aria-live="polite">
         {result.ok ? (
           <Result
-            node={result.node} duplicateKeys={result.duplicateKeys} latest={latestNode} from={box.from} view={view}
+            node={result.node} duplicateKeys={result.duplicateKeys} latest={latestNode} isUpToDate={isUpToDate} from={box.from} view={view}
             onView={(view) => change((kept) => ({ ...kept, view }))} onSaved={() => setBox((box) => savedElsewhere(box, source))}
           />
         ) : result.problem.code === 'empty' ? (
@@ -77,6 +79,8 @@ interface ResultProps {
   duplicateKeys: string[];
   /** What is in the box at this moment: `node`, unless the page still has to catch up, or null if it is no JSON any more. */
   latest: () => JsonNode | null;
+  /** Whether a file that is made now would still be the same, see `downloadBlob()`. */
+  isUpToDate: () => boolean;
   /** The file that it was read from. */
   from?: File;
   view: View;
@@ -85,7 +89,7 @@ interface ResultProps {
   onSaved: () => void;
 }
 
-function Result({ node, duplicateKeys, latest, from, view, onView, onSaved }: ResultProps) {
+function Result({ node, duplicateKeys, latest, isUpToDate, from, view, onView, onSaved }: ResultProps) {
   const t = useMessages(messages);
   const [selection, setSelection] = useState<Selection | null>(null);
   // A layout effect, so that the buttons for a row go in the same moment as the row, and nobody can press them after that.
@@ -100,8 +104,7 @@ function Result({ node, duplicateKeys, latest, from, view, onView, onSaved }: Re
   const download = () => {
     const now = text();
     if (now === null) return;
-    downloadBytes(new TextEncoder().encode(now), fileName(from), 'application/json');
-    onSaved();
+    void downloadBytes(new TextEncoder().encode(now), fileName(from), 'application/json', undefined, isUpToDate).then((isTaken) => isTaken && onSaved());
   };
 
   // A screen reader reads out what comes new into the result: what is wrong with the text, or that it is valid. Not so all that is

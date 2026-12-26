@@ -63,7 +63,7 @@ const texts: Texts = {
   unsupported: (page: number, text: string, chars: string) => `Questi caratteri a pagina ${page}, in “${text}”, non possono essere scritti nel PDF: ${chars}. Rimuovili e riprova.`,
   unknownSymbol: (code: string) => `${code} (simbolo sconosciuto)`,
   exportFailed: 'Impossibile salvare il file. Le tue modifiche sono ancora qui. Riprova.',
-  leftOut: (fields: string) => `Il file è stato scaricato senza quello che hai inserito in questi campi: ${fields}. Compilali con un altro programma prima di inviare il file.`,
+  leftOut: (fields: string) => `Il file è stato creato senza quello che hai inserito in questi campi: ${fields}. Compilali con un altro programma prima di inviare il file.`,
   noRoom: `Questo testo è troppo lungo per il campo e la parte finale non si vedrà nel file. ${shorten}`,
   cutOff: (fields: string) => `Il testo in questi campi è troppo lungo e la parte finale non si vedrebbe nel file: ${fields}. ${shorten}`,
   tooLong: (page: number) => `Il testo a pagina ${page} è troppo lungo per starci tutto e la parte finale non sarà nel file. Accorcialo, oppure scrivi il resto su un’altra pagina.`,

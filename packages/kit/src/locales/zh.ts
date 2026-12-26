@@ -14,6 +14,7 @@ const texts: Texts = {
   notText: '这不是文本文件。',
   notOpened: '此浏览器未能打开这个文件。请重新加载页面后再试。如果还是不行，请更新浏览器或换一个浏览器。',
   saveFirst: '如果你正在处理文件，请在重新加载前保存。',
+  outdated: '文件中没有你最近的修改。请重新下载。',
   onlyTaken: (names: string, count: number) => `这里一次只能打开${count > 1 ? '两' : '一'}个文件。除 ${names} 外，其余文件均已略过。`,
   others: (count: number) => `另外 ${count} 个文件`,
   fileFailures: {
