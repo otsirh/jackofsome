@@ -13,6 +13,9 @@ interface Props {
  * - As long as the mouse, a pen or a finger is down, everything here stays as it is. What has come meanwhile is shown then.
  * - The work keeps its place on the screen, and the page is scrolled by as much as there is more or less above it. Only for
  *   whoever is at the very top and waits for an answer the work makes room.
+ *
+ * What stays as it is knows only the work of that time. A press on one of its buttons lets go of all that is held before
+ * the button hears of it (`watchHands()`). What acts by itself has to wait until nothing is held, as `Trouble` does.
  */
 export function Notices({ className, children }: Props) {
   const held = useHeld();

@@ -157,3 +157,32 @@ test('without a connection the file waits, and is saved once when it is back, wi
   await expect(message).toBeHidden();
   expect(font.requests).toBe(1);
 });
+
+test('a font that comes while a text is being moved waits until that has its place', async ({ page, site, context }) => {
+  const { allIsHere } = watch(page);
+  await site.open('/');
+  await openForm(page, site);
+  await allIsHere();
+  await context.setOffline(true);
+  site.expectError(/Error: offline|Failed to load resource/);
+  await write(page, site, 300, ARABIC);
+  await button(page, 'Download PDF').click();
+  await expect(page.getByRole('alert')).toContainText('There is no connection.');
+  await button(page, 'Select').click();
+
+  const font = await holdBack(page);
+  await context.setOffline(false);
+  await expect.poll(() => font.requests).toBe(1);
+  const sheet = page.getByRole('region', { name: 'Page 1' });
+  const saved = await site.download(() => site.drag(sheet, [130, 300], [130, 500], WIDTH, async () => {
+    const arrived = page.waitForEvent('requestfinished');
+    font.letThrough();
+    await arrived;
+    // Time enough to save the text where it was, or half way.
+    await page.waitForTimeout(1000);
+  }));
+  const [text] = (await readPdf(saved)).pages[0]!.items;
+  expect(text).toMatchObject({ text: ARABIC });
+  // It was written at 300 and moved by 200.
+  expect(text!.y).toBeGreaterThan(480);
+});

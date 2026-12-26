@@ -25,6 +25,8 @@ const TEXT_BOX = { ...PAGE, tagName: 'TEXTAREA' };
 const DOWNLOAD = { closest: () => DOWNLOAD };
 /** The button right before the one that stands out, such as "Copy" in annotate. */
 const COPY = { closest: (selector: string) => (selector === '.btn' ? COPY : null), nextElementSibling: { matches: () => true } };
+/** Such as "Bring back the whole image" in annotate, which is no notice. */
+const IN_A_MESSAGE = { closest: (selector: string) => (selector === '.notices' ? IN_A_MESSAGE : null) };
 /** On the scrollbar of the window a press belongs to the root of the page. */
 const SCROLLBAR = { closest: () => null };
 /** Such as the one for the format in resize. The system draws what opens. */
@@ -154,6 +156,23 @@ describe('what has to wait until all is let go', () => {
     press();
     kit.whenLetGo(act);
     tell('pointermove', { buttons: 0 });
+    expect(isDone()).toBe(true);
+  });
+
+  test.each([['asks for something', DOWNLOAD], ['belongs to a message', IN_A_MESSAGE]])('no longer waits for a palm once a button is pressed that %s', (_, target) => {
+    press(1, 'touch');
+    kit.whenLetGo(act);
+    const pen = { target, pointerId: 2, pointerType: 'pen' };
+    tell('pointerdown', pen);
+    tell('pointerup', { ...pen, buttons: 0 });
+    expect(act).not.toHaveBeenCalled();
+    tell('click', pen);
+    expect(act).toHaveBeenCalledOnce();
+    // Whatever is pressed next counts again, and the palm does not, although it is still there.
+    act.mockClear();
+    press(2, 'pen');
+    kit.whenLetGo(act);
+    tell('pointerup', { pointerId: 2, pointerType: 'pen', buttons: 0 });
     expect(isDone()).toBe(true);
   });
 

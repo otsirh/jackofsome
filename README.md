@@ -214,6 +214,10 @@ and the work keeps its place on the screen:
 - **As long as the mouse, a pen or a finger is down, nothing comes there and nothing goes.** What the toolbar of pdf-sign
   says is in `<Still>`, which does the same. And a page that glides somewhere by itself stops at a press: whatever
   scrolls it asks `smoothly()` how.
+- **What a message does, it does with the work as it is by then.** While nothing changes there, its buttons know only the
+  work from before, and a palm may lie on a tablet for minutes. So a press on one of them lets go of everything else
+  first. And a font that has arrived starts the download of pdf-sign (`Trouble`) only once nothing is held. Before that,
+  a text that was just being moved was in the file in its old place.
 - **What comes and what goes moves the page along,** so that the work stays where it is. Browsers do that too, but not
   near the top of a page: measured on 2026-12-26 in Chromium, Firefox and WebKit. At the very top a page cannot be
   scrolled up any further, and the place of what has gone stays empty until something else is said.

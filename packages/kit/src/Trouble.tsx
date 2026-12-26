@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { useHeld } from './atWork.ts';
 import { builtIn } from './builtIn.ts';
 import { useLang } from './i18n.ts';
 import { LoadError } from './loading.ts';
@@ -26,14 +27,19 @@ export function Trouble({ error, onArrived, intro, caution, reload = () => locat
   const missing = problem instanceof LoadError ? problem : null;
   const reason = missing?.reason ?? 'crashed';
 
-  /** What to do when it is here, as of now: more may wait for it than when it was asked for. */
-  const arrive = useRef<(() => void) | null>(null);
-  useLayoutEffect(() => {
-    arrive.current = onArrived;
-    return () => {
-      arrive.current = null;
-    };
-  });
+  /**
+   * What was missing has come. While a pointer is down, `<Notices>` keeps this message as it was before, and with it an
+   * `onArrived` that knows only the work of that time. So it is called when nothing is held any more, and only once, also
+   * if the person has pressed while the page was asking by itself.
+   */
+  const [isHere, setIsHere] = useState(false);
+  const held = useHeld();
+  const arrive = useEffectEvent(onArrived);
+  useEffect(() => {
+    if (!isHere || held) return;
+    setIsHere(false);
+    arrive();
+  }, [isHere, held]);
   const ask = async () => {
     try {
       await missing?.again();
@@ -41,10 +47,7 @@ export function Trouble({ error, onArrived, intro, caution, reload = () => locat
       setProblem(error);
       return false;
     }
-    const act = arrive.current;
-    // The person may have pressed while the page was asking by itself, and both hear of it now.
-    arrive.current = null;
-    act?.();
+    setIsHere(true);
     return true;
   };
   const press = async () => {

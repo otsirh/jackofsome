@@ -38,6 +38,11 @@ function letGo(...pointers: number[]): void {
   clearTimeout(release);
   release = setTimeout(() => down.size === 0 && hold(false), CLICK_COMES);
 }
+function letGoOfAll(): void {
+  down.clear();
+  clearTimeout(release);
+  hold(false);
+}
 const allOf = (type: string): number[] => [...down.keys()].filter((pointer) => down.get(pointer) === type);
 
 /** Whether the person has gone on working since they last asked for something. Then they are not to be taken away from there. */
@@ -98,6 +103,9 @@ export function watchHands(): void {
   // Enter and the space bar press a button too, and that is a click as well. With the arrows a menu only changes.
   on(['click', 'change'], ({ target }) => {
     if (asks(target)) goneOn = false;
+    // A palm may have been on the page for long, and a message is still as it was before, with what its buttons do. Whoever
+    // presses one of them means the work as it is now. React makes the message anew before it hears of the click itself.
+    if (asks(target) || (target as Element).closest('.notices')) letGoOfAll();
   });
   // With new files the work begins anew.
   on(['drop', 'paste', 'change'], (event) => {
