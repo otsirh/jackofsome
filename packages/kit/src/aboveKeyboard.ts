@@ -2,8 +2,11 @@ import { useEffect, type RefObject } from 'react';
 import { smoothly } from './bringIntoView.ts';
 import { visibleWindow } from './visiblePart.ts';
 
-/** How much of the page is seen below the text at least, in pixels. */
-const ROOM_BELOW = 12;
+/**
+ * How much of the page is seen below the text, in pixels. Safari has a strip of up to 18 over the lower end of the window
+ * for its own bar: a press there only closes the keyboard, and the page never hears of it (measured in iOS 27.3).
+ */
+const ROOM_BELOW = 24;
 /** So long after the keyboard has come up it is seen whether the browser takes the page along by itself, in milliseconds. */
 const THEIR_TURN = 100;
 
@@ -55,13 +58,15 @@ function isWindowCovered(): boolean {
 function raise(input: HTMLTextAreaElement): void {
   const frame = input.parentElement!;
   const sight = visibleWindow();
+  // On a phone that lies on its side there is hardly room for the line itself.
+  const room = Math.min(ROOM_BELOW, (sight.bottom - sight.top) / 4);
   const parts = [frame, ...frame.querySelectorAll('button')].map((part) => part.getBoundingClientRect());
   let bottom = Math.max(...parts.map((part) => part.bottom));
-  if (bottom - Math.min(...parts.map((part) => part.top)) > sight.bottom - sight.top - ROOM_BELOW) {
+  if (bottom - Math.min(...parts.map((part) => part.top)) > sight.bottom - sight.top - room) {
     // Not all of it has room. Then the end of the text is where the letters appear, and elsewhere the browser follows them.
     if (input.selectionEnd < input.value.length) return;
     bottom = parts[0]!.bottom;
   }
-  const hidden = bottom + ROOM_BELOW - sight.bottom;
+  const hidden = bottom + room - sight.bottom;
   if (hidden > 0) window.scrollBy({ top: hidden, behavior: smoothly() });
 }

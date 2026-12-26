@@ -275,8 +275,9 @@ larger. So what floats there has `ref={floatInSight}`, which keeps it at the bot
 
 The box for a text on a page or on a picture opens where somebody has pressed, and a phone brings its keyboard up over
 that place. `useAboveKeyboard()` takes the page along, by no more than it has to. Safari does not do so by itself: such
-a box gets the focus with `preventScroll`, because on a computer the page is to stay where it is. This was tried in iOS
-27.3 on 2026-12-26.
+a box gets the focus with `preventScroll`, because on a computer the page is to stay where it is. It also has a strip of
+up to 18 pixels over the keyboard's end of the window for its own bar, where a press only closes the keyboard, so the
+text stops 24 pixels above it. This was tried in iOS 27.3 on 2026-12-26.
 
 `packages/kit/src/atWork.ts` knows what the hands are at, for the whole site at once. A button that asks for something is
 known by its looks: the one that stands out and the one right before it, or one in a message. New files ask for something

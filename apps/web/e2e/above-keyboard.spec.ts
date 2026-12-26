@@ -2,8 +2,11 @@ import { expect, pdf, png, test, type Page } from '@jackofsome/e2e';
 
 // The keyboard of a phone covers the lower half of the window, and with it the place for a text that has just been opened there.
 
-/** The iPhone 17e: how much of the page is seen with the bars of Safari, and how much of that its keyboard takes. */
-const [WIDTH, HEIGHT, KEYBOARD] = [390, 699, 330];
+/**
+ * The iPhone 17e: how much of the page is seen with the bars of Safari, how much of that its keyboard takes, and over that a
+ * strip in which Safari keeps every press for itself.
+ */
+const [WIDTH, HEIGHT, KEYBOARD, STRIP] = [390, 699, 330, 18];
 
 /** A sheet that is longer than the window, so there is a place at the lower end of the window for a text. */
 const SHEETS = {
@@ -20,7 +23,7 @@ const place = (page: Page) => page.locator('main textarea').evaluate((input) => 
 for (const [tool, sheet] of Object.entries(SHEETS)) {
   const openText = async (page: Page, y: number) => {
     await page.getByRole('button', { name: 'Text', exact: true }).click();
-    await page.mouse.click(120, y);
+    await page.mouse.click(page.viewportSize()!.width / 2, y);
     await expect(page.locator('main textarea')).toBeFocused();
   };
 
@@ -36,16 +39,31 @@ for (const [tool, sheet] of Object.entries(SHEETS)) {
     await site.openKeyboard(KEYBOARD);
     const isAbove = async () => {
       const { top, bottom } = await place(page);
-      return top > 0 && bottom < HEIGHT - KEYBOARD;
+      return top > 0 && bottom < HEIGHT - KEYBOARD - STRIP;
     };
-    await expect.poll(isAbove, 'It is above the keyboard').toBe(true);
+    await expect.poll(isAbove, 'It is above the keyboard, where it can be pressed on').toBe(true);
     // No further than it has to be.
-    await expect.poll(async () => (await place(page)).bottom).toBeGreaterThan(HEIGHT - KEYBOARD - 16);
+    await expect.poll(async () => (await place(page)).bottom).toBeGreaterThan(HEIGHT - KEYBOARD - STRIP - 10);
     for (const line of ['one', 'two', 'three', 'four']) {
       await page.keyboard.type(line);
       await page.keyboard.press('Enter');
     }
     await expect.poll(isAbove, 'The fifth line is above it as well').toBe(true);
+  });
+
+  test(`on a phone that lies on its side the line itself is seen, however little is left above the keyboard: ${tool}`, async ({ page, site }) => {
+    const [height, left] = [330, 40];
+    await page.setViewportSize({ width: 844, height });
+    await site.open(`/${tool}`);
+    await site.drop(await sheet());
+    await openText(page, height - 40);
+    await site.openKeyboard(height - left);
+    const middle = () => page.locator('main textarea').evaluate((input) => {
+      const { top, bottom } = input.getBoundingClientRect();
+      return (top + bottom) / 2;
+    });
+    await expect.poll(middle).toBeLessThan(left - 8);
+    expect(await middle()).toBeGreaterThan(8);
   });
 
   test(`whoever looks at another place is not taken back to the text by the bars of the browser: ${tool}`, async ({ page, site }) => {
