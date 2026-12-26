@@ -250,21 +250,21 @@ test('a signature gets neither larger than its page nor too small to be seen', a
   expect(await inFile(looks, saved, 1)).toBeNear(await onScreen(page, 1, signature));
 });
 
-test('a text typed at the edge of a page stays whole on it', async ({ page, site }) => {
+test('a text typed at the edge of a page stays whole on it, and where a printer still prints', async ({ page, site }) => {
   await openContract(page, site);
   // The box around the field: the field itself has a little more room, for the caret.
   const draft = page.getByRole('textbox', { name: 'Text' }).locator('..');
   await startText(page, site, [585, 700], 'Sofia, 25 December');
-  await expect.poll(() => onScreen(page, 1, draft)).toBeNear({ right: 0 }, 0.5);
+  await expect.poll(() => onScreen(page, 1, draft)).toBeNear({ right: 12 }, 0.5);
   await page.keyboard.press('Escape');
   await startText(page, site, [100, 838], 'One\nTwo\nThree');
-  await expect.poll(() => onScreen(page, 1, draft)).toBeNear({ left: 100, bottom: 0 }, 0.5);
+  await expect.poll(() => onScreen(page, 1, draft)).toBeNear({ left: 100, bottom: 12 }, 0.5);
   await page.keyboard.press('Escape');
 
   const saved = await site.download(page.getByRole('button', { name: 'Download PDF' }));
   const { items } = (await readPdf(saved)).pages[0]!;
   expect(items.map(({ text }) => text)).toEqual(['Sofia, 25 December', 'One', 'Two', 'Three']);
-  expect(items[0]!.x + items[0]!.width).toBeCloseTo(595, 0);
-  // The last line is 14.4 points high, and ends where the page does.
-  expect(items[3]).toBeNear({ x: 100, y: 842 - 14.4 + FOOT });
+  expect(items[0]!.x + items[0]!.width).toBeCloseTo(583, 0);
+  // The last line is 14.4 points high.
+  expect(items[3]).toBeNear({ x: 100, y: 830 - 14.4 + FOOT });
 });

@@ -70,7 +70,8 @@ test('a text has the same lines while it is written, after it, and in the file',
   const saved = await expectSameLines({ page, site, looks }, written.flatMap((text, index) => linesOfOne(text, counts[index]!)), PIXEL);
 
   const { items } = (await readPdf(saved)).pages[0]!;
-  expect(Math.max(...items.map(({ x, width }) => x + width))).toBeLessThanOrEqual(WIDTH + 0.01);
+  // Most printers leave twelve points of a sheet white along its edges.
+  expect(Math.max(...items.map(({ x, width }) => x + width))).toBeLessThanOrEqual(WIDTH - 12 + 0.01);
   expect(new Set(items.map(({ size }) => Math.round(size * 100) / 100))).toEqual(new Set([12]));
   // The click tells where the text starts, on a phone to a point and a half. Only next to the edge it moves away from it, so
   // that there is room to read in.
@@ -108,7 +109,10 @@ test('a text keeps its lines when it is moved, and has others in larger letters.
 
   await text.focus();
   for (let time = 0; time < 3; time++) await page.getByRole('button', { name: 'Larger' }).click();
-  expect((await linesOf(text)).length).toBeGreaterThan(lines.length);
+  // Fewer words have room in each of them. As many lines as before may still be enough.
+  const larger = await linesOf(text);
+  expect(larger[0]!.length).toBeLessThan(lines[0]!.length);
+  expect(larger.join(' ')).toBe(CLAUSE);
   const { x, width } = await placeOf(page, text);
   expect(x + width).toBeLessThanOrEqual((await paper(page).boundingBox())!.width + 0.5);
   for (let time = 0; time < 3; time++) await page.getByRole('button', { name: 'Undo' }).click();

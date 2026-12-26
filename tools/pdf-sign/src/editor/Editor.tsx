@@ -21,7 +21,7 @@ import { fillIn, type Entry, type Work } from './entry.ts';
 import { FormField } from './FormField.tsx';
 import { today } from './today.ts';
 import { Icon, type IconName } from './Icon.tsx';
-import { keepOnPage, resized, same, sameWork, sizeOf, withRoom, type InLines } from './place.ts';
+import { keepOnPage, moved, resized, same, sameWork, sizeOf, withRoom, type InLines } from './place.ts';
 import { PlacedItem } from './PlacedItem.tsx';
 import { TextDraft } from './TextDraft.tsx';
 
@@ -109,6 +109,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
    */
   const place = <T extends Item>(item: T): T => keepOnPage(item, pdf.pages[item.page]!, inLines);
   const placed = items.map(place);
+  const byHand = <T extends Item>(item: T): T => moved(item, pdf.pages[item.page]!, inLines);
   /**
    * The text that is being typed, as it will be kept. Spaces at the end of a line cannot be seen. Safari places an Arabic
    * line as if they were not there, and the file would not.
@@ -541,8 +542,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                   away={item.id === heldId && held!.page !== page}
                   locate={locate}
                   onSelect={() => setSelected(item.id)}
-                  onHold={setHeld}
-                  onChange={change}
+                  onHold={(item) => setHeld(item && byHand(item))}
+                  onChange={(item, live) => change(byHand(item), live)}
                   onResize={(larger) => resize(item, larger)}
                   onRemove={() => remove(item.id)}
                   onEdit={() => {

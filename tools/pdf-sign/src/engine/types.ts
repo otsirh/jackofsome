@@ -99,8 +99,10 @@ export interface TextItem extends ItemBase {
   kind: 'text';
   text: string;
   size: number;
-  /** How wide its lines can be: one that has no room goes on in the next. Without this, that is as wide as the page. */
+  /** How wide its lines can be: one that has no room goes on in the next. Without this, they are as wide as the page lets them. */
   room?: number;
+  /** How near it may come to the right and to the lower edge of the sheet, if a person has moved it nearer than the tool would. */
+  margin?: number;
 }
 
 export interface MarkItem extends ItemBase {

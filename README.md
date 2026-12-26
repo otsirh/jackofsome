@@ -1162,6 +1162,9 @@ that would be a column of single letters. So there the text first moves away fro
 thirty letters (`roomFor()` in the kit). Moving a text does not break its lines anew, and larger letters do only if they
 would go over the edge. A text that is too high for the page gets smaller letters, down to 5 points. If there is no room
 even then, the tool says so, and asks before it makes the file.
+Most printers leave four millimeters of a sheet white along its edges. So lines end before that, and a text that has no
+room where it was begun keeps clear of it as well. Whoever moves one by hand can take it up to the very edge, and it
+stays there, also with more letters or larger ones (`moved()` in `place.ts`).
 A signature drawn by hand stays whole on its pad when the phone is turned or the window gets narrower: what does not fit
 any more is shown smaller (`signature/fit.ts`), and what is added lands under the finger all the same. The strokes keep
 the size in which they were drawn, so the signature on the page does not depend on that. For a screen with more pixels
