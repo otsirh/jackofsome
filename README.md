@@ -1281,6 +1281,8 @@ and it does not know what has been put into them since: Chromium and Safari then
 the page stops it there, and takes its own step instead. That goes for "Undo" in the menu of the browser as well. What
 the browser has not put into a field itself, it cannot take back at all: a character that the page has replaced, or a
 text from a program that fills in forms. After those, Ctrl+Z is for the page at once.
+To make a long file takes a while, and the person can go on working meanwhile. What they do in that time is not in it,
+and they hear that as soon as they have the file. When Undo leads back to what is in it, the message goes.
 An odd entry in a field, such as a word where a number belongs, spoils nothing but itself. `engine/entries.ts` reads
 what a form says as readers do: an entry of the wrong kind is as good as none. Only a color that goes up to 255 is taken
 by that scale, because cut off at 1, as readers do it, most colors turn almost white. A field that cannot be written all

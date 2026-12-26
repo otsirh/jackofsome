@@ -1,7 +1,7 @@
 import {
   belongsToField, bringIntoView, Button, downloadBytes, forgetFailures, hasUnsavedWork, Hint, historyShortcut, ignoreHeldKey, isAtWork, keepAsking,
-  LoadError, loadOnce, MissingNotice, newFileName, Notices, Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid,
-  useUnsavedGuard, useUpToDate, visiblePart, type History,
+  kitMessages, LoadError, loadOnce, MissingNotice, newFileName, Notices, Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages,
+  useSaid, useUnsavedGuard, useUpToDate, visiblePart, type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -80,6 +80,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const [cutOff, setCutOff] = useState<string[]>([]);
   /** The pages (zero-based) on which not every program would show what was added. The person is asked here too, and `known` is what else they know. */
   const [unseen, setUnseen] = useState<{ pages: number[]; known: (string | number)[] } | null>(null);
+  /** What is in the last file that the person has got. */
+  const [made, setMade] = useState<{ work: Work; key: string } | null>(null);
   /** The pages that could not be drawn here. Other programs use pdf.js as well, and what is added to such a page is not seen in them either. */
   const undrawn = useRef(new Set<number>());
 
@@ -261,7 +263,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const tooLong = () => written.filter((item) => item.kind === 'text' && !inLines(item, pdf.pages[item.page]!).isWhole);
   const namesOf = (widgets: Widget[]) => [...new Set(widgets.map(({ label, page }) => `${label} (${t.page(page + 1)})`))];
 
-  const isUpToDate = useUpToDate({ items: written, changes }, sameWork);
+  const work: Work = { items: written, changes };
+  const isUpToDate = useUpToDate(work, sameWork);
   /** `known` are the fields, the texts and the pages of which the person knows it, and wants the file all the same. */
   const download = async (known: (string | number)[] = []) => {
     const current = kept ? { ...history.present, items: written } : history.present;
@@ -271,6 +274,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     setUnwritten(null);
     setCutOff([]);
     setUnseen(null);
+    setMade(null);
     forgetFailures();
     try {
       const { exportPdf, LeftOutError, PictureError, UnsupportedCharactersError } = await loadExport();
@@ -300,9 +304,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         // Writing a long one takes a while, and the person may have left it meanwhile.
         if (!viewer.current) return;
         const suffix = current.items.some((item) => item.kind === 'image') ? 'signed' : 'filled';
-        const taken = downloadBytes(bytes, newFileName(pdf.fileName, `-${suffix}.pdf`), 'application/pdf', undefined, isUpToDate);
-        if (widgets.length > 0) return setProblem(t.leftOut(namesOf(widgets).join(', ')));
-        void taken.then((isTaken) => isTaken && setSaved({ ...history, present: current }));
+        void downloadBytes(bytes, newFileName(pdf.fileName, `-${suffix}.pdf`), 'application/pdf', undefined, isUpToDate).then((isTaken) => {
+          if (!isTaken) return;
+          setMade({ work: current, key: crypto.randomUUID() });
+          if (widgets.length === 0) setSaved({ ...history, present: current });
+        });
+        if (widgets.length > 0) setProblem(t.leftOut(namesOf(widgets).join(', ')));
       } catch (error) {
         if (error instanceof PictureError) {
           console.error(error);
@@ -503,6 +510,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             <button type="button" className={css.link} onClick={() => void download([...unseen.known, ...unseen.pages])}>{t.downloadAnyway}</button>
           </p>
         )}
+        {made && <Outdated key={made.key} made={made.work} work={work} />}
         {trouble && (
           <div key={trouble.key} className="notice" ref={bringIntoView}>
             <Trouble error={trouble.error} intro={t.notSaved} caution={t.reloadLoses} onArrived={() => void download()} />
@@ -610,6 +618,18 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       )}
     </main>
   );
+}
+
+/**
+ * Says that a file was made without something that had been done by the time it came. What is done after that is not in it
+ * either, and everybody knows it.
+ */
+function Outdated({ made, work }: { made: Work; work: Work }) {
+  const { outdated } = useMessages(kitMessages);
+  const [lacksSome, setLacksSome] = useState(() => !sameWork(work, made));
+  // Undo leads back to what is in the file.
+  if (lacksSome && sameWork(work, made)) setLacksSome(false);
+  return lacksSome && <p className="notice" role="status" ref={bringIntoView}>{outdated}</p>;
 }
 
 /** The printed lines of every page, found in the background after opening. */
