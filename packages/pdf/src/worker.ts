@@ -1,9 +1,9 @@
-// Before pdf.js, which calls them.
-import { wereNeeded } from './standIns.ts';
 import { LoadError, loadOnce, toolAssetUrl, untilHere } from '@jackofsome/kit';
-import { PDFWorker, VerbosityLevel, type PDFDocumentLoadingTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import type { PDFDocumentLoadingTask, PDFWorker } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { tellLanguages } from './letters.ts';
+import { loadPdfjs } from './pdfjs.ts';
+import { wereNeeded } from './standIns.ts';
 import standInsUrl from './standIns.worker.ts?worker&url';
 import { listen, LOST } from './whole.ts';
 
@@ -93,19 +93,19 @@ async function fileFor(url: string): Promise<ArrayBuffer | null> {
   return program;
 }
 
-/** What every worker starts with. Once this is here, further documents need nothing more to open. */
+/** What every worker starts with, and pdf.js for the page. Once this is here, further documents need nothing more to open. */
 const start = loadOnce(async (_: void) => {
   const { wasmUrl, iccUrl } = folders();
   const colours = [`${wasmUrl}qcms_bg.wasm`, `${iccUrl}CGATS001Compat-v2-micro.icc`];
-  const [standIns, script, ...files] = await Promise.all([
-    wereNeeded ? siteFile(standInsUrl) : '', siteFile(workerUrl), ...colours.map(siteFileOrNone),
+  const [pdfjs, standIns, script, ...files] = await Promise.all([
+    loadPdfjs(), wereNeeded ? siteFile(standInsUrl) : '', siteFile(workerUrl), ...colours.map(siteFileOrNone),
   ]);
   // The worker is what reads a stranger's file. Started from a script made in the page, it is under the page's policy.
   const before = `(${askThePage})();\n(${tellOfLosses})(${LOST});\n`;
   // What reads the fonts, pdf.js keeps to itself. Only the same script can reach it.
   const after = `\n(${tellLanguages})(PartialEvaluator);\n`;
   const address = URL.createObjectURL(new Blob([standIns, before, script, after], { type: 'text/javascript' }));
-  return { address, atOnce: Object.fromEntries(colours.map((url, index) => [url, files[index]!])) };
+  return { pdfjs, address, atOnce: Object.fromEntries(colours.map((url, index) => [url, files[index]!])) };
 });
 
 /** The only two of the standard fonts that pdf.js asks for by itself. Forms draw their ticks with them. */
@@ -141,7 +141,7 @@ export interface OwnWorker {
  * Once whoever wants to have it open has left, nothing is waited for any more.
  */
 export async function startWorker(bytes: Uint8Array, givenUp?: AbortSignal): Promise<OwnWorker> {
-  const { address, atOnce } = await untilHere(() => start(), givenUp);
+  const { pdfjs, address, atOnce } = await untilHere(() => start(), givenUp);
   // Ahead of time: by the time a page that needs them is looked at, or the file is saved, the connection may be gone.
   const { standardFontDataUrl, wasmUrl } = folders();
   const ahead = [...SIGNS.map((name) => standardFontDataUrl + name), ...[...decodersFor(bytes)].map((name) => wasmUrl + name)];
@@ -171,7 +171,7 @@ export async function startWorker(bytes: Uint8Array, givenUp?: AbortSignal): Pro
   });
   const heard = listen(port);
   // It says nearly everything for `tellOfLosses` only: `info()` of pdf.js reaches no console.
-  const worker = PDFWorker.create({ port, verbosity: VerbosityLevel.INFOS });
+  const worker = pdfjs.PDFWorker.create({ port, verbosity: pdfjs.VerbosityLevel.INFOS });
   return {
     worker,
     heard,

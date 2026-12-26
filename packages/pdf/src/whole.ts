@@ -1,6 +1,7 @@
-import { AnnotationMode, OPS, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { lyingOn, tellValues } from './lying.ts';
 import type { OpenDocument } from './open.ts';
+import { AnnotationMode, OPS } from './pdfjs.ts';
 
 /**
  * What pdf.js writes to the console of its worker when it leaves something out of a page. It draws the rest as if that had

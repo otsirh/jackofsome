@@ -8,4 +8,5 @@ export * from './PageCanvas.tsx';
 export * from './PrintInstead.tsx';
 export * from './viewer.ts';
 export { isReadWhole } from './whole.ts';
+export { loadPdfjs } from './pdfjs.ts';
 export { messages as pdfMessages } from './messages.ts';

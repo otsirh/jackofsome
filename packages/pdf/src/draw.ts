@@ -1,8 +1,9 @@
 import { breathe } from '@jackofsome/kit';
-import { OPS, RenderingCancelledException, type PDFPageProxy, type RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import type { PDFPageProxy, RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { mendLetters } from './letters.ts';
 import { hasLook, lyingOn, tellValues } from './lying.ts';
 import { mendPatterns, type Graphics, type Steps } from './patterns.ts';
+import { OPS } from './pdfjs.ts';
 import { isReadWhole, placeOf } from './whole.ts';
 
 export type { Graphics };
@@ -66,7 +67,7 @@ export function draw(page: PDFPageProxy, { canvasFactory, onBegin, ...how }: How
   let isCancelled = false;
 
   const begin = (annotationMode: number): RenderTask => {
-    if (isCancelled) throw new RenderingCancelledException(`Page ${page.pageNumber} is not drawn any more`);
+    if (isCancelled) throw new Error(`Page ${page.pageNumber} is not drawn any more`);
     const transport = page._transport;
     const shared = transport.canvasFactory;
     try {

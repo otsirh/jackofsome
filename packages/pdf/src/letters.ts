@@ -1,5 +1,5 @@
 import { inPage } from '@jackofsome/kit';
-import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { OPS } from './pdfjs.ts';
 
 interface Dict {
   get: (name: string) => unknown;

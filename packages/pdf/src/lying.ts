@@ -1,4 +1,5 @@
-import { AnnotationMode, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { AnnotationMode } from './pdfjs.ts';
 
 /** What pdf.js tells of something that lies on a page, such as a field or a stamp, as far as it matters here. */
 export interface Note {

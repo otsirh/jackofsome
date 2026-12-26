@@ -1,11 +1,11 @@
 import { ReadBackNotice } from '@jackofsome/image';
 import {
-  bringIntoView, Button, Dropzone, FileIcon, FilesTotal, formatBytes, inItsPlace, kitMessages, MissingNotice, Notices, parseLimit, splitUnit,
+  bringIntoView, Button, Dropzone, FileIcon, FilesTotal, formatBytes, inItsPlace, keepAsking, kitMessages, MissingNotice, Notices, parseLimit, splitUnit,
   STAYS_HERE, toolStorage, unitName, UNITS, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
-import { PasswordDialog, pdfMessages, useOtherReasons } from '@jackofsome/pdf';
-import { useId, useMemo, useRef, useState } from 'react';
+import { loadPdfjs, PasswordDialog, pdfMessages, useOtherReasons } from '@jackofsome/pdf';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { isDue, isLocked, readyFor } from './files.ts';
 import { messages } from './messages.ts';
 import css from './pdf-compress.module.css';
@@ -67,6 +67,8 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
 
   // ------------------------------------------------------------------ files
 
+  // Not for this screen, but for the first file.
+  useEffect(() => keepAsking(loadPdfjs), []);
   const { items, listed, next, progress, add, remove, unlock, tryAgain, stillThere } = useFiles(initialFiles, limit);
   /** The file, as long as it is a single one. Several stand in a list. */
   const only = listed ? null : items[0] ?? null;

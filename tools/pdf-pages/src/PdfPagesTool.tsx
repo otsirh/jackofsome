@@ -1,11 +1,11 @@
 import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice, useLacking } from '@jackofsome/image';
 import {
-  belongsToField, bringIntoView, Button, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace, isFolder, LeftOutContext,
+  belongsToField, bringIntoView, Button, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace, isFolder, keepAsking, LeftOutContext,
   MissingNotice, newFileName, Notices, openFolder, realType, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing,
   usePageFiles, useShowOnce, useUnsavedGuard, useUpToDate,
   type History, type ToolProps,
 } from '@jackofsome/kit';
-import { PasswordDialog, pdfMessages, PrintInstead, useOtherReasons } from '@jackofsome/pdf';
+import { loadPdfjs, PasswordDialog, pdfMessages, PrintInstead, useOtherReasons } from '@jackofsome/pdf';
 import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { AttachedNotice } from './AttachedNotice.tsx';
 import type { Picture } from './engine/assemble.ts';
@@ -127,6 +127,8 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   };
   const { over, take } = usePageFiles(blank ? null : addFiles);
 
+  // Not for this screen, but for the first file.
+  useEffect(() => keepAsking(loadPdfjs), []);
   const started = useRef(false);
   useEffect(() => {
     leaving.current = new AbortController();

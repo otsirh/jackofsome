@@ -1,8 +1,9 @@
 import { freeCanvas, showCanvas, usePixelRatio } from '@jackofsome/kit';
-import { AnnotationMode, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { draw, type Drawing } from './draw.ts';
 import { PageNote, type Shown } from './PageNote.tsx';
+import { AnnotationMode } from './pdfjs.ts';
 
 /** Phones refuse to allocate larger canvases. */
 const MAX_PIXELS = 16_000_000;

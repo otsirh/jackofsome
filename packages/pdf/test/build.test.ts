@@ -13,6 +13,6 @@ test('pdf.js is only ever imported as its build for older browsers', () => {
     const source = readFileSync(resolve(ROOT, file), 'utf8');
     return [...source.matchAll(/(?:from|import)\s*\(?\s*['"](pdfjs-dist[^'"]*)['"]/g)].map((match) => `${file}: ${match[1]}`);
   });
-  expect(imports).toContain('packages/pdf/src/open.ts: pdfjs-dist/legacy/build/pdf.mjs');
+  expect(imports).toContain('packages/pdf/src/pdfjs.ts: pdfjs-dist/legacy/build/pdf.mjs');
   expect(imports.filter((entry) => !entry.includes(': pdfjs-dist/legacy/'))).toEqual([]);
 });

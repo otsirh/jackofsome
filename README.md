@@ -798,9 +798,13 @@ So what a tool starts with is asked for all at once, and not one thing after ano
   `apps/web/src/Shell.tsx`). For that every tool gives out its `messages` beside its component.
 - The page is drawn with the tool in it. Only if the tool takes noticeably longer than the rest does it say "Loading…"
   meanwhile.
+- pdf.js is not among all this, although no PDF opens without it. It is three times as heavy as the rest of a PDF tool,
+  and nobody needs it to choose a file. The first screen asks for it as soon as it is there itself, and a file that is
+  given sooner waits for it, as it does for the worker (`packages/pdf/src/pdfjs.ts`). So the code that comes with the
+  first screen imports only types from pdf.js.
 
 Measured on 2026-12-26 in Chromium, at 1.6 Mbit/s with 150 ms to the site and half the speed of a laptop: "Fill and sign
-PDF" is there after 3.4 seconds instead of 4.7, and "Compare texts" after 2.3 instead of 2.9.
+PDF" is there after 2.5 seconds instead of 4.7, and "Compare texts" after 2.3 instead of 2.9.
 
 ### When a file of the site does not arrive
 

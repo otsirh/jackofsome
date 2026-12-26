@@ -1,12 +1,10 @@
-// Before pdf.js, which calls them.
-import './standIns.ts';
 import type { PDFDocument } from '@cantoo/pdf-lib';
 import { FileError, isWordType, LoadError, PackageError, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
-// The legacy build. The default one needs a browser from the last few months and fails in any older one.
-import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { blamesFile, lacksRoom } from './blame.ts';
 import type { PageRef } from './page-tree.ts';
 import { spellings } from './password.ts';
+import { loadPdfjs } from './pdfjs.ts';
 import { watch } from './whole.ts';
 import { folders, startWorker, type OwnWorker } from './worker.ts';
 
@@ -25,7 +23,7 @@ export class OpenError extends Error {
 }
 
 export interface OpenDocument {
-  doc: pdfjs.PDFDocumentProxy;
+  doc: PDFDocumentProxy;
   /**
    * The file that is shown, and whatever is made of it has to be made of these. It is the original, except if its form
    * kept pdf.js from showing it: then that is mended.
@@ -100,7 +98,7 @@ export async function openDocument(bytes: Uint8Array, typed = '', givenUp?: Abor
   } catch (error) {
     close();
     if (error instanceof OpenError) throw error;
-    if (error instanceof pdfjs.PasswordException) {
+    if (error instanceof (await loadPdfjs()).PasswordException) {
       throw new OpenError(typed ? 'wrong-password' : 'password', { cause: error });
     }
     // pdf.js reads an XFA form only in a file that is nothing else, and some of them it cannot
@@ -148,7 +146,7 @@ export async function checkSaving(bytes: Uint8Array, password: string | null, pa
  * the file's word: the one page may not be there, and pages that the file does not count are not
  * found. So the tools say that no pages were found, and not that there are none.
  */
-async function hasPages(doc: pdfjs.PDFDocumentProxy): Promise<boolean> {
+async function hasPages(doc: PDFDocumentProxy): Promise<boolean> {
   if (doc.numPages !== 1) return doc.numPages > 1;
   return doc.getPage(1).then(() => true, (error: unknown) => {
     if (blamesFile(error)) return false;
@@ -156,7 +154,7 @@ async function hasPages(doc: pdfjs.PDFDocumentProxy): Promise<boolean> {
   });
 }
 
-async function isLocked(doc: pdfjs.PDFDocumentProxy): Promise<boolean> {
+async function isLocked(doc: PDFDocumentProxy): Promise<boolean> {
   try {
     const { info } = await doc.getMetadata();
     return Boolean((info as { EncryptFilterName?: string | null }).EncryptFilterName);
@@ -179,10 +177,12 @@ export async function openPlainly(file: Uint8Array, password: string | null, how
 
 async function load(
   bytes: Uint8Array, password: string, enableXfa: boolean, givenUp?: AbortSignal, how?: object,
-): Promise<{ task: pdfjs.PDFDocumentLoadingTask; heard: OwnWorker['heard']; close: () => void }> {
+): Promise<{ task: PDFDocumentLoadingTask; heard: OwnWorker['heard']; close: () => void }> {
   // Where there are no workers, as in the unit tests, pdf.js does all of its work right here.
   const own = typeof Worker === 'undefined' ? null : await startWorker(bytes, givenUp);
-  const task = pdfjs.getDocument({
+  // A worker has waited for this as well, so by now it is here.
+  const { getDocument } = await loadPdfjs();
+  const task = getDocument({
     ...folders(),
     worker: own?.worker,
     data: how ? bytes : bytes.slice(), // The worker takes ownership of the buffer it is given.

@@ -1,5 +1,5 @@
-import { Dropzone, MissingNotice, useMessages, type FileFailure, type ToolProps } from '@jackofsome/kit';
-import { PasswordDialog, useOtherReasons, whyNotOpened } from '@jackofsome/pdf';
+import { Dropzone, keepAsking, MissingNotice, useMessages, type FileFailure, type ToolProps } from '@jackofsome/kit';
+import { loadPdfjs, PasswordDialog, useOtherReasons, whyNotOpened } from '@jackofsome/pdf';
 import { useEffect, useState } from 'react';
 import { Editor } from './Editor.tsx';
 import { messages } from './messages.ts';
@@ -22,6 +22,8 @@ export default function PdfRedactTool({ initialFile }: ToolProps) {
     initialFile && { file: initialFile, password: '' },
   );
 
+  // Not for this screen, but for the first file.
+  useEffect(() => keepAsking(loadPdfjs), []);
   useEffect(() => {
     if (!request) return;
     const leaving = new AbortController();

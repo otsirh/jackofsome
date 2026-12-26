@@ -1,6 +1,6 @@
-import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { inverse, moved, SAME, times, type Box, type Matrix } from './copy/geometry.ts';
 import { mendLetters, type Writer } from './letters.ts';
+import { OPS } from './pdfjs.ts';
 
 /** How pdf.js draws something: the number of each step, and what that step is given. */
 export interface Steps {

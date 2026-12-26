@@ -38,6 +38,10 @@ export class Guard {
       const isPage = type.startsWith('text/html') && request.resourceType() !== 'document' && !request.serviceWorker() && new URL(response.url()).pathname !== '/';
       if (response.status() >= 400 || isPage) guard.add(`Missing file: ${response.url()}`);
     });
+    // Firefox takes nothing else in place of a script. If a test has sent that, as `loseFiles()` does, only this is heard of it.
+    context.on('requestfailed', (request) => {
+      if (request.failure()?.errorText === 'NS_ERROR_CORRUPTED_CONTENT') guard.add(`Missing file: ${request.url()}`);
+    });
     context.on('download', (download) => guard.downloads.add(download));
     context.on('page', (page) => guard.watchPage(page));
     await context.addInitScript(reportViolations);
