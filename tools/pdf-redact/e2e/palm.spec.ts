@@ -80,13 +80,30 @@ test('what the system takes back, and what Escape gives up, leaves everything as
   await expect.poll(() => placeOf(box(page), paper(page))).toBeNear({ ...before, y: 200 }, 1);
 });
 
-test('two fingers make the page larger, and leave no box', async ({ page, site }) => {
+test('two fingers make the page larger, leave no box, and take none along', async ({ page, site }) => {
   await site.open('/pdf-redact');
   await site.drop(await pdf('contract.pdf', ['Tenant:']));
+  const browser = await page.context().newCDPSession(page);
   const hands = await site.hands(paper(page), WIDTH);
-  await hands.fingers([250, 200]);
-  for (let way = 0; way <= 60; way += 5) await hands.fingers([250 - way, 200], [350 + way, 200]);
-  await hands.fingers();
-  await expect.poll(() => page.evaluate(() => visualViewport!.scale)).toBeGreaterThan(1.2);
+  const zoom = () => page.evaluate(() => visualViewport!.scale);
+  const pinch = async ([x, y]: Place) => {
+    await hands.fingers([x, y]);
+    for (let way = 0; way <= 60; way += 5) await hands.fingers([x - way, y], [x + 100 + way, y]);
+    await hands.fingers();
+    await expect.poll(zoom).toBeGreaterThan(1.2);
+    await browser.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+    await expect.poll(zoom).toBe(1);
+  };
+  await pinch([250, 200]);
+  await expect(box(page)).toHaveCount(0);
+
+  // The first finger comes down on the box that is selected, and then on a corner of it.
+  await site.drag(paper(page), [200, 150], [300, 250], WIDTH);
+  const before = await placeOf(box(page), paper(page));
+  for (const finger of [[250, 200], [300, 250]] satisfies Place[]) {
+    await pinch(finger);
+    expect(await placeOf(box(page), paper(page)), `With a finger at ${finger}`).toBeNear(before);
+  }
+  await button(page, 'Undo').click();
   await expect(box(page)).toHaveCount(0);
 });

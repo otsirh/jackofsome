@@ -44,6 +44,30 @@ test('a button in a message does what it says with the work as it is by now, als
   expect((await readPdf(saved)).pages[0]!.items, 'the date, which was put there with the palm on the page').toHaveLength(1);
 });
 
+test('two fingers make the page larger, and leave what is under one of them where it is', async ({ page, site }) => {
+  await site.open('/pdf-sign');
+  await site.drop(await pdf('contract.pdf', ['Tenant:']));
+  const sheet = page.getByRole('region', { name: 'Page 1' });
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await site.clickAt(sheet.locator('[data-tool]'), [250, 200], 595);
+  const tick = page.getByRole('group', { name: 'Check' });
+  /** On the sheet, which moves under the glass when it is made larger. */
+  const place = async () => {
+    const [inner, outer] = [(await tick.boundingBox())!, (await sheet.boundingBox())!];
+    return { x: inner.x - outer.x, y: inner.y - outer.y };
+  };
+  const before = await place();
+  const hands = await site.hands(sheet, 595);
+  await hands.fingers([250, 200]);
+  for (let way = 0; way <= 60; way += 5) await hands.fingers([250 - way, 200], [350 + way, 200]);
+  await hands.fingers();
+  await expect.poll(() => page.evaluate(() => visualViewport!.scale)).toBeGreaterThan(1.2);
+  await (await page.context().newCDPSession(page)).send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+  await expect.poll(place).toBeNear(before);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(tick, 'nothing to take back but the tick itself').toHaveCount(0);
+});
+
 /** Presses a button with the pen. */
 async function tap(page: Page, site: Site, name: string) {
   await (await site.hands(page.getByRole('button', { name, exact: true }))).write('pen', [[10, 10]]);

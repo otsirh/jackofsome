@@ -87,7 +87,7 @@ export function PageLayer({ size, scale, boxes, selected, onSelect, onAdd, onCha
     },
     tap: () => onSelect(null),
     drop: letGo,
-  });
+  }, { zooms: true });
 
   const onBoxKey = (event: ReactKeyboardEvent, box: Box) => {
     const arrow = event.target === event.currentTarget ? ARROWS[event.key] : undefined;

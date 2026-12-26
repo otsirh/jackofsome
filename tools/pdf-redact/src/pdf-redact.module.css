@@ -48,11 +48,12 @@
 .box:hover, .box:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
 /* What the keyboard goes to or moves comes out from under the toolbar. For a mouse nothing scrolls. */
 .box:focus-visible, .handle:focus-visible { scroll-margin: var(--below-toolbar, 140px) 20px 20px; }
-.box[data-selected] { z-index: 2; outline: 2px solid var(--mark); outline-offset: 1px; touch-action: none; }
+/* One finger takes it along at once, and two make the page larger. */
+.box[data-selected] { z-index: 2; outline: 2px solid var(--mark); outline-offset: 1px; touch-action: pinch-zoom; }
 /* While it is on the move it shows what it is about to cover. */
 .box[data-moving], .draft { background: rgb(0 0 0 / .45); }
 .draft { position: absolute; z-index: 3; outline: 2px solid var(--mark); box-shadow: 0 0 0 6px rgb(13 139 255 / .25); pointer-events: none; }
-.handle { position: absolute; width: 16px; height: 16px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 1px var(--mark); touch-action: none; }
+.handle { position: absolute; width: 16px; height: 16px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 1px var(--mark); touch-action: pinch-zoom; }
 .handle[data-corner='0'] { left: -9px; top: -9px; cursor: nwse-resize; }
 .handle[data-corner='1'] { right: -9px; top: -9px; cursor: nesw-resize; }
 .handle[data-corner='2'] { right: -9px; bottom: -9px; cursor: nwse-resize; }

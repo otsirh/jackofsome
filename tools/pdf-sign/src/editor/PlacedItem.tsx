@@ -91,7 +91,7 @@ export function PlacedItem({
       if (now) onChange(now, false);
     },
     drop: letGo,
-  });
+  }, { zooms: true });
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
