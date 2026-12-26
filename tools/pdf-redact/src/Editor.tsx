@@ -124,9 +124,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       try {
         const saved = await save(pdf, current, notWhole.current, setProgress, signal);
         if (signal.aborted) return;
-        setResult({ ...saved, key: crypto.randomUUID(), boxes: current });
         // With the same text still to be read elsewhere, or something that nobody has seen, the person decides first.
         if (saved.leftovers.length === 0 && saved.unseenOn.length === 0) deliver(saved, boxes);
+        // Not before that: it speaks of the new file, and if there was no room for one, there is none.
+        setResult({ ...saved, key: crypto.randomUUID(), boxes: current });
       } catch (error) {
         if (error instanceof UnreadablePagesError) setProblem(t.unreadable(error.pages.map((page) => page + 1).join(', ')));
         else if (error instanceof UndrawnError) setProblem(t.undrawn(error.page));
@@ -140,6 +141,17 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       setProblem(t.saveFailed);
     } finally {
       setProgress(null);
+    }
+  };
+
+  /** The person has seen what was found, and wants the file as it is. */
+  const downloadAnyway = (saved: Saved) => {
+    setProblem(null);
+    try {
+      deliver(saved, boxes);
+    } catch (error) {
+      console.error(error);
+      setProblem(t.saveFailed);
     }
   };
 
@@ -230,7 +242,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             onCover={() => void coverFound(result)}
             covering={covering && t.redacting(covering.page, covering.pages)}
             added={boxes.present.filter(({ id }) => result.added?.has(id)).length}
-            onDownload={upToDate && !isTaken ? () => deliver(result, boxes) : null}
+            onDownload={upToDate && !isTaken ? () => downloadAnyway(result) : null}
             onShow={(page) => pageElements.current[page]?.scrollIntoView({ behavior: smoothly(), block: 'start' })}
           />
         )}
