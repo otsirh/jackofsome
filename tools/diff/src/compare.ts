@@ -52,36 +52,29 @@ export interface Comparison {
  * are still found, but no longer matched up or compared word by word.
  */
 export function compare(left: string, right: string, options: CompareOptions, timeout = 2000): Comparison | null {
-  const time: Time = { deadline: performance.now() + timeout, dictionary: segmenter ? timeout / 4 : 0, known: new Map() };
+  const time: Time = {
+    deadline: performance.now() + timeout, dictionary: segmenter ? timeout / 4 : 0, known: new Map(),
+    commonLook: remembered((look) => loose(look).replace(/\p{M}/gu, '')), areSameWords: remembered(areSameWords),
+  };
   const a = splitLines(left);
   const b = splitLines(right);
   const keys = (lines: string[]) => lines.map((line) => normalize(line, options));
-  const changes = diffArrays(keys(a), keys(b), { timeout });
-  if (!changes) return null;
+  const sought = (lines: string[]) => keys(lines).map((key, index): Sought => ({ key, counts: lines[index]! }));
+  const same = options.ignoreCase
+    ? inCommonIf(sought(a), sought(b), remembered(loose), timeout, options, time)
+    : inCommon(keys(a), keys(b), timeout);
+  if (!same) return null;
 
   // Rows are added one at a time throughout: a block can have more lines than a call takes arguments.
   const rows: Row[] = [];
   let i = 0;
   let j = 0;
-  let blockA = 0;
-  let blockB = 0;
-  const closeBlock = () => {
-    if (i > blockA || j > blockB) alignBlock(rows, a.slice(blockA, i), b.slice(blockB, j), blockA, blockB, options, time);
-  };
-  for (const change of changes) {
-    const { length } = change.value;
-    if (change.removed) i += length;
-    else if (change.added) j += length;
-    else {
-      closeBlock();
-      for (let index = 0; index < length; index++, i++, j++) {
-        rows.push({ kind: 'same', left: plain(a[i]!, i), right: plain(b[j]!, j) });
-      }
-      blockA = i;
-      blockB = j;
-    }
+  for (const [sameA, sameB] of [...same, [a.length, b.length] as const]) {
+    if (sameA > i || sameB > j) alignBlock(rows, a.slice(i, sameA), b.slice(j, sameB), i, j, options, time);
+    if (sameA < a.length) rows.push({ kind: 'same', left: plain(a[sameA]!, sameA), right: plain(b[sameB]!, sameB) });
+    i = sameA + 1;
+    j = sameB + 1;
   }
-  closeBlock();
 
   const counts = { same: 0, changed: 0, added: 0, removed: 0 };
   for (const row of rows) counts[row.kind]++;
@@ -96,6 +89,10 @@ interface Time {
   dictionary: number;
   /** What counts in a word, a sign or a letter. The same ones come again and again. */
   known: Map<string, Pick<Piece, 'key' | 'look'>>;
+  /** What the looks of all words that can be the same have in common. A Greek letter can look like a Latin one, so no accent is left. */
+  commonLook: (look: string) => string;
+  /** `areSameWords()`, which works out each answer once here. */
+  areSameWords: (pair: string) => boolean;
 }
 
 function splitLines(text: string): string[] {
@@ -117,18 +114,159 @@ const normalize = (text: string, options: CompareOptions): string => counted(com
 /** The same, but a letter in one piece is not yet the same as one in several. */
 function counted(text: string, { ignoreCase, ignoreSpaces }: CompareOptions): string {
   let result = text;
-  // Σ becomes ς at the end of a word and σ elsewhere, which can be another letter for the word alone than in its line.
-  if (ignoreCase) result = result.toLowerCase().replaceAll('ς', 'σ');
+  if (ignoreCase) result = small(result);
   if (ignoreSpaces) result = result.replace(SPACES, '');
   return result;
 }
+
+/** Σ becomes ς at the end of a word and σ elsewhere, which can be another letter for the word alone than in its line. */
+const small = (text: string): string => text.toLowerCase().replaceAll('ς', 'σ');
 
 /**
  * What counts in the look of a text. Texts that are the same have to look the same as well. Where case does not count, all of
  * them are looked at in capitals: В looks like B, but в does not look like b.
  */
-function look(text: string, options: CompareOptions): string {
-  return counted(lookOf(options.ignoreCase ? counted(text, options).toUpperCase() : text), options);
+function look(text: string, options: CompareOptions, capitals = (text: string) => text.toUpperCase()): string {
+  return counted(lookOf(options.ignoreCase ? capitals(counted(text, options)) : text), options);
+}
+
+/**
+ * Whether two texts, each in one or more pieces, are the same but for their capitals. Small letters alone do not tell: the capitals
+ * of ß are SS, those of i and ı are İ and I in Turkish, and in Greek the accents go.
+ */
+function areSame(one: string[], other: string[], options: CompareOptions, { areSameWords }: Time): boolean {
+  const cut = (pieces: string[]): string[] =>
+    pieces.map((text) => normalize(settleAccents(text), { ...options, ignoreCase: false })).join('').match(/[\p{L}\p{M}]+|[^\p{L}\p{M}]+/gu) ?? [];
+  const [words, others] = [cut(one), cut(other)];
+  return words.length === others.length && words.every((word, place) => word === others[place] || areSameWords(`${word}\n${others[place]}`));
+}
+
+/** The same for two words with a line break between them. It takes both to tell: SS is like ß and like ss, but ss is not like ß. */
+function areSameWords(pair: string): boolean {
+  // The one capital that ß has stands for it wherever SS does.
+  const [one, other] = pair.replaceAll('ẞ', 'ß').split('\n') as [string, string];
+  if (small(one) === small(other)) return true;
+  if (one === one.toLowerCase() && other === other.toLowerCase()) return false;
+
+  const read = (word: string) => ({
+    // Where a letter is several in capitals, there is nothing in the places of the others.
+    letters: withAccents(word).flatMap((letter) => [letter, ...withAccents(letter.toUpperCase()).slice(1).fill('')]),
+    capitals: inCapitals(word).map(withAccents),
+  });
+  const [a, b] = [read(one), read(other)];
+  // Behind the first of several, the others can be small as well: ﬁ is FI or Fi.
+  const isCapitalOf = ({ letters, capitals }: typeof a, letter: string, place: number) =>
+    capitals.some((all) => letter === all[place] || (letters[place] === '' && letter === small(all[place] ?? '')));
+  return a.letters.length === b.letters.length && a.letters.every((letter, place) => {
+    const beside = b.letters[place]!;
+    return small(letter) === small(beside) || isCapitalOf(b, letter, place) || isCapitalOf(a, beside, place);
+  });
+}
+
+/** The letters of a word, each with its accents. */
+const withAccents = (word: string): string[] => word.match(/[^]\p{M}*/gu) ?? [];
+
+/**
+ * A word in capitals, in all the ways to write it. In Turkish i keeps its dot. In Greek the accents go, and some then put two dots
+ * on a letter that could be read together with the one before it: Μάιος is ΜΑΪΟΣ or ΜΑΙΟΣ. For և Unicode has only the older of
+ * two ways.
+ */
+function inCapitals(word: string): string[] {
+  // Firefox has no Greek for `toLocaleUpperCase()`.
+  const inGreek = (text: string) =>
+    text.toUpperCase().normalize('NFD').replace(/([\u0370-\u03FF]\u0308?)[\u0300-\u0304\u0306\u0311\u0313\u0314\u0342]+/g, '$1');
+  const withDots = word.normalize('NFD').replace(TWO_DOTS, '$1\u0308');
+  return [word.toUpperCase(), word.toLocaleUpperCase('tr'), inGreek(word), inGreek(withDots), word.replaceAll('և', 'ԵՎ').toUpperCase()].map(composed);
+}
+
+/** The Greek ι or υ that needs two dots once the vowel before it has lost its accent, if neither has them already. */
+const TWO_DOTS = /([αεηιουωΑΕΗΙΟΥΩ][\u0304\u0306\u0313\u0314]*[\u0300-\u0303\u0311\u0342]\u0345?[ιυΙΥ])(?!\u0308)/g;
+
+/** What a text in small letters has in common with all that can be the same: its capitals, without what some ways leave out. */
+const loose = (text: string): string =>
+  text.toUpperCase().normalize('NFD').replace(/(I\p{M}*?)\u0307+|([\u0370-\u03FF])\p{M}+/gu, '$1$2').replaceAll('ԵՎ', 'ԵՒ');
+
+/** Greek letters in a row, with their accents. */
+const GREEK = /[\u0370-\u03FF\u1F00-\u1FFF][\u0300-\u03FF\u1F00-\u1FFF]*/g;
+const SMALL_GREEK = /(?=\p{sc=Grek})\p{Ll}/u;
+/** The Greek capitals of letters that can have an accent. */
+const WITHOUT_ACCENT = /[ΑΕΗΙΟΡΥΩΪΫ]/g;
+
+/**
+ * Makes those Greek capitals of a line small that cannot have lost an accent, because their word has small letters: Αλλα is not
+ * Άλλα. A word of one letter goes with the next word: many sentences begin with Η, which is "the", and ή is "or".
+ */
+function settleAccents(line: string): string {
+  if (line.search(WITHOUT_ACCENT) < 0 || !SMALL_GREEK.test(line)) return line;
+  const words = line.match(GREEK)!;
+  let isSmall = true;
+  for (let place = words.length - 1; place >= 0; place--) {
+    const word = words[place]!;
+    const hasSmall = SMALL_GREEK.test(word);
+    if (hasSmall || word.length > 1) isSmall = hasSmall;
+    if (isSmall) words[place] = word.replace(WITHOUT_ACCENT, small);
+  }
+  let place = 0;
+  return line.replace(GREEK, () => words[place++]!);
+}
+
+/** What two lists have in common, in its order, by the places in both. Nothing if the time runs out. */
+function inCommon<Item>(a: Item[], b: Item[], timeout: number, comparator?: (one: Item, other: Item) => boolean): [number, number][] | undefined {
+  const changes = diffArrays(a, b, { timeout, comparator });
+  if (!changes) return undefined;
+  const pairs: [number, number][] = [];
+  let i = 0;
+  let j = 0;
+  for (const { value, removed, added } of changes) {
+    if (!removed && !added) value.forEach((_, index) => pairs.push([i + index, j + index]));
+    if (!added) i += value.length;
+    if (!removed) j += value.length;
+  }
+  return pairs;
+}
+
+/** A line or a word that is looked for in the other text. */
+interface Sought {
+  /** Two with an equal one are the same. */
+  key: string;
+  /** The text as it is compared, for asking about two with different ones. */
+  counts: string;
+}
+
+/**
+ * The same where case does not count, and it has to be asked about two texts whether they are the same. diffArrays() would then
+ * compare each with all the others, which can take minutes. So it gets only those that have one in the other list.
+ */
+function inCommonIf(
+  a: Sought[], b: Sought[], common: (key: string) => string, timeout: number, options: CompareOptions, time: Time,
+): [number, number][] | undefined {
+  // In most texts no two with different keys could be the same, and there is nothing to ask.
+  const keys = new Set([...a, ...b].map(({ key }) => key));
+  if (new Set(Array.from(keys, common)).size === keys.size) return inCommon(a.map(({ key }) => key), b.map(({ key }) => key), timeout);
+
+  const deadline = performance.now() + timeout;
+  /** The texts of `b` with their keys, by what they have in common with all that can be the same. */
+  const groups = new Map<string, Map<string, string>>();
+  for (const { key, counts } of b) groups.set(common(key), (groups.get(common(key)) ?? new Map<string, string>()).set(counts, key));
+  const groupOf = ({ key }: Sought) => groups.get(common(key));
+  const [groupsA, groupsB] = [a.map(groupOf), b.map(groupOf)];
+  /** For each text of `a`, those of `b` that are the same. */
+  const same = new Map<string, Set<string>>();
+  let asked = 0;
+  for (const [place, { key, counts }] of a.entries()) {
+    const group = groupsA[place];
+    if (!group || same.has(counts)) continue;
+    // One question for each is always in time. There are many more only where the same is written in a great many ways.
+    if (asked > a.length && performance.now() > deadline) return undefined;
+    asked += group.size;
+    same.set(counts, new Set(Array.from(group.keys()).filter((other) => key === group.get(other) || areSame([counts], [other], options, time))));
+  }
+  const found = new Set(Array.from(same.values()).flatMap((texts) => Array.from(texts)));
+  const placesA = Array.from(a.keys()).filter((place) => same.get(a[place]!.counts)?.size);
+  const placesB = Array.from(b.keys()).filter((place) => found.has(b[place]!.counts));
+  // Most of those that are compared have nothing in common, which their groups tell at once.
+  const areAlike = (i: number, j: number) => groupsA[i] === groupsB[j] && same.get(a[i]!.counts)!.has(b[j]!.counts);
+  return inCommon(placesA, placesB, timeout, areAlike)?.map(([i, j]) => [placesA[i]!, placesB[j]!]);
 }
 
 function plain(text: string, index: number, changed = false): Line {
@@ -151,7 +289,9 @@ function alignBlock(
     for (; j < pairB; j++) rows.push({ kind: 'added', left: null, right: plain(b[j]!, startB + j) });
     if (i === a.length && j === b.length) break;
     const [left, right] = compareWords(a[i]!, b[j]!, options, time);
-    rows.push({ kind: 'changed', left: { number: startA + i + 1, ...left }, right: { number: startB + j + 1, ...right } });
+    // Two lines can be different and all their words the same: without the spaces, a Greek letter depends on the word before.
+    const kind = [left, right].some(({ parts }) => parts.some(({ changed }) => changed)) ? 'changed' : 'same';
+    rows.push({ kind, left: { number: startA + i + 1, ...left }, right: { number: startB + j + 1, ...right } });
     i++;
     j++;
   }
@@ -166,28 +306,20 @@ function pairUp(a: string[], b: string[], options: CompareOptions, time: Time): 
 
   // So many cannot be compared each with all the others. But the ones that look the same are found as quickly as equal ones,
   // and a whole text can have another kind of space in it. Between them there may be few enough again.
-  const looks = (lines: string[]) => lines.map((line) => look(line, options).replace(/\s+/g, ' ').trim());
+  const looks = (lines: string[]) => lines.map((line) => look(line, options, loose).replace(/\s+/g, ' ').trim());
   const [looksA, looksB] = [looks(a), looks(b)];
   const inBoth = (lines: string[], others: string[]) => {
     const known = new Set(others);
     return Array.from(lines.keys()).filter((index) => known.has(lines[index]!));
   };
   const [placesA, placesB] = [inBoth(looksA, looksB), inBoth(looksB, looksA)];
-  const changes = diffArrays(placesA.map((index) => looksA[index]!), placesB.map((index) => looksB[index]!), { timeout: rest }) ?? [];
-  const alike: [number, number][] = [];
-  let i = 0;
-  let j = 0;
-  for (const { value, removed, added } of changes) {
-    if (!removed && !added) value.forEach((_, index) => alike.push([placesA[i + index]!, placesB[j + index]!]));
-    if (!added) i += value.length;
-    if (!removed) j += value.length;
-  }
+  const alike = inCommon(placesA.map((index) => looksA[index]!), placesB.map((index) => looksB[index]!), rest) ?? [];
   if (alike.length === 0) return [];
 
   const pairs: [number, number][] = [];
   let fromA = 0;
   let fromB = 0;
-  for (const [toA, toB] of [...alike, [a.length, b.length] as const]) {
+  for (const [toA, toB] of [...alike.map(([i, j]) => [placesA[i]!, placesB[j]!] as const), [a.length, b.length] as const]) {
     for (const [pairA, pairB] of pairUp(a.slice(fromA, toA), b.slice(fromB, toB), options, time)) pairs.push([fromA + pairA, fromB + pairB]);
     if (toA < a.length) pairs.push([toA, toB]);
     fromA = toA + 1;
@@ -204,7 +336,7 @@ function bestPairs(a: string[], b: string[], options: CompareOptions): [number, 
     const words = (line: string) => {
       // The other spaces are needed here, to tell the words apart.
       const joined = cut && options.ignoreSpaces ? line.replace(SPACED, '$1') : line;
-      return wordCounts(look(joined, { ...options, ignoreSpaces: false }), cut);
+      return wordCounts(look(joined, { ...options, ignoreSpaces: false }, loose), cut);
     };
     return similarities(a.map(words), b.map(words));
   };
@@ -360,6 +492,8 @@ const LONGEST_LINE = 10_000;
 
 /** A word, a space or a sign of a line, or a single character of these. */
 interface Piece extends Part {
+  /** The text as it is compared, which is as long. */
+  counts: string;
   /** What counts in it. */
   key: string;
   /** What counts in how it looks. Nothing if nobody can see it. */
@@ -369,10 +503,15 @@ interface Piece extends Part {
   letters?: Piece[];
 }
 
-function toPiece(text: string, options: CompareOptions, { known }: Time): Piece {
-  let counts = known.get(text);
-  if (!counts) known.set(text, (counts = { key: normalize(text, options), look: look(text, options) }));
-  return { text, ...counts, changed: false };
+function toPieces(text: string, counts: string, cut: (text: string) => string[], options: CompareOptions, { known }: Time): Piece[] {
+  const isAsWritten = text === counts;
+  let end = 0;
+  return cut(counts).map((piece) => {
+    let about = known.get(piece);
+    if (!about) known.set(piece, (about = { key: normalize(piece, options), look: look(piece, options) }));
+    // There can be a million of them. Each field by itself is quicker than `...about`.
+    return { text: isAsWritten ? piece : text.slice(end, (end += piece.length)), counts: piece, key: about.key, look: about.look, changed: false };
+  });
 }
 
 function compareWords(left: string, right: string, options: CompareOptions, time: Time): [Omit<Line, 'number'>, Omit<Line, 'number'>] {
@@ -380,7 +519,7 @@ function compareWords(left: string, right: string, options: CompareOptions, time
   const korean = KOREAN.test(left) || KOREAN.test(right);
   const byWords = time.dictionary > 0 && Math.max(left.length, right.length) <= LONGEST_LINE;
   const cut = korean ? undefined : byWords ? (run: string) => words(run, time) : letters;
-  const read = (line: string) => tokenize(line, cut).map((text) => toPiece(text, options, time));
+  const read = (line: string) => toPieces(line, options.ignoreCase ? settleAccents(line) : line, (text) => tokenize(text, cut), options, time);
   const a = read(left);
   const b = read(right);
   // Nothing is left of a space that does not count, and it takes no part.
@@ -389,35 +528,29 @@ function compareWords(left: string, right: string, options: CompareOptions, time
   // Words that look the same belong together, also if they are not the same. If the spaces before and after a changed sum were
   // told apart here, the wrong ones could be taken for each other.
   const looks = (words: Piece[]) => words.map(({ look, key }) => look || key);
+  const sought = (words: Piece[]) => words.map(({ look, key, counts }): Sought => ({ key: look || key, counts }));
   // Long lines with the same words in another order take time that grows with the square of their length.
   const rest = time.deadline - performance.now();
-  const changes = rest > 0 ? diffArrays(looks(wordsA), looks(wordsB), { timeout: rest }) : undefined;
-  if (!changes) return [{ parts: [{ text: left, changed: true }] }, { parts: [{ text: right, changed: true }] }];
+  const alike = rest <= 0 ? undefined : options.ignoreCase
+    ? inCommonIf(sought(wordsA), sought(wordsB), time.commonLook, rest, options, time)
+    : inCommon(looks(wordsA), looks(wordsB), rest);
+  if (!alike) return [{ parts: [{ text: left, changed: true }] }, { parts: [{ text: right, changed: true }] }];
 
   let i = 0;
   let j = 0;
-  let blockA = 0;
-  let blockB = 0;
-  const closeBlock = () => {
-    if (i > blockA || j > blockB) markBlock(wordsA.slice(blockA, i), wordsB.slice(blockB, j), options, time);
-  };
-  for (const change of changes) {
-    const { length } = change.value;
-    if (change.removed) i += length;
-    else if (change.added) j += length;
-    else {
-      closeBlock();
-      for (const end = i + length; i < end; i++, j++) markAlike([wordsA[i]!], [wordsB[j]!], options, time);
-      blockA = i;
-      blockB = j;
-    }
+  for (const [alikeA, alikeB] of [...alike, [wordsA.length, wordsB.length] as const]) {
+    if (alikeA > i || alikeB > j) markBlock(wordsA.slice(i, alikeA), wordsB.slice(j, alikeB), options, time);
+    if (alikeA < wordsA.length) markAlike([wordsA[alikeA]!], [wordsB[alikeB]!], options, time);
+    i = alikeA + 1;
+    j = alikeB + 1;
   }
-  closeBlock();
   return [toLine(left, a), toLine(right, b)];
 }
 
 /** Marks the words of a changed block. Of the text that looks the same at its start and at its end, only what differs. */
 function markBlock(a: Piece[], b: Piece[], options: CompareOptions, time: Time): void {
+  // Where case does not count, two texts can be the same and not look the same: SS and ß.
+  if (options.ignoreCase && isSame(a, b, options, time)) return;
   const [startA, startB] = alikeIn(a, b).at(-1) ?? [0, 0];
   const [endA, endB] = alikeIn(a.slice(startA), b.slice(startB), true).at(-1) ?? [0, 0];
   markAlike(a.slice(0, startA), b.slice(0, startB), options, time);
@@ -457,10 +590,15 @@ function alikeIn(a: Piece[], b: Piece[], atEnd = false): [number, number][] {
 
 const keyOf = (pieces: Piece[]) => pieces.map(({ key }) => key).join('');
 
+function isSame(a: Piece[], b: Piece[], options: CompareOptions, time: Time): boolean {
+  if (keyOf(a) === keyOf(b)) return true;
+  return options.ignoreCase && areSame(a.map(({ counts }) => counts), b.map(({ counts }) => counts), options, time);
+}
+
 /** Marks what differs in two texts that look the same, character by character. */
 function markAlike(a: Piece[], b: Piece[], options: CompareOptions, time: Time): void {
-  if (keyOf(a) === keyOf(b)) return;
-  const cut = (pieces: Piece[]) => pieces.flatMap((piece) => (piece.letters = characters(piece.text).map((text) => toPiece(text, options, time))));
+  if (isSame(a, b, options, time)) return;
+  const cut = (pieces: Piece[]) => pieces.flatMap((piece) => (piece.letters = toPieces(piece.text, piece.counts, characters, options, time)));
   const [lettersA, lettersB] = [cut(a), cut(b)];
   let i = 0;
   let j = 0;
@@ -470,7 +608,7 @@ function markAlike(a: Piece[], b: Piece[], options: CompareOptions, time: Time):
     for (const isSeen of [true, false]) {
       const here = (letters: Piece[], from: number, to: number) => letters.slice(from, to).filter(({ look }) => (look !== '') === isSeen);
       const [one, other] = [here(lettersA, i, endA), here(lettersB, j, endB)];
-      if (keyOf(one) === keyOf(other)) continue;
+      if (isSame(one, other, options, time)) continue;
       for (const [letters, others] of [[one, other], [other, one]] as const) {
         const like = others.map(({ text }) => text).join('');
         const oddLike = remembered((letter) => oddIn(letter, like));
@@ -533,7 +671,7 @@ function markWhole(words: Piece[], others: Piece[]): void {
       const kind = isOdd && !inOther.has(first) ? kindOf(first, '') : null;
       return kind ? { character: first, kind } : undefined;
     });
-    word.letters = characters(word.text).map((text) => ({ text, key: '', look: '', changed: true, named: oddHere(text) }));
+    word.letters = characters(word.text).map((text) => ({ text, counts: '', key: '', look: '', changed: true, named: oddHere(text) }));
   }
 }
 
@@ -571,19 +709,30 @@ function toLine(line: string, words: Piece[]): Omit<Line, 'number'> {
   return { parts, ...(odd.size > 0 && { odd: [...odd.values()] }) };
 }
 
+/** Letters in a row, each of them in one piece. After the first piece come accents, or the parts of a Korean letter. */
+const IN_ONE = /[^\p{M}\u1161-\u1175\u11A8-\u11C2]+(?![\p{M}\u1161-\u1175\u11A8-\u11C2])/gu;
+
 /** Finds the lines with a letter that is not marked, and yet is in one piece in one version and in several in the other. */
 function findPieces(rows: Row[], options: CompareOptions): Comparison['inPieces'] {
   const unmarked = ({ parts }: Line) => parts.reduce((text, part) => (part.changed ? text : text + part.text), '');
+  // Where case does not count, letters in one piece can be the same though they are written in another way. Those in several stay,
+  // and İ is not one of them: in small letters it is an i with a dot of its own.
+  const inOneWay = (text: string) => small(text).replace(/i\u0307+/g, 'i').replace(IN_ONE, (letters) => composed(loose(letters)));
+  const pieces = (text: string) => counted(options.ignoreCase ? inOneWay(text) : text, options);
   const lines: number[] = [];
   let letter = '';
   for (const { left, right } of rows) {
     if (!left || !right) continue;
     const [one, other] = [unmarked(left), unmarked(right)];
     if (one === other || counted(one, options) === counted(other, options)) continue;
+    if (options.ignoreCase && pieces(one) === pieces(other)) continue;
     lines.push(right.number);
     if (letter) continue;
-    const [lettersOfOne, lettersOfOther] = [one, other].map((text) => characters(counted(text, options))) as [string[], string[]];
-    letter = composed(lettersOfOther.find((letter, index) => letter !== lettersOfOne[index]) ?? '');
+    const [lettersOfOne, lettersOfOther] = [one, other].map((text) => characters(pieces(text))) as [string[], string[]];
+    const place = lettersOfOther.findIndex((letter, index) => letter !== lettersOfOne[index]);
+    const [ofOther = '', ofOne = ''] = [lettersOfOther[place], lettersOfOne[place]];
+    // The one in several pieces, which has all its accents.
+    letter = composed(ofOne.length > ofOther.length ? ofOne : ofOther);
   }
   return lines.length > 0 ? { letter, lines } : null;
 }

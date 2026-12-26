@@ -1599,6 +1599,11 @@ home page goes into the box that is still empty, or else into the first.
 "Ignore spaces" ignores all of them, as `diff -w` does: "10 %" is the same as "10%", and "1 000" as "1000". They still
 show where a word ends, and each text is shown with its own. A line that is called changed always has something marked.
 
+"Ignore upper and lower case" takes a text for the same as its capitals, in any language: "Straße" and "STRASSE", "ışık"
+and "IŞIK", "Αθήνα" and "ΑΘΗΝΑ", which has no accent. Small letters stay what they are: "Maße" is not "Masse", and "που"
+is not "πού". So SS is the same as ß and as ss, which are not the same. An equal key cannot say that: wherever two texts
+could have the same capitals, `areSame()` looks at both.
+
 Two lines that look the same and are not come out as one changed line. What differs has a frame, and some width if it has
 none of its own. Below the line stands what it is, for example "no-break space (U+00A0)" or "Cyrillic". There nobody takes
 it for a part of the text, it needs no mouse, a screen reader comes by it, and it is not copied with the text. Lines and
