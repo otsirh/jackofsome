@@ -283,6 +283,8 @@ describe('what was noted inside a photo stays behind', () => {
     context.register(context.stream(content, { Type: 'XObject', Subtype: 'Image', Width: 16, Height: 16, ColorSpace: 'DeviceGray', BitsPerComponent: 8, ...entries }));
 
   test('wherever the photo is', async () => {
+    // Another second would make it another file.
+    vi.setSystemTime(0);
     const file = (...notes: string[]) => make((doc) => {
       const { context } = doc;
       const photo = (where: string, entries: Dict = {}) => picture(doc, jpeg(...notes.map((note) => note + where)), { Filter: 'DCTDecode', ...entries });
