@@ -208,6 +208,14 @@ history with where it was when the last file was asked for:
 So nobody is asked who has only opened a file, nor who has downloaded the work and undone all of it after that. Each
 tool says for itself which states are blank: no boxes, no marks, or the pages as they were when they were opened.
 
+A phone loads the page anew when somebody pulls it down past its top, which is soon done by mistake while scrolling up.
+An iPhone does not even ask before that: Safari has no `beforeunload` there. So as long as there is something to lose,
+the page cannot be pulled (`holdPull()` in the kit). What Safari obeys was tried in iOS 27.3. It is
+`overscroll-behavior-y: none` on `html`: neither `contain` holds the page there, nor `none` on `body`. Older iPhones are
+said to reload in spite of it. There the page takes a pull for itself if it begins at the top, but one that begins
+further down and goes on past the top still reloads. On every iPhone the button in Safari that loads the page anew does
+so without a question, and so does closing the tab.
+
 What takes a while, such as a file that is being read, comes into the history with `insert` or `rebase`, and never with
 `set`: something may have been undone in the meantime, and `set` would take away that it can be redone.
 

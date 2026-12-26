@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useBlocker } from 'react-router';
+import { holdPull } from './holdPull.ts';
 
 const unsaved = new Set<object>();
 const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -12,9 +13,11 @@ const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
 export function askBeforeClosing(owner: object, dirty: boolean): void {
   if (dirty) unsaved.add(owner);
   else unsaved.delete(owner);
+  const isLoss = unsaved.size > 0;
   // Adding it once more changes nothing.
-  if (unsaved.size > 0) window.addEventListener('beforeunload', onBeforeUnload);
+  if (isLoss) window.addEventListener('beforeunload', onBeforeUnload);
   else window.removeEventListener('beforeunload', onBeforeUnload);
+  holdPull(isLoss);
 }
 
 /** Asks before unsaved work is lost, both when leaving the site and inside it. */
