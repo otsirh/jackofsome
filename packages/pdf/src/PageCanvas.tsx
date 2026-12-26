@@ -76,7 +76,8 @@ export function PageCanvas({ doc, page, scale, fields = true, className, onShown
       const whole = await drawing.whole;
       if (!stale) setShown(whole ? 'whole' : 'part');
     })().catch((error: unknown) => {
-      if (stale) return;
+      // When another file is chosen, the document is closed a moment before its pages go, and breaks off what is being drawn.
+      if (stale || doc.loadingTask.destroyed) return;
       console.error(error);
       // If it is only at this size that the page cannot be drawn, it stays as it was at the last one.
       setShown((before) => before ?? 'nothing');

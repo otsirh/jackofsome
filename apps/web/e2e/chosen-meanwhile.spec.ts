@@ -1,6 +1,7 @@
-import { expect, jpeg, pdf, test, type Page } from '@jackofsome/e2e';
+import { expect, jpeg, pdf, rawPages, rawPdf, stream, test, type Page } from '@jackofsome/e2e';
 
-const contract = await pdf('contract.pdf', ['Contract']);
+/** So much is on its page that it is still being drawn when the other file is chosen. */
+const contract = rawPdf('contract.pdf', { ...rawPages(['']), 5: stream('0 0 m 595 842 l S\n'.repeat(200_000)) });
 const annex = await pdf('annex.pdf', ['Annex', 'Its second page']);
 const hasPage2 = (page: Page) => expect(page.getByRole('region', { name: 'Page 2' })).toBeVisible();
 const isWide = (page: Page) => expect.poll(() => (
