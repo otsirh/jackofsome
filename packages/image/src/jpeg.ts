@@ -5,8 +5,9 @@
  */
 
 const START = 0xd8;
-const END = 0xd9;
-const TABLES = 0xc4;
+export const END = 0xd9;
+/** The codes that the picture data is written in. */
+export const TABLES = 0xc4;
 const RESTARTS = 0xdd;
 /** Opens a scan: what follows this segment is picture data. */
 export const DATA = 0xda;
@@ -142,21 +143,60 @@ function needed(bytes: Uint8Array, { marker, from, to }: Segment, profile: boole
 
 // ------------------------------------------------- reading the picture data
 
-interface Component {
+/** Blocks or units of a picture, in rows. */
+interface Rows {
+  across: number;
+  down: number;
+}
+
+export interface Component {
   id: number;
-  /** How many of its blocks there are in each unit of the picture, and how many in a scan of its own. */
-  inUnit: number;
-  alone: number;
+  /** Its blocks in each unit of the picture, in a scan of its own, and in all of the units. Some of the last only fill them up. */
+  inUnit: Rows;
+  alone: Rows;
+  all: Rows;
+  /** The first value of each block, which is its color as a whole. The others say how the pixels differ from that. */
+  firsts: Int32Array | null;
   /** For each of the 64 values of a block, how many of its last bits no scan has told yet. */
   untold: Uint8Array;
   /** In a progressive picture, a bit for each value of each block, set once the value is not zero. From then on every scan has a bit for it. */
   known: Uint32Array | null;
 }
 
-interface Frame {
-  units: number;
+export interface Frame {
+  width: number;
+  height: number;
+  units: Rows;
   progressive: boolean;
   components: Component[];
+}
+
+/** What a scan tells of each block: its values from the first of these numbers to the last, but for so many of their last bits. */
+export interface Scan {
+  start: number;
+  end: number;
+  low: number;
+  /** Whether that is only one more bit of them, and those above it were told before. */
+  again: boolean;
+}
+
+/** Is told of everything in a picture, in the same order. */
+export interface Listener {
+  segment: (segment: Segment) => void;
+  /** The blocks of a scan follow. */
+  scan: (scan: Scan, frame: Frame) => void;
+  /** The next block, by its place among all of its component. The codes are those for all of its values but the first. */
+  block: (component: Component, at: number, codes: Uint16Array) => void;
+  /** Another value. The symbol says how many zeros stand in front of it, and in how many bits it is written. */
+  value: (symbol: number, bits: number) => void;
+  /** One more bit of a value that is known already. */
+  bit: (bit: number) => void;
+  /** Nothing new follows in this block. */
+  end: () => void;
+  /** Behind this marker the data starts anew. */
+  restart: (marker: number) => void;
+  /** That was the last block. */
+  finish: () => void;
 }
 
 /**
@@ -181,13 +221,50 @@ function endOfPicture(bytes: Uint8Array): number | null {
     }
     if (!scan) return isCutAt(bytes, at) ? null : bytes.length;
     if (!frame) return bytes.length;
-    // Every block takes at least a bit.
-    if (!(frame.units > 0 && frame.units <= bytes.length * 8)) return null;
-    if (!readScan(bytes, scan, frame, tables, interval, data)) {
+    if (!isPossible(frame, bytes)) return null;
+    if (!atOnce(readScan(bytes, scan, frame, tables, interval, data))) {
       // The file is over if nothing follows but what may be the start of a marker.
       return bytes.subarray(data.at, contentEnd(bytes)).every((byte) => byte === 0xff) ? null : bytes.length;
     }
-    if (frame.components.every(({ untold }) => untold.every((bits) => bits === 0))) return data.end;
+    if (isTold(frame)) return data.end;
+  }
+}
+
+/** Every block takes at least a bit. */
+const isPossible = ({ units }: Frame, { length }: Uint8Array) => units.across * units.down > 0 && units.across * units.down <= length * 8;
+/** Whether there is nothing that a further scan could tell. */
+const isTold = ({ components }: Frame) => components.every(({ untold }) => untold.every((bits) => bits === 0));
+
+function atOnce<Result>(steps: Generator<void, Result>): Result {
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
+}
+
+/**
+ * Follows a picture through every block of every scan, one row after another, and tells of everything on the way. Null if it
+ * cannot be followed to its end.
+ */
+export function* readPicture(bytes: Uint8Array, listener?: Listener): Generator<void, Frame | null> {
+  const data = new Bits(bytes);
+  const tables: Uint16Array[] = [];
+  let frame: Frame | null = null;
+  let interval = 0;
+  for (let at = 2; ; at = nextMarker(bytes, data.end)) {
+    let scan: Segment | null = null;
+    for (const segment of segments(bytes, at)) {
+      const { marker, from, to } = segment;
+      if (marker === TABLES) readTables(bytes, from + 4, to, tables);
+      else if (marker === RESTARTS) interval = number(bytes, from + 4);
+      else if (isFrame(marker)) frame = frame ? null : readFrame(bytes, segment);
+      else if (marker === DATA) scan = segment;
+      listener?.segment(segment);
+      at = to;
+    }
+    if (!frame || !isPossible(frame, bytes)) return null;
+    if (!scan) return bytes[at + 1] === END || isTold(frame) ? frame : null;
+    if (!(yield* readScan(bytes, scan, frame, tables, interval, data, listener))) return null;
   }
 }
 
@@ -201,18 +278,22 @@ function readFrame(bytes: Uint8Array, { marker, from }: Segment): Frame | null {
   });
   const widest = Math.max(...listed.map(({ across }) => across));
   const tallest = Math.max(...listed.map(({ down }) => down));
+  const units = { across: Math.ceil(width / (8 * widest)), down: Math.ceil(height / (8 * tallest)) };
   return {
-    units: Math.ceil(width / (8 * widest)) * Math.ceil(height / (8 * tallest)),
+    width, height, units,
     progressive: marker === 0xc2,
-    components: listed.map(({ id, across, down }) => {
-      const alone = Math.ceil(Math.ceil((width * across) / widest) / 8) * Math.ceil(Math.ceil((height * down) / tallest) / 8);
-      return { id, inUnit: across * down, alone, untold: new Uint8Array(64).fill(255), known: null };
-    }),
+    components: listed.map(({ id, across, down }) => ({
+      id,
+      inUnit: { across, down },
+      alone: { across: Math.ceil(Math.ceil((width * across) / widest) / 8), down: Math.ceil(Math.ceil((height * down) / tallest) / 8) },
+      all: { across: units.across * across, down: units.down * down },
+      firsts: null, untold: new Uint8Array(64).fill(255), known: null,
+    })),
   };
 }
 
 /** For any sixteen bits, the symbol whose code they start with and, above it, the length of that code. Zero if they start with none. */
-function readTables(bytes: Uint8Array, at: number, to: number, tables: Uint16Array[]): void {
+export function readTables(bytes: Uint8Array, at: number, to: number, tables: Uint16Array[]): void {
   while (at + 17 <= to) {
     // Which table this is, how many codes there are of each length, and the symbols. The codes themselves follow from that.
     const table = (tables[bytes[at]!] = new Uint16Array(1 << 16));
@@ -226,65 +307,102 @@ function readTables(bytes: Uint8Array, at: number, to: number, tables: Uint16Arr
 }
 
 const NO_CODES = new Uint16Array(1 << 16);
+const ONE: Rows = { across: 1, down: 1 };
 
 /** Follows a scan through all of its blocks. False if the data ends before they do, or is not what it should be. */
-function readScan(bytes: Uint8Array, { from, to }: Segment, frame: Frame, tables: Uint16Array[], interval: number, data: Bits): boolean {
+function* readScan(
+  bytes: Uint8Array, { from, to }: Segment, frame: Frame, tables: Uint16Array[], interval: number, data: Bits, listener?: Listener,
+): Generator<void, boolean> {
   data.start(to);
-  const parts: { component: Component; first: Uint16Array; others: Uint16Array }[] = [];
+  const parts: { component: Component; first: Uint16Array; others: Uint16Array; before: number }[] = [];
   let at = from + 5;
   for (let left = bytes[from + 4]!; left > 0; left--, at += 2) {
     const component = frame.components.find(({ id }) => id === bytes[at]);
     if (!component) return false;
-    if (frame.progressive) component.known ??= new Uint32Array(component.alone * 2);
-    parts.push({ component, first: tables[bytes[at + 1]! >> 4] ?? NO_CODES, others: tables[16 + (bytes[at + 1]! & 15)] ?? NO_CODES });
+    const { alone, all } = component;
+    component.firsts ??= new Int32Array(all.across * all.down);
+    if (frame.progressive) component.known ??= new Uint32Array(alone.across * alone.down * 2);
+    parts.push({ component, first: tables[bytes[at + 1]! >> 4] ?? NO_CODES, others: tables[16 + (bytes[at + 1]! & 15)] ?? NO_CODES, before: 0 });
   }
   // A progressive picture comes in many scans. Each tells only some of a block's values, and of those only some of the bits.
   const [start, end, bits] = frame.progressive ? [bytes[at]!, bytes[at + 1]!, bytes[at + 2]!] : [0, 63, 0];
   const again = bits >> 4 > 0;
+  const low = bits & 15;
+  listener?.scan({ start, end, low, again }, frame);
 
   // In a scan of its own a component has no blocks that only fill up the last units.
   const alone = parts.length === 1;
   const units = alone ? parts[0]!.component.alone : frame.units;
   /** How many of the blocks to come have nothing more in this scan. */
   let empty = 0;
-  for (let unit = 0; unit < units; unit++) {
+  for (let unit = 0; unit < units.across * units.down; unit++) {
     if (interval > 0 && unit > 0 && unit % interval === 0) {
       // Here stands a marker, by which a decoder finds its way again after damage. They are numbered from 0 to 7, over and over.
       const restart = nextMarker(bytes, data.end);
-      if (bytes[restart + 1] !== 0xd0 + ((unit / interval - 1) & 7)) return false;
+      const marker = 0xd0 + ((unit / interval - 1) & 7);
+      if (bytes[restart + 1] !== marker) return false;
       data.start(restart + 2);
+      for (const part of parts) part.before = 0;
+      listener?.restart(marker);
     }
-    for (const { component, first, others } of parts) {
-      for (let left = alone ? 1 : component.inUnit; left > 0; left--) {
-        if (start === 0) data.take(again ? 1 : data.symbol(first));
+    const [x, y] = [unit % units.across, Math.floor(unit / units.across)];
+    if (x === 0) yield;
+    for (const part of parts) {
+      const { component, first, others } = part;
+      const { across, down } = alone ? ONE : component.inUnit;
+      for (let inner = 0; inner < across * down; inner++) {
+        const place = (y * down + Math.floor(inner / across)) * component.all.across + x * across + (inner % across);
+        if (start === 0 && again) {
+          component.firsts![place]! |= data.take(1) << low;
+        } else if (start === 0) {
+          const size = data.symbol(first);
+          const more = data.take(size);
+          // It is stored how much more the value is than the one before. If the highest bit of a number is not set, it is below zero.
+          part.before += more >> (size - 1) === 0 ? more - (1 << size) + 1 : more;
+          component.firsts![place] = part.before << low;
+        }
+        listener?.block(component, place, others);
         if (end === 0) continue;
-        if (again) empty = refine(data, others, start, end, component.known!, unit, empty);
-        else if (empty > 0) empty--;
-        else empty = readValues(data, others, Math.max(1, start), end, component.known, unit);
+        if (again) empty = refine(data, others, start, end, component.known!, unit, empty, listener);
+        else if (empty === 0) empty = readValues(data, others, Math.max(1, start), end, component.known, unit, listener);
+        else {
+          empty--;
+          listener?.end();
+        }
       }
     }
     if (data.ranOut) return false;
   }
-  for (const { component } of parts) component.untold.fill(bits & 15, start, end + 1);
+  listener?.finish();
+  for (const { component } of parts) component.untold.fill(low, start, end + 1);
   return true;
 }
 
 /** Reads the values of a block that no scan has told anything of. Returns how many blocks after it have none. */
-function readValues(data: Bits, codes: Uint16Array, start: number, end: number, known: Uint32Array | null, block: number): number {
+function readValues(data: Bits, codes: Uint16Array, start: number, end: number, known: Uint32Array | null, block: number, listener?: Listener): number {
   for (let at = start; at <= end; at++) {
     const symbol = data.symbol(codes);
     const zeros = symbol >> 4;
     const size = symbol & 15;
-    if (size === 0 && zeros < 15) return (1 << zeros) - 1 + data.take(zeros);
+    if (size === 0 && zeros < 15) {
+      listener?.end();
+      return (1 << zeros) - 1 + data.take(zeros);
+    }
     at += zeros;
-    data.take(size);
+    const value = data.take(size);
+    listener?.value(symbol, value);
     if (known && size > 0) known[block * 2 + (at >> 5)]! |= 1 << (at & 31);
   }
   return 0;
 }
 
 /** Reads one more bit of the values that are known, and which others are not zero after all. Returns how many blocks after it have only the former. */
-function refine(data: Bits, codes: Uint16Array, start: number, end: number, known: Uint32Array, block: number, empty: number): number {
+function refine(data: Bits, codes: Uint16Array, start: number, end: number, known: Uint32Array, block: number, empty: number, listener?: Listener): number {
+  const isKnown = (at: number) => (known[block * 2 + (at >> 5)]! & (1 << (at & 31))) !== 0;
+  const readBit = () => {
+    const bit = data.take(1);
+    listener?.bit(bit);
+  };
   let at = start;
   while (at <= end && empty === 0) {
     const symbol = data.symbol(codes);
@@ -294,17 +412,19 @@ function refine(data: Bits, codes: Uint16Array, start: number, end: number, know
       empty = (1 << zeros) + data.take(zeros);
       break;
     }
-    data.take(size);
+    const value = data.take(size);
+    listener?.value(symbol, value);
     // Past that many zeros. The known values on the way are not counted, and have their bit here.
     for (; at <= end; at++) {
-      if (known[block * 2 + (at >> 5)]! & (1 << (at & 31))) data.take(1);
+      if (isKnown(at)) readBit();
       else if (zeros-- === 0) break;
     }
     if (size > 0) known[block * 2 + (at >> 5)]! |= 1 << (at & 31);
     at++;
   }
   if (empty === 0) return 0;
-  for (; at <= end; at++) if (known[block * 2 + (at >> 5)]! & (1 << (at & 31))) data.take(1);
+  listener?.end();
+  for (; at <= end; at++) if (isKnown(at)) readBit();
   return empty - 1;
 }
 

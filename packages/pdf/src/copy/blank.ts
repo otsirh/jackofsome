@@ -1,9 +1,14 @@
 import { decodePDFRawStream, PDFArray, PDFBool, PDFDict, PDFName, PDFNumber, PDFRawStream, type PDFObject } from '@cantoo/pdf-lib';
+import { blankJpeg, type Span } from '@jackofsome/image/blankJpeg';
 import { breathe } from '@jackofsome/kit';
-import { around, cut, type Point, type Shape } from './geometry.ts';
+import type { Shape } from './geometry.ts';
+import { withoutWrapping } from './notes.ts';
+import { Seen } from './seen.ts';
 
 const name = PDFName.of;
 const [FILTER, SETTINGS, FLATE] = [name('Filter'), name('DecodeParms'), name('FlateDecode')];
+/** Readers know the short name as well. */
+const JPEG: (PDFObject | undefined)[] = [name('DCTDecode'), name('DCT')];
 
 /**
  * Puts something else in the place of all of a picture that none of these shapes shows: the nearest that one does show. So
@@ -16,9 +21,12 @@ const [FILTER, SETTINGS, FLATE] = [name('Filter'), name('DecodeParms'), name('Fl
  */
 export async function blank(picture: PDFRawStream, shapes: Shape[], signal?: AbortSignal): Promise<boolean> {
   const { dict, contents } = picture;
+  // It may also be in another file, and not in this one.
+  if (dict.has(name('F'))) return false;
+  const filters = listOf(dict.lookup(FILTER));
+  if (JPEG.includes(filters.at(-1))) return blankPhoto(picture, shapes, signal);
   const layout = layoutOf(dict);
   if (!layout) return false;
-  const filters = listOf(dict.lookup(FILTER));
   const ways = [
     // A picture as high as ten pages takes 100 MB and more. The browser unpacks it part by part, and there is never more of it than that.
     ...(filters.length === 1 && filters[0] === FLATE ? [() => inParts(contents).pipeThrough(new DecompressionStream('deflate'))] : []),
@@ -38,6 +46,33 @@ export async function blank(picture: PDFRawStream, shapes: Shape[], signal?: Abo
     return true;
   }
   return false;
+}
+
+/** The same for a JPEG. It is never unpacked to pixels, so what can be seen of it loses nothing. */
+async function blankPhoto(picture: PDFRawStream, shapes: Shape[], signal?: AbortSignal): Promise<boolean> {
+  const { dict } = picture;
+  const photo = withoutWrapping(picture);
+  if (!photo) return false;
+  const [width, height] = [numberIn(dict, 'Width'), numberIn(dict, 'Height')];
+  const seen = new Seen(width, height, shapes);
+  const steps = blankJpeg(photo.contents, width, height, (top, bottom, more) => seen.columnsIn(top, bottom, more));
+  try {
+    let step = steps.next();
+    for (; !step.done; step = steps.next()) {
+      await breathe();
+      signal?.throwIfAborted();
+    }
+    if (!step.value) return false;
+    picture.updateContents(step.value);
+  } catch {
+    signal?.throwIfAborted();
+    // There may not be enough room for it.
+    return false;
+  }
+  if (photo === picture) return true;
+  dict.delete(SETTINGS);
+  for (const [key, value] of photo.dict.entries()) dict.set(key, value);
+  return true;
 }
 
 /** So many bytes go in at a time. What Safari gets in one piece, it also hands over in one, and a white picture is a thousand times as large as what is stored of it. */
@@ -80,8 +115,7 @@ function layoutOf(dict: PDFDict): Layout | undefined {
   const bits = isStencil ? 1 : numberIn(dict, 'BitsPerComponent');
   if (![width, height, parts].every((count) => Number.isInteger(count) && count > 0) || ![1, 2, 4, 8, 16].includes(bits)) return undefined;
   const length = Math.ceil((width * parts * bits) / 8);
-  // The samples may also be in another file, and not in this one.
-  if (length * height > MOST || dict.has(name('F'))) return undefined;
+  if (length * height > MOST) return undefined;
 
   const layout = { width, height, parts, bits, length };
   const settings = listOf(dict.lookup(SETTINGS));
@@ -114,66 +148,31 @@ function numberIn(dict: PDFObject | undefined, key: string, otherwise = NaN): nu
   return value instanceof PDFNumber ? value.asNumber() : otherwise;
 }
 
-/** Some of the bytes in a row: from the first number up to the second, without that one. */
-type Span = [from: number, to: number];
-
-/** Corners have been through several sums. What reaches less than this into a pixel does not show it. */
-const SLIVER = 0.001;
-
-/** What can be seen of the rows of a picture. */
-class Seen {
-  /** After this row there is nothing more. */
-  readonly last: number;
-  /** In pixels, from the first row down, and where each begins and ends. */
-  private readonly areas: { shape: Shape; top: number; bottom: number }[];
-  /** So many bytes, and no fewer, hold whole pixels. */
-  private unit = 1;
-
-  constructor(private readonly layout: Layout, shapes: Shape[]) {
-    const { width, height, parts, bits } = layout;
-    while ((this.unit * 8) % (parts * bits) > 0) this.unit++;
-    this.areas = shapes.flatMap((one) => {
-      const shape = one.map(([x, y]): Point => [x * width, (1 - y) * height]);
-      const [left, top, right, bottom] = around(shape);
-      // A picture that ends where the page begins has nothing on it.
-      return right - left > SLIVER && bottom - top > SLIVER ? [{ shape, top, bottom }] : [];
-    });
-    this.last = Math.min(height - 1, Math.ceil(Math.max(...this.areas.map(({ bottom }) => bottom)) - SLIVER));
-  }
-
-  /** Puts the nearest bytes that can be seen in the place of the others. False if there are none in this row. */
-  keep(bytes: Uint8Array, row: number): boolean {
-    const { unit } = this;
-    const repeat = (from: number, to: number, source: number) => {
-      for (let at = from; at < to; at++) bytes[at] = bytes[source + ((at - from) % unit)]!;
-    };
-    let end = 0;
-    for (const [from, to] of this.spansIn(row)) {
-      if (from > end) {
-        const middle = end === 0 ? 0 : end + Math.ceil((from - end) / unit / 2) * unit;
-        repeat(end, middle, end - unit);
-        repeat(middle, from, from);
-      }
-      end = Math.max(end, to);
+/** Puts the nearest bytes that can be seen in the place of the others in a row. False if there are none. */
+function keep(bytes: Uint8Array, columns: Span[], { parts, bits, length }: Layout): boolean {
+  // So many bytes, and no fewer, hold whole pixels.
+  let unit = 1;
+  while ((unit * 8) % (parts * bits) > 0) unit++;
+  const unitsIn = (pixels: number) => (pixels * parts * bits) / 8 / unit;
+  const repeat = (from: number, to: number, source: number) => {
+    for (let at = from; at < to; at++) bytes[at] = bytes[source + ((at - from) % unit)]!;
+  };
+  let end = 0;
+  for (const [first, last] of columns) {
+    const from = Math.floor(unitsIn(first)) * unit;
+    if (from > end) {
+      const middle = end === 0 ? 0 : end + Math.ceil((from - end) / unit / 2) * unit;
+      repeat(end, middle, end - unit);
+      repeat(middle, from, from);
     }
-    if (end > 0) repeat(end, bytes.length, end - unit);
-    return end > 0;
+    end = Math.max(end, Math.min(length, Math.ceil(unitsIn(last)) * unit));
   }
-
-  /** With one more pixel all around: readers mix those at the edge with the next ones. */
-  private spansIn(row: number): Span[] {
-    const { unit, layout: { parts, bits, length } } = this;
-    const unitsIn = (pixels: number) => (pixels * parts * bits) / 8 / unit;
-    return this.areas.filter(({ top, bottom }) => row >= Math.floor(top + SLIVER) - 1 && row <= Math.ceil(bottom - SLIVER)).map(({ shape }): Span => {
-      const [left, , right] = around(cut(cut(shape, ([, y]) => y - (row - 1)), ([, y]) => row + 2 - y));
-      return [
-        Math.max(0, Math.floor(unitsIn(Math.floor(left + SLIVER) - 1)) * unit),
-        Math.min(length, Math.ceil(unitsIn(Math.ceil(right - SLIVER) + 1)) * unit),
-      ];
-    }).sort(([from], [other]) => from - other);
-  }
+  if (end > 0) repeat(end, length, end - unit);
+  return end > 0;
 }
 
+/** Readers mix the pixels at an edge with the next ones. So one more of them stays as it is, on all sides. */
+const MARGIN = 1;
 /** The guess that a byte is like the one above it. To a row that is like the one before it there is nothing more, and thousands of them take up next to nothing. */
 const ABOVE = 2;
 /** So many rows go on at a time. One by one, that alone would take longer than all that is done to them. */
@@ -182,8 +181,10 @@ const MANY = 64;
 /** Reads the rows of a picture as they come in, and writes them again, each with the kind of guess that it had. */
 function blanking(layout: Layout, shapes: Shape[], signal?: AbortSignal): TransformStream<Uint8Array, Uint8Array<ArrayBuffer>> {
   type Out = TransformStreamDefaultController<Uint8Array<ArrayBuffer>>;
-  const { height, parts, bits, length, stored } = layout;
-  const seen = new Seen(layout, shapes);
+  const { width, height, parts, bits, length, stored } = layout;
+  const seen = new Seen(width, height, shapes);
+  /** After so many rows there is nothing that is still needed. */
+  const needed = Math.min(height, seen.bottom + MARGIN);
   /** How far it is from a byte to the same one of the next pixel. Where several pixels share a byte, that is the next byte. */
   const step = Math.ceil((parts * bits) / 8);
 
@@ -216,7 +217,7 @@ function blanking(layout: Layout, shapes: Shape[], signal?: AbortSignal): Transf
     const more = line.subarray(line.length - length);
     for (let at = step; at < now.length; at++) now[at] = more[at - step]! + guess(kind, now[at - step]!, above[at]!, above[at - step]!);
     next.set(now);
-    if (seen.keep(next.subarray(step), row)) {
+    if (keep(next.subarray(step), seen.columnsIn(row, row + 1, MARGIN), layout)) {
       // Of the rows in between, the first half becomes like the one before them, and the rest like this one.
       const likeBefore = row === hidden ? 0 : Math.ceil(hidden / 2);
       if (hidden > 0) repeat(likeBefore, out);
@@ -236,12 +237,12 @@ function blanking(layout: Layout, shapes: Shape[], signal?: AbortSignal): Transf
   };
 
   const finish = (out: Out) => {
-    if (row <= seen.last) throw new Error('The picture ends too early');
+    if (row < needed) throw new Error('The picture ends too early');
     repeat(hidden + height - row, out);
   };
   return new TransformStream({
     async transform(chunk, out) {
-      for (let at = 0; at < chunk.length && row <= seen.last;) {
+      for (let at = 0; at < chunk.length && row < needed;) {
         const part = chunk.subarray(at, at + line.length - filled);
         line.set(part, filled);
         at += part.length;
@@ -251,7 +252,7 @@ function blanking(layout: Layout, shapes: Shape[], signal?: AbortSignal): Transf
         await breathe();
         signal?.throwIfAborted();
       }
-      if (row <= seen.last) return;
+      if (row < needed) return;
       // What is stored of the rest does not have to be read.
       finish(out);
       out.terminate();

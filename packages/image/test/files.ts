@@ -56,9 +56,13 @@ export interface JpegOptions {
   notes?: Uint8Array[];
   /** How many of a block's 64 values are not zero, at most. */
   detail?: number;
+  /** The last value of no block is zero, and there is no code for a block that ends before it. */
+  toTheEnd?: boolean;
   /** Nothing but one shade, as on blank paper. */
   blank?: boolean;
   seed?: number;
+  /** Which blocks have something else in them, by the pixels that they take up. All the others are the same without this. */
+  other?: (left: number, top: number, right: number, bottom: number) => boolean;
 }
 
 /** How many codes there are of each length, from one bit up: a few short ones, more long ones, and some of the longest there can be. */
@@ -110,21 +114,29 @@ class Data {
 }
 
 /** A JPEG of noise. Every decoder opens it. */
-export function jpeg({ width = 70, height = 50, sampling = [[2, 2], [1, 1], [1, 1]], scans = 'together', restart = 0, notes = [], detail = 12, blank = false, seed = 1 }: JpegOptions = {}): Uint8Array<ArrayBuffer> {
-  const next = dice(seed);
+export function jpeg({ width = 70, height = 50, sampling = [[2, 2], [1, 1], [1, 1]], scans = 'together', restart = 0, notes = [], detail = 12, toTheEnd = false, blank = false, seed = 1, other }: JpegOptions = {}): Uint8Array<ArrayBuffer> {
+  const [next, nextOther] = [dice(seed), dice(seed + 1)];
+  const makeBlock = (next: (below: number) => number) => {
+    const block = Array<number>(64).fill(0);
+    if (blank) return block;
+    block[0] = next(400) - 200;
+    for (let left = next(detail + 1); left > 0; left--) block[1 + (next(64) * next(64) >> 6) % 63] = next(31) - 15;
+    if (toTheEnd) block[63] = 1;
+    return block;
+  };
   const first = codesFor(FIRST);
-  const rest = codesFor(REST);
+  const symbols = toTheEnd ? REST.filter((symbol) => symbol > 0) : REST;
+  const rest = codesFor(symbols);
   const widest = Math.max(...sampling.map(([across]) => across));
   const tallest = Math.max(...sampling.map(([, down]) => down));
   const units = { across: Math.ceil(width / (8 * widest)), down: Math.ceil(height / (8 * tallest)) };
   const components = sampling.map(([across, down], index) => {
     const columns = units.across * across;
-    const blocks = Array.from({ length: columns * units.down * down }, () => {
-      const block = Array<number>(64).fill(0);
-      if (blank) return block;
-      block[0] = next(400) - 200;
-      for (let left = next(detail + 1); left > 0; left--) block[1 + (next(64) * next(64) >> 6) % 63] = next(31) - 15;
-      return block;
+    const [blockWidth, blockHeight] = [(8 * widest) / across, (8 * tallest) / down];
+    const blocks = Array.from({ length: columns * units.down * down }, (_, at) => {
+      const [left, top] = [(at % columns) * blockWidth, Math.floor(at / columns) * blockHeight];
+      const block = makeBlock(next);
+      return other?.(left, top, left + blockWidth, top + blockHeight) ? makeBlock(nextOther) : block;
     });
     // In a scan of its own a component has no more blocks than its part of the picture takes.
     return { id: index + 1, across, down, columns, blocks, own: { across: Math.ceil(Math.ceil((width * across) / widest) / 8), down: Math.ceil(Math.ceil((height * down) / tallest) / 8) } };
@@ -231,11 +243,11 @@ export function jpeg({ width = 70, height = 50, sampling = [[2, 2], [1, 1], [1, 
     segment(0xdb, [0], zeros(64).fill(4)),
     segment(scans === 'progressive' ? 0xc2 : 0xc0, [8], u16(height), u16(width), [components.length], components.flatMap(({ id, across, down }) => [id, (across << 4) | down, 0])),
     // Two tables in one segment, as many programs write them.
-    segment(0xc4, [0x00], first.counts, FIRST, [0x10], rest.counts, REST),
+    segment(0xc4, [0x00], first.counts, FIRST, [0x10], rest.counts, symbols),
     ...(restart ? [segment(0xdd, u16(restart))] : []),
     luminance!,
     // Between scans there may be more tables.
-    ...others.flatMap((data) => [segment(0xc4, [0x10], rest.counts, REST), data]),
+    ...others.flatMap((data) => [segment(0xc4, [0x10], rest.counts, symbols), data]),
     END,
   );
 }

@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./blankJpeg": "./src/blankJpeg.ts",
     "./jpeg": "./src/jpeg.ts",
     "./jpeg2000": "./src/jpeg2000.ts",
     "./types": "./src/types.ts"

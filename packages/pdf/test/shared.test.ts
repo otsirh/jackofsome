@@ -1,6 +1,8 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, type PDFContext, type PDFPage } from '@cantoo/pdf-lib';
 import { deflateSync, inflateSync } from 'node:zlib';
+import sharp from 'sharp';
 import { describe, expect, test } from 'vitest';
+import { jpeg } from '../../image/test/files.ts';
 import { at, corners, inverse, isEmpty, overlap, times, type Box, type Matrix, type Point } from '../src/copy/geometry.ts';
 import { leaveBehind } from '../src/copy/shared.ts';
 
@@ -238,6 +240,37 @@ describe('what only a page that is left out shows of a picture is no longer in i
     expect(numbersOf(by(60)[0]!, stencil)).toEqual(nearest(60, [0, 20]));
   });
 
+  test.each<[how: string, store: (photo: Uint8Array) => Uint8Array | string, entries: Dict, after: string]>([
+    ['as jsPDF writes it', (photo) => photo, { Filter: 'DCTDecode' }, '/DCTDecode'],
+    ['with its short name, and how its colors are stored', (photo) => photo, { Filter: ['DCT'], DecodeParms: [{ ColorTransform: 1 }] }, '[ /DCT ] [ << /ColorTransform 1 >> ]'],
+    ['packed once more', (photo) => deflateSync(photo), { Filter: ['FlateDecode', 'DCTDecode'], DecodeParms: [null, { ColorTransform: 1 }] }, '/DCTDecode << /ColorTransform 1 >>'],
+    ['written in letters', (photo) => `${Buffer.from(photo).toString('hex')}>`, { Filter: ['ASCIIHexDecode', 'DCTDecode'], DecodeParms: [null, null] }, '/DCTDecode'],
+  ])('if it is a JPEG, %s, and that loses nothing where it is seen', async (_, store, entries, after) => {
+    const size = { width: ACROSS, height: 2 * ROWS };
+    // One pixel more than can be seen, two that share their color with it, and what is left of a block around those.
+    const photo = jpeg(size);
+    const other = jpeg({ ...size, other: (_, top, __, bottom) => top >= 96 && bottom <= 144 });
+    const [now, alsoNow] = await Promise.all([photo, other].map(async (bytes) => {
+      const doc = await read((made) => {
+        const SMask = picture(made, noise(GRAY));
+        const Im = stream(made, store(bytes), { Type: 'XObject', Subtype: 'Image', Width: size.width, Height: size.height, BitsPerComponent: 8, ColorSpace: 'DeviceRGB', SMask, ...entries });
+        for (const index of [0, 1, 2]) draw(made, part(index), { XObject: { Im } });
+      });
+      expect(await leaveBehind(doc, [0, 2])).toEqual([]);
+      return picturesIn(doc).find(({ dict }) => dict.has(n('SMask')))!;
+    }));
+    // They were not the same on the page that is left out.
+    expect(photo).not.toEqual(other);
+    expect(Buffer.compare(now!.contents, alsoNow!.contents)).toBe(0);
+    expect(['Filter', 'DecodeParms'].map((key) => now!.dict.lookup(n(key)) ?? '').join(' ').replace(/\s+/g, ' ').trim()).toBe(after);
+    const rowsIn = async (bytes: Uint8Array) => {
+      const pixels = await sharp(bytes, { failOn: 'warning' }).raw().toBuffer();
+      return Array.from({ length: size.height }, (_, row) => hex(pixels.subarray(row * 3 * size.width, (row + 1) * 3 * size.width)));
+    };
+    const [was, is] = await Promise.all([rowsIn(photo), rowsIn(now!.contents)]);
+    expect([...is!.keys()].filter((row) => (row <= 80 || row >= 159) && is![row] !== was![row])).toEqual([]);
+  });
+
   test('if the file has one of it for every page that draws it', async () => {
     const rows = noise(GRAY);
     const doc = await read((made) => {
@@ -390,7 +423,12 @@ describe('a page is named if it carries something of another one all the same', 
   /** The same picture after something was done to its rows, each with the byte in front of it that says how it is stored. */
   const repacked = (change: (rows: Buffer) => Uint8Array) => deflateSync(change(inflateSync(packed)));
   const row = (index: number) => index * (1 + ACROSS);
+  const photo = jpeg({ width: ACROSS, height: ROWS, sampling: [[1, 1]] });
   test.each<[what: string, contents: Uint8Array, more: Dict]>([
+    ['is a photo that is cut off', photo.subarray(0, -100), { Filter: 'DCTDecode' }],
+    ['is a photo of another size than the file says', photo, { Filter: 'DCTDecode', Height: ROWS + 1 }],
+    ['is a photo that is packed in a way nobody knows', photo, { Filter: ['Whatever', 'DCTDecode'] }],
+    ['is a photo in a file of its own', photo, { Filter: 'DCTDecode', F: PDFHexString.fromText('photo.jpg') }],
     ['is a photo of a newer kind', packed, { Filter: 'JPXDecode' }],
     ['is packed as a fax', packed, { Filter: 'CCITTFaxDecode', DecodeParms: { K: -1, Columns: ACROSS } }],
     ['is a scan that has each letter once', packed, { Filter: ['JBIG2Decode'] }],

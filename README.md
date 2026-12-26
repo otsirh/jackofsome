@@ -653,12 +653,18 @@ done in the same way, each in its own pixels. Rows are read and written one afte
 pixels, which is 108 MB unpacked, never has to be in memory as a whole, and meanwhile the page can draw and take a click.
 What a kept page shows all of, such as a letterhead, stays as it is.
 
-This works for pictures whose samples can be read right here, whatever their colors and however many bits they have. In
-others (JPEG, JPEG 2000, JBIG2, fax), and in texts and lines that several pages draw, the part of the deleted page
-stays. Then the tool says on which pages, and asks before the file is handed over, because one that was sent cannot be
-taken back. Such a page can be saved as a picture. It looks the same and carries nothing else, but its text and its links
-are gone, so that is for the person to decide, and the file can also be had as it is. The same goes for a page that
-cannot be read, if it has any of what a deleted one draws.
+A JPEG is not unpacked to pixels for this, because packing it anew would cost some of its sharpness. It is stored in
+blocks of 8 by 8 pixels, each as a color and how its pixels differ from that. `blankJpeg.ts` in `packages/image` follows
+the codes from block to block. Those of a block that can be seen are copied bit by bit, and each of the others becomes an
+even square in the color of the nearest one that can. So about ten rows of the deleted page stay next to the edge of a
+kept one, and of their colors, where those are stored at half the height, up to 18.
+
+This works for JPEGs and for pictures whose samples can be read right here, whatever their colors and however many bits
+they have. In others (JPEG 2000, JBIG2, fax, damaged ones), and in texts and lines that several pages draw, the part of
+the deleted page stays. Then the tool says on which pages, and asks before the file is handed over, because one that was
+sent cannot be taken back. Such a page can be saved as a picture. It looks the same and carries nothing else, but its text
+and its links are gone, so that is for the person to decide, and the file can also be had as it is. The same goes for a
+page that cannot be read, if it has any of what a deleted one draws.
 
 Limitations:
 

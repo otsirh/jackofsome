@@ -18,29 +18,34 @@ const WITH_NOTES = new Map<PDFObject | undefined, (bytes: Uint8Array) => Uint8Ar
  * there is nothing of the kind in it, and null if nobody can tell.
  */
 export function withoutNotes(photo: PDFRawStream): PDFRawStream | null {
+  const bare = WITH_NOTES.get(listOf(photo.dict.lookup(FILTER)).at(-1));
+  if (!bare) return photo;
+  const alone = withoutWrapping(photo);
+  const clean = alone && bare(alone.contents);
+  if (!clean) return null;
+  return clean === alone.contents ? photo : PDFRawStream.of(alone.dict, clean);
+}
+
+/**
+ * A program may pack once more what is packed already, or write it in letters. This is the photo without that, and the same
+ * object if there is nothing of the kind. Null if it cannot be undone.
+ */
+export function withoutWrapping(photo: PDFRawStream): PDFRawStream | null {
   const { dict, contents } = photo;
   const filters = listOf(dict.lookup(FILTER));
   const parms = listOf(dict.lookup(PARMS));
   const last = filters.length - 1;
-  const bare = WITH_NOTES.get(filters[last]);
-  if (!bare) return photo;
+  if (last < 1) return photo;
   const own = dict.clone();
-  let stored = contents;
-  if (last > 0) {
-    // A program may pack once more what is packed already, or write it in letters. What is left of the photo goes without that.
-    try {
-      stored = unpacked(PDFRawStream.of(dict.context.obj({ Filter: filters.slice(0, last), DecodeParms: parms.slice(0, last) }), contents));
-    } catch {
-      return null;
-    }
-    own.set(FILTER, filters[last]!);
-    const settings = parms[last];
-    if (settings instanceof PDFDict) own.set(PARMS, settings);
-    else own.delete(PARMS);
+  own.set(FILTER, filters[last]!);
+  const settings = parms[last];
+  if (settings instanceof PDFDict) own.set(PARMS, settings);
+  else own.delete(PARMS);
+  try {
+    return PDFRawStream.of(own, unpacked(PDFRawStream.of(dict.context.obj({ Filter: filters.slice(0, last), DecodeParms: parms.slice(0, last) }), contents)));
+  } catch {
+    return null;
   }
-  const clean = bare(stored);
-  if (!clean) return null;
-  return clean === stored ? photo : PDFRawStream.of(own, clean);
 }
 
 const listOf = (value: PDFObject | undefined): (PDFObject | undefined)[] =>

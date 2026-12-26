@@ -1,5 +1,5 @@
 import { deflateSync } from 'node:zlib';
-import { expect, rawPages, rawPdf, readPdf, stream, test } from '@jackofsome/e2e';
+import { expect, jpeg, rawPages, rawPdf, readPdf, stream, test, type TestFile } from '@jackofsome/e2e';
 
 const NAME = 'Maria Petrova';
 
@@ -11,13 +11,13 @@ pixels.write(NAME, 250 * WIDTH + 40, 'latin1');
 const rows = Buffer.concat(Array.from({ length: HEIGHT }, (_, row) => [Buffer.of(0), pixels.subarray(row * WIDTH, (row + 1) * WIDTH)]).flat());
 
 /** Many websites save a page like this: as one tall picture, moved up on every page of the PDF. */
-const receipt = rawPdf('receipt.pdf', {
+const receiptOf = (bytes: Uint8Array, entries: string) => rawPdf('receipt.pdf', {
   ...rawPages(['', '', '', 'Terms']),
   3: '<< /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> /XObject << /Whole 12 0 R >> >>',
   ...Object.fromEntries([0, 1, 2].map((index) => [5 + 2 * index, stream(`q 595 0 0 ${3 * 842} 0 ${842 * (index - 2)} cm /Whole Do Q`)])),
-  12: stream(deflateSync(rows), `/Type /XObject /Subtype /Image /Width ${WIDTH} /Height ${HEIGHT} /ColorSpace /DeviceGray /BitsPerComponent 8
-    /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 1 /BitsPerComponent 8 /Columns ${WIDTH} >>`),
+  12: stream(bytes, `/Type /XObject /Subtype /Image /Width ${WIDTH} /Height ${HEIGHT} /BitsPerComponent 8 ${entries}`),
 });
+const receipt = receiptOf(deflateSync(rows), `/ColorSpace /DeviceGray /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 1 /BitsPerComponent 8 /Columns ${WIDTH} >>`);
 
 test('of a picture that goes on from page to page, the part on a deleted page is not in the new file', async ({ page, site, looks }) => {
   expect(receipt).toHold(NAME);
@@ -31,6 +31,30 @@ test('of a picture that goes on from page to page, the part on a deleted page is
   expect((await readPdf(saved)).pages.map(({ text }) => text)).toEqual(['', '', 'Terms']);
   for (const [number, before] of [[1, 1], [2, 3]] as const) {
     expect(await looks.pdf(saved, { page: number })).toLookLike(await looks.pdf(receipt, { page: before }), { within: 0 });
+  }
+});
+
+/** Each page has a color of its own, and on the second one there is a stamp. */
+const photo = jpeg('receipt.jpg', WIDTH, HEIGHT, (x, y) => (x > 30 && x < 90 && y > 230 && y < 270 ? '#e04030' : ['#c0e0c0', '#e0e0a0', '#c0c0f0'][Math.floor((3 * y) / HEIGHT)]!));
+/** The JPEG in a file that has only one. What follows it there is no matter: a browser stops at its end. */
+const jpegIn = ({ bytes }: TestFile): Pick<TestFile, 'bytes'> => {
+  const file = Buffer.from(bytes);
+  return { bytes: file.subarray(file.indexOf('ffd8ff', file.indexOf('/DCTDecode'), 'hex')) };
+};
+
+test('a JPEG is not packed anew for that, so what is still seen of it stays as sharp as it was', async ({ page, site, looks }) => {
+  const [stamp, first, last] = ['#e04030', '#c0e0c0', '#c0c0f0'];
+  const photographed = receiptOf(photo.bytes, '/ColorSpace /DeviceRGB /Filter /DCTDecode');
+  expect((await looks.picture(jpegIn(photographed))).find(stamp)).not.toBeNull();
+  await site.open('/pdf-pages');
+  await site.drop(photographed);
+  await page.getByRole('button', { name: 'Delete: Page 2' }).click();
+  const saved = await site.download(page.getByRole('button', { name: 'Download PDF' }));
+
+  const left = await looks.picture(jpegIn(saved));
+  expect([stamp, first, last].map((color) => left.find(color) !== null)).toEqual([false, true, true]);
+  for (const [number, before] of [[1, 1], [2, 3]] as const) {
+    expect(await looks.pdf(saved, { page: number })).toLookLike(await looks.pdf(photographed, { page: before }), { within: 0 });
   }
 });
 
