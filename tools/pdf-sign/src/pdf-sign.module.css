@@ -17,8 +17,8 @@
 .viewer { flex: 1; display: flex; flex-direction: column; align-items: safe center; gap: 20px; padding: 16px 16px 80px; overflow-x: auto; background: var(--sunken); }
 /* The document is paper: it stays white, with dark text, in either theme. */
 .page { position: relative; flex: none; background: #fff; color: #000; color-scheme: light; box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
-/* Text on it is as large and as wide as in the file. A phone would enlarge it, and Chrome makes brackets in Chinese narrower next to each other. */
-.page { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; text-spacing-trim: space-all; }
+/* Text on it is as wide as in the file. Chrome would make brackets in Chinese narrower next to each other. */
+.page { text-spacing-trim: space-all; }
 .canvas, .layer { position: absolute; inset: 0; }
 .canvas canvas { display: block; width: 100%; height: 100%; }
 .layer[data-tool='text'] { cursor: text; }

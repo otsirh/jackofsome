@@ -827,6 +827,9 @@ what is next to it.
 - An iPhone has no such setting, but it enlarges the page for a field with small letters (see above). For the fields of a
   form that is a help, because nobody could read them otherwise. The boxes of json and diff have letters of 16 pixels
   wherever a finger is what points, so that the page stays as it is.
+- Lying on its side, an iPhone enlarges the letters of a wide text by itself, up to 1.6 times, and nothing around them.
+  In `diff` the numbers of the lines no longer fitted the lines then, and whoever was at line 45 came to line 18.
+  `text-size-adjust` in the styles of the kit tells it not to.
 
 ### Narrow and low windows
 

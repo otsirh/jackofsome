@@ -93,3 +93,13 @@ test.describe('on a phone', () => {
     }
   });
 });
+
+test('an iPhone is told to leave all letters as they are when it lies on its side', async ({ page, site, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Of the browsers here only this one knows of it, and none of them enlarges any letters');
+  for (const path of ['/', ...Object.keys(AT_WORK).map((tool) => `/${tool}`)]) {
+    await site.open(path);
+    await page.locator('h1').waitFor();
+    expect(await page.evaluate(() => [...document.querySelectorAll('*')]
+      .filter((element) => getComputedStyle(element).getPropertyValue('text-size-adjust') !== '100%').map((element) => element.outerHTML)), path).toEqual([]);
+  }
+});

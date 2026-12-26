@@ -26,6 +26,9 @@
 *, *::before, *::after { box-sizing: border-box; }
 /* A word that is wider than a small screen, as with letters twice as large, goes on in the next line. With `break-word` it would
    still push the columns of a grid apart, and out of the window. */
+/* An iPhone on its side enlarges the letters of a wide text by themselves, up to 1.6 times, and leaves the numbers of its lines
+   as they are (seen in iOS 27.3). What a person has set still counts. */
+:root { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 1rem/1.5 var(--font); overflow-wrap: anywhere; }
 h1, h2, p { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
