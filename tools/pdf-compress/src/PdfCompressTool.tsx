@@ -236,6 +236,7 @@ export default function PdfCompressTool({ initialFile }: ToolProps) {
       </section>
 
       <div className={css.messages}>
+        {made && done?.outcome?.leftOut && <p className="notice" role="status">{t.privateCopy}</p>}
         {made && opened.digitallySigned && <p className="notice">{t.digitallySigned}</p>}
         {made && opened.password && <p className="notice">{t.unlocked}</p>}
         <p className={css.muted}>{t.kept}</p>
@@ -264,6 +265,8 @@ function Verdict({ outcome, size, limit }: { outcome: Outcome; size: number; lim
     : outcome.failed > 0 ? t.gaveUp
     : outcome.broken > 0 ? t.broken(outcome.broken)
     : t.floor;
+  // A copy that was left out is a loss as well, and is spoken of below.
+  const how = outcome.recoded > 0 ? t.recoded(outcome.recoded) : !outcome.leftOut && t.lossless;
   return (
     <>
       {outcome.bytes && (
@@ -274,7 +277,7 @@ function Verdict({ outcome, size, limit }: { outcome: Outcome; size: number; lim
         </p>
       )}
       {after <= limit ? (
-        <p className={css.muted}>{outcome.recoded > 0 ? t.recoded(outcome.recoded) : t.lossless}</p>
+        how && <p className={css.muted}>{how}</p>
       ) : (
         <p className="notice" role="status">{outcome.bytes ? t.short(formatBytes(limit, lang)) : t.cannot} {why}</p>
       )}

@@ -29,6 +29,7 @@ const texts: Texts = {
   gaveUp: 'Alcune immagini non si sono potute salvare di nuovo: forse al browser manca memoria. Prova con un altro browser o su un computer.',
   broken: (count: number) => (count === 1 ? '1 immagine del file è incompleta o danneggiata, quindi è rimasta com’era.' : `${count} immagini del file sono incomplete o danneggiate, quindi sono rimaste com’erano.`),
   failed: 'Non è stato possibile ridurre il file. Se si apre con un altro programma, stampalo da lì come PDF e aggiungi il nuovo file, oppure usa un altro browser.',
+  privateCopy: 'Il programma con cui è stato creato questo file vi tiene anche una propria copia di lavoro. Il nuovo file non la riporta. Le pagine hanno lo stesso aspetto, ma conserva l’originale per modifiche future.',
   digitallySigned: 'Questo file ha una firma digitale. Resta visibile nel nuovo file, ma non è più valida.',
   unlocked: 'Il file scaricato non avrà password. Fai attenzione a chi lo mandi.',
   kept: 'Il testo resta testo: si può ancora cercare e copiare. Solo le immagini del file vengono salvate di nuovo, con meno pixel e un po’ meno dettaglio.',

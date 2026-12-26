@@ -1,4 +1,4 @@
-import { ParseSpeeds, type PDFDocument } from '@cantoo/pdf-lib';
+import { ParseSpeeds, PDFCatalog, PDFName, PDFPageLeaf, PDFStream, type PDFDocument } from '@cantoo/pdf-lib';
 import { keepOnce } from '@jackofsome/pdf/same';
 import { load as open, save as write } from '@jackofsome/pdf/write';
 import { readJpeg, withoutNotes } from './jpeg.ts';
@@ -40,6 +40,8 @@ export interface Outcome {
   broken: number;
   /** Bytes of everything that is never touched: text, fonts, drawings, pictures of other kinds. */
   rest: number;
+  /** Whether something was left out that no reader shows, but the program that made the file would look for. */
+  leftOut: boolean;
 }
 
 /**
@@ -77,13 +79,42 @@ export async function compress(doc: PDFDocument, original: number, options: Opti
   // shows any more. Without all that it is often a good deal smaller with nothing lost.
   keepOnce(doc);
   await pack(doc, options.signal);
-  const plain = await save(doc);
+  const packed = await save(doc);
+  const without = packed.length > options.limit ? await leaveOutPrivate(doc, Math.max(options.limit, packed.length * GAIN)) : null;
+  const plain = without ?? packed;
+  const leftOut = without !== null;
   const pictures = findPictures(doc);
   const stored = pictures.reduce((sum, picture) => sum + picture.stream.contents.length, 0);
   const rest = plain.length - stored;
-  if (plain.length <= options.limit || pictures.length === 0) return { bytes: plain.length < original ? plain : null, recoded: 0, failed: 0, broken: 0, rest };
-  // Not waited for here, so that the file written above is let go of while the pictures are worked on.
-  return search(doc, pictures, original, rest, options);
+  if (plain.length <= options.limit || pictures.length === 0) return { bytes: plain.length < original ? plain : null, recoded: 0, failed: 0, broken: 0, rest, leftOut };
+  // Not waited for here, so that the files written above are let go of while the pictures are worked on.
+  return search(doc, pictures, original, rest, options).then((found) => ({ ...found, leftOut }));
+}
+
+/** Where a program keeps what is only for itself: Illustrator all of the drawing, and Photoshop all of the layers. */
+const PRIVATE = PDFName.of('PieceInfo');
+
+/**
+ * Writes the file without what programs keep in it for themselves. No reader shows any of that, and often it is most of
+ * the file, so it goes before a picture gets any coarser. But whoever wants to go on with the drawing would miss it: if
+ * the file does not get as small as asked for, it stays, and nothing is given back.
+ */
+async function leaveOutPrivate(doc: PDFDocument, goal: number): Promise<Uint8Array | null> {
+  const objects = doc.context.enumerateIndirectObjects();
+  const holders = objects.flatMap(([, object]) => {
+    // Not in just any list, where the word may be the name that somebody gave a picture.
+    const dict = object instanceof PDFStream ? object.dict : object instanceof PDFPageLeaf || object instanceof PDFCatalog ? object : null;
+    const value = dict?.get(PRIVATE);
+    return dict && value ? [{ dict, value }] : [];
+  });
+  if (holders.length === 0) return null;
+  for (const { dict } of holders) dict.delete(PRIVATE);
+  const bytes = await save(doc);
+  if (bytes.length <= goal) return bytes;
+  // What only this led to was thrown away before the file was written.
+  for (const [ref, object] of objects) doc.context.assign(ref, object);
+  for (const { dict, value } of holders) dict.set(PRIVATE, value);
+  return null;
 }
 
 interface Attempt {
@@ -99,7 +130,7 @@ interface Attempt {
 }
 
 /** Finds the mildest level at which the file fits, or settles for the harshest. */
-async function search(doc: PDFDocument, pictures: Picture[], original: number, rest: number, { limit, recode, signal, onProgress }: Options): Promise<Outcome> {
+async function search(doc: PDFDocument, pictures: Picture[], original: number, rest: number, { limit, recode, signal, onProgress }: Options): Promise<Omit<Outcome, 'leftOut'>> {
   const shown = shownSizes(doc);
   const density = new Map(pictures.map((picture) => [picture, densityOf(picture, shown.get(picture.ref))]));
   const ladder = levels(Math.max(...density.values()));

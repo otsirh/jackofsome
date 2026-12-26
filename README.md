@@ -969,6 +969,12 @@ quick, by a few rules:
   with pdf-lib, and the page does not stand still meanwhile. No more than a gigabyte of one file is unpacked: a few
   kilobytes may hold far more than that.
 
+If that is not enough, the next thing to go is what programs keep in the file for themselves (`PieceInfo`), before any
+image gets coarser. No reader shows it. Illustrator puts its whole drawing there, and Photoshop all of the layers: in the
+134 drawings from Illustrator that come with macOS it takes 73 % of the bytes. But whoever wants to go on with a drawing
+needs it. So it is left out only if the file fits into the limit without it, or gets at least a twentieth smaller, and
+the tool then says so. The small images of the pages that some programs add (`Thumb`) stay: they take 1 to 3 %.
+
 Among the remains that are thrown away is the old list of objects of a locked file, which says that the file is locked.
 If it stays in the unlocked one, every reader opens the file, but pdf-lib takes it for locked and refuses. Our files do
 not carry it, but other programs make such files. So all PDF tools ask pdf.js whether the file is locked

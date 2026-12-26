@@ -29,6 +29,7 @@ const texts: Texts = {
   gaveUp: 'Bazı görseller yeniden kaydedilemedi: tarayıcının belleği yetmiyor olabilir. Başka bir tarayıcıda veya bilgisayarda deneyin.',
   broken: (count: number) => `Dosyadaki ${count} görsel eksik veya hasarlı, bu yüzden olduğu gibi bırakıldı.`,
   failed: 'Dosya küçültülemedi. Başka bir programda açılıyorsa oradan PDF olarak yazdırıp yeni dosyayı ekleyin veya başka bir tarayıcı kullanın.',
+  privateCopy: 'Bu dosyayı oluşturan program, düzenleme için dosyada kendi kopyasını da saklar. Yeni dosyada bu kopya yer almaz. Sayfalar aynı görünür, ama sonraki değişiklikler için özgün dosyayı saklayın.',
   digitallySigned: 'Bu dosyada dijital imza var. İmza yeni dosyada görünür ama artık geçerli olmaz.',
   unlocked: 'İndirilen dosyada parola olmayacak. Kime gönderdiğinize dikkat edin.',
   kept: 'Metin, metin olarak kalır: aranabilir ve kopyalanabilir. Yalnızca dosyadaki görseller daha az pikselle ve biraz daha kaba olarak yeniden kaydedilir.',
