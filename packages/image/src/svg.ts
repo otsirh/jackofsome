@@ -1,6 +1,6 @@
 import { freeCanvas, isSvg, readBytes, utf16Of } from '@jackofsome/kit';
 import { ReadBackError } from './readback.ts';
-import { drawCanvas, isBlank, safeSize, type Size } from './scale.ts';
+import { drawCanvas, fitWithin, isBlank, safeSize, type Size } from './scale.ts';
 
 /** A drawing (SVG) that no picture can be made of. `imageMessages` has a sentence for each of the reasons. */
 export class DrawingError extends Error {
@@ -26,6 +26,9 @@ export const aboutDrawing = (image: ImageBitmap) => drawings.get(image);
  */
 const SHARP = 2200;
 
+/** A drawing that does not say how large it is fills the window that it is opened in. This stands for one. */
+const WINDOW = 1100;
+
 /**
  * Opens a drawing (SVG), packed (`.svgz`) or not, as a picture with a longer side of at least `longest`. Null for a file of
  * any other kind.
@@ -36,11 +39,12 @@ const SHARP = 2200;
 export async function openSvg(file: Blob, longest = 0): Promise<ImageBitmap | null> {
   const text = await readSvg(file);
   if (text === null) return null;
-  const root = parse(text);
+  const { text: short, pieces } = shorten(complete(text));
+  const root = parse(short);
   // As many as there is room for in the file are no reason to refuse it, and with some more a browser still finishes soon.
   if (countParts(root) > 200_000 + text.length / 4) throw new DrawingError('endless');
   const about = tidyUp(root);
-  const canvas = await draw(root, resize(root, longest));
+  const canvas = await draw(root, pieces, resize(root, longest));
   try {
     if (showsNothing(canvas)) throw new DrawingError(about.lacksPictures ? 'lacksPictures' : 'blank');
     const image = await createImageBitmap(canvas);
@@ -91,13 +95,38 @@ async function unpack(file: Blob): Promise<string> {
 const SVG = 'http://www.w3.org/2000/svg';
 const XLINK = 'http://www.w3.org/1999/xlink';
 
-function parse(text: string): SVGSVGElement {
-  // In a web page these go without saying. A drawing that was copied out of one lacks them, and no browser shows it then.
-  const whole = text.trimStart().replaceAll('&nbsp;', '&#160;').replace(/<svg(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*/, (tag) => {
+/** Puts in what a drawing lacks that was copied out of a web page, where it goes without saying. No browser shows it like that. */
+function complete(text: string): string {
+  return text.trimStart().replaceAll('&nbsp;', '&#160;').replace(/<svg(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*/, (tag) => {
     const lacking = Object.entries({ xmlns: SVG, 'xmlns:xlink': XLINK }).filter(([name]) => !new RegExp(`\\s${name}\\s*=`).test(tag));
-    return `<svg${lacking.map(([name, value]) => ` ${name}="${value}"`).join('')}${tag.slice(4)}`;
+    // draw.io keeps its own file in the first tag. That is megabytes at times, and nothing of it is to be seen.
+    const rest = tag.slice(4).replace(/\scontent\s*=\s*(?:"[^"]*"|'[^']*')/, '');
+    return `<svg${lacking.map(([name, value]) => ` ${name}="${value}"`).join('')}${rest}`;
   });
-  const root: Element = new DOMParser().parseFromString(whole, 'image/svg+xml').documentElement;
+}
+
+/** A drawing with names in place of what is long in it, and the pieces that they stand for. */
+interface Short {
+  text: string;
+  pieces: string[];
+}
+
+/**
+ * Takes the long values out of a drawing. A photo is one, of several million letters. `toFile()` puts them back.
+ *
+ * Firefox begins anew with a tag each time that more of the file has come in. With a photo of 10 MB in one, the page stood
+ * still for half a minute. A piece that has a name (`<!ENTITY>`) it reads once.
+ */
+function shorten(text: string): Short {
+  const pieces: string[] = [];
+  // Not with one expression for all of the value: Chrome and Firefox give up after a few million letters.
+  const short = text.replace(/=\s*(?:"[^"<]*"|'[^'<]*')/g, (value) => (value.length < 2 ** 16 ? value
+    : value.replace(/[\w\s+/,.-]{1000,16000}/g, (piece) => `&amp;jackofsome${pieces.push(piece) - 1};`)));
+  return { text: short, pieces };
+}
+
+function parse(text: string): SVGSVGElement {
+  const root: Element = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
   if (root instanceof SVGSVGElement) return root;
   throw new DrawingError(/<\/([\w.-]+:)?svg\s*>/.test(text) ? 'mistake' : 'cutOff');
 }
@@ -124,7 +153,9 @@ function countParts(root: Element): number {
     // Whoever asks for it before it is counted is inside of it, and that has no end. A thousand deep nobody goes but to do harm.
     known.set(part, endless);
     if (depth > 1000) return endless;
-    const sum = { all: 1, places: 1 + (part.getAttribute('d') ?? part.getAttribute('points') ?? '').length / 8 };
+    // A corner takes about eight letters, and a name that `shorten()` has put in stands for up to 16,000 of them.
+    const line = part.getAttribute('d') ?? part.getAttribute('points') ?? '';
+    const sum = { all: 1, places: 1 + line.length / 8 + (line.split('&').length - 1) * 2000 };
     const used = part instanceof SVGUseElement && named(part.href.baseVal);
     for (const child of used ? [...part.childNodes, used] : part.childNodes) {
       // They take time as well, and a short name (`<!ENTITY>`) can stand for a great many.
@@ -161,6 +192,8 @@ function tidyUp(root: Element): About {
     sheet.textContent = css;
   }
   for (const part of root.querySelectorAll('image, feImage, img, use')) {
+    // Safari leaves out a large one on a web page in the drawing, and only shows it later.
+    if (part.localName === 'img') part.setAttribute('decoding', 'sync');
     const address = part.getAttribute('src') ?? part.getAttribute('href') ?? part.getAttributeNS(XLINK, 'href') ?? '';
     if (/^\s*(#|data:|$)/i.test(address)) continue;
     // An image gets nothing out of another file, and in its place some browsers show a torn picture.
@@ -174,21 +207,44 @@ function tidyUp(root: Element): About {
 const ALONE = 'display:block!important;position:static!important;max-width:none!important;max-height:none!important;'
   + 'margin:0!important;border:0!important;padding:0!important;color-scheme:only light!important';
 
-/** Makes a drawing as large as its picture is to be, and tells how large that is. */
-function resize(root: SVGSVGElement, longest: number): Size {
+interface Sizes {
+  /** How large the drawing is. What is in it may go by that. */
+  own: Size;
+  /** How large its picture is to be. */
+  picture: Size;
+}
+
+/** Gives a drawing its own size in whole pixels, and works out the one of its picture. */
+function resize(root: SVGSVGElement, longest: number): Sizes {
   const { width, height } = sizeOf(root);
+  const view = viewOf(root);
   const side = Math.max(width, height);
-  const scaled = Math.max(SHARP, longest, side);
-  // Divided first: `width * (scaled / side)` is at times a hair less than a whole number, and 2999 pixels instead of 3000.
-  const size = safeSize({ width: Math.round((width / side) * scaled), height: Math.round((height / side) * scaled) });
-  const view = viewOf(root) ?? { width, height };
-  if (!viewOf(root)) root.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  // A picture has whole pixels, and so not quite the shape of the drawing. That would leave a line to see through at an edge.
-  if (Math.abs((width * view.height) / (height * view.width) - 1) < 0.01) root.setAttribute('preserveAspectRatio', 'none');
-  root.setAttribute('width', String(size.width));
-  root.setAttribute('height', String(size.height));
-  root.style.cssText += `;width:${size.width}px!important;height:${size.height}px!important;${ALONE}`;
-  return size;
+  // Divided first: `width * (longer / side)` is at times a hair less than a whole number, and 2999 pixels instead of 3000.
+  const scaleTo = (longer: number) => ({ width: Math.round((width / side) * longer), height: Math.round((height / side) * longer) });
+  const picture = safeSize(scaleTo(Math.max(SHARP, longest, side)));
+  const saysIt = !view || pixelsOf(root.width) || pixelsOf(root.height);
+  // One that is tens of millions of pixels wide no browser draws right.
+  const own = fitWithin(saysIt ? { width, height } : scaleTo(WINDOW), 1e6);
+  if (!view) root.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  // What is in it has another shape than its size. Safari stretches that in a drawing in a drawing, but not one level down.
+  else if (Math.abs((width * view.height) / (height * view.width) - 1) > 0.01) wrapUp(root, picture);
+  // Whole pixels are not quite the shape of the drawing, and that would leave a line to see through at an edge.
+  root.setAttribute('preserveAspectRatio', 'none');
+  root.setAttribute('width', String(own.width));
+  root.setAttribute('height', String(own.height));
+  root.style.cssText += `;width:${own.width}px!important;height:${own.height}px!important;${ALONE}`;
+  return { own, picture };
+}
+
+/** Puts all that is in a drawing into another one inside of it, which is fitted into this shape as the drawing itself was. */
+function wrapUp(root: SVGSVGElement, { width, height }: Size): void {
+  const inner = root.ownerDocument.createElementNS(SVG, 'svg');
+  while (root.firstChild) inner.append(root.firstChild);
+  inner.setAttribute('viewBox', root.getAttribute('viewBox')!);
+  inner.setAttribute('preserveAspectRatio', root.getAttribute('preserveAspectRatio') ?? 'xMidYMid');
+  inner.style.cssText = `width:100%!important;height:100%!important;${ALONE}`;
+  root.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  root.append(inner);
 }
 
 /** How large a drawing is meant to be. If its file does not say so, it is 300 by 150, as in every browser. */
@@ -211,24 +267,60 @@ function viewOf(root: SVGSVGElement): Size | null {
   return view && view.width > 0 && view.height > 0 ? { width: view.width, height: view.height } : null;
 }
 
-async function draw(root: Element, size: Size): Promise<HTMLCanvasElement> {
-  const text = new XMLSerializer().serializeToString(root);
-  // With a web page on it, Chrome and Safari do not let anybody read a canvas any more, and nothing could be saved. They
-  // do if the drawing is not in a file, but all of it in its address.
-  const address = /foreignObject|data:image\/svg/i.test(text) ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`
-    : URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
+/** A drawing with more letters than this is not put into another one: it would take three times as long, and twice the memory. */
+const MOST_IN_ANOTHER = 2 ** 24;
+
+/**
+ * The picture of a drawing. The browser draws it at its own size, inside of another drawing that is as large as the picture.
+ * Lines that keep their width, sheets for a narrow page and strong blurs go by the size, and they come out differently
+ * than in any browser if the drawing itself is made larger.
+ */
+async function draw(root: Element, pieces: string[], { own, picture }: Sizes): Promise<HTMLCanvasElement> {
+  const size = ({ width, height }: Size) => `width="${width}" height="${height}"`;
+  const file = toFile({ text: new XMLSerializer().serializeToString(root), pieces });
+  // By itself first: Firefox does not wait for the photos in a drawing in a drawing. But it shows those that it has already.
+  const inner = await load(file);
   try {
-    const image = new Image();
-    // `decode()` does not wait for the pictures in a drawing in Firefox.
-    await new Promise((resolve, reject) => {
-      image.onload = resolve;
-      image.onerror = () => reject(new DrawingError('mistake'));
-      image.src = address;
-    });
-    return drawCanvas(size, (context) => context.drawImage(image, 0, 0, size.width, size.height));
+    const image = file.size > MOST_IN_ANOTHER ? inner : await load(toFile(shorten(
+      `<svg xmlns="${SVG}" ${size(picture)} viewBox="0 0 ${own.width} ${own.height}" preserveAspectRatio="none">`
+      + `<image ${size(own)} preserveAspectRatio="none" href="${inner.src}"/></svg>`)));
+    return drawCanvas(picture, (context) => context.drawImage(image, 0, 0, picture.width, picture.height));
   } finally {
-    URL.revokeObjectURL(address);
+    // It has them only for as long as this one is there.
+    inner.removeAttribute('src');
   }
+}
+
+/** With all in its place again that `shorten()` has taken out. */
+function toFile({ text, pieces }: Short): Blob {
+  const names = pieces.map((piece, at) => `<!ENTITY jackofsome${at} "${piece}">`);
+  return new Blob(['<!DOCTYPE svg [', ...names, ']>', text.replace(/&amp;(jackofsome\d+;)/g, '&$1')], { type: 'image/svg+xml' });
+}
+
+async function load(file: Blob): Promise<HTMLImageElement> {
+  const image = new Image();
+  const from = (address: string) => new Promise((resolve, reject) => {
+    // `decode()` does not wait for the pictures in a drawing in Firefox.
+    image.onload = resolve;
+    image.onerror = () => reject(new DrawingError('mistake'));
+    image.src = address;
+  });
+  // From a file, Chrome and Safari would not let anybody read a canvas with a web page on it any more, and nothing could be
+  // saved. They do if all of the drawing is in its address. But Safari takes no address for a drawing of 50 MB.
+  await toAddress(file).then(from).catch(() => {
+    const address = URL.createObjectURL(file);
+    return from(address).finally(() => URL.revokeObjectURL(address));
+  });
+  return image;
+}
+
+function toAddress(file: Blob): Promise<string> {
+  const reader = new FileReader();
+  return new Promise((resolve, reject) => {
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
 }
 
 /** This also finds out whether the page may read the canvas. Later, all that the person has done with the picture would be lost. */

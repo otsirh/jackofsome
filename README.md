@@ -413,14 +413,21 @@ the library in the place of this one. So in the finished site it is unmodified a
 A drawing is a stranger's document, which may have scripts, links and whole web pages in it. So it never becomes a part
 of the page: the browser reads it with `DOMParser` into a document of its own and draws it through an `<img>`, and in
 neither of the two does a script run or anything get fetched. In between, `svg.ts` gives it a size, on which browsers do
-not agree: `width` and `height`, else the shape of its `viewBox`, else 300 by 150, enlarged to at least 2200 pixels, and
-in `resize` to as many as are asked for. It is drawn as by day, and what moves stands still a while after its beginning.
-Pictures in other files are left out, and the tool says so (`aboutDrawing()`). Where the computer lacks a font, the
-browser takes another, and does not say so. With a web page in the drawing (`<foreignObject>`), Chrome and Safari let
-nobody read the canvas, unless all of it is in its address. So the canvas is read once before a tool gets the picture,
-and not only when the work is to be saved. Ten lines with `<use>`, or with patterns, masks or markers in one another, can
-ask for more squares than there are atoms, so what repeats itself is counted first. What does so through a style sheet or
-in a drawing within the drawing is not counted, and may keep the browser busy.
+not agree: `width` and `height`, else the shape of its `viewBox`, else 300 by 150. Its picture is at least 2200 pixels
+long, and in `resize` as long as is asked for. But lines that keep their width, `@media` and strong blurs go by the size,
+so the drawing itself keeps its own, and is put into another one that is as large as the picture. Only one of more than
+16 million letters is not, because that would take the browser three times as long, and twice the memory.
+
+It is drawn as by day. What moves by a style sheet stands still a while after its beginning, and what moves by
+`<animate>` at its first moment. Pictures in other files are left out, and the tool says so (`aboutDrawing()`). Where the
+computer lacks a font, the browser takes another, and does not say so. With a web page in the drawing
+(`<foreignObject>`), Chrome and Safari let nobody read the canvas, unless all of it is in its address. So the canvas is
+read once before a tool gets the picture, and not only when the work is to be saved. A photo in a drawing is one
+attribute of millions of letters, which Firefox begins to read anew with every piece of the file that comes in. So what
+is long is cut into pieces that have names (`<!ENTITY>`). Ten lines with `<use>`, or with patterns, masks or markers in
+one another, can ask for more squares than there are atoms, so what repeats itself is counted first. What does so through
+a style sheet or in a drawing within the drawing is not counted, nor are the dashes of a line, and these may keep the
+browser busy.
 
 ### Locked PDF files
 

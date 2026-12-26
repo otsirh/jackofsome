@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { gzipSync } from 'node:zlib';
-import { ageBrowser, expect, readZip, test, textFile, type Page, type TestFile } from '@jackofsome/e2e';
+import { ageBrowser, expect, readZip, test, textFile, type Looks, type Page, type Site, type TestFile } from '@jackofsome/e2e';
 
 const [RED, GREEN] = ['#c03030', '#30a050'];
 const NS = 'xmlns="http://www.w3.org/2000/svg"';
@@ -12,8 +12,37 @@ const svg = (content = halves(20), attributes = 'width="40" height="20"') => `<s
 /** A web page in a drawing. Chrome and Safari do not let anybody read a canvas with one on it. */
 const webPage = (content = '') => `<foreignObject width="40" height="20"><div xmlns="http://www.w3.org/1999/xhtml">${content}</div></foreignObject>`;
 
+/** A photo that is not packed, with three bytes for a pixel. The left half of it is red as well, and the right one green. */
+function photo(width: number, height: number): string {
+  // The size of the file, where the pixels begin, how long the rest of this is, and one layer of 24 bits.
+  const numbers = [54 + width * height * 3, 0, 54, 40, width, height, 1 + (24 << 16), 0, 0, 0, 0, 0, 0];
+  // From blue to red.
+  const line = Buffer.concat(['3030c0', '50a030'].map((color) => Buffer.alloc((width / 2) * 3, color, 'hex')));
+  const bytes = Buffer.concat([Buffer.from('BM'), Buffer.from(new Uint32Array(numbers).buffer), ...Array.from({ length: height }, () => line)]);
+  return `data:image/bmp;base64,${bytes.toString('base64')}`;
+}
+
+const image = (address: string) => `<image width="40" height="20" href="${address}"/>`;
+
 const row = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name });
 const downloadAll = (page: Page) => page.getByRole('button', { name: 'Download all' });
+
+/** Turns each drawing into a picture of 440 by 220, and looks whether the halves have their colours. */
+async function expectHalves(page: Page, site: Site, looks: Looks, drawings: TestFile[]): Promise<void> {
+  // From the disk, because with heavy ones the page stands still for seconds while it is given them in any other way.
+  await site.giveFromDisk(drawings);
+  await page.getByRole('button', { name: 'PNG', exact: true }).click();
+  await page.getByLabel('Longest side up to').fill('440');
+  const saved = readZip(await site.download(downloadAll(page)));
+  expect(saved.map(({ name }) => name)).toEqual(drawings.map(({ name }) => name.replace(/svgz?$/, 'png')));
+  for (const file of saved) {
+    const look = await looks.picture(file);
+    expect([look.width, look.height], file.name).toEqual([440, 220]);
+    // Solid up to the edges: with a line to see through, it would be larger or smaller than the drawing.
+    expect(look.part({ x: 0, y: 0, width: 219, height: 220 }), file.name).toLookLike(RED);
+    expect(look.part({ x: 221, y: 0, width: 219, height: 220 }), file.name).toLookLike(GREEN);
+  }
+}
 
 test('a drawing opens as it is meant to look, however its file is written', async ({ page, site, looks }) => {
   const drawings: TestFile[] = [
@@ -30,7 +59,8 @@ test('a drawing opens as it is meant to look, however its file is written', asyn
     textFile('copied.svg', '\n<svg viewBox="0 0 40 20" style="position:absolute;margin:30px;max-width:40px">'
       + `<defs><g id="a">${halves(20)}</g></defs><use xlink:href="#a"/><title>a&nbsp;b</title></svg>`),
     textFile('dark.svg', svg(`${halves(20)}<style>@media (prefers-color-scheme: dark) { rect { fill: #000 } }</style>`)),
-    textFile('in-another.svg', svg(`<image width="40" height="20" href="data:image/svg+xml;base64,${Buffer.from(svg()).toString('base64')}"/>`)),
+    // Firefox does not wait for a photo in a drawing in a drawing.
+    textFile('in-another.svg', svg(image(`data:image/svg+xml;base64,${Buffer.from(svg(image(photo(400, 200)))).toString('base64')}`))),
     textFile('web-page.svg', svg(halves(20) + webPage())),
     // One pattern in another, and two that are in each other. Browsers leave out what is inside of itself.
     textFile('patterns.svg', svg(`${halves(20)}<pattern id="a" width="1" height="1"><path d="M0 0h9v9" fill="${RED}"/></pattern>
@@ -45,36 +75,82 @@ test('a drawing opens as it is meant to look, however its file is written', asyn
   // Nothing here needs what only newer browsers can do.
   await ageBrowser(page);
   await site.open('/resize', { scheme: 'dark' });
-  await site.give(drawings);
-  await page.getByRole('button', { name: 'PNG', exact: true }).click();
-  await page.getByLabel('Longest side up to').fill('440');
-
-  const saved = readZip(await site.download(downloadAll(page)));
-  expect(saved.map(({ name }) => name)).toEqual(drawings.map(({ name }) => name.replace(/svgz?$/, 'png')));
-  for (const file of saved) {
-    const look = await looks.picture(file);
-    expect([look.width, look.height], file.name).toEqual([440, 220]);
-    // Solid up to the edges: with a line to see through, it would be larger or smaller than the drawing.
-    expect(look.part({ x: 0, y: 0, width: 219, height: 220 }), file.name).toLookLike(RED);
-    expect(look.part({ x: 221, y: 0, width: 219, height: 220 }), file.name).toLookLike(GREEN);
-  }
+  await expectHalves(page, site, looks, drawings);
   await expect(page.getByText('An animation becomes a still image.')).toHaveCount(1);
   await expect(row(page, 'plain.svg').getByText('SVG', { exact: true })).toBeVisible();
+});
+
+test('what goes by the size of a drawing goes by its own, not by that of the picture', async ({ page, site, looks }) => {
+  await site.open('/resize');
+  await expectHalves(page, site, looks, [
+    // It stays as wide as it is however large the drawing is shown. Plotly draws every line of a chart like this.
+    textFile('line.svg', svg(`<rect width="40" height="20" fill="${GREEN}"/>
+      <path d="M10 0v20" stroke="${RED}" stroke-width="20" vector-effect="non-scaling-stroke"/>`)),
+    textFile('narrow.svg', svg(`${halves(20)}<style>@media (min-width: 41px) { rect { fill: #000 } }</style>`)),
+    textFile('window.svg', svg(`<rect width="40" height="20" fill="${GREEN}"/><rect style="width: 50vw; height: 100vh" fill="${RED}"/>`)),
+    // At the size of the picture it would be one of 200 pixels, and there Safari gives up.
+    textFile('blur.svg', svg(`<filter id="f"><feGaussianBlur stdDeviation="4"/></filter>
+      <path d="M-20-20h80v60h-80z" fill="${GREEN}" filter="url(#f)"/><path d="M0 0h20v20h-20z" fill="${RED}"/>`)),
+    // What is to be seen of it is as high as it is wide, and stands on the left.
+    textFile('fitted.svg', svg(halves(20), 'width="40" height="20" viewBox="0 0 20 20" preserveAspectRatio="xMinYMid meet"')),
+  ]);
+});
+
+test('a heavy drawing does not hold the page', async ({ page, site, looks, browserName }) => {
+  // It reads a long attribute from its beginning again with every piece of the file, and took half a minute for this photo.
+  test.skip(browserName !== 'firefox', 'Only Firefox ever stood still');
+  await site.open('/resize');
+  const pauses = await page.evaluateHandle(() => {
+    const pauses = { longest: 0 };
+    let last = performance.now();
+    setInterval(() => {
+      pauses.longest = Math.max(pauses.longest, performance.now() - last);
+      last = performance.now();
+    }, 20);
+    return pauses;
+  });
+  await expectHalves(page, site, looks, [
+    // Ten megabytes.
+    textFile('photo.svg', svg(image(photo(2600, 1300)))),
+    // draw.io puts all of its own file into a drawing.
+    textFile('draw-io.svg', svg(halves(20), `width="40" height="20" content="${'&lt;mxCell id=&quot;1&quot;&gt;'.repeat(300_000)}"`)),
+  ]);
+  expect(await pauses.evaluate(({ longest }) => longest)).toBeLessThan(3000);
+});
+
+test('nothing is left out of a heavy drawing', async ({ page, site, looks }) => {
+  await site.open('/resize');
+  await expectHalves(page, site, looks, [
+    // As Illustrator writes it: with names of its own, and the photo in short lines.
+    textFile('names.svg', `<?xml version="1.0"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "svg11.dtd" [<!ENTITY width "40">]>${
+      svg(image(photo(400, 200).replace(/.{76}/g, '$&\n')).replace('40', '&width;'))}`),
+    // Safari left out a large one here.
+    textFile('web-page.svg', svg(webPage(`<img style="display: block; width: 40px; height: 20px" src="${photo(800, 400)}"/>`))),
+    // So large that it is drawn in another way, with less of it in the memory at once.
+    textFile('large.svg', svg(`${halves(20)}<desc>${'A word or two. '.repeat(1_200_000)}</desc>`)),
+  ]);
 });
 
 test('it is as large and as sharp as it is asked to be', async ({ page, site, looks }) => {
   await site.open('/resize');
   // An icon, with lines a hundredth as wide as itself. 3000 / 18.3 * 18.3 is a little less than 3000 for a computer.
   const lines = '<path d="M12 0v24M0 12h24" stroke="#3050c0" stroke-width=".24"/>';
-  await site.give(textFile('icon.svg', svg(lines, 'width="18.3" height="18.3" viewBox="0 0 24 24"')));
+  await site.give([
+    textFile('icon.svg', svg(lines, 'width="18.3" height="18.3" viewBox="0 0 24 24"')),
+    // 151.18 by 75.59 pixels. Firefox draws only a part of the last one, and that would be a line to see through at the edge.
+    textFile('millimetres.svg', svg(halves(20), 'width="40mm" height="20mm" viewBox="0 0 40 20"')),
+  ]);
   await page.getByRole('button', { name: 'PNG', exact: true }).click();
   await page.getByLabel('Longest side up to').fill('3000');
   await expect(row(page, 'icon.svg').getByText('3000 × 3000')).toBeVisible();
 
-  const look = await looks.picture(await site.download(page.getByRole('button', { name: 'Download', exact: true })));
-  expect([look.width, look.height]).toEqual([3000, 3000]);
-  for (const x of [1486, 1513]) expect(look.at(x, 700)).toBeColor('#3050c0');
-  for (const x of [1483, 1516]) expect(look.at(x, 700)).toBe('#00000000');
+  const [icon, millimetres] = await Promise.all(readZip(await site.download(downloadAll(page))).map((file) => looks.picture(file)));
+  expect([icon!.width, icon!.height]).toEqual([3000, 3000]);
+  for (const x of [1486, 1513]) expect(icon!.at(x, 700)).toBeColor('#3050c0');
+  for (const x of [1483, 1516]) expect(icon!.at(x, 700)).toBe('#00000000');
+  expect([millimetres!.width, millimetres!.height]).toEqual([3000, 1500]);
+  for (const [x, y] of [[0, 0], [700, 1499]] as const) expect(millimetres!.at(x, y)).toBe(RED);
+  for (const [x, y] of [[2999, 700], [2999, 1499]] as const) expect(millimetres!.at(x, y)).toBe(GREEN);
 });
 
 test('no script in it runs, and it gets nothing from anywhere', async ({ page, site, looks, baseURL, browserName }) => {
@@ -108,7 +184,6 @@ test('no script in it runs, and it gets nothing from anywhere', async ({ page, s
     await site.open('/resize');
     await site.give([
       textFile('hostile.svg', before + svg(hostile + halves(20), attributes)),
-      // With a web page in it, a drawing takes another way to the browser.
       textFile('hostile-page.svg', before + svg(hostile + html + halves(20), attributes)),
     ]);
     const saved = readZip(await site.download(downloadAll(page)));
@@ -152,6 +227,9 @@ test('one that cannot be drawn is refused with the reason, and does not keep the
     [textFile('masks.svg', nested('mask', 'mask')), REPEATS],
     [textFile('clip-paths.svg', nested('clipPath', 'clip-path')), REPEATS],
     [textFile('markers.svg', nested('marker', 'marker-mid')), REPEATS],
+    // Three lines, each with the one before at all of its ten thousand corners.
+    [textFile('lines.svg', svg([0, 1, 2, 3].map((level) => `<marker id="n${level + 1}"><path d="M0 0${'h1v1h1v1'.repeat(level ? 9000 : 0)}"
+      marker-mid="url(#n${level})"/></marker>`).join('') + '<path d="M0 0h9v9h9" marker-mid="url(#n4)"/>')), REPEATS],
     // The same with letters. Here every browser stops by itself, but of one long name five hundred times only Firefox has enough.
     [textFile('names.svg', `<!DOCTYPE svg [<!ENTITY n0 "ha">${names}]>${svg('<text y="9">&n9;</text>')}`), MISTAKE],
     [textFile('long-name.svg', `<!DOCTYPE svg [<!ENTITY n "${'ha '.repeat(10_000)}">]>${svg(`<text y="9">${'&n;'.repeat(500)}</text>`)}`),
