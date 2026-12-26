@@ -1,7 +1,7 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  belongsToField, Button, downloadBytes, hasUnsavedWork, historyShortcut, MissingNotice, newFileName, smoothly, untilHere, useHistory, useMessages,
-  useUnsavedGuard, type History,
+  belongsToField, Button, downloadBytes, hasUnsavedWork, historyShortcut, MissingNotice, newFileName, smoothly, untilHere, useHistory, useKeyboard,
+  useMessages, useUnsavedGuard, type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
@@ -47,6 +47,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const viewer = useRef<HTMLDivElement>(null);
   const pageElements = useRef<(HTMLDivElement | null)[]>([]);
   const { scale, zoomBy, zoomFit } = useZoom(viewer, Math.max(...pdf.pages.map((page) => page.width)));
+
+  const boxButton = useRef<HTMLButtonElement>(null);
+  const downloadButton = useRef<HTMLButtonElement>(null);
+  // From a box the keyboard goes back to the button for the next one. From what the check has found it goes on to the next download.
+  const keyboard = useKeyboard((last) => (last.matches('[data-box], [data-corner]') ? boxButton : downloadButton).current, boxes.present);
+  const onBox = Boolean(keyboard.on?.closest('[data-box]'));
 
   // ------------------------------------------------------------------ boxes
 
@@ -172,11 +178,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         else boxes.redo();
       } else if (event.key === 'Escape') {
         setSelected(null);
+        if (onBox) keyboard.takeFocus();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [boxes.redo, boxes.undo]);
+  }, [boxes.redo, boxes.undo, onBox]);
 
   // ----------------------------------------------------------------- render
 
@@ -187,7 +194,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       <PrintInstead />
       <div className={css.toolbar} role="toolbar" aria-label={pdf.fileName}>
         <div className={css.group}>
-          <button type="button" className="btn" data-once title={t.box} onClick={addInView}><Icon name="box" />{t.box}</button>
+          <button type="button" className="btn" data-once title={t.box} ref={boxButton} onClick={addInView}><Icon name="box" />{t.box}</button>
           <Button className="btn" aria-label={t.remove} title={t.remove} off={!chosen} onClick={() => chosen && remove(chosen.id)}><Icon name="remove" /></Button>
         </div>
         <div className={css.group}>
@@ -201,7 +208,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         </div>
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.otherFile}</button>
-          <Button className="btn btn-primary" off={boxes.present.length === 0 || progress !== null || covering !== null} onClick={() => void download()}>
+          <Button
+            ref={downloadButton} className="btn btn-primary"
+            off={boxes.present.length === 0 || progress !== null || covering !== null} onClick={() => void download()}
+          >
             <Icon name="download" />{working ?? t.download}
           </Button>
         </div>

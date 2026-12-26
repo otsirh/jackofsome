@@ -2,6 +2,8 @@ import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type React
 import { hasToWrap } from './direction.ts';
 import { readText } from './files.ts';
 import { direction, useLang, useMessages } from './i18n.ts';
+import { broughtByKeyboard } from './keyboard.ts';
+import { ignoreHeldKey } from './keys.ts';
 import { useLineEnds } from './lineEnds.ts';
 import { messages } from './messages.ts';
 import { FileError, type FileFailure } from './reading.ts';
@@ -79,7 +81,21 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
     <section ref={box} data-files-from={value === '' ? 'page' : 'here'} className={over ? 'text-pane text-pane-over' : 'text-pane'}>
       <header>
         <label htmlFor={id}>{label}</label>
-        {value !== '' && <button type="button" className="btn btn-quiet" onClick={() => change('')}>{t.clear}</button>}
+        {value !== '' && (
+          <button
+            type="button" className="btn btn-quiet"
+            onClick={({ currentTarget }) => {
+              // The button goes away with the text. What the keyboard is wanted for next is the box.
+              if (broughtByKeyboard(currentTarget)) {
+                box.current!.querySelector('textarea')!.focus();
+                ignoreHeldKey();
+              }
+              change('');
+            }}
+          >
+            {t.clear}
+          </button>
+        )}
         <button type="button" className="btn btn-quiet" onClick={() => picker.current?.click()}>{t.openFile}</button>
         <input
           ref={picker} type="file" hidden

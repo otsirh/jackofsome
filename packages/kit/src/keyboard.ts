@@ -24,8 +24,7 @@ export function useKeyboard(next: (last: HTMLElement) => HTMLElement | null, wor
     };
     const onFocusIn = (event: FocusEvent) => {
       const element = event.target as HTMLElement;
-      // The browser tells the two apart to show where the focus is. Only for a text box it shows that after a click too.
-      const byKeyboard = element.matches(':focus-visible') && !element.matches('input, textarea, select');
+      const byKeyboard = broughtByKeyboard(element);
       setOn((before) => (before || byKeyboard ? element : null));
     };
     window.addEventListener('pointerdown', onPointerDown, true);
@@ -75,6 +74,12 @@ export function useKeyboard(next: (last: HTMLElement) => HTMLElement | null, wor
     asksToPut,
   };
 }
+
+/**
+ * Whether the focus is on something because of the keyboard, and not after a click. The browser tells the two apart to show
+ * where the focus is. Only for a text box it shows that after a click too, so of a text box this is not known.
+ */
+export const broughtByKeyboard = (element: Element): boolean => element.matches(':focus-visible') && !element.matches('input, textarea, select');
 
 /**
  * For `useKeyboard` in a tool with a list from which things can be deleted. It goes on to the same button of the one that

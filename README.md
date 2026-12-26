@@ -447,8 +447,8 @@ enough. Enter or the space bar on the button of a tool chooses it, and pressed o
 of what is seen. (In pdf-redact, "Box" does this at once.) The thing then has the focus: the arrow keys move it, Tab
 leads to its corners or to its buttons, Enter opens a text, Delete removes it, and Esc leads back to the tool.
 
-Both use `useKeyboard()` for this, from `packages/kit/src/keyboard.ts`, and so do pdf-pages, resize and pdf-compress for
-their lists:
+All three use `useKeyboard()` for this, from `packages/kit/src/keyboard.ts`, and so do pdf-pages, resize and pdf-compress
+for their lists:
 
 - A person is using the keyboard from the moment when it moves the focus, as the browser itself decides for
   `:focus-visible`, until a mouse or a finger is pressed. Only then does the hint over the page (`Hint.tsx`) tell about
@@ -456,7 +456,9 @@ their lists:
   tool and presses the space bar to scroll does not find a new arrow in the picture.
 - When what has the focus goes away (deleted, undone, or a text that is done), a browser leaves the focus on nothing: no
   frame shows where one is, and Enter does nothing. Here it goes to the thing in the hand, or else to the tool. In a list
-  it goes to the page or the image that has taken the place of the one that was deleted.
+  it goes to the page or the image that has taken the place of the one that was deleted. For what a tool does not think
+  of, the shell watches over the whole page (`keepKeyboard.ts`): when a file has opened, a message has gone or a tool has
+  come in the place of the home page, the focus goes to the next thing that is there now.
 - A key that is held down repeats itself, also in the place where its first press has led. There it is ignored until it
   is pressed anew, or Enter would fill the text box that it has opened with empty lines. Pressed anew at once, it does
   not press a button there either: see "Everything else pressed twice".

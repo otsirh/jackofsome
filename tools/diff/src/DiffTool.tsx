@@ -1,5 +1,5 @@
-import { pieces, TextPane, useMessages, usePrinting, useSettled, type ToolProps } from '@jackofsome/kit';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { broughtByKeyboard, pieces, TextPane, useMessages, usePrinting, useSettled, type ToolProps } from '@jackofsome/kit';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { compare, fold, type Line, type Row, type Section } from './compare.ts';
 import css from './diff.module.css';
 import { messages } from './messages.ts';
@@ -99,13 +99,23 @@ function SectionRows({ section, split, room }: { section: Section; split: boolea
   const [shown, setShown] = useState(section.kind === 'folded' ? 0 : PAGE);
   const drawn = shown === 0 ? 0 : Math.max(shown, room);
   const hidden = section.rows.length - drawn;
+  const lines = useRef<HTMLTableSectionElement>(null);
   return (
-    <tbody>
+    <tbody ref={lines} tabIndex={-1}>
       {section.rows.slice(0, drawn).map((row) => (split ? <SplitRow key={rowKey(row)} row={row} /> : <UnifiedRow key={rowKey(row)} row={row} />))}
       {hidden > 0 && (
         <tr>
           <td colSpan={split ? 4 : 3} className={css.fold}>
-            <button type="button" onClick={() => setShown(shown + PAGE)}>{shown === 0 ? t.folded(hidden) : t.more(hidden)}</button>
+            <button
+              type="button"
+              onClick={({ currentTarget }) => {
+                // With the last lines the button goes away, and the keyboard goes on where they begin.
+                if (hidden <= PAGE && broughtByKeyboard(currentTarget)) lines.current!.focus({ preventScroll: true });
+                setShown(shown + PAGE);
+              }}
+            >
+              {shown === 0 ? t.folded(hidden) : t.more(hidden)}
+            </button>
             <span className="print-only">{shown === 0 ? t.unchanged(hidden) : t.missing(hidden)}</span>
           </td>
         </tr>

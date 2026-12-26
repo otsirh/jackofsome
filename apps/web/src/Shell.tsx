@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { handOut, type Answer } from './handOut.ts';
+import { keepKeyboard } from './keepKeyboard.ts';
 import { keepSite } from './keepSite.ts';
 import { messages } from './messages.ts';
 import { tools } from './registry.ts';
@@ -35,6 +36,7 @@ export function Shell() {
     document.documentElement.dir = direction(lang);
   }, [lang]);
   useEffect(ignoreStrayDrops, []);
+  useEffect(keepKeyboard, []);
 
   const change = (next: Lang) => {
     storage.set('lang', next);

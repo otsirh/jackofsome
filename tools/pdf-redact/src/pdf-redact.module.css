@@ -49,6 +49,8 @@
 /* As black as in the finished file, so the page looks the way it will be sent. */
 .box { position: absolute; background: #000; cursor: move; }
 .box:hover, .box:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+/* What the keyboard goes to or moves comes out from under the toolbar. For a mouse nothing scrolls. */
+.box:focus-visible, .handle:focus-visible { scroll-margin: 140px 20px 20px; }
 .box[data-selected] { z-index: 2; outline: 2px solid var(--mark); outline-offset: 1px; touch-action: none; }
 /* While it is on the move it shows what it is about to cover. */
 .box[data-moving], .draft { background: rgb(0 0 0 / .45); }
