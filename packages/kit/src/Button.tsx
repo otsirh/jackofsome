@@ -6,9 +6,10 @@ interface Props extends Omit<ComponentProps<'button'>, 'disabled' | 'onFocus' | 
 }
 
 /**
- * For every button that is switched off at times. From one that is `disabled` the browser takes the focus away, and
- * whoever has no mouse is back at the top of the page: when the last step is undone, or while a file is being made. So as
- * long as the keyboard is on it, it only says that it is off, and does nothing when it is pressed.
+ * For every button that is switched off at times: when the last step is undone, or while a file is being made. From one
+ * that is `disabled` the browser takes the focus away, and leaves it on nothing. Whoever has no mouse does not see any
+ * more where they are, and cannot press it again when it is back on. So as long as the keyboard is on it, it only says
+ * that it is off, and does nothing when it is pressed.
  *
  * After a click it lets go of the focus as ever. The space bar is for scrolling then, and must not press it once more.
  */

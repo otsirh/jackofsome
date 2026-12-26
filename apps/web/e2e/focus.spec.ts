@@ -1,7 +1,7 @@
 import { expect, pdf, png, test, type Locator, type Page, type Site } from '@jackofsome/e2e';
 
-// A browser takes the focus away from a button that is switched off or goes away. Whoever has no mouse is then back at the
-// top of the page. None of these tests has one, but for the last.
+// A browser takes the focus away from a button that is switched off or goes away. It is on nothing then: no frame shows
+// where one is, and Enter does nothing. None of these tests has a mouse, but for the last.
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
