@@ -14,7 +14,7 @@ const shape = (page: Page, name: string) => page.getByRole('group', { name, exac
 const shapes = (page: Page) => page.getByRole('group');
 const hint = (page: Page) => page.locator('main p').last();
 /** What only a screen reader says. */
-const said = (page: Page) => page.locator('.said');
+const said = (page: Page) => page.locator('main .said');
 
 /** Opens a picture the way a person does who has only a keyboard. */
 async function openPicture(page: Page, site: Site, picture = shot): Promise<void> {

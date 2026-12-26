@@ -38,7 +38,7 @@ export function FormField({ widget, value, isChanged, chosen, scale, onChange, o
 
   if (widget.kind === 'signature') {
     return (
-      <button type="button" {...common} aria-label={label} className={css.signField} style={style} onClick={onSign}><span>{t.signHere}</span></button>
+      <button type="button" {...common} aria-label={`${t.signHere}: ${label}`} className={css.signField} style={style} onClick={onSign}><span>{t.signHere}</span></button>
     );
   }
 

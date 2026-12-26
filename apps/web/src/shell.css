@@ -7,6 +7,7 @@
 .shell-lang select { min-height: 40px; padding: 0 4px; border: 0; border-radius: var(--radius); background: none; cursor: pointer; }
 .shell-lang option { background: var(--surface); color: var(--ink); }
 .shell-message { padding: 64px 20px; text-align: center; }
+.shell-message h1 { display: inline; font: inherit; }
 .shell-trouble p { max-width: 44ch; margin-inline: auto; font-size: 18px; text-wrap: balance; }
 .shell-trouble .btn { margin: 20px 5px 0; }
 .shell-notice { margin: 0 20px 12px; overflow-wrap: anywhere; }

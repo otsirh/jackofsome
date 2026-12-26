@@ -42,9 +42,9 @@ export class Site {
     }, saved);
     await this.page.goto(address);
     await script.dispose();
-    // The top of the page comes first, and the tool after it. In its place can be a message that there is no such page, or
-    // that something went wrong. Those lead somewhere, and the one that says "Loading…" does not.
-    await this.page.locator('main, .shell-message:has(a, button)').first().waitFor();
+    // The top of the page comes first, and the main part after it: a tool, or that there is no such page, or that something
+    // went wrong. What says "Loading…" until then is no main part.
+    await this.page.locator('main').waitFor();
     // Asked of the page itself: a test that only believes it is in Arabic, or in the dark, checks nothing.
     expect(await this.looks(), 'The language and the colours of the page').toEqual(looksIn(lang ?? 'en', scheme));
     // Text moves when its font arrives, and a click aimed before that would miss.

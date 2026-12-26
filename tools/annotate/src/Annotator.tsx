@@ -444,7 +444,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
 
   return (
     <main className={css.editor} data-over={over || undefined}>
-      <div className={css.toolbar} role="toolbar" ref={toolbar}>
+      <div className={css.toolbar} role="toolbar" aria-label={image.name} ref={toolbar}>
         <div className={css.tools}>
           {TOOLS.map((name) => (
             <button

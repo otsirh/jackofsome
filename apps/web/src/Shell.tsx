@@ -223,6 +223,8 @@ export function ToolPage({ tool }: { tool: ToolManifest }) {
 
   return (
     <div className="tool" style={accent(tool)}>
+      {/* The page shows by itself which tool it is. Who listens to it goes from one heading to the next to find out. */}
+      <h1 className="said">{tool.name[lang]}</h1>
       {taken.length > 0 && (
         <p className="notice shell-notice" role="alert" ref={bringIntoView}>
           {onlyTaken(list(taken.map(({ name }) => name)), taken.length)}
@@ -270,7 +272,7 @@ function Tool({ tool, files }: { tool: ToolManifest; files: File[] }) {
 
 export function NotFound() {
   const t = useMessages(messages);
-  return <p className="shell-message">{t.notFound} <Link to="/">{t.home}</Link></p>;
+  return <main className="shell-message"><h1>{t.notFound}</h1> <Link to="/">{t.home}</Link></main>;
 }
 
 /** For what goes wrong in `Shell` itself, where not even the language is known. */

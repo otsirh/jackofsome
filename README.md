@@ -53,10 +53,10 @@ The rules that keep it simple:
 5. A test in `e2e/` that goes from a file dropped on the home page to what the tool gives back (see "Browser tests").
    And the same in short in `apps/web/e2e/offline.spec.ts`, which has every tool do its work without a connection.
 
-The address `/<id>`, the card on the home page and the page for search engines appear by themselves. Static files from
-npm packages (wasm and the like) are declared in `jackofsome.assets` in `package.json` and reached with
-`toolAssetUrl()`. Their address changes with their content. Those that the tool cannot do its work without are named in
-`jackofsome.ahead` too, and are then there without a connection.
+The address `/<id>`, the card on the home page, the page for search engines and the heading that a screen reader finds
+appear by themselves. The tool brings its `<main>`. Static files from npm packages (wasm and the like) are declared in
+`jackofsome.assets` in `package.json` and reached with `toolAssetUrl()`. Their address changes with their content. Those
+that the tool cannot do its work without are named in `jackofsome.ahead` too, and are then there without a connection.
 
 ### Dropped and pasted files
 
@@ -709,11 +709,11 @@ test('a page is turned', async ({ page, site }) => {
   the first one counts. A test that means both lets the clock of the page go on in between: `page.clock.install()`
   before the page is opened, and then `page.clock.runFor(600)`.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
-  colors, in English and in Arabic. In high contrast it checks whether the texts can still be read, and whether what is
-  chosen looks different from what is not. What it cannot tell, such as whether text on a picture can be read, fails
-  too, until a person has looked and the test leaves that place out with `except`. A test with nothing else in it is
-  tagged `@accessibility` and runs only in Chromium and on the phone: what it looks at does not depend on the browser,
-  but a narrow page is not a wide one.
+  colors, in English and in Arabic, and whether it has a heading, a main part and a name for every toolbar. In high
+  contrast it checks whether the texts can still be read, and whether what is chosen looks different from what is not.
+  What it cannot tell, such as whether text on a picture can be read, fails too, until a person has looked and the test
+  leaves that place out with `except`. A test with nothing else in it is tagged `@accessibility` and runs only in
+  Chromium and on the phone: what it looks at does not depend on the browser, but a narrow page is not a wide one.
 - **A mistake of the site that is not mended yet** has a test of how it should be, marked `test.fail()`. Once it is
   mended, the run says that the test passes, and the mark goes.
 

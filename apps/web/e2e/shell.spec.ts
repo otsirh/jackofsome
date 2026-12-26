@@ -21,6 +21,7 @@ test('every tool has a card on the home page, which opens it', async ({ page, si
     await expect(page).toHaveTitle(`${name} · jackofsome`);
     // The tool itself has come, and not only its frame.
     await expect(page.locator('.tool main')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
     await page.getByRole('link', { name: 'jackofsome' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Drop a file, get it done');
   }
@@ -122,8 +123,7 @@ test('everyone can use it', { tag: '@accessibility' }, async ({ page, site }) =>
   await site.expectAccessible();
 });
 
-// It has neither a heading nor a main part, so who listens to the page cannot jump past the top of it.
-test.fail('everyone can use the page for an address that does not exist', { tag: '@accessibility' }, async ({ site }) => {
+test('everyone can use the page for an address that does not exist', { tag: '@accessibility' }, async ({ site }) => {
   site.expectError(/^Missing file: http:.*\/no-such-tool$/);
   await site.open('/no-such-tool');
   await site.expectAccessible();

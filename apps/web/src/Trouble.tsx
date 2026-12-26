@@ -4,7 +4,7 @@ import { Component, startTransition, type ReactNode } from 'react';
 /** What went wrong, in place of a page or of a part of it. */
 export function TroublePage(props: TroubleProps) {
   const lang = useLang();
-  return <div className="shell-message shell-trouble" lang={lang} dir={direction(lang)}><Trouble {...props} /></div>;
+  return <main className="shell-message shell-trouble" lang={lang} dir={direction(lang)}><Trouble {...props} /></main>;
 }
 
 interface SafeProps {

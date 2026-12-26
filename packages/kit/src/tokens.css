@@ -145,7 +145,7 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
 /* White with dark letters, whatever the colours of the system are, and without what is there to be pressed. */
 @media print {
   :root { color-scheme: light; --bg: #ffffff; }
-  .btn, .notice-afloat { display: none; }
+  .btn, .notice-afloat, .said { display: none; }
   /* The name of a file has no spaces at times, and would run off the sheet. */
   .print-only { overflow-wrap: anywhere; }
   /* In place of a tool. Nothing that comes after it is printed, whatever the styles of the tool say. */

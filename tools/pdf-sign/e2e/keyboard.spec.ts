@@ -20,7 +20,7 @@ const items = (page: Page) => page.locator('[data-item]');
 const textBox = (page: Page) => page.getByRole('textbox', { name: 'Text', exact: true });
 const hint = (page: Page) => page.locator('main p').last();
 /** What only a screen reader says. */
-const said = (page: Page) => page.locator('.said');
+const said = (page: Page) => page.locator('main .said');
 
 /** Opens a file the way a person does who has only a keyboard. */
 async function openFile(page: Page, site: Site, file: TestFile, storage = {}): Promise<void> {
@@ -162,15 +162,22 @@ test('what moves out of sight is followed', async ({ page, site }) => {
   expect(box.y).toBeGreaterThan(bar.y + bar.height);
 });
 
+const toBeSigned = rawPdf('form.pdf', {
+  1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>',
+  2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+  3: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${WIDTH} ${HEIGHT}] /Annots [4 0 R] >>`,
+  4: '<< /Type /Annot /Subtype /Widget /F 4 /FT /Sig /T (signature) /Rect [100 600 280 650] >>',
+});
+
+test('everyone can use a field for a signature', { tag: '@accessibility' }, async ({ page, site }) => {
+  await openFile(page, site, toBeSigned);
+  await expect(page.getByText('Sign here')).toBeVisible();
+  await site.expectAccessible();
+});
+
 test('a signature goes into the field for it, and from there the keyboard finds its way back', async ({ page, site }) => {
-  const form = rawPdf('form.pdf', {
-    1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>',
-    2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    3: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${WIDTH} ${HEIGHT}] /Annots [4 0 R] >>`,
-    4: '<< /Type /Annot /Subtype /Widget /F 4 /FT /Sig /T (signature) /Rect [100 600 280 650] >>',
-  });
-  await openFile(page, site, form, signed);
-  const field = page.getByRole('button', { name: 'signature', exact: true });
+  await openFile(page, site, toBeSigned, signed);
+  const field = page.getByRole('button', { name: 'Sign here: signature' });
   await site.tabTo(field);
   await page.keyboard.press('Enter');
   await expect(field).toHaveCount(0);

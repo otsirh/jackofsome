@@ -281,10 +281,12 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   }
 
   const none = selected.length === 0;
+  // Like the file that is made of the pages, it goes by the name of the first one. That is still here if no page is left.
+  const [first] = [...used, ...sources.values()];
   return (
     <main className={css.editor} data-over={over || undefined}>
       <PrintInstead />
-      <div className={css.toolbar} role="toolbar">
+      <div className={css.toolbar} role="toolbar" aria-label={first!.name}>
         <button type="button" className="btn" onClick={() => input.current!.click()}><Icon name="add" />{t.add}</button>
         <div className={css.group}>
           <Button className="btn" aria-label={t.undo} title={t.undo} off={!history.canUndo} onClick={history.undo}><Icon name="undo" /></Button>

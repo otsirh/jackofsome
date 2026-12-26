@@ -4,6 +4,11 @@ import axe, { type NodeResult } from 'axe-core';
 
 /** WCAG 2.0, 2.1 and 2.2, levels A and AA. */
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+/**
+ * What axe asks for only if it is told to. A heading and a main part are how who listens to a page finds out where they are
+ * and gets past the top of it. And who tells the computer what to press says the word that is written on the button.
+ */
+const MORE = ['page-has-heading-one', 'landmark-one-main', 'label-content-name-mismatch'];
 
 /** Where axe looks at a text in another way than a person sees it. It has no setting for either. */
 const CORRECTIONS = [
@@ -21,7 +26,12 @@ const axeSource = CORRECTIONS.reduce((source, [theirs, ours]) => {
 
 /** Whatever on the page a person with a disability could not see, reach or make sense of, one line for each. */
 export async function findBarriers(page: Page, except?: string): Promise<string[]> {
-  return [...(await askAxe(page, (check) => check.withTags(RULES), except)), ...(await page.evaluate(findUnseenChoices))];
+  const rules = Object.fromEntries(MORE.map((rule) => [rule, { enabled: true }]));
+  return [
+    ...(await askAxe(page, (check) => check.options({ runOnly: { type: 'tag', values: RULES }, rules }), except)),
+    ...(await page.evaluate(findNameless)),
+    ...(await page.evaluate(findUnseenChoices)),
+  ];
 }
 
 /** The same for what high contrast can hide: only the colors are others then. */
@@ -44,6 +54,13 @@ async function askAxe(page: Page, choose: (check: AxeBuilder) => AxeBuilder, exc
     // What axe could not tell counts as well, or nobody would look at it. Only a sign with no letters in it, such as a minus, is let through.
     ...incomplete.flatMap(({ id, nodes }) => describe(nodes.filter(({ any }) => !any.some(({ data }) => data?.messageKey === 'nonBmp')), `${id}, which could not be decided,`)),
   ];
+}
+
+/** Runs in the page. What says that it holds several things together, and not what they are. axe does not ask for that. */
+function findNameless(): string[] {
+  return [...document.querySelectorAll('[role=toolbar], [role=group], [role=region]')]
+    .filter((element) => !element.getAttribute('aria-label') && !element.hasAttribute('aria-labelledby'))
+    .map((element) => `the ${element.getAttribute('role')} "${element.textContent.slice(0, 40)}" has no name`);
 }
 
 /**

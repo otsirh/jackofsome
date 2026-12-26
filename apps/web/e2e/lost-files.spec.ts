@@ -143,3 +143,10 @@ test('without a connection the page says so, and goes on by itself as soon as th
   await page.context().setOffline(false);
   await expect(page.getByRole('textbox')).toBeVisible();
 });
+
+test('everyone can use what comes in place of a tool that does not', { tag: '@accessibility' }, async ({ page, site }) => {
+  await loseFiles(page, /\/assets\/ResizeTool-.*\.js$/, 'no answer');
+  await site.open('/resize');
+  await expect(page.getByRole('alert')).toHaveText(FAILED);
+  await site.expectAccessible();
+});
