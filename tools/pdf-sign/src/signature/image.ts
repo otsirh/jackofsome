@@ -25,7 +25,7 @@ export function paintStrokes(context: CanvasRenderingContext2D, strokes: Stroke[
     const last = stroke.at(-1);
     if (!first || !last) continue;
     context.beginPath();
-    if (stroke.length < 3) {
+    if (isDot(stroke)) {
       context.arc(first.x, first.y, 1.6, 0, Math.PI * 2);
       context.fill();
       continue;
@@ -43,8 +43,7 @@ export function paintStrokes(context: CanvasRenderingContext2D, strokes: Stroke[
 }
 
 /** Whether a stroke is a dot and no line. Even a hand that means to hold still moves by a pixel or two during a click. */
-export const isDot = (stroke: Stroke): boolean =>
-  stroke.length < 3 || stroke.every(({ x, y }) => Math.hypot(x - stroke[0]!.x, y - stroke[0]!.y) < 4);
+export const isDot = (stroke: Stroke): boolean => stroke.every(({ x, y }) => Math.hypot(x - stroke[0]!.x, y - stroke[0]!.y) < 4);
 
 /**
  * Null if there are only dots. Those come from a slip of the hand, or from trying out the pad. As a signature is always made
