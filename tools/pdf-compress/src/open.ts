@@ -11,7 +11,6 @@ export interface Opened {
   pages: number;
   /** The same pages, for `confirmPages`, without those that are missing in a damaged file. */
   shown: Page[];
-  digitallySigned: boolean;
   /** Set if its page is only a cover, and what it is about is attached to it. */
   cover: Cover | null;
 }
@@ -32,15 +31,11 @@ interface Page {
 export async function check(file: File, typed: string, { keep = true, givenUp }: { keep?: boolean; givenUp?: AbortSignal } = {}): Promise<Opened> {
   const { doc, bytes, password, close } = await openFile(file, typed, givenUp);
   try {
-    const signatures = await doc.getSignatures();
     const { name, type, lastModified } = file;
     const kept = keep ? new File([bytes as Uint8Array<ArrayBuffer>], name, { type, lastModified }) : file;
     // A file that pdf-lib cannot read is spoken of when it is worked on, and not here.
     const cover = await coverOf(doc, () => checkSaving(bytes, password, undefined, givenUp).catch(() => null), givenUp);
-    return {
-      file: kept, size: file.size || bytes.length, password, pages: doc.numPages, shown: await shownIn(doc),
-      digitallySigned: Boolean(signatures?.length), cover,
-    };
+    return { file: kept, size: file.size || bytes.length, password, pages: doc.numPages, shown: await shownIn(doc), cover };
   } finally {
     close();
   }

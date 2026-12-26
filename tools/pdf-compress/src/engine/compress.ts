@@ -1,6 +1,7 @@
 import { PDFCatalog, PDFName, PDFPageLeaf, PDFStream, type PDFDocument } from '@cantoo/pdf-lib';
 import { loadMended } from '@jackofsome/pdf/odd-form';
 import { keepOnce } from '@jackofsome/pdf/same';
+import { isSigned } from '@jackofsome/pdf/signatures';
 import { save as write } from '@jackofsome/pdf/write';
 import { readJpeg, withoutNotes } from './jpeg.ts';
 import { densityOf, levels, sizeAt, type Level } from './levels.ts';
@@ -43,6 +44,8 @@ export interface Outcome {
   rest: number;
   /** Whether something was left out that no reader shows, but the program that made the file would look for. */
   leftOut: boolean;
+  /** Whether it carries a digital signature, which does not hold for the new file. */
+  signed: boolean;
 }
 
 /**
@@ -74,6 +77,7 @@ const GAIN = 0.95;
  * `original` is the size of the file that `doc` was opened from. The document is changed.
  */
 export async function compress(doc: PDFDocument, original: number, options: Options): Promise<Outcome> {
+  const signed = isSigned(doc);
   // Many programs pack a file loosely, or put the same thing into it for every page, and some leave in it what no page
   // shows any more. Without all that it is often a good deal smaller with nothing lost.
   await keepOnce(doc);
@@ -85,9 +89,9 @@ export async function compress(doc: PDFDocument, original: number, options: Opti
   const pictures = findPictures(doc);
   const stored = pictures.reduce((sum, picture) => sum + picture.stream.contents.length, 0);
   const rest = plain.length - stored;
-  if (plain.length <= options.limit || pictures.length === 0) return { bytes: plain.length < original ? plain : null, recoded: 0, failed: 0, broken: 0, rest, leftOut };
+  if (plain.length <= options.limit || pictures.length === 0) return { bytes: plain.length < original ? plain : null, recoded: 0, failed: 0, broken: 0, rest, leftOut, signed };
   // Not waited for here, so that the files written above are let go of while the pictures are worked on.
-  return search(doc, pictures, original, rest, options).then((found) => ({ ...found, leftOut }));
+  return search(doc, pictures, original, rest, options).then((found) => ({ ...found, leftOut, signed }));
 }
 
 /** Where a program keeps what is only for itself: Illustrator all of the drawing, and Photoshop all of the layers. */
@@ -129,7 +133,7 @@ interface Attempt {
 }
 
 /** Finds the mildest level at which the file fits, or settles for the harshest. */
-async function search(doc: PDFDocument, pictures: Picture[], original: number, rest: number, { limit, recode, signal, onProgress }: Options): Promise<Omit<Outcome, 'leftOut'>> {
+async function search(doc: PDFDocument, pictures: Picture[], original: number, rest: number, { limit, recode, signal, onProgress }: Options): Promise<Omit<Outcome, 'leftOut' | 'signed'>> {
   const shown = shownSizes(doc);
   const density = new Map(pictures.map((picture) => [picture, densityOf(picture, shown.get(picture.ref))]));
   const ladder = levels(Math.max(...density.values()));

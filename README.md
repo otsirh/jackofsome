@@ -530,6 +530,27 @@ up what it says of its lock. If no password opens that one here, the reason is `
 say that only certain people or programs can open the file, and what may help, a copy without the lock from a program in
 which it opens, if its owner allows that.
 
+### Signed PDF files
+
+A digital signature is made of the bytes of a file as it was when somebody signed it, so it does not hold for any file
+that a tool writes. All four PDF tools say so when they get a signed one (`isSigned()` in
+`packages/pdf/src/signatures.ts`), also if nobody sees the signature on any page. An author may even certify a document
+in its catalog alone (`/Perms /DocMDP`). pdf.js would tell only of signatures in a field, and only if the form says that
+there are any. Of a contract that one side has signed, pdf-sign leaves that field alone and still asks to sign in the
+other's.
+
+Many forms of authorities and banks carry another signature, of which nobody is told: with it the author allows whoever
+opens the form in Adobe Reader to save and to sign it there (`/Perms /UR3`). Once it is broken, Adobe Reader greets
+everybody who opens the file with the news that it was changed, and that they should ask the author for the original.
+The office that a filled-in form is sent to would read that first. So `save()` leaves these rights out. It also takes
+back the note that the file may only be added to (`/SigFlags`): a program may ask the person whether to give up the
+signatures, and there is nothing left to give up.
+
+The rest of what a catalog says about its file stays, because it is still true or does no harm: which extensions of the
+standard are used (`/Extensions`), the certificates that belong to a signature (`/DSS`), what happens when the file is
+opened. A form may be written down a second time, as XFA, and Adobe Reader goes by that. When pdf-sign fills in the
+fields, pdf-lib leaves it out, or the old values would be shown there.
+
 ### Damaged PDF files
 
 pdf.js shows the pages, and pdf-lib writes the file. What a person can work on has to come out as it was shown, and
@@ -2025,7 +2046,7 @@ Limitations:
 - A large poster is measured as a sheet, and its images come out coarser than it needs for printing at full size.
 - An image that is not drawn directly on a page (in a note, in a pattern) is taken as shown on a whole sheet.
 - Images lose the camera's notes and their own color profile in the JPEG. The profile written in the PDF itself stays.
-- A file with a password is downloaded without the password. The electronic signature stays visible, but is no longer
+- A file with a password is downloaded without the password. An electronic signature stays in the file, but is no longer
   valid. There is a message for both.
 - PDF/A: a PDF/A-1 file is saved without object streams, as the standard requires (pdf-lib does this itself), but
   whether the result still conforms to the standard has not been checked with a validator.

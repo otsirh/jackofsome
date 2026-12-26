@@ -1,6 +1,6 @@
-import { PDFName, PDFStream } from '@cantoo/pdf-lib';
+import { PDFName, PDFStream, type PDFDocument } from '@cantoo/pdf-lib';
 import { load } from '@jackofsome/pdf/write';
-import { entry } from './entries.ts';
+import { entry, inherited } from './entries.ts';
 import { drawnStates, widgetDict } from './fields.ts';
 import type { Widget } from './types.ts';
 
@@ -15,4 +15,10 @@ export async function readStates(bytes: Uint8Array, password: string | null): Pr
     const state = entry(dict, 'AS');
     return dict !== undefined && state instanceof PDFName && state !== PDFName.of('Off') && drawnStates(dict)?.lookup(state) instanceof PDFStream;
   };
+}
+
+/** Tells whether somebody has signed in this field with a certificate. One that is no object of its own cannot be looked up, and counts as signed. */
+export function isSignedIn(doc: PDFDocument, field: Widget): boolean {
+  const dict = widgetDict(doc, field);
+  return dict === undefined || entry(inherited(dict, 'V'), 'Contents') !== undefined;
 }

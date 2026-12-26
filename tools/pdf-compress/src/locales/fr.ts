@@ -33,7 +33,7 @@ const texts: Texts = {
   broken: (count: number) => plural('fr', count, { one: `${count} image du fichier est incomplète ou endommagée, elle est donc restée telle quelle.`, other: `${count} images du fichier sont incomplètes ou endommagées, elles sont donc restées telles quelles.` }),
   failed: 'Le fichier n’a pas pu être réduit. S’il s’ouvre dans un autre programme, imprimez-le en PDF depuis celui-ci et ajoutez le nouveau fichier, ou utilisez un autre navigateur.',
   privateCopy: 'Le programme qui a créé ce fichier y garde aussi sa propre copie de travail. Le nouveau fichier ne la reprend pas. Les pages ont le même aspect, mais conservez l’original pour de futures modifications.',
-  digitallySigned: 'Ce fichier a une signature numérique. Elle reste visible dans le nouveau fichier, mais n’est plus valide.',
+  digitallySigned: 'Ce fichier a une signature numérique. Elle n’est plus valide dans le nouveau fichier, même si elle y est encore visible.',
   unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',
   kept: 'Le texte reste du texte : on peut toujours y chercher et le copier. Seules les images du fichier sont enregistrées à nouveau, avec moins de pixels et un peu moins de finesse.',
 };

@@ -32,7 +32,7 @@ const texts: Texts = {
   broken: (count: number) => (count === 1 ? '1 Bild in der Datei ist unvollständig oder beschädigt und blieb deshalb unverändert.' : `${count} Bilder in der Datei sind unvollständig oder beschädigt und blieben deshalb unverändert.`),
   failed: 'Die Datei ließ sich nicht verkleinern. Wenn sie sich in einem anderen Programm öffnen lässt, drucke sie dort als PDF und füge die neue Datei hinzu oder nimm einen anderen Browser.',
   privateCopy: 'Das Programm, mit dem diese Datei erstellt wurde, legt darin auch eine eigene Kopie zum Bearbeiten ab. In der neuen Datei fehlt diese Kopie. Die Seiten sehen gleich aus, aber behalte das Original für spätere Änderungen.',
-  digitallySigned: 'Diese Datei ist digital signiert. Die Signatur bleibt in der neuen Datei sichtbar, ist aber nicht mehr gültig.',
+  digitallySigned: 'Diese Datei ist digital signiert. In der neuen Datei ist die Signatur nicht mehr gültig, selbst wenn sie dort noch zu sehen ist.',
   unlocked: 'Die heruntergeladene Datei hat kein Passwort. Pass auf, wem du sie schickst.',
   kept: 'Text bleibt Text: Er lässt sich weiter durchsuchen und kopieren. Nur die Bilder in der Datei werden neu gespeichert, mit weniger Pixeln und etwas gröber.',
 };

@@ -30,7 +30,7 @@ const texts: Texts = {
   earlier: 'Nach vorne',
   later: 'Nach hinten',
   dragging: (count: number) => (count === 1 ? '1 Seite' : `${count} Seiten`),
-  digitallySigned: 'Eine der Dateien ist digital signiert. Die Signatur bleibt in der neuen Datei sichtbar, ist aber nicht mehr gültig.',
+  digitallySigned: 'Eine der Dateien ist digital signiert. In der neuen Datei ist die Signatur nicht mehr gültig, selbst wenn sie dort noch zu sehen ist.',
   unlocked: 'Die heruntergeladene Datei hat kein Passwort. Pass auf, wem du sie schickst.',
   attached: (names: string, count: number) => (count === 1
     ? `Es gibt eine angehängte Datei, die auf keiner Seite zu sehen ist: ${names}. Sie kommt nur in die neue Datei, wenn du sie übernimmst, denn sie kann verraten, was auf einer gelöschten Seite stand.`

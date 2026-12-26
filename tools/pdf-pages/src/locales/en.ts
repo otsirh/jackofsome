@@ -29,7 +29,7 @@ const texts = {
   earlier: 'Move earlier',
   later: 'Move later',
   dragging: (count: number) => (count === 1 ? '1 page' : `${count} pages`),
-  digitallySigned: 'One of the files has a digital signature. It stays visible in the new file but is no longer valid.',
+  digitallySigned: 'One of the files has a digital signature. It is no longer valid in the new file, even if it can still be seen there.',
   unlocked: 'The downloaded file will not have a password. Be careful who you send it to.',
   attached: (names: string, count: number) => (count === 1
     ? `There is an attached file that no page shows: ${names}. It goes into the new file only if you include it, because it may give away what was on a deleted page.`

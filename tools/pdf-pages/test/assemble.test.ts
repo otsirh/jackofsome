@@ -4,6 +4,7 @@ import {
 } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
+import { rawPages, rawPdf, stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { listedIn } from '../../../packages/pdf/test/attached.ts';
 import { assemble, type SourceData } from '../src/engine/assemble.ts';
 import { movePages, SourceError, StillThereError, turnPages, type Page, type Turn } from '../src/engine/pages.ts';
@@ -155,6 +156,20 @@ test('forms stay fillable, also when both files use the same field name', async 
   expect(loaded.getTextField('person_2.name').getText()).toBe('Ivan');
   loaded.getTextField('person.name').setText('New');
   await loaded.doc.save();
+});
+
+test('of a signed form only the look of the signature comes along, and no rights that its author gave to Adobe Reader', async () => {
+  const signature = '<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 100 200 300] /Contents <00> >>';
+  const { bytes } = rawPdf('form.pdf', {
+    ...rawPages(['Form'], '/Annots [8 0 R]'),
+    1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [8 0 R] /SigFlags 3 >> /Perms << /DocMDP 9 0 R /UR3 10 0 R >> >>',
+    8: '<< /Type /Annot /Subtype /Widget /P 4 0 R /Rect [60 60 200 100] /FT /Sig /T (signature) /V 9 0 R /AP << /N 11 0 R >> >>',
+    9: signature, 10: signature, 11: stream('0 0 99 99 re f', '/Type /XObject /Subtype /Form /BBox [0 0 140 40]'),
+  });
+  const result = await assemble(new Map([['a', pdf(bytes)]]), [page('a', 0)]);
+  expect((await PDFDocument.load(result)).catalog.keys().map(String).sort()).toEqual(['/Pages', '/Type']);
+  const all = await everything(result);
+  expect(['0 0 99 99 re f', 'adbe.pkcs7'].map((text) => all.includes(text))).toEqual([true, false]);
 });
 
 test('links follow their page, by reference and by name', async () => {

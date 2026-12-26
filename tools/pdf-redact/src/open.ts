@@ -1,3 +1,4 @@
+import { untilHere } from '@jackofsome/kit';
 import { checkSaving, coverOf, OpenError, openFile, whyNotOpened, type Cover, type PageRef } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Size } from './boxes.ts';
@@ -35,8 +36,8 @@ export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Pr
     // Then nothing says whether the other reader means the same page, and the new file is not made on a guess.
     if (refs.includes(null)) throw new OpenError('invalid');
     const written = await checkSaving(bytes, password, refs, givenUp);
-    const signatures = await doc.getSignatures();
-    return { fileName: file.name, bytes, password, doc, pages, refs, digitallySigned: Boolean(signatures?.length), cover: await coverOf(doc, () => written, givenUp), close };
+    const { isSigned } = await untilHere(() => import('@jackofsome/pdf/signatures'), givenUp);
+    return { fileName: file.name, bytes, password, doc, pages, refs, digitallySigned: isSigned(written), cover: await coverOf(doc, () => written, givenUp), close };
   } catch (error) {
     close();
     throw new OpenError(whyNotOpened(error), { cause: error });

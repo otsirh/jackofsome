@@ -30,7 +30,7 @@ const texts = {
   broken: (count: number) => (count === 1 ? '1 picture in the file is incomplete or damaged, so it was left as it is.' : `${count} pictures in the file are incomplete or damaged, so they were left as they are.`),
   failed: 'The file could not be made smaller. If it opens in another program, print it to PDF from there and add the new file, or use another browser.',
   privateCopy: 'The program that made this file keeps its own copy in it, for editing. The new file leaves that copy out. The pages look the same, but keep the original for later changes.',
-  digitallySigned: 'This file has a digital signature. It stays visible in the new file but is no longer valid.',
+  digitallySigned: 'This file has a digital signature. It is no longer valid in the new file, even if it can still be seen there.',
   unlocked: 'The downloaded file will not have a password. Be careful who you send it to.',
   kept: 'Text stays text: it can still be searched and copied. Only the pictures in the file are saved again, with fewer pixels and a little more roughly.',
 };

@@ -41,7 +41,7 @@ const texts: Texts = {
   }),
   failed: 'Fișierul nu a putut fi micșorat. Dacă se deschide cu alt program, tipărește-l de acolo în PDF și adaugă fișierul nou sau folosește alt browser.',
   privateCopy: 'Programul cu care a fost făcut fișierul ține în el și o copie proprie pentru editare. Fișierul nou nu preia această copie. Paginile arată la fel, dar păstrează originalul pentru modificări viitoare.',
-  digitallySigned: 'Acest fișier are semnătură digitală. Rămâne vizibilă în fișierul nou, dar nu mai e validă.',
+  digitallySigned: 'Acest fișier are semnătură digitală. În fișierul nou, ea nu mai este validă, chiar dacă încă se vede.',
   unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',
   kept: 'Textul rămâne text: poate fi căutat și copiat în continuare. Doar imaginile din fișier sunt salvate din nou, cu mai puțini pixeli și ceva mai puțin fin.',
 };

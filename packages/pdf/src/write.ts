@@ -6,6 +6,7 @@ import { asText } from './bytes.ts';
 import { keysFrom, Locked, type Keys } from './lock.ts';
 import { mendEntries, mendPages, type PageRef } from './page-tree.ts';
 import { Places } from './places.ts';
+import { dropVoid } from './signatures.ts';
 
 export interface Reading {
   /** The pages that are shown, as pdf.js gives them (`page.ref`). The document then has exactly these. */
@@ -60,12 +61,13 @@ parsers.parseDocument = async function () {
 };
 
 /**
- * Writes the document out, without what nothing in it points to any more. Form fields keep the
- * look they have: left to itself, pdf-lib draws some of them anew in a font with Latin letters only.
+ * Writes the document out, without what nothing in it points to any more, and without what held only for the file that it came
+ * in. Form fields keep the look they have: left to itself, pdf-lib draws some of them anew in a font with Latin letters only.
  */
 export async function save(doc: PDFDocument, options: Omit<SaveOptions, 'updateFieldAppearances'> = {}): Promise<Uint8Array> {
   // Fonts and pictures wait until now to be put in. They go in first, or the sweep would take what only they point to.
   await doc.flush();
+  dropVoid(doc);
   sweep(doc);
   return doc.save({ ...options, updateFieldAppearances: false });
 }

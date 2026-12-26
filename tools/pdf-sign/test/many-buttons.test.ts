@@ -1,3 +1,4 @@
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { expect, test, vi } from 'vitest';
 import { openPdf } from '../src/engine/open.ts';
 
@@ -14,8 +15,8 @@ const page = {
 };
 vi.mock('@jackofsome/pdf', async (original) => ({
   ...(await original<object>()),
-  openFile: async () => ({ doc: { numPages: 1, getPage: async () => page, getSignatures: async () => null, getCalculationOrderIds: async () => null }, close: () => {} }),
-  checkSaving: async () => {},
+  openFile: async () => ({ doc: { numPages: 1, getPage: async () => page, getCalculationOrderIds: async () => null }, close: () => {} }),
+  checkSaving: () => PDFDocument.create(),
   coverOf: async () => null,
 }));
 

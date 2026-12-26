@@ -31,7 +31,7 @@ const texts: Texts = {
   earlier: 'Przesuń wcześniej',
   later: 'Przesuń dalej',
   dragging: (count: number) => plural('pl', count, { one: `${count} strona`, few: `${count} strony`, many: `${count} stron`, other: `${count} strony` }),
-  digitallySigned: 'Jeden z plików ma podpis cyfrowy. Będzie widoczny w nowym pliku, ale straci ważność.',
+  digitallySigned: 'Jeden z plików ma podpis cyfrowy. W nowym pliku nie jest on już ważny, nawet jeśli nadal go widać.',
   unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',
   attached: (names: string, count: number) => (count === 1
     ? `Jest załącznik, którego nie widać na żadnej stronie: ${names}. Trafi do nowego pliku tylko wtedy, gdy go dołączysz, bo może zdradzać, co było na usuniętej stronie.`

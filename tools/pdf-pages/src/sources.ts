@@ -52,10 +52,10 @@ export async function readSource(file: File, askPassword: AskPassword, givenUp: 
         const checked = checkSaving(bytes, password, pages, givenUp);
         const read = await (pages ? checked : checked.catch(() => null));
         const { attachedTo } = await untilHere(() => import('@jackofsome/pdf/attached'), givenUp);
-        const signatures = await doc.getSignatures();
+        const { isSigned } = await untilHere(() => import('@jackofsome/pdf/signatures'), givenUp);
         return {
           id: crypto.randomUUID(), kind: 'pdf', name: file.name, pageCount: doc.numPages, doc, close,
-          digitallySigned: Boolean(signatures?.length), cover: await coverOf(doc, () => read, givenUp), attached: read ? attachedTo(read).map(({ name }) => name) : [],
+          digitallySigned: read !== null && isSigned(read), cover: await coverOf(doc, () => read, givenUp), attached: read ? attachedTo(read).map(({ name }) => name) : [],
           data: { kind: 'pdf', bytes, password, pages },
         };
       } catch (error) {

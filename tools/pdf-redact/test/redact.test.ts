@@ -551,6 +551,7 @@ describe('the pages without a box', () => {
       }));
       signed.node.addAnnot(widget);
       doc.catalog.set(n('AcroForm'), context.obj({ Fields: [widget], SigFlags: 3 }));
+      doc.catalog.set(n('Perms'), context.obj({ DocMDP: value, UR3: value }));
     });
     const { bytes, result } = await run(source, new Map([[0, [{ x: 0, y: 0, width: 50, height: 50 }]]]));
     const [before, after] = [await everything(source), await everything(bytes)];

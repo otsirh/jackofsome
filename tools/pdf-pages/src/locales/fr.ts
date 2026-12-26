@@ -31,7 +31,7 @@ const texts: Texts = {
   earlier: 'Avancer',
   later: 'Reculer',
   dragging: (count: number) => plural('fr', count, { one: `${count} page`, other: `${count} pages` }),
-  digitallySigned: 'L’un des fichiers a une signature numérique. Elle reste visible dans le nouveau fichier, mais n’est plus valide.',
+  digitallySigned: 'L’un des fichiers a une signature numérique. Elle n’est plus valide dans le nouveau fichier, même si elle y est encore visible.',
   unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',
   attached: (names: string, count: number) => (count === 1
     ? `Un fichier joint n’apparaît sur aucune page : ${names}. Il n’entre dans le nouveau fichier que si vous l’incluez, car il peut révéler ce qui se trouvait sur une page supprimée.`

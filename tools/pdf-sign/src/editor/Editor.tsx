@@ -426,8 +426,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   );
   const valueIn = ({ changes }: Work, { field }: Widget): FieldValue => changes[field] ?? pdf.values[field] ?? '';
   const renderField = (widget: Widget) => {
-    // A field that is already digitally signed shows that signature; leave it be.
-    if (widget.kind === 'signature' && (pdf.digitallySigned || placed.some((item) => covers(item, widget)))) return null;
+    if (widget.kind === 'signature' && placed.some((item) => covers(item, widget))) return null;
     const value = valueIn(history.present, widget);
     return (
       <FormField

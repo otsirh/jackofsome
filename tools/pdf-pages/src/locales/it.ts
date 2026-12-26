@@ -30,7 +30,7 @@ const texts: Texts = {
   earlier: 'Sposta prima',
   later: 'Sposta dopo',
   dragging: (count: number) => (count === 1 ? '1 pagina' : `${count} pagine`),
-  digitallySigned: 'Uno dei file ha una firma digitale. Resta visibile nel nuovo file, ma non è più valida.',
+  digitallySigned: 'Uno dei file ha una firma digitale. Nel nuovo file non è più valida, anche quando è ancora visibile.',
   unlocked: 'Il file scaricato non avrà password. Fai attenzione a chi lo mandi.',
   attached: (names: string, count: number) => (count === 1
     ? `C’è un file allegato che non si vede in nessuna pagina: ${names}. Entra nel nuovo file solo se lo includi, perché può rivelare che cosa c’era in una pagina eliminata.`

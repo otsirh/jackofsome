@@ -30,7 +30,7 @@ const texts: Texts = {
   earlier: 'Başa doğru taşı',
   later: 'Sona doğru taşı',
   dragging: (count: number) => `${count} sayfa`,
-  digitallySigned: 'Dosyalardan birinde dijital imza var. İmza yeni dosyada görünür ama artık geçerli olmaz.',
+  digitallySigned: 'Dosyalardan birinde dijital imza var. İmza yeni dosyada görünse bile artık geçerli değildir.',
   unlocked: 'İndirilen dosyada parola olmayacak. Kime gönderdiğinize dikkat edin.',
   attached: (names: string, count: number) => (count === 1
     ? `Hiçbir sayfada görünmeyen ekli bir dosya var: ${names}. Silinen bir sayfada ne olduğunu ele verebileceği için yeni dosyaya yalnızca siz eklerseniz girer.`

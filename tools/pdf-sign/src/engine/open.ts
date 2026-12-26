@@ -31,10 +31,17 @@ export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Pr
   try {
     const contents = await read(doc);
     const written = await checkSaving(bytes, password, contents.pages.map(({ ref }) => ref), givenUp);
+    const { isSigned } = await untilHere(() => import('@jackofsome/pdf/signatures'), givenUp);
+    const digitallySigned = isSigned(written);
+    if (digitallySigned && contents.widgets.some(({ kind }) => kind === 'signature')) {
+      const { isSignedIn } = await untilHere(() => import('./closer-look.ts'), givenUp);
+      // A signed field shows its signature, and nobody is asked to sign there. Others may still have to sign in theirs.
+      contents.widgets = contents.widgets.filter((widget) => widget.kind !== 'signature' || !isSignedIn(written, widget));
+    }
     // Seldom needed, and it takes a library of its own, so it is fetched only then. If it cannot be told, the buttons stay
     // as pdf.js has them.
     await findOn(contents, () => untilHere(() => import('./closer-look.ts'), givenUp).then(({ readStates }) => readStates(bytes, password))).catch(() => {});
-    return { fileName: file.name, bytes, password, doc, ...contents, cover: await coverOf(doc, () => written, givenUp), close };
+    return { fileName: file.name, bytes, password, doc, ...contents, digitallySigned, cover: await coverOf(doc, () => written, givenUp), close };
   } catch (error) {
     close();
     throw new OpenError(whyNotOpened(error), { cause: error });
@@ -61,8 +68,6 @@ async function read(doc: PDFDocumentProxy) {
   for (let index = 0; index < doc.numPages; index++) {
     pages.push(await readPage(await doc.getPage(index + 1), index, widgets, values, written, types));
   }
-  const [signatures, calculated] = await Promise.all([doc.getSignatures(), doc.getCalculationOrderIds()]);
-  return {
-    pages, widgets, values, redrawn: drawnAnew(written), digitallySigned: Boolean(signatures?.length), hasCalculations: Boolean(calculated?.length),
-  };
+  const calculated = await doc.getCalculationOrderIds();
+  return { pages, widgets, values, redrawn: drawnAnew(written), hasCalculations: Boolean(calculated?.length) };
 }

@@ -32,7 +32,7 @@ const texts: Texts = {
   broken: (count: number) => (count === 1 ? '1 imagem do arquivo está incompleta ou danificada, por isso ficou como estava.' : `${count} imagens do arquivo estão incompletas ou danificadas, por isso ficaram como estavam.`),
   failed: 'Não deu para reduzir o arquivo. Se ele abrir em outro programa, imprima-o em PDF por lá e adicione o novo arquivo, ou use outro navegador.',
   privateCopy: 'O programa que criou este arquivo guarda nele também uma cópia própria para edição. O novo arquivo não leva essa cópia. As páginas têm a mesma aparência, mas guarde o original para mudanças futuras.',
-  digitallySigned: 'Este arquivo tem assinatura digital. Ela continua visível no novo arquivo, mas deixa de ser válida.',
+  digitallySigned: 'Este arquivo tem assinatura digital. No novo arquivo ela não é mais válida, mesmo que ainda apareça.',
   unlocked: 'O arquivo baixado não terá senha. Cuidado para quem você envia.',
   kept: 'O texto continua sendo texto: ainda dá para pesquisar e copiar. Só as imagens do arquivo são salvas de novo, com menos pixels e um pouco menos de detalhe.',
 };

@@ -31,7 +31,7 @@ const texts: Texts = {
   earlier: 'Mută mai în față',
   later: 'Mută mai în spate',
   dragging: (count: number) => plural('ro', count, { one: `${count} pagină`, few: `${count} pagini`, other: `${count} de pagini` }),
-  digitallySigned: 'Unul dintre fișiere are semnătură digitală. Rămâne vizibilă în fișierul nou, dar nu mai e validă.',
+  digitallySigned: 'Unul dintre fișiere are semnătură digitală. În fișierul nou, ea nu mai este validă, chiar dacă încă se vede.',
   unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',
   attached: (names: string, count: number) => (count === 1
     ? `Există un fișier atașat care nu se vede pe nicio pagină: ${names}. Intră în fișierul nou doar dacă îl incluzi, pentru că poate dezvălui ce era pe o pagină ștearsă.`

@@ -43,7 +43,7 @@ const texts: Texts = {
   }),
   failed: 'Nie udało się zmniejszyć pliku. Jeśli otwiera się w innym programie, wydrukuj go tam do PDF i dodaj nowy plik albo użyj innej przeglądarki.',
   privateCopy: 'Program, w którym powstał ten plik, trzyma w nim też własną kopię do edycji. Nowy plik nie zawiera tej kopii. Strony wyglądają tak samo, ale zachowaj oryginał na wypadek późniejszych zmian.',
-  digitallySigned: 'Ten plik ma podpis cyfrowy. Będzie widoczny w nowym pliku, ale straci ważność.',
+  digitallySigned: 'Ten plik ma podpis cyfrowy. W nowym pliku nie jest on już ważny, nawet jeśli nadal go widać.',
   unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',
   kept: 'Tekst pozostaje tekstem: nadal można go przeszukiwać i kopiować. Na nowo zapisywane są tylko obrazy w pliku – z mniejszą liczbą pikseli i nieco mniej dokładnie.',
 };
