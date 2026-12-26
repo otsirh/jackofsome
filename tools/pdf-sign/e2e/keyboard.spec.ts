@@ -1,4 +1,6 @@
 import { expect, pdf, png, rawPdf, readPdf, test, type Box, type Locator, type Page, type Site, type TestFile } from '@jackofsome/e2e';
+import ar from '../src/locales/ar.ts';
+import en from '../src/locales/en.ts';
 
 const [WIDTH, HEIGHT] = [595, 842];
 /** The colour of a signature unless another one is chosen. */
@@ -168,6 +170,34 @@ const toBeSigned = rawPdf('form.pdf', {
   3: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${WIDTH} ${HEIGHT}] /Annots [4 0 R] >>`,
   4: '<< /Type /Annot /Subtype /Widget /F 4 /FT /Sig /T (signature) /Rect [100 600 280 650] >>',
 });
+
+for (const [lang, t, next, before] of [['en', en, 'ArrowRight', 'ArrowLeft'], ['ar', ar, 'ArrowLeft', 'ArrowRight']] as const) {
+  test(`the arrows go along the ways to make a signature, and Enter chooses one: ${lang}`, async ({ page, site }) => {
+    await site.putMouseAway();
+    await site.open('/pdf-sign', { lang });
+    await site.tabTo(button(page, t.choose));
+    const file = await contract();
+    await site.pick(file, () => page.keyboard.press('Enter'));
+    await site.tabTo(button(page, t.sign));
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: t.signatureTitle });
+    const tab = (name: string) => dialog.getByRole('tablist', { name: t.signatureTitle }).getByRole('tab', { name, exact: true });
+    const panel = (name: string) => dialog.getByRole('tabpanel', { name, exact: true });
+    await site.tabTo(tab(t.draw));
+    await page.keyboard.press(next);
+    await expect(tab(t.type)).toBeFocused();
+    await press(page, next, 2);
+    await expect(tab(t.draw)).toBeFocused();
+    await page.keyboard.press(before);
+    await expect(tab(t.photo)).toBeFocused();
+    // Nothing is chosen on the way. The field for a name takes the keyboard, and nobody would get past it with the arrows.
+    await expect(panel(t.draw)).toBeVisible();
+    await page.keyboard.press(before);
+    await page.keyboard.press('Enter');
+    await expect(tab(t.type)).toHaveAttribute('aria-selected', 'true');
+    await expect(panel(t.type).getByRole('textbox')).toBeFocused();
+  });
+}
 
 test('everyone can use a field for a signature', { tag: '@accessibility' }, async ({ page, site }) => {
   await openFile(page, site, toBeSigned);

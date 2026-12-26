@@ -59,7 +59,7 @@ async function askAxe(page: Page, choose: (check: AxeBuilder) => AxeBuilder, exc
 
 /** Runs in the page. What says that it holds several things together, and not what they are. axe does not ask for that. */
 function findNameless(): string[] {
-  return [...document.querySelectorAll('[role=toolbar], [role=group], [role=region]')]
+  return [...document.querySelectorAll('[role=toolbar], [role=group], [role=region], [role=tablist]')]
     .filter((element) => !element.getAttribute('aria-label') && !element.hasAttribute('aria-labelledby'))
     .map((element) => `the ${element.getAttribute('role')} "${element.textContent.slice(0, 40)}" has no name`);
 }

@@ -3,7 +3,7 @@ import {
   bringIntoView, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages, MissingNotice, STAYS_HERE, useMessages, useOnePointer,
   usePixelRatio, useSettled, type FileFailure,
 } from '@jackofsome/kit';
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
@@ -13,7 +13,8 @@ import { isRemembered, loadSignature, saveSignature } from './store.ts';
 
 const COLORS = { blue: '#1c3296', black: '#111418' } as const;
 type Color = keyof typeof COLORS;
-type Mode = 'draw' | 'type' | 'photo';
+const MODES = ['draw', 'type', 'photo'] as const;
+type Mode = (typeof MODES)[number];
 /** The browser did not make a picture of the signature. Refused: it does not let the page read what it drew. */
 type NotDrawn = 'refused' | 'notDrawn';
 /** Why nothing comes of what was drawn or typed. */
@@ -29,6 +30,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
   const { onlyTaken, notOpened, fileFailures } = useMessages(kitMessages);
   const problems = { ...t, failed: t.photoFailed, cutOff: useMessages(imageMessages).cutOff, browser: notOpened, ...fileFailures };
   const [mode, setMode] = useState<Mode>('draw');
+  const id = useId();
   const [color, setColor] = useState<Color>('blue');
   const [remember, setRemember] = useState(isRemembered);
   /** There is a signature in the storage that cannot be used. Whoever expects to see it is told why it is not there. */
@@ -90,15 +92,18 @@ export function SignatureDialog({ onDone, onClose }: Props) {
   return (
     <Dialog title={t.signatureTitle} onClose={onClose}>
       {damaged && <p className={`notice ${css.damaged}`} role="alert">{t.signatureDamaged}</p>}
-      <div className={css.row} role="tablist">
-        {(['draw', 'type', 'photo'] as const).map((value) => (
-          <button key={value} type="button" role="tab" className="btn" aria-selected={mode === value} onClick={() => setMode(value)}>
+      <div className={css.row} role="tablist" aria-label={t.signatureTitle} onKeyDown={goAlong}>
+        {MODES.map((value) => (
+          <button
+            key={value} id={id + value} type="button" role="tab" className="btn"
+            aria-selected={mode === value} aria-controls={id} onClick={() => setMode(value)}
+          >
             {t[value]}
           </button>
         ))}
       </div>
 
-      <div className={css.signatureBody}>
+      <div id={id} className={css.signatureBody} role="tabpanel" aria-labelledby={id + mode}>
         {mode === 'draw' && <DrawPad strokes={strokes} onChange={setStrokes} color={COLORS[color]} hint={t.drawHint} />}
         {mode === 'type' && (
           <TypePad name={name} onName={setName} font={font} onFont={setFont} color={COLORS[color]} label={t.yourName} />
@@ -163,6 +168,19 @@ export function SignatureDialog({ onDone, onClose }: Props) {
       </div>
     </Dialog>
   );
+}
+
+/**
+ * The arrows go from one tab to the next, as whoever listens to the page expects of tabs. The Tab key stops at each of them
+ * all the same: whoever does not know of the arrows would never get past the first one, where only a mouse can draw.
+ */
+function goAlong(event: KeyboardEvent<HTMLElement>) {
+  const step = ({ ArrowLeft: -1, ArrowRight: 1 } as Record<string, number | undefined>)[event.key];
+  if (!step) return;
+  event.preventDefault();
+  const tabs = [...event.currentTarget.children] as HTMLElement[];
+  const isRtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+  tabs.at((tabs.indexOf(event.target as HTMLElement) + (isRtl ? -step : step)) % tabs.length)!.focus();
 }
 
 function DrawPad({ strokes, onChange, color, hint }: {
