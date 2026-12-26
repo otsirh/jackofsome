@@ -42,6 +42,13 @@ input.formField[type='checkbox']:checked {
   background: #e6ecff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round'%3E%3Cpath d='M5 13l5 5L19 6'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 input.formField[type='radio']:checked { background: radial-gradient(circle, #000 42%, #e6ecff 46%); }
+/* With a look of its own a list is at least 18 pixels high in Safari, and 15 on an iPhone. It would cover what stands under the field.
+   So the arrow is ours, and a list that is only there to be read has none. */
+select.formField:not([multiple]) { appearance: none; }
+select.formField:enabled:not([multiple]) {
+  padding-right: max(1.4em, 12px);
+  background: #e6ecff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E") right .2em center / max(1em, 9px) no-repeat;
+}
 .signField { display: flex; align-items: flex-start; padding: 0; background: none; outline: 1.5px dashed #a86f00; cursor: pointer; }
 /* A corner tag, so a signature already drawn in the page stays readable. */
 .signField span { padding: 3px 6px; background: #ffd65c; font: 600 12px/1 var(--font); white-space: nowrap; }

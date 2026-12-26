@@ -1026,6 +1026,9 @@ fit. So a text has to have room in their lines as well. All of this was measured
 In a field with a cell for each character there is no room for the cursor behind the last one. A browser makes some, and
 the first digit of a number would go out of sight as soon as the last one is typed. The field puts it back at once. Only
 letters that are too wide for their cells still move, or the end of the text could not be seen.
+A list that looks as the browser likes is at least 18 pixels high in Safari, and 15 on an iPhone, whatever its style
+says. It would lie on the field under it, and in a narrow one there would be no room for what is chosen. So a list has
+no look of the browser's, and the arrow in it is ours.
 An odd entry in a field, such as a word where a number belongs, spoils nothing but itself. `engine/entries.ts` reads
 what a form says as readers do: an entry of the wrong kind is as good as none. Only a color that goes up to 255 is taken
 by that scale, because cut off at 1, as readers do it, most colors turn almost white. A field that cannot be written all

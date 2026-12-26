@@ -95,3 +95,35 @@ test('a full field of cells shows every character while the cursor is still in i
   for (const key of ['ArrowLeft', 'ArrowRight']) await page.keyboard.press(key);
   await expect.poll(() => field.evaluate((input) => input.scrollLeft)).toBeGreaterThan(10);
 });
+
+test('a list is as large as its field, and shows what is chosen however small that is', async ({ page, site, looks }) => {
+  const [READ_ONLY, COMBO] = [1, 1 << 17];
+  const field = (bottom: number, width: number, name: string, kind: string) =>
+    `<< /Type /Annot /Subtype /Widget /F 4 /T (${name}) /Rect [50 ${bottom} ${50 + width} ${bottom + 10}] ${kind} >>`;
+  const list = (flags: number) => `/FT /Ch /Ff ${flags} /Opt [(11) (12)] /V (12)`;
+  await site.open('/pdf-sign');
+  await site.drop(rawPdf('form.pdf', {
+    1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 5 0 R 6 0 R 7 0 R] /DA (/Helv 7 Tf 0 g) >> >>',
+    2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Annots [4 0 R 5 0 R 6 0 R 7 0 R] >>',
+    4: field(150, 100, 'month', list(COMBO)),
+    5: field(136, 100, 'street', '/FT /Tx'),
+    6: field(100, 30, 'narrow', list(COMBO)),
+    7: field(60, 100, 'given', list(COMBO | READ_ONLY)),
+  }));
+  const { height } = (await page.getByRole('textbox', { name: 'street' }).boundingBox())!;
+  /** Whether something dark is in the left and in the right half of a list. */
+  const halves = async (name: string) => {
+    const box = page.getByRole('combobox', { name });
+    expect(await box.boundingBox()).toBeNear({ height }, 0.5);
+    const look = await looks.screen(box);
+    const half = Math.floor(look.width / 2);
+    return [0, look.width - half].map((x) => look.part({ x, y: 0, width: half, height: look.height }).find('#000000', 170) !== null);
+  };
+  // On the right is the arrow, which says that something else can be chosen.
+  expect(await halves('month')).toEqual([true, true]);
+  expect(await halves('narrow')).toEqual([true, true]);
+  expect(await halves('given')).toEqual([true, false]);
+  await page.getByRole('combobox', { name: 'narrow' }).selectOption('11');
+  await expect(page.getByRole('combobox', { name: 'narrow' })).toHaveValue('11');
+});
