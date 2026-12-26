@@ -642,6 +642,11 @@ A box lies exactly on what it was drawn over, on a page of any size, and covers 
 and its boxes are measured by the same two scales, one across and one down (`engine/raster.ts`): both sides of the
 picture are in whole pixels, so the two are seldom quite the same, and on a long page that adds up.
 
+For that, the page on the screen has to show everything where the file has it. pdf.js does not, with a pattern whose cell
+is larger than the page: it draws only a part of the cell, and stretches that or lets the next one begin too soon. A
+number could then be seen in one place, get a box there, and come out beside it. So `draw()`, which shows the pages in all
+PDF tools, has such a pattern drawn cell by cell, each where it belongs (`packages/pdf/src/patterns.ts`).
+
 Nor does anything beside the box tell what is under it: two pages that differ only there give the same file to the byte.
 That does not come by itself. A scan has other pixels than the page and is made larger or smaller to fit, and the browser
 then mixes the ones that lie next to each other. A letter is drawn a little bolder than its outline. So along the edge of
@@ -718,6 +723,8 @@ Limitations:
   picture, the file is not saved, or something would be lost without a word (`draw()` in `packages/pdf`). Two kinds of
   pictures it leaves out without a trace, so there is no note for them: a stencil, which is a picture in a single color,
   and a small picture that is written into the drawing of the page.
+- A pattern whose cells are larger than the page and lie on each other by the thousands, so that it would take more than
+  half a million steps to draw, is left out too. The page then has the same note, and is not made into a picture either.
 - Pages without a box carry everything that is on them: comments, files attached with a mark, filled-in fields, invisible
   text from recognition (OCR), text outside the visible part of the page. A font shared with a redacted page stays: it
   holds the shapes of the letters used, not the text.

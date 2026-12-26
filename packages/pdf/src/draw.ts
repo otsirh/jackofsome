@@ -1,4 +1,5 @@
 import { OPS, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { mendPatterns, type Graphics } from './patterns.ts';
 
 export interface Drawing {
   /**
@@ -12,11 +13,15 @@ export interface Drawing {
 /** Draws a page. If a file of the site is missing for it, this goes on once the file is here. */
 export function draw(page: PDFPageProxy, how: Parameters<PDFPageProxy['render']>[0]): Drawing {
   let whole = true;
+  /** Only then is there something that draws. */
+  let hasBegun = false;
   const task = page.render({
     ...how,
     // Asked before each step. A step of its own waits for a picture, wherever that is drawn, in a pattern or a letter too.
     // pdf.js comes back to it when the picture is here, or null in its place.
     operationsFilter: (index, operations) => {
+      if (!hasBegun) mendPatterns((task as unknown as { _internalRenderTask: { gfx: Graphics } })._internalRenderTask.gfx, () => (whole = false));
+      hasBegun = true;
       const { fnArray, argsArray } = operations;
       if (fnArray[index] === OPS.dependency) {
         for (const id of argsArray[index] as string[]) {
