@@ -22,7 +22,7 @@ test('a JSON file dropped on the home page is laid out and saved, with every dig
   await page.getByRole('button', { name: 'Formatted' }).click();
   await expect(page.locator('pre')).toHaveText(FORMATTED, { useInnerText: true });
   const saved = await site.download(page.getByRole('button', { name: 'Download' }));
-  expect(saved.name).toBe('data.json');
+  expect(saved.name).toBe('данни.json');
   expect(textOf(saved)).toBe(FORMATTED);
 
   await page.getByRole('button', { name: 'One line' }).click();

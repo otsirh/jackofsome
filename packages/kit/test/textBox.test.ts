@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { broughtBack, changed, cleared, emptyBox, hasUnsavedText, opened, savedElsewhere, type TextBox } from '../src/textBox.ts';
 
-const file = new File([], 'report.json');
+const report = new File([], 'report.json');
+const invoice = new File([], 'invoice.json');
 
 /** The box after these steps, each of which gives it a text, or does something with the one that is there. */
 const box = (...steps: ((box: TextBox) => TextBox)[]) => steps.reduce((before, step) => step(before), emptyBox);
@@ -9,7 +10,7 @@ const type = (text: string) => (box: TextBox) => changed(box, text, 'typed');
 const paste = (text: string) => (box: TextBox) => changed(box, text, 'pasted');
 const pasteOver = (text: string) => (box: TextBox) => changed(box, text, 'pastedOver');
 const undo = (text: string) => (box: TextBox) => changed(box, text, 'undone');
-const open = (text: string) => (box: TextBox) => opened(box, text, file);
+const open = (text: string, from = report) => (box: TextBox) => opened(box, text, from);
 const save = (box: TextBox) => savedElsewhere(box, box.text);
 
 test('a text that was opened, pasted or copied since is somewhere else, and closing the tab asks nothing about it', () => {
@@ -83,4 +84,18 @@ test('a slip does not take away what could be brought back', () => {
     '"Clear" pressed twice': box(type('typed'), cleared, type(' '), cleared),
     'the file in its place deleted, and undone': box(type('typed'), open('file'), type(''), undo('file')),
   })) expect(now.before?.text, name).toBe('typed');
+});
+
+test('the box knows the file its text was read from until another text is in it', () => {
+  expect(box(open('file')).from).toBe(report);
+  expect(box(open('file'), type('file.'), paste('file. More')).from).toBe(report);
+  expect(box(open('file'), type(''), undo('file')).from).toBe(report);
+  expect(box(open('file'), open('another', invoice)).from).toBe(invoice);
+  expect(box(open('file'), type('file.'), open('another', invoice), broughtBack).from).toBe(report);
+  expect(box(open('file'), type('file.'), cleared, broughtBack).from).toBe(report);
+
+  expect(box(open('file'), pasteOver('one')).from).toBeUndefined();
+  expect(box(open('file'), type(''), type('n')).from).toBeUndefined();
+  expect(box(open('file'), cleared, type('n')).from).toBeUndefined();
+  expect(box(type('typed'), open('file'), broughtBack).from).toBeUndefined();
 });

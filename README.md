@@ -112,6 +112,11 @@ itself, to 230 bytes together with the ending: Linux and Android take 255, and a
 saves. Control characters, direction marks and the characters that Windows refuses go out too, and a name that Windows
 keeps for a device, such as `aux.png`, gets a `_` in front of it.
 
+`json` gives a file back under its own name, laid out as well as in one line (`fileName.ts` there). The data in it is the
+same, and whatever reads a file such as `manifest.json` looks for exactly that name. The original does not suffer from
+it: a browser puts a number behind a name that is taken. A file with another ending gets `.json`. A text that was typed,
+or pasted over all of a file, is called `data.json`.
+
 Several files are handed over in one ZIP, which `zip()` from the same package writes itself. The names in it are made in
 the same way, and one that is there already gets a number (`uniqueNames()`). The archive passes for one made under Unix:
 in one from DOS the `unzip` of a Mac does not know Cyrillic letters, although they are marked as UTF-8.

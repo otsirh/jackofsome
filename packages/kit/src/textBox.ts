@@ -9,7 +9,7 @@ export interface TextBox {
   text: string;
   /** The last text of the box that is somewhere else as well: in a file, or where it was copied from or to. */
   safe: string;
-  /** The file that the text was read from. */
+  /** The file that the text was read from. A change in the text does not alter that, but another text does. */
   from?: File;
   /** Whether somebody has changed the text since it came into the box. */
   edited: boolean;
@@ -45,7 +45,8 @@ export function changed(box: TextBox, text: string, how: Change): TextBox {
   // Whoever begins a new text in the empty box has seen that the old one could be brought back, and does not want it.
   const isBegun = isBlank(box.text) && !isBlank(text) && how !== 'undone';
   return {
-    ...box, text, safe: isElsewhere ? text : box.safe, edited: true, before: isBegun ? undefined : box.before, awaited: undefined, failure: undefined,
+    ...box, text, safe: isElsewhere ? text : box.safe, from: isBegun || how === 'pastedOver' ? undefined : box.from, edited: true,
+    before: isBegun ? undefined : box.before, awaited: undefined, failure: undefined,
   };
 }
 

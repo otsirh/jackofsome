@@ -4,6 +4,7 @@ import {
 } from '@jackofsome/kit';
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { beginning } from './beginning.ts';
+import { fileName } from './fileName.ts';
 import css from './json.module.css';
 import { messages } from './messages.ts';
 import { MOST_TEXT } from './paper.ts';
@@ -45,7 +46,7 @@ export default function JsonTool({ initialFile }: ToolProps) {
       <section className={css.result} aria-live="polite">
         {result.ok ? (
           <Result
-            node={result.node} duplicateKeys={result.duplicateKeys} latest={latestNode} view={view}
+            node={result.node} duplicateKeys={result.duplicateKeys} latest={latestNode} from={box.from} view={view}
             onView={(view) => change((kept) => ({ ...kept, view }))} onSaved={() => setBox((box) => savedElsewhere(box, source))}
           />
         ) : result.problem.code === 'empty' ? (
@@ -68,13 +69,15 @@ interface ResultProps {
   duplicateKeys: string[];
   /** What is in the box at this moment: `node`, unless the page still has to catch up, or null if it is no JSON any more. */
   latest: () => JsonNode | null;
+  /** The file that it was read from. */
+  from?: File;
   view: View;
   onView: (view: View) => void;
   /** All that `latest` gave at the press of a button is somewhere else now. */
   onSaved: () => void;
 }
 
-function Result({ node, duplicateKeys, latest, view, onView, onSaved }: ResultProps) {
+function Result({ node, duplicateKeys, latest, from, view, onView, onSaved }: ResultProps) {
   const t = useMessages(messages);
   const [selection, setSelection] = useState<Selection | null>(null);
   // A layout effect, so that the buttons for a row go in the same moment as the row, and nobody can press them after that.
@@ -89,7 +92,7 @@ function Result({ node, duplicateKeys, latest, view, onView, onSaved }: ResultPr
   const download = () => {
     const now = text();
     if (now === null) return;
-    downloadBytes(new TextEncoder().encode(now), 'data.json', 'application/json');
+    downloadBytes(new TextEncoder().encode(now), fileName(from), 'application/json');
     onSaved();
   };
 
