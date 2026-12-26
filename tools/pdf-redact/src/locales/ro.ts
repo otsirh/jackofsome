@@ -71,6 +71,11 @@ const texts: Texts = {
   blind: 'Textul din imagini și din paginile scanate nu poate fi căutat. Verifică-le tu.',
   dropped: 'Fișierul nou nu preia titlul, autorul și marcajele din original, nici fișierele atașate la întregul document. Celelalte pagini păstrează tot ce se vede pe ele, inclusiv comentariile și câmpurile completate.',
 
+  sticksOut: 'O parte din ce ai acoperit încă se vede',
+  sticksOutWhy: 'Dreptunghiurile acoperă aceste texte doar parțial, iar ce se vede lângă ele poate fi de ajuns pentru a citi sau a ghici restul:',
+  coverAllNext: 'Acoperă-le în întregime și descarcă din nou.',
+  coverAll: 'Acoperă în întregime',
+
   stillThere: 'Același text mai apare și în alte locuri',
   stillThereWhy: 'Sub dreptunghiuri nu a mai rămas nimic. Dar ce ai acoperit este scris și în altă parte, unde încă se poate citi:',
   outOfSight: 'în altă parte a fișierului, de exemplu într-o ștampilă sau în afara părții vizibile a unei pagini',

@@ -34,9 +34,9 @@ export function Outcome({ result, upToDate, isTaken, onCover, covering, added, o
   const [wasTrue, setWasTrue] = useState(upToDate);
   if (upToDate && !wasTrue) setWasTrue(true);
 
-  const { leftovers, searched, tooShort, unread, unreadOn, unseenOn, closed } = result;
+  const { exposed, leftovers, searched, tooShort, unread, unreadOn, unseenOn, closed } = result;
   // If the file is on its way and nobody has it yet, the shell may have more to say, and the page has to stay with that.
-  const ref = isTaken || leftovers.length > 0 || unseenOn.length > 0 ? showOnce('outcome') : undefined;
+  const ref = isTaken || exposed.length + leftovers.length + unseenOn.length > 0 ? showOnce('outcome') : undefined;
   const list = (texts: string[]) => (
     <ul className={css.sought}>
       {texts.map((text) => <li key={text} className={css.words} dir="auto">{text}</li>)}
@@ -86,29 +86,44 @@ export function Outcome({ result, upToDate, isTaken, onCover, covering, added, o
   );
 
   // The list of places still to cover stays while they are being covered.
-  if (leftovers.length > 0) {
-    const canCover = added === 0 && leftovers.some(({ pages }) => pages.length > 0);
+  if (exposed.length + leftovers.length > 0) {
+    const canCover = added === 0 && [...exposed, ...leftovers].some(({ pages }) => pages.length > 0);
     // A number found together with the line it stood in is said once. So is a text that is there twice, spaced in two ways.
     const isIn = (one: Leftover, other: Leftover) => String(other.pages) === String(one.pages) && says(read(other.text), one.text);
     const said = leftovers.filter((one, index) => !leftovers.some((other, at) => at !== index && isIn(one, other) && (at < index || !isIn(other, one))));
+    const placesOf = (texts: Leftover[]) => (
+      <ul className={css.found}>
+        {texts.map(({ text, pages }) => (
+          <li key={text}>
+            <span className={css.words} dir="auto">{text}</span>
+            {buttonsTo(pages)}
+            {pages.length === 0 && <span>{t.outOfSight}</span>}
+          </li>
+        ))}
+      </ul>
+    );
+    const [next, cover] = exposed.length > 0 ? [t.coverAllNext, t.coverAll] : [t.stillThereNext, t.coverThere];
     return (
       <section ref={ref} className={css.outcome} data-kind="warning" role="alert">
-        <h2><Icon name="warning" />{t.stillThere}</h2>
-        <p>{t.stillThereWhy}</p>
-        <ul className={css.found}>
-          {said.map(({ text, pages }) => (
-            <li key={text}>
-              <span className={css.words} dir="auto">{text}</span>
-              {buttonsTo(pages)}
-              {pages.length === 0 && <span>{t.outOfSight}</span>}
-            </li>
-          ))}
-        </ul>
-        <p>{added > 0 ? t.coveredThere(added) : t.stillThereNext}</p>
+        {exposed.length > 0 && (
+          <>
+            <h2><Icon name="warning" />{t.sticksOut}</h2>
+            <p>{t.sticksOutWhy}</p>
+            {placesOf(exposed)}
+          </>
+        )}
+        {leftovers.length > 0 && (
+          <>
+            <h2><Icon name="warning" />{t.stillThere}</h2>
+            <p>{t.stillThereWhy}</p>
+            {placesOf(said)}
+          </>
+        )}
+        <p>{added > 0 ? t.coveredThere(added) : next}</p>
         {/* Not read out: the whole warning would be, again and again, with every page that is counted. */}
         <div className={css.choices} aria-live="off">
           {canCover && (
-            <Button className="btn btn-primary" off={covering !== null} busy={covering} onClick={onCover}><Icon name="box" />{t.coverThere}</Button>
+            <Button className="btn btn-primary" off={covering !== null} busy={covering} onClick={onCover}><Icon name="box" />{cover}</Button>
           )}
           {downloadAnyway}
         </div>

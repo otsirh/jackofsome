@@ -828,7 +828,9 @@ describe('the text under the boxes', () => {
       annotate(page, { Subtype: 'Text', Rect: [200, 100, 220, 120], Contents: PDFString.of('NOTE first\nNOTE second'), T: PDFString.of('Writer') });
     };
     // In the tool's own measure the field is at 280 from the top, 20 high.
-    expect(await read([{ x: 30, y: 285, width: 20, height: 10 }], build)).toEqual(['FIELDVALUE']);
+    expect(await read([{ x: 20, y: 280, width: 100, height: 20 }], build)).toEqual(['FIELDVALUE']);
+    // What is left of it on either side of the box can still be read.
+    expect(await read([{ x: 30, y: 285, width: 20, height: 10 }], build)).toEqual(['IEL']);
     expect(await read([{ x: 195, y: 275, width: 30, height: 30 }], build)).toEqual(['NOTE first', 'NOTE second', 'Writer']);
     expect(await read([{ x: 0, y: 270, width: 21, height: 11 }], build)).toEqual([]);
   });

@@ -124,8 +124,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       try {
         const saved = await save(pdf, current, notWhole.current, setProgress, signal);
         if (signal.aborted) return;
-        // With the same text still to be read elsewhere, or something that nobody has seen, the person decides first.
-        if (saved.leftovers.length === 0 && saved.unseenOn.length === 0) deliver(saved, boxes);
+        // With something still to be seen beside the boxes or to be read elsewhere, or that nobody has seen, the person decides first.
+        if (saved.exposed.length + saved.leftovers.length + saved.unseenOn.length === 0) deliver(saved, boxes);
         // Not before that: it speaks of the new file, and if there was no room for one, there is none.
         setResult({ ...saved, key: crypto.randomUUID(), boxes: current });
       } catch (error) {
@@ -161,11 +161,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     latest.current = boxes.present;
   });
   /** Boxes over all that the check found, which one undo takes away. */
-  const coverFound = async ({ leftovers, boxes: made }: NonNullable<typeof result>) => {
+  const coverFound = async ({ leftovers, exposed, boxes: made }: NonNullable<typeof result>) => {
     setProblem(null);
     try {
       const { coverLeftovers } = await loadSave();
-      const { all, missingFrom } = await coverLeftovers(pdf, leftovers, made, setCovering);
+      const { all, missingFrom } = await coverLeftovers(pdf, leftovers, made, setCovering, exposed.flatMap(({ boxes }) => boxes));
       if (missingFrom(latest.current).length === 0) return setProblem(t.noneAdded);
       // A box may have been undone meanwhile. What redo leads to gets the new ones as well, and each state only those it lacks.
       boxes.insert((present) => [...present, ...missingFrom(present)]);

@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { PDFDocument, PDFHexString, PDFName, PDFString, StandardFonts } from '@cantoo/pdf-lib';
-import { AnnotationMode, getDocument, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { AnnotationMode, getDocument, OPS, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { afterEach, expect, test, vi } from 'vitest';
 import { outsideFont, rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';
-import { draw } from '../src/draw.ts';
+import { draw, stepsOf } from '../src/draw.ts';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -37,7 +37,7 @@ async function isWhole(place: 'page' | 'pattern' | 'letter', isBroken: boolean):
 }
 
 /** The only page of a document, what comes of drawing it, the color that is then in the middle of it, and whether there is anything on it. */
-async function drawn(doc: PDFDocument | Uint8Array, { before, ...how }: Pick<Parameters<typeof draw>[1], 'operationsFilter' | 'annotationMode'> & {
+async function drawn(doc: PDFDocument | Uint8Array, { before, ...how }: Pick<Parameters<typeof draw>[1], 'operationsFilter' | 'annotationMode' | 'onBegin'> & {
   /** Draws the page once before that, and calls it off after so many steps. */
   before?: number;
 } = {}): Promise<{ page: PDFPageProxy; whole: boolean; middle: number[]; isEmpty: boolean }> {
@@ -94,6 +94,19 @@ async function withField(says: (doc: PDFDocument) => Record<string, unknown>): P
   doc.catalog.set(PDFName.of('AcroForm'), context.obj({ Fields: [field], DR: { Font: { Helv: ref } } }));
   return doc;
 }
+
+test('the steps that a page is drawn in are known without drawing it, also those of what lies on it', async () => {
+  const doc = await withField(({ context }) => {
+    const look = context.stream('1 0 0 rg 0 0 100 100 re f', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 100, 100] });
+    return { FT: 'Tx', V: PDFHexString.fromText('Maria'), AP: { N: context.register(look) } };
+  });
+  const taken: number[] = [];
+  const onBegin = vi.fn(() => expect(taken).toEqual([]));
+  const { page } = await drawn(doc, { onBegin, operationsFilter: (step, { fnArray }) => taken.push(fnArray[step]!) > 0 });
+  expect(onBegin).toHaveBeenCalledOnce();
+  expect(taken).toContain(OPS.beginAnnotation);
+  expect((await stepsOf(page)).fnArray).toEqual(taken);
+});
 
 test('what a field looks like is drawn as the file has it, also if nothing there is packed', async () => {
   const doc = await withField(({ context }) => {

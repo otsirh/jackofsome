@@ -61,6 +61,11 @@ const texts = {
   blind: 'Text inside pictures and scanned pages cannot be searched. Look through those yourself.',
   dropped: 'The new file leaves out the title, author and bookmarks of the original, and the files attached to the document as a whole. The other pages keep all that they show, comments and filled-in fields included.',
 
+  sticksOut: 'Part of what you covered can still be seen',
+  sticksOutWhy: 'The boxes cover these only in part, and what shows beside a box can be enough to read or guess the rest:',
+  coverAllNext: 'Cover all of it and download again.',
+  coverAll: 'Cover all of it',
+
   stillThere: 'The same text is in other places too',
   stillThereWhy: 'Nothing is left under the boxes. But what you covered is also written elsewhere, and there it can still be read:',
   outOfSight: 'elsewhere in the file, for example in a stamp or outside the visible part of a page',

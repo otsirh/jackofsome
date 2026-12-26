@@ -74,6 +74,11 @@ const texts: Texts = {
   blind: 'Tekstu w obrazach i na zeskanowanych stronach nie da się wyszukać. Przejrzyj je samodzielnie.',
   dropped: 'Nowy plik nie zawiera tytułu, autora ani zakładek z oryginału, ani plików załączonych do całego dokumentu. Pozostałe strony zachowują wszystko, co na nich widać, także komentarze i wypełnione pola.',
 
+  sticksOut: 'Część zakrytej treści nadal widać',
+  sticksOutWhy: 'Prostokąty zakrywają to tylko częściowo. To, co wystaje, może wystarczyć, by odczytać resztę lub się jej domyślić:',
+  coverAllNext: 'Zakryj to w całości i pobierz ponownie.',
+  coverAll: 'Zakryj w całości',
+
   stillThere: 'Ten sam tekst jest też w innych miejscach',
   stillThereWhy: 'Pod prostokątami nie zostało nic. Ale to, co zakryto, jest zapisane także gdzie indziej i tam nadal da się to przeczytać:',
   outOfSight: 'gdzie indziej w pliku, na przykład w pieczątce lub poza widoczną częścią strony',

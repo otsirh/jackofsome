@@ -58,6 +58,11 @@ const texts: Texts = {
   blind: 'Resimlerin ve taranmış sayfaların içindeki metin aranamaz. Onları kendiniz gözden geçirin.',
   dropped: 'Yeni dosyada özgün dosyanın başlığı, yazarı ve yer imleri ile belgenin tamamına eklenmiş dosyalar yer almaz. Diğer sayfalar, yorumlar ve doldurulmuş alanlar dahil, üzerlerinde görünen her şeyi korur.',
 
+  sticksOut: 'Örttüğünüz şeyin bir kısmı hâlâ görünüyor',
+  sticksOutWhy: 'Kutular bunları yalnızca kısmen örtüyor. Kutunun yanından görünen kısım, kalanını okumaya veya tahmin etmeye yetebilir:',
+  coverAllNext: 'Tamamını örtün ve yeniden indirin.',
+  coverAll: 'Tamamını ört',
+
   stillThere: 'Aynı metin başka yerlerde de var',
   stillThereWhy: 'Kutuların altında hiçbir şey kalmadı. Ancak örttüğünüz şey başka yerlerde de yazıyor ve orada hâlâ okunabiliyor:',
   outOfSight: 'dosyanın başka bir yerinde, örneğin bir damgada ya da bir sayfanın görünen kısmının dışında',

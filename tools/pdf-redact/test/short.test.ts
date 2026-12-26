@@ -594,7 +594,7 @@ describe('what the tool says it has searched for', () => {
   /** The texts of the panel at the end, as they are read out. */
   const panel = async (hidden: string[], leftovers: Leftover[] = [], unreadOn: number[] = [], alsoPictures = 0, closed: Closed[] = [], unseenOn: number[] = [], changed = 0) => {
     const outcome = createElement(Outcome, {
-      result: { bytes: new Uint8Array(), pictures: 1, alsoPictures, changed, ...sought(hidden), leftovers, unreadOn, unseenOn, closed, named: false },
+      result: { bytes: new Uint8Array(), pictures: 1, alsoPictures, changed, ...sought(hidden), exposed: [], leftovers, unreadOn, unseenOn, closed, named: false },
       upToDate: true, isTaken: true, onCover: () => {}, covering: null, added: 0, onDownload: () => {}, onShow: () => {},
     });
     const { prelude } = await prerender(createElement(LangContext, { value: 'en' }, outcome));

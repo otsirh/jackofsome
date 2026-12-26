@@ -62,6 +62,11 @@ const texts: Texts = {
   blind: 'En las imágenes y las páginas escaneadas no se puede buscar texto. Revísalas tú.',
   dropped: 'El archivo nuevo no incluye el título, el autor ni los marcadores del original, ni los archivos adjuntos al documento en su conjunto. Las demás páginas conservan todo lo que se ve en ellas, incluidos los comentarios y los campos rellenados.',
 
+  sticksOut: 'Parte de lo que has tapado aún se ve',
+  sticksOutWhy: 'Los recuadros solo lo tapan en parte, y lo que se ve al lado puede bastar para leer o adivinar el resto:',
+  coverAllNext: 'Tápalo por completo y descarga de nuevo.',
+  coverAll: 'Tapar por completo',
+
   stillThere: 'El mismo texto está también en otros sitios',
   stillThereWhy: 'Debajo de los recuadros ya no queda nada. Pero lo que has tapado también está escrito en otros lugares, donde aún se puede leer:',
   outOfSight: 'en otra parte del archivo, por ejemplo en un sello o fuera de la parte visible de una página',

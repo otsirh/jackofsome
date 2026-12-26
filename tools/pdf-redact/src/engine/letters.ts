@@ -2,6 +2,9 @@ import { AnnotationMode, normalizeUnicode, OPS, Util, type PDFPageProxy } from '
 import { clipTo, overlap, rectFrom, type Point, type Rect } from '../boxes.ts';
 import { asLetters, UNREAD } from './same.ts';
 
+/** Where the drawing of a page has a letter: in which of the texts that are drawn one after another, and as which piece of that text. */
+export type Drawn = readonly [text: number, piece: number];
+
 /** A letter where the page shows it. A space, or the end of a line, stands where the letter before it does. */
 export interface Letter {
   text: string;
@@ -9,6 +12,8 @@ export interface Letter {
   rect: Rect;
   /** The page is cut to something else there. What it says can be copied all the same. */
   isCutAway: boolean;
+  /** More than one, if the page has the letter there more than once. A space has none. */
+  drawn: Drawn[];
 }
 
 /**
@@ -26,12 +31,16 @@ type Matrix = number[];
 const SAME: Matrix = [1, 0, 0, 1, 0, 0];
 
 /** One character of the text, where it was drawn. */
-interface Place {
+export interface Place {
   text: string;
   /** On the line, at its left end. */
   start: Point;
   rect: Rect;
   isCutAway: boolean;
+  /** Not known of a letter that is not among what was drawn. */
+  drawn?: Drawn;
+  /** What lies on the page and has it, such as a field. */
+  note?: string;
 }
 
 /** A letter as pdf.js hands it over to be drawn. Its measures are in thousandths of the font size. */
@@ -43,6 +52,7 @@ interface Glyph {
   vmetric?: [number, number, number];
 }
 
+type Steps = Pick<Awaited<ReturnType<PDFPageProxy['getOperatorList']>>, 'fnArray' | 'argsArray'>;
 type Items = Awaited<ReturnType<PDFPageProxy['getTextContent']>>['items'];
 type Item = Extract<Items[number], { str: string }>;
 
@@ -50,6 +60,8 @@ type Item = Extract<Items[number], { str: string }>;
 interface Piece {
   str: string;
   item?: Item;
+  /** The same text once more in the same place. It is not read twice. */
+  again?: Item[];
   /**
    * What it is for the order of reading: R for letters of Arabic and Hebrew, L for any others, N for digits, a point for other
    * signs, and a space for what is between them. Where the next piece is further back on the line, that is a |.
@@ -74,6 +86,7 @@ const MOST_TABS = 10;
 function piecesOf(items: Items): Piece[] {
   const lines: Piece[][] = [[]];
   let last: Item | null = null;
+  let lastPiece: Piece | undefined;
   let isNote = false;
   for (const item of items) {
     if (!('str' in item)) continue;
@@ -92,13 +105,15 @@ function piecesOf(items: Items): Piece[] {
         const between = gap < -1 ? '\n' : isTurn ? `\f${space}` : isOut || gap < -0.2 ? '\v' : space;
         if (between || isBack) line.push({ str: between, kind: isBack ? '|' : ' ' });
       }
-      if (!isAgain) line.push({ str: item.str, item, kind });
-      if (!isMark || (!off && gap > -0.2)) last = item;
+      const piece: Piece = isAgain ? lastPiece! : { str: item.str, item, kind, again: [] };
+      if (isAgain) piece.again!.push(item);
+      else line.push(piece);
+      if (!isMark || (!off && gap > -0.2)) [last, lastPiece] = [item, piece];
     }
     if (item.hasEOL) {
       line.push({ str: '\n', kind: '|' });
       lines.push([]);
-      [last, isNote] = [null, false];
+      [last, lastPiece, isNote] = [null, undefined, false];
     }
   }
   return lines.flatMap(inReadingOrder);
@@ -176,19 +191,22 @@ export async function textOn(page: PDFPageProxy): Promise<string> {
   return (mayBeTurned ? (await lettersFrom(page, items)).map(({ text }) => text) : piecesOf(items).map(({ str, item }) => (item ? named(str) : str))).join('');
 }
 
+/** What draws only the text of a page. pdf.js does not give the text of what lies on it either. */
+const readPlaces = async (page: PDFPageProxy) => drawnOn(page, await page.getOperatorList({ annotationMode: AnnotationMode.DISABLE }));
+
 /**
  * The text of a page, letter by letter, in the order it is read. pdf.js puts the text together, but
  * then says only where each piece of it starts and how long it is. Where every letter goes is in the
  * operations that draw the page, and they come in the same order as the pieces.
  */
-export const lettersOf = async (page: PDFPageProxy): Promise<Letter[]> => lettersFrom(page, await itemsOf(page));
+export const lettersOf = async (page: PDFPageProxy, read = () => readPlaces(page)): Promise<Letter[]> => lettersFrom(page, await itemsOf(page), read);
 
-async function lettersFrom(page: PDFPageProxy, items: Items): Promise<Letter[]> {
+async function lettersFrom(page: PDFPageProxy, items: Items, read = () => readPlaces(page)): Promise<Letter[]> {
   const pieces = piecesOf(items);
   // A scanned page. Its picture would be unpacked for nothing.
   if (!pieces.some(({ item }) => item)) return [];
 
-  const places = await drawnOn(page);
+  const places = (await read()).filter(({ note }) => note === undefined);
   const view = page.getViewport({ scale: 1 });
   const drawnIn = new Map<Item, Letter[]>();
   let next = 0;
@@ -203,6 +221,7 @@ async function lettersFrom(page: PDFPageProxy, items: Items): Promise<Letter[]> 
     let first = next;
     // What was drawn outside the page is not in the text, so the two are matched again at every piece.
     if (visible.length > 0) while (first < places.length && !startsAt(places[first]!, matrix)) first++;
+    if (visible.length > 0 && first === places.length) first = nearestWith(visible, places, next, matrix);
     let own: Place[];
     if (first < places.length) {
       const drawn: Place[] = [];
@@ -225,7 +244,7 @@ async function lettersFrom(page: PDFPageProxy, items: Items): Promise<Letter[]> 
       const place = char.trim() ? own.shift() : undefined;
       const at = place ? { rect: clipTo(place.rect, view), isCutAway: place.isCutAway } : line.at(-1)?.[0];
       if (!at) continue;
-      const letter = { ...at, text: named(normalizeUnicode(char)) };
+      const letter: Letter = { rect: at.rect, isCutAway: at.isCutAway, text: named(normalizeUnicode(char)), drawn: place?.drawn ? [place.drawn] : [] };
       if (place && place.start === last) line.at(-1)!.push(letter);
       else line.push([letter]);
       last = place?.start;
@@ -234,15 +253,36 @@ async function lettersFrom(page: PDFPageProxy, items: Items): Promise<Letter[]> 
   }
 
   const letters: Letter[] = [];
-  for (const { str, item } of pieces) {
+  for (const { str, item, again } of pieces) {
     const before = letters.at(-1);
-    if (item) letters.push(...drawnIn.get(item)!);
-    else if (before) letters.push(...Array.from(str, (text) => ({ ...before, text })));
+    if (item) {
+      const own = drawnIn.get(item)!;
+      for (const copy of again!) drawnIn.get(copy)!.forEach(({ drawn }, index) => own[index]?.drawn.push(...drawn));
+      letters.push(...own);
+    } else if (before) {
+      letters.push(...Array.from(str, (text) => ({ ...before, text, drawn: [] })));
+    }
   }
   return letters;
 }
 
 const startsAt = ({ start }: Place, matrix: Matrix) => Math.hypot(start.x - matrix[4]!, start.y - matrix[5]!) < 0.01;
+
+/**
+ * From which place on the letters of a piece were drawn whose line begins outside the page. pdf.js leaves out the letters
+ * there, and the space between them as well, so the rest begins a little off for it. But it is on the same line, and says the same.
+ */
+function nearestWith(letters: string[], places: Place[], from: number, [a, b, c, d, x, y]: Matrix): number {
+  let [nearest, least] = [places.length, Infinity];
+  for (let index = from; index < places.length; index++) {
+    const [across, down] = [places[index]!.start.x - x!, places[index]!.start.y - y!];
+    const far = Math.hypot(across, down);
+    // Along the line, or down it if it is written like that.
+    const off = Math.min(Math.abs(across * b! - down * a!) / Math.hypot(a!, b!), Math.abs(across * d! - down * c!) / Math.hypot(c!, d!));
+    if (far < least && off < 0.01 && letters.every((letter, at) => places[index + at]?.text === letter)) [nearest, least] = [index, far];
+  }
+  return nearest;
+}
 
 /**
  * What was drawn, in the order of the text. The two are the same, but for what runs against the rest
@@ -303,17 +343,19 @@ interface State {
 }
 
 /**
- * Where a page draws each character of its text, in the order it does. A reader draws text by the same
- * rules (PDF 32000-1, 9.4). Annotations are left out, as pdf.js leaves them out of the text.
+ * Where these steps draw each character of a text on a page, in the order they do. A reader draws text by the same
+ * rules (PDF 32000-1, 9.4).
  */
-async function drawnOn(page: PDFPageProxy): Promise<Place[]> {
-  const { fnArray, argsArray } = await page.getOperatorList({ annotationMode: AnnotationMode.DISABLE });
+export async function drawnOn(page: PDFPageProxy, { fnArray, argsArray }: Steps): Promise<Place[]> {
   const places: Place[] = [];
   const saved: State[] = [];
-  let now: State = {
+  const atFirst: State = {
     space: page.getViewport({ scale: 1 }).transform, pen: SAME, line: SAME,
     size: 0, unit: 0, vertical: false, stretch: 1, spacing: 0, wordSpacing: 0, leading: 0, rise: 0,
   };
+  let now = atFirst;
+  let texts = 0;
+  let note: string | undefined;
 
   const startLine = (line: Matrix) => {
     now = { ...now, line, pen: line };
@@ -328,7 +370,7 @@ async function drawnOn(page: PDFPageProxy): Promise<Place[]> {
     const font = await new Promise<{ fontMatrix?: Matrix; vertical?: boolean }>((resolve) => page.commonObjs.get(name, resolve));
     now = { ...now, size, unit: font.fontMatrix?.[0] ?? 0.001, vertical: font.vertical ?? false };
   };
-  const draw = (glyph: Glyph | number) => {
+  const draw = (glyph: Glyph | number, piece: number) => {
     const { space, pen, size, unit, vertical, stretch, spacing, wordSpacing, rise } = now;
     const onward = (far: number) => {
       now = { ...now, pen: Util.transform(pen, vertical ? [1, 0, 0, 1, 0, far] : [1, 0, 0, 1, far * stretch, 0]) };
@@ -346,7 +388,7 @@ async function drawnOn(page: PDFPageProxy): Promise<Place[]> {
     const said = /^\p{Cf}+$/u.test(glyph.unicode) ? '' : glyph.unicode.replace(/\s/g, '');
     const left = now.cut ? overlap(now.cut, rect) : rect;
     const isCutAway = left.width < rect.width * LEAST || left.height < rect.height * LEAST;
-    for (const text of said) places.push({ text, start, rect, isCutAway });
+    for (const text of said) places.push({ text, start, rect, isCutAway, drawn: [texts, piece], note });
     onward((vertical ? down : width) * size + spacing + (glyph.isSpace ? wordSpacing : 0));
   };
 
@@ -415,7 +457,19 @@ async function drawnOn(page: PDFPageProxy): Promise<Place[]> {
         startLine(Util.transform(now.line, [1, 0, 0, 1, 0, -now.leading]));
         break;
       case OPS.showText:
-        for (const glyph of args[0] as (Glyph | number)[]) draw(glyph);
+        (args[0] as (Glyph | number)[]).forEach(draw);
+        texts++;
+        break;
+      case OPS.beginAnnotation:
+        // Whatever the page has left behind, this begins anew: cut to its own edges, and then moved to where it belongs.
+        saved.length = 0;
+        now = atFirst;
+        if (args[1]) cutTo(args[1]);
+        now = { ...now, space: Util.transform(Util.transform(now.space, args[2]), args[3]) };
+        note = args[0];
+        break;
+      case OPS.endAnnotation:
+        note = undefined;
         break;
     }
   }

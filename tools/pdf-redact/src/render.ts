@@ -7,6 +7,12 @@ import { blacken, mend, packed, type Area } from './engine/pixels.ts';
 import { partsOf, rastersOf, type Raster } from './engine/raster.ts';
 import type { Part, Picture } from './engine/redact.ts';
 
+/** The picture of a page, how many pixels it was drawn in, and which of each part are black now, counted from the corner of that part. */
+export interface Drawn extends Picture {
+  raster: Raster;
+  parts: (Part & { black: Area[] })[];
+}
+
 /** Of the JPEG. Lower, and the edges of small letters start to smear; higher, and the file grows for nothing the eye can see. */
 const QUALITY = 0.85;
 
@@ -20,14 +26,14 @@ const QUALITY = 0.85;
  * A very large page becomes several pictures, drawn and written one after another: all of its
  * pixels at once are more than a phone has room for.
  */
-export async function pictureOf(page: PDFPageProxy, boxes: Rect[], beyond: Beyond[]): Promise<Picture> {
+export async function pictureOf(page: PDFPageProxy, boxes: Rect[], beyond: Beyond[]): Promise<Drawn> {
   const { width, height } = page.getViewport({ scale: 1 });
   const under = boxes.map((hidden): Beyond => ({ hidden, seen: { x: 0, y: 0, width, height } }));
   for (const raster of rastersOf({ width, height })) {
     try {
-      const parts: Part[] = [];
+      const parts: Drawn['parts'] = [];
       for (const part of partsOf(raster)) parts.push(await pictureOfPart(page, raster, part, under, beyond));
-      return { width, height, parts };
+      return { width, height, parts, raster };
     } catch (error) {
       // Sooner fewer pixels than a page from which something is missing.
       if (!(error instanceof TooLargeError)) throw error;
@@ -40,7 +46,7 @@ export async function pictureOf(page: PDFPageProxy, boxes: Rect[], beyond: Beyon
  * Saved as its pixels without loss or as a JPEG, whichever is lighter. Sharp-edged text is the
  * first, at about a third of the weight, and a photo or a scan is the second.
  */
-async function pictureOfPart(page: PDFPageProxy, raster: Raster, part: Area, under: Beyond[], beyond: Beyond[]): Promise<Part> {
+async function pictureOfPart(page: PDFPageProxy, raster: Raster, part: Area, under: Beyond[], beyond: Beyond[]): Promise<Drawn['parts'][number]> {
   const [width, height] = [part.right - part.left, part.bottom - part.top];
   const place = { x: part.left / raster.across, y: part.top / raster.down, width: width / raster.across, height: height / raster.down };
   const drawn = document.createElement('canvas');
@@ -72,8 +78,8 @@ async function pictureOfPart(page: PDFPageProxy, raster: Raster, part: Area, und
     if (!jpeg) throw new CanvasLimitError('The browser could not write the picture');
     // Without the room to pack the pixels, the JPEG is still the whole picture.
     const exact = await packed(data, jpeg.size).catch(() => null);
-    if (exact) return { ...place, bytes: exact.bytes, pixels: { width, height, gray: exact.gray } };
-    return { ...place, bytes: new Uint8Array(await jpeg.arrayBuffer()) };
+    if (exact) return { ...place, black: covered, bytes: exact.bytes, pixels: { width, height, gray: exact.gray } };
+    return { ...place, black: covered, bytes: new Uint8Array(await jpeg.arrayBuffer()) };
   } finally {
     freeCanvas(drawn);
     freeCanvas(flat);

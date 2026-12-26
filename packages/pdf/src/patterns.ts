@@ -3,7 +3,7 @@ import { inverse, moved, SAME, times, type Box, type Matrix } from './copy/geome
 import { mendLetters, type Writer } from './letters.ts';
 
 /** How pdf.js draws something: the number of each step, and what that step is given. */
-interface Steps {
+export interface Steps {
   fnArray: number[];
   argsArray: unknown[];
 }

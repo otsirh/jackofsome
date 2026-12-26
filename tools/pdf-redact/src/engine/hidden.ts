@@ -1,13 +1,17 @@
+import { stepsOf } from '@jackofsome/pdf';
 import { lyingOn } from '@jackofsome/pdf/lying';
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { clipTo, covers, moveWithin, overlap, rectFrom, type Cover, type Rect } from '../boxes.ts';
-import { lettersOf } from './letters.ts';
+import { drawnOn, lettersOf, type Drawn, type Place } from './letters.ts';
 import { GAP, isLoose, isSetApart, isShort, originsIn, read, wholeAround, wholeWithin, type Said } from './same.ts';
 
 /** The parts of a pdf.js annotation that say something; its own types say `any`. */
 interface Annotation {
+  id?: string;
   subtype?: string;
   annotationFlags?: number;
+  /** The file says how to draw it. */
+  hasAppearance?: boolean;
   rect?: number[];
   fieldValue?: string | string[] | null;
   /** A field that is only ticked or not. */
@@ -23,7 +27,7 @@ interface Annotation {
 /** Flags that keep an annotation off the screen: one hides it, the other leaves it for print. */
 const UNSEEN = 0x02 | 0x20;
 
-/** A letter on a page, or an annotation with what it says. A box hides all of it or nothing. */
+/** A letter on a page, or an annotation with what it says. For the text, a box hides all of it or nothing. */
 export interface Part {
   text: string;
   /** Where it is on the page as the reader sees it. An annotation outside the page has no width or height. */
@@ -33,6 +37,12 @@ export interface Part {
   isNote: boolean;
   /** It is text on the page, and so also in a picture of the page. Of most annotations there is a mark at most. */
   isShown: boolean;
+  /** All of an annotation. A field that is drawn with the letters that it says is a part for each of them, with the `rect` and the `room` of the field. */
+  isWhole?: boolean;
+  /** Where the letters of an annotation are, if the page has any for it. */
+  letters?: Rect[];
+  /** Where the drawing of the page has it. */
+  drawn?: Drawn[];
 }
 
 /** All that is written on a page, also what it does not show. */
@@ -51,7 +61,12 @@ export interface PageText {
   besides: string[];
   /** The rest of what can be seen on the page. As a picture it still shows all of it. */
   shown: string;
+  /** All of it, covered or not. */
+  written: Written;
 }
+
+/** From which part of a page a line goes, and before which. */
+export type Line = [from: number, to: number];
 
 /**
  * The text of a page, apart by whether a box covers it. Besides the text of the page itself, also
@@ -63,37 +78,51 @@ export interface PageText {
 export async function textOf(page: PDFPageProxy, boxes: Cover[]): Promise<PageText> {
   const written = await writtenOn(page);
   const byHand = boxes.filter(({ says }) => says === undefined);
-  const found = boxes.flatMap(({ says }) => says ?? []);
-  /** Of each covered line, from which letter it goes and before which. The number of a note is no part of what it is on. */
-  const lines: [from: number, to: number][] = [];
-  const isRaised = (letter: number) => /\p{No}/u.test(written.parts[letter]!.text);
-  const notes: string[] = [];
-  for (const [index, part] of written.parts.entries()) {
-    if (!isUnder(part, byHand)) continue;
-    const line = lines.at(-1);
-    if (part.isNote) notes.push(...part.text.split('\n'));
-    else if (line?.[1] === index && isRaised(index) === isRaised(index - 1)) line[1]++;
-    else lines.push([index, index + 1]);
-  }
-  found.push(...lines.map((line) => together(textBetween(written, ...line))), ...notes);
+  const isCovered = (part: Part) => isUnder(part, byHand);
+  const lines = linesOf(written, isCovered);
+  const notes = written.parts.filter((part) => part.isWhole && isCovered(part));
+  const found = [...boxes.flatMap(({ says }) => says ?? []).map(tidy), ...lines.map((line) => textIn(written, line)), ...notes.flatMap(textsOf)];
   // Once each: a field says what it holds in more than one way.
-  return { hidden: [...new Set(found.map(tidy))].filter(Boolean), besides: othersOf(written, lines).map(tidy), shown: shownOf(written, boxes).join('') };
+  return { hidden: [...new Set(found)].filter(Boolean), besides: othersOf(written, lines).map(tidy), shown: shownOf(written, boxes).join(''), written };
 }
 
+/** The lines that these letters make up. The number of a note is no part of what it is on. */
+export function linesOf({ parts }: Written, isIn: (part: Part) => boolean): Line[] {
+  const lines: Line[] = [];
+  const isRaised = (letter: number) => /\p{No}/u.test(parts[letter]!.text);
+  for (const [index, part] of parts.entries()) {
+    if (part.isWhole || !isIn(part)) continue;
+    const line = lines.at(-1);
+    if (line?.[1] === index && isRaised(index) === isRaised(index - 1) && !part.text.startsWith('\n')) line[1]++;
+    else lines.push([index, index + 1]);
+  }
+  return lines;
+}
+
+/** The text is read once the page has been drawn. The steps for that are there then, and nothing has to be unpacked again. */
 export async function writtenOn(page: PDFPageProxy): Promise<Written> {
-  const letters = (await lettersOf(page)).map(({ text, rect, isCutAway }) => ({ text, rect, room: rect, isNote: false, isShown: !isCutAway }));
-  const parts = [...letters, ...await notesOf(page)];
+  let places: Promise<Place[]> | undefined;
+  const drawn = () => (places ??= stepsOf(page).then((steps) => drawnOn(page, steps)));
+  const letters = (await lettersOf(page, drawn)).map(({ text, rect, isCutAway, drawn }) => ({ text, rect, room: rect, isNote: false, isShown: !isCutAway, drawn }));
+  const parts: Part[] = [...letters, ...await notesOf(page, drawn)];
   const texts = parts.map(({ text }) => text);
   return { parts, said: read(texts.join('')), from: originsIn(texts) };
 }
 
 const textBetween = ({ parts }: Written, from: number, to: number) => parts.slice(from, to).map(({ text }) => text).join('');
 
-/** Whether one of the boxes hides it. One that only brushes against a field does not. */
-export const isUnder = ({ text, rect, isNote }: Part, boxes: Rect[]): boolean => boxes.some((box) => {
+/** What a covered line says, as the finished file is searched for it. */
+export const textIn = (written: Written, line: Line): string => tidy(together(textBetween(written, ...line)));
+
+/** And what an annotation says that is covered as a whole. */
+export const textsOf = ({ text }: Part): string[] => text.split('\n').map(tidy);
+
+/** Whether one of the boxes hides it. One that only brushes against a field does not, nor one beside its letters. */
+export const isUnder = ({ text, rect, isNote, letters }: Part, boxes: Rect[]): boolean => boxes.some((box) => {
   if (!isNote) return covers(box, rect) && !/[\n\f]/.test(text);
   const shared = overlap(box, rect);
-  return shared.width > Math.min(2, rect.width / 2) && shared.height > Math.min(2, rect.height / 2);
+  const isOver = shared.width > Math.min(2, rect.width / 2) && shared.height > Math.min(2, rect.height / 2);
+  return isOver && (!letters || letters.some((letter) => covers(box, letter)));
 });
 
 /** Where a number may go on after a space, a point or a line: at the 4 and at the first 1 of "14 482 113". */
@@ -130,18 +159,12 @@ export function shownOf({ parts, said, from }: Written, boxes: Rect[]): string[]
  * the rest. And of three letters or less, the word or number that they are a part of is looked for too: the last digits of a
  * number are to be read wherever all of it is. Or they are one word, if a space between them may say nothing.
  */
-function othersOf(written: Written, lines: [from: number, to: number][]): string[] {
+function othersOf(written: Written, lines: Line[]): string[] {
   const { said, from } = written;
-  const at = (letter: number) => {
-    const found = from.findIndex((origin) => origin >= letter);
-    return found < 0 ? from.length : found;
-  };
   const between = (start: number, stop: number) => (start < stop ? textBetween(written, from[start]!, from[stop - 1]! + 1) : '');
   return lines.flatMap(([first, end]) => {
-    // A wide space after it is under the box too, but says nothing about it.
     const line = textBetween(written, first, end).trimEnd();
-    const start = at(first);
-    const stop = start + said.text.slice(start, at(end)).trimEnd().length;
+    const [start, stop] = spanOf(written, [first, end]);
     const meant = between(...wholeWithin(said, start, stop)).trim();
     // Without the ending of a name too: "Ann's", or "Ali'nin" in Turkish. And without a sign before it that cannot be read.
     const others = [meant, meant.replace(/['’ʼ]\p{L}{1,4}$/u, ''), meant.replace(/^(?:\ufffd[\ufffd\p{M}]*\s+)+|(?:\s+\ufffd[\ufffd\p{M}]*)+$/gu, '')];
@@ -150,13 +173,39 @@ function othersOf(written: Written, lines: [from: number, to: number][]): string
   });
 }
 
+/** Where a line is in what the page says. A wide space after it is under the box too, but says nothing about it. */
+export function spanOf({ said, from }: Written, [first, end]: Line): [from: number, to: number] {
+  /** The first character that comes from this letter or a later one. A page has thousands of them, and may have hundreds of boxes. */
+  const at = (letter: number) => {
+    let [low, high] = [0, from.length];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (from[middle]! < letter) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  };
+  const start = at(first);
+  return [start, start + said.text.slice(start, at(end)).trimEnd().length];
+}
+
 /** Letters that stand in the boxes of a form, or are set apart in another way, as the word they are: "L I" would be two. */
 const together = (line: string) => (isShort(line) && isSetApart(line.trim()) ? line.replace(/\s+/g, '') : line);
 
 /** The annotations of a page, also those it does not show: what they say is in the file all the same. */
-async function notesOf(page: PDFPageProxy): Promise<Part[]> {
+async function notesOf(page: PDFPageProxy, drawn: () => Promise<Place[]>): Promise<Part[]> {
   const viewport = page.getViewport({ scale: 1 });
-  return (await lyingOn(page)).flatMap((annotation: Annotation) => {
+  const notes: Annotation[] = await lyingOn(page);
+  const isTyped = ({ subtype }: Annotation) => subtype === 'Widget' || subtype === 'FreeText';
+  const lettersOfNote = new Map<string, Place[]>();
+  // A link shows nothing. For those on a scanned page, its picture would be unpacked for nothing.
+  for (const place of notes.some((note) => note.hasAppearance || isTyped(note)) ? await drawn() : []) {
+    if (place.note === undefined) continue;
+    const own = lettersOfNote.get(place.note);
+    if (own) own.push(place);
+    else lettersOfNote.set(place.note, [place]);
+  }
+  return notes.flatMap((annotation) => {
     if (annotation.rect?.length !== 4) return [];
     const [left, bottom, right, top] = annotation.rect as [number, number, number, number];
     const [x1, y1] = viewport.convertToViewportPoint(left, bottom) as [number, number];
@@ -166,12 +215,45 @@ async function notesOf(page: PDFPageProxy): Promise<Part[]> {
     // With what is drawn around a field. A note that the page does not show gets a small box all the same:
     // it goes away with the rest of the page, once that is a picture.
     const room = clipTo(moveWithin({ x: x - 2, y: y - 2, width: width + 4, height: height + 4 }, 0, 0, viewport), viewport);
-    const isText = annotation.subtype === 'Widget' || annotation.subtype === 'FreeText';
     const isSeen = ((annotation.annotationFlags ?? 0) & UNSEEN) === 0 && width > 0 && height > 0;
+    const lines = annotationTexts(annotation);
+    const places = (isSeen && lettersOfNote.get(annotation.id!)) || [];
+    const all = { rect, room, isNote: true };
+    // A stamp too may be drawn with just what it says, or a line with its length.
+    const [spelled, rest] = spelledBy(lines, places);
+    const letters: Part[] = spelled.map(({ text, place }) => ({ ...all, isShown: true, text, letters: [place.rect], drawn: [place.drawn!] }));
+    if (rest.length === 0) return letters;
     // One under the other, as the check has them, because a name may run on from one field to the next.
-    const text = annotationTexts(annotation).map((line) => `\n${line}`).join('');
-    return text ? { text, rect, room, isNote: true, isShown: isText && isSeen } : [];
+    const text = rest.map((line) => `\n${line}`).join('');
+    // What a field says is what it shows, if in other words. What a stamp says besides may be about anything.
+    const isShown = isSeen && isTyped(annotation);
+    const whole: Part = { ...all, isShown, text, isWhole: true };
+    if (isShown && places.length > 0) Object.assign(whole, { letters: places.map(({ rect }) => rect), drawn: letters.length > 0 ? [] : places.map(({ drawn }) => drawn!) });
+    return [...letters, whole];
   });
+}
+
+/**
+ * The lines of a field that it is drawn with, a character at a time and with the place of each, and those that it only says:
+ * who wrote it, or what is chosen, in other words. Whoever covers a part of what is filled in leaves the rest to be read.
+ */
+function spelledBy(lines: string[], places: Place[]): [spelled: { text: string; place: Place }[], rest: string[]] {
+  const drawn = places.map(({ text }) => text).join('');
+  const plain = lines.map((line) => line.replace(/\s+/g, ''));
+  for (let from = 0; drawn && from < lines.length; from++) {
+    let [to, said] = [from, ''];
+    while (to < lines.length && said !== drawn && drawn.startsWith(said)) said += plain[to++];
+    if (said !== drawn) continue;
+    const left = [...places];
+    let place = left[0]!;
+    const spelled = lines.slice(from, to).flatMap((line) => Array.from(line.trim(), (char, index) => {
+      if (char.trim()) place = left.shift()!;
+      return { text: index === 0 ? `\n${char}` : char, place };
+    }));
+    // It has the same once more, as pdf.js reads it from the drawing.
+    return [spelled, lines.filter((_, index) => (index < from || index >= to) && !drawn.includes(plain[index]!))];
+  }
+  return [[], lines];
 }
 
 /** What programs call a box that is ticked, and one that is not. */

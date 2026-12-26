@@ -230,7 +230,12 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
 
     await site.open('/pdf-redact');
     await site.drop(damaged);
-    await site.drag(page.getByRole('region', { name: 'Page 1' }), [50, 75], [220, 110], 595);
+    await site.drag(page.getByRole('region', { name: 'Page 1' }), [50, 88], [220, 98], 595);
+    await button(page, 'Download PDF').click();
+    await expect(said(page)).toContainText('Part of what you covered can still be seen');
+    await site.expectToFit('the warning that a box covers a text only in part');
+    await button(page, 'Cover all of it').click();
+    await expect(said(page)).toContainText('Boxes added: 1.');
     await button(page, 'Download PDF').click();
     await expect(said(page)).toContainText('Not everything can be shown');
     await site.expectToFit('the question about a page that cannot be shown whole');

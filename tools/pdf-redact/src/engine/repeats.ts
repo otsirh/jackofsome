@@ -60,7 +60,7 @@ export function uncovered<B extends Cover>(repeats: Repeat<B>[], boxes: Rect[]):
  * One box for a stretch of a line, instead of one for every letter. Around the whole of a slanted line
  * it would hide half the page, so there it goes on only while it is about as high as the letters.
  */
-function joined(rects: Rect[]): Rect[] {
+export function joined(rects: Rect[]): Rect[] {
   const boxes: Rect[] = [];
   for (const rect of rects) {
     const last = boxes.at(-1);

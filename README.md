@@ -1450,6 +1450,28 @@ shape for two characters, Chromium puts into the file the one that Unicode lists
 A box is seldom exact. If it covers only a few letters of a word or a number, the whole of it is searched for as well.
 If it catches a letter of the word beside it, or an ending such as "'s", so is the text without that.
 
+Nor does a box always hide what it was drawn for. For the search, a letter is covered as soon as its middle is under a
+box. But a thin line through a number, or a box that is a little too low, leaves enough of each digit to read it, and
+nobody may be told that such a number is gone. So before the file is handed over, the tool looks whether anything of the
+covered letters can still be seen (`ink.ts`). The person is told in the same place and in the same way as about the same
+text elsewhere: what it is, and on which page. The file waits, and one button puts boxes over all of it.
+
+Where the letters stand does not answer that. The room for a letter has space for accents and tails in it, so a box that
+hides all of a word on the dotted line of a form would seem to leave a part of it. The page itself is asked instead.
+pdf.js draws the covered letters on their own, and what is black in the new picture is taken away from them. On nearly
+every page nothing is left then. Otherwise that place is drawn twice more, with these letters and without them, and what
+changes is what can be seen of them. So the line under a word, the frame of a table, a photo, a stamp or the letters
+above and below never count, and neither does a letter that nobody sees, such as white on white.
+
+A box also goes over letters that it was not meant for, and those may stay in sight: a letter of the word beside it or of
+the line below, or the huge ones of a "DRAFT" behind the text. A box that only just misses the middle of a line was meant
+for it all the same (`engine/covered.ts`).
+
+Measured on 2026-12-26 on 957 words in 22 printed documents in as many languages, 80 odd files and 99 documents of
+macOS: of 3828 boxes that hid all of a word, 37 brought a warning. Each time something of what it named could really
+still be seen, nearly always letters of another word that the box had caught as well. On a page with 20,000 letters and
+200 boxes the file is ready as soon as before, and up to 0.6 seconds later if something sticks out from under every box.
+
 Where exactly each letter stands is computed from the operations that draw the page (`engine/letters.ts`): pdf.js
 gives the text in pieces and says only where each one starts and how long it is. These positions tell what is under a
 box and where to put a new one. It also leaves the pieces in the order they are drawn, and in Arabic and Hebrew that is
@@ -1537,8 +1559,11 @@ Limitations:
   and asks the person to look for the text by hand. If there are some on a page that stays to be read, it names the
   page. The exact text is in the file too, beside the shapes (`ActualText`), but pdf.js does not hand it over. Now and
   then a file names the wrong letter, and nothing shows it: "रवि" may come as "रिव".
-- A letter counts as covered when its middle is under the box. The redaction itself does not depend on this: it is in
-  the pixels.
+- For the search, a letter counts as covered when its middle is under the box. Whether something of it still shows beside
+  the box is asked of the page, but only if it is text. How much of a word a box leaves on a scanned page or a photo, the
+  tool cannot tell, also where text from recognition (OCR) lies under it, nor in a stamp that is drawn with other words
+  than its text in the file has. It does not ask about a single letter that a box catches of a longer word, nor about
+  commas and dots, but it never says of those that they are gone.
 - The button for the other places covers the text as it is shown: for "Maria Petrova" it will not find "M. Petrova".
   It leaves a margin around the letters, measured from their shapes in documents in more than thirty languages, but a
   long flourish from a handwriting font may stick out. On a scanned page with recognized text (OCR), the boxes land

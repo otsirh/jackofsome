@@ -82,6 +82,16 @@ export function around(a: Rect, b: Rect): Rect {
   );
 }
 
+/** Whether all of one is in the other. */
+export const isWithin = (rect: Rect, other: Rect): boolean =>
+  rect.x >= other.x && rect.y >= other.y && rect.x + rect.width <= other.x + other.width && rect.y + rect.height <= other.y + other.height;
+
+/** The part of a letter's room that it does not share with the lines above and below: without the parts for accents and tails. */
+export function innerOf({ x, y, width, height }: Rect): Rect {
+  const edge = Math.min(width, height) / 4;
+  return { x: x + edge, y: y + edge, width: width - edge * 2, height: height - edge * 2 };
+}
+
 /** Whether a box is over the middle of something. */
 export function covers(box: Rect, { x, y, width, height }: Rect): boolean {
   const [across, down] = [x + width / 2, y + height / 2];

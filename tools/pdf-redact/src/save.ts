@@ -1,11 +1,13 @@
 import type { PDFDocument } from '@cantoo/pdf-lib';
 import { isReadWhole, openDocument } from '@jackofsome/pdf';
 import { changedPages } from '@jackofsome/pdf/changed';
-import type { Box } from './boxes.ts';
+import { isWithin, type Box } from './boxes.ts';
 import { check, named, sought, type Checked, type Leftover } from './engine/check.ts';
+import { coveredBy } from './engine/covered.ts';
 import { textOf } from './engine/hidden.ts';
 import { alsoPictures, beyondEdges, loadOriginal, redact, UnreadablePagesError, type Picture } from './engine/redact.ts';
 import { repeatsOn, uncovered, type Repeat } from './engine/repeats.ts';
+import { stillSeen } from './ink.ts';
 import type { OpenedPdf } from './open.ts';
 import { pictureOf } from './render.ts';
 
@@ -13,8 +15,15 @@ export { CanvasLimitError } from '@jackofsome/image';
 export { UnreadablePagesError } from './engine/redact.ts';
 export { UndrawnError } from './drawing.ts';
 
+/** A text that boxes were put over, and something of it can still be seen beside them. */
+export interface Exposed extends Leftover {
+  /** They hide all of it. */
+  boxes: Box[];
+}
+
 export interface Saved extends Checked {
   bytes: Uint8Array;
+  exposed: Exposed[];
   /** How many pages with boxes became pictures. */
   pictures: number;
   /** How many others had to, because what is under the boxes was in them too, out of sight. */
@@ -61,6 +70,7 @@ export async function save(
   const hidden = new Set<string>();
   const besides = new Set<string>();
   const shown = new Map<number, string>();
+  const exposed = new Map<string, Exposed>();
   /** The new file, with these pages as pictures too. The original is of no use afterwards. */
   const make = async (original: PDFDocument, pages: number[]) => {
     const beyond = await beyondEdges(original, pdf.doc, byPage, pages);
@@ -70,11 +80,20 @@ export async function save(
       const own = byPage.get(index) ?? [];
       const page = await pdf.doc.getPage(index + 1);
       // The picture first. A page that cannot be drawn often cannot be read either, and only this says which page it is.
-      pictures.set(index, await pictureOf(page, own, beyond.get(index)!));
+      const picture = await pictureOf(page, own, beyond.get(index)!);
+      pictures.set(index, picture);
       const text = await textOf(page, own);
       text.hidden.forEach((line) => hidden.add(line));
       text.besides.forEach((word) => besides.add(word));
       shown.set(index, text.shown);
+      const covered = coveredBy(text.written, own);
+      for (const [at, rects] of (await stillSeen(page, picture, covered)).entries()) {
+        if (!rects) continue;
+        const says = covered[at]!.text;
+        const { pages, boxes } = exposed.get(says) ?? { pages: [], boxes: [] };
+        const over = rects.map((rect) => ({ ...rect, id: crypto.randomUUID(), page: index, says }));
+        exposed.set(says, { text: says, pages: [...new Set([...pages, index])].sort((a, b) => a - b), boxes: [...boxes, ...over] });
+      }
       // pdf.js keeps what it decoded for a page until it is told to let go. A page on screen stays as it is.
       page.cleanup();
     }
@@ -108,7 +127,7 @@ export async function save(
       const isWhole = !notWhole.has(index) && (await isReadWhole(await pdf.doc.getPage(index + 1))) && (await isReadWhole(await doc.getPage(index + 1)));
       if (!isWhole) unseenOn.push(index);
     }
-    return { ...checked, unseenOn, bytes, pictures: byPage.size, alsoPictures: others.length, changed, ...sought([...hidden]), named: named(pdf.fileName, texts) };
+    return { ...checked, exposed: [...exposed.values()], unseenOn, bytes, pictures: byPage.size, alsoPictures: others.length, changed, ...sought([...hidden]), named: named(pdf.fileName, texts) };
   } finally {
     close();
   }
@@ -120,10 +139,11 @@ export async function save(
  *
  * `made` are the boxes that the file was made with. Where a text could be read in spite of them, the check has named the
  * page. The places that were under them are looked for as well: once a box is gone, the text there can be read again.
+ * `exposed` are those that hide all of what could still be seen beside the ones it was made with.
  */
-export async function coverLeftovers(pdf: Pick<OpenedPdf, 'doc'>, leftovers: Leftover[], made: Box[], progress: (now: PageOf) => void) {
+export async function coverLeftovers(pdf: Pick<OpenedPdf, 'doc'>, leftovers: Leftover[], made: Box[], progress: (now: PageOf) => void, exposed: Box[] = []) {
   const madeByPage = groupByPage(made);
-  const numbers = [...new Set([...leftovers.flatMap(({ pages }) => pages), ...madeByPage.keys()])];
+  const numbers = leftovers.length > 0 ? [...new Set([...leftovers.flatMap(({ pages }) => pages), ...madeByPage.keys()])] : [];
   const found = new Map<number, Repeat<Box>[]>();
   for (const [index, number] of numbers.entries()) {
     progress({ page: index + 1, pages: numbers.length });
@@ -136,10 +156,11 @@ export async function coverLeftovers(pdf: Pick<OpenedPdf, 'doc'>, leftovers: Lef
     page.cleanup();
   }
   const missingFrom = (boxes: Box[]): Box[] => {
-    const byPage = groupByPage(boxes);
-    return [...found].flatMap(([page, repeats]) => uncovered(repeats, byPage.get(page) ?? []));
+    const over = exposed.filter((box) => !boxes.some((other) => other.page === box.page && isWithin(box, other)));
+    const byPage = groupByPage([...boxes, ...over]);
+    return [...over, ...[...found].flatMap(([page, repeats]) => uncovered(repeats, byPage.get(page) ?? []))];
   };
-  return { all: [...found.values()].flat().flatMap(({ boxes }) => boxes), missingFrom };
+  return { all: [...exposed, ...[...found.values()].flat().flatMap(({ boxes }) => boxes)], missingFrom };
 }
 
 function groupByPage(boxes: Box[]): Map<number, Box[]> {

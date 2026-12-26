@@ -62,6 +62,11 @@ const texts: Texts = {
   blind: 'Il testo dentro le immagini e le pagine scansionate non si può cercare. Controllale tu.',
   dropped: 'Il nuovo file non riporta titolo, autore e segnalibri dell’originale, né i file allegati al documento nel suo insieme. Le altre pagine conservano tutto ciò che mostrano, compresi i commenti e i campi compilati.',
 
+  sticksOut: 'Parte di ciò che hai coperto si vede ancora',
+  sticksOutWhy: 'I riquadri coprono questi testi solo in parte, e ciò che sporge può bastare per leggere o indovinare il resto:',
+  coverAllNext: 'Coprili del tutto e scarica di nuovo.',
+  coverAll: 'Copri del tutto',
+
   stillThere: 'Lo stesso testo c’è anche altrove',
   stillThereWhy: 'Sotto i riquadri non resta nulla. Ma ciò che hai coperto è scritto anche altrove, dove si legge ancora:',
   outOfSight: 'altrove nel file, per esempio in un timbro o fuori dalla parte visibile di una pagina',

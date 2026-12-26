@@ -2,12 +2,16 @@ import { breathe } from '@jackofsome/kit';
 import { OPS, RenderingCancelledException, type PDFPageProxy, type RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { mendLetters } from './letters.ts';
 import { hasLook, lyingOn, tellValues } from './lying.ts';
-import { mendPatterns, type Graphics } from './patterns.ts';
+import { mendPatterns, type Graphics, type Steps } from './patterns.ts';
 import { isReadWhole, placeOf } from './whole.ts';
+
+export type { Graphics };
 
 type How = Parameters<PDFPageProxy['render']>[0] & {
   /** Where pdf.js is to get canvases from, if not from the place that everything it draws shares. */
   canvasFactory?: object;
+  /** Is given what draws the page, right before the first step, and may have it take some of the steps in another way. */
+  onBegin?: (graphics: Graphics) => void;
 };
 
 export interface Drawing {
@@ -54,7 +58,7 @@ function render(page: PDFPageProxy, how: Parameters<PDFPageProxy['render']>[0]):
 }
 
 /** Draws a page. If a file of the site is missing for it, this goes on once the file is here. */
-export function draw(page: PDFPageProxy, { canvasFactory, ...how }: How): Drawing {
+export function draw(page: PDFPageProxy, { canvasFactory, onBegin, ...how }: How): Drawing {
   let whole = true;
   /** Only then is there something that draws. */
   let hasBegun = false;
@@ -74,8 +78,11 @@ export function draw(page: PDFPageProxy, { canvasFactory, ...how }: How): Drawin
         // Asked before each step. A step of its own waits for a picture, wherever that is drawn, in a pattern or a letter too.
         // pdf.js comes back to it when the picture is here, or null in its place.
         operationsFilter: (index, operations) => {
-          if (!hasBegun) mendPatterns(mendLetters(insideOf(task!).gfx), () => (whole = false));
-          hasBegun = true;
+          if (!hasBegun) {
+            hasBegun = true;
+            const graphics = mendPatterns(mendLetters(insideOf(task!).gfx), () => (whole = false));
+            onBegin?.(graphics);
+          }
           const { fnArray, argsArray } = operations;
           if (fnArray[index] === OPS.dependency) {
             for (const id of argsArray[index] as string[]) {
@@ -109,6 +116,19 @@ export function draw(page: PDFPageProxy, { canvasFactory, ...how }: How): Drawin
       task?.cancel();
     },
   };
+}
+
+/** All the steps that a page is drawn in, also those of what lies on it. If it has just been drawn, they are there already. */
+export async function stepsOf(page: PDFPageProxy): Promise<Steps> {
+  let steps: Steps = { fnArray: [], argsArray: [] };
+  const { canvas } = page._transport.canvasFactory.create(1, 1);
+  // None of them is taken. By the end, the list that each of them is asked about has all of them.
+  const operationsFilter = (_: number, all: Steps) => {
+    steps = all;
+    return false;
+  };
+  await draw(page, { canvas, viewport: page.getViewport({ scale: 1 }), operationsFilter }).drawn;
+  return steps;
 }
 
 /**

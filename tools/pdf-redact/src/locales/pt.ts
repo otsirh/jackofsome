@@ -62,6 +62,11 @@ const texts: Texts = {
   blind: 'Não dá para pesquisar texto dentro de imagens e páginas digitalizadas. Confira essas por conta própria.',
   dropped: 'O novo arquivo não leva o título, o autor nem os marcadores do original, nem os arquivos anexados ao documento como um todo. As outras páginas mantêm tudo o que mostram, inclusive comentários e campos preenchidos.',
 
+  sticksOut: 'Parte do que você cobriu ainda aparece',
+  sticksOutWhy: 'As tarjas cobrem estes textos só em parte, e o que aparece ao lado pode bastar para ler ou adivinhar o resto:',
+  coverAllNext: 'Cubra tudo por inteiro e baixe de novo.',
+  coverAll: 'Cobrir por inteiro',
+
   stillThere: 'O mesmo texto também está em outros lugares',
   stillThereWhy: 'Não sobrou nada embaixo das tarjas. Mas o que você cobriu também está escrito em outros lugares, onde ainda pode ser lido:',
   outOfSight: 'em outra parte do arquivo, por exemplo em um carimbo ou fora da parte visível de uma página',

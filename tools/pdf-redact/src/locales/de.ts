@@ -62,6 +62,11 @@ const texts: Texts = {
   blind: 'Text in Bildern und gescannten Seiten lässt sich nicht durchsuchen. Sieh diese selbst durch.',
   dropped: 'Titel, Autor und Lesezeichen des Originals sind in der neuen Datei nicht enthalten, ebenso wenig die Dateien, die an das Dokument als Ganzes angehängt waren. Die übrigen Seiten behalten alles, was auf ihnen zu sehen ist, auch Kommentare und ausgefüllte Felder.',
 
+  sticksOut: 'Ein Teil des Verdeckten ist noch zu sehen',
+  sticksOutWhy: 'Die Balken verdecken das nur teilweise. Was neben einem Balken zu sehen ist, kann reichen, um den Rest zu lesen oder zu erraten:',
+  coverAllNext: 'Verdecke es ganz und lade die Datei erneut herunter.',
+  coverAll: 'Ganz verdecken',
+
   stillThere: 'Derselbe Text steht noch an anderen Stellen',
   stillThereWhy: 'Unter den Balken ist nichts mehr. Aber das Verdeckte steht auch anderswo und ist dort weiter lesbar:',
   outOfSight: 'anderswo in der Datei, zum Beispiel in einem Stempel oder außerhalb des sichtbaren Teils einer Seite',
