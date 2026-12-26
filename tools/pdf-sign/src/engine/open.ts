@@ -1,5 +1,5 @@
 import { untilHere } from '@jackofsome/kit';
-import { checkSaving, OpenError, openFile, whyNotOpened } from '@jackofsome/pdf';
+import { checkSaving, isPortfolio, OpenError, openFile, whyNotOpened } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { drawnAnew, readPage } from './read.ts';
 import type { ButtonWidget, FieldValue, FieldValues, PageInfo, Widget, WrittenField } from './types.ts';
@@ -18,6 +18,8 @@ export interface OpenedPdf {
   redrawn: WrittenField[];
   /** It carries digital signatures, which any change invalidates. */
   digitallySigned: boolean;
+  /** What it is about is attached to it. */
+  isPortfolio: boolean;
   /** Some fields are computed by scripts, which are not run here. */
   hasCalculations: boolean;
   close: () => void;
@@ -50,6 +52,7 @@ async function read(doc: PDFDocumentProxy) {
   const [signatures, calculated] = await Promise.all([doc.getSignatures(), doc.getCalculationOrderIds()]);
   return {
     pages, widgets, values, redrawn: drawnAnew(written), digitallySigned: Boolean(signatures?.length), hasCalculations: Boolean(calculated?.length),
+    isPortfolio: await isPortfolio(doc),
   };
 }
 

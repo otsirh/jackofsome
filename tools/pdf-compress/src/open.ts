@@ -1,4 +1,4 @@
-import { openDocument, openFile, type OpenDocument } from '@jackofsome/pdf';
+import { isPortfolio, openDocument, openFile, type OpenDocument } from '@jackofsome/pdf';
 
 /** A file that is known to be a PDF this tool can work on. */
 export interface Opened {
@@ -12,6 +12,8 @@ export interface Opened {
   /** The same pages, for `confirmPages`, without those that are missing in a damaged file. */
   shown: Page[];
   digitallySigned: boolean;
+  /** What it is about is attached to it. */
+  isPortfolio: boolean;
 }
 
 /** What tells a page from the others in its file. */
@@ -35,7 +37,7 @@ export async function check(file: File, typed: string, { keep = true, givenUp }:
     const kept = keep ? new File([bytes as Uint8Array<ArrayBuffer>], name, { type, lastModified }) : file;
     return {
       file: kept, size: file.size || bytes.length, password, pages: doc.numPages, shown: await shownIn(doc),
-      digitallySigned: Boolean(signatures?.length),
+      digitallySigned: Boolean(signatures?.length), isPortfolio: await isPortfolio(doc),
     };
   } finally {
     close();

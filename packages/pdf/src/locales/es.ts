@@ -11,6 +11,7 @@ const texts: Texts = {
   unread: 'Algo de esta página no se puede mostrar aquí. Sigue en el archivo.',
   unshown: 'Esta página no se puede mostrar aquí. Su contenido sigue en el archivo.',
   print: 'Para imprimir, descarga el PDF e imprime ese archivo.',
+  portfolio: 'Este PDF es una cartera (portfolio): sus documentos son archivos adjuntos y esta herramienta solo trabaja con la portada. Guarda los que necesites con Adobe Reader y ábrelos aquí.',
 };
 
 export default texts;

@@ -1,4 +1,4 @@
-import { checkSaving, OpenError, openFile, whyNotOpened, type PageRef } from '@jackofsome/pdf';
+import { checkSaving, isPortfolio, OpenError, openFile, whyNotOpened, type PageRef } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Size } from './boxes.ts';
 
@@ -15,6 +15,8 @@ export interface OpenedPdf {
   refs: PageRef[];
   /** It carries digital signatures, which do not hold for a file that was changed. */
   digitallySigned: boolean;
+  /** What it is about is attached to it. */
+  isPortfolio: boolean;
   close: () => void;
 }
 
@@ -34,7 +36,7 @@ export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Pr
     if (refs.includes(null)) throw new OpenError('invalid');
     await checkSaving(bytes, password, refs, givenUp);
     const signatures = await doc.getSignatures();
-    return { fileName: file.name, bytes, password, doc, pages, refs, digitallySigned: Boolean(signatures?.length), close };
+    return { fileName: file.name, bytes, password, doc, pages, refs, digitallySigned: Boolean(signatures?.length), isPortfolio: await isPortfolio(doc), close };
   } catch (error) {
     close();
     throw new OpenError(whyNotOpened(error), { cause: error });

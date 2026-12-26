@@ -11,6 +11,7 @@ const texts: Texts = {
   unread: 'Bu sayfadaki bir şey burada gösterilemiyor. Dosyada kalır.',
   unshown: 'Bu sayfa burada gösterilemiyor. İçeriği dosyada kalır.',
   print: 'Yazdırmak için PDF’yi indirin ve o dosyayı yazdırın.',
+  portfolio: 'Bu PDF bir portföy: içindeki belgeler ekli dosyalardır ve bu araç yalnızca kapak sayfasıyla çalışır. İhtiyacınız olanları Adobe Reader ile kaydedip burada açın.',
 };
 
 export default texts;

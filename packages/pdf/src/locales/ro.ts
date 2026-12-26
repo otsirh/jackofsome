@@ -11,6 +11,7 @@ const texts: Texts = {
   unread: 'Ceva de pe această pagină nu poate fi afișat aici. Rămâne în fișier.',
   unshown: 'Această pagină nu poate fi afișată aici. Conținutul ei rămâne în fișier.',
   print: 'Pentru a imprima, descarcă PDF-ul și imprimă acel fișier.',
+  portfolio: 'Acest PDF este un portofoliu: documentele din el sunt fișiere atașate, iar acest instrument lucrează doar cu coperta. Salvează-le pe cele de care ai nevoie cu Adobe Reader și deschide-le aici.',
 };
 
 export default texts;

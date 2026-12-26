@@ -1,6 +1,6 @@
 import { CutOffError, drawScaled, encode, fitWithin, openImage, ReadBackError } from '@jackofsome/image';
 import { FileError, freeCanvas, isMistake, isWordType, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
-import { checkSaving, openDocument, whyNotOpened, type PageRef } from '@jackofsome/pdf';
+import { checkSaving, isPortfolio, openDocument, whyNotOpened, type PageRef } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { SourceData } from './engine/assemble.ts';
 
@@ -14,7 +14,7 @@ interface Common {
 
 export type Source = Common & (
   | {
-    kind: 'pdf'; doc: PDFDocumentProxy; digitallySigned: boolean;
+    kind: 'pdf'; doc: PDFDocumentProxy; digitallySigned: boolean; isPortfolio: boolean;
     /** The names of the files that are attached to it as a whole. */
     attached: string[];
   }
@@ -53,7 +53,7 @@ export async function readSource(file: File, askPassword: AskPassword, givenUp: 
         const signatures = await doc.getSignatures();
         return {
           id: crypto.randomUUID(), kind: 'pdf', name: file.name, pageCount: doc.numPages, doc, close,
-          digitallySigned: Boolean(signatures?.length), attached: read ? attachedTo(read).map(({ name }) => name) : [],
+          digitallySigned: Boolean(signatures?.length), isPortfolio: await isPortfolio(doc), attached: read ? attachedTo(read).map(({ name }) => name) : [],
           data: { kind: 'pdf', bytes, password, pages },
         };
       } catch (error) {

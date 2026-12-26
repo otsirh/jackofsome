@@ -3,7 +3,7 @@ import {
   LoadError, loadOnce, MissingNotice, newFileName, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid,
   useUnsavedGuard, visiblePart, type History,
 } from '@jackofsome/kit';
-import { ACTUAL_SIZE, PageCanvas, pageAt, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
+import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
 import { around, named } from '../engine/characters.ts';
@@ -41,6 +41,7 @@ type SignTarget = { page: number; rect: Rect } | null;
 
 export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }) {
   const t = useMessages(messages);
+  const { portfolio } = useMessages(pdfMessages);
   const lang = useLang();
   const hasFields = useMemo(() => pdf.widgets.some((widget) => !widget.readOnly && widget.kind !== 'signature'), [pdf]);
   const [tool, setTool] = useState<Tool>(hasFields ? 'select' : 'text');
@@ -404,6 +405,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             <Trouble error={trouble.error} intro={t.notSaved} caution={t.reloadLoses} onArrived={() => void download()} />
           </div>
         )}
+        {pdf.isPortfolio && <p className="notice">{portfolio}</p>}
         {pdf.digitallySigned && <p className="notice">{t.digitallySigned}</p>}
         {pdf.password && <p className="notice">{t.unlocked}</p>}
         {pdf.hasCalculations && <p className="notice">{t.calculations}</p>}

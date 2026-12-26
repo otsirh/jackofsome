@@ -5,7 +5,7 @@ import {
   useUnsavedGuard,
   type History, type ToolProps,
 } from '@jackofsome/kit';
-import { PasswordDialog, PrintInstead, useOtherReasons } from '@jackofsome/pdf';
+import { PasswordDialog, pdfMessages, PrintInstead, useOtherReasons } from '@jackofsome/pdf';
 import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { AttachedNotice } from './AttachedNotice.tsx';
 import type { Picture } from './engine/assemble.ts';
@@ -27,6 +27,7 @@ const NONE: ReadonlySet<string> = new Set();
 
 export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
+  const { portfolio } = useMessages(pdfMessages);
   const reasons = { ...t.failures, cutOff: useMessages(imageMessages).cutOff, ...useOtherReasons() };
   const history = useHistory<Page[]>([]);
   const pages = history.present;
@@ -244,6 +245,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
 
   const used = [...new Set(pages.map((page) => page.source))].map((id) => sources.get(id)!);
   const notices = [
+    used.some((source) => source.kind === 'pdf' && source.isPortfolio) && portfolio,
     used.some((source) => source.kind === 'pdf' && source.digitallySigned) && t.digitallySigned,
     used.some((source) => source.data.kind === 'pdf' && source.data.password) && t.unlocked,
   ].filter((notice) => notice !== false);

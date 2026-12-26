@@ -1,4 +1,5 @@
 export * from './open.ts';
+export * from './isPortfolio.ts';
 export * from './reasons.ts';
 export * from './draw.ts';
 export * from './PageNote.tsx';

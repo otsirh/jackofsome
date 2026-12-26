@@ -4,7 +4,7 @@ import {
   useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
-import { PasswordDialog, useOtherReasons } from '@jackofsome/pdf';
+import { PasswordDialog, pdfMessages, useOtherReasons } from '@jackofsome/pdf';
 import { useId, useRef, useState } from 'react';
 import { isDue, isLocked, readyFor } from './files.ts';
 import { messages } from './messages.ts';
@@ -38,6 +38,7 @@ const LEAST_BYTES = 1000;
 export default function PdfCompressTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
   const { fileList } = useMessages(kitMessages);
+  const { portfolio } = useMessages(pdfMessages);
   const otherReasons = useOtherReasons();
   const lang = useLang();
   const [form, setForm] = useState(savedForm);
@@ -163,6 +164,7 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
               : refused || <Standing item={only} limit={limit} isNext={only === next} progress={progress} />}
           </section>
           <div className={css.messages}>
+            {only.opened!.isPortfolio && <p className="notice">{portfolio}</p>}
             {only.made && only.made.limit === limit && <Cautions made={only.made} opened={only.opened!} />}
             <p className={css.muted}>{t.kept}</p>
           </div>

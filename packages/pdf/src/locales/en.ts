@@ -9,6 +9,7 @@ const texts = {
   unread: 'Something on this page cannot be shown here. It stays in the file.',
   unshown: 'This page cannot be shown here. What is on it stays in the file.',
   print: 'To print, download the PDF and print that file.',
+  portfolio: 'This PDF is a portfolio: the documents in it are attached files, and this tool works only on its cover. Save the ones you need with Adobe Reader and open them here.',
 };
 
 export type Texts = typeof texts;

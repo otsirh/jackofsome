@@ -3,7 +3,7 @@ import {
   belongsToField, Button, downloadBytes, hasUnsavedWork, historyShortcut, MissingNotice, newFileName, untilHere, useHistory, useMessages,
   useUnsavedGuard, type History,
 } from '@jackofsome/kit';
-import { ACTUAL_SIZE, PageCanvas, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
+import { ACTUAL_SIZE, PageCanvas, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import { moveWithin, type Box, type Rect } from './boxes.ts';
 import { Icon } from './Icon.tsx';
@@ -25,6 +25,7 @@ const NEW_BOX = { width: 170, height: 36 };
 
 export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }) {
   const t = useMessages(messages);
+  const { portfolio } = useMessages(pdfMessages);
   const boxes = useHistory<Box[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const chosen = boxes.present.find((box) => box.id === selected);
@@ -220,6 +221,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             onShow={(page) => pageElements.current[page]?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
           />
         )}
+        {pdf.isPortfolio && <p className="notice">{portfolio}</p>}
         {pdf.digitallySigned && <p className="notice">{t.digitallySigned}</p>}
         {pdf.password && <p className="notice">{t.unlocked}</p>}
         <p>{t.pictures}</p>

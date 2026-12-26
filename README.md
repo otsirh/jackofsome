@@ -371,6 +371,12 @@ white, or white from some line on, and drawing commands or a font that can still
 but mean something else, come out as whatever they mean now. A field that is filled in, but still has the drawing of the
 empty one, looks empty.
 
+### PDF portfolios
+
+Acrobat can put documents of any kind together in one PDF. They are attached to it, and its only page says that a reader
+is needed that lists them. That page is all that these tools can work on, so all four say so when they are given such a
+file (`packages/pdf/src/isPortfolio.ts`).
+
 ### Languages
 
 The list is `LANGS` in `packages/kit/src/i18n.ts`. Every tool and package keeps its texts in `src/locales/`, one file

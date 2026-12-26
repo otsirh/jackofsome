@@ -78,14 +78,20 @@ describe('what is attached to a file', () => {
 
   test('is known by name as soon as it is open', async () => {
     const names = Object.keys(EVERY_WAY);
-    expect(await add(attachedInEveryWay())).toMatchObject({ attached: names });
+    expect(await add(attachedInEveryWay())).toMatchObject({ attached: names, isPortfolio: false });
     expect(await add(attachedInEveryWay({ lock: { revision: 4, user: 'secret' } }), 'secret')).toMatchObject({ attached: names });
-    expect(await add(written())).toMatchObject({ attached: [] });
+    expect(await add(written())).toMatchObject({ attached: [], isPortfolio: false });
   });
 
   test('is known also if one of the pages cannot be shown', async () => {
     const file = written({ 1: `<< /Type /Catalog /Pages 2 0 R ${attached} >>`, 2: '<< /Type /Pages /Kids [3 0 R 11 0 R 5 0 R] /Count 3 >>', 10: stream('<xml/>') });
     expect(await add(file)).toMatchObject({ attached: ['factur-x.xml'], data: { pages: undefined } });
+  });
+
+  test('is all that a portfolio is about', async () => {
+    const portfolio = (view: string) => written({ 1: `<< /Type /Catalog /Pages 2 0 R ${attached} /Collection ${view} >>`, 10: stream('<xml/>') });
+    expect(await add(portfolio('<< /View /T >>'))).toMatchObject({ attached: ['factur-x.xml'], isPortfolio: true });
+    expect(await add(portfolio('null'))).toMatchObject({ isPortfolio: false });
   });
 });
 
