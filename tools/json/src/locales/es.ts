@@ -17,6 +17,8 @@ const texts: Texts = {
   show: 'Ver en el texto',
   more: (count: number) => `Mostrar ${count} más`,
   missing: (count: number) => `${count} más sin imprimir`,
+  beginning: 'Esto es solo el principio del texto. Con “Copiar” o “Descargar” lo obtienes entero.',
+  moreText: 'Mostrar más',
   count: { object: (n: number) => (n === 1 ? '1 clave' : `${n} claves`), array: (n: number) => (n === 1 ? '1 elemento' : `${n} elementos`) },
   expand: 'Expandir',
   collapse: 'Contraer',

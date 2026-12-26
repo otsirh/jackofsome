@@ -17,6 +17,8 @@ const texts: Texts = {
   show: 'Покажи в текста',
   more: (count: number) => `Покажи още ${count}`,
   missing: (count: number) => (count === 1 ? `Още ${count} не е отпечатан` : `Още ${count} не са отпечатани`),
+  beginning: 'Това е само началото на текста. С „Копирай“ и „Свали“ получаваш целия.',
+  moreText: 'Покажи още',
   count: { object: (n: number) => (n === 1 ? '1 ключ' : `${n} ключа`), array: (n: number) => (n === 1 ? '1 елемент' : `${n} елемента`) },
   expand: 'Отвори',
   collapse: 'Затвори',

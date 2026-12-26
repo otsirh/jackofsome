@@ -1,4 +1,4 @@
-import { useMessages, usePrinting } from '@jackofsome/kit';
+import { pieces, useMessages, usePrinting } from '@jackofsome/kit';
 import { useEffect, useState } from 'react';
 import css from './json.module.css';
 import { messages } from './messages.ts';
@@ -57,7 +57,7 @@ function Branch({ node, name, path, depth, selected, onSelect, room }: Props & {
           {name !== undefined && <span className={typeof name === 'number' ? css.index : css.key}>{name === '' ? '""' : name}: </span>}
           {container
             ? <span className={css.count}>{node.kind === 'object' ? '{ }' : '[ ]'} {count > 0 && t.count[node.kind](count)}</span>
-            : <span className={css[node.kind]}>{node.kind === 'string' ? `"${node.value}"` : node.raw}</span>}
+            : <span className={css[node.kind]}>{node.kind === 'string' ? pieces(`"${node.value}"`) : node.raw}</span>}
         </button>
       </div>
       {children.length > 0 && (

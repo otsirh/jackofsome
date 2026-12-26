@@ -204,7 +204,8 @@ mode too. Each tool says so in its own styles, under `@media print`, and what ho
   that were taken out and underlines the ones that were put in. It does so too where the system puts its own colors in
   place of ours, and on no other screen, because a line through figures makes them hard to read.
 - A list that the screen shows in parts is printed whole. The tool puts the rest on the page while `usePrinting()` from
-  the kit is true, up to 10,000 rows. After that the paper says how many are missing. What is folded stays folded.
+  the kit is true, up to 10,000 rows. After that the paper says how many are missing. What is folded stays folded. Of a
+  text in `json` there are up to 500,000 characters, and if there are more, the paper says that this is only the beginning.
 - At the end of a sheet, Firefox and Safari cut through the letters of what stands in a grid, and Safari through those in
   a button. Nothing that may run on to the next sheet is in one of them there.
 - A canvas that is drawn anew while the page is on its way to the printer, Chromium puts into a PDF stroke by stroke, and
@@ -1060,6 +1061,17 @@ Parsing and showing a large text takes a while, and typing does not wait for it.
 has caught up goes by the text in the box, and not by the one that is still shown. `parseLater()` parses each text once,
 for the page or for the button, whichever comes first. If it is no JSON any more, nothing is handed over, and the page says
 what is wrong with it. With every change in the text the selected row goes, so its path and value are not copied either.
+
+"Formatted" and "One line" show only the beginning of a large text, and "Show more" adds to it. All of 5 MB at once held the
+page for up to half a minute, at the press and again at every letter typed. "Copy" and "Download" write out the whole text
+when they are pressed, whatever is shown.
+
+A long line is hard on a browser wherever it stands, also in a row of the tree and in diff. One text of a megabyte, in
+Bulgarian and English, held Chromium for 10 seconds and Safari's engine for 36 (measured on 2026-12-26). So the tools put
+it on the page through `pieces()` from the kit: in text nodes of about five thousand characters, with a `<wbr>` between
+them. The `<wbr>` keeps Chromium from taking the nodes together again where a font has no letters of the script, such as
+Arabic or Hindi. It also lets a row end there, so a node ends only where one can end in any case: after a space, before the
+bracket of the next item, or between two Chinese characters.
 
 A click in the tree moves nothing in it, or a second one would meet another row. So the line above it, with the path of
 the selected row and the buttons that copy, is there from the start and always as high (`SelectedRow.tsx`). With no row

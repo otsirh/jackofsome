@@ -17,6 +17,8 @@ const texts: Texts = {
   show: '在文本中显示',
   more: (count: number) => `再显示 ${count} 项`,
   missing: (count: number) => `另有 ${count} 项未打印`,
+  beginning: '这里只显示文本的开头部分。使用“拷贝”或“下载”可获得全部内容。',
+  moreText: '显示更多',
   count: { object: (n: number) => `${n} 个键`, array: (n: number) => `${n} 项` },
   expand: '展开',
   collapse: '收起',

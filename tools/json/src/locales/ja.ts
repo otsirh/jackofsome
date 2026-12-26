@@ -17,6 +17,8 @@ const texts: Texts = {
   show: 'テキストで表示',
   more: (count: number) => `さらに${count}件を表示`,
   missing: (count: number) => `ほか${count}件は印刷されていません`,
+  beginning: '表示されているのはテキストの先頭部分だけです。「コピー」か「ダウンロード」で全文を取得できます。',
+  moreText: 'さらに表示',
   count: { object: (n: number) => `${n}個のキー`, array: (n: number) => `${n}件` },
   expand: '展開',
   collapse: '折りたたむ',

@@ -1,4 +1,4 @@
-import { TextPane, useMessages, usePrinting, useSettled, type ToolProps } from '@jackofsome/kit';
+import { pieces, TextPane, useMessages, usePrinting, useSettled, type ToolProps } from '@jackofsome/kit';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { compare, fold, type Line, type Row, type Section } from './compare.ts';
 import css from './diff.module.css';
@@ -154,7 +154,9 @@ function Code({ line, side }: { line: Line | null; side: 'added' | 'removed' | n
       <span className={css.sign} role={side ? 'img' : undefined} aria-label={side ? t.kinds[side] : undefined}>
         {side === 'removed' ? '−' : side === 'added' ? '+' : ''}
       </span>
-      {line.parts.map((part, index) => (part.changed ? <Mark key={index}>{part.text}</Mark> : part.text))}
+      <span className={css.line} dir="auto">
+        {line.parts.map((part, index) => (part.changed ? <Mark key={index}>{pieces(part.text)}</Mark> : pieces(part.text)))}
+      </span>
     </td>
   );
 }

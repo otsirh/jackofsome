@@ -14,14 +14,18 @@
 
 .scroller { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .scroller table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 14px/1.6 var(--mono); }
-.scroller td { padding-block: 1px; padding-inline: 26px 10px; unicode-bidi: plaintext; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
-.scroller td.number { width: 56px; padding: 1px 8px; color: var(--muted); text-align: end; font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; }
+.scroller td { padding-block: 1px; padding-inline: 26px 10px; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.scroller td.number { width: 56px; padding: 1px 8px; color: var(--muted); unicode-bidi: plaintext; text-align: end; font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; }
 .numberColumn { width: 56px; }
 .unified col:nth-child(2) { width: 56px; }
 .unified col:nth-child(3) { width: auto; }
 .split td:nth-child(3) { border-inline-start: 1px solid var(--line); }
 .scroller td.none { background: var(--bg); }
 .sign { float: inline-start; width: 16px; margin-inline-start: -16px; color: var(--muted); user-select: none; -webkit-user-select: none; }
+/* Each line has a direction of its own, and the sign stays where it is. `unicode-bidi: plaintext` would do that without a box,
+   but Chromium needs ten times as long with it for a line of half a megabyte. A block would part the two versions of a line
+   when they are copied. */
+.line { display: inline-block; width: 100%; vertical-align: top; }
 .added { background: var(--added); }
 .removed { background: var(--removed); }
 .added ins, .removed del { text-decoration: none; border-radius: 3px; }
@@ -58,6 +62,8 @@
   .scroller table, .scroller tbody { display: block; }
   .scroller tr { display: table; width: 100%; table-layout: fixed; break-inside: avoid; font-size: 9pt; line-height: 1.45; }
   .scroller td { padding-inline: 18px 6px; }
+  /* What goes on on the next sheet has to be a block: any other box is cut in two there. */
+  .line { display: block; }
   .scroller td.number { width: 44px; padding-inline: 4px; }
   .scroller td.fold { padding-block: 6px; color: var(--muted); font-family: var(--font); text-align: center; }
   /* Browsers leave backgrounds out. This one shows how many spaces were taken out or put in. */

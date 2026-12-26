@@ -3,6 +3,9 @@ import type { JsonNode } from './parse.ts';
 /** The most rows of a tree that go on paper, apart from what the screen shows: some hundreds of sheets. With many more, a browser would seem to hang. */
 export const MOST = 10_000;
 
+/** The most characters of the formatted text, and of the one on one line, that go on paper: some hundreds of sheets as well. */
+export const MOST_TEXT = 500_000;
+
 export const isOpenAtFirst = (depth: number) => depth < 2;
 
 /** What is open and what is closed on the page. Paper has to know it, also of the parts that are not drawn yet. */

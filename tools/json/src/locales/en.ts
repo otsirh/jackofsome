@@ -16,6 +16,8 @@ const texts = {
   show: 'Show in text',
   more: (count: number) => `Show ${count} more`,
   missing: (count: number) => `${count} more ${count === 1 ? 'is' : 'are'} not printed`,
+  beginning: 'This is only the beginning of the text. “Copy” and “Download” give you all of it.',
+  moreText: 'Show more',
   count: { object: (n: number) => (n === 1 ? '1 key' : `${n} keys`), array: (n: number) => (n === 1 ? '1 item' : `${n} items`) },
   expand: 'Expand',
   collapse: 'Collapse',

@@ -17,6 +17,8 @@ const texts: Texts = {
   show: 'Metinde göster',
   more: (count: number) => `${count} tane daha göster`,
   missing: (count: number) => `${count} tane daha yazdırılmadı`,
+  beginning: 'Bu, metnin yalnızca başı. “Kopyala” ve “İndir” metnin tamamını verir.',
+  moreText: 'Daha fazla göster',
   count: { object: (n: number) => `${n} anahtar`, array: (n: number) => `${n} öğe` },
   expand: 'Genişlet',
   collapse: 'Daralt',

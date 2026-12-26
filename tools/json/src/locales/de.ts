@@ -17,6 +17,8 @@ const texts: Texts = {
   show: 'Im Text zeigen',
   more: (count: number) => `${count} weitere anzeigen`,
   missing: (count: number) => `${count} weitere nicht gedruckt`,
+  beginning: 'Das ist nur der Anfang des Textes. Mit „Kopieren“ oder „Herunterladen“ bekommst du ihn ganz.',
+  moreText: 'Mehr anzeigen',
   count: { object: (n: number) => `${n} Schlüssel`, array: (n: number) => (n === 1 ? '1 Element' : `${n} Elemente`) },
   expand: 'Ausklappen',
   collapse: 'Einklappen',

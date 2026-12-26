@@ -17,6 +17,8 @@ const texts: Texts = {
   show: '텍스트에서 보기',
   more: (count: number) => `${count}개 더 보기`,
   missing: (count: number) => `나머지 ${count}개는 인쇄되지 않았어요`,
+  beginning: '텍스트의 앞부분만 표시돼요. “복사”나 “다운로드”를 누르면 전체를 받을 수 있어요.',
+  moreText: '더 보기',
   count: { object: (n: number) => `키 ${n}개`, array: (n: number) => `항목 ${n}개` },
   expand: '펼치기',
   collapse: '접기',

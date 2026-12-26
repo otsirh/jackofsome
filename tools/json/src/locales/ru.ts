@@ -18,6 +18,8 @@ const texts: Texts = {
   show: 'Показать в тексте',
   more: (count: number) => `Показать ещё ${count}`,
   missing: (count: number) => `Ещё ${count} не напечатано`,
+  beginning: 'Это только начало текста. Весь текст можно получить кнопками «Копировать» и «Скачать».',
+  moreText: 'Показать ещё',
   count: {
     object: (n: number) => plural('ru', n, { one: `${n} ключ`, few: `${n} ключа`, many: `${n} ключей`, other: `${n} ключа` }),
     array: (n: number) => plural('ru', n, { one: `${n} элемент`, few: `${n} элемента`, many: `${n} элементов`, other: `${n} элемента` }),

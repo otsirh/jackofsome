@@ -17,6 +17,8 @@ const texts: Texts = {
   show: 'टेक्स्ट में दिखाएँ',
   more: (count: number) => `${count} और दिखाएँ`,
   missing: (count: number) => `${count} और प्रिंट नहीं ${count === 1 ? 'हुआ' : 'हुए'}`,
+  beginning: 'यह टेक्स्ट की सिर्फ़ शुरुआत है। पूरा टेक्स्ट “कॉपी करें” या “डाउनलोड करें” से मिलेगा।',
+  moreText: 'और दिखाएँ',
   count: { object: (n: number) => (n === 1 ? '1 कुंजी' : `${n} कुंजियाँ`), array: (n: number) => (n === 1 ? '1 आइटम' : `${n} आइटम`) },
   expand: 'खोलें',
   collapse: 'समेटें',

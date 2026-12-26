@@ -34,5 +34,6 @@ export * from './FileList.tsx';
 export * from './Dialog.tsx';
 export * from './TextPane.tsx';
 export * from './showInText.ts';
+export * from './pieces.tsx';
 export * from './CopyButton.tsx';
 export { messages as kitMessages } from './messages.ts';

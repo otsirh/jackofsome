@@ -1,7 +1,9 @@
-import { CopyButton, downloadBytes, showInText, TextPane, useMessages, type ToolProps } from '@jackofsome/kit';
+import { CopyButton, downloadBytes, pieces, showInText, TextPane, useMessages, usePrinting, type ToolProps } from '@jackofsome/kit';
 import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { beginning } from './beginning.ts';
 import css from './json.module.css';
 import { messages } from './messages.ts';
+import { MOST_TEXT } from './paper.ts';
 import { parseLater, printJson, type JsonNode, type Problem } from './parse.ts';
 import { SelectedRow } from './SelectedRow.tsx';
 import { Tree, type Selection } from './Tree.tsx';
@@ -62,12 +64,10 @@ function Result({ node, duplicateKeys, latest }: ResultProps) {
   // A layout effect, so that the buttons for a row go in the same moment as the row, and nobody can press them after that.
   useLayoutEffect(() => setSelection(null), [node]);
   const indent = view === 'minified' ? '' : '  ';
-  const shown = useMemo(() => (view === 'tree' ? null : printJson(node, indent)), [node, view, indent]);
-  // The tree copies and downloads as formatted text, which is written out only when that is asked for.
+  // All of the text, which takes a while to write out if it is large, and so only when it is asked for. The tree gives formatted text.
   const text = () => {
     const now = latest();
-    if (now === null) return null;
-    return now === node && shown !== null ? shown : printJson(now, indent);
+    return now && printJson(now, indent);
   };
   // If it is no JSON any more, nothing is saved. What is wrong with it, the page says as soon as it has caught up.
   const download = () => {
@@ -97,9 +97,37 @@ function Result({ node, duplicateKeys, latest }: ResultProps) {
           </ul>
         </>
       ) : (
-        <pre className={css.text} data-wrap={view === 'minified' || undefined} tabIndex={0}>{shown}</pre>
+        <TextView key={view} node={node} indent={indent} />
       )}
       <p className={css.valid}>{t.valid}</p>
+    </>
+  );
+}
+
+/** So many characters are shown at first, and as many more at each press. All of a large text at once would freeze the page. */
+const PAGE = 50_000;
+
+/** The text that is copied and downloaded, or its beginning. */
+function TextView({ node, indent }: { node: JsonNode; indent: string }) {
+  const t = useMessages(messages);
+  const [length, setLength] = useState(PAGE);
+  const printing = usePrinting();
+  const room = printing ? Math.max(length, MOST_TEXT) : length;
+  const [shown, isAll] = useMemo(() => {
+    // One character more than there is room for tells whether this is all.
+    const text = printJson(node, indent, room + 1);
+    const start = beginning(text, room);
+    return [pieces(start), start === text] as const;
+  }, [node, indent, room]);
+  return (
+    <>
+      <pre className={css.text} data-wrap={indent === '' || undefined} tabIndex={0}>{shown}</pre>
+      {!isAll && (
+        <div className={`notice ${css.rest}`}>
+          <p>{t.beginning}</p>
+          <button type="button" className="btn" onClick={() => setLength(length + PAGE)}>{t.moreText}</button>
+        </div>
+      )}
     </>
   );
 }

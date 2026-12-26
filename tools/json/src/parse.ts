@@ -102,7 +102,7 @@ function count(text: string): number {
 }
 
 /** An emoji or a letter with its accent is one character, as it is for the cursor in a text box. */
-function characters(text: string): string[] {
+export function characters(text: string): string[] {
   // Firefox before version 125 has no Segmenter. An emoji made of several counts as several there.
   if (!Intl.Segmenter) return text.match(/.\p{M}*/gsu) ?? [];
   return Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment);
@@ -260,8 +260,11 @@ class Parser {
   }
 }
 
-/** `indent` is the text for one level; empty means everything on one line. */
-export function printJson(node: JsonNode, indent: string): string {
+/**
+ * `indent` is the text for one level; empty means everything on one line. To write out a large text takes about as long as to
+ * read it, so whoever needs only its beginning says how many characters they want at `most`.
+ */
+export function printJson(node: JsonNode, indent: string, most = Infinity): string {
   const out: string[] = [];
   const colon = indent ? ': ' : ':';
   const write = (current: JsonNode, level: number): void => {
@@ -272,7 +275,9 @@ export function printJson(node: JsonNode, indent: string): string {
     const [open, close] = current.kind === 'object' ? '{}' : '[]';
     const children = current.kind === 'object' ? current.entries : current.items;
     out.push(open!);
-    children.forEach((child, index) => {
+    // Each piece has at least one character, so there is enough after `most` of them.
+    for (let index = 0; index < children.length && out.length <= most; index++) {
+      const child = children[index]!;
       if (index > 0) out.push(',');
       if (indent) out.push('\n', indent.repeat(level + 1));
       if ('raw' in child && 'value' in child && 'key' in child) {
@@ -281,12 +286,12 @@ export function printJson(node: JsonNode, indent: string): string {
       } else {
         write(child as JsonNode, level + 1);
       }
-    });
+    }
     if (indent && children.length > 0) out.push('\n', indent.repeat(level));
     out.push(close!);
   };
   write(node, 0);
-  return out.join('');
+  return out.join('').slice(0, most);
 }
 
 /** The path to a child, the way it is written in JavaScript. */

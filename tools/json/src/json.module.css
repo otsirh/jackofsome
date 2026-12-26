@@ -13,6 +13,9 @@
 
 .text { flex: 1; margin: 0; padding: 12px 14px; overflow: auto; font: 14px/1.6 var(--mono); }
 .text[data-wrap] { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The mark between two pieces of a long text: Chromium would begin a new row there even where nothing wraps. */
+.text:not([data-wrap]) wbr { display: none; }
+.rest { margin: 0 8px 8px; }
 
 .selection { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; padding-block: 8px; padding-inline: 14px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
 /* The hint and the row, one over the other. The one that is not shown keeps its room: SelectedRow.tsx says why. */

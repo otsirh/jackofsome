@@ -43,6 +43,20 @@ test('numbers and text are kept exactly as written', () => {
   expect(printJson(node(source), '')).toBe(source);
 });
 
+test('only as much is written out as is asked for', () => {
+  const start = '{"a":[1,{"b":[]},{}],"c":"text","d":[[[2]]],"e":';
+  const whole = node(`${start}[3]}`);
+  for (const indent of ['  ', '']) {
+    const text = printJson(whole, indent);
+    for (let most = 0; most <= text.length + 1; most++) expect(printJson(whole, indent, most)).toBe(text.slice(0, most));
+  }
+  // What comes later is not even looked at, or a large text would take as long as before.
+  const later = { get kind(): 'null' { throw new Error('Nobody has asked for this'); }, raw: '' };
+  const long = node(`[[[${'1,'.repeat(1000)}1]]]`) as JsonNode & { kind: 'array' };
+  long.items.push(later);
+  expect(printJson(long, '', 1000)).toBe(`[[[${'1,'.repeat(1000)}`.slice(0, 1000));
+});
+
 test.each([
   ['{\n  "a": 1,\n}', 'trailing-comma', 2, 9],
   ['{\n  "a": 1\n  "b": 2\n}', 'missing-comma', 3, 3],

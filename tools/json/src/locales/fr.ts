@@ -18,6 +18,8 @@ const texts: Texts = {
   show: 'Voir dans le texte',
   more: (count: number) => `Afficher ${count} de plus`,
   missing: (count: number) => plural('fr', count, { one: `${count} de plus n’est pas imprimé`, other: `${count} de plus ne sont pas imprimés` }),
+  beginning: 'Ce n’est que le début du texte. « Copier » et « Télécharger » vous le donnent en entier.',
+  moreText: 'Afficher plus',
   count: {
     object: (n: number) => plural('fr', n, { one: `${n} clé`, other: `${n} clés` }),
     array: (n: number) => plural('fr', n, { one: `${n} élément`, other: `${n} éléments` }),
