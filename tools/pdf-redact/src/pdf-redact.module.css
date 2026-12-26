@@ -4,14 +4,11 @@
 
 /* Editor */
 .editor { flex: 1; display: flex; flex-direction: column; }
-.toolbar {
-  position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
-  padding: 10px 20px; background: var(--surface); border-block: 1px solid var(--line);
-}
+.toolbar { padding-block: 10px; }
 .group { display: flex; align-items: center; gap: 6px; }
 .finish { margin-inline-start: auto; gap: 14px; }
 .toolbar :global(.btn) { min-width: 40px; padding: 0 10px; }
-.link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
+.link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .zoom { width: 56px; min-height: 40px; padding: 0; border: 0; background: none; font-variant-numeric: tabular-nums; cursor: pointer; }
 .messages { display: grid; gap: 8px; justify-items: center; padding: 12px 20px 0; background: var(--sunken); }
 .messages > p { max-width: 760px; text-align: center; }
@@ -84,7 +81,8 @@
 }
 
 @media (max-width: 640px) {
-  .toolbar { padding: 8px 10px; gap: 8px; }
+  .toolbar { padding: 8px; gap: 8px; }
+  .group { flex-wrap: wrap; gap: 4px; }
   /* Two rows at most. Tapping the logo also leads to another file. */
   .zoom, .finish .link { display: none; }
 }

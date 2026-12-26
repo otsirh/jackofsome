@@ -11,7 +11,7 @@ test('the button that says for two seconds that nothing was copied moves nothing
       navigator.clipboard.writeText = () => Promise.reject(new DOMException('Not allowed', 'NotAllowedError'));
     });
     const row = page.getByRole('listitem').first();
-    const copy = page.locator('.btn-copy').first();
+    const copy = page.locator('.btn-steady').first();
     const says = (await copy.textContent())!;
     const before = [await copy.boundingBox(), await row.boundingBox()];
     await copy.click();

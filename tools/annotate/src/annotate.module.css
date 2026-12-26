@@ -4,7 +4,6 @@
 
 .editor { flex: 1; display: flex; flex-direction: column; }
 .editor[data-over] { outline: 3px dashed var(--accent-text); outline-offset: -3px; }
-.toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 8px 20px; background: var(--surface); border-block: 1px solid var(--line); }
 .tools { display: flex; flex-wrap: wrap; gap: 4px; }
 .tools :global(.btn) { flex-direction: column; gap: 2px; min-width: 66px; min-height: 52px; padding: 4px 6px; border-color: transparent; background: none; }
 .tools :global(.btn):hover { background: var(--bg); }
@@ -14,8 +13,9 @@
 .group > :global(.btn) { min-width: 40px; padding: 0 10px; }
 .group[data-off] { opacity: .35; pointer-events: none; }
 .finish { margin-inline-start: auto; gap: 10px; }
-.finish > :global(.btn) { padding: 0 16px; }
-.link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
+.finish .group { gap: inherit; }
+.finish :global(.btn) { padding: 0 16px; }
+.link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 .color { width: 32px; height: 32px; padding: 0; border: 1px solid var(--muted); border-radius: 50%; cursor: pointer; forced-color-adjust: none; }
 .color[aria-pressed='true'] { outline: 3px solid var(--accent-text); outline-offset: 2px; }
@@ -59,14 +59,23 @@
   .tools :global(.btn) { min-width: 44px; min-height: 44px; }
   .tools span { display: none; }
   .color { width: 28px; height: 28px; }
-  .group { gap: 5px; }
+  .group { flex-wrap: wrap; gap: 5px; }
   /* The tools share their second row with undo. */
   .tools { display: contents; }
   .style { order: 1; }
-  .finish { order: 2; width: 100%; }
-  .finish .link { margin-inline-end: auto; }
+  .finish { order: 2; justify-content: flex-end; width: 100%; }
+  /* In two lines, if that leaves room in the row for the buttons. */
+  .finish .link { flex: 1; max-width: max-content; margin-inline-end: auto; line-height: 1.25; overflow-wrap: break-word; text-align: start; }
   .stage { padding-inline: 10px; }
   .shape, .handle { scroll-margin-top: 250px; }
+}
+/* So that on the smallest phones, too, there are two rows of tools, and one of colors. */
+@media (max-width: 350px) {
+  .toolbar { gap: 4px 3px; }
+  .tools :global(.btn) { min-width: 40px; }
+  .group { gap: 4px; }
+  .finish :global(.btn) { padding: 0 10px; }
+  .size { width: 30px; }
 }
 
 @media (forced-colors: active) {

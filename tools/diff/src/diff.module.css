@@ -8,8 +8,8 @@
 .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
 .controls label { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
-.controls input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
-.views { display: flex; gap: 6px; margin-inline-start: auto; }
+.controls input { width: 18px; min-width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.views { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
 .status { font-size: 18px; font-weight: 500; }
 
 .scroller { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -21,7 +21,7 @@
 .unified col:nth-child(3) { width: auto; }
 .split td:nth-child(3) { border-inline-start: 1px solid var(--line); }
 .scroller td.none { background: var(--bg); }
-.sign { float: inline-start; width: 16px; margin-inline-start: -16px; color: var(--muted); user-select: none; -webkit-user-select: none; }
+.sign { float: inline-start; width: max(16px, 1ch); margin-inline-start: min(-16px, -1ch); color: var(--muted); user-select: none; -webkit-user-select: none; }
 /* Each line has a direction of its own, and the sign stays where it is. `unicode-bidi: plaintext` would do that without a box,
    but Chromium needs ten times as long with it for a line of half a megabyte. A block would part the two versions of a line
    when they are copied. */

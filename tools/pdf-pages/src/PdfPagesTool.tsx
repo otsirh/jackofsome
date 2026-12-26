@@ -286,7 +286,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   return (
     <main className={css.editor} data-over={over || undefined}>
       <PrintInstead />
-      <div className={css.toolbar} role="toolbar" aria-label={first!.name}>
+      <div className={`toolbar ${css.toolbar}`} role="toolbar" aria-label={first!.name}>
         <button type="button" className="btn" onClick={() => input.current!.click()}><Icon name="add" />{t.add}</button>
         <div className={css.group}>
           <Button className="btn" aria-label={t.undo} title={t.undo} off={!history.canUndo} onClick={history.undo}><Icon name="undo" /></Button>
@@ -301,8 +301,10 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
           </Button>
           {/* Always here, so that selecting does not push the pages down. */}
           <span className={css.count} role="status">{t.selected(selected.length)}</span>
-          <Button className="btn" title={t.rotate} aria-label={t.rotate} off={none} onClick={() => rotate(selection)}><Icon name="rotate" /><span>{t.rotate}</span></Button>
-          <Button className="btn" title={t.remove} aria-label={t.remove} off={none} onClick={() => remove(selection)}><Icon name="remove" /><span>{t.remove}</span></Button>
+          <div className={css.group}>
+            <Button className="btn" title={t.rotate} aria-label={t.rotate} off={none} onClick={() => rotate(selection)}><Icon name="rotate" /><span>{t.rotate}</span></Button>
+            <Button className="btn" title={t.remove} aria-label={t.remove} off={none} onClick={() => remove(selection)}><Icon name="remove" /><span>{t.remove}</span></Button>
+          </div>
           <Button
             className={`btn ${css.keep}`} off={none || selected.length === pages.length}
             onClick={() => remove(new Set(pages.filter((page) => !selection.has(page.id)).map((page) => page.id)))}
@@ -312,7 +314,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         </div>
         {/* Not with half of the files, but a lost connection does not keep anybody from what is here. */}
         <Button
-          ref={downloadButton} className={`btn btn-primary ${css.download}`}
+          ref={downloadButton} className={`btn btn-primary btn-steady ${css.download}`} data-texts={`${t.download}\n${t.saving}`}
           off={saving || (opening > 0 && !missing) || pages.length === 0} onClick={() => void download()}
         >
           {saving ? t.saving : t.download}

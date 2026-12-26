@@ -117,7 +117,7 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
   const refused = items.some(({ failed }) => failed?.reason === 'refused' && failed.limit === limit) && <ReadBackNotice onRetry={tryAgain} />;
   return (
     <main className={css.tool} data-over={over || undefined}>
-      <div className={css.toolbar}>
+      <div className={`toolbar ${css.toolbar}`}>
         <div className={css.field}>
           <label id={`${id}-label`} htmlFor={`${id}-limit`}>{t.limit}</label>
           <input

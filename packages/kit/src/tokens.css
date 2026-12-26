@@ -18,15 +18,17 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--font); }
+/* A word that is wider than a small screen, as with letters twice as large, goes on in the next line. With `break-word` it would
+   still push the columns of a grid apart, and out of the window. */
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--font); overflow-wrap: anywhere; }
 h1, h2, p { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius);
-  background: var(--surface); font-weight: 500; white-space: nowrap; cursor: pointer;
+  min-height: 40px; padding: 4px 14px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); font-weight: 500; line-height: 1.25; cursor: pointer;
 }
 .btn:hover { border-color: var(--muted); }
 .btn:is(:disabled, [aria-disabled='true']) { opacity: .45; cursor: default; }
@@ -37,10 +39,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn-primary:hover { background: color-mix(in oklab, var(--accent), black 15%); }
-.btn-large { min-height: 52px; padding: 0 28px; font-size: 18px; }
+.btn-large { min-height: 52px; padding: 4px 28px; font-size: 18px; }
 /* All its texts, such as "Copy" and "Copied", lie unseen under the one that is shown, each in a line of its own. So the button stays as wide. */
-.btn-copy { flex-direction: column; gap: 0; }
-.btn-copy::after { content: attr(data-texts); height: 0; overflow: hidden; visibility: hidden; white-space: pre-line; }
+.btn-steady { flex-direction: column; gap: 0; }
+.btn-steady::after { content: attr(data-texts); height: 0; overflow: hidden; visibility: hidden; white-space: pre-line; }
+
+/* The buttons at the top of a tool. They stay there when the page is scrolled. */
+.toolbar {
+  position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
+  padding: 8px 20px; background: var(--surface); border-block: 1px solid var(--line);
+}
+/* Where all of it is one row, a button may get wider. In a narrow window it would go to another row, and move what is under them all. */
+@media (min-width: 761px) {
+  .toolbar .btn-steady::after { display: none; }
+}
 
 .dropzone {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
@@ -60,7 +72,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .dialog-field { display: grid; gap: 6px; font-weight: 500; }
 .dialog-field input { min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .dialog-check { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
-.dialog-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.dialog-check input { width: 18px; min-width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
 /* The text that is not shown lies unseen under the one that is. Hint.tsx says why. */
@@ -88,8 +100,9 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
 
 .text-pane { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .text-pane-over { border-color: var(--accent-text); outline: 2px solid var(--accent-text); }
-.text-pane header { display: flex; align-items: center; gap: 4px; min-height: 48px; padding-block: 4px; padding-inline: 14px 4px; border-bottom: 1px solid var(--line); }
-.text-pane header label { flex: 1; font-weight: 500; }
+.text-pane header { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; min-height: 48px; padding-block: 4px; padding-inline: 14px 4px; border-bottom: 1px solid var(--line); }
+/* Its words stay whole. Where there is no room for them beside the buttons, those go to the next line. */
+.text-pane header label { flex: 1; font-weight: 500; overflow-wrap: break-word; }
 /* When showInText.ts scrolls the box, WebKit would move the page back by as much, to hold the text in it in its place. */
 .text-pane textarea { flex: 1; min-height: 220px; width: 100%; border: 0; background: none; resize: vertical; white-space: pre; unicode-bidi: plaintext; overflow-anchor: none; }
 /* The hint in the empty box. Left to themselves, Safari and Firefox make it so pale that not everyone can read it. And in a
@@ -111,16 +124,16 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
 .btn-quiet { padding: 0 10px; border-color: transparent; background: none; color: var(--accent-text); }
 
 /* The list of a tool that works on several files: FileList.tsx. */
-.file-list { display: grid; gap: 8px; width: 100%; max-width: 980px; margin: 0 auto; padding: 14px 20px 0; list-style: none; }
+.file-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; max-width: 980px; margin: 0 auto; padding: 14px 20px 0; list-style: none; }
 .file-row { display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
-.file-about { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.file-about { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .file-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .file-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .file-about > .notice { margin-top: 6px; }
 .file-actions { display: flex; align-items: center; gap: 4px; }
 .file-remove { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--muted); cursor: pointer; }
 .file-remove:hover { background: color-mix(in oklab, var(--ink) 9%, transparent); color: var(--ink); }
-.files-total { display: flex; align-items: center; gap: 6px; padding-inline-end: 6px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.files-total { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; padding-inline-end: 6px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .files-total strong { color: var(--ink); font-weight: 600; }
 [dir='rtl'] [data-icon='becomes'] { scale: -1 1; }
 /* The toolbar stays at the top while a list goes by beneath it. What the keyboard is on is not to stop there. That goes for
@@ -129,7 +142,11 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
 
 @media (max-width: 760px) {
   .file-list { padding-inline: 12px; }
-  .file-row { gap: 10px; padding: 10px; }
+  /* The buttons go to the next line where the longest word has no room beside them. */
+  .file-row { flex-wrap: wrap; gap: 10px; padding: 10px; }
+  .file-about { flex-basis: min-content; overflow-wrap: break-word; }
+  .file-name { contain: inline-size; }
+  .file-actions { margin-inline-start: auto; }
   .file-actions .btn, .files-add { width: 40px; padding: 0; }
   .file-actions .btn span, .files-add span { display: none; }
   .files-total { margin-inline-end: auto; }

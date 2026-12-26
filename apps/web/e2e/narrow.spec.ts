@@ -1,0 +1,285 @@
+import { globSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  brokenStencil, expect, grain, heic, HEIC_DECODER, jpeg, loseFiles, pdf, png, rawPages, rawPdf, stream, test, textFile, withoutHeic,
+  type Page, type Site, type TestFile,
+} from '@jackofsome/e2e';
+
+// A small phone. It is also what is left of a window 1280 pixels wide for a person who enlarges the page to 400 %.
+test.use({ viewport: { width: 320, height: 568 } });
+test.skip(({ isMobile }) => isMobile, 'It has the engine of Safari, and that one has had its turn');
+test.beforeEach(() => test.slow());
+
+/** Without a space in it, where it could be broken. */
+const LONG = 'Vertrag_'.repeat(12);
+const photo = png('photo.png', 600, 400, '#ffffff');
+const unknown = (name: string): TestFile => ({ name, bytes: Uint8Array.of(0, 1, 2) });
+/** Signed, locked, a portfolio with another file in it, and with a field that a script would work out: there is something to say about each. */
+const contract = rawPdf(`${LONG}.pdf`, {
+  ...rawPages(['Maria Petrova', 'Signed by Maria Petrova']),
+  1: `<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [20 0 R 21 0 R] /CO [21 0 R] /SigFlags 3 /DA (/Helv 12 Tf 0 g) >>
+    /Collection << /Type /Collection >> /Names << /EmbeddedFiles << /Names [(1) << /F (${LONG}.xml) /EF << /F 23 0 R >> >>] >> >> >>`,
+  4: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources 3 0 R /Contents 5 0 R /Annots [20 0 R 21 0 R] >>',
+  20: '<< /Type /Annot /Subtype /Widget /F 4 /FT /Sig /T (signature) /Rect [60 100 260 150] /V 22 0 R >>',
+  21: `<< /Type /Annot /Subtype /Widget /F 4 /FT /Tx /T (total_${LONG}) /Rect [60 300 260 320] >>`,
+  22: '<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 0 0 0] /Contents <00> >>',
+  23: stream('<total>1200.00</total>'),
+}, { lock: { revision: 4, user: 'secret' } });
+/** On its second page is something that cannot be shown. */
+const damaged = rawPdf('plan.pdf', {
+  ...rawPages(['Plan', '']),
+  3: '<< /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> /XObject << /Stencil 30 0 R >> >>',
+  7: stream('q 200 0 0 100 60 542 cm /Stencil Do Q'),
+  30: brokenStencil(),
+});
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const said = (page: Page) => page.getByRole('alert');
+
+async function unlock(page: Page): Promise<void> {
+  await page.getByLabel('Password', { exact: true }).fill('secret');
+  await button(page, 'Open').click();
+}
+
+const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
+  async annotate(page, site) {
+    site.expectError(/^console\.error: Error: not allowed$/);
+    await page.addInitScript(() => {
+      navigator.clipboard.read = async () => [];
+      navigator.clipboard.write = () => Promise.reject(new Error('not allowed'));
+    });
+    await site.open('/annotate');
+    await button(page, 'Paste').click();
+    await expect(said(page)).toContainText('There is no copied image');
+    await site.expectToFit('nothing to paste');
+
+    await site.drop([{ ...photo, name: `${LONG}.png` }, photo]);
+    const canvas = page.locator('canvas');
+    await button(page, 'Crop').click();
+    await site.drag(canvas, [20, 20], [580, 380], 600);
+    await button(page, 'Box').click();
+    await site.drag(canvas, [50, 50], [300, 200], 560);
+    await button(page, 'Copy').click();
+    await expect(said(page).last()).toContainText('The browser did not allow copying.');
+    // Its hint is the longest.
+    await button(page, 'Hide').click();
+    await site.expectToFit('an image that is cropped, has a mark and could not be copied, and another one that was left out');
+    // As in a browser that lets no site read what it has drawn, unless the person allows it.
+    await page.evaluate(() => void (CanvasRenderingContext2D.prototype.getImageData = (_x, _y, width, height) => new ImageData(width, height)));
+    await button(page, 'Download').click();
+    await expect(said(page).last()).toContainText('This browser does not let the site read back what it has drawn.');
+    await site.expectToFit('an image that the browser withholds');
+  },
+
+  async diff(page, site) {
+    await site.open('/diff');
+    await site.drop(unknown(`${LONG}.txt`), page.locator('.text-pane').first());
+    await expect(said(page)).toHaveText('This is not a text file.');
+    await site.expectToFit('no text yet, but a file that is none');
+
+    const lines = Array.from({ length: 30 }, (_, index) => `Line ${index + 1}`);
+    await page.getByRole('textbox').first().fill(lines.join('\n'));
+    await page.getByRole('textbox').last().fill(lines.toSpliced(4, 2, LONG, 'A line', 'One more').join('\n'));
+    await expect(page.getByRole('button', { name: /^Show \d+ more unchanged lines$/ })).toBeVisible();
+    await site.expectToFit('one column');
+    await button(page, 'Side by side').click();
+    await site.expectToFit('side by side');
+  },
+
+  async json(page, site) {
+    await site.open('/json');
+    await site.drop(unknown('data.json'), page.locator('.text-pane'));
+    await expect(said(page)).toHaveText('This is not a text file.');
+    await site.expectToFit('no text yet, but a file that is none');
+
+    await page.getByRole('textbox').fill(`{"${LONG}": {"${LONG}": 1, "twice": 2, "twice": ["${LONG}"]}}`);
+    await button(page, `${LONG}: 1`).click();
+    await site.expectToFit('the tree, with a selected row and keys that are there twice');
+    await button(page, 'Formatted').click();
+    await site.expectToFit('the formatted text');
+    await page.getByRole('textbox').fill(JSON.stringify(LONG.repeat(600)));
+    await expect(page.getByText('This is only the beginning of the text.')).toBeVisible();
+    await site.expectToFit('the beginning of a long text');
+    await page.getByRole('textbox').fill(`{"${LONG}": 1,}`);
+    await expect(page.getByText('There is an extra comma after the last item.')).toBeVisible();
+    await site.expectToFit('a mistake in the text');
+    await button(page, 'Clear').click();
+    await expect(page.getByText('Your earlier text is not lost.')).toBeVisible();
+    await site.expectToFit('a text that can be brought back');
+  },
+
+  async 'pdf-compress'(page, site) {
+    site.expectError(/Error: invalid/);
+    await site.open('/pdf-compress');
+    await site.drop(unknown(`${LONG}.pdf`));
+    await expect(said(page)).toContainText('It cannot be opened as a PDF.');
+    await site.expectToFit('a file that does not open');
+
+    await site.drop(contract);
+    await unlock(page);
+    const limit = page.getByRole('textbox', { name: 'File up to' });
+    await limit.fill('1 5');
+    await expect(said(page)).toContainText('This size cannot be read.');
+    await site.expectToFit('a limit that cannot be read');
+    await limit.fill('2 kB');
+    await expect(page.getByText('Nothing was lost')).toBeVisible();
+    await site.expectToFit('a smaller file');
+    const scan = await pdf(`${LONG}.pdf`, [{
+      draw: async (sheet, { doc }) => sheet.drawImage(await doc.embedJpg(jpeg('scan.jpg', 400, 300, grain).bytes), { x: 50, y: 100, width: 400, height: 300 }),
+    }]);
+    await site.drop([unknown(`${LONG}.pdf`), contract, scan], page.locator('main'));
+    await expect(page.getByText('It cannot get down to 2 kB.')).toBeVisible();
+    await expect(button(page, 'Download all')).toBeEnabled();
+    await site.expectToFit('several files, of which one does not open, one has a password and one does not get as small');
+  },
+
+  async 'pdf-pages'(page, site) {
+    site.expectError(/Error: invalid/);
+    site.expectError(/Error: word/);
+    await page.clock.install();
+    await site.open('/pdf-pages');
+    await site.drop([unknown(`${LONG}.pdf`), textFile('letter.docx', 'A letter')]);
+    await expect(page.getByRole('listitem')).toHaveCount(2);
+    await site.expectToFit('files that do not open');
+
+    await site.drop(contract);
+    await page.getByLabel('Password', { exact: true }).fill('wrong');
+    await button(page, 'Open').click();
+    await expect(said(page).last()).toHaveText('Wrong password. Try again.');
+    await site.expectToFit('the question for a password');
+    // Pressed sooner in the same place, it is a double click.
+    await page.clock.runFor(600);
+    await unlock(page);
+    // With as many pages that some have a number of two figures.
+    await site.drop([damaged, await pdf(`${LONG}.pdf`, Array(8).fill('Page'))], page.locator('main'));
+    await expect(page.getByText('Something on this page cannot be shown here.')).toBeVisible();
+    await page.getByRole('button', { name: 'Page 2. ' }).click();
+    await expect(button(page, 'Keep only selected')).toBeEnabled();
+    await expect(page.getByRole('checkbox', { name: 'Include in the new file' })).toBeVisible();
+    await site.expectToFit('pages, of which one is selected and one cannot be shown whole, and what is to be said about their files');
+
+    // A double page that was cut in two. Each half carries all of it.
+    const half = (left: number) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1190 842] /CropBox [${left} 0 ${left + 595} 842] /Resources 3 0 R /Contents 5 0 R >>`;
+    await site.open('/pdf-pages');
+    await site.drop(rawPdf('spread.pdf', { ...rawPages(['Left', 'Right']), 4: half(0), 6: half(595) }));
+    await button(page, 'Delete: Page 2').click();
+    await button(page, 'Download PDF').click();
+    await expect(said(page)).toContainText('still holds a part of a deleted page');
+    await site.expectToFit('the question about a page that still carries another one');
+  },
+
+  async 'pdf-redact'(page, site) {
+    site.expectError(/Error: invalid/);
+    site.expectError(/Error: password/);
+    await site.open('/pdf-redact');
+    await site.drop(unknown(`${LONG}.pdf`));
+    await expect(said(page)).toContainText('This file cannot be opened as a PDF.');
+    await site.expectToFit('a file that does not open');
+
+    await site.drop(contract);
+    await unlock(page);
+    await site.drag(page.getByRole('region', { name: 'Page 1' }), [50, 75], [220, 110], 595);
+    await button(page, 'Download PDF').click();
+    await expect(said(page)).toContainText('The same text is in other places too');
+    await site.expectToFit('the warning that a text is in other places too');
+    await button(page, 'Cover it there too').click();
+    await site.download(button(page, 'Download PDF'));
+    await expect(page.getByRole('heading', { name: 'Downloaded and checked' })).toBeVisible();
+    await site.expectToFit('what was looked for in the new file');
+
+    await site.open('/pdf-redact');
+    await site.drop(damaged);
+    await site.drag(page.getByRole('region', { name: 'Page 1' }), [50, 75], [220, 110], 595);
+    await button(page, 'Download PDF').click();
+    await expect(said(page)).toContainText('Not everything can be shown');
+    await site.expectToFit('the question about a page that cannot be shown whole');
+  },
+
+  async 'pdf-sign'(page, site) {
+    site.expectError(/Error: invalid/);
+    site.expectError(/Error: password/);
+    const signature = `data:image/png;base64,${Buffer.from(png('signature.png', 300, 100, '#1c3296').bytes).toString('base64')}`;
+    await site.open('/pdf-sign', { storage: { 'jackofsome:pdf-sign:signature': JSON.stringify({ src: signature }) } });
+    await site.drop(unknown(`${LONG}.pdf`));
+    await expect(said(page)).toContainText('This file cannot be opened as a PDF.');
+    await site.expectToFit('a file that does not open');
+
+    await site.drop(contract);
+    await unlock(page);
+    const total = page.getByRole('textbox', { name: 'total' });
+    await total.fill('\u{1F44D}');
+    await button(page, 'Download PDF').click();
+    await expect(said(page)).toContainText('cannot be written to the PDF');
+    await site.expectToFit('a form with a character that cannot be written');
+    await total.fill(LONG.repeat(3));
+    await button(page, 'Download PDF').click();
+    await expect(button(page, 'Download anyway')).toBeVisible();
+    await site.expectToFit('the question about a text that is too long for its field');
+
+    await button(page, 'Change signature').click();
+    const dialog = page.getByRole('dialog', { name: 'Your signature' });
+    await site.clickAt(dialog.locator('canvas'), [40, 40]);
+    await button(page, 'Place signature').click();
+    await expect(dialog.getByRole('alert')).toContainText('A dot is too small for a signature.');
+    await site.expectToFit('the dialog for a signature that is drawn');
+    await dialog.getByRole('tab', { name: 'Type' }).click();
+    await dialog.getByLabel('Name').fill(LONG);
+    await site.expectToFit('the dialog for one that is typed');
+    await dialog.getByRole('tab', { name: 'Photo' }).click();
+    await site.give(photo, dialog);
+    await expect(dialog.getByRole('alert')).toContainText('No signature was found in the photo.');
+    await site.expectToFit('the dialog for one from a photo');
+  },
+
+  async resize(page, site) {
+    site.expectError(/^console\.error: \w*Error: /);
+    await withoutHeic(page);
+    await site.open('/resize');
+    await site.expectToFit('no image yet');
+    await site.drop([unknown(`${LONG}.jpg`), jpeg(`${LONG}.jpeg`, 800, 600, grain), photo]);
+    await expect(said(page)).toBeVisible();
+    await expect(button(page, 'Download all')).toBeEnabled();
+    await site.expectToFit('images, and one that does not open');
+    const limits = ['File up to', 'Longest side up to'].map((name) => page.getByRole('textbox', { name }));
+    for (const limit of limits) await limit.fill('1 5');
+    await expect(said(page).filter({ hasText: 'This size cannot be read.' })).toHaveCount(2);
+    await site.expectToFit('two limits that cannot be read');
+    for (const limit of limits) await limit.fill('');
+
+    // What floats over the page, in the longer of its forms.
+    site.expectError(/^Missing file: .*\/assets\//);
+    await loseFiles(page, HEIC_DECODER, 'the home page');
+    await site.drop(heic('photo.heic', 320, 240, '#ffffff'), page.locator('main'));
+    await button(page, 'Try again').click();
+    await expect(button(page, 'Reload the page')).toBeVisible();
+    await site.expectToFit('an image that waits for a file of the site');
+  },
+};
+
+test('every tool is looked at', () => {
+  expect(Object.keys(WALKS)).toEqual(globSync('tools/*/manifest.ts', { cwd: resolve(import.meta.dirname, '../../..') }).map((path) => path.split('/')[1]).toSorted());
+});
+
+for (const [tool, walk] of Object.entries(WALKS)) {
+  test(`all of ${tool} fits on a narrow screen`, async ({ page, site }) => walk(page, site));
+}
+
+test('all that the home page says, and what stands in place of a tool, fits on a narrow screen', async ({ page, site }) => {
+  await site.open('/');
+  await site.drop(await pdf(`${LONG}.pdf`, ['Contract']));
+  await expect(said(page)).toContainText('What should we do with');
+  await site.expectToFit('the question which tool to use');
+  await site.drop([photo, textFile(`${LONG}.tiff`, 'x')]);
+  await expect(said(page)).toContainText('There is no tool for this kind of image yet.');
+  await site.expectToFit('a file that no tool opens');
+
+  site.expectError(/^Missing file: http:.*\/no-such-tool$/);
+  await site.open('/no-such-tool');
+  await site.expectToFit('an address that does not exist');
+  for (const instead of ['no answer', 'a new version'] as const) {
+    site.expectError(/did not arrive|Failed to load resource|Missing file/);
+    await loseFiles(page, /\/assets\/ResizeTool-/, instead);
+    await site.open('/resize');
+    await site.expectToFit(`${instead} when a tool is asked for`);
+  }
+});

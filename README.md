@@ -53,7 +53,8 @@ The rules that keep it simple:
 3. The name and description in all languages are in `about.ts`, and the on-screen texts in `src/locales/<language>.ts`.
 4. `npm install`.
 5. A test in `e2e/` that goes from a file dropped on the home page to what the tool gives back (see "Browser tests").
-   And the same in short in `apps/web/e2e/offline.spec.ts`, which has every tool do its work without a connection.
+   And the same in short in `apps/web/e2e/offline.spec.ts`, which has every tool do its work without a connection, and
+   all that the tool can say in `apps/web/e2e/narrow.spec.ts`, which looks whether it fits on a small phone.
 
 The address `/<id>`, the card on the home page, the page for search engines and the heading that a screen reader finds
 appear by themselves. The tool brings its `<main>`. Static files from npm packages (wasm and the like) are declared in
@@ -599,6 +600,19 @@ button is pressed, whether a box is checked, where a page ends.
 - What is about its color keeps it, with `forced-color-adjust: none`: the inks, and the colors to draw with. So does
   whatever has the class `paper`: a page of a document or a picture, with everything that lies on it.
 
+### Narrow windows
+
+On a page 320 pixels wide everything fits, in every tool, state and language: nothing sticks out, is cut off, or makes the
+page scroll sideways. That is a small phone, and also what is left of a window 1280 pixels wide for a person who enlarges
+the page to 400 %. It holds as well with letters, words and lines spread out as WCAG 1.4.12 describes it, and with text
+twice as large. What can be as wide as it likes, such as an enlarged page of a PDF, scrolls in a box of its own.
+
+- Texts wrap everywhere, also those of buttons. A word is broken only where it has no room in a line of its own.
+- The buttons at the top of a tool stay there while the page is scrolled. That is the class `toolbar` in
+  `packages/kit/src/tokens.css`. What belongs together, such as Undo and Redo, goes on in the next row together.
+- The class `btn-steady` keeps room for what a button says only for a moment, such as "Copied". Without it the button may
+  go to the next row when it does, and all that is under it moves.
+
 ### When a file of the site does not arrive
 
 A train, a hotel network or a deploy while the page is open: a file of the site itself may not come. `loadOnce()` and
@@ -822,6 +836,10 @@ test('a page is turned', async ({ page, site }) => {
   tell, such as whether text on a picture can be read, fails too, until a person has looked and the test leaves that
   place out with `except`. A test with nothing else in it is tagged `@accessibility` and runs only in Chromium and on the
   phone: what it looks at does not depend on the browser, but a narrow page is not a wide one.
+- **Narrow pages:** `site.expectToFit('what is on the screen')` names everything that sticks out, is cut off, lies on
+  something else, or is torn from what it belongs to. In every language it looks at the page as it is, with the text spread
+  out, and with the text twice as large. `apps/web/e2e/narrow.spec.ts` goes through all tools with it, and a new message
+  belongs in there.
 - **A mistake of the site that is not mended yet** has a test of how it should be, marked `test.fail()`. Once it is
   mended, the run says that the test passes, and the mark goes.
 

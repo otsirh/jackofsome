@@ -3,14 +3,14 @@
 
 .tool { flex: 1; display: flex; flex-direction: column; background: var(--sunken); }
 .tool[data-over] { outline: 3px dashed var(--accent-text); outline-offset: -3px; }
-.toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: start; gap: 8px 20px; min-height: 57px; padding: 8px 20px; background: var(--surface); border-block: 1px solid var(--line); }
+.toolbar { align-items: start; min-height: 57px; }
 .field { display: grid; grid-template-columns: repeat(3, auto); align-items: center; gap: 4px 8px; }
 .field input, .field select { min-height: 40px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .field input { padding: 0 10px; font-variant-numeric: tabular-nums; }
 .field input[aria-invalid] { border-color: var(--danger); }
 .field select { padding: 0 6px; cursor: pointer; }
 /* Under its own field and no wider than it. With the row aligned along its top, nothing in it moves when this comes. */
-.unreadable { grid-column: 1 / -1; contain: inline-size; font-size: 14px; }
+.unreadable { flex-basis: 100%; grid-column: 1 / -1; contain: inline-size; font-size: 14px; }
 .finish { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px; margin-inline-start: auto; }
 
 .card, .messages { width: calc(100% - 40px); max-width: 720px; margin-inline: auto; }
@@ -33,9 +33,10 @@ p.above { text-align: center; }
 .note { width: 100%; max-width: 980px; margin: 0 auto; padding: 16px 20px 80px; color: var(--muted); text-align: center; }
 
 @media (max-width: 760px) {
+  .field { display: flex; flex-wrap: wrap; }
   .toolbar { padding-inline: 12px; }
-  .finish { flex: 1; }
-  .finish :global(.btn-primary) { flex: 1; }
+  .finish { flex: 1 1 auto; }
+  .finish :global(.btn-primary) { flex: 1 1 auto; }
   .card, .messages { width: calc(100% - 24px); }
   .above { padding-inline: 12px; }
 }

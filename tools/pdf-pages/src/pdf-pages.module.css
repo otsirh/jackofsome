@@ -4,13 +4,14 @@
 
 .editor { flex: 1; display: flex; flex-direction: column; background: var(--sunken); }
 .editor[data-over] { outline: 3px dashed var(--accent-text); outline-offset: -3px; }
-.toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 57px; padding: 8px 20px; background: var(--surface); border-block: 1px solid var(--line); }
+.toolbar { gap: 8px 14px; min-height: 57px; }
 .group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .count { padding-inline-end: 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .download { margin-inline-start: auto; }
 .messages { display: grid; gap: 8px; justify-items: center; padding: 14px 20px 0; text-align: center; }
-/* The name of a file may be long, and have no spaces. */
-.attached { overflow-wrap: anywhere; }
+/* The name of a file may be long, and have no spaces. This is an older word for `overflow-wrap: anywhere`, which Safari does not
+   take into account in Arabic, when it works out how wide a box has to be. */
+.attached { word-break: break-word; }
 .attached label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 20px 16px; width: 100%; max-width: 1500px; margin: 0 auto; padding: 16px 20px 80px; list-style: none; }
@@ -32,6 +33,7 @@
 .check { position: absolute; top: 8px; inset-inline-start: 8px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; }
 
 .caption { display: flex; gap: 8px; justify-content: center; padding: 4px 6px 0; }
+.caption strong { flex: none; }
 .caption span { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .actions { display: flex; justify-content: center; }
 .actions button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--muted); cursor: pointer; }
@@ -42,14 +44,14 @@
 .ghost { position: fixed; z-index: 20; padding: 8px 14px; border-radius: 99px; background: var(--accent); color: #fff; font-weight: 500; white-space: nowrap; pointer-events: none; translate: 14px 14px; box-shadow: 0 4px 16px rgb(0 0 0 / .35); }
 
 @media (max-width: 760px) {
-  /* Adding and downloading first, then a row of icons. */
+  /* Adding and downloading first, then a row of icons. What is for the chosen pages goes on in the row of Undo and Redo. */
   .toolbar { padding: 6px 10px; gap: 6px; }
-  .group { display: contents; }
-  .group > *, .group span { order: 2; }
+  .group, .group > * { order: 2; }
+  .group + .group { display: contents; }
   .download { order: 1; }
   .group :global(.btn) { padding: 0 10px; }
   .group :global(.btn) > span, .count, .keep:disabled { display: none; }
-  .keep { flex-basis: 100%; }
+  .keep { flex-grow: 1; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; padding-inline: 12px; }
 }
 @media (forced-colors: active) {

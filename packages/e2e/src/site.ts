@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test';
 import type { Lang } from '@jackofsome/kit';
 import { findBarriers, findFaded } from './accessibility.ts';
 import { asList, fileType, forPage, toPayload, type TestFile } from './files.ts';
+import { findMisfits } from './fitting.ts';
 import type { Guard } from './guard.ts';
 import { Hands } from './hands.ts';
 
@@ -381,6 +382,32 @@ export class Site {
     }
     await this.chooseScheme(before.scheme);
     expect(barriers, 'What stands in the way of people with disabilities').toEqual([]);
+  }
+
+  /**
+   * The languages to try where the length of a text matters: all that the menu offers, in one engine. The others differ in
+   * how wide a letter or a field is, and for that the ones with long words, and one from the right, will do.
+   */
+  async languages(): Promise<Lang[]> {
+    if (this.page.context().browser()!.browserType().name() !== 'chromium') return ['en', 'de', 'el', 'ar'];
+    return this.languageMenu.locator('option').evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value as Lang));
+  }
+
+  /**
+   * Checks that all of the page fits on this screen, in every language: that nothing sticks out or is cut off, that no two
+   * things lie on each other, and that the page is not to be scrolled sideways. It does so once more with the text spread
+   * out, and with text twice as large. Afterwards the page is in the language it was in. The test goes on if something does
+   * not fit, so that one run names everything.
+   */
+  async expectToFit(what: string): Promise<void> {
+    const before = await this.looks();
+    const misfits: string[] = [];
+    for (const lang of await this.languages()) {
+      await this.chooseLanguage(lang);
+      misfits.push(...(await findMisfits(this.page)).map((misfit) => `${lang}: ${misfit}`));
+    }
+    await this.chooseLanguage(before.lang);
+    expect.soft(misfits, `What does not fit on the screen: ${what}`).toEqual([]);
   }
 
   /** The scheme is told from the background that is really there, not from what the browser was asked for. */

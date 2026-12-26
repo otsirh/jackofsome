@@ -218,7 +218,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   const after = done.reduce((sum, item) => sum + item.result!.blob.size, 0);
   return (
     <main className={css.tool} data-over={over || undefined}>
-      <div className={css.toolbar}>
+      <div className={`toolbar ${css.toolbar}`}>
         <div className={css.options}>
           <div className={css.group} role="group" aria-label={t.format}>
             {TYPES.filter((option) => option !== 'image/webp' || writesWebp).map((option) => (

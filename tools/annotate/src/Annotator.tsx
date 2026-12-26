@@ -445,7 +445,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
 
   return (
     <main className={css.editor} data-over={over || undefined}>
-      <div className={css.toolbar} role="toolbar" aria-label={image.name} ref={toolbar}>
+      <div className={`toolbar ${css.toolbar}`} role="toolbar" aria-label={image.name} ref={toolbar}>
         <div className={css.tools}>
           {TOOLS.map((name) => (
             <button
@@ -499,8 +499,12 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         </div>
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.other}</button>
-          <button type="button" className="btn" onClick={() => void download()}>{t.download}</button>
-          <button type="button" className="btn btn-primary" aria-live="polite" onClick={() => void copy()}>{copied ? t.copied : t.copy}</button>
+          <div className={css.group}>
+            <button type="button" className="btn" onClick={() => void download()}>{t.download}</button>
+            <button type="button" className="btn btn-primary btn-steady" data-texts={`${t.copy}\n${t.copied}`} aria-live="polite" onClick={() => void copy()}>
+              {copied ? t.copied : t.copy}
+            </button>
+          </div>
         </div>
       </div>
 

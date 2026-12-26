@@ -25,7 +25,7 @@
 .selection > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 /* The buttons stay beside each other, so where their texts are long, those wrap. */
 .selection .group { flex-wrap: nowrap; }
-.selection .group button { white-space: normal; line-height: 1.15; }
+.selection .group button { line-height: 1.15; }
 /* As high as the buttons, which is enough for two lines. Of a longer path the end is seen, where one row differs from the
    next. The rest goes on up to the border, so one sees that there is more, and can be scrolled to. */
 .path { flex: 1 1 160px; display: flex; flex-direction: column-reverse; height: 48px; margin-top: -8px; padding-top: 8px; overflow-y: auto; overflow-wrap: anywhere; font: 14px/1.25 var(--mono); }
@@ -54,6 +54,11 @@ button.toggle { cursor: pointer; }
 @media (max-width: 860px) {
   /* If the box shared the room that is left with the tree, it would shrink when a row is unfolded, and move the row away from under the pointer. */
   .tool { grid-template: auto 1fr / minmax(0, 1fr); padding-inline: 12px; }
+}
+@media (max-width: 370px) {
+  /* Half of the row for each, which is enough for the longest word in them, also with its letters spread out. */
+  .selection .group { flex-basis: 100%; }
+  .selection .group button { flex: 1 1 0; padding-inline: 6px; }
 }
 @media (forced-colors: active) {
   .row[data-selected] { outline: 2px solid Highlight; outline-offset: -2px; }

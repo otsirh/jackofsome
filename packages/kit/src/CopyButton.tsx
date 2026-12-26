@@ -42,7 +42,7 @@ export function CopyButton({ text, label, about, off = false, onCopied }: Props)
   const says = result && result.about === about ? result.says : null;
   return (
     // The style keeps room for all it can say, so that nothing beside the button or under it moves for these two seconds.
-    <Button off={off} className="btn btn-copy" data-texts={[name, t.copied, t.copyFailed].join('\n')} aria-live="polite" onClick={() => void copy()}>
+    <Button off={off} className="btn btn-steady" data-texts={[name, t.copied, t.copyFailed].join('\n')} aria-live="polite" onClick={() => void copy()}>
       {says ? t[says] : name}
     </Button>
   );

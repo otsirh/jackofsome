@@ -357,7 +357,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   return (
     <main className={css.editor}>
       <PrintInstead />
-      <div className={css.toolbar} role="toolbar" aria-label={pdf.fileName} ref={toolbar}>
+      <div className={`toolbar ${css.toolbar}`} role="toolbar" aria-label={pdf.fileName} ref={toolbar}>
         <div className={css.group}>
           {TOOLS.map((name) => (
             <button

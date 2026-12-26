@@ -192,7 +192,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   return (
     <main className={css.editor}>
       <PrintInstead />
-      <div className={css.toolbar} role="toolbar" aria-label={pdf.fileName}>
+      <div className={`toolbar ${css.toolbar}`} role="toolbar" aria-label={pdf.fileName}>
         <div className={css.group}>
           <button type="button" className="btn" data-once title={t.box} ref={boxButton} onClick={addInView}><Icon name="box" />{t.box}</button>
           <Button className="btn" aria-label={t.remove} title={t.remove} off={!chosen} onClick={() => chosen && remove(chosen.id)}><Icon name="remove" /></Button>
