@@ -136,6 +136,20 @@ describe('what the document still uses', () => {
     expect(await texts(result)).toEqual(['Filled in and signed']);
   });
 
+  test('the list of what the glyphs of a font stand for stays as it came, however long its blocks are', async () => {
+    const made = await PDFDocument.create();
+    const { context } = made;
+    const entries = Array.from({ length: 141 }, (_, index) => `<${(index + 32).toString(16)}> <${(index + 0x4e00).toString(16)}>\n`);
+    const list = `1 begincodespacerange\n<00> <ff>\nendcodespacerange\n${entries.length} beginbfchar\n${entries.join('')}endbfchar\n`;
+    const ToUnicode = context.register(context.flateStream(list));
+    const courier = context.register(context.obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'Courier', ToUnicode }));
+    const name = made.addPage(A4).node.newFontDictionary('F', courier);
+
+    const result = await PDFDocument.load(await save(await load(await made.save(), null)));
+    const font = result.getPage(0).node.Resources()!.lookup(n('Font'), PDFDict).lookup(name, PDFDict);
+    expect(Buffer.from(decodePDFRawStream(font.lookup(n('ToUnicode')) as PDFRawStream).decode()).toString()).toBe(list);
+  });
+
   test('what was put on a page just before the saving is in the file', async () => {
     const other = await PDFDocument.create();
     other.addPage([200, 100]).drawText('From another file', { x: 10, y: 50, size: 12, font: await other.embedFont(StandardFonts.Courier) });

@@ -239,3 +239,16 @@ test('the font says rightly how large its glyphs can be: programs make room for 
     expect(font.maxp.maxComponentDepth, name).toBeGreaterThanOrEqual(largest(depth));
   }
 });
+
+test('the list of what the glyphs stand for has at most 100 entries in a block, as the rules for such lists want it', async () => {
+  const lines = Array.from({ length: 10 }, (_, line) => String.fromCodePoint(...Array.from({ length: 25 }, (_, index) => 0x100 + 25 * line + index)));
+  const bytes = await written(lines.join('\n'));
+  const lists = (await PDFDocument.load(bytes)).context.enumerateIndirectObjects().flatMap(([, object]) => {
+    const list = object instanceof PDFDict && object.lookup(PDFName.of('ToUnicode'));
+    return list ? [Buffer.from(decodePDFRawStream(list as PDFRawStream).decode()).toString()] : [];
+  });
+  const blocks = lists.map((list) => [...list.matchAll(/(\d+) beginbfchar\n([^]*?)\nendbfchar\n/g)].map(([, said, entries]) => [Number(said), entries!.split('\n').length]));
+  // Beside the 250 letters there is a space, which the field has in place of a line break.
+  expect(blocks).toEqual([[[100, 100], [100, 100], [51, 51]]]);
+  expect((await piecesIn(bytes)).slice(0, 10)).toEqual(lines);
+});

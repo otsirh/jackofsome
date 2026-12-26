@@ -1,6 +1,7 @@
 import {
-  mergeUint8Arrays, ParseSpeeds, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFInvalidObject, PDFName, PDFObjectParser,
-  PDFParser, PDFRef, PDFStream, type LoadOptions, type PDFContext, type PDFObject, type PDFString, type SaveOptions,
+  CustomFontEmbedder, mergeUint8Arrays, ParseSpeeds, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFInvalidObject,
+  PDFName, PDFObjectParser, PDFParser, PDFRef, PDFStream,
+  type LoadOptions, type PDFContext, type PDFObject, type PDFString, type SaveOptions,
 } from '@cantoo/pdf-lib';
 import { asBytes, asText, lastPlaceOf } from './bytes.ts';
 import { mendEntries, mendPages, type PageRef } from './page-tree.ts';
@@ -150,6 +151,25 @@ export async function save(doc: PDFDocument, options: Omit<SaveOptions, 'updateF
   sweep(doc);
   return doc.save({ ...options, updateFieldAppearances: false });
 }
+
+/**
+ * With a font goes a list of what its glyphs stand for, and by that a text is found and copied. The rules for such
+ * lists (Adobe Technical Note 5014) allow 100 entries in a block, and a reader that goes by them can lose the rest.
+ * pdf-lib writes a single block, which has hundreds for a page of Chinese. A list that came with a file does not pass
+ * through here.
+ */
+const fonts = CustomFontEmbedder.prototype as unknown as { embedUnicodeCmap(context: Pick<PDFContext, 'flateStream' | 'register'>): PDFRef };
+const { embedUnicodeCmap } = fonts;
+fonts.embedUnicodeCmap = function (context) {
+  return embedUnicodeCmap.call(this, {
+    flateStream: (list) => context.flateStream(inBlocks(list as string)),
+    register: (stream) => context.register(stream),
+  });
+};
+const inBlocks = (list: string): string =>
+  list.replace(/\d+ beginbfchar\n([^]*)endbfchar\n/, (_, entries: string) =>
+    (entries.match(/(?:<.+\n){1,100}/g) ?? [])
+      .map((block) => `${block.split('\n').length - 1} beginbfchar\n${block}endbfchar\n`).join(''));
 
 /** A reference as it is written in a file: two numbers and an R. */
 const WRITTEN = /(\d+)\s+(\d+)\s+R/g;
