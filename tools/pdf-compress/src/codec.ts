@@ -1,5 +1,5 @@
 import { CanvasLimitError, drawCanvas, drawScaled, encode, ReadBackError, readPixels, safeSize, type Size } from '@jackofsome/image';
-import { breath, freeCanvas } from '@jackofsome/kit';
+import { breathe, freeCanvas } from '@jackofsome/kit';
 import type { Recode } from './engine/compress.ts';
 import { encodeJpeg } from './engine/encode.ts';
 import type { Pixels } from './engine/pictures.ts';
@@ -16,7 +16,7 @@ export const recode: Recode = async (pixels, size, quality) => {
   try {
     if (pixels.form === 'samples') {
       // Nothing on this way waits for the browser, and a scan of many pages would hold the page still from the first to the last.
-      await breath();
+      await breathe();
       return await store(pixels, size, quality);
     }
     // What is seen through a mask is made smaller only where it is known how much of each pixel shows.

@@ -1,5 +1,5 @@
 import { decodePDFRawStream, PDFArray, PDFBool, PDFDict, PDFName, PDFNumber, PDFRawStream, type PDFObject } from '@cantoo/pdf-lib';
-import { breaths } from '@jackofsome/kit';
+import { breathe } from '@jackofsome/kit';
 import { around, cut, type Point, type Shape } from './geometry.ts';
 
 const name = PDFName.of;
@@ -239,7 +239,6 @@ function blanking(layout: Layout, shapes: Shape[], signal?: AbortSignal): Transf
     if (row <= seen.last) throw new Error('The picture ends too early');
     repeat(hidden + height - row, out);
   };
-  const breathe = breaths();
   return new TransformStream({
     async transform(chunk, out) {
       for (let at = 0; at < chunk.length && row <= seen.last;) {

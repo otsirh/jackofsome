@@ -6,7 +6,7 @@ export * from './canvas.ts';
 export * from './bringIntoView.ts';
 export * from './visiblePart.ts';
 export * from './takeHold.ts';
-export * from './breath.ts';
+export * from './breathe.ts';
 export * from './worker.ts';
 export * from './loading.ts';
 export * from './builtIn.ts';
