@@ -14,20 +14,22 @@ interface Note {
 const lying = new WeakMap<PDFPageProxy, Promise<Note[]>>();
 
 /**
- * What lies on a page. This is read only once, and has to be before the page is drawn: pdf.js reads a look for both, from one
- * and the same place in the file. At the same time, each would miss what the other one has read, and a field, for example,
- * would come out empty.
+ * What lies on a page, also what it does not show. This is read only once, and has to be before the page is drawn: pdf.js reads
+ * a look for both, from one and the same place in the file. At the same time, each would miss what the other one has read,
+ * and a field, for example, would come out empty. So whoever wants to know what lies on a page that is shown asks here.
  */
 export function lyingOn(page: PDFPageProxy): Promise<Note[]> {
   const known = lying.get(page);
   if (known) return known;
-  const notes: Promise<Note[]> = page.getAnnotations();
+  const notes: Promise<Note[]> = page.getAnnotations({ intent: 'any' });
   lying.set(page, notes);
   notes.then((all) => {
-    if (!all.some(({ hasAppearance }) => hasAppearance)) lying.delete(page);
+    if (!all.some(hasLook)) lying.delete(page);
   }, () => {});
   return notes;
 }
+
+export const hasLook = ({ hasAppearance }: Note) => hasAppearance;
 
 /**
  * Has pdf.js draw what is filled in the fields of a page, also where the file has no drawing of it. Programs that fill in forms

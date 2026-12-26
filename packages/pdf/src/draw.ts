@@ -1,5 +1,5 @@
 import { OPS, RenderingCancelledException, type PDFPageProxy, type RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { lyingOn, tellValues } from './lying.ts';
+import { hasLook, lyingOn, tellValues } from './lying.ts';
 import { mendPatterns, type Graphics } from './patterns.ts';
 import { isReadWhole, placeOf } from './whole.ts';
 
@@ -56,7 +56,9 @@ export function draw(page: PDFPageProxy, { canvasFactory, ...how }: How): Drawin
   // First pdf.js reads what lies on the page. If it cannot, it says so only here: it would stop drawing halfway, and call the
   // page drawn.
   const drawn = lyingOn(page).then(async (notes) => {
-    task = begin(tellValues(page, notes, how.annotationMode));
+    const annotationMode = tellValues(page, notes, how.annotationMode);
+    task = begin(annotationMode);
+    if (notes.some(hasLook)) readToTheEnd(page, { ...how, annotationMode });
     await task.promise;
   });
   const all = drawn.then(() => whole && isReadWhole(page, how.annotationMode));
@@ -70,4 +72,15 @@ export function draw(page: PDFPageProxy, { canvasFactory, ...how }: How): Drawin
       task?.cancel();
     },
   };
+}
+
+/**
+ * Has pdf.js read a page to its end, whatever becomes of the drawing that it is read for. When that is called off, because
+ * somebody zooms or scrolls on, pdf.js soon gives up what the page itself draws. But it goes on with the looks of all that lies
+ * on it, and for whoever comes back to the page it would read on from there: only half of a stamp would be drawn, or none of
+ * it. So this waits for all of the page too, and draws nothing.
+ */
+function readToTheEnd(page: PDFPageProxy, how: How): void {
+  const { canvas } = page._transport.canvasFactory.create(1, 1);
+  page.render({ ...how, canvas, operationsFilter: () => false }).promise.catch(() => {});
 }

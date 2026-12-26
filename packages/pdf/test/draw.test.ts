@@ -123,7 +123,10 @@ const stamped = (() => {
   }).bytes;
 })();
 
-test('nothing of a stamp is missing if its page is drawn twice at once, and another page in between', async () => {
+test.each([
+  ['after it was called off for a while, as when somebody scrolls away and back', true],
+  ['before that has come to an end, and another page was drawn in between', false],
+])('nothing of a stamp is missing if the page is drawn again %s', async (_, isCalledOff) => {
   const near = `${process.cwd()}/node_modules/pdfjs-dist/`;
   let ask = () => {};
   const isAsked = new Promise<void>((resolve) => (ask = resolve));
@@ -146,9 +149,16 @@ test('nothing of a stamp is missing if its page is drawn twice at once, and anot
     return { canvas, ...draw(page, { canvas, viewport: page.getViewport({ scale: 1 }) }) };
   };
 
-  await begin(1);
+  const first = await begin(1);
+  first.drawn.catch(() => {});
   await isAsked;
-  await (await begin(2)).drawn;
+  if (isCalledOff) {
+    first.cancel();
+    // By now pdf.js gives up what nobody waits for.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  } else {
+    await (await begin(2)).drawn;
+  }
   const { canvas, whole } = await begin(1);
   // It is in the middle of it when the file comes.
   await new Promise((resolve) => setTimeout(resolve, 50));

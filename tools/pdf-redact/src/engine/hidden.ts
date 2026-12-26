@@ -1,3 +1,4 @@
+import { lyingOn } from '@jackofsome/pdf/lying';
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { clipTo, covers, moveWithin, overlap, rectFrom, type Cover, type Rect } from '../boxes.ts';
 import { lettersOf } from './letters.ts';
@@ -155,7 +156,7 @@ const together = (line: string) => (isShort(line) && isSetApart(line.trim()) ? l
 /** The annotations of a page, also those it does not show: what they say is in the file all the same. */
 async function notesOf(page: PDFPageProxy): Promise<Part[]> {
   const viewport = page.getViewport({ scale: 1 });
-  return ((await page.getAnnotations({ intent: 'any' })) as Annotation[]).flatMap((annotation) => {
+  return (await lyingOn(page)).flatMap((annotation: Annotation) => {
     if (annotation.rect?.length !== 4) return [];
     const [left, bottom, right, top] = annotation.rect as [number, number, number, number];
     const [x1, y1] = viewport.convertToViewportPoint(left, bottom) as [number, number];

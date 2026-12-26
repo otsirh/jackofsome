@@ -1,5 +1,6 @@
-import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFName, StandardFonts } from '@cantoo/pdf-lib';
 import { advance, type HistoryStep } from '@jackofsome/kit';
+import { draw } from '@jackofsome/pdf';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { expect, test } from 'vitest';
 import type { Box } from '../src/boxes.ts';
@@ -49,4 +50,31 @@ test('what was left to be seen beside a box stays so, and what was under one is 
   // Moved aside, a box hides nothing any more. One that covers it from another place is as good.
   expect(pages([made[0]!, { ...made[1]!, y: 200 }])).toEqual([1, 2]);
   expect(pages([made[0]!, { ...made[1]!, x: 0, y: 0, width: 300, height: 400 }, byHand(2, LINE, LINE)])).toEqual([]);
+});
+
+test('while the other places are looked for, a page can be drawn, and neither misses anything', async () => {
+  const doc = await PDFDocument.create();
+  const { ref } = await doc.embedFont(StandardFonts.Courier);
+  const { context } = doc;
+  // A typed text, red all over. Only its look says what it is, and that is not packed.
+  const look = context.stream('1 0 0 rg 0 0 100 100 re f 0 g BT /F1 10 Tf 5 5 Td (Maria Petrova) Tj ET', {
+    Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 100, 100], Resources: { Font: { F1: ref } },
+  });
+  const typed = context.obj({ Type: 'Annot', Subtype: 'FreeText', F: 4, Rect: [0, 0, 100, 100], AP: { N: context.register(look) } });
+  doc.addPage([100, 100]).node.set(PDFName.of('Annots'), context.obj([typed]));
+  const file = await doc.save();
+
+  const missed: string[] = [];
+  for (let step = 0; step < 100; step++) {
+    const doc = await getDocument({ data: file.slice(), verbosity: 0 }).promise;
+    const page = await doc.getPage(1);
+    const { canvas } = (doc.canvasFactory as { create: (width: number, height: number) => { canvas: HTMLCanvasElement } }).create(100, 100);
+    const { drawn } = draw(page, { canvas, viewport: page.getViewport({ scale: 1 }) });
+    for (let i = 0; i < step; i++) await Promise.resolve();
+    const { all } = await coverLeftovers({ doc }, [{ text: 'Maria Petrova', pages: [0] }], [], () => {});
+    await drawn;
+    if (all.length !== 1) missed.push(`${step}: the text`);
+    if (canvas.getContext('2d')!.getImageData(50, 50, 1, 1).data[1] !== 0) missed.push(`${step}: the drawing`);
+  }
+  expect(missed).toEqual([]);
 });

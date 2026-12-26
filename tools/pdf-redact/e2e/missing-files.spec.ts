@@ -1,5 +1,5 @@
 import {
-  expect, fax, jpeg2000, loseFiles, outsideFont, pdf, rawPages, rawPdf, readPdf, stream, test, type Locator, type Looks, type Page, type Site, type Stream,
+  expect, fax, jpeg2000, loseFiles, outsideFont, pdf, rawPages, rawPdf, readPdf, stream, test, type Locator, type Look, type Looks, type Page, type Site, type Stream,
 } from '@jackofsome/e2e';
 
 const WIDTH = 595;
@@ -30,13 +30,17 @@ const missing = (page: Page) => page.getByRole('alert').filter({ hasText: 'Part 
 const cover = (page: Page, site: Site) => site.drag(paper(page), [55, 70], [125, 110], WIDTH);
 const download = (page: Page) => page.getByRole('button', { name: 'Download PDF' });
 
-/** Both pictures are on the page, and the name. */
-async function expectWhole(looks: Looks, paper: Locator): Promise<void> {
-  // On the screen the toolbar may lie over it.
+/** What is drawn of a page. On the screen the toolbar may lie over it. */
+async function drawnOn(looks: Looks, paper: Locator): Promise<Look> {
   const bytes = await paper.locator('canvas').evaluate((canvas: HTMLCanvasElement) => new Promise<Uint8Array>((resolve) => {
     canvas.toBlob(async (blob) => resolve(new Uint8Array(await blob!.arrayBuffer())));
   }));
-  const look = await looks.picture({ bytes });
+  return looks.picture({ bytes });
+}
+
+/** Both pictures are on the page, and the name. */
+async function expectWhole(looks: Looks, paper: Locator): Promise<void> {
+  const look = await drawnOn(looks, paper);
   const scale = look.width / WIDTH;
   expect([92, 156, 220, 332].map((x) => look.at(x * scale, 168 * scale))).toEqual(['#ffffff', '#000000', '#ffffff', '#808080']);
   const [x, y, width, height] = [60, 70, 60, 36].map((points) => Math.round(points * scale)) as [number, number, number, number];
@@ -56,6 +60,35 @@ test('a page that files of the site are missing for says so, and is drawn whole 
   await expect(note(page)).toBeHidden();
   await expect(missing(page)).toBeHidden();
   await expectWhole(looks, paper(page));
+});
+
+test('a page that somebody leaves and comes back to while a file is missing has all of its stamp in the end', async ({ page, site, looks }) => {
+  site.expectError(/^Missing file: .*\/cmaps\//);
+  await site.open('/pdf-redact');
+  const bringBack = await loseFiles(page, /\/cmaps\//, 'the home page');
+  // Red all over, with the name on it, and not packed.
+  await site.drop(contract(Array<string>(8).fill(''), {
+    4: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 5 0 R /Annots [40 0 R] >>',
+    40: '<< /Type /Annot /Subtype /Stamp /F 4 /Rect [60 600 360 700] /AP << /N 41 0 R >> >>',
+    41: stream('1 0 0 rg 0 0 300 100 re f 0 g BT /Outside 60 Tf 10 30 Td <738B4F1F> Tj ET', '/Type /XObject /Subtype /Form /BBox [0 0 300 100] /Resources << /Font << /Outside 32 0 R >> >>'),
+  }));
+  const unfinished = paper(page).getByText('This page cannot be shown whole yet.');
+  await expect(unfinished).toBeVisible();
+  await paper(page, 8).scrollIntoViewIfNeeded();
+  await expect(paper(page, 8).locator('canvas')).toBeVisible();
+  // For a drawing that nobody waits for any more, pdf.js reads on a little.
+  await page.waitForTimeout(500);
+  await paper(page).scrollIntoViewIfNeeded();
+  await expect(unfinished).toBeVisible();
+
+  bringBack();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(unfinished).toBeHidden();
+  const look = await drawnOn(looks, paper(page));
+  const scale = look.width / WIDTH;
+  expect(look.at(340 * scale, 160 * scale)).toBeColor('#ff0000');
+  const [x, y, size] = [70, 170, 60].map((points) => Math.round(points * scale)) as [number, number, number];
+  expect(look.part({ x, y, width: size, height: size })).not.toLookLike('#ff0000');
 });
 
 test('a name that cannot be read for want of a file of the site is not said to be gone', async ({ page, site }) => {

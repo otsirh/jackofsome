@@ -318,6 +318,10 @@ Some programs fill in the fields of a form and leave the drawing of that to whoe
 pdf.js does it only if the form says so, and leaves the fields empty otherwise. So `draw()` tells it what is in them
 (`lying.ts`), and it can be seen, and in pdf-redact covered.
 
+pdf.js reads what a field or a stamp looks like from one and the same place in the file each time. If that is not packed,
+two that read it at once each miss what the other one has read. So a tool that wants to know what lies on a page that is
+shown does not ask pdf.js but `lyingOn()`, and `draw()` has such a page read to its end even if the drawing is called off.
+
 There are losses that nothing tells of, so such a page has no note: a scan in JBIG2 or fax that is damaged comes out
 white, or white from some line on, and drawing commands or a font that can still be unpacked after a few wrong bytes,
 but mean something else, come out as whatever they mean now. A field that is filled in, but still has the drawing of the
