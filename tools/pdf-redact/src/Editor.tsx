@@ -1,6 +1,6 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  belongsToField, Button, downloadBytes, hasUnsavedWork, historyShortcut, MissingNotice, newFileName, untilHere, useHistory, useMessages,
+  belongsToField, Button, downloadBytes, hasUnsavedWork, historyShortcut, MissingNotice, newFileName, smoothly, untilHere, useHistory, useMessages,
   useUnsavedGuard, type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
@@ -119,7 +119,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         setResult({ ...saved, boxes: current });
         // With the same text still to be read elsewhere, or something that nobody has seen, the person decides first.
         if (saved.leftovers.length === 0 && saved.unseenOn.length === 0) deliver(saved, boxes);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: smoothly() });
       } catch (error) {
         if (error instanceof UnreadablePagesError) setProblem(t.unreadable(error.pages.map((page) => page + 1).join(', ')));
         else if (error instanceof UndrawnError) setProblem(t.undrawn(error.page));
@@ -218,7 +218,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             covering={covering && t.redacting(covering.page, covering.pages)}
             added={boxes.present.filter(({ id }) => result.added?.has(id)).length}
             onDownload={upToDate && downloaded.present !== result.boxes ? () => deliver(result, boxes) : null}
-            onShow={(page) => pageElements.current[page]?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            onShow={(page) => pageElements.current[page]?.scrollIntoView({ behavior: smoothly(), block: 'start' })}
           />
         )}
         {pdf.isPortfolio && <p className="notice">{portfolio}</p>}

@@ -55,10 +55,6 @@ button.toggle { cursor: pointer; }
   /* If the box shared the room that is left with the tree, it would shrink when a row is unfolded, and move the row away from under the pointer. */
   .tool { grid-template: auto 1fr / minmax(0, 1fr); padding-inline: 12px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .toggle svg { transition: none; }
-}
-
 @media (forced-colors: active) {
   .row[data-selected] { outline: 2px solid Highlight; outline-offset: -2px; }
 }

@@ -52,9 +52,6 @@
   .keep { flex-basis: 100%; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; padding-inline: 12px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .thumbnail { transition: none; }
-}
 @media (forced-colors: active) {
   .tile[data-selected] .sheet { border-color: Highlight; background: Highlight; }
   .tile[data-drop]::before { background: Highlight; }

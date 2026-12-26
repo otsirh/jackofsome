@@ -140,6 +140,11 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
   .dropzone-over { border-color: Highlight; }
 }
 
+/* Less movement, for whoever gets sick from it. What only fades in does not move. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+}
+
 /* What only paper has to say, such as how many lines are missing on it. */
 @media screen {
   .print-only { display: none; }
