@@ -32,6 +32,10 @@ const texts: Texts = {
   dragging: (count: number) => `${count} sayfa`,
   digitallySigned: 'Dosyalardan birinde dijital imza var. İmza yeni dosyada görünür ama artık geçerli olmaz.',
   unlocked: 'İndirilen dosyada parola olmayacak. Kime gönderdiğinize dikkat edin.',
+  attached: (names: string, count: number) => (count === 1
+    ? `Hiçbir sayfada görünmeyen ekli bir dosya var: ${names}. Silinen bir sayfada ne olduğunu ele verebileceği için yeni dosyaya yalnızca siz eklerseniz girer.`
+    : `Hiçbir sayfada görünmeyen ekli dosyalar var: ${names}. Silinen bir sayfada ne olduğunu ele verebilecekleri için yeni dosyaya yalnızca siz eklerseniz girer.`),
+  include: 'Yeni dosyaya ekle',
   saveFailed: 'Dosya kaydedilemedi. Sayfalarınız hâlâ burada.',
   sourceFailed: (name: string) => `“${name}” dosyası eklenemedi. Sayfalarını silip tekrar deneyin.`,
   stillThere: (pages: string) => `Sayfa ${pages} hâlâ silinen bir sayfanın bir parçasını içeriyor. Görünmüyor, ama dosyayı alan kişi onu oradan çıkarabilir.`,

@@ -12,7 +12,6 @@ const texts: Texts = {
   unsupportedTogether: 'これらのファイルをまとめて開けるツールはありません。1つずつお試しください。',
   which: (name: string, count: number) => (count > 1 ? `この${count}件のファイルをどうしますか？` : `${name}をどうしますか？`),
   leftOut: (names: string) => `このツールでは${names}を開けないため、取り込みませんでした。`,
-  others: (count: number) => `ほか${count}件`,
   tools: 'ツール',
   loading: '読み込み中…',
   notFound: 'ページが見つかりません。',

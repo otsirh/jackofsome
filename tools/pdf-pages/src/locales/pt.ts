@@ -32,6 +32,10 @@ const texts: Texts = {
   dragging: (count: number) => (count === 1 ? '1 página' : `${count} páginas`),
   digitallySigned: 'Um dos arquivos tem assinatura digital. Ela continua visível no novo arquivo, mas deixa de ser válida.',
   unlocked: 'O arquivo baixado não terá senha. Cuidado para quem você envia.',
+  attached: (names: string, count: number) => (count === 1
+    ? `Há um arquivo anexado que não aparece em nenhuma página: ${names}. Ele só entra no novo arquivo se você o incluir, porque pode revelar o que havia em uma página excluída.`
+    : `Há arquivos anexados que não aparecem em nenhuma página: ${names}. Eles só entram no novo arquivo se você os incluir, porque podem revelar o que havia em uma página excluída.`),
+  include: 'Incluir no novo arquivo',
   saveFailed: 'Não foi possível salvar o arquivo. Suas páginas continuam aqui.',
   sourceFailed: (name: string) => `Não foi possível incluir ${name}. Remova as páginas dele e tente de novo.`,
   stillThere: (pages: string) => `A página ${pages} ainda contém parte de uma página excluída. Ela não aparece, mas quem receber o arquivo pode tirá-la de lá.`,

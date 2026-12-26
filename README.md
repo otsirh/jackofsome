@@ -897,6 +897,15 @@ standard has for one, and whatever is not on it stays behind. A drawing, a pictu
 that nobody foresaw. There it is the other way round, and `copy/copier.ts` lists what stays behind: what a program keeps
 for itself, files attached out of sight, descriptions, and the path of the file it was made from.
 
+Files that are attached to a document as a whole are on no page, and nobody misses them until they are needed. The data
+of an electronic invoice (ZUGFeRD, Factur-X) is one, and without it no program can book the invoice. But such a file may
+also hold all that was on a deleted page. So the tool names them as soon as the PDF is open, and leaves it to the
+person: they come along only if somebody says so, and only while a page of that PDF is there (`copy/attached.ts`). They
+stay the same byte for byte, with their names, dates and types. Of several with the same name the first one keeps it,
+and the others get a number, because programs that read invoices look for exactly that name. They find the data in the
+new file too, but it is no valid electronic invoice any more: that has to be a PDF/A-3 which says of itself that it is
+an invoice, and there may be only one in it.
+
 A photo has more of that inside it: who took it, where and when, who is on it, and a small picture that may still show
 what was cut off since. A program that makes a PDF puts the photo in as it came from the camera, and no reader shows the
 rest. So from a JPEG and a JPEG 2000 only the picture is taken (`copy/notes.ts`), byte for byte, with what says how its
@@ -928,8 +937,11 @@ page that cannot be read, if it has any of what a deleted one draws.
 
 Limitations:
 
-- The table of contents (bookmarks), the thumbnails of the pages and the structure for screen readers are not carried
-  over. Neither are attached files, except for those with a mark on a page.
+- What is about a document as a whole is not carried over: the title, the author and the language, the table of contents
+  (bookmarks), the thumbnails and the own numbers of the pages, how a reader is to open it, the structure for screen
+  readers, and the word that it is fit for an archive (PDF/A).
+- Files attached to a page or a picture without a mark are left out, and the tool does not name them, because no reader
+  does.
 - Illustrator and other programs that keep their own copy in a file open the new one as any PDF, without that copy.
 - An electronic signature stays only as a picture, because it is valid for the whole original file.
 - Of a picture that several pages draw, all that a kept page draws counts as shown, also where something else lies on top

@@ -12,7 +12,6 @@ const texts: Texts = {
   unsupportedTogether: 'Hiçbir araç bu dosyaları birlikte açamıyor. Tek tek deneyin.',
   which: (name: string, count: number) => (count > 1 ? `Bu ${count} dosyayla ne yapalım?` : `“${name}” dosyasıyla ne yapalım?`),
   leftOut: (names: string, count: number) => `${names} alınmadı, çünkü bu araç ${count > 1 ? 'bunları' : 'bu dosyayı'} açamıyor.`,
-  others: (count: number) => `${count} dosya daha`,
   tools: 'Araçlar',
   loading: 'Yükleniyor…',
   notFound: 'Böyle bir sayfa yok.',

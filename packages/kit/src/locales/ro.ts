@@ -12,6 +12,7 @@ const texts: Texts = {
   saveFirst: 'Dacă lucrezi la ceva, salvează înainte de a reîncărca.',
   onlyTaken: (names: string, count: number) =>
     `Aici poți deschide doar câte ${count > 1 ? 'două fișiere' : 'un fișier'} o dată. Totul în afară de ${names} a fost lăsat deoparte.`,
+  others: (count: number) => `încă ${count}`,
   fileFailures: {
     folder: 'Acesta este un dosar. Deschide-l și trage fișierul de care ai nevoie.',
     nothing: 'În acest dosar nu este nimic care să poată fi deschis aici.',

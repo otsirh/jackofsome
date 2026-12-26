@@ -6,6 +6,7 @@ import {
 import { JpegImage } from 'pdfjs-dist/legacy/image_decoders/pdf.image_decoders.mjs';
 import { deflateSync } from 'node:zlib';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { attachedInEveryWay, EVERY_WAY, listedIn } from '../../../packages/pdf/test/attached.ts';
 import { compress, load, type Recode } from '../src/engine/compress.ts';
 import { encodeJpeg } from '../src/engine/encode.ts';
 import { BEST, COARSEST, FLOOR } from '../src/engine/levels.ts';
@@ -52,6 +53,13 @@ test('text stays text', async () => {
   for (const index of [0, 1]) expect(await contentOf(result.file, index)).toBe(await contentOf(source, index));
   const fonts = (await PDFDocument.load(result.file)).getPages().map((added) => added.node.Resources()!.lookup(n('Font'), PDFDict).keys().length);
   expect(fonts).toEqual([1, 1]);
+});
+
+test.each([[''], ['secret']])('files that are attached to the document stay in it, whichever way they are stored (password "%s")', async (password) => {
+  const source = attachedInEveryWay(password ? { lock: { revision: 4, user: password } } : {});
+  const result = await run(source, 1000, codec().recode, { password });
+  expect(result.bytes).not.toBeNull();
+  expect(await listedIn(result.file)).toEqual(EVERY_WAY);
 });
 
 describe('the file never comes out larger', () => {

@@ -51,6 +51,8 @@ export interface PdfContent {
   info: Record<string, unknown>;
   /** Whether it is locked, with a password or only against changes. */
   isLocked: boolean;
+  /** The files that readers list beside the pages, by name, with one character for each byte of them. */
+  attached: Record<string, string>;
 }
 
 /** Where pdf.js is, with the files it reads beside its code. */
@@ -72,10 +74,16 @@ export async function readPdf(file: Pick<TestFile, 'bytes'>, { password }: { pas
     const pages: PdfPage[] = [];
     for (let number = 1; number <= doc.numPages; number++) pages.push(await readPage(await doc.getPage(number), pdfjs.Util.transform));
     const info = (await doc.getMetadata()).info as Record<string, unknown>;
-    return { pages, info, isLocked: Boolean(info.EncryptFilterName) };
+    return { pages, info, isLocked: Boolean(info.EncryptFilterName), attached: await readAttached(doc) };
   } finally {
     await task.destroy();
   }
+}
+
+async function readAttached(doc: PDFDocumentProxy): Promise<Record<string, string>> {
+  const files = ((await doc.getAttachments()) ?? new Map()) as Map<string, { filename: string }>;
+  const contents = [...files].map(async ([key, { filename }]) => [filename, Buffer.from((await doc.getAttachmentContent(key))!).toString('latin1')] as const);
+  return Object.fromEntries(await Promise.all(contents));
 }
 
 type Matrix = [number, number, number, number, number, number];

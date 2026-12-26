@@ -11,6 +11,7 @@ const texts: Texts = {
   notOpened: '이 브라우저에서 파일을 열지 못했어요. 페이지를 새로고침한 다음 다시 시도해 주세요. 그래도 안 되면 브라우저를 업데이트하거나 다른 브라우저를 사용해 주세요.',
   saveFirst: '작업 중인 것이 있다면 새로고침하기 전에 저장해 주세요.',
   onlyTaken: (names: string, count: number) => `여기서는 한 번에 파일 ${count > 1 ? '두' : '한'} 개만 열 수 있어요. ${names} 외의 파일은 제외했어요.`,
+  others: (count: number) => `다른 ${count}개`,
   fileFailures: {
     folder: '이것은 폴더예요. 폴더를 열고 필요한 파일을 놓아 주세요.',
     nothing: '이 폴더에는 여기에서 열 수 있는 파일이 없어요.',

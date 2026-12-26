@@ -12,6 +12,7 @@ const texts: Texts = {
   saveFirst: 'Üzerinde çalıştığınız bir şey varsa yenilemeden önce kaydedin.',
   onlyTaken: (names: string, count: number) =>
     `Burada aynı anda yalnızca ${count > 1 ? 'iki' : 'bir'} dosya açılabilir. ${names} dışındakiler alınmadı.`,
+  others: (count: number) => `${count} dosya daha`,
   fileFailures: {
     folder: 'Bu bir klasör. Klasörü açıp ihtiyacınız olan dosyayı bırakın.',
     nothing: 'Bu klasörde burada açılabilecek bir şey yok.',

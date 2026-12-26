@@ -5,6 +5,7 @@ import {
 import { dropOddName } from '../odd-form.ts';
 import { Copier } from './copier.ts';
 import { duplicate, inherited } from './duplicate.ts';
+import { namesIn, textIn } from './names.ts';
 import { UsedResources } from './resources.ts';
 
 const name = PDFName.of;
@@ -255,23 +256,8 @@ function readDestinations(doc: PDFDocument): Map<string, PDFObject> {
   if (old instanceof PDFDict) for (const key of old.keys()) found.set(key.decodeText(), old.lookup(key)!);
 
   const names = doc.catalog.lookup(name('Names'));
-  const open: PDFObject[] = [];
-  const seen = new Set<PDFObject>();
-  const root = names instanceof PDFDict && names.lookup(name('Dests'));
-  if (root) open.push(root);
-  for (let node = open.pop(); node; node = open.pop()) {
-    if (!(node instanceof PDFDict) || seen.has(node)) continue;
-    seen.add(node);
-    const kids = node.lookup(name('Kids'));
-    if (kids instanceof PDFArray) for (let index = 0; index < kids.size(); index++) open.push(kids.lookup(index)!);
-    const pairs = node.lookup(name('Names'));
-    if (!(pairs instanceof PDFArray)) continue;
-    for (let index = 0; index + 1 < pairs.size(); index += 2) {
-      const key = pairs.lookup(index);
-      const value = pairs.lookup(index + 1);
-      if ((key instanceof PDFString || key instanceof PDFHexString) && value) found.set(key.decodeText(), value);
-    }
-  }
+  const listed = names instanceof PDFDict ? namesIn(names.lookup(name('Dests'))) : [];
+  for (const [key, value] of listed) if (key !== undefined) found.set(key, value);
   return found;
 }
 
@@ -329,9 +315,6 @@ function forgetButtons(group: PDFDict, buttons: PDFArray, kept: ReadonlySet<PDFO
   }
   if (values instanceof PDFArray) group.set(name('Opt'), group.context.obj(values.asArray().filter((_, index) => kept.has(buttons.get(index)))));
 }
-
-const textIn = (object: PDFObject | undefined): string | undefined =>
-  object instanceof PDFName || object instanceof PDFString || object instanceof PDFHexString ? object.decodeText() : undefined;
 
 /** Keeps forms fillable. Fields with the same name in two files must not become one field. */
 class FormMerger {

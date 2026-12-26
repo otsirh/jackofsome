@@ -32,6 +32,10 @@ const texts: Texts = {
   dragging: (count: number) => (count === 1 ? '1 Seite' : `${count} Seiten`),
   digitallySigned: 'Eine der Dateien ist digital signiert. Die Signatur bleibt in der neuen Datei sichtbar, ist aber nicht mehr gültig.',
   unlocked: 'Die heruntergeladene Datei hat kein Passwort. Pass auf, wem du sie schickst.',
+  attached: (names: string, count: number) => (count === 1
+    ? `Es gibt eine angehängte Datei, die auf keiner Seite zu sehen ist: ${names}. Sie kommt nur in die neue Datei, wenn du sie übernimmst, denn sie kann verraten, was auf einer gelöschten Seite stand.`
+    : `Es gibt angehängte Dateien, die auf keiner Seite zu sehen sind: ${names}. Sie kommen nur in die neue Datei, wenn du sie übernimmst, denn sie können verraten, was auf einer gelöschten Seite stand.`),
+  include: 'In die neue Datei übernehmen',
   saveFailed: 'Die Datei konnte nicht gespeichert werden. Deine Seiten sind noch da.',
   sourceFailed: (name: string) => `${name} konnte nicht übernommen werden. Entferne die Seiten daraus und versuche es erneut.`,
   stillThere: (pages: string) => `Seite ${pages} enthält noch einen Teil einer gelöschten Seite. Er ist nicht zu sehen, aber wer die Datei bekommt, kann ihn hervorholen.`,

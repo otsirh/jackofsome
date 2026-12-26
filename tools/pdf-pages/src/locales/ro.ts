@@ -33,6 +33,10 @@ const texts: Texts = {
   dragging: (count: number) => plural('ro', count, { one: `${count} pagină`, few: `${count} pagini`, other: `${count} de pagini` }),
   digitallySigned: 'Unul dintre fișiere are semnătură digitală. Rămâne vizibilă în fișierul nou, dar nu mai e validă.',
   unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',
+  attached: (names: string, count: number) => (count === 1
+    ? `Există un fișier atașat care nu se vede pe nicio pagină: ${names}. Intră în fișierul nou doar dacă îl incluzi, pentru că poate dezvălui ce era pe o pagină ștearsă.`
+    : `Există fișiere atașate care nu se văd pe nicio pagină: ${names}. Intră în fișierul nou doar dacă le incluzi, pentru că pot dezvălui ce era pe o pagină ștearsă.`),
+  include: 'Include în fișierul nou',
   saveFailed: 'Fișierul nu a putut fi salvat. Paginile sunt încă aici.',
   sourceFailed: (name: string) => `${name} nu a putut fi inclus. Elimină-i paginile și încearcă din nou.`,
   stillThere: (pages: string) => `Pagina ${pages} conține încă o parte dintr-o pagină ștearsă. Nu se vede, dar cine primește fișierul o poate scoate de acolo.`,

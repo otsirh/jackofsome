@@ -11,7 +11,6 @@ const texts = {
   unsupportedTogether: 'No tool can open these files together. Try them one at a time.',
   which: (name: string, count: number) => (count > 1 ? `What should we do with these ${count} files?` : `What should we do with ${name}?`),
   leftOut: (names: string, count: number) => `This tool cannot open ${names}, so ${count > 1 ? 'they were' : 'it was'} left out.`,
-  others: (count: number) => `${count} more`,
   tools: 'Tools',
   loading: 'Loading…',
   notFound: 'There is no such page.',

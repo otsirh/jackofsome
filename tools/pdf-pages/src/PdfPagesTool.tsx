@@ -6,7 +6,8 @@ import {
   type History, type ToolProps,
 } from '@jackofsome/kit';
 import { PasswordDialog, PrintInstead, useOtherReasons } from '@jackofsome/pdf';
-import { useContext, useEffect, useRef, useState, type RefObject } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { AttachedNotice } from './AttachedNotice.tsx';
 import type { Picture } from './engine/assemble.ts';
 import { hasUnsaved, movePages, SourceError, StillThereError, turnPages, type Page } from './engine/pages.ts';
 import { Icon } from './Icon.tsx';
@@ -34,6 +35,8 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   /** Kept even when all their pages are deleted, because undo can bring those back. Each with its number among all that were given. */
   const [sources] = useState(() => new Map<string, Source & { number: number }>());
   const [selection, setSelection] = useState(NONE);
+  /** The PDFs whose attached files are to go into the new file. */
+  const [withAttached, setWithAttached] = useState(NONE);
   /** Where a Shift-click range starts. */
   const anchor = useRef<string | null>(null);
 
@@ -174,10 +177,12 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     if (hasPages) loadEngine().catch(() => {});
   }, [hasPages]);
 
-  // With other pages it is another file. Without a question nothing is set, because that alone would draw all the pages once more.
+  /** What the new file is made from. With something else it is another file. */
+  const contents = useMemo(() => ({ pages, withAttached }), [pages, withAttached]);
+  // Without a question nothing is set, because that alone would draw all the pages once more.
   useEffect(() => {
     if (still) setStill(null);
-  }, [pages]);
+  }, [contents]);
 
   const handOver = (bytes: Uint8Array, made: History<Page[]>, madeFrom?: unknown) => {
     downloadBytes(bytes, newFileName(sources.get(made.present[0]!.source)!.name, '-pages.pdf'), 'application/pdf', madeFrom);
@@ -199,7 +204,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         signal.throwIfAborted();
       }
       const data = new Map([...sources].map(([id, source]) => [id, source.data]));
-      handOver(await assemble(data, pages, signal, pictures), history, pages);
+      handOver(await assemble(data, pages, signal, pictures, withAttached), history, contents);
       setStill(null);
     } catch (error) {
       if (signal.aborted) return;
@@ -244,10 +249,10 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   ].filter((notice) => notice !== false);
   /** Undo can bring back what has been said about a file. That is no reason to take anybody away from the pages they are at. */
   const said = useRef(new Set<string>());
-  const showOnce = (notice: string) => (element: HTMLElement | null) => {
-    if (!element || said.current.has(notice)) return;
-    said.current.add(notice);
-    bringIntoView(element);
+  const showOnce = (...what: string[]) => (notice: HTMLElement | null) => {
+    if (!notice || what.every((one) => said.current.has(one))) return;
+    for (const one of what) said.current.add(one);
+    bringIntoView(notice);
   };
   const refusal = refused.length > 0 && <ReadBackNotice onRetry={() => addFiles(refused)} />;
   const failureList = failures.length > 0 && (
@@ -326,6 +331,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
           </div>
         )}
         {notices.map((notice) => <p key={notice} className="notice" ref={showOnce(notice)}>{notice}</p>)}
+        <AttachedNotice sources={used} taken={withAttached} onChange={setWithAttached} off={saving} showOnce={showOnce} />
         <p className={css.muted} role="status">{opening > 0 ? t.opening : pages.length === 0 ? t.empty : t.hint}</p>
       </div>
 

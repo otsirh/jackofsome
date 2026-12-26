@@ -17,7 +17,6 @@ const texts: Texts = {
       : `Ce facem cu ${name}?`,
   leftOut: (names: string, count: number) =>
     `Acest instrument nu poate deschide ${names}, așa că ${count > 1 ? 'au fost lăsate' : 'a fost lăsat'} deoparte.`,
-  others: (count: number) => `încă ${count}`,
   tools: 'Instrumente',
   loading: 'Se încarcă…',
   notFound: 'Această pagină nu există.',

@@ -1,5 +1,6 @@
 import { degrees, PDFDocument, PDFPage } from '@cantoo/pdf-lib';
 import type { PageRef } from '@jackofsome/pdf';
+import { attach, attachedTo, type Attached } from '@jackofsome/pdf/attached';
 import { PageCopier } from '@jackofsome/pdf/copy';
 import { keepOnce } from '@jackofsome/pdf/same';
 import { leaveBehind } from '@jackofsome/pdf/shared';
@@ -25,16 +26,20 @@ const A4 = [595.28, 841.89] as const;
  * Builds a new PDF from the chosen pages, in this order. Nothing from any other page gets into it. If that cannot be
  * done, because some of them carry a part of another one, it rejects with a `StillThereError` that names them. Then
  * `pictures` may have what such a page looks like, under its id, to be put in its place.
+ * The files that are attached to a document as a whole may tell of any page of it. So they come along only from the
+ * sources in `withAttached`, and only if a page of the same one does.
  * Once the signal is aborted, it rejects with the signal's reason as soon as pdf-lib lets go of what it is doing.
  */
 export async function assemble(
   sources: ReadonlyMap<string, SourceData>, pages: Page[], signal?: AbortSignal, pictures: ReadonlyMap<string, Picture> = new Map(),
+  withAttached: ReadonlySet<string> = new Set(),
 ): Promise<Uint8Array> {
   signal?.throwIfAborted();
   const result = await PDFDocument.create();
   const copier = new PageCopier(result);
   const ready = new Map<Page, PDFPage>();
   const carrying = new Set<Page>();
+  const attached: Attached[] = [];
 
   for (const id of new Set(pages.map((page) => page.source))) {
     const source = sources.get(id)!;
@@ -54,6 +59,7 @@ export async function assemble(
     try {
       const doc = await load(source.bytes, source.password, { pages: source.pages });
       signal?.throwIfAborted();
+      if (withAttached.has(id)) attached.push(...attachedTo(doc));
       const still = new Set(await leaveBehind(doc, own.map((page) => page.index), signal));
       const asTheyAre = own.filter((page) => !ready.has(page));
       const copies = copier.copy(doc, asTheyAre.map((page) => page.index), pictured);
@@ -84,6 +90,7 @@ export async function assemble(
   }
 
   copier.finish();
+  attach(result, attached);
   // Photos wait for the saving to be put in. Until then nobody can see that two of them are the same.
   await result.flush();
   // Files made by one program bring the same fonts and the same letterhead, each its own. And a photo may have been added twice.

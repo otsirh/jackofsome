@@ -13,7 +13,6 @@ const texts: Texts = {
   which: (name: string, count: number) => (count > 1 ? `Что сделать с этими файлами (${count})?` : `Что сделать с ${name}?`),
   leftOut: (names: string, count: number) =>
     `Этот инструмент не открывает ${names}, поэтому ${count > 1 ? 'они пропущены' : 'файл пропущен'}.`,
-  others: (count: number) => `ещё ${count}`,
   tools: 'Инструменты',
   loading: 'Загрузка…',
   notFound: 'Такой страницы нет.',

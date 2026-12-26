@@ -10,6 +10,7 @@ const texts = {
   saveFirst: 'If you are working on something, save it before you reload.',
   onlyTaken: (names: string, count: number) =>
     `Only ${count > 1 ? 'two files' : 'one file'} at a time can be opened here. Everything but ${names} was left out.`,
+  others: (count: number) => `${count} more`,
   fileFailures: {
     folder: 'This is a folder. Open it and drop the file that you need.',
     nothing: 'There is nothing in this folder that can be opened here.',

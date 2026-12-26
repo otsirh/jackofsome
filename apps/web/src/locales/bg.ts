@@ -12,7 +12,6 @@ const texts: Texts = {
   unsupportedTogether: 'Няма инструмент, който да отвори тези файлове заедно. Опитай с един по един.',
   which: (name: string, count: number) => (count > 1 ? `Какво да направим с тези ${count} файла?` : `Какво да направим с ${name}?`),
   leftOut: (names: string, count: number) => `Този инструмент не отваря ${names}, затова ${count > 1 ? 'са пропуснати' : 'е пропуснат'}.`,
-  others: (count: number) => `още ${count}`,
   tools: 'Инструменти',
   loading: 'Зареждане…',
   notFound: 'Няма такава страница.',

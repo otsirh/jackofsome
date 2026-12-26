@@ -3,7 +3,9 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { describe, expect, test, vi } from 'vitest';
+import { stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { chosen, gone } from '../../../packages/kit/test/gone.ts';
+import { attachedInEveryWay, EVERY_WAY } from '../../../packages/pdf/test/attached.ts';
 import { cutOff, damaged, repeated, written } from '../../../packages/pdf/test/damaged.ts';
 import { assemble } from '../src/engine/assemble.ts';
 import { readSource, type AskPassword } from '../src/sources.ts';
@@ -64,6 +66,27 @@ test('a file is taken for what it is, and not for what it is called', async () =
   const letter = new File([], 'letter.pages');
   letter.arrayBuffer = () => Promise.reject(new DOMException('', 'NotFoundError'));
   await expect(read(letter, async () => null)).rejects.toMatchObject({ reason: 'invalid' });
+});
+
+describe('what is attached to a file', () => {
+  const add = async (bytes: Uint8Array, typed: string | null = null) => {
+    const source = await read(new File([new Uint8Array(bytes)], 'invoice.pdf', { type: 'application/pdf' }), async () => typed);
+    source!.close();
+    return source;
+  };
+  const attached = '/Names << /EmbeddedFiles << /Names [(1) << /F (factur-x.xml) /EF << /F 10 0 R >> >>] >> >>';
+
+  test('is known by name as soon as it is open', async () => {
+    const names = Object.keys(EVERY_WAY);
+    expect(await add(attachedInEveryWay())).toMatchObject({ attached: names });
+    expect(await add(attachedInEveryWay({ lock: { revision: 4, user: 'secret' } }), 'secret')).toMatchObject({ attached: names });
+    expect(await add(written())).toMatchObject({ attached: [] });
+  });
+
+  test('is known also if one of the pages cannot be shown', async () => {
+    const file = written({ 1: `<< /Type /Catalog /Pages 2 0 R ${attached} >>`, 2: '<< /Type /Pages /Kids [3 0 R 11 0 R 5 0 R] /Count 3 >>', 10: stream('<xml/>') });
+    expect(await add(file)).toMatchObject({ attached: ['factur-x.xml'], data: { pages: undefined } });
+  });
 });
 
 describe('a damaged file', () => {

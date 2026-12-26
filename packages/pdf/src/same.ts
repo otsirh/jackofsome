@@ -105,7 +105,7 @@ function shortForms(all: Uint8Array[]): (bytes: Uint8Array) => string | null {
 // Both of these may go through many megabytes while the page stands still. So they do it in plain loops, and the sum is made of four bytes at a time.
 
 /** Whether these are the same bytes. There are as many of the one as of the other. */
-function areSame(one: Uint8Array, other: Uint8Array): boolean {
+export function areSame(one: Uint8Array, other: Uint8Array): boolean {
   for (let at = 0; at < one.length; at++) if (one[at] !== other[at]) return false;
   return true;
 }

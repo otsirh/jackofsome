@@ -12,7 +12,6 @@ const texts: Texts = {
   unsupportedTogether: 'कोई भी टूल इन फ़ाइलों को एक साथ नहीं खोल सकता। इन्हें एक-एक करके आज़माएँ।',
   which: (name: string, count: number) => (count > 1 ? `इन ${count} फ़ाइलों का क्या करें?` : `${name} का क्या करें?`),
   leftOut: (names: string, count: number) => `यह टूल ${names} को नहीं खोल सकता, इसलिए ${count > 1 ? 'इन्हें' : 'इसे'} छोड़ दिया गया।`,
-  others: (count: number) => `${count} अन्य`,
   tools: 'टूल',
   loading: 'लोड हो रहा है…',
   notFound: 'ऐसा कोई पेज नहीं है।',

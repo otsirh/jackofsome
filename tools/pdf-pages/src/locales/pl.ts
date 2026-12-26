@@ -33,6 +33,10 @@ const texts: Texts = {
   dragging: (count: number) => plural('pl', count, { one: `${count} strona`, few: `${count} strony`, many: `${count} stron`, other: `${count} strony` }),
   digitallySigned: 'Jeden z plików ma podpis cyfrowy. Będzie widoczny w nowym pliku, ale straci ważność.',
   unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',
+  attached: (names: string, count: number) => (count === 1
+    ? `Jest załącznik, którego nie widać na żadnej stronie: ${names}. Trafi do nowego pliku tylko wtedy, gdy go dołączysz, bo może zdradzać, co było na usuniętej stronie.`
+    : `Są załączniki, których nie widać na żadnej stronie: ${names}. Trafią do nowego pliku tylko wtedy, gdy je dołączysz, bo mogą zdradzać, co było na usuniętej stronie.`),
+  include: 'Dołącz do nowego pliku',
   saveFailed: 'Nie udało się zapisać pliku. Twoje strony nadal tu są.',
   sourceFailed: (name: string) => `Nie udało się dołączyć pliku ${name}. Usuń jego strony i spróbuj ponownie.`,
   stillThere: (pages: string) => `Strona ${pages} nadal zawiera część usuniętej strony. Nie widać jej, ale kto dostanie plik, może ją stamtąd wydobyć.`,

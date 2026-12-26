@@ -12,6 +12,7 @@ const texts: Texts = {
   saveFirst: 'Jeśli nad czymś pracujesz, zapisz to przed odświeżeniem.',
   onlyTaken: (names: string, count: number) =>
     `Tutaj można otworzyć tylko ${count > 1 ? 'dwa pliki' : 'jeden plik'} naraz. Wszystko oprócz ${names} zostało pominięte.`,
+  others: (count: number) => `jeszcze ${count}`,
   fileFailures: {
     folder: 'To jest folder. Otwórz go i upuść plik, którego potrzebujesz.',
     nothing: 'W tym folderze nie ma nic, co można tu otworzyć.',

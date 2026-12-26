@@ -1,5 +1,6 @@
 // Before pdf.js, which calls them.
 import './standIns.ts';
+import type { PDFDocument } from '@cantoo/pdf-lib';
 import { FileError, isWordType, LoadError, PackageError, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
 // The legacy build. The default one needs a browser from the last few months and fails in any older one.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -130,11 +131,12 @@ async function withFormMended(opened: OpenDocument, givenUp?: AbortSignal): Prom
 
 /**
  * Fails if the file cannot be saved. pdf.js, which shows it, forgives more than pdf-lib, which writes it, and that has
- * to come out before anybody works on the file, not after. `pages` are the ones that are shown.
+ * to come out before anybody works on the file, not after. `pages` are the ones that are shown, if all of them can be.
+ * Gives back what pdf-lib has read.
  */
-export async function checkSaving(bytes: Uint8Array, password: string | null, pages: PageRef[], givenUp?: AbortSignal): Promise<void> {
+export async function checkSaving(bytes: Uint8Array, password: string | null, pages?: PageRef[], givenUp?: AbortSignal): Promise<PDFDocument> {
   const writing = await untilHere(() => import('./write.ts'), givenUp);
-  await writing.load(bytes, password, { pages }).catch((cause: unknown) => {
+  return writing.load(bytes, password, { pages }).catch((cause: unknown) => {
     // By now this browser has read the file, so it is the file, whatever kind of error pdf-lib ends with. Except if the
     // browser has no room for it: that is all it says then, each in its own words.
     const noRoom = cause instanceof RangeError && /allocation|out of memory/i.test(cause.message);

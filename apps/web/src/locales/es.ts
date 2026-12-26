@@ -13,7 +13,6 @@ const texts: Texts = {
   which: (name: string, count: number) => (count > 1 ? `¿Qué hacemos con estos ${count} archivos?` : `¿Qué hacemos con ${name}?`),
   leftOut: (names: string, count: number) =>
     `Esta herramienta no puede abrir ${names}, así que se ${count > 1 ? 'han' : 'ha'} dejado fuera.`,
-  others: (count: number) => `${count} más`,
   tools: 'Herramientas',
   loading: 'Cargando…',
   notFound: 'Esta página no existe.',

@@ -33,6 +33,10 @@ const texts: Texts = {
   dragging: (count: number) => plural('fr', count, { one: `${count} page`, other: `${count} pages` }),
   digitallySigned: 'L’un des fichiers a une signature numérique. Elle reste visible dans le nouveau fichier, mais n’est plus valide.',
   unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',
+  attached: (names: string, count: number) => (count === 1
+    ? `Un fichier joint n’apparaît sur aucune page : ${names}. Il n’entre dans le nouveau fichier que si vous l’incluez, car il peut révéler ce qui se trouvait sur une page supprimée.`
+    : `Des fichiers joints n’apparaissent sur aucune page : ${names}. Ils n’entrent dans le nouveau fichier que si vous les incluez, car ils peuvent révéler ce qui se trouvait sur une page supprimée.`),
+  include: 'Inclure dans le nouveau fichier',
   saveFailed: 'Impossible d’enregistrer le fichier. Vos pages sont toujours là.',
   sourceFailed: (name: string) => `Impossible d’inclure ${name}. Supprimez ses pages et réessayez.`,
   stillThere: (pages: string) => `La page ${pages} contient encore une partie d’une page supprimée. Elle ne se voit pas, mais la personne qui reçoit le fichier peut l’en extraire.`,

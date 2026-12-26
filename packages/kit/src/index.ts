@@ -33,6 +33,7 @@ export * from './useOnePointer.ts';
 export * from './usePixelRatio.ts';
 export * from './usePageFiles.ts';
 export * from './usePrinting.ts';
+export * from './useNames.ts';
 export * from './Dropzone.tsx';
 export * from './FileList.tsx';
 export * from './Dialog.tsx';

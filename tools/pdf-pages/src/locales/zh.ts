@@ -32,6 +32,8 @@ const texts: Texts = {
   dragging: (count: number) => `${count} 页`,
   digitallySigned: '其中一个文件带有数字签名。签名在新文件中仍可见，但不再有效。',
   unlocked: '下载的文件将不带密码。发送给他人时请注意。',
+  attached: (names: string) => `有附件未显示在任何页面上：${names}。其中可能有已删除页面的内容，因此只有选择包含时才会放入新文件。`,
+  include: '包含在新文件中',
   saveFailed: '无法存储文件。你的页面仍然保留。',
   sourceFailed: (name: string) => `无法包含 ${name}。请移除其页面后重试。`,
   stillThere: (pages: string) => `第 ${pages} 页仍含有已删除页面的一部分。它虽然看不见，但收到文件的人可以把它提取出来。`,

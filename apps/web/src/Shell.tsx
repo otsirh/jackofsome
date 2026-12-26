@@ -1,6 +1,6 @@
 import {
   bringIntoView, builtIn, direction, Dropzone, isLang, kitMessages, LangContext, LANGS, LeftOutContext, loadLanguage, loadOnce, TakenContext, toolStorage,
-  Trouble, useLang, useMessages, usePageFiles, useSettled,
+  Trouble, useLang, useMessages, useNames, usePageFiles, useSettled,
   type Lang, type ToolManifest,
 } from '@jackofsome/kit';
 import {
@@ -218,7 +218,7 @@ export function ToolPage({ tool }: { tool: ToolManifest }) {
   const [taken, setTaken] = useState<File[]>([]);
   /** What it did not take out of a folder, by name. */
   const [leftOut, setLeftOut] = useState<string[]>([]);
-  const list = (names: string[]) => new Intl.ListFormat(lang).format(names);
+  const list = useNames();
   useTitle(`${tool.name[lang]} · jackofsome`);
 
   return (
@@ -230,7 +230,7 @@ export function ToolPage({ tool }: { tool: ToolManifest }) {
       )}
       {leftOut.length > 0 && (
         <p className="notice shell-notice" role="alert" ref={bringIntoView}>
-          {t.leftOut(list(leftOut.length > 5 ? [...leftOut.slice(0, 4), t.others(leftOut.length - 4)] : leftOut), leftOut.length)}
+          {t.leftOut(list(leftOut), leftOut.length)}
         </p>
       )}
       {/* In here, so that the files from the home page are still at hand if the tool arrives only at the second try. */}

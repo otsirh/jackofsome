@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { getDocument, Util } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { beforeAll, describe, expect, test } from 'vitest';
+import { attachedInEveryWay, EVERY_WAY, listedIn } from '../../../packages/pdf/test/attached.ts';
 import { exportPdf, UnsupportedCharactersError, type ExportInput } from '../src/engine/export.ts';
 import { isOn, readPage } from '../src/engine/read.ts';
 import { startsRight, type FontId } from '../src/engine/scripts.ts';
@@ -948,6 +949,13 @@ test.each([[''], ['тайна']])('a file that pdf-lib unlocked and now takes fo
   expect((await textOn(result.bytes))[0]!.text).toBe('Тук');
   expect((await PDFDocument.load(result.bytes)).isEncrypted).toBe(false);
   expect(Buffer.from(result.bytes).toString('latin1')).not.toContain('/Encrypt');
+});
+
+test.each([[''], ['secret']])('files that are attached to the document stay in it, whichever way they are stored (password "%s")', async (password) => {
+  const item: Item = { id: '1', page: 0, kind: 'text', x: 9, y: 9, size: 12, text: 'Тук' };
+  const result = await run(attachedInEveryWay(password ? { lock: { revision: 4, user: password } } : {}), {}, [item], password);
+  expect((await textOn(result.bytes)).map(({ text }) => text)).toContain('Тук');
+  expect(await listedIn(result.bytes)).toEqual(EVERY_WAY);
 });
 
 test('characters the font cannot draw are reported, not lost', async () => {

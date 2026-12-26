@@ -1,5 +1,5 @@
 import { CutOffError, drawScaled, encode, fitWithin, openImage, ReadBackError } from '@jackofsome/image';
-import { FileError, freeCanvas, isMistake, isWordType, readBytes, realType, type FileFailure } from '@jackofsome/kit';
+import { FileError, freeCanvas, isMistake, isWordType, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
 import { checkSaving, openDocument, whyNotOpened, type PageRef } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { SourceData } from './engine/assemble.ts';
@@ -13,7 +13,11 @@ interface Common {
 }
 
 export type Source = Common & (
-  | { kind: 'pdf'; doc: PDFDocumentProxy; digitallySigned: boolean }
+  | {
+    kind: 'pdf'; doc: PDFDocumentProxy; digitallySigned: boolean;
+    /** The names of the files that are attached to it as a whole. */
+    attached: string[];
+  }
   | { kind: 'image'; url: string }
 );
 
@@ -43,11 +47,14 @@ export async function readSource(file: File, askPassword: AskPassword, givenUp: 
       try {
         // If one of them cannot be shown, the others can be taken from the file all the same.
         const pages = await refsOf(doc).catch(() => undefined);
-        if (pages) await checkSaving(bytes, password, pages, givenUp);
+        const checked = checkSaving(bytes, password, pages, givenUp);
+        const read = await (pages ? checked : checked.catch(() => null));
+        const { attachedTo } = await untilHere(() => import('@jackofsome/pdf/attached'), givenUp);
         const signatures = await doc.getSignatures();
         return {
           id: crypto.randomUUID(), kind: 'pdf', name: file.name, pageCount: doc.numPages, doc, close,
-          digitallySigned: Boolean(signatures?.length), data: { kind: 'pdf', bytes, password, pages },
+          digitallySigned: Boolean(signatures?.length), attached: read ? attachedTo(read).map(({ name }) => name) : [],
+          data: { kind: 'pdf', bytes, password, pages },
         };
       } catch (error) {
         close();

@@ -12,6 +12,7 @@ const texts: Texts = {
   saveFirst: 'Se stai lavorando a qualcosa, salvalo prima di ricaricare.',
   onlyTaken: (names: string, count: number) =>
     `Qui si ${count > 1 ? 'possono aprire solo due file' : 'può aprire solo un file'} alla volta. Tutto tranne ${names} è stato lasciato fuori.`,
+  others: (count: number) => `altri ${count}`,
   fileFailures: {
     folder: 'Questa è una cartella. Aprila e trascina il file che ti serve.',
     nothing: 'In questa cartella non c’è niente che si possa aprire qui.',

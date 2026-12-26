@@ -4,6 +4,7 @@ import {
 } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
+import { listedIn } from '../../../packages/pdf/test/attached.ts';
 import { assemble, type SourceData } from '../src/engine/assemble.ts';
 import { movePages, SourceError, StillThereError, turnPages, type Page, type Turn } from '../src/engine/pages.ts';
 
@@ -441,6 +442,42 @@ test('a photo that was added twice is in the new file once, on both of its pages
   expect(new Set((await pictures(other)).flat()).size).toBe(2);
   // Each page still turns it its own way.
   expect((await PDFDocument.load(same)).getPages().map((added) => added.getRotation().angle)).toEqual([0, 90]);
+});
+
+describe('files that are attached to a document as a whole', () => {
+  const withFiles = async (page: string, files: Record<string, string>) => pdf(await make(async (doc) => {
+    withText(doc, page);
+    for (const [name, content] of Object.entries(files)) await doc.attach(Buffer.from(content), name);
+  }));
+  const together = (sources: Record<string, SourceData>, order: string[], withAttached?: Set<string>) =>
+    assemble(new Map(Object.entries(sources)), order.map((id) => page(id, 0)), undefined, undefined, withAttached);
+
+  test('stay behind without a trace, but for those that are asked for', async () => {
+    const sources = { a: await withFiles('Invoice', { 'factur-x.xml': 'TOTAL' }), b: await withFiles('Terms', { 'notes.txt': 'SECRET' }) };
+    const without = await together(sources, ['a', 'b']);
+    expect(await listedIn(without)).toEqual({});
+    const all = await everything(without);
+    for (const word of ['Filespec', 'EmbeddedFile', 'factur-x.xml', 'TOTAL', 'notes.txt', 'SECRET']) expect(contains(all, word), word).toBe(false);
+
+    const one = await together(sources, ['a', 'b'], new Set(['a']));
+    expect(await texts(one)).toEqual(['Invoice', 'Terms']);
+    expect(await listedIn(one)).toEqual({ 'factur-x.xml': 'TOTAL' });
+    for (const word of ['notes.txt', 'SECRET']) expect(contains(await everything(one), word), word).toBe(false);
+  });
+
+  test('come along only with a page of their document', async () => {
+    const sources = { a: await withFiles('Letter', {}), b: await withFiles('Offer', { 'prices.csv': 'SECRET' }) };
+    const result = await together(sources, ['a'], new Set(['a', 'b']));
+    expect(await listedIn(result)).toEqual({});
+    expect(contains(await everything(result), 'SECRET')).toBe(false);
+  });
+
+  test('are all there when two invoices are put together, and what both bring is there once', async () => {
+    const invoice = (total: string) => withFiles(total, { 'factur-x.xml': total, 'terms.txt': 'The same terms' });
+    // The first is the one whose page comes first.
+    const result = await together({ a: await invoice('100'), b: await invoice('200') }, ['b', 'a'], new Set(['a', 'b']));
+    expect(await listedIn(result)).toEqual({ 'factur-x.xml': '200', 'factur-x (2).xml': '100', 'terms.txt': 'The same terms' });
+  });
 });
 
 test('a broken file is named', async () => {
