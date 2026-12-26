@@ -112,6 +112,8 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
 .files-total { display: flex; align-items: center; gap: 6px; padding-inline-end: 6px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .files-total strong { color: var(--ink); font-weight: 600; }
 [dir='rtl'] [data-icon='becomes'] { scale: -1 1; }
+/* The toolbar stays at the top while the list goes by beneath it. What the keyboard is on is not to stop there. */
+.file-row button { scroll-margin: 170px 0 20px; }
 
 @media (max-width: 760px) {
   .file-list { padding-inline: 12px; }
