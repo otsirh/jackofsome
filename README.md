@@ -113,6 +113,23 @@ Several files are handed over in one ZIP, which `zip()` from the same package wr
 the same way, and one that is there already gets a number (`uniqueNames()`). The archive passes for one made under Unix:
 in one from DOS the `unzip` of a Mac does not know Cyrillic letters, although they are marked as UTF-8.
 
+It is always one archive, however much goes into it. Above 4 GB or 65,535 files the numbers in a ZIP need longer fields,
+which came with a later version of the format (ZIP64). They stand only where a number needs one, so any other archive
+opens in old programs as well. Several archives of up to 4 GB each would only move the trouble to the person: a browser
+may ask before it saves a second file, and unpacked they are several folders.
+
+Tried on 2026-12-26 with 4.4 GB made by a script: Chromium, Firefox and WebKit put the archive together and save all of
+it, and `unzip`, Python and the `ditto` of a Mac get every file out of such an archive. Windows and phones have not been
+tried. Two browsers have limits of their own, whatever the size of the numbers:
+
+- Firefox takes the whole archive into memory while it saves it. On a computer with hardly any left, the download of
+  4.4 GB stood still in two of four tries, and a page hears nothing of that.
+- A private window of Chromium keeps 2 GB of what a page has made. What goes beyond that is lost: the finished files
+  themselves, and with them the archive.
+
+For the checksums all files are read once more, one after another. The button says meanwhile that something is being
+prepared, the page goes on, and whoever leaves the tool gives the archive up.
+
 ### Several files in a list
 
 `resize` and `pdf-compress` work on many files and hand over one for each of them. What the person sees is the same in

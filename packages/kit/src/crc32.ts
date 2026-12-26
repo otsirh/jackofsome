@@ -4,9 +4,10 @@ const TABLE = Uint32Array.from({ length: 256 }, (_, index) => {
   return value;
 });
 
-/** The checksum that ZIP and PNG files carry. */
-export function crc32(bytes: Uint8Array): number {
-  let crc = 0xffffffff;
-  for (const byte of bytes) crc = TABLE[(crc ^ byte) & 0xff]! ^ (crc >>> 8);
-  return (crc ^ 0xffffffff) >>> 0;
+/** The checksum that ZIP and PNG files carry. Of something that comes in parts, `before` is the one of all parts up to here. */
+export function crc32(bytes: Uint8Array, before = 0): number {
+  let crc = ~before;
+  // By the index: with `of` it takes up to seven times as long.
+  for (let at = 0; at < bytes.length; at++) crc = TABLE[(crc ^ bytes[at]!) & 0xff]! ^ (crc >>> 8);
+  return ~crc >>> 0;
 }
