@@ -2,7 +2,7 @@ import {
   awaiting, broughtByKeyboard, composed, direction, emptyBox, hasUnsavedText, keep, lookOf, pieces, TextPane, useLang, useMessages, useNameOf,
   usePrinting, useSettled, type TextBox, type ToolProps,
 } from '@jackofsome/kit';
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { compare, fold, type Line, type Odd, type Part, type Row, type Section } from './compare.ts';
 import css from './diff.module.css';
 import { messages } from './messages.ts';
@@ -10,7 +10,7 @@ import { olderFirst } from './order.ts';
 import { MOST, roomOnPaper } from './paper.ts';
 import { places } from './places.ts';
 
-const NARROW = '(max-width: 760px)';
+const NARROW = '(max-width: 47.5em)';
 
 interface Side {
   id: string;
@@ -55,6 +55,8 @@ export default function DiffTool({ initialFiles }: ToolProps) {
   );
   const sections = useDeferredValue(useMemo(() => (result ? fold(result.rows) : []), [result]));
   const differs = result && result.added + result.removed + result.changed > 0;
+  /** The longer of the two texts has the longest number for a line. */
+  const last = Math.max(...(['left', 'right'] as const).map((side) => result?.rows.findLast((row) => row[side])?.[side]!.number ?? 0));
   const printing = usePrinting();
   const room = useMemo(() => roomOnPaper(sections, printing ? MOST : 0), [sections, printing]);
 
@@ -99,7 +101,7 @@ export default function DiffTool({ initialFiles }: ToolProps) {
       </div>
       {differs && (
         <div className={css.scroller}>
-          <table className={split ? css.split : css.unified}>
+          <table className={split ? css.split : css.unified} style={{ '--digits': String(last).length } as CSSProperties}>
             <colgroup>
               <col className={css.numberColumn} /><col />
               <col className={css.numberColumn} />{split && <col />}

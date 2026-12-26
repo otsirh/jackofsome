@@ -1,13 +1,15 @@
 import { expect, test } from '@jackofsome/e2e';
 import { button, canvas, drawn, expectSame, LINE, linesFrom, openPaper, paste } from './lines.ts';
 
-// Whoever sees badly can have the browser draw no letter smaller than they can read, or have the system enlarge the letters
-// of all programs. The tool draws the picture itself, with its texts as large as they come out. The box in which one of them
-// is written is a part of the page, and has to show it just as large.
+// Whoever sees badly can tell the browser how large letters usually are to be, have it draw none smaller than they can read,
+// or have the system enlarge the letters of all programs. The tool draws the picture itself, with its texts as large as they
+// come out. The box in which one of them is written is a part of the page, and has to show it just as large.
 
 test.skip(({ browserName }) => browserName !== 'firefox', 'Chromium reads this from a profile, and only the whole one does. In WebKit a test cannot set it');
 // The last of these means that only the letters get larger, and not all of the page.
-test.use({ launchOptions: { firefoxUserPrefs: { 'font.minimum-size.x-western': 24, 'ui.textScaleFactor': 150, 'browser.display.os-zoom-behavior': 2 } } });
+test.use({ launchOptions: { firefoxUserPrefs: {
+  'font.size.variable.x-western': 32, 'font.minimum-size.x-western': 24, 'ui.textScaleFactor': 150, 'browser.display.os-zoom-behavior': 2,
+} } });
 
 test('a text is as large while it is written as it comes out, whatever makes the browser enlarge letters', async ({ page, site, looks }) => {
   await openPaper(page, site);

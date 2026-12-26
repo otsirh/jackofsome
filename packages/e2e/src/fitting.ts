@@ -5,7 +5,7 @@ const SPREAD_OUT = '* { line-height: 1.5 !important; letter-spacing: .12em !impo
 
 /**
  * Names whatever does not fit on the screen: what sticks out, is cut off, squeezed, or lies on something else. It looks
- * three times: at the text as it is, spread out, and twice as large.
+ * three times: at the text as it is, spread out, and twice as large as browsers usually have it.
  */
 export const findMisfits = (page: Page): Promise<string[]> => page.evaluate(lookOver, SPREAD_OUT);
 
@@ -33,7 +33,12 @@ async function lookOver(spreadOut: string): Promise<string[]> {
   /** A word that a browser does not part by itself: Chinese or Japanese goes on in the next line anywhere, and so does what comes after a hyphen. */
   const WHOLE = /^[^-‐–—/\u00ad\u200b\p{scx=Han}\p{scx=Hira}\p{scx=Kana}\p{scx=Hang}]{1,30}$/u;
 
-  const misfits = (mayPart = false): string[] => {
+  /** How large letters are unless a style says something else, in pixels. That is 16, or what the person has set in the browser. */
+  const usual = parseFloat(getComputedStyle(root).fontSize);
+  const LARGE = 32;
+
+  /** If letters are large, a long word `mayPart`: it can be wider than the whole screen. */
+  const misfits = (mayPart = usual > 16): string[] => {
     const found = new Set<string>();
     /** Compares a thing with everything that it is in, up to the window or to what can be scrolled to it. */
     const check = (name: string, box: DOMRect, holder: Element) => {
@@ -57,8 +62,18 @@ async function lookOver(spreadOut: string): Promise<string[]> {
       if (over > 1) found.add(`${name} sticks out of the window by ${Math.round(over)}`);
     };
 
+    /** The part of a box that is in sight. What has been scrolled away, or cut short with an ellipsis, lies on nothing. */
+    const inSight = ({ left, right, top, bottom }: DOMRect, holder: Element) => {
+      for (let at = holder; at !== root; at = at.parentElement!) {
+        const { overflowX, overflowY } = getComputedStyle(at);
+        const own = at.getBoundingClientRect();
+        if (overflowX !== 'visible') [left, right] = [Math.max(left, own.left), Math.min(right, own.right)];
+        if (overflowY !== 'visible') [top, bottom] = [Math.max(top, own.top), Math.min(bottom, own.bottom)];
+      }
+      return { left, right, top, bottom };
+    };
     /** Everything that somebody reads or presses, and the layer of the page that it is in. */
-    const things: { name: string; box: DOMRect; control: Element | null; layer: Element | null }[] = [];
+    const things: { name: string; box: ReturnType<typeof inSight>; control: Element | null; layer: Element | null }[] = [];
     const layerOf = (element: Element) => {
       let at: Element | null = element;
       while (at && !/absolute|fixed|sticky/.test(getComputedStyle(at).position)) at = at.parentElement;
@@ -70,12 +85,15 @@ async function lookOver(spreadOut: string): Promise<string[]> {
       const wide = element.scrollWidth - element.clientWidth;
       const canCut = element === root || (overflowX !== 'visible' && textOverflow !== 'ellipsis' && !element.matches(`${SCROLLED}, input, select`));
       if (canCut && wide > 1) found.add(`${nameOf(element)} is wider inside than outside by ${wide}`);
-      // Beside a long text it gives way, although its style says how wide it is.
-      if (element.matches('[type="checkbox"]') && element.clientHeight - element.clientWidth > 1) found.add(`${nameOf(element)} is squeezed`);
+      // Beside a long text these give way, although their style says how wide they are.
+      if (element.matches('[type="checkbox"], svg')) {
+        const { width, height } = element.getBoundingClientRect();
+        if (height - width > 1) found.add(`${element.matches('svg') ? `the icon in ${nameOf(element.parentElement!)}` : nameOf(element)} is squeezed`);
+      }
       if (!element.matches(`${CONTROLS}, ${SCROLLED}, img, svg, canvas, progress`)) continue;
       for (const box of boxesOf(element)) {
         check(nameOf(element), box, element.parentElement!);
-        if (element.matches(CONTROLS)) things.push({ name: nameOf(element), box, control: element, layer: layerOf(element) });
+        if (element.matches(CONTROLS)) things.push({ name: nameOf(element), box: inSight(box, element.parentElement!), control: element, layer: layerOf(element) });
       }
     }
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -92,7 +110,7 @@ async function lookOver(spreadOut: string): Promise<string[]> {
         if (!mayPart && boxes.length > 1 && WHOLE.test(word) && !holder.closest(SCROLLED) && boxes.at(-1)!.top >= boxes[0]!.bottom) found.add(`"${word}" is broken in two`);
         for (const box of boxes) {
           check(`"${word.slice(0, 40)}"`, box, holder);
-          if (!holder.closest(CONTROLS)) things.push({ name: `"${word.slice(0, 40)}"`, box, control: null, layer: layerOf(holder) });
+          if (!holder.closest(CONTROLS)) things.push({ name: `"${word.slice(0, 40)}"`, box: inSight(box, holder), control: null, layer: layerOf(holder) });
         }
       }
     }
@@ -123,18 +141,24 @@ async function lookOver(spreadOut: string): Promise<string[]> {
     return [...found];
   };
 
-  /** Doubles every size of text that the styles name, as the browser does when it is set to larger text. No browser lets a test set that. */
+  /** Whatever has letters in it, and how large they are. */
+  const letters = () => new Map([...document.querySelectorAll('body *')]
+    .filter((element) => isSeen(element) && (element.matches('input, select, textarea') || [...element.childNodes].some((node) => node instanceof Text && node.data.trim())))
+    .map((element) => [element, parseFloat(getComputedStyle(element).fontSize)]));
+
+  /**
+   * Does what the browser does if the person has set it to larger letters. Only Firefox lets a test set that, and not while
+   * it runs (`apps/web/e2e/usual-size.spec.ts`). `em` in the conditions for a window is as large as `rem` everywhere else.
+   */
   const enlarge = (rules: CSSRuleList, undo: (() => void)[]) => {
     for (const rule of rules) {
-      if ('cssRules' in rule) enlarge(rule.cssRules as CSSRuleList, undo);
-      if (!(rule instanceof CSSStyleRule)) continue;
-      const { style } = rule;
-      const before = style.cssText;
-      for (const property of ['font', 'font-size']) {
-        const value = style.getPropertyValue(property);
-        if (/\d(px|vw)/.test(value)) style.setProperty(property, value.replace(/[\d.]+(?=px|vw)/g, (size) => String(Number(size) * 2)));
+      if (rule instanceof CSSMediaRule) {
+        const { media } = rule;
+        const before = media.mediaText;
+        media.mediaText = before.replace(/[\d.]+(?=r?em)/g, (size) => String((Number(size) * LARGE) / usual));
+        undo.push(() => (media.mediaText = before));
       }
-      if (style.cssText !== before) undo.push(() => (style.cssText = before));
+      if ('cssRules' in rule) enlarge(rule.cssRules as CSSRuleList, undo);
     }
   };
 
@@ -149,11 +173,16 @@ async function lookOver(spreadOut: string): Promise<string[]> {
   const spread = misfits();
   document.adoptedStyleSheets.pop();
 
-  const undo: (() => void)[] = [];
-  for (const { cssRules } of document.styleSheets) enlarge(cssRules, undo);
-  // A long word may be wider than the whole screen then.
-  const large = misfits(true);
-  for (const step of undo) step();
+  const large: string[] = [];
+  if (usual < LARGE) {
+    const before = letters();
+    const undo = [() => (root.style.fontSize = '')];
+    root.style.fontSize = `${LARGE}px`;
+    for (const { cssRules } of document.styleSheets) enlarge(cssRules, undo);
+    large.push(...misfits(true));
+    for (const [element, size] of letters()) if (size <= before.get(element)!) large.push(`${nameOf(element)} stays as small as it was`);
+    for (const step of undo) step();
+  }
 
   return [...asItIs, ...spread.map((misfit) => `with the text spread out, ${misfit}`), ...large.map((misfit) => `with the text twice as large, ${misfit}`)];
 }

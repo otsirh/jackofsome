@@ -18,7 +18,7 @@ const SITE = 'https://jackofsome.com';
  * the page is about.
  */
 const WAITING = `
-  noscript p, #root:empty::after { display: block; max-width: 100ch; margin: 24px auto; padding: 0 24px; font: 16px/1.5 system-ui, sans-serif; }
+  noscript p, #root:empty::after { display: block; max-width: 100ch; margin: 24px auto; padding: 0 24px; font: 1rem/1.5 system-ui, sans-serif; }
   #root:empty::after {
     content: "${Object.values(waiting).join('\\a\\a ')}";
     white-space: pre-line; unicode-bidi: plaintext; animation: waiting .5s 10s backwards;

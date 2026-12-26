@@ -59,7 +59,7 @@ export function TextDraft({ draft, describedBy, page, scale, onType, onResize, o
         {...STAYS_HERE}
         {...typed(plainText, onType)}
       />
-      <ItemTools below={draft.y * scale < 56} onResize={onResize} onRemove={onRemove} />
+      <ItemTools above={draft.y * scale} onResize={onResize} onRemove={onRemove} />
     </div>
   );
 }

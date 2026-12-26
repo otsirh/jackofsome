@@ -1,12 +1,16 @@
 import { expect, pdf, test, type Box, type Page, type Place } from '@jackofsome/e2e';
 import { expectSame, linesAt, linesInFile, linesOnScreen, type Row } from './lines.ts';
 
-// Whoever sees badly can have the browser draw no letter smaller than they can read. It does so with the buttons and the
-// messages, but what stands on a page is a picture of the file, and there it is as large as it comes out.
+// Whoever sees badly can tell the browser how large letters usually are to be, and have it draw none smaller than they can
+// read. It does so with the buttons and the messages, but what stands on a page is a picture of the file, and there it is as
+// large as it comes out.
 
 test.skip(({ browserName }) => browserName !== 'firefox', 'Chromium reads this from a profile, and only the whole one does. In WebKit a test cannot set it');
-// Firefox has a smallest size for each kind of letters, and goes by the language of the page.
-test.use({ launchOptions: { firefoxUserPrefs: { 'font.minimum-size.x-western': 24, 'font.minimum-size.x-cyrillic': 40 } }, deviceScaleFactor: 2 });
+// Firefox has these sizes for each kind of letters, and goes by the language of the page.
+test.use({
+  launchOptions: { firefoxUserPrefs: { 'font.size.variable.x-western': 32, 'font.minimum-size.x-western': 24, 'font.minimum-size.x-cyrillic': 40 } },
+  deviceScaleFactor: 2,
+});
 
 const [WIDTH, HEIGHT] = [595, 400];
 const RENT = 'The tenant pays the rent by bank transfer on the first working day of every month, with the costs for water and the lift.';
@@ -36,7 +40,7 @@ const widthOf = ([line]: Row[]) => line!.right - line!.left;
 
 const paper = (page: Page) => page.getByRole('region').first();
 
-test('what stands on the page is as large as in the file, whatever is the smallest size of letters', async ({ page, site, looks }) => {
+test('what stands on the page is as large as in the file, whatever size of letters is set in the browser', async ({ page, site, looks }) => {
   // The page is seen as a whole, also in the narrow window.
   await page.setViewportSize({ width: 1280, height: 1200 });
   await site.open('/pdf-sign');

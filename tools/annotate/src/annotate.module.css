@@ -1,33 +1,33 @@
-.start { width: 100%; max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
+.start { width: 100%; max-width: 53.75rem; margin: 0 auto; padding: 48px 20px 80px; }
 .muted { color: var(--muted); }
 .problem { padding: 8px 20px; text-align: center; }
 
 .editor { flex: 1; display: flex; flex-direction: column; }
 .editor[data-over] { outline: 3px dashed var(--accent-text); outline-offset: -3px; }
 .tools { display: flex; flex-wrap: wrap; gap: 4px; }
-.tools :global(.btn) { flex-direction: column; gap: 2px; min-width: 66px; min-height: 52px; padding: 4px 6px; border-color: transparent; background: none; }
+.tools :global(.btn) { flex-direction: column; gap: 2px; min-width: 4.125rem; min-height: 3.25rem; padding: 4px 6px; border-color: transparent; background: none; }
 .tools :global(.btn):hover { background: var(--bg); }
 .tools :global(.btn)[aria-pressed='true'] { background: color-mix(in oklab, var(--accent) 20%, var(--surface)); border-color: var(--accent-text); }
-.tools span { font-size: 13px; line-height: 1.2; }
+.tools span { font-size: .8125rem; line-height: 1.2; }
 .group { display: flex; align-items: center; gap: 6px; }
-.group > :global(.btn) { min-width: 40px; padding: 0 10px; }
+.group > :global(.btn) { min-width: 2.5rem; padding: 0 10px; }
 .group[data-off] { opacity: .35; pointer-events: none; }
 .finish { margin-inline-start: auto; gap: 10px; }
 .finish .group { gap: inherit; }
 .finish :global(.btn) { padding: 0 16px; }
 .finish svg { display: none; }
-.link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.link { min-height: 2.5rem; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-.color { width: 32px; height: 32px; padding: 0; border: 1px solid var(--muted); border-radius: 50%; cursor: pointer; forced-color-adjust: none; }
+.color { width: 2rem; height: 2rem; padding: 0; border: 1px solid var(--muted); border-radius: 50%; cursor: pointer; forced-color-adjust: none; }
 .color[aria-pressed='true'] { outline: 3px solid var(--accent-text); outline-offset: 2px; }
 .color:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-.size { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid transparent; border-radius: var(--radius); background: none; cursor: pointer; }
+.size { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 1px solid transparent; border-radius: var(--radius); background: none; cursor: pointer; }
 .size:hover { background: var(--bg); }
 .size[aria-pressed='true'] { border-color: var(--accent-text); }
-.size span { width: 20px; border-radius: 9px; background: var(--ink); }
+.size span { width: 1.25rem; border-radius: 9px; background: var(--ink); }
 .color:last-of-type { margin-inline-end: 8px; }
 
-.messages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 16px; min-height: 56px; padding: 8px 20px; background: var(--sunken); text-align: center; }
+.messages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 16px; min-height: calc(2.5rem + 16px); padding: 8px 20px; background: var(--sunken); text-align: center; }
 .messages :global(.error), .notice { flex-basis: 100%; }
 .notice { display: grid; justify-items: center; margin-bottom: 8px; }
 /* The box in which somebody writes next to the edge of the image reaches past it, and should not let the page scroll sideways. */
@@ -47,7 +47,7 @@
 .handle { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #1f62e0; box-shadow: 0 0 0 1px rgb(0 0 0 / .4); }
 .handle:focus-visible { outline: 3px solid #1f62e0; box-shadow: 0 0 0 3px #fff; }
 /* What the keyboard goes to or moves comes out from under the toolbar. */
-.shape, .handle { scroll-margin: var(--below-toolbar, 190px) 20px 20px; }
+.shape, .handle { scroll-margin: var(--below-toolbar, 11.875rem) 20px 20px; }
 .cropping { position: absolute; outline: 2px solid #fff; box-shadow: 0 0 0 9999px rgb(0 0 0 / .55); pointer-events: none; }
 .picture:has(.cropping) { overflow: hidden; }
 /* It can reach to the edges of the image, and past them its focus would not be seen. */
@@ -57,11 +57,11 @@
 /* Its letters are as wide as on the canvas, where they are not rounded to the pixels of the screen, and where a tab is a space. */
 .textBox textarea { border: 0; outline: 0; background: none; resize: none; paint-order: stroke fill; text-align: start; text-rendering: geometricPrecision; tab-size: 1; }
 
-@media (max-width: 760px) {
+@media (max-width: 47.5em) {
   .toolbar { padding: 6px 10px; gap: 4px; }
-  .tools :global(.btn) { min-width: 44px; min-height: 44px; }
+  .tools :global(.btn) { min-width: 2.75rem; min-height: 2.75rem; }
   .tools span { display: none; }
-  .color { width: 28px; height: 28px; }
+  .color { width: 1.75rem; height: 1.75rem; }
   .group { flex-wrap: wrap; gap: 5px; }
   /* The tools share their second row with undo. */
   .tools { display: contents; }
@@ -70,31 +70,31 @@
   /* In two lines, if that leaves room in the row for the buttons. */
   .finish .link { flex: 1; max-width: max-content; margin-inline-end: auto; line-height: 1.25; overflow-wrap: break-word; text-align: start; }
   .stage { padding-inline: 10px; }
-  .shape, .handle { scroll-margin-top: var(--below-toolbar, 250px); }
+  .shape, .handle { scroll-margin-top: var(--below-toolbar, 15.625rem); }
 }
 /* So that on the smallest phones, too, there are two rows of tools, and one of colors. */
-@media (max-width: 350px) {
+@media (max-width: 21.875em) {
   .toolbar { gap: 4px 3px; }
-  .tools :global(.btn) { min-width: 40px; }
+  .tools :global(.btn) { min-width: 2.5rem; }
   .group { gap: 4px; }
   .finish :global(.btn) { padding: 0 10px; }
-  .size { width: 30px; }
+  .size { width: 1.875rem; }
 }
 
 /* A low window: tokens.css says which. The tools and what they made keep their row, and the colors go to the side of the picture. */
-@media (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) {
-  .tools { flex: 1; display: flex; flex-wrap: nowrap; gap: 2px; max-width: 480px; }
-  .tools :global(.btn) { flex: 1; min-width: 32px; min-height: 40px; padding: 0; }
+@media (min-width: 35em) and (max-width: 62.5em) and (max-height: 30em) {
+  .tools { flex: 1; display: flex; flex-wrap: nowrap; gap: 2px; max-width: 30rem; }
+  .tools :global(.btn) { flex: 1; min-width: 2rem; min-height: 2.5rem; padding: 0; }
   .tools span, .finish .link { display: none; }
   .group { gap: 2px; }
   .finish { gap: 6px; width: auto; }
-  .style { position: absolute; top: 100%; inset-inline-start: 0; display: grid; grid-template-columns: repeat(6, 1fr); place-items: center; gap: 10px 0; width: 96px; padding: 10px 6px; }
+  .style { position: absolute; top: 100%; inset-inline-start: 0; display: grid; grid-template-columns: repeat(6, 1fr); place-items: center; gap: 10px 0; width: 6rem; padding: 10px 6px; }
   .color { grid-column: span 3; }
-  .size { grid-column: span 2; width: 28px; }
-  .messages, .stage { padding-inline-start: 96px; }
+  .size { grid-column: span 2; width: 1.75rem; }
+  .messages, .stage { padding-inline-start: 6rem; }
 }
-@media (min-width: 560px) and (max-width: 799px) and (max-height: 480px) {
-  .group > :global(.btn) { min-width: 38px; padding: 0 8px; }
+@media (min-width: 35em) and (width < 50em) and (max-height: 30em) {
+  .group > :global(.btn) { min-width: 2.375rem; padding: 0 8px; }
   .finish { gap: 2px; }
   .finish svg { display: block; }
   /* Not shown, but there for a screen reader, which reads out that something was copied. */

@@ -188,7 +188,7 @@ function TextField({ widget, text, isChanged, scale }: TextProps) {
       {isCut && (
         <span
           id={noteId} className={css.fieldNote} role="alert" dir="auto"
-          style={{ left: `clamp(0px, ${rect.x * scale}px, 100% - 260px)`, top: (rect.y + rect.height) * scale }}
+          style={{ left: `clamp(0px, ${rect.x * scale}px, 100% - 16.25rem)`, top: (rect.y + rect.height) * scale }}
         >
           {t.noRoom}
         </span>

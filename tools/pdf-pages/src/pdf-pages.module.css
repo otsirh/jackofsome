@@ -1,10 +1,10 @@
-.start { width: 100%; max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
+.start { width: 100%; max-width: 53.75rem; margin: 0 auto; padding: 48px 20px 80px; }
 .muted { color: var(--muted); }
 .failures { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; text-align: center; overflow-wrap: anywhere; }
 
 .editor { flex: 1; display: flex; flex-direction: column; background: var(--sunken); }
 .editor[data-over] { outline: 3px dashed var(--accent-text); outline-offset: -3px; }
-.toolbar { gap: 8px 14px; min-height: 57px; }
+.toolbar { gap: 8px 14px; min-height: calc(2.5rem + 17px); }
 .group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .count { padding-inline-end: 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .download { margin-inline-start: auto; }
@@ -13,9 +13,11 @@
 /* The name of a file may be long, and have no spaces. This is an older word for `overflow-wrap: anywhere`, which Safari does not
    take into account in Arabic, when it works out how wide a box has to be. */
 .attached { word-break: break-word; }
-.attached label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+.attached label { display: inline-flex; align-items: center; gap: 8px; min-height: 2.5rem; cursor: pointer; }
+/* 13 pixels, as in the browsers, and more with larger letters. */
+.attached input { min-width: .8125rem; min-height: .8125rem; }
 
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 20px 16px; width: 100%; max-width: 1500px; margin: 0 auto; padding: 16px 20px 80px; list-style: none; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.75rem, 1fr)); gap: 20px 16px; width: 100%; max-width: 93.75rem; margin: 0 auto; padding: 16px 20px 80px; list-style: none; }
 .tile { position: relative; min-width: 0; }
 .tile[data-dragged] { opacity: .35; }
 /* Where the dragged pages would land. */
@@ -31,20 +33,20 @@
 .thumbnail { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 /* At the top are the mark of a chosen page and what a page is known by. */
 .sheet :global(.page-note) { inset-block: auto 0; border-radius: 0 0 10px 10px; }
-.check { position: absolute; top: 8px; inset-inline-start: 8px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; }
+.check { position: absolute; top: 8px; inset-inline-start: 8px; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--accent); color: #fff; }
 
 .caption { display: flex; gap: 8px; justify-content: center; padding: 4px 6px 0; }
 .caption strong { flex: none; }
 .caption span { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .actions { display: flex; justify-content: center; }
-.actions button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--muted); cursor: pointer; }
+.actions button { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--muted); cursor: pointer; }
 .actions button:hover:not(:disabled, [aria-disabled='true']) { background: color-mix(in oklab, var(--ink) 9%, transparent); color: var(--ink); }
 .actions button:is(:disabled, [aria-disabled='true']) { opacity: .3; cursor: default; }
 [dir='rtl'] :is([data-icon='earlier'], [data-icon='later']) { scale: -1 1; }
 
 .ghost { position: fixed; z-index: 20; padding: 8px 14px; border-radius: 99px; background: var(--accent); color: #fff; font-weight: 500; white-space: nowrap; pointer-events: none; translate: 14px 14px; box-shadow: 0 4px 16px rgb(0 0 0 / .35); }
 
-@media (max-width: 760px) {
+@media (max-width: 47.5em) {
   /* Adding and downloading first, then a row of icons. What is for the chosen pages goes on in the row of Undo and Redo. */
   .toolbar { padding: 6px 10px; gap: 6px; }
   .group, .group > * { order: 2; }
@@ -56,7 +58,7 @@
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; padding-inline: 12px; }
 }
 /* A low window: tokens.css says which. The words that stay do so in two lines, if there is no room for them in one. */
-@media (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) {
+@media (min-width: 35em) and (max-width: 62.5em) and (max-height: 30em) {
   .toolbar * { order: 0; }
   .group { flex-wrap: nowrap; gap: 2px; }
   .group :global(.btn) { padding: 0 8px; }
@@ -65,13 +67,13 @@
   .keep { flex-grow: 0; }
   .toolbar :global(.btn) { overflow-wrap: break-word; }
   /* Small enough that a page is seen together with its buttons. */
-  .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(9.375rem, 1fr)); }
 }
-@media (min-width: 560px) and (max-width: 799px) and (max-height: 480px) {
-  .add { width: 40px; padding: 0; }
+@media (min-width: 35em) and (width < 50em) and (max-height: 30em) {
+  .add { width: 2.5rem; padding: 0; }
   .add span { display: none; }
 }
-@media (min-width: 560px) and (max-width: 679px) and (max-height: 480px) {
+@media (min-width: 35em) and (width < 42.5em) and (max-height: 30em) {
   .download { padding: 0 11px; }
   .download svg { display: block; }
   /* Not shown, but there for a screen reader. */

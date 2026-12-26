@@ -3,26 +3,26 @@
   --added-word: light-dark(#9fe0b3, #1f6b3d);
   --removed: light-dark(#fde4e1, #3b1a18);
   --removed-word: light-dark(#f7b3ab, #86302a);
-  display: grid; gap: 16px; width: 100%; max-width: 1500px; margin: 0 auto; padding: 20px 20px 80px;
+  display: grid; gap: 16px; width: 100%; max-width: 93.75rem; margin: 0 auto; padding: 20px 20px 80px;
 }
 .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
-.controls label { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
-.controls input { width: 18px; min-width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.controls label { display: flex; align-items: center; gap: 8px; min-height: 2.5rem; cursor: pointer; }
+.controls input { width: 1.125rem; min-width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--accent); }
 .views { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
-.status p:first-child { font-size: 18px; font-weight: 500; }
-.status p + p { max-width: 760px; margin-top: 4px; }
+.status p:first-child { font-size: 1.125rem; font-weight: 500; }
+.status p + p { max-width: 47.5rem; margin-top: 4px; }
 
 .scroller { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.scroller table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 14px/1.6 var(--mono); }
-.scroller td { padding-block: 1px; padding-inline: 26px 10px; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
-.scroller td.number { width: 56px; padding: 1px 8px; color: var(--muted); unicode-bidi: plaintext; text-align: end; font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; }
-.numberColumn { width: 56px; }
-.unified col:nth-child(2) { width: 56px; }
+.scroller table { width: 100%; border-collapse: collapse; table-layout: fixed; font: .875rem/1.6 var(--mono); }
+.scroller td { --sign: max(16px, 1.25ch); padding-block: 1px; padding-inline: calc(var(--sign) + 10px) 10px; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.scroller td.number { padding: 1px 8px; color: var(--muted); unicode-bidi: plaintext; text-align: end; font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; }
+/* With room for the longest number: broken in two it would be the numbers of two lines. */
+.numberColumn, .unified col:nth-child(2) { width: max(56px, var(--digits) * 1ch + 16px); }
 .unified col:nth-child(3) { width: auto; }
 .split td:nth-child(3) { border-inline-start: 1px solid var(--line); }
 .scroller td.none { background: var(--bg); }
-.sign { float: inline-start; width: max(16px, 1ch); margin-inline-start: min(-16px, -1ch); color: var(--muted); user-select: none; -webkit-user-select: none; }
+.sign { float: inline-start; width: var(--sign); margin-inline-start: calc(-1 * var(--sign)); color: var(--muted); user-select: none; -webkit-user-select: none; }
 /* Each line has a direction of its own, and the sign stays where it is. `unicode-bidi: plaintext` would do that without a box,
    but Chromium needs ten times as long with it for a line of half a megabyte. A block would part the two versions of a line
    when they are copied. */
@@ -52,15 +52,15 @@
   .scroller [data-blank] { text-decoration: none; outline: 1px solid; }
 }
 .scroller td.fold { padding: 0; background: var(--bg); }
-.fold button { width: 100%; min-height: 40px; border: 0; background: none; color: var(--accent-text); font: 500 15px var(--font); cursor: pointer; }
+.fold button { width: 100%; min-height: 2.5rem; border: 0; background: none; color: var(--accent-text); font: 500 .9375rem var(--font); cursor: pointer; }
 .fold button:hover { text-decoration: underline; }
 .fold button:focus-visible { outline-offset: -2px; }
 
-@media (max-width: 760px) {
+@media (max-width: 47.5em) {
   .tool { padding-inline: 12px; }
   .inputs { grid-template-columns: 1fr; }
   .views { margin-inline-start: 0; }
-  .numberColumn, .unified col:nth-child(2) { width: 40px; }
+  .numberColumn, .unified col:nth-child(2) { width: max(40px, var(--digits) * 1ch + 8px); }
   .scroller td.number { padding-inline: 4px; }
 }
 
@@ -79,7 +79,7 @@
   .scroller td { padding-inline: 18px 6px; }
   /* What goes on on the next sheet has to be a block: any other box is cut in two there. */
   .line, .names { display: block; }
-  .scroller td.number { width: 44px; padding-inline: 4px; }
+  .scroller td.number { width: max(44px, var(--digits) * 1ch + 8px); padding-inline: 4px; }
   .scroller td.fold { padding-block: 6px; color: var(--muted); font-family: var(--font); text-align: center; }
   /* Browsers leave backgrounds out. This one shows how many spaces were taken out or put in. */
   .added ins, .removed del { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

@@ -164,7 +164,7 @@ export function PlacedItem({
     >
       {body}
       {inUse && (
-        <ItemTools below={item.y * scale < 56} onResize={onResize} onRemove={onRemove} />
+        <ItemTools above={item.y * scale} onResize={onResize} onRemove={onRemove} />
       )}
       {inUse && item.kind === 'image' && (
         <span className={css.handle} title={t.resize} onPointerDown={(event) => press(event, true)} />
@@ -173,16 +173,19 @@ export function PlacedItem({
   );
 }
 
-export function ItemTools({ below, onResize, onRemove }: {
-  below: boolean;
+export function ItemTools({ above, onResize, onRemove }: {
+  /** How much of the page there is above the item, in pixels. */
+  above: number;
   onResize: (larger: boolean) => void;
   onRemove: () => void;
 }) {
   const t = useMessages(messages);
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   return (
     <div
       className={css.itemTools}
-      data-below={below || undefined}
+      // They stand above the item, or below it where they have no room there.
+      data-below={above < 2.5 * rem + 16 || undefined}
       // Keep the press from starting a drag, or from taking focus out of text being typed.
       onPointerDown={(event) => event.stopPropagation()}
       onPointerUp={(event) => event.stopPropagation()}

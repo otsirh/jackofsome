@@ -489,7 +489,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => chooseSize(index)}
             >
-              <span style={{ height: width * 1.3 }} />
+              <span style={{ height: `${(width * 1.3) / 16}rem` }} />
             </button>
           ))}
         </div>

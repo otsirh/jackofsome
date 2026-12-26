@@ -50,7 +50,7 @@ function Branch({ node, name, path, depth, selected, onSelect, room }: Props & {
       <div className={css.row} data-selected={selected === path || undefined}>
         {count > 0 ? (
           <button type="button" className={css.toggle} data-once aria-expanded={open} aria-label={`${open ? t.collapse : t.expand} ${name ?? t.root}`} onClick={() => setOpen(!open)}>
-            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
           </button>
         ) : <span className={css.toggle} />}
         <button type="button" className={css.entry} onClick={() => onSelect({ path, node })}>

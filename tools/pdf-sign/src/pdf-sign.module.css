@@ -1,4 +1,4 @@
-.start { width: 100%; max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
+.start { width: 100%; max-width: 53.75rem; margin: 0 auto; padding: 48px 20px 80px; }
 .muted { color: var(--muted); }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -7,10 +7,10 @@
 .toolbar { padding-block: 10px; }
 .group { display: flex; align-items: center; gap: 6px; }
 .finish { margin-inline-start: auto; gap: 14px; }
-.toolbar :global(.btn) { min-width: 40px; padding: 0 10px; }
+.toolbar :global(.btn) { min-width: 2.5rem; padding: 0 10px; }
 .toolbar :global(.error) { flex-basis: 100%; overflow-wrap: anywhere; }
-.link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.zoom { width: 56px; min-height: 40px; padding: 0; border: 0; background: none; font-variant-numeric: tabular-nums; cursor: pointer; }
+.link { min-height: 2.5rem; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.zoom { width: 3.5rem; min-height: 2.5rem; padding: 0; border: 0; background: none; font-variant-numeric: tabular-nums; cursor: pointer; }
 /* The name of a field can be one long word, wider than a phone. */
 .messages { display: grid; gap: 8px; justify-items: center; padding: 12px 20px 0; background: var(--sunken); overflow-wrap: anywhere; }
 
@@ -33,7 +33,7 @@ input.formField, textarea.formField, .itemText, .draft textarea { text-rendering
 .formField:focus-visible, .signField:focus-visible { outline: calc(2 * var(--pixel)) solid #2146c7; outline-offset: 0; }
 .formField[aria-invalid] { outline: calc(2 * var(--pixel)) solid #a86f00; }
 /* Over the fields below, for as long as the person is at this one. A click goes through to them. */
-.fieldNote { position: absolute; z-index: 4; display: none; width: min(260px, 100%); margin-top: 5px; padding: 6px 8px; background: #ffd65c; font: 500 13px/1.35 var(--font); pointer-events: none; }
+.fieldNote { position: absolute; z-index: 4; display: none; width: min(16.25rem, 100%); margin-top: 5px; padding: 6px 8px; background: #ffd65c; font: 500 .8125rem/1.35 var(--font); pointer-events: none; }
 .formField:focus + .fieldNote { display: block; }
 .formField:disabled { background: transparent; outline: 0; opacity: 1; color: #000; }
 input.formField[type='checkbox'], input.formField[type='radio'] { appearance: none; padding: 0; cursor: pointer; }
@@ -51,12 +51,12 @@ select.formField:enabled:not([multiple]) {
 }
 .signField { display: flex; align-items: flex-start; padding: 0; background: none; outline: 1.5px dashed #a86f00; cursor: pointer; }
 /* A corner tag, so a signature already drawn in the page stays readable. */
-.signField span { padding: 3px 6px; background: #ffd65c; font: 600 12px/1 var(--font); white-space: nowrap; }
+.signField span { padding: 3px 6px; background: #ffd65c; font: 600 .75rem/1 var(--font); white-space: nowrap; }
 
 /* Placed items. One finger takes them along, and two make the page larger. */
 .item { position: absolute; cursor: move; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; }
 /* What the keyboard goes to or moves comes out from under the toolbar, together with its own buttons. For a mouse nothing scrolls. */
-.item:focus-visible, .itemTools button:focus-visible, .formField:focus-visible, .signField:focus-visible { scroll-margin: calc(var(--below-toolbar, 130px) + 40px) 20px 20px; }
+.item:focus-visible, .itemTools button:focus-visible, .formField:focus-visible, .signField:focus-visible { scroll-margin: calc(var(--below-toolbar, 8.125rem) + 2.5rem) 20px 20px; }
 .item:hover { outline: 1px dashed #2146c7; outline-offset: 2px; }
 .item[data-selected] { z-index: 2; outline: 1.5px solid #2146c7; outline-offset: 2px; }
 .item > svg, .item > img { display: block; width: 100%; height: 100%; }
@@ -64,7 +64,7 @@ select.formField:enabled:not([multiple]) {
 .handle { position: absolute; right: -11px; bottom: -11px; width: 20px; height: 20px; border: 3px solid #fff; border-radius: 50%; background: #2146c7; box-shadow: 0 0 0 1px #2146c7; cursor: nwse-resize; touch-action: pinch-zoom; }
 .itemTools { position: absolute; left: -2px; bottom: calc(100% + 8px); display: flex; background: #14202a; border-radius: 8px; cursor: default; }
 .itemTools[data-below] { bottom: auto; top: calc(100% + 14px); }
-.itemTools button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+.itemTools button { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
 .itemTools button:focus-visible { outline-color: #fff; outline-offset: -4px; }
 .draft { position: absolute; z-index: 3; outline: 1.5px solid #2146c7; outline-offset: 2px; }
 .draft textarea { border: 0; outline: 0; background: none; font: inherit; color: inherit; resize: none; text-align: start; }
@@ -79,12 +79,12 @@ select.formField:enabled:not([multiple]) {
 .pad::after { content: ''; position: absolute; left: 24px; right: 24px; bottom: 48px; border-bottom: 1px solid #c3ccd3; pointer-events: none; }
 .pad canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 .padHint { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 20px 20px; text-align: center; pointer-events: none; }
-.swatch { width: 14px; height: 14px; border-radius: 50%; forced-color-adjust: none; }
+.swatch { width: .875rem; height: .875rem; border-radius: 50%; forced-color-adjust: none; }
 .typed { display: grid; gap: 8px; }
 .typed button { min-height: 72px; overflow: hidden; }
 .typed button[aria-pressed='true'] { background: #fff; outline: 2px solid var(--accent-text); outline-offset: 1px; }
 /* Of a long name the start is enough to choose by. */
-.typed span { min-width: 0; padding-inline: 6px; overflow-x: clip; background: #fff; font-size: 38px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; forced-color-adjust: none; }
+.typed span { min-width: 0; padding-inline: 6px; overflow-x: clip; background: #fff; font-size: 2.375rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; forced-color-adjust: none; }
 .photo { position: relative; display: grid; place-items: center; height: 200px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--radius); text-decoration: underline; cursor: pointer; }
 .photo:focus-within { outline: 2px solid var(--accent-text); }
 .photo img { max-width: 100%; max-height: 174px; }
@@ -96,10 +96,10 @@ select.formField:enabled:not([multiple]) {
   .swatch { outline: 1px solid currentColor; }
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 73.75em) {
   .toolLabel { display: none; }
 }
-@media (max-width: 640px) {
+@media (max-width: 40em) {
   /* Seven buttons fit in a row on the smallest phones: the tools, and one to change the signature. */
   .toolbar { padding: 8px; gap: 8px; }
   .group { flex-wrap: wrap; gap: 4px; }
@@ -109,9 +109,9 @@ select.formField:enabled:not([multiple]) {
 }
 
 /* A low window: tokens.css says which. */
-@media (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) {
+@media (min-width: 35em) and (max-width: 62.5em) and (max-height: 30em) {
   .group { gap: 2px; }
-  .toolbar :global(.btn) { min-width: min(40px, 6vw); padding: 0 6px; }
+  .toolbar :global(.btn) { min-width: min(2.5rem, 6vw); padding: 0 6px; }
   .finish :global(.btn) { padding: 0 8px; }
   .toolLabelKeep, .zoom, .finish .link, .finish svg { display: none; }
   /* Its words stay whole, and stand in two lines before they go to another row. */
@@ -119,12 +119,12 @@ select.formField:enabled:not([multiple]) {
   /* Whoever turns the phone to have more room for signing sees the button that places the signature, too. */
   :global(.dialog)[open]:has(.signatureBody) {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
-    width: min(760px, calc(100vw - 16px)); max-width: none; max-height: calc(100dvh - 16px); padding: 12px 16px;
+    width: min(47.5rem, calc(100vw - 16px)); max-width: none; max-height: calc(100dvh - 16px); padding: 12px 16px;
   }
   :global(.dialog):has(.signatureBody) > * { margin: 0; }
   .damaged, .signatureBody { flex-basis: 100%; }
   .signatureBody ~ :global(.dialog-check) { flex: 1 1 min-content; overflow-wrap: break-word; }
-  .pad { height: clamp(110px, calc(100dvh - 212px), 200px); }
+  .pad { height: clamp(110px, calc(100dvh - 13.25rem), 200px); }
   .pad::after { bottom: 25%; }
 }
 

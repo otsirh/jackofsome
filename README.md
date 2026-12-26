@@ -49,7 +49,8 @@ The rules that keep it simple:
 1. A folder `tools/<id>/` with `package.json` (named `@jackofsome/<id>`) and `manifest.ts`. The `id` field must match the
    folder, and `accent` must be a color on which white can be read. The tints and texts that are made of it can then be
    read as well: `packages/kit/test/accent.test.ts` computes them for every tool.
-2. A React component as the `default` export, taking `ToolProps`.
+2. A React component as the `default` export, taking `ToolProps`. In its styles, whatever has letters in it or is pressed
+   counts in `rem` (see "Larger letters").
 3. The name and description in all languages are in `about.ts`, and the on-screen texts in `src/locales/<language>.ts`.
 4. `npm install`.
 5. A test in `e2e/` that goes from a file dropped on the home page to what the tool gives back (see "Browser tests").
@@ -604,7 +605,7 @@ for their lists:
   come in the place of the home page, the focus goes to the next thing that is there now.
 - The toolbar stays at the top while everything else goes by beneath it, and a browser does not know that it covers what
   the keyboard goes to. So whatever can have the focus there has a `scroll-margin` a little higher than the toolbar:
-  `var(--below-toolbar, 170px)`, with a number of its own in each tool. In a low window every toolbar is one low row, and
+  `var(--below-toolbar, 10.625rem)`, with a number of its own in each tool. In a low window every toolbar is one low row, and
   there `tokens.css` sets the property. In a list whose things say in `data-number` where they stand, the kit has seen to
   that.
 - A key that is held down repeats itself, also in the place where its first press has led. There it is ignored until it
@@ -672,10 +673,16 @@ button is pressed, whether a box is checked, where a page ends.
 
 ### Larger letters
 
-Whoever sees badly can have the browser draw no letter smaller than they can read, or enlarge the letters and nothing
-else. The buttons and the messages follow that. A text on a page of a document or on a picture does not, because it shows
-what comes out: larger than in the file, it would have other lines, and lie over what is next to it.
+Whoever sees badly can tell the browser how large letters usually are to be, have it draw none smaller than they can
+read, or enlarge the letters and nothing else. The buttons and the messages follow that. A text on a page of a document or
+on a picture does not, because it shows what comes out: larger than in the file, it would have other lines, and lie over
+what is next to it.
 
+- The usual size is 1 `rem`, and as long as nobody has set another one that is 16 pixels. Whatever has letters in it or is
+  pressed counts in `rem`. What is only between and around that stays in pixels, because wider gaps help nobody and leave
+  less room. What is drawn on a page goes by the page.
+- Whether a window is narrow or low is asked in `em`, and there that is the usual size too. So with letters twice as large
+  a window looks as one half as wide and half as high does with the usual ones.
 - `useExactLetters()` in the kit asks the browser what it makes of small letters, and hears of it when that changes. It
   gives a size that no setting touches, and how many times larger than wanted the text comes out with it. The box of the
   text is made as many times larger too, and then brought down again as a whole. The fields of a form, the texts on a page
@@ -700,9 +707,9 @@ twice as large. What can be as wide as it likes, such as an enlarged page of a P
 - In a low window, such as that of a phone lying on its side, they are one row, no more than 60 pixels high. What gives
   way for that, each tool says in its own styles: words beside an icon, the link to another file. In annotate the colors
   go to the side of the image.
-- Low means up to 480 pixels high and between 560 and 1000 wide. A phone upright is narrower, and most tablets on their
-  side are wider. So the row does not change while somebody types, although the keyboard makes the window lower in some
-  browsers.
+- Low means up to 480 pixels high and between 560 and 1000 wide, and with larger letters all of that is more. A phone
+  upright is narrower, and most tablets on their side are wider. So the row does not change while somebody types, although
+  the keyboard makes the window lower in some browsers.
 - A window that is narrow as well as low has no room for even one row, so there the buttons scroll away with the page. A
   phone is left out of that, again because of its keyboard: it has no mouse, and `pointer: fine` is asked for.
 
@@ -910,8 +917,9 @@ test('a page is turned', async ({ page, site }) => {
 - **With a pen, and the hand on the glass:** `site.hands()` has a pen or a mouse on the screen together with fingers, and
   `PALMS` tells what a palm does there. With `flick()` the page hears only of the two ends of a stroke. Only Chromium lets
   a test do this.
-- **With larger letters set in the browser:** `firefoxUserPrefs`, as in `tools/pdf-sign/e2e/larger-letters.spec.ts`. In
-  WebKit a test cannot set them, and Chromium reads them from a profile, which only the whole one does.
+- **With larger letters set in the browser:** `firefoxUserPrefs`, as in `apps/web/e2e/usual-size.spec.ts` for how large they
+  usually are, and in `tools/pdf-sign/e2e/larger-letters.spec.ts` also for the smallest that the browser draws. In WebKit a
+  test cannot set them, and Chromium reads them from a profile, which only the whole one does.
 - **On another screen:** `site.moveToScreen()` drags the window to one with more or fewer pixels, and `site.zoom()` zooms
   the browser. Only Chromium lets a test do this.
 - **An older browser:** `ageBrowser(page)` before the page is opened (see "Which browsers").
@@ -933,10 +941,10 @@ test('a page is turned', async ({ page, site }) => {
   can be read, fails too, until a person has looked and the test leaves that place out with `except`. A test with nothing
   else in it is tagged `@accessibility` and does not run in the Safari of a Mac. What it looks at does not depend on the
   browser, but the phone has a narrow page, and in high contrast Chromium and Firefox each have colors of their own.
-- **Narrow pages:** `site.expectToFit('what is on the screen')` names everything that sticks out, is cut off, lies on
-  something else, or is torn from what it belongs to. In every language it looks at the page as it is, with the text spread
-  out, and with the text twice as large. `apps/web/e2e/narrow.spec.ts` goes through all tools with it, and a new message
-  belongs in there.
+- **Narrow pages:** `site.expectToFit('what is on the screen')` names everything that sticks out, is cut off, squeezed, lies
+  on something else, or is torn from what it belongs to. In every language it looks at the page as it is, with the text
+  spread out, and with the usual size of letters twice as large, and there it also names those that do not follow.
+  `apps/web/e2e/narrow.spec.ts` goes through all tools with it, and a new message belongs in there.
 - **A mistake of the site that is not mended yet** has a test of how it should be, marked `test.fail()`. Once it is
   mended, the run says that the test passes, and the mark goes.
 

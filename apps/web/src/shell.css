@@ -1,25 +1,25 @@
 #root { min-height: 100dvh; display: flex; flex-direction: column; }
-.shell-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 20px; flex: none; }
-.shell-logo { font-size: 18px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); text-decoration: none; }
+.shell-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 3.25rem; padding: 0 20px; flex: none; }
+.shell-logo { font-size: 1.125rem; font-weight: 700; letter-spacing: -.02em; color: var(--ink); text-decoration: none; }
 .shell-lang { display: flex; align-items: center; gap: 2px; color: var(--muted); }
 .shell-lang:hover { color: var(--ink); }
-.shell-lang svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
-.shell-lang select { min-height: 40px; padding: 0 4px; border: 0; border-radius: var(--radius); background: none; cursor: pointer; }
+.shell-lang svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.shell-lang select { min-height: 2.5rem; padding: 0 4px; border: 0; border-radius: var(--radius); background: none; cursor: pointer; }
 .shell-lang option { background: var(--surface); color: var(--ink); }
 .shell-message { padding: 64px 20px; text-align: center; }
 .shell-message h1 { display: inline; font: inherit; }
-.shell-trouble p { max-width: 44ch; margin-inline: auto; font-size: 18px; text-wrap: balance; }
+.shell-trouble p { max-width: 44ch; margin-inline: auto; font-size: 1.125rem; text-wrap: balance; }
 .shell-trouble .btn { margin: 20px 5px 0; }
 .shell-notice { margin: 0 20px 12px; overflow-wrap: anywhere; }
 
-.home { width: 100%; max-width: 860px; margin: 0 auto; padding: 48px 20px 80px; }
-.home h1 { font-size: clamp(32px, 6vw, 52px); font-weight: 700; line-height: 1.08; letter-spacing: -.03em; text-wrap: balance; }
-.home-lead { max-width: 58ch; margin: 16px 0 32px; font-size: 18px; color: var(--muted); }
+.home { width: 100%; max-width: 53.75rem; margin: 0 auto; padding: 48px 20px 80px; }
+.home h1 { font-size: clamp(2rem, 6vw, 3.25rem); font-weight: 700; line-height: 1.08; letter-spacing: -.03em; text-wrap: balance; }
+.home-lead { max-width: 58ch; margin: 16px 0 32px; font-size: 1.125rem; color: var(--muted); }
 .home-choice { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .home-choice p { flex-basis: 100%; font-weight: 500; overflow-wrap: anywhere; }
 .home .error { overflow-wrap: anywhere; }
-.home h2 { margin: 48px 0 12px; font-size: 20px; }
-.home-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.home h2 { margin: 48px 0 12px; font-size: 1.25rem; }
+.home-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21.25rem), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .home-tools a {
   /* Re-declared so it picks up this tool's --accent. */
   --accent-text: light-dark(var(--accent), color-mix(in oklab, var(--accent), white 55%));
@@ -27,10 +27,10 @@
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
 }
 .home-tools a:hover { border-color: var(--accent-text); }
-.home-tools svg { flex: none; width: 48px; height: 48px; padding: 11px; border-radius: 11px; background: var(--accent); fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.home-tools svg { width: 48px; height: 48px; padding: 11px; border-radius: 11px; background: var(--accent); fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .home-tools strong { display: block; font-weight: 600; }
 .home-tools a > span > span { color: var(--muted); }
-.home-licenses { margin-top: 40px; font-size: 14px; }
+.home-licenses { margin-top: 40px; font-size: .875rem; }
 .home-licenses a { display: inline-block; padding: 8px 0; color: var(--muted); }
 .home-licenses a:hover { color: var(--ink); }
 
