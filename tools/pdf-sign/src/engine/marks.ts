@@ -66,11 +66,11 @@ function stroke(start: Point, end: Point, radius: number): Point[] {
 
 // From here on, the numbers are in the order of the OpenType specification: https://learn.microsoft.com/typography/opentype/spec
 
-const u16 = (...values: number[]) => values.flatMap((value) => [(value >> 8) & 255, value & 255]);
+export const u16 = (...values: number[]) => values.flatMap((value) => [(value >> 8) & 255, value & 255]);
 const u32 = (...values: number[]) => values.flatMap((value) => u16(value / 0x10000, value));
 const letters = (text: string) => [...text].map((letter) => letter.charCodeAt(0));
 const zeros = (count: number) => Array<number>(count).fill(0);
-const padded = (bytes: number[]) => [...bytes, ...zeros(-bytes.length & 3)];
+export const padded = (bytes: number[]) => [...bytes, ...zeros(-bytes.length & 3)];
 const sum = (bytes: number[]) => bytes.reduce((total, byte, index) => (total + byte * 256 ** (3 - (index & 3))) % 2 ** 32, 0);
 
 function glyph(contours: Point[][]): number[] {

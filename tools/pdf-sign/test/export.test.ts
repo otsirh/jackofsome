@@ -986,7 +986,7 @@ describe('scripts other than Latin, Cyrillic and Greek', () => {
   });
 
   test.each(['中文测试', '日本語のテスト', '한국어 테스트', 'हिन्दी में क्षत्रिय र्कि'])('%s can be found as written', async (text) => {
-    expect((await read(text)).text).toBe(text.replaceAll(' ', ''));
+    expect((await read(text)).text).toBe(text);
   });
 
   test('the interface language picks the look of shared characters, unless the text tells', async () => {
@@ -1069,9 +1069,10 @@ describe('text layout', () => {
   test('a vowel mark is drawn above the doubling mark, however it was typed', async () => {
     for (const text of ['م\u064e\u0651', 'م\u0651\u064e']) {
       const [run] = (await writer(text)).layout(text).runs;
-      const height = (code: number) => run!.positions[run!.glyphs.findIndex((glyph) => glyph.codePoints.includes(code))]!.yOffset;
       expect(run!.glyphs.map((glyph) => glyph.codePoints[0])).toEqual([0x64e, 0x651, 0x645]);
-      expect(height(0x64e)).toBeGreaterThan(0);
+      // The letter is drawn together with its signs, in the order they are written.
+      const [, , vowel] = run!.glyphs.at(-1)!.parts;
+      expect(vowel!.y).toBeGreaterThan(0);
     }
   });
 

@@ -1,7 +1,7 @@
 import { expect, pdf, readPdf, test, type Page, type Site } from '@jackofsome/e2e';
 
 const WIDTH = 595;
-/** A word that is read back letter for letter. In many others, readers find characters that are not there. */
+/** It is drawn with a font of its own. */
 const ARABIC = 'سلام';
 const DATE = 'Дата: 25.12.2026';
 

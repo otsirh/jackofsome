@@ -546,7 +546,10 @@ small font, so they are text like any other and nothing is downloaded for them.
 A copied text brings characters along that nobody can see. `engine/characters.ts` puts what they stand for in place of
 some, such as the line break of Shift+Enter in Word or the private codes of its bullets, and takes the rest out. What
 is typed, what is measured and what is written into the file all go through it, so the file has what the screen shows.
-`engine/writer.ts` lays out the lines: direction, joining of letters and the exact place of every character.
+`engine/writer.ts` lays out the lines: direction, joining of letters and the exact place of every character. A font
+draws an Arabic letter with several shapes: its body, its dots, its vowel signs. Here they are put together into one
+glyph that says which letter it is. Without that a name could be read in the file, but neither found nor copied. How
+programs make a text out of the glyphs of a line, and what they need for it, is in `test/reading.test.ts`.
 On a click on a row of dots or dashes, the text aligns to it (`engine/blanks.ts`). This does not apply to scanned
 documents or to lines drawn as graphics: there the text lands exactly where you click.
 Coordinates everywhere are relative to the page as a person sees it. Only `engine/export.ts` turns them into PDF
@@ -601,7 +604,9 @@ Limitations:
   that the fonts do not have (an emoji, for example), the tool says which one it is, and shows the text that it is in.
 - Chinese, Japanese and Korean characters that share a code are drawn according to the rest of the text, and after
   that according to the site's language.
-- Arabic text looks right everywhere, but when it is copied from the finished file, some programs add extra characters.
+- A line of Arabic or Hebrew that also has digits, Latin letters or signs such as a bracket or a colon looks right
+  everywhere, but when it is copied from the finished file, some programs give its parts in another order, or the
+  brackets turned round.
 
 A sample form for trying things out: `node tools/pdf-sign/test/make-sample.ts sample.pdf`
 

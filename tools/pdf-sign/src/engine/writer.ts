@@ -2,7 +2,7 @@ import { PDFOperator, type PDFDocument, type PDFFont } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
 import bidiFactory from 'bidi-js';
 import { DIRECTION_MARK, plainText } from './characters.ts';
-import { marksFont } from './marks.ts';
+import { marksFont, padded, u16 } from './marks.ts';
 import { compose, fontOrder, inRange, type DrawingFontId, type FontId } from './scripts.ts';
 
 /*
@@ -12,22 +12,47 @@ import { compose, fontOrder, inRange, type DrawingFontId, type FontId } from './
  * are laid out here and written with exact positions.
  */
 
-interface Glyph { id: number; codePoints: number[]; advanceWidth: number }
-interface Subset { glyphs: number[]; includeGlyph(glyph: number | Glyph): number }
-interface ShapedRun { glyphs: Glyph[]; positions: { xAdvance: number; xOffset: number; yOffset: number }[] }
+/** A shape of the font. All measures here are in units of the font. */
+interface Shape { id: number; codePoints: number[]; advanceWidth: number; _getContours(): { x: number; y: number }[][] }
+/** A shape, and how far it is moved. */
+interface Part { id: number; x: number; y: number }
+/** A glyph as it goes into the file: the shapes it is made of, and the text that all of them stand for together. */
+interface Glyph { id: number; parts: Part[]; advanceWidth: number; codePoints: number[] }
+interface Subset {
+  /** What goes into the file. The place in this list is the code of a glyph. */
+  glyphs: number[];
+  /** The codes of the shapes that are in there as they are. */
+  mapping: Record<number, number>;
+  glyf: Uint8Array[];
+  loca: { offsets: number[] };
+  hmtx: { metrics: { advance: number; bearing: number }[] };
+  offset: number;
+  includeGlyph(glyph: number | Glyph): number;
+  _addGlyph(id: number): number;
+}
 interface FontkitFont {
   unitsPerEm: number;
+  head: Record<'xMin' | 'yMin' | 'xMax' | 'yMax', number>;
+  maxp: Record<'maxComponentPoints' | 'maxComponentContours' | 'maxComponentElements' | 'maxComponentDepth', number>;
   hasGlyphForCodePoint(code: number): boolean;
-  layout(text: string, features?: unknown, script?: unknown, language?: unknown, direction?: 'ltr' | 'rtl'): ShapedRun;
-  getGlyph(id: number, codePoints?: number[]): Glyph;
+  layout(text: string, features?: unknown, script?: unknown, language?: unknown, direction?: 'ltr' | 'rtl'): {
+    glyphs: Omit<Shape, '_getContours'>[];
+    positions: { xAdvance: number; xOffset: number; yOffset: number }[];
+  };
+  getGlyph(id: number, codePoints?: number[]): Shape;
   createSubset(): Subset;
 }
+
+/** Glyphs from left to right, and where each of them starts. */
+interface ShapedRun { glyphs: Glyph[]; places: number[]; width: number }
 
 /** Everything that identifies the font inside the PDF, plus what is needed to lay text out with it. */
 interface LoadedFont {
   pdf: PDFFont;
   has(code: number): boolean;
   shape(text: string, rtl: boolean): ShapedRun;
+  /** A glyph with nothing to see in it. */
+  blank(text: string, advanceWidth: number): Glyph;
   /** Glyph codes as hex, four digits each. Using a glyph is what puts it in the file. */
   encode(glyphs: Glyph[]): string;
   /** Font units to thousandths of the font size. */
@@ -46,6 +71,8 @@ const bidi = bidiFactory();
 
 /** It picks one of the forms that a font has for the character before it. By itself it is in no font. */
 const SELECTOR = /\p{VS}/u;
+/** Accents and joiners belong to the letter before them, and take no room of their own. */
+const ATTACHED = /[\p{M}\u200c\u200d]/u;
 
 async function embed(doc: PDFDocument, bytes: Uint8Array): Promise<LoadedFont> {
   const font = (fontkit as unknown as { create(data: Uint8Array): FontkitFont }).create(bytes);
@@ -56,22 +83,55 @@ async function embed(doc: PDFDocument, bytes: Uint8Array): Promise<LoadedFont> {
   // the widths and the map back to Unicode.
   let next: Glyph[] = [];
   font.layout = () => ({ glyphs: next, positions: [] });
+  // A shape that is part of a glyph here can have parts itself.
+  font.maxp.maxComponentDepth++;
 
-  // That map has one text per glyph, but one shape can stand for several letters:
-  // many Arabic ones differ only in dots, which are glyphs of their own. So each
-  // pair of shape and text goes in as a separate glyph, with an id made up here.
-  const shapes: number[] = [];
-  const variants = new Map<string, Glyph>();
+  // That map has one text per glyph, but one shape can stand for several letters, and many a letter takes several
+  // shapes: an Arabic one is a body with dots and vowel signs. For a dot without a text of its own, some programs
+  // make up a character, and then the word cannot be found. So the glyphs are put together here.
+  const made: Glyph[] = [];
+  const known = new Map<string, Glyph>();
+  const make = (parts: Part[], advanceWidth: number, text: string): Glyph => {
+    const key = JSON.stringify([parts, advanceWidth, text]);
+    let glyph = known.get(key);
+    if (!glyph) {
+      glyph = { id: made.length, parts, advanceWidth, codePoints: Array.from(text, (char) => char.codePointAt(0)!) };
+      made.push(glyph);
+      known.set(key, glyph);
+    }
+    return glyph;
+  };
+
   const createSubset = font.createSubset.bind(font);
   font.createSubset = () => {
     const subset = createSubset();
     const include = subset.includeGlyph.bind(subset);
-    const included = new Map<number, number>();
+    const copy = subset._addGlyph.bind(subset);
+    const codes = new Map<number, number>();
     subset.includeGlyph = (glyph) => {
       if (typeof glyph === 'number') return include(glyph);
-      let code = included.get(glyph.id);
-      if (code === undefined) included.set(glyph.id, (code = subset.glyphs.push(shapes[glyph.id]!) - 1));
+      let code = codes.get(glyph.id);
+      if (code === undefined) {
+        codes.set(glyph.id, (code = subset.glyphs.push(PUT_TOGETHER + glyph.id) - 1));
+        // From there it can be a part of others too.
+        if (isPlain(glyph)) subset.mapping[glyph.parts[0]!.id] ??= code;
+      }
       return code;
+    };
+    // fontkit copies the shapes at the end, one by one, and goes on for as long as new ones are included.
+    subset._addGlyph = (id) => {
+      if (id < PUT_TOGETHER) return copy(id);
+      const glyph = made[id - PUT_TOGETHER]!;
+      if (isPlain(glyph)) copy(glyph.parts[0]!.id);
+      else {
+        const { bytes, left } = compound(glyph.parts, font, include);
+        subset.glyf.push(bytes);
+        subset.loca.offsets.push(subset.offset);
+        subset.hmtx.metrics.push({ advance: 0, bearing: left });
+        subset.offset += bytes.length;
+      }
+      subset.hmtx.metrics.at(-1)!.advance = glyph.advanceWidth;
+      return subset.glyf.length - 1;
     };
     return subset;
   };
@@ -83,18 +143,59 @@ async function embed(doc: PDFDocument, bytes: Uint8Array): Promise<LoadedFont> {
     has: (code) => font.hasGlyphForCodePoint(code),
     shape(text, rtl) {
       // fontkit remembers a glyph with the text it first stood for; here each use keeps its own.
-      font.getGlyph = (id, codePoints = []) => Object.create(getGlyph(id), { codePoints: { value: codePoints } }) as Glyph;
+      font.getGlyph = (id, codePoints = []) => Object.create(getGlyph(id), { codePoints: { value: codePoints } }) as Shape;
       const run = layout(text, undefined, undefined, undefined, rtl ? 'rtl' : 'ltr');
       font.getGlyph = getGlyph;
-      const texts = rtl ? run.glyphs.map((glyph) => glyph.codePoints) : readingOrder(text, run.glyphs);
-      const glyphs = run.glyphs.map(({ id, advanceWidth }, index) => {
-        const key = `${id} ${texts[index]!.join()}`;
-        let glyph = variants.get(key);
-        if (!glyph) variants.set(key, (glyph = { id: shapes.push(id) - 1, codePoints: texts[index]!, advanceWidth }));
-        return glyph;
+
+      let width = 0;
+      const shapes = run.glyphs.map(({ id, codePoints, advanceWidth }, index) => {
+        const { xAdvance, xOffset, yOffset } = run.positions[index]!;
+        width += xAdvance;
+        return { id, codePoints, width: xAdvance === 0 ? 0 : advanceWidth, x: width - xAdvance + xOffset, y: yOffset };
       });
-      return { glyphs, positions: run.positions };
+      // In the order they are written, a letter comes before its dots and signs.
+      const letters: (typeof shapes)[] = [];
+      for (const shape of rtl ? shapes.reverse() : shapes) {
+        const isAttached = shape.width === 0 || shape.codePoints.length === 0;
+        // Where a joiner was, fontkit leaves a space without a width.
+        if (isAttached && shape.codePoints[0] === 0x20) continue;
+        if (isAttached && letters.length > 0) letters.at(-1)!.push(shape);
+        else letters.push([shape]);
+      }
+
+      const glyphs: Glyph[] = [];
+      const places: number[] = [];
+      const put = (place: number, glyph: Glyph) => {
+        places.push(place);
+        glyphs.push(glyph);
+      };
+      const texts = readingOrder(text, letters.map((letter) => letter.flatMap(({ codePoints }) => codePoints)));
+      const read: { letter: typeof shapes; text: string }[] = [];
+      for (const [index, letter] of letters.entries()) {
+        // For a sign without a letter the font draws a circle, which nobody wrote.
+        if (!texts[index] && read.length > 0) read.at(-1)!.letter.push(...letter);
+        else read.push({ letter, text: texts[index]! });
+      }
+      for (const { letter, text } of rtl ? read.reverse() : read) {
+        const wide = letter.filter((shape) => shape.width > 0);
+        const start = Math.min(...(wide.length > 0 ? wide : letter).map(({ x }) => x));
+        const end = wide.reduce((x, shape) => x + shape.width, start);
+        // Programs turn a line from right to left around character by character. Some do the same with the text of a
+        // glyph and some do not, so there each character has a glyph. All but the first are empty. Those of letters
+        // that share one shape are next to each other: of two equal ones in the same place, one is taken for bold print.
+        const [first = '', ...others] = rtl ? Array.from(text) : [text];
+        const share = Math.floor((end - start) / (1 + others.filter((char) => !ATTACHED.test(char)).length));
+        let x = start;
+        for (const char of others.reverse()) {
+          const room = ATTACHED.test(char) ? 0 : share;
+          put(x, make([], room, char));
+          x += room;
+        }
+        put(x, make(letter.map((shape) => ({ id: shape.id, x: shape.x - x, y: shape.y })), end - x, first));
+      }
+      return { glyphs, places, width };
     },
+    blank: (text, advanceWidth) => make([], advanceWidth, text),
     encode(glyphs) {
       next = glyphs;
       return pdf.encodeText('').asString();
@@ -103,26 +204,70 @@ async function embed(doc: PDFDocument, bytes: Uint8Array): Promise<LoadedFont> {
   };
 }
 
+/** The ids of the glyphs that are put together here come after all that a font can have. */
+const PUT_TOGETHER = 0x10000;
+/** Nothing but a shape as the font has it. */
+const isPlain = ({ parts: [part, ...others] }: Glyph) => part !== undefined && others.length === 0 && part.x === 0 && part.y === 0;
+
 /**
- * In Hindi some signs are drawn before the letter they follow. For text to be
- * found and copied as written, the glyphs of such a group share out its
- * characters in the order they are written.
+ * A glyph that is made of others, the way a TrueType font has it, and how far to the left it reaches.
+ * https://learn.microsoft.com/typography/opentype/spec/glyf#composite-glyph-description
  */
-function readingOrder(text: string, glyphs: Glyph[]): number[][] {
-  const written = Array.from(text, (char) => char.codePointAt(0)!);
-  const result: number[][] = [];
+function compound(parts: Part[], font: FontkitFont, codeOf: (id: number) => number): { bytes: Uint8Array; left: number } {
+  const drawn = parts.map((part) => ({ ...part, contours: font.getGlyph(part.id)._getContours() })).filter(({ contours }) => contours.length > 0);
+  if (drawn.length === 0) return { bytes: new Uint8Array(), left: 0 };
+  const points = drawn.flatMap(({ x, y, contours }) => contours.flat().map((point) => ({ x: point.x + x, y: point.y + y })));
+  const [left, right] = edges(points.map(({ x }) => x));
+  const [bottom, top] = edges(points.map(({ y }) => y));
+
+  // The font says how large its glyphs can be, and programs make room for them by that.
+  const { head, maxp } = font;
+  [head.xMin, head.xMax] = edges([head.xMin, head.xMax, left, right]);
+  [head.yMin, head.yMax] = edges([head.yMin, head.yMax, bottom, top]);
+  maxp.maxComponentPoints = Math.max(maxp.maxComponentPoints, points.length);
+  maxp.maxComponentContours = Math.max(maxp.maxComponentContours, drawn.flatMap(({ contours }) => contours).length);
+  maxp.maxComponentElements = Math.max(maxp.maxComponentElements, drawn.length);
+
+  const [IN_WORDS, BY_OFFSET, MORE_TO_COME] = [1, 2, 0x20];
+  return {
+    left,
+    bytes: Uint8Array.from(padded(u16(
+      -1, left, bottom, right, top,
+      ...drawn.flatMap(({ id, x, y }, index) => [IN_WORDS | BY_OFFSET | (index < drawn.length - 1 ? MORE_TO_COME : 0), codeOf(id), x, y]),
+    ))),
+  };
+}
+
+const edges = (values: number[]): [least: number, most: number] => [Math.min(...values), Math.max(...values)];
+
+/**
+ * The text of each letter with all that is attached to it, out of the text they were laid out from. In Hindi some signs
+ * are drawn before the letter they follow. For text to be found and copied as written, the letters of such a group share
+ * out its characters in the order they are written.
+ */
+function readingOrder(text: string, letters: number[][]): string[] {
+  // A joiner stays with the character before it.
+  const written = text.match(/[^\u034f\u200c\u200d][\u034f\u200c\u200d]*/gu) ?? [];
+  const known = new Set(written.map((char) => char.codePointAt(0)!));
+  const result: string[] = [];
   let group: number[] = [];
   let size = 0;
-  for (const [index, glyph] of glyphs.entries()) {
-    group.push(...glyph.codePoints);
+  for (const [index, codePoints] of letters.entries()) {
+    // What the font draws can have a character that is not in the text, and none for a joiner.
+    group.push(...codePoints.filter((code) => known.has(code)));
     size++;
     const part = written.slice(0, group.length);
-    const last = index === glyphs.length - 1;
-    if (!last && (group.length === 0 || [...part].sort().join() !== [...group].sort().join())) continue;
+    const last = index === letters.length - 1;
+    if (!last && (group.length === 0 || part.map((char) => char.codePointAt(0)!).sort().join() !== [...group].sort().join())) continue;
     written.splice(0, part.length);
     if (last) part.push(...written);
-    for (; size > 1; size--) result.push(part.splice(0, 1));
-    result.push(part);
+    for (; size > 1; size--) {
+      // With its marks: some programs give a glyph no width if it stands for nothing else.
+      let count = 1;
+      while (part.length - count >= size && /^\p{Mn}/u.test(part[count]!)) count++;
+      result.push(part.splice(0, count).join(''));
+    }
+    result.push(part.join(''));
     group = [];
     size = 0;
   }
@@ -208,18 +353,32 @@ export class TextWriter {
       }
     }
 
-    const runs = pieces.map(({ font, level, text }) => ({ font, ...font.shape(text, level % 2 === 1) }));
-    const width = runs.reduce(
-      (sum, { font, positions }) => positions.reduce((total, position) => total + (position.xAdvance * font.unit) / 1000, sum),
-      0,
-    );
+    const runs = pieces.map(({ font, level, text }, index): Run => {
+      const run = font.shape(text, level % 2 === 1);
+      // A space is as wide as the base font has it. But some programs take a text for finished where the font changes, and
+      // give the words of an Arabic name back in the order they are drawn. So a space between two words of one font goes
+      // into that font. But not if one of them is the sign or the letter on a number that is in another font: with the
+      // next word in one piece, it would be torn off its number.
+      const [before, after] = [-1, 1].map((step) => {
+        const [next, beyond] = [pieces[index + step], pieces[index + 2 * step]];
+        return beyond && beyond.level > level ? undefined : next?.font;
+      });
+      if (!before || before !== after || before === font || !/^[ \u00a0]+$/.test(text)) return { font, ...run };
+      const ratio = font.unit / before.unit;
+      return {
+        font: before,
+        glyphs: run.glyphs.map(({ codePoints, advanceWidth }) => before.blank(String.fromCodePoint(...codePoints), Math.round(advanceWidth * ratio))),
+        places: run.places.map((place) => place * ratio),
+        width: run.width * ratio,
+      };
+    });
+    const width = runs.reduce((sum, run) => sum + (run.width * run.font.unit) / 1000, 0);
     return { runs, width, rtl: (paragraphs[0]?.level ?? 0) % 2 === 1 };
   }
 
   private fontFor(char: string, order: DrawingFontId[], previous: LoadedFont | undefined): LoadedFont {
     const code = char.codePointAt(0)!;
-    // Accents and joiners belong to the letter before them.
-    if (previous && (SELECTOR.test(char) || (previous.has(code) && /[\p{M}\u200c\u200d]/u.test(char)))) return previous;
+    if (previous && (SELECTOR.test(char) || (previous.has(code) && ATTACHED.test(char)))) return previous;
     for (const id of order) {
       const font = this.fonts.get(id);
       if (font?.has(code)) return font;
@@ -232,44 +391,31 @@ export class TextWriter {
    * `fontKey` returns the name of a font in the resources of the page or form.
    */
   show({ runs }: Line, size: number, fontKey: (font: PDFFont) => string): PDFOperator[] {
-    const operators: PDFOperator[] = [];
-    for (const { font, glyphs, positions } of runs) {
+    return runs.flatMap(({ font, glyphs, places, width }) => {
       const codes = font.encode(glyphs);
       const parts: string[] = [];
       let hex = '';
-      let shift = 0;
-      let rise = 0;
+      let pen = 0;
       const flush = () => {
         if (hex) parts.push(`<${hex}>`);
         hex = '';
       };
-      const move = () => {
+      const moveTo = (place: number) => {
+        const shift = (place - pen) * font.unit;
+        if (Math.abs(shift) <= 0.01) return;
         flush();
-        if (Math.abs(shift) > 0.01) parts.push(number(-shift));
-        shift = 0;
+        parts.push(number(-shift));
+        pen = place;
       };
-      const write = () => {
-        move();
-        if (parts.length > 0) operators.push(op('TJ', `[${parts.splice(0).join(' ')}]`));
-      };
-
-      operators.push(op('Tf', fontKey(font.pdf), number(size)));
-      for (const [index, glyph] of glyphs.entries()) {
-        const { xAdvance, xOffset, yOffset } = positions[index]!;
-        if (yOffset !== rise) {
-          write();
-          rise = yOffset;
-          operators.push(op('Ts', number((rise * font.unit * size) / 1000)));
-        }
-        shift += xOffset * font.unit;
-        if (Math.abs(shift) > 0.01) move();
+      for (const [index, { advanceWidth }] of glyphs.entries()) {
+        moveTo(places[index]!);
         hex += codes.slice(index * 4, index * 4 + 4);
-        shift += (xAdvance - xOffset - glyph.advanceWidth) * font.unit;
+        pen += advanceWidth;
       }
-      write();
-      if (rise !== 0) operators.push(op('Ts', '0'));
-    }
-    return operators;
+      moveTo(width);
+      flush();
+      return [op('Tf', fontKey(font.pdf), number(size)), op('TJ', `[${parts.join(' ')}]`)];
+    });
   }
 }
 
