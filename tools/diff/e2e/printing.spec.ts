@@ -23,6 +23,8 @@ test.describe('printed', () => {
   test('a comparison says what was compared, and has every line that differs', async ({ page, site }) => {
     await compare(page, site, before, after);
     await expect(page.getByRole('status')).toHaveText('1 line changed, 1200 added');
+    // The page says how many lines differ a moment before it shows them.
+    await expect(page.getByRole('button', { name: 'Show 35 more unchanged lines' })).toBeVisible();
     const { pages } = await readPdf(await site.print());
 
     const [first] = pages;
