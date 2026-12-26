@@ -284,6 +284,6 @@ test('two long pages that differ only under boxes next to where their pictures m
     const secret = await redact(page, site, sheet(content, plain.drawn), width, boxes);
     expect(secret.drawn).toEqual(plain.drawn);
     expect(isSame(plain.saved, secret.saved), `the same to the byte: ${content}`).toBe(true);
-    expect(Buffer.from(plain.saved.bytes).toString('latin1'), 'the pictures meet where the boxes are').toMatch(/\/Width 278\s+\/Height 2864\b/);
+    expect(/\/Width 278\s+\/Height 2864\b/.test(Buffer.from(plain.saved.bytes).toString('latin1')), 'the pictures meet where the boxes are').toBe(true);
   }
 });

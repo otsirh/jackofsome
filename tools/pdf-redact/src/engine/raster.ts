@@ -35,7 +35,10 @@ export interface Raster extends Size {
   down: number;
 }
 
-/** For a page of this size, in points. Then one for a page that cannot be drawn with so many (`drawing.ts`): with as many as every browser can draw at once. */
+/**
+ * The pixels for a page of this size, in points. If they are too many for one picture, as many as fit into one come after them:
+ * on some pages there is something that cannot be drawn part by part (`drawing.ts`).
+ */
 export function rastersOf({ width, height }: Size): Raster[] {
   // A very large page gets fewer pixels for an inch.
   const dots = Math.min(DPI / 72, Math.sqrt(MOST / (width * height)));

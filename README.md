@@ -648,9 +648,9 @@ number could then be seen in one place, get a box there, and come out beside it.
 PDF tools, has such a pattern drawn cell by cell, each where it belongs (`packages/pdf/src/patterns.ts`).
 
 A long page keeps its 200 dots per inch, too. All of its pixels at once are more than some browsers can draw, and more
-than a phone has room for. So it is drawn and saved in several pictures, one below the other, with only one of them in
-memory at a time (`partsOf()`). Each goes on for 8 millimetres under the next. If they only touched, many programs would
-show a light line between them.
+than a phone has room for. So it is drawn and saved in several pictures, one below the other (on a wide page also side by
+side), with only one of them in memory at a time (`partsOf()`). Each goes on for 8 millimetres under the next. If they
+only touched, many programs would show a light line between them.
 
 Nor does anything beside the box tell what is under it: two pages that differ only there give the same file to the byte.
 That does not come by itself. A scan has other pixels than the page and is made larger or smaller to fit, and the browser
@@ -710,7 +710,8 @@ Limitations:
 - A page of more than two square metres gets fewer dots, down to 58 per inch for the largest that there can be. A chat
   that a phone has saved as one page, 5 metres long, still gets all 200 and weighs about 5 MB. A long page also gets fewer
   if there is a picture on it that is as long and has only one color, or more than 400 dots per inch: pdf.js draws all of
-  such a picture at once.
+  such a picture at once. One that is 32768 dots long or more it makes half as large before it shows it, on the screen
+  too.
 - The same picture saved twice is known by its bytes. If a program saved it once more with fewer pixels, or packed it in
   another way, and a page without a box shows a part of that, the rest of it stays in the file.
 - The picture is saved without loss (the pixels themselves, gray or color, packed with deflate) when that is lighter,
