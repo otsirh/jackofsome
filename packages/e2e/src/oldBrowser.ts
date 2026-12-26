@@ -82,20 +82,36 @@ const LEARNED: [where: string, names: string, chrome: number, firefox: number, s
   ['PointerEvent.prototype', 'getCoalescedEvents', 58, 59, 27],
 ];
 
+/** The same for selectors: by what they are known, and one that has it. For a style it is enough that such a rule is left out, but a script gets an error. */
+const LEARNED_SELECTORS: [part: string, selector: string, chrome: number, firefox: number, safari: number][] = [
+  [':has(', ':has(a)', 105, 121, 15.4],
+  [' of ', ':nth-child(1 of a)', 111, 113, 9],
+  [':dir(', ':dir(ltr)', 120, 49, 16.4],
+  [':user-', ':user-invalid', 119, 88, 16.5],
+  [':popover-open', ':popover-open', 114, 125, 17],
+  [':state(', ':state(on)', 125, 126, 17.4],
+];
+
 export type Missing = [where: string, name: string][];
+
+const isMissing = (chrome: number, firefox: number, safari: number) => chrome > OLDEST.chrome || firefox > OLDEST.firefox || safari > OLDEST.safari;
 
 /** What at least one of the oldest browsers does not have. */
 export const MISSING: Missing = LEARNED
-  .filter(([, , chrome, firefox, safari]) => chrome > OLDEST.chrome || firefox > OLDEST.firefox || safari > OLDEST.safari)
+  .filter(([, , ...since]) => isMissing(...since))
   .flatMap(([where, names]) => names.split(' ').map((name): [string, string] => [where, name]));
+export const MISSING_SELECTORS = LEARNED_SELECTORS
+  .filter(([, , ...since]) => isMissing(...since))
+  .map(([part, selector]) => ({ part, selector }));
 
 /**
  * Makes this browser as old as the oldest ones that the site is made for, in the page and in its workers. For before the
- * page is opened. It takes functions away, and nothing else: whether an old browser can read a script or a style at all
- * does not show in a new one.
+ * page is opened. It takes functions away, and the selectors that a script may ask for: whether an old browser can read a
+ * script or a style at all does not show in a new one.
  */
 export async function ageBrowser(page: Page): Promise<void> {
   await page.addInitScript(forget, MISSING);
+  await page.addInitScript(misread, MISSING_SELECTORS.map(({ part }) => part));
   // A worker has functions of its own. The site starts every one from a script made in the page (see `guard.ts`), and this
   // one goes first in it. It has to be an import: what a script imports runs before the script itself.
   await page.route('**/old-browser.js', (route) => route.fulfill({ contentType: 'text/javascript', body: `(${forget})(${JSON.stringify(MISSING)});` }));
@@ -115,4 +131,18 @@ function forget(missing: Missing): void {
   // All the places before anything goes. One of them, `Iterator`, goes too.
   const found = missing.map(([where, name]) => [find(where), name.startsWith('Symbol.') ? find(name) : name] as [object | undefined, PropertyKey]);
   for (const [place, name] of found) if (place) Reflect.deleteProperty(place, name);
+}
+
+/** Runs in the page. What asks for one of these selectors gets the error that it would get in an old browser. */
+function misread(parts: string[]): void {
+  for (const { prototype } of [Element, Document, DocumentFragment]) {
+    for (const name of ['closest', 'matches', 'querySelector', 'querySelectorAll'] as const) {
+      const ask = Reflect.get(prototype, name) as ((selector: string) => unknown) | undefined;
+      if (!ask) continue;
+      Reflect.set(prototype, name, function (this: unknown, selector: string) {
+        if (parts.some((part) => String(selector).includes(part))) throw new DOMException(`'${selector}' is not a valid selector`, 'SyntaxError');
+        return ask.call(this, selector);
+      });
+    }
+  }
 }

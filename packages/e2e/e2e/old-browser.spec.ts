@@ -1,5 +1,5 @@
 import { ageBrowser, expect, test } from '../src/index.ts';
-import { MISSING, type Missing } from '../src/oldBrowser.ts';
+import { MISSING, MISSING_SELECTORS, type Missing } from '../src/oldBrowser.ts';
 
 /** Runs in the page, and in a worker. Returns what is there of these functions. */
 function lookFor(functions: Missing): string[] {
@@ -22,4 +22,23 @@ test('an old browser has nothing of what came later, in the page and in its work
     return new Promise((resolve) => (worker.onmessage = ({ data }) => resolve(data)));
   }, `postMessage((${lookFor})(${JSON.stringify(MISSING)}))`);
   expect(inWorker).toEqual([]);
+});
+
+/** Runs in the page. Returns those that it can look for. */
+const readable = (selectors: string[]): string[] => selectors.filter((selector) => {
+  try {
+    document.querySelector(selector);
+    return document.body.matches(selector) || document.body.closest(selector) || true;
+  } catch {
+    return false;
+  }
+});
+
+test('an old browser gives up on a selector that came later', async ({ page, site }) => {
+  const selectors = MISSING_SELECTORS.map(({ selector }) => selector);
+  await site.open('/');
+  expect(await page.evaluate(readable, selectors)).toEqual(selectors);
+  await ageBrowser(page);
+  await site.open('/');
+  expect(await page.evaluate(readable, [...selectors, 'main :is(a, button)'])).toEqual(['main :is(a, button)']);
 });

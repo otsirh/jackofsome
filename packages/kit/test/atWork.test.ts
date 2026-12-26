@@ -23,6 +23,8 @@ const wait = (milliseconds: number) => vi.advanceTimersByTime(milliseconds);
 const PAGE = { closest: () => null };
 const TEXT_BOX = { ...PAGE, tagName: 'TEXTAREA' };
 const DOWNLOAD = { closest: () => DOWNLOAD };
+/** The button right before the one that stands out, such as "Copy" in annotate. */
+const COPY = { closest: (selector: string) => (selector === '.btn' ? COPY : null), nextElementSibling: { matches: () => true } };
 /** On the scrollbar of the window a press belongs to the root of the page. */
 const SCROLLBAR = { closest: () => null };
 
@@ -73,6 +75,7 @@ describe('whoever has asked for something is at work again', () => {
 
 test.each([
   ['the button', [['keydown', { key: 'Enter', target: DOWNLOAD }], ['click', { target: DOWNLOAD }]]],
+  ['the button before it', [['keydown', { key: 'Enter', target: COPY }], ['click', { target: COPY }]]],
   ['a menu', [['keydown', { key: 'ArrowDown', target: DOWNLOAD }], ['change', { target: DOWNLOAD }]]],
   ['a shortcut', [['keydown', { key: 'c', ctrlKey: true }]]],
 ] as const)('the keyboard asks for something as well, with %s', (_, events) => {

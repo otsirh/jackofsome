@@ -798,7 +798,8 @@ What holds it:
 - `ageBrowser()` from `@jackofsome/e2e` takes away what at least one of the oldest browsers lacks, in the page and in
   its workers. Every PDF tool has a test in such a browser, and the other tools have one together. If the next version
   of pdf.js calls something more, they fail. The list with the versions, and `OLDEST` itself, are in
-  `packages/e2e/src/oldBrowser.ts`.
+  `packages/e2e/src/oldBrowser.ts`. So are the selectors that came later. A style with one of them is only left out, but a
+  script that asks for `:has()` gets an error from Firefox 115.
 
 So it is held against a list, written from memory on 2026-12-25, and not against the browsers themselves: none of that
 age has been tried.

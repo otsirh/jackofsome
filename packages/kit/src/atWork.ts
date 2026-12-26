@@ -2,10 +2,10 @@ import { useSyncExternalStore } from 'react';
 import { belongsToField, hasCommandKey, shortcutLetter } from './keys.ts';
 
 /**
- * What asks the page for something: the button that stands out, one right before it, those in a message, and the menu of
- * languages at the top. Whoever has pressed one of these waits for the answer.
+ * What asks the page for something: the button that stands out, those in a message, and the menu of languages at the top.
+ * Whoever has pressed one of these waits for the answer.
  */
-const ASKING = '.btn-primary, .btn:has(+ .btn-primary), :is(.notice, [role=alert], [role=status]) :is(button, label), header select';
+const ASKING = '.btn-primary, :is(.notice, [role=alert], [role=status]) :is(button, label), header select';
 /** Pressed alone they do nothing. They are also the first that is heard of whoever goes to another window for a while. */
 const MODIFIERS = ['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'];
 /**
@@ -55,7 +55,11 @@ export function whenLetGo(act: () => void): void {
   });
 }
 
-const asks = (target: EventTarget | null): boolean => Boolean((target as Element).closest(ASKING));
+function asks(target: EventTarget | null): boolean {
+  const pressed = target as Element;
+  // So does the button right before the one that stands out. A selector can say that too, but not to Firefox before 121.
+  return Boolean(pressed.closest(ASKING) ?? pressed.closest('.btn')?.nextElementSibling?.matches('.btn-primary'));
+}
 
 /** Knows from now on what the hands of the person are at, for the whole site and before any tool hears of it. */
 export function watchHands(): void {
