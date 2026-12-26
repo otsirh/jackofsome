@@ -170,7 +170,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
       {notKept && <p className="notice" role="alert" ref={bringIntoView}>{t.signatureNotKept}</p>}
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={onClose}>{t.cancel}</button>
-        <Button className="btn btn-primary" off={!ready || waiting} aria-live="polite" onClick={press}>{slow ? t.loadingFont : t.place}</Button>
+        <Button className="btn btn-primary" off={!ready || waiting} busy={slow ? t.loadingFont : null} aria-live="polite" onClick={press}>{t.place}</Button>
       </div>
     </Dialog>
   );

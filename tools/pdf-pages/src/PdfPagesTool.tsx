@@ -290,13 +290,13 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         </div>
         <div className={css.group}>
           <Button
-            className="btn btn-quiet" off={pages.length === 0} data-once
+            className="btn btn-quiet btn-steady" data-texts={`${t.selectAll}\n${t.selectNone}`} off={pages.length === 0} data-once
             onClick={() => setSelection(none ? new Set(pages.map((page) => page.id)) : NONE)}
           >
             {none ? t.selectAll : t.selectNone}
           </Button>
           {/* Always here, so that selecting does not push the pages down. */}
-          <span className={css.count} role="status">{t.selected(selected.length)}</span>
+          <span className={css.count} role="status" data-room={t.selected(pages.length)}>{t.selected(selected.length)}</span>
           <div className={css.group}>
             <Button className="btn" title={t.rotate} aria-label={t.rotate} off={none} onClick={() => rotate(selection)}><Icon name="rotate" /><span>{t.rotate}</span></Button>
             <Button className="btn" title={t.remove} aria-label={t.remove} off={none} onClick={() => remove(selection)}><Icon name="remove" /><span>{t.remove}</span></Button>

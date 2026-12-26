@@ -217,8 +217,6 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
     bytes: maxBytes === 'unreadable' && typedBytes === 'unreadable',
     side: maxSide === 'unreadable' && typedSide === 'unreadable',
   };
-  const before = done.reduce((sum, item) => sum + item.file.size, 0);
-  const after = done.reduce((sum, item) => sum + item.result!.blob.size, 0);
   return (
     <main className={css.tool} data-over={over || undefined}>
       <div className={`toolbar ${css.toolbar}`}>
@@ -259,15 +257,16 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
           </div>
         </div>
         <div className={css.finish}>
-          {done.length > 0 && <FilesTotal before={before} after={after} />}
+          <FilesTotal finished={done.map(({ file, result }) => ({ before: file.size, after: result!.blob.size }))} />
           <button type="button" className="btn files-add" title={t.add} aria-label={t.add} onClick={() => input.current!.click()}>
             <FileIcon name="add" /><span>{t.add}</span>
           </button>
           <Button
-            className="btn btn-primary" off={packing || typing || pending !== null || done.length === 0}
+            className="btn btn-primary" busy={packing ? fileList.packing : null}
+            off={packing || typing || pending !== null || done.length === 0}
             onClick={() => void downloadAll(done.map((item) => ({ name: nameOf(item), blob: item.result!.blob })), items)}
           >
-            {packing ? fileList.packing : items.length === 1 ? fileList.download : fileList.downloadAll}
+            {items.length === 1 ? fileList.download : fileList.downloadAll}
           </Button>
         </div>
       </div>

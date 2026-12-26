@@ -186,7 +186,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   // ----------------------------------------------------------------- render
 
-  const working = progress === 'checking' ? t.checking : progress && t.redacting(progress.page, progress.pages);
+  const busy = progress === 'checking' ? t.checking : progress && t.redacting(progress.page, progress.pages);
 
   return (
     <main className={css.editor}>
@@ -208,10 +208,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.otherFile}</button>
           <Button
-            ref={downloadButton} className="btn btn-primary"
+            ref={downloadButton} className="btn btn-primary" busy={busy}
             off={boxes.present.length === 0 || progress !== null || covering !== null} onClick={() => void download()}
           >
-            <Icon name="download" />{working ?? t.download}
+            <Icon name="download" />{t.download}
           </Button>
         </div>
       </div>

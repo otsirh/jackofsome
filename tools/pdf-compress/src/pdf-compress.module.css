@@ -48,5 +48,4 @@ p.above { text-align: center; }
   .field label { line-height: 1.15; }
   .finish { flex-wrap: nowrap; }
   .finish :global(.files-add) { min-width: 2.5rem; }
-  .finish :global(.files-total) { line-height: 1.25; }
 }

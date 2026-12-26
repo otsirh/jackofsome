@@ -135,7 +135,7 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
           )}
         </div>
         <div className={css.finish}>
-          {listed && allNew.length > 0 && <FilesTotal before={sum(ready.map(({ before }) => before))} after={sum(ready.map(({ after }) => after))} />}
+          {listed && <FilesTotal finished={allNew.length > 0 ? ready : []} />}
           {listed ? (
             <button ref={addButton} type="button" className="btn files-add" title={t.add} aria-label={t.add} onClick={() => input.current!.click()}>
               <FileIcon name="add" /><span>{t.add}</span>
@@ -144,10 +144,11 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
             <button ref={addButton} type="button" className="btn" onClick={() => input.current!.click()}>{t.other}</button>
           )}
           <Button
-            className="btn btn-primary" off={packing || typing || allNew.length === 0 || items.some((item) => isDue(item, limit))}
+            className="btn btn-primary" busy={packing ? fileList.packing : null}
+            off={packing || typing || allNew.length === 0 || items.some((item) => isDue(item, limit))}
             onClick={() => void download()}
           >
-            {packing ? fileList.packing : items.length > 1 ? fileList.downloadAll : fileList.download}
+            {items.length > 1 ? fileList.downloadAll : fileList.download}
           </Button>
         </div>
       </div>
@@ -203,5 +204,3 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
     </main>
   );
 }
-
-const sum = (sizes: number[]) => sizes.reduce((all, size) => all + size, 0);

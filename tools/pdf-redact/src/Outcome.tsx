@@ -103,7 +103,7 @@ export function Outcome({ result, upToDate, onCover, covering, added, onDownload
         {/* Not read out: the whole warning would be, again and again, with every page that is counted. */}
         <div className={css.choices} aria-live="off">
           {canCover && (
-            <Button className="btn btn-primary" off={covering !== null} onClick={onCover}><Icon name="box" />{covering ?? t.coverThere}</Button>
+            <Button className="btn btn-primary" off={covering !== null} busy={covering} onClick={onCover}><Icon name="box" />{t.coverThere}</Button>
           )}
           {downloadAnyway}
         </div>

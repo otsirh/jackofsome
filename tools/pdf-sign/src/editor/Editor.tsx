@@ -466,8 +466,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         </div>
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.otherFile}</button>
-          <Button className="btn btn-primary" off={exporting} onClick={() => void download()}>
-            <Icon name="download" />{!exporting ? t.download : fontsMissing ? t.loadingFont : t.preparing}
+          <Button
+            className="btn btn-primary" off={exporting} busy={!exporting ? null : fontsMissing ? t.loadingFont : t.preparing}
+            onClick={() => void download()}
+          >
+            <Icon name="download" />{t.download}
           </Button>
         </div>
         <Still>

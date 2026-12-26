@@ -1,19 +1,49 @@
-import { expect, pdf, png, test, type Locator, type Page, type Site } from '@jackofsome/e2e';
+import { expect, pdf, png, rawPages, rawPdf, stream, test, type Locator, type Page, type Site } from '@jackofsome/e2e';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
-/** How far down something begins in windows as wide as those of phones. In one language or another the buttons have just enough room in each. */
-async function tops(page: Page, site: Site, thing: Locator): Promise<Record<string, number>> {
+/** As wide as phones, as half a screen, and as laptops. In one language or another the buttons have just enough room in each. */
+const PHONES = [320, 360, 375, 390];
+const HALVES = [540, 740];
+const LAPTOPS = [820, 900, 1024, 1100, 1180, 1280, 1366];
+
+/** How far down something begins in windows of these widths, in every language. No button may have words in it that stick out of it. */
+async function tops(page: Page, site: Site, thing: Locator, widths = [...PHONES, ...HALVES, ...LAPTOPS]): Promise<Record<string, number>> {
   const found: Record<string, number> = {};
   for (const lang of await site.languages()) {
     await site.chooseLanguage(lang);
-    for (const width of [320, 360, 375, 390]) {
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 700 });
-      found[`${lang} at ${width}`] = (await thing.boundingBox())!.y;
+      await page.evaluate(() => scrollTo(0, 0));
+      const where = `${lang} at ${width}`;
+      found[where] = (await thing.boundingBox())!.y;
+      expect(await page.locator('.toolbar button').evaluateAll(tooLong), where).toEqual([]);
     }
   }
   await site.chooseLanguage('en');
   return found;
+}
+
+/** Runs in the page. */
+function tooLong(buttons: Element[]): (string | null)[] {
+  return buttons.filter((button) => button.textContent).filter((button) => {
+    const words = new Range();
+    words.selectNodeContents(button);
+    const [inner, outer] = [words.getBoundingClientRect(), button.getBoundingClientRect()];
+    // The unseen margin of a letter may be over the edge.
+    return inner.left < outer.left - 1 || inner.right > outer.right + 1 || inner.top < outer.top - 1 || inner.bottom > outer.bottom + 1;
+  }).map((button) => button.textContent);
+}
+
+/** Such files of the site do not arrive until this is called. */
+async function holdBack(page: Page, files: RegExp): Promise<() => void> {
+  let letGo = () => {};
+  const free = new Promise<void>((resolve) => (letGo = resolve));
+  await page.route(files, async (route) => {
+    await free;
+    await route.continue();
+  });
+  return letGo;
 }
 
 test('an image stays where it is while the button says that it was copied', async ({ page, site }) => {
@@ -30,13 +60,8 @@ test('an image stays where it is while the button says that it was copied', asyn
 });
 
 test('the pages stay where they are while the button says that they are being saved', async ({ page, site }) => {
-  // The part of the tool that makes the file does not arrive until it is let go.
-  let letGo = () => {};
-  const free = new Promise<void>((resolve) => (letGo = resolve));
-  await page.route(/\/assets\/assemble-/, async (route) => {
-    await free;
-    await route.continue();
-  });
+  // What makes the file.
+  const letGo = await holdBack(page, /\/assets\/assemble-/);
   await site.open('/pdf-pages');
   await site.drop(await pdf('contract.pdf', ['One', 'Two']));
   const first = page.getByRole('listitem').first();
@@ -46,5 +71,106 @@ test('the pages stay where they are while the button says that they are being sa
     await expect(button(page, 'Saving…')).toBeVisible();
     expect(await tops(page, site, first)).toEqual(before);
     letGo();
+  });
+});
+
+test('the pages stay where they are when they are selected', async ({ page, site }) => {
+  await site.open('/pdf-pages');
+  await site.drop(await pdf('contract.pdf', Array.from({ length: 12 }, (_, index) => `${index + 1}`)));
+  const first = page.getByRole('listitem').first();
+  // On a phone there is a row more, for what can be done with a part of them. The pages keep their place there because the page is moved along.
+  const before = await tops(page, site, first, LAPTOPS);
+  await button(page, 'Select all').click();
+  await expect(page.getByText('Selected: 12')).toBeVisible();
+  expect(await tops(page, site, first, LAPTOPS)).toEqual(before);
+  await button(page, 'Clear selection').click();
+  await first.getByRole('button', { name: /page 1/i }).first().click();
+  expect(await tops(page, site, first, LAPTOPS)).toEqual(before);
+});
+
+test('a list of images stays where it is when the first one is done, and while all are put together', async ({ page, site }) => {
+  test.slow();
+  await site.open('/resize');
+  const finishFirst = await site.holdNextFile();
+  await site.drop([png('one.png', 60, 40), png('two.png', 60, 40)]);
+  const list = page.getByRole('list');
+  const before = await tops(page, site, list);
+  const total = page.locator('.toolbar').getByRole('status');
+  await finishFirst();
+  await expect(total).toHaveText(/^\S+ kB\S+ kB$/);
+  await expect(button(page, 'Download all')).toBeEnabled();
+  expect(await tops(page, site, list)).toEqual(before);
+
+  const pack = await site.holdNextFile();
+  await site.download(async () => {
+    await button(page, 'Download all').click();
+    await expect(button(page, 'Preparing…')).toBeVisible();
+    expect(await tops(page, site, list)).toEqual(before);
+    await pack();
+  });
+});
+
+test('a list of PDFs stays where it is when the first one is smaller, and while all are put together', async ({ page, site }) => {
+  test.slow();
+  await site.open('/pdf-compress', { storage: { 'jackofsome:pdf-compress:form': JSON.stringify({ bytes: '90', unit: 'kb' }) } });
+  // 20 kB of an older page were left in each.
+  const loose = (name: string) => rawPdf(name, { ...rawPages(['Contract']), 6: stream('Old '.repeat(5000)) });
+  await site.drop([loose('one.pdf'), loose('two.pdf')]);
+  const list = page.getByRole('list');
+  await expect(page.getByText('The file is already small enough.')).toHaveCount(2);
+  const before = await tops(page, site, list);
+  const total = page.locator('.toolbar').getByRole('status');
+  await page.getByRole('textbox', { name: 'File up to' }).fill('10');
+  await expect(total).toHaveText(/^\S+ kB\S+ kB$/);
+  await expect(button(page, 'Download all')).toBeEnabled();
+  expect(await tops(page, site, list)).toEqual(before);
+
+  const pack = await site.holdNextFile();
+  await site.download(async () => {
+    await button(page, 'Download all').click();
+    await expect(button(page, 'Preparing…')).toBeVisible();
+    expect(await tops(page, site, list)).toEqual(before);
+    await pack();
+  });
+});
+
+test('a form stays where it is while the button says what it waits for', async ({ page, site }) => {
+  test.slow();
+  const bringFont = await holdBack(page, /NotoSansArabic/);
+  // What makes the file.
+  const letGo = await holdBack(page, /\/assets\/export-/);
+  await site.open('/pdf-sign');
+  await site.drop(await pdf('contract.pdf', ['Contract']));
+  const paper = page.getByRole('region').first();
+  await button(page, 'Text').click();
+  await site.clickAt(paper.locator('[data-tool]'), [120, 400], 595);
+  await page.keyboard.type('سلام');
+  await page.keyboard.press('Escape');
+  const before = await tops(page, site, paper);
+  await site.download(async () => {
+    await button(page, 'Download PDF').click();
+    await expect(button(page, 'Loading font…')).toBeVisible();
+    expect(await tops(page, site, paper)).toEqual(before);
+    bringFont();
+    await expect(button(page, 'Preparing…')).toBeVisible();
+    expect(await tops(page, site, paper)).toEqual(before);
+    letGo();
+  });
+});
+
+test('a page with a box stays where it is while the button counts the pages', async ({ page, site }) => {
+  test.slow();
+  await site.open('/pdf-redact');
+  await site.drop(await pdf('contract.pdf', ['Contract']));
+  const paper = page.getByRole('region').first();
+  await site.drag(paper, [55, 70], [125, 110], 595);
+  await expect(button(page, 'Download PDF')).toBeEnabled();
+  const before = await tops(page, site, paper);
+  const letGo = await site.holdNextFile();
+  await site.download(async () => {
+    await button(page, 'Download PDF').click();
+    await expect(button(page, 'Page 1 of 1…')).toBeVisible();
+    expect(await tops(page, site, paper)).toEqual(before);
+    await letGo();
   });
 });

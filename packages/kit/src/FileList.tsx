@@ -68,12 +68,21 @@ export function FileRow({ number, name, size, preview, facts, children, download
   );
 }
 
-/** How much all the finished files of a list took before, and how much they take now. */
-export function FilesTotal({ before, after }: { before: number; after: number }) {
+/** As long as a size usually gets, in thousands and in millions of bytes. In Arabic the first of these units is a whole word. */
+const USUAL = [999e3, 99.9e6];
+
+/**
+ * How much all the finished files of a list took before, and how much they take now. It stands in the toolbar from the
+ * beginning, empty and with room for the two sizes. So nothing moves when the first file is done.
+ */
+export function FilesTotal({ finished }: { finished: readonly { before: number; after: number }[] }) {
   const lang = useLang();
+  const room = USUAL.map((bytes) => formatBytes(bytes, lang)).join('\n');
+  const total = (which: 'before' | 'after') => formatBytes(finished.reduce((sum, file) => sum + file[which], 0), lang);
   return (
     <p className="files-total" role="status">
-      <span>{formatBytes(before, lang)}</span><FileIcon name="becomes" /><strong>{formatBytes(after, lang)}</strong>
+      <span data-room={room}>{finished.length > 0 && <>{total('before')}<FileIcon name="becomes" /></>}</span>
+      <strong data-room={room}>{finished.length > 0 && total('after')}</strong>
     </p>
   );
 }

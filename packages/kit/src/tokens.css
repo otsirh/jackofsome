@@ -51,6 +51,14 @@ svg { flex: none; }
 /* All its texts, such as "Copy" and "Copied", lie unseen under the one that is shown, each in a line of its own. So the button stays as wide. */
 .btn-steady { flex-direction: column; gap: 0; }
 .btn-steady::after { content: attr(data-texts); height: 0; overflow: hidden; visibility: hidden; white-space: pre-line; }
+/* What one says while it is busy lies over its usual words, which are not seen then, and is no wider than they are: Button.tsx.
+   Two lines of it are no higher than the button. */
+.btn-states { flex: 1; display: grid; }
+.btn-states > * { grid-area: 1 / 1; }
+.btn-words { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.btn-busy { align-self: center; margin: -4px -8px; contain: inline-size; font-size: .875rem; line-height: 1.15; text-wrap: balance; }
+/* The same for what is no button, such as a number that grows: the longest that it may have to say. */
+[data-room]::after { content: attr(data-room); display: block; height: 0; overflow: hidden; visibility: hidden; white-space: pre; }
 
 /* The buttons at the top of a tool. They stay there when the page is scrolled. */
 .toolbar {
@@ -68,15 +76,13 @@ svg { flex: none; }
   main .toolbar { gap: 4px 8px; min-height: 0; padding: 4px 8px; }
   /* Two lines of words are no higher than an icon. */
   main .toolbar .btn { line-height: 1.15; }
+  /* As long as all of it is one row, a button may get wider. In any other window it could go to the next one, and move what is under them all. */
+  .toolbar .btn-steady::after { display: none; }
 }
 /* A window that is as narrow as a phone upright and low as well, as when a page is enlarged to 400 %, has no room for even one row. */
 @media (width < 35em) and (max-height: 30em) and (pointer: fine) {
   :root { --below-toolbar: 20px; }
   main .toolbar { position: static; }
-}
-/* Where all of it is one row, a button may get wider. In a narrow window it would go to another row, and move what is under them all. */
-@media (width > 47.5em), (min-width: 35em) and (max-height: 30em) {
-  .toolbar .btn-steady::after { display: none; }
 }
 
 .dropzone {
@@ -178,8 +184,14 @@ body:has(.notice-unseen) .notice-afloat { bottom: calc(7rem + 60px); }
 .file-actions { display: flex; align-items: center; gap: 4px; }
 .file-remove { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--muted); cursor: pointer; }
 .file-remove:hover { background: color-mix(in oklab, var(--ink) 9%, transparent); color: var(--ink); }
-.files-total { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; padding-inline-end: 6px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Where there is less room, the two sizes stand in two lines, which are no higher than a button. */
+.files-total { display: flex; flex-wrap: wrap; gap: 0 6px; padding-inline-end: 6px; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.25; white-space: nowrap; }
 .files-total strong { color: var(--ink); font-weight: 600; }
+.files-total span { text-align: end; }
+.files-total svg { margin-inline-start: 6px; vertical-align: -.225em; }
+.files-total [data-room] { min-height: 1.25em; }
+/* With the arrow. */
+.files-total span::after { padding-inline-end: calc(1.125rem + 6px); }
 [dir='rtl'] [data-icon='becomes'] { scale: -1 1; }
 /* The toolbar stays at the top while a list goes by beneath it. What the keyboard is on is not to stop there. That goes for
    every list that says where its things stand, as `inItsPlace()` asks for. */
@@ -194,7 +206,8 @@ body:has(.notice-unseen) .notice-afloat { bottom: calc(7rem + 60px); }
   .file-actions { margin-inline-start: auto; }
   .file-actions .btn, .files-add { width: 2.5rem; padding: 0; }
   .file-actions .btn span, .files-add span { display: none; }
-  .files-total { margin-inline-end: auto; }
+  .files-total { flex: 1 1 min-content; max-width: max-content; margin-inline-end: auto; }
+  .files-total span { text-align: start; }
 }
 
 /* High contrast, as in the contrast themes of Windows: the browser puts the few colors that the person has chosen in the place

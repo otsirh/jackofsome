@@ -31,7 +31,8 @@ const texts: Texts = {
   zoomFit: 'Προσαρμογή στο πλάτος',
   download: 'Λήψη PDF',
   preparing: 'Προετοιμασία…',
-  loadingFont: 'Φόρτωση γραμματοσειράς…',
+  // The marks say where this word may be broken: it is wider than the button that it is on.
+  loadingFont: 'Φόρτωση γραμ\u00adμα\u00adτο\u00adσει\u00adράς…',
   otherFile: 'Άλλο αρχείο',
   page: (n: number) => `Σελίδα ${n}`,
   smaller: 'Μικρότερο',

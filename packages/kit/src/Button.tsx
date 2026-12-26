@@ -3,6 +3,12 @@ import { useState, type ComponentProps } from 'react';
 interface Props extends Omit<ComponentProps<'button'>, 'disabled' | 'onFocus' | 'onBlur'> {
   /** There is nothing to press it for at the moment, or it is still busy with what it was pressed for. */
   off: boolean;
+  /**
+   * What it says while it is busy, such as how far it has got, or null while it is not. It stays as wide as with its usual
+   * words, or the buttons beside it would go to another row, and all that is under them would move. What is longer than
+   * those stands in two lines.
+   */
+  busy?: string | null;
 }
 
 /**
@@ -13,7 +19,7 @@ interface Props extends Omit<ComponentProps<'button'>, 'disabled' | 'onFocus' | 
  *
  * After a click it lets go of the focus as ever. The space bar is for scrolling then, and must not press it once more.
  */
-export function Button({ off, onClick, ...rest }: Props) {
+export function Button({ off, busy, onClick, children, ...rest }: Props) {
   const [hasKeyboard, setHasKeyboard] = useState(false);
   const stays = off && hasKeyboard;
   return (
@@ -23,6 +29,13 @@ export function Button({ off, onClick, ...rest }: Props) {
       // When another window comes to the front, the focus is still here for this one.
       onBlur={(event) => event.currentTarget !== document.activeElement && setHasKeyboard(false)}
       onClick={off ? undefined : onClick}
-    />
+    >
+      {busy === undefined ? children : (
+        <span className="btn-states">
+          <span className="btn-words" style={{ visibility: busy === null ? 'visible' : 'hidden' }}>{children}</span>
+          {busy !== null && <span className="btn-busy">{busy}</span>}
+        </span>
+      )}
+    </button>
   );
 }

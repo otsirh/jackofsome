@@ -106,6 +106,12 @@ select.formField:enabled:not([multiple]) {
   .toolLabelKeep { display: none; }
   /* Two rows at most. Tapping the logo also leads to another file. */
   .zoom, .finish .link { display: none; }
+  /* All that is left of the second row. Its words stay whole, and stand in two lines before they go to a third. */
+  .finish { flex: 1 1 min-content; overflow-wrap: break-word; }
+  .finish :global(.btn) { flex: 1; }
+}
+@media (width < 24em) {
+  .finish svg { display: none; }
 }
 
 /* A low window: tokens.css says which. */
