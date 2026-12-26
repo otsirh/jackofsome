@@ -122,6 +122,8 @@ const WHOLE = new RegExp([
  * By their numbers, because editors show such letters in another order than they are written in.
  */
 const FRONT = /^(?:[\u0648\u05d5]\t*)?(?:[\u0644\u0628\u05dc\u05d1]\t*)?/;
+/** A number that is one group again and again: 482 482. */
+const AGAIN = /^(\d{2,})(?:\D+\1)+$/;
 
 /** What a page, a note or the name of a file says, made ready for looking into. */
 export interface Said {
@@ -137,6 +139,8 @@ export interface Said {
 interface Edges {
   noStart: ReadonlySet<number>;
   noEnd: ReadonlySet<number>;
+  /** Where one of the groups of "482 482" begins or ends. Whatever number that is, 482 is all it says, so there it counts as well. */
+  again: ReadonlySet<number>;
 }
 
 export function read(written: string): Said {
@@ -157,26 +161,35 @@ export function read(written: string): Said {
 }
 
 function edgesOf(text: string): Edges {
-  const [noStart, noEnd] = [new Set<number>(), new Set<number>()];
+  const [noStart, noEnd, again] = [new Set<number>(), new Set<number>(), new Set<number>()];
   for (const { 0: whole, index, groups } of text.matchAll(WHOLE)) {
     if (groups!.apart) continue;
     const front = FRONT.exec(whole)![0].length;
+    const isAgain = AGAIN.test(whole);
     for (let at = 1; at < whole.length; at++) {
       noEnd.add(index + at);
       if (at > front) noStart.add(index + at);
+      if (isAgain && /\D/.test(whole.slice(at - 1, at + 1))) again.add(index + at);
     }
   }
-  return { noStart, noEnd };
+  return { noStart, noEnd, again };
 }
 
 /** Which piece each character of `text` comes from, if these are the pieces that were read as one. */
-export const originsIn = (pieces: string[]): number[] => pieces.flatMap((piece, index) => Array<number>(apart(piece).length).fill(index));
+export function originsIn(pieces: string[]): number[] {
+  // Most are single letters, and the same few of them come thousands of times.
+  const lengths = new Map(Array.from(new Set(pieces), (piece) => [piece, apart(piece).length]));
+  return pieces.flatMap((piece, index) => Array<number>(lengths.get(piece)!).fill(index));
+}
 
 /** Where a text is said: from which character of `said.text`, and before which. */
 export function placesOf(said: Said, text: string): [from: number, to: number][] {
   const { text: own, squeezed: key } = read(text);
   const short = isShort(text);
-  const isWhole = (from: number, to: number) => !said.edges.noStart.has(from) && !said.edges.noEnd.has(to) && isSpacedLike(said.text, from, to, own);
+  const isWhole = (from: number, to: number) => {
+    const { noStart, noEnd, again } = said.edges;
+    return (!noStart.has(from) || again.has(from)) && (!noEnd.has(to) || again.has(to)) && isSpacedLike(said.text, from, to, own);
+  };
   const places: [number, number][] = [];
   for (let at = key ? said.squeezed.indexOf(key) : -1; at >= 0;) {
     const from = said.from[at]!;

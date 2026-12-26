@@ -1,46 +1,58 @@
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { around, clipTo, covers, moveWithin, overlap, type Cover, type Rect } from '../boxes.ts';
-import { notesOf } from './hidden.ts';
-import { lettersOf } from './letters.ts';
-import { originsIn, placesOf, read } from './same.ts';
+import { around, covers, overlap, type Cover, type Rect } from '../boxes.ts';
+import { isUnder, shownOf, writtenOn, type Part } from './hidden.ts';
+import { originsIn, placesOf, read, type Said } from './same.ts';
 
 /** A place where a page says a text: its letters, or the field that has it in it, and the boxes that would hide them. */
 export interface Repeat<B extends Cover = Cover> {
   text: string;
-  letters: Rect[];
+  letters: Part[];
   boxes: B[];
 }
 
 /**
- * Every place where a page says one of these texts. The page is read and compared the way the check does it,
- * so what the check has found on it is found here too.
+ * Every place where a page says one of these texts. `boxes` are those that are on it already, and `here` has the texts that
+ * the check has found on it all the same.
+ *
+ * With these boxes, the page is read and compared the way the check does it, and then again with those over what was found,
+ * until there is nothing left to find. So whatever the check has found is found here too, and also what is a word or a
+ * number of its own only since the text beside it is covered.
  */
-export async function repeatsOn(page: PDFPageProxy, texts: string[]): Promise<Repeat[]> {
-  const size = page.getViewport({ scale: 1 });
-  const notes = (await notesOf(page)).map(({ texts: lines, rect: { x, y, width, height } }) => ({
-    text: `\n${lines.join('\n')}`,
-    // With what is drawn around a field. A note that the page does not show gets a small box all the same:
-    // it goes away with the rest of the page, once that is a picture.
-    rect: clipTo(moveWithin({ x: x - 2, y: y - 2, width: width + 4, height: height + 4 }, 0, 0, size), size),
-  }));
-  const pieces = [...await lettersOf(page), ...notes];
-  const written = pieces.map(({ text }) => text);
-  const said = read(written.join(''));
-  const from = originsIn(written);
-
+export async function repeatsOn(page: PDFPageProxy, texts: string[], boxes: Rect[] = [], here = texts): Promise<Repeat[]> {
+  const written = await writtenOn(page);
   // The longest first: a number inside a line that is covered needs no box of its own.
   const longest = [...texts].sort((a, b) => read(b).squeezed.length - read(a).squeezed.length);
-  return longest.flatMap((text) => placesOf(said, text).map(([first, end]) => {
-    const letters = pieces.slice(from[first], from[end - 1]! + 1).map(({ rect }) => rect);
-    return { text, letters, boxes: joined(letters).map((rect) => ({ ...rect, says: text })) };
-  }));
+  const placesIn = ({ said, from }: { said: Said; from: number[] }): Repeat[] =>
+    longest.flatMap((text) => placesOf(said, text).map(([first, end]) => {
+      const letters = written.parts.slice(from[first], from[end - 1]! + 1);
+      // A broken file can have a letter nowhere at all, and no box would hide it.
+      const rects = joined(letters.map(({ room }) => room)).filter(({ x, y, width, height }) => Number.isFinite(x + y + width + height));
+      return { text, letters, boxes: rects.map((rect) => ({ ...rect, says: text })) };
+    }));
+
+  // Of a number that is covered in part, the rest may have been left to be seen.
+  const isMeant = (repeat: Repeat) => here.includes(repeat.text) || uncovered([repeat], boxes).length === 0;
+  const repeats = placesIn(written).filter(isMeant);
+  for (let last: string | undefined; ;) {
+    const pieces = shownOf(written, [...boxes, ...uncovered(repeats, boxes)]);
+    const shown = pieces.join('');
+    if (shown === last) return repeats;
+    last = shown;
+    repeats.push(...placesIn({ said: read(shown), from: originsIn(pieces) }));
+  }
 }
 
 /** Boxes for those of the places on a page that `boxes` do not hide. */
 export function uncovered<B extends Cover>(repeats: Repeat<B>[], boxes: Rect[]): B[] {
   const added: B[] = [];
-  const isCovered = (letter: Rect) => boxes.some((box) => covers(box, letter)) || added.some((box) => covers(box, letter));
-  for (const { letters, boxes: own } of repeats) if (!letters.every(isCovered)) added.push(...own);
+  const all: Rect[] = [...boxes];
+  // A line across a field goes over the middle of it, and still hides nothing.
+  const isCovered = (part: Part) => all.some((box) => covers(box, part.room)) && (!part.isNote || !part.isShown || isUnder(part, all));
+  for (const { letters, boxes: own } of repeats) {
+    if (letters.every(isCovered)) continue;
+    added.push(...own);
+    all.push(...own);
+  }
   return added;
 }
 

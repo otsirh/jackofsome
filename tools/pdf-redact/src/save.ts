@@ -89,12 +89,9 @@ export async function coverLeftovers(pdf: Pick<OpenedPdf, 'doc'>, leftovers: Lef
   for (const [index, number] of numbers.entries()) {
     progress({ page: index + 1, pages: numbers.length });
     const page = await pdf.doc.getPage(number + 1);
-    const own = madeByPage.get(number) ?? [];
     const here = leftovers.filter(({ pages }) => pages.includes(number)).map(({ text }) => text);
-    const repeats = await repeatsOn(page, own.length > 0 ? leftovers.map(({ text }) => text) : here);
-    // Of a number that is covered in part, the rest may have been left to be seen.
-    const isMeant = (repeat: Repeat) => here.includes(repeat.text) || uncovered([repeat], own).length === 0;
-    found.set(number, repeats.filter(isMeant).map((repeat) => ({
+    const repeats = await repeatsOn(page, leftovers.map(({ text }) => text), madeByPage.get(number), here);
+    found.set(number, repeats.map((repeat) => ({
       ...repeat, boxes: repeat.boxes.map((box) => ({ ...box, id: crypto.randomUUID(), page: number })),
     })));
     page.cleanup();

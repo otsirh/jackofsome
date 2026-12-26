@@ -799,9 +799,11 @@ called `redacted.pdf`.
 What counts as the same text is decided in one place for all of them (`engine/same.ts`). Spaces and letter case make no
 difference. A text of four letters or more is also found inside longer words. A shorter one would be there by chance, so
 it has to stand as a word or a number of its own: "Иво" is not in "живота", and "482" is not in "14825", "1 482 113" or
-"482.50". In writing without spaces between the words (Chinese, Japanese, Thai) and in Korean, where endings are
-attached to a name, two characters are found wherever they stand. A single letter or digit is on nearly every page, so
-it is not searched for, and the tool names it among what the person has to look for.
+"482.50". But "482 482" has it twice, whatever number that is. And what a box leaves of a number is no longer that
+number: with one end of "482 113 482" covered, the 482 at the other end counts. In writing without spaces between the
+words (Chinese, Japanese, Thai) and in Korean, where endings are attached to a name, two characters are found wherever
+they stand. A single letter or digit is on nearly every page, so it is not searched for, and the tool names it among
+what the person has to look for.
 
 Nor does it matter which of several signs a letter is written with. People leave out the dots of "ё" and the accents of
 Greek, capitals make "SS" of "ß", and a number can be written in the digits of Arabic or Hindi. And when a font has one
@@ -815,7 +817,8 @@ Where exactly each letter stands is computed from the operations that draw the p
 gives the text in pieces and says only where each one starts and how long it is. These positions tell what is under a
 box and where to put a new one. It also leaves the pieces in the order they are drawn, and in Arabic and Hebrew that is
 mostly from left to right, so they are put in the order they are read. The button reads the page and compares the text
-in the same way as the check, so it finds everything that the check found.
+in the same way as the check: with a gap wherever a box is, and then again with the new boxes on it, until nothing more
+turns up. So it finds everything that the check found on a page. If all of that is covered already, it says so.
 
 Limitations:
 
