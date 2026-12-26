@@ -81,8 +81,12 @@ const STRIPS: Record<string, Strip> = {
 /** In points. The strips stand side by side on three pages, one below the other, with some white between them. */
 const [WIDE, GAP, HIGH] = [22, 6, 200];
 const ACROSS = (WIDE + GAP) * Object.keys(STRIPS).length;
-/** What is covered on the second page: a part of the first strip, all the others and a part of the last, at its head and at its foot. */
-const [LEFT, RIGHT, DEEP] = [GAP / 2 + 6, ACROSS - GAP / 2 - 6, 20];
+/**
+ * What is covered on the second page: a part of the first strip, all the others and a part of the last, at its head and at its foot.
+ * In the first, the box begins between two digits of a number. On a phone the page is so small that a pixel there is more than
+ * a point, and a digit covered only in part would keep the file from being saved.
+ */
+const [LEFT, RIGHT, DEEP] = [GAP / 2 + 5, ACROSS - GAP / 2 - 5, 20];
 const HEAD_AND_FOOT: Cover[] = [[2, ACROSS, [LEFT, DEEP], [RIGHT, -5]], [2, ACROSS, [LEFT, HIGH - DEEP], [RIGHT, HIGH + 5]]];
 
 /**

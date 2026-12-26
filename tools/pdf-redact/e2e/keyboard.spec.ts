@@ -2,14 +2,14 @@ import { expect, rawPdf, stream, test, type Page, type Site } from '@jackofsome/
 
 const [WIDTH, HEIGHT] = [595, 842];
 
-/** Two pages with the same name on each, whose middle is here. */
-const NAME = { x: 125, y: 95 };
+/** Two pages with the same name on each, whose middle is here. A box that the keyboard makes hides all of it. */
+const NAME = { x: 97, y: 96 };
 const contract = () => rawPdf('contract.pdf', {
   1: '<< /Type /Catalog /Pages 2 0 R >>',
   2: `<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 ${WIDTH} ${HEIGHT}] /Resources << /Font << /F1 6 0 R >> >> >>`,
   3: '<< /Type /Page /Parent 2 0 R /Contents 5 0 R >>',
   4: '<< /Type /Page /Parent 2 0 R /Contents 5 0 R >>',
-  5: stream('BT /F1 20 Tf 60 742 Td (Maria Petrova) Tj ET'),
+  5: stream('BT /F1 12 Tf 60 742 Td (Maria Petrova) Tj ET'),
   6: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
 });
 
