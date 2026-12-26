@@ -72,8 +72,8 @@ export function watchHands(): void {
     if (isPrimary) letGo(...allOf(pointerType));
     // Many press a button twice, and the second time it may be switched off, and tell of no click any more.
     goneOn = !asks(target);
-    // On the scrollbar of the window nobody tells when it is let go.
-    if (!goneOn || button !== 0 || target === document.documentElement) return;
+    // On the scrollbar of the window nobody tells when it is let go. A list that opens may keep that to itself as well.
+    if (!goneOn || button !== 0 || target === document.documentElement || (target as Element).closest('select')) return;
     down.set(pointerId, pointerType);
     hold(true);
   });

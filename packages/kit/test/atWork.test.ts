@@ -27,6 +27,8 @@ const DOWNLOAD = { closest: () => DOWNLOAD };
 const COPY = { closest: (selector: string) => (selector === '.btn' ? COPY : null), nextElementSibling: { matches: () => true } };
 /** On the scrollbar of the window a press belongs to the root of the page. */
 const SCROLLBAR = { closest: () => null };
+/** Such as the one for the format in resize. The system draws what opens. */
+const LIST = { closest: (selector: string) => (selector === 'select' ? LIST : null) };
 
 /** The page hears of it, in the way that browsers tell. */
 function tell(type: string, details: Record<string, unknown> = {}): void {
@@ -155,11 +157,12 @@ describe('what has to wait until all is let go', () => {
     expect(isDone()).toBe(true);
   });
 
-  test.each([['on the scrollbar', { target: SCROLLBAR }], ['with the right button', { button: 2 }], ['on a button that asks for it', { target: DOWNLOAD }]])(
-    'does not wait for a press %s', (_, details) => {
-      tell('pointerdown', details);
-      kit.whenLetGo(act);
-      expect(act).toHaveBeenCalledOnce();
-    },
-  );
+  test.each([
+    ['on the scrollbar', { target: SCROLLBAR }], ['on a list that opens', { target: LIST }],
+    ['with the right button', { button: 2 }], ['on a button that asks for it', { target: DOWNLOAD }],
+  ])('does not wait for a press %s', (_, details) => {
+    tell('pointerdown', details);
+    kit.whenLetGo(act);
+    expect(act).toHaveBeenCalledOnce();
+  });
 });
