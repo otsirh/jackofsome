@@ -49,8 +49,8 @@ The rules that keep it simple:
 1. A folder `tools/<id>/` with `package.json` (named `@jackofsome/<id>`) and `manifest.ts`. The `id` field must match the
    folder, and `accent` must be a color on which white can be read. The tints and texts that are made of it can then be
    read as well: `packages/kit/test/accent.test.ts` computes them for every tool.
-2. A React component as the `default` export, taking `ToolProps`. In its styles, whatever has letters in it or is pressed
-   counts in `rem` (see "Larger letters").
+2. A React component as the `default` export, taking `ToolProps`, and beside it its `messages` (see "The first visit to a
+   tool"). In its styles, whatever has letters in it or is pressed counts in `rem` (see "Larger letters").
 3. The name and description in all languages are in `about.ts`, and the on-screen texts in `src/locales/<language>.ts`.
 4. `npm install`.
 5. A test in `e2e/` that goes from a file dropped on the home page to what the tool gives back (see "Browser tests").
@@ -786,6 +786,22 @@ twice as large. What can be as wide as it likes, such as an enlarged page of a P
 - A window that is narrow as well as low has no room for even one row, so there the buttons scroll away with the page. A
   phone is left out of that, again because of its keyboard: it has no mouse, and `pointer: fine` is asked for.
 
+### The first visit to a tool
+
+Most people come to a tool by its own address, and on a slow connection every question to the site costs them a moment.
+So what a tool starts with is asked for all at once, and not one thing after another:
+
+- Its page names the files: its script, the ones that this imports, and its styles (`apps/web/pages.ts`). The browser
+  fetches them together with the first script of the site, and not only when that runs. A style sheet is only fetched
+  ahead: put to use by the page, it would hold up the first script.
+- The first script asks for the texts of the tool at the same time as for those of the shell (`askAhead()` in
+  `apps/web/src/Shell.tsx`). For that every tool gives out its `messages` beside its component.
+- The page is drawn with the tool in it. Only if the tool takes noticeably longer than the rest does it say "Loading…"
+  meanwhile.
+
+Measured on 2026-12-26 in Chromium, at 1.6 Mbit/s with 150 ms to the site and half the speed of a laptop: "Fill and sign
+PDF" is there after 3.4 seconds instead of 4.7, and "Compare texts" after 2.3 instead of 2.9.
+
 ### When a file of the site does not arrive
 
 A train, a hotel network or a deploy while the page is open: a file of the site itself may not come. `loadOnce()` and
@@ -813,7 +829,9 @@ In the build, `apps/web/src/preload.ts` takes the place of the code that Vite pu
 the site starts only when all of its files are here. Measured in the browsers themselves, on 2026-12-25: when a script
 does not come that another one imports, Safari does not ask for it again until the page is reloaded. When a page comes
 in its place, as from a hotel network or from a host that answers everything with the home page, Safari takes that for
-the script even after a reload. So a script that has failed once is fetched past the browser's caches.
+the script even after a reload. And what a page has asked for ahead as a style sheet it gives to every link after that,
+also if it is none. So a file that has failed once is fetched past the browser's caches. What a page names for its tool
+does not count as here for that: it may still be on its way, or be lost like any other file.
 
 All of this is in the first script. If that one does not come, or the browser is too old for it, the page stays empty.
 After ten seconds it says so by itself, in all languages one under another (`apps/web/waiting.ts`): the build puts the
@@ -982,7 +1000,8 @@ test('a page is turned', async ({ page, site }) => {
   a test do. `site.giveFromDisk()` gives files that lie on the disk, and what it returns takes them away from there. A
   WebP or an AVIF is a `png()` that sharp has packed (`tools/annotate/e2e/photo-weight.spec.ts`).
 - **Files of the site get lost in the test:** with `loseFiles()` they get no answer, the home page comes in their place,
-  or a new version of the site has taken them away. Without any connection there is `context.setOffline()`.
+  or a new version of the site has taken them away. With `holdFiles()` they are long in coming. Without any connection
+  there is `context.setOffline()`.
 - **Chromium itself is asked** whether it would keep the password of a file, or an address from a contract
   (`apps/web/e2e/kept-by-chromium.spec.ts`). Only the whole Chromium keeps such things. The command above fetches it
   together with the small one, in which all other tests run. GitHub fetches only the small one, and there these tests are

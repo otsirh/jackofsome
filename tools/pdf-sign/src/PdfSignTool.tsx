@@ -6,6 +6,8 @@ import { openPdf, type OpenedPdf } from './engine/open.ts';
 import { messages } from './messages.ts';
 import css from './pdf-sign.module.css';
 
+export { messages };
+
 type State =
   | { step: 'choose'; error?: 'invalid' | 'word' | 'xfa' | 'no-pages' | 'missing' | 'browser' | FileFailure }
   | { step: 'opening' }

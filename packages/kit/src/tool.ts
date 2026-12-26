@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { Localized } from './i18n.ts';
+import type { Localized, Messages } from './i18n.ts';
 
 /**
  * The contract between the shell and a tool. The shell knows nothing else
@@ -20,8 +20,11 @@ export interface ToolManifest {
   acceptsMany?: string[];
   /** How many files that can be, where it is not any number. */
   atMost?: number;
-  /** Loaded only when the tool is opened, so tools do not weigh on each other. */
-  load: () => Promise<{ default: ComponentType<ToolProps> }>;
+  /**
+   * Loaded only when the tool is opened, so tools do not weigh on each other. `messages` are its texts, together with those
+   * that they bring along: whoever comes to the address of the tool gets them at the same time as the texts of the shell.
+   */
+  load: () => Promise<{ default: ComponentType<ToolProps>; messages: Messages<unknown> }>;
 }
 
 export interface ToolProps {

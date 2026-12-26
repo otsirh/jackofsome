@@ -89,6 +89,36 @@ test.each([...pages, '/nothing'])('%s starts as every other page does', async (a
   expect(page.html).toContain('<meta http-equiv="Content-Security-Policy"');
 });
 
+/** A script and all that it imports as it starts, by what stands in the scripts themselves and not by what the build says of them. */
+function withImports(script: string, found = new Set<string>()): Set<string> {
+  if (found.has(script)) return found;
+  found.add(script);
+  const code = readFileSync(join(dist, 'assets', script), 'utf8');
+  for (const [, imported] of code.matchAll(/\b(?:from|import)"\.\/([\w.-]+\.js)"/g)) withImports(imported!, found);
+  return found;
+}
+
+/** The files that a page asks for before any script has run. */
+async function namedBy(address: string): Promise<string[]> {
+  const { html, script } = await read(address);
+  return [script!, ...[...html.matchAll(/<link rel="(?:modulepreload|preload|stylesheet)"[^>]* href="([^"]+)"/g)].map(([, file]) => file!)];
+}
+
+test.each([...pages, '/nothing'])('%s names all that its own tool starts with, and nothing of another one', async (address) => {
+  const files = readdirSync(join(dist, 'assets'));
+  const start = basename((await read('/')).script!);
+  const needed = [...withImports(start), files.find((file) => /^index-.*\.css$/.test(file))!];
+  if (tools.includes(address.slice(1))) {
+    const [, component] = /import\('\.\/src\/(\w+)\.tsx'\)/.exec(readFileSync(join(ROOT, 'tools', address, 'manifest.ts'), 'utf8'))!;
+    const [script, style] = ['js', 'css'].map((type) => files.find((file) => file.startsWith(`${component}-`) && file.endsWith(type))!);
+    needed.push(style!, ...withImports(script!));
+  }
+  const named = await namedBy(address);
+  expect(named.toSorted()).toEqual([...new Set(needed)].map((file) => `/assets/${file}`).toSorted());
+  // Whoever is on a slow connection should see the frame of the page first, so what the site starts with comes before the rest.
+  expect(named.slice(0, 3).map((file) => basename(file))).toEqual([start, expect.stringMatching(/^rolldown-runtime-/), expect.stringMatching(/^index-.*\.css$/)]);
+});
+
 test.each(['/nothing', '/nothing/here', '/pdf-sign/nothing', '/assets/none.js', '/assets/', '/tool-assets/pdf/none.wasm', '/_headers'])(
   '%s does not exist, and the answer says so',
   async (address) => {

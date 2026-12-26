@@ -10,6 +10,8 @@ import { olderFirst } from './order.ts';
 import { MOST, roomOnPaper } from './paper.ts';
 import { places } from './places.ts';
 
+export { messages };
+
 const NARROW = '(max-width: 47.5em)';
 
 interface Side {

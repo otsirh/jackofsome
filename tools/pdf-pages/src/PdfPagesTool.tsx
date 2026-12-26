@@ -18,6 +18,8 @@ import { AddError, readSource, type AddFailure, type Source } from './sources.ts
 import { Tile } from './Tile.tsx';
 import { useReorder } from './useReorder.ts';
 
+export { messages };
+
 const ACCEPT = ['application/pdf', ...IMAGE_PICKER];
 /** What is taken out of a folder. */
 const TYPES = ['application/pdf', ...IMAGE_TYPES];

@@ -22,3 +22,24 @@ export async function loseFiles(page: Page, files: RegExp, instead: 'no answer' 
     areLost = false;
   };
 }
+
+/**
+ * From now on these files of the site are long in coming: they are here once `letGo` is called. `asked` are the names of
+ * those that somebody waits for. With `about` it is only for those with these words in them, whatever the build has called them.
+ */
+export async function holdFiles(page: Page, files: RegExp, about = ''): Promise<{ asked: string[]; letGo: () => void }> {
+  const asked: string[] = [];
+  let areHeld = true;
+  let letGo = () => {};
+  const free = new Promise<void>((resolve) => (letGo = resolve)).then(() => (areHeld = false));
+  await page.route(files, async (route) => {
+    if (!areHeld) return route.fallback();
+    const answer = await route.fetch();
+    if ((await answer.text()).includes(about)) {
+      asked.push(route.request().url().replace(/^.*\//, ''));
+      await free;
+    }
+    await route.fulfill({ response: answer });
+  });
+  return { asked, letGo };
+}

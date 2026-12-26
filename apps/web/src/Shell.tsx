@@ -221,6 +221,23 @@ export function Home() {
 
 const codeOf = loadOnce((tool: ToolManifest) => tool.load());
 
+/** How long the page waits for the tool once it could be drawn without it, in milliseconds. */
+const A_MOMENT = 200;
+
+/**
+ * For the tool that the address names: asks for it and for its texts at once, so that they come together with the texts of
+ * the shell and not after them. Over when the page can be drawn with the tool in it, or a moment after it could be drawn
+ * without. Drawn at once it would say "Loading…" for a blink, and what React has put in the place of something stays for
+ * 0.3 seconds, however soon the thing itself is here.
+ */
+export async function askAhead(tool: ToolManifest): Promise<void> {
+  const lang = initialLang();
+  const ofTool = codeOf(tool).then((code) => code.messages.get(lang));
+  const ofShell = messages.get(lang).then(() => new Promise((resolve) => setTimeout(resolve, A_MOMENT)));
+  // What goes wrong is said on the page, in the place of what did not come.
+  await Promise.race([ofTool, ofShell]).catch(() => {});
+}
+
 export function ToolPage({ tool }: { tool: ToolManifest }) {
   const lang = useLang();
   const t = useMessages(messages);

@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Localized } from '@jackofsome/kit';
 import sharp from 'sharp';
-import type { Plugin } from 'vite';
+import type { Plugin, Rolldown } from 'vite';
 import english from './src/locales/en.ts';
 import { waiting } from './waiting.ts';
 
@@ -60,11 +60,12 @@ function introduce({ path, title, name, description }: Page): string[] {
 /**
  * Makes a page for every tool, and one for the addresses that do not exist. They all start the same site, which reads
  * the address, so they differ only in what they say before that: the title and the description that search engines
- * list and messengers show under a link. Messengers run no scripts, and search engines not always.
+ * list and messengers show under a link, and the files that the tool starts with. Messengers run no scripts, and search
+ * engines not always. The files come together with the script of the site, and not only once that is here and running.
  *
- * They say it in English. The address does not tell in which language it will be read, so there can be only one, and
- * English is what the site itself speaks to whoever asks for no language it knows. A search engine that does run the
- * scripts is such a visitor, and finds the same words before and after.
+ * They say what they are about in English. The address does not tell in which language it will be read, so there can be
+ * only one, and English is what the site itself speaks to whoever asks for no language it knows. A search engine that
+ * does run the scripts is such a visitor, and finds the same words before and after.
  */
 export function pages(): Plugin {
   let base = '';
@@ -86,14 +87,26 @@ export function pages(): Plugin {
         const index = bundle['index.html'];
         if (index?.type !== 'asset') this.error('Vite no longer makes index.html before pages() runs.');
         const template = String(index.source);
-        const fill = (head: string[], withoutScripts: string) =>
-          template
+        const fill = (head: string[], withoutScripts: string, ahead: string[] = []) => {
+          // What the site itself starts with stands there already, and comes first.
+          const links = ahead.filter((file) => !template.includes(file)).map((file) => `    ${linkTo(base + file)}\n`);
+          return template
             .replace('<title>jackofsome</title>', () => head.join('\n    '))
+            .replace('  </head>', (end) => links.join('') + end)
             .replace('<div id="root">', (root) => `<noscript><p>${escape(withoutScripts)}</p></noscript>\n    ${root}`);
+        };
+
+        /** What the build has made of the script that the manifest of a tool loads, and all that has to be here for it to start. */
+        const startOf = (tool: string) => {
+          const [code] = this.getModuleInfo(join(TOOLS, tool, 'manifest.ts'))?.dynamicallyImportedIds ?? [];
+          const chunk = Object.values(bundle).find((file) => file.type === 'chunk' && file.isDynamicEntry && file.facadeModuleId === code);
+          if (!chunk) this.error(`The build has no script of its own for the tool "${tool}".`);
+          return [...withImports(chunk.fileName, bundle)];
+        };
 
         const found = await findPages();
         for (const page of found) {
-          const html = fill(introduce(page), `${page.description} The page needs JavaScript for that.`);
+          const html = fill(introduce(page), `${page.description} The page needs JavaScript for that.`, page.path ? startOf(page.path) : []);
           if (page.path) write(`${page.path}.html`, html);
           else index.source = html;
         }
@@ -111,6 +124,22 @@ export function pages(): Plugin {
     },
   };
 }
+
+/** A script of the build with all the others that it imports as it starts, and their style sheets. */
+function withImports(script: string, bundle: Rolldown.OutputBundle, found = new Set<string>()): Set<string> {
+  const chunk = bundle[script];
+  if (chunk?.type !== 'chunk' || found.has(script)) return found;
+  for (const file of [script, ...(chunk.viteMetadata?.importedCss ?? [])]) found.add(file);
+  for (const imported of chunk.imports) withImports(imported, bundle, found);
+  return found;
+}
+
+/**
+ * Has the browser fetch a file before anything asks for it. A style sheet is not put to use here: it would hold up the first
+ * script until it is here. What becomes of the files is up to `src/preload.ts`, when the site starts the tool.
+ */
+const linkTo = (address: string) =>
+  `<link ${address.endsWith('.css') ? 'rel="preload" as="style"' : 'rel="modulepreload"'} crossorigin href="${address}">`;
 
 const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 

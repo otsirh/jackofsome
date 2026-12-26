@@ -6,7 +6,7 @@ export { HEIC_DECODER, withoutHeic } from './heicDecoder.ts';
 export { testWithWorker, type Host } from './host.ts';
 export { beInsideAnApp, type ShareSheet } from './iphone.ts';
 export type { Box, Look, Looks } from './looks.ts';
-export { loseFiles } from './lostFiles.ts';
+export { holdFiles, loseFiles } from './lostFiles.ts';
 export { ageBrowser } from './oldBrowser.ts';
 export { readPdf, unpackPdf, type PdfAnnotation, type PdfContent, type PdfPage, type PdfText } from './readPdf.ts';
 export { readCameraNotes } from './readCameraNotes.ts';

@@ -8,6 +8,8 @@ import css from './annotate.module.css';
 import { Annotator } from './Annotator.tsx';
 import { messages } from './messages.ts';
 
+export { messages };
+
 export interface OpenedImage {
   name: string;
   /** How many bytes there were in its file, and whether it has lost something to come to so few: null if the file did not tell. */

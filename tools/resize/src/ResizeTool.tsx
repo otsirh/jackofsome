@@ -14,6 +14,8 @@ import { messages } from './messages.ts';
 import { outputName } from './names.ts';
 import css from './resize.module.css';
 
+export { messages };
+
 const FORMATS = { 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WebP' } as const satisfies Record<OutputType, string>;
 const TYPES = Object.keys(FORMATS) as OutputType[];
 

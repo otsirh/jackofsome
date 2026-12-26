@@ -5,7 +5,7 @@ import { ignoreSecondPress, watchHands } from '@jackofsome/kit';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
-import { Home, LastResort, NotFound, Shell, ToolPage } from './Shell.tsx';
+import { askAhead, Home, LastResort, NotFound, Shell, ToolPage } from './Shell.tsx';
 import { keepChanges } from './keepChanges.ts';
 import { tools } from './registry.ts';
 
@@ -36,8 +36,11 @@ keepChanges();
 watchHands();
 ignoreSecondPress();
 
-createRoot(document.getElementById('root')!).render(
+const draw = () => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <RouterProvider router={router} />
   </StrictMode>,
 );
+const addressed = tools.find(({ id }) => router.state.matches.at(-1)?.route.path === `/${id}`);
+if (addressed) void askAhead(addressed).then(draw);
+else draw();

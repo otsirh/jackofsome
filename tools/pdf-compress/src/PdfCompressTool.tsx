@@ -13,6 +13,8 @@ import { Row } from './Row.tsx';
 import { Cautions, Standing } from './Standing.tsx';
 import { ACCEPT, useFiles } from './useFiles.ts';
 
+export { messages };
+
 /** The limit as typed. Kept as text, so that a half-typed number is not corrected under the fingers. */
 interface Form {
   bytes: string;

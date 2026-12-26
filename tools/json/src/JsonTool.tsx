@@ -13,6 +13,8 @@ import { replaceInText } from './replaceInText.ts';
 import { SelectedRow } from './SelectedRow.tsx';
 import { Tree, type Selection } from './Tree.tsx';
 
+export { messages };
+
 type View = 'tree' | 'formatted' | 'minified';
 
 const useKept = keep({ box: emptyBox, view: 'tree' as View }, ({ box }) => hasUnsavedText(box));

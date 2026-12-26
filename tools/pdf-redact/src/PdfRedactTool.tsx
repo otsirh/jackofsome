@@ -6,6 +6,8 @@ import { messages } from './messages.ts';
 import { openPdf, type OpenedPdf } from './open.ts';
 import css from './pdf-redact.module.css';
 
+export { messages };
+
 type State =
   | { step: 'choose'; error?: 'invalid' | 'word' | 'xfa' | 'no-pages' | 'missing' | 'browser' | FileFailure }
   | { step: 'opening' }
