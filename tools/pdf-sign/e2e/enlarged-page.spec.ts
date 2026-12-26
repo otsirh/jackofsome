@@ -133,3 +133,43 @@ test('it opens where the person is, and can still be read when the page gets sma
     expect(await glass.box(dialog)).toBeNear(usual, PIXEL);
   }
 });
+
+test('a message that floats over the page is seen on an enlarged one too, as large as ever, and can be used', async ({ page, site }) => {
+  let letThrough = () => {};
+  const free = new Promise<void>((resolve) => (letThrough = resolve));
+  await page.route(/NotoSansArabic/, (route) => free.then(() => route.continue()));
+  await site.open('/pdf-sign');
+  await site.drop(await pdf('contract.pdf', ['Tenant:', '', 'Landlord:']));
+  const glass = await onGlass(page);
+  const sheet = page.getByRole('region', { name: 'Page 3' });
+  const message = page.locator('.notice-unseen');
+  await glass.tap('Text');
+  await sheet.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await glass.draw(sheet, [[0.5, 0.4]]);
+  await page.keyboard.type('سلام');
+  await page.keyboard.press('Escape');
+  await glass.tap('Select');
+  site.expectError(/No room for a file/);
+  await page.evaluate(() => {
+    HTMLAnchorElement.prototype.click = () => {
+      throw new Error('No room for a file');
+    };
+  });
+  await glass.tap('Download PDF');
+  // Whoever goes on is not led to the message at the top.
+  await glass.draw(sheet, [[0.5, 0.7]]);
+  letThrough();
+  await expect(message).toContainText('The file could not be saved.');
+  const usual = await glass.box(message);
+  expect(usual.y + usual.height).toBeCloseTo(844 - 16, 0);
+
+  await glass.enlarge(sheet, 2.5);
+  await expect.poll(() => glass.box(message)).toBeNear(usual, PIXEL);
+  // It goes along when the page is moved under the glass, and gets no smaller and no larger with the page.
+  await glass.draw(sheet, [[0.6, 0.6], [0.5, 0.5], [0.4, 0.4]]);
+  await expect.poll(() => glass.box(message)).toBeNear(usual, PIXEL);
+  await glass.setZoom(1.5);
+  await expect.poll(() => glass.box(message)).toBeNear(usual, PIXEL);
+  await glass.tap('Show');
+  await expect(message).toHaveCount(0);
+});

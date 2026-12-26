@@ -223,8 +223,11 @@ and the work keeps its place on the screen:
   scrolled up any further, and the place of what has gone stays empty until something else is said.
 - **Whoever has done nothing since the button was pressed is led to the message:** `ref={bringIntoView}`. Whoever has gone
   on, which is to scroll, to type or to press something on the page, stays there. `UnseenNotice` then shows at the bottom
-  of the window how the message begins, with a button that leads there. A screen reader reads the message itself when it
-  comes, and not this.
+  how the message begins, with a button that leads there. A screen reader reads the message itself when it comes, and not
+  this.
+
+The bottom of the window is not always in sight: the keyboard of a phone covers it, and the page may have been made
+larger. So what floats there has `ref={floatInSight}`, which keeps it at the bottom of what is seen.
 
 `packages/kit/src/atWork.ts` knows what the hands are at, for the whole site at once. A button that asks for something is
 known by its looks: the one that stands out and the one right before it, or one in a message. New files ask for something

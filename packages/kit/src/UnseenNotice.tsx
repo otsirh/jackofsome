@@ -1,5 +1,6 @@
 import { forget, leadTo, startOf, useUnseen } from './bringIntoView.ts';
 import { FileIcon } from './FileList.tsx';
+import { floatInSight } from './floatInSight.ts';
 import { useMessages } from './i18n.ts';
 import { messages } from './messages.ts';
 
@@ -20,7 +21,7 @@ export function UnseenNotice() {
     forget(message);
   };
   return (
-    <div className="notice notice-unseen" aria-live="off">
+    <div className="notice notice-unseen" aria-live="off" ref={floatInSight}>
       {/* Taken over each time this is rendered, once the message itself has been: it may be in another language by now. */}
       <p ref={(line) => void (line && (line.textContent = startOf(message).textContent))} />
       <button type="button" className="btn" onClick={show}>{t.show}</button>
