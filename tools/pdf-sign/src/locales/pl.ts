@@ -1,5 +1,6 @@
 import type { Texts } from './en.ts';
 
+const removeBackground = 'Usuń białe tło';
 const move = `Przesuwaj klawiszami strzałek, a z klawiszem Shift większymi krokami. Klawisz Tab prowadzi do przycisków rozmiaru. Delete usuwa, a Esc prowadzi z powrotem do narzędzi.`;
 
 const texts: Texts = {
@@ -71,16 +72,21 @@ const texts: Texts = {
   type: 'Wpisz',
   photo: 'Zdjęcie',
   drawHint: 'Podpisz się tutaj myszą, palcem lub rysikiem',
+  onlyDot: 'Kropka jest za mała na podpis. Narysuj swój podpis, a potem go wstaw.',
   clear: 'Wyczyść',
   yourName: 'Imię i nazwisko',
+  unseenName: 'Z wpisanego imienia i nazwiska nic nie widać. Wpisz je ponownie.',
   choosePhoto: 'Wybierz zdjęcie swojego podpisu',
   photoHint: 'Podpisz się na białej kartce i zrób zdjęcie z bliska.',
   photoFailed: 'Nie udało się otworzyć zdjęcia. Spróbuj JPG lub PNG.',
-  removeBackground: 'Usuń białe tło',
+  noInk: `Na zdjęciu nie znaleziono podpisu. Podpisz się ciemniejszym długopisem i zrób zdjęcie z mniejszej odległości, przy lepszym świetle. Aby użyć tego zdjęcia bez zmian, wyłącz „${removeBackground}”.`,
+  blankPhoto: 'Na tym zdjęciu nic nie widać. Wybierz inne.',
+  removeBackground,
   blue: 'Niebieski',
   black: 'Czarny',
   remember: 'Zapamiętaj mój podpis w tej przeglądarce',
   place: 'Wstaw podpis',
+  notDrawn: 'Przeglądarka nie zdołała narysować podpisu. Być może brakuje jej pamięci: zamknij inne karty i spróbuj ponownie.',
   signatureDamaged: 'Podpis zapisany w tej przeglądarce jest uszkodzony. Utwórz nowy.',
   signatureNotKept: 'Nie udało się zapisać Twojego podpisu w tej przeglądarce. Możesz go mimo to wstawić, ale następnym razem trzeba będzie utworzyć go ponownie.',
   signatureFailed: (page: number) => `Nie udało się zapisać pliku z powodu podpisu na stronie ${page}. Usuń ten podpis i utwórz nowy.`,

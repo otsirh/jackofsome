@@ -1,18 +1,22 @@
-import { CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
+import { CanvasLimitError, CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  bringIntoView, Button, Dialog, FileError, filesOf, isMistake, kitMessages, MissingNotice, takeHold, useMessages,
-  type FileFailure,
+  bringIntoView, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages, MissingNotice, takeHold, useMessages,
+  useSettled, type FileFailure,
 } from '@jackofsome/kit';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
-import { paintStrokes, signatureFromPhoto, signatureFromStrokes, signatureFromText, type Signature, type Stroke } from './image.ts';
+import { openPhoto, paintStrokes, signatureFromPhoto, signatureFromStrokes, signatureFromText, type Signature, type Stroke } from './image.ts';
 import { isRemembered, loadSignature, saveSignature } from './store.ts';
 
 const COLORS = { blue: '#1c3296', black: '#111418' } as const;
 type Color = keyof typeof COLORS;
 type Mode = 'draw' | 'type' | 'photo';
+/** The browser did not make a picture of the signature. Refused: it does not let the page read what it drew. */
+type NotDrawn = 'refused' | 'notDrawn';
+/** Why nothing comes of what was drawn or typed. */
+type Refusal = 'onlyDot' | 'unseenName' | NotDrawn;
 
 interface Props {
   onDone: (signature: Signature) => void;
@@ -22,7 +26,7 @@ interface Props {
 export function SignatureDialog({ onDone, onClose }: Props) {
   const t = useMessages(messages);
   const { onlyTaken, notOpened, fileFailures } = useMessages(kitMessages);
-  const problems = { failed: t.photoFailed, cutOff: useMessages(imageMessages).cutOff, browser: notOpened, ...fileFailures };
+  const problems = { ...t, failed: t.photoFailed, cutOff: useMessages(imageMessages).cutOff, browser: notOpened, ...fileFailures };
   const [mode, setMode] = useState<Mode>('draw');
   const [color, setColor] = useState<Color>('blue');
   const [remember, setRemember] = useState(isRemembered);
@@ -34,28 +38,28 @@ export function SignatureDialog({ onDone, onClose }: Props) {
   const [name, setName] = useState('');
   const [font, setFont] = useState<string>(SIGNATURE_FONTS[0]);
   const photo = usePhoto();
-  /** The browser does not let the page read the signature that it drew. */
-  const [refused, setRefused] = useState(false);
-  const body = useRef<HTMLDivElement>(null);
+  /** Why nothing came of what was drawn or typed. Every press gets an answer of its own, so each has a key. */
+  const [problem, setProblem] = useState<{ reason: Refusal; key: string } | null>(null);
+  /** The button was pressed for a name, and the font for it may not be here yet. */
+  const [waiting, setWaiting] = useState(false);
+  // Mostly it is, and what is shown only for a moment flickers.
+  const slow = useSettled(waiting, 400) && waiting;
 
   const ready = { draw: strokes.length > 0, type: name.trim() !== '', photo: photo.signature !== null }[mode];
-  const finish = async () => {
-    setRefused(false);
+  const place = () => {
+    setWaiting(false);
+    setProblem(null);
+    // Enter held down would press again, and nobody could read what is said to the first press.
+    ignoreHeldKey();
+    const refuse = (reason: Refusal) => setProblem({ reason, key: crypto.randomUUID() });
     let signature = photo.signature;
     try {
       if (mode === 'draw') signature = signatureFromStrokes(strokes, COLORS[color]);
-      if (mode === 'type') {
-        // If the font cannot be fetched, the name is drawn as the buttons show it: in a font the browser has.
-        await loadFont(font).catch(() => {});
-        // Whoever did not wait for it has closed the dialog, and wants no signature any more.
-        if (!body.current) return;
-        signature = signatureFromText(name, font, COLORS[color]);
-      }
+      if (mode === 'type') signature = signatureFromText(name, font, COLORS[color]);
     } catch (error) {
-      if (!(error instanceof ReadBackError)) throw error;
-      return setRefused(true);
+      return refuse(whyNotDrawn(error));
     }
-    if (!signature) return;
+    if (!signature) return refuse(mode === 'draw' ? 'onlyDot' : 'unseenName');
     if (!saveSignature(remember ? signature : null)) {
       // Pressed once more, the button places it without keeping it.
       setRemember(false);
@@ -63,6 +67,24 @@ export function SignatureDialog({ onDone, onClose }: Props) {
     }
     onDone(signature);
   };
+  const press = () => (mode === 'type' ? setWaiting(true) : place());
+  const placeName = useEffectEvent(place);
+  // Both let go at once when something changes or the dialog closes. `useEffect` may leave a gap, in which the font can still arrive.
+  useLayoutEffect(() => {
+    if (!waiting) return;
+    let isWanted = true;
+    // If the font cannot be fetched, the name is drawn as the buttons show it: in a font the browser has.
+    void loadFont(font).catch(() => {}).then(() => isWanted && placeName());
+    // Whoever did not wait for it has closed the dialog, or gone on with something else, and wants no signature any more.
+    return () => {
+      isWanted = false;
+    };
+  }, [waiting]);
+  // The press, and what was said to it, were about the signature as it was.
+  useLayoutEffect(() => () => {
+    setWaiting(false);
+    setProblem(null);
+  }, [mode, strokes, name, font, color]);
 
   return (
     <Dialog title={t.signatureTitle} onClose={onClose}>
@@ -75,7 +97,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
         ))}
       </div>
 
-      <div className={css.signatureBody} ref={body}>
+      <div className={css.signatureBody}>
         {mode === 'draw' && <DrawPad strokes={strokes} onChange={setStrokes} color={COLORS[color]} hint={t.drawHint} />}
         {mode === 'type' && (
           <TypePad name={name} onName={setName} font={font} onFont={setFont} color={COLORS[color]} label={t.yourName} />
@@ -102,7 +124,8 @@ export function SignatureDialog({ onDone, onClose }: Props) {
             </label>
             {photo.taken && <p className="notice" role="alert">{onlyTaken(photo.taken, 1)}</p>}
             {photo.problem === 'refused' ? <ReadBackNotice onRetry={photo.retry} />
-              : photo.problem ? <p className="error" role="alert">{problems[photo.problem]}</p>
+              : photo.problem ? <p className="error" role="alert" ref={bringIntoView}>{problems[photo.problem]}</p>
+              : photo.slow ? <p className={css.muted} role="status">{t.opening}</p>
               : <p className={css.muted}>{t.photoHint}</p>}
             <MissingNotice inPlace />
             <label className="dialog-check">
@@ -124,7 +147,8 @@ export function SignatureDialog({ onDone, onClose }: Props) {
             )}
           </div>
         )}
-        {mode !== 'photo' && refused && <ReadBackNotice onRetry={() => void finish()} />}
+        {problem && (problem.reason === 'refused' ? <ReadBackNotice key={problem.key} onRetry={press} />
+          : <p key={problem.key} className="error" role="alert" ref={bringIntoView}>{problems[problem.reason]}</p>)}
       </div>
 
       <label className="dialog-check">
@@ -134,7 +158,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
       {notKept && <p className="notice" role="alert" ref={bringIntoView}>{t.signatureNotKept}</p>}
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={onClose}>{t.cancel}</button>
-        <Button className="btn btn-primary" off={!ready} onClick={() => void finish()}>{t.place}</Button>
+        <Button className="btn btn-primary" off={!ready || waiting} aria-live="polite" onClick={press}>{slow ? t.loadingFont : t.place}</Button>
       </div>
     </Dialog>
   );
@@ -231,37 +255,64 @@ function TypePad({ name, onName, font, onFont, color, label }: {
   );
 }
 
+function whyNotDrawn(error: unknown): NotDrawn {
+  if (error instanceof ReadBackError) return 'refused';
+  console.error(error);
+  return 'notDrawn';
+}
+
 function usePhoto() {
+  /** What was chosen last, for as long as it has to be opened. */
   const [file, setFile] = useState<File | null>(null);
+  const [opening, setOpening] = useState(false);
+  // Most photos are there in a moment, and what is shown only for that long flickers.
+  const slow = useSettled(opening, 400) && opening;
+  /** What was opened last. Without it, the file would have to be there still when the background is wanted back. */
+  const [photo, setPhoto] = useState<ImageData | null>(null);
   /** The name of the photo, if it came together with others, which are left out. The shell's own message would be behind the dialog. */
   const [taken, setTaken] = useState<string | null>(null);
   const [clean, setClean] = useState(true);
   const [signature, setSignature] = useState<Signature | null>(null);
-  /** Refused: the browser does not let the page read the photo that it drew. */
-  const [problem, setProblem] = useState<'failed' | 'cutOff' | 'browser' | 'refused' | FileFailure | null>(null);
+  const [problem, setProblem] = useState<'failed' | 'cutOff' | 'browser' | 'noInk' | 'blankPhoto' | NotDrawn | FileFailure | null>(null);
   const [attempt, setAttempt] = useState(1);
 
   useEffect(() => {
     if (!file) return;
     const stop = new AbortController();
-    signatureFromPhoto(file, clean, stop.signal).then(
-      (result) => {
+    setOpening(true);
+    openPhoto(file, stop.signal).then(
+      (photo) => {
         if (stop.signal.aborted) return;
-        setSignature(result);
-        setProblem(result ? null : 'failed');
+        setOpening(false);
+        setFile(null);
+        setPhoto(photo);
       },
       (error: unknown) => {
         if (stop.signal.aborted) return;
-        setSignature(null);
+        setOpening(false);
         if (error instanceof ReadBackError) return setProblem('refused');
+        // It takes the place of nothing: the signature from the photo before it stays.
+        setFile(null);
         if (error instanceof CutOffError) return setProblem('cutOff');
         if (error instanceof FileError) return setProblem(error.reason);
+        if (error instanceof CanvasLimitError) return setProblem(whyNotDrawn(error));
         console.error(error);
         setProblem(isMistake(error) ? 'browser' : 'failed');
       },
     );
     return () => stop.abort();
-  }, [file, clean, attempt]);
+  }, [file, attempt]);
+  useEffect(() => {
+    if (!photo) return;
+    try {
+      const found = signatureFromPhoto(photo, clean);
+      const isFound = typeof found !== 'string';
+      setSignature(isFound ? found : null);
+      setProblem(isFound ? null : found);
+    } catch (error) {
+      setProblem(whyNotDrawn(error));
+    }
+  }, [photo, clean, attempt]);
 
   const choose = (files: File[]) => {
     const [file] = files;
@@ -271,5 +322,5 @@ function usePhoto() {
     // It was about the photo before, and this one may have to wait for a file of the site.
     setProblem(null);
   };
-  return { signature, problem, taken, clean, setClean, choose, retry: () => setAttempt(attempt + 1) };
+  return { signature, problem, slow, taken, clean, setClean, choose, retry: () => setAttempt(attempt + 1) };
 }

@@ -1,5 +1,6 @@
 import type { Texts } from './en.ts';
 
+const removeBackground = '白い背景を削除';
 const move = `矢印キーで移動します。Shiftキーを押しながらだと大きく動きます。Tabキーでサイズのボタンに移ります。Deleteキーで削除し、Escキーでツールに戻ります。`;
 
 const texts: Texts = {
@@ -71,16 +72,21 @@ const texts: Texts = {
   type: '入力',
   photo: '写真',
   drawHint: 'マウス、指、またはペンでここに署名',
+  onlyDot: '点は署名には小さすぎます。署名を書いてから配置してください。',
   clear: '消去',
   yourName: '名前',
+  unseenName: 'この名前には見える文字がありません。もう一度入力してください。',
   choosePhoto: '署名の写真を選択',
   photoHint: '白い紙に署名して、近くから撮影してください。',
   photoFailed: '写真を開けませんでした。JPGまたはPNGをお試しください。',
-  removeBackground: '白い背景を削除',
+  noInk: `写真に署名が見つかりませんでした。もっと濃い色のペンで署名し、明るい場所で、もっと近くから撮影してください。この写真をそのまま使うには、「${removeBackground}」をオフにしてください。`,
+  blankPhoto: 'この写真には何も写っていません。別の写真を選んでください。',
+  removeBackground,
   blue: '青',
   black: '黒',
   remember: 'このブラウザに署名を保存',
   place: '署名を配置',
+  notDrawn: 'ブラウザが署名を描画できませんでした。メモリが足りない可能性があります。ほかのタブを閉じて、もう一度お試しください。',
   signatureDamaged: 'このブラウザに保存されている署名は破損しています。新しい署名を作成してください。',
   signatureNotKept: 'このブラウザに署名を保存できませんでした。署名を配置することはできますが、次回はもう一度作成する必要があります。',
   signatureFailed: (page: number) => `${page}ページの署名が原因で、ファイルを保存できませんでした。その署名を削除して、新しい署名を作成してください。`,

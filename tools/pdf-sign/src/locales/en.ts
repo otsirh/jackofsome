@@ -1,3 +1,4 @@
+const removeBackground = 'Remove the white background';
 const move = `The arrow keys move it, with Shift in larger steps. Tab takes you to the buttons for its size. Delete removes it, and Esc leads back to the tools.`;
 
 const texts = {
@@ -70,16 +71,21 @@ const texts = {
   type: 'Type',
   photo: 'Photo',
   drawHint: 'Sign here with a mouse, finger or pen',
+  onlyDot: 'A dot is too small for a signature. Draw your signature, then place it.',
   clear: 'Clear',
   yourName: 'Name',
+  unseenName: 'Nothing of this name can be seen. Type it again.',
   choosePhoto: 'Choose a photo of your signature',
   photoHint: 'Sign on white paper and take a close-up photo.',
   photoFailed: 'The photo could not be opened. Try a JPG or PNG.',
-  removeBackground: 'Remove the white background',
+  noInk: `No signature was found in the photo. Sign with a darker pen and take a closer photo in more light. To use this one as it is, turn off “${removeBackground}”.`,
+  blankPhoto: 'There is nothing to see in this photo. Choose another one.',
+  removeBackground,
   blue: 'Blue',
   black: 'Black',
   remember: 'Remember my signature in this browser',
   place: 'Place signature',
+  notDrawn: 'The browser could not draw the signature. It may be short of memory: close other tabs and try again.',
   signatureDamaged: 'The signature saved in this browser is damaged. Make a new one.',
   signatureNotKept: 'Your signature could not be saved in this browser. You can still place it, but next time you will have to make it again.',
   signatureFailed: (page: number) => `The file could not be saved because of the signature on page ${page}. Delete that signature and make a new one.`,

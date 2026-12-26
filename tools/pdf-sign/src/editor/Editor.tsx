@@ -1,7 +1,7 @@
 import {
-  belongsToField, bringIntoView, Button, downloadBytes, forgetFailures, hasUnsavedWork, Hint, historyShortcut, keepAsking, LoadError, loadOnce,
-  MissingNotice, newFileName, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useUnsavedGuard, visiblePart,
-  type History,
+  belongsToField, bringIntoView, Button, downloadBytes, forgetFailures, hasUnsavedWork, Hint, historyShortcut, ignoreHeldKey, keepAsking,
+  LoadError, loadOnce, MissingNotice, newFileName, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid,
+  useUnsavedGuard, visiblePart, type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -217,8 +217,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     keyboard.takeFocus();
   };
   const sign = (target: SignTarget) => {
-    if (signature) placeSignature(signature, target);
-    else setSigning({ target });
+    if (!signature) return setSigning({ target });
+    placeSignature(signature, target);
+    // After a click the focus stays on the button. Enter held down there would lay one signature exactly on top of the other.
+    ignoreHeldKey();
   };
 
   // ----------------------------------------------------------------- export

@@ -1,5 +1,6 @@
 import type { Texts } from './en.ts';
 
+const removeBackground = 'Quitar el fondo blanco';
 const move = `Usa las flechas del teclado para mover, con Mayús en pasos más grandes. Con Tab llegas a los botones de tamaño. Supr elimina y Esc lleva de vuelta a las herramientas.`;
 
 const texts: Texts = {
@@ -71,16 +72,21 @@ const texts: Texts = {
   type: 'Escribir',
   photo: 'Foto',
   drawHint: 'Firma aquí con el mouse, el dedo o un lápiz',
+  onlyDot: 'Un punto es demasiado pequeño para una firma. Dibuja tu firma y luego colócala.',
   clear: 'Borrar',
   yourName: 'Nombre',
+  unseenName: 'De este nombre no se ve nada. Escríbelo de nuevo.',
   choosePhoto: 'Elige una foto de tu firma',
   photoHint: 'Firma en papel blanco y tómale una foto de cerca.',
   photoFailed: 'No se pudo abrir la foto. Prueba con JPG o PNG.',
-  removeBackground: 'Quitar el fondo blanco',
+  noInk: `No se encontró ninguna firma en la foto. Firma con un bolígrafo más oscuro y toma la foto más de cerca y con más luz. Para usar esta foto tal como está, desactiva “${removeBackground}”.`,
+  blankPhoto: 'En esta foto no se ve nada. Elige otra.',
+  removeBackground,
   blue: 'Azul',
   black: 'Negro',
   remember: 'Recordar mi firma en este navegador',
   place: 'Colocar firma',
+  notDrawn: 'El navegador no pudo dibujar la firma. Puede que le falte memoria: cierra otras pestañas e inténtalo de nuevo.',
   signatureDamaged: 'La firma guardada en este navegador está dañada. Crea una nueva.',
   signatureNotKept: 'No se pudo guardar tu firma en este navegador. Puedes colocarla de todos modos, pero la próxima vez tendrás que crearla de nuevo.',
   signatureFailed: (page: number) => `No se pudo guardar el archivo a causa de la firma de la página ${page}. Elimina esa firma y crea una nueva.`,

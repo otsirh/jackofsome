@@ -1,5 +1,6 @@
 import type { Texts } from './en.ts';
 
+const removeBackground = 'Weißen Hintergrund entfernen';
 const move = `Zum Verschieben nimm die Pfeiltasten, mit der Umschalttaste geht es in größeren Schritten. Mit Tab kommst du zu den Schaltflächen für die Größe. Entf löscht, und Esc führt zurück zu den Werkzeugen.`;
 
 const texts: Texts = {
@@ -71,16 +72,21 @@ const texts: Texts = {
   type: 'Tippen',
   photo: 'Foto',
   drawHint: 'Unterschreibe hier mit Maus, Finger oder Stift',
+  onlyDot: 'Ein Punkt ist zu klein für eine Unterschrift. Zeichne deine Unterschrift und füge sie dann ein.',
   clear: 'Löschen',
   yourName: 'Name',
+  unseenName: 'Von diesem Namen ist nichts zu sehen. Tippe ihn noch einmal.',
   choosePhoto: 'Foto deiner Unterschrift wählen',
   photoHint: 'Unterschreibe auf weißem Papier und fotografiere es aus der Nähe.',
   photoFailed: 'Das Foto ließ sich nicht öffnen. Probiere JPG oder PNG.',
-  removeBackground: 'Weißen Hintergrund entfernen',
+  noInk: `Im Foto wurde keine Unterschrift gefunden. Unterschreibe mit einem dunkleren Stift, geh beim Fotografieren näher heran und sorge für mehr Licht. Um dieses Foto so zu verwenden, wie es ist, schalte „${removeBackground}“ aus.`,
+  blankPhoto: 'Auf diesem Foto ist nichts zu sehen. Wähle ein anderes.',
+  removeBackground,
   blue: 'Blau',
   black: 'Schwarz',
   remember: 'Unterschrift in diesem Browser merken',
   place: 'Unterschrift einfügen',
+  notDrawn: 'Der Browser konnte die Unterschrift nicht zeichnen. Vielleicht fehlt ihm Speicher: Schließe andere Tabs und versuche es erneut.',
   signatureDamaged: 'Die in diesem Browser gespeicherte Unterschrift ist beschädigt. Erstelle eine neue.',
   signatureNotKept: 'Deine Unterschrift konnte in diesem Browser nicht gespeichert werden. Du kannst sie trotzdem einfügen, musst sie beim nächsten Mal aber neu erstellen.',
   signatureFailed: (page: number) => `Wegen der Unterschrift auf Seite ${page} konnte die Datei nicht gespeichert werden. Lösche diese Unterschrift und erstelle eine neue.`,

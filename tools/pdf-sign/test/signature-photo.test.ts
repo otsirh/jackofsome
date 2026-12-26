@@ -24,6 +24,7 @@ const left = ({ data }: ImageData): string => Array.from({ length: SIZE * SIZE }
 
 const BLACK: Color = [18, 20, 24];
 const everywhere: Part = () => true;
+const isSpeck: Part = (x, y) => x === 90 && y >= 100 && y < 103;
 
 describe('the paper goes and the ink stays', () => {
   test.each<[string, number, Part]>([
@@ -38,6 +39,32 @@ describe('the paper goes and the ink stays', () => {
   });
 });
 
+describe('of a photo without ink nothing is left', () => {
+  test.each<[string, Color, Part]>([
+    ['when nobody has signed the sheet', BLACK, () => false],
+    ['when the pencil is hardly darker than the paper', [175, 175, 175], isStroke],
+    ['when there is only a speck of dust on the sheet', BLACK, isSpeck],
+  ])('%s', (_, ink, isInk) => {
+    const image = photo(ink, 200, everywhere, isInk);
+    paperToTransparent(image);
+    expect(left(image)).not.toMatch(/[#+]/);
+  });
+
+  test.each([0, 128, 255])('when all of it has one colour, with a brightness of %i', (shade) => {
+    const data = new Uint8ClampedArray(SIZE * SIZE * 4).map((_, at) => (at % 4 === 3 ? 255 : shade));
+    const image = { data, width: SIZE, height: SIZE } as ImageData;
+    paperToTransparent(image);
+    expect(left(image)).not.toMatch(/[#+]/);
+  });
+});
+
+test('a signature that takes up little of a large sheet is found', () => {
+  const isInk: Part = (x, y) => y === 100 && x >= 90 && x < 100;
+  const image = photo(BLACK, 200, everywhere, isInk);
+  paperToTransparent(image);
+  expect(left(image)).toBe(left(photo(BLACK, 0, undefined, isInk)));
+});
+
 describe('a signature that comes without paper stays as it is', () => {
   const isStamp: Part = (x, y) => Math.hypot(x - 100, y - 100) < 80 && !isStroke(x, y);
   test.each<[string, Color, Part?]>([
@@ -45,6 +72,7 @@ describe('a signature that comes without paper stays as it is', () => {
     ['in blue', [28, 50, 150]],
     ['in the light blue of a pen under a lamp', [111, 134, 200]],
     ['as a stamp that is full of colour', [140, 40, 120], isStamp],
+    ['when it is hardly more than a speck', BLACK, isSpeck],
   ])('%s', (_, ink, isInk) => {
     const image = photo(ink, 0, undefined, isInk);
     paperToTransparent(image);

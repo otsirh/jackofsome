@@ -1,5 +1,6 @@
 import type { Texts } from './en.ts';
 
+const removeBackground = 'Remover o fundo branco';
 const move = `Use as setas do teclado para mover, com Shift em passos maiores. Com Tab você chega aos botões de tamanho. Delete exclui, e Esc leva de volta às ferramentas.`;
 
 const texts: Texts = {
@@ -71,16 +72,21 @@ const texts: Texts = {
   type: 'Digitar',
   photo: 'Foto',
   drawHint: 'Assine aqui com o mouse, o dedo ou uma caneta',
+  onlyDot: 'Um ponto é pequeno demais para uma assinatura. Desenhe sua assinatura e depois insira-a.',
   clear: 'Limpar',
   yourName: 'Nome',
+  unseenName: 'Não dá para ver nada deste nome. Digite-o de novo.',
   choosePhoto: 'Escolher uma foto da sua assinatura',
   photoHint: 'Assine em um papel branco e fotografe de perto.',
   photoFailed: 'Não foi possível abrir a foto. Tente JPG ou PNG.',
-  removeBackground: 'Remover o fundo branco',
+  noInk: `Nenhuma assinatura foi encontrada na foto. Assine com uma caneta mais escura e tire a foto mais de perto e com mais luz. Para usar esta foto como está, desative “${removeBackground}”.`,
+  blankPhoto: 'Não dá para ver nada nesta foto. Escolha outra.',
+  removeBackground,
   blue: 'Azul',
   black: 'Preto',
   remember: 'Lembrar minha assinatura neste navegador',
   place: 'Inserir assinatura',
+  notDrawn: 'O navegador não conseguiu desenhar a assinatura. Talvez falte memória: feche outras abas e tente de novo.',
   signatureDamaged: 'A assinatura salva neste navegador está danificada. Crie uma nova.',
   signatureNotKept: 'Não foi possível salvar sua assinatura neste navegador. Você pode inseri-la mesmo assim, mas da próxima vez terá de criá-la de novo.',
   signatureFailed: (page: number) => `Não foi possível salvar o arquivo por causa da assinatura na página ${page}. Exclua essa assinatura e crie uma nova.`,

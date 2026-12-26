@@ -584,7 +584,13 @@ under the pointer, or to the nearest one in sight. A text that is typed up to th
 that is larger than the page gets smaller letters.
 From a photo of a signature, the paper is taken away (`signature/image.ts`): it is whatever brightness the photo has
 most of. A signature that comes without paper, saved by another program or lifted out of a photo on an iPhone, stays as
-it is.
+it is. If no ink is left, the dialog says what helps, and that the photo can be used with its background. A few specks
+count as no ink, or the dust on an empty sheet would be blown up to the size of a signature. The photo is read only once,
+and its pixels are kept, at most 1400 a side: the background can be had back even if the file has gone since. If another
+photo is chosen and does not open, the signature from the first one stays.
+One press of "Place signature" places one signature, or it is said why there is none. A dot is not taken for one, as it
+would become a blot of three centimeters on the page. If the font for a typed name is still on its way, the button is off
+and says so, and whoever closes the dialog or changes something meanwhile has called the signature off.
 Before anything is drawn on a page, `engine/settle.ts` closes what the page's own drawing leaves open: a
 transformation, a clip, a hidden layer. Readers show such a page all the same, so nobody notices until something is
 added, and that then comes out somewhere else, in another size, or not at all. Commands without a space between them, as

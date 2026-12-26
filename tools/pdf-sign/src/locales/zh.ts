@@ -1,5 +1,6 @@
 import type { Texts } from './en.ts';
 
+const removeBackground = '移除白色背景';
 const move = `按方向键移动，同时按住 Shift 键可加大步幅。按 Tab 键可移到调整大小的按钮。按 Delete 键删除，按 Esc 键返回工具。`;
 
 const texts: Texts = {
@@ -71,16 +72,21 @@ const texts: Texts = {
   type: '输入',
   photo: '照片',
   drawHint: '用鼠标、手指或触控笔在此签名',
+  onlyDot: '一个点太小，不能作为签名。请先写下签名，再放置。',
   clear: '清除',
   yourName: '姓名',
+  unseenName: '这个姓名中没有可见的字符。请重新输入。',
   choosePhoto: '选择你的签名照片',
   photoHint: '在白纸上签名，然后近距离拍照。',
   photoFailed: '无法打开照片。请试试 JPG 或 PNG。',
-  removeBackground: '移除白色背景',
+  noInk: `照片中没有找到签名。请用颜色更深的笔签名，并在更亮的地方靠近一些拍照。要原样使用这张照片，请关闭“${removeBackground}”。`,
+  blankPhoto: '这张照片里什么也看不到。请选择另一张。',
+  removeBackground,
   blue: '蓝色',
   black: '黑色',
   remember: '在此浏览器中记住我的签名',
   place: '放置签名',
+  notDrawn: '浏览器无法绘制签名。可能是内存不足：请关闭其他标签页后重试。',
   signatureDamaged: '保存在此浏览器中的签名已损坏。请创建新签名。',
   signatureNotKept: '无法在此浏览器中保存你的签名。你仍然可以放置它，但下次需要重新创建。',
   signatureFailed: (page: number) => `由于第 ${page} 页上的签名，无法存储文件。请删除该签名并创建新签名。`,

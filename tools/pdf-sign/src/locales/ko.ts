@@ -1,5 +1,6 @@
 import type { Texts } from './en.ts';
 
+const removeBackground = '흰 배경 제거';
 const move = `화살표 키로 옮기고, Shift 키를 함께 누르면 더 크게 움직여요. Tab 키로 크기 버튼으로 갈 수 있어요. Delete 키로 삭제하고, Esc 키로 도구로 돌아가요.`;
 
 const texts: Texts = {
@@ -71,16 +72,21 @@ const texts: Texts = {
   type: '입력',
   photo: '사진',
   drawHint: '마우스, 손가락 또는 펜으로 여기에 서명하세요',
+  onlyDot: '점은 서명으로 쓰기에 너무 작아요. 서명을 그린 다음 넣어 주세요.',
   clear: '지우기',
   yourName: '이름',
+  unseenName: '이 이름에는 보이는 글자가 없어요. 다시 입력해 주세요.',
   choosePhoto: '서명 사진 선택',
   photoHint: '흰 종이에 서명하고 가까이에서 찍어 주세요.',
   photoFailed: '사진을 열 수 없어요. JPG나 PNG로 시도해 보세요.',
-  removeBackground: '흰 배경 제거',
+  noInk: `사진에서 서명을 찾을 수 없어요. 더 진한 펜으로 서명하고, 더 밝은 곳에서 더 가까이 찍어 주세요. 이 사진을 그대로 쓰려면 “${removeBackground}”를 꺼 주세요.`,
+  blankPhoto: '이 사진에는 아무것도 보이지 않아요. 다른 사진을 선택해 주세요.',
+  removeBackground,
   blue: '파랑',
   black: '검정',
   remember: '이 브라우저에 내 서명 기억하기',
   place: '서명 넣기',
+  notDrawn: '브라우저가 서명을 그릴 수 없었어요. 메모리가 부족할 수 있어요. 다른 탭을 닫고 다시 시도해 주세요.',
   signatureDamaged: '이 브라우저에 저장된 서명이 손상되었어요. 새 서명을 만들어 주세요.',
   signatureNotKept: '이 브라우저에 서명을 저장할 수 없어요. 그래도 서명을 넣을 수는 있지만, 다음에는 다시 만들어야 해요.',
   signatureFailed: (page: number) => `${page}페이지에 있는 서명 때문에 파일을 저장할 수 없어요. 그 서명을 삭제하고 새로 만들어 주세요.`,

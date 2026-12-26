@@ -1,5 +1,6 @@
 import type { Texts } from './en.ts';
 
+const removeBackground = 'Beyaz arka planı kaldır';
 const move = `Ok tuşlarıyla taşıyın, daha büyük adımlar için Shift tuşunu basılı tutun. Tab tuşu boyut düğmelerine götürür. Delete siler, Esc araçlara geri götürür.`;
 
 const texts: Texts = {
@@ -71,16 +72,21 @@ const texts: Texts = {
   type: 'Yaz',
   photo: 'Fotoğraf',
   drawHint: 'Fare, parmak veya kalemle buraya imza atın',
+  onlyDot: 'Bir nokta imza için çok küçük. İmzanızı çizin, sonra yerleştirin.',
   clear: 'Temizle',
   yourName: 'Ad Soyad',
+  unseenName: 'Yazdığınız ad görünmüyor. Yeniden yazın.',
   choosePhoto: 'İmzanızın fotoğrafını seçin',
   photoHint: 'Beyaz kâğıda imza atıp yakından fotoğrafını çekin.',
   photoFailed: 'Fotoğraf açılamadı. JPG veya PNG deneyin.',
-  removeBackground: 'Beyaz arka planı kaldır',
+  noInk: `Fotoğrafta imza bulunamadı. Daha koyu bir kalemle imza atın, fotoğrafı daha yakından ve daha aydınlık bir yerde çekin. Bu fotoğrafı olduğu gibi kullanmak için “${removeBackground}” seçeneğini kapatın.`,
+  blankPhoto: 'Bu fotoğrafta hiçbir şey görünmüyor. Başka bir fotoğraf seçin.',
+  removeBackground,
   blue: 'Mavi',
   black: 'Siyah',
   remember: 'İmzamı bu tarayıcıda hatırla',
   place: 'İmzayı yerleştir',
+  notDrawn: 'Tarayıcı imzayı çizemedi. Belleği yetmiyor olabilir: Diğer sekmeleri kapatıp tekrar deneyin.',
   signatureDamaged: 'Bu tarayıcıda kayıtlı imza hasarlı. Yeni bir imza oluşturun.',
   signatureNotKept: 'İmzanız bu tarayıcıya kaydedilemedi. Yine de yerleştirebilirsiniz, ancak bir dahaki sefere yeniden oluşturmanız gerekecek.',
   signatureFailed: (page: number) => `Dosya, ${page}. sayfadaki imza nedeniyle kaydedilemedi. Bu imzayı silip yenisini oluşturun.`,

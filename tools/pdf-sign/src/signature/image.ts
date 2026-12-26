@@ -1,5 +1,5 @@
-import { openImage, readPixels, toPngUrl } from '@jackofsome/image';
-import { inPage } from '@jackofsome/kit';
+import { drawCanvas, fitWithin, openImage, readPixels, toPngUrl } from '@jackofsome/image';
+import { freeCanvas, inPage } from '@jackofsome/kit';
 
 /** A signature as a tightly cropped, transparent PNG. */
 export interface Signature {
@@ -11,13 +11,8 @@ export interface Signature {
 export type Stroke = { x: number; y: number }[];
 
 const OUTPUT_SCALE = 4;
-
-function createCanvas(width: number, height: number) {
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.ceil(width));
-  canvas.height = Math.max(1, Math.ceil(height));
-  return { canvas, context: canvas.getContext('2d', { willReadFrequently: true })! };
-}
+/** From here on, of 255, a pixel is solid enough to be seen. */
+const VISIBLE = 24;
 
 export function paintStrokes(context: CanvasRenderingContext2D, strokes: Stroke[], color: string): void {
   context.strokeStyle = color;
@@ -47,57 +42,72 @@ export function paintStrokes(context: CanvasRenderingContext2D, strokes: Stroke[
   }
 }
 
+/** Whether a stroke is a dot and no line. Even a hand that means to hold still moves by a pixel or two during a click. */
+export const isDot = (stroke: Stroke): boolean =>
+  stroke.length < 3 || stroke.every(({ x, y }) => Math.hypot(x - stroke[0]!.x, y - stroke[0]!.y) < 4);
+
+/**
+ * Null if there are only dots. Those come from a slip of the hand, or from trying out the pad. As a signature is always made
+ * as large as its place on the page, a dot would become a blot there, and be remembered instead of the real signature.
+ */
 export function signatureFromStrokes(strokes: Stroke[], color: string): Signature | null {
-  const points = strokes.flat();
-  if (points.length === 0) return null;
+  if (strokes.every(isDot)) return null;
   // Not Math.max(...points): a long scribble has more of them than a call takes arguments.
   let width = 0;
   let height = 0;
-  for (const point of points) {
+  for (const point of strokes.flat()) {
     width = Math.max(width, point.x);
     height = Math.max(height, point.y);
   }
-  const { canvas, context } = createCanvas((width + 4) * OUTPUT_SCALE, (height + 4) * OUTPUT_SCALE);
-  context.scale(OUTPUT_SCALE, OUTPUT_SCALE);
-  paintStrokes(context, strokes, color);
-  return crop(canvas, context);
+  const size = { width: Math.ceil((width + 4) * OUTPUT_SCALE), height: Math.ceil((height + 4) * OUTPUT_SCALE) };
+  return crop(drawCanvas(size, (context) => {
+    context.scale(OUTPUT_SCALE, OUTPUT_SCALE);
+    paintStrokes(context, strokes, color);
+  }));
 }
 
-/** The font must already be loaded. */
+/** The font must already be loaded. Null if nothing of the text can be seen: some characters only join others, or keep them apart. */
 export function signatureFromText(text: string, font: string, color: string): Signature | null {
-  if (text.trim() === '') return null;
   const size = 160;
-  const { canvas, context } = createCanvas(1, 1);
-  // The letters that the font does not have are then the same as on the button.
-  inPage(canvas, () => {
-    context.font = `${size}px "${font}"`;
-    // Generous margins: script letters reach outside their boxes. The crop removes the excess.
-    canvas.width = Math.min(4000, Math.ceil(context.measureText(text).width + size * 2));
-    canvas.height = size * 3;
-    context.font = `${size}px "${font}"`;
-    context.fillStyle = color;
-    context.textBaseline = 'middle';
-    context.fillText(text, size, canvas.height / 2, canvas.width - size * 2);
-  });
-  return crop(canvas, context);
+  // Generous margins: script letters reach outside their boxes. The crop removes the excess.
+  return crop(drawCanvas({ width: 4000, height: size * 3 }, (context) => {
+    const { canvas } = context;
+    // The letters that the font does not have are then the same as on the button.
+    inPage(canvas, () => {
+      context.font = `${size}px "${font}"`;
+      context.fillStyle = color;
+      context.textBaseline = 'middle';
+      context.fillText(text, size, canvas.height / 2, canvas.width - size * 2);
+    });
+  }));
 }
 
-/** Throws if the browser cannot decode the file as an image. A HEIC photo may have to wait for its decoder, until it is given up. */
-export async function signatureFromPhoto(file: File, removeBackground: boolean, givenUp: AbortSignal): Promise<Signature | null> {
+/**
+ * The pixels of a photo, no more of them than a signature needs. They are kept for as long as the person is at it, and a
+ * phone has no room for all the fifty million that its camera may give. Throws if the browser cannot decode the file as an
+ * image. A HEIC photo may have to wait for its decoder, until it is given up.
+ */
+export async function openPhoto(file: File, givenUp: AbortSignal): Promise<ImageData> {
   const bitmap = await openImage(file, givenUp);
-  const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
-  const { canvas, context } = createCanvas(bitmap.width * scale, bitmap.height * scale);
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  if (removeBackground) {
-    const image = readPixels(context);
-    paperToTransparent(image);
-    context.putImageData(image, 0, 0);
+  try {
+    const canvas = drawCanvas(fitWithin(bitmap, 1400), (context) => context.drawImage(bitmap, 0, 0, context.canvas.width, context.canvas.height));
+    const photo = readPixels(canvas.getContext('2d')!);
+    freeCanvas(canvas);
+    return photo;
+  } finally {
+    bitmap.close();
   }
-  return crop(canvas, context);
 }
 
-/** Takes the paper away from around the ink, if there is any. */
+/** The signature in a photo, or why there is none: no ink on the paper, or nothing to see in the whole picture. The photo stays as it is. */
+export function signatureFromPhoto(photo: ImageData, removeBackground: boolean): Signature | 'noInk' | 'blankPhoto' {
+  if (drawnPart(photo).count === 0) return 'blankPhoto';
+  const image = new ImageData(photo.data.slice(), photo.width);
+  if (removeBackground) paperToTransparent(image);
+  return crop(drawCanvas(image, (context) => context.putImageData(image, 0, 0))) ?? 'noInk';
+}
+
+/** Takes the paper away from around the ink, if there is any. Of a sheet without ink nothing is left, not even the dust on it. */
 export function paperToTransparent(image: ImageData): void {
   const { data } = image;
   const brightness = (index: number) => data[index]! * 0.299 + data[index + 1]! * 0.587 + data[index + 2]! * 0.114;
@@ -113,10 +123,15 @@ export function paperToTransparent(image: ImageData): void {
   // Fully clear just below the paper's brightness, fully solid at half of it.
   const clear = paper * 0.82;
   const solid = paper * 0.5;
+  let ink = 0;
   for (let index = 0; index < data.length; index += 4) {
     const opacity = Math.min(1, Math.max(0, (clear - brightness(index)) / Math.max(1, clear - solid)));
     data[index + 3] = data[index + 3]! * opacity;
+    if (data[index + 3]! >= VISIBLE) ink++;
   }
+  // A few specks are no signature, and would be blown up to the size of one. The ink of a small one, on a photo of a whole
+  // sheet, is still several times as much.
+  if (ink < (image.width * image.height) / 10_000) data.fill(0);
 }
 
 /**
@@ -138,7 +153,7 @@ function drawnPart({ data, width, height }: ImageData) {
   let left = width, top = height, right = -1, bottom = -1, count = 0;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      if (data[(y * width + x) * 4 + 3]! < 24) continue;
+      if (data[(y * width + x) * 4 + 3]! < VISIBLE) continue;
       count++;
       if (x < left) left = x;
       if (x > right) right = x;
@@ -149,10 +164,16 @@ function drawnPart({ data, width, height }: ImageData) {
   return { left, top, width: right - left + 1, height: bottom - top + 1, count };
 }
 
-function crop(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D): Signature | null {
-  const { left, top, width, height, count } = drawnPart(readPixels(context));
-  if (count === 0) return null;
-  const result = createCanvas(width, height);
-  result.context.drawImage(canvas, -left, -top);
-  return { src: toPngUrl(result.canvas), width: result.canvas.width, height: result.canvas.height };
+/** What can be seen on a canvas, with nothing around it, or null if nothing can. The canvas is not needed after that. */
+function crop(canvas: HTMLCanvasElement): Signature | null {
+  try {
+    const { left, top, width, height, count } = drawnPart(readPixels(canvas.getContext('2d')!));
+    if (count === 0) return null;
+    const result = drawCanvas({ width, height }, (context) => context.drawImage(canvas, -left, -top));
+    const src = toPngUrl(result);
+    freeCanvas(result);
+    return { src, width, height };
+  } finally {
+    freeCanvas(canvas);
+  }
 }

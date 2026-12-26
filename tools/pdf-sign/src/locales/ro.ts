@@ -1,5 +1,6 @@
 import type { Texts } from './en.ts';
 
+const removeBackground = 'Elimină fundalul alb';
 const move = `Mută cu săgețile de pe tastatură, iar cu Shift în pași mai mari. Cu Tab ajungi la butoanele pentru mărime. Delete șterge, iar Esc te duce înapoi la instrumente.`;
 
 const texts: Texts = {
@@ -71,16 +72,21 @@ const texts: Texts = {
   type: 'Scrie',
   photo: 'Fotografie',
   drawHint: 'Semnează aici cu mouse-ul, degetul sau stiloul',
+  onlyDot: 'Un punct este prea mic pentru o semnătură. Desenează-ți semnătura, apoi inserează-o.',
   clear: 'Golește',
   yourName: 'Nume',
+  unseenName: 'Din acest nume nu se vede nimic. Scrie-l din nou.',
   choosePhoto: 'Alege o fotografie a semnăturii',
   photoHint: 'Semnează pe o foaie albă și fotografiaz-o de aproape.',
   photoFailed: 'Fotografia nu a putut fi deschisă. Încearcă JPG sau PNG.',
-  removeBackground: 'Elimină fundalul alb',
+  noInk: `Nu s-a găsit nicio semnătură în fotografie. Semnează cu un pix mai închis la culoare și fotografiază mai de aproape și cu mai multă lumină. Ca să folosești această fotografie așa cum este, dezactivează „${removeBackground}”.`,
+  blankPhoto: 'În această fotografie nu se vede nimic. Alege alta.',
+  removeBackground,
   blue: 'Albastru',
   black: 'Negru',
   remember: 'Reține semnătura în acest browser',
   place: 'Inserează semnătura',
+  notDrawn: 'Browserul nu a putut desena semnătura. Poate că nu are destulă memorie: închide alte file și încearcă din nou.',
   signatureDamaged: 'Semnătura salvată în acest browser este deteriorată. Creează una nouă.',
   signatureNotKept: 'Semnătura ta nu a putut fi salvată în acest browser. O poți insera oricum, dar data viitoare va trebui să o creezi din nou.',
   signatureFailed: (page: number) => `Fișierul nu a putut fi salvat din cauza semnăturii de la pagina ${page}. Șterge acea semnătură și creează una nouă.`,

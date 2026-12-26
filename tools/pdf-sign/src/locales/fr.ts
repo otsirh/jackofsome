@@ -1,5 +1,6 @@
 import type { Texts } from './en.ts';
 
+const removeBackground = 'Supprimer le fond blanc';
 const move = `Pour déplacer, utilisez les flèches du clavier, avec Maj à plus grands pas. Tab mène aux boutons de taille. Suppr efface, et Échap ramène aux outils.`;
 
 const texts: Texts = {
@@ -71,16 +72,21 @@ const texts: Texts = {
   type: 'Saisir',
   photo: 'Photo',
   drawHint: 'Signez ici à la souris, au doigt ou au stylet',
+  onlyDot: 'Un point est trop petit pour une signature. Dessinez votre signature, puis placez-la.',
   clear: 'Effacer',
   yourName: 'Nom',
+  unseenName: 'Rien de ce nom n’est visible. Saisissez-le à nouveau.',
   choosePhoto: 'Choisir une photo de votre signature',
   photoHint: 'Signez sur du papier blanc et prenez une photo de près.',
   photoFailed: 'Impossible d’ouvrir la photo. Essayez un JPG ou un PNG.',
-  removeBackground: 'Supprimer le fond blanc',
+  noInk: `Aucune signature n’a été trouvée sur la photo. Signez avec un stylo plus foncé, puis prenez la photo de plus près et avec plus de lumière. Pour utiliser cette photo telle quelle, désactivez « ${removeBackground} ».`,
+  blankPhoto: 'On ne voit rien sur cette photo. Choisissez-en une autre.',
+  removeBackground,
   blue: 'Bleu',
   black: 'Noir',
   remember: 'Mémoriser ma signature dans ce navigateur',
   place: 'Placer la signature',
+  notDrawn: 'Le navigateur n’a pas pu dessiner la signature. Il manque peut-être de mémoire : fermez d’autres onglets et réessayez.',
   signatureDamaged: 'La signature enregistrée dans ce navigateur est endommagée. Créez-en une nouvelle.',
   signatureNotKept: 'Impossible d’enregistrer votre signature dans ce navigateur. Vous pouvez quand même la placer, mais il faudra la refaire la prochaine fois.',
   signatureFailed: (page: number) => `Impossible d’enregistrer le fichier à cause de la signature de la page ${page}. Supprimez cette signature et créez-en une nouvelle.`,
