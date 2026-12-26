@@ -59,8 +59,9 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   /** Files are opened one after another, so they stay in order and passwords are asked one at a time. */
   const queue = useRef(Promise.resolve());
   const addFiles = (files: File[]) => {
-    // The files the work starts from are not a step to undo. A file added to them is.
-    const bring = blank ? history.rebase : history.insert;
+    // The files the work starts from are not a step to undo. A file added to them is, also one that was chosen in the box at
+    // the start, but only after the first had opened. So this asks for what there is now, and not for what was there then.
+    const bring = sources.size === 0 ? history.rebase : history.insert;
     setFailures([]);
     setRefused([]);
     setOpening((count) => count + files.length);

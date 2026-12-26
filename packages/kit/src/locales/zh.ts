@@ -5,10 +5,12 @@ const texts: Texts = {
   copied: '已拷贝',
   copyFailed: '无法拷贝',
   openFile: '打开文件',
+  opening: '正在打开…',
   clear: '清除',
   notText: '这不是文本文件。',
   notOpened: '此浏览器未能打开这个文件。请重新加载页面后再试。如果还是不行，请更新浏览器或换一个浏览器。',
   saveFirst: '如果你正在处理文件，请在重新加载前保存。',
+  onlyTaken: (names: string, count: number) => `这里一次只能打开${count > 1 ? '两' : '一'}个文件。除 ${names} 外，其余文件均已略过。`,
   fileFailures: {
     folder: '这是一个文件夹。请打开它，把需要的文件拖进来。',
     nothing: '这个文件夹里没有可以在这里打开的文件。',

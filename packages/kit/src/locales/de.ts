@@ -5,10 +5,13 @@ const texts: Texts = {
   copied: 'Kopiert',
   copyFailed: 'Kopieren fehlgeschlagen',
   openFile: 'Datei öffnen',
+  opening: 'Wird geöffnet…',
   clear: 'Leeren',
   notText: 'Das ist keine Textdatei.',
   notOpened: 'Dieser Browser konnte die Datei nicht öffnen. Lade die Seite neu und versuche es noch einmal. Wenn das nicht hilft, aktualisiere den Browser oder nimm einen anderen.',
   saveFirst: 'Wenn du gerade an etwas arbeitest, speichere es vor dem Neuladen.',
+  onlyTaken: (names: string, count: number) =>
+    `Hier ${count > 1 ? 'lassen sich nur zwei Dateien' : 'lässt sich nur eine Datei'} auf einmal öffnen. Alles außer ${names} wurde ausgelassen.`,
   fileFailures: {
     folder: 'Das ist ein Ordner. Öffne ihn und lege die Datei ab, die du brauchst.',
     nothing: 'In diesem Ordner ist nichts, was sich hier öffnen lässt.',

@@ -78,9 +78,13 @@ export class Site {
     return () => rm(path);
   }
 
-  /** Clicks a button that opens the system's file picker, or does something else that opens it, and chooses the files there. */
-  async pick(files: TestFile | TestFile[], action: Locator | (() => Promise<unknown>)): Promise<void> {
+  /**
+   * Clicks a button that opens the system's file picker, or does something else that opens it, and chooses the files there.
+   * `meanwhile` is what happens while it is open.
+   */
+  async pick(files: TestFile | TestFile[], action: Locator | (() => Promise<unknown>), meanwhile?: () => Promise<unknown>): Promise<void> {
     const [picker] = await Promise.all([this.page.waitForEvent('filechooser'), typeof action === 'function' ? action() : action.click()]);
+    await meanwhile?.();
     await picker.setFiles(asList(files).map(toPayload));
   }
 

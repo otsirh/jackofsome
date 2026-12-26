@@ -11,8 +11,6 @@ const texts: Texts = {
   unsupported: 'Todavía no hay una herramienta para este tipo de archivo.',
   unsupportedTogether: 'Ninguna herramienta puede abrir estos archivos juntos. Prueba uno por uno.',
   which: (name: string, count: number) => (count > 1 ? `¿Qué hacemos con estos ${count} archivos?` : `¿Qué hacemos con ${name}?`),
-  onlyTaken: (names: string, count: number) =>
-    `Aquí solo se ${count > 1 ? 'pueden abrir dos archivos' : 'puede abrir un archivo'} a la vez. Todo menos ${names} se ha dejado fuera.`,
   leftOut: (names: string, count: number) =>
     `Esta herramienta no puede abrir ${names}, así que se ${count > 1 ? 'han' : 'ha'} dejado fuera.`,
   others: (count: number) => `${count} más`,

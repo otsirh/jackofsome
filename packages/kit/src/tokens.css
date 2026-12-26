@@ -92,6 +92,6 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
 .text-pane textarea, .text-pane-copy { padding: 12px 14px; font: 14px/1.6 var(--mono); tab-size: 4; }
 .text-pane-copy { position: absolute; white-space: pre; visibility: hidden; }
 .text-pane textarea:focus-visible { outline-offset: -2px; }
-.text-pane .error { padding: 0 14px 12px; }
+.text-pane > p { padding: 0 14px 12px; }
 
 .btn-quiet { padding: 0 10px; border-color: transparent; background: none; color: var(--accent-text); }

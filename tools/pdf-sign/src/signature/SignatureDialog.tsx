@@ -21,7 +21,7 @@ interface Props {
 
 export function SignatureDialog({ onDone, onClose }: Props) {
   const t = useMessages(messages);
-  const { notOpened, fileFailures } = useMessages(kitMessages);
+  const { onlyTaken, notOpened, fileFailures } = useMessages(kitMessages);
   const problems = { failed: t.photoFailed, cutOff: useMessages(imageMessages).cutOff, browser: notOpened, ...fileFailures };
   const [mode, setMode] = useState<Mode>('draw');
   const [color, setColor] = useState<Color>('blue');
@@ -87,20 +87,20 @@ export function SignatureDialog({ onDone, onClose }: Props) {
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {
                 event.preventDefault();
-                const dropped = filesOf(event.dataTransfer)[0];
-                if (dropped) photo.choose(dropped);
+                photo.choose(filesOf(event.dataTransfer));
               }}
             >
               {photo.signature ? <img src={photo.signature.src} alt={t.signatureItem} /> : <span>{t.choosePhoto}</span>}
               <input
                 type="file" accept={IMAGE_PICKER.join()}
                 onChange={(event) => {
-                  photo.choose(event.target.files?.[0] ?? null);
+                  photo.choose([...event.target.files!]);
                   // One that could not be read may be chosen again, and a browser says nothing if the same file is still in here.
                   event.target.value = '';
                 }}
               />
             </label>
+            {photo.taken && <p className="notice" role="alert">{onlyTaken(photo.taken, 1)}</p>}
             {photo.problem === 'refused' ? <ReadBackNotice onRetry={photo.retry} />
               : photo.problem ? <p className="error" role="alert">{problems[photo.problem]}</p>
               : <p className={css.muted}>{t.photoHint}</p>}
@@ -233,6 +233,8 @@ function TypePad({ name, onName, font, onFont, color, label }: {
 
 function usePhoto() {
   const [file, setFile] = useState<File | null>(null);
+  /** The name of the photo, if it came together with others, which are left out. The shell's own message would be behind the dialog. */
+  const [taken, setTaken] = useState<string | null>(null);
   const [clean, setClean] = useState(true);
   const [signature, setSignature] = useState<Signature | null>(null);
   /** Refused: the browser does not let the page read the photo that it drew. */
@@ -261,10 +263,13 @@ function usePhoto() {
     return () => stop.abort();
   }, [file, clean, attempt]);
 
-  const choose = (file: File | null) => {
+  const choose = (files: File[]) => {
+    const [file] = files;
+    if (!file) return;
     setFile(file);
+    setTaken(files.length > 1 ? file.name : null);
     // It was about the photo before, and this one may have to wait for a file of the site.
     setProblem(null);
   };
-  return { signature, problem, clean, setClean, choose, retry: () => setAttempt(attempt + 1) };
+  return { signature, problem, taken, clean, setClean, choose, retry: () => setAttempt(attempt + 1) };
 }

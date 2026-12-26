@@ -3,10 +3,13 @@ const texts = {
   copied: 'Copied',
   copyFailed: 'Could not copy',
   openFile: 'Open file',
+  opening: 'Opening…',
   clear: 'Clear',
   notText: 'This is not a text file.',
   notOpened: 'This browser could not open the file. Reload the page and try again. If that does not help, update the browser or use another one.',
   saveFirst: 'If you are working on something, save it before you reload.',
+  onlyTaken: (names: string, count: number) =>
+    `Only ${count > 1 ? 'two files' : 'one file'} at a time can be opened here. Everything but ${names} was left out.`,
   fileFailures: {
     folder: 'This is a folder. Open it and drop the file that you need.',
     nothing: 'There is nothing in this folder that can be opened here.',

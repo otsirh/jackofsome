@@ -60,6 +60,7 @@ npm packages (wasm and the like) are declared in `jackofsome.assets` in `package
 A file may be dropped or pasted anywhere on the page. `usePageFiles()` from `@jackofsome/kit` takes both, and `Dropzone`
 and `TextPane` have it inside, so a new tool need not do anything for it. The box lights up as soon as a file is over the
 page. Of two boxes the nearest one takes the file, and a pasted one goes where the cursor is, or else into the first.
+What is pasted where a password goes is for that field, and never a file to open.
 
 Work that is open must not be lost to a file that was dropped by mistake. So with something on the page every tool
 says for itself what it still takes: `resize` and `pdf-pages` add the files, `pdf-compress` goes over to the new one,
@@ -67,6 +68,7 @@ says for itself what it still takes: `resize` and `pdf-pages` add the files, `pd
 `TextPane` gives way only to a file dropped on that very pane.
 
 A tool that has room for one file takes the first of several (`atMost`), and the shell says above it which one that was.
+A dialog lies over the shell, so it says so itself (`onlyTaken` in the texts of the kit).
 
 A folder comes as a file too, one that nothing can be read from, and only during the drop does the browser say which one
 that is. So `filesOf()` marks it then, and it goes on its way like any other file. `resize` and `pdf-pages` open it with
@@ -86,7 +88,11 @@ opened, and `resize` the last result.
 Of files that come one after another the last one counts: nobody should have to wait until the wrong one is open. So the
 box stays on the screen while a file is being opened, and a file that is ready later than the one that came after it
 takes the place of nothing. Each tool sees to that itself, and for as long as its code is still loading, the shell does
-(`Loading` in `Shell.tsx`).
+(`Loading` in `Shell.tsx`). If the first file opens while the person is still choosing another one in the box's file
+picker, the box is gone, but `Dropzone` gives the tool what is chosen there all the same.
+
+While a file is on its way, the box says "Opening…". Pictures and texts are nearly always there at once, and for them it
+does so only after 0.4 seconds, because a message that comes and goes would only flicker.
 
 Whatever nobody takes, the shell turns away, files as well as links (`ignoreStrayDrops()` in `Shell.tsx`): left to
 itself, a browser opens them, in a new tab or in place of the page. Only text fields still take text and links.

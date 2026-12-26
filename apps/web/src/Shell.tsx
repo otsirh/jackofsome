@@ -207,6 +207,7 @@ const codeOf = loadOnce((tool: ToolManifest) => tool.load());
 export function ToolPage({ tool }: { tool: ToolManifest }) {
   const lang = useLang();
   const t = useMessages(messages);
+  const { onlyTaken } = useMessages(kitMessages);
   const [files, setFiles] = useState(() => handoff);
   useEffect(() => {
     handoff = [];
@@ -222,7 +223,7 @@ export function ToolPage({ tool }: { tool: ToolManifest }) {
     <div className="tool" style={accent(tool)}>
       {taken.length > 0 && (
         <p className="notice shell-notice" role="alert" ref={bringIntoView}>
-          {t.onlyTaken(list(taken.map(({ name }) => name)), taken.length)}
+          {onlyTaken(list(taken.map(({ name }) => name)), taken.length)}
         </p>
       )}
       {leftOut.length > 0 && (

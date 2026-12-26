@@ -9,12 +9,12 @@ const NARROW = '(max-width: 760px)';
 
 export default function DiffTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
-  const [files, setFiles] = useState(initialFiles);
-  const [older, newer] = olderFirst(files);
-  const [left, setLeft] = useState('');
-  const [right, setRight] = useState('');
+  /** The two boxes, in the order they stand in. Swapping moves the boxes, so that a file on its way to one of them goes along. */
+  const [boxes, setBoxes] = useState(() => boxesFor(initialFiles));
+  const { text: left } = boxes[0]!;
+  const { text: right } = boxes[1]!;
   /** Two files that come together are the two versions, as long as there is room for both. */
-  const onPair = left === '' && right === '' ? setFiles : undefined;
+  const onPair = left === '' && right === '' ? (files: File[]) => setBoxes(boxesFor(files)) : undefined;
   const [ignoreCase, setIgnoreCase] = useState(false);
   const [ignoreSpaces, setIgnoreSpaces] = useState(false);
   const [split, setSplit] = useState(() => !window.matchMedia(NARROW).matches);
@@ -40,20 +40,16 @@ export default function DiffTool({ initialFiles }: ToolProps) {
     <main className={css.tool}>
       {/* Texts that differ only in line ends are not called the same. */}
       <div className={css.inputs}>
-        <TextPane label={t.left} placeholder={t.placeholder} value={left} onChange={setLeft} file={older} keepLineEnds onPair={onPair} />
-        <TextPane label={t.right} placeholder={t.placeholder} value={right} onChange={setRight} file={newer} keepLineEnds onPair={onPair} />
+        {boxes.map(({ id, file, text }, index) => (
+          <TextPane
+            key={id} label={index === 0 ? t.left : t.right} placeholder={t.placeholder} value={text} file={file} keepLineEnds onPair={onPair}
+            onChange={(text) => setBoxes((boxes) => boxes.map((box) => (box.id === id ? { ...box, text } : box)))}
+          />
+        ))}
       </div>
 
       <div className={css.controls}>
-        <button
-          type="button" className="btn"
-          onClick={() => {
-            setLeft(right);
-            setRight(left);
-          }}
-        >
-          {t.swap}
-        </button>
+        <button type="button" className="btn" onClick={() => setBoxes(([one, other]) => [other!, one!])}>{t.swap}</button>
         <label><input type="checkbox" checked={ignoreSpaces} onChange={(event) => setIgnoreSpaces(event.target.checked)} />{t.ignoreSpaces}</label>
         <label><input type="checkbox" checked={ignoreCase} onChange={(event) => setIgnoreCase(event.target.checked)} />{t.ignoreCase}</label>
         <div className={css.views}>
@@ -80,6 +76,11 @@ export default function DiffTool({ initialFiles }: ToolProps) {
       )}
     </main>
   );
+}
+
+function boxesFor(files: File[]) {
+  const [older, newer] = olderFirst(files);
+  return [{ id: 'one', file: older, text: '' }, { id: 'other', file: newer, text: '' }];
 }
 
 /** Rows added to the page at a time, so huge differences do not freeze it. */

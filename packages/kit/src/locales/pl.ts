@@ -5,10 +5,13 @@ const texts: Texts = {
   copied: 'Skopiowano',
   copyFailed: 'Nie udało się skopiować',
   openFile: 'Otwórz plik',
+  opening: 'Otwieranie…',
   clear: 'Wyczyść',
   notText: 'To nie jest plik tekstowy.',
   notOpened: 'W tej przeglądarce nie udało się otworzyć pliku. Odśwież stronę i spróbuj ponownie. Jeśli to nie pomoże, zaktualizuj przeglądarkę lub użyj innej.',
   saveFirst: 'Jeśli nad czymś pracujesz, zapisz to przed odświeżeniem.',
+  onlyTaken: (names: string, count: number) =>
+    `Tutaj można otworzyć tylko ${count > 1 ? 'dwa pliki' : 'jeden plik'} naraz. Wszystko oprócz ${names} zostało pominięte.`,
   fileFailures: {
     folder: 'To jest folder. Otwórz go i upuść plik, którego potrzebujesz.',
     nothing: 'W tym folderze nie ma nic, co można tu otworzyć.',

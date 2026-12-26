@@ -11,8 +11,6 @@ const texts: Texts = {
   unsupported: 'Още няма инструмент за този вид файл.',
   unsupportedTogether: 'Няма инструмент, който да отвори тези файлове заедно. Опитай с един по един.',
   which: (name: string, count: number) => (count > 1 ? `Какво да направим с тези ${count} файла?` : `Какво да направим с ${name}?`),
-  onlyTaken: (names: string, count: number) =>
-    `Тук се ${count > 1 ? 'отварят само по два файла' : 'отваря само по един файл'} наведнъж. Всичко освен ${names} беше пропуснато.`,
   leftOut: (names: string, count: number) => `Този инструмент не отваря ${names}, затова ${count > 1 ? 'са пропуснати' : 'е пропуснат'}.`,
   others: (count: number) => `още ${count}`,
   tools: 'Инструменти',

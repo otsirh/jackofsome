@@ -5,10 +5,13 @@ const texts: Texts = {
   copied: 'Copiado',
   copyFailed: 'Não foi possível copiar',
   openFile: 'Abrir arquivo',
+  opening: 'Abrindo…',
   clear: 'Limpar',
   notText: 'Este não é um arquivo de texto.',
   notOpened: 'Este navegador não conseguiu abrir o arquivo. Recarregue a página e tente de novo. Se não adiantar, atualize o navegador ou use outro.',
   saveFirst: 'Se estiver trabalhando em algo, salve antes de recarregar.',
+  onlyTaken: (names: string, count: number) =>
+    `Aqui só dá para abrir ${count > 1 ? 'dois arquivos' : 'um arquivo'} por vez. Tudo menos ${names} ficou de fora.`,
   fileFailures: {
     folder: 'Isto é uma pasta. Abra a pasta e solte o arquivo de que você precisa.',
     nothing: 'Não há nada nesta pasta que possa ser aberto aqui.',

@@ -5,10 +5,13 @@ const texts: Texts = {
   copied: 'Kopyalandı',
   copyFailed: 'Kopyalanamadı',
   openFile: 'Dosya aç',
+  opening: 'Açılıyor…',
   clear: 'Temizle',
   notText: 'Bu bir metin dosyası değil.',
   notOpened: 'Bu tarayıcı dosyayı açamadı. Sayfayı yenileyip tekrar deneyin. Bu da işe yaramazsa tarayıcıyı güncelleyin veya başka bir tarayıcı kullanın.',
   saveFirst: 'Üzerinde çalıştığınız bir şey varsa yenilemeden önce kaydedin.',
+  onlyTaken: (names: string, count: number) =>
+    `Burada aynı anda yalnızca ${count > 1 ? 'iki' : 'bir'} dosya açılabilir. ${names} dışındakiler alınmadı.`,
   fileFailures: {
     folder: 'Bu bir klasör. Klasörü açıp ihtiyacınız olan dosyayı bırakın.',
     nothing: 'Bu klasörde burada açılabilecek bir şey yok.',

@@ -56,6 +56,8 @@ export function PasswordDialog({ file, wrong, onPassword, onCancel }: Props) {
             // An Arabic page would otherwise show `secret!` as `!secret`.
             dir="auto"
             autoComplete="off" spellCheck={false} autoCapitalize="off" autoCorrect="off"
+            // What is pasted here is for this field. The page behind it would take a picture for another file to open.
+            onPaste={(event) => event.stopPropagation()}
           />
         </label>
         <label

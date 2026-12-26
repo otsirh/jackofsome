@@ -1,6 +1,6 @@
 import { CutOffError, IMAGE_PICKER, imageMessages, openImage } from '@jackofsome/image';
 import {
-  Dropzone, FileError, isMistake, kitMessages, MissingNotice, realType, useMessages, usePageFiles,
+  Dropzone, FileError, isMistake, kitMessages, MissingNotice, realType, useMessages, usePageFiles, useSettled,
   type FileFailure, type ToolProps,
 } from '@jackofsome/kit';
 import { useEffect, useRef, useState } from 'react';
@@ -16,7 +16,7 @@ export interface OpenedImage {
 
 export default function AnnotateTool({ initialFile }: ToolProps) {
   const t = useMessages(messages);
-  const { notOpened, fileFailures } = useMessages(kitMessages);
+  const { opening: openingText, notOpened, fileFailures } = useMessages(kitMessages);
   const problems = { ...t, ...useMessages(imageMessages), notOpened, ...fileFailures };
   const [image, setImage] = useState<OpenedImage | null>(null);
   const [problem, setProblem] = useState<'openFailed' | 'cutOff' | 'notOpened' | 'nothingToPaste' | FileFailure | null>(null);
@@ -24,10 +24,14 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
   const dirty = useRef(false);
   /** Gives up the image that was given last. One after it may be open sooner, and is the one that is wanted then. */
   const last = useRef<AbortController>(null);
+  const [opening, setOpening] = useState(false);
+  // Most images are there in a moment, and what is shown only for that long flickers.
+  const slow = useSettled(opening, 400) && opening;
 
   const open = async (file: Blob, name: string) => {
     last.current?.abort();
     const { signal } = (last.current = new AbortController());
+    setOpening(true);
     // It was about the image before, and this one may have to wait for a file of the site.
     setProblem(null);
     try {
@@ -41,6 +45,8 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
       if (signal.aborted) return;
       console.error(error);
       setProblem(error instanceof CutOffError ? 'cutOff' : error instanceof FileError ? error.reason : isMistake(error) ? 'notOpened' : 'openFailed');
+    } finally {
+      if (!signal.aborted) setOpening(false);
     }
   };
   const { over } = usePageFiles(image && (([file]) => void open(file!, file!.name)), { atMost: 1 });
@@ -69,7 +75,8 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
   if (image) {
     return (
       <>
-        {problem && <p className={`error ${css.problem}`} role="alert">{problems[problem]}</p>}
+        {slow ? <p className={css.problem} role="status">{openingText}</p>
+          : problem && <p className={`error ${css.problem}`} role="alert">{problems[problem]}</p>}
         <Annotator
           // A new image starts with a clean editor.
           key={`${image.name}:${bitmapId(image.bitmap)}`}
@@ -89,7 +96,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
   }
   return (
     <main className={css.start}>
-      <Dropzone accept={IMAGE_PICKER} title={t.dropTitle} action={t.choose} onFile={(file) => void open(file, file.name)}>
+      <Dropzone accept={IMAGE_PICKER} title={slow ? openingText : t.dropTitle} action={t.choose} onFile={(file) => void open(file, file.name)}>
         <button type="button" className="btn" onClick={() => void pasteFromClipboard()}>{t.paste}</button>
         <p className={css.muted}>{t.local}</p>
         {problem && <p className="error" role="alert">{problems[problem]}</p>}

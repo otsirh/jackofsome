@@ -11,8 +11,6 @@ const texts: Texts = {
   unsupported: 'Il n’y a pas encore d’outil pour ce type de fichier.',
   unsupportedTogether: 'Aucun outil ne peut ouvrir ces fichiers ensemble. Essayez un par un.',
   which: (name: string, count: number) => (count > 1 ? `Que faire de ces ${count} fichiers ?` : `Que faire de ${name} ?`),
-  onlyTaken: (names: string, count: number) =>
-    `Ici, on ne peut ouvrir ${count > 1 ? 'que deux fichiers' : 'qu’un fichier'} à la fois. Tout a été laissé de côté, sauf ${names}.`,
   leftOut: (names: string, count: number) =>
     `Cet outil ne peut pas ouvrir ${names}, qui ${count > 1 ? 'ont donc été laissés' : 'a donc été laissé'} de côté.`,
   others: (count: number) => `${count} autres`,

@@ -6,6 +6,7 @@ import { useLineEnds } from './lineEnds.ts';
 import { messages } from './messages.ts';
 import { FileError, type FileFailure } from './reading.ts';
 import { usePageFiles } from './usePageFiles.ts';
+import { useSettled } from './useSettled.ts';
 
 interface Props {
   label: string;
@@ -35,8 +36,12 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
   const [failure, setFailure] = useState<'notText' | FileFailure | null>(null);
   /** The file that the box waits for. What was given before it, or before something was typed, is not wanted any more. */
   const awaited = useRef<File>(null);
+  const [opening, setOpening] = useState(false);
+  // It is there at once, unless it has to come from iCloud or a network drive first.
+  const slow = useSettled(opening, 400) && opening;
 
   const change = (text: string) => {
+    setOpening(awaited.current !== null);
     setFailure(null);
     onChange(text);
   };
@@ -48,9 +53,17 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
   const open = (opened: File | undefined) => {
     if (!opened) return;
     awaited.current = opened;
+    setOpening(true);
+    /** Ends the waiting. False if this file is not the one that is waited for any more. */
+    const arrives = () => {
+      if (awaited.current !== opened) return false;
+      awaited.current = null;
+      setOpening(false);
+      return true;
+    };
     readText(opened, lang, { keepLineEnds }).then(
-      (text) => awaited.current === opened && change(text),
-      (error: unknown) => awaited.current === opened && setFailure(error instanceof FileError ? error.reason : 'notText'),
+      (text) => arrives() && change(text),
+      (error: unknown) => arrives() && setFailure(error instanceof FileError ? error.reason : 'notText'),
     );
   };
   // Only when the file is given: a new language must not bring it back over what was typed since.
@@ -78,7 +91,8 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
         ref={inputRef} id={id} placeholder={placeholder} data-wrap={wraps || undefined} {...typing}
         spellCheck={false} autoCapitalize="off" autoCorrect="off"
       />
-      {failure && <p className="error" role="alert">{failure === 'notText' ? t.notText : t.fileFailures[failure]}</p>}
+      {slow ? <p role="status">{t.opening}</p>
+        : failure && <p className="error" role="alert">{failure === 'notText' ? t.notText : t.fileFailures[failure]}</p>}
       {children}
     </section>
   );
