@@ -122,6 +122,8 @@ for (const [tool, file, ending] of [['pdf-compress', contract, 'pdf'], ['resize'
         const [total, first, second] = [(await page.locator('.files-total').boundingBox())!, (await rows.first().boundingBox())!, (await rows.nth(1).boundingBox())!];
         expect(total.y + total.height, sheet).toBeLessThanOrEqual(first.y);
         expect(total.x, sheet).toBeCloseTo(first.x, 0);
+        // Of the bar that they stand in on a phone neither the room nor the lines around it are left.
+        expect(await page.locator('.files-total').evaluate((element) => element.parentElement!.getBoundingClientRect().height), sheet).toBeCloseTo(total.height, 0);
         expect(second.y - first.y - first.height, `room between two files on ${sheet}`).toBeGreaterThan(4);
         // In a grid Safari parts a row between two sheets, whatever `break-inside` says (seen in macOS 27). No other browser does.
         expect(await rows.first().evaluate((row) => {

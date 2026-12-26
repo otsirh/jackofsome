@@ -47,5 +47,5 @@
 @media print {
   .tool { display: block; }
   .options { display: none; }
-  .finish { position: static; justify-content: flex-start; margin: 0; padding: 0; border: 0; }
+  .finish { position: static; margin: 0; padding: 0; border: 0; }
 }

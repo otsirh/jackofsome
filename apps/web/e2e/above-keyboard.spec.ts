@@ -51,6 +51,25 @@ for (const [tool, sheet] of Object.entries(SHEETS)) {
     await expect.poll(isAbove, 'The fifth line is above it as well').toBe(true);
   });
 
+  test(`a text that has room above the keyboard stays where it is, whatever is typed into it: ${tool}`, async ({ page, site }) => {
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await site.open(`/${tool}`);
+    await site.drop(await sheet());
+    // The page could move both ways here.
+    await expect.poll(() => page.evaluate(() => {
+      window.scrollTo({ top: 300, behavior: 'instant' });
+      return scrollY;
+    })).toBe(300);
+    await openText(page, 260);
+    const { top } = await place(page);
+    await site.openKeyboard(KEYBOARD);
+    await page.waitForTimeout(500);
+    expect((await place(page)).top, 'when the keyboard has come up').toBeCloseTo(top, 0);
+    await page.keyboard.type('one');
+    await page.waitForTimeout(500);
+    expect((await place(page)).top, 'after some letters').toBeCloseTo(top, 0);
+  });
+
   test(`on a phone that lies on its side the line itself is seen, however little is left above the keyboard: ${tool}`, async ({ page, site }) => {
     const [height, left] = [330, 40];
     await page.setViewportSize({ width: 844, height });

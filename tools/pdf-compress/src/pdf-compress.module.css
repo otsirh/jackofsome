@@ -54,6 +54,6 @@ p.above { text-align: center; }
 @media print {
   .tool { display: block; }
   .field { display: none; }
-  .finish { justify-content: flex-start; margin: 0; }
+  .finish { margin: 0; }
   .name { white-space: normal; overflow-wrap: anywhere; }
 }
