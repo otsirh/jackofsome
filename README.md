@@ -292,7 +292,8 @@ mode too. Each tool says so in its own styles, under `@media print`, and what ho
 
 - Browsers leave backgrounds out. So nothing may be told by its background alone: on paper `diff` strikes out the words
   that were taken out and underlines the ones that were put in. It does so too where the system puts its own colors in
-  place of ours, and on no other screen, because a line through figures makes them hard to read.
+  place of ours, and on no other screen, because a line through figures makes them hard to read. A space has a frame
+  there instead: with a line through it, the one before a sum would look like a minus.
 - A list that the screen shows in parts is printed whole. The tool puts the rest on the page while `usePrinting()` from
   the kit is true, up to 10,000 rows. After that the paper says how many are missing. What is folded stays folded. Of a
   text in `json` there are up to 500,000 characters, and if there are more, the paper says that this is only the beginning.
@@ -536,6 +537,20 @@ Enter accepts it, and neither of them is for the page. So whoever acts on a key 
 engine in macOS 27 gives its usual name, and when the key ends the composition, the page hears of it only after that:
 `isComposing` is false by then, and only the key code tells. The dialogs that the browser itself closes, and the forms
 that it sends, leave these keys alone, in Chromium too. In a browser test, `site.compose()` types with an input method.
+
+### Characters that are not what they seem
+
+Some characters cannot be seen, and some look like others: a no-break space, a soft hyphen, a Cyrillic а among Latin
+letters, the wide ： of a Chinese keyboard. Because of them two texts differ that look the same, and a program turns down
+a text that looks right. `packages/kit/src/characters.ts` is the one place that knows them. `lookOf()` is for comparing
+only: two texts have the same look if a reader could not tell them apart. `useNameOf()` says what to call a character in
+the language of the page: "no-break space (U+00A0)", "Cyrillic", "wide form". The browser knows the names of the alphabets
+(`Intl.DisplayNames`). For the rest there are a few short texts. What has no name that people know comes with its number,
+by which it can be looked up.
+
+A new entry in the table has to look like the other one at any size, and two letters of one language are never in it for
+each other: a change from one to the other is a change like any. `test/characters.test.ts` checks that for the languages
+of the site.
 
 ### Without a mouse
 
@@ -970,8 +985,9 @@ the button says that the font is still coming.
 Check marks, crosses, boxes and most arrows are missing in Arimo. `engine/marks.ts` draws them and makes them into a
 small font, so they are text like any other and nothing is downloaded for them.
 A copied text brings characters along that nobody can see. `engine/characters.ts` puts what they stand for in place of
-some, such as the line break of Shift+Enter in Word or the private codes of its bullets, and takes the rest out. What
-is typed, what is measured and what is written into the file all go through it, so the file has what the screen shows.
+some, such as the line break of Shift+Enter in Word or the private codes of its bullets, and takes the rest out (`UNSEEN`
+in the kit). What is typed, what is measured and what is written into the file all go through it, so the file has what
+the screen shows.
 `engine/writer.ts` lays out the lines: direction, joining of letters and the exact place of every character. A font
 draws an Arabic letter with several shapes: its body, its dots, its vowel signs. Here they are put together into one
 glyph that says which letter it is. Without that a name could be read in the file, but neither found nor copied. How
@@ -1383,6 +1399,16 @@ home page goes into the box that is still empty, or else into the first.
 
 "Ignore spaces" ignores all of them, as `diff -w` does: "10 %" is the same as "10%", and "1 000" as "1000". They still
 show where a word ends, and each text is shown with its own. A line that is called changed always has something marked.
+
+Two lines that look the same and are not come out as one changed line. What differs has a frame, and some width if it has
+none of its own. Below the line stands what it is, for example "no-break space (U+00A0)" or "Cyrillic". There nobody takes
+it for a part of the text, it needs no mouse, a screen reader comes by it, and it is not copied with the text. Lines and
+words are matched by their look, but what is marked goes by the characters alone, so nothing that differs can pass for
+the same. Wide letters and digits, such as １２ and ＰＤＦ, are a difference too.
+
+A letter such as é, й or 한 can be one character or several, and a Mac, a PDF and Windows differ in that. To whoever reads
+it, it is the same letter, and it is not marked. A program can tell the two apart, so the page says in a sentence that
+there are such letters, and in which lines.
 
 Chinese, Japanese, Thai, Lao, Khmer and Burmese put no spaces between words, so there the browser's own dictionary
 (`Intl.Segmenter`) says where a word ends. Every browser has its own, so in these languages the marks may differ a

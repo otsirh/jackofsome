@@ -29,6 +29,15 @@ const texts: Texts = {
     waiting: 'في الانتظار…',
     before: 'هذا الملف بالإعدادات السابقة.',
   },
+  characters: {
+    tab: 'مسافة جدولة',
+    noBreak: (code: string) => `مسافة غير منقسمة (${code})`,
+    space: (code: string) => `مسافة خاصة (${code})`,
+    unseen: (code: string) => `رمز غير مرئي (${code})`,
+    other: (code: string) => `رمز خاص (${code})`,
+    wide: 'شكل عريض',
+    narrow: 'شكل ضيق',
+  },
 };
 
 export default texts;

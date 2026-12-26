@@ -30,6 +30,15 @@ const texts: Texts = {
     waiting: 'Wartet…',
     before: 'Das wurde mit den vorherigen Einstellungen erstellt.',
   },
+  characters: {
+    tab: 'Tabulator',
+    noBreak: (code: string) => `geschütztes Leerzeichen (${code})`,
+    space: (code: string) => `besonderes Leerzeichen (${code})`,
+    unseen: (code: string) => `unsichtbares Zeichen (${code})`,
+    other: (code: string) => `Sonderzeichen (${code})`,
+    wide: 'breite Form',
+    narrow: 'schmale Form',
+  },
 };
 
 export default texts;

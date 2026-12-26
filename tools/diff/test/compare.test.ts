@@ -266,8 +266,11 @@ test.each([
     'а Б б', 'Σ|Α σ|α ς|α', 'e\u0301 e\u0300 p|e|n', '7 _ - .', '한 국', '我|们 北|京 京 。', '𠮷 野', '葛\u{E0100} 葛', 'か\u3099 か', 'カ ー', 'ﾊ\uFF9F ﾊ\uFF9E',
     'ก เ\u0E01 แ\u0E01 ก\u0E32 ก\u0E33 ก\u0E49 แ\u0E23|ก', '◌\u0E35 ◌\u0E34', 'ກ ເ\u0E81 ກ\u0EB0 ເຂົ້າ', 'ត ត្រ ត្ត ប៊\u200Cិ ប៊\u200Dិ ប៊\u200Dី', 'န န္တ န္ဒ ကို ကိ',
     '👍\u{1F3FB} 👍\u{1F3FD} 👍', '👩\u200D👩\u200D👧 👩\u200D👩\u200D👦 👩 👩\u200D', '🇧🇬 🇧🇪', '1\uFE0F\u20E3 2\uFE0F\u20E3 1', '❤\uFE0F ❤ ❤\uFE0F\u200D🔥', 'ශ්\u200Dරී ශ්\u200Dරි', 'र\u200C\u094D|य र',
+    // What looks the same and is not, and what is the same in one piece and in several.
+    'а a α', 'В в B b', 'k K \u212A k\u200D', '1 １ 1|１', 'ﬁ f|i', '; \u037E', '- \u2011 –', 'カ ｶ 力 ｶﾞ', '神 \uFA19', 'ي ی', '\u200B \u00AD \u200E \uFEFF \u200B|\u00AD',
+    'é e\u0301 е\u0301', 'й и\u0306', '한 \u1112\u1161\u11AB 하\u11AB 하',
   ].map((row) => row.split(' ').map((word) => word.split('|')));
-  rows.push([[' '], ['  '], ['\u3000']]);
+  rows.push([[' '], [' ', ' '], ['\u3000'], ['\u00A0'], ['\t'], [' ', '\u00A0'], [' ', '\uFEFF']]);
   const any = <T>(list: T[]) => list[random(list.length)]!;
   const line = () => Array.from({ length: random(15) }, () => any(any(rows))).flat();
   const like = (character: string) => any(rows.find((row) => row.some((word) => word.join() === character)) ?? any(rows));
@@ -295,7 +298,9 @@ test.each([
         expect(cut).toEqual([]);
       }
       const seen = (text: string) => {
-        const counted = options.ignoreSpaces ? text.replace(/\s+/g, '') : text;
+        // Unicode would take the sign of kelvin, the Greek question mark and the Japanese form of a character for the usual ones, too.
+        const whole = text.split(/([\u212A\u037E\uFA19])/).map((part, index) => (index % 2 === 1 ? part : part.normalize('NFC'))).join('');
+        const counted = options.ignoreSpaces ? whole.replace(/[\s\u200B]+/g, '') : whole;
         return options.ignoreCase ? counted.toLowerCase().replaceAll('ς', 'σ') : counted;
       };
       for (const { kind, left, right } of result) {
@@ -306,6 +311,10 @@ test.each([
         expect(marked(left)!.length + marked(right)!.length > 0).toBe(!equal);
         const unmarked = (line: Line) => seen(line.parts.map((part) => (part.changed ? '' : part.text)).join(''));
         expect(unmarked(left)).toBe(unmarked(right));
+        // Each mark can be seen as well: if there is nothing in it to see, it says what is there.
+        const unseen = [left, right].flatMap((line) => line.parts.filter(({ changed, odd, text }) => changed && !odd && /^[\u200B\u00AD\u200E\uFEFF]+$/.test(text)));
+        expect(unseen).toEqual([]);
+        for (const line of [left, right]) expect(line.parts.some(({ odd }) => odd)).toBe((line.odd ?? []).length > 0);
       }
     }
   }

@@ -30,6 +30,15 @@ const texts: Texts = {
     waiting: 'Bekliyor…',
     before: 'Bu, önceki ayarlarla yapıldı.',
   },
+  characters: {
+    tab: 'sekme',
+    noBreak: (code: string) => `bölünmez boşluk (${code})`,
+    space: (code: string) => `özel boşluk (${code})`,
+    unseen: (code: string) => `görünmez karakter (${code})`,
+    other: (code: string) => `özel karakter (${code})`,
+    wide: 'geniş biçim',
+    narrow: 'dar biçim',
+  },
 };
 
 export default texts;

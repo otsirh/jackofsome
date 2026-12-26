@@ -30,6 +30,15 @@ const texts: Texts = {
     waiting: 'En espera…',
     before: 'Esto se hizo con los ajustes anteriores.',
   },
+  characters: {
+    tab: 'tabulación',
+    noBreak: (code: string) => `espacio de no separación (${code})`,
+    space: (code: string) => `espacio especial (${code})`,
+    unseen: (code: string) => `carácter invisible (${code})`,
+    other: (code: string) => `carácter especial (${code})`,
+    wide: 'forma ancha',
+    narrow: 'forma estrecha',
+  },
 };
 
 export default texts;

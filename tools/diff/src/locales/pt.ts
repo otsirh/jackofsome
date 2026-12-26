@@ -12,6 +12,9 @@ const texts: Texts = {
   empty: 'Coloque texto nos dois lados para ver as diferenças.',
   identical: 'Os textos são exatamente iguais.',
   equivalent: 'Não há diferenças a mostrar. Os textos só diferem nas quebras de linha ou no que você decidiu ignorar.',
+  none: 'Não há diferenças a mostrar.',
+  inPieces: (letter: string, lines: string) => `Algumas letras, como “${letter}”, são um só caractere em uma versão e vários na outra (linhas da versão nova: ${lines}). Para quem lê, são iguais, mas um programa pode distingui-las.`,
+  besides: 'Fora isso, os textos só diferem nas quebras de linha ou no que você decidiu ignorar.',
   tooDifferent: 'Os textos são grandes e diferentes demais para comparar aqui. Tente com um trecho menor.',
   summary: (changed: number, added: number, removed: number) =>
     [

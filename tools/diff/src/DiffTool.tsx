@@ -1,12 +1,14 @@
 import {
-  awaiting, broughtByKeyboard, emptyBox, hasUnsavedText, keep, pieces, TextPane, useMessages, usePrinting, useSettled, type TextBox, type ToolProps,
+  awaiting, broughtByKeyboard, composed, direction, emptyBox, hasUnsavedText, keep, lookOf, pieces, TextPane, useLang, useMessages, useNameOf,
+  usePrinting, useSettled, type TextBox, type ToolProps,
 } from '@jackofsome/kit';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { compare, fold, type Line, type Row, type Section } from './compare.ts';
+import { compare, fold, type Line, type Odd, type Part, type Row, type Section } from './compare.ts';
 import css from './diff.module.css';
 import { messages } from './messages.ts';
 import { olderFirst } from './order.ts';
 import { MOST, roomOnPaper } from './paper.ts';
+import { places } from './places.ts';
 
 const NARROW = '(max-width: 760px)';
 
@@ -60,6 +62,7 @@ export default function DiffTool({ initialFiles }: ToolProps) {
   if (ready) {
     if (!result) status = t.tooDifferent;
     else if (differs) status = t.summary(result.changed, result.added, result.removed);
+    else if (result.inPieces) status = t.none;
     else status = input.left === input.right ? t.identical : t.equivalent;
   }
 
@@ -89,7 +92,11 @@ export default function DiffTool({ initialFiles }: ToolProps) {
         </div>
       </div>
 
-      <p className={css.status} role="status">{status}</p>
+      <div className={css.status} role="status">
+        <p>{status}</p>
+        {result?.inPieces && <p>{t.inPieces(`\u2068${result.inPieces.letter}\u2069`, places(result.inPieces.lines))}</p>}
+        {result?.inPieces && !differs && composed(input.left) !== composed(input.right) && <p>{t.besides}</p>}
+      </div>
       {differs && (
         <div className={css.scroller}>
           <table className={split ? css.split : css.unified}>
@@ -194,8 +201,47 @@ function Code({ line, side }: { line: Line | null; side: 'added' | 'removed' | n
         {side === 'removed' ? '−' : side === 'added' ? '+' : ''}
       </span>
       <span className={css.line} dir="auto">
-        {line.parts.map((part, index) => (part.changed ? <Mark key={index}>{pieces(part.text)}</Mark> : pieces(part.text)))}
+        {line.parts.map((part, index) => (
+          part.changed ? (
+            <Mark key={index} className={part.odd ? frame(part.text) : undefined} data-blank={isBlank(part) || undefined}>{pieces(part.text)}</Mark>
+          ) : pieces(part.text)
+        ))}
+        {line.odd && <Names odd={line.odd} />}
       </span>
     </td>
+  );
+}
+
+/** Around what has a name below the line. What has no width gets some, or there would be nothing to see. */
+const frame = (text: string) => (lookOf(text) === '' ? css.unseen : css.odd);
+/** Whether nothing is seen of it but its mark. */
+const isBlank = ({ text, odd }: Part) => (odd ? lookOf(text) : text).trim() === '';
+
+/** The most odd characters of a line that are named. A line of them alone would have more names than text. */
+const MOST_NAMES = 12;
+
+/** What the odd characters of a line are. Below it nobody takes that for a part of the text, and nobody needs a mouse to get at it. */
+function Names({ odd }: { odd: Odd[] }) {
+  const lang = useLang();
+  const nameOf = useNameOf();
+  const named = new Map<string, string[]>();
+  for (const { character, kind } of odd.slice(0, MOST_NAMES)) {
+    const name = nameOf(character, kind);
+    named.set(name, [...(named.get(name) ?? []), character]);
+  }
+  /** Of what cannot be seen the frame is enough, and some of it would break the row. */
+  const shown = (character: string) => (lookOf(character) === '' ? '' : character);
+  return (
+    <span className={css.names} role="note" dir={direction(lang)}>
+      {Array.from(named, ([name, characters]) => (
+        <span key={name}>
+          {characters.map((character) => (
+            <span key={character} aria-hidden={shown(character).trim() === ''}><bdi className={frame(character)}>{shown(character)}</bdi> </span>
+          ))}
+          {name}{' '}
+        </span>
+      ))}
+      {odd.length > MOST_NAMES && '…'}
+    </span>
   );
 }

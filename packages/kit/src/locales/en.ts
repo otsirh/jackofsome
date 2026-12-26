@@ -28,6 +28,15 @@ const texts = {
     waiting: 'Waiting…',
     before: 'This was made with the settings before.',
   },
+  characters: {
+    tab: 'tab',
+    noBreak: (code: string) => `no-break space (${code})`,
+    space: (code: string) => `special space (${code})`,
+    unseen: (code: string) => `invisible character (${code})`,
+    other: (code: string) => `special character (${code})`,
+    wide: 'wide form',
+    narrow: 'narrow form',
+  },
 };
 
 export type Texts = typeof texts;

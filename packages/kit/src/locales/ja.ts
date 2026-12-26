@@ -29,6 +29,15 @@ const texts: Texts = {
     waiting: '待機中…',
     before: 'これは前の設定で作成したものです。',
   },
+  characters: {
+    tab: 'タブ',
+    noBreak: (code: string) => `改行しない空白（${code}）`,
+    space: (code: string) => `特殊な空白（${code}）`,
+    unseen: (code: string) => `見えない文字（${code}）`,
+    other: (code: string) => `特殊な文字（${code}）`,
+    wide: '全角',
+    narrow: '半角',
+  },
 };
 
 export default texts;

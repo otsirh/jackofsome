@@ -1,3 +1,4 @@
+import { codeOf, UNSEEN } from '@jackofsome/kit';
 import type { TextWidget } from './types.ts';
 
 /*
@@ -26,11 +27,10 @@ const SAME_SIGN: Record<string, string> = {
 const OTHER_CODES = new RegExp(`[${Object.keys(SAME_SIGN).join('')}]`, 'gu');
 
 /**
- * What a font has nothing to show for: control characters, halves of characters, soft hyphens, the place of a
- * picture. But a selector after a Chinese character says which form of it a name is written with, and a joiner
- * before a picture makes one of several: a family.
+ * What a font has nothing to show for. But a selector after a Chinese character says which form of it a name is written
+ * with, and a joiner before a picture makes one of several: a family.
  */
-const UNSEEN = /(\p{sc=Han}\p{VS}|\u200d\p{Extended_Pictographic})|[\p{Cc}\p{Cs}\p{DI}\p{NChar}\ufff9-\ufffc]/gu;
+const NOT_SHOWN = new RegExp(`(\\p{sc=Han}\\p{VS}|\\u200d\\p{Extended_Pictographic})|[${UNSEEN}]`, 'gu');
 /** The line break, and what stands for a missing letter in a Korean syllable. */
 const KEPT = /[\n\u115f\u1160]/;
 /** What joins letters, keeps them apart, or keeps their marks in order. */
@@ -51,7 +51,7 @@ export function plainText(text: string, whole = text): string {
     .replace(/\r\n?|[\v\f\u0085\u2028\u2029]/g, '\n')
     .replaceAll('\t', '    ')
     .replace(OTHER_CODES, (code) => SAME_SIGN[code]!)
-    .replace(UNSEEN, (char, needed?: string) =>
+    .replace(NOT_SHOWN, (char, needed?: string) =>
       needed ?? (KEPT.test(char) || (steered && (JOINER.test(char) || DIRECTION_MARK.test(char))) ? char : ''));
 }
 
@@ -74,8 +74,7 @@ export const seenWith = (unknown: string[], text: string): string[] =>
  * set apart so that it keeps its place in an Arabic message, next to the words about it.
  */
 export function named(characters: string[], unknownSymbol: (code: string) => string): string {
-  const code = (char: string) => `\u2068U+${char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}\u2069`;
-  const names = characters.slice(0, 10).map((char) => (/^[\p{Co}\p{Cn}]/u.test(char) ? unknownSymbol(code(char)) : char));
+  const names = characters.slice(0, 10).map((char) => (/^[\p{Co}\p{Cn}]/u.test(char) ? unknownSymbol(codeOf(char)) : char));
   return [...names, ...(characters.length > 10 ? ['…'] : [])].join(' ');
 }
 

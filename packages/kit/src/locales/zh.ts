@@ -29,6 +29,15 @@ const texts: Texts = {
     waiting: '等待中…',
     before: '这是用之前的设置生成的。',
   },
+  characters: {
+    tab: '制表符',
+    noBreak: (code: string) => `不间断空格（${code}）`,
+    space: (code: string) => `特殊空格（${code}）`,
+    unseen: (code: string) => `不可见字符（${code}）`,
+    other: (code: string) => `特殊字符（${code}）`,
+    wide: '全角',
+    narrow: '半角',
+  },
 };
 
 export default texts;

@@ -30,6 +30,15 @@ const texts: Texts = {
     waiting: 'Σε αναμονή…',
     before: 'Αυτό έγινε με τις προηγούμενες ρυθμίσεις.',
   },
+  characters: {
+    tab: 'tab',
+    noBreak: (code: string) => `αδιάσπαστο κενό (${code})`,
+    space: (code: string) => `ειδικό κενό (${code})`,
+    unseen: (code: string) => `αόρατος χαρακτήρας (${code})`,
+    other: (code: string) => `ειδικός χαρακτήρας (${code})`,
+    wide: 'πλατιά μορφή',
+    narrow: 'στενή μορφή',
+  },
 };
 
 export default texts;

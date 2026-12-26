@@ -30,6 +30,15 @@ const texts: Texts = {
     waiting: 'Чака…',
     before: 'Това е направено с предишните настройки.',
   },
+  characters: {
+    tab: 'таб',
+    noBreak: (code: string) => `непрекъсваем интервал (${code})`,
+    space: (code: string) => `специален интервал (${code})`,
+    unseen: (code: string) => `невидим знак (${code})`,
+    other: (code: string) => `специален знак (${code})`,
+    wide: 'широка форма',
+    narrow: 'тясна форма',
+  },
 };
 
 export default texts;

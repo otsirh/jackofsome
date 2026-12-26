@@ -30,6 +30,15 @@ const texts: Texts = {
     waiting: 'Aguardando…',
     before: 'Isto foi feito com as configurações anteriores.',
   },
+  characters: {
+    tab: 'tabulação',
+    noBreak: (code: string) => `espaço não separável (${code})`,
+    space: (code: string) => `espaço especial (${code})`,
+    unseen: (code: string) => `caractere invisível (${code})`,
+    other: (code: string) => `caractere especial (${code})`,
+    wide: 'forma larga',
+    narrow: 'forma estreita',
+  },
 };
 
 export default texts;

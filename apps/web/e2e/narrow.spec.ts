@@ -88,6 +88,13 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await site.expectToFit('one column');
     await button(page, 'Side by side').click();
     await site.expectToFit('side by side');
+
+    // What nobody can see is named below its line, and letters in one or in two pieces are mentioned above them all.
+    await page.getByRole('textbox').first().fill(`${LONG} caf\u00e9`);
+    await page.getByRole('textbox').last().fill(`${LONG}\u200b\u00a0cafe\u0301`);
+    await expect(page.getByRole('note')).toBeVisible();
+    await expect(page.getByText('are one character in one version')).toBeVisible();
+    await site.expectToFit('characters that nobody can see, and an accent on its own');
   },
 
   async json(page, site) {

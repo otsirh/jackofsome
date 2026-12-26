@@ -29,6 +29,15 @@ const texts: Texts = {
     waiting: '대기 중…',
     before: '이것은 이전 설정으로 만든 거예요.',
   },
+  characters: {
+    tab: '탭',
+    noBreak: (code: string) => `줄 바꿈하지 않는 공백(${code})`,
+    space: (code: string) => `특수 공백(${code})`,
+    unseen: (code: string) => `보이지 않는 문자(${code})`,
+    other: (code: string) => `특수 문자(${code})`,
+    wide: '전각',
+    narrow: '반각',
+  },
 };
 
 export default texts;

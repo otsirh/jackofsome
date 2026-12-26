@@ -30,6 +30,15 @@ const texts: Texts = {
     waiting: 'प्रतीक्षा में…',
     before: 'यह पिछली सेटिंग से बनी है।',
   },
+  characters: {
+    tab: 'टैब',
+    noBreak: (code: string) => `न टूटने वाला स्पेस (${code})`,
+    space: (code: string) => `विशेष स्पेस (${code})`,
+    unseen: (code: string) => `अदृश्य वर्ण (${code})`,
+    other: (code: string) => `विशेष वर्ण (${code})`,
+    wide: 'चौड़ा रूप',
+    narrow: 'संकरा रूप',
+  },
 };
 
 export default texts;

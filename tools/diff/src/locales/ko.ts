@@ -12,6 +12,9 @@ const texts: Texts = {
   empty: '양쪽에 텍스트를 넣으면 차이점이 보여요.',
   identical: '두 텍스트가 완전히 같아요.',
   equivalent: '표시할 차이가 없어요. 줄 끝 문자나 무시하기로 한 부분만 달라요.',
+  none: '표시할 차이가 없어요.',
+  inPieces: (letter: string, lines: string) => `“${letter}” 같은 일부 글자가 한 버전에서는 문자 하나로, 다른 버전에서는 문자 여러 개로 되어 있어요(새 버전의 줄: ${lines}). 읽는 사람에게는 같지만 프로그램은 구별할 수 있어요.`,
+  besides: '그 밖에는 줄 끝 문자나 무시하기로 한 부분만 달라요.',
   tooDifferent: '텍스트가 너무 크고 많이 달라서 여기에서는 비교할 수 없어요. 일부만 나눠서 시도해 보세요.',
   summary: (changed: number, added: number, removed: number) =>
     [

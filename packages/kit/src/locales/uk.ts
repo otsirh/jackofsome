@@ -30,6 +30,15 @@ const texts: Texts = {
     waiting: 'Очікує…',
     before: 'Це зроблено з попередніми налаштуваннями.',
   },
+  characters: {
+    tab: 'табуляція',
+    noBreak: (code: string) => `нерозривний пробіл (${code})`,
+    space: (code: string) => `особливий пробіл (${code})`,
+    unseen: (code: string) => `невидимий символ (${code})`,
+    other: (code: string) => `спеціальний символ (${code})`,
+    wide: 'широка форма',
+    narrow: 'вузька форма',
+  },
 };
 
 export default texts;

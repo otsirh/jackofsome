@@ -30,6 +30,15 @@ const texts: Texts = {
     waiting: 'Așteaptă…',
     before: 'Acest fișier a fost făcut cu setările dinainte.',
   },
+  characters: {
+    tab: 'tab',
+    noBreak: (code: string) => `spațiu insecabil (${code})`,
+    space: (code: string) => `spațiu special (${code})`,
+    unseen: (code: string) => `caracter invizibil (${code})`,
+    other: (code: string) => `caracter special (${code})`,
+    wide: 'formă lată',
+    narrow: 'formă îngustă',
+  },
 };
 
 export default texts;
