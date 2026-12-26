@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { onePointer } from '../src/useOnePointer.ts';
+import { onePointer, watchPen } from '../src/useOnePointer.ts';
 
 /** What is seen of the page. */
 let view: { scale: number; pageLeft: number; pageTop: number };
@@ -18,8 +18,9 @@ interface Press {
 }
 
 /** A canvas, and the pointers over it. What it makes of what they do is in `done`. If it `scrolls`, a finger has to rest first. */
-function start(options?: Parameters<typeof onePointer>[0], scrolls = false) {
-  const hand = onePointer(options);
+function start(options?: Parameters<typeof onePointer>[1], scrolls = false) {
+  const pens = watchPen();
+  const hand = onePointer(pens, options);
   const done: string[] = [];
   let timeStamp = 10_000;
   const pointer = (name: string, pointerType: string, own: Press = {}) => {
@@ -27,6 +28,7 @@ function start(options?: Parameters<typeof onePointer>[0], scrolls = false) {
     const tell = (type: string, [clientX, clientY]: [number, number], other: Press, onCanvas = true) => {
       last = [clientX, clientY];
       const event = { type, pointerType, pointerId: 1, isPrimary: true, button: -1, buttons: 0, clientX, clientY, timeStamp, ...own, ...other };
+      pens.hear(event);
       for (const step of hand.hear(event)) done.push(`${step}, by the ${name}`);
       const rests = scrolls && pointerType === 'touch';
       if (type === 'pointerdown' && onCanvas && hand.takes(event, rests) && !rests) done.push(`begin, by the ${name}`);

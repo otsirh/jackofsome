@@ -629,6 +629,10 @@ pdf-redact and the pages of pdf-pages, and in pdf-sign with what is placed on a 
 What is dropped must leave no trace. So a press changes nothing before the release: until then, what it will add or change
 is only shown.
 
+A document can have thousands of pages, and each of them can be drawn on. If each listened on the window for itself, every
+move of the mouse would take some 10 ms. So a page hears of the moves only while it has a pointer in hand, and for what
+all of them have to know they share one listener: `onWindow()` in the kit.
+
 ### On a page that has been made larger
 
 Two fingers make a page larger, on a trackpad too. An iPhone does so by itself when somebody goes into a field whose

@@ -20,6 +20,8 @@ async function placeOf(inner: Locator, outer: Locator) {
 }
 
 test('a pen and a mouse draw, move and resize a box, whatever else lies on the screen', async ({ page, site }) => {
+  // Fifteen drags, and for each of their steps the page is told on its own.
+  test.slow();
   await site.open('/pdf-redact');
   await site.drop(await pdf('contract.pdf', ['Tenant:']));
   const hands = await site.hands(paper(page), WIDTH);
