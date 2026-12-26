@@ -734,8 +734,10 @@ pdf-redact and the pages of pdf-pages, and in pdf-sign with what is placed on a 
 - A pen and a mouse go before a touch, which may be the palm. As soon as one of them comes, what the touch has begun is
   dropped. As long as a pen is near the glass, and for two seconds after that, a touch begins nothing.
 - What the system takes back (`pointercancel`) does not count: it does so with a palm that it has recognized. And two
-  fingers that make the page larger leave nothing of what the first of them has begun. They can do so also on what one
-  finger takes along (`touch-action: pinch-zoom`, not `none`), for a signature is half as wide as the screen of a phone.
+  fingers that move the page or make it larger leave nothing of what the first of them has begun. They can do so also on
+  what one finger takes along (`touch-action: pinch-zoom`, not `none`), for a signature is half as wide as the screen of
+  a phone. Chromium leaves the page where it is if the first one had moved before the second was there, and Safari as long
+  as the two keep their distance. So until a browser takes over, the hook moves the page.
 - Escape gives up what is being drawn or dragged.
 - Whoever has no pen draws with a finger. Where that scrolls the page, on the pages of pdf-redact and of pdf-pages, it has
   to rest for a moment first, and then the page stays still under it.
