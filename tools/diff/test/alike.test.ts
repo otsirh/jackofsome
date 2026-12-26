@@ -159,3 +159,16 @@ test('a line as long as a book is compared in time, however many of its spaces a
   expect([marks.length, marks.filter((text) => text === '\u00a0').length, marks.find((text) => text !== '\u00a0')]).toEqual([60_000, 59_999, 'друга']);
   expect(named(rows[0]!.right)).toEqual(['\u00a0 noBreak']);
 });
+
+// Each of these once took minutes or more, because every character was looked for among all the others.
+test.each([
+  ['characters that nobody can see', `a${'\u200b'.repeat(200_000)}`, `a${'\u200c'.repeat(200_000)}`],
+  ['commas below one letter', `s${'\u0326'.repeat(200_000)}`, `s${'\u0327'.repeat(200_000)}`],
+  ['letters that are drawn as one, and never end together', '\ufb00'.repeat(100_000), `f${'\ufb00'.repeat(99_999)}f`],
+  ['letters of three alphabets in one word', 'дума '.repeat(60_000), `${'дума '.repeat(60_000)}${'аbвgдω'.repeat(20_000)}`],
+])('a line with a hundred thousand %s is compared in time', (_, left, right) => {
+  const start = performance.now();
+  const { rows } = compare(left, right, exact)!;
+  expect(performance.now() - start).toBeLessThan(8000);
+  expect(rows.map(({ kind }) => kind)).toEqual(['changed']);
+});

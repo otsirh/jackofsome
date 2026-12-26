@@ -52,7 +52,7 @@ export interface Comparison {
  * are still found, but no longer matched up or compared word by word.
  */
 export function compare(left: string, right: string, options: CompareOptions, timeout = 2000): Comparison | null {
-  const time: Time = { deadline: performance.now() + timeout, dictionary: segmenter ? timeout / 4 : 0 };
+  const time: Time = { deadline: performance.now() + timeout, dictionary: segmenter ? timeout / 4 : 0, known: new Map() };
   const a = splitLines(left);
   const b = splitLines(right);
   const keys = (lines: string[]) => lines.map((line) => normalize(line, options));
@@ -88,12 +88,14 @@ export function compare(left: string, right: string, options: CompareOptions, ti
   return { rows, added: counts.added, removed: counts.removed, changed: counts.changed, inPieces: findPieces(rows, options) };
 }
 
-/** What a comparison may still spend. */
+/** What a comparison may still spend, and what it has worked out already. */
 interface Time {
   /** When to stop looking for detail. */
   deadline: number;
   /** Milliseconds left for finding words in the browser's dictionary, which can take a hundred times as long as finding spaces. */
   dictionary: number;
+  /** What counts in a word, a sign or a letter. The same ones come again and again. */
+  known: Map<string, Pick<Piece, 'key' | 'look'>>;
 }
 
 function splitLines(text: string): string[] {
@@ -367,16 +369,18 @@ interface Piece extends Part {
   letters?: Piece[];
 }
 
-const toPiece = (text: string, options: CompareOptions): Piece => (
-  { text, key: normalize(text, options), look: look(text, options), changed: false }
-);
+function toPiece(text: string, options: CompareOptions, { known }: Time): Piece {
+  let counts = known.get(text);
+  if (!counts) known.set(text, (counts = { key: normalize(text, options), look: look(text, options) }));
+  return { text, ...counts, changed: false };
+}
 
 function compareWords(left: string, right: string, options: CompareOptions, time: Time): [Omit<Line, 'number'>, Omit<Line, 'number'>] {
   // Both lines are cut in the same way, or nothing in them would match.
   const korean = KOREAN.test(left) || KOREAN.test(right);
   const byWords = time.dictionary > 0 && Math.max(left.length, right.length) <= LONGEST_LINE;
   const cut = korean ? undefined : byWords ? (run: string) => words(run, time) : letters;
-  const read = (line: string) => tokenize(line, cut).map((text) => toPiece(text, options));
+  const read = (line: string) => tokenize(line, cut).map((text) => toPiece(text, options, time));
   const a = read(left);
   const b = read(right);
   // Nothing is left of a space that does not count, and it takes no part.
@@ -395,7 +399,7 @@ function compareWords(left: string, right: string, options: CompareOptions, time
   let blockA = 0;
   let blockB = 0;
   const closeBlock = () => {
-    if (i > blockA || j > blockB) markBlock(wordsA.slice(blockA, i), wordsB.slice(blockB, j), options);
+    if (i > blockA || j > blockB) markBlock(wordsA.slice(blockA, i), wordsB.slice(blockB, j), options, time);
   };
   for (const change of changes) {
     const { length } = change.value;
@@ -403,7 +407,7 @@ function compareWords(left: string, right: string, options: CompareOptions, time
     else if (change.added) j += length;
     else {
       closeBlock();
-      for (const end = i + length; i < end; i++, j++) markAlike([wordsA[i]!], [wordsB[j]!], options);
+      for (const end = i + length; i < end; i++, j++) markAlike([wordsA[i]!], [wordsB[j]!], options, time);
       blockA = i;
       blockB = j;
     }
@@ -413,11 +417,11 @@ function compareWords(left: string, right: string, options: CompareOptions, time
 }
 
 /** Marks the words of a changed block. Of the text that looks the same at its start and at its end, only what differs. */
-function markBlock(a: Piece[], b: Piece[], options: CompareOptions): void {
+function markBlock(a: Piece[], b: Piece[], options: CompareOptions, time: Time): void {
   const [startA, startB] = alikeIn(a, b).at(-1) ?? [0, 0];
   const [endA, endB] = alikeIn(a.slice(startA), b.slice(startB), true).at(-1) ?? [0, 0];
-  markAlike(a.slice(0, startA), b.slice(0, startB), options);
-  markAlike(a.slice(a.length - endA), b.slice(b.length - endB), options);
+  markAlike(a.slice(0, startA), b.slice(0, startB), options, time);
+  markAlike(a.slice(a.length - endA), b.slice(b.length - endB), options, time);
   const restA = a.slice(startA, a.length - endA);
   const restB = b.slice(startB, b.length - endB);
   markWhole(restA, restB);
@@ -454,9 +458,9 @@ function alikeIn(a: Piece[], b: Piece[], atEnd = false): [number, number][] {
 const keyOf = (pieces: Piece[]) => pieces.map(({ key }) => key).join('');
 
 /** Marks what differs in two texts that look the same, character by character. */
-function markAlike(a: Piece[], b: Piece[], options: CompareOptions): void {
+function markAlike(a: Piece[], b: Piece[], options: CompareOptions, time: Time): void {
   if (keyOf(a) === keyOf(b)) return;
-  const cut = (pieces: Piece[]) => pieces.flatMap((piece) => (piece.letters = characters(piece.text).map((text) => toPiece(text, options))));
+  const cut = (pieces: Piece[]) => pieces.flatMap((piece) => (piece.letters = characters(piece.text).map((text) => toPiece(text, options, time))));
   const [lettersA, lettersB] = [cut(a), cut(b)];
   let i = 0;
   let j = 0;
@@ -469,15 +473,25 @@ function markAlike(a: Piece[], b: Piece[], options: CompareOptions): void {
       if (keyOf(one) === keyOf(other)) continue;
       for (const [letters, others] of [[one, other], [other, one]] as const) {
         const like = others.map(({ text }) => text).join('');
+        const oddLike = remembered((letter) => oddIn(letter, like));
         for (const letter of letters) {
           letter.changed = true;
-          letter.named = isSeen ? oddIn(letter.text, like) : { character: letter.text, kind: 'unseen' };
+          letter.named = isSeen ? oddLike(letter.text) : { character: letter.text, kind: 'unseen' };
         }
       }
     }
     i = endA;
     j = endB;
   }
+}
+
+/** Works out each answer once. A line can have the same character a hundred thousand times. */
+function remembered<Answer>(answer: (text: string) => Answer): (text: string) => Answer {
+  const answers = new Map<string, Answer>();
+  return (text) => {
+    if (!answers.has(text)) answers.set(text, answer(text));
+    return answers.get(text)!;
+  };
 }
 
 /** The characters that a text is made of, the accents apart from their letters. */
@@ -489,12 +503,13 @@ const partsOf = (text: string): string[] =>
  * or something invisible.
  */
 function oddIn(letter: string, other: string): Odd | undefined {
-  const others = partsOf(other);
-  for (const part of partsOf(letter)) {
-    if (others.includes(part)) continue;
+  const others = new Set(partsOf(other));
+  const whole = composed(letter);
+  const isOne = Array.from(whole).length === 1;
+  for (const part of new Set(partsOf(letter))) {
+    if (others.has(part)) continue;
     // An accent alone would tell a reader less than the letter that has it.
-    const whole = composed(letter);
-    const character = /\p{M}/u.test(part) && Array.from(whole).length === 1 ? whole : part;
+    const character = /\p{M}/u.test(part) && isOne ? whole : part;
     const kind = kindOf(character, other);
     if (kind) return { character, kind };
   }
@@ -504,18 +519,21 @@ function oddIn(letter: string, other: string): Odd | undefined {
 /** Marks words that only one of the lines has, and what is odd in them on its own: whoever sees another word looks no further. */
 function markWhole(words: Piece[], others: Piece[]): void {
   const [own, other] = [words, others].map((pieces) => pieces.map(({ text }) => text).join('')) as [string, string];
+  const inOther = new Set(other);
   // A space that came or went together with words is a space like any.
   const isAboutSpaces = lookOf(own).trim() === '' || /\s/.test(lookOf(other));
   for (const word of words) {
     word.changed = true;
     const isMixed = LATIN.test(word.text) && NOT_LATIN.test(word.text);
     if (!isMixed && !ODD.test(word.text)) continue;
-    word.letters = characters(word.text).map((text) => {
+    const isAstray = isMixed ? strangersIn(word.text) : () => false;
+    const oddHere = remembered((text): Odd | undefined => {
       const [first] = partsOf(text) as [string];
-      const isOdd = ODD.test(text) ? isAboutSpaces || !SPACE.test(text) : isMixed && isAstray(first, word.text);
-      const kind = isOdd && !other.includes(first) ? kindOf(first, '') : null;
-      return { text, key: '', look: '', changed: true, ...(kind && { named: { character: first, kind } }) };
+      const isOdd = ODD.test(text) ? isAboutSpaces || !SPACE.test(text) : isAstray(first);
+      const kind = isOdd && !inOther.has(first) ? kindOf(first, '') : null;
+      return kind ? { character: first, kind } : undefined;
     });
+    word.letters = characters(word.text).map((text) => ({ text, key: '', look: '', changed: true, named: oddHere(text) }));
   }
 }
 
@@ -526,14 +544,13 @@ const SPACE = new RegExp(`^[${BLANK}]`, 'u');
 const ODD = new RegExp(`[${BLANK}]|(?![\\p{M}\\u200C\\u200D])[${UNSEEN}]`, 'u');
 
 /**
- * Whether a letter has got into a word in another alphabet, which has one that looks the same. A word is in the alphabet that
- * most of its letters have.
+ * Tells which letters have got into a word in another alphabet, which has one that looks the same. A word is in the alphabet
+ * that most of its letters have.
  */
-function isAstray(letter: string, word: string): boolean {
-  const own = alphabetOf(letter);
-  const count = (is: (alphabet: string | undefined) => boolean) => Array.from(word).filter((other) => is(alphabetOf(other))).length;
-  if (!own || count((alphabet) => alphabet === own) > count((alphabet) => alphabet !== undefined && alphabet !== own)) return false;
-  return hasDouble(letter);
+function strangersIn(word: string): (letter: string) => boolean {
+  const alphabets = Array.from(word, alphabetOf).filter((alphabet) => alphabet !== undefined);
+  const main = [...new Set(alphabets)].find((one) => 2 * alphabets.filter((alphabet) => alphabet === one).length > alphabets.length);
+  return (letter) => ![undefined, main].includes(alphabetOf(letter)) && hasDouble(letter);
 }
 
 /** Puts the pieces of a line together. Neighbors that are marked alike become one part. */
