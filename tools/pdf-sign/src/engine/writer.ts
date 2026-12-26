@@ -4,6 +4,8 @@ import bidiFactory from 'bidi-js';
 import { DIRECTION_MARK, plainText } from './characters.ts';
 import { marksFont, padded, u16 } from './marks.ts';
 import { compose, fontOrder, inRange, type DrawingFontId, type FontId } from './scripts.ts';
+import { mendSyllables, type Engine } from './syllables.ts';
+import type { Reach } from './text.ts';
 
 /*
  * pdf-lib writes a string as a plain row of glyphs in one font. That is not
@@ -34,6 +36,8 @@ interface Subset {
 interface GlyphInfo { id: number; codePoints: number[]; isMark: boolean; ligatureComponent: number | null }
 /** What puts the signs on the letters. */
 interface Positioning {
+  /** The features that the font has for the script of the text. */
+  features: Record<string, unknown>;
   glyphs: GlyphInfo[];
   glyphIterator: { index: number };
   coverageIndex(coverage: unknown, id: number): number;
@@ -45,13 +49,14 @@ interface FontkitFont {
   head: Record<'xMin' | 'yMin' | 'xMax' | 'yMax', number>;
   maxp: Record<'maxComponentPoints' | 'maxComponentContours' | 'maxComponentElements' | 'maxComponentDepth', number>;
   hasGlyphForCodePoint(code: number): boolean;
+  glyphForCodePoint(code: number): { id: number };
   layout(text: string, features?: unknown, script?: unknown, language?: unknown, direction?: 'ltr' | 'rtl'): {
     glyphs: Omit<Shape, '_getContours'>[];
     positions: { xAdvance: number; xOffset: number; yOffset: number }[];
   };
   getGlyph(id: number, codePoints?: number[]): Shape;
   createSubset(): Subset;
-  _layoutEngine: { engine?: { GPOSProcessor: Positioning | null } };
+  _layoutEngine: { engine?: Engine & { GPOSProcessor: Positioning | null } };
 }
 
 /** Glyphs from left to right, and where each of them starts. */
@@ -64,6 +69,8 @@ interface LoadedFont {
   shape(text: string, rtl: boolean): ShapedRun;
   /** A glyph with nothing to see in it. */
   blank(text: string, advanceWidth: number): Glyph;
+  /** How far down a glyph goes, and how far up. */
+  edges(glyph: Glyph): [bottom: number, top: number];
   /** Glyph codes as hex, four digits each. Using a glyph is what puts it in the file. */
   encode(glyphs: Glyph[]): string;
   /** Font units to thousandths of the font size. */
@@ -88,6 +95,7 @@ const ATTACHED = /[\p{M}\u200c\u200d]/u;
 async function embed(doc: PDFDocument, bytes: Uint8Array): Promise<LoadedFont> {
   const font = (fontkit as unknown as { create(data: Uint8Array): FontkitFont }).create(bytes);
   mendSigns(font);
+  mendSyllables(font);
   const layout = font.layout.bind(font);
   const getGlyph = font.getGlyph.bind(font);
   // pdf-lib asks the font to lay out each string it encodes. Handing it glyphs
@@ -208,6 +216,7 @@ async function embed(doc: PDFDocument, bytes: Uint8Array): Promise<LoadedFont> {
       return { glyphs, places, width };
     },
     blank: (text, advanceWidth) => make([], advanceWidth, text),
+    edges: ({ parts }) => edges(parts.flatMap(({ id, y }) => getGlyph(id)._getContours().flat().map((point) => point.y + y))),
     encode(glyphs) {
       next = glyphs;
       return pdf.encodeText('').asString();
@@ -223,10 +232,12 @@ async function embed(doc: PDFDocument, bytes: Uint8Array): Promise<LoadedFont> {
 function mendSigns(font: FontkitFont): void {
   const positioning = font._layoutEngine.engine?.GPOSProcessor;
   if (!positioning) return;
-  // What keeps letters apart, or signs in their order, has done its work by now. fontkit would take it for the letter.
+  // What keeps letters apart or joins them, and what keeps signs in their order, has done its work by now. fontkit would
+  // take it for the letter. After what joins, only the scripts of India have signs that go back to the letter before it.
   const applyFeatures = positioning.applyFeatures.bind(positioning);
   positioning.applyFeatures = (features, glyphs, positions) => {
-    const isSeen = (_: unknown, index: number) => ![0x34f, 0x200c].includes(glyphs[index]!.codePoints[0]!);
+    const unseen = [0x34f, 0x200c, ...(positioning.features.abvm ? [0x200d] : [])];
+    const isSeen = (_: unknown, index: number) => !unseen.includes(glyphs[index]!.codePoints[0]!);
     applyFeatures(features, glyphs.filter(isSeen), positions.filter(isSeen));
   };
   const applyLookup = positioning.applyLookup.bind(positioning);
@@ -287,6 +298,12 @@ function compound(parts: Part[], font: FontkitFont, codeOf: (id: number) => numb
 const edges = (values: number[]): [least: number, most: number] => [Math.min(...values), Math.max(...values)];
 
 /**
+ * What fontkit makes of a character: it takes a vowel sign apart that goes on two sides of a letter. Unicode has the parts
+ * of all of them but the Khmer ones, which have the left side in common.
+ */
+const partsOf = (char: string): string[] => [...(/[\u17be-\u17c0\u17c4\u17c5]/.test(char) ? `\u17c1${char}` : char.normalize('NFKD'))];
+
+/**
  * The text of each letter with all that is attached to it, out of the text they were laid out from. In Hindi some signs
  * are drawn before the letter they follow. For text to be found and copied as written, the letters of such a group share
  * out its characters in the order they are written.
@@ -294,19 +311,21 @@ const edges = (values: number[]): [least: number, most: number] => [Math.min(...
 function readingOrder(text: string, letters: number[][]): string[] {
   // A joiner stays with the character before it.
   const written = text.match(/[^\u034f\u200c\u200d][\u034f\u200c\u200d]*/gu) ?? [];
-  const known = new Set(written.map((char) => char.codePointAt(0)!));
+  const parts = written.map((char) => partsOf(Array.from(char)[0]!));
+  const known = new Set(parts.flat());
   const result: string[] = [];
-  let group: number[] = [];
+  let group: string[] = [];
   let size = 0;
   for (const [index, codePoints] of letters.entries()) {
     // What the font draws can have a character that is not in the text, and none for a joiner.
-    group.push(...codePoints.filter((code) => known.has(code)));
+    group.push(...[...String.fromCodePoint(...codePoints).normalize('NFKD')].filter((part) => known.has(part)));
     size++;
-    const part = written.slice(0, group.length);
+    let count = 0;
+    while (count < parts.length && parts.slice(0, count).flat().length < group.length) count++;
     const last = index === letters.length - 1;
-    if (!last && (group.length === 0 || part.map((char) => char.codePointAt(0)!).sort().join() !== [...group].sort().join())) continue;
-    written.splice(0, part.length);
-    if (last) part.push(...written);
+    if (!last && (count === 0 || parts.slice(0, count).flat().sort().join() !== [...group].sort().join())) continue;
+    parts.splice(0, count);
+    const part = written.splice(0, last ? written.length : count);
     for (; size > 1; size--) {
       // With its marks: some programs give a glyph no width if it stands for nothing else.
       let count = 1;
@@ -393,6 +412,19 @@ export class TextWriter {
     return result;
   }
 
+  /** How far the letters of a line go above it and below, for a font size of 1. */
+  reach({ runs }: Line): Reach {
+    const reach = { above: 0, below: 0 };
+    for (const { font, glyphs } of runs) {
+      for (const glyph of new Set(glyphs)) {
+        const [bottom, top] = font.edges(glyph).map((edge) => (edge * font.unit) / 1000) as [number, number];
+        reach.above = Math.max(reach.above, top);
+        reach.below = Math.max(reach.below, -bottom);
+      }
+    }
+    return reach;
+  }
+
   private layoutLine(line: string, order: DrawingFontId[]): Line {
     const { levels, paragraphs } = bidi.getEmbeddingLevels(line);
     const pieces: { font: LoadedFont; level: number; text: string }[] = [];
@@ -426,7 +458,7 @@ export class TextWriter {
       // next word in one piece, it would be torn off its number.
       const [before, after] = [-1, 1].map((step) => {
         const [next, beyond] = [pieces[index + step], pieces[index + 2 * step]];
-        return beyond && beyond.level > level ? undefined : next?.font;
+        return beyond && beyond.level > level && beyond.font !== next!.font ? undefined : next?.font;
       });
       if (!before || before !== after || before === font || !/^[ \u00a0]+$/.test(text)) return { font, ...run };
       const ratio = font.unit / before.unit;
@@ -444,11 +476,10 @@ export class TextWriter {
   private fontFor(char: string, order: DrawingFontId[], previous: LoadedFont | undefined): LoadedFont {
     const code = char.codePointAt(0)!;
     if (previous && (SELECTOR.test(char) || (previous.has(code) && ATTACHED.test(char)))) return previous;
-    for (const id of order) {
-      const font = this.fonts.get(id);
-      if (font?.has(code)) return font;
-    }
-    return this.fonts.get('base')!;
+    const has = (id: DrawingFontId) => this.fonts.get(id)?.has(code);
+    // First as on the screen, where a font is only for its range, and then from any that has it.
+    const id = order.find((id) => (id === 'base' || inRange(id, code)) && has(id)) ?? order.find(has) ?? 'base';
+    return this.fonts.get(id)!;
   }
 
   /**

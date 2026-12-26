@@ -49,6 +49,8 @@ export function drawValue(form: PDFDict, place: PDFDict, content: Content, write
   /** The size, and then the lines: how far each starts from the left, and how far its letters stand from the top. */
   let size: number;
   const lines: { line: Line; left: number; baseline: number }[] = [];
+  /** The size for those who draw the text anew, if it is another one. */
+  let redrawn: number | undefined;
   /** What is behind the text. */
   const ground: PDFOperator[] = [];
 
@@ -75,9 +77,20 @@ export function drawValue(form: PDFDict, place: PDFDict, content: Content, write
       lines.push({ line, left: inset + (index + 0.5) * cell - (line.width * size) / 2, baseline: height / 2 + MIDDLE * size });
     }
   } else {
-    const fit = fitText({ width, height, inset, multiline, fontSize }, fieldText({ maxLength: 0, multiline }, content), (line) => writer.layout(line, context).width);
+    const laidOut = (line: string) => writer.layout(line, context);
+    const room = { width, height, inset, multiline, fontSize };
+    const typed = fieldText({ maxLength: 0, multiline }, content);
+    /** Each line once: most of them are asked for again in another size, or for Preview. */
+    const widths = new Map<string, number>();
+    const measure = (line: string) => {
+      const width = widths.get(line) ?? laidOut(line).width;
+      widths.set(line, width);
+      return width;
+    };
+    const fit = fitText(room, typed, measure, (line) => writer.reach(laidOut(line)));
     size = fit.size;
-    for (const [index, line] of fit.paragraphs.flatMap(steer).map((line) => writer.layout(line, context)).entries()) {
+    redrawn = sizeToRedraw(room, typed, fit, measure);
+    for (const [index, line] of fit.paragraphs.flatMap(steer).map(laidOut).entries()) {
       const free = width - 2 * fit.side - line.width * size;
       // A line that is too long is seen from where it starts, whatever side the form asks for.
       const share = free > 0 ? align / 2 : line.rtl ? 1 : 0;
@@ -102,7 +115,7 @@ export function drawValue(form: PDFDict, place: PDFDict, content: Content, write
   ], { BBox: box, Resources: { Font: Object.fromEntries(used) } }));
   // On one line: Preview and Safari do not show the drawing of a text, they draw it anew by this, and would not see a
   // color that has a line to itself. The text would be black on every Mac and iPhone.
-  return { place, stream, style: `${paint} ${setFontAndSize(writer.base.name, sizeToRedraw({ height, multiline }, size))}` };
+  return { place, stream, style: `${paint} ${setFontAndSize(writer.base.name, redrawn ?? size)}` };
 }
 
 /**

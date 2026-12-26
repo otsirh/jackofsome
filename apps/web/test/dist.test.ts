@@ -321,4 +321,7 @@ test('the first visit brings the tools in one language, and no more than a photo
   expect(total).toBeGreaterThan(1_000_000);
   expect(total).toBeLessThan(2_500_000);
   expect(Object.keys(files).filter((file) => /NotoSans(SC|KR|JP)|libheif/.test(file) && ahead('en').includes(file))).toEqual([]);
+  // Nor do the letters come of a script that the site itself is in no language of, however little such a font weighs.
+  const fonts = ahead('en').flatMap((file) => /(\w+)_400Regular-[\w-]+\.ttf$/.exec(file)?.[1] ?? []);
+  expect(fonts.sort()).toEqual(['Arimo', 'Caveat', 'MarckScript', 'NotoSansArabic', 'NotoSansDevanagari']);
 });

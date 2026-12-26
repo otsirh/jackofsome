@@ -783,6 +783,8 @@ language (`apps/web/src/keepSite.ts`). The worker then fetches what is missing, 
 whatever the page asks for meanwhile go first. This is about 2 MB, once: the scripts and styles, the texts in this
 language, and every other file under 1 MB. After a deploy it is only what has changed. The heavy files, which are the
 fonts for Chinese, Japanese and Korean and the HEIC decoder, come when somebody first needs them, and stay from then on.
+So do the fonts for scripts that the site itself is in no language of, such as Thai, and those for signs: each is small,
+but together they would be 800 kB more for everybody.
 Of the static files of a tool only those come ahead that its `package.json` names in `jackofsome.ahead`. Whoever has
 told the browser to save data gets nothing ahead, and has the site as it was before there was a worker. A page that is
 opened again appears as quickly as without one, give or take 50 ms, and in WebKit sooner (measured on 2026-12-26).
@@ -819,11 +821,11 @@ stay there for good: whoever comes back only after a year still has the old one.
 because a browser keeps the worker that it has. The dev server always gives out the retired one, so a worker that is
 left from a build on the same port goes away by itself.
 
-**Where it does not reach.** What nobody has needed yet and is not fetched ahead, which is another language or one of the
-heavy files, takes a connection once. If a page that is older than the last deploy needs such a file, it says that there
-is a new version. Safari deletes what a site has stored if the person has not been there for seven days. Some browsers
-have no service workers in a private window. Then, and on the first visit, all is as described above, under "When a file
-of the site does not arrive".
+**Where it does not reach.** What nobody has needed yet and is not fetched ahead, which is another language, one of the
+heavy files or a font for another script, takes a connection once. If a page that is older than the last deploy needs
+such a file, it says that there is a new version. Safari deletes what a site has stored if the person has not been there
+for seven days. Some browsers have no service workers in a private window. Then, and on the first visit, all is as
+described above, under "When a file of the site does not arrive".
 
 ### Which browsers
 
@@ -1024,8 +1026,9 @@ asks for a window with a button for reloading, and after a deploy the site may n
 
 `licenses.txt` says whose work goes out with the site besides our own, with the notices and the licenses that ask to go
 along, and the home page has a link to it. The build writes it from what is really in the site: the scripts, the workers,
-the fonts and what is only copied (`apps/web/licenses.ts`). A package without a license that is known there stops the
-build, and so does one that asks for more than to go along, until somebody has read what it asks for.
+the fonts and what is only copied (`apps/web/licenses.ts`). If a font has a copyright notice inside that its license does
+not have, that is listed as well. A package without a license that is known there stops the build, and so does one that
+asks for more than to go along, until somebody has read what it asks for.
 
 ### Headers
 
@@ -1050,10 +1053,14 @@ and Netlify read it themselves. On another host, the same headers are set in tha
 
 pdf.js shows the pages and reads the fields, pdf-lib writes the changes into the original file. Opening with pdf-lib
 is in `packages/pdf/src/write.ts`, shared by all PDF tools. Saving is there too, shared with pdf-compress and pdf-pages.
-The Arimo font is embedded because the standard PDF fonts have no Cyrillic. Arabic, Hindi, Chinese, Japanese and
-Korean have Noto Sans fonts: each is downloaded only when such a character appears in the text (the Chinese one is
-about 10 MB), and only the characters used go into the file. Which font is for what is in `engine/scripts.ts`, shared
-by the screen and the file.
+The Arimo font is embedded because the standard PDF fonts have no Cyrillic. It has Greek and Hebrew too. The other
+scripts have a Noto Sans font each: Arabic; Devanagari (Hindi, Marathi), Bengali, Gurmukhi (Punjabi), Gujarati, Tamil,
+Telugu, Kannada, Malayalam and Sinhala; Thai, Lao and Khmer; Georgian, Armenian and Ethiopic (Amharic); Chinese, Japanese
+and Korean. A font is downloaded only when such a character appears in the text, and only the characters used go into the
+file. Most of them weigh 50 to 370 kB, those for Japanese and Korean 6 MB, and the Chinese one 10 MB. Which font is for
+what is in `engine/scripts.ts`, shared by the screen and the file.
+Signs that belong to no script, such as ①, ★ or ∅, are in three more fonts, of 185 kB to 1.2 MB. In a text with Chinese,
+Japanese or Korean letters they come from the font of the letters, which has the usual ones as wide as a letter.
 A font is fetched once for both (`fonts.ts`), at the first character that needs it: when the file is saved, the
 connection may be gone. `engine/needed.ts` tells which fonts the file will take. What was in a field before counts only
 if the field is drawn anew, and is shown in a font of the system until then. If the person is faster than the network,
@@ -1066,14 +1073,21 @@ in the kit). What is typed, what is measured and what is written into the file a
 the screen shows.
 `engine/writer.ts` lays out the lines: direction, joining of letters and the exact place of every character. A font
 draws an Arabic letter with several shapes: its body, its dots, its vowel signs. Here they are put together into one
-glyph that says which letter it is. Without that a name could be read in the file, but neither found nor copied. How
-programs make a text out of the glyphs of a line, and what they need for it, is in `test/reading.test.ts`.
+glyph that says which letter it is. Without that a name could be read in the file, but neither found nor copied. Firefox
+takes a line from the right for finished where the font changes, and gives its words back in another order. So in a text
+that starts with Arabic letters the numbers come from the Arabic font too, or nobody would find a house number after its
+street. How programs make a text out of the glyphs of a line, and what they need for it, is in `test/reading.test.ts`.
 Where a vowel sign goes on its letter is written in the font, and fontkit reads some of that wrongly: for a sign at the
 end of the word for God in Arabic it fails, and nothing could be saved. `mendSigns()` puts that right from outside. A
 font also wants the signs of a letter in a certain order, or the dot of a Hebrew one comes out on its other side, which
 makes another letter of it. `compose()` in `engine/scripts.ts` sees to that. So the signs are where a browser has them,
 as `test/reading.test.ts` checks, and `test/layout.test.ts` lays out words of every script with signs in any number and
 order.
+In the scripts of India, in Sinhala and in Khmer the letters of a syllable join, hang below each other and change places.
+fontkit does some of this otherwise than browsers do, and a name would have other shapes in the file than on the screen.
+`engine/syllables.ts` puts that right, from outside too. It goes by HarfBuzz, with which Chromium and Firefox lay out text:
+the names that ICU has for countries, languages and units in these scripts, about 16,400 words, were the same with both on
+2026-12-26, to the unit of the font.
 On a click on a row of dots or dashes, the text aligns to it (`engine/blanks.ts`). This does not apply to scanned
 documents or to lines drawn as graphics: there the text lands exactly where you click.
 Coordinates everywhere are relative to the page as a person sees it. Only `engine/export.ts` turns them into PDF
@@ -1123,9 +1137,11 @@ dashed, underlined or shaded, and turned with the field. So the frames do not gi
 How a text goes into its field is in `engine/text.ts`. The screen and the file both ask there, so the file has the same
 lines in the same place. A text has the size that the form asks for as long as there is room. After that its letters get
 smaller, down to 5 points: that does no harm, and half a text does. If there is no room even then, the tool says so at
-the field, and asks before it makes the file. The whole text is in the file in any case, as the value of the field. The
-lines come from `breakLines()` in `packages/kit`. It ends them where the browser does that it runs in, so whatever draws
-or writes a text with several lines can have it from there. A text on the page or on a picture has its lines from
+the field, and asks before it makes the file. The whole text is in the file in any case, as the value of the field. In
+some scripts signs stand on each other or letters hang below others, and go further up or down than those of Arimo. In a
+low field they would be cut off, so there the letters get as much smaller as they have to.
+The lines come from `breakLines()` in `packages/kit`. It ends them where the browser does that it runs in, so whatever
+draws or writes a text with several lines can have it from there. A text on the page or on a picture has its lines from
 `fitBlock()` next to it, in this tool and in annotate. There the browser breaks none: the screen shows the lines that go
 into the file. Only the box for typing breaks its own, and `typingBox()` makes it just as wide as it has to be for the
 same ones, with room on all sides for signs that stand far above or below their letters.
@@ -1137,7 +1153,10 @@ Preview and Safari do not show the drawing of a text, but draw it anew by the st
 the color has to be there in a way that they can read, and the font has to be one that they have: Arial, whose letters
 are as wide as Arimo's. How far apart the lines are is up to them alone, so here they are just as far apart. They also
 end some lines elsewhere, going by the language of the Mac, and leave out the last one without a word if it does not
-fit. So a text has to have room in their lines as well. All of this was measured on macOS 27.
+fit. So a text has to have room in their lines as well. On one line they leave out the last word if the text comes closer
+to the edge than three points, and a name would be without its surname. The letters that a Mac has are wider than ours in
+some scripts besides, by up to a third in Ethiopic. So where a text has no room in their letters, the style asks for
+smaller ones than those in the drawing (`sizeToRedraw()`). All of this was measured on macOS 27.
 In a field with a cell for each character there is no room for the cursor behind the last one. A browser makes some, and
 the first digit of a number would go out of sight as soon as the last one is typed. The field puts it back at once. Only
 letters that are too wide for their cells still move, or the end of the text could not be seen.
@@ -1175,14 +1194,17 @@ Limitations:
 - XFA forms do not open, and automatic calculations in forms do not run. There is a message for both.
 - Word files do not open. They have to be saved as PDF first, and the tool says so.
 - A file with a password is downloaded without the password.
-- You can write in all the languages in the menu, as well as in Hebrew, Persian, Urdu and Marathi. For a character
-  that the fonts do not have (an emoji, for example), the tool says which one it is, and shows the text that it is in.
-  It would do the same for a word that cannot be laid out, but none is known.
+- You can write in all the languages in the menu, and in others that use the same scripts or one of those named above. For
+  a character that the fonts do not have (an emoji, or a letter of Odia, Burmese or Tibetan), the tool says which one it
+  is, and shows the text that it is in. It would do the same for a word that cannot be laid out, but none is known.
+- A typed signature is a picture of what the browser draws. The two fonts for it have Latin and Cyrillic letters. All others
+  come from the fonts of the device, so they look as they do on the button, but not the same on every device.
 - Chinese, Japanese and Korean characters that share a code are drawn according to the rest of the text, and after
   that according to the site's language.
-- A line of Arabic or Hebrew that also has digits, Latin letters or signs such as a bracket or a colon looks right
-  everywhere, but when it is copied from the finished file, some programs give its parts in another order, or the
-  brackets turned round. Firefox gives a vowel sign at the very end of a line to the text before that line.
+- A line of Arabic or Hebrew that also has Latin letters, a number with spaces or hyphens in it, or signs such as a
+  bracket or a percent sign looks right everywhere, but when it is copied from the finished file, some programs give its
+  parts in another order, or the brackets turned round. Firefox gives a vowel sign at the very end of a line to the text
+  before that line.
 
 A sample form for trying things out: `node tools/pdf-sign/test/make-sample.ts sample.pdf`
 

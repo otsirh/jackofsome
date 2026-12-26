@@ -4,7 +4,6 @@ import {
 } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
@@ -17,17 +16,9 @@ import { startsRight, type FontId } from '../src/engine/scripts.ts';
 import { ASCENT, BASELINE, DESCENT, LINE_HEIGHT } from '../src/engine/text.ts';
 import type { ButtonWidget, FieldValues, Item, PageInfo, Widget } from '../src/engine/types.ts';
 import { TextWriter } from '../src/engine/writer.ts';
+import { fontBytes } from './font-files.ts';
 
 const require = createRequire(import.meta.url);
-const FONT_FILES: Record<FontId, string> = {
-  base: 'arimo/400Regular/Arimo_400Regular.ttf',
-  arabic: 'noto-sans-arabic/400Regular/NotoSansArabic_400Regular.ttf',
-  devanagari: 'noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf',
-  sc: 'noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf',
-  jp: 'noto-sans-jp/400Regular/NotoSansJP_400Regular.ttf',
-  kr: 'noto-sans-kr/400Regular/NotoSansKR_400Regular.ttf',
-};
-const fontBytes = (id: FontId) => new Uint8Array(readFileSync(require.resolve(`@expo-google-fonts/${FONT_FILES[id]}`)));
 const standardFontDataUrl = join(dirname(require.resolve('pdfjs-dist/package.json')), 'standard_fonts/');
 const PIXEL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';

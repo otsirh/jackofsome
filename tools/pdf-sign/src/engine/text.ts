@@ -51,6 +51,15 @@ export function fieldLineHeight(size: number): number {
   return Math.round(ASCENT * whole) + Math.round(DESCENT * whole);
 }
 
+/** How far the letters of a text go above the line that they stand on, and below it, at a size of 1. */
+export interface Reach {
+  above: number;
+  below: number;
+}
+
+/** What the plan for the lines of a text goes by. */
+type Room = Pick<TextWidget, 'width' | 'height' | 'inset' | 'multiline' | 'fontSize'>;
+
 /** How a text goes into its field. */
 export interface Fit {
   size: number;
@@ -92,12 +101,13 @@ const asInPreview = (text: string, [opening, closing]: string[]) => text
 /**
  * Makes a text fit into its field: in the size that the form asks for if it can be, and otherwise in letters as much
  * smaller as they have to be. The screen and the file both ask here, each with its own way to measure how wide a line is
- * at a size of 1.
+ * at a size of 1, and how far its letters go up and down.
  */
 export function fitText(
-  { width, height, inset, multiline, fontSize }: Pick<TextWidget, 'width' | 'height' | 'inset' | 'multiline' | 'fontSize'>,
+  { width, height, inset, multiline, fontSize }: Room,
   text: string,
   measure: (line: string) => number,
+  reach: (line: string) => Reach,
 ): Fit {
   const side = Math.max(MARGIN, inset + 1);
   const least = Math.max(LEAST_MARGIN, inset + 1);
@@ -115,10 +125,15 @@ export function fitText(
     return { paragraphs, isWhole, wider: (Math.min(Math.max(room, widest + spare), next - spare) - room) * size };
   };
   const texts = multiline ? [...new Set([text, ...QUOTATION_MARKS.map((marks) => asInPreview(text, marks))])] : [text];
-  // Preview takes the nearest whole size, which can be larger. One line it makes fit by itself.
+  // Preview takes the nearest whole size, which can be larger. For one line it is told another one.
   const hasRoom = (size: number) => texts.every((text) => inLines(text, multiline ? Math.max(size, Math.round(size)) : size).isWhole);
 
-  const highest = Math.max(4, (height - 2 * inset) / (ASCENT + DESCENT));
+  // In some scripts signs stand on each other, or letters hang below others, and go further than ours. The field would cut
+  // them off if that were not counted. Several lines have enough empty room above them and below.
+  const { above, below } = multiline ? { above: ASCENT, below: DESCENT } : reach(text);
+  /** The furthest that a letter goes from the middle of its line, which is in the middle of the field. */
+  const furthest = Math.max(ASCENT - MIDDLE, above - MIDDLE, below + MIDDLE);
+  const highest = Math.max(4, (height / 2 - inset) / furthest);
   let size = Math.min(highest, fieldFontSize({ fontSize, multiline, height }));
   const smallest = Math.min(SMALLEST, size);
   let isWhole = hasRoom(size);
@@ -128,24 +143,43 @@ export function fitText(
   }
 
   const lineHeight = Math.min(height, multiline ? fieldLineHeight(size) : LINE_HEIGHT * size);
-  const above = (height - lineHeight) / 2;
+  const middle = (height - lineHeight) / 2;
   return {
     size,
     lineHeight,
     // The empty room gives way before the letters do.
     side: multiline ? side : Math.max(least, Math.min(side, (width - wide * size) / 2)),
-    top: multiline ? Math.min(side, above) : above,
+    top: multiline ? Math.min(side, middle) : middle,
     ...inLines(text, size),
     isWhole,
   };
 }
 
 /**
- * The size that a field gives to those who draw its text anew. Above and below several lines Preview leaves three points
- * empty in any case. In a field that is hardly higher than one line, only smaller letters are whole there.
+ * How much wider than in our fonts a text can be on a Mac, which has fonts of its own. In all other scripts it is as wide as
+ * ours there, or narrower. Measured on macOS 27 with 4000 texts in each, as long as those that fill a field, made of the names
+ * that ICU has for countries, languages and units.
  */
-export function sizeToRedraw({ height, multiline }: Pick<TextWidget, 'height' | 'multiline'>, size: number): number {
-  let redrawn = size;
-  while (multiline && redrawn > 4 && fieldLineHeight(redrawn) > height - 2 * MARGIN) redrawn = Math.ceil(redrawn) - 1;
+const WIDER_ON_MAC: [letters: RegExp, by: number][] = [
+  [/\p{sc=Ethi}/u, 1.35],
+  [/[\p{sc=Deva}\p{sc=Beng}\p{sc=Gujr}\p{sc=Telu}\p{sc=Thai}\p{sc=Laoo}\p{sc=Khmr}]/u, 1.15],
+  [/[\p{sc=Arab}\p{sc=Armn}\p{sc=Knda}]/u, 1.02],
+];
+
+/**
+ * The size that a field gives to those who draw its text anew, so that it is whole there as well. Preview and Safari leave
+ * three points empty on every side in any case. They do make a line smaller that is too long, but forget those points: the
+ * last word goes to a second line, which nobody sees.
+ */
+export function sizeToRedraw(room: Room, text: string, { size, isWhole }: Pick<Fit, 'size' | 'isWhole'>, measure: (line: string) => number): number {
+  const { width, height, multiline } = room;
+  const wider = WIDER_ON_MAC.find(([letters]) => letters.test(text))?.[1] ?? 1;
+  const fitThere = (fontSize: number) => fitText({ ...room, fontSize }, text, (line) => measure(line) * wider, () => ({ above: ASCENT, below: DESCENT }));
+  /** What is not whole here cannot be whole there either. */
+  const isTooLong = (asked: number) => isWhole && (multiline ? !fitThere(asked).isWhole : measure(text) * wider * asked > width - 2 * MARGIN);
+  // In a field for several lines that is hardly higher than one, only smaller letters are whole.
+  const isTooHigh = (asked: number) => multiline && fieldLineHeight(asked) > height - 2 * MARGIN;
+  let redrawn = multiline ? Math.min(size, fitThere(Math.round(size)).size) : size;
+  while (redrawn > 3 && (isTooLong(Math.round(redrawn)) || isTooHigh(Math.round(redrawn)))) redrawn = Math.ceil(redrawn) - 1;
   return redrawn;
 }

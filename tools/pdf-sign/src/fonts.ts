@@ -2,23 +2,45 @@ import arimoUrl from '@expo-google-fonts/arimo/400Regular/Arimo_400Regular.ttf?u
 import caveatUrl from '@expo-google-fonts/caveat/400Regular/Caveat_400Regular.ttf?url';
 import marckUrl from '@expo-google-fonts/marck-script/400Regular/MarckScript_400Regular.ttf?url';
 import arabicUrl from '@expo-google-fonts/noto-sans-arabic/400Regular/NotoSansArabic_400Regular.ttf?url';
+import armenianUrl from '@expo-google-fonts/noto-sans-armenian/400Regular/NotoSansArmenian_400Regular.ttf?url';
+import bengaliUrl from '@expo-google-fonts/noto-sans-bengali/400Regular/NotoSansBengali_400Regular.ttf?url';
 import devanagariUrl from '@expo-google-fonts/noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf?url';
+import ethiopicUrl from '@expo-google-fonts/noto-sans-ethiopic/400Regular/NotoSansEthiopic_400Regular.ttf?url';
+import georgianUrl from '@expo-google-fonts/noto-sans-georgian/400Regular/NotoSansGeorgian_400Regular.ttf?url';
+import gujaratiUrl from '@expo-google-fonts/noto-sans-gujarati/400Regular/NotoSansGujarati_400Regular.ttf?url';
+import gurmukhiUrl from '@expo-google-fonts/noto-sans-gurmukhi/400Regular/NotoSansGurmukhi_400Regular.ttf?url';
 import jpUrl from '@expo-google-fonts/noto-sans-jp/400Regular/NotoSansJP_400Regular.ttf?url';
+import kannadaUrl from '@expo-google-fonts/noto-sans-kannada/400Regular/NotoSansKannada_400Regular.ttf?url';
+import khmerUrl from '@expo-google-fonts/noto-sans-khmer/400Regular/NotoSansKhmer_400Regular.ttf?url';
 import krUrl from '@expo-google-fonts/noto-sans-kr/400Regular/NotoSansKR_400Regular.ttf?url';
+import laoUrl from '@expo-google-fonts/noto-sans-lao/400Regular/NotoSansLao_400Regular.ttf?url';
+import malayalamUrl from '@expo-google-fonts/noto-sans-malayalam/400Regular/NotoSansMalayalam_400Regular.ttf?url';
+import mathUrl from '@expo-google-fonts/noto-sans-math/400Regular/NotoSansMath_400Regular.ttf?url';
 import scUrl from '@expo-google-fonts/noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf?url';
+import sinhalaUrl from '@expo-google-fonts/noto-sans-sinhala/400Regular/NotoSansSinhala_400Regular.ttf?url';
+import symbols2Url from '@expo-google-fonts/noto-sans-symbols-2/400Regular/NotoSansSymbols2_400Regular.ttf?url';
+import symbolsUrl from '@expo-google-fonts/noto-sans-symbols/400Regular/NotoSansSymbols_400Regular.ttf?url';
+import tamilUrl from '@expo-google-fonts/noto-sans-tamil/400Regular/NotoSansTamil_400Regular.ttf?url';
+import teluguUrl from '@expo-google-fonts/noto-sans-telugu/400Regular/NotoSansTelugu_400Regular.ttf?url';
+import thaiUrl from '@expo-google-fonts/noto-sans-thai/400Regular/NotoSansThai_400Regular.ttf?url';
 import { keepAsking, loadOnce, rememberBlocks, type TextBlock } from '@jackofsome/kit';
 import { useEffect, useReducer } from 'react';
 import { linesOnPage, type Size } from './editor/place.ts';
 import { marksFont } from './engine/marks.ts';
 import { missingFonts } from './engine/needed.ts';
 import { FONT_RANGES, fontOrder, type DrawingFontId, type FontId } from './engine/scripts.ts';
-import { fitText, type Fit } from './engine/text.ts';
+import { fitText, type Fit, type Reach } from './engine/text.ts';
 import { charactersOf } from './engine/truetype.ts';
 import type { TextItem, TextWidget } from './engine/types.ts';
 
 /** The fonts written into the PDF. The editor shows text in the same files. */
 const documentUrls: Record<FontId, string> = {
-  base: arimoUrl, arabic: arabicUrl, devanagari: devanagariUrl, sc: scUrl, jp: jpUrl, kr: krUrl,
+  base: arimoUrl, arabic: arabicUrl,
+  devanagari: devanagariUrl, bengali: bengaliUrl, gurmukhi: gurmukhiUrl, gujarati: gujaratiUrl, tamil: tamilUrl, telugu: teluguUrl,
+  kannada: kannadaUrl, malayalam: malayalamUrl, sinhala: sinhalaUrl,
+  thai: thaiUrl, lao: laoUrl, khmer: khmerUrl, georgian: georgianUrl, armenian: armenianUrl, ethiopic: ethiopicUrl,
+  symbols: symbolsUrl, symbols2: symbols2Url, math: mathUrl,
+  sc: scUrl, jp: jpUrl, kr: krUrl,
 };
 const documentFamily = (id: DrawingFontId) => `Jackofsome document ${id}`;
 
@@ -37,6 +59,13 @@ export function textWidth(text: string, family: string): number {
   return text.split(AFTER_SIGN).reduce((width, part) => width + context.measureText(part).width, 0) / 100;
 }
 
+/** How far a text goes above its line and below it in this font family, at a font size of 1. In a size as large as this one no browser rounds it. */
+function textReach(text: string, family: string): Reach {
+  context.font = `1000px ${family}`;
+  const { actualBoundingBoxAscent: above, actualBoundingBoxDescent: below } = context.measureText(text);
+  return { above: above / 1000, below: below / 1000 };
+}
+
 /** The document fonts that have arrived, each with the characters it has. */
 const here = new Map<FontId, ReadonlySet<number>>();
 /** Those that have not come once, or have come as something else. */
@@ -48,7 +77,7 @@ export const fontsHere = (): number => here.size;
 /** How a text goes into a field of the form, in the fonts that are here. */
 export function fitField(widget: TextWidget, text: string, lang: string): Fit {
   const family = documentFontFamily(text, lang);
-  return fitText(widget, text, (line) => textWidth(line, family));
+  return fitText(widget, text, (line) => textWidth(line, family), (line) => textReach(line, family));
 }
 
 const known = rememberBlocks();
@@ -61,8 +90,14 @@ export function textBlock(item: TextItem, page: Size, lang: string): TextBlock {
   });
 }
 
+/**
+ * What joins two letters or keeps them apart, and is not seen. Some fonts have rules for it, and in Chrome these find nothing
+ * that is outside of the range. It is not in the table, because no font is fetched for it.
+ */
+const JOINERS = 'U+200C-200D';
+
 function show(id: DrawingFontId, bytes: Uint8Array<ArrayBuffer>): void {
-  const face = new FontFace(documentFamily(id), bytes, id === 'base' ? {} : { unicodeRange: FONT_RANGES[id] });
+  const face = new FontFace(documentFamily(id), bytes, id === 'base' ? {} : { unicodeRange: `${FONT_RANGES[id]}, ${JOINERS}` });
   // Some browsers are set to take no fonts from pages. The text on the screen is then in another one, and the file is right.
   face.loaded.catch(() => {});
   document.fonts.add(face);
@@ -79,7 +114,7 @@ export const documentFontBytes = loadOnce(async (id: FontId) => {
     const bytes = new Uint8Array(await answer.arrayBuffer());
     here.set(id, charactersOf(bytes));
     show(id, bytes);
-    // The font of signs is not fetched, so it comes along with the one that every file needs.
+    // The font for check marks is not fetched, so it comes along with the one that every file needs.
     if (id === 'base') show('marks', marksFont());
     return bytes;
   } catch (error) {

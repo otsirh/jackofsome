@@ -1,19 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { FontId } from '../src/engine/scripts.ts';
+import { FONT_FILES, fontBytes } from './font-files.ts';
 
-const require = createRequire(import.meta.url);
+const nameOf = (address: string) => address.split('/').at(-1)!;
+const IDS = Object.keys(FONT_FILES) as FontId[];
 /** By the name that the file has in the address. */
-const FILES: Record<string, [id: FontId, folder: string]> = {
-  'Arimo_400Regular.ttf': ['base', 'arimo'],
-  'NotoSansArabic_400Regular.ttf': ['arabic', 'noto-sans-arabic'],
-  'NotoSansDevanagari_400Regular.ttf': ['devanagari', 'noto-sans-devanagari'],
-  'NotoSansSC_400Regular.ttf': ['sc', 'noto-sans-sc'],
-  'NotoSansJP_400Regular.ttf': ['jp', 'noto-sans-jp'],
-  'NotoSansKR_400Regular.ttf': ['kr', 'noto-sans-kr'],
-};
-const font = (name: string) => readFileSync(require.resolve(`@expo-google-fonts/${FILES[name]![1]}/400Regular/${name}`));
+const idOf = (name: string) => IDS.find((id) => nameOf(FONT_FILES[id]) === name)!;
+const font = (name: string) => Buffer.from(fontBytes(idOf(name)));
 const homePage = () => new Response('<!doctype html><script type="module" src="/assets/index.js"></script>');
 
 /** A font that a page brings along, as browsers know it. */
@@ -34,10 +27,9 @@ let isLatest: boolean;
 let answer: (name: string) => Response | Promise<Response>;
 let home: () => Response | Promise<Response>;
 const asked = vi.fn(async (address: string, _options?: RequestInit) => (address === '/' ? home() : answer(nameOf(address))));
-const nameOf = (address: string) => address.split('/').at(-1)!;
 /** The fonts that were asked for, in this order, and how the browser's caches were to be used. */
 const requests = () => asked.mock.calls.filter(([address]) => address !== '/')
-  .map(([address, options]) => [FILES[nameOf(address)]![0], options?.cache] as const);
+  .map(([address, options]) => [idOf(nameOf(address)), options?.cache] as const);
 
 const whole = (name: string) => new Response(font(name));
 const noConnection = () => Promise.reject(new TypeError('Failed to fetch'));
@@ -76,6 +68,12 @@ test('a font is fetched once, for the screen and for the file, however often the
   expect(faces[0]!.source).toBe(bytes);
   // Without the range, the screen would show letters of other scripts in it too, where it has any.
   expect(faces[0]).toMatchObject({ family: 'Jackofsome document arabic', descriptors: { unicodeRange: expect.stringContaining('U+600-6FF') } });
+});
+
+test.each(IDS)('each font has the address of its own file: %s', async (id) => {
+  expect(font(nameOf(FONT_FILES[id])).equals(await fonts.documentFontBytes(id))).toBe(true);
+  expect(requests()).toEqual([[id, 'default']]);
+  expect(faces[0]!.family).toBe(`Jackofsome document ${id}`);
 });
 
 test.each<[string, (name: string) => Response]>([

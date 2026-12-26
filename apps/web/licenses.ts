@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, relative, resolve } from 'node:path';
+import { create, type Font } from '@cantoo/fontkit';
 import { parseSync, type Plugin } from 'vite';
 import { assets } from './vite-plugins.ts';
 
@@ -125,7 +126,8 @@ export function listLicenses(files: string[]): string {
     const licenses = licensesOf(folder, about);
     names.push(`${about.name} ${about.version} (${about.license})`);
     if (licenses.some(({ asksForMore }) => asksForMore)) statements.push(ASKS_FOR_MORE[about.name]!.say(folder));
-    for (const { place, text } of [...licenses, ...noticesInCode(packages.get(folder)!, about, licenses)]) {
+    const own = packages.get(folder)!;
+    for (const { place, text } of [...licenses, ...noticesInCode(own, about, licenses), ...noticesInFonts(own, about, licenses)]) {
       texts.set(text, [...(texts.get(text) ?? []), place]);
     }
   }
@@ -201,6 +203,14 @@ function noticesInCode(files: string[], { name, version }: About, licenses: Noti
     ...(texts.length > 0 ? [{ place: `${name} ${version}, in its code`, text: texts.join(`\n\n${'-'.repeat(80)}\n\n`) }] : []),
     ...[...inside].map(([other, code]) => withoutCopy(other, `${other}, inside ${name} ${version}`, code)),
   ];
+}
+
+/** What a font says of itself. The license that comes with it may name somebody else, or another year. */
+function noticesInFonts(files: string[], { name, version }: About, licenses: Notice[]): Notice[] {
+  const known = licenses.map(({ text }) => text).join('\n');
+  const notices = files.filter((file) => /\.(ttf|otf|woff2?)$/.test(file)).map((file) => (create(readFileSync(file)) as Font).copyright?.trim() ?? '');
+  const text = [...new Set(notices)].filter((notice) => !known.includes(notice)).sort().join('\n');
+  return text ? [{ place: `${name} ${version}, inside the font`, text }] : [];
 }
 
 /** A script, and those that its package has put it together from. The source map holds them whole, with their comments. */

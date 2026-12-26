@@ -150,8 +150,9 @@ function TextField({ widget, text, isChanged, scale }: TextProps) {
   const isCut = isChanged && !fit.isWhole;
   const { fontSize, larger } = exact(fit.size * unit * scale);
   const point = unit * scale * larger;
-  // What enlarges the letters by themselves does the same to a line.
-  const lineHeight = (fit.lineHeight / fit.size) * fontSize;
+  const place = placeOf(widget, scale, larger);
+  // One line fills the box, and its letters are in the middle. What enlarges the letters by themselves does the same to a line.
+  const lineHeight = ((multiline ? fit.lineHeight : rect.height / unit) / fit.size) * fontSize;
   const fontFamily = documentFontFamily(text.value, lang);
   let [above, left, right] = [0, fit.side * point, fit.side * point];
   if (multiline) {
@@ -170,8 +171,11 @@ function TextField({ widget, text, isChanged, scale }: TextProps) {
     'aria-invalid': isCut || undefined,
     'aria-describedby': isCut ? noteId : undefined,
     style: {
-      ...placeOf(widget, scale, larger),
+      ...place,
       width: rect.width * scale * larger + beyond.left + beyond.right,
+      // In a box for one line that has a `height`, Chrome and Safari go by the fonts of the letters instead of `lineHeight`.
+      // Those of other scripts would stand higher or lower than in the file, and what hangs below a letter would be cut off.
+      ...(!multiline && { height: 'auto', minHeight: place.height, maxHeight: place.height }),
       marginLeft: -beyond.left / larger,
       padding: `${above}px ${right + beyond.right}px 0 ${left + beyond.left}px`,
       fontFamily,

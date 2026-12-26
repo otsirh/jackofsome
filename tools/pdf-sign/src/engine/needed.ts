@@ -1,5 +1,5 @@
 import { plainText } from './characters.ts';
-import { compose, fontOrder, inRange, type FontId } from './scripts.ts';
+import { compose, fontOrder, inRange, SIGN, type FontId } from './scripts.ts';
 import type { FieldValues, Item, Widget, WrittenField } from './types.ts';
 
 /*
@@ -33,14 +33,17 @@ export function writtenTexts(form: { widgets: Widget[]; redrawn: WrittenField[] 
  */
 export function missingFonts(texts: string[], lang: string, here: ReadonlyMap<FontId, ReadonlySet<number>>): FontId[] {
   // Even a file without any text gets the base font.
-  const missing = new Set<FontId>(here.has('base') ? [] : ['base']);
+  const base = here.get('base');
+  const missing = new Set<FontId>(base ? [] : ['base']);
   for (const text of texts) {
-    // The font of signs is never fetched: `marks.ts` makes it.
-    const order = fontOrder(text, lang).filter((id) => id !== 'marks');
+    const order = fontOrder(text, lang);
     for (const char of new Set(compose(plainText(text)))) {
       const code = char.codePointAt(0)!;
-      const next = order.find((id) => inRange(id, code) && here.get(id)?.has(code) !== false);
-      if (next && !here.has(next)) missing.add(next);
+      // A sign waits for the base font, which may have it. A letter does not have to.
+      if (base?.has(code) ?? SIGN.test(char)) continue;
+      const next = order.find((id) => inRange(id, code) && (id === 'marks' || here.get(id)?.has(code) !== false));
+      // The font of marks is never fetched: `marks.ts` makes it.
+      if (next && next !== 'marks' && !here.has(next)) missing.add(next);
     }
   }
   return [...missing];

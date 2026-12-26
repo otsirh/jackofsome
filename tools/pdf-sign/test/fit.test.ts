@@ -1,13 +1,15 @@
 import { breakLines } from '@jackofsome/kit';
 import { describe, expect, test } from 'vitest';
-import { ASCENT, DESCENT, fieldLineHeight, fitText, sizeToRedraw } from '../src/engine/text.ts';
+import { ASCENT, DESCENT, fieldLineHeight, fitText, MIDDLE, sizeToRedraw } from '../src/engine/text.ts';
 
 /** Here every letter is half as wide as it is large. */
 const halves = (line: string) => line.length / 2;
 /** Both have 150 points of room across: 25 letters of 12 points, 60 of 5. In the second one five lines of 12 points have room. */
 const field = { width: 153, height: 20, inset: 0, multiline: false, fontSize: 12 };
 const area = { ...field, width: 156, height: 76, multiline: true };
-const fit = (room: typeof field, text: string) => fitText(room, text, halves);
+/** They go as far up and down as those of our own font. */
+const like = () => ({ above: ASCENT, below: DESCENT });
+const fit = (room: typeof field, text: string) => fitText(room, text, halves, like);
 const sizeOf = (room: typeof field, text: string) => fit(room, text).size;
 /** So many words of four letters. With their spaces, five go on a line of 25 letters. */
 const words = (count: number) => Array(count).fill('абвг').join(' ');
@@ -63,6 +65,31 @@ describe('the letters of a field', () => {
       expect(fit({ ...room, height: 3 }, 'a')).toMatchObject({ size: 4, isWhole: true });
     }
   });
+
+  test('are as much smaller as they have to be, if they go further up or down than ours', () => {
+    /** The size of a line with such letters, and where its letters begin and end, from the top of the field. */
+    const seen = (room: typeof field, above: number, below: number) => {
+      const { size, top, lineHeight } = fitText(room, 'a', halves, () => ({ above, below }));
+      const line = top + lineHeight / 2 + MIDDLE * size;
+      return { size, line, first: line - above * size, last: line + below * size };
+    };
+    for (const inset of [0, 2]) {
+      const room = { ...field, inset };
+      // Most of them have room enough in the size that the form asks for, and stand on the same line as ours.
+      expect(seen(room, 0.7, 0.3)).toEqual({ ...seen(room, ASCENT, DESCENT), first: expect.any(Number), last: expect.any(Number) });
+      // Khmer and Kannada go this far down, and signs that stand on each other this far up.
+      const [low, high] = [seen({ ...room, fontSize: 14 }, 0.8, 0.54), seen({ ...room, fontSize: 14 }, 1.3, 0.2)];
+      expect(low.last).toBeCloseTo(20 - inset);
+      expect(high.first).toBeCloseTo(inset);
+      for (const { size, first, last } of [low, high]) {
+        expect(size).toBeLessThan(14);
+        expect(first).toBeGreaterThan(inset - 1e-6);
+        expect(last).toBeLessThan(20 - inset + 1e-6);
+      }
+    }
+    // Between several lines, and around them, there is room enough.
+    expect(fitText(area, 'a', halves, () => ({ above: 1.2, below: 0.6 }))).toEqual(fit(area, 'a'));
+  });
 });
 
 describe('the text', () => {
@@ -94,7 +121,7 @@ describe('the text', () => {
     const text = 'a'.repeat(60);
     // Of the wider ones, 25 have just no room on a line.
     for (const letter of [0.5, 0.501]) {
-      const { size, side, wider, paragraphs } = fitText(area, text, (line) => line.length * letter);
+      const { size, side, wider, paragraphs } = fitText(area, text, (line) => line.length * letter, like);
       const box = area.width - 2 * side + wider;
       for (const error of [-0.005, 0, 0.005]) {
         const seen = [...breakLines(text, box, (line) => line.length * letter * (1 + error) * size)];
@@ -107,6 +134,8 @@ describe('the text', () => {
 describe('Preview and Safari, which draw a field anew,', () => {
   /** What they leave empty above and below, and how many lines that are this far apart they show: measured on macOS 27. */
   const lines = (height: number, distance: number) => Math.floor((height - 2 * 3) / distance);
+  /** The size that they are told, as they round it. */
+  const told = (room: typeof field, text: string) => Math.round(sizeToRedraw(room, text, fit(room, text), halves));
 
   test('have the lines as far apart', () => {
     const measured = { 4: 5, 5: 6, 6: 6, 7: 7, 8: 9, 9: 10, 10: 11, 11: 12, 12: 14, 13: 15, 14: 16, 16: 17, 18: 20, 20: 22, 24: 27 };
@@ -118,8 +147,9 @@ describe('Preview and Safari, which draw a field anew,', () => {
   test('show every line of a text that has room, in whatever size', () => {
     for (let height = 12; height < 120; height += 0.5) {
       for (const count of [1, 2, 3, 5, 8, 13]) {
-        const { size, isWhole } = fit({ ...area, height }, Array(count).fill('a').join('\n'));
-        if (isWhole) expect(count, `${count} lines in ${height}`).toBeLessThanOrEqual(lines(height, fieldLineHeight(sizeToRedraw({ height, multiline: true }, size))));
+        const text = Array(count).fill('a').join('\n');
+        const { size, isWhole } = fit({ ...area, height }, text);
+        if (isWhole) expect(count, `${count} lines in ${height}`).toBeLessThanOrEqual(lines(height, fieldLineHeight(told({ ...area, height }, text))));
         else expect(size).toBe(5);
       }
     }
@@ -156,8 +186,28 @@ describe('Preview and Safari, which draw a field anew,', () => {
   });
 
   test('cut the only line of a low field for several, unless they are told a smaller size', () => {
-    expect([30, 20, 19, 18, 14, 12].map((height) => sizeToRedraw({ height, multiline: true }, 12))).toEqual([12, 12, 11, 11, 7, 6]);
-    // One that is for a single line they fit in by themselves.
-    expect(sizeToRedraw({ height: 12, multiline: false }, 12)).toBe(12);
+    const sizes = (room: typeof field, heights: number[]) => heights.map((height) => sizeToRedraw({ ...room, height }, 'a', { size: 12, isWhole: true }, halves));
+    expect(sizes(area, [30, 20, 19, 18, 14, 12])).toEqual([12, 12, 11, 11, 7, 6]);
+    // One that is for a single line they make as low as it has to be by themselves.
+    expect(sizes(field, [12])).toEqual([12]);
+  });
+
+  test('leave three points empty to the left and to the right too, and would put the last word where nobody sees it', () => {
+    for (let length = 1; length <= 60; length++) {
+      const text = 'a'.repeat(length);
+      // They are told our size if it has room there, and otherwise the largest that has.
+      expect(told(field, text), `${length} letters`).toBe(Math.min(sizeOf(field, text), Math.floor((field.width - 2 * 3) / halves(text))));
+    }
+  });
+
+  test('have wider letters than ours in some scripts, so they are told a size for those', () => {
+    // Latin, Chinese and Tamil. Then Thai, Khmer and Hindi, and at last Ethiopic, whose letters are the widest.
+    const letters = [...'a人க', ...'กកक', 'አ'];
+    // On one line, 30 of them have room here in 10 points.
+    expect(letters.map((letter) => told(field, letter.repeat(30)))).toEqual([9, 9, 9, 8, 8, 8, 7]);
+    // On five lines, 125 of them have room here in 12 points, 25 on each.
+    expect(letters.map((letter) => told(area, letter.repeat(125)))).toEqual([12, 12, 12, 10, 10, 10, 10]);
+    // If it has to be, they get smaller than can be read on paper. But what is not whole here cannot be whole there.
+    expect([60, 61].map((count) => told(field, 'አ'.repeat(count)))).toEqual([3, 5]);
   });
 });

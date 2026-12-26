@@ -1,7 +1,5 @@
 import { PDFDocument, type PDFTextField } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { linesOnPage } from '../src/editor/place.ts';
@@ -12,16 +10,7 @@ import { readPage } from '../src/engine/read.ts';
 import type { FontId } from '../src/engine/scripts.ts';
 import { LINE_HEIGHT } from '../src/engine/text.ts';
 import type { FieldValues, Item, PageInfo, TextItem, Widget } from '../src/engine/types.ts';
-
-const require = createRequire(import.meta.url);
-const FONT_FILES: Record<FontId, string> = {
-  base: 'arimo/400Regular/Arimo_400Regular.ttf',
-  arabic: 'noto-sans-arabic/400Regular/NotoSansArabic_400Regular.ttf',
-  devanagari: 'noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf',
-  sc: 'noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf',
-  jp: 'noto-sans-jp/400Regular/NotoSansJP_400Regular.ttf',
-  kr: 'noto-sans-kr/400Regular/NotoSansKR_400Regular.ttf',
-};
+import { fontBytes } from './font-files.ts';
 
 async function read(bytes: Uint8Array) {
   const doc = await getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
@@ -37,7 +26,7 @@ async function run(bytes: Uint8Array, changes: FieldValues, items: Item[] = []) 
   const loaded: FontId[] = [];
   const loadFont = async (id: FontId) => {
     loaded.push(id);
-    return new Uint8Array(readFileSync(require.resolve(`@expo-google-fonts/${FONT_FILES[id]}`)));
+    return fontBytes(id);
   };
   const result = await exportPdf({ bytes, password: null, pages, widgets, changes, items, loadFont, lang: 'en' });
   return { loaded, ...(await read(result)) };
@@ -176,6 +165,13 @@ test('an ordinary text stays as it is, and so does one that has been cleaned alr
 test('check marks, crosses, boxes and arrows are written and found, and no font is fetched for them', async () => {
   const signs = '✓✔✕✖✗✘☐☑☒←↑→↓↔↕↖↗↘↙⇐⇑⇒⇓⇔⇕➔➜➡⬅⬆⬇➢➤❖◆•▪■□●○';
   expect(await written(signs)).toMatchObject({ ...both(signs), loaded: ['base'] });
+});
+
+test('numbers in circles, stars and other signs are written and found, each in the font that has it', async () => {
+  expect(await written('① ❷ Ⅳ ⚖')).toMatchObject({ ...both('① ❷ Ⅳ ⚖'), loaded: ['base', 'symbols'] });
+  expect(await written('★ ☎ ⚠ ❤')).toMatchObject({ ...both('★ ☎ ⚠ ❤'), loaded: ['base', 'symbols2'] });
+  expect(await written('∅ ∠ ∈ ⟂')).toMatchObject({ ...both('∅ ∠ ∈ ⟂'), loaded: ['base', 'math'] });
+  expect(await written('◎合格の①★')).toMatchObject({ ...both('◎合格の①★'), loaded: ['base', 'jp'] });
 });
 
 test('every sign of our own has a shape, within its width and the height of a line', () => {

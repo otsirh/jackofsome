@@ -1,5 +1,6 @@
 /** What may go out with the site: only what has a license that we know. Here npm brings packages that nobody has seen yet. */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { build, type Rolldown } from 'vite';
@@ -76,6 +77,19 @@ Copyright 2003 Eve Example
 
 Licensed under the Apache License, Version 2.0.
 `);
+});
+
+test('a notice that stands only inside a font is in the list', () => {
+  const copy = (font: string, license: string) => {
+    const place = join(dirname(install({ LICENSE: license })), 'font.ttf');
+    copyFileSync(createRequire(import.meta.url).resolve(`@expo-google-fonts/${font}`), place);
+    return listLicenses([place]);
+  };
+  const math = 'noto-sans-math/400Regular/NotoSansMath_400Regular.ttf';
+  const own = 'Copyright 2022 Google LLC. All Rights Reserved.';
+  expect(copy(math, MIT)).toContain(`\nmade-up 1.2.3, inside the font\n${'='.repeat(80)}\n\n${own}\n`);
+  // What the license says too does not stand there twice.
+  expect(copy(math, `${own}\n\n${MIT}`)).not.toContain('inside the font');
 });
 
 test('a script that was put together from others brings their notices along', () => {

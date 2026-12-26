@@ -1,14 +1,13 @@
 import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFName, type PDFRawStream } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { AnnotationMode, getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
 import { exportPdf } from '../src/engine/export.ts';
 import { readPage } from '../src/engine/read.ts';
-import { compose, type FontId } from '../src/engine/scripts.ts';
+import { compose } from '../src/engine/scripts.ts';
 import type { Widget } from '../src/engine/types.ts';
 import { TextWriter } from '../src/engine/writer.ts';
+import { loadFont } from './font-files.ts';
 
 /*
  * What other programs make of the letters in a finished file, when somebody looks for a name there or copies it. They
@@ -16,13 +15,6 @@ import { TextWriter } from '../src/engine/writer.ts';
  * checked for what PDFium and macOS were seen to need.
  */
 
-const require = createRequire(import.meta.url);
-const FONT_FILES: Partial<Record<FontId, string>> = {
-  base: 'arimo/400Regular/Arimo_400Regular.ttf',
-  arabic: 'noto-sans-arabic/400Regular/NotoSansArabic_400Regular.ttf',
-  devanagari: 'noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf',
-};
-const loadFont = async (id: FontId) => new Uint8Array(readFileSync(require.resolve(`@expo-google-fonts/${FONT_FILES[id]}`)));
 const open = (bytes: Uint8Array) => getDocument({ data: bytes.slice(), fontExtraProperties: true, verbosity: 0 }).promise;
 
 /** A file with this text on its page, and in a field below. */
@@ -55,12 +47,34 @@ describe('a text is read as it was written', () => {
     ['several letters in one shape', 'اللّٰه'],
     ['a sign on several letters in one shape', 'عبد اللّٰهِ'],
     ['digits of the same script', 'رقم ١٢٣'],
+    ['a number between Arabic words', 'شارع 15 رقم 7'],
+    ['a date after an Arabic word', 'التاريخ 12/05/2026'],
+    ['an amount after an Arabic word', 'السعر 1,250.50'],
+    ['a number with an Arabic letter on it', 'شقة 3أ الطابق'],
     ['Hebrew', 'משה כהן'],
     ['Hebrew with its points', 'שָׁלוֹם'],
     ['Hindi', 'हिन्दी में क्षत्रिय र्कि'],
+    ['Bengali, with vowel signs on both sides of a letter', 'কোকিল আমাকে ডাকে কৌতূহলী'],
+    ['Punjabi', 'ਗੁਰਪ੍ਰੀਤ ਸਿੰਘ'],
+    ['Gujarati', 'વિદ્યાર્થી અઙ્ગુલિ'],
+    ['Tamil, with vowel signs on both sides of a letter', 'கொழும்பு செல்வா கௌரி'],
+    ['Telugu', 'క్రీస్తు హైదరాబాద్'],
+    ['Kannada, with vowel signs of several parts', 'ಮಾರ್ಕ್ಯುಸಸ್ ಕೊಡೋಣ ಹೇಳಿ'],
+    ['Malayalam, with vowel signs on both sides of a letter', 'കൊച്ചി യ്രെ കാടേ'],
+    ['Sinhala, with vowel signs on both sides of a letter', 'කෝට්ටේ ධර්\u200dමය සෙනා'],
+    ['Thai', 'น้ำผึ้ง ที่นี่ เก้าอี้'],
+    ['Lao', 'ວຽງຈັນ ເຂົ້າ'],
+    ['Khmer, with vowel signs on both sides of a letter', 'គើត គេ បៀ កោះ ភ្នំពេញ'],
+    ['Georgian', 'გიორგი'],
+    ['Armenian', 'Արամ'],
+    ['Amharic', 'አበበ በቀለ።'],
     ['accents that go with any letter', 'x\u0302y\u0304'],
   ])('%s: %s', async (_, text) => {
     expect(await piecesIn(await written(text))).toEqual([compose(text), compose(text)]);
+  });
+
+  test('a number before an Arabic name stays with the words before it, where the text starts from the left', async () => {
+    expect(await piecesIn(await written('Flat 12 مريم'))).toEqual(['Flat 12', 'مريم', 'Flat 12', 'مريم']);
   });
 
   test('what keeps two letters apart does not become a space', async () => {
@@ -68,9 +82,10 @@ describe('a text is read as it was written', () => {
     expect(await piecesIn(await written('می\u200cخواهم'))).toEqual(['میخواهم', 'میخواهم']);
   });
 
-  test('a number and the sign or letter on it stay together, although they are in two fonts', async () => {
+  test('a number and the sign or letter on it stay together, also if they are in two fonts, as where the text starts from the left', async () => {
     // Which of the two comes first is up to the reader.
-    for (const [text, together] of [['٪50 خصم', /٪50|50٪/], ['خصم ٪50', /٪50|50٪/], ['شقة 3أ الطابق', /3أ|أ3/]] as const) {
+    const percent = /٪50|50٪/;
+    for (const [text, together] of [['٪50 خصم', percent], ['خصم ٪50', percent], ['Maria خصم ٪50 اليوم', percent], ['Maria شقة 3أ الطابق', /3أ|أ3/]] as const) {
       const pieces = await piecesIn(await written(text));
       expect(pieces.slice(0, pieces.length / 2).join('')).toMatch(together);
     }
@@ -102,6 +117,16 @@ describe('what a glyph stands for', () => {
     // The first of these looks like "ि". For pdf.js, a glyph that stands for nothing but "्" would have no width.
     expect(await textsOf('स्थि')).toEqual(['स्', 'थ', 'ि']);
     expect((await textsOf('क्\u200dष')).join('')).toBe('क्\u200dष');
+  });
+
+  test('a vowel sign that goes on both sides of a letter, also if the text has the two halves as signs of their own', async () => {
+    expect(await textsOf('কোকে')).toEqual(['ক', 'ো', 'ক', 'ে']);
+    // Each letter stands for what is seen of it, and not for a sign in the next syllable.
+    for (const syllables of [['கொ', 'கெ', 'கா'], ['കൊ', 'കെ', 'കാ'], ['කො', 'කෙ', 'කා'], ['គើ', 'គេ', 'គោ', 'គា'], ['น้ำ', 'นา', 'นี่']]) {
+      const glyphs = [];
+      for (const syllable of syllables) glyphs.push(...await glyphsOf(syllable));
+      expect(await glyphsOf(syllables.join(''))).toEqual(glyphs);
+    }
   });
 
   test('a sign without a letter: the font draws a circle for one, which nobody wrote', async () => {
@@ -209,6 +234,54 @@ test.each([
   // Another one keeps a letter and its vowel from being drawn as one. Neither may come between a sign and its letter.
   ['a sign after what keeps signs in their order', 'base', 'לַ\u034fִם', 'finalmem 0 0, lamed 1348 0, hiriq 1628 -20, patah 2008 -20'],
   ['a sign after what keeps letters apart', 'base', 'עָו\u200cֹן', 'finalnun 0 0, vav 532 0, holam 792 0, ayin 1064 0, qamats 1724 0'],
+  ['Bengali: a vowel sign has another form at the start of a word than within it', 'bengali', 'আগে',
+    'uni0986 0 0, uni09C7.long 1159 0, uni0997 1480 0'],
+  ['the sign for an "r" goes over the letter after it, and other rules end with the syllable', 'bengali', 'কিজিলর্ডা',
+    'uni09BF 0 0, uni0995 266 0, uni09BF 1073 0, uni099C 1339 0, uni09B2 2201 0, uni09A1 2932 0, uni09B009CD 3254 0, uni09BE 3644 0'],
+  ['three letters in one shape are still a letter, for the signs around it', 'bengali', 'স্ক্রিন',
+    'uni09BF.long01 0 0, uni09B809CD.half2 266 0, uni09A409CD09B0.blws 320 -138, uni0995.arm2 775 -134, headlinebeng.200 913 0, uni09A8 1113 0'],
+  ['a sign makes room for what hangs below the letter after it, in the next syllable', 'bengali', 'ধূফ্ল',
+    'uni09A7 0 0, uni09C2.deep 424 0, uni09AB09CD.half 596 0, uni09B2.blws 652 -153'],
+  ['a letter that is asked to join the next one, and not to become one with it', 'bengali', 'এন্\u200dক',
+    'uni098F 0 0, uni09A809CD.headline 731 0, uni09BE.part 1022 0, uni09A809CD.float 761 7, headlinebeng.130 1286 0, baphalabeng.alt4 832 45, uni0995.part 1149 18'],
+  ['the same in Hindi, with a vowel sign that goes before both', 'devanagari', 'द्\u200dवितीय',
+    'uni093F.03 0 0, uni0926 259 0, uni094D 707 -45, uni0935 790 0, uni0924 1346 0, uni0940 1916 0, uni092F 2175 0'],
+  ['Kannada: the sign for an "r" goes after all that hangs below the letter', 'kannada', 'ಸ್ವಿಟ್ಜರ್ಲ್ಯಾಂಡ್',
+    'sivowelknda 0 0, vasubscriptknda 705 0, ttaknda 833 0, jasubscriptknda 1648 0, lanocrestknda 1729 0, aavowelsignknda 2498 0, yasubscriptknda 2947 0, rephknda 3207 0, anusvaraknda 3715 0, ddaviramaknda 4265 0'],
+  ['also if there is a vowel sign below too', 'kannada', 'ಮಾರ್ಕ್ಯುಸಸ್',
+    'manocrestknda 0 0, aavowelsignknda 1156 0, kaknda 1605 0, uvowelsignknda 2179 0, yasubscriptknda 2543 0, rephknda 2803 0, saknda 3370 0, saviramaknda 4079 0'],
+  ['the way in which this was typed before Unicode had a rule for it', 'kannada', 'ರ್\u200dಯಾ',
+    'ranocrestknda 0 0, aavowelsignknda 651 0, yasubscriptknda 1100 0'],
+  ['Malayalam: a letter whose sign the font takes apart', 'malayalam', 'യ്ര', 'yamlym 0 0, viramamlym 1035 0, ramlym 1035 0'],
+  ['the same with a vowel sign that goes between', 'malayalam', 'യ്രെ',
+    'yamlym 0 0, viramamlym 1035 0, evowelsignmlym 1035 0, ramlym 1750 0'],
+  ['Gujarati: a vowel sign on a letter that the font takes apart', 'gujarati', 'અઙ્ગુલિ',
+    'agujr 0 0, ngaprehalfgujr 883 0, gastemgujr 1373 0, uvowelsigngujr 2027 0, ivowelsign3gujr 2027 0, lagujr 2292 0'],
+  ['Sinhala: the sign for an "r" goes over the letter after it, if it is asked to', 'sinhala', 'ධර්\u200dමය',
+    'dhasinh 0 0, marephsinh 852 0, yasinh 1702 0'],
+  ['Punjabi', 'gurmukhi', 'ਗੁਰਪ੍ਰੀਤ',
+    'gaguru 0 0, umatraguru 750 0, raguru 750 0, paguru 1329 0, rasubscriptguru 1922 0, iimatraguru 1922 0, taguru 2181 0'],
+  ['Tamil', 'tamil', 'கொழும்பு',
+    'evowelsigntamil 0 0, katamil 901 0, aavowelsigntamil 1726 0, lllauvowelsigntamil 2337 0, maprehalftamil 3469 0, pauvowelsigntamil 4327 0'],
+  ['Telugu', 'telugu', 'క్రీస్తు',
+    'kiivoweltelu 0 0, karasubscripttelu 522 0, satelu 522 0, uvowelsigntelu 1224 0, tasubscripttelu 1188 0'],
+  ['Lao', 'lao', 'ນ້ຳ', 'uni0E99 0 0, niggahita_maiTholao.right 280 0, uni0EB2 614 0'],
+  ['Khmer', 'khmer', 'ភ្នំពេញ',
+    'uni1797 0 0, uni17D21793 637 -26, uni17C6 612 -29, uni17C1 635 0, uni1796 923 0, uni1789 1558 0'],
+  ['an "r" that hangs on a Khmer letter is drawn before it, and does not come between its signs', 'khmer', 'ស្រ៊ី',
+    'uni17D2179A 0 0, uni179F 287 0, uni17BB.b 1358 -26, uni17B8 1183 -29'],
+  ['a sign goes on the letter, not on the vowel sign that is drawn before it', 'khmer', 'កេំះ',
+    'uni17C1 0 0, uni1780 288 0, uni17C6 901 -29, uni17C7 924 0'],
+  ['a sign that is asked to join its letter is there', 'khmer', 'ស\u200d៊', 'uni179F 0 0, uni17CA 896 -29'],
+  ['a letter has its form for this vowel sign, also if another sign is asked to keep its own', 'khmer', 'ប\u200c៉ា',
+    'uni1794.a 0 0, uni17C9 609 -29, uni17B6 635 0'],
+  ['Thai, with two signs above a letter', 'thai', 'น้ำผึ้ง',
+    'uni0E19 0 0, uni0E4D 613 0, uni0E49.small 584 0, uni0E32 613 0, uni0E1C 1019 0, uni0E36 1668 0, uni0E49.small 1639 0, uni0E07 1667 0'],
+  ['a Thai vowel above the dot that goes below it', 'thai', 'บฺุ', 'uni0E1A 0 0, uni0E38 591 0, uni0E3A 591 -271'],
+  ['Georgian', 'georgian', 'გიორგი',
+    'uni10D2 0 0, uni10D8 576 0, uni10DD 1150 0, uni10E0 1954 0, uni10D2 2746 0, uni10D8 3322 0'],
+  ['Armenian', 'armenian', 'Արամ', 'uni0531 0 0, uni0580 831 0, uni0561 1428 0, uni0574 2348 0'],
+  ['Amharic', 'ethiopic', 'አበበ', 'aGlottal.eth 0 0, ba.eth 553 0, ba.eth 1171 0'],
 ] as const)('%s looks as in a browser, to the unit', async (_, id, text, shapes) => {
   const font = fontFrom(await loadFont(id));
   const glyphs = Array.from({ length: font.numGlyphs }, (_, id) => font.getGlyph(id));

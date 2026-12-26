@@ -1,31 +1,27 @@
 import { PDFBool, PDFDocument, PDFHexString, PDFName, PDFNumber, type PDFFont, type PDFForm, type PDFPage } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
+import { plainText } from '../src/engine/characters.ts';
 import { exportPdf } from '../src/engine/export.ts';
+import { marksFont } from '../src/engine/marks.ts';
 import { missingFonts, writtenTexts } from '../src/engine/needed.ts';
 import { drawnAnew, readPage } from '../src/engine/read.ts';
-import { inRange, type FontId } from '../src/engine/scripts.ts';
+import { compose, inRange, type FontId } from '../src/engine/scripts.ts';
 import { charactersOf } from '../src/engine/truetype.ts';
 import type { FieldValues, Item, PageInfo, Widget, WrittenField } from '../src/engine/types.ts';
 import { TextWriter } from '../src/engine/writer.ts';
+import { FONT_FILES, fontBytes } from './font-files.ts';
 
-const require = createRequire(import.meta.url);
-const file = (path: string) => new Uint8Array(readFileSync(require.resolve(`@expo-google-fonts/${path}_400Regular.ttf`)));
-const FONTS: Record<FontId, Uint8Array> = {
-  base: file('arimo/400Regular/Arimo'),
-  arabic: file('noto-sans-arabic/400Regular/NotoSansArabic'),
-  devanagari: file('noto-sans-devanagari/400Regular/NotoSansDevanagari'),
-  sc: file('noto-sans-sc/400Regular/NotoSansSC'),
-  jp: file('noto-sans-jp/400Regular/NotoSansJP'),
-  kr: file('noto-sans-kr/400Regular/NotoSansKR'),
-};
+const FONTS = Object.fromEntries(Object.keys(FONT_FILES).map((id) => [id, fontBytes(id as FontId)])) as Record<FontId, Uint8Array>;
 const OTHERS = (Object.keys(FONTS) as FontId[]).filter((id) => id !== 'base');
 /** The characters of a font, as the library reads them that writes the file. */
-const known = (id: FontId): number[] =>
-  (fontkit as unknown as { create(data: Uint8Array): { characterSet: number[] } }).create(FONTS[id]).characterSet;
+const known = (id: FontId): number[] => {
+  const font = (fontkit as unknown as {
+    create(data: Uint8Array): { characterSet: number[]; hasGlyphForCodePoint(code: number): boolean };
+  }).create(FONTS[id]);
+  return font.characterSet.filter((code) => font.hasGlyphForCodePoint(code));
+};
 
 /** The fonts that are fetched ahead for these texts: each that comes may lack something, and lead to another one. */
 function fetched(texts: string[], lang = 'en'): FontId[] {
@@ -43,6 +39,30 @@ describe('the fonts that are fetched ahead are those that the file takes', () =>
     ['Arabic', 'bg', ['مرحبا'], ['arabic', 'base']],
     ['Persian', 'en', ['گلچین ۱۲۳'], ['arabic', 'base']],
     ['Hindi', 'en', ['नमस्ते'], ['base', 'devanagari']],
+    ['Bengali', 'en', ['রবীন্দ্রনাথ'], ['base', 'bengali']],
+    ['Punjabi', 'en', ['ਗੁਰਪ੍ਰੀਤ'], ['base', 'gurmukhi']],
+    ['Gujarati', 'en', ['રમેશ'], ['base', 'gujarati']],
+    ['Tamil', 'en', ['முருகன்'], ['base', 'tamil']],
+    ['Telugu', 'en', ['రాము'], ['base', 'telugu']],
+    ['Kannada', 'en', ['ರವಿ'], ['base', 'kannada']],
+    ['Malayalam', 'en', ['രാജൻ'], ['base', 'malayalam']],
+    ['Sinhala', 'en', ['සුනිල්'], ['base', 'sinhala']],
+    ['Thai', 'en', ['สมชาย'], ['base', 'thai']],
+    ['Lao', 'en', ['ສົມສັກ'], ['base', 'lao']],
+    ['Khmer', 'en', ['សុខា'], ['base', 'khmer']],
+    ['Georgian', 'en', ['გიორგი'], ['base', 'georgian']],
+    ['Armenian', 'en', ['Արամ'], ['armenian', 'base']],
+    ['Amharic', 'en', ['አበበ'], ['base', 'ethiopic']],
+    // The fonts for Indian scripts all have the sign that ends a sentence.
+    ['a sentence in Hindi', 'en', ['मैं जाता हूँ।'], ['base', 'devanagari']],
+    ['a sentence in Bengali', 'en', ['১. আমি যাই।'], ['base', 'bengali']],
+    ['a number in a circle', 'bg', ['① Иван'], ['base', 'symbols']],
+    ['a star', 'bg', ['★ Иван'], ['base', 'symbols2']],
+    ['signs of mathematics', 'bg', ['A ∩ B ∈ C'], ['base', 'math']],
+    ['signs that the base font has', 'bg', ['№ 5 ☺ ♥ √2'], ['base']],
+    // The fonts for these letters have such signs too, and in the form that goes with the letters.
+    ['the same signs among Japanese letters', 'en', ['★合格の①'], ['base', 'jp']],
+    ['and among Korean ones, after them and before', 'en', ['가나 ①', '②가나'], ['base', 'kr']],
     ['Chinese', 'bg', ['王伟'], ['base', 'sc']],
     ['Japanese', 'en', ['東京タワー'], ['base', 'jp']],
     ['Korean', 'en', ['김민준'], ['base', 'kr']],
@@ -60,17 +80,36 @@ describe('the fonts that are fetched ahead are those that the file takes', () =>
       taken.push(id);
       return FONTS[id];
     }, lang);
-    await writer.prepare(texts);
+    expect(await writer.prepare(texts)).toEqual(texts.filter((text) => text === '😀'));
     expect(taken.sort()).toEqual(expected);
     expect(fetched(texts, lang)).toEqual(expected);
   });
 
-  // Whether such a character needs another font is decided without waiting for the base one.
-  test('the base font has nothing of what the others are for', () => {
-    expect(known('base').filter((code) => OTHERS.some((id) => inRange(id, code)))).toEqual([]);
+  // Whether such a letter needs another font is decided without waiting for the base one.
+  test('the base font has none of the letters that the others are for', () => {
+    const isSign = (code: number) => /[!-@\u2160-\u2bff]/.test(String.fromCodePoint(code));
+    expect(known('base').filter((code) => !isSign(code) && OTHERS.some((id) => inRange(id, code)))).toEqual([]);
+    expect(missingFonts(['გ ☺ 12'], 'en', new Map())).toEqual(['base', 'georgian']);
   });
 
-  test.each(OTHERS)('the characters of a font are told as the library tells them that writes the file: %s', (id) => {
+  test('a sign takes one font, which has it, and one that no font has takes none', () => {
+    const [base, ...others] = (['base', ...OTHERS] as const).map((id) => ({ id, characters: charactersOf(FONTS[id]) }));
+    const ofOurOwn = charactersOf(marksFont());
+    const faults: string[] = [];
+    for (let code = 0x2160; code < 0x2c00; code++) {
+      const sign = String.fromCodePoint(code);
+      // There is no such character, or another one is written for it.
+      if (/\p{Cn}/u.test(sign) || compose(plainText(sign)) !== sign) continue;
+      const needsAnother = !base!.characters.has(code) && !ofOurOwn.has(code);
+      const having = others.filter(({ characters }) => needsAnother && characters.has(code)).map(({ id }) => id);
+      const missing = missingFonts([sign], 'en', new Map([['base', base!.characters]]));
+      const isRight = having.length === 0 ? missing.length === 0 : missing.length === 1 && having.includes(missing[0]!);
+      if (!isRight) faults.push(`${sign} ${code.toString(16)} takes ${missing.join() || 'none'}, and is in ${having.join() || 'none'}`);
+    }
+    expect(faults).toEqual([]);
+  });
+
+  test.each(['base' as const, ...OTHERS])('the characters of a font are told as the library tells them that writes the file: %s', (id) => {
     const characters = charactersOf(FONTS[id]);
     expect([...characters].sort((a, b) => a - b)).toEqual(known(id).sort((a, b) => a - b));
   });

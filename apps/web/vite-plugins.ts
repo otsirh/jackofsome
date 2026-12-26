@@ -160,6 +160,8 @@ export function headers(): Plugin {
 const TEXTS_IN = /\/src\/locales\/(\w+)\.ts$/;
 /** From this size on a file is fetched only when somebody needs it, unless it is a script: the fonts with thousands of characters, the HEIC decoder. */
 const HEAVY = 1_000_000;
+/** And so are the fonts for scripts that the site itself is in no language of, and those for signs. Each is small, but there are many. */
+const RARE_FONT = /\/NotoSans(?!Arabic|Devanagari)\w+-[\w-]+\.ttf$/;
 
 /**
  * Writes `service-worker.js`, which keeps the site in the browser: `src/service-worker.ts`, and in front of it the list
@@ -209,7 +211,7 @@ async function withList(code: string, outDir: string, bundle: Rolldown.OutputBun
     if (file.startsWith(TOOL_ASSETS)) return ahead.has(file.slice(TOOL_ASSETS.length + 1)) ? 'all' : undefined;
     const chunk = bundle[file];
     const language = chunk?.type === 'chunk' && TEXTS_IN.exec(chunk.facadeModuleId ?? '')?.[1];
-    return language || (size < HEAVY || /\.m?js$/.test(file) ? 'all' : undefined);
+    return language || ((size < HEAVY && !RARE_FONT.test(file)) || /\.m?js$/.test(file) ? 'all' : undefined);
   };
   const files = Object.fromEntries(
     built.filter((file) => /^(tool-)?assets\//.test(file)).map((file) => {

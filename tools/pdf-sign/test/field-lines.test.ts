@@ -1,18 +1,11 @@
 import { PDFDict, PDFDocument, PDFName, PDFObjectParser, PDFString } from '@cantoo/pdf-lib';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { exportPdf } from '../src/engine/export.ts';
 import { readPage } from '../src/engine/read.ts';
-import type { FontId } from '../src/engine/scripts.ts';
 import type { FieldValue, Matrix, Widget } from '../src/engine/types.ts';
-
-const require = createRequire(import.meta.url);
-const FONTS: Partial<Record<FontId, string>> = {
-  base: 'arimo/400Regular/Arimo_400Regular.ttf', arabic: 'noto-sans-arabic/400Regular/NotoSansArabic_400Regular.ttf', sc: 'noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf',
-};
-const loadFont = async (id: FontId) => new Uint8Array(readFileSync(require.resolve(`@expo-google-fonts/${FONTS[id]}`)));
+import { TextWriter } from '../src/engine/writer.ts';
+import { loadFont } from './font-files.ts';
 
 const LINES = '/FT /Tx /Ff 4096';
 const LINE = '/FT /Tx';
@@ -152,12 +145,43 @@ describe('a text that is typed into a field', () => {
     }
   });
 
+  // How far the letters go up and down at a size of 1, as Chromium, Firefox and WebKit measure it.
+  test.each([
+    ['Khmer', 'ប្រ៊ីស្តុន', 1.016, 0.54],
+    ['Kannada', 'ಸಂಸ್ಕೃತ', 0.79, 0.525],
+    ['Lao', 'ນ້ຳເຜິ້ງ', 1.107, 0.174],
+  ])('is not cut off above or below, although its letters go further than ours: %s', async (_, text, above, below) => {
+    for (const [frame, inset] of [['', 0], ['/MK << /BC [0] >> /BS << /W 2 >>', 2]] as const) {
+      const [{ rows: [row], asked }] = await fill([[`${LINE} ${style(14)} ${frame}`, 300, 16]], () => text) as [Filled];
+      const { baseline, size } = row!;
+      // They are as large as they can be there: on one side they go up to the edge.
+      expect(Math.min(baseline - above * size, 16 - baseline - below * size)).toBeCloseTo(inset, 2);
+      expect(asked).toBeCloseTo(size);
+    }
+  });
+
   test('keeps its size in a low field for several lines, but Preview, which would cut it, is told a smaller one', async () => {
     const [{ rows, asked }] = await fill([[`${LINES} ${style(12)}`, 100, 16]], () => 'Щерю') as [Filled];
     expect(rows).toMatchObject([{ text: 'Щерю', size: expect.closeTo(12) }]);
     expect(rows[0]!.baseline - 0.905 * 12).toBeGreaterThan(0);
     expect(rows[0]!.baseline + 0.212 * 12).toBeLessThan(16);
     expect(asked).toBe(9);
+  });
+
+  // Each has just enough room for its 12 points. The last number is how wide it is on a Mac, at a size of 1.
+  test.each([
+    ['Latin', 'James Kovacs', 82, 6.503],
+    ['Cyrillic', 'Иванова Мария', 93, 7.314],
+    ['Chinese', '北京朝阳有限公司', 100, 8],
+    ['Thai', 'สมชาย ใจดี', 57, 4.921],
+    ['Ethiopic', 'ሰላማዊት ተስፋዬ', 76, 7.397],
+  ])('is whole in Preview and Safari too, which would leave out the last word of a name in %s letters', async (_, text, width, wide) => {
+    const [{ rows: [row], asked }] = await fill([[`${LINE} ${style(12)}`, width, 20]], () => text) as [Filled];
+    expect(row!.size).toBeCloseTo(12);
+    // They leave three points empty on each side, and have letters of their own.
+    expect(12 * wide).toBeGreaterThan(width - 2 * 3);
+    expect(Math.round(asked) * wide).toBeLessThanOrEqual(width - 2 * 3);
+    expect(asked).toBeGreaterThanOrEqual(8);
   });
 
   test('is cut only where even letters of 5 points have no room, and the whole of it is still what the field holds', async () => {
@@ -178,8 +202,20 @@ describe('a text that is typed into a field', () => {
     const places = [[200, 20], [90, 20], [90, 50]].map(([width, height]): Given => [`/T (name) ${LINE} ${style(12)}`, width!, height!]);
     // One field with three places. The last one has room for several lines, but the field has only one.
     const filled = await fill(places, () => 'Щерю Ъгълов, жрец');
-    expect(filled.map(({ asked }) => asked)).toEqual([12, 9, 9]);
-    for (const { rows, asked } of filled) expect(rows).toMatchObject([{ text: 'Щерю Ъгълов, жрец', size: expect.closeTo(asked) }]);
+    for (const [index, size] of [12, 9, 9].entries()) expect(filled[index]!.rows).toMatchObject([{ text: 'Щерю Ъгълов, жрец', size: expect.closeTo(size) }]);
+    // Preview has no room for 9 points there, and draws it in 8.
+    expect(filled.map(({ asked }) => asked)).toEqual([12, 8, 8]);
+  });
+
+  // In Hindi or Bengali it takes some milliseconds to lay out a line. There are hundreds of tries for a page of text.
+  test('is made to fit without measuring any line twice', async () => {
+    const layout = vi.spyOn(TextWriter.prototype, 'layout');
+    onTestFinished(() => layout.mockRestore());
+    const [{ rows }] = await fill([[`${LINES} ${style(12)}`, 300, 48]], () => `${LEASE} ${LEASE}`) as [Filled];
+    // What has no text around it is a letter that is measured for the font that Preview is told.
+    const lines = layout.mock.calls.flatMap(([line, around]) => (around ? [line] : []));
+    // The lines that are drawn at last are laid out for that once more.
+    expect(lines).toHaveLength(new Set(lines).size + rows.length);
   });
 
   test('is on the left, in the middle or on the right, as the form says', async () => {
