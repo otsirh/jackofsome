@@ -1,5 +1,5 @@
 import { CanvasLimitError, drawCanvas, drawScaled, encode, ReadBackError, readPixels, safeSize, type Size } from '@jackofsome/image';
-import { freeCanvas } from '@jackofsome/kit';
+import { breath, freeCanvas } from '@jackofsome/kit';
 import type { Recode } from './engine/compress.ts';
 import { encodeJpeg } from './engine/encode.ts';
 import type { Pixels } from './engine/pictures.ts';
@@ -35,21 +35,6 @@ export const recode: Recode = async (pixels, size, quality) => {
     return null;
   }
 };
-
-/**
- * A moment for the page to draw where the work has got to, and to take a click. Not a timer:
- * in a tab that is not looked at a timer waits a second, and a message does not.
- */
-function breath(): Promise<void> {
-  return new Promise((resolve) => {
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = () => {
-      port1.close();
-      resolve();
-    };
-    port2.postMessage(null);
-  });
-}
 
 /** A JPEG on a canvas of this size. Null if the browser makes something else of it than the file describes: a picture of another size, or a turned one. */
 async function draw({ bytes, width, height }: Pixels, size: Size): Promise<HTMLCanvasElement | null> {

@@ -71,6 +71,9 @@ export class Commands {
   /** Where the command begins, with all that is written for it, and where it ends. */
   from = 0;
   to = 0;
+  /** Whether a word came along that is no command, and whether one of them began like a number. Some readers know what was meant. */
+  hasOdd = false;
+  hasOddNumber = false;
   // Where the last name stands. Most are names of fonts, and hardly any is ever asked for.
   private nameFrom = 0;
   private nameTo = 0;
@@ -95,6 +98,8 @@ export class Commands {
     // Readers step over a word that is no command.
     while (word !== undefined && (word === 'BI' || !KNOWN.has(word))) {
       isPicture ||= word === 'BI';
+      this.hasOdd ||= !isPicture;
+      this.hasOddNumber ||= !isPicture && /^[-+.\d]/.test(word);
       word = this.word();
     }
     if (word !== 'ID' || !isPicture) return word;
@@ -137,7 +142,7 @@ export class Commands {
         } else if (lists === 0) {
           this.to = at;
           // No command has more than three letters, and in a damaged file a word may have a million.
-          return at - from > 3 ? '' : String.fromCharCode(...content.subarray(from, at));
+          return String.fromCharCode(...content.subarray(from, Math.min(at, from + 4)));
         }
       }
     }

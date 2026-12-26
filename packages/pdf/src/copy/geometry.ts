@@ -44,3 +44,48 @@ export const overlap = (a: Box, b: Box): Box => [Math.max(a[0], b[0]), Math.max(
 export const isEmpty = ([left, bottom, right, top]: Box): boolean => !(right > left && top > bottom);
 
 export const holds = ([left, bottom, right, top]: Box, [x, y]: Point): boolean => x >= left && x <= right && y >= bottom && y <= top;
+
+/** The corners of something with straight sides, in the order in which one goes around it. None of them points inwards. */
+export type Shape = Point[];
+
+/** The part of a shape where `side` is not below zero. It has to be a number that grows evenly in one direction. */
+export function cut(shape: Shape, side: (point: Point) => number): Shape {
+  return shape.flatMap((from, index) => {
+    const to = shape[(index + 1) % shape.length]!;
+    const [here, there] = [side(from), side(to)];
+    const way = here / (here - there);
+    const crossing: Shape = here * there < 0 ? [[from[0] + (to[0] - from[0]) * way, from[1] + (to[1] - from[1]) * way]] : [];
+    return here < 0 ? crossing : [from, ...crossing];
+  });
+}
+
+/** What is left of a shape, in pieces, without another one and all that is no further than `near` from it. */
+export function without(shape: Shape, other: Shape, near: number): Shape[] {
+  if (isNothing(other)) return [shape];
+  const turn = Math.sign(sizeOf(other));
+  const pieces: Shape[] = [];
+  let rest = shape;
+  for (const [index, [x, y]] of other.entries()) {
+    const [toX, toY] = other[(index + 1) % other.length]!;
+    const [across, up] = [toX - x, toY - y];
+    const length = Math.hypot(across, up);
+    // Two corners may have ended up in one place. Nobody can say then where the side between them leads.
+    if (length < ROUNDED) continue;
+    const inwards = (point: Point) => (turn * (across * (point[1] - y) - up * (point[0] - x))) / length + near;
+    pieces.push(cut(rest, (point) => -inwards(point)));
+    rest = cut(rest, inwards);
+  }
+  // If they have nothing in common, it was cut up for nothing.
+  return isNothing(rest) ? [shape] : pieces.filter((piece) => !isNothing(piece));
+}
+
+/** What is as small as this is only there because numbers are rounded. */
+const ROUNDED = 1e-6;
+export const isNothing = (shape: Shape): boolean => Math.abs(sizeOf(shape)) < ROUNDED;
+
+/** How much room a shape takes up. Below zero, if one goes around it clockwise. */
+export const sizeOf = (shape: Shape): number =>
+  shape.reduce((sum, [x, y], index) => {
+    const [nextX, nextY] = shape[(index + 1) % shape.length]!;
+    return sum + (x * nextY - y * nextX) / 2;
+  }, 0);

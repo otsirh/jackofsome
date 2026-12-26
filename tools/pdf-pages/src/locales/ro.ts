@@ -35,6 +35,10 @@ const texts: Texts = {
   unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',
   saveFailed: 'Fișierul nu a putut fi salvat. Paginile sunt încă aici.',
   sourceFailed: (name: string) => `${name} nu a putut fi inclus. Elimină-i paginile și încearcă din nou.`,
+  stillThere: (pages: string) => `Pagina ${pages} conține încă o parte dintr-o pagină ștearsă. Nu se vede, dar cine primește fișierul o poate scoate de acolo.`,
+  asPicture: 'Salvată ca imagine, pagina arată la fel și nu conține nimic altceva. Textul ei nu va mai putea însă fi selectat, iar linkurile nu vor mai funcționa.',
+  savePicture: 'Salvează ca imagine',
+  downloadAnyway: 'Descarcă așa cum este',
   unsaved: 'Paginile nu au fost descărcate. Renunți la ele?',
 };
 

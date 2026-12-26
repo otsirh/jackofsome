@@ -34,6 +34,10 @@ const texts: Texts = {
   unlocked: 'Die heruntergeladene Datei hat kein Passwort. Pass auf, wem du sie schickst.',
   saveFailed: 'Die Datei konnte nicht gespeichert werden. Deine Seiten sind noch da.',
   sourceFailed: (name: string) => `${name} konnte nicht übernommen werden. Entferne die Seiten daraus und versuche es erneut.`,
+  stillThere: (pages: string) => `Seite ${pages} enthält noch einen Teil einer gelöschten Seite. Er ist nicht zu sehen, aber wer die Datei bekommt, kann ihn hervorholen.`,
+  asPicture: 'Als Bild gespeichert sieht die Seite genauso aus und enthält sonst nichts. Ihr Text lässt sich dann aber nicht mehr markieren, und ihre Links funktionieren nicht mehr.',
+  savePicture: 'Als Bild speichern',
+  downloadAnyway: 'So herunterladen',
   unsaved: 'Deine Seiten wurden nicht heruntergeladen. Verwerfen?',
 };
 

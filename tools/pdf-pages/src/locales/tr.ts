@@ -34,6 +34,10 @@ const texts: Texts = {
   unlocked: 'İndirilen dosyada parola olmayacak. Kime gönderdiğinize dikkat edin.',
   saveFailed: 'Dosya kaydedilemedi. Sayfalarınız hâlâ burada.',
   sourceFailed: (name: string) => `“${name}” dosyası eklenemedi. Sayfalarını silip tekrar deneyin.`,
+  stillThere: (pages: string) => `Sayfa ${pages} hâlâ silinen bir sayfanın bir parçasını içeriyor. Görünmüyor, ama dosyayı alan kişi onu oradan çıkarabilir.`,
+  asPicture: 'Resim olarak kaydedilen sayfa aynı görünür ve başka bir şey içermez. Ancak metni artık seçilemez ve bağlantıları çalışmaz.',
+  savePicture: 'Resim olarak kaydet',
+  downloadAnyway: 'Olduğu gibi indir',
   unsaved: 'Sayfalarınızı indirmediniz. Silinsin mi?',
 };
 

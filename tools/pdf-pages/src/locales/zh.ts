@@ -34,6 +34,10 @@ const texts: Texts = {
   unlocked: '下载的文件将不带密码。发送给他人时请注意。',
   saveFailed: '无法存储文件。你的页面仍然保留。',
   sourceFailed: (name: string) => `无法包含 ${name}。请移除其页面后重试。`,
+  stillThere: (pages: string) => `第 ${pages} 页仍含有已删除页面的一部分。它虽然看不见，但收到文件的人可以把它提取出来。`,
+  asPicture: '存为图片后，页面看起来不变，也不再含有其他内容。但其中的文字将无法再选中，链接也会失效。',
+  savePicture: '存为图片',
+  downloadAnyway: '按现状下载',
   unsaved: '你的页面尚未下载。要放弃吗？',
 };
 

@@ -206,7 +206,7 @@ export function withParents(note: PDFDict): PDFDict[] {
  * How a note looks as it lies there, under the pointer and pressed, each perhaps by whether it is ticked, the icons of a
  * button, and what will be in the place of something that is marked to be blacked out.
  */
-const allLooksOf = (note: PDFDict): (PDFObject | undefined)[] =>
+export const allLooksOf = (note: PDFDict): (PDFObject | undefined)[] =>
   [...valuesOf(note.lookup(name('AP'))).flatMap((look) => [look, ...valuesOf(look)]), ...valuesOf(note.lookup(name('MK'))), note.lookup(name('RO'))];
 
 export const valuesOf = (object: PDFObject | undefined): (PDFObject | undefined)[] => (object instanceof PDFDict ? object.keys().map((key) => object.lookup(key)) : []);

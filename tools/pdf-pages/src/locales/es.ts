@@ -34,6 +34,10 @@ const texts: Texts = {
   unlocked: 'El archivo descargado no tendrá contraseña. Ten cuidado a quién se lo envías.',
   saveFailed: 'No se pudo guardar el archivo. Tus páginas siguen aquí.',
   sourceFailed: (name: string) => `No se pudo incluir ${name}. Quita sus páginas e inténtalo de nuevo.`,
+  stillThere: (pages: string) => `La página ${pages} todavía contiene parte de una página eliminada. No se ve, pero quien reciba el archivo puede sacarla de ahí.`,
+  asPicture: 'Guardada como imagen, la página se ve igual y no contiene nada más. Pero su texto ya no se podrá seleccionar y sus enlaces dejarán de funcionar.',
+  savePicture: 'Guardar como imagen',
+  downloadAnyway: 'Descargar tal como está',
   unsaved: 'No has descargado tus páginas. ¿Descartarlas?',
 };
 

@@ -9,6 +9,16 @@ export class SourceError extends Error {
   }
 }
 
+/**
+ * Some of the pages carry a part of a page that is not among them, and it cannot be taken out of them. The file is here
+ * all the same, for whoever wants it as it is.
+ */
+export class StillThereError extends Error {
+  constructor(readonly pages: Page[], readonly bytes: Uint8Array) {
+    super(`A part of another page is still in ${pages.length} of the pages`);
+  }
+}
+
 /** One page of the result: which page of which file, and how far the user turned it. */
 export interface Page {
   id: string;

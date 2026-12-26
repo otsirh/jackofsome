@@ -1,15 +1,17 @@
 import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  belongsToField, Button, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace, isFolder, LeftOutContext, MissingNotice,
-  newFileName, openFolder, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, usePageFiles, useUnsavedGuard,
+  belongsToField, bringIntoView, Button, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace, isFolder, LeftOutContext,
+  MissingNotice, newFileName, openFolder, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, usePageFiles, useUnsavedGuard,
   type History, type ToolProps,
 } from '@jackofsome/kit';
 import { PasswordDialog, useOtherReasons } from '@jackofsome/pdf';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { hasUnsaved, movePages, SourceError, turnPages, type Page } from './engine/pages.ts';
+import type { Picture } from './engine/assemble.ts';
+import { hasUnsaved, movePages, SourceError, StillThereError, turnPages, type Page } from './engine/pages.ts';
 import { Icon } from './Icon.tsx';
 import { messages } from './messages.ts';
 import css from './pdf-pages.module.css';
+import { pictureOf } from './pictureOf.ts';
 import { AddError, readSource, type AddFailure, type Source } from './sources.ts';
 import { Tile } from './Tile.tsx';
 import { useReorder } from './useReorder.ts';
@@ -47,6 +49,10 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   /** Where the history was when the last file was made. */
   const [saved, setSaved] = useState<History<Page[]>>(history);
   const [problem, setProblem] = useState<string | null>(null);
+  /** A file that is not handed over yet, because these pages in it carry a part of a deleted one. And what it was made from. */
+  const [still, setStill] = useState<{ carrying: Page[]; bytes: Uint8Array; made: History<Page[]> } | null>(null);
+  /** Pages to save as pictures once the browser lets the page read what it draws. */
+  const [undrawn, setUndrawn] = useState<Page[]>([]);
   const input = useRef<HTMLInputElement>(null);
 
   useUnsavedGuard(hasUnsaved(history, saved), t.unsaved);
@@ -128,7 +134,9 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     change((present) => present.filter((page) => !ids.has(page.id)));
     setSelection(NONE);
   };
-  useKeyboard(inItsPlace);
+  const downloadButton = useRef<HTMLButtonElement>(null);
+  // A question about the download goes away once it is answered, and the button in it too.
+  useKeyboard((gone) => inItsPlace(gone) ?? downloadButton.current);
 
   const select = (id: string, range: boolean) => {
     const from = pages.findIndex((page) => page.id === anchor.current);
@@ -153,18 +161,37 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     if (hasPages) loadEngine().catch(() => {});
   }, [hasPages]);
 
-  const download = async () => {
+  // With other pages it is another file. Without a question nothing is set, because that alone would draw all the pages once more.
+  useEffect(() => {
+    if (still) setStill(null);
+  }, [pages]);
+
+  const handOver = (bytes: Uint8Array, made: History<Page[]>, madeFrom?: unknown) => {
+    downloadBytes(bytes, newFileName(sources.get(made.present[0]!.source)!.name, '-pages.pdf'), 'application/pdf', madeFrom);
+    setSaved(made);
+  };
+  const download = async (asPictures: Page[] = []) => {
     const { signal } = (making.current = new AbortController());
     setSaving(true);
     setProblem(null);
+    setUndrawn([]);
+    // While pictures are made, the question that this is the answer to stays: if there is none, the file can still be had.
+    if (asPictures.length === 0) setStill(null);
     try {
       const { assemble } = await untilHere(loadEngine, signal);
+      const pictures = new Map<string, Picture>();
+      for (const { id, source, index } of asPictures) {
+        const from = sources.get(source)!;
+        if (from.kind === 'pdf') pictures.set(id, await pictureOf(from.doc, index));
+        signal.throwIfAborted();
+      }
       const data = new Map([...sources].map(([id, source]) => [id, source.data]));
-      const bytes = await assemble(data, pages, signal);
-      downloadBytes(bytes, newFileName(sources.get(pages[0]!.source)!.name, '-pages.pdf'), 'application/pdf', pages);
-      setSaved(history);
+      handOver(await assemble(data, pages, signal, pictures), history, pages);
+      setStill(null);
     } catch (error) {
       if (signal.aborted) return;
+      if (error instanceof StillThereError) return setStill({ carrying: error.pages, bytes: error.bytes, made: history });
+      if (error instanceof ReadBackError) return setUndrawn(asPictures);
       console.error(error);
       const broken = error instanceof SourceError && sources.get(error.source);
       setProblem(broken ? t.sourceFailed(broken.name) : t.saveFailed);
@@ -254,7 +281,10 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
           </Button>
         </div>
         {/* Not with half of the files, but a lost connection does not keep anybody from what is here. */}
-        <Button className={`btn btn-primary ${css.download}`} off={saving || (opening > 0 && !held) || pages.length === 0} onClick={() => void download()}>
+        <Button
+          ref={downloadButton} className={`btn btn-primary ${css.download}`}
+          off={saving || (opening > 0 && !held) || pages.length === 0} onClick={() => void download()}
+        >
           {saving ? t.saving : t.download}
         </Button>
       </div>
@@ -263,6 +293,17 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         {refusal}
         {failureList}
         {problem && <p className="error" role="alert">{problem}</p>}
+        {undrawn.length > 0 && <ReadBackNotice onRetry={() => void download(undrawn)} />}
+        {still && (
+          <div className="notice" ref={bringIntoView}>
+            <div role="alert">
+              <p>{t.stillThere(still.carrying.map((page) => still.made.present.indexOf(page) + 1).join(', '))}</p>
+              <p>{t.asPicture}</p>
+            </div>
+            <Button className="btn btn-primary" off={saving} onClick={() => void download(still.carrying)}>{t.savePicture}</Button>
+            <Button className="btn" off={saving} onClick={() => handOver(still.bytes, still.made)}>{t.downloadAnyway}</Button>
+          </div>
+        )}
         {notices.map((notice) => <p key={notice} className="notice">{notice}</p>)}
         <p className={css.muted} role="status">{opening > 0 ? t.opening : pages.length === 0 ? t.empty : t.hint}</p>
       </div>

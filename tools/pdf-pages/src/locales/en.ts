@@ -33,6 +33,10 @@ const texts = {
   unlocked: 'The downloaded file will not have a password. Be careful who you send it to.',
   saveFailed: 'The file could not be saved. Your pages are still here.',
   sourceFailed: (name: string) => `${name} could not be included. Remove its pages and try again.`,
+  stillThere: (pages: string) => `Page ${pages} still holds a part of a deleted page. It is out of sight, but whoever gets the file can bring it out.`,
+  asPicture: 'Saved as a picture, the page looks the same and holds nothing else. But its text can no longer be selected, and its links stop working.',
+  savePicture: 'Save as a picture',
+  downloadAnyway: 'Download as it is',
   unsaved: 'Your pages have not been downloaded. Discard them?',
 };
 

@@ -637,14 +637,32 @@ what was cut off since. A program that makes a PDF puts the photo in as it came 
 rest. So from a JPEG and a JPEG 2000 only the picture is taken (`copy/notes.ts`), byte for byte, with what says how its
 colors are stored.
 
+What several pages draw is in the file once, and each of them may show another part of it. Many websites save a page as
+one tall picture that moves up from page to page, and a double page is cut in two by showing one half of it on each.
+Whoever keeps one of these pages would keep the whole picture, with the parts from the deleted ones out of sight. So
+before anything is copied, `copy/shared.ts` finds out what the kept pages show of it, and `copy/blank.ts` puts the
+nearest pixels that they show in the place of all the others. What can be seen stays the same to the last bit, and so
+does one more pixel all around it, because readers mix those at an edge with the next ones. The picture keeps its size,
+so nothing moves and no seam appears, and rows that are all alike take up next to nothing. The masks of a picture are
+done in the same way, each in its own pixels. Rows are read and written one after another, so a picture of 1200 by 30000
+pixels, which is 108 MB unpacked, never has to be in memory as a whole, and meanwhile the page can draw and take a click.
+What a kept page shows all of, such as a letterhead, stays as it is.
+
+This works for pictures whose samples can be read right here, whatever their colors and however many bits they have. In
+others (JPEG, JPEG 2000, JBIG2, fax), and in texts and lines that several pages draw, the part of the deleted page
+stays. Then the tool says on which pages, and asks before the file is handed over, because one that was sent cannot be
+taken back. Such a page can be saved as a picture. It looks the same and carries nothing else, but its text and its links
+are gone, so that is for the person to decide, and the file can also be had as it is. The same goes for a page that
+cannot be read, if it has any of what a deleted one draws.
+
 Limitations:
 
 - The table of contents (bookmarks), the thumbnails of the pages and the structure for screen readers are not carried
   over. Neither are attached files, except for those with a mark on a page.
 - Illustrator and other programs that keep their own copy in a file open the new one as any PDF, without that copy.
 - An electronic signature stays only as a picture, because it is valid for the whole original file.
-- What several pages draw is in the file once, and each of them brings along all of it. If a website saved a page as one
-  tall picture cut into several, every page that is kept still has the parts on the deleted ones, out of sight.
+- Of a picture that several pages draw, all that a kept page draws counts as shown, also where something else lies on top
+  of it, or where a round shape or a layer that is switched off hides it.
 - What a button does goes along as it is written. If its script names a field of a deleted page, the name stays.
 - Images are scaled down to 2200 pixels on the long side and placed on an A4 sheet.
 

@@ -34,6 +34,10 @@ const texts: Texts = {
   unlocked: 'Il file scaricato non avrà password. Fai attenzione a chi lo mandi.',
   saveFailed: 'Impossibile salvare il file. Le tue pagine sono ancora qui.',
   sourceFailed: (name: string) => `Impossibile includere ${name}. Rimuovi le sue pagine e riprova.`,
+  stillThere: (pages: string) => `La pagina ${pages} contiene ancora una parte di una pagina eliminata. Non si vede, ma chi riceve il file può tirarla fuori.`,
+  asPicture: 'Salvata come immagine, la pagina appare uguale e non contiene altro. Però il suo testo non si potrà più selezionare e i suoi link non funzioneranno più.',
+  savePicture: 'Salva come immagine',
+  downloadAnyway: 'Scarica così com’è',
   unsaved: 'Non hai scaricato le tue pagine. Vuoi eliminarle?',
 };
 

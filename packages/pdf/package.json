@@ -9,6 +9,7 @@
     "./copy": "./src/copy/pages.ts",
     "./duplicate": "./src/copy/duplicate.ts",
     "./notes": "./src/copy/notes.ts",
+    "./shared": "./src/copy/shared.ts",
     "./write": "./src/write.ts"
   },
   "jackofsome": {

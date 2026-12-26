@@ -5,7 +5,7 @@ import {
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
 import { assemble, type SourceData } from '../src/engine/assemble.ts';
-import { movePages, SourceError, turnPages, type Page, type Turn } from '../src/engine/pages.ts';
+import { movePages, SourceError, StillThereError, turnPages, type Page, type Turn } from '../src/engine/pages.ts';
 
 const n = PDFName.of;
 const page = (source: string, index: number, turn: Turn = 0): Page => ({ id: `${source}${index}`, source, index, turn });
@@ -43,12 +43,13 @@ async function texts(bytes: Uint8Array): Promise<string[]> {
   }));
 }
 
-/** Everything in the file, with the streams unpacked. */
+/** Everything in the file, with the streams unpacked. A JPEG stays packed. */
 async function everything(bytes: Uint8Array): Promise<string> {
   const doc = await PDFDocument.load(bytes);
   return doc.context.enumerateIndirectObjects().map(([, object]) => {
     if (!(object instanceof PDFRawStream)) return String(object);
-    return `${object.dict} ${Buffer.from(decodePDFRawStream(object).decode()).toString('latin1')}`;
+    const isJpeg = object.dict.get(n('Filter')) === n('DCTDecode');
+    return `${object.dict} ${Buffer.from(isJpeg ? object.contents : decodePDFRawStream(object).decode()).toString('latin1')}`;
   }).join('\n').toLowerCase();
 }
 const hex = (text: string) => [...text].map((char) => char.charCodeAt(0).toString(16).padStart(2, '0')).join('');
@@ -337,6 +338,59 @@ describe('layers', () => {
 
 /** The smallest valid JPEG header is enough: only its size is read here. */
 const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 10, 0, 20, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xd9]);
+
+describe('what is on several pages, and each of them shows another part of it', () => {
+  test('a picture comes along with only the parts that the chosen pages show', async () => {
+    // As high as three pages. Each letter is a pixel.
+    const pixels = ['ONFIRSTPAGE', 'ONSECONDPAGE', 'ONTHIRDPAGE'].map((words) => `${'.'.repeat(300)}${words.padEnd(20, '.')}${'.'.repeat(280)}`).join('');
+    const source = await make((doc) => {
+      const picture = doc.context.stream(pixels, { Type: 'XObject', Subtype: 'Image', Width: 20, Height: 90, ColorSpace: 'DeviceGray', BitsPerComponent: 8 });
+      const resources = doc.context.obj({ XObject: { Im: doc.context.register(picture) } });
+      for (const down of [800, 400, 0]) drawn(doc, `q 300 0 0 1200 0 ${-down} cm /Im Do Q`, resources);
+    });
+    const all = await everything(await assemble(new Map([['a', pdf(source)]]), [page('a', 2), page('a', 0)]));
+    expect(['ONFIRSTPAGE', 'ONSECONDPAGE', 'ONTHIRDPAGE'].map((words) => contains(all, words))).toEqual([true, false, true]);
+  });
+
+  /** The two halves of a double page, cut in two by a program that left all of it on both of them. Behind them a page with a link to the left one. */
+  const cutInTwo = () => make((doc) => {
+    const Font = { F1: { Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica' } };
+    const [left, right] = [0, 150].map((from) => {
+      const half = drawn(doc, 'BT /F1 12 Tf 20 200 Td (LEFTHALF) Tj 150 0 Td (RIGHTHALF) Tj ET', doc.context.obj({ Font }));
+      half.setCropBox(from, 0, 150, 400);
+      return half;
+    }) as [PDFPage, PDFPage];
+    right.node.set(n('Contents'), left.node.get(n('Contents'))!);
+    const [last] = withText(doc, 'LAST') as [PDFPage];
+    last.node.addAnnot(doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 50, 50], Dest: [left.ref, 'Fit'] })));
+  });
+  const chosen = [page('a', 2), page('a', 0, 90)];
+
+  test('the pages that carry more than they show are named, and the file comes along', async () => {
+    const error = await assemble(new Map([['a', pdf(await cutInTwo())]]), chosen).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(StillThereError);
+    const { pages, bytes } = error as StillThereError;
+    expect(pages).toEqual([chosen[1]]);
+    expect(await texts(bytes)).toEqual(['LAST', 'LEFTHALF']);
+    expect(contains(await everything(bytes), 'RIGHTHALF')).toBe(true);
+  });
+
+  test('as a picture, such a page carries nothing, and links still lead to it', async () => {
+    const pictures = new Map([['a0', { bytes: JPEG, width: 150, height: 400 }]]);
+    const result = await assemble(new Map([['a', pdf(await cutInTwo())]]), chosen, undefined, pictures);
+    expect(contains(await everything(result), 'RIGHTHALF')).toBe(false);
+    const doc = await PDFDocument.load(result);
+    const [last, picture] = doc.getPages() as [PDFPage, PDFPage];
+    expect([picture.getSize(), picture.getRotation().angle]).toEqual([{ width: 150, height: 400 }, 90]);
+    expect(resourceNames(picture, 'XObject')).toHaveLength(1);
+    expect(last.node.Annots()!.lookup(0, PDFDict).lookup(n('Dest'), PDFArray).get(0)).toBe(picture.ref);
+  });
+
+  test('nobody is asked about pages that are all in the new file', async () => {
+    const result = await assemble(new Map([['a', pdf(await cutInTwo())]]), [page('a', 1), page('a', 0)]);
+    expect(await texts(result)).toEqual(['RIGHTHALF', 'LEFTHALF']);
+  });
+});
 
 test('a photo becomes an A4 page that fits it', async () => {
   const result = await assemble(new Map([['i', { kind: 'image', bytes: JPEG, width: 20, height: 10 } as const]]), [page('i', 0, 90)]);

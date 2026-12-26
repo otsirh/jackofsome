@@ -209,7 +209,7 @@ const LEADS = ['Resources', 'DR', 'SMask', 'Mask', 'G'].map(name);
 const KINDS = ['XObject', 'Pattern', 'ExtGState', 'Font'].map(name);
 
 /** This and all the pictures, drawings and patterns below it, however deep. */
-function* streamsBelow(top: PDFObject | undefined): Generator<PDFRawStream> {
+export function* streamsBelow(top: PDFObject | undefined): Generator<PDFRawStream> {
   const open = [top];
   const met = new Set<PDFObject>();
   while (open.length > 0) {

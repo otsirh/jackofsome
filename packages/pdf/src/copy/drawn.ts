@@ -312,7 +312,7 @@ function shownBox(page: PDFPageLeaf): Box {
 }
 
 /** It is not drawn on the screen: of an unknown kind, hidden, or only for print. */
-function isHidden(note: PDFDict): boolean {
+export function isHidden(note: PDFDict): boolean {
   const flags = note.lookup(name('F'));
   return flags instanceof PDFNumber && (flags.asNumber() & (1 | 2 | 32)) !== 0;
 }
