@@ -10,6 +10,7 @@ export * from './breakLines.ts';
 export * from './textBlock.ts';
 export * from './typingBox.ts';
 export * from './aboveKeyboard.ts';
+export * from './endTyping.ts';
 export * from './exactLetters.ts';
 export { isAtWork, watchHands } from './atWork.ts';
 export { bringIntoView, smoothly, useShowOnce } from './bringIntoView.ts';

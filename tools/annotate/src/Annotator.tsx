@@ -1,7 +1,7 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
-  belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut, isFromRight,
-  LINE_HEIGHT, newFileName, Notices, shortcutLetter, STAYS_HERE, typingBox, useAboveKeyboard, useExactLetters, useHistory, useKeyboard, useMessages,
+  belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, endTyping, hasCommandKey, hasUnsavedWork, Hint, historyShortcut,
+  isFromRight, LINE_HEIGHT, newFileName, Notices, shortcutLetter, STAYS_HERE, typingBox, useAboveKeyboard, useExactLetters, useHistory, useKeyboard, useMessages,
   useOnePointer, usePixelRatio, usePrinting, useSaid, useUnsavedGuard, useUpToDate, visiblePart, type History,
 } from '@jackofsome/kit';
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
@@ -408,6 +408,15 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
       setProblem(error instanceof CanvasLimitError ? 'tooLarge' : 'downloadFailed');
     }
   };
+  /** As the picture is by now. A text that has just been finished is not in the one that the button was drawn with. */
+  const latest = useRef({ copy, download });
+  useLayoutEffect(() => {
+    latest.current = { copy, download };
+  });
+  const handOver = (way: 'copy' | 'download') => {
+    endTyping();
+    void latest.current[way]();
+  };
 
   // --------------------------------------------------------------- keyboard
 
@@ -513,10 +522,10 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.other}</button>
           <div className={css.group}>
-            <button type="button" className="btn" title={t.download} onClick={() => void download()}><Icon name="download" /><span>{t.download}</span></button>
+            <button type="button" className="btn" title={t.download} onClick={() => handOver('download')}><Icon name="download" /><span>{t.download}</span></button>
             <button
               type="button" className="btn btn-primary btn-steady" title={copied ? t.copied : t.copy} data-texts={`${t.copy}\n${t.copied}`}
-              aria-live="polite" onClick={() => void copy()}
+              aria-live="polite" onClick={() => handOver('copy')}
             >
               <Icon name={copied ? 'check' : 'copy'} /><span>{copied ? t.copied : t.copy}</span>
             </button>
@@ -528,7 +537,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         {problem && <p className="error" role="alert" ref={bringIntoView}>{t[problem]}</p>}
         {tooLong && <p className="error" role="alert" ref={bringIntoView}>{t.tooLong}</p>}
         {capped && <div className={css.notice}><p className="notice" role="status" ref={bringIntoView}>{t.capped}</p></div>}
-        {refused && <div className={css.notice}><ReadBackNotice onRetry={() => void (refused === 'copy' ? copy() : download())} /></div>}
+        {refused && <div className={css.notice}><ReadBackNotice onRetry={() => handOver(refused)} /></div>}
         <Hint
           id={keysId} on={keyboard.on} tool={tool} text={t.hints[tool]}
           button={t.keys[tool === 'crop' || tool === 'select' || tool === 'pen' ? tool : 'put']} keys={t.keys} things={KEYS} thing={thing}

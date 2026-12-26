@@ -678,6 +678,10 @@ A browser takes the focus away from a button that is `disabled` as well: "Undo" 
 while the file is being made. So the tools use `<Button off={…}>` from the kit instead. While the keyboard is on it, it
 keeps the focus and does nothing. `packages/kit/test/button.test.ts` finds a button that is switched off without it.
 
+Whoever presses a button by voice does not take the focus from the text that is being typed, as a mouse and the keyboard
+do. That text is in the finished file all the same: annotate ends it first (`endTyping()` in the kit), and pdf-sign puts
+it into the file as far as it goes.
+
 ### With a pen, a finger or a mouse
 
 Whoever writes with a pen on a tablet lays the hand on the glass, and the page hears of both. So wherever something is
