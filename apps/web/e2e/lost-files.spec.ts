@@ -50,6 +50,7 @@ for (const [part, files, ways] of [
 ] as const) {
   for (const instead of ways) {
     test(`a dropped file waits for a tool without its ${part}, and opens in it at the next try: ${instead}`, async ({ page, site, browserName }) => {
+      await page.clock.install();
       await site.open('/');
       await site.drop(jpeg('photo.jpg', 40, 30));
       const letThrough = await loseFiles(page, files, instead);
@@ -61,7 +62,11 @@ for (const [part, files, ways] of [
       await page.getByRole('button', { name: 'Try again' }).click();
       if (browserName === 'webkit' && part === 'shared code' && instead === 'the home page') {
         // Safari has taken the home page for the script, and does not ask again until the page is loaded anew. That costs the file.
-        await page.getByRole('button', { name: 'Reload the page' }).click();
+        const reload = page.getByRole('button', { name: 'Reload the page' });
+        await expect(reload).toBeVisible();
+        // It has come to the place of the other button, and pressed sooner, it is a double click.
+        await page.clock.runFor(600);
+        await reload.click();
         await expect(page.locator('.dropzone')).toBeVisible();
       } else {
         await expect(page.getByRole('listitem')).toContainText('photo.jpg');
