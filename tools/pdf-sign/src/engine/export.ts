@@ -41,7 +41,7 @@ interface WrittenText {
   text: string;
 }
 
-/** No font can draw these, so exporting would silently lose them. */
+/** No font can draw these, or they are words that cannot be laid out. Exporting would silently lose them. */
 export class UnsupportedCharactersError extends Error {
   constructor(readonly characters: string[], readonly where: WrittenText) {
     super(`Unsupported characters: ${characters.join(' ')}`);
@@ -68,9 +68,15 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   const doc = await load(input.bytes, input.password, { pages: input.pages.map(({ ref }) => ref) });
   const writer = await TextWriter.create(doc, input.loadFont, input.lang);
 
-  for (const written of writtenTexts(input)) {
+  const texts = writtenTexts(input);
+  for (const written of texts) {
     const unknown = await writer.prepare([written.text]);
     if (unknown.length > 0) throw new UnsupportedCharactersError(seenWith(unknown, written.text), written);
+  }
+  // Now that all the fonts are there, every text is laid out as it will be drawn.
+  for (const written of texts) {
+    const failing = writer.failing(written.text);
+    if (failing.length > 0) throw new UnsupportedCharactersError(failing, written);
   }
   const { leftOut, cause } = await fillFields(doc, writer, input.widgets, input.changes);
   await drawItems(doc, writer, input.pages, input.items);

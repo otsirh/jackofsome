@@ -46,11 +46,22 @@ export function fontOrder(text: string, lang: string): DrawingFontId[] {
  */
 export const compose = (text: string): string =>
   text
-    .replace(/[^\u2e80-\u{3ffff}]+/gu, (part) => part.normalize('NFC'))
-    // A vowel mark belongs on top of the doubling mark. The other way round it reads as another vowel.
-    .replace(/[\u064b-\u0655\u0670]{2,}/g, (marks) =>
-      [...marks].sort((a, b) => markRank(a) - markRank(b)).join(''));
-const markRank = (mark: string) => (/[\u0654\u0655]/.test(mark) ? 0 : mark === '\u0651' ? 1 : 2);
+    .replace(/[^\u2e80-\ufaff\u{20000}-\u{3ffff}]+/gu, (part) => part.normalize('NFC'))
+    // One of these marks is there to keep those on its two sides in their order: U+034F.
+    .replace(/[^\P{M}\u034f]{2,}/gu, (marks) => [...marks].sort((a, b) => nearness(a) - nearness(b)).join(''));
+
+/**
+ * The marks that belong nearer to their letter than any other, the nearest first. Unicode has another order, and fonts
+ * go by this one (for Arabic, https://www.unicode.org/reports/tr53/). A vowel belongs on top of the mark that doubles a
+ * letter: the other way round it reads as another vowel. A dot in a Hebrew letter or beside it makes another letter of
+ * it, and the font has one shape for the two, but finds it only if the dot comes before the vowels. By itself the dot
+ * would be off the letter, or on the wrong side.
+ */
+const NEAREST = [
+  '\u0655\u06e3\u08cf\u08d3\u0654\u0658\u06dc\u06e7\u06e8\u08ca\u08cb\u08cd\u08ce\u08f3\u0651',
+  '\u05c1\u05c2\u05bc\u05bf\u05b9\u05ba\u05b1\u05b2\u05b3\u05b5\u05b6\u05b7\u05b8\u05c7\u05b0\u05b4\u05bb\u05bd',
+].join('');
+const nearness = (mark: string) => (NEAREST.includes(mark) ? NEAREST.indexOf(mark) : NEAREST.length);
 
 /** Whether text starts from the right, going by its first letter, like `dir="auto"`. */
 export const startsRight = (text: string): boolean => /^\P{L}*[\p{sc=Arab}\p{sc=Hebr}]/u.test(text);

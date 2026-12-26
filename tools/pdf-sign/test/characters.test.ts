@@ -3,7 +3,7 @@ import fontkit from '@cantoo/fontkit';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { sizeOf } from '../src/editor/place.ts';
 import { around, named, plainText, seenWith } from '../src/engine/characters.ts';
 import { exportPdf } from '../src/engine/export.ts';
@@ -236,6 +236,45 @@ describe('what cannot be written is reported as it is seen, with its place', () 
     const [widget] = (await read(bytes)).widgets;
     await expect(run(bytes, { name: 'Да \uf0c4 👍🏽 1\ufe0f\u20e3' })).rejects.toMatchObject({
       characters: ['\uf0c4', '👍🏽', '1\u20e3'], where: { page: 1, id: widget!.id, text: 'Да \uf0c4 👍🏽 1\u20e3' },
+    });
+  });
+
+  describe('and so is a word that the library for fonts gives up on, because trying again does not help', () => {
+    interface Library { create(data: Uint8Array): { layout(text: string, ...options: unknown[]): unknown } }
+    const givesUpOn = (part: RegExp) => {
+      const library = fontkit as unknown as Library;
+      const create = library.create.bind(library);
+      vi.spyOn(library, 'create').mockImplementation((data) => {
+        const font = create(data);
+        const layout = font.layout.bind(font);
+        font.layout = (text, ...options) => {
+          if (part.test(text)) throw new TypeError('Cannot read properties of undefined');
+          return layout(text, ...options);
+        };
+        return font;
+      });
+    };
+    afterEach(() => void vi.restoreAllMocks());
+
+    test('on a page', async () => {
+      givesUpOn(/ж/);
+      await expect(run(await form(), {}, [placed('Да'), placed('Мъже и жени\nМоже би', 1)])).rejects.toMatchObject({
+        characters: ['Мъже', 'жени', 'Може'], where: { page: 1, id: 'text on page 1', text: 'Мъже и жени\nМоже би' },
+      });
+    });
+
+    test('in a form field', async () => {
+      givesUpOn(/ж/);
+      const bytes = await form();
+      const [widget] = (await read(bytes)).widgets;
+      await expect(run(bytes, { name: 'Да, може' })).rejects.toMatchObject({
+        characters: ['може'], where: { page: 1, id: widget!.id, text: 'Да, може' },
+      });
+    });
+
+    test('with the whole line, if none of its words is to blame alone', async () => {
+      givesUpOn(/а б/);
+      await expect(run(await form(), {}, [placed('Не\nМожеха би')])).rejects.toMatchObject({ characters: ['Можеха би'] });
     });
   });
 });

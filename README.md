@@ -609,6 +609,12 @@ is typed, what is measured and what is written into the file all go through it, 
 draws an Arabic letter with several shapes: its body, its dots, its vowel signs. Here they are put together into one
 glyph that says which letter it is. Without that a name could be read in the file, but neither found nor copied. How
 programs make a text out of the glyphs of a line, and what they need for it, is in `test/reading.test.ts`.
+Where a vowel sign goes on its letter is written in the font, and fontkit reads some of that wrongly: for a sign at the
+end of the word for God in Arabic it fails, and nothing could be saved. `mendSigns()` puts that right from outside. A
+font also wants the signs of a letter in a certain order, or the dot of a Hebrew one comes out on its other side, which
+makes another letter of it. `compose()` in `engine/scripts.ts` sees to that. So the signs are where a browser has them,
+as `test/reading.test.ts` checks, and `test/layout.test.ts` lays out words of every script with signs in any number and
+order.
 On a click on a row of dots or dashes, the text aligns to it (`engine/blanks.ts`). This does not apply to scanned
 documents or to lines drawn as graphics: there the text lands exactly where you click.
 Coordinates everywhere are relative to the page as a person sees it. Only `engine/export.ts` turns them into PDF
@@ -669,11 +675,12 @@ Limitations:
 - A file with a password is downloaded without the password.
 - You can write in all the languages in the menu, as well as in Hebrew, Persian, Urdu and Marathi. For a character
   that the fonts do not have (an emoji, for example), the tool says which one it is, and shows the text that it is in.
+  It would do the same for a word that cannot be laid out, but none is known.
 - Chinese, Japanese and Korean characters that share a code are drawn according to the rest of the text, and after
   that according to the site's language.
 - A line of Arabic or Hebrew that also has digits, Latin letters or signs such as a bracket or a colon looks right
   everywhere, but when it is copied from the finished file, some programs give its parts in another order, or the
-  brackets turned round.
+  brackets turned round. Firefox gives a vowel sign at the very end of a line to the text before that line.
 
 A sample form for trying things out: `node tools/pdf-sign/test/make-sample.ts sample.pdf`
 

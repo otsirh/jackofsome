@@ -30,6 +30,16 @@ interface Subset {
   includeGlyph(glyph: number | Glyph): number;
   _addGlyph(id: number): number;
 }
+/** A shape on its way through fontkit. */
+interface GlyphInfo { id: number; codePoints: number[]; isMark: boolean; ligatureComponent: number | null }
+/** What puts the signs on the letters. */
+interface Positioning {
+  glyphs: GlyphInfo[];
+  glyphIterator: { index: number };
+  coverageIndex(coverage: unknown, id: number): number;
+  applyFeatures(features: string[], glyphs: GlyphInfo[], positions: unknown[]): void;
+  applyLookup(type: number, table: { baseCoverage?: unknown; ligatureCoverage?: unknown; ligatureArray?: unknown[][] }): boolean;
+}
 interface FontkitFont {
   unitsPerEm: number;
   head: Record<'xMin' | 'yMin' | 'xMax' | 'yMax', number>;
@@ -41,6 +51,7 @@ interface FontkitFont {
   };
   getGlyph(id: number, codePoints?: number[]): Shape;
   createSubset(): Subset;
+  _layoutEngine: { engine?: { GPOSProcessor: Positioning | null } };
 }
 
 /** Glyphs from left to right, and where each of them starts. */
@@ -76,6 +87,7 @@ const ATTACHED = /[\p{M}\u200c\u200d]/u;
 
 async function embed(doc: PDFDocument, bytes: Uint8Array): Promise<LoadedFont> {
   const font = (fontkit as unknown as { create(data: Uint8Array): FontkitFont }).create(bytes);
+  mendSigns(font);
   const layout = font.layout.bind(font);
   const getGlyph = font.getGlyph.bind(font);
   // pdf-lib asks the font to lay out each string it encodes. Handing it glyphs
@@ -204,6 +216,40 @@ async function embed(doc: PDFDocument, bytes: Uint8Array): Promise<LoadedFont> {
   };
 }
 
+/**
+ * Puts right how fontkit finds the letter that a sign goes onto, and the place on it: lookups 4 and 5 in its
+ * `GPOSProcessor.js`. HarfBuzz, which lays out text in most browsers, does it as here.
+ */
+function mendSigns(font: FontkitFont): void {
+  const positioning = font._layoutEngine.engine?.GPOSProcessor;
+  if (!positioning) return;
+  // What keeps letters apart, or signs in their order, has done its work by now. fontkit would take it for the letter.
+  const applyFeatures = positioning.applyFeatures.bind(positioning);
+  positioning.applyFeatures = (features, glyphs, positions) => {
+    const isSeen = (_: unknown, index: number) => ![0x34f, 0x200c].includes(glyphs[index]!.codePoints[0]!);
+    applyFeatures(features, glyphs.filter(isSeen), positions.filter(isSeen));
+  };
+  const applyLookup = positioning.applyLookup.bind(positioning);
+  positioning.applyLookup = (type, table) => {
+    if (type === 4 || type === 5) {
+      const { glyphs, glyphIterator } = positioning;
+      let index = glyphIterator.index - 1;
+      while (index >= 0 && glyphs[index]!.isMark) index--;
+      const letter = glyphs[index];
+      // Of the shapes that one letter is drawn with, fontkit goes back to the first, even if the font has the place for
+      // the sign on a later one.
+      if (letter && type === 4 && positioning.coverageIndex(table.baseCoverage, letter.id) >= 0) letter.ligatureComponent = 0;
+      // On a shape of several letters, the font has places for the signs of each. fontkit counts the characters instead,
+      // which can be more: the word for God in Arabic has places on four letters, and with its inner signs it is written
+      // with six characters. For a sign at its end, fontkit read past the last place and failed. What the characters are
+      // is not needed any more: the text of the shape has been taken from them before.
+      const places = letter && type === 5 && table.ligatureArray![positioning.coverageIndex(table.ligatureCoverage, letter.id)];
+      if (places) letter.codePoints = places.map(() => 0);
+    }
+    return applyLookup(type, table);
+  };
+}
+
 /** The ids of the glyphs that are put together here come after all that a font can have. */
 const PUT_TOGETHER = 0x10000;
 /** Nothing but a shape as the font has it. */
@@ -313,6 +359,25 @@ export class TextWriter {
       }
     }
     return [...unknown];
+  }
+
+  /**
+   * The words of a text that cannot be laid out, or the whole line if it is none of them alone. There should not be any.
+   * But if fontkit fails on one, it always will, so the person has to be told which one it is.
+   */
+  failing(text: string): string[] {
+    const fails = (part: string): boolean => {
+      try {
+        this.layout(part, text);
+        return false;
+      } catch {
+        return true;
+      }
+    };
+    return [...new Set(text.split('\n').filter(fails).flatMap((line) => {
+      const words = line.split(/\s+/).filter(fails);
+      return words.length > 0 ? words : [line];
+    }))];
   }
 
   /**

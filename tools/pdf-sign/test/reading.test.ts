@@ -53,6 +53,7 @@ describe('a text is read as it was written', () => {
     ['a letter that is drawn as two', 'ٷ'],
     ['vowel signs', 'مُحَمَّد'],
     ['several letters in one shape', 'اللّٰه'],
+    ['a sign on several letters in one shape', 'عبد اللّٰهِ'],
     ['digits of the same script', 'رقم ١٢٣'],
     ['Hebrew', 'משה כהן'],
     ['Hebrew with its points', 'שָׁלוֹם'],
@@ -111,6 +112,7 @@ describe('what a glyph stands for', () => {
 });
 
 interface Shape {
+  name: string;
   path: { commands: { command: string; args: number[] }[] };
   cbox: { minX: number; minY: number; maxX: number; maxY: number };
   _decode(): { numberOfContours: number; components?: { glyphID: number }[] } | null;
@@ -160,7 +162,8 @@ async function drawnIn(bytes: Uint8Array): Promise<string[]> {
     if (operation === OPS.setTextRise) y = (args[0] / size) * font!.unitsPerEm;
     if (operation !== OPS.showText) continue;
     for (const glyph of args[0] as (number | { originalCharCode: number; width: number })[]) {
-      if (typeof glyph !== 'number') drawn.push(...outlines(font!.getGlyph(glyph.originalCharCode), x, y));
+      // A sum of widths in thousandths is a hair off the whole unit that it stands for.
+      if (typeof glyph !== 'number') drawn.push(...outlines(font!.getGlyph(glyph.originalCharCode), Math.round(x), y));
       x += ((typeof glyph === 'number' ? -glyph : glyph.width) / 1000) * font!.unitsPerEm;
     }
   }
@@ -168,7 +171,7 @@ async function drawnIn(bytes: Uint8Array): Promise<string[]> {
 }
 
 test.each([
-  ['فَاطِمَةُ', 'arabic', 'rtl'], ['اللّٰه', 'arabic', 'rtl'], ['رَبِّ', 'arabic', 'rtl'], ['زيارة', 'arabic', 'rtl'], ['ٷ', 'arabic', 'rtl'],
+  ['فَاطِمَةُ', 'arabic', 'rtl'], ['اللّٰه', 'arabic', 'rtl'], ['رَبِّ', 'arabic', 'rtl'], ['زيارة', 'arabic', 'rtl'],
   ['שָׁלוֹם', 'base', 'rtl'], ['विद्यार्थीं', 'devanagari', 'ltr'], ['x\u0302y\u0304', 'base', 'ltr'],
 ] as const)('%s looks as the font has it, to the unit', async (text, id, direction) => {
   const { glyphs, positions } = fontFrom(await loadFont(id)).layout(compose(text), undefined, undefined, undefined, direction);
@@ -177,6 +180,41 @@ test.each([
     const { xAdvance, xOffset, yOffset } = positions[index]!;
     pen += xAdvance;
     return outlines(glyph, pen - xAdvance + xOffset, yOffset);
+  });
+  expect((await drawnIn(await written(text))).sort()).toEqual(expected.sort());
+});
+
+/*
+ * fontkit cannot be asked about these: it puts the signs somewhere else, or gives up. So the shapes and their places are
+ * from HarfBuzz 14.5.0, with which most browsers draw the same text on the screen.
+ */
+test.each([
+  ['the word for God, one shape of four letters', 'arabic', 'اللّٰهِ', 'uniFDF2 0 0, uni0650 111 0'],
+  ['the same with a sign on the first letter too', 'arabic', 'اَللّٰهُ', 'uniFDF2 0 0, uni064E 0 0, uni064F 69 70'],
+  ['with one more on the third', 'arabic', 'اللَّٰهِ', 'uniFDF2 0 0, uni064E 81 70, uni0650 111 0'],
+  ['in Urdu', 'arabic', 'اللّٰہِ', 'uniFDF2 0 0, uni0650 111 0'],
+  ['as one character', 'arabic', 'ﷲِ', 'uniFDF2 0 0, uni0650 111 0'],
+  ['a letter that is drawn as two', 'arabic', 'ٷ', 'uni0648 0 0, commaabovear 164 -121, uni0674 447 0'],
+  ['a sign on such a letter', 'arabic', 'ٸِ', 'uni0649 0 0, uni0650 214 -232, uni0674 760 0'],
+  ['a vowel sign of the Quran on a doubled letter', 'arabic', 'حَق\u08f0\u0651ا',
+    'uni0627.fina 0 0, uni06A1.medi 291 0, twodotshorizontalabovear 395 -48, uni0651 361 159, uni08F0 353 359, uni062D.init 786 0, uni064E 790 -106'],
+  ['a small letter of the Quran, which is nearer than a vowel', 'arabic', 'هِۣ', 'uni0647 0 0, uni06E3 197 0, uni0650 275 -286'],
+  // The dot is on the right. On the left it would be another letter: "salom".
+  ['a dot that tells two Hebrew letters apart', 'base', 'שָׁלוֹם', 'finalmem 0 0, vavholam 1389 0, lamed 1921 0, shinshindot 3006 0, qamats 3726 0'],
+  ['the same on the left', 'base', 'שָׂרָה', 'he 0 0, resh 1237 0, qamats 2057 0, shinsindot 2392 0, qamats 3112 0'],
+  ['the letter with its dot as one character', 'base', '\ufb2a\u05b8ל', 'lamed 0 0, shinshindot 1085 0, qamats 1805 0'],
+  ['a dot inside a letter', 'base', 'כֹּהֵן', 'finalnun 0 0, he 532 0, tsere 1192 0, kafdagesh 1830 0, holam 1830 0'],
+  ['three signs on one letter', 'base', 'אִשָּׁה', 'he 0 0, shindageshshindot 1298 0, qamats 2018 0, alef 2752 0, hiriq 3412 0'],
+  // The Bible writes "Jerusalem" with two vowels under one letter, and an invisible character keeps them in their order.
+  // Another one keeps a letter and its vowel from being drawn as one. Neither may come between a sign and its letter.
+  ['a sign after what keeps signs in their order', 'base', 'לַ\u034fִם', 'finalmem 0 0, lamed 1348 0, hiriq 1628 -20, patah 2008 -20'],
+  ['a sign after what keeps letters apart', 'base', 'עָו\u200cֹן', 'finalnun 0 0, vav 532 0, holam 792 0, ayin 1064 0, qamats 1724 0'],
+] as const)('%s looks as in a browser, to the unit', async (_, id, text, shapes) => {
+  const font = fontFrom(await loadFont(id));
+  const glyphs = Array.from({ length: font.numGlyphs }, (_, id) => font.getGlyph(id));
+  const expected = shapes.split(', ').flatMap((shape) => {
+    const [name, x, y] = shape.split(' ');
+    return outlines(glyphs.find((glyph) => glyph.name === name)!, Number(x), Number(y));
   });
   expect((await drawnIn(await written(text))).sort()).toEqual(expected.sort());
 });
