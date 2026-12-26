@@ -1,4 +1,4 @@
-import { expect, rawPdf, stream, test } from '@jackofsome/e2e';
+import { expect, rawPdf, stream, test, type Locator } from '@jackofsome/e2e';
 
 test('a field that is filled in keeps its frame', async ({ page, site, looks }) => {
   /** Each field brings a drawing of how it looks while it is empty. It is wide, so that its right end stays that way. */
@@ -126,4 +126,28 @@ test('a list is as large as its field, and shows what is chosen however small th
   expect(await halves('given')).toEqual([true, false]);
   await page.getByRole('combobox', { name: 'narrow' }).selectOption('11');
   await expect(page.getByRole('combobox', { name: 'narrow' })).toHaveValue('11');
+});
+
+// On a phone the page is as wide as the window. What sticks out of it could not be read, and the pages would slide from side to side.
+test('what stands on a field for a signature ends where the page does, in every language', async ({ page, site }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await site.open('/pdf-sign');
+  await site.drop(rawPdf('contract.pdf', {
+    1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 5 0 R] >> >>',
+    2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Annots [4 0 R 5 0 R] >>',
+    4: '<< /Type /Annot /Subtype /Widget /F 4 /FT /Sig /T (seller) /Rect [50 700 100 740] >>',
+    5: '<< /Type /Annot /Subtype /Widget /F 4 /FT /Sig /T (buyer) /Rect [540 700 590 740] >>',
+  }));
+  const [seller, buyer] = [page.getByTitle('seller'), page.getByTitle('buyer')];
+  const box = async (thing: Locator) => (await thing.boundingBox())!;
+  const sheet = await box(page.getByRole('region'));
+  for (const lang of await site.languages()) {
+    await site.chooseLanguage(lang);
+    const said = await box(buyer.locator('span'));
+    expect(said.x + said.width, `${lang}: where it ends`).toBeLessThanOrEqual(sheet.x + sheet.width + 0.5);
+    // Where there is room, it stands in the corner of its field.
+    expect((await box(seller.locator('span'))).x, `${lang}: where the other one begins`).toBeCloseTo((await box(seller)).x, 0);
+    expect(await page.getByRole('region').evaluate(({ parentElement: pages }) => pages!.scrollWidth - pages!.clientWidth), `${lang}: how far the pages slide`).toBe(0);
+  }
 });

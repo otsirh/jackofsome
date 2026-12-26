@@ -17,6 +17,8 @@ interface Props {
   isChanged: boolean;
   /** The widget named by the value of a checkbox or radio field. */
   chosen: ButtonWidget | undefined;
+  /** The width of the page, in points. */
+  across: number;
   scale: number;
   /**
    * `typing` is there as long as more of the same can follow: with every letter, and not with a choice. For what was cleaned
@@ -33,7 +35,7 @@ const onKey = () => {
   setTimeout(() => (byKey = false));
 };
 
-export function FormField({ widget, value, isChanged, chosen, scale, onChange, onSign }: Props) {
+export function FormField({ widget, value, isChanged, chosen, across, scale, onChange, onSign }: Props) {
   const t = useMessages(messages);
   const lang = useLang();
   const exact = useExactLetters();
@@ -45,7 +47,12 @@ export function FormField({ widget, value, isChanged, chosen, scale, onChange, o
 
   if (widget.kind === 'signature') {
     return (
-      <button type="button" {...common} aria-label={`${t.signHere}: ${label}`} className={css.signField} style={style} onClick={onSign}><span>{t.signHere}</span></button>
+      <button
+        type="button" {...common} aria-label={`${t.signHere}: ${label}`} className={css.signField}
+        style={{ ...style, '--beside': `${(across - rect.x) * scale}px` } as CSSProperties} onClick={onSign}
+      >
+        <span>{t.signHere}</span>
+      </button>
     );
   }
 

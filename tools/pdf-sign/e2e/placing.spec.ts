@@ -268,3 +268,25 @@ test('a text typed at the edge of a page stays whole on it, and where a printer 
   // The last line is 14.4 points high.
   expect(items[3]).toBeNear({ x: 100, y: 830 - 14.4 + FOOT });
 });
+
+// There a page is as wide as the window, so a button that sticks out of the page cannot be pressed.
+test('the buttons over what stands at the right edge of a page are all in sight on a phone', async ({ page, site }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openContract(page, site);
+  const remove = page.getByRole('button', { name: 'Delete', exact: true });
+  const check = page.getByRole('group', { name: 'Check' });
+  const draft = page.getByRole('textbox', { name: 'Text' });
+
+  await page.getByRole('button', { name: 'Check' }).click();
+  await site.clickAt(paper(page, 1), [580, 700], WIDTHS[1]);
+  await page.getByRole('button', { name: 'Select' }).click();
+  await check.click();
+  expect(await toEdge(page, 1, remove)).toBeGreaterThanOrEqual(-0.5);
+  await remove.click();
+  await expect(check).toHaveCount(0);
+
+  await startText(page, site, [570, 700], '7');
+  expect(await toEdge(page, 1, remove)).toBeGreaterThanOrEqual(-0.5);
+  await remove.click();
+  await expect(draft).toHaveCount(0);
+});

@@ -419,6 +419,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         value={value}
         isChanged={widget.field in changes}
         chosen={typeof value === 'string' ? buttonsById.get(value) : undefined}
+        across={pdf.pages[widget.page]!.width}
         scale={scale}
         onChange={(value, typing, isCleaned) => {
           const more = fillIn(history, entry.current, { widget, value, typing }, (work) => valueIn(work, widget));
