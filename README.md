@@ -558,6 +558,20 @@ in `useOtherReasons()`.
 For pictures, `isMistake()` in `@jackofsome/kit` tells the file from the browser. When a PDF cannot be saved, the tools
 say only that, and what to do: pdf-lib ends in the same errors for a damaged file as for a mistake of ours.
 
+### Work in a tab that nobody looks at
+
+Whoever has a long document saved looks at another tab meanwhile, and the work has to go on. Such a tab gets no frames
+of the screen, or one every few seconds in Firefox, and its timers run once a second, after five minutes in Chromium
+once a minute. So long work waits for neither of them to let the page take a click. After every step it calls
+`breathe()` from `@jackofsome/kit`, and if the page has stood still for a while, that waits for a message that the page
+sends to itself. Such a message comes at once in any tab.
+
+The two libraries have pauses of their own. pdf-lib sets a timer after every hundred objects that it reads and every
+fifty that it writes, and in the build it gets `breathe()` instead (`apps/web/vite-plugins.ts`). pdf.js wants a frame of
+the screen for every step of a drawing. In front that is right, because everything else on the page keeps moving, and
+with messages alone Firefox would hold back most of its frames. In a hidden tab `draw()` in `packages/pdf` lets it go on
+without them, also if the tab is hidden in the middle.
+
 ### Browser tests
 
 `npm run e2e` builds the site and uses it the way a person does, in Chromium, in Firefox, in WebKit, which is the engine
@@ -1053,8 +1067,8 @@ Limitations:
 - The new file is made only if pdf.js (which shows the pages) and pdf-lib (which writes the file) find the same pages
   in the same order in the original. In a damaged file this may not be so (see [Damaged PDF files](#damaged-pdf-files)),
   and then the tool does not open it.
-- While the file is being made, the tab has to stay on the screen: in a hidden tab the browser stops drawing and the
-  work waits.
+- In a tab in the background the work may take longer: the system gives it less of the processor, and after some
+  seconds there Chromium needs about a second more to save the picture of each page with a box.
 
 ### diff: compare texts
 

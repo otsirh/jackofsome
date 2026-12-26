@@ -258,6 +258,30 @@ export function wholeParts(): Plugin {
 }
 
 /**
+ * So that the page can take a click, pdf-lib pauses now and then while it reads or writes a long file. It does so with a
+ * timer, and in a tab that nobody looks at each of those takes a second, later a minute. In the build it gets `breathe()`
+ * from the kit instead. If a new version of pdf-lib has its pause in another file, the build stops here.
+ */
+export function pausesOfPdfLib(): Plugin {
+  let replaced = false;
+  return {
+    name: 'jackofsome-pauses-of-pdf-lib',
+    apply: 'build',
+    enforce: 'pre',
+    load(id) {
+      if (!id.endsWith('/@cantoo/pdf-lib/es/utils/async.js')) return null;
+      replaced = true;
+      // A copy: if it were imported, the file with pdf-lib, which is large, would get a new name with every change in the kit.
+      const breathe = readFileSync(join(ROOT, 'packages/kit/src/breathe.ts'), 'utf8');
+      return { code: `${breathe}\nexport { breathe as waitForTick };`, moduleType: 'ts' };
+    },
+    buildEnd(error) {
+      if (!error && !replaced) this.error('pdf-lib no longer pauses in the file named in pausesOfPdfLib().');
+    },
+  };
+}
+
+/**
  * The HEIC decoder's loader also runs under Node and asks for Node's own modules there.
  * A browser never reaches that code, so it gets nothing in their place, and the build
  * has no reason to warn that they are missing.

@@ -1,11 +1,17 @@
 import { readFile } from 'node:fs/promises';
 import { PDFDocument, PDFHexString, PDFName, PDFString, StandardFonts } from '@cantoo/pdf-lib';
-import { AnnotationMode, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { AnnotationMode, getDocument, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { outsideFont, rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';
 import { draw } from '../src/draw.ts';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 /** Whether a page is drawn whole that has a picture in this place. A broken one says that it is a JPEG 2000, and is nothing of the kind. */
 async function isWhole(place: 'page' | 'pattern' | 'letter', isBroken: boolean): Promise<boolean> {
@@ -30,11 +36,11 @@ async function isWhole(place: 'page' | 'pattern' | 'letter', isBroken: boolean):
   return (await drawn(doc)).whole;
 }
 
-/** What comes of drawing the only page of a document, the color that is then in the middle of it, and whether there is anything on it. */
+/** The only page of a document, what comes of drawing it, the color that is then in the middle of it, and whether there is anything on it. */
 async function drawn(doc: PDFDocument | Uint8Array, { before, ...how }: Pick<Parameters<typeof draw>[1], 'operationsFilter' | 'annotationMode'> & {
   /** Draws the page once before that, and calls it off after so many steps. */
   before?: number;
-} = {}): Promise<{ whole: boolean; middle: number[]; isEmpty: boolean }> {
+} = {}): Promise<{ page: PDFPageProxy; whole: boolean; middle: number[]; isEmpty: boolean }> {
   const standardFontDataUrl = `${process.cwd()}/node_modules/pdfjs-dist/standard_fonts/`;
   const opened = await getDocument({ data: doc instanceof Uint8Array ? doc.slice() : await doc.save(), verbosity: 0, standardFontDataUrl }).promise;
   const page = await opened.getPage(1);
@@ -51,7 +57,7 @@ async function drawn(doc: PDFDocument | Uint8Array, { before, ...how }: Pick<Par
   const isWhole = await whole;
   const context = canvas.getContext('2d')!;
   const isEmpty = context.getImageData(0, 0, 100, 100).data.every((value) => value === 255);
-  return { whole: isWhole, middle: [...context.getImageData(50, 50, 1, 1).data.subarray(0, 3)], isEmpty };
+  return { page, whole: isWhole, middle: [...context.getImageData(50, 50, 1, 1).data.subarray(0, 3)], isEmpty };
 }
 
 test.each(['page', 'pattern', 'letter'] as const)('a picture that cannot be read is told of, also in a %s', async (place) => {
@@ -181,4 +187,78 @@ test.each<[string, Record<string, unknown>, boolean]>([
   expect(await drawn(doc)).toMatchObject({ whole: true, isEmpty: !isSeen });
   // The tool shows the fields itself.
   expect(await drawn(doc, { annotationMode: AnnotationMode.ENABLE_FORMS })).toMatchObject({ whole: true, isEmpty: true });
+});
+
+/** A document with a page that is drawn in many steps, however fast the computer is: on this clock time flies. */
+async function manySteps(): Promise<PDFDocument> {
+  let time = 0;
+  const look = () => (time += 50);
+  vi.spyOn(Date, 'now').mockImplementation(look);
+  vi.spyOn(performance, 'now').mockImplementation(look);
+  const doc = await PDFDocument.create();
+  doc.addPage([100, 100]).node.set(PDFName.of('Contents'), doc.context.register(doc.context.stream('0 0 m 9 9 l S '.repeat(1000))));
+  return doc;
+}
+
+/** Gives what a page has in a browser: a tab, and a screen that is asked for the next frame. What this returns hides the tab or shows it again. */
+function openTab(requestAnimationFrame: (show: () => void) => void): (hidden: boolean) => void {
+  const tab = Object.assign(new EventTarget(), { hidden: false });
+  for (const [name, value] of Object.entries({ window: globalThis, document: tab, requestAnimationFrame })) vi.stubGlobal(name, value);
+  return (hidden) => {
+    tab.hidden = hidden;
+    tab.dispatchEvent(new Event('visibilitychange'));
+  };
+}
+
+test('in a tab that nobody looks at a page is drawn without frames and timers, and a click gets its turn', async () => {
+  const hide = openTab(() => {
+    throw new Error('This frame never comes');
+  });
+  hide(true);
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  let clicked = false;
+  /** Whether the click had its turn by the time of each step. */
+  const byThen: boolean[] = [];
+  const { whole } = await drawn(await manySteps(), {
+    operationsFilter(step) {
+      if (step === 0) setImmediate(() => (clicked = true));
+      byThen.push(clicked);
+      return true;
+    },
+  });
+  expect(whole).toBe(true);
+  expect(byThen[0]).toBe(false);
+  expect(byThen.at(-1)).toBe(true);
+});
+
+test('pdf.js lets go of a page that was drawn in such a tab, also of one with a field on it', async () => {
+  // Nobody hears of a frame that does not come.
+  openTab(() => {})(true);
+  const { page } = await drawn(await withField(({ context }) => {
+    const look = context.stream('0 0 50 50 re f', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 100, 100] });
+    return { FT: 'Tx', AP: { N: context.register(look) } };
+  }));
+  // It keeps what it has unpacked for a page until every drawing of that is over, also the one that only reads the page to its end.
+  await vi.waitFor(() => expect(page.cleanup()).toBe(true));
+});
+
+test('a page goes on being drawn when its tab is hidden in the middle, and with the frames of the screen when it is back', async () => {
+  let frames = 0;
+  const hide = openTab((show) => {
+    // In place of the third one, the tab is hidden.
+    setImmediate(++frames === 3 ? () => hide(true) : show);
+  });
+  let untilBack = 0;
+  const { whole } = await drawn(await manySteps(), {
+    operationsFilter(step) {
+      if (step === 500) {
+        untilBack = frames;
+        hide(false);
+      }
+      return true;
+    },
+  });
+  expect(whole).toBe(true);
+  expect(untilBack).toBe(3);
+  expect(frames).toBeGreaterThan(3);
 });

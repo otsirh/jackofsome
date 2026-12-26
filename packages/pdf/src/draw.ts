@@ -1,3 +1,4 @@
+import { breathe } from '@jackofsome/kit';
 import { OPS, RenderingCancelledException, type PDFPageProxy, type RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { hasLook, lyingOn, tellValues } from './lying.ts';
 import { mendPatterns, type Graphics } from './patterns.ts';
@@ -16,6 +17,41 @@ export interface Drawing {
   cancel: () => void;
 }
 
+/** What pdf.js keeps to itself about a page that it draws. */
+const insideOf = (task: RenderTask) =>
+  (task as unknown as { _internalRenderTask: { gfx: Graphics; _useRequestAnimationFrame: boolean } })._internalRenderTask;
+
+/**
+ * Until pdf.js may take the next step. In front that is the next frame of the screen, as pdf.js has it by itself, so that
+ * whatever moves on the page keeps moving. A tab that nobody looks at gets no frames, and there a breath will do.
+ */
+async function nextTurn(): Promise<void> {
+  if (document.hidden) return breathe();
+  await new Promise<void>((resolve) => {
+    const goOn = () => {
+      document.removeEventListener('visibilitychange', goOn);
+      resolve();
+    };
+    requestAnimationFrame(goOn);
+    // Once the tab is hidden, the frame that was asked for does not come any more.
+    document.addEventListener('visibilitychange', goOn);
+  });
+}
+
+/**
+ * Has pdf.js draw a page, also in a tab that nobody looks at. By itself it can do without the frames of the screen too, but
+ * offers that only for printing, where it would draw other notes and stamps than the ones on the screen.
+ */
+function render(page: PDFPageProxy, how: Parameters<PDFPageProxy['render']>[0]): RenderTask {
+  const task = page.render(how);
+  const inside = insideOf(task);
+  if (inside._useRequestAnimationFrame) {
+    inside._useRequestAnimationFrame = false;
+    task.onContinue = (next: () => void) => void nextTurn().then(next);
+  }
+  return task;
+}
+
 /** Draws a page. If a file of the site is missing for it, this goes on once the file is here. */
 export function draw(page: PDFPageProxy, { canvasFactory, ...how }: How): Drawing {
   let whole = true;
@@ -31,13 +67,13 @@ export function draw(page: PDFPageProxy, { canvasFactory, ...how }: How): Drawin
     try {
       // pdf.js asks for it as soon as it is told to draw.
       if (canvasFactory) transport.canvasFactory = canvasFactory;
-      return page.render({
+      return render(page, {
         ...how,
         annotationMode,
         // Asked before each step. A step of its own waits for a picture, wherever that is drawn, in a pattern or a letter too.
         // pdf.js comes back to it when the picture is here, or null in its place.
         operationsFilter: (index, operations) => {
-          if (!hasBegun) mendPatterns((task as unknown as { _internalRenderTask: { gfx: Graphics } })._internalRenderTask.gfx, () => (whole = false));
+          if (!hasBegun) mendPatterns(insideOf(task!).gfx, () => (whole = false));
           hasBegun = true;
           const { fnArray, argsArray } = operations;
           if (fnArray[index] === OPS.dependency) {
@@ -82,5 +118,5 @@ export function draw(page: PDFPageProxy, { canvasFactory, ...how }: How): Drawin
  */
 function readToTheEnd(page: PDFPageProxy, how: How): void {
   const { canvas } = page._transport.canvasFactory.create(1, 1);
-  page.render({ ...how, canvas, operationsFilter: () => false }).promise.catch(() => {});
+  render(page, { ...how, canvas, operationsFilter: () => false }).promise.catch(() => {});
 }

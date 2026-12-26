@@ -1,6 +1,6 @@
 import {
-  CustomFontEmbedder, mergeUint8Arrays, ParseSpeeds, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFInvalidObject,
-  PDFName, PDFObjectParser, PDFParser, PDFRef, PDFStream,
+  CustomFontEmbedder, mergeUint8Arrays, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFInvalidObject, PDFName,
+  PDFObjectParser, PDFParser, PDFRef, PDFStream,
   type LoadOptions, type PDFContext, type PDFObject, type PDFString, type SaveOptions,
 } from '@cantoo/pdf-lib';
 import { asBytes, asText, lastPlaceOf } from './bytes.ts';
@@ -41,8 +41,7 @@ export async function load(bytes: Uint8Array, password: string | null, { pages, 
 }
 
 async function read(bytes: Uint8Array, password: string | null, options: Pick<LoadOptions, 'parseSpeed'>): Promise<PDFDocument> {
-  // In larger steps than pdf-lib takes by itself: a browser makes a tab in the background wait a second after each.
-  const asItIs = { parseSpeed: ParseSpeeds.Fast, ...options, ignoreEncryption: true, updateMetadata: false };
+  const asItIs = { ...options, ignoreEncryption: true, updateMetadata: false };
   const doc = await PDFDocument.load(bytes, asItIs);
   const { Info, ID, Encrypt } = doc.context.trailerInfo;
   // A tool may have made an open copy of a locked file, and still have the password. If the word for a lock is there all

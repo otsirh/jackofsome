@@ -112,19 +112,47 @@ test('no photo is lost to a button that is pressed while they open', async ({ pa
   await expect(pages(page)).toHaveText(photos.map(({ name }, index) => `${index + 1} ${name}`));
 });
 
+/**
+ * Runs in the page. Long work pauses now and then, so that the page can take a click: it sends itself a message, and goes
+ * on when that comes. From now on it does not come, until what this returns is called.
+ */
+function holdNextPause(): () => void {
+  const { MessageChannel } = window;
+  const held: (() => void)[] = [];
+  window.MessageChannel = class extends MessageChannel {
+    constructor() {
+      super();
+      const { port2 } = this;
+      port2.postMessage = (message: unknown) => void held.push(() => MessagePort.prototype.postMessage.call(port2, message));
+    }
+  };
+  return () => {
+    window.MessageChannel = MessageChannel;
+    for (const send of held) send();
+  };
+}
+
 test('whoever leaves while the file is being made gets no file, and nothing goes wrong', async ({ page, site }) => {
   page.on('dialog', (dialog) => dialog.accept());
-  await page.clock.install();
+  // So many pages that the work on them pauses.
+  const long = await pdf('long.pdf', Array.from({ length: 100 }, (_, index) => `Page ${index + 1}`));
   await site.open('/pdf-pages');
-  await site.give(await pdf('long.pdf', Array.from({ length: 200 }, (_, index) => `Page ${index + 1}`)));
-  await expect(pages(page)).toHaveCount(200);
+  await site.give(long);
+  await expect(pages(page)).toHaveCount(100);
 
-  // The work on a file of so many pages pauses now and then to let the page breathe. With the time stopped, it stays at the first pause.
-  await page.clock.pauseAt('2100-01-01');
+  const goOn = await page.evaluateHandle(holdNextPause);
   await button(page, 'Download PDF').click();
   await expect(button(page, 'Saving…')).toBeVisible();
   await page.getByRole('link', { name: 'jackofsome' }).click();
   await expect(page).toHaveURL('/');
-  // Now it has all the time it needs. Should it still give a file, or write an error to the console, this test fails like any other.
-  await page.clock.runFor('00:10');
+  await goOn.evaluate((goOn) => goOn());
+
+  // Now it has all the time it needs: the same work is done once more, from the start. Should the one that was left still
+  // give a file, or write an error to the console, this test fails like any other.
+  await page.getByRole('link', { name: 'Organize PDF pages' }).click();
+  // The home page takes files too, and is still there for a moment.
+  await expect(page).toHaveTitle('Organize PDF pages · jackofsome');
+  await site.give(long);
+  await expect(pages(page)).toHaveCount(100);
+  await site.download(button(page, 'Download PDF'));
 });
