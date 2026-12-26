@@ -107,7 +107,11 @@ export class Copier {
     const dict = PDFDict.withContext(this.to);
     for (const [key, value] of source.entries()) {
       if (steps !== 1 && NOT_SHOWN.has(key)) continue;
-      dict.set(key, this.convert(value, steps > 0 ? steps - 1 : NAMES_BELOW.get(key)));
+      const copy = this.convert(value, steps > 0 ? steps - 1 : NAMES_BELOW.get(key));
+      // In a damaged file a page may be where a font should be, and then pdf.js draws no text. If there were nothing, it would
+      // take some other font, and a text would be there to read that nobody has seen. So there still is something else.
+      const isElse = steps === 1 && copy === PDFNull && this.from.lookup(value) instanceof PDFDict;
+      dict.set(key, isElse ? this.to.obj({}) : copy);
     }
     return dict;
   }
@@ -117,11 +121,12 @@ export class Copier {
     if (known) return known;
     if (this.leftOut.has(ref)) return PDFNull;
     const target = this.from.lookup(ref);
-    if (!target || target instanceof PDFPageLeaf || target instanceof PDFPageTree || target instanceof PDFCatalog) return PDFNull;
+    if (target instanceof PDFPageLeaf || target instanceof PDFPageTree || target instanceof PDFCatalog) return PDFNull;
     if (target instanceof PDFDict && WHOLE_DOCUMENT.has(target.lookup(TYPE))) return PDFNull;
     const copy = this.to.nextRef();
     this.copied.set(ref, copy);
-    this.pending.push([ref, copy, steps]);
+    // What leads nowhere leads nowhere here either. With null pdf.js would take the colours of a photo from the photo itself.
+    if (target) this.pending.push([ref, copy, steps]);
     return copy;
   }
 }

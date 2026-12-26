@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFName, PDFRawStream, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFInvalidObject, PDFName, PDFRawStream, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
 import { isSpace, nameOf, unpacked } from '../content.ts';
 import { contentsOf, isPicture, resourcesOf } from './drawn.ts';
 
@@ -23,11 +23,11 @@ interface Drawing {
 
 /** What a page brings along. */
 export interface Use {
-  /** Its list of resources, without what nothing asks for. None if it has no list. */
+  /** Its list of resources, without what nothing asks for. None if it has no list, and still one that cannot be read. */
   resources?: PDFObject;
   /** All that is asked for, by the page itself and by whatever it draws, however deep: pictures, drawings, patterns, fonts. */
   objects: ReadonlySet<PDFObject>;
-  /** False if some of the content cannot be read. Nobody knows what it asks for then, and the lists stay whole. */
+  /** False if some of the content, or its list, cannot be read. Nobody knows what it asks for then, and the lists stay whole. */
   isRead: boolean;
 }
 
@@ -120,10 +120,13 @@ export class UsedResources {
         for (const object of found ? [found] : [...around].map((list) => list.ask(kind, one))) follow(kind, object, lists);
       }
     }
-    const isRead = [...drawings.keys()].every((content) => this.askedIn(content));
+    const listed = page.getInheritableAttribute(RESOURCES);
+    // Without it a page of which nothing could be shown would show its text, in some other font.
+    const isUnreadable = page.context.lookup(listed) instanceof PDFInvalidObject;
+    const isRead = !isUnreadable && [...drawings.keys()].every((content) => this.askedIn(content));
     if (!isRead) for (const { own, around } of [...drawings.values()].flat()) for (const list of [own, ...around]) if (list) list.isWhole = true;
     // A list that all the pages use as it is stays one list.
-    return { resources: ofPage.fewer() ?? (all && page.getInheritableAttribute(RESOURCES)), objects, isRead };
+    return { resources: ofPage.fewer() ?? (all || isUnreadable ? listed : undefined), objects, isRead };
   }
 
   /** Cuts down all lists but those of the pages, where they are. Only after the last page has been read: several may draw the same. */

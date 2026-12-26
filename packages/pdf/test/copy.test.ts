@@ -3,9 +3,13 @@ import {
   type PDFContext, type PDFField, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { deflateSync } from 'node:zlib';
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { duplicate } from '../src/copy/duplicate.ts';
 import { PageCopier } from '../src/copy/pages.ts';
+import { load } from '../src/write.ts';
+import { stream } from '../../e2e/src/samples/rawPdf.ts';
+import { written } from './damaged.ts';
 
 // What the copying does for whole pages is tested where it is used the most: tools/pdf-pages/test/assemble.test.ts.
 
@@ -42,8 +46,9 @@ async function keep(doc: PDFDocument, indexes: number[], standIn?: (result: PDFD
     if (page) result.addPage(page);
   }
   copier.finish();
-  const saved = await PDFDocument.load(await result.save());
-  return { saved, all: everything(saved), unread: copier.unread.map((page) => copies.indexOf(page)) };
+  const bytes = await result.save();
+  const saved = await PDFDocument.load(bytes);
+  return { bytes, saved, all: everything(saved), unread: copier.unread.map((page) => copies.indexOf(page)) };
 }
 const everything = (doc: PDFDocument) => doc.context.enumerateIndirectObjects().map(([, object]) => {
   if (!(object instanceof PDFRawStream)) return String(object);
@@ -163,6 +168,63 @@ describe('a page keeps a list that is of no use', () => {
     const { font, all } = await kept((context) => context.register(PDFInvalidObject.of(Buffer.from('<< /F1 (Hidden) )'))));
     expect(font).toBeInstanceOf(PDFInvalidObject);
     expect(has(all, 'Hidden')).toBe(false);
+  });
+});
+
+// To pdf.js it is not all the same whether there is nothing, something else, or something that nobody can read.
+describe('a copied page shows no more and no less than the page did', () => {
+  /** What pdf.js shows of a page: its text, or null if it cannot read the page, and how many drawings and pictures. */
+  const look = async (file: Uint8Array, index: number) => {
+    const doc = await getDocument({ data: file.slice(), isOffscreenCanvasSupported: false, verbosity: 0 }).promise;
+    const page = await doc.getPage(index + 1);
+    const text = await page.getTextContent().then(({ items }) => items.map((item) => ('str' in item ? item.str : '')).join(''), () => null);
+    const layers = await doc.getOptionalContentConfig();
+    const { fnArray, argsArray } = await page.getOperatorList();
+    const seen: boolean[] = [];
+    let drawn = 0;
+    for (const [at, command] of fnArray.entries()) {
+      const [first, second] = argsArray[at] as unknown[] ?? [];
+      if (command === OPS.beginMarkedContentProps) seen.push(layers.isVisible(second));
+      else if (command === OPS.endMarkedContent) seen.pop();
+      else if (command === OPS.constructPath && !seen.includes(false)) drawn++;
+      // Null if its colours cannot be told.
+      else if (command === OPS.paintImageXObject && (await new Promise((resolve) => page.objs.get(first as string, resolve)))) drawn++;
+    }
+    return { text, drawn };
+  };
+  /** The second page of the three, which says this about what it draws with. */
+  const second = (resources: string) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources ${resources} /Contents 7 0 R >>`;
+  const onLayers = (layers: string, content = '/OC /One BDC 0 0 9 9 re f EMC /OC /Two BDC 0 0 9 9 re f EMC') => ({
+    1: `<< /Type /Catalog /Pages 2 0 R /OCProperties << ${layers} >> >>`, 4: second('<< /Properties << /One 10 0 R /Two 11 0 R >> >>'), 7: stream(content),
+    10: '<< /Type /OCG /Name (One) >>', 11: '<< /Type /OCG /Name (Two) >>',
+  });
+
+  test.each<[string, Parameters<typeof written>[0], { text?: string | null; drawn?: number }]>([
+    ['nobody can read its list of resources', { 4: second('10 0 R'), 10: '<< /Font << /F1 9 0 R >> ) >>' }, { text: null }],
+    ['in place of its list of resources there is the list of the pages', { 4: second('2 0 R') }, { text: 'Second' }],
+    ['in place of its font there is the list of the pages', { 4: second('<< /Font << /F1 2 0 R >> >>') }, { text: '' }],
+    ['in place of its font there is a page that stays behind', { 4: second('<< /Font << /F1 3 0 R >> >>') }, { text: '' }],
+    ['its font is not there', { 4: second('<< /Font << /F1 99 0 R >> >>') }, { text: 'Second' }],
+    ['the colours of its picture are not there', {
+      4: second('<< /XObject << /X 10 0 R >> >>'), 7: stream('/X Do'),
+      10: stream('Gray', '/Type /XObject /Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 /ColorSpace 99 0 R'),
+    }, { drawn: 1 }],
+    ['its font is in the list of the fields too', { 1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [9 0 R] >> >>' }, { text: 'Second' }],
+    ['its font is in the list of the articles too', { 1: '<< /Type /Catalog /Pages 2 0 R /Threads [9 0 R] >>' }, { text: 'Second' }],
+    ['its list of resources is in the list of the layers too', {
+      1: '<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [10 0 R] /D << >> >> >>', 4: second('10 0 R'), 10: '<< /XObject << /X 11 0 R >> >>',
+      7: stream('/X Do'), 11: stream('0 0 9 9 re f', '/Type /XObject /Subtype /Form /BBox [0 0 9 9]'),
+    }, { drawn: 1 }],
+    ['both of its layers are there, and one is hidden', onLayers('/OCGs [10 0 R 11 0 R] /D << /OFF [11 0 R] >>'), { drawn: 1 }],
+    ['one of the layers in the list is not there', onLayers('/OCGs [10 0 R 11 0 R 99 0 R] /D << /OFF [11 0 R] >>'), { drawn: 2 }],
+    ['one of the layers in the list is something else', onLayers('/OCGs [10 0 R 11 0 R 6 0 R] /D << /OFF [11 0 R] >>'), { drawn: 2 }],
+    ['all layers start hidden, and of two that are said to be shown one is said to be hidden', onLayers('/OCGs [10 0 R 11 0 R] /D << /BaseState /OFF /ON [10 0 R 11 0 R] /OFF [11 0 R] >>'), { drawn: 1 }],
+  ])('%s', async (_, objects, shown) => {
+    const file = written(objects);
+    const before = await look(file, 1);
+    expect(before).toMatchObject(shown);
+    const { bytes } = await keep(await load(file, null), [1]);
+    expect(await look(bytes, 0)).toEqual(before);
   });
 });
 

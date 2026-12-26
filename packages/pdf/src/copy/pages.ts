@@ -76,7 +76,7 @@ export class PageCopier {
     const layers = layersIn(doc);
     if (layers.length > 0 && uses.every(({ isRead }) => isRead)) {
       const drawnOn = layersOf([...notes.flat(), ...uses.flatMap(({ objects }) => [...objects])]);
-      for (const layer of layers) if (!drawnOn.has(doc.context.lookup(layer))) leftOut.add(layer);
+      for (const layer of layers) if (isLayer(doc.context.lookup(layer)) && !drawnOn.has(doc.context.lookup(layer))) leftOut.add(layer);
     }
     const copier = new Copier(doc.context, result.context, targets, leftOut);
 
@@ -203,14 +203,18 @@ function ownedElsewhere(doc: PDFDocument): Set<PDFRef> {
   // A page may not say that it is one. That it is in the list of the pages is enough.
   const pages = reachedFrom(doc, [catalog.get(name('Pages'))], 'Kids');
   const onPages = (key: string) => [...pages].map((page) => context.lookup(page, PDFDict).get(name(key)));
-  return new Set([
-    ...pages,
+  const others = [
     // The fields above a note and below another field, and the note that one answers.
     ...reachedFrom(doc, [form instanceof PDFDict ? form.get(name('Fields')) : undefined, ...onPages('Annots')], 'Parent', 'Kids', 'IRT'),
     // An article and its parts, which go on from page to page: the first of them, its article, and the parts next to it.
     ...reachedFrom(doc, [catalog.get(name('Threads')), ...onPages('B')], 'F', 'T', 'N', 'V'),
-  ]);
+  ];
+  // In a damaged file such a list may lead to a font, or to something else that a page is drawn with.
+  return new Set([...pages, ...others.filter((ref) => OF_THOSE.some((key) => context.lookup(ref, PDFDict).has(key)))]);
 }
+
+/** Every note, every field, every article and each of its parts has at least one of these, and nothing to draw with has any. */
+const OF_THOSE = ['Rect', 'FT', 'T', 'Kids', 'Parent', 'V', 'Contents', 'F', 'R'].map(name);
 
 /** The dictionaries among these objects and in these lists, and all those that they lead to by any of these entries. */
 function reachedFrom({ context }: PDFDocument, open: (PDFObject | undefined)[], ...keys: string[]): Set<PDFRef> {
@@ -378,6 +382,13 @@ interface Layers {
   off: PDFObject[];
 }
 
+/** In a damaged file the list of the layers may lead to something else, that a page is drawn with. */
+function isLayer(object: PDFObject | undefined): boolean {
+  if (!(object instanceof PDFDict)) return false;
+  const type = object.lookup(name('Type'));
+  return type ? type === name('OCG') : object.has(name('Name'));
+}
+
 /** All the layers of the document. */
 function layersIn(doc: PDFDocument): PDFRef[] {
   const properties = doc.catalog.lookup(name('OCProperties'));
@@ -416,10 +427,12 @@ function copyLayers(doc: PDFDocument, copier: Copier, layers: Layers): void {
     return list instanceof PDFArray ? list.asArray().filter((item) => item instanceof PDFRef) : [];
   };
   const all = layersIn(doc);
+  // pdf.js does without the whole list if one of them is not there, or is something else, and then shows all of the layers.
+  if (!all.every((layer) => doc.context.lookup(layer) instanceof PDFDict)) return;
   const settings = properties.lookup(name('D'));
   const on = refs(settings, 'ON');
   const startsOff = settings instanceof PDFDict && settings.lookup(name('BaseState')) === name('OFF');
-  const off = new Set(startsOff ? all.filter((layer) => !on.includes(layer)) : refs(settings, 'OFF'));
+  const off = new Set([...(startsOff ? all.filter((layer) => !on.includes(layer)) : []), ...refs(settings, 'OFF')]);
   for (const layer of new Set(all)) {
     const copy = copier.copyOf(layer);
     if (!copy) continue;
