@@ -1,6 +1,6 @@
 import { isSafe, safeSize } from '@jackofsome/image';
-import type { Rect, Size } from '../boxes.ts';
-import type { Area } from './pixels.ts';
+import type { Beyond, Rect, Size } from '../boxes.ts';
+import { common, type Area } from './pixels.ts';
 
 /** Pixels for an inch of the page, as an office scanner makes them: small print stays readable, on paper too. */
 const DPI = 200;
@@ -65,11 +65,25 @@ const cuts = (length: number) =>
 export const SPARE = 1.35;
 
 /** Every pixel that a box touches, once it is larger by so many of them on each side, as far as the picture goes. */
-export function pixelsUnder({ x, y, width, height }: Rect, raster: Raster, spare: number): Area {
+export function pixelsUnder(box: Rect, raster: Raster, spare: number): Area {
+  return common(pixelsAround(box, raster, spare), { left: 0, top: 0, right: raster.width, bottom: raster.height });
+}
+
+/** The same with those beyond the edges of the picture, as if it went on there. */
+export function pixelsAround({ x, y, width, height }: Rect, raster: Raster, spare: number): Area {
   return {
-    left: Math.max(0, Math.floor(x * raster.across - spare)),
-    top: Math.max(0, Math.floor(y * raster.down - spare)),
-    right: Math.min(raster.width, Math.ceil((x + width) * raster.across + spare)),
-    bottom: Math.min(raster.height, Math.ceil((y + height) * raster.down + spare)),
+    left: Math.floor(x * raster.across - spare),
+    top: Math.floor(y * raster.down - spare),
+    right: Math.ceil((x + width) * raster.across + spare),
+    bottom: Math.ceil((y + height) * raster.down + spare),
   };
 }
+
+/** The numbers of an edge between two pixels are rounded, by far less than this. It touches only the pixels on its own side. */
+const ROUNDED = 1e-6;
+
+/** Every pixel in which something hidden could show that reaches so many of them beyond its own edges. */
+export const pixelsWith = ({ hidden, seen }: Beyond, raster: Raster, reach: number): Area => common(pixelsAround(hidden, raster, reach), pixelsOf(seen, raster));
+
+/** Every pixel that has anything of a part of the page in it. */
+export const pixelsOf = (part: Rect, raster: Raster): Area => pixelsUnder(part, raster, -ROUNDED);

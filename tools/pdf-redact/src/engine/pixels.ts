@@ -49,6 +49,48 @@ export function blacken(data: Uint8ClampedArray, width: number, boxes: Area[]): 
   }
 }
 
+/** Pixels that would tell something about what is hidden, and the part of the picture that they belong to. */
+export interface Lost {
+  area: Area;
+  seen: Area;
+}
+
+/**
+ * Gives each lost pixel the colour of the nearest one in its part of the picture that is neither lost nor under a box. So
+ * nothing is left of what it had, and nobody sees that there was something. `data` is as it is for `blacken`.
+ */
+export function mend(data: Uint8ClampedArray, width: number, lost: Lost[], boxes: Area[]): void {
+  const open = lost.flatMap(({ area, seen }) => uncovered(area, boxes).map((piece) => ({ ...piece, seen })));
+  const isKnown = new Uint8Array(data.length / 4).fill(1);
+  for (const { left, top, right, bottom } of [...open, ...boxes]) {
+    for (let y = top; y < bottom; y++) isKnown.fill(0, y * width + left, y * width + right);
+  }
+  // White, as the paper is, wherever there is nothing to take a colour from.
+  for (const { left, top, right, bottom } of open) {
+    for (let y = top; y < bottom; y++) data.fill(255, (y * width + left) * 4, (y * width + right) * 4);
+  }
+  // One pixel further in every time, and only from what was known before.
+  for (let next: [to: number, from: number][] = []; ; next = []) {
+    for (const { left, top, right, bottom, seen } of open) {
+      for (let y = top; y < bottom; y++) {
+        for (let x = left; x < right; x++) {
+          const at = y * width + x;
+          if (isKnown[at]) continue;
+          if (y + 1 < seen.bottom && isKnown[at + width]) next.push([at, at + width]);
+          else if (y > seen.top && isKnown[at - width]) next.push([at, at - width]);
+          else if (x + 1 < seen.right && isKnown[at + 1]) next.push([at, at + 1]);
+          else if (x > seen.left && isKnown[at - 1]) next.push([at, at - 1]);
+        }
+      }
+    }
+    if (next.length === 0) return;
+    for (const [to, from] of next) {
+      data.copyWithin(to * 4, from * 4, from * 4 + 4);
+      isKnown[to] = 1;
+    }
+  }
+}
+
 /**
  * The pixels a row after another, deflated: a byte for each in a picture without colour, three
  * otherwise. Nothing, if that is not lighter than `limit` bytes, or where there is nothing to

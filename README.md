@@ -958,13 +958,13 @@ than a phone has room for. So it is drawn and saved in several pictures, one bel
 side), with only one of them in memory at a time (`partsOf()`). Each goes on for 8 millimetres under the next. If they
 only touched, many programs would show a light line between them.
 
-Nor does anything beside the box tell what is under it: two pages that differ only there give the same file to the byte.
-That does not come by itself. A scan has other pixels than the page and is made larger or smaller to fit, and the browser
-then mixes the ones that lie next to each other. A letter is drawn a little bolder than its outline. So along the edge of
-a box there would be traces, too faint to see, but enough to tell one digit from another. A box therefore comes out larger
-than it was drawn, by one to two and a half pixels (less than a point), and on a picture by as much more as its pixels are
-mixed on the way, which is seldom more than a point: `drawing.ts` looks on while pdf.js draws and counts it
-(`engine/reach.ts`).
+Nor does anything beside the box, or on any other page, tell what is under it: two files that differ only there give the
+same new file to the byte. That does not come by itself. A scan has other pixels than the page and is made larger or
+smaller to fit, and the browser then mixes the ones that lie next to each other. A letter is drawn a little bolder than
+its outline. So along the edge of a box there would be traces, too faint to see, but enough to tell one digit from
+another. A box therefore comes out larger than it was drawn, by one to two and a half pixels (less than a point), and on a
+picture by as much more as its pixels are mixed on the way, which is seldom more than a point: `drawing.ts` looks on while
+pdf.js draws and counts it (`engine/reach.ts`).
 
 The new file is a new document (`engine/redact.ts`), not the original with pages swapped. So there is no way for it to
 keep the old page, an earlier version of the file, or something that nothing refers to any more. Pages without a box
@@ -976,8 +976,15 @@ websites save a page as one tall picture that moves up from page to page, and a 
 one half of it on each. So `carriersOf` (`packages/pdf/src/copy/carriers.ts`) follows what the pages draw, however
 deep: pictures, drawings, patterns, masks and whole contents. A page that has something from under a box in it, and
 does not show that very place, becomes a picture too, and the tool says how many did. A page that shows the place as
-well stays as it is, for otherwise one box over a letterhead would turn a whole contract into pictures. Of a page that
-is now a picture, the check at the end reads only what can be seen there.
+well, to within a point, stays as it is, for otherwise one box over a letterhead would turn a whole contract into
+pictures. Of a page that is now a picture, the check at the end reads only what can be seen there.
+
+The picture of such a page would still tell something. The browser brings all of a tall picture to the size of the page
+and only then cuts off what the page does not show, so the first pixels of one page are mixed with the last ones of the
+page before. `beyondOf` says where something from under a box goes on beyond the edge of what a page shows. That may be
+the edge of the page, of one of two columns, or of a picture that is cut to a part of the page. The pixels there that it
+can reach, usually less than a millimetre of them, get the color of the nearest ones that it cannot (`mend()` in
+`engine/pixels.ts`). In black they would be a line that nobody has drawn.
 
 At the end the tool opens the finished file and searches it (`engine/check.ts`) for the text that was under the boxes
 (`engine/hidden.ts`), and shows what it searched for. If the same text is somewhere else too (on another page, in a
@@ -1023,6 +1030,9 @@ Limitations:
   too.
 - The same picture saved twice is known by its bytes. If a program saved it once more with fewer pixels, or packed it in
   another way, and a page without a box shows a part of that, the rest of it stays in the file.
+- What a page draws counts as shown there, also where something else lies on top of it. Some programs paint white
+  margins over a tall picture that moves up from page to page. If the part under a box comes under such a margin on the
+  next page, that page stays as it is, and the part stays in the file.
 - The picture is saved without loss (the pixels themselves, gray or color, packed with deflate) when that is lighter,
   and as JPEG otherwise. A page of text on a white background is of the first kind and weighs from a few dozen to about
   400 KB, depending on how dense the text is and whether there is color; as JPEG it would be two to three times heavier
@@ -1031,7 +1041,10 @@ Limitations:
 - A scan that was saved as a JPEG keeps its dots in blocks of 8 by 8 or 16 by 16, and ink leaves faint marks all over its
   block. Where a box ends in the middle of one, those in the rest of it are a part of the original picture, and stay.
 - A very coarse picture (fewer than about 35 dots per inch) that the file wants smooth comes out in squares if there is a
-  box on it. Smooth, it would be mixed from so far away that the box would have to cover the letters next to it.
+  box on it, or if what is under one goes on right beyond the edge of the page. Smooth, it would be mixed from so far away
+  that the box would have to cover the letters next to it.
+- If a page shows a part of something in an outline that is no upright rectangle, through a mask, or again and again as a
+  pattern, the pixels along that edge may keep a trace of what lies next to it, even if that is under a box elsewhere.
 - The light noise that some browsers add when a canvas is read (see "Images") stays in the page's picture. Under the
   box, exact black is written.
 - The title, the author and the rest of the metadata, the table of contents (bookmarks), files attached without a mark on

@@ -1,7 +1,8 @@
 import { isSafe } from '@jackofsome/image';
 import { describe, expect, test } from 'vitest';
 import type { Rect, Size } from '../src/boxes.ts';
-import { partsOf, pixelsUnder, rastersOf, SPARE } from '../src/engine/raster.ts';
+import { isEmpty } from '../src/engine/pixels.ts';
+import { partsOf, pixelsUnder, pixelsWith, rastersOf, SPARE, type Raster } from '../src/engine/raster.ts';
 
 /** From less than a letter to the longest page there can be, in points, and in between sizes that come out in no whole number of pixels. */
 const SIDES = [0.3, 3, 7.77, 58.1, 164.41, 390, 595.28, 841.89, 1700.79, 3370.4, 9000.3, 14_400];
@@ -38,6 +39,21 @@ describe('a box covers all that it was drawn over', () => {
       }
     }
   });
+});
+
+test('what lies beyond an edge takes the pixels that it can reach, and only of the part that it belongs to', () => {
+  // 200 pixels each way, for 72 points.
+  const page = { x: 0, y: 0, width: 72, height: 72 };
+  const [raster] = rastersOf(page) as [Raster];
+  // Above the page, but for one point of it.
+  const above = { x: 9, y: -35, width: 27, height: 36 };
+  expect(pixelsWith({ hidden: above, seen: page }, raster, SPARE)).toEqual({ left: 23, top: 0, right: 102, bottom: 5 });
+  // A part that begins in the middle of a pixel has a share in it. One that begins between two has none in the first.
+  const reach = 200;
+  expect(pixelsWith({ hidden: above, seen: { ...page, y: 0.18 } }, raster, reach)).toEqual({ left: 0, top: 0, right: 200, bottom: 200 });
+  expect(pixelsWith({ hidden: above, seen: { ...page, y: 36, height: 18 } }, raster, reach)).toEqual({ left: 0, top: 100, right: 200, bottom: 150 });
+  // Too far away.
+  expect(isEmpty(pixelsWith({ hidden: { ...above, height: 34 }, seen: page }, raster, SPARE))).toBe(true);
 });
 
 describe('a page is drawn', () => {

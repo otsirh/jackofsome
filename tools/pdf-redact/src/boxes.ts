@@ -14,6 +14,13 @@ export interface Size {
 
 export interface Rect extends Point, Size {}
 
+/** Something that must not show on a page, and the part of the page that shows what it belongs to: only there it could. */
+export interface Beyond {
+  /** This may lie outside the page. */
+  hidden: Rect;
+  seen: Rect;
+}
+
 /** A part of a page that is to be covered. */
 export interface Cover extends Rect {
   /** The text it goes over, if it was the tool that found where to put it. */

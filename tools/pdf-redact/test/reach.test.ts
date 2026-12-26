@@ -60,6 +60,13 @@ describe('how far a dot of a picture shows', () => {
     }
   });
 
+  test('is counted for each direction by itself, as in a gradient that is stored as a single column of dots', () => {
+    const reach = (isSmooth: boolean) => reachOf([-0.5, -0.5], { matrix: matrix(833, 0.5), isSmooth, isOnPixels: true });
+    // Its rows are mixed to get fewer of them. Across there is nothing to mix, unless the file wants it smooth.
+    expect(reach(false)).toEqual([0, 0.25]);
+    expect(reach(true)).toEqual([416.5, 0.25]);
+  });
+
   test('is counted from more than a dot away in a scan that may have been larger', () => {
     expect(reachIn({ width: 1240, height: 1754 })).toEqual([-0.5, -0.5]);
     // A3 with 300 dots an inch, once pdf.js has made it smaller for an older iPhone, and a receipt too long for any.

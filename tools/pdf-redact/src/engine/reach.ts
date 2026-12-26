@@ -23,15 +23,17 @@ export interface Drawing {
  * there, half a pixel of the picture in each direction, or mixes in what lies next to it, which is one pixel in each direction.
  */
 export function reachOf([across, down]: Reach, { matrix: { a, b, c, d }, isSmooth, isOnPixels }: Drawing): Reach {
-  const more = isSmooth || isSmaller({ a, b, c, d }) ? 1 : 0.5;
+  // Firefox mixes pixels to make a picture smaller, whether it is to be smooth or not. But only in the direction in which it
+  // gets smaller: one dot of a gradient may be as wide as the page, and a box over a part of it must not become as wide.
+  const more = (scale: number) => (isSmooth || scale < 1 ? 1 : 0.5);
   // Pixel on pixel there is nothing to mix.
-  const byX = across + (isOnPixels && Math.abs(a + b) === 1 ? 0 : more);
-  const byY = down + (isOnPixels && Math.abs(c + d) === 1 ? 0 : more);
+  const byX = across + (isOnPixels && Math.abs(a + b) === 1 ? 0 : more(Math.hypot(a, b)));
+  const byY = down + (isOnPixels && Math.abs(c + d) === 1 ? 0 : more(Math.hypot(c, d)));
   return [Math.abs(a) * byX + Math.abs(c) * byY, Math.abs(b) * byX + Math.abs(d) * byY];
 }
 
-/** Firefox mixes pixels to make a picture smaller, whether it is to be smooth or not. */
-export const isSmaller = ({ a, b, c, d }: Drawing['matrix']) => Math.hypot(a, b) < 1 || Math.hypot(c, d) < 1;
+/** In one direction at least. */
+export const isLarger = ({ a, b, c, d }: Drawing['matrix']) => Math.hypot(a, b) > 1 || Math.hypot(c, d) > 1;
 
 /**
  * How far a dot can show in a picture as pdf.js has it from the file. A very large one, for which some browsers have no room,

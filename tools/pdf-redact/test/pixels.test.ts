@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { uncovered, type Area } from '../src/engine/pixels.ts';
+import { describe, expect, test } from 'vitest';
+import { mend, uncovered, type Area } from '../src/engine/pixels.ts';
 
 const holds = ({ left, top, right, bottom }: Area, x: number, y: number) => x >= left && x < right && y >= top && y < bottom;
 
@@ -22,4 +22,36 @@ test('what is left of an area without the others is every pixel of it that none 
       }
     }
   }
+});
+
+describe('pixels that would tell something get the colour of the nearest one', () => {
+  /** A picture of one letter for each pixel: `?` is one to mend, `#` one under a box, and the others are each a colour of their own. */
+  const mended = (rows: string[], seen: Area = { left: 0, top: 0, right: rows[0]!.length, bottom: rows.length }): string[] => {
+    const width = rows[0]!.length;
+    const data = new Uint8ClampedArray([...rows.join('')].flatMap((letter) => [letter.charCodeAt(0), 1, 2, 255]));
+    const areas = (letter: string) => rows.flatMap((row, y) => [...row].flatMap((one, x): Area[] => (one === letter ? [{ left: x, top: y, right: x + 1, bottom: y + 1 }] : [])));
+    mend(data, width, areas('?').map((area) => ({ area, seen })), areas('#'));
+    expect(data.filter((value, at) => at % 4 === 3 && value !== 255)).toHaveLength(0);
+    const letters = String.fromCharCode(...data.filter((_, at) => at % 4 === 0)).replaceAll('\xff', ' ');
+    return rows.map((_, y) => letters.slice(y * width, (y + 1) * width));
+  };
+
+  test('row by row from below at the head of a page, and from above at its foot', () => {
+    expect(mended(['?????', '?????', 'abcde', 'fghij', '?????'])).toEqual(['abcde', 'abcde', 'abcde', 'fghij', 'fghij']);
+  });
+
+  test('from the side, where that is nearer', () => {
+    expect(mended(['a???f', 'b???g', 'c???h', 'dxyze'])).toEqual(['aafff', 'bbygg', 'cxyzh', 'dxyze']);
+  });
+
+  test('but never that of a box, or of what lies beside the part that it belongs to', () => {
+    expect(mended(['a?#?b', '??#??', 'cd#ef'])).toEqual(['aa#bb', 'cd#ef', 'cd#ef']);
+    // A picture with the white of the page around it.
+    expect(mended(['wwwwwww', 'w?????w', 'w?abc?w', 'w?def?w', 'w?????w', 'wwwwwww'], { left: 1, top: 1, right: 6, bottom: 5 }))
+      .toEqual(['wwwwwww', 'waabccw', 'waabccw', 'wddeffw', 'wddeffw', 'wwwwwww']);
+  });
+
+  test('and white, if there is nothing else', () => {
+    expect(mended(['w?#', 'w??'], { left: 1, top: 0, right: 3, bottom: 2 })).toEqual(['w #', 'w  ']);
+  });
 });

@@ -1,11 +1,11 @@
 import { concatTransformationMatrix, drawObject, PDFDocument, PDFPage, popGraphicsState, pushGraphicsState } from '@cantoo/pdf-lib';
 import { bareJpeg } from '@jackofsome/image/jpeg';
 import type { PageRef } from '@jackofsome/pdf';
-import { carriersOf, type Box } from '@jackofsome/pdf/carriers';
+import { beyondOf, carriersOf, type Box } from '@jackofsome/pdf/carriers';
 import { PageCopier } from '@jackofsome/pdf/copy';
 import { load } from '@jackofsome/pdf/write';
 import { Util, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import type { Rect, Size } from '../boxes.ts';
+import { rectFrom, type Beyond, type Rect, type Size } from '../boxes.ts';
 
 /** A page as it looks with its boxes on: its size in points, and the parts it is made of, each drawn over the ones before it. */
 export interface Picture extends Size {
@@ -58,13 +58,33 @@ export async function loadOriginal({ bytes, password, pages }: Original): Promis
  * same file as the person saw it, for that is how the places of the boxes are measured.
  */
 export async function alsoPictures(original: PDFDocument, shown: PDFDocumentProxy, boxes: ReadonlyMap<number, Rect[]>): Promise<number[]> {
-  const inFile = new Map<number, Box[]>();
+  return carriersOf(original, await inFile(shown, boxes), original.getPageIndices().filter((index) => !boxes.has(index)));
+}
+
+/** What of all that is under the boxes lies beyond the edges of what these pages show, for each of them. */
+export async function beyondEdges(original: PDFDocument, shown: PDFDocumentProxy, boxes: ReadonlyMap<number, Rect[]>, pages: number[]): Promise<Map<number, Beyond[]>> {
+  const found = new Map<number, Beyond[]>();
+  for (const [index, edges] of beyondOf(original, await inFile(shown, boxes), pages)) {
+    const viewport = (await shown.getPage(index + 1)).getViewport({ scale: 1 });
+    const corner = (atX: number, atY: number) => {
+      const [x, y] = viewport.convertToViewportPoint(atX, atY) as [number, number];
+      return { x, y };
+    };
+    const asSeen = ([left, bottom, right, top]: Box) => rectFrom(corner(left, bottom), corner(right, top));
+    found.set(index, edges.map(({ hidden, seen }) => ({ hidden: asSeen(hidden), seen: asSeen(seen) })));
+  }
+  return found;
+}
+
+/** The boxes of each page in the measures of the file. */
+async function inFile(shown: PDFDocumentProxy, boxes: ReadonlyMap<number, Rect[]>): Promise<Map<number, Box[]>> {
+  const found = new Map<number, Box[]>();
   for (const [index, own] of boxes) {
     const viewport = (await shown.getPage(index + 1)).getViewport({ scale: 1 });
-    inFile.set(index, own.map(({ x, y, width, height }) =>
+    found.set(index, own.map(({ x, y, width, height }) =>
       Util.normalizeRect([...viewport.convertToPdfPoint(x, y), ...viewport.convertToPdfPoint(x + width, y + height)]) as Box));
   }
-  return carriersOf(original, inFile, original.getPageIndices().filter((index) => !boxes.has(index)));
+  return found;
 }
 
 /**

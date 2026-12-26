@@ -2,7 +2,7 @@ import { isReadWhole, openDocument } from '@jackofsome/pdf';
 import type { Box } from './boxes.ts';
 import { check, named, sought, type Checked, type Leftover } from './engine/check.ts';
 import { textOf } from './engine/hidden.ts';
-import { alsoPictures, loadOriginal, redact, UnreadablePagesError, type Picture } from './engine/redact.ts';
+import { alsoPictures, beyondEdges, loadOriginal, redact, UnreadablePagesError, type Picture } from './engine/redact.ts';
 import { repeatsOn, uncovered, type Repeat } from './engine/repeats.ts';
 import type { OpenedPdf } from './open.ts';
 import { pictureOf } from './render.ts';
@@ -51,6 +51,7 @@ export async function save(
   progress({ page: 1, pages: byPage.size });
   const original = await loadOriginal({ bytes: pdf.bytes, password: pdf.password, pages: pdf.refs });
   const others = await alsoPictures(original, pdf.doc, byPage);
+  const beyond = await beyondEdges(original, pdf.doc, byPage, [...byPage.keys(), ...others]);
 
   const pictures = new Map<number, Picture>();
   const hidden = new Set<string>();
@@ -61,7 +62,7 @@ export async function save(
     const own = byPage.get(index) ?? [];
     const page = await pdf.doc.getPage(index + 1);
     // The picture first. A page that cannot be drawn often cannot be read either, and only this says which page it is.
-    pictures.set(index, await pictureOf(page, own));
+    pictures.set(index, await pictureOf(page, own, beyond.get(index)!));
     const text = await textOf(page, own);
     text.hidden.forEach((line) => hidden.add(line));
     text.besides.forEach((word) => besides.add(word));
@@ -72,7 +73,7 @@ export async function save(
 
   const redacted = await redact(original, pictures).catch(async (error: unknown) => {
     // The way out is a box on each of these pages. But if one cannot be drawn whole, that would be turned down too, and this says so.
-    if (error instanceof UnreadablePagesError) for (const index of error.pages) await pictureOf(await pdf.doc.getPage(index + 1), []);
+    if (error instanceof UnreadablePagesError) for (const index of error.pages) await pictureOf(await pdf.doc.getPage(index + 1), [], []);
     throw error;
   });
   progress('checking');

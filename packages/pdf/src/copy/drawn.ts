@@ -301,7 +301,7 @@ function tilesAlong(from: number, to: number, start: number, end: number, step: 
 }
 
 /** What of its sheet a page shows, by the same rules as pdf.js. */
-function shownBox(page: PDFPageLeaf): Box {
+export function shownBox(page: PDFPageLeaf): Box {
   const said = (key: string) => {
     const box = boxIn(page.context.lookup(page.getInheritableAttribute(name(key))));
     return box && !isEmpty(box) ? box : undefined;

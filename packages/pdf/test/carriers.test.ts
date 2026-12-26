@@ -1,7 +1,7 @@
 import { PDFArray, PDFDocument, PDFName, PDFString, type PDFContext, type PDFPage, type PDFRef } from '@cantoo/pdf-lib';
 import { describe, expect, test } from 'vitest';
-import { carriersOf } from '../src/copy/carriers.ts';
-import { at, holds, inverse, moved, overlap, SAME, times, type Box, type Matrix, type Point } from '../src/copy/geometry.ts';
+import { beyondOf, carriersOf } from '../src/copy/carriers.ts';
+import { at, holds, inverse, isEmpty, moved, overlap, SAME, times, type Box, type Matrix, type Point } from '../src/copy/geometry.ts';
 
 const n = PDFName.of;
 const [WIDTH, HEIGHT] = [300, 400];
@@ -10,10 +10,21 @@ type Dict = Extract<NonNullable<Parameters<PDFContext['stream']>[1]>, Record<str
 
 /** The pages of a file that carry what is under a box on its first page. The file is saved and read again, as every file was. */
 async function carriers(build: (doc: PDFDocument) => void, box = WHOLE): Promise<number[]> {
+  const doc = await opened(build);
+  return carriersOf(doc, new Map([[0, [box]]]), Array.from({ length: doc.getPageCount() - 1 }, (_, index) => index + 1));
+}
+
+async function opened(build: (doc: PDFDocument) => void): Promise<PDFDocument> {
   const made = await PDFDocument.create();
   build(made);
-  const doc = await PDFDocument.load(await made.save());
-  return carriersOf(doc, new Map([[0, [box]]]), Array.from({ length: doc.getPageCount() - 1 }, (_, index) => index + 1));
+  return PDFDocument.load(await made.save());
+}
+
+/** What is under boxes and lies beyond the edges of what a page shows, all of it in whole points. Pages are counted from zero. */
+async function beyond(build: (doc: PDFDocument) => void, page: number, boxes: [page: number, box: Box][]): Promise<{ hidden: number[]; seen: number[] }[]> {
+  const byPage = new Map(boxes.map(([index]) => [index, boxes.flatMap(([other, box]) => (other === index ? [box] : []))]));
+  const found = beyondOf(await opened(build), byPage, [page]).get(page)!;
+  return found.map(({ hidden, seen }) => ({ hidden: hidden.map(Math.round), seen: seen.map(Math.round) }));
 }
 
 /** A page with content written by hand, or with one that is there already. */
@@ -34,6 +45,8 @@ const picture = (doc: PDFDocument, first = 0, [Width, Height] = [10, 30], more: 
   }));
 /** One of the three parts of a picture that is as high as three pages. */
 const part = (index: number, name = 'Im') => `q ${WIDTH} 0 0 ${3 * HEIGHT} 0 ${-HEIGHT * (2 - index)} cm /${name} Do Q`;
+/** A box at the foot of one of them. There and a point around it, but on the page after that. */
+const [FOOT, ABOVE]: [Box, Box] = [[50, 0, 150, 20], [49, 399, 151, 421]];
 const text = (words: string, x = 20, y = 200) => `BT /F1 10 Tf ${x} ${y} Td (${words}) Tj ET`;
 const Font = { F1: { Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica' } };
 
@@ -136,6 +149,14 @@ describe('a page carries what is under a box on another one', () => {
       const Im = picture(doc);
       for (const index of [1, 1]) drawn(doc, index, { Im });
     })).toEqual([]);
+  });
+
+  test.each(DEEP)('right beyond its edge, if the picture is %s', async (where, drawn) => {
+    // A pattern may show the same in another place again, so all of its cell counts as being under the box.
+    expect(await beyond((doc) => {
+      const Im = picture(doc);
+      for (const index of [0, 1]) drawn(doc, index, { Im });
+    }, 1, [[0, FOOT]])).toEqual([{ hidden: where === 'in a pattern' ? [-1, 399, 301, 801] : ABOVE, seen: WHOLE }]);
   });
 
   test('if they cut something down to other parts of it', async () => {
@@ -356,12 +377,116 @@ describe('a page stays as it is', () => {
   });
 });
 
+describe('what is under a box lies beyond the edge of what a page shows', () => {
+  const tall = (doc: PDFDocument) => {
+    const Im = picture(doc);
+    for (const index of [0, 1, 2]) draw(doc, part(index), { XObject: { Im } });
+  };
+  test('on the other pages of one tall picture, and not on the one with the box', async () => {
+    expect(await beyond(tall, 1, [[0, FOOT]])).toEqual([{ hidden: ABOVE, seen: WHOLE }]);
+    expect(await beyond(tall, 0, [[1, [50, 380, 150, 400]]])).toEqual([{ hidden: [49, -21, 151, 1], seen: WHOLE }]);
+    expect(await beyond(tall, 2, [[0, FOOT]])).toEqual([{ hidden: [49, 799, 151, 821], seen: WHOLE }]);
+    expect(await beyond(tall, 0, [[0, FOOT]])).toEqual([]);
+    // With a box of its own as well, a page still has the others beside it.
+    expect(await beyond(tall, 1, [[0, FOOT], [1, [20, 100, 90, 120]], [2, [50, 390, 60, 400]]])).toEqual([
+      { hidden: ABOVE, seen: WHOLE }, { hidden: [49, -11, 61, 1], seen: WHOLE },
+    ]);
+  });
+
+  test('at the side of a double page that was cut in two', async () => {
+    expect(await beyond((doc) => {
+      const spread = stream(doc, `${text('Maria Petrova')} ${text('Price list', 170)}`);
+      for (const left of [0, 150]) draw(doc, [spread], { Font }, { CropBox: [left, 0, left + 150, HEIGHT] });
+    }, 1, [[0, [130, 100, 150, 200]]])).toEqual([{ hidden: [129, 99, 151, 201], seen: [150, 0, 300, 400] }]);
+  });
+
+  test('at the edge that something is cut to, also in the middle of the page', async () => {
+    // As Chrome prints a long page: with white around it, and nothing of the picture there.
+    expect(await beyond((doc) => {
+      const Im = picture(doc);
+      for (const index of [0, 1]) draw(doc, `q 20 30 260 340 re W n q 300 0 0 1200 0 ${340 * index - 800} cm /Im Do Q Q`, { XObject: { Im } });
+    }, 1, [[0, [50, 10, 150, 50]]])).toEqual([{ hidden: [49, 369, 151, 391], seen: [20, 30, 280, 370] }]);
+  });
+
+  test('with only a point of it to be seen, but not what the page shows of it besides', async () => {
+    // Each page begins with the last points of the one before.
+    const repeated = (points: number, box: Box) => beyond((doc) => {
+      const Im = picture(doc);
+      for (const index of [0, 1]) draw(doc, `q 300 0 0 1200 0 ${(400 - points) * index - 800} cm /Im Do Q`, { XObject: { Im } });
+    }, 1, [[0, box]]);
+    expect(await repeated(0.8, FOOT)).toEqual([{ hidden: [49, 399, 151, 420], seen: WHOLE }]);
+    expect(await repeated(30, [50, 0, 150, 80])).toEqual([{ hidden: [49, 399, 151, 451], seen: WHOLE }]);
+    expect(await repeated(30, FOOT)).toEqual([]);
+  });
+
+  test('unless it can be seen at another place on the page', async () => {
+    const shown = (...draws: string[]) => beyond((doc) => {
+      const Im = picture(doc);
+      const mask = form(doc, '1 g 0 0 9 9 re f', {}, { Group: { S: 'Transparency', CS: 'DeviceGray' } });
+      for (const one of [part(0), draws.join(' ')]) draw(doc, one, { XObject: { Im }, ExtGState: { Masked: { SMask: { S: 'Luminosity', G: mask } } } });
+    }, 1, [[0, FOOT]]);
+    // The next part of the picture on the left, and on the right the one that is under the box.
+    const next = `q 0 0 150 400 re W n ${part(1)} Q`;
+    const [hidden, seen] = [ABOVE, [0, 0, 150, 400]];
+    expect(await shown(next)).toEqual([{ hidden, seen }]);
+    expect(await shown(next, 'q 160 0 140 400 re W n 1 0 0 1 120 0 cm', part(0), 'Q')).toEqual([]);
+    // But not if it is half as large, or if nobody can say what a mask leaves of it.
+    expect(await shown(next, 'q .4 0 0 .4 180 0 cm', part(0), 'Q')).toContainEqual({ hidden, seen });
+    expect(await shown(next, 'q /Masked gs 160 0 140 400 re W n 1 0 0 1 120 0 cm', part(0), 'Q')).toContainEqual({ hidden, seen });
+    // Many programs draw a picture strip by strip. Where one ends and the next begins there is no edge.
+    const strips = Array.from({ length: 34 }, (_, index) => `q 0 ${index * 12} 300 ${11.995} re W n ${part(0)} Q`);
+    expect(await shown(...strips)).toEqual([]);
+  });
+
+  test('beside another part of the same picture on the page with the box', async () => {
+    // Two columns, the second goes on where the first ends.
+    const columns = [0, 1].map((index) => `q ${160 * index} 0 140 400 re W n q 140 0 0 1200 ${160 * index} ${400 * index - 800} cm /Im Do Q Q`).join(' ');
+    expect(await beyond((doc) => draw(doc, columns, { XObject: { Im: picture(doc) } }), 0, [[0, [20, 0, 80, 20]]])).toEqual([
+      { hidden: [179, 399, 241, 421], seen: [160, 0, 300, 400] },
+    ]);
+  });
+
+  test('once at each place where a page draws it, however often it is under the box', async () => {
+    // A sign on a map, and each page shows the other half of it. Every one with every other would be a million.
+    const signs = (half: number) => Array.from({ length: 1000 }, (_, index) => `q 1 0 0 1 ${(index % 40) * 7} ${Math.floor(index / 40) * 15} cm ${half * 3} 0 3 3 re W n /Sign Do Q`).join(' ');
+    const found = await beyond((doc) => {
+      const Sign = form(doc, '0 0 6 3 re f', {}, { BBox: [0, 0, 6, 3] });
+      for (const half of [0, 1]) draw(doc, signs(half), { XObject: { Sign } });
+    }, 1, [[0, WHOLE]]);
+    expect(found).toHaveLength(1000);
+    expect(found[41]).toEqual({ hidden: [6, 14, 11, 19], seen: [10, 15, 13, 18] });
+  });
+
+  test('wherever it may be, if a page cannot be read', async () => {
+    const unread = (doc: PDFDocument, content: string) => [stream(doc, 'q', {}), stream(doc, content, { Filter: 'Unknown' })];
+    // Nobody can say what of the picture is under the box: it may be all that the other page does not show.
+    expect(await beyond((doc) => {
+      const Im = picture(doc);
+      draw(doc, unread(doc, part(1)), { XObject: { Im } });
+      draw(doc, 'q 350 0 0 200 0 0 cm /Im Do Q', { XObject: { Im } });
+    }, 1, [[0, FOOT]])).toEqual([{ hidden: [299, -1, 351, 201], seen: WHOLE }]);
+
+    const around = await beyond((doc) => {
+      const Im = picture(doc);
+      draw(doc, part(0), { XObject: { Im } });
+      draw(doc, unread(doc, part(1)), { XObject: { Im } });
+    }, 1, [[0, FOOT], [1, FOOT]]);
+    const isHidden = (place: Point) => around.some(({ hidden }) => holds(hidden as Box, place));
+    expect(([[-0.5, 200], [300.5, 200], [150, -0.5], [150, 400.5], [150, 200]] as Point[]).map(isHidden)).toEqual([true, true, true, true, false]);
+    // One that has nothing of it has nothing beyond its edges either.
+    expect(await beyond((doc) => {
+      draw(doc, part(0), { XObject: { Im: picture(doc) } });
+      draw(doc, unread(doc, part(1)), {});
+    }, 1, [[0, FOOT]])).toEqual([]);
+  });
+});
+
 /**
  * Pages made at random, that show the same picture in every way there is: moved, turned by quarters, mirrored, stretched, cut
  * and cut again, in the content of the page and in drawings. Whether some place of the picture can be seen on a page is asked
  * here in the plainest way: by going from step to step, from the picture to the page.
  */
-test('of pages made at random, all those are named that do not show what is under the box, and no others', async () => {
+test('of pages made at random, all those are named that do not show what is under the box, and no others, and where it lies beside what they show', async () => {
   let seed = 1;
   const next = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 32;
   const between = (from: number, to: number) => from + next() * (to - from);
@@ -416,7 +541,7 @@ test('of pages made at random, all those are named that do not show what is unde
   }
   const sizeOf = ([a, b, c, d]: Matrix) => Math.sqrt(Math.abs(a * d - b * c));
 
-  let [stayed, became] = [0, 0];
+  let [stayed, became, beside] = [0, 0, 0];
   for (const index of all.keys()) {
     const [x, y] = [between(0, 250), between(0, 350)];
     const box: Box = [x, y, x + between(5, 200), y + between(5, 200)];
@@ -433,6 +558,21 @@ test('of pages made at random, all those are named that do not show what is unde
     expect([index, ...found]).toEqual([index, ...expected]);
     became += found.length;
     stayed += others.length - found.length;
+
+    // Where nothing of the picture can be seen, it has no edge either.
+    const some = others.filter((other) => other % 10 === index % 10 && !isEmpty(shown[other]!));
+    for (const [other, edges] of beyondOf(doc, new Map([[index, [box]]]), some)) {
+      const [left, bottom, right, top] = shown[other]!;
+      for (const place of inPicture) {
+        const [x, y] = at(place, wholes[other]!);
+        /** How far inside the edge of what can be seen it is. */
+        const inside = Math.min(x - left, right - x, y - bottom, top - y);
+        const isBeyond = edges.some(({ hidden }) => holds(hidden, [x, y]));
+        // A little beyond the edge it may be there only because numbers are rounded, and up to a point inside it nobody would see it.
+        if (inside < -0.1 && !isBeyond || inside > 1 && isBeyond) expect.fail(`${place} of ${index} on ${other}, ${inside} inside: ${JSON.stringify(edges)}`);
+        if (isBeyond) beside++;
+      }
+    }
   }
-  expect(Math.min(stayed, became)).toBeGreaterThan(1000);
+  expect(Math.min(stayed, became, beside)).toBeGreaterThan(1000);
 });

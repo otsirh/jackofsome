@@ -1,10 +1,10 @@
 import { CanvasLimitError, isSafe } from '@jackofsome/image';
 import { draw } from '@jackofsome/pdf';
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import type { Rect, Size } from './boxes.ts';
+import type { Beyond, Size } from './boxes.ts';
 import { common, isEmpty, uncovered, within, type Area } from './engine/pixels.ts';
-import { pixelsUnder, SPARE, type Raster } from './engine/raster.ts';
-import { isSmaller, REACH, reachIn, reachOf, type Reach } from './engine/reach.ts';
+import { pixelsAround, pixelsWith, SPARE, type Raster } from './engine/raster.ts';
+import { isLarger, REACH, reachIn, reachOf, type Reach } from './engine/reach.ts';
 
 /** The page cannot be drawn, or not all of it. What is missing would be lost, and nobody would notice. */
 export class UndrawnError extends Error {
@@ -51,7 +51,7 @@ const MOST_FOR_PATTERN = 8;
 
 /**
  * Draws a part of a page from edge to edge of a canvas. For each box it gives back how much larger that has to be, in pixels,
- * so that nothing beside it depends on what is under it.
+ * so that nothing beside it depends on what is under it. What is hidden beyond an edge of what the page shows is like a box there.
  *
  * A picture seldom has the pixels of the page, and is made larger or smaller to fit. The browser then mixes the ones that lie
  * next to each other, and along the edge of a box some of them are under it. This happens more than once: pdf.js halves a
@@ -60,27 +60,30 @@ const MOST_FOR_PATTERN = 8;
  * from its place a dot can be by then (`engine/reach.ts`), and makes each box as large as what lies along its edge asks for.
  * A scan with the usual 150 to 600 dots an inch asks for up to a pixel and a half more than a box gets anyway.
  */
-export async function drawPart(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: Raster, part: Area, boxes: Rect[]): Promise<number[]> {
+export async function drawPart(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: Raster, part: Area, boxes: Beyond[]): Promise<number[]> {
   const spares = await drawOnce(page, canvas, raster, part, boxes, false);
   // Only a very coarse picture that is to be smooth asks for so much. It is drawn once more, with every dot for itself.
-  return spares.every((spare) => spare <= MOST) ? spares : drawOnce(page, canvas, raster, part, boxes, true);
+  const isFine = boxes.every((box, index) => spares[index]! <= MOST || isEmpty(pixelsWith(box, raster, spares[index]!)));
+  return isFine ? spares : drawOnce(page, canvas, raster, part, boxes, true);
 }
 
-async function drawOnce(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: Raster, part: Area, boxes: Rect[], isCoarseSharp: boolean): Promise<number[]> {
+async function drawOnce(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: Raster, part: Area, boxes: Beyond[], isCoarseSharp: boolean): Promise<number[]> {
   const { drawImage, createPattern } = CanvasRenderingContext2D.prototype;
   // All of this is counted from the corner of the part. The boxes beyond its edges matter too: they can grow into it.
   const [sheet, paper] = [part, { left: 0, top: 0, right: raster.width, bottom: raster.height }].map((area) => within(area, part)) as [Area, Area];
   const spares = boxes.map(() => SPARE);
-  const areas = boxes.map((box) => within(pixelsUnder(box, raster, SPARE), part));
+  const areas = boxes.map(({ hidden }) => within(pixelsAround(hidden, raster, SPARE), part));
+  const covered = boxes.map((box) => within(pixelsWith(box, raster, SPARE), part));
   // What is under the boxes with all of it cannot show beside them, and must not count: their size would tell something about it.
   const boxesOn = ({ left, top, right, bottom }: Area) => {
     // pdf.js makes none of its canvases larger than this one. So what ends right at the edge of the part may go on beyond it.
-    const seen = common({
-      left: left === sheet.left ? paper.left : left, top: top === sheet.top ? paper.top : top,
-      right: right === sheet.right ? paper.right : right, bottom: bottom === sheet.bottom ? paper.bottom : bottom,
-    }, paper);
-    const near = areas.flatMap((area, index) => (isEmpty(common(area, seen)) ? [] : index));
-    return uncovered(seen, near.map((index) => areas[index]!)).length > 0 ? near : [];
+    const place = {
+      left: left === sheet.left ? -Infinity : left, top: top === sheet.top ? -Infinity : top,
+      right: right === sheet.right ? Infinity : right, bottom: bottom === sheet.bottom ? Infinity : bottom,
+    };
+    const seen = common(place, paper);
+    const near = areas.flatMap((area, index) => (isEmpty(common(area, place)) ? [] : index));
+    return !isEmpty(seen) && uncovered(seen, near.map((index) => covered[index]!)).length > 0 ? near : [];
   };
   /** What is on the canvases that pdf.js makes for itself, by the place of each piece. */
   const pieces = new WeakMap<object, Map<string, Piece>>();
@@ -121,7 +124,7 @@ async function drawOnce(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: R
       const isSmooth = context.imageSmoothingEnabled;
       const arrive = (isSmooth: boolean) => coming.map(({ place, reach, moved }) => ({ place: placeOf(place, matrix), reach: reachOf(reach, { matrix, isSmooth, isOnPixels }), moved }));
       let arrived = arrive(isSmooth);
-      if (isCoarseSharp && isSmooth && !isSmaller(matrix) && arrived.some(({ place, reach, moved }) => Math.max(...reach) + moved - 0.5 > MOST && (!isPage || boxesOn(place).length > 0))) {
+      if (isCoarseSharp && isSmooth && isLarger(matrix) && arrived.some(({ place, reach, moved }) => Math.max(...reach) + moved - 0.5 > MOST && (!isPage || boxesOn(place).length > 0))) {
         arrived = arrive(false);
         context.imageSmoothingEnabled = false;
       }
