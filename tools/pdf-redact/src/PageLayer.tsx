@@ -1,5 +1,5 @@
-import { takeHold, useMessages } from '@jackofsome/kit';
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useMessages, useOnePointer } from '@jackofsome/kit';
+import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { clipTo, corners, dragCorner, moveWithin, rectFrom, type Box, type Point, type Rect, type Size } from './boxes.ts';
 import { messages } from './messages.ts';
 import css from './pdf-redact.module.css';
@@ -14,13 +14,11 @@ interface Props {
   selected: string | null;
   onSelect: (id: string | null) => void;
   onAdd: (rect: Rect) => void;
-  /** `live` marks the follow-up steps of one drag, which undo as a single change. */
+  /** `live` is for an arrow key that is held down: all of its steps undo as a single change. */
   onChange: (id: string, rect: Rect, live: boolean) => void;
   onRemove: (id: string) => void;
 }
 
-/** How long a finger has to rest before it draws: moving it at once means scrolling. */
-const HOLD = 300;
 /** In CSS pixels: a pointer that has gone less far has not moved. */
 const SLIP = 5;
 /** And a box smaller than this, either way, is a slip of the hand. */
@@ -31,145 +29,65 @@ const ARROWS: Record<string, Point> = {
 };
 
 interface Gesture {
-  /** The finger has rested for long enough. */
-  begin?: () => void;
-  move: (to: Point) => void;
-  /** `given up`: the browser took the finger for scrolling, or Esc was pressed. */
-  end: (givenUp: boolean) => void;
+  from: Point;
+  /** What is moved, or resized by one of its corners. Without it a new box is drawn. */
+  box?: Box;
+  corner?: number;
+  /** What has come of it so far. */
+  rect?: Rect;
 }
 
 /** Lies over a page: draws its boxes and turns the pointer into new ones. */
 export function PageLayer({ size, scale, boxes, selected, onSelect, onAdd, onChange, onRemove }: Props) {
   const t = useMessages(messages);
   const layer = useRef<HTMLDivElement>(null);
-  const [draft, setDraft] = useState<Rect | null>(null);
-  /** The box under the pointer right now. It is see-through for as long, to show what it covers. */
-  const [moving, setMoving] = useState<string | null>(null);
-  const stop = useRef<(() => void) | null>(null);
-  useEffect(() => () => stop.current?.(), []);
-  /** A finger is drawing or dragging, and the page must not scroll away under it. */
-  const held = useRef(false);
-  // Listening from the start and not only once a finger has rested: a browser settles when a touch
-  // begins whether its moves can be held back, by who is listening then. A listener added later
-  // comes too late in Safari, and the page scrolls away under the box that is being drawn.
-  useEffect(() => {
-    const element = layer.current!;
-    const onTouchMove = (move: TouchEvent) => {
-      if (held.current) move.preventDefault();
-    };
-    element.addEventListener('touchmove', onTouchMove, { passive: false });
-    return () => element.removeEventListener('touchmove', onTouchMove);
-  }, []);
+  const gesture = useRef<Gesture | null>(null);
+  /** What the pointer draws, moves or resizes, as it is by now. Nothing of it counts before it is let go. */
+  const [preview, setPreview] = useState<{ id?: string; rect: Rect } | null>(null);
 
   const at = (event: { clientX: number; clientY: number }): Point => {
     const box = layer.current!.getBoundingClientRect();
     return { x: (event.clientX - box.left) / scale, y: (event.clientY - box.top) / scale };
   };
-
-  /** Follows a pointer from the press until it is let go. Told to `wait`, only after it has rested in place. */
-  const follow = (event: ReactPointerEvent, wait: boolean, gesture: Gesture) => {
-    if (event.button !== 0 || !event.isPrimary) return;
-    stop.current?.();
-    const { pointerId, clientX, clientY } = event;
-    let ready = !wait;
-    let moved = false;
-    held.current = ready;
-    if (ready) takeHold();
-    const hold = wait ? window.setTimeout(() => {
-      held.current = ready = true;
-      takeHold();
-      gesture.begin?.();
-    }, HOLD) : 0;
-
-    const finish = (givenUp: boolean) => {
-      clearTimeout(hold);
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onCancel);
-      window.removeEventListener('keydown', onKey, true);
-      stop.current = null;
-      held.current = false;
-      gesture.end(givenUp);
-    };
-    const onMove = (move: PointerEvent) => {
-      if (move.pointerId !== pointerId) return;
-      // The button was let go where the page could not see it, over another window for one.
-      if (move.pointerType === 'mouse' && (move.buttons & 1) === 0) return finish(false);
-      const far = Math.hypot(move.clientX - clientX, move.clientY - clientY) >= SLIP;
-      if (!ready) {
-        if (far) finish(true); // Moved before the hold was over: this is scrolling.
-        return;
-      }
-      if (!moved && !far) return;
-      moved = true;
-      gesture.move(at(move));
-    };
-    const onUp = (up: PointerEvent) => {
-      if (up.pointerId === pointerId) finish(false);
-    };
-    const onCancel = (cancel: PointerEvent) => {
-      if (cancel.pointerId === pointerId) finish(true);
-    };
-    const onKey = (key: KeyboardEvent) => {
-      if (key.key !== 'Escape') return;
-      key.stopPropagation();
-      finish(true);
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onCancel);
-    window.addEventListener('keydown', onKey, true);
-    stop.current = () => finish(true);
+  const show = (rect: Rect) => {
+    gesture.current!.rect = rect;
+    setPreview({ id: gesture.current!.box?.id, rect });
   };
+  const letGo = () => {
+    gesture.current = null;
+    setPreview(null);
+  };
+  const isTooSmall = ({ width, height }: Rect) => width * scale < SMALLEST || height * scale < SMALLEST;
 
-  const startDrawing = (event: ReactPointerEvent) => {
-    if (event.target !== event.currentTarget) return;
-    const from = at(event);
-    let rect: Rect | null = null;
-    const show = (next: Rect) => setDraft((rect = next));
-    follow(event, event.pointerType === 'touch', {
+  const press = useOnePointer<[box?: Box, corner?: number]>({
+    rests: (box) => !box,
+    begin: (event, box, corner) => {
+      const from = at(event);
+      gesture.current = { from, box, corner };
+      if (box) onSelect(box.id);
       // A dot where the box starts tells the finger that it may go.
-      begin: () => show({ ...from, width: 0, height: 0 }),
-      move: (to) => show(clipTo(rectFrom(from, to), size)),
-      end: (givenUp) => {
-        setDraft(null);
-        if (givenUp) return;
-        if (rect && rect.width * scale >= SMALLEST && rect.height * scale >= SMALLEST) onAdd(rect);
-        else onSelect(null);
-      },
-    });
-  };
-
-  const startMoving = (event: ReactPointerEvent, box: Box) => {
-    // A finger on a box that is not selected scrolls the page. A tap selects the box.
-    if (event.pointerType === 'touch' && box.id !== selected) return;
-    onSelect(box.id);
-    const from = at(event);
-    let live = false;
-    follow(event, false, {
-      move: (to) => {
-        onChange(box.id, moveWithin(box, to.x - from.x, to.y - from.y, size), live);
-        live = true;
-        setMoving(box.id);
-      },
-      end: () => setMoving(null),
-    });
-  };
-
-  const startResizing = (event: ReactPointerEvent, box: Box, corner: number) => {
-    event.stopPropagation(); // The box under the handle would take it for a move.
-    let live = false;
-    follow(event, false, {
-      move: (to) => {
-        const next = dragCorner(box, corner, to, size);
-        if (next.width * scale < SMALLEST || next.height * scale < SMALLEST) return;
-        onChange(box.id, next, live);
-        live = true;
-        setMoving(box.id);
-      },
-      end: () => setMoving(null),
-    });
-  };
+      else if (event.pointerType === 'touch') show({ ...from, width: 0, height: 0 });
+    },
+    move: (event) => {
+      const { from, box, corner, rect } = gesture.current!;
+      const to = at(event);
+      if (!rect && Math.hypot(to.x - from.x, to.y - from.y) * scale < SLIP) return;
+      if (!box) return show(clipTo(rectFrom(from, to), size));
+      if (corner === undefined) return show(moveWithin(box, to.x - from.x, to.y - from.y, size));
+      const next = dragCorner(box, corner, to, size);
+      if (!isTooSmall(next)) show(next);
+    },
+    end: () => {
+      const { box, rect } = gesture.current!;
+      letGo();
+      // Delete can be pressed with the box in the hand.
+      if (box) return rect && boxes.some(({ id }) => id === box.id) && onChange(box.id, rect, false);
+      if (rect && !isTooSmall(rect)) onAdd(rect);
+      else onSelect(null);
+    },
+    tap: () => onSelect(null),
+    drop: letGo,
+  });
 
   const onBoxKey = (event: ReactKeyboardEvent, box: Box) => {
     const arrow = event.target === event.currentTarget ? ARROWS[event.key] : undefined;
@@ -196,21 +114,27 @@ export function PageLayer({ size, scale, boxes, selected, onSelect, onAdd, onCha
   const place = ({ x, y, width, height }: Rect) => ({ left: x * scale, top: y * scale, width: width * scale, height: height * scale });
 
   return (
-    <div ref={layer} className={css.layer} onPointerDown={startDrawing} onContextMenu={(event) => event.preventDefault()}>
+    <div
+      ref={layer} className={css.layer}
+      onPointerDown={(event) => event.target === event.currentTarget && press(event)}
+      onContextMenu={(event) => event.preventDefault()}
+    >
       {boxes.map((box) => (
         <div
           key={box.id}
           className={css.box}
           data-box={box.id}
           data-selected={box.id === selected || undefined}
-          data-moving={box.id === moving || undefined}
-          style={place(box)}
+          // See-through for as long as it is moved, to show what it covers.
+          data-moving={box.id === preview?.id || undefined}
+          style={place(box.id === preview?.id ? preview.rect : box)}
           tabIndex={0}
           role="group"
           aria-label={t.box}
           onFocus={(event) => event.target === event.currentTarget && onSelect(box.id)}
           onClick={() => onSelect(box.id)}
-          onPointerDown={(event) => startMoving(event, box)}
+          // A finger on a box that is not selected scrolls the page. A tap selects the box.
+          onPointerDown={(event) => (event.pointerType !== 'touch' || box.id === selected) && press(event, box)}
           onKeyDown={(event) => onBoxKey(event, box)}
         >
           {box.id === selected && corners(box).map((_, corner) => (
@@ -221,13 +145,13 @@ export function PageLayer({ size, scale, boxes, selected, onSelect, onAdd, onCha
               data-corner={corner}
               aria-label={t.resize}
               title={t.resize}
-              onPointerDown={(event) => startResizing(event, box, corner)}
+              onPointerDown={(event) => press(event, box, corner)}
               onKeyDown={(event) => onHandleKey(event, box, corner)}
             />
           ))}
         </div>
       ))}
-      {draft && <div className={css.draft} style={place(draft)} />}
+      {preview && !preview.id && <div className={css.draft} style={place(preview.rect)} />}
     </div>
   );
 }

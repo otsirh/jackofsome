@@ -1,5 +1,5 @@
-import { takeHold, useLang, useMessages } from '@jackofsome/kit';
-import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useLang, useMessages, useOnePointer } from '@jackofsome/kit';
+import { useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { MARK_GRID, MARK_PATHS, MARK_STROKE } from '../engine/text.ts';
 import type { Item } from '../engine/types.ts';
 import { documentFontFamily } from '../fonts.ts';
@@ -10,6 +10,8 @@ import { dragCorner, type Size } from './place.ts';
 
 interface Props {
   item: Item;
+  /** The same item as the pointer has it by now, for as long as it is in the hand. Nothing of that counts before it is let go. */
+  held: Item | null;
   /** The id of the text on what can be done with it. */
   describedBy: string;
   /** The size of the page, in points. */
@@ -24,9 +26,8 @@ interface Props {
   /** The page under the pointer, and the place on it in points. */
   locate: (event: PointerEvent) => { page: number; x: number; y: number };
   onSelect: () => void;
-  /** When the pointer takes hold of the item, and when it lets go. */
-  onHold: (holds: boolean) => void;
-  /** `live` marks the follow-up steps of one drag, which undo as a single change. Returns whether there is one to undo. */
+  onHold: (held: Item | null) => void;
+  /** `live` is for an arrow key that is held down: all of its steps undo as a single change. Returns whether there is one to undo. */
   onChange: (item: Item, live: boolean) => boolean;
   onResize: (larger: boolean) => void;
   onRemove: () => void;
@@ -34,72 +35,63 @@ interface Props {
 }
 
 interface Drag {
-  pointer: number;
   /** Where the press was: in the window, and on the item, in points. */
   x: number;
   y: number;
   grip: { x: number; y: number };
-  from: Item;
-  moved: boolean;
   resize: boolean;
+  /** What has come of it so far. */
+  now?: Item;
 }
 
 const DRAG_THRESHOLD = 3;
 
-export function PlacedItem({ item, describedBy, page, scale, selected, away, locate, onSelect, onHold, onChange, onResize, onRemove, onEdit }: Props) {
+export function PlacedItem({
+  item: kept, held, describedBy, page, scale, selected, away, locate, onSelect, onHold, onChange, onResize, onRemove, onEdit,
+}: Props) {
   const t = useMessages(messages);
   const lang = useLang();
+  /** What is seen of it. */
+  const item = held ?? kept;
+  const element = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
-  /** Whether this drag, or the arrow key held down, has made its step to undo. The rest of it goes into the same one. */
+  /** Whether the arrow key that is held down has made its step to undo. The rest of it goes into the same one. */
   const stepped = useRef(false);
 
-  /** The drag that this pointer makes. Another finger on the item makes none, and does not end one. */
-  const dragOf = (event: PointerEvent) => (drag.current?.pointer === event.pointerId ? drag.current : null);
-
-  const start = (event: PointerEvent, resize: boolean) => {
-    if (event.button !== 0 || !event.isPrimary) return;
-    event.stopPropagation();
-    takeHold();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const box = event.currentTarget.getBoundingClientRect();
-    const grip = { x: (event.clientX - box.left) / scale, y: (event.clientY - box.top) / scale };
-    drag.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, grip, from: item, moved: false, resize };
-    stepped.current = false;
-    onSelect();
-    onHold(true);
-  };
-  const follow = (current: Drag, event: PointerEvent) => {
-    const dx = event.clientX - current.x;
-    if (!current.moved && Math.hypot(dx, event.clientY - current.y) < DRAG_THRESHOLD) return;
-    current.moved = true;
-    const { from, grip } = current;
+  const follow = (event: PointerEvent) => {
+    const { x, grip, resize } = drag.current!;
     const to = locate(event);
-    const next = current.resize && from.kind === 'image'
-      ? dragCorner(from, dx / scale, page)
-      : { ...from, page: to.page, x: to.x - grip.x, y: to.y - grip.y };
-    stepped.current = onChange(next, stepped.current);
-  };
-  const move = (event: PointerEvent) => {
-    const current = dragOf(event);
-    if (!current) return;
-    if (event.pointerType !== 'mouse' || event.buttons & 1) return follow(current, event);
-    // The button was let go where the page could not see it, over another window for one.
-    // Firefox would still send the next click here, wherever it is made.
-    (event.target as Element).releasePointerCapture(event.pointerId);
-    letGo();
-  };
-  const end = (event: PointerEvent) => {
-    const current = dragOf(event);
-    if (!current) return;
-    // The page can have been scrolled under a pointer that stood still.
-    if (current.moved) follow(current, event);
-    letGo();
-    if (!current.moved && !current.resize && item.kind === 'text') onEdit();
+    const now = resize && kept.kind === 'image'
+      ? dragCorner(kept, (event.clientX - x) / scale, page)
+      : { ...kept, page: to.page, x: to.x - grip.x, y: to.y - grip.y };
+    drag.current!.now = now;
+    onHold(now);
   };
   const letGo = () => {
     drag.current = null;
-    onHold(false);
+    onHold(null);
   };
+  const press = useOnePointer<[resize: boolean]>({
+    begin: ({ clientX: x, clientY: y }, resize) => {
+      const layer = element.current!.parentElement!.getBoundingClientRect();
+      drag.current = { x, y, grip: { x: (x - layer.left) / scale - kept.x, y: (y - layer.top) / scale - kept.y }, resize };
+      onHold(kept);
+    },
+    move: (event) => {
+      const { x, y, now } = drag.current!;
+      if (now || Math.hypot(event.clientX - x, event.clientY - y) >= DRAG_THRESHOLD) follow(event);
+    },
+    end: (event) => {
+      // The page can have been scrolled under a pointer that stood still. If it was let go out of sight, this is not where.
+      if (drag.current!.now && event.type === 'pointerup') follow(event);
+      const { now, resize } = drag.current!;
+      letGo();
+      if (!now && !resize && kept.kind === 'text') return onEdit();
+      onSelect();
+      if (now) onChange(now, false);
+    },
+    drop: letGo,
+  });
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
@@ -118,6 +110,7 @@ export function PlacedItem({ item, describedBy, page, scale, selected, away, loc
     event.preventDefault();
   };
 
+  const inUse = selected || held !== null;
   const style: CSSProperties = { left: item.x * scale, top: item.y * scale };
   if (away) {
     style.visibility = 'hidden';
@@ -148,8 +141,9 @@ export function PlacedItem({ item, describedBy, page, scale, selected, away, loc
 
   return (
     <div
+      ref={element}
       className={css.item}
-      data-selected={selected || undefined}
+      data-selected={inUse || undefined}
       data-item={item.id}
       style={style}
       tabIndex={0}
@@ -158,18 +152,15 @@ export function PlacedItem({ item, describedBy, page, scale, selected, away, loc
       aria-describedby={describedBy}
       onFocus={(event) => event.target === event.currentTarget && onSelect()}
       onKeyDown={onKeyDown}
-      onPointerDown={(event) => start(event, false)}
-      onPointerMove={move}
-      onPointerUp={end}
-      onPointerCancel={(event) => dragOf(event) && letGo()}
+      onPointerDown={(event) => press(event, false)}
       onClick={(event) => event.stopPropagation()}
     >
       {body}
-      {selected && (
+      {inUse && (
         <ItemTools below={item.y * scale < 56} onResize={onResize} onRemove={onRemove} />
       )}
-      {selected && item.kind === 'image' && (
-        <span className={css.handle} title={t.resize} onPointerDown={(event) => start(event, true)} />
+      {inUse && item.kind === 'image' && (
+        <span className={css.handle} title={t.resize} onPointerDown={(event) => press(event, true)} />
       )}
     </div>
   );

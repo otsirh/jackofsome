@@ -612,20 +612,22 @@ keeps the focus and does nothing. `packages/kit/test/button.test.ts` finds a but
 
 ### With a pen, a finger or a mouse
 
-Whoever writes with a pen on a tablet lays the hand on the glass, and the page hears of both. So where something is
-drawn by hand, in annotate and in the signature dialog of pdf-sign, one rule says whose the line is (`useOnePointer()` in
-the kit):
+Whoever writes with a pen on a tablet lays the hand on the glass, and the page hears of both. So wherever something is
+drawn or dragged by hand, one rule says whose it is (`useOnePointer()` in the kit): in annotate, with the boxes of
+pdf-redact and the pages of pdf-pages, and in pdf-sign with what is placed on a page and in the dialog for the signature.
 
-- A line belongs to the pointer that began it. Nobody else adds to it or ends it. It goes to where that pointer lets go,
-  also if a busy phone tells the page of nothing in between.
+- A line or a drag belongs to the pointer that began it. Nobody else adds to it or ends it, and a touch beside it presses
+  nothing. It goes to where that pointer lets go, also if a busy phone tells the page of nothing in between.
 - A pen and a mouse go before a touch, which may be the palm. As soon as one of them comes, what the touch has begun is
   dropped. As long as a pen is near the glass, and for two seconds after that, a touch begins nothing.
 - What the system takes back (`pointercancel`) does not count: it does so with a palm that it has recognized. And two
-  fingers that make the picture in annotate larger leave nothing of what the first of them has begun.
-- Whoever has no pen draws with a finger.
+  fingers that make the page larger leave nothing of what the first of them has begun.
+- Escape gives up what is being drawn or dragged.
+- Whoever has no pen draws with a finger. Where that scrolls the page, on the pages of pdf-redact and of pdf-pages, it has
+  to rest for a moment first, and then the page stays still under it.
 
-What is dropped must leave no trace. So in annotate a press changes nothing before the release: until then, what it will
-add or change is only shown.
+What is dropped must leave no trace. So a press changes nothing before the release: until then, what it will add or change
+is only shown.
 
 ### On a page that has been made larger
 

@@ -60,8 +60,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const [turned, setTurned] = useState<[from: Work, to: Work] | null>(null);
   const [draft, setDraft] = useState<TextItem | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  /** The item in the hand, and the page it was taken from. */
-  const [held, setHeld] = useState<{ id: string; page: number } | null>(null);
+  /** The item in the hand, as the pointer has it by now. Nothing of that counts before it is let go. */
+  const [held, setHeld] = useState<Item | null>(null);
+  const heldId = held?.id;
   const [textSize, setTextSize] = useState(12);
 
   const [signature, setSignature] = useState<Signature | null>(loadSignature);
@@ -193,7 +194,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   /** The page under the pointer, and the place on it. */
   const locate = ({ clientX, clientY }: { clientX: number; clientY: number }) =>
     pageAt(clientX, clientY, pageElements.current, scale, findSight());
-  /** What is drawn on a page: its items, and the one taken from it, for as long as that is in the hand. */
+  /** What is drawn on a page: its items, and the one that is held over it. */
   const itemsOn = (page: number) =>
     placed.filter((item) => item.id !== draft?.id && (item.page === page || (item.id === held?.id && held.page === page)));
   const focusOn = (id: string) => {
@@ -208,11 +209,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     // Enter that is still held down on the button would add empty lines to the text there.
     ignoreHeldKey();
   };
-  // An item let go on another page is another element there. The keyboard goes over to it.
+  // An item let go on another page is another element there. The keyboard goes over to it, but not to what a palm has only touched.
   useEffect(() => {
-    if (!held) return;
-    return () => void focusOn(held.id);
-  }, [held]);
+    if (!heldId) return;
+    return () => viewer.current?.querySelector<HTMLElement>(`[data-item="${heldId}"][data-selected]`)?.focus({ preventScroll: true });
+  }, [heldId]);
 
   // -------------------------------------------------------------- signature
 
@@ -358,7 +359,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     if (belongsToField(event) && !(step && isAtRest(event.target))) return;
     if (step) {
       event.preventDefault();
-      // The drag would go on without its step to undo.
+      // What is in the hand could be gone by then.
       if (held) return;
       turn(step);
     } else if (event.key === 'Escape') {
@@ -521,14 +522,15 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                 <PlacedItem
                   key={item.id}
                   item={item}
+                  held={item.id === heldId ? place(held!) : null}
                   describedBy={`${keysId}-${item.kind === 'text' ? 'text' : 'other'}`}
                   page={info}
                   scale={scale}
                   selected={selected === item.id}
-                  away={item.page !== page}
+                  away={item.id === heldId && held!.page !== page}
                   locate={locate}
                   onSelect={() => setSelected(item.id)}
-                  onHold={(holds) => setHeld(holds ? { id: item.id, page } : null)}
+                  onHold={setHeld}
                   onChange={change}
                   onResize={(larger) => resize(item, larger)}
                   onRemove={() => remove(item.id)}

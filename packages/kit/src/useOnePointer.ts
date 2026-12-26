@@ -1,17 +1,21 @@
-import { useEffectEvent, useLayoutEffect, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { takeHold } from './takeHold.ts';
 
 /** For so long after a pen was last near the glass, in milliseconds, a touch may still be the hand that holds it. */
 const PEN_AT_HAND = 2000;
 /** A finger that has gone this far, in pixels, is drawing. Before that, a second one beside it means that the two make the page larger. */
 const DRAWING = 10;
+/** Where a finger scrolls the page, it has to rest for so long before it begins anything, in milliseconds. */
+const REST = 300;
+/** One that has gone this far before that, in pixels, scrolls. */
+const SCROLLING = 5;
 
 interface Options {
-  /** Two fingers make the page larger there. It is `touch-action` that lets them. */
+  /** Two fingers make the page larger there, also once the first one draws. It is `touch-action` that lets them. */
   zooms?: boolean;
 }
 
-type Step = 'move' | 'end' | 'drop';
+type Step = 'move' | 'end' | 'drop' | 'tap';
 type Heard = Pick<PointerEvent, 'type' | 'pointerId' | 'pointerType' | 'isPrimary' | 'button' | 'buttons' | 'clientX' | 'clientY' | 'timeStamp'>;
 
 /**
@@ -25,15 +29,20 @@ type Heard = Pick<PointerEvent, 'type' | 'pointerId' | 'pointerType' | 'isPrimar
  * Apart from the hook, so that it can be tested without a page.
  */
 export function onePointer({ zooms = false }: Options = {}) {
-  /** The pointer that draws, where it came down, and where it was last. `seen` is what was seen of the page when another finger joined it. */
-  let holder: { id: number; type: string; x: number; y: number; last: { x: number; y: number }; draws: boolean; seen?: string } | null = null;
+  /**
+   * The pointer that draws, where it came down, and where it was last. A finger that has to rest first has not `begun`.
+   * `seen` is what was seen of the page when another finger joined it.
+   */
+  let holder: { id: number; type: string; x: number; y: number; last: { x: number; y: number }; begun: boolean; draws: boolean; seen?: string } | null = null;
   let penAt = -Infinity;
   /** The press that is being heard of is the second finger of two that make the page larger. */
   let pinches = false;
 
-  const letGo = (...steps: Step[]) => {
+  const letGo = (...steps: Step[]): Step[] => {
+    const { begun } = holder!;
     holder = null;
-    return steps;
+    if (begun) return steps;
+    return steps.includes('end') ? ['tap'] : [];
   };
 
   return {
@@ -50,11 +59,14 @@ export function onePointer({ zooms = false }: Options = {}) {
         // Chromium does not always say so when it takes the fingers for making the page larger. But then the page moves.
         if (event.type === 'pointercancel' || (holder.seen && holder.seen !== seenOfPage())) return letGo('drop');
         const { clientX: x, clientY: y } = event;
+        const gone = Math.hypot(x - holder.x, y - holder.y);
+        if (!holder.begun && gone >= SCROLLING) return letGo('drop');
         // On a busy phone, a quick stroke can be over before the page has heard of a single move.
         if (event.type === 'pointerup') return x === holder.last.x && y === holder.last.y ? letGo('end') : letGo('move', 'end');
         // With nothing pressed, it was let go where the page could not see it, over another window for one.
         if (event.buttons === 0) return letGo('end');
-        holder.draws ||= Math.hypot(x - holder.x, y - holder.y) > DRAWING;
+        if (!holder.begun) return [];
+        holder.draws ||= gone > DRAWING;
         holder.last = { x, y };
         return ['move'];
       }
@@ -62,7 +74,7 @@ export function onePointer({ zooms = false }: Options = {}) {
       if (press && event.isPrimary && event.pointerType === holder.type) return letGo('drop');
       if (holder.type !== 'touch') return [];
       if (pen || (press && event.pointerType === 'mouse')) return letGo('drop');
-      if (!press || !zooms) return [];
+      if (!press || (holder.begun && !zooms)) return [];
       if (holder.draws) {
         holder.seen ??= seenOfPage();
         return [];
@@ -71,10 +83,28 @@ export function onePointer({ zooms = false }: Options = {}) {
       return letGo('drop');
     },
 
-    /** Whether a press on the canvas begins a line. `hear` has to know of it already. */
-    takes({ pointerId: id, pointerType: type, button, clientX: x, clientY: y, timeStamp }: Heard): boolean {
-      if (holder || pinches || button !== 0 || (type === 'touch' && timeStamp - penAt < PEN_AT_HAND)) return false;
-      holder = { id, type, x, y, last: { x, y }, draws: false };
+    /**
+     * Whether a press on the canvas begins a line. `hear` has to know of it already. If it `rests` first, the line begins
+     * only once it has `rested`, and no other finger may be on the glass by then: with two of them the page is made larger.
+     */
+    takes({ pointerId: id, pointerType: type, isPrimary, button, clientX: x, clientY: y, timeStamp }: Heard, rests = false): boolean {
+      if (holder || pinches || button !== 0 || (type === 'touch' && timeStamp - penAt < PEN_AT_HAND) || (rests && !isPrimary)) return false;
+      holder = { id, type, x, y, last: { x, y }, begun: !rests, draws: false };
+      return true;
+    },
+
+    /** The time is up. Whether there is a finger that has rested for as long, and begins its line now. */
+    rested(): boolean {
+      if (!holder || holder.begun) return false;
+      return (holder.begun = true);
+    },
+
+    isDrawing: () => holder?.begun === true,
+
+    /** Whether there was a line to give up. Its pointer may still be down, and nothing comes of that any more. */
+    giveUp(): boolean {
+      if (!holder?.begun) return false;
+      holder = null;
       return true;
     },
   };
@@ -86,25 +116,53 @@ function seenOfPage(): string {
   return [scale, pageLeft, pageTop].join();
 }
 
-interface Line {
-  begin: (event: PointerEvent) => void;
+interface Line<What extends unknown[]> {
+  /** Whether a finger scrolls the page there, so that it has to rest for a moment before it begins this. */
+  rests?: (...what: What) => boolean;
+  /** `what` is what was pressed, as it was given to the function that this hook returns. */
+  begin: (event: PointerEvent, ...what: What) => void;
   /** Also comes for the place where the pointer lets go, if the page has not heard of it there before. */
   move: (event: PointerEvent) => void;
   /** The pointer has let go. */
-  end: () => void;
-  /** It was the palm, or a finger that makes the page larger. Nothing may be left of what it has begun. */
+  end: (event: PointerEvent) => void;
+  /** It was the palm, a finger that makes the page larger, or it was given up with Escape. Nothing may be left of what it has begun. */
   drop: () => void;
+  /** A finger was let go before it has rested, in the same place. */
+  tap?: () => void;
 }
 
-/** For what is drawn by hand, a single pointer at a time: see `onePointer`. Gives what the canvas has to do on `pointerdown`. */
-export function useOnePointer({ begin, ...steps }: Line, options?: Options) {
+/**
+ * For what is drawn or dragged by hand, a single pointer at a time: see `onePointer`. Gives what the canvas has to do on
+ * `pointerdown`. Where one thing lies on another, such as a corner on its box, both may do this: the one on top hears of
+ * the press first, and then it is taken.
+ */
+export function useOnePointer<What extends unknown[] = []>({ rests, begin, ...steps }: Line<What>, options?: Options) {
   const [pointers] = useState(() => onePointer(options));
+  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const start = useEffectEvent((canvas: Element, event: PointerEvent, what: What) => {
+    takeHold();
+    canvas.setPointerCapture(event.pointerId);
+    begin(event, ...what);
+  });
   const hear = useEffectEvent((event: PointerEvent) => {
     for (const step of pointers.hear(event)) {
       // It was let go somewhere else. Firefox would still send the next click here, wherever it is made.
       if (step === 'end' && event.type !== 'pointerup') (event.target as Element).releasePointerCapture(event.pointerId);
-      steps[step](event);
+      steps[step]?.(event);
     }
+  });
+  const giveUp = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !pointers.giveUp()) return;
+    // It is for this alone, and closes no dialog.
+    event.preventDefault();
+    event.stopPropagation();
+    steps.drop();
+    // The pointer is still down, and nothing may come of its release either. That is a click on whatever lies there.
+    const next = new AbortController();
+    const options = { capture: true, signal: next.signal };
+    window.addEventListener('click', (click) => click.detail > 0 && click.stopPropagation(), options);
+    window.addEventListener('pointerdown', () => next.abort(), options);
   });
   // `useEffect` may stop listening only a moment after the canvas has gone.
   useLayoutEffect(() => {
@@ -112,13 +170,24 @@ export function useOnePointer({ begin, ...steps }: Line, options?: Options) {
     // Before the canvas hears of a press, it is known here whether something has to be dropped for it.
     const options = { capture: true, signal: stop.signal };
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const) window.addEventListener(type, hear, options);
-    return () => stop.abort();
+    window.addEventListener('keydown', giveUp, options);
+    // Nothing comes of what touches the glass beside a line. A palm that is there only for a moment would press what is under it.
+    const holdBack = (event: TouchEvent) => pointers.isDrawing() && event.cancelable && event.preventDefault();
+    window.addEventListener('touchend', holdBack, { ...options, passive: false });
+    // And the page must not scroll away under a finger that draws. A browser settles when a touch begins whether its moves can
+    // be held back, by who is listening then. A listener that is added once the finger has rested comes too late in Safari.
+    if (rests) window.addEventListener('touchmove', holdBack, { ...options, passive: false });
+    return () => {
+      stop.abort();
+      clearTimeout(rest.current);
+    };
   }, []);
 
-  return (event: ReactPointerEvent) => {
-    if (!pointers.takes(event.nativeEvent)) return;
-    takeHold();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    begin(event.nativeEvent);
+  return ({ nativeEvent: event, currentTarget: canvas }: ReactPointerEvent, ...what: What) => {
+    const waits = event.pointerType === 'touch' && rests?.(...what);
+    if (!pointers.takes(event, waits)) return;
+    if (!waits) return start(canvas, event, what);
+    clearTimeout(rest.current);
+    rest.current = setTimeout(() => pointers.rested() && start(canvas, event, what), REST);
   };
 }

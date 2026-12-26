@@ -1,5 +1,5 @@
-import { takeHold } from '@jackofsome/kit';
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useOnePointer } from '@jackofsome/kit';
+import { useEffect, useRef, useState } from 'react';
 
 interface Drag {
   ids: ReadonlySet<string>;
@@ -11,7 +11,8 @@ interface Drag {
   after: boolean;
 }
 
-const HOLD = 300;
+/** In CSS pixels: a mouse or a pen that has gone less far only clicks. */
+const SLIP = 6;
 /** Closer than this to the top or bottom of the window, the page scrolls. */
 const EDGE = 90;
 
@@ -22,12 +23,10 @@ const EDGE = 90;
 export function useReorder(onDrop: (ids: ReadonlySet<string>, before: number) => void) {
   const grid = useRef<HTMLUListElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
-  const drop = useRef(onDrop);
-  useEffect(() => {
-    drop.current = onDrop;
-  });
-  const stop = useRef<(() => void) | null>(null);
-  useEffect(() => () => stop.current?.(), []);
+  /** The same, as it is by now. */
+  const current = useRef<Drag | null>(null);
+  /** What the pointer that is down would drag, and where it came down. */
+  const pressed = useRef<{ ids: ReadonlySet<string>; x: number; y: number } | null>(null);
   const ended = useRef(0);
 
   const locate = (x: number, y: number) => {
@@ -47,81 +46,50 @@ export function useReorder(onDrop: (ids: ReadonlySet<string>, before: number) =>
     return { over, after };
   };
 
-  const startDrag = (event: ReactPointerEvent, ids: ReadonlySet<string>) => {
-    if (event.button !== 0 || !event.isPrimary) return;
-    stop.current?.();
-    const touch = event.pointerType === 'touch';
-    const { pointerId, clientX, clientY } = event;
-    let current: Drag | null = null;
-    let [x, y] = [clientX, clientY];
-    let frame = 0;
+  const follow = (x: number, y: number) => {
+    current.current = { ids: pressed.current!.ids, x, y, ...locate(x, y) };
+    setDrag(current.current);
+  };
+  const letGo = () => {
+    if (current.current) ended.current = performance.now();
+    current.current = null;
+    setDrag(null);
+  };
+  const startDrag = useOnePointer<[ids: ReadonlySet<string>]>({
+    rests: () => true,
+    begin: ({ pointerType, clientX: x, clientY: y }, ids) => {
+      pressed.current = { ids, x, y };
+      // A finger has rested by now, and sees that it may go.
+      if (pointerType === 'touch') follow(x, y);
+    },
+    move: ({ clientX: x, clientY: y }) => {
+      const from = pressed.current!;
+      if (current.current || Math.hypot(x - from.x, y - from.y) >= SLIP) follow(x, y);
+    },
+    end: () => {
+      const target = current.current;
+      letGo();
+      if (target) onDrop(target.ids, target.over + (target.after ? 1 : 0));
+    },
+    drop: letGo,
+  });
 
-    const update = () => {
-      current = { ids, x, y, ...locate(x, y) };
-      setDrag(current);
-    };
+  const isDragging = drag !== null;
+  useEffect(() => {
+    if (!isDragging) return;
     const scroll = () => {
+      if (!current.current) return;
+      const { x, y } = current.current;
       const speed = y < EDGE ? y - EDGE : y > innerHeight - EDGE ? y - innerHeight + EDGE : 0;
       if (speed !== 0) {
         window.scrollBy(0, speed / 5);
-        update();
+        follow(x, y);
       }
       frame = requestAnimationFrame(scroll);
     };
-    const begin = () => {
-      update();
-      frame = requestAnimationFrame(scroll);
-    };
-    if (!touch) takeHold();
-    const hold = touch ? window.setTimeout(() => {
-      takeHold();
-      begin();
-    }, HOLD) : 0;
-
-    const onMove = (move: PointerEvent) => {
-      if (move.pointerId !== pointerId) return;
-      // The button was let go where the page could not see it, over another window for one.
-      if (move.pointerType === 'mouse' && (move.buttons & 1) === 0) return finish();
-      [x, y] = [move.clientX, move.clientY];
-      if (current) return update();
-      if (Math.hypot(x - clientX, y - clientY) < 6) return;
-      if (touch) finish(); // Moved before the hold was over: this is scrolling.
-      else begin();
-    };
-    const finish = () => {
-      clearTimeout(hold);
-      cancelAnimationFrame(frame);
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', finish);
-      window.removeEventListener('touchmove', onTouchMove);
-      window.removeEventListener('keydown', onKey, true);
-      stop.current = null;
-      if (current) ended.current = performance.now();
-      current = null;
-      setDrag(null);
-    };
-    const onUp = (up: PointerEvent) => {
-      if (up.pointerId !== pointerId) return;
-      const target = current;
-      finish();
-      if (target) drop.current(target.ids, target.over + (target.after ? 1 : 0));
-    };
-    const onTouchMove = (move: TouchEvent) => {
-      if (current) move.preventDefault(); // Otherwise the page scrolls away under the finger.
-    };
-    const onKey = (key: KeyboardEvent) => {
-      if (!current || key.key !== 'Escape') return;
-      key.stopPropagation();
-      finish();
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', finish);
-    window.addEventListener('touchmove', onTouchMove, { passive: false });
-    window.addEventListener('keydown', onKey, true);
-    stop.current = finish;
-  };
+    let frame = requestAnimationFrame(scroll);
+    return () => cancelAnimationFrame(frame);
+  }, [isDragging]);
 
   /** The browser still sends a click after a drag. */
   const justDragged = () => performance.now() - ended.current < 100;
