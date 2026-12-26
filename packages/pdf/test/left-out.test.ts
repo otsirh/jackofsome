@@ -147,6 +147,15 @@ describe('what is only on a page that is left out stays behind', () => {
     // The structure for screen readers. That an element is one, it need not say.
     ['what is read out there', (doc) => ({ S: 'GoTo', D: [0, 'Fit'], SD: [add(doc, { S: 'P', ActualText: PDFString.of('LEFTTEXT') }), 'Fit'] })],
     ['the part of a print run that it is in', (doc) => ({ S: 'GoToDp', Dp: add(doc, { DPM: { Name: PDFString.of('LEFTNAME') } }) })],
+    // No reader knows of this one. But whoever puts it there gets all the others along with it.
+    ['the bookmarks', (doc, other) => {
+      const [list, first, second] = [doc.context.nextRef(), doc.context.nextRef(), doc.context.nextRef()];
+      doc.context.assign(list, doc.context.obj({ First: first, Last: second }));
+      doc.context.assign(first, doc.context.obj({ Title: PDFString.of('LEFTCHAPTER'), Parent: list, Next: second }));
+      doc.context.assign(second, doc.context.obj({ Title: PDFString.of('LEFTBOOKMARK'), Dest: [other.ref, 'Fit'] }));
+      doc.catalog.set(n('Outlines'), list);
+      return { S: 'GoTo', D: [0, 'Fit'], Bookmark: first };
+    }],
   ];
   test.each(LEADS)('though a button leads to %s', async (_, make) => {
     expect(await wordsWithFirst((doc) => {

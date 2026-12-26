@@ -5,7 +5,7 @@ import {
 import { dropOddName } from '../odd-form.ts';
 import { Copier } from './copier.ts';
 import { duplicate, inherited } from './duplicate.ts';
-import { namesIn, textIn } from './names.ts';
+import { placeOf, placesIn, textIn } from './names.ts';
 import { UsedResources } from './resources.ts';
 
 const name = PDFName.of;
@@ -48,13 +48,13 @@ export class PageCopier {
       const replaced = all[index];
       if (replaced && !targets.has(replaced.ref)) targets.set(replaced.ref, page.ref);
     }
-    const destinations = readDestinations(doc);
+    const places = placesIn(doc);
     const fields = new Set<PDFRef>();
 
     // First everything is put in order in the source, which is thrown away
     // afterwards, so that copying does not reach for anything that must stay behind.
     const leftOut = ownedElsewhere(doc);
-    const annotations = chosen.map((page) => keepAnnotations(doc, page.node, targets, destinations, fields));
+    const annotations = chosen.map((page) => keepAnnotations(doc, page.node, targets, places, fields));
     const roots = pruneFields(doc, fields);
     // What is kept comes along, with the fields it hangs on.
     for (const kept of annotations.flat()) {
@@ -150,7 +150,7 @@ const INHERITED = new Set(['MediaBox', 'CropBox'].map(name));
  * the person saw the page, so this follows pdf.js. The entry nearest to the page counts, even an empty one, and whatever
  * is not a whole number of quarters is no turn.
  */
-function shownRotation(page: PDFPageLeaf): number {
+export function shownRotation(page: PDFPageLeaf): number {
   let nearest: PDFObject | undefined;
   page.ascend((node) => (nearest ??= node.get(ROTATE, true)));
   const angle = numberIn(page.context.lookup(nearest));
@@ -167,7 +167,7 @@ function numberIn(value: PDFObject | undefined): number {
 // ---------------------------------------------------------------- annotations
 
 function keepAnnotations(
-  doc: PDFDocument, page: PDFPageLeaf, targets: ReadonlyMap<PDFRef, PDFRef>, destinations: ReadonlyMap<string, PDFObject>, fields: Set<PDFRef>,
+  doc: PDFDocument, page: PDFPageLeaf, targets: ReadonlyMap<PDFRef, PDFRef>, places: ReadonlyMap<string, PDFObject>, fields: Set<PDFRef>,
 ): PDFRef[] {
   const kept: PDFRef[] = [];
   for (const entry of page.Annots()?.asArray() ?? []) {
@@ -176,7 +176,7 @@ function keepAnnotations(
     const ref = entry instanceof PDFRef ? entry : doc.context.register(dict);
     const kind = dict.lookup(name('Subtype'));
 
-    if (kind === name('Link') && !fixLink(doc, dict, targets, destinations)) continue;
+    if (kind === name('Link') && !fixLink(doc, dict, targets, places)) continue;
     if (kind === name('Widget')) {
       if (inherited(dict, 'FT') === name('Sig') && inherited(dict, 'V')) {
         // A digital signature covers the whole original file, so here it can only be broken.
@@ -195,7 +195,8 @@ function keepAnnotations(
 
 /**
  * All that belongs to one page or to the whole document, so that no page brings it along because something on it leads
- * there: a button that clears the fields of another page or goes to an article, an answer to a note that was removed.
+ * there: a button that clears the fields of another page or goes to an article, an answer to a note that was removed. The
+ * bookmarks tell of all pages. Those that are to come along are made anew (`bookmarks.ts`).
  */
 function ownedElsewhere(doc: PDFDocument): Set<PDFRef> {
   const { catalog, context } = doc;
@@ -208,13 +209,14 @@ function ownedElsewhere(doc: PDFDocument): Set<PDFRef> {
     ...reachedFrom(doc, [form instanceof PDFDict ? form.get(name('Fields')) : undefined, ...onPages('Annots')], 'Parent', 'Kids', 'IRT'),
     // An article and its parts, which go on from page to page: the first of them, its article, and the parts next to it.
     ...reachedFrom(doc, [catalog.get(name('Threads')), ...onPages('B')], 'F', 'T', 'N', 'V'),
+    ...reachedFrom(doc, [catalog.get(name('Outlines'))], 'First', 'Next'),
   ];
   // In a damaged file such a list may lead to a font, or to something else that a page is drawn with.
   return new Set([...pages, ...others.filter((ref) => OF_THOSE.some((key) => context.lookup(ref, PDFDict).has(key)))]);
 }
 
-/** Every note, every field, every article and each of its parts has at least one of these, and nothing to draw with has any. */
-const OF_THOSE = ['Rect', 'FT', 'T', 'Kids', 'Parent', 'V', 'Contents', 'F', 'R'].map(name);
+/** Every note, field and bookmark, every article and each of its parts has at least one of these, and nothing to draw with has any. */
+const OF_THOSE = ['Rect', 'FT', 'T', 'Kids', 'Parent', 'V', 'Contents', 'F', 'R', 'Title'].map(name);
 
 /** The dictionaries among these objects and in these lists, and all those that they lead to by any of these entries. */
 function reachedFrom({ context }: PDFDocument, open: (PDFObject | undefined)[], ...keys: string[]): Set<PDFRef> {
@@ -235,35 +237,20 @@ function reachedFrom({ context }: PDFDocument, open: (PDFObject | undefined)[], 
 }
 
 /** Points a link inside the document straight at its page. False if that page was left out. */
-function fixLink(doc: PDFDocument, link: PDFDict, targets: ReadonlyMap<PDFRef, PDFRef>, destinations: ReadonlyMap<string, PDFObject>): boolean {
+function fixLink(doc: PDFDocument, link: PDFDict, targets: ReadonlyMap<PDFRef, PDFRef>, places: ReadonlyMap<string, PDFObject>): boolean {
   const action = link.lookup(name('A'));
   const jumps = action instanceof PDFDict && action.lookup(name('S')) === name('GoTo');
-  let destination = link.lookup(name('Dest')) ?? (jumps ? action.lookup(name('D')) : undefined);
+  const destination = link.lookup(name('Dest')) ?? (jumps ? action.lookup(name('D')) : undefined);
   if (!destination) return true; // A web address or something else.
-  if (destination instanceof PDFName || destination instanceof PDFString || destination instanceof PDFHexString) {
-    destination = destinations.get(destination.decodeText());
-  }
-  if (destination instanceof PDFDict) destination = destination.lookup(name('D'));
-  if (!(destination instanceof PDFArray) || destination.size() === 0) return false;
+  const place = placeOf(destination, places);
+  if (!place || place.size() === 0) return false;
 
-  let page = destination.get(0);
+  let page = place.get(0);
   if (page instanceof PDFNumber) page = doc.getPages()[page.asNumber()]?.ref ?? page;
   if (!(page instanceof PDFRef) || !targets.has(page)) return false;
-  link.set(name('Dest'), doc.context.obj([page, ...destination.asArray().slice(1)]));
+  link.set(name('Dest'), doc.context.obj([page, ...place.asArray().slice(1)]));
   if (jumps) link.delete(name('A'));
   return true;
-}
-
-/** Named places in the document, which links often use instead of pages. */
-function readDestinations(doc: PDFDocument): Map<string, PDFObject> {
-  const found = new Map<string, PDFObject>();
-  const old = doc.catalog.lookup(name('Dests'));
-  if (old instanceof PDFDict) for (const key of old.keys()) found.set(key.decodeText(), old.lookup(key)!);
-
-  const names = doc.catalog.lookup(name('Names'));
-  const listed = names instanceof PDFDict ? namesIn(names.lookup(name('Dests'))) : [];
-  for (const [key, value] of listed) if (key !== undefined) found.set(key, value);
-  return found;
 }
 
 // ---------------------------------------------------------------- form fields

@@ -1,5 +1,5 @@
 import {
-  PDFArray, PDFDict, PDFDocument, PDFInvalidObject, PDFName, PDFNull, PDFPage, PDFRawStream, PDFRef, PDFStream, PDFString, decodePDFRawStream,
+  PDFArray, PDFDict, PDFDocument, PDFHexString, PDFInvalidObject, PDFName, PDFNull, PDFPage, PDFRawStream, PDFRef, PDFStream, PDFString, decodePDFRawStream,
   type PDFContext, type PDFField, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { deflateSync } from 'node:zlib';
@@ -138,6 +138,19 @@ test('a link to a page that another one stands in for leads to that one', async 
   expect(saved.getPage(0).node.Annots()!.lookup(0, PDFDict).lookup(n('Dest'), PDFArray).get(0)).toBe(saved.getPage(1).ref);
   expect(has(all, 'KEPTPAGE')).toBe(true);
   for (const text of ['REPLACEDPAGE', 'REPLACEDNOTE']) expect(has(all, text)).toBe(false);
+});
+
+test('a link finds its place by a name, in whichever way that is written', async () => {
+  const source = await make((doc) => {
+    const [first, second] = [drawn(doc, ''), drawn(doc, '')];
+    // As one byte for each letter, as two, and in the way that came with PDF 2.0.
+    const names = [PDFString.of('place'), PDFHexString.fromText('място'), PDFHexString.fromBytes(new TextEncoder().encode('\uFEFFгласный'))];
+    doc.catalog.set(n('Names'), doc.context.obj({ Dests: { Names: names.flatMap((name) => [name, [second.ref, 'Fit']]) } }));
+    for (const name of names) annotate(first, { Subtype: 'Link', Dest: name });
+  });
+  const { saved } = await keep(source, [0, 1]);
+  const links = saved.getPage(0).node.Annots()!;
+  expect(links.asArray().map((_, index) => links.lookup(index, PDFDict).lookup(n('Dest'), PDFArray).get(0))).toEqual(Array(3).fill(saved.getPage(1).ref));
 });
 
 test('pages whose content cannot be read are named', async () => {

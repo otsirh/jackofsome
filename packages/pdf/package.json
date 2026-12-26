@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./attached": "./src/copy/attached.ts",
+    "./bookmarks": "./src/copy/bookmarks.ts",
     "./carriers": "./src/copy/carriers.ts",
     "./changed": "./src/changed.ts",
     "./content": "./src/content.ts",

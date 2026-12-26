@@ -45,6 +45,21 @@ export interface PdfPage {
   annotations: PdfAnnotation[];
 }
 
+/** What is not so is left out: a bookmark in black, one that leads nowhere, one with nothing under it. */
+export interface PdfBookmark {
+  text: string;
+  /** The number of the page that it leads to, from 1 on. */
+  page?: number;
+  /** What of that page is shown then, as the file says it: `['XYZ', 60, 700, null]`. */
+  view?: unknown[];
+  color?: string;
+  bold?: boolean;
+  italic?: boolean;
+  /** What is under it is shown from the beginning. */
+  isOpen?: boolean;
+  under?: PdfBookmark[];
+}
+
 export interface PdfContent {
   pages: PdfPage[];
   /** What the file says about itself, such as `Title`. */
@@ -53,6 +68,8 @@ export interface PdfContent {
   isLocked: boolean;
   /** The files that readers list beside the pages, by name, with one character for each byte of them. */
   attached: Record<string, string>;
+  /** The table of contents that readers show beside the pages. */
+  bookmarks: PdfBookmark[];
 }
 
 /** Where pdf.js is, with the files it reads beside its code. */
@@ -74,7 +91,8 @@ export async function readPdf(file: Pick<TestFile, 'bytes'>, { password }: { pas
     const pages: PdfPage[] = [];
     for (let number = 1; number <= doc.numPages; number++) pages.push(await readPage(await doc.getPage(number), pdfjs.Util.transform));
     const info = (await doc.getMetadata()).info as Record<string, unknown>;
-    return { pages, info, isLocked: Boolean(info.EncryptFilterName), attached: await readAttached(doc) };
+    const bookmarks = await readBookmarks(doc, (await doc.getOutline()) ?? []);
+    return { pages, info, isLocked: Boolean(info.EncryptFilterName), attached: await readAttached(doc), bookmarks };
   } finally {
     await task.destroy();
   }
@@ -84,6 +102,27 @@ async function readAttached(doc: PDFDocumentProxy): Promise<Record<string, strin
   const files = ((await doc.getAttachments()) ?? new Map()) as Map<string, { filename: string }>;
   const contents = [...files].map(async ([key, { filename }]) => [filename, Buffer.from((await doc.getAttachmentContent(key))!).toString('latin1')] as const);
   return Object.fromEntries(await Promise.all(contents));
+}
+
+type Outline = NonNullable<Awaited<ReturnType<PDFDocumentProxy['getOutline']>>>;
+
+async function readBookmarks(doc: PDFDocumentProxy, items: Outline): Promise<PdfBookmark[]> {
+  return Promise.all(items.map(async ({ title, dest, color, bold, italic, count, items: under }) => {
+    // A place is given by itself or by its name, and the page in it by its number or as an object.
+    const [target, kind, ...numbers] = (typeof dest === 'string' ? await doc.getDestination(dest) : dest) ?? [];
+    const index = typeof target === 'object' ? await doc.getPageIndex(target).catch(() => undefined) : target;
+    const shade = `#${Buffer.from(color).toString('hex')}`;
+    const said = {
+      page: index === undefined ? undefined : index + 1,
+      view: kind && [kind.name, ...numbers],
+      color: shade === '#000000' ? undefined : shade,
+      bold: bold || undefined,
+      italic: italic || undefined,
+      isOpen: Number(count) > 0 || undefined,
+      under: under.length > 0 ? await readBookmarks(doc, under) : undefined,
+    };
+    return { text: title, ...Object.fromEntries(Object.entries(said).filter(([, value]) => value !== undefined)) };
+  }));
 }
 
 type Matrix = [number, number, number, number, number, number];

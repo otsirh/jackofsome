@@ -1,6 +1,7 @@
-import { PDFCrossRefSection, PDFCrossRefStream, PDFDict, PDFDocument, PDFName, PDFRef, type PDFContext, type SaveOptions } from '@cantoo/pdf-lib';
+import { PDFCrossRefSection, PDFCrossRefStream, PDFDict, PDFDocument, PDFName, PDFRef, PDFString, type PDFContext, type SaveOptions } from '@cantoo/pdf-lib';
 import { describe, expect, test, vi } from 'vitest';
 import { rawPages, rawPdf } from '../../e2e/src/samples/rawPdf.ts';
+import { addBookmarks, bookmarksTo } from '../src/copy/bookmarks.ts';
 import { PageCopier } from '../src/copy/pages.ts';
 import { leaveBehind } from '../src/copy/shared.ts';
 import { load, save } from '../src/write.ts';
@@ -130,6 +131,46 @@ describe('a file with hundreds of thousands of objects', () => {
     const doc = await drawing(15_000, (made, index) => (drawings[index] ??= wide(made, `${index} 9 9 9 re f`)), (page) => drawings.map((_, index) => `q 1 0 0 1 ${page * -595} 0 cm /D${index} Do Q`).join('\n'));
     doc.getPage(0).node.set(n('Annots'), doc.context.obj(drawings.map(() => ({ Type: 'Annot', Subtype: 'Link', Rect: [9, 9, 99, 99] }))));
     expect(await leaveBehind(doc, [0])).toEqual([0]);
+  });
+
+  const BOOKMARKS = 100_000;
+  /** What the bookmarks say that stay with the first page of a document, once they are written into another one. */
+  async function bookmarksOfFirst(doc: PDFDocument): Promise<string[]> {
+    const other = await PDFDocument.create();
+    const found = await bookmarksTo(doc, new Map([[0, 'first']]), new Map());
+    await addBookmarks(other, found, new Map([['first', other.addPage(A4)]]));
+    const texts: string[] = [];
+    let next = other.catalog.lookup(n('Outlines'), PDFDict).lookup(n('First'));
+    for (; next instanceof PDFDict; next = next.lookup(n('Next'))) texts.push(next.lookup(n('Title'), PDFString).decodeText());
+    return texts;
+  }
+
+  test('loses a page, also if each of its bookmarks has all the later ones under it', async () => {
+    const doc = await PDFDocument.create();
+    const { context, catalog } = doc;
+    const [first, second] = [doc.addPage(A4), doc.addPage(A4)];
+    const chapters = Array.from({ length: BOOKMARKS }, () => context.nextRef());
+    chapters.forEach((chapter, index) => {
+      const section = context.obj({ Title: PDFString.of(`${index}`), Dest: [first.ref, 'Fit'], Next: chapters[index + 1] });
+      context.assign(chapter, context.obj({ Title: PDFString.of('left out'), Dest: [second.ref, 'Fit'], First: context.register(section) }));
+    });
+    catalog.set(n('Outlines'), context.obj({ First: chapters[0] }));
+    expect(await bookmarksOfFirst(doc)).toEqual(chapters.map((_, index) => `${index}`));
+  });
+
+  test('loses a page, also if its bookmarks lead into a structure as deep as this, and nothing in there is on a page', async () => {
+    const doc = await PDFDocument.create();
+    const { context, catalog } = doc;
+    const [first] = [doc.addPage(A4), doc.addPage(A4)];
+    const chapters = Array.from({ length: BOOKMARKS }, () => context.nextRef());
+    const parts = chapters.map(() => context.nextRef());
+    chapters.forEach((chapter, index) => {
+      context.assign(parts[index]!, context.obj({ S: 'Sect', K: parts[index + 1] }));
+      context.assign(chapter, context.obj({ Title: PDFString.of('left out'), SE: parts[index], Next: chapters[index + 1] }));
+    });
+    context.assign(chapters.at(-1)!, context.obj({ Title: PDFString.of('kept'), Dest: [first!.ref, 'Fit'] }));
+    catalog.set(n('Outlines'), context.obj({ First: chapters[0] }));
+    expect(await bookmarksOfFirst(doc)).toEqual(['kept']);
   });
 });
 

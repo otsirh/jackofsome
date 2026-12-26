@@ -1,4 +1,6 @@
-import { PDFArray, PDFDict, PDFHexString, PDFName, PDFString, type PDFObject } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFHexString, PDFName, PDFString, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+
+const name = PDFName.of;
 
 /** A name or a text, whichever way it is written. pdf-lib does not know yet that since PDF 2.0 this may be UTF-8 too. */
 export function textIn(object: PDFObject | undefined): string | undefined {
@@ -18,13 +20,33 @@ export function* namesIn(tree: PDFObject | undefined): Generator<[name: string |
     const node = open.pop();
     if (!(node instanceof PDFDict) || seen.has(node)) continue;
     seen.add(node);
-    const pairs = node.lookup(PDFName.of('Names'));
+    const pairs = node.lookup(name('Names'));
     for (let index = 0; pairs instanceof PDFArray && index + 1 < pairs.size(); index += 2) {
       const value = pairs.lookup(index + 1);
       if (value) yield [textIn(pairs.lookup(index)), value];
     }
-    const kids = node.lookup(PDFName.of('Kids'));
+    const kids = node.lookup(name('Kids'));
     // From the last to the first, because the one that is put in last is looked at next.
     for (let index = kids instanceof PDFArray ? kids.size() - 1 : -1; index >= 0; index--) open.push((kids as PDFArray).lookup(index));
   }
+}
+
+/** Named places in the document, which links and bookmarks often use instead of pages. */
+export function placesIn({ catalog }: PDFDocument): Map<string, PDFObject> {
+  const found = new Map<string, PDFObject>();
+  const old = catalog.lookup(name('Dests'));
+  if (old instanceof PDFDict) for (const key of old.keys()) found.set(key.decodeText(), old.lookup(key)!);
+
+  const names = catalog.lookup(name('Names'));
+  const listed = names instanceof PDFDict ? namesIn(names.lookup(name('Dests'))) : [];
+  for (const [key, value] of listed) if (key !== undefined) found.set(key, value);
+  return found;
+}
+
+/** Where a link or a bookmark leads, by itself or by a name: a page, and what of it is to be seen. */
+export function placeOf(destination: PDFObject | undefined, places: ReadonlyMap<string, PDFObject>): PDFArray | undefined {
+  const named = textIn(destination);
+  const found = named === undefined ? destination : places.get(named);
+  const place = found instanceof PDFDict ? found.lookup(name('D')) : found;
+  return place instanceof PDFArray ? place : undefined;
 }

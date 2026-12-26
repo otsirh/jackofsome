@@ -1,6 +1,7 @@
 import { degrees, PDFDocument, PDFPage } from '@cantoo/pdf-lib';
 import type { PageRef } from '@jackofsome/pdf';
 import { attach, attachedTo, type Attached } from '@jackofsome/pdf/attached';
+import { addBookmarks, bookmarksTo, type Bookmark } from '@jackofsome/pdf/bookmarks';
 import { PageCopier } from '@jackofsome/pdf/copy';
 import { keepOnce } from '@jackofsome/pdf/same';
 import { leaveBehind } from '@jackofsome/pdf/shared';
@@ -26,6 +27,8 @@ const A4 = [595.28, 841.89] as const;
  * Builds a new PDF from the chosen pages, in this order. Nothing from any other page gets into it. If that cannot be
  * done, because some of them carry a part of another one, it rejects with a `StillThereError` that names them. Then
  * `pictures` may have what such a page looks like, under its id, to be put in its place.
+ * The bookmarks that lead to these pages come along, those of each source after those of the one before it. No heading says
+ * which file they are from: what it was called on somebody's computer is nowhere in it, so nobody would expect to hand it on.
  * The files that are attached to a document as a whole may tell of any page of it. So they come along only from the
  * sources in `withAttached`, and only if a page of the same one does.
  * Once the signal is aborted, it rejects with the signal's reason as soon as pdf-lib lets go of what it is doing.
@@ -40,6 +43,7 @@ export async function assemble(
   const ready = new Map<Page, PDFPage>();
   const carrying = new Set<Page>();
   const attached: Attached[] = [];
+  const bookmarks: Bookmark<Page>[][] = [];
 
   for (const id of new Set(pages.map((page) => page.source))) {
     const source = sources.get(id)!;
@@ -60,6 +64,10 @@ export async function assemble(
       const doc = await load(source.bytes, source.password, { pages: source.pages });
       signal?.throwIfAborted();
       if (withAttached.has(id)) attached.push(...attachedTo(doc));
+      // If a page was chosen twice, a bookmark leads to the first of them, so that one is put in last.
+      const kept = new Map(own.map((page) => [page.index, page] as const).reverse());
+      bookmarks.push(await bookmarksTo(doc, kept, ready));
+      signal?.throwIfAborted();
       const still = new Set(await leaveBehind(doc, own.map((page) => page.index), signal));
       const asTheyAre = own.filter((page) => !ready.has(page));
       const copies = copier.copy(doc, asTheyAre.map((page) => page.index), pictured);
@@ -91,6 +99,7 @@ export async function assemble(
 
   copier.finish();
   attach(result, attached);
+  await addBookmarks(result, bookmarks.flat(), ready);
   // Photos wait for the saving to be put in. Until then nobody can see that two of them are the same.
   await result.flush();
   // Files made by one program bring the same fonts and the same letterhead, each its own. And a photo may have been added twice.

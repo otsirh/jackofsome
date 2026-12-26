@@ -1497,6 +1497,17 @@ and the others get a number, because programs that read invoices look for exactl
 new file too, but it is no valid electronic invoice any more: that has to be a PDF/A-3 which says of itself that it is
 an invoice, and there may be only one in it.
 
+The bookmarks, the list of contents that readers show beside the pages, come along as far as they lead to a kept page
+(`copy/bookmarks.ts`), with their texts, colors and places, also if that page was moved or saved as a picture. If it was
+turned, the window begins where all that came after the place still lies to the right or below. A bookmark says what is
+on its page. So the one for a deleted page is left out with all of its words, and what is under it moves up into its
+place. A heading that leads nowhere by itself stays as long as something under it does. An address, a script or another
+file is not taken along, and neither is a bookmark whose place cannot be found: a script may go to any page, and the
+place may have been on one that somebody removed earlier. The list is read as pdf.js reads it, even if it goes in
+circles or its numbers are wrong, and is written anew from nothing but what it says. The bookmarks of several files
+follow each other as the files do. No heading says which file they are from, because what that was called on somebody's
+computer is in none of the documents, and whoever gets the new one would read it there.
+
 A photo has more of that inside it: who took it, where and when, who is on it, and a small picture that may still show
 what was cut off since. A program that makes a PDF puts the photo in as it came from the camera, and no reader shows the
 rest. So from a JPEG and a JPEG 2000 only the picture is taken (`copy/notes.ts`), byte for byte, with what says how its
@@ -1528,9 +1539,9 @@ page that cannot be read, if it has any of what a deleted one draws.
 
 Limitations:
 
-- What is about a document as a whole is not carried over: the title, the author and the language, the table of contents
-  (bookmarks), the thumbnails and the own numbers of the pages, how a reader is to open it, the structure for screen
-  readers, and the word that it is fit for an archive (PDF/A).
+- What is about a document as a whole is not carried over: the title, the author and the language, the thumbnails and the
+  own numbers of the pages, how a reader is to open it, the structure for screen readers, and the word that it is fit for
+  an archive (PDF/A).
 - Files attached to a page or a picture without a mark are left out, and the tool does not name them, because no reader
   does.
 - Illustrator and other programs that keep their own copy in a file open the new one as any PDF, without that copy.

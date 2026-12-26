@@ -507,7 +507,8 @@ function boxIn(object: PDFObject | undefined): Box | undefined {
   return numbers && around([[numbers[0], numbers[1]], [numbers[2], numbers[3]]]);
 }
 
-function numbersIn(object: PDFObject | undefined, count: number): number[] | undefined {
+/** So many numbers from the beginning of a list, if that has them. */
+export function numbersIn(object: PDFObject | undefined, count: number): number[] | undefined {
   if (!(object instanceof PDFArray) || object.size() < count) return undefined;
   const numbers = Array.from({ length: count }, (_, index) => object.lookup(index)).map((value) => (value instanceof PDFNumber ? value.asNumber() : NaN));
   return numbers.every(Number.isFinite) ? numbers : undefined;

@@ -8,7 +8,7 @@ export { beInsideAnApp, type ShareSheet } from './iphone.ts';
 export type { Box, Look, Looks } from './looks.ts';
 export { holdFiles, loseFiles } from './lostFiles.ts';
 export { ageBrowser } from './oldBrowser.ts';
-export { readPdf, unpackPdf, type PdfAnnotation, type PdfContent, type PdfPage, type PdfText } from './readPdf.ts';
+export { readPdf, unpackPdf, type PdfAnnotation, type PdfBookmark, type PdfContent, type PdfPage, type PdfText } from './readPdf.ts';
 export { readCameraNotes } from './readCameraNotes.ts';
 export { readZip } from './readZip.ts';
 export type { CameraNotes } from './samples/camera.ts';
