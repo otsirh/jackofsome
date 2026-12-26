@@ -22,6 +22,8 @@ const texts: Texts = {
     ].filter(Boolean).join('، '),
   folded: (count: number) => plural('ar', count, { zero: `عرض ${count} سطر آخر دون تغيير`, one: `عرض ${count} سطر آخر دون تغيير`, two: `عرض ${count} سطرين آخرين دون تغيير`, few: `عرض ${count} أسطر أخرى دون تغيير`, many: `عرض ${count} سطرًا آخر دون تغيير`, other: `عرض ${count} سطر آخر دون تغيير` }),
   more: (count: number) => plural('ar', count, { zero: `عرض ${count} سطر آخر`, one: `عرض ${count} سطر آخر`, two: `عرض ${count} سطرين آخرين`, few: `عرض ${count} أسطر أخرى`, many: `عرض ${count} سطرًا آخر`, other: `عرض ${count} سطر آخر` }),
+  unchanged: (count: number) => plural('ar', count, { zero: `${count} سطر دون تغيير`, one: `${count} سطر دون تغيير`, two: `${count} سطران دون تغيير`, few: `${count} أسطر دون تغيير`, many: `${count} سطرًا دون تغيير`, other: `${count} سطر دون تغيير` }),
+  missing: (count: number) => plural('ar', count, { zero: `لم يُطبع ${count} سطر آخر`, one: `لم يُطبع ${count} سطر آخر`, two: `لم يُطبع ${count} سطران آخران`, few: `لم تُطبع ${count} أسطر أخرى`, many: `لم يُطبع ${count} سطرًا آخر`, other: `لم يُطبع ${count} سطر آخر` }),
   kinds: { changed: 'متغيّر', added: 'مضاف', removed: 'محذوف' },
 };
 

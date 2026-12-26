@@ -21,6 +21,9 @@ export interface OpenOptions {
 /** Across and down, from the top left corner. */
 export type Place = [x: number, y: number];
 
+/** Sheets of paper in the pixels of a page, of which there are 96 to the inch. */
+const SHEETS = { A4: { width: 794, height: 1123 }, Letter: { width: 816, height: 1056 } };
+
 /** What a person does with the site, whichever tool is open. */
 export class Site {
   /** What an input method shows in a text box and the person has not accepted yet. */
@@ -267,6 +270,29 @@ export class Site {
   }
 
   /**
+   * Prints the page on A4, with the margins of a browser and without backgrounds, which every browser leaves out unless it is
+   * asked for them. Only Chromium lets a test print. What the others would do is to be seen with `onPaper`.
+   */
+  async print(): Promise<TestFile> {
+    const [top, right, bottom, left] = Array<string>(4).fill('1cm');
+    return { name: 'printed.pdf', bytes: new Uint8Array(await this.page.pdf({ format: 'A4', margin: { top, right, bottom, left } })) };
+  }
+
+  /** Lays the page out as for a sheet of paper, makes sure that no line is cut off at its end, and lets `look` at it. */
+  async onPaper(format: keyof typeof SHEETS, look: () => Promise<void>): Promise<void> {
+    const screen = this.page.viewportSize()!;
+    // Playwright changes only the styles. A browser that prints tells the page as well, and before it does.
+    await this.page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    await this.page.emulateMedia({ media: 'print' });
+    await this.page.setViewportSize(SHEETS[format]);
+    expect(await this.page.evaluate(findCutOff), `What is cut off on ${format}`).toEqual([]);
+    await look();
+    await this.page.setViewportSize(screen);
+    await this.page.emulateMedia({ media: null });
+    await this.page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  }
+
+  /**
    * The test means to cause this: an error in the console, a request that the policy stops. Any other
    * problem still fails the test, and so does this one if it never comes. See `guard.ts` for how they read.
    */
@@ -309,6 +335,14 @@ async function onScreen(area: Locator, [x, y]: Place, width?: number): Promise<{
   const box = (await area.boundingBox())!;
   const scale = width === undefined ? 1 : box.width / width;
   return { x: x * scale, y: y * scale };
+}
+
+/** Runs in the page. What has more in it than it is wide: the page itself, or a part of it that only a screen can scroll. */
+function findCutOff(): string[] {
+  const all = document.documentElement;
+  return [all, ...all.querySelectorAll('*')]
+    .filter((element) => element.scrollWidth > element.clientWidth + 1 && (element === all || getComputedStyle(element).overflowX !== 'visible'))
+    .map((element) => `<${element.localName}> ${element.textContent.trim().slice(0, 40)}`);
 }
 
 /** Runs in the page. */

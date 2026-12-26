@@ -25,20 +25,21 @@ export function drawScene(context: CanvasRenderingContext2D, image: ImageBitmap,
   drawPicture(context, image, [...covers.values()], view, quality);
   for (const shape of shapes) {
     const cover = covers.get(shape);
-    context.save();
-    if (cover) {
-      drawCover(context, cover, view, quality);
-    } else {
-      // The shapes are in pixels of the original, so they keep their places on the photo at any size.
-      context.scale(context.canvas.width / view.width, context.canvas.height / view.height);
-      context.translate(-view.x, -view.y);
-      drawShape(context, shape, dark.has(shape));
-    }
-    context.restore();
+    if (cover) drawCover(context, cover, view, quality);
+    else drawMark(context, shape, view, dark.has(shape));
   }
 }
 
-/** Every kind of shape but the hidden parts. */
+/** Draws one mark over what is there. A hidden part is not among them: it needs to know what is around it. */
+export function drawMark(context: CanvasRenderingContext2D, shape: Shape, view: Rect, onDark = false): void {
+  context.save();
+  // The shapes are in pixels of the original, so they keep their places on the photo at any size.
+  context.scale(context.canvas.width / view.width, context.canvas.height / view.height);
+  context.translate(-view.x, -view.y);
+  drawShape(context, shape, onDark);
+  context.restore();
+}
+
 function drawShape(context: CanvasRenderingContext2D, shape: Shape, onDark: boolean): void {
   context.strokeStyle = context.fillStyle = shape.color;
   context.lineWidth = shape.size;

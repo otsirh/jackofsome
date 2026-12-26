@@ -15,6 +15,7 @@ const texts: Texts = {
   where: (line: number, column: number) => `Γραμμή ${line}, στήλη ${column}`,
   show: 'Εμφάνιση στο κείμενο',
   more: (count: number) => `Εμφάνιση ${count} ακόμη`,
+  missing: (count: number) => (count === 1 ? `${count} ακόμη δεν εκτυπώθηκε` : `${count} ακόμη δεν εκτυπώθηκαν`),
   count: { object: (n: number) => (n === 1 ? '1 κλειδί' : `${n} κλειδιά`), array: (n: number) => (n === 1 ? '1 στοιχείο' : `${n} στοιχεία`) },
   expand: 'Ανάπτυξη',
   collapse: 'Σύμπτυξη',

@@ -21,6 +21,8 @@ const texts: Texts = {
     ].filter(Boolean).join(', '),
   folded: (count: number) => (count === 1 ? `Εμφάνιση ${count} ακόμη αμετάβλητης γραμμής` : `Εμφάνιση ${count} ακόμη αμετάβλητων γραμμών`),
   more: (count: number) => (count === 1 ? `Εμφάνιση ${count} ακόμη γραμμής` : `Εμφάνιση ${count} ακόμη γραμμών`),
+  unchanged: (count: number) => (count === 1 ? `${count} αμετάβλητη γραμμή` : `${count} αμετάβλητες γραμμές`),
+  missing: (count: number) => (count === 1 ? `${count} ακόμη γραμμή δεν εκτυπώθηκε` : `${count} ακόμη γραμμές δεν εκτυπώθηκαν`),
   kinds: { changed: 'Άλλαξε', added: 'Προστέθηκε', removed: 'Αφαιρέθηκε' },
 };
 

@@ -4,7 +4,7 @@ import {
   MissingNotice, newFileName, openFolder, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, usePageFiles, useUnsavedGuard,
   type History, type ToolProps,
 } from '@jackofsome/kit';
-import { PasswordDialog, useOtherReasons } from '@jackofsome/pdf';
+import { PasswordDialog, PrintInstead, useOtherReasons } from '@jackofsome/pdf';
 import { useContext, useEffect, useRef, useState } from 'react';
 import type { Picture } from './engine/assemble.ts';
 import { hasUnsaved, movePages, SourceError, StillThereError, turnPages, type Page } from './engine/pages.ts';
@@ -256,6 +256,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const none = selected.length === 0;
   return (
     <main className={css.editor} data-over={over || undefined}>
+      <PrintInstead />
       <div className={css.toolbar} role="toolbar">
         <button type="button" className="btn" onClick={() => input.current!.click()}><Icon name="add" />{t.add}</button>
         <div className={css.group}>

@@ -21,6 +21,8 @@ const texts: Texts = {
     ].filter(Boolean).join(', '),
   folded: (count: number) => `${count} और बिना बदलाव वाली ${count === 1 ? 'लाइन' : 'लाइनें'} दिखाएँ`,
   more: (count: number) => `${count} और ${count === 1 ? 'लाइन' : 'लाइनें'} दिखाएँ`,
+  unchanged: (count: number) => `बिना बदलाव वाली ${count} ${count === 1 ? 'लाइन' : 'लाइनें'}`,
+  missing: (count: number) => `${count} और ${count === 1 ? 'लाइन प्रिंट नहीं हुई' : 'लाइनें प्रिंट नहीं हुईं'}`,
   kinds: { changed: 'बदली गई', added: 'जोड़ी गई', removed: 'हटाई गई' },
 };
 

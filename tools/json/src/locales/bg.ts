@@ -15,6 +15,7 @@ const texts: Texts = {
   where: (line: number, column: number) => `Ред ${line}, позиция ${column}`,
   show: 'Покажи в текста',
   more: (count: number) => `Покажи още ${count}`,
+  missing: (count: number) => (count === 1 ? `Още ${count} не е отпечатан` : `Още ${count} не са отпечатани`),
   count: { object: (n: number) => (n === 1 ? '1 ключ' : `${n} ключа`), array: (n: number) => (n === 1 ? '1 елемент' : `${n} елемента`) },
   expand: 'Отвори',
   collapse: 'Затвори',

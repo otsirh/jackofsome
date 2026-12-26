@@ -10,6 +10,7 @@ const texts: Texts = {
   notYet: 'Esta página aún no se puede mostrar completa.',
   unread: 'Una imagen de esta página no se puede leer, así que no se muestra aquí.',
   unshown: 'Esta página no se puede mostrar aquí. Su contenido sigue en el archivo.',
+  print: 'Para imprimir, descarga el PDF e imprime ese archivo.',
 };
 
 export default texts;

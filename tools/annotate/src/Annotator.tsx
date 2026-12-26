@@ -1,14 +1,14 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
   belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut, newFileName,
-  shortcutLetter, takeHold, useHistory, useKeyboard, useMessages, useSaid, useUnsavedGuard, visiblePart, type History,
+  shortcutLetter, takeHold, useHistory, useKeyboard, useMessages, usePrinting, useSaid, useUnsavedGuard, visiblePart, type History,
 } from '@jackofsome/kit';
 import {
   useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type PointerEvent, type RefObject,
 } from 'react';
 import css from './annotate.module.css';
 import type { OpenedImage } from './AnnotateTool.tsx';
-import { contrast, drawScene, FONT, measureText, renderImage } from './draw.ts';
+import { contrast, drawMark, drawScene, FONT, measureText, renderImage } from './draw.ts';
 import { Icon, type IconName } from './Icon.tsx';
 import { messages } from './messages.ts';
 import { ARROW_KEYS, KEYS, keysFor, ShapeElement, ShapeLayer } from './ShapeLayer.tsx';
@@ -124,8 +124,16 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
 
   const lang = usePageLang();
   const fontArrived = useFont(draft?.text);
+  const printing = usePrinting();
   useLayoutEffect(() => {
     const element = canvas.current!;
+    // A text that is still being typed has a box of its own, which is not printed, so the text goes over the picture. All else
+    // stays as it is: what is drawn at this moment, Chromium puts into a PDF stroke by stroke, and the first of them is
+    // the photo, together with what is hidden.
+    if (printing) {
+      if (draft) drawMark(element.getContext('2d')!, draft, view);
+      return;
+    }
     // Only when it changes: setting the size, even to the same one, makes the browser start the canvas afresh.
     if (element.width !== pixels.width || element.height !== pixels.height) {
       element.width = pixels.width;
@@ -136,7 +144,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     const visible = scene.shapes.filter((shape) => shape.id !== draft?.id);
     drawScene(context, bitmap, preview ? [...visible, preview] : visible, view);
     // Drawn again also when the page may read the image after all: what hides and highlights takes its colour from there.
-  }, [bitmap, scene, view, preview, draft?.id, pixels, fontArrived, refused, lang]);
+  }, [bitmap, scene, view, preview, draft?.id, pixels, fontArrived, refused, lang, printing]);
 
   // ------------------------------------------------------------------ shapes
 

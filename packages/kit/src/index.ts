@@ -26,6 +26,7 @@ export * from './useSaid.tsx';
 export * from './useHistory.ts';
 export * from './useSettled.ts';
 export * from './usePageFiles.ts';
+export * from './usePrinting.ts';
 export * from './Dropzone.tsx';
 export * from './Dialog.tsx';
 export * from './TextPane.tsx';

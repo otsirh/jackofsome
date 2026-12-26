@@ -20,6 +20,8 @@ const texts = {
     ].filter(Boolean).join(', '),
   folded: (count: number) => `Show ${count} more unchanged ${count === 1 ? 'line' : 'lines'}`,
   more: (count: number) => `Show ${count} more ${count === 1 ? 'line' : 'lines'}`,
+  unchanged: (count: number) => `${count} unchanged ${count === 1 ? 'line' : 'lines'}`,
+  missing: (count: number) => `${count} more ${count === 1 ? 'line is' : 'lines are'} not printed`,
   kinds: { changed: 'Changed', added: 'Added', removed: 'Removed' },
 };
 

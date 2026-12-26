@@ -21,6 +21,8 @@ const texts: Texts = {
     ].filter(Boolean).join(', '),
   folded: (count: number) => `${count} değişmemiş satır daha göster`,
   more: (count: number) => `${count} satır daha göster`,
+  unchanged: (count: number) => `${count} değişmemiş satır`,
+  missing: (count: number) => `${count} satır daha yazdırılmadı`,
   kinds: { changed: 'Değişti', added: 'Eklendi', removed: 'Silindi' },
 };
 

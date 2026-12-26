@@ -69,5 +69,14 @@
   .shape, .handle { scroll-margin-top: 250px; }
 }
 
+/* On paper there is only the picture, as large as it is, or as fits on one sheet. */
+@media print {
+  .problem, .toolbar, .messages, .picture > :not(canvas) { display: none; }
+  /* All that the picture is in hands the height of the sheet down to it. In Safari 100vh would be that of the window. */
+  :has(.picture) { display: block; height: 100%; padding: 0; }
+  .picture { display: contents; }
+  .picture canvas { width: auto; height: auto; max-width: 100%; max-height: 100%; margin: 0 auto; }
+}
+
 /* Positions on the image are measured from the left in every language. */
 .picture { direction: ltr; }

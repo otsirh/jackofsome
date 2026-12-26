@@ -3,7 +3,7 @@ import {
   belongsToField, Button, downloadBytes, hasUnsavedWork, historyShortcut, MissingNotice, newFileName, untilHere, useHistory, useMessages,
   useUnsavedGuard, type History,
 } from '@jackofsome/kit';
-import { ACTUAL_SIZE, PageCanvas, useZoom, visibleCenter } from '@jackofsome/pdf';
+import { ACTUAL_SIZE, PageCanvas, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import { moveWithin, type Box, type Rect } from './boxes.ts';
 import { Icon } from './Icon.tsx';
@@ -172,6 +172,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   return (
     <main className={css.editor}>
+      <PrintInstead />
       <div className={css.toolbar} role="toolbar" aria-label={pdf.fileName}>
         <div className={css.group}>
           <button type="button" className="btn" title={t.box} onClick={addInView}><Icon name="box" />{t.box}</button>

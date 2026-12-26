@@ -3,7 +3,7 @@ import {
   MissingNotice, newFileName, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useUnsavedGuard, visiblePart,
   type History,
 } from '@jackofsome/kit';
-import { ACTUAL_SIZE, PageCanvas, pageAt, useZoom, visibleCenter } from '@jackofsome/pdf';
+import { ACTUAL_SIZE, PageCanvas, pageAt, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
 import { around, named } from '../engine/characters.ts';
@@ -330,6 +330,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   return (
     <main className={css.editor}>
+      <PrintInstead />
       <div className={css.toolbar} role="toolbar" aria-label={pdf.fileName} ref={toolbar}>
         <div className={css.group}>
           {TOOLS.map((name) => (

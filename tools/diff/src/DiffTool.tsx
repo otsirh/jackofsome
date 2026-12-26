@@ -1,9 +1,10 @@
-import { TextPane, useMessages, useSettled, type ToolProps } from '@jackofsome/kit';
+import { TextPane, useMessages, usePrinting, useSettled, type ToolProps } from '@jackofsome/kit';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { compare, fold, type Line, type Row, type Section } from './compare.ts';
 import css from './diff.module.css';
 import { messages } from './messages.ts';
 import { olderFirst } from './order.ts';
+import { MOST, roomOnPaper } from './paper.ts';
 
 const NARROW = '(max-width: 760px)';
 
@@ -28,6 +29,8 @@ export default function DiffTool({ initialFiles }: ToolProps) {
   );
   const sections = useDeferredValue(useMemo(() => (result ? fold(result.rows) : []), [result]));
   const differs = result && result.added + result.removed + result.changed > 0;
+  const printing = usePrinting();
+  const room = useMemo(() => roomOnPaper(sections, printing ? MOST : 0), [sections, printing]);
 
   let status = t.empty;
   if (ready) {
@@ -43,11 +46,14 @@ export default function DiffTool({ initialFiles }: ToolProps) {
         {boxes.map(({ id, file, text }, index) => (
           <TextPane
             key={id} label={index === 0 ? t.left : t.right} placeholder={t.placeholder} value={text} file={file} keepLineEnds onPair={onPair}
-            onChange={(text) => setBoxes((boxes) => boxes.map((box) => (box.id === id ? { ...box, text } : box)))}
+            onChange={(text, from) => setBoxes((boxes) => boxes.map((box) => (box.id === id ? { ...box, text, from } : box)))}
           />
         ))}
       </div>
 
+      {boxes.map(({ id, from }, index) => from && (
+        <p key={id} className="print-only"><strong>{index === 0 ? t.left : t.right}</strong> <bdi>{from.name}</bdi></p>
+      ))}
       <div className={css.controls}>
         <button type="button" className="btn" onClick={() => setBoxes(([one, other]) => [other!, one!])}>{t.swap}</button>
         <label><input type="checkbox" checked={ignoreSpaces} onChange={(event) => setIgnoreSpaces(event.target.checked)} />{t.ignoreSpaces}</label>
@@ -66,10 +72,10 @@ export default function DiffTool({ initialFiles }: ToolProps) {
               <col className={css.numberColumn} /><col />
               <col className={css.numberColumn} />{split && <col />}
             </colgroup>
-            {sections.map((section) => {
+            {sections.map((section, index) => {
               const first = section.rows[0]!;
               const key = `${section.kind}:${first.left?.number ?? ''}:${first.right?.number ?? ''}`;
-              return <SectionRows key={key} section={section} split={split} />;
+              return <SectionRows key={key} section={section} split={split} room={room[index]!} />;
             })}
           </table>
         </div>
@@ -78,7 +84,8 @@ export default function DiffTool({ initialFiles }: ToolProps) {
   );
 }
 
-function boxesFor(files: File[]) {
+/** `file` is the one to start with. `from` is the one that the text was read from, until somebody changes it: paper names it. */
+function boxesFor(files: File[]): { id: string; file?: File; text: string; from?: File }[] {
   const [older, newer] = olderFirst(files);
   return [{ id: 'one', file: older, text: '' }, { id: 'other', file: newer, text: '' }];
 }
@@ -86,17 +93,20 @@ function boxesFor(files: File[]) {
 /** Rows added to the page at a time, so huge differences do not freeze it. */
 const PAGE = 1000;
 
-function SectionRows({ section, split }: { section: Section; split: boolean }) {
+/** `room` is how many of the rows may go on paper while the page is printed. What is folded stays folded there. */
+function SectionRows({ section, split, room }: { section: Section; split: boolean; room: number }) {
   const t = useMessages(messages);
   const [shown, setShown] = useState(section.kind === 'folded' ? 0 : PAGE);
-  const hidden = section.rows.length - shown;
+  const drawn = shown === 0 ? 0 : Math.max(shown, room);
+  const hidden = section.rows.length - drawn;
   return (
     <tbody>
-      {section.rows.slice(0, shown).map((row) => (split ? <SplitRow key={rowKey(row)} row={row} /> : <UnifiedRow key={rowKey(row)} row={row} />))}
+      {section.rows.slice(0, drawn).map((row) => (split ? <SplitRow key={rowKey(row)} row={row} /> : <UnifiedRow key={rowKey(row)} row={row} />))}
       {hidden > 0 && (
         <tr>
           <td colSpan={split ? 4 : 3} className={css.fold}>
             <button type="button" onClick={() => setShown(shown + PAGE)}>{shown === 0 ? t.folded(hidden) : t.more(hidden)}</button>
+            <span className="print-only">{shown === 0 ? t.unchanged(hidden) : t.missing(hidden)}</span>
           </td>
         </tr>
       )}

@@ -1,7 +1,8 @@
-import { useMessages } from '@jackofsome/kit';
-import { useState } from 'react';
+import { useMessages, usePrinting } from '@jackofsome/kit';
+import { useEffect, useState } from 'react';
 import css from './json.module.css';
 import { messages } from './messages.ts';
+import { isOpenAtFirst, MOST, noteOpen, shareOut } from './paper.ts';
 import { childPath, type JsonNode } from './parse.ts';
 
 export interface Selection {
@@ -22,17 +23,26 @@ interface Props {
 /** Children added to the page at a time: arrays with thousands of items are common. */
 const PAGE = 100;
 
-export function Tree({ node, name, path, depth, selected, onSelect }: Props) {
+export function Tree(props: Props) {
+  const printing = usePrinting();
+  return <Branch {...props} room={printing ? MOST : 0} />;
+}
+
+/** `room` is how many rows it may take on paper while the page is printed, with all that is in it. */
+function Branch({ node, name, path, depth, selected, onSelect, room }: Props & { room: number }) {
   const t = useMessages(messages);
-  const [open, setOpen] = useState(depth < 2);
+  const [open, setOpen] = useState(isOpenAtFirst(depth));
+  useEffect(() => noteOpen(node, open), [node, open]);
   const [shown, setShown] = useState(PAGE);
+  const shares = shareOut(node, depth, room);
+  const drawn = Math.max(shown, shares.length);
   const container = node.kind === 'object' || node.kind === 'array';
   const count = node.kind === 'object' ? node.entries.length : node.kind === 'array' ? node.items.length : 0;
   // Only those on the page: an array can have a million items, and every click in the tree comes through here.
   const children: [string | number, JsonNode][] =
     !open ? []
-    : node.kind === 'object' ? node.entries.slice(0, shown).map((entry) => [entry.key, entry.value])
-    : node.kind === 'array' ? node.items.slice(0, shown).map((item, index) => [index, item])
+    : node.kind === 'object' ? node.entries.slice(0, drawn).map((entry) => [entry.key, entry.value])
+    : node.kind === 'array' ? node.items.slice(0, drawn).map((item, index) => [index, item])
     : [];
 
   return (
@@ -54,10 +64,16 @@ export function Tree({ node, name, path, depth, selected, onSelect }: Props) {
         <ul>
           {children.map(([key, child], index) => (
             // Keys can repeat, so the position is the identity.
-            <Tree key={index} node={child} name={key} path={childPath(path, key)} depth={depth + 1} selected={selected} onSelect={onSelect} />
+            <Branch
+              key={index} node={child} name={key} path={childPath(path, key)} depth={depth + 1} selected={selected} onSelect={onSelect}
+              room={shares[index] ?? 0}
+            />
           ))}
-          {count > shown && (
-            <li><button type="button" className={css.more} onClick={() => setShown(shown + PAGE)}>{t.more(count - shown)}</button></li>
+          {count > drawn && (
+            <li>
+              <button type="button" className={css.more} onClick={() => setShown(shown + PAGE)}>{t.more(count - drawn)}</button>
+              <span className="print-only">{t.missing(count - drawn)}</span>
+            </li>
           )}
         </ul>
       )}

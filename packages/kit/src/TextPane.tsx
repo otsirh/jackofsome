@@ -12,7 +12,8 @@ interface Props {
   label: string;
   placeholder: string;
   value: string;
-  onChange: (value: string) => void;
+  /** `from` is the file that the text was read from, unless somebody typed it. */
+  onChange: (value: string, from?: File) => void;
   /** A file to start with, read as if it had been dropped on the pane. */
   file?: File | null;
   /** Keeps a file's line ends, also while it is edited. Otherwise the text is exactly what the box holds, and that knows only \n. */
@@ -40,10 +41,10 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
   // It is there at once, unless it has to come from iCloud or a network drive first.
   const slow = useSettled(opening, 400) && opening;
 
-  const change = (text: string) => {
+  const change = (text: string, from?: File) => {
     setOpening(awaited.current !== null);
     setFailure(null);
-    onChange(text);
+    onChange(text, from);
   };
   const typing = useLineEnds(value, (text) => {
     awaited.current = null;
@@ -62,7 +63,7 @@ export function TextPane({ label, placeholder, value, onChange, file, keepLineEn
       return true;
     };
     readText(opened, lang, { keepLineEnds }).then(
-      (text) => arrives() && change(text),
+      (text) => arrives() && change(text, opened),
       (error: unknown) => arrives() && setFailure(error instanceof FileError ? error.reason : 'notText'),
     );
   };

@@ -10,6 +10,7 @@ const texts: Texts = {
   notYet: '此页暂时无法完整显示。',
   unread: '此页有一张图片无法读取，因此未显示。',
   unshown: '此页在这里无法显示，其内容仍保留在文件中。',
+  print: '如需打印，请下载 PDF，然后打印该文件。',
 };
 
 export default texts;

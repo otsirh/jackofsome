@@ -16,6 +16,7 @@ const texts: Texts = {
   where: (line: number, column: number) => `Рядок ${line}, стовпець ${column}`,
   show: 'Показати в тексті',
   more: (count: number) => `Показати ще ${count}`,
+  missing: (count: number) => `Ще ${count} не надруковано`,
   count: {
     object: (n: number) => plural('uk', n, { one: `${n} ключ`, few: `${n} ключі`, many: `${n} ключів`, other: `${n} ключа` }),
     array: (n: number) => plural('uk', n, { one: `${n} елемент`, few: `${n} елементи`, many: `${n} елементів`, other: `${n} елемента` }),

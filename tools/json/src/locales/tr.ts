@@ -15,6 +15,7 @@ const texts: Texts = {
   where: (line: number, column: number) => `Satır ${line}, sütun ${column}`,
   show: 'Metinde göster',
   more: (count: number) => `${count} tane daha göster`,
+  missing: (count: number) => `${count} tane daha yazdırılmadı`,
   count: { object: (n: number) => `${n} anahtar`, array: (n: number) => `${n} öğe` },
   expand: 'Genişlet',
   collapse: 'Daralt',

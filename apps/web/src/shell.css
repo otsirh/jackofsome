@@ -35,5 +35,17 @@
 
 .tool { --accent-text: light-dark(var(--accent), color-mix(in oklab, var(--accent), white 55%)); flex: 1; display: flex; flex-direction: column; min-height: 0; }
 
+/* On paper the browser puts the title and the address in the margin by itself. In a box that stretches over the window, or
+   that lays its parts out in a row or a grid, the sheets would be cut where they should not be. */
+@media print {
+  #root, .tool { display: block; min-height: 0; }
+  .shell-header:has(~ .tool), .shell-lang, .shell-notice, .home .dropzone, .home-licenses { display: none; }
+  /* On one sheet, and with the white icons still on their colours: browsers leave backgrounds out. */
+  .shell-header, .home { padding: 0; }
+  .home { zoom: .85; }
+  .home-tools { grid-template-columns: 1fr 1fr; }
+  .home-tools svg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
 /* Arabic letters join, and spacing would pull them apart. */
 [dir='rtl'] :is(h1, .shell-logo) { letter-spacing: 0; }

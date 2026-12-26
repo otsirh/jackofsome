@@ -16,6 +16,7 @@ const texts: Texts = {
   where: (line: number, column: number) => `Wiersz ${line}, kolumna ${column}`,
   show: 'Pokaż w tekście',
   more: (count: number) => `Pokaż jeszcze ${count}`,
+  missing: (count: number) => `Na wydruku pominięto jeszcze ${count}`,
   count: {
     object: (n: number) => plural('pl', n, { one: `${n} klucz`, few: `${n} klucze`, many: `${n} kluczy`, other: `${n} klucza` }),
     array: (n: number) => plural('pl', n, { one: `${n} element`, few: `${n} elementy`, many: `${n} elementów`, other: `${n} elementu` }),

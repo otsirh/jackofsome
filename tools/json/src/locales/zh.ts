@@ -15,6 +15,7 @@ const texts: Texts = {
   where: (line: number, column: number) => `第 ${line} 行，第 ${column} 列`,
   show: '在文本中显示',
   more: (count: number) => `再显示 ${count} 项`,
+  missing: (count: number) => `另有 ${count} 项未打印`,
   count: { object: (n: number) => `${n} 个键`, array: (n: number) => `${n} 项` },
   expand: '展开',
   collapse: '收起',

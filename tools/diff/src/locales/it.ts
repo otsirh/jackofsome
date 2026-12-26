@@ -21,6 +21,8 @@ const texts: Texts = {
     ].filter(Boolean).join(', '),
   folded: (count: number) => (count === 1 ? `Mostra ancora ${count} riga invariata` : `Mostra altre ${count} righe invariate`),
   more: (count: number) => (count === 1 ? `Mostra ancora ${count} riga` : `Mostra altre ${count} righe`),
+  unchanged: (count: number) => (count === 1 ? `${count} riga invariata` : `${count} righe invariate`),
+  missing: (count: number) => (count === 1 ? `${count} altra riga non è stata stampata` : `Altre ${count} righe non sono state stampate`),
   kinds: { changed: 'Modificata', added: 'Aggiunta', removed: 'Rimossa' },
 };
 

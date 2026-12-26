@@ -27,6 +27,11 @@
 .added ins, .removed del { text-decoration: none; border-radius: 3px; }
 .added ins { background: var(--added-word); }
 .removed del { background: var(--removed-word); }
+/* Where there are no backgrounds. Anywhere else a line through figures would only make them hard to read. */
+@media print, (forced-colors: active) {
+  .added ins { text-decoration: underline; }
+  .removed del { text-decoration: line-through; }
+}
 .scroller td.fold { padding: 0; background: var(--bg); }
 .fold button { width: 100%; min-height: 40px; border: 0; background: none; color: var(--accent-text); font: 500 15px var(--font); cursor: pointer; }
 .fold button:hover { text-decoration: underline; }
@@ -38,4 +43,23 @@
   .views { margin-inline-start: 0; }
   .numberColumn, .unified col:nth-child(2) { width: 40px; }
   .scroller td.number { padding-inline: 4px; }
+}
+
+/* On paper there is only the result, and more of it on a sheet. */
+@media print {
+  .tool { display: block; max-width: none; padding: 0; }
+  .inputs, .views, .fold button { display: none; }
+  /* What was left out of the comparison is said here too. */
+  .controls :is(input, label:not(:has(:checked))) { display: none; }
+  .controls label { min-height: 0; }
+  .status { margin-block: 8px 12px; }
+  .scroller { overflow: visible; border: 0; }
+  /* A line that fits on one sheet is not parted between two. Safari keeps to that only if the line is a table of its own. */
+  .scroller table, .scroller tbody { display: block; }
+  .scroller tr { display: table; width: 100%; table-layout: fixed; break-inside: avoid; font-size: 9pt; line-height: 1.45; }
+  .scroller td { padding-inline: 18px 6px; }
+  .scroller td.number { width: 44px; padding-inline: 4px; }
+  .scroller td.fold { padding-block: 6px; color: var(--muted); font-family: var(--font); text-align: center; }
+  /* Browsers leave backgrounds out. This one shows how many spaces were taken out or put in. */
+  .added ins, .removed del { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

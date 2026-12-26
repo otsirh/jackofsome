@@ -21,6 +21,8 @@ const texts: Texts = {
     ].filter(Boolean).join(', '),
   folded: (count: number) => (count === 1 ? `${count} weitere unveränderte Zeile anzeigen` : `${count} weitere unveränderte Zeilen anzeigen`),
   more: (count: number) => (count === 1 ? `${count} weitere Zeile anzeigen` : `${count} weitere Zeilen anzeigen`),
+  unchanged: (count: number) => (count === 1 ? `${count} unveränderte Zeile` : `${count} unveränderte Zeilen`),
+  missing: (count: number) => (count === 1 ? `${count} weitere Zeile wurde nicht gedruckt` : `${count} weitere Zeilen wurden nicht gedruckt`),
   kinds: { changed: 'Geändert', added: 'Hinzugefügt', removed: 'Entfernt' },
 };
 

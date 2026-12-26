@@ -28,6 +28,8 @@ const texts: Texts = {
     }),
   more: (count: number) =>
     plural('ro', count, { one: `Arată încă ${count} rând`, few: `Arată încă ${count} rânduri`, other: `Arată încă ${count} de rânduri` }),
+  unchanged: (count: number) => plural('ro', count, { one: `${count} rând neschimbat`, few: `${count} rânduri neschimbate`, other: `${count} de rânduri neschimbate` }),
+  missing: (count: number) => plural('ro', count, { one: `Încă ${count} rând nu a fost imprimat`, few: `Încă ${count} rânduri nu au fost imprimate`, other: `Încă ${count} de rânduri nu au fost imprimate` }),
   kinds: { changed: 'Modificat', added: 'Adăugat', removed: 'Eliminat' },
 };
 

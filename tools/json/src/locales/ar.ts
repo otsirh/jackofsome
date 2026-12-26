@@ -16,6 +16,7 @@ const texts: Texts = {
   where: (line: number, column: number) => `السطر ${line}، العمود ${column}`,
   show: 'إظهار في النص',
   more: (count: number) => `عرض ${count} أخرى`,
+  missing: (count: number) => `لم تُطبع ${count} أخرى`,
   count: {
     object: (n: number) => plural('ar', n, { zero: `${n} مفتاح`, one: `${n} مفتاح`, two: `${n} مفتاحان`, few: `${n} مفاتيح`, many: `${n} مفتاحًا`, other: `${n} مفتاح` }),
     array: (n: number) => plural('ar', n, { zero: `${n} عنصر`, one: `${n} عنصر`, two: `${n} عنصران`, few: `${n} عناصر`, many: `${n} عنصرًا`, other: `${n} عنصر` }),

@@ -21,6 +21,8 @@ const texts: Texts = {
     ].filter(Boolean).join(', '),
   folded: (count: number) => `변경 없는 ${count}줄 더 보기`,
   more: (count: number) => `${count}줄 더 보기`,
+  unchanged: (count: number) => `변경 없는 ${count}줄`,
+  missing: (count: number) => `나머지 ${count}줄은 인쇄되지 않았어요`,
   kinds: { changed: '변경됨', added: '추가됨', removed: '삭제됨' },
 };
 

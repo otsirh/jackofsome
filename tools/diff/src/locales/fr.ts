@@ -23,6 +23,8 @@ const texts: Texts = {
   folded: (count: number) =>
     plural('fr', count, { one: `Afficher ${count} autre ligne identique`, other: `Afficher ${count} autres lignes identiques` }),
   more: (count: number) => plural('fr', count, { one: `Afficher ${count} autre ligne`, other: `Afficher ${count} autres lignes` }),
+  unchanged: (count: number) => plural('fr', count, { one: `${count} ligne identique`, other: `${count} lignes identiques` }),
+  missing: (count: number) => plural('fr', count, { one: `${count} autre ligne n’est pas imprimée`, other: `${count} autres lignes ne sont pas imprimées` }),
   kinds: { changed: 'Modifiée', added: 'Ajoutée', removed: 'Supprimée' },
 };
 

@@ -22,6 +22,8 @@ const texts: Texts = {
     ].filter(Boolean).join(', '),
   folded: (count: number) => plural('uk', count, { one: `Показати ще ${count} незмінений рядок`, few: `Показати ще ${count} незмінені рядки`, many: `Показати ще ${count} незмінених рядків`, other: `Показати ще ${count} незміненого рядка` }),
   more: (count: number) => plural('uk', count, { one: `Показати ще ${count} рядок`, few: `Показати ще ${count} рядки`, many: `Показати ще ${count} рядків`, other: `Показати ще ${count} рядка` }),
+  unchanged: (count: number) => plural('uk', count, { one: `${count} незмінений рядок`, few: `${count} незмінені рядки`, many: `${count} незмінених рядків`, other: `${count} незміненого рядка` }),
+  missing: (count: number) => plural('uk', count, { one: `Ще ${count} рядок не надруковано`, few: `Ще ${count} рядки не надруковано`, many: `Ще ${count} рядків не надруковано`, other: `Ще ${count} рядка не надруковано` }),
   kinds: { changed: 'Змінено', added: 'Додано', removed: 'Вилучено' },
 };
 

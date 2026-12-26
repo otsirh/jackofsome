@@ -21,6 +21,8 @@ const texts: Texts = {
     ].filter(Boolean).join('，'),
   folded: (count: number) => `显示另外 ${count} 行未更改的内容`,
   more: (count: number) => `再显示 ${count} 行`,
+  unchanged: (count: number) => `${count} 行未更改`,
+  missing: (count: number) => `另有 ${count} 行未打印`,
   kinds: { changed: '已更改', added: '已新增', removed: '已删除' },
 };
 

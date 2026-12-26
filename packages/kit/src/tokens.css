@@ -95,3 +95,18 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
 .text-pane > p { padding: 0 14px 12px; }
 
 .btn-quiet { padding: 0 10px; border-color: transparent; background: none; color: var(--accent-text); }
+
+/* What only paper has to say, such as how many lines are missing on it. */
+@media screen {
+  .print-only { display: none; }
+}
+/* White with dark letters, whatever the colours of the system are, and without what is there to be pressed. */
+@media print {
+  :root { color-scheme: light; --bg: #ffffff; }
+  .btn, .notice-afloat { display: none; }
+  /* The name of a file has no spaces at times, and would run off the sheet. */
+  .print-only { overflow-wrap: anywhere; }
+  /* In place of a tool. Nothing that comes after it is printed, whatever the styles of the tool say. */
+  .print-instead { max-width: 24ch; margin: 25vh auto 0; font-size: 28px; font-weight: 500; line-height: 1.3; text-align: center; text-wrap: balance; }
+  .print-instead ~ * { display: none !important; }
+}

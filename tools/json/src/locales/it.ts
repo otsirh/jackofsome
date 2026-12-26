@@ -15,6 +15,7 @@ const texts: Texts = {
   where: (line: number, column: number) => `Riga ${line}, colonna ${column}`,
   show: 'Mostra nel testo',
   more: (count: number) => `Mostra altri ${count}`,
+  missing: (count: number) => (count === 1 ? `${count} altro non è stato stampato` : `Altri ${count} non sono stati stampati`),
   count: { object: (n: number) => (n === 1 ? '1 chiave' : `${n} chiavi`), array: (n: number) => (n === 1 ? '1 elemento' : `${n} elementi`) },
   expand: 'Espandi',
   collapse: 'Comprimi',

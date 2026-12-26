@@ -21,6 +21,8 @@ const texts: Texts = {
     ].filter(Boolean).join('、'),
   folded: (count: number) => `変更のない残り${count}行を表示`,
   more: (count: number) => `さらに${count}行を表示`,
+  unchanged: (count: number) => `変更のない${count}行`,
+  missing: (count: number) => `ほか${count}行は印刷されていません`,
   kinds: { changed: '変更', added: '追加', removed: '削除' },
 };
 

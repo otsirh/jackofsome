@@ -15,6 +15,7 @@ const texts: Texts = {
   where: (line: number, column: number) => `Zeile ${line}, Spalte ${column}`,
   show: 'Im Text zeigen',
   more: (count: number) => `${count} weitere anzeigen`,
+  missing: (count: number) => `${count} weitere nicht gedruckt`,
   count: { object: (n: number) => `${n} Schlüssel`, array: (n: number) => (n === 1 ? '1 Element' : `${n} Elemente`) },
   expand: 'Ausklappen',
   collapse: 'Einklappen',

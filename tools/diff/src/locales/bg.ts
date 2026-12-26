@@ -21,6 +21,8 @@ const texts: Texts = {
     ].filter(Boolean).join(', '),
   folded: (count: number) => (count === 1 ? `Покажи още ${count} еднакъв ред` : `Покажи още ${count} еднакви реда`),
   more: (count: number) => (count === 1 ? `Покажи още ${count} ред` : `Покажи още ${count} реда`),
+  unchanged: (count: number) => (count === 1 ? `${count} еднакъв ред` : `${count} еднакви реда`),
+  missing: (count: number) => (count === 1 ? `Още ${count} ред не е отпечатан` : `Още ${count} реда не са отпечатани`),
   kinds: { changed: 'Променен', added: 'Добавен', removed: 'Премахнат' },
 };
 

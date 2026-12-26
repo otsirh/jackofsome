@@ -10,6 +10,7 @@ const texts: Texts = {
   notYet: 'Această pagină încă nu poate fi afișată în întregime.',
   unread: 'O imagine de pe această pagină nu poate fi citită, așa că nu apare aici.',
   unshown: 'Această pagină nu poate fi afișată aici. Conținutul ei rămâne în fișier.',
+  print: 'Pentru a imprima, descarcă PDF-ul și imprimă acel fișier.',
 };
 
 export default texts;

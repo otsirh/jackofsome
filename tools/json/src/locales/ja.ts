@@ -15,6 +15,7 @@ const texts: Texts = {
   where: (line: number, column: number) => `${line}行目、${column}列目`,
   show: 'テキストで表示',
   more: (count: number) => `さらに${count}件を表示`,
+  missing: (count: number) => `ほか${count}件は印刷されていません`,
   count: { object: (n: number) => `${n}個のキー`, array: (n: number) => `${n}件` },
   expand: '展開',
   collapse: '折りたたむ',

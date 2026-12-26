@@ -16,6 +16,7 @@ const texts: Texts = {
   where: (line: number, column: number) => `Rândul ${line}, coloana ${column}`,
   show: 'Arată în text',
   more: (count: number) => `Arată încă ${count}`,
+  missing: (count: number) => `Neimprimate: încă ${count}`,
   count: {
     object: (n: number) => plural('ro', n, { one: `${n} cheie`, few: `${n} chei`, other: `${n} de chei` }),
     array: (n: number) => plural('ro', n, { one: `${n} element`, few: `${n} elemente`, other: `${n} de elemente` }),

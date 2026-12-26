@@ -21,6 +21,8 @@ const texts: Texts = {
     ].filter(Boolean).join(', '),
   folded: (count: number) => (count === 1 ? `Mostrar mais ${count} linha inalterada` : `Mostrar mais ${count} linhas inalteradas`),
   more: (count: number) => (count === 1 ? `Mostrar mais ${count} linha` : `Mostrar mais ${count} linhas`),
+  unchanged: (count: number) => (count === 1 ? `${count} linha inalterada` : `${count} linhas inalteradas`),
+  missing: (count: number) => (count === 1 ? `Mais ${count} linha não foi impressa` : `Mais ${count} linhas não foram impressas`),
   kinds: { changed: 'Alterada', added: 'Adicionada', removed: 'Removida' },
 };
 

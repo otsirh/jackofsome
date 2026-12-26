@@ -22,6 +22,8 @@ const texts: Texts = {
     ].filter(Boolean).join(', '),
   folded: (count: number) => plural('ru', count, { one: `Показать ещё ${count} строку без изменений`, few: `Показать ещё ${count} строки без изменений`, many: `Показать ещё ${count} строк без изменений`, other: `Показать ещё ${count} строки без изменений` }),
   more: (count: number) => plural('ru', count, { one: `Показать ещё ${count} строку`, few: `Показать ещё ${count} строки`, many: `Показать ещё ${count} строк`, other: `Показать ещё ${count} строки` }),
+  unchanged: (count: number) => plural('ru', count, { one: `${count} строка без изменений`, few: `${count} строки без изменений`, many: `${count} строк без изменений`, other: `${count} строки без изменений` }),
+  missing: (count: number) => plural('ru', count, { one: `Ещё ${count} строка не напечатана`, few: `Ещё ${count} строки не напечатаны`, many: `Ещё ${count} строк не напечатано`, other: `Ещё ${count} строки не напечатано` }),
   kinds: { changed: 'Изменено', added: 'Добавлено', removed: 'Удалено' },
 };
 

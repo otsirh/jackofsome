@@ -29,6 +29,8 @@ const texts: Texts = {
     }),
   more: (count: number) =>
     plural('pl', count, { one: `Pokaż jeszcze ${count} wiersz`, few: `Pokaż jeszcze ${count} wiersze`, many: `Pokaż jeszcze ${count} wierszy`, other: `Pokaż jeszcze ${count} wiersza` }),
+  unchanged: (count: number) => plural('pl', count, { one: `${count} niezmieniony wiersz`, few: `${count} niezmienione wiersze`, many: `${count} niezmienionych wierszy`, other: `${count} niezmienionego wiersza` }),
+  missing: (count: number) => plural('pl', count, { one: `Na wydruku pominięto jeszcze ${count} wiersz`, few: `Na wydruku pominięto jeszcze ${count} wiersze`, many: `Na wydruku pominięto jeszcze ${count} wierszy`, other: `Na wydruku pominięto jeszcze ${count} wiersza` }),
   kinds: { changed: 'Zmieniony', added: 'Dodany', removed: 'Usunięty' },
 };
 

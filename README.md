@@ -141,6 +141,27 @@ tool says for itself which states are blank: no boxes, no marks, or the pages as
 What takes a while, such as a file that is being read, comes into the history with `insert` or `rebase`, and never with
 `set`: something may have been undone in the meantime, and `set` would take away that it can be redone.
 
+### Printing
+
+On paper there is what the person made: the comparison, the JSON, the picture with its marks. What belongs to the screen
+stays there, such as the header, the text boxes and everything to be pressed, and the letters are dark on white in dark
+mode too. Each tool says so in its own styles, under `@media print`, and what holds for all is in the kit and the shell.
+
+- Browsers leave backgrounds out. So nothing may be told by its background alone: on paper `diff` strikes out the words
+  that were taken out and underlines the ones that were put in. It does so too where the system puts its own colors in
+  place of ours, and on no other screen, because a line through figures makes them hard to read.
+- A list that the screen shows in parts is printed whole. The tool puts the rest on the page while `usePrinting()` from
+  the kit is true, up to 10,000 rows. After that the paper says how many are missing. What is folded stays folded.
+- At the end of a sheet, Firefox and Safari cut through the letters of what stands in a grid, and Safari through those in
+  a button. Nothing that may run on to the next sheet is in one of them there.
+- A canvas that is drawn anew while the page is on its way to the printer, Chromium puts into a PDF stroke by stroke, and
+  with it what the later strokes cover. The file would have the whole photo in it, with everything that is hidden. So
+  `annotate` leaves the picture as it is then, and only puts a text that is still being typed on top.
+- `pdf-sign`, `pdf-redact` and `pdf-pages` do not print what they show: it has fewer pixels than paper has dots, and
+  pages far from the screen are not drawn. In its place there is a sentence, `PrintInstead` from `packages/pdf`, that
+  says to download the PDF and to print that. They cannot do it by themselves: a browser that has begun to print does
+  not wait for the file to be made.
+
 ### Images
 
 The tools open images with `openImage()` from `packages/image`. Whatever the browser can read, the browser reads.
@@ -433,6 +454,8 @@ test('a page is turned', async ({ page, site }) => {
 - **Without a mouse:** `site.tabTo()` goes to something with the Tab key, and knows that Safari stops at buttons only
   with Option held down. After `site.putMouseAway()` a test fails if the page hears of a mouse or a finger.
 - **An older browser:** `ageBrowser(page)` before the page is opened (see "Which browsers").
+- **What is printed can be read too:** `site.print()` is the PDF that Chromium makes of it. In every browser
+  `site.onPaper()` lays the page out as for a sheet of A4 or Letter, and makes sure that no line is cut off at its end.
 - **It waits for what a person would wait for,** and never for a while. A test that passes only sometimes is a mistake to
   be found, so nothing is tried a second time.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
