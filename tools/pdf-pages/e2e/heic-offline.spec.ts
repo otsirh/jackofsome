@@ -73,7 +73,7 @@ test('a photo that comes late goes where it was given, also in what undo and red
   await expect(button(page, 'Undo')).toBeDisabled();
   await button(page, 'Redo').click({ clickCount: 2 });
   await expect(pages(page)).toHaveText(['1 drawing.png', '2 IMG_0001.heic', '3 contract.pdf, p. 2']);
-  await expect(pages(page).nth(2).locator('[style]')).toHaveCSS('rotate', '90deg');
+  await expect(pages(page).nth(2).locator('[style*="rotate"]')).toHaveCSS('rotate', '90deg');
 });
 
 test('whoever gives the photo once more has its decoder asked for once more', async ({ page, site }) => {

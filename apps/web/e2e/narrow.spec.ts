@@ -214,6 +214,7 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await expect(said(page)).toContainText('The same text is in other places too');
     await site.expectToFit('the warning that a text is in other places too');
     await button(page, 'Cover it there too').click();
+    await expect(said(page)).toContainText('Boxes added: 1.');
     await site.download(button(page, 'Download PDF'));
     await expect(page.getByRole('heading', { name: 'Downloaded and checked' })).toBeVisible();
     await site.expectToFit('what was looked for in the new file');

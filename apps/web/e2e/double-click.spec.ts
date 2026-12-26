@@ -158,7 +158,7 @@ test.describe('quick or slow, it takes one page, and whoever goes on takes more'
     const expectOneGone = async () => {
       left--;
       await expect(pages).toHaveText(NAMES.slice(-left).map((name, index) => `${index + 1} contract.pdf, p. ${name}`));
-      await expect(pages.first().locator('[style]')).toHaveCSS('rotate', '0deg');
+      await expect(pages.first().locator('[style*="rotate"]')).toHaveCSS('rotate', '0deg');
       await look(page);
     };
     await page.clock.install();
@@ -236,7 +236,7 @@ test('a dialog that a key has closed stays closed when the key is pressed once m
 });
 
 test('zooming, turning and undoing count every click, however fast', async ({ page, site }) => {
-  const turned = page.getByRole('listitem').first().locator('[style]');
+  const turned = page.getByRole('listitem').first().locator('[style*="rotate"]');
   await site.open('/pdf-pages');
   await site.drop(await contract('One'));
   await button(page, 'Rotate: Page 1').click({ clickCount: 3 });

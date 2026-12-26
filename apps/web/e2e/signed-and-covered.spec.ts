@@ -36,6 +36,7 @@ test('an Arabic name that was signed on two pages and is covered on one is found
   await expect(warning).not.toContainText(UNREAD);
 
   await warning.getByRole('button', { name: 'Cover it there too' }).click();
+  await expect(warning).toContainText('Boxes added: 1.');
   await site.download(page.getByRole('button', { name: 'Download PDF' }));
   const done = page.getByRole('status');
   await expect(listed(done, 'It is not there')).toHaveText([NAME]);

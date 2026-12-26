@@ -6,7 +6,7 @@ const AS_OPENED = ['1 three.pdf, p. 1', '2 three.pdf, p. 2', '3 three.pdf, p. 3'
 /** The pages in the order they are shown, each with its number and where it comes from. */
 const pages = (page: Page) => page.getByRole('listitem');
 /** What shows how far a page is turned. */
-const picture = (page: Page, number: number) => pages(page).nth(number - 1).locator('[style]');
+const picture = (page: Page, number: number) => pages(page).nth(number - 1).locator('[style*="rotate"]');
 /** By its whole name: "Rotate" is for all the chosen pages, and "Rotate: Page 1" for one. */
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
@@ -144,12 +144,14 @@ test('whoever leaves while the file is being made gets no file, and nothing goes
   await button(page, 'Download PDF').click();
   await expect(button(page, 'Saving…')).toBeVisible();
   await page.getByRole('link', { name: 'jackofsome' }).click();
-  await expect(page).toHaveURL('/');
+  // The address is another one before the page is: until then the tool is still there, and so is whoever waits for the file.
+  const back = page.getByRole('link', { name: 'Organize PDF pages' });
+  await expect(back).toBeVisible();
   await goOn.evaluate((goOn) => goOn());
 
   // Now it has all the time it needs: the same work is done once more, from the start. Should the one that was left still
   // give a file, or write an error to the console, this test fails like any other.
-  await page.getByRole('link', { name: 'Organize PDF pages' }).click();
+  await back.click();
   // The home page takes files too, and is still there for a moment.
   await expect(page).toHaveTitle('Organize PDF pages · jackofsome');
   await site.give(long);
