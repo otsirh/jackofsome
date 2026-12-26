@@ -48,7 +48,7 @@ export function Row({ number, item, limit, isNext, progress, isAlone, typing, on
       ) : (
         failure && <p className="error" role="alert">{reasons[failure]}</p>
       )}
-      {opened?.isPortfolio && <p className="notice">{portfolio}</p>}
+      {opened?.isPortfolio && <p className="notice" role="status">{portfolio}</p>}
       {opened && limit !== null && <Standing item={item} limit={limit} isNext={isNext} progress={progress} />}
       {isEarlier && result && (
         <>

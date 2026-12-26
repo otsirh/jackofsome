@@ -30,6 +30,7 @@ export async function findBarriers(page: Page, except?: string): Promise<string[
   return [
     ...(await askAxe(page, (check) => check.options({ runOnly: { type: 'tag', values: RULES }, rules }), except)),
     ...(await page.evaluate(findNameless)),
+    ...(await page.evaluate(findUnsaid)),
     ...(await page.evaluate(findUnseenChoices)),
   ];
 }
@@ -61,6 +62,14 @@ function findNameless(): string[] {
   return [...document.querySelectorAll('[role=toolbar], [role=group], [role=region]')]
     .filter((element) => !element.getAttribute('aria-label') && !element.hasAttribute('aria-labelledby'))
     .map((element) => `the ${element.getAttribute('role')} "${element.textContent.slice(0, 40)}" has no name`);
+}
+
+/** Runs in the page. What looks like a message, and is not read out when it comes. Who listens to the page is somewhere else on it then. */
+function findUnsaid(): string[] {
+  const readOut = '[role=alert], [role=status], [aria-live=polite], [aria-live=assertive]';
+  return [...document.querySelectorAll('.notice, .error')]
+    .filter((message) => message.getClientRects().length > 0 && !message.closest(readOut) && !message.querySelector(readOut))
+    .map((message) => `the message "${message.textContent.slice(0, 60)}" is not read out`);
 }
 
 /**

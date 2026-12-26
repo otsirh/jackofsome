@@ -334,7 +334,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
             <Button className="btn" off={saving} onClick={() => handOver(still.bytes, still.made)}>{t.downloadAnyway}</Button>
           </div>
         )}
-        {notices.map((notice) => <p key={notice} className="notice" ref={showOnce(notice)}>{notice}</p>)}
+        {notices.map((notice) => <p key={notice} className="notice" role="status" ref={showOnce(notice)}>{notice}</p>)}
         <AttachedNotice sources={used} taken={withAttached} onChange={setWithAttached} off={saving} showOnce={showOnce} />
         <p className={css.muted} role="status">{opening > 0 ? t.opening : pages.length === 0 ? t.empty : t.hint}</p>
       </div>

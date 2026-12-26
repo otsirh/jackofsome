@@ -153,6 +153,28 @@ test('text that is hard to read is found in both languages and both schemes', { 
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(233, 237, 240)');
 });
 
+test('a toolbar without a name, a message that is not read out, a choice that looks like the rest, and what high contrast takes away are found', { tag: '@accessibility' }, async ({ page, site, browserName }) => {
+  await site.open('/');
+  await page.locator('main').evaluate((main) => main.insertAdjacentHTML('beforeend', `
+    <div role="toolbar"><button aria-pressed="true">Red</button><button aria-pressed="false">Blue</button></div>
+    <p class="notice">The file is saved</p>
+    <p style="background: #000"><b style="color: #fff; forced-color-adjust: none">Gone</b></p>
+    <p style="position: fixed; bottom: 0">Over it</p>
+  `));
+  const barriers = await site.expectAccessible().then(() => 'nothing', String);
+  const expectFound = (barrier: string) => expect(barriers).toContain(JSON.stringify(barrier));
+  for (const where of ['en, light', 'en, dark', 'ar, light', 'ar, dark']) {
+    expectFound(`${where}: the toolbar "RedBlue" has no name`);
+    expectFound(`${where}: the message "The file is saved" is not read out`);
+    expectFound(`${where}: "Red" is chosen, and looks like what is not`);
+  }
+  if (browserName === 'webkit') return;
+  expectFound('high contrast, dark: "Red" is chosen, and looks like what is not');
+  expectFound('high contrast, dark: "Over it" floats over the page, and nothing shows where it ends');
+  // White on black, until the black goes.
+  expect(barriers.match(/high contrast, .*: color-contrast.* at \w+/g)).toEqual(['high contrast, light: color-contrast, which could not be decided, at b']);
+});
+
 test.describe('a finger', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chromium lets a test move a finger');
   test.use({ hasTouch: true });

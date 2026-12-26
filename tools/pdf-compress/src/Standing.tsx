@@ -78,8 +78,8 @@ export function Cautions({ made, opened }: { made: Made; opened: Opened }) {
   return made.blob && (
     <>
       {made.leftOut && <p className="notice" role="status">{t.privateCopy}</p>}
-      {opened.digitallySigned && <p className="notice">{t.digitallySigned}</p>}
-      {opened.password && <p className="notice">{t.unlocked}</p>}
+      {opened.digitallySigned && <p className="notice" role="status">{t.digitallySigned}</p>}
+      {opened.password && <p className="notice" role="status">{t.unlocked}</p>}
     </>
   );
 }

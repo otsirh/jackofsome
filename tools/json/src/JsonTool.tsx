@@ -75,9 +75,11 @@ function Result({ node, duplicateKeys, latest }: ResultProps) {
     if (now !== null) downloadBytes(new TextEncoder().encode(now), 'data.json', 'application/json');
   };
 
+  // A screen reader reads out what comes new into the result: what is wrong with the text, or that it is valid. Not so all that is
+  // in it. That would take minutes, and the news would come last.
   return (
     <>
-      <div className={css.bar}>
+      <div className={css.bar} aria-live="off">
         <div className={css.group}>
           {(['tree', 'formatted', 'minified'] as const).map((value) => (
             <button key={value} type="button" className="btn" aria-pressed={view === value} onClick={() => setView(value)}>{t[value]}</button>
@@ -92,7 +94,7 @@ function Result({ node, duplicateKeys, latest }: ResultProps) {
       {view === 'tree' ? (
         <>
           <SelectedRow selection={selection} isCurrent={() => latest() === node} />
-          <ul className={css.tree}>
+          <ul className={css.tree} aria-live="off">
             <Tree node={node} path="" depth={0} selected={selection?.path ?? null} onSelect={setSelection} />
           </ul>
         </>
@@ -121,7 +123,7 @@ function TextView({ node, indent }: { node: JsonNode; indent: string }) {
   }, [node, indent, room]);
   return (
     <>
-      <pre className={css.text} data-wrap={indent === '' || undefined} tabIndex={0}>{shown}</pre>
+      <pre className={css.text} data-wrap={indent === '' || undefined} tabIndex={0} aria-live="off">{shown}</pre>
       {!isAll && (
         <div className={`notice ${css.rest}`}>
           <p>{t.beginning}</p>

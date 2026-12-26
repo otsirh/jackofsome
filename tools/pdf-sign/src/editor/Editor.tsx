@@ -405,10 +405,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             <Trouble error={trouble.error} intro={t.notSaved} caution={t.reloadLoses} onArrived={() => void download()} />
           </div>
         )}
-        {pdf.isPortfolio && <p className="notice">{portfolio}</p>}
-        {pdf.digitallySigned && <p className="notice">{t.digitallySigned}</p>}
-        {pdf.password && <p className="notice">{t.unlocked}</p>}
-        {pdf.hasCalculations && <p className="notice">{t.calculations}</p>}
+        {pdf.isPortfolio && <p className="notice" role="status">{portfolio}</p>}
+        {pdf.digitallySigned && <p className="notice" role="status">{t.digitallySigned}</p>}
+        {pdf.password && <p className="notice" role="status">{t.unlocked}</p>}
+        {pdf.hasCalculations && <p className="notice" role="status">{t.calculations}</p>}
         <Hint
           id={keysId} on={keyboard.on} tool={tool} text={hint} button={hint === t.hints.fields ? '' : t.keys[tool === 'select' ? 'select' : 'put']}
           keys={t.keys} things={['text', 'other', 'typing']} thing={thing}

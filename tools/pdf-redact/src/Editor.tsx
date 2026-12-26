@@ -231,9 +231,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             onShow={(page) => pageElements.current[page]?.scrollIntoView({ behavior: smoothly(), block: 'start' })}
           />
         )}
-        {pdf.isPortfolio && <p className="notice">{portfolio}</p>}
-        {pdf.digitallySigned && <p className="notice">{t.digitallySigned}</p>}
-        {pdf.password && <p className="notice">{t.unlocked}</p>}
+        {pdf.isPortfolio && <p className="notice" role="status">{portfolio}</p>}
+        {pdf.digitallySigned && <p className="notice" role="status">{t.digitallySigned}</p>}
+        {pdf.password && <p className="notice" role="status">{t.unlocked}</p>}
         <p>{t.pictures}</p>
         <p className={css.hint}>{t.hint}</p>
       </div>

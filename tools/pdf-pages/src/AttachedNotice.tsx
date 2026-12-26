@@ -41,7 +41,7 @@ export function AttachedNotice({ sources, taken, onChange, off, showOnce }: Prop
     };
     return (
       <div key={key} className={`notice ${css.attached}`} ref={showOnce(...ids)}>
-        <p id={id + key}>{t.attached(list(names), names.length)}</p>
+        <p id={id + key} role="status">{t.attached(list(names), names.length)}</p>
         <label>
           <input type="checkbox" checked={taken.has(key)} disabled={off} aria-describedby={id + key} onChange={(event) => toggle(event.target.checked)} />
           {t.include}

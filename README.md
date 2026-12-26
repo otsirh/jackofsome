@@ -713,11 +713,12 @@ test('a page is turned', async ({ page, site }) => {
   the first one counts. A test that means both lets the clock of the page go on in between: `page.clock.install()`
   before the page is opened, and then `page.clock.runFor(600)`.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
-  colors, in English and in Arabic, and whether it has a heading, a main part and a name for every toolbar. In high
-  contrast it checks whether the texts can still be read, and whether what is chosen looks different from what is not.
-  What it cannot tell, such as whether text on a picture can be read, fails too, until a person has looked and the test
-  leaves that place out with `except`. A test with nothing else in it is tagged `@accessibility` and runs only in
-  Chromium and on the phone: what it looks at does not depend on the browser, but a narrow page is not a wide one.
+  colors, in English and in Arabic. It also asks for a heading, a main part and a name for every toolbar, and that a
+  screen reader reads out every message. In high contrast it checks whether the texts can still be read, whether what is
+  chosen looks different from what is not, and whether what floats over the page has a line around it. What it cannot
+  tell, such as whether text on a picture can be read, fails too, until a person has looked and the test leaves that
+  place out with `except`. A test with nothing else in it is tagged `@accessibility` and runs only in Chromium and on the
+  phone: what it looks at does not depend on the browser, but a narrow page is not a wide one.
 - **A mistake of the site that is not mended yet** has a test of how it should be, marked `test.fail()`. Once it is
   mended, the run says that the test passes, and the mark goes.
 

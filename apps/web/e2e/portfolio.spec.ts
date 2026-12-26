@@ -11,7 +11,8 @@ const SAYS = 'This PDF is a portfolio: the documents in it are attached files, a
 
 for (const tool of ['pdf-sign', 'pdf-pages', 'pdf-compress', 'pdf-redact']) {
   test(`${tool} says that it has only the cover of a portfolio`, async ({ page, site }) => {
-    const notice = page.getByText(SAYS);
+    // A screen reader reads it out as well.
+    const notice = page.getByRole('status').filter({ hasText: SAYS });
     await site.open(`/${tool}`);
     await site.drop(portfolio);
     await expect(notice).toBeInViewport();
