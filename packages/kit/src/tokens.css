@@ -9,6 +9,8 @@
   --danger: light-dark(#b3261e, #ff9b91);
   --notice: light-dark(#fff3d1, #3a3015);
   --accent: #2146c7;
+  /* The accent on a tint of itself, in light colors. accent.ts makes it for each tool. */
+  --accent-pressed: var(--accent);
   --accent-text: light-dark(var(--accent), color-mix(in oklab, var(--accent), white 55%));
   --radius: 8px;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -31,7 +33,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Busy with what it was pressed for. */
 .trouble + .btn[aria-disabled='true'] { cursor: progress; }
 .btn[aria-pressed='true'], .btn[aria-selected='true'] {
-  background: color-mix(in oklab, var(--accent) 16%, var(--surface)); border-color: var(--accent-text); color: var(--accent-text);
+  background: color-mix(in oklab, var(--accent) 16%, var(--surface)); border-color: var(--accent-text); color: light-dark(var(--accent-pressed), var(--accent-text));
 }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn-primary:hover { background: color-mix(in oklab, var(--accent), black 15%); }

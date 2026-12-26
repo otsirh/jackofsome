@@ -31,16 +31,9 @@ test('what a person chose to ignore does not count', async ({ page, site }) => {
 
 test('everyone can use it', { tag: '@accessibility' }, async ({ page, site }) => {
   await site.open('/diff');
-  await site.expectAccessible({ except: '[aria-pressed=true]' });
+  await site.expectAccessible();
   await site.drop(before, page.getByRole('textbox', { name: 'Old version' }));
   await site.drop(after, page.getByRole('textbox', { name: 'New version' }));
   await expect(page.getByRole('table')).toBeVisible();
-  await site.expectAccessible({ except: '[aria-pressed=true]' });
-});
-
-// In light colours the green of this tool on a tint of itself is 4.35 to 1, and 4.5 is needed: `.btn[aria-pressed]` in the kit.
-// Once that is mended, the test above can do without `except`, and this one can go.
-test.fail('the button of the chosen view can be read', { tag: '@accessibility' }, async ({ site }) => {
-  await site.open('/diff');
   await site.expectAccessible();
 });

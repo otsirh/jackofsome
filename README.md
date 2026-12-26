@@ -46,7 +46,9 @@ The rules that keep it simple:
 
 ### A new tool
 
-1. A folder `tools/<id>/` with `package.json` (named `@jackofsome/<id>`) and `manifest.ts`. The `id` field must match the folder.
+1. A folder `tools/<id>/` with `package.json` (named `@jackofsome/<id>`) and `manifest.ts`. The `id` field must match the
+   folder, and `accent` must be a color on which white can be read. The tints and texts that are made of it can then be
+   read as well: `packages/kit/test/accent.test.ts` computes them for every tool.
 2. A React component as the `default` export, taking `ToolProps`.
 3. The name and description in all languages are in `about.ts`, and the on-screen texts in `src/locales/<language>.ts`.
 4. `npm install`.

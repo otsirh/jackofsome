@@ -1,4 +1,5 @@
 export * from './tool.ts';
+export * from './accent.ts';
 export * from './files.ts';
 export * from './reading.ts';
 export * from './folders.ts';

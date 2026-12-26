@@ -54,14 +54,5 @@ test('everyone can use it', { tag: '@accessibility' }, async ({ page, site }) =>
   await site.expectAccessible();
   await site.drop([photo, png('екран.png', 300, 200)]);
   await expect(page.getByRole('button', { name: 'Download: екран.png' })).toBeEnabled();
-  await site.expectAccessible({ except: '[aria-pressed=true]' });
-});
-
-// In light colours the green of this tool on a tint of itself is 4.09 to 1, and 4.5 is needed: `.btn[aria-pressed]` in the kit.
-// Once that is mended, the test above can do without `except`, and this one can go.
-test.fail('the button of the chosen format can be read', { tag: '@accessibility' }, async ({ page, site }) => {
-  await site.open('/resize');
-  await site.drop(png('екран.png', 300, 200));
-  await expect(page.getByRole('button', { name: 'JPG' })).toBeVisible();
   await site.expectAccessible();
 });

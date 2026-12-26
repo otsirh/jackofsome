@@ -116,5 +116,5 @@ test('everyone can tell which limit cannot be read', { tag: '@accessibility' }, 
   await size.fill('2 GB');
   await side.fill('1 5');
   await expect(problem).toHaveCount(2);
-  await site.expectAccessible({ except: '[aria-pressed=true]' });
+  await site.expectAccessible();
 });

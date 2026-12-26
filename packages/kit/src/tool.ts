@@ -12,7 +12,7 @@ export interface ToolManifest {
   description: Localized<string>;
   /** Path data for a 24×24 stroked icon. */
   icon: string;
-  /** Accent colour, exposed to the tool as `--accent`. */
+  /** Accent colour, `#rrggbb`, exposed to the tool as `--accent`. White has to be readable on it. */
   accent: string;
   /** MIME types the tool can open. Files dropped on the home page are routed by these. */
   accepts: string[];

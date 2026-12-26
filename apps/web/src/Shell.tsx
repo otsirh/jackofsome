@@ -1,6 +1,6 @@
 import {
-  bringIntoView, builtIn, direction, Dropzone, isLang, kitMessages, LangContext, LANGS, LeftOutContext, loadLanguage, loadOnce, TakenContext, toolStorage,
-  Trouble, useLang, useMessages, useNames, usePageFiles, useSettled,
+  accentColors, bringIntoView, builtIn, direction, Dropzone, isLang, kitMessages, LangContext, LANGS, LeftOutContext, loadLanguage, loadOnce,
+  TakenContext, toolStorage, Trouble, useLang, useMessages, useNames, usePageFiles, useSettled,
   type Lang, type ToolManifest,
 } from '@jackofsome/kit';
 import {
@@ -303,7 +303,7 @@ function ignoreStrayDrops() {
 }
 
 function accent(tool: ToolManifest) {
-  return { '--accent': tool.accent } as CSSProperties;
+  return accentColors(tool.accent) as CSSProperties;
 }
 
 function useTitle(title: string) {
