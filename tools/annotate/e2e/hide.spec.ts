@@ -66,6 +66,8 @@ test('what is hidden or cropped away leaves no trace, not even while a box is dr
     await expect(uncrop(page)).toBeVisible();
 
     await page.getByRole('button', { name: 'Hide' }).click();
+    // On a phone this hint has more lines than the one before, and it comes only once the button has been let go.
+    await expect(page.getByText('Drag over what must not be seen.').first()).toBeVisible();
     const area = (await canvas(page).boundingBox())!;
     const scale = area.width / crop.width;
     const draw = async ({ x, y, width, height }: Box) => {

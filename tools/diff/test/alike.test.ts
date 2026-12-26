@@ -169,6 +169,7 @@ test.each([
 ])('a line with a hundred thousand %s is compared in time', (_, left, right) => {
   const start = performance.now();
   const { rows } = compare(left, right, exact)!;
-  expect(performance.now() - start).toBeLessThan(8000);
+  // It takes a second, or ten on a busy computer. If each were looked for among all the others, it would be many minutes.
+  expect(performance.now() - start).toBeLessThan(30_000);
   expect(rows.map(({ kind }) => kind)).toEqual(['changed']);
-});
+}, 60_000);
