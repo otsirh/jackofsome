@@ -90,6 +90,8 @@ test('what waited for a file of the site is not downloaded any more once the per
   await page.getByRole('link', { name: 'jackofsome' }).click();
   await page.getByRole('link', { name: 'Redact PDF' }).click();
   await site.drop(await pdf('second.pdf', ['Letter']));
+  // The message comes along from the screen before. While that gives way to this one, a press would be lost with it.
+  await expect(paper(page)).toBeVisible();
 
   bringBack();
   await page.getByRole('button', { name: 'Try again' }).click();
