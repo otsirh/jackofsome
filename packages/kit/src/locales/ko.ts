@@ -8,6 +8,7 @@ const texts: Texts = {
   clear: '지우기',
   notText: '텍스트 파일이 아니에요.',
   notOpened: '이 브라우저에서 파일을 열지 못했어요. 페이지를 새로고침한 다음 다시 시도해 주세요. 그래도 안 되면 브라우저를 업데이트하거나 다른 브라우저를 사용해 주세요.',
+  saveFirst: '작업 중인 것이 있다면 새로고침하기 전에 저장해 주세요.',
 };
 
 export default texts;

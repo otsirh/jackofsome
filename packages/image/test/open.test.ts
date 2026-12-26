@@ -1,8 +1,13 @@
+import { LoadError } from '@jackofsome/kit';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { decodeHeic } from '../src/heic.ts';
 import { CutOffError, openImage } from '../src/open.ts';
 import { bmp, box, dice, END, ftyp, gif, gifFrame, gifHead, heif, jpeg, join, noise, png, pngFrame, webp, zeros, type HeifOptions, type Item } from './files.ts';
 
 afterEach(() => void vi.unstubAllGlobals());
+
+/** The decoder of our own, for what the browser refuses. Neither can do anything with the made-up pictures in these files. */
+vi.mock('../src/heic.ts', () => ({ decodeHeic: vi.fn(() => Promise.reject(new Error('libheif found no image in the file'))) }));
 
 const BITMAP = { width: 1, height: 1 };
 
@@ -161,6 +166,16 @@ test('when a browser refuses a file for what is missing after the picture, that 
   for (const bytes of [png().subarray(0, -12), movingPng.subarray(0, -200), movingWebp.subarray(0, -200), webp(['VP8 ', noise(1000)]).subarray(0, -1), tiled([small]).subarray(0, -100)]) {
     strictBrowser();
     await expect(openImage(fileOf(bytes))).rejects.toThrow(CutOffError);
+  }
+});
+
+test('when our own decoder has not arrived, that is the reason given, and not the file', async () => {
+  const missing = new LoadError('offline', async () => {});
+  // Whole, and without the end of a small copy that nobody asks for.
+  for (const bytes of [tiled([small]), tiled([small]).subarray(0, -100)]) {
+    strictBrowser();
+    vi.mocked(decodeHeic).mockRejectedValueOnce(missing);
+    await expect(openImage(fileOf(bytes))).rejects.toBe(missing);
   }
 });
 

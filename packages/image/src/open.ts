@@ -1,3 +1,4 @@
+import { LoadError } from '@jackofsome/kit';
 import { decodeHeic } from './heic.ts';
 import { isHeic } from './sniff.ts';
 import { inspect } from './whole.ts';
@@ -9,22 +10,26 @@ export class CutOffError extends Error {}
  * Opens an image the right way up, in any format the browser shows. HEIC, which only Safari
  * shows, is decoded here instead; that decoder is fetched when the first such file arrives.
  * Rejects when the file is not an image that can be opened, and with a `CutOffError` when it is one but not all of it.
+ *
+ * A decoder that does not arrive says nothing about the file. With a signal for when the image is given up, this waits
+ * for it, as `untilHere` does for any file of the site. Without one it rejects with a `LoadError`, for whoever has other
+ * images to go on with.
  */
-export async function openImage(file: Blob): Promise<ImageBitmap> {
+export async function openImage(file: Blob, givenUp?: AbortSignal): Promise<ImageBitmap> {
   const { file: whole, lacks } = await inspect(file);
   if (lacks === 'picture') throw new CutOffError();
   try {
-    return await decode(whole);
+    return await decode(whole, givenUp);
   } catch (error) {
-    throw lacks ? new CutOffError('', { cause: error }) : error;
+    throw lacks && !(error instanceof LoadError) ? new CutOffError('', { cause: error }) : error;
   }
 }
 
-async function decode(file: Blob): Promise<ImageBitmap> {
+async function decode(file: Blob, givenUp?: AbortSignal): Promise<ImageBitmap> {
   try {
     return await createImageBitmap(file);
   } catch (error) {
     if (!isHeic(new Uint8Array(await file.slice(0, 64).arrayBuffer()))) throw error;
-    return decodeHeic(file);
+    return decodeHeic(file, givenUp);
   }
 }

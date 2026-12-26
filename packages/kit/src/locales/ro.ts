@@ -8,6 +8,7 @@ const texts: Texts = {
   clear: 'Golește',
   notText: 'Acesta nu este un fișier text.',
   notOpened: 'Acest browser nu a putut deschide fișierul. Reîncarcă pagina și încearcă din nou. Dacă nu ajută, actualizează browserul sau folosește altul.',
+  saveFirst: 'Dacă lucrezi la ceva, salvează înainte de a reîncărca.',
 };
 
 export default texts;

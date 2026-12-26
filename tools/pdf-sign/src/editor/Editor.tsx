@@ -1,8 +1,8 @@
 import {
-  belongsToField, bringIntoView, Button, downloadBytes, forgetFailures, Hint, historyShortcut, keepAsking, LoadError, loadOnce, newFileName, takeHold,
-  Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useUnsavedGuard, visiblePart,
+  belongsToField, bringIntoView, Button, downloadBytes, forgetFailures, Hint, historyShortcut, keepAsking, LoadError, loadOnce, MissingNotice,
+  newFileName, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useUnsavedGuard, visiblePart,
 } from '@jackofsome/kit';
-import { ACTUAL_SIZE, MissingNotice, PageCanvas, pageAt, useZoom, visibleCenter } from '@jackofsome/pdf';
+import { ACTUAL_SIZE, PageCanvas, pageAt, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
 import { around, named } from '../engine/characters.ts';

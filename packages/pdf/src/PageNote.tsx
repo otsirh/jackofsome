@@ -1,20 +1,5 @@
-import { Trouble, useMessages } from '@jackofsome/kit';
+import { useMessages, useMissing } from '@jackofsome/kit';
 import { messages } from './messages.ts';
-import { useMissing } from './waiting.ts';
-
-/**
- * Says that a file of the site did not arrive, for as long as something waits for one, and asks for it again. A tool that
- * opens PDFs has this on every screen where it opens or shows them.
- */
-export function MissingNotice() {
-  const t = useMessages(messages);
-  const missing = useMissing();
-  return missing && (
-    <div className="notice notice-afloat">
-      <Trouble key={missing.reason} error={missing} caution={t.saveFirst} onArrived={() => {}} />
-    </div>
-  );
-}
 
 /** What there is to see of a page: all of it, all but a picture that cannot be read, or nothing, as it cannot be drawn. See `draw`. */
 export type Shown = 'whole' | 'part' | 'nothing';

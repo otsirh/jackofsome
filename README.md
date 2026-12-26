@@ -106,6 +106,9 @@ The tools open images with `openImage()` from `packages/image`. Whatever the bro
 Only Safari reads HEIC from an iPhone, so the others get a decoder: libheif, compiled to WebAssembly. It runs in a
 separate worker, under the page's policy (rule 3), and is downloaded (about 1.5 MB) only when such a file shows up.
 iPhone photos are in Display P3, and `sniff.ts` recognizes that from the file itself. Otherwise the colors come out paler.
+A decoder that does not come says nothing about the photo, which then waits for it (see "When a file of the site does
+not arrive"). For that `openImage()` takes a signal, which says when the photo is not wanted any more. `resize` does the
+other images first, so it gives none, gets a `LoadError`, and waits for `loadDecoder()` itself.
 
 A file may be cut off: a download or a copy that stopped half-way. No browser says so. Measured on 2026-12-25 with half
 a JPEG: Chrome refuses it without a reason, Firefox leaves the missing part white, and in Safari's engine the whole
@@ -278,6 +281,11 @@ work with it, or go round in circles. If a language does not come, the page stay
 `keepAsking()` is for what is only going to be needed later. If it does not come, it is asked for again and again, ever
 more seldom, and nobody is told, because nothing is missing yet. The message is for when the person gets there first.
 
+`untilHere()` is for what is needed now, such as the part of a tool that makes the new file, or the decoder of HEIC
+photos. It waits until that is here, and meanwhile `MissingNotice` says why, and asks again. A tool that opens PDFs or
+images has that notice on every screen where it opens or shows them, and a dialog that does so has it `inPlace`. What
+nobody needs any more is given up with a signal, or the notice would still be there in the next tool.
+
 In the build, `apps/web/src/preload.ts` takes the place of the code that Vite puts around every `import()`: a part of
 the site starts only when all of its files are here. Measured in the browsers themselves, on 2026-12-25: when a script
 does not come that another one imports, Safari does not ask for it again until the page is reloaded. When a page comes
@@ -292,12 +300,10 @@ pdf.js asks for some of its files only when a page needs them: the letters of Ch
 are not in the document, the signs that forms draw their ticks with, the decoders for scans in JPEG 2000, JBIG2 and fax.
 If one of them does not come, it leaves out the letters or the picture for as long as the document is open, and tells
 nobody. So its worker is made to ask the page, which answers when it has the file (`packages/pdf/src/worker.ts`).
-Whatever needs the document then waits: opening it, drawing a page, the check of pdf-redact. So does whatever needs a
-part of the tool itself, such as the one that makes the new file, when it is fetched with `untilHere()`. Meanwhile the
-page says that it cannot be shown whole yet, and `MissingNotice` says why and asks again. A tool that opens PDFs has it
-on every screen where it opens or shows them. Only saving in pdf-sign does not wait but starts anew when all is here,
-since what is written meanwhile belongs in the file too. It has a message of its own, and `MissingNotice` makes room for
-it, as for any other that `Trouble` shows.
+Whatever needs the document then waits: opening it, drawing a page, the check of pdf-redact. Meanwhile the page says
+that it cannot be shown whole yet. Only saving in pdf-sign does not wait but starts anew when all is here, since what is
+written meanwhile belongs in the file too. It has a message of its own, and `MissingNotice` makes room for it, as for
+any other that `Trouble` shows.
 
 What a document will need is fetched as soon as it is opened, so that the work can be finished without a connection: the
 worker, which pdf-redact starts anew for its check, what converts colors, the signs, and the decoders for the kinds of
@@ -376,7 +382,8 @@ test('a page is turned', async ({ page, site }) => {
   `readCameraNotes()`, and `looks`, which gives a picture or a page of a PDF pixel by pixel as the browser shows it.
 - **Files are made in the test:** `pdf()` from a short description, `rawPdf()` object by object for a damaged or an odd
   one, with `rawPages()` for what is ordinary in it, also locked with a password in the old ways, `png()` and `jpeg()` of
-  any size, turn, colors and camera notes, `heic()` with transparency or without.
+  any size, turn, colors and camera notes, `heic()` with transparency or without. After `withoutHeic()`, no browser
+  reads the last one by itself.
 - **Files of the site get lost in the test:** with `loseFiles()` they get no answer, the home page comes in their place,
   or a new version of the site has taken them away. Without any connection there is `context.setOffline()`.
 - **Without a mouse:** `site.tabTo()` goes to something with the Tab key, and knows that Safari stops at buttons only

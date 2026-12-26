@@ -1,5 +1,5 @@
-import { Dropzone, useMessages, type ToolProps } from '@jackofsome/kit';
-import { MissingNotice, PasswordDialog, useOtherReasons, whyNotOpened } from '@jackofsome/pdf';
+import { Dropzone, MissingNotice, useMessages, type ToolProps } from '@jackofsome/kit';
+import { PasswordDialog, useOtherReasons, whyNotOpened } from '@jackofsome/pdf';
 import { useEffect, useState } from 'react';
 import { Editor } from './Editor.tsx';
 import { messages } from './messages.ts';

@@ -28,11 +28,11 @@ export class AddError extends Error {
 /** Asks the user for a file's password. Null when they give up on the file. */
 export type AskPassword = (name: string, wrong: boolean) => Promise<string | null>;
 
-/** Null when the user cancelled the password. */
-export async function readSource(file: File, askPassword: AskPassword): Promise<Source | null> {
+/** Null when the user cancelled the password. A HEIC photo may have to wait for its decoder, until it is given up. */
+export async function readSource(file: File, askPassword: AskPassword, givenUp: AbortSignal): Promise<Source | null> {
   const type = await realType(file);
   if (isWordType(type)) throw new AddError('word');
-  if (type.startsWith('image/')) return readImage(file);
+  if (type.startsWith('image/')) return readImage(file, givenUp);
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   let typed = '';
@@ -74,9 +74,9 @@ async function refsOf(doc: PDFDocumentProxy): Promise<PageRef[]> {
 const LONGEST_SIDE = 2200;
 
 /** Redrawing turns the photo the right way up, makes it smaller and drops the camera's data, such as location. */
-async function readImage(file: File): Promise<Source> {
+async function readImage(file: File, givenUp: AbortSignal): Promise<Source> {
   try {
-    const bitmap = await openImage(file);
+    const bitmap = await openImage(file, givenUp);
     const { width, height } = fitWithin(bitmap, LONGEST_SIDE);
     const canvas = drawScaled(bitmap, { width, height }, '#fff'); // JPEG has no transparency.
     bitmap.close();

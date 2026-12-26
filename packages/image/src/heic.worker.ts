@@ -1,12 +1,8 @@
 import factory from 'libheif-js/libheif-wasm/libheif.js';
 import { heicColorSpace } from './sniff.ts';
 
-export interface Request {
-  id: number;
-  bytes: ArrayBuffer;
-  /** The full address of libheif's program. The worker has none of its own to find it from. */
-  wasm: string;
-}
+/** The first message is libheif's program, and every other one a file to decode. */
+export type Message = ArrayBuffer | { id: number; bytes: ArrayBuffer };
 export type Reply = { id: number; bitmap: ImageBitmap } | { id: number; error: string };
 
 /** The part of libheif's JavaScript layer used here. Its own types describe only the layer below it. */
@@ -20,19 +16,6 @@ interface HeifImage {
 }
 interface Libheif {
   HeifDecoder: new () => { decode(bytes: Uint8Array): HeifImage[] };
-}
-
-let loading: Promise<Libheif> | null = null;
-
-/** The build starts at once when handed the program, so it is fetched first. */
-function load(wasm: string): Promise<Libheif> {
-  loading ??= fetch(wasm).then(async (response) => {
-    if (!response.ok) throw new Error(`libheif request failed: ${response.status}`);
-    return factory({ wasmBinary: await response.arrayBuffer() }) as unknown as Libheif;
-  });
-  // A failed download can be tried again with the next file.
-  loading.catch(() => (loading = null));
-  return loading;
 }
 
 async function decode(libheif: Libheif, bytes: Uint8Array): Promise<ImageBitmap> {
@@ -54,12 +37,25 @@ async function decode(libheif: Libheif, bytes: Uint8Array): Promise<ImageBitmap>
   }
 }
 
-self.onmessage = async ({ data: { id, bytes, wasm } }: MessageEvent<Request>) => {
+let program: ArrayBuffer;
+let libheif: Libheif | null = null;
+
+self.onmessage = async ({ data }: MessageEvent<Message>) => {
+  if (data instanceof ArrayBuffer) {
+    program = data;
+    return;
+  }
+  const { id, bytes } = data;
   let reply: Reply;
   try {
-    reply = { id, bitmap: await decode(await load(wasm), new Uint8Array(bytes)) };
+    // The build starts at once when it is handed the program.
+    libheif ??= factory({ wasmBinary: program }) as unknown as Libheif;
+    reply = { id, bitmap: await decode(libheif, new Uint8Array(bytes)) };
   } catch (error) {
     reply = { id, error: error instanceof Error ? error.message : String(error) };
   }
   self.postMessage(reply, { transfer: 'bitmap' in reply ? [reply.bitmap] : [] });
 };
+
+// To the page this says that the script has arrived.
+self.postMessage(null);

@@ -40,6 +40,16 @@ test('each thing is fetched once', async () => {
   expect(asked).not.toHaveBeenCalled();
 });
 
+test('what is let go of is loaded again, once somebody asks for it', async () => {
+  const load = vi.fn(async (name: string) => `code of ${name}`);
+  const get = loadOnce(load);
+  await Promise.all([get('json'), get('diff')]);
+  get.forget('json');
+  expect(load).toHaveBeenCalledTimes(2);
+  await Promise.all([get('json'), get('diff')]);
+  expect(load.mock.calls).toEqual([['json'], ['diff'], ['json']]);
+});
+
 test('when the site does not answer either, it is the connection', async () => {
   site = () => Promise.reject(new TypeError('Failed to fetch'));
   const load = vi.fn(missing);

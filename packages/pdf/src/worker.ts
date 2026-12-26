@@ -1,10 +1,9 @@
 // Before pdf.js, which calls them.
 import { wereNeeded } from './standIns.ts';
-import { LoadError, loadOnce, toolAssetUrl } from '@jackofsome/kit';
+import { LoadError, loadOnce, toolAssetUrl, untilHere } from '@jackofsome/kit';
 import { PDFWorker, type PDFDocumentLoadingTask } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import standInsUrl from './standIns.worker.ts?worker&url';
-import { untilHere } from './waiting.ts';
 
 /** Files of the site by their address. Null is one that has to be done without. */
 type Files = Record<string, ArrayBuffer | null>;

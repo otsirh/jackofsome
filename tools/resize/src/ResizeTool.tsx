@@ -1,7 +1,9 @@
-import { canEncode, CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice, type OutputType, type Size } from '@jackofsome/image';
 import {
-  Button, downloadBlob, Dropzone, fileType, formatBytes, formatChange, inItsPlace, isMistake, kitMessages, parseLimit, splitUnit, toolStorage,
-  unitName, UNITS, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
+  canEncode, CutOffError, IMAGE_PICKER, imageMessages, loadDecoder, ReadBackError, ReadBackNotice, type OutputType, type Size,
+} from '@jackofsome/image';
+import {
+  Button, downloadBlob, Dropzone, fileType, formatBytes, formatChange, inItsPlace, isMistake, kitMessages, LoadError, MissingNotice, parseLimit,
+  splitUnit, toolStorage, unitName, UNITS, untilHere, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -62,6 +64,8 @@ interface Item {
   /** The browser had no room for the size asked for, and the result is smaller. */
   capped: boolean;
   failure: 'open' | 'cutOff' | 'browser' | 'tooLarge' | null;
+  /** The decoder of HEIC photos did not arrive, and without it this one cannot be opened. */
+  lacksDecoder: boolean;
 }
 
 export default function ResizeTool({ initialFiles }: ToolProps) {
@@ -129,7 +133,9 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   // One image at a time, in order: each takes memory for all of its pixels while it is worked on.
   // That includes one given up halfway, which is why the next waits for it to let go.
   const queue = useRef(Promise.resolve());
-  const pending = refused || !settings ? null : items.find((item) => item.doneFor !== key) ?? null;
+  const unfinished = items.filter((item) => item.doneFor !== key);
+  // One that has to wait for the decoder lets the others go first.
+  const pending = refused || !settings ? null : unfinished.find((item) => !item.lacksDecoder) ?? null;
   useEffect(() => {
     if (!pending || !settings) return;
     // Given up when the settings change or the image is removed before it is ready.
@@ -149,6 +155,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
       (error: unknown) => {
         if (stop.signal.aborted) return;
         if (error instanceof ReadBackError) return setRefused(true);
+        if (error instanceof LoadError) return setItems((list) => list.map((item) => (item.id === id ? { ...item, lacksDecoder: true } : item)));
         console.error(error);
         finish({ failure: error instanceof CutOffError ? 'cutOff' : isMistake(error) ? 'browser' : 'open' });
       },
@@ -156,6 +163,17 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
     return () => stop.abort();
     // The image itself and the settings do not change without one of these two changing.
   }, [pending?.id, key]);
+
+  const lacksDecoder = unfinished.some((item) => item.lacksDecoder);
+  useEffect(() => {
+    if (!lacksDecoder) return;
+    // Given up when no photo needs it any more.
+    const stop = new AbortController();
+    const goOn = () => stop.signal.aborted || setItems((list) => list.map((item) => ({ ...item, lacksDecoder: false })));
+    // If it is here and does not work, opening the photos once more says so.
+    untilHere(loadDecoder, stop.signal).then(goOn, goOn);
+    return () => stop.abort();
+  }, [lacksDecoder]);
 
   // -------------------------------------------------------------- download
 
@@ -312,6 +330,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
           event.target.value = '';
         }}
       />
+      <MissingNotice />
     </main>
   );
 }
@@ -319,7 +338,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
 function newItem(file: File): Item {
   return {
     id: crypto.randomUUID(), file, from: fileType(file), preview: null, original: null, animated: false,
-    doneFor: null, result: null, capped: false, failure: null,
+    doneFor: null, result: null, capped: false, failure: null, lacksDecoder: false,
   };
 }
 

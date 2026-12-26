@@ -1,5 +1,5 @@
 import { deflateSync } from 'node:zlib';
-import { expect, grain, jpeg, pdf, png, quarters, rawPdf, stream, test } from '@jackofsome/e2e';
+import { expect, grain, heic, jpeg, pdf, png, quarters, rawPdf, stream, test } from '@jackofsome/e2e';
 
 // What each browser makes of the samples. What needs no browser is in `test/samples.test.ts`.
 
@@ -50,6 +50,14 @@ test.describe('pictures', () => {
     expect(expected).not.toBeColor('#cc6633', 8);
     expect((await looks.picture(png('a.png', 8, 8, '#cc6633', { displayP3: true }))).at(4, 4)).toBeColor(expected, 2);
     expect((await looks.picture(jpeg('a.jpg', 8, 8, '#cc6633', { displayP3: true, quality: 1 }))).at(4, 4)).toBeColor(expected, 4);
+  });
+
+  test('a HEIC looks like the same picture in any other format', async ({ looks, browserName }) => {
+    test.skip(browserName !== 'webkit' || process.platform !== 'darwin', 'Only Safari on a Mac or an iPhone reads HEIC by itself');
+    // More than one block across and down, and not a whole number of them. A colour spreads by a pixel, as in a JPEG.
+    const paint = quarters(RED, GREEN, BLUE, WHITE);
+    const [plain, photo] = await Promise.all([looks.picture(png('a.png', 180, 140, paint)), looks.picture(heic('a.heic', 180, 140, paint))]);
+    expect(photo).toLookLike(plain, { within: 4, except: 0.03 });
   });
 
   test('two looks are told apart', async ({ looks }) => {

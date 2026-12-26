@@ -23,10 +23,11 @@ export function forgetFailures(): void {
 }
 
 /**
- * Loads a thing when it is first asked for, and keeps it. See `attempt` for what happens when it does not arrive.
+ * Loads a thing when it is first asked for, and keeps it, unless told to `forget` it. See `attempt` for what happens when
+ * it does not arrive.
  * `inEveryVersion` is for a file that a deploy does not take away, such as a font.
  */
-export function loadOnce<K, T>(load: (key: K) => Promise<T>, { inEveryVersion = false } = {}): (key: K) => Promise<T> {
+export function loadOnce<K, T>(load: (key: K) => Promise<T>, { inEveryVersion = false } = {}): ((key: K) => Promise<T>) & { forget: (key: K) => void } {
   const loads = new Map<K, Promise<T>>();
   const again = (key: K) => {
     forgetFailures();
@@ -51,7 +52,7 @@ export function loadOnce<K, T>(load: (key: K) => Promise<T>, { inEveryVersion = 
     });
     return loading;
   };
-  return get;
+  return Object.assign(get, { forget: (key: K) => void loads.delete(key) });
 }
 
 /**

@@ -1,5 +1,5 @@
-import { LoadError } from '@jackofsome/kit';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { LoadError } from '../src/loading.ts';
 import { untilHere, useMissing } from '../src/waiting.ts';
 
 // There is no screen here, only what it would show.

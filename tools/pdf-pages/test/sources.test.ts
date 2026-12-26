@@ -11,6 +11,9 @@ vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
 // Node has nothing to open a picture with. This one says what a browser says of a file that is none.
 vi.stubGlobal('createImageBitmap', () => Promise.reject(new DOMException('The source image could not be decoded.', 'InvalidStateError')));
 
+/** Nobody gives a file up here. */
+const read = (file: File, askPassword: AskPassword) => readSource(file, askPassword, new AbortController().signal);
+
 /** A file as the person adds it, with this many pages, and locked if there is a password. */
 async function file(pages: number, password?: string): Promise<File> {
   const doc = await PDFDocument.create();
@@ -21,25 +24,25 @@ async function file(pages: number, password?: string): Promise<File> {
 
 test('a file without pages is turned down with the reason, and not with a question for a password', async () => {
   const ask = vi.fn<AskPassword>(async () => null);
-  await expect(readSource(await file(0), ask)).rejects.toMatchObject({ reason: 'no-pages' });
+  await expect(read(await file(0), ask)).rejects.toMatchObject({ reason: 'no-pages' });
   expect(ask).not.toHaveBeenCalled();
 });
 
 test('a locked file is asked about until its password is right, and only then turned down for having no pages', async () => {
   const typed = ['guess', 'secret'];
   const ask = vi.fn<AskPassword>(async () => typed.shift() ?? null);
-  await expect(readSource(await file(0, 'secret'), ask)).rejects.toMatchObject({ reason: 'no-pages' });
+  await expect(read(await file(0, 'secret'), ask)).rejects.toMatchObject({ reason: 'no-pages' });
   expect(ask.mock.calls).toEqual([['export.pdf', false], ['export.pdf', true]]);
 });
 
 test('a locked file is added with all of its pages once the password is right', async () => {
-  const source = await readSource(await file(3, 'secret'), async () => 'secret');
+  const source = await read(await file(3, 'secret'), async () => 'secret');
   source!.close();
   expect(source).toMatchObject({ name: 'export.pdf', kind: 'pdf', pageCount: 3, data: { password: 'secret' } });
 });
 
 test('a file is taken for what it is, and not for what it is called', async () => {
-  const add = (name: string, ...content: BlobPart[]) => readSource(new File(content, name), async () => null);
+  const add = (name: string, ...content: BlobPart[]) => read(new File(content, name), async () => null);
   const source = await add('contract.docx', await file(2));
   source!.close();
   expect(source).toMatchObject({ name: 'contract.docx', kind: 'pdf', pageCount: 2 });

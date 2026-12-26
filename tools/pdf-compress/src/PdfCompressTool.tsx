@@ -1,10 +1,10 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  Button, downloadBytes, Dropzone, formatBytes, formatChange, newFileName, parseLimit, splitUnit, toolStorage, unitName, UNITS, useLang,
-  useMessages, usePageFiles, useSettled,
+  Button, downloadBytes, Dropzone, formatBytes, formatChange, MissingNotice, newFileName, parseLimit, splitUnit, toolStorage, unitName, UNITS,
+  untilHere, useLang, useMessages, usePageFiles, useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
-import { MissingNotice, PasswordDialog, untilHere, useOtherReasons, whyNotOpened } from '@jackofsome/pdf';
+import { PasswordDialog, useOtherReasons, whyNotOpened } from '@jackofsome/pdf';
 import { useEffect, useId, useRef, useState } from 'react';
 import { recode } from './codec.ts';
 import type { Outcome, Progress } from './engine/compress.ts';

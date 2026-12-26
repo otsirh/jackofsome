@@ -27,6 +27,8 @@ export interface JpegOptions extends PictureOptions, CameraNotes {
 export interface HeicOptions {
   /** The file says how solid each pixel is although all of them are, as many a screenshot does. Where one is not, it always says so. */
   layer?: boolean;
+  /** Nonsense in place of the picture. The file itself is whole, and nothing can open it. */
+  spoiled?: boolean;
 }
 
 export function png(name: string, width: number, height: number, paint: Paint = '#ffffff', { displayP3: isP3 = false }: PictureOptions = {}): TestFile {
@@ -68,10 +70,13 @@ export function jpeg(name: string, width: number, height: number, paint: Paint =
 }
 
 /** A photo as an iPhone stores it. Its sides are even. */
-export function heic(name: string, width: number, height: number, paint: Paint = '#ffffff', { layer = false }: HeicOptions = {}): TestFile {
+export function heic(name: string, width: number, height: number, paint: Paint = '#ffffff', { layer = false, spoiled = false }: HeicOptions = {}): TestFile {
   const pixels = paintPixels(width, height, paint);
   const isSolid = pixels.every((value, at) => at % 4 < 3 || value === 255);
-  return { name, bytes: encodeHeic(pixels, width, height, layer || !isSolid) };
+  const bytes = encodeHeic(pixels, width, height, layer || !isSolid);
+  // The picture is the last thing in the file.
+  if (spoiled) bytes.fill(0x55, Buffer.from(bytes).indexOf('mdat') + 4);
+  return { name, bytes };
 }
 
 /** From a picture as it is seen to the one that a camera held this way would have stored. */

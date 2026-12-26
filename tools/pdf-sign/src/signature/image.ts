@@ -82,9 +82,9 @@ export function signatureFromText(text: string, font: string, color: string): Si
   return crop(canvas, context);
 }
 
-/** Throws if the browser cannot decode the file as an image. */
-export async function signatureFromPhoto(file: File, removeBackground: boolean): Promise<Signature | null> {
-  const bitmap = await openImage(file);
+/** Throws if the browser cannot decode the file as an image. A HEIC photo may have to wait for its decoder, until it is given up. */
+export async function signatureFromPhoto(file: File, removeBackground: boolean, givenUp: AbortSignal): Promise<Signature | null> {
+  const bitmap = await openImage(file, givenUp);
   const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
   const { canvas, context } = createCanvas(bitmap.width * scale, bitmap.height * scale);
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);

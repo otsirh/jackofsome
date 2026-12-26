@@ -1,6 +1,7 @@
 export type { Locator, Page } from '@playwright/test';
 export { expect } from './expect.ts';
 export { textFile, textOf, type TestFile } from './files.ts';
+export { HEIC_DECODER, withoutHeic } from './heicDecoder.ts';
 export type { Box, Look, Looks } from './looks.ts';
 export { loseFiles } from './lostFiles.ts';
 export { ageBrowser } from './oldBrowser.ts';

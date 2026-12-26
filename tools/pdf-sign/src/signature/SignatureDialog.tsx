@@ -1,5 +1,5 @@
 import { CutOffError, IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
-import { bringIntoView, Button, Dialog, isMistake, kitMessages, takeHold, useMessages } from '@jackofsome/kit';
+import { bringIntoView, Button, Dialog, isMistake, kitMessages, MissingNotice, takeHold, useMessages } from '@jackofsome/kit';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
 import { messages } from '../messages.ts';
@@ -82,15 +82,16 @@ export function SignatureDialog({ onDone, onClose }: Props) {
               onDrop={(event) => {
                 event.preventDefault();
                 const dropped = event.dataTransfer.files[0];
-                if (dropped) photo.setFile(dropped);
+                if (dropped) photo.choose(dropped);
               }}
             >
               {photo.signature ? <img src={photo.signature.src} alt={t.signatureItem} /> : <span>{t.choosePhoto}</span>}
-              <input type="file" accept={IMAGE_PICKER.join()} onChange={(event) => photo.setFile(event.target.files?.[0] ?? null)} />
+              <input type="file" accept={IMAGE_PICKER.join()} onChange={(event) => photo.choose(event.target.files?.[0] ?? null)} />
             </label>
             {photo.problem === 'refused' ? <ReadBackNotice onRetry={photo.retry} />
               : photo.problem ? <p className="error" role="alert">{photo.problem === 'cutOff' ? cutOff : photo.problem === 'browser' ? notOpened : t.photoFailed}</p>
               : <p className={css.muted}>{t.photoHint}</p>}
+            <MissingNotice inPlace />
             <label className="dialog-check">
               <input type="checkbox" checked={photo.clean} onChange={(event) => photo.setClean(event.target.checked)} />
               {t.removeBackground}
@@ -227,15 +228,15 @@ function usePhoto() {
 
   useEffect(() => {
     if (!file) return;
-    let stale = false;
-    signatureFromPhoto(file, clean).then(
+    const stop = new AbortController();
+    signatureFromPhoto(file, clean, stop.signal).then(
       (result) => {
-        if (stale) return;
+        if (stop.signal.aborted) return;
         setSignature(result);
         setProblem(result ? null : 'failed');
       },
       (error: unknown) => {
-        if (stale) return;
+        if (stop.signal.aborted) return;
         setSignature(null);
         if (error instanceof ReadBackError) return setProblem('refused');
         if (error instanceof CutOffError) return setProblem('cutOff');
@@ -243,10 +244,13 @@ function usePhoto() {
         setProblem(isMistake(error) ? 'browser' : 'failed');
       },
     );
-    return () => {
-      stale = true;
-    };
+    return () => stop.abort();
   }, [file, clean, attempt]);
 
-  return { signature, problem, clean, setClean, setFile, retry: () => setAttempt(attempt + 1) };
+  const choose = (file: File | null) => {
+    setFile(file);
+    // It was about the photo before, and this one may have to wait for a file of the site.
+    setProblem(null);
+  };
+  return { signature, problem, clean, setClean, choose, retry: () => setAttempt(attempt + 1) };
 }

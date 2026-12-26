@@ -1,10 +1,10 @@
 import { IMAGE_PICKER, imageMessages, ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  belongsToField, Button, downloadBytes, Dropzone, hasCommandKey, historyShortcut, inItsPlace, newFileName, shortcutLetter, useHistory,
-  useKeyboard, useMessages, usePageFiles, useUnsavedGuard,
+  belongsToField, Button, downloadBytes, Dropzone, hasCommandKey, historyShortcut, inItsPlace, MissingNotice, newFileName, shortcutLetter, untilHere,
+  useHistory, useKeyboard, useMessages, useMissing, usePageFiles, useUnsavedGuard,
   type History, type ToolProps,
 } from '@jackofsome/kit';
-import { MissingNotice, PasswordDialog, untilHere, useMissing, useOtherReasons } from '@jackofsome/pdf';
+import { PasswordDialog, useOtherReasons } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import { hasUnsaved, movePages, SourceError, turnPages, type Page } from './engine/pages.ts';
 import { Icon } from './Icon.tsx';
@@ -52,7 +52,8 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
 
   // ------------------------------------------------------------------ files
 
-  const alive = useRef(false);
+  /** Gives up the files that are not open yet, once the person has left. */
+  const leaving = useRef<AbortController>(null);
   /** Files are opened one after another, so they stay in order and passwords are asked one at a time. */
   const queue = useRef(Promise.resolve());
   const addFiles = (files: File[]) => {
@@ -63,7 +64,8 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     setOpening((count) => count + files.length);
     for (const file of files) {
       queue.current = queue.current.then(async () => {
-        if (!alive.current) return;
+        const { signal } = leaving.current!;
+        if (signal.aborted) return;
         try {
           const source = await readSource(file, (_, wrong) => new Promise((resolve) => {
             const answer = (password: string | null) => {
@@ -71,13 +73,14 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
               resolve(password);
             };
             setQuestion({ file, wrong, answer });
-          }));
+          }), signal);
           if (!source) return;
-          if (!alive.current) return source.close();
+          if (signal.aborted) return source.close();
           sources.set(source.id, source);
           const added = Array.from({ length: source.pageCount }, (_, index): Page => ({ id: `${source.id}:${index}`, source: source.id, index, turn: 0 }));
           bring((present) => [...present, ...added]);
         } catch (error) {
+          if (signal.aborted) return;
           if (error instanceof ReadBackError) return setRefused((list) => [...list, file]);
           console.error(error);
           const reason = error instanceof AddError ? error.reason : 'browser';
@@ -92,11 +95,11 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
 
   const started = useRef(false);
   useEffect(() => {
-    alive.current = true;
+    leaving.current = new AbortController();
     if (!started.current && initialFiles.length > 0) addFiles(initialFiles);
     started.current = true;
     return () => {
-      alive.current = false;
+      leaving.current?.abort();
       making.current?.abort();
       for (const source of sources.values()) source.close();
       sources.clear();

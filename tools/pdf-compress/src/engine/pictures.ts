@@ -1,6 +1,6 @@
 import { PDFArray, PDFDict, PDFName, PDFNull, PDFNumber, PDFRawStream, PDFRef, PDFStream, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 import { wholeJpeg } from '@jackofsome/image/jpeg';
-import { untilHere } from '@jackofsome/pdf';
+import { untilHere } from '@jackofsome/kit';
 import { colorsOf, inBytes, isReversed, samplesPerPixel, type Colors, type Components } from './colors.ts';
 import { readJpeg, withoutNotes, type JpegInfo } from './jpeg.ts';
 import { predictorOf, readSamples, unpack } from './samples.ts';

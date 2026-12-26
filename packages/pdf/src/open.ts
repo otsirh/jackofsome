@@ -1,12 +1,11 @@
 // Before pdf.js, which calls them.
 import './standIns.ts';
-import { isWordType, LoadError, realType } from '@jackofsome/kit';
+import { isWordType, LoadError, realType, untilHere } from '@jackofsome/kit';
 // The legacy build. The default one needs a browser from the last few months and fails in any older one.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { blamesFile } from './blame.ts';
 import type { PageRef } from './page-tree.ts';
 import { spellings } from './password.ts';
-import { untilHere } from './waiting.ts';
 import { folders, startWorker } from './worker.ts';
 
 export type { PageRef };

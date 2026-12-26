@@ -10,7 +10,6 @@ const texts: Texts = {
   notYet: 'Bu sayfa henüz tam olarak gösterilemiyor.',
   unread: 'Bu sayfadaki bir görsel okunamıyor, bu yüzden burada görünmüyor.',
   unshown: 'Bu sayfa burada gösterilemiyor. İçeriği dosyada kalır.',
-  saveFirst: 'Üzerinde çalıştığınız bir şey varsa yenilemeden önce kaydedin.',
 };
 
 export default texts;

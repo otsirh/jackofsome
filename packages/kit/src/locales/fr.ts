@@ -8,6 +8,7 @@ const texts: Texts = {
   clear: 'Effacer',
   notText: 'Ce n’est pas un fichier texte.',
   notOpened: 'Ce navigateur n’a pas pu ouvrir le fichier. Rechargez la page et réessayez. Si cela ne suffit pas, mettez le navigateur à jour ou utilisez-en un autre.',
+  saveFirst: 'Si vous travaillez sur quelque chose, enregistrez-le avant de recharger.',
 };
 
 export default texts;

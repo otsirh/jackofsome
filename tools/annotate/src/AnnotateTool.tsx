@@ -1,5 +1,5 @@
 import { CutOffError, IMAGE_PICKER, imageMessages, openImage } from '@jackofsome/image';
-import { Dropzone, isMistake, kitMessages, realType, useMessages, usePageFiles, type ToolProps } from '@jackofsome/kit';
+import { Dropzone, isMistake, kitMessages, MissingNotice, realType, useMessages, usePageFiles, type ToolProps } from '@jackofsome/kit';
 import { useEffect, useRef, useState } from 'react';
 import css from './annotate.module.css';
 import { Annotator } from './Annotator.tsx';
@@ -19,21 +19,23 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
   const [problem, setProblem] = useState<'openFailed' | 'cutOff' | 'notOpened' | 'nothingToPaste' | null>(null);
   /** Set by the editor: whether replacing the image would lose work. */
   const dirty = useRef(false);
-  /** The image that was given last. One before it may take longer to open, and is not wanted any more. */
-  const wanted = useRef<Blob>(null);
+  /** Gives up the image that was given last. One after it may be open sooner, and is the one that is wanted then. */
+  const last = useRef<AbortController>(null);
 
   const open = async (file: Blob, name: string) => {
-    wanted.current = file;
+    last.current?.abort();
+    const { signal } = (last.current = new AbortController());
+    // It was about the image before, and this one may have to wait for a file of the site.
+    setProblem(null);
     try {
       const type = await realType(new File([file], name, { type: file.type }));
-      const bitmap = await openImage(file);
+      const bitmap = await openImage(file, signal);
       // Only now: an image that does not open takes the place of nothing, and there may be more to lose by the time it does.
-      if (wanted.current !== file || (dirty.current && !window.confirm(t.unsaved))) return bitmap.close();
+      if (signal.aborted || (dirty.current && !window.confirm(t.unsaved))) return bitmap.close();
       dirty.current = false;
-      setProblem(null);
       setImage({ name, type, bitmap });
     } catch (error) {
-      if (wanted.current !== file) return;
+      if (signal.aborted) return;
       console.error(error);
       setProblem(error instanceof CutOffError ? 'cutOff' : isMistake(error) ? 'notOpened' : 'openFailed');
     }
@@ -44,7 +46,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
     if (initialFile) void open(initialFile, initialFile.name);
     return () => {
       // Whoever has left is not asked about an image that comes after that.
-      wanted.current = null;
+      last.current?.abort();
     };
     // Only the file the tool was opened with; later ones arrive by other ways.
   }, [initialFile]);
@@ -78,6 +80,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
             setImage(null);
           }}
         />
+        <MissingNotice />
       </>
     );
   }
@@ -88,6 +91,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
         <p className={css.muted}>{t.local}</p>
         {problem && <p className="error" role="alert">{problem === 'cutOff' ? cutOff : problem === 'notOpened' ? notOpened : t[problem]}</p>}
       </Dropzone>
+      <MissingNotice />
     </main>
   );
 }

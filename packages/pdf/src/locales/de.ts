@@ -10,7 +10,6 @@ const texts: Texts = {
   notYet: 'Diese Seite kann noch nicht vollständig angezeigt werden.',
   unread: 'Ein Bild auf dieser Seite lässt sich nicht lesen und wird deshalb hier nicht angezeigt.',
   unshown: 'Diese Seite kann hier nicht angezeigt werden. Ihr Inhalt bleibt in der Datei.',
-  saveFirst: 'Wenn du gerade an etwas arbeitest, speichere es vor dem Neuladen.',
 };
 
 export default texts;

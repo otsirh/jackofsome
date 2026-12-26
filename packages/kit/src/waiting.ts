@@ -1,5 +1,5 @@
-import { attempt, forgetFailures, LoadError } from '@jackofsome/kit';
 import { useSyncExternalStore } from 'react';
+import { attempt, forgetFailures, LoadError } from './loading.ts';
 
 /** All that waits for a file of the site that did not arrive, each as the way to ask for it again. */
 const waiting = new Set<() => Promise<void>>();

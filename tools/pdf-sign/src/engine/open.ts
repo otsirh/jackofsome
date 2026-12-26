@@ -1,4 +1,5 @@
-import { checkSaving, openDocument, OpenError, openFile, untilHere, whyNotOpened } from '@jackofsome/pdf';
+import { untilHere } from '@jackofsome/kit';
+import { checkSaving, openDocument, OpenError, openFile, whyNotOpened } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { drawnAnew, readPage } from './read.ts';
 import type { ButtonWidget, FieldValue, FieldValues, PageInfo, Widget, WrittenField } from './types.ts';

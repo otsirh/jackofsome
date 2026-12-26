@@ -12,15 +12,13 @@ export interface TroubleProps {
   /** Said wherever the page can be reloaded. */
   caution?: string;
   reload?: () => void;
-  /** Asks only when the button is pressed, and not by itself: what follows would come in the way of the person's work. */
-  onlyWhenPressed?: boolean;
 }
 
 /**
  * Says what went wrong and offers what helps. The page is never reloaded without the person: nobody loses work to it,
  * and a page that cannot be loaded does not go round in circles.
  */
-export function Trouble({ error, onArrived, intro, caution, reload = () => location.reload(), onlyWhenPressed = false }: TroubleProps) {
+export function Trouble({ error, onArrived, intro, caution, reload = () => location.reload() }: TroubleProps) {
   const t = builtIn[useLang()];
   const [problem, setProblem] = useState(error);
   const [tries, setTries] = useState(0);
@@ -60,7 +58,7 @@ export function Trouble({ error, onArrived, intro, caution, reload = () => locat
 
   const askUnbidden = useEffectEvent(() => void ask());
   useEffect(() => {
-    if (reason !== 'offline' || onlyWhenPressed) return;
+    if (reason !== 'offline') return;
     // The browser notices a cable or an aeroplane mode, but not the end of a tunnel.
     const check = () => askUnbidden();
     const timer = setInterval(check, 5000);
@@ -69,18 +67,16 @@ export function Trouble({ error, onArrived, intro, caution, reload = () => locat
       clearInterval(timer);
       window.removeEventListener('online', check);
     };
-  }, [reason, onlyWhenPressed]);
+  }, [reason]);
 
   const canAsk = reason === 'offline' || reason === 'failed';
   // A file that still does not come may be stuck in the browser, and a new page can help. Without a connection it
   // would only take away the one that is there.
   const canReload = !canAsk || (reason === 'failed' && tries > 0);
-  // The words for a lost connection promise to try again.
-  const said = t[reason === 'offline' && onlyWhenPressed ? 'failed' : reason];
   return (
     <>
       {/* A new element for every try, or the same answer once more would look and sound as if nothing had happened. */}
-      <p key={tries} className="trouble" role="alert">{[intro, said, canReload && caution].filter(Boolean).join(' ')}</p>
+      <p key={tries} className="trouble" role="alert">{[intro, t[reason], canReload && caution].filter(Boolean).join(' ')}</p>
       {canAsk && <button key="again" type="button" className="btn btn-primary" aria-disabled={trying} onClick={() => void press()}>{t.again}</button>}
       {canReload && <button key="reload" type="button" className={canAsk ? 'btn' : 'btn btn-primary'} onClick={reload}>{t.reload}</button>}
     </>
