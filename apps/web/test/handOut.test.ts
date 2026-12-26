@@ -26,6 +26,7 @@ test('what was known by its name goes where it always went', async () => {
   expect(await answer(file('a.txt'))).toEqual(['diff']);
   expect(await answer(file('a.csv', 'a,b', 'application/vnd.ms-excel'))).toEqual(['diff']);
   expect(await answer(file('a.json', '{}'))).toEqual(['json']);
+  expect(await answer(file('a.pdf', PDF), file('b.pdf', PDF))).toEqual(['pdf-compress', 'pdf-pages']);
   expect(await answer(file('a.pdf', PDF), file('b.pdf', PDF), file('c.png', PNG))).toEqual(['pdf-pages']);
   expect(await answer(file('a.png', PNG), file('b.heic'))).toEqual(['pdf-pages', 'resize']);
 });

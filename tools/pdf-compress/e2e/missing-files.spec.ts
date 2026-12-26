@@ -33,7 +33,7 @@ test('what reads photos in inks is fetched only for a file that holds one, and w
   await site.drop(withPhoto('DeviceRGB', 800, jpeg('photo.jpg', 800, 800, grain, { quality: 0.95 }).bytes));
   await expect(page.getByText('1 picture was saved again, smaller.')).toBeVisible();
 
-  await site.drop(withPhoto('DeviceCMYK', 400, encodeJpeg(noise, 400, 400, 4, 0.9)), page.getByRole('main'));
+  await site.pick(withPhoto('DeviceCMYK', 400, encodeJpeg(noise, 400, 400, 4, 0.9)), page.getByRole('button', { name: 'Another file' }));
   await expect(page.getByRole('alert')).toHaveText('Part of the site did not load. Check the connection and try again.');
   bringBack();
   await page.getByRole('button', { name: 'Try again' }).click();

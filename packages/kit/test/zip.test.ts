@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { crc32 } from '../src/crc32.ts';
 import { zip } from '../src/zip.ts';
+import { chosen, gone } from './gone.ts';
 
 /** Reads an archive back the way an unpacker does: from the list at its end. */
 async function unpack(archive: Blob) {
@@ -76,4 +77,11 @@ test('an archive of nothing is still an archive', async () => {
   const archive = await zip([]);
   expect(archive.size).toBe(22);
   expect(await unpack(archive)).toEqual([]);
+});
+
+test('a file that is not on the disk any more, or not all of it, makes no archive with a hole in it', async () => {
+  await expect(zip([{ name: 'contract.pdf', blob: gone('contract.pdf') }])).rejects.toMatchObject({ reason: 'unreadable' });
+  // Firefox gives what it still finds, and does not say that there was more.
+  const shorter = chosen('contract.pdf', () => Promise.resolve(new ArrayBuffer(10)));
+  await expect(zip([{ name: 'contract.pdf', blob: shorter }])).rejects.toMatchObject({ reason: 'unreadable' });
 });

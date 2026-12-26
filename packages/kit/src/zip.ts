@@ -1,4 +1,5 @@
 import { crc32 } from './crc32.ts';
+import { readBytes } from './reading.ts';
 
 /** Fields are little-endian; `sizes` gives each one's bytes. */
 function record(sizes: number[], values: number[], name: Uint8Array): Uint8Array<ArrayBuffer> {
@@ -37,7 +38,7 @@ export async function zip(files: { name: string; blob: Blob }[], modified = new 
   let offset = 0;
   for (const { name, blob } of files) {
     const encoded = new TextEncoder().encode(name);
-    const crc = crc32(new Uint8Array(await blob.arrayBuffer()));
+    const crc = crc32(await readBytes(blob));
     const shared = [VERSION, UTF8_NAMES, 0, time, date, crc, blob.size, blob.size, encoded.length, 0];
     const local = record([4, 2, 2, 2, 2, 2, 4, 4, 4, 2, 2], [0x04034b50, ...shared], encoded);
     directory.push(record([4, 2, 2, 2, 2, 2, 2, 4, 4, 4, 2, 2, 2, 2, 2, 4, 4], [0x02014b50, UNIX | VERSION, ...shared, 0, 0, 0, PERMISSIONS, offset], encoded));

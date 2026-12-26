@@ -114,14 +114,14 @@ test('where files are added, all of them are taken from anywhere on the page, dr
   await expect(page).toHaveTitle('Organize PDF pages · jackofsome');
   await expect(page.getByRole('listitem')).toHaveCount(2);
 
-  for (const tool of ['pdf-pages', 'resize']) {
+  for (const [tool, files] of Object.entries({ 'pdf-compress': [contract, annex], 'pdf-pages': [photo, picture], resize: [photo, picture] })) {
     await site.open(`/${tool}`);
-    await site.paste([photo, picture]);
+    await site.paste(files);
     await expect(page.getByRole('listitem'), tool).toHaveCount(2);
     // The same with work on the page.
-    await site.paste([photo, picture]);
+    await site.paste(files);
     await expect(page.getByRole('listitem'), tool).toHaveCount(4);
-    await site.drop([photo, picture], beside(page));
+    await site.drop(files, beside(page));
     await expect(page.getByRole('listitem'), tool).toHaveCount(6);
   }
 });
@@ -134,6 +134,10 @@ test('a tool for one file says which of several it took', async ({ page, site })
   await site.drop([data, notes], box(page));
   await expectOnly(page, data);
 
+  await site.open('/pdf-sign');
+  await site.drop([annex, contract]);
+  await expectOnly(page, annex);
+
   await site.open('/annotate');
   await site.drop([photo, picture]);
   await expectOnly(page, photo);
@@ -141,16 +145,10 @@ test('a tool for one file says which of several it took', async ({ page, site })
   await expect(download(page)).toBeVisible();
   await site.paste([picture, photo]);
   await expectOnly(page, picture);
-
-  await site.open('/pdf-compress');
-  await site.drop(contract);
-  await expect(page.getByText('contract.pdf', { exact: true })).toBeVisible();
-  await site.drop([annex, contract], page.getByRole('main'));
-  await expectOnly(page, annex);
-  await expect(page.getByText('annex.pdf', { exact: true })).toBeVisible();
   // It is said until a file comes alone, by whatever way.
-  await site.pick(contract, page.getByRole('button', { name: 'Another file' }));
-  await expect(page.getByText('contract.pdf', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Another image' }).click();
+  await site.pick(photo, page.getByRole('button', { name: 'Choose an image' }));
+  await expect(download(page)).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 

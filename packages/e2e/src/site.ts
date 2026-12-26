@@ -1,5 +1,5 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Lang } from '@jackofsome/kit';
@@ -73,12 +73,20 @@ export class Site {
     await within.locator('input[type=file]').setInputFiles(asList(files).map(toPayload));
   }
 
-  /** Gives the page a file from the disk, where a page reads it only when it needs it. What this returns takes it away from there. */
-  async giveFromDisk(file: TestFile, within: Locator | Page = this.page): Promise<() => Promise<void>> {
-    const path = test.info().outputPath(file.name);
-    await writeFile(path, file.bytes);
-    await within.locator('input[type=file]').setInputFiles(path);
-    return () => rm(path);
+  /**
+   * Gives the page files from the disk, where a page reads them only when it needs them. What this returns takes them away
+   * from there, or only the one with this name.
+   */
+  async giveFromDisk(files: TestFile | TestFile[], within: Locator | Page = this.page): Promise<(name?: string) => Promise<void>> {
+    const paths = await Promise.all(asList(files).map(async ({ name, bytes }) => {
+      const path = test.info().outputPath(name);
+      await writeFile(path, bytes);
+      return path;
+    }));
+    await within.locator('input[type=file]').setInputFiles(paths);
+    return async (name) => {
+      for (const path of paths) if (name === undefined || basename(path) === name) await rm(path);
+    };
   }
 
   /**

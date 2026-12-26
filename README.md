@@ -66,33 +66,33 @@ page. Of two boxes the nearest one takes the file, and a pasted one goes where t
 What is pasted where a password goes is for that field, and never a file to open.
 
 Work that is open must not be lost to a file that was dropped by mistake. So with something on the page every tool
-says for itself what it still takes: `resize` and `pdf-pages` add the files, `pdf-compress` goes over to the new one,
-`annotate` too, but asks first if there is something to lose, and `pdf-sign` and `pdf-redact` take nothing. A text in a
+says for itself what it still takes: `resize`, `pdf-pages` and `pdf-compress` add the files, `annotate` goes over to the
+new one, but asks first if there is something to lose, and `pdf-sign` and `pdf-redact` take nothing. A text in a
 `TextPane` gives way only to a file dropped on that very pane.
 
 A tool that has room for one file takes the first of several (`atMost`), and the shell says above it which one that was.
 A dialog lies over the shell, so it says so itself (`onlyTaken` in the texts of the kit).
 
 A folder comes as a file too, one that nothing can be read from, and only during the drop does the browser say which one
-that is. So `filesOf()` marks it then, and it goes on its way like any other file. `resize` and `pdf-pages` open it with
-`openFolder()`: they take what they can open in it and in the folders inside it, in the order that a person sees it in,
-and the shell says which files they left out. What a system keeps in there for itself is passed over in silence. A Mac
-shows some folders as one file, such as a document of Pages, and those are not looked into. After 5,000 files and
-folders it is taken for the wrong folder, perhaps the whole disk, and the person is asked for a smaller one. The tools
-that have room for one file say that this is a folder.
+that is. So `filesOf()` marks it then, and it goes on its way like any other file. `resize`, `pdf-pages` and
+`pdf-compress` open it with `openFolder()`: they take what they can open in it and in the folders inside it, in the
+order that a person sees it in, and the shell says which files they left out. What a system keeps in there for itself is
+passed over in silence. A Mac shows some folders as one file, such as a document of Pages, and those are not looked
+into. After 5,000 files and folders it is taken for the wrong folder, perhaps the whole disk, and the person is asked
+for a smaller one. The tools that have room for one file say that this is a folder.
 
 A page is only told where a file is, and reads it when it needs to. By then the file may have been moved, or the stick
 that it was on may be out, and every browser has words of its own for that. So each file is read with `readBytes()`,
 which fails with a `FileError` when there is nothing to read any more, and `fileFailures` in the texts of the kit has a
 sentence for every reason. Such a file is not called damaged. A browser that is asked for a picture does not tell the
-two apart, so `openImage()` asks the file itself. What was there before stays: `pdf-compress` keeps the file that it has
-opened, and `resize` the last result.
+two apart, so `openImage()` asks the file itself. What was there before stays: `pdf-compress` keeps a single file that
+it has opened, and with several, as `resize` does, the last result of each.
 
-Of files that come one after another the last one counts: nobody should have to wait until the wrong one is open. So the
-box stays on the screen while a file is being opened, and a file that is ready later than the one that came after it
-takes the place of nothing. Each tool sees to that itself, and for as long as its code is still loading, the shell does
-(`Loading` in `Shell.tsx`). If the first file opens while the person is still choosing another one in the box's file
-picker, the box is gone, but `Dropzone` gives the tool what is chosen there all the same.
+In a tool with room for one file, the last one that comes counts: nobody should have to wait until the wrong one is
+open. So the box stays on the screen while a file is being opened, and a file that is ready later than the one that came
+after it takes the place of nothing. Each tool sees to that itself, and for as long as its code is still loading, the
+shell does (`Loading` in `Shell.tsx`). If the first file opens while the person is still choosing another one in the
+box's file picker, the box is gone, but `Dropzone` gives the tool what is chosen there all the same.
 
 While a file is on its way, the box says "Opening…". Pictures and texts are nearly always there at once, and for them it
 does so only after 0.4 seconds, because a message that comes and goes would only flicker.
@@ -112,6 +112,20 @@ keeps for a device, such as `aux.png`, gets a `_` in front of it.
 Several files are handed over in one ZIP, which `zip()` from the same package writes itself. The names in it are made in
 the same way, and one that is there already gets a number (`uniqueNames()`). The archive passes for one made under Unix:
 in one from DOS the `unzip` of a Mac does not know Cyrillic letters, although they are marked as UTF-8.
+
+### Several files in a list
+
+`resize` and `pdf-compress` work on many files and hand over one for each of them. What the person sees is the same in
+both and comes from the kit (`FileList.tsx`): a row for each file (`FileRow`), with what came of it, a button for that
+one and a button that takes it off the list, and above them how much all of them took before and take now
+(`FilesTotal`). `useDownloadAll()` is for the button that hands over all of them: a single file as it is, and several in
+one ZIP.
+
+- The files are worked on one after another. Each needs several times its own size in memory, and on a phone Safari ends
+  a page that takes too much.
+- What is wrong with a file is said in its own row, and the others go on. When the work on one fails, what was made of
+  it with the settings before can still be had: if the file is gone by now, nobody can make it again.
+- A row that is taken off the list lets go of everything that belongs to it, and the work on it is given up.
 
 ### Download pressed twice
 
@@ -373,7 +387,8 @@ enough. Enter or the space bar on the button of a tool chooses it, and pressed o
 of what is seen. (In pdf-redact, "Box" does this at once.) The thing then has the focus: the arrow keys move it, Tab
 leads to its corners or to its buttons, Enter opens a text, Delete removes it, and Esc leads back to the tool.
 
-Both use `useKeyboard()` for this, from `packages/kit/src/keyboard.ts`, and so do pdf-pages and resize for their lists:
+Both use `useKeyboard()` for this, from `packages/kit/src/keyboard.ts`, and so do pdf-pages, resize and pdf-compress for
+their lists:
 
 - A person is using the keyboard from the moment when it moves the focus, as the browser itself decides for
   `:focus-visible`, until a mouse or a finger is pressed. Only then does the hint over the page (`Hint.tsx`) tell about
@@ -549,7 +564,7 @@ from `@jackofsome/e2e`:
 import { expect, pdf, readPdf, test } from '@jackofsome/e2e';
 
 test('a page is turned', async ({ page, site }) => {
-  await site.open('/');
+  await site.open('/pdf-pages');
   await site.drop([await pdf('a.pdf', ['First']), await pdf('b.pdf', ['Second'])]);
   await page.getByRole('button', { name: 'Rotate: Page 2' }).click();
   const saved = await site.download(page.getByRole('button', { name: 'Download PDF' }));
@@ -564,11 +579,11 @@ test('a page is turned', async ({ page, site }) => {
 - **A test looks inside what comes out,** and not only at whether something came out: `readPdf()`, `readZip()`,
   `readCameraNotes()`, and `looks`, which gives a picture or a page of a PDF pixel by pixel as the browser shows it.
 - **Files are made in the test:** `pdf()` from a short description, `rawPdf()` object by object for a damaged or an odd
-  one, with `rawPages()` for what is ordinary in it, also locked with a password in the old ways, `png()` and `jpeg()` of
-  any size, turn, colors and camera notes, `heic()` with transparency or without. After `withoutHeic()`, no browser
+  one, with `rawPages()` for what is ordinary in it, also locked with a password in the old ways, `png()` and `jpeg()`
+  of any size, turn, colors and camera notes, `heic()` with transparency or without. After `withoutHeic()`, no browser
   reads the last one by itself. `site.dropFolder()` drops a real folder with such files in it, which only Chromium lets
-  a test do. `site.giveFromDisk()` gives a file that lies on the disk, and what it returns takes the file away from
-  there. A WebP or an AVIF is a `png()` that sharp has packed (`tools/annotate/e2e/photo-weight.spec.ts`).
+  a test do. `site.giveFromDisk()` gives files that lie on the disk, and what it returns takes them away from there. A
+  WebP or an AVIF is a `png()` that sharp has packed (`tools/annotate/e2e/photo-weight.spec.ts`).
 - **Files of the site get lost in the test:** with `loseFiles()` they get no answer, the home page comes in their place,
   or a new version of the site has taken them away. Without any connection there is `context.setOffline()`.
 - **Chromium itself is asked** whether it would keep the password of a file, or an address from a contract
@@ -1231,6 +1246,20 @@ lighter: a step that is no coarser than the image itself gives back almost the s
 
 The limit itself is typed and read as in [resize](#resize-scale-down-and-convert-images).
 
+Several PDFs stand in a list, as in `resize` (see "Several files in a list"), and the limit is for each of them. That is
+what portals ask for. With one limit for all of them together, each file would have to be made anew whenever another one
+is added or taken away. Whoever sends them in one mail sees above the list how much they take together. A single PDF has
+the page to itself. Once there were several, the list stays until it is empty, so that nothing on the page jumps when
+one is taken away.
+
+All of them are opened before the first one is made smaller (`nextOf()` in `files.ts`): that is quick, and whoever has
+to type a password, or to ask for a file that is not damaged, hears of it at once. A password is asked for in the row of
+its file, when the person wants to type it, and the others do not wait for that.
+
+The archive holds every file that could be opened. Those that are small enough already, or cannot get any smaller, are
+in it as they came, beside the new ones, which are called `-small.pdf`: whoever sends it off should not have to notice
+that one is missing. Before that they are read once more, and if one is not on the disk any more, its row says so.
+
 Limitations:
 
 - If the file is large because of text, fonts or drawings, the limit may not be reached. The tool then gives the
@@ -1244,15 +1273,16 @@ Limitations:
   valid. There is a message for both.
 - PDF/A: a PDF/A-1 file is saved without object streams, as the standard requires (pdf-lib does this itself), but
   whether the result still conforms to the standard has not been checked with a validator.
-- XFA forms and Word files do not open, and it works with one file at a time.
+- XFA forms and Word files do not open.
 - Sizes are in thousands, not in 1024s, as in `resize`.
-- Memory: the browser keeps a copy of the file, so that a new limit can start from it also when the one on the disk is
-  gone. While the tool works, the file is held twice at the start (as read, and written anew without loss), later once.
-  Separately, each image, while it is being scaled down, sits unpacked at 4 bytes per pixel, and several times over: an
-  A4 page at 300 dpi takes 100–200 MB, however small the file is. A 60 MB scan with 40 such pages reached 300 MB. This
-  was measured on a computer and outside a browser, and for a phone it is an estimate: a very large scan may not get
-  through there. An image for which there is not enough memory stays as it is, and the tool says that it did not manage
-  all of them.
+- Memory: the browser keeps a copy of a single file, so that a new limit can start from it also when the one on the disk
+  is gone. Of several it keeps none, because a phone may not have the room: each is read again when its turn comes, and
+  only what was made of it stays. While the tool works on a file, it is held twice at the start (as read, and written
+  anew without loss), later once. Separately, each image, while it is being scaled down, sits unpacked at 4 bytes per
+  pixel, and several times over: an A4 page at 300 dpi takes 100–200 MB, however small the file is. A 60 MB scan with 40
+  such pages reached 300 MB. This was measured on a computer and outside a browser, and for a phone it is an estimate: a
+  very large scan may not get through there. An image for which there is not enough memory stays as it is, and the tool
+  says that it did not manage all of them.
 - A JPEG has room for about 65,500 pixels along a side. A longer image, such as a scan of an endless roll of paper,
   loses those above that along this side even at the mildest setting.
 - It works in the page itself, without a worker. While a large scan is being processed, the screen responds with a

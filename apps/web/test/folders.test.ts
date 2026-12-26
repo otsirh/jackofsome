@@ -14,7 +14,7 @@ async function answer(contents: { [name: string]: Content }) {
 
 test('a folder is handed, as it is, to the tools that open several of the files in it', async () => {
   expect(await answer({ Holiday: { 'a.jpg': '', 'b.png': '', 'notes.txt': '' } })).toEqual({ tools: ['pdf-pages', 'resize'], files: ['Holiday'] });
-  expect(await answer({ Papers: { 'a.pdf': PDF, Older: { 'b.pdf': PDF }, 'c.docx': '' } })).toEqual({ tools: ['pdf-pages'], files: ['Papers'] });
+  expect(await answer({ Papers: { 'a.pdf': PDF, Older: { 'b.pdf': PDF }, 'c.docx': '' } })).toEqual({ tools: ['pdf-compress', 'pdf-pages'], files: ['Papers'] });
   // A ticket among the photos does not decide for the person.
   expect(await answer({ Holiday: { 'a.jpg': '', 'b.jpg': '', 'ticket.pdf': PDF } })).toEqual({ tools: ['pdf-pages', 'resize'], files: ['Holiday'] });
 
@@ -46,7 +46,7 @@ test('two texts in a folder are compared, as if they had been dropped by themsel
 });
 
 test('of a folder and files together, a tool has to open something of each', async () => {
-  expect(await answer({ Annexes: { 'a.pdf': PDF }, 'contract.pdf': PDF })).toEqual({ tools: ['pdf-pages'], files: ['Annexes', 'contract.pdf'] });
+  expect(await answer({ Annexes: { 'a.pdf': PDF }, 'contract.pdf': PDF })).toEqual({ tools: ['pdf-compress', 'pdf-pages'], files: ['Annexes', 'contract.pdf'] });
   expect(await answer({ Holiday: { 'a.jpg': '', 'b.jpg': '' }, 'contract.pdf': PDF })).toEqual({ tools: ['pdf-pages'], files: ['Holiday', 'contract.pdf'] });
   expect(await answer({ Holiday: { 'a.jpg': '', 'b.jpg': '' }, 'letter.docx': '' })).toEqual({ reason: 'word', name: 'letter.docx' });
   expect(await answer({ Holiday: { 'a.jpg': '', 'b.jpg': '' }, 'film.mp4': '\0' })).toEqual({ reason: 'unsupportedTogether' });

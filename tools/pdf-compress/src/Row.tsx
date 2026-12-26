@@ -1,0 +1,61 @@
+import { downloadBlob, FileRow, isFolder, kitMessages, useMessages } from '@jackofsome/kit';
+import { pdfMessages, useOtherReasons } from '@jackofsome/pdf';
+import type { Progress } from './engine/compress.ts';
+import { failureFor, isLocked, smallerName, type Item } from './files.ts';
+import { messages } from './messages.ts';
+import css from './pdf-compress.module.css';
+import { Cautions, Smaller, Standing } from './Standing.tsx';
+
+interface Props {
+  number: number;
+  item: Item;
+  /** Null as long as there is none to go by. */
+  limit: number | null;
+  /** It is the one that is being worked on, or is about to be. */
+  isNext: boolean;
+  progress: Progress | null;
+  /** The only one that is left. The button for all of them does the same then as its own. */
+  isAlone: boolean;
+  /** Another limit is being typed, so what is ready is not handed over. */
+  typing: boolean;
+  onPassword: () => void;
+  onRemove: () => void;
+}
+
+/** A file among several, with all that there is to say about it: the others go on, whatever is wrong with this one. */
+export function Row({ number, item, limit, isNext, progress, isAlone, typing, onPassword, onRemove }: Props) {
+  const t = useMessages(messages);
+  const { title: locked } = useMessages(pdfMessages);
+  const { fileList } = useMessages(kitMessages);
+  const reasons = { ...t.failures, ...useOtherReasons() };
+  const { file, opened, failure, made } = item;
+  // Where nothing came of this limit, what was made for the one before can still be had.
+  const isEarlier = failureFor(item, limit) !== null;
+  const result = made?.blob && (isEarlier || made.limit === limit) ? made : null;
+  return (
+    <FileRow
+      number={number} name={file.name} size={opened?.size ?? (isFolder(file) ? null : file.size)}
+      facts={opened && <span>{t.pages(opened.pages)}</span>}
+      download={isAlone && !(isEarlier && result) ? null : { off: typing || !result, onClick: () => downloadBlob(result!.blob!, smallerName(file)) }}
+      onRemove={onRemove}
+    >
+      {!opened && !failure && <p className={css.muted} role="status">{isNext ? t.opening : fileList.waiting}</p>}
+      {isLocked(failure) ? (
+        <div className="notice">
+          <p role="status">{locked}</p>
+          <button type="button" className="btn" data-enter-password aria-label={`${t.enterPassword}: ${file.name}`} onClick={onPassword}>{t.enterPassword}</button>
+        </div>
+      ) : (
+        failure && <p className="error" role="alert">{reasons[failure]}</p>
+      )}
+      {opened && limit !== null && <Standing item={item} limit={limit} isNext={isNext} progress={progress} />}
+      {isEarlier && result && (
+        <>
+          <Smaller size={opened!.size} blob={result.blob!} />
+          <p className={css.muted}>{fileList.before}</p>
+        </>
+      )}
+      {result && <Cautions made={result} opened={opened!} />}
+    </FileRow>
+  );
+}

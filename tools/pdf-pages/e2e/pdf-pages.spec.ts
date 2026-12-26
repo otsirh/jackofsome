@@ -9,6 +9,7 @@ const tiles = (page: Page) => page.getByRole('listitem').getByRole('button', { n
 test('the pages of two files dropped on the home page are put in order and thrown away', async ({ page, site }) => {
   await site.open('/');
   await site.drop([await contract(), await annex()]);
+  await page.getByRole('button', { name: 'Organize PDF pages' }).click();
   await expect(page).toHaveTitle('Organize PDF pages · jackofsome');
   await expect(tiles(page)).toHaveCount(3);
 
@@ -27,7 +28,7 @@ test('the pages of two files dropped on the home page are put in order and throw
 
 // The README shows this one, as it is here.
 test('a page is turned', async ({ page, site }) => {
-  await site.open('/');
+  await site.open('/pdf-pages');
   await site.drop([await pdf('a.pdf', ['First']), await pdf('b.pdf', ['Second'])]);
   await page.getByRole('button', { name: 'Rotate: Page 2' }).click();
   const saved = await site.download(page.getByRole('button', { name: 'Download PDF' }));

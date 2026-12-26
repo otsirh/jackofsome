@@ -54,7 +54,7 @@ test('a tool for one file says that it was given a folder', async ({ page, site 
   test.slow();
   const folder = 'This is a folder. Open it and drop the file that you need.';
   site.expectError(/^console\.error: Error: folder/);
-  for (const tool of ['annotate', 'diff', 'json', 'pdf-compress', 'pdf-redact', 'pdf-sign']) {
+  for (const tool of ['annotate', 'diff', 'json', 'pdf-redact', 'pdf-sign']) {
     await site.open(`/${tool}`);
     await site.dropFolder('Contracts', [await pdf('contract.pdf', ['Contract'])], page.locator('.dropzone, .text-pane').first());
     await expect(page.getByRole('alert'), tool).toHaveText(folder);

@@ -2,8 +2,10 @@ import { openDocument, openFile, type OpenDocument } from '@jackofsome/pdf';
 
 /** A file that is known to be a PDF this tool can work on. */
 export interface Opened {
-  /** A copy, as the file was when it was opened. */
+  /** What to start from for every limit: a copy, as the file was when it was opened, or the file itself. */
   file: File;
+  /** How many bytes it had. In Chrome a file that is gone by now may say 0. */
+  size: number;
   /** Null if the file is not locked. Empty if it is locked only against changes and opens without one. */
   password: string | null;
   pages: number;
@@ -21,17 +23,17 @@ interface Page {
 }
 
 /**
- * Finds out whether the file is a PDF that this password opens, and keeps a copy of it. Every new limit starts from the
- * file as it came, and by then it may have been moved, or the smaller one may have been saved in its place.
+ * Finds out whether the file is a PDF that this password opens, and keeps a copy of it, unless told not to. Every new limit
+ * starts from the file as it came, and by then it may have been moved, or the smaller one may have been saved in its place.
  * A file that cannot be worked on fails with an OpenError that says why. Whatever this waits for is given up with the signal.
  */
-export async function check(file: File, typed: string, givenUp?: AbortSignal): Promise<Opened> {
+export async function check(file: File, typed: string, { keep = true, givenUp }: { keep?: boolean; givenUp?: AbortSignal } = {}): Promise<Opened> {
   const { doc, bytes, password, close } = await openFile(file, typed, givenUp);
   try {
     const signatures = await doc.getSignatures();
     const { name, type, lastModified } = file;
-    const kept = new File([bytes as Uint8Array<ArrayBuffer>], name, { type, lastModified });
-    return { file: kept, password, pages: doc.numPages, shown: await shownIn(doc), digitallySigned: Boolean(signatures?.length) };
+    const kept = keep ? new File([bytes as Uint8Array<ArrayBuffer>], name, { type, lastModified }) : file;
+    return { file: kept, size: bytes.length, password, pages: doc.numPages, shown: await shownIn(doc), digitallySigned: Boolean(signatures?.length) };
   } finally {
     close();
   }

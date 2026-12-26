@@ -33,6 +33,7 @@ test('the person chooses when more than one tool can open what was dropped', asy
     [[contract], 'What should we do with contract.pdf?', ['Compress PDF', 'Organize PDF pages', 'Redact PDF', 'Fill and sign PDF']],
     [[photo], 'What should we do with photo.jpg?', ['Mark up an image', 'Resize and convert images']],
     [[photo, photo], 'What should we do with these 2 files?', ['Organize PDF pages', 'Resize and convert images']],
+    [[contract, contract, contract], 'What should we do with these 3 files?', ['Compress PDF', 'Organize PDF pages']],
   ] satisfies [TestFile[], string, string[]][]) {
     await site.drop(files);
     await expect(choice).toContainText(question);
