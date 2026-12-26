@@ -21,7 +21,7 @@ export function downloadBlob(blob: Blob, fileName: string, madeFrom: unknown = b
     last.at = last.pressed;
     return;
   }
-  const url = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(toSave(blob));
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
@@ -37,6 +37,16 @@ export function downloadBlob(blob: Blob, fileName: string, madeFrom: unknown = b
     // It may hold on to a whole file.
     if (last === current) forget();
   }, 60_000);
+}
+
+/**
+ * An iPhone does not save a PDF, whatever the link says, but shows it in place of the page, without the name of the file. A
+ * file of no particular type it saves, and asks before it, as it does with pictures and archives. Its name says what it is.
+ */
+function toSave(blob: Blob): Blob {
+  // A Mac with Safari has no touch screen, and saves a PDF like anything else.
+  const isPhone = 'GestureEvent' in window && navigator.maxTouchPoints > 0;
+  return isPhone && blob.type === 'application/pdf' ? blob.slice(0, blob.size, 'application/octet-stream') : blob;
 }
 
 /** The file that was handed over last. Null once it may be asked for anew. */

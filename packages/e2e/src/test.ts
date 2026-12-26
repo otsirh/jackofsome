@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { expect, test as base } from '@playwright/test';
 import { takeUnlike } from './expect.ts';
 import { Guard } from './guard.ts';
+import { beLikeAnIphone } from './iphone.ts';
 import { Looks } from './looks.ts';
 import { png } from './samples/pictures.ts';
 import { Site } from './site.ts';
@@ -22,6 +23,7 @@ export const test = base.extend<PerTest, PerWorker>({
   guard: [
     async ({ context, baseURL }, use, testInfo) => {
       const guard = await Guard.watch(context, baseURL!);
+      if (testInfo.project.name === 'phone') await beLikeAnIphone(context);
       await use(guard);
       // A test that stopped halfway may not have got to the problem it was waiting for.
       const isOver = testInfo.errors.length === 0;

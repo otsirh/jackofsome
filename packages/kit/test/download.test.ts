@@ -7,7 +7,7 @@ type Files = typeof import('../src/files.ts');
 let downloadBlob: Files['downloadBlob'];
 let downloadBytes: Files['downloadBytes'];
 /** What the browser was given to save. */
-let saved: { name: string; blob: Pick<Blob, 'text'> }[];
+let saved: { name: string; blob: Pick<Blob, 'text' | 'type'> }[];
 
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -176,6 +176,29 @@ test('a file that has the time in it is known by what it was made from', () => {
   expect(saved).toHaveLength(1);
   click(() => make([...work, 'page 2']), 3);
   expect(saved).toHaveLength(2);
+});
+
+test('a PDF has no type on an iPhone, which would show it in place of the page', async () => {
+  const make = (name: string, type: string) => click(() => downloadBytes(new TextEncoder().encode(name), name, type));
+  const types = () => saved.splice(0).map(({ blob }) => blob.type);
+  const both = () => {
+    wait(5000);
+    make('signed.pdf', 'application/pdf');
+    make('photo.png', 'image/png');
+  };
+  both();
+  expect(types()).toEqual(['application/pdf', 'image/png']);
+
+  // Safari is known by it. On a Mac it saves a PDF.
+  Object.assign(window, { GestureEvent: class {} });
+  vi.stubGlobal('navigator', { maxTouchPoints: 0 });
+  both();
+  expect(types()).toEqual(['application/pdf', 'image/png']);
+
+  vi.stubGlobal('navigator', { maxTouchPoints: 5 });
+  both();
+  expect(await texts()).toEqual(['signed.pdf', 'photo.png']);
+  expect(types()).toEqual(['application/octet-stream', 'image/png']);
 });
 
 test('a press that led to no file does not count', () => {

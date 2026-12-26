@@ -154,6 +154,15 @@ one ZIP.
   file cannot be called off, and one that first has to come from iCloud or a network drive may take minutes, or never
   come. So the next one waits three seconds for it to let go of its memory, and then goes on without it (`orGivenUp()`).
 
+### Files on an iPhone
+
+An iPhone saves pictures, archives and JSON after a question, into its app Files. A PDF it does not save, whatever the
+`download` of the link says: it shows the PDF in place of the page, and the name of the file is gone. Whoever has just
+signed a contract would have to find the way back to the tool, and would have nothing. So there `downloadBlob()` hands
+over a PDF of no particular type (`application/octet-stream`), and Safari saves it like the others, under its name. This
+was seen in iOS 27.3. Playwright's phone does not do it by itself, so in the browser tests it is made to complain about
+such a PDF (`packages/e2e/src/iphone.ts`).
+
 ### Download pressed twice
 
 Many people press every button twice, and would get two files and wonder which one is right. So `downloadBytes()` and

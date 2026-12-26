@@ -15,7 +15,8 @@ test('whoever is at the last page sees that nothing was saved, and what is wrong
   await page.evaluate(() => {
     const { createObjectURL } = URL;
     URL.createObjectURL = (file: Blob) => {
-      if (file.type === 'application/pdf') throw new Error('No room for a file');
+      // On an iPhone a PDF has no type of its own, see `downloadBlob()`.
+      if (['application/pdf', 'application/octet-stream'].includes(file.type)) throw new Error('No room for a file');
       return createObjectURL.call(URL, file);
     };
   });
