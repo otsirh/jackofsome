@@ -24,7 +24,7 @@ export interface OpenOptions {
 export type Place = [x: number, y: number];
 
 /** Sheets of paper in the pixels of a page, of which there are 96 to the inch. */
-const SHEETS = { A4: { width: 794, height: 1123 }, Letter: { width: 816, height: 1056 } };
+const SHEETS = { A4: { width: 794, height: 1123 }, A5: { width: 559, height: 794 }, Letter: { width: 816, height: 1056 } };
 
 /** What a person does with the site, whichever tool is open. */
 export class Site {
@@ -339,8 +339,8 @@ export class Site {
   }
 
   /**
-   * Prints the page on A4, with the margins of a browser and without backgrounds, which every browser leaves out unless it is
-   * asked for them. Only Chromium lets a test print. What the others would do is to be seen with `onPaper`.
+   * Prints the page on A4, with the margins of a browser and without backgrounds. On a computer they are left out unless somebody
+   * asks for them. Only Chromium lets a test print. What the others would do is to be seen with `onPaper`.
    */
   async print(): Promise<TestFile> {
     const [top, right, bottom, left] = Array<string>(4).fill('1cm');

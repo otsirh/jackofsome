@@ -170,22 +170,39 @@ function sheetAt(y: number, sheets: Sheets): number {
 }
 
 /**
- * So long after the window has got another width it is not the person who scrolls, in milliseconds.
+ * Whoever prints is still at the same place afterwards, in every tool. For the paper the browser lays out the page itself, and
+ * there it is often only a sheet long. Then it leaves it scrolled no further than that went: Chromium at once, and an iPhone
+ * 0.05 seconds after it has told the page that all is over (seen in Chromium 158 and iOS 27.3).
+ */
+export function stayWhenPrinted(): void {
+  let top = 0;
+  onWindow('beforeprint', () => { top = window.scrollY; });
+  onWindow('afterprint', () => {
+    const goBack = () => window.scrollTo({ top, behavior: 'instant' });
+    window.addEventListener('scroll', goBack, { signal: beginTurn() });
+    goBack();
+  });
+}
+
+/**
+ * So long after the window has got another width, or the page was printed, it is not the person who scrolls, in milliseconds.
  * When an iPhone has finished turning, it goes to where it would have the page, by the sizes from before. That is 0.3 seconds
  * after the page has heard of the turn (seen in iOS 27.3).
  */
 const LONGEST_TURN = 1000;
 let turn: AbortController | undefined;
-/** Whether the page has just been turned. Then its place is kept here, and nobody else scrolls to help. */
+/** Whether the page has just been turned or printed. Then its place is kept here, and nobody else scrolls to help. */
 export const isTurning = (): boolean => turn !== undefined;
 
-function beginTurn(): void {
+/** It returns the signal that this is over. */
+function beginTurn(): AbortSignal {
   endTurn();
   turn = new AbortController();
   const { signal } = turn;
   for (const type of ['pointerdown', 'wheel', 'keydown']) window.addEventListener(type, endTurn, { capture: true, passive: true, signal });
   const timer = setTimeout(endTurn, LONGEST_TURN);
   signal.addEventListener('abort', () => clearTimeout(timer));
+  return signal;
 }
 
 /** From now on, whoever scrolls the page means it: the person, or the site, which leads them somewhere. */

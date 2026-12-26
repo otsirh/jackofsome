@@ -241,12 +241,18 @@ body:has(.notice-afloat) .notice-unseen { --most: 3; }
 @media screen {
   .print-only { display: none; }
 }
-/* White with dark letters, whatever the colours of the system are, and without what is there to be pressed. */
+/* White with dark letters, whatever the colours of the system are, and without what is there to be pressed. An iPhone prints
+   backgrounds as well, and what is around a picture would need more ink than the picture. */
 @media print {
-  :root { color-scheme: light; --bg: #ffffff; }
-  .btn, .notice-afloat, .notice-unseen, .said { display: none; }
-  /* The name of a file has no spaces at times, and would run off the sheet. */
-  .print-only { overflow-wrap: anywhere; }
+  :root { color-scheme: light; --bg: #ffffff; --sunken: #ffffff; }
+  .btn, .file-remove, .notice-afloat, .notice-unseen, .said { display: none; }
+  /* Safari has it stay at the top of the window on paper too. There it would lie over what the page was scrolled to. */
+  main .toolbar { position: static; min-height: 0; padding: 0; border: 0; }
+  /* In a list, a file is not parted between two sheets. In a grid Safari would part it. */
+  .file-list { display: block; padding: 0; }
+  .file-row { break-inside: avoid; margin-block: 8px; }
+  /* The name of a file is there to its end. It has no spaces at times, and would run off the sheet. */
+  .print-only, .file-name { white-space: normal; overflow-wrap: anywhere; }
   /* In place of a tool. Nothing that comes after it is printed, whatever the styles of the tool say. */
   .print-instead { max-width: 24ch; margin: 25vh auto 0; font-size: 28px; font-weight: 500; line-height: 1.3; text-align: center; text-wrap: balance; }
   .print-instead ~ * { display: none !important; }

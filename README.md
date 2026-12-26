@@ -376,15 +376,20 @@ On paper there is what the person made: the comparison, the JSON, the picture wi
 stays there, such as the header, the text boxes and everything to be pressed, and the letters are dark on white in dark
 mode too. Each tool says so in its own styles, under `@media print`, and what holds for all is in the kit and the shell.
 
-- Browsers leave backgrounds out. So nothing may be told by its background alone: on paper `diff` strikes out the words
-  that were taken out and underlines the ones that were put in. It does so too where the system puts its own colors in
-  place of ours, and on no other screen, because a line through figures makes them hard to read. A space has a frame
-  there instead: with a line through it, the one before a sum would look like a minus.
+- On a computer, browsers leave backgrounds out. So nothing may be told by its background alone: on paper `diff` strikes
+  out the words that were taken out and underlines the ones that were put in. It does so too where the system puts its
+  own colors in place of ours, and on no other screen, because a line through figures makes them hard to read. A space
+  has a frame there instead: with a line through it, the one before a sum would look like a minus.
+- An iPhone prints backgrounds. So what is gray around the work on the screen is white on paper (`--sunken`).
 - A list that the screen shows in parts is printed whole. The tool puts the rest on the page while `usePrinting()` from
   the kit is true, up to 10,000 rows. After that the paper says how many are missing. What is folded stays folded. Of a
   text in `json` there are up to 500,000 characters, and if there are more, the paper says that this is only the beginning.
 - At the end of a sheet, Firefox and Safari cut through the letters of what stands in a grid, and Safari through those in
   a button. Nothing that may run on to the next sheet is in one of them there.
+- Nothing is `sticky` on paper. Safari has it stay at the top of the window there too, and if the page was scrolled, it
+  lies over what is in the middle of a sheet.
+- Afterwards the page is still where it was (`stayWhenPrinted()` in the kit). On paper it is often only a sheet long,
+  and Chromium and an iPhone leave it scrolled no further than that, also when somebody has only looked at the preview.
 - A canvas that is drawn anew while the page is on its way to the printer, Chromium puts into a PDF stroke by stroke, and
   with it what the later strokes cover. The file would have the whole photo in it, with everything that is hidden. So
   `annotate` leaves the picture as it is then, and only puts a text that is still being typed on top.
@@ -790,7 +795,8 @@ by as many pixels as before, and then page 7 stands where page 12 was. So whoeve
   the space above and below its letters.
 - Where the toolbar ends is worked out, and not asked for (`sightOfWork()`). After the page has scrolled by itself, an
   iPhone with its keyboard up tells for a few frames where the toolbar would be if it had scrolled along.
-- While the page is printed, its sheets are as wide as the paper, or are not there at all. Then the place is left alone.
+- While the page is printed, its sheets are as wide as the paper, or are not there at all. Then the place is left alone,
+  and afterwards the page goes back to it (see "Printing").
 
 What the styles lay out needs none of this on a phone: in `diff` and `pdf-pages` an iPhone keeps the place by itself
 (seen in iOS 27.3). In a window on a computer that is made narrower, a text goes somewhere else, as on any page.

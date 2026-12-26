@@ -42,3 +42,10 @@
 @media (width < 35em) and (max-height: 30em) and (pointer: fine) {
   .finish { position: static; }
 }
+
+/* What came of the photos, without what is there to be filled in and pressed. */
+@media print {
+  .tool { display: block; }
+  .options { display: none; }
+  .finish { position: static; justify-content: flex-start; margin: 0; padding: 0; border: 0; }
+}

@@ -49,3 +49,11 @@ p.above { text-align: center; }
   .finish { flex-wrap: nowrap; }
   .finish :global(.files-add) { min-width: 2.5rem; }
 }
+
+/* What came of the files, without what is there to be filled in and pressed. */
+@media print {
+  .tool { display: block; }
+  .field { display: none; }
+  .finish { justify-content: flex-start; margin: 0; }
+  .name { white-space: normal; overflow-wrap: anywhere; }
+}
