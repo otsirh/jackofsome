@@ -110,6 +110,9 @@ svg { flex: none; }
 .hint { display: grid; align-items: center; color: var(--muted); text-align: center; }
 .hint > * { grid-area: 1 / 1; }
 .hint > span { visibility: hidden; }
+.hint-line { display: inline-block; }
+/* It lies over the work, and whatever is pressed there goes to that. */
+.hint-afloat { animation: comes .4s; pointer-events: none; }
 /* For a screen reader alone. Out of the way, but not hidden, or it would not be read. */
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

@@ -26,6 +26,7 @@ const texts: Texts = {
     hide: 'Arraste sobre o que não pode aparecer. O trecho é totalmente coberto e não pode ser recuperado da imagem final.',
     crop: 'Arraste em volta da parte que vai ficar.',
   },
+  twoFingers: 'Com dois dedos você move a imagem.',
   keys: {
     put: 'Sem mouse, pressione Enter e o item aparece no centro.',
     crop: 'Sem mouse, pressione Enter e uma moldura aparece no centro.',

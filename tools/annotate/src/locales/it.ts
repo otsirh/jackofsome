@@ -26,6 +26,7 @@ const texts: Texts = {
     hide: 'Trascina su ciò che non si deve vedere. Viene coperto del tutto e non si può recuperare dall’immagine finale.',
     crop: 'Trascina intorno alla parte da tenere.',
   },
+  twoFingers: 'Con due dita sposti l’immagine.',
   keys: {
     put: 'Senza mouse: premi Invio e comparirà al centro.',
     crop: 'Senza mouse: premi Invio e al centro comparirà una cornice.',

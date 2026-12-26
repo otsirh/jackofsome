@@ -64,7 +64,15 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await expect(said(page)).toContainText('There is no copied image');
     await site.expectToFit('nothing to paste');
 
-    await site.drop([drawing, photo]);
+    // The longest hint is for whoever points with a finger, and to hide something on an image that goes on below the window.
+    await site.drop(png('long.png', 600, 2400, '#ffffff'));
+    await button(page, 'Hide').click();
+    const hint = page.locator('.hint');
+    for (const type of ['pointerdown', 'pointerup']) await hint.dispatchEvent(type, { pointerType: 'touch', pointerId: 9, isPrimary: true, bubbles: true });
+    await expect(hint).toContainText('Two fingers move the image.');
+    await site.expectToFit('an image higher than the window, for a finger');
+
+    await site.drop([drawing, photo], page.locator('main'));
     const canvas = page.locator('canvas');
     await button(page, 'Crop').click();
     await site.drag(canvas, [20, 20], [580, 380], 600);

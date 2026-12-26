@@ -26,6 +26,7 @@ const texts: Texts = {
     hide: 'Faites glisser sur ce qui ne doit pas être vu. La zone est entièrement couverte et ne peut pas être récupérée dans l’image finale.',
     crop: 'Faites glisser autour de la partie à garder.',
   },
+  twoFingers: 'Déplacez l’image avec deux doigts.',
   keys: {
     put: 'Sans souris, appuyez sur Entrée et l’élément apparaît au milieu.',
     crop: 'Sans souris, appuyez sur Entrée et un cadre apparaît au milieu.',

@@ -26,6 +26,7 @@ const texts: Texts = {
     hide: 'Görünmemesi gereken yerin üzerinde sürükleyin. Tamamen kapatılır ve son görselden geri getirilemez.',
     crop: 'Kalacak bölümü çevreleyecek şekilde sürükleyin.',
   },
+  twoFingers: 'Görseli iki parmağınızla kaydırabilirsiniz.',
   keys: {
     put: 'Fare kullanmadan: Enter tuşuna basın, ortada görünür.',
     crop: 'Fare kullanmadan: Enter tuşuna basın, ortada bir çerçeve görünür.',

@@ -26,6 +26,7 @@ const texts: Texts = {
     hide: 'Przeciągnij po tym, czego nie może być widać. Zostanie całkowicie zakryte i nie da się tego odzyskać z gotowego obrazu.',
     crop: 'Przeciągnij wokół części, która ma zostać.',
   },
+  twoFingers: 'Dwoma palcami przesuniesz obraz.',
   keys: {
     put: 'Bez myszy: naciśnij Enter, a pojawi się na środku.',
     crop: 'Bez myszy: naciśnij Enter, a na środku pojawi się ramka.',

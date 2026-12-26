@@ -740,7 +740,9 @@ pdf-redact and the pages of pdf-pages, and in pdf-sign with what is placed on a 
   as the two keep their distance. So until a browser takes over, the hook moves the page.
 - Escape gives up what is being drawn or dragged.
 - Whoever has no pen draws with a finger. Where that scrolls the page, on the pages of pdf-redact and of pdf-pages, it has
-  to rest for a moment first, and then the page stays still under it.
+  to rest for a moment first, and then the page stays still under it. In annotate it draws at once, and two move the
+  picture, which the hint says to whoever needs it. With a tool that takes only a tap one finger scrolls, unless it has
+  something to take along. And wherever it can scroll, a finger that stops a gliding page does nothing else.
 
 What is dropped must leave no trace. So a press changes nothing before the release: until then, what it will add or change
 is only shown.

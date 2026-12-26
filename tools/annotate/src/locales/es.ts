@@ -26,6 +26,7 @@ const texts: Texts = {
     hide: 'Arrastra sobre lo que no se debe ver. Se cubre por completo y no se puede recuperar en la imagen final.',
     crop: 'Arrastra alrededor de la parte que quieres conservar.',
   },
+  twoFingers: 'Con dos dedos mueves la imagen.',
   keys: {
     put: 'Sin mouse: presiona Enter y aparecerá en el centro.',
     crop: 'Sin mouse: presiona Enter y aparecerá un marco en el centro.',

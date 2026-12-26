@@ -25,6 +25,7 @@ const texts = {
     hide: 'Drag over what must not be seen. It is covered completely and cannot be recovered from the finished image.',
     crop: 'Drag around the part to keep.',
   },
+  twoFingers: 'Two fingers move the image.',
   keys: {
     put: 'Without a mouse, press Enter and it appears in the middle.',
     crop: 'Without a mouse, press Enter and a frame appears in the middle.',

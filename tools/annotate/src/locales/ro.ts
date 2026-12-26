@@ -26,6 +26,7 @@ const texts: Texts = {
     hide: 'Trage peste ceea ce nu trebuie să se vadă. Zona este acoperită complet și nu poate fi recuperată din imaginea finală.',
     crop: 'Trage în jurul părții pe care o păstrezi.',
   },
+  twoFingers: 'Cu două degete muți imaginea.',
   keys: {
     put: 'Fără mouse: apasă Enter și apare la mijloc.',
     crop: 'Fără mouse: apasă Enter și la mijloc apare un cadru.',

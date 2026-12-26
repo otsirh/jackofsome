@@ -26,6 +26,7 @@ const texts: Texts = {
     hide: 'Ziehe über das, was niemand sehen soll. Es wird vollständig verdeckt und lässt sich aus dem fertigen Bild nicht wiederherstellen.',
     crop: 'Ziehe um den Teil, den du behalten willst.',
   },
+  twoFingers: 'Mit zwei Fingern verschiebst du das Bild.',
   keys: {
     put: 'Ohne Maus: Drücke die Eingabetaste, und es erscheint in der Mitte.',
     crop: 'Ohne Maus: Drücke die Eingabetaste, und in der Mitte erscheint ein Rahmen.',

@@ -119,6 +119,8 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const available = useWidth(frame);
+  const goesOn = useGoesOn(frame);
+  const isFinger = useFinger();
   const scale = Math.min(1, available / view.width);
   const ratio = Math.min(usePixelRatio(), 1 / scale > 1 ? 1 / scale : 1);
   const width = Math.round(view.width * scale * ratio);
@@ -303,13 +305,21 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     setCropping(null);
   };
 
+  /** Whether it takes only a tap, or a press on something that is there already. So it is also beside a text that is being typed. */
+  const scrolls = Boolean(draft) || tool === 'text' || tool === 'step' || tool === 'select';
+  // Fingers need a larger target than a mouse.
+  const gestureOf = (press: PointerEvent) => gestureAt(position(press), (press.pointerType === 'touch' ? 18 : 8) / scale);
   const onPointerDown = useOnePointer({
+    finger: (press) => {
+      if (!scrolls) return 'draws';
+      const { kind } = gestureOf(press);
+      return kind === 'away' || kind === 'place' ? 'taps' : 'holds';
+    },
     begin: (event) => {
       // From here on it is the pointer that takes hold of things. The keyboard would be left on another one.
       if (document.activeElement?.closest('[data-shape]')) (document.activeElement as HTMLElement).blur();
       setCropFrame(null);
-      // Fingers need a larger target than a mouse.
-      const begun = gestureAt(position(event), (event.pointerType === 'touch' ? 18 : 8) / scale);
+      const begun = gestureOf(event);
       gesture.current = begun;
       if (begun.kind === 'move') setPreview(begun.shape);
     },
@@ -539,7 +549,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         {capped && <div className={css.notice}><p className="notice" role="status" ref={bringIntoView}>{t.capped}</p></div>}
         {refused && <div className={css.notice}><ReadBackNotice onRetry={() => handOver(refused)} /></div>}
         <Hint
-          id={keysId} on={keyboard.on} tool={tool} text={t.hints[tool]}
+          id={keysId} on={keyboard.on} tool={tool} text={t.hints[tool]} twoFingers={isFinger && goesOn && !scrolls && t.twoFingers}
           button={t.keys[tool === 'crop' || tool === 'select' || tool === 'pen' ? tool : 'put']} keys={t.keys} things={KEYS} thing={thing}
         />
         {said}
@@ -550,7 +560,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         <div className={css.frame} ref={frame}>
           <div className={`paper ${css.picture}`} style={{ width: view.width * scale, height: view.height * scale }}>
             <canvas
-              ref={canvas} role="img" aria-label={t.canvas} data-tool={tool}
+              ref={canvas} role="img" aria-label={t.canvas} data-tool={tool} data-scrolls={scrolls || undefined}
               // Otherwise the browser takes focus back from a text box that has just opened.
               onMouseDown={(event) => event.preventDefault()}
               onPointerDown={onPointerDown}
@@ -635,6 +645,40 @@ function useWidth(element: RefObject<HTMLElement | null>): number {
     return () => observer.disconnect();
   }, [element]);
   return width;
+}
+
+/** Whether the picture goes on below the window when the page is at its top, so that the page has to be moved to see the rest. */
+function useGoesOn(element: RefObject<HTMLElement | null>): boolean {
+  const [goesOn, setGoesOn] = useState(false);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const page = document.documentElement;
+      // From the page itself: an iPhone counts the places of elements from the corner of what is seen, and not from that of the window.
+      setGoesOn(element.current!.getBoundingClientRect().bottom - page.getBoundingClientRect().top > page.clientHeight);
+    };
+    // What stands above the picture makes the page higher as well.
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    window.addEventListener('resize', measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [element]);
+  return goesOn;
+}
+
+/** Whether somebody points with a finger. On a laptop whose screen can be touched, that is known only once they do. */
+function useFinger(): boolean {
+  const [isFinger, setIsFinger] = useState(() => matchMedia('(pointer: coarse)').matches);
+  useEffect(() => {
+    if (isFinger) return;
+    const hear = ({ pointerType }: PointerEvent) => pointerType === 'touch' && setIsFinger(true);
+    window.addEventListener('pointerdown', hear, { capture: true });
+    return () => window.removeEventListener('pointerdown', hear, { capture: true });
+  }, [isFinger]);
+  return isFinger;
 }
 
 /**
