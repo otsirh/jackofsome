@@ -49,8 +49,25 @@ button, input, select, textarea { font: inherit; color: inherit; }
   position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
   padding: 8px 20px; background: var(--surface); border-block: 1px solid var(--line);
 }
+/*
+ * In a low window, such as that of a phone lying on its side, they are one row. What gives way for that, each tool says in its
+ * own styles, for a window of the same size. A phone upright is never as wide as this. So nothing moves when its keyboard
+ * comes up, not even in the browsers where that makes the window lower.
+ */
+@media (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) {
+  /* Where a thing stops that the page is scrolled to. In a higher window, each tool says for itself how high its buttons are. */
+  :root { --below-toolbar: 70px; }
+  main .toolbar { gap: 4px 8px; min-height: 0; padding: 4px 8px; }
+  /* Two lines of words are no higher than an icon. */
+  main .toolbar .btn { line-height: 1.15; }
+}
+/* A window that is as narrow as a phone upright and low as well, as when a page is enlarged to 400 %, has no room for even one row. */
+@media (max-width: 559px) and (max-height: 480px) and (pointer: fine) {
+  :root { --below-toolbar: 20px; }
+  main .toolbar { position: static; }
+}
 /* Where all of it is one row, a button may get wider. In a narrow window it would go to another row, and move what is under them all. */
-@media (min-width: 761px) {
+@media (min-width: 761px), (min-width: 560px) and (max-height: 480px) {
   .toolbar .btn-steady::after { display: none; }
 }
 
@@ -138,7 +155,7 @@ body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none;
 [dir='rtl'] [data-icon='becomes'] { scale: -1 1; }
 /* The toolbar stays at the top while a list goes by beneath it. What the keyboard is on is not to stop there. That goes for
    every list that says where its things stand, as `inItsPlace()` asks for. */
-[data-number] button { scroll-margin: 170px 0 20px; }
+[data-number] button { scroll-margin: var(--below-toolbar, 170px) 0 20px; }
 
 @media (max-width: 760px) {
   .file-list { padding-inline: 12px; }

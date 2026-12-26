@@ -287,7 +287,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     <main className={css.editor} data-over={over || undefined}>
       <PrintInstead />
       <div className={`toolbar ${css.toolbar}`} role="toolbar" aria-label={first!.name}>
-        <button type="button" className="btn" onClick={() => input.current!.click()}><Icon name="add" />{t.add}</button>
+        <button type="button" className={`btn ${css.add}`} title={t.add} aria-label={t.add} onClick={() => input.current!.click()}><Icon name="add" /><span>{t.add}</span></button>
         <div className={css.group}>
           <Button className="btn" aria-label={t.undo} title={t.undo} off={!history.canUndo} onClick={history.undo}><Icon name="undo" /></Button>
           <Button className="btn" aria-label={t.redo} title={t.redo} off={!history.canRedo} onClick={history.redo}><Icon name="redo" /></Button>
@@ -314,10 +314,10 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         </div>
         {/* Not with half of the files, but a lost connection does not keep anybody from what is here. */}
         <Button
-          ref={downloadButton} className={`btn btn-primary btn-steady ${css.download}`} data-texts={`${t.download}\n${t.saving}`}
+          ref={downloadButton} className={`btn btn-primary btn-steady ${css.download}`} title={t.download} data-texts={`${t.download}\n${t.saving}`}
           off={saving || (opening > 0 && !missing) || pages.length === 0} onClick={() => void download()}
         >
-          {saving ? t.saving : t.download}
+          <Icon name="download" /><span>{saving ? t.saving : t.download}</span>
         </Button>
       </div>
 

@@ -27,7 +27,8 @@
 .grew { color: var(--muted); }
 .note { width: 100%; max-width: 980px; margin: 0 auto; padding: 16px 20px 80px; color: var(--muted); text-align: center; }
 
-@media (max-width: 760px) {
+/* A narrow window, or a low one: tokens.css says which. */
+@media (max-width: 760px), (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) {
   .field { display: flex; flex-wrap: wrap; }
   /* Kept in view, the options would cover a third of a phone's screen. Only the way out stays. */
   .toolbar { display: contents; }
@@ -37,4 +38,7 @@
   .finish :global(.btn-primary) { flex: 1 1 auto; }
   .refused { padding-inline: 12px; }
   .preview { width: 48px; height: 48px; }
+}
+@media (max-width: 559px) and (max-height: 480px) and (pointer: fine) {
+  .finish { position: static; }
 }

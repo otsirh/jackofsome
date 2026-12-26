@@ -34,7 +34,7 @@
 .tree { margin: 0; padding: 8px; list-style: none; font: 14px/1.5 var(--mono); }
 .tree ul { margin: 0 0 0 11px; padding: 0 0 0 9px; list-style: none; border-left: 1px solid var(--line); }
 /* On the way back up with the keyboard the rows come in at the upper edge of the window. The line above the tree lies there, and would cover them. */
-.tree button { scroll-margin-top: 110px; }
+.tree button { scroll-margin-top: var(--below-toolbar, 110px); }
 .row { display: flex; align-items: flex-start; border-radius: 5px; }
 .row:hover { background: var(--bg); }
 .row[data-selected] { background: color-mix(in oklab, var(--accent) 18%, var(--surface)); }
@@ -59,6 +59,15 @@ button.toggle { cursor: pointer; }
   /* Half of the row for each, which is enough for the longest word in them, also with its letters spread out. */
   .selection .group { flex-basis: 100%; }
   .selection .group button { flex: 1 1 0; padding-inline: 6px; }
+}
+/* A low window: tokens.css says which. The words of the buttons stand in two lines before the line above the tree gets a second row. */
+@media (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) {
+  .selection > div { flex-wrap: nowrap; }
+  .selection .group button { padding-block: 0; }
+}
+/* A window that is narrow and low has no room for a line that stays. */
+@media (max-width: 559px) and (max-height: 480px) and (pointer: fine) {
+  .selection { position: static; }
 }
 @media (forced-colors: active) {
   .row[data-selected] { outline: 2px solid Highlight; outline-offset: -2px; }

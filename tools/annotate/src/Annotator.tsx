@@ -500,9 +500,12 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.other}</button>
           <div className={css.group}>
-            <button type="button" className="btn" onClick={() => void download()}>{t.download}</button>
-            <button type="button" className="btn btn-primary btn-steady" data-texts={`${t.copy}\n${t.copied}`} aria-live="polite" onClick={() => void copy()}>
-              {copied ? t.copied : t.copy}
+            <button type="button" className="btn" title={t.download} onClick={() => void download()}><Icon name="download" /><span>{t.download}</span></button>
+            <button
+              type="button" className="btn btn-primary btn-steady" title={copied ? t.copied : t.copy} data-texts={`${t.copy}\n${t.copied}`}
+              aria-live="polite" onClick={() => void copy()}
+            >
+              <Icon name={copied ? 'check' : 'copy'} /><span>{copied ? t.copied : t.copy}</span>
             </button>
           </div>
         </div>

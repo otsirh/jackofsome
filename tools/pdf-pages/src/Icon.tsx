@@ -7,6 +7,7 @@ const PATHS = {
   earlier: 'M15 5l-7 7 7 7',
   later: 'M9 5l7 7-7 7',
   check: 'M5 12l5 5L19 7',
+  download: 'M12 4v11M7 11l5 5 5-5M4 20h16',
 } as const;
 
 export function Icon({ name }: { name: keyof typeof PATHS }) {

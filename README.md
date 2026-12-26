@@ -542,8 +542,10 @@ for their lists:
   of, the shell watches over the whole page (`keepKeyboard.ts`): when a file has opened, a message has gone or a tool has
   come in the place of the home page, the focus goes to the next thing that is there now.
 - The toolbar stays at the top while everything else goes by beneath it, and a browser does not know that it covers what
-  the keyboard goes to. So whatever can have the focus there has a `scroll-margin` a little higher than the toolbar. In a
-  list whose things say in `data-number` where they stand, the kit has seen to that.
+  the keyboard goes to. So whatever can have the focus there has a `scroll-margin` a little higher than the toolbar:
+  `var(--below-toolbar, 170px)`, with a number of its own in each tool. In a low window every toolbar is one low row, and
+  there `tokens.css` sets the property. In a list whose things say in `data-number` where they stand, the kit has seen to
+  that.
 - A key that is held down repeats itself, also in the place where its first press has led. There it is ignored until it
   is pressed anew, or Enter would fill the text box that it has opened with empty lines. Pressed anew at once, it does
   not press a button there either: see "Everything else pressed twice".
@@ -600,7 +602,7 @@ button is pressed, whether a box is checked, where a page ends.
 - What is about its color keeps it, with `forced-color-adjust: none`: the inks, and the colors to draw with. So does
   whatever has the class `paper`: a page of a document or a picture, with everything that lies on it.
 
-### Narrow windows
+### Narrow and low windows
 
 On a page 320 pixels wide everything fits, in every tool, state and language: nothing sticks out, is cut off, or makes the
 page scroll sideways. That is a small phone, and also what is left of a window 1280 pixels wide for a person who enlarges
@@ -612,6 +614,14 @@ twice as large. What can be as wide as it likes, such as an enlarged page of a P
   `packages/kit/src/tokens.css`. What belongs together, such as Undo and Redo, goes on in the next row together.
 - The class `btn-steady` keeps room for what a button says only for a moment, such as "Copied". Without it the button may
   go to the next row when it does, and all that is under it moves.
+- In a low window, such as that of a phone lying on its side, they are one row, no more than 60 pixels high. What gives
+  way for that, each tool says in its own styles: words beside an icon, the link to another file. In annotate the colors
+  go to the side of the image.
+- Low means up to 480 pixels high and between 560 and 1000 wide. A phone upright is narrower, and most tablets on their
+  side are wider. So the row does not change while somebody types, although the keyboard makes the window lower in some
+  browsers.
+- A window that is narrow as well as low has no room for even one row, so there the buttons scroll away with the page. A
+  phone is left out of that, again because of its keyboard: it has no mouse, and `pointer: fine` is asked for.
 
 ### When a file of the site does not arrive
 

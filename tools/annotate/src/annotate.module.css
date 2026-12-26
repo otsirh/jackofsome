@@ -15,6 +15,7 @@
 .finish { margin-inline-start: auto; gap: 10px; }
 .finish .group { gap: inherit; }
 .finish :global(.btn) { padding: 0 16px; }
+.finish svg { display: none; }
 .link { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 .color { width: 32px; height: 32px; padding: 0; border: 1px solid var(--muted); border-radius: 50%; cursor: pointer; forced-color-adjust: none; }
@@ -45,7 +46,7 @@
 .handle { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #1f62e0; box-shadow: 0 0 0 1px rgb(0 0 0 / .4); }
 .handle:focus-visible { outline: 3px solid #1f62e0; box-shadow: 0 0 0 3px #fff; }
 /* What the keyboard goes to or moves comes out from under the toolbar. */
-.shape, .handle { scroll-margin: 190px 20px 20px; }
+.shape, .handle { scroll-margin: var(--below-toolbar, 190px) 20px 20px; }
 .cropping { position: absolute; outline: 2px solid #fff; box-shadow: 0 0 0 9999px rgb(0 0 0 / .55); pointer-events: none; }
 .picture:has(.cropping) { overflow: hidden; }
 /* It can reach to the edges of the image, and past them its focus would not be seen. */
@@ -67,7 +68,7 @@
   /* In two lines, if that leaves room in the row for the buttons. */
   .finish .link { flex: 1; max-width: max-content; margin-inline-end: auto; line-height: 1.25; overflow-wrap: break-word; text-align: start; }
   .stage { padding-inline: 10px; }
-  .shape, .handle { scroll-margin-top: 250px; }
+  .shape, .handle { scroll-margin-top: var(--below-toolbar, 250px); }
 }
 /* So that on the smallest phones, too, there are two rows of tools, and one of colors. */
 @media (max-width: 350px) {
@@ -76,6 +77,26 @@
   .group { gap: 4px; }
   .finish :global(.btn) { padding: 0 10px; }
   .size { width: 30px; }
+}
+
+/* A low window: tokens.css says which. The tools and what they made keep their row, and the colors go to the side of the picture. */
+@media (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) {
+  .tools { flex: 1; display: flex; flex-wrap: nowrap; gap: 2px; max-width: 480px; }
+  .tools :global(.btn) { flex: 1; min-width: 32px; min-height: 40px; padding: 0; }
+  .tools span, .finish .link { display: none; }
+  .group { gap: 2px; }
+  .finish { gap: 6px; width: auto; }
+  .style { position: absolute; top: 100%; inset-inline-start: 0; display: grid; grid-template-columns: repeat(6, 1fr); place-items: center; gap: 10px 0; width: 96px; padding: 10px 6px; }
+  .color { grid-column: span 3; }
+  .size { grid-column: span 2; width: 28px; }
+  .messages, .stage { padding-inline-start: 96px; }
+}
+@media (min-width: 560px) and (max-width: 799px) and (max-height: 480px) {
+  .group > :global(.btn) { min-width: 38px; padding: 0 8px; }
+  .finish { gap: 2px; }
+  .finish svg { display: block; }
+  /* Not shown, but there for a screen reader, which reads out that something was copied. */
+  .finish span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 @media (forced-colors: active) {

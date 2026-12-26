@@ -35,7 +35,7 @@
 
 .viewer { flex: 1; display: flex; flex-direction: column; align-items: safe center; gap: 30px; padding: 30px 16px 80px; overflow-x: auto; background: var(--sunken); }
 /* The document is paper: it stays white, with dark text, in either theme. */
-.page { --mark: #0d8bff; position: relative; flex: none; background: #fff; color: #000; color-scheme: light; box-shadow: 0 1px 4px rgb(0 0 0 / .25); scroll-margin-top: 140px; }
+.page { --mark: #0d8bff; position: relative; flex: none; background: #fff; color: #000; color-scheme: light; box-shadow: 0 1px 4px rgb(0 0 0 / .25); scroll-margin-top: var(--below-toolbar, 140px); }
 .canvas, .layer { position: absolute; inset: 0; }
 .canvas canvas { display: block; width: 100%; height: 100%; }
 /* Sits on top of the page, in the gap above it. */
@@ -47,7 +47,7 @@
 .box { position: absolute; background: #000; cursor: move; }
 .box:hover, .box:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
 /* What the keyboard goes to or moves comes out from under the toolbar. For a mouse nothing scrolls. */
-.box:focus-visible, .handle:focus-visible { scroll-margin: 140px 20px 20px; }
+.box:focus-visible, .handle:focus-visible { scroll-margin: var(--below-toolbar, 140px) 20px 20px; }
 .box[data-selected] { z-index: 2; outline: 2px solid var(--mark); outline-offset: 1px; touch-action: none; }
 /* While it is on the move it shows what it is about to cover. */
 .box[data-moving], .draft { background: rgb(0 0 0 / .45); }
@@ -85,6 +85,14 @@
   .group { flex-wrap: wrap; gap: 4px; }
   /* Two rows at most. Tapping the logo also leads to another file. */
   .zoom, .finish .link { display: none; }
+}
+
+/* A low window: tokens.css says which. */
+@media (min-width: 560px) and (max-width: 1000px) and (max-height: 480px) {
+  .group { gap: 2px; }
+  .zoom, .finish .link { display: none; }
+  /* Its words stay whole, and stand in two lines before they go to another row. */
+  .finish { flex: 1 1 min-content; justify-content: flex-end; overflow-wrap: break-word; }
 }
 
 /* Positions on the page are measured from the left in every language. */

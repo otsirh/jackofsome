@@ -12,6 +12,9 @@ const PATHS = {
   undo: 'M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3',
   redo: 'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',
   remove: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  download: 'M12 4v11M7 11l5 5 5-5M4 20h16',
+  copy: 'M9 9h11v11H9ZM15 9V4H4v11h5',
+  check: 'M5 12l5 5L19 7',
 } as const;
 
 export type IconName = keyof typeof PATHS;
