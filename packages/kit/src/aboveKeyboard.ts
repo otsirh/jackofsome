@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, type RefObject } from 'react';
 import { smoothly } from './bringIntoView.ts';
 import { isTurning } from './samePlace.ts';
 import { lowestEnd, reachOf, roomBelow, visibleWindow } from './visiblePart.ts';
@@ -16,7 +16,8 @@ const THEIR_TURN = 100;
  * `input` stands in a frame with its buttons, and those are to be seen as well.
  */
 export function useAboveKeyboard(input: RefObject<HTMLTextAreaElement | null>, { id, text, size }: { id: string; text: string; size: number }): void {
-  useEffect(() => {
+  // Ends together with the box, and not a moment later: the keyboard goes away with it, and that is heard here.
+  useLayoutEffect(() => {
     const view = window.visualViewport!;
     let { height, scale } = view;
     let look: ReturnType<typeof setTimeout>;

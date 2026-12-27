@@ -660,7 +660,8 @@ function useGoesOn(element: RefObject<HTMLElement | null>, width: number): boole
     setGoesOn(element.current!.getBoundingClientRect().bottom - page.getBoundingClientRect().top > page.clientHeight);
   });
   useLayoutEffect(() => measure(), [width]);
-  useEffect(() => {
+  // It has to end with the picture. After an ordinary effect the browser may still measure once when the picture is gone.
+  useLayoutEffect(() => {
     // What stands above the picture makes the page higher as well.
     const observer = new ResizeObserver(() => measure());
     observer.observe(document.body);
