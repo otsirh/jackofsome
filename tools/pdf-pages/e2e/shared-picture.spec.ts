@@ -102,14 +102,14 @@ test('a page that becomes a picture, or is shown as one, has letters with gray e
   // For the dots of their own screens, Linux and Windows draw them with coloured ones, and there nowhere else than here is it seen.
   const small = await looks.drawnOn(page.getByRole('listitem').first().locator('canvas'));
   const above = (look: Look) => look.part({ x: 0, y: 0, width: look.width, height: Math.floor(look.height / 2) });
-  expect(above(small).find('#000000', 160)).not.toBeNull();
-  expect(above(small).farFromGray(), 'in the list').toBeLessThan(8);
+  expect.soft(above(small).farFromGray(), 'in the list').toBeLessThan(8);
+  expect.soft(above(small).find('#000000', 160), 'letters in the list').not.toBeNull();
 
   await page.getByRole('button', { name: 'Delete: Page 2' }).click();
   await page.getByRole('button', { name: 'Download PDF' }).click();
   const picture = await looks.picture(jpegIn(await site.download(page.getByRole('button', { name: 'Save as a picture' }))));
-  expect(above(picture).find('#000000', 60)).not.toBeNull();
   expect(above(picture).farFromGray(), 'in the file').toBeLessThan(8);
+  expect(above(picture).find('#000000', 60), 'letters in the file').not.toBeNull();
 });
 
 test('the question is over once the pages are others', async ({ page, site }) => {
