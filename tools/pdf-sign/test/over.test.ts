@@ -544,7 +544,7 @@ describe('a button that is on', () => {
     expect(await isAsked(button('Off', LOOKS), middle)).toBe(false);
   });
 
-  // TCPDF makes such boxes, and does not say anywhere else what their mark is.
+  // The file may say what the mark is nowhere else than in the drawing that writes it.
   test.each<[string, writes: string, isSolid: boolean]>([
     ['a square', '(n) Tj', true],
     ['a square in other digits', '<6E> Tj', true],
