@@ -82,10 +82,12 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
   async json(twins) {
     await twins.open('/json');
     await twins.expectSame('The formatted JSON will appear here.');
-    await fill(twins, 'JSON', '{"zebra1": [1, 2], "zebra2": "zebra3"}');
+    await fill(twins, 'JSON', '{"zebra1": [1, 2], "zebra2": 3, "zebra2": "zebra3"}');
     await twins.expectSame('2 items');
-    await twins.both(({ page }) => page.getByRole('button', { name: 'zebra2: "zebra3"', exact: true }).click());
-    await twins.expectSame('Copy path');
+    for (const [row, says] of [['zebra2: 3', 'This row has no path'], ['zebra2: "zebra3"', 'Copy path']] as const) {
+      await twins.both(({ page }) => page.getByRole('button', { name: row, exact: true }).click());
+      await twins.expectSame(says);
+    }
     for (const [text, says] of [
       ['{"zebra1": [1], "zebra2": "zebra4"}', '1 item'],
       ['{"zebra1": [], "zebra2": "zebra4"}', 'Valid JSON'],

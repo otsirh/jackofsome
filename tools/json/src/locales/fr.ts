@@ -29,6 +29,7 @@ const texts: Texts = {
   expand: 'Développer',
   collapse: 'Réduire',
   root: 'tout',
+  noPath: (key: string) => `Cette ligne n’a pas de chemin, car la clé ${key} est répétée plus bas.`,
   problems: {
     empty: () => '',
     'unexpected-end': () => 'Le texte s’arrête avant la fin du JSON. Il manque un crochet ou une accolade fermante, ou une valeur.',

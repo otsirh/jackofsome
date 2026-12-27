@@ -25,6 +25,7 @@ const texts: Texts = {
   expand: 'Ausklappen',
   collapse: 'Einklappen',
   root: 'alles',
+  noPath: (key: string) => `Diese Zeile hat keinen Pfad, weil der Schlüssel ${key} weiter unten noch einmal vorkommt.`,
   problems: {
     empty: () => '',
     'unexpected-end': () => 'Der Text endet vor dem Ende des JSON. Eine schließende Klammer oder ein Wert fehlt.',

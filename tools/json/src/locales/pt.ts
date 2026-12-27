@@ -25,6 +25,7 @@ const texts: Texts = {
   expand: 'Expandir',
   collapse: 'Recolher',
   root: 'tudo',
+  noPath: (key: string) => `Esta linha não tem caminho, porque a chave ${key} se repete mais abaixo.`,
   problems: {
     empty: () => '',
     'unexpected-end': () => 'O texto acaba antes do fim do JSON. Falta um colchete, uma chave ou um valor.',

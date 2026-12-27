@@ -25,6 +25,7 @@ const texts: Texts = {
   expand: 'Espandi',
   collapse: 'Comprimi',
   root: 'tutto',
+  noPath: (key: string) => `Questa riga non ha un percorso, perché la chiave ${key} si ripete più in basso.`,
   problems: {
     empty: () => '',
     'unexpected-end': () => 'Il testo finisce prima del JSON. Manca una parentesi di chiusura o un valore.',

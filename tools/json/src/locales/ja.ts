@@ -25,6 +25,7 @@ const texts: Texts = {
   expand: '展開',
   collapse: '折りたたむ',
   root: 'すべて',
+  noPath: (key: string) => `キー「${key}」が下にもう一度あるため、この行にはパスがありません。`,
   problems: {
     empty: () => '',
     'unexpected-end': () => 'JSONが完結する前にテキストが終わっています。閉じ括弧か値が不足しています。',

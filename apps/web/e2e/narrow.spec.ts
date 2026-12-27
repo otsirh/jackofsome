@@ -147,6 +147,9 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await page.getByRole('textbox').fill(`{"${LONG}": {"${LONG}": 1, "twice": 2, "twice": ["${LONG}"]}}`);
     await button(page, `${LONG}: 1`).click();
     await site.expectToFit('the tree, with a selected row and keys that are there twice');
+    await button(page, 'twice: 2').click();
+    await expect(page.getByText('This row has no path')).toBeVisible();
+    await site.expectToFit('a selected row that no path leads to');
     await button(page, 'Formatted').click();
     await site.expectToFit('the formatted text');
     await page.getByRole('textbox').fill(JSON.stringify(LONG.repeat(600)));

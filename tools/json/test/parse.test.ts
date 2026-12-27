@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { childPath, parseJson, parseLater, printJson, type JsonNode } from '../src/parse.ts';
+import { parseJson, parseLater, printJson, type JsonNode } from '../src/parse.ts';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -174,9 +174,4 @@ test('repeated keys are noticed', () => {
 
 test('extreme nesting is refused instead of crashing', () => {
   expect(parseJson('['.repeat(100_000))).toMatchObject({ ok: false, problem: { code: 'too-deep' } });
-});
-
-test('paths can be pasted into code', () => {
-  expect(childPath(childPath(childPath('', 'users'), 0), 'first name')).toBe('users[0]["first name"]');
-  expect(childPath('a', 'име')).toBe('a.име');
 });

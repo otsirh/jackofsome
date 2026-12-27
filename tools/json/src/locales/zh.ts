@@ -25,6 +25,7 @@ const texts: Texts = {
   expand: '展开',
   collapse: '收起',
   root: '全部',
+  noPath: (key: string) => `此行没有路径，因为键 ${key} 在下方重复出现。`,
   problems: {
     empty: () => '',
     'unexpected-end': () => '文本在 JSON 结束前就中断了。缺少右括号或某个值。',

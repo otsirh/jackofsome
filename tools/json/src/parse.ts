@@ -379,10 +379,3 @@ export function printJson(node: JsonNode, indent: string, most = Infinity): stri
   write(node, 0);
   return out.join('').slice(0, most);
 }
-
-/** The path to a child, the way it is written in JavaScript. */
-export function childPath(parent: string, key: string | number): string {
-  if (typeof key === 'number') return `${parent}[${key}]`;
-  if (/^[\p{ID_Start}_$][\p{ID_Continue}$]*$/u.test(key)) return parent ? `${parent}.${key}` : key;
-  return `${parent}[${JSON.stringify(key)}]`;
-}

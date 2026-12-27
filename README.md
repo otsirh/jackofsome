@@ -2146,6 +2146,13 @@ selected it says what a click is for. A path that needs more than its two lines 
 scrolled. For the same reason the box does not give up any of its height on a narrow screen when a row is unfolded, and
 a button that says for two seconds what came of it, "Copied" or "Failed", stays as wide as it was.
 
+If a key is repeated in an object, programs take its last value, and that is where a path leads. The rows before it have
+none, and neither has what is in them. The line above the tree then says so, and only the value can be copied, which is that
+of the row that was clicked (`selection.ts`).
+
+A key is called by its name, but one that nobody could see all of is called what JSON writes for it: `""`, `"name "`,
+`"first\nname"`, `"id\u200b"` (`names.ts`). That goes for the tree, for a path, and for whatever the page says about a key.
+
 ### annotate: mark up an image
 
 Every mark is an object (`shapes.ts`) with coordinates in pixels of the original image. `draw.ts` draws both the

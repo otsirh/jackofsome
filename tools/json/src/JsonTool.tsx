@@ -8,11 +8,13 @@ import { beginning } from './beginning.ts';
 import { fileName } from './fileName.ts';
 import css from './json.module.css';
 import { messages } from './messages.ts';
+import { inSentence } from './names.ts';
 import { MOST_TEXT } from './paper.ts';
 import { ordinarySpaces, parseLater, printJson, type JsonNode, type Problem } from './parse.ts';
 import { replaceInText } from './replaceInText.ts';
 import { SelectedRow } from './SelectedRow.tsx';
-import { Tree, type Selection } from './Tree.tsx';
+import { select, type Selection } from './selection.ts';
+import { Tree } from './Tree.tsx';
 
 export { messages };
 
@@ -129,13 +131,13 @@ function Result({ node, duplicateKeys, hasMark, latest, isUpToDate, from, view, 
           <DownloadButton fileType="application/json" className="btn" off={false} onClick={download}>{t.download}</DownloadButton>
         </div>
       </div>
-      {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}><Sentence>{t.duplicates(duplicateKeys.slice(0, 10).map(setApart).join(', '))}</Sentence></p>}
+      {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}><Sentence>{t.duplicates(duplicateKeys.slice(0, 10).map(inSentence).join(', '))}</Sentence></p>}
       {hasMark && <p className={`notice ${css.notice}`}>{t.mark}</p>}
       {view === 'tree' ? (
         <>
           <SelectedRow selection={selection} isCurrent={() => latest() === node} onSaved={onSaved} />
           <ul className={css.tree} aria-live="off">
-            <Tree node={node} path="" depth={0} selected={selection?.path ?? null} onSelect={setSelection} />
+            <Tree node={node} depth={0} selected={selection?.node} onSelect={(way) => setSelection(select(node, way))} />
           </ul>
         </>
       ) : (

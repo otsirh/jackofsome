@@ -33,6 +33,9 @@
    next. The rest goes on up to the border, so one sees that there is more, and can be scrolled to. */
 .path { flex: 1 1 10rem; display: flex; flex-direction: column-reverse; height: calc(2.5rem + 8px); margin-top: -8px; padding-top: 8px; overflow-y: auto; overflow-wrap: anywhere; font: .875rem/1.25 var(--mono); }
 .path > * { margin-block: auto; font: inherit; }
+/* Not a path but a sentence, which is read from its beginning. */
+.noPath { flex-direction: column; font-family: var(--font); }
+.noPath bdi { font-weight: 600; }
 
 .tree { margin: 0; padding: 8px; list-style: none; font: .875rem/1.5 var(--mono); }
 .tree ul { margin: 0 0 0 calc(.75rem - 1px); padding: 0 0 0 9px; list-style: none; border-left: 1px solid var(--line); }
@@ -93,7 +96,7 @@ button.toggle { cursor: pointer; }
 
 /* JSON reads left to right in every language. The box does so also while it is empty: if it turned round, Firefox would
    forget what can be undone. The hint in it is not JSON, and goes by its own letters. For Firefox the box has to say so too. */
-.tree, .text, .excerpt, .path, .tool textarea { direction: ltr; }
+.tree, .text, .excerpt, .path code, .tool textarea { direction: ltr; }
 .tool textarea:placeholder-shown, .tool textarea::placeholder { unicode-bidi: plaintext; }
 /* The box can be scrolled to the end of every line, so none has to wrap. showInText.ts counts on that. */
 .tool textarea:not(:placeholder-shown) { unicode-bidi: normal; white-space: pre; }

@@ -25,6 +25,7 @@ const texts: Texts = {
   expand: 'Genişlet',
   collapse: 'Daralt',
   root: 'tümü',
+  noPath: (key: string) => `${key} anahtarı aşağıda tekrarlandığı için bu satırın yolu yok.`,
   problems: {
     empty: () => '',
     'unexpected-end': () => 'Metin, JSON tamamlanmadan bitiyor. Bir kapatma parantezi veya değer eksik.',

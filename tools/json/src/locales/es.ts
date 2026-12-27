@@ -25,6 +25,7 @@ const texts: Texts = {
   expand: 'Expandir',
   collapse: 'Contraer',
   root: 'todo',
+  noPath: (key: string) => `Esta fila no tiene ruta, porque la clave ${key} se repite más abajo.`,
   problems: {
     empty: () => '',
     'unexpected-end': () => 'El texto termina antes que el JSON. Falta un corchete o llave de cierre, o un valor.',

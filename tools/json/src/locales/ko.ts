@@ -25,6 +25,7 @@ const texts: Texts = {
   expand: '펼치기',
   collapse: '접기',
   root: '전체',
+  noPath: (key: string) => `아래에 ${key} 키가 또 있어서 이 줄에는 경로가 없어요.`,
   problems: {
     empty: () => '',
     'unexpected-end': () => 'JSON이 끝나기 전에 텍스트가 끝났어요. 닫는 괄호나 값이 빠졌어요.',

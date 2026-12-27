@@ -29,6 +29,7 @@ const texts: Texts = {
   expand: 'Розгорнути',
   collapse: 'Згорнути',
   root: 'усе',
+  noPath: (key: string) => `Цей рядок не має шляху, бо ключ ${key} повторюється нижче.`,
   problems: {
     empty: () => '',
     'unexpected-end': () => 'Текст закінчується раніше, ніж JSON. Бракує закривної дужки або значення.',

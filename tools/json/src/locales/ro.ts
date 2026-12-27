@@ -29,6 +29,7 @@ const texts: Texts = {
   expand: 'Extinde',
   collapse: 'Restrânge',
   root: 'tot',
+  noPath: (key: string) => `Rândul acesta nu are o cale, pentru că cheia ${key} se repetă mai jos.`,
   problems: {
     empty: () => '',
     'unexpected-end': () => 'Textul se termină înaintea JSON-ului. Lipsește o paranteză de închidere sau o valoare.',

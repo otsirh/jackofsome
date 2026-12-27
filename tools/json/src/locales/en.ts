@@ -24,6 +24,7 @@ const texts = {
   expand: 'Expand',
   collapse: 'Collapse',
   root: 'everything',
+  noPath: (key: string) => `This row has no path, because the key ${key} is repeated further down.`,
   problems: {
     empty: () => '',
     'unexpected-end': () => 'The text ends before the JSON does. A closing bracket or a value is missing.',

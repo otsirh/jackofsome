@@ -2,22 +2,18 @@ import { pieces, useMessages, usePrinting } from '@jackofsome/kit';
 import { useEffect, useState } from 'react';
 import css from './json.module.css';
 import { messages } from './messages.ts';
+import { nameOf, shortNameOf } from './names.ts';
 import { isOpenAtFirst, MOST, noteOpen, shareOut } from './paper.ts';
-import { childPath, type JsonNode } from './parse.ts';
-
-export interface Selection {
-  path: string;
-  node: JsonNode;
-}
+import type { JsonNode } from './parse.ts';
 
 interface Props {
   node: JsonNode;
   /** Undefined for the root. */
   name?: string | number;
-  path: string;
   depth: number;
-  selected: string | null;
-  onSelect: (selection: Selection) => void;
+  selected?: JsonNode;
+  /** Is told which child of `node` was clicked, then which child of that one, and so on. */
+  onSelect: (way: number[]) => void;
 }
 
 /** Children added to the page at a time: arrays with thousands of items are common. */
@@ -29,7 +25,7 @@ export function Tree(props: Props) {
 }
 
 /** `room` is how many rows it may take on paper while the page is printed, with all that is in it. */
-function Branch({ node, name, path, depth, selected, onSelect, room }: Props & { room: number }) {
+function Branch({ node, name, depth, selected, onSelect, room }: Props & { room: number }) {
   const t = useMessages(messages);
   const [open, setOpen] = useState(isOpenAtFirst(depth));
   useEffect(() => noteOpen(node, open), [node, open]);
@@ -47,14 +43,14 @@ function Branch({ node, name, path, depth, selected, onSelect, room }: Props & {
 
   return (
     <li>
-      <div className={css.row} data-selected={selected === path || undefined}>
+      <div className={css.row} data-selected={selected === node || undefined}>
         {count > 0 ? (
-          <button type="button" className={css.toggle} data-once aria-expanded={open} aria-label={`${open ? t.collapse : t.expand} ${name ?? t.root}`} onClick={() => setOpen(!open)}>
+          <button type="button" className={css.toggle} data-once aria-expanded={open} aria-label={`${open ? t.collapse : t.expand} ${typeof name === 'string' ? shortNameOf(name) : name ?? t.root}`} onClick={() => setOpen(!open)}>
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
           </button>
         ) : <span className={css.toggle} />}
-        <button type="button" className={css.entry} onClick={() => onSelect({ path, node })}>
-          {name !== undefined && <span className={typeof name === 'number' ? css.index : css.key} translate="no">{`${name === '' ? '""' : name}: `}</span>}
+        <button type="button" className={css.entry} onClick={() => onSelect([])}>
+          {name !== undefined && <span className={typeof name === 'number' ? css.index : css.key} translate="no">{`${typeof name === 'string' ? nameOf(name) : name}: `}</span>}
           {container
             ? <span className={css.count}>{`${node.kind === 'object' ? '{ }' : '[ ]'} ${count > 0 ? t.count[node.kind](count) : ''}`}</span>
             : <span className={css[node.kind]} translate="no">{node.kind === 'string' ? pieces(`"${node.value}"`) : node.raw}</span>}
@@ -65,7 +61,7 @@ function Branch({ node, name, path, depth, selected, onSelect, room }: Props & {
           {children.map(([key, child], index) => (
             // Keys can repeat, so the position is the identity.
             <Branch
-              key={index} node={child} name={key} path={childPath(path, key)} depth={depth + 1} selected={selected} onSelect={onSelect}
+              key={index} node={child} name={key} depth={depth + 1} selected={selected} onSelect={(way) => onSelect([index, ...way])}
               room={shares[index] ?? 0}
             />
           ))}

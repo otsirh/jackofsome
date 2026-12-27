@@ -29,6 +29,7 @@ const texts: Texts = {
   expand: 'توسيع',
   collapse: 'طي',
   root: 'الكل',
+  noPath: (key: string) => `ليس لهذا السطر مسار، لأن المفتاح ${key} يتكرر أدناه.`,
   problems: {
     empty: () => '',
     'unexpected-end': () => 'ينتهي النص قبل اكتمال JSON. ينقص قوس إغلاق أو قيمة.',

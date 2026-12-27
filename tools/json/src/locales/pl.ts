@@ -29,6 +29,7 @@ const texts: Texts = {
   expand: 'Rozwiń',
   collapse: 'Zwiń',
   root: 'całość',
+  noPath: (key: string) => `Ten wiersz nie ma ścieżki, bo klucz ${key} powtarza się niżej.`,
   problems: {
     empty: () => '',
     'unexpected-end': () => 'Tekst kończy się przed końcem JSON-a. Brakuje nawiasu zamykającego lub wartości.',
