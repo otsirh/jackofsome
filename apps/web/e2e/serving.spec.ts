@@ -74,6 +74,8 @@ test('a page from before a deploy leads to the new version', async ({ page, site
 test('the second visit asks only for what may have changed', async ({ page, site, browserName }) => {
   test.skip(browserName === 'webkit', 'Under Playwright it keeps no files from one page to the next.');
   await site.open('/pdf-sign');
+  // What is still on its way when somebody leaves is not kept.
+  await page.waitForLoadState('networkidle');
   await page.goto('about:blank');
   await site.open('/pdf-sign');
   // What the browser had kept has cost no bytes.

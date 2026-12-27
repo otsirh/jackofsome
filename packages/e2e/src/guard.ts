@@ -24,6 +24,7 @@ export class Guard {
     context.on('console', (message) => {
       // Some browsers write here that a file is missing, and not which one. It is reported below, with its address.
       if (message.type() !== 'error' || /^Failed to load resource: the server responded with a status of/.test(message.text())) return;
+      if (CALLED_OFF.test(message.text())) return;
       const isBeingLeft = guard.isBeingLeft(message.page());
       guard.add(textOf(message).then((text) => (isPolicy(text) ? text : isBeingLeft ? null : `console.error: ${text}`)));
     });
@@ -124,6 +125,12 @@ export class Guard {
     await Promise.race([Promise.allSettled(answers), new Promise((resolve) => setTimeout(resolve, 2000))]);
   }
 }
+
+/**
+ * What Firefox says of a font that was still on its way when the page was left. The number is NS_BINDING_ABORTED: it has
+ * called off the font by itself. For a font that is lost there are other numbers.
+ */
+const CALLED_OFF = /^\[JavaScript Error: "downloadable font: download failed .* status=2152398850 /;
 
 /** Runs in the page, and in its workers. */
 function reportViolations(): void {

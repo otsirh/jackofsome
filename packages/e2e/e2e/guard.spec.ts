@@ -116,6 +116,14 @@ test('the guard has nothing to say about a page that is left while it is still l
   await site.open('/diff');
 });
 
+test('nor about a font that is still on its way then, of which Firefox speaks as if it was lost', async ({ page, site }) => {
+  await page.route(/\.woff2$/, () => {}, { times: 1 });
+  const asked = page.waitForRequest(/\.woff2$/);
+  await page.goto('/', { waitUntil: 'commit' });
+  await asked;
+  await site.open('/diff');
+});
+
 test('the guard sees what a page tries to send while it is being left', async ({ page, site }) => {
   await site.open('/');
   site.expectError(/^Content-Security-Policy: stopped https:\/\/elsewhere\.test\/goodbye \(connect-src\)/);
@@ -145,6 +153,18 @@ test('the guard tells what a test expects from what it does not', async ({ brows
   expect(await guard.unexpected()).toEqual(['console.error: surprising']);
   expect(await guard.missing()).toEqual(['/never comes/']);
   await context.close();
+});
+
+test('a test may end while a file that it holds back is still on its way', async ({ page, site }) => {
+  await site.open('/');
+  await page.route('**/icon.svg?held', async (route) => {
+    await new Promise((resolve) => void page.once('close', resolve));
+    // By now there is no page any more, and this fails.
+    await route.fetch();
+  });
+  const asked = page.waitForRequest('**/icon.svg?held');
+  await page.evaluate(() => void fetch('/icon.svg?held').catch(() => {}));
+  await asked;
 });
 
 // That the tests below fail, and are meant to, is what shows that nobody has to ask for the guard.
