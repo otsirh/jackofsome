@@ -136,6 +136,7 @@ describe('what is added to a page is seen on top of', () => {
       20: `<< ${STAMP} /AP << /N 40 0 R >> >>`, 40: stream('1 1 .6 rg 0 0 20 25 re f 1 0 0 rg 0 0 10 5 re f', `/BBox [0 0 20 50] /Matrix [0 1 -1 0 0 0] ${LISTS}`),
     }), flat('1 1 .6 rg 50 0 50 40 re f 1 0 0 rg 90 0 10 20 re f')],
     ['a look that only pdf.js can read', file([['']], { 20: `<< ${STAMP} /AP << /N 40 0 R >> >>`, 40: predicted(YELLOW, `/BBox [0 0 100 40] ${LISTS}`) }), flat(YELLOW)],
+    ['a look that says in a wrong way how it is packed', file([['']], { 20: `<< ${STAMP} /AP << /N 40 0 R >> >>`, 40: stream(YELLOW, `/BBox [0 0 100 40] /Filter (FlateDecode) ${LISTS}`) }), flat(YELLOW)],
     // The page has something of that name. Nobody has seen it in here.
     ['a look that asks for what it does not have', file([['']], { 20: `<< ${STAMP} /AP << /N 40 0 R >> >>`, 40: stream(`${YELLOW} q /Inner Do Q`, '/BBox [0 0 100 40]') }), flat(YELLOW)],
     ['a look that leaves everything open', file([['/Subtype /Stamp', `q .5 0 0 .5 0 0 cm /Span BMC 1 1 .6 rg 0 0 200 80 re f BT /F1 9 Tf`]]), flat(YELLOW)],

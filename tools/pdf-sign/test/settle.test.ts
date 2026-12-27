@@ -105,6 +105,14 @@ describe('a page', () => {
     }
   });
 
+  test('keeps a part that says in a wrong way how it is packed', async () => {
+    const { page, parts } = await made('q');
+    parts.push(page.doc.context.register(page.doc.context.stream('5 w', { Filter: 5 })));
+    page.node.set(n('Contents'), page.doc.context.obj(parts));
+    settle(page.node);
+    expect(contentsOf(page)).toEqual(['q\n5 w\nQ\n']);
+  });
+
   test('is taken for well made if its content cannot be read', async () => {
     const { page, parts } = await made('q');
     parts.push(page.doc.context.register(page.doc.context.stream('?', { Filter: 'Whatever' })));

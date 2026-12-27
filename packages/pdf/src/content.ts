@@ -26,10 +26,14 @@ export function firstBytes(packed: ReturnType<typeof decodePDFRawStream>, most =
 export function unpacked(stream: PDFObject | undefined, { upToDamage = false } = {}): Uint8Array {
   // As in some blank pages: nothing was packed, and is said to be. Readers do not ask how, and see nothing.
   if (stream instanceof PDFRawStream && stream.contents.length === 0) return new Uint8Array();
-  if (!(stream instanceof PDFRawStream) || isPredicted(stream)) throw new Error('This content cannot be read');
+  if (!(stream instanceof PDFRawStream)) throw new Error('This content cannot be read');
+  // pdf.js goes by a name or a list of them. With anything else there it takes the bytes as they are, and pdf-lib none.
+  const way = stream.dict.lookup(PDFName.of('Filter'));
+  const isPacked = way instanceof PDFName || way instanceof PDFArray;
+  if (isPacked && isPredicted(stream)) throw new Error('This content cannot be read');
   let packed: (ReturnType<typeof decodePDFRawStream> & { buffer?: Uint8Array }) | undefined;
   try {
-    packed = decodePDFRawStream(stream);
+    packed = decodePDFRawStream(isPacked ? stream : PDFRawStream.of(stream.dict.context.obj({}), stream.contents));
     const bytes = firstBytes(packed);
     if (bytes.length === AT_ONCE && !upToDamage) throw new Error('There is more in this content than there is room for');
     return bytes;

@@ -1,4 +1,4 @@
-import { decodePDFRawStream, PDFDocument, type PDFContext } from '@cantoo/pdf-lib';
+import { decodePDFRawStream, PDFDocument, PDFString, type PDFContext } from '@cantoo/pdf-lib';
 import { deflateSync } from 'node:zlib';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
@@ -236,6 +236,13 @@ describe('unpacking', async () => {
     expect(text(unpacked(context.stream(packed, { Filter: 'FlateDecode', DecodeParms: { Predictor: 1 } })))).toBe('q 1 0 0 1 5 5 cm');
     const twice = bytes(`${Buffer.from(packed).toString('hex')}>`);
     expect(text(unpacked(context.stream(twice, { Filter: ['ASCIIHexDecode', 'FlateDecode'], DecodeParms: [null, null] })))).toBe('q 1 0 0 1 5 5 cm');
+  });
+
+  test('takes the bytes as they are if there is neither a name nor a list for how they are packed', () => {
+    for (const Filter of [null, 5, true, PDFString.of('FlateDecode'), { Name: 'FlateDecode' }]) {
+      const plain = context.stream(bytes('q Q'), { Filter, DecodeParms: { Predictor: 12 } });
+      for (const upToDamage of [false, true]) expect(text(unpacked(plain, { upToDamage }))).toBe('q Q');
+    }
   });
 
   test.each<[string, Entries]>([
