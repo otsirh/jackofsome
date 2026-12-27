@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFStream, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
 import { Commands, joined, nameOf, unpacked } from '../content.ts';
 import { around, at, corners, inverse, isEmpty, moved, overlap, partIn, SAME, times, type Box, type Matrix, type Point, type Shape } from './geometry.ts';
 import { filledBy, linesAlong, PATH } from './paths.ts';
@@ -154,6 +154,19 @@ export function* stepsOn(page: PDFPageLeaf): Generator<Step> {
 export function resourcesOf(page: PDFPageLeaf): PDFDict | undefined {
   const resources = page.context.lookup(page.getInheritableAttribute(RESOURCES));
   return resources instanceof PDFDict ? resources : undefined;
+}
+
+/**
+ * Whether it has what a page has, or a list of pages. That it says to be one, or is where one should be, is not enough: in
+ * a damaged file that may be a field, or a font that another page needs.
+ */
+export function isPage(dict: PDFDict): boolean {
+  const has = (key: string) => dict.has(name(key));
+  // Of a note this is a text.
+  const contents = dict.lookup(name('Contents'));
+  if (contents instanceof PDFStream || contents instanceof PDFArray || ['MediaBox', 'Annots', 'Count'].some(has)) return true;
+  // What its letters are drawn with is the one other thing that a dictionary may have this for.
+  return has('Resources') && !has('CharProcs');
 }
 
 export function contentsOf(page: PDFPageLeaf): PDFObject[] {

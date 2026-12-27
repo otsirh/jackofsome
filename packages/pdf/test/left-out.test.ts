@@ -126,6 +126,12 @@ describe('what is only on a page that is left out stays behind', () => {
 
   /** What a button may lead to, and nothing else on its page does. */
   const LEADS: [what: string, make: (doc: PDFDocument, other: PDFPage) => Dict][] = [
+    ['a blank page, which has its size from the list that it is in', (doc, other) => {
+      doc.catalog.Pages().set(n('MediaBox'), doc.context.obj([0, 0, 300, 400]));
+      for (const key of ['Contents', 'MediaBox']) other.node.delete(n(key));
+      put(other, { Resources: { Font: { F1: font(doc, 'LEFTFONT') } } });
+      return { S: 'GoTo', D: [other.ref, 'Fit'] };
+    }],
     ['a page that does not say that it is one', (doc, other) => {
       other.node.delete(n('Type'));
       put(other, { Contents: stream(doc, '% LEFTCONTENT') });
@@ -208,6 +214,60 @@ describe('what is only on a page that is left out stays behind', () => {
     made.catalog.set(n(list), made.context.obj(make(above) as Dict));
     const doc = await keep(await PDFDocument.load(await made.save({ updateFieldAppearances: false })), [0]);
     expect(doc.getForm().getTextField('name').getText()).toBe('KEPTTEXT');
+  });
+
+  // Only a word of theirs is wrong, and to most readers it does not matter.
+  test.each(['Page', 'Pages', 'Catalog', 'StructElem'])('but not a field, or the one above it, that says to be something else: %s', async (Type) => {
+    const made = await PDFDocument.create();
+    const above = made.context.nextRef();
+    const field = annotate(draw(made, ''), { Type, Subtype: 'Widget', Parent: above, Contents: PDFString.of('Your name') });
+    made.context.assign(above, made.context.obj({ Type, FT: 'Tx', T: PDFString.of('name'), V: PDFString.of('KEPTTEXT'), Kids: [field] }));
+    made.catalog.set(n('AcroForm'), made.context.obj({ Fields: [above] }));
+    const doc = await keep(await PDFDocument.load(await made.save({ updateFieldAppearances: false })), [0]);
+    expect(doc.getForm().getTextField('name').getText()).toBe('KEPTTEXT');
+    expect(doc.getPage(0).node.Annots()!.lookup(0, PDFDict).lookup(n('Parent'))).toBe(doc.getForm().getTextField('name').acroField.dict);
+  });
+
+  test.each(['Page', 'Pages', 'Catalog', 'StructElem'])('but not what a button does, or a font of drawings, that says to be something else: %s', async (Type) => {
+    expect(await wordsWithFirst((doc) => {
+      const letters = add(doc, { Type, Subtype: 'Type3', CharProcs: { a: stream(doc, '/L Do') }, Resources: { XObject: { L: form(doc, '% KEPTLETTER') } } });
+      const page = draw(doc, 'BT /F1 9 Tf (a) Tj ET', { Font: { F1: letters } });
+      annotate(page, { Subtype: 'Widget', FT: 'Btn', Ff: 1 << 16, T: PDFString.of('KEPTBUTTON'), A: add(doc, { Type, S: 'URI', URI: PDFString.of('KEPTADDRESS') }) });
+      draw(doc, '% LEFTPAGE');
+    })).toEqual(['KEPTADDRESS', 'KEPTBUTTON', 'KEPTLETTER']);
+  });
+
+  // In a damaged file, or in one made for this, anything may be there.
+  test.each<[string, (doc: PDFDocument, other: PDFPage) => PDFObject]>([
+    ['a page', (_, other) => other.ref],
+    ['a page that does not say that it is one', (_, other) => {
+      other.node.delete(n('Type'));
+      return other.ref;
+    }],
+    ['a page that is in no list', (doc) => add(doc, { Type: 'Page', Contents: stream(doc, '% LEFTCONTENT'), Data: PDFString.of('LEFTWORD') })],
+    ['the list of the pages', (doc) => doc.catalog.get(n('Pages'))!],
+    ['the whole document', (doc) => {
+      doc.catalog.set(n('Data'), PDFString.of('LEFTWORD'));
+      return doc.context.trailerInfo.Root!;
+    }],
+    ['a part of the structure', (doc) => add(doc, { Type: 'StructElem', S: 'P', ActualText: PDFString.of('LEFTTEXT') })],
+    ['an article', (doc) => {
+      const thread = add(doc, { F: { R: [0, 0, 9, 9] }, I: { Title: PDFString.of('LEFTARTICLE') } });
+      doc.catalog.set(n('Threads'), doc.context.obj([thread]));
+      return thread;
+    }],
+    ['a bookmark', (doc, other) => {
+      const bookmark = add(doc, { Title: PDFString.of('LEFTBOOKMARK'), Dest: [other.ref, 'Fit'] });
+      doc.catalog.set(n('Outlines'), doc.context.obj({ First: bookmark, Last: bookmark }));
+      return bookmark;
+    }],
+  ])('though it is among the notes of a kept page: %s', async (_, make) => {
+    expect(await wordsWithFirst((doc) => {
+      const [page, other] = [draw(doc, ''), draw(doc, '% LEFTPAGE')];
+      put(other, { Data: PDFString.of('LEFTDATA') });
+      const note = annotate(page, { Subtype: 'Text', Contents: PDFString.of('KEPTNOTE') });
+      put(page, { Annots: [make(doc, other), note] as unknown as Dict[string] });
+    })).toEqual(['KEPTNOTE']);
   });
 
   test('though it is a note that is on no page any more, and one that is answers it', async () => {

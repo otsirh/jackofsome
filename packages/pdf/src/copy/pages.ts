@@ -4,11 +4,14 @@ import {
 } from '@cantoo/pdf-lib';
 import { dropOddName } from '../odd-form.ts';
 import { Copier } from './copier.ts';
+import { isPage } from './drawn.ts';
 import { duplicate, inherited } from './duplicate.ts';
 import { placeOf, placesIn, textIn } from './names.ts';
 import { UsedResources } from './resources.ts';
 
 const name = PDFName.of;
+const TYPE = name('Type');
+const [PAGE, PAGES, CATALOG, STRUCTURE, ELEMENT] = [name('Page'), name('Pages'), name('Catalog'), name('StructTreeRoot'), name('StructElem')];
 
 /**
  * Copies chosen pages of other documents into a new one, each with what it
@@ -56,7 +59,7 @@ export class PageCopier {
     // afterwards, so that copying does not reach for anything that must stay behind.
     const elsewhere = ownedElsewhere(doc);
     const leftOut = new Set([...elsewhere.notes, ...elsewhere.others]);
-    const annotations = chosen.map((page) => keepAnnotations(doc, page.node, targets, places, fields));
+    const annotations = chosen.map((page) => keepAnnotations(doc, page.node, targets, places, fields, elsewhere.others));
     // What is kept comes along, with the fields it hangs on. In a damaged file a page or a bookmark may be where such a field
     // should be. That one stays behind, and nothing hangs on it any more.
     for (const kept of annotations.flat()) {
@@ -174,13 +177,17 @@ function numberIn(value: PDFObject | undefined): number {
 // ---------------------------------------------------------------- annotations
 
 function keepAnnotations(
-  doc: PDFDocument, page: PDFPageLeaf, targets: ReadonlyMap<PDFRef, PDFRef>, places: ReadonlyMap<string, PDFObject>, fields: Set<PDFRef>,
+  doc: PDFDocument, page: PDFPageLeaf, targets: ReadonlyMap<PDFRef, PDFRef>, places: ReadonlyMap<string, PDFObject>, fields: Set<PDFRef>, others: ReadonlySet<PDFObject>,
 ): PDFRef[] {
   const kept: PDFRef[] = [];
   for (const entry of page.Annots()?.asArray() ?? []) {
-    const dict = doc.context.lookup(entry);
-    if (!(dict instanceof PDFDict)) continue;
-    const ref = entry instanceof PDFRef ? entry : doc.context.register(dict);
+    const found = doc.context.lookup(entry);
+    // Without a place on the page it is no note. In a damaged file it may be a page or a bookmark.
+    if (!(found instanceof PDFDict) || (others.has(entry) && !found.has(name('Rect')))) continue;
+    // The list of the pages may have it too. Then a new page takes its place there, and the note goes on as another object.
+    const isListed = entry instanceof PDFRef && targets.has(entry);
+    const dict = isListed ? found.clone() : found;
+    const ref = entry instanceof PDFRef && !isListed ? entry : doc.context.register(dict);
     const kind = dict.lookup(name('Subtype'));
 
     if (kind === name('Link') && !fixLink(doc, dict, targets, places)) continue;
@@ -209,11 +216,20 @@ function keepAnnotations(
 function ownedElsewhere(doc: PDFDocument): { notes: PDFRef[]; others: ReadonlySet<PDFRef> } {
   const { catalog, context } = doc;
   const form = catalog.lookup(name('AcroForm'));
+  const dictOf = (ref: PDFRef) => context.lookup(ref, PDFDict);
   // In a damaged file such a list may lead to a font, or to something else that a page needs. That has none of these entries.
-  const having = (refs: Set<PDFRef>, ...keys: string[]) => [...refs].filter((ref) => keys.some((key) => context.lookup(ref, PDFDict).has(name(key))));
+  const having = (refs: Set<PDFRef>, ...keys: string[]) => [...refs].filter((ref) => keys.some((key) => dictOf(ref).has(name(key))));
   // A page may not say that it is one. That it is in the list of the pages is enough.
-  const pages = reachedFrom(doc, [catalog.get(name('Pages'))], 'Kids');
-  const onPages = (key: string) => [...pages].map((page) => context.lookup(page, PDFDict).get(name(key)));
+  const pages = new Set([...reachedFrom(doc, [catalog.get(name('Pages'))], 'Kids')].filter((ref) => isPage(dictOf(ref))));
+  // Others say what they are, wherever they are: a page may have been taken out of the list and still be in the file.
+  const whole: PDFRef[] = [];
+  for (const [ref, object] of context.enumerateIndirectObjects()) {
+    const type = object instanceof PDFDict && object.lookup(TYPE);
+    if (!type) continue;
+    if ((type === PAGE || type === PAGES) && isPage(object)) pages.add(ref);
+    else if (isOfDocument(object, type)) whole.push(ref);
+  }
+  const onPages = (key: string) => [...pages].map((page) => dictOf(page).get(name(key)));
   // The fields above a note and below another field, and the note that one answers.
   const notes = reachedFrom(doc, [form instanceof PDFDict ? form.get(name('Fields')) : undefined, ...onPages('Annots')], 'Parent', 'Kids', 'IRT');
   // An article and its parts, which go on from page to page: the first of them, its article, and the parts next to it.
@@ -221,8 +237,19 @@ function ownedElsewhere(doc: PDFDocument): { notes: PDFRef[]; others: ReadonlySe
   const bookmarks = reachedFrom(doc, [catalog.get(name('Outlines'))], 'First', 'Next');
   return {
     notes: having(notes, 'Rect', 'FT', 'T', 'Kids', 'Parent', 'V', 'Contents'),
-    others: new Set([...pages, ...having(articles, 'F', 'R'), ...having(bookmarks, 'Title')]),
+    others: new Set([...pages, ...whole, ...having(articles, 'F', 'R'), ...having(bookmarks, 'Title')]),
   };
+}
+
+/**
+ * Whether it tells of all the pages: the document as a whole, or its structure for screen readers, which describes every
+ * page, the deleted ones too. In a damaged file something else may say the same of itself, but does not have what they have.
+ */
+function isOfDocument(dict: PDFDict, type: PDFObject): boolean {
+  const has = (...keys: string[]) => keys.some((key) => dict.has(name(key)));
+  if (type === CATALOG) return has('Pages');
+  if (type === STRUCTURE) return has('K', 'ParentTree');
+  return type === ELEMENT && has('S') && has('P', 'Pg', 'K', 'ActualText', 'Alt');
 }
 
 /** The dictionaries among these objects and in these lists, and all those that they lead to by any of these entries. */

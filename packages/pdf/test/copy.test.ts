@@ -140,6 +140,16 @@ test('a link to a page that another one stands in for leads to that one', async 
   for (const text of ['REPLACEDPAGE', 'REPLACEDNOTE']) expect(has(all, text)).toBe(false);
 });
 
+test('a link that is written out in the list of the notes leads to the new page', async () => {
+  const source = await make((doc) => {
+    const [first, second] = [drawn(doc, '% KEPTPAGE'), drawn(doc, '')];
+    first.node.set(n('Annots'), doc.context.obj([{ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 9, 9], Dest: [1, 'Fit'] }]));
+    second.node.set(n('Annots'), doc.context.obj([]));
+  });
+  const { saved } = await keep(source, [0, 1]);
+  expect(saved.getPage(0).node.Annots()!.lookup(0, PDFDict).lookup(n('Dest'), PDFArray).get(0)).toBe(saved.getPage(1).ref);
+});
+
 test('a link finds its place by a name, in whichever way that is written', async () => {
   const source = await make((doc) => {
     const [first, second] = [drawn(doc, ''), drawn(doc, '')];
@@ -220,10 +230,11 @@ describe('a copied page shows no more and no less than the page did', () => {
     4: second('<< /XObject << /X 10 0 R >> >>'), 7: stream('/X Do'), 10: stream(content, `/Type /XObject ${kind} ${says}`),
   });
   /** On the page is a note, which looks like this. */
-  const noted = (says: string) => ({
+  const noted = (says: string, type = 'Annot') => ({
     4: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 7 0 R /Annots [10 0 R] >>', 7: stream(''),
-    10: `<< /Type /Annot /Subtype /Square /Rect [0 0 9 9] /AP << /N 11 0 R >> ${says} >>`, 11: stream('0 0 9 9 re f', '/Type /XObject /Subtype /Form /BBox [0 0 9 9]'),
+    10: `<< /Type /${type} /Subtype /Square /Rect [0 0 9 9] /AP << /N 11 0 R >> ${says} >>`, 11: stream('0 0 9 9 re f', '/Type /XObject /Subtype /Form /BBox [0 0 9 9]'),
   });
+  const shading = '<< /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 9 9] /Function << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >> >>';
 
   test.each<[string, Parameters<typeof written>[0], { text?: string | null; drawn?: number }]>([
     ['nobody can read its list of resources', { 4: second('10 0 R'), 10: '<< /Font << /F1 9 0 R >> ) >>' }, { text: null }],
@@ -248,6 +259,17 @@ describe('a copied page shows no more and no less than the page did', () => {
     ['and the same is said in the other way', inGroup('/VE [/Not [/And 3 0 R 11 0 R]]'), { drawn: 0 }],
     ['a note goes together with one that is on no page any more', {
       ...noted('/IRT 12 0 R /RT /Group'), 12: '<< /Type /Annot /Subtype /Square /Rect [0 0 9 9] /T (Removed) >>',
+    }, { drawn: 1 }],
+    // What it says of itself is of no interest to pdf.js, as long as it has all that is needed.
+    ['its font says that it is a page', { 9: '<< /Type /Page /Subtype /Type1 /BaseFont /Helvetica >>' }, { text: 'Second' }],
+    ['its font says that it is a part of the structure', { 9: '<< /Type /StructElem /Subtype /Type1 /BaseFont /Helvetica >>' }, { text: 'Second' }],
+    ['its pattern says that it is the whole document', {
+      4: second('<< /Pattern << /P 10 0 R >> >>'), 7: stream('/Pattern cs /P scn'), 10: `<< /Type /Catalog /PatternType 2 /Shading ${shading} >>`,
+    }, { drawn: 1 }],
+    ['its note says that it is a page', noted('/Contents (Read this)', 'Page'), { drawn: 1 }],
+    ['its note says that it is a list of pages', noted('', 'Pages'), { drawn: 1 }],
+    ['its note is in the list of the pages too', {
+      ...noted('/Parent 12 0 R'), 2: '<< /Type /Pages /Kids [10 0 R 4 0 R 5 0 R] /Count 3 >>', 12: '<< /FT /Btn /T (box) /Kids [10 0 R] >>',
     }, { drawn: 1 }],
     ['its font is in the list of the fields too', { 1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [9 0 R] >> >>' }, { text: 'Second' }],
     ['its font is in the list of the articles too', { 1: '<< /Type /Catalog /Pages 2 0 R /Threads [9 0 R] >>' }, { text: 'Second' }],
@@ -573,6 +595,16 @@ describe('a page that the file lists twice comes out as two pages', () => {
       field.acroField.dict.set(n('Kids'), doc.context.obj([kid(doc, page)]));
     });
     expect(saved.getPageCount()).toBe(3);
+    for (const page of [first, last]) expect(annotationsOf(page).map(([, widget]) => String(widget.lookup(n('Parent'), PDFDict).get(n('FT'))))).toEqual(['/Tx']);
+  });
+
+  test('with a field that says that it is a page', async () => {
+    const { first, last } = await twice((doc, page) => {
+      const field = doc.getForm().createTextField('name');
+      field.addToPage(page);
+      merge(page, field);
+      field.acroField.dict.set(n('Type'), n('Page'));
+    });
     for (const page of [first, last]) expect(annotationsOf(page).map(([, widget]) => String(widget.lookup(n('Parent'), PDFDict).get(n('FT'))))).toEqual(['/Tx']);
   });
 

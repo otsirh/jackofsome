@@ -1,17 +1,10 @@
 import {
-  PDFArray, PDFCatalog, PDFDict, PDFInvalidObject, PDFName, PDFNull, PDFPageLeaf, PDFPageTree, PDFRawStream, PDFRef, PDFStream,
-  type PDFContext, type PDFObject,
+  PDFArray, PDFDict, PDFInvalidObject, PDFName, PDFNull, PDFRawStream, PDFRef, PDFStream, type PDFContext, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { unreadable } from '../objects.ts';
 import { withoutNotes } from './notes.ts';
 
 const name = PDFName.of;
-const TYPE = name('Type');
-/**
- * Some writers' pages are not recognised as such while parsing. The structure
- * for screen readers describes every page of the document, the deleted ones too.
- */
-const WHOLE_DOCUMENT = new Set<PDFObject | undefined>(['Page', 'StructTreeRoot', 'StructElem'].map(name));
 
 /**
  * What programs hang on anything in a file, on a drawing, a picture, a font, a note or a field, for themselves and for
@@ -139,7 +132,7 @@ export class Copier {
     const known = this.copied.get(ref);
     if (known) return known;
     const target = this.from.lookup(ref);
-    if (this.leftOut.has(ref) || isOfWholeDocument(target)) return LEADS.has(entry) ? PDFNull : this.emptyLike(target);
+    if (this.leftOut.has(ref)) return LEADS.has(entry) ? PDFNull : this.emptyLike(target);
     const copy = this.to.nextRef();
     this.copied.set(ref, copy);
     // What leads nowhere leads nowhere here either. With null pdf.js would take the colours of a photo from the photo itself.
@@ -153,6 +146,3 @@ export class Copier {
     return (this.emptyDict ??= this.to.register(this.to.obj({})));
   }
 }
-
-const isOfWholeDocument = (object: PDFObject | undefined): boolean =>
-  object instanceof PDFPageLeaf || object instanceof PDFPageTree || object instanceof PDFCatalog || (object instanceof PDFDict && WHOLE_DOCUMENT.has(object.lookup(TYPE)));
