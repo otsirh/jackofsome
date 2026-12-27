@@ -46,8 +46,11 @@ p.above { text-align: center; }
   .field, .finish { flex: 1; max-width: max-content; overflow-wrap: break-word; }
   .field { display: grid; }
   .field label { line-height: 1.15; }
-  .finish { flex-wrap: nowrap; }
+  /* The menu beside it is wider on Linux and Windows, and so are the letters of some languages. */
+  .field input { width: 4.25rem; }
+  .finish { flex-wrap: nowrap; column-gap: 8px; }
   .finish :global(.files-add) { min-width: 2.5rem; }
+  .finish :global(.btn-primary) { padding-inline: 10px; }
 }
 
 /* What came of the files, without what is there to be filled in and pressed. */
