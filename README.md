@@ -886,6 +886,12 @@ button is pressed, whether a box is checked, where a page ends.
 - What is about its color keeps it, with `forced-color-adjust: none`: the inks, and the colors to draw with. So does
   whatever has the class `paper`: a page of a document or a picture, with everything that lies on it.
 
+The extension Dark Reader knows no such exceptions. It would turn black letters light on the white page of a PDF, and the
+ink of a signature would not be seen on its pad any more. The site has a dark look of its own, for whoever has chosen
+that in the system. So `index.html` has the tag `darkreader-lock`, with which a page
+[asks that extension](https://github.com/darkreader/darkreader/blob/main/src/inject/dynamic-theme/index.ts) to leave it
+alone.
+
 ### Larger letters
 
 Whoever sees badly can tell the browser how large letters usually are to be, have it draw none smaller than they can

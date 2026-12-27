@@ -252,6 +252,10 @@ test('the browser colours what is around the page like the page', async () => {
   expect([manifest.background_color, manifest.theme_color]).toEqual([light, light]);
 });
 
+test('Dark Reader leaves every page alone, or it would turn black letters light on the white page of a PDF', async () => {
+  for (const address of [...pages, '/nothing']) expect((await read(address)).html, address).toMatch(/<head>.*<meta name="darkreader-lock".*<\/head>/s);
+});
+
 test('a page that stays empty can say so in every language', async () => {
   expect(Object.keys(waiting)).toEqual(Object.keys(LANGS));
   for (const address of [...pages, '/nothing']) {
