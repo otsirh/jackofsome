@@ -29,11 +29,12 @@ interface Lowered {
   harmless: string[];
 }
 
-/** What the notes of a page do not say themselves. */
+/** What a page does not say of its fields and notes itself. */
 interface Known {
+  /** Whether several pages have it. */
   isOnSeveral: (note: PDFDict) => boolean;
-  /** The fields for a password. */
-  secrets: ReadonlySet<PDFDict>;
+  /** Whether it is a field for a password. */
+  isSecret: (note: PDFDict) => boolean;
 }
 
 /**
@@ -45,7 +46,7 @@ interface Known {
  * It cannot go there if the file leaves it to readers how it looks or whether it is there, or if another page has it too. Then
  * all of this stays as it is.
  */
-export function lower(page: PDFPageLeaf, places: Box[], { isOnSeveral, secrets }: Known): Lowered {
+export function lower(page: PDFPageLeaf, places: Box[], { isOnSeveral, isSecret }: Known): Lowered {
   const looks = [...looksOn(page, { alsoPrinted: true })];
   const hiding = new Set(looks.filter((look) => hides(page, look, places)));
   const harmless = looks.filter((look) => !hiding.has(look) && places.some((place) => areOver(look.box, place)));
@@ -62,7 +63,7 @@ export function lower(page: PDFPageLeaf, places: Box[], { isOnSeveral, secrets }
     if (isUnder || (hiding.has(look) && !up.has(look))) down.push({ look, isUnder });
   }
   return {
-    grounds: down.reverse().flatMap(({ look, isUnder }) => putDown(look, isUnder, secrets.has(look.note)) ?? []),
+    grounds: down.reverse().flatMap(({ look, isUnder }) => putDown(look, isUnder, isSecret(look.note)) ?? []),
     isCovered: [...hiding].some((look) => up.has(look)) || notesOf(page).some((note) => isIn(note, places) && showsChosenLines(note)),
     harmless: idsOf(page, new Set(harmless.map(({ note }) => note))),
   };

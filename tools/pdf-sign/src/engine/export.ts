@@ -10,7 +10,7 @@ import { load, save } from '@jackofsome/pdf/write';
 import { fieldText, plainText, seenWith } from './characters.ts';
 import { count, entry, inherited } from './entries.ts';
 import { contentFor, drawValue, nameFont, wholeText, type Drawing } from './field-text.ts';
-import { drawnStates, findFields, flagsOf, optionsOf, valueIn, widgetDict, type FormField } from './fields.ts';
+import { drawnStates, findFields, flagsOf, optionsOf, secretsIn, valueIn, widgetDict, type FormField } from './fields.ts';
 import { draw, frameOf, placeOf, toDraw } from './frame.ts';
 import { boxIn, invert, multiply, pointIn } from './geometry.ts';
 import { touchedIn, unseenIn, type Drawn, type Made } from './look.ts';
@@ -365,8 +365,7 @@ async function drawItems(
   const harmless = new Set<string>();
   const enclosed = new Set<number>();
   const covered = new Set<number>();
-  const secrets = new Set(widgets.flatMap((widget) => (widget.kind === 'password' ? widgetDict(doc, widget) ?? [] : [])));
-  const known = { isOnSeveral: notesOnSeveral(doc), secrets };
+  const known = { isOnSeveral: notesOnSeveral(doc), isSecret: secretsIn(doc, widgets) };
 
   for (const [index, info] of pages.entries()) {
     const own = items.filter((item) => item.page === index);

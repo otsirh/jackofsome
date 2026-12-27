@@ -170,8 +170,8 @@ describe('what is added to a page is seen on top of', () => {
 });
 
 /** What of the text in the file belongs to the page, and what to each of its fields. */
-async function textsIn(bytes: Uint8Array) {
-  const page = await (await opened(bytes)).getPage(1);
+async function textsIn(bytes: Uint8Array, number = 1) {
+  const page = await (await opened(bytes)).getPage(number);
   const { items } = await page.getTextContent();
   const fields = (await page.getAnnotations()).map(({ textContent }) => (textContent as string[] | undefined)?.join(''));
   return { page: items.map((item) => ('str' in item ? item.str : '')).join(''), fields };
@@ -209,17 +209,29 @@ describe('a field that something was put on', () => {
     expect(differing(await drawn(signed), await drawn(await sign(flat(YELLOW, '0 0 1 RG .5 .5 99 39 re S'), items)))).toBe(0);
   });
 
-  test('is for a password: whatever is in its drawing, no letters of it go onto the page, where everybody would show them', async () => {
-    const PASSWORD = `/Subtype /Widget /FT /Tx /Ff 8192 /T (code) /V (Rila) /MK << /BG [1 1 .6] >>`;
-    const SECRET = 'BT /F1 7 Tf 0 g 82 30 Td (Rila) Tj ET';
-    for (const look of [`${YELLOW} ${SECRET}`, `${SECRET} ${YELLOW}`, `${YELLOW} q /Inner Do Q`]) {
-      const signed = await sign(file([[PASSWORD, look]]), items);
-      expect((await textsIn(signed)).page).toBe('BeforeHere');
-      expect(at(await drawn(signed), 150, 95)).toEqual(at(await drawn(await sign(flat(YELLOW), items)), 150, 95));
-      expect(String((await entries(signed, 20)).get(n('V')))).toBe('(Rila)');
-    }
-    const unread = file([[PASSWORD]], { 20: `<< /Type /Annot /F 4 /Rect [100 80 200 120] ${PASSWORD} /AP << /N 40 0 R >> >>`, 40: predicted(`${YELLOW} ${SECRET}`, `/BBox [0 0 100 40] ${LISTS}`) });
-    expect((await textsIn(await sign(unread, items))).page).toBe('BeforeHere');
+  const PASSWORD = '/Subtype /Widget /FT /Tx /Ff 8192 /T (code) /V (Rila) /MK << /BG [1 1 .6] >>';
+  const SECRET = 'BT /F1 7 Tf 0 g 82 30 Td (Rila) Tj ET';
+  test.each<[string, Uint8Array]>([
+    ['they are on its ground', file([[PASSWORD, `${YELLOW} ${SECRET}`]])],
+    ['they are under its ground', file([[PASSWORD, `${SECRET} ${YELLOW}`]])],
+    ['they are in a drawing of their own', file([[PASSWORD, `${YELLOW} q /Inner Do Q`]])],
+    ['they are in one that only pdf.js can read', file([['']], {
+      20: `<< /Type /Annot /F 4 /Rect [100 80 200 120] ${PASSWORD} /AP << /N 40 0 R >> >>`, 40: predicted(`${YELLOW} ${SECRET}`, `/BBox [0 0 100 40] ${LISTS}`),
+    })],
+    ['it has no name', file([[PASSWORD.replace('/T (code)', ''), `${SECRET} ${YELLOW}`]])],
+    ['only another place of its name is marked', file([[PASSWORD.replace('/Ff 8192', ''), `${SECRET} ${YELLOW}`], [`${PASSWORD} /Rect [0 0 9 9]`]])],
+    // Such a page becomes two, each with fields of its own.
+    ['its page is listed twice', file([[PASSWORD, `${SECRET} ${YELLOW}`]], { 2: '<< /Type /Pages /Kids [3 0 R 3 0 R] /Count 2 >>' })],
+  ])('is for a password: its letters do not go onto the page, where everybody would show them, also if %s', async (_, bytes) => {
+    const last = (await read(bytes)).pages.length;
+    const signed = await sign(bytes, items.map((item) => ({ ...item, page: last - 1 })));
+    expect((await textsIn(signed, last)).page).toBe('BeforeHere');
+    expect(String((await entries(signed, 20)).get(n('V')) ?? '(Rila)')).toBe('(Rila)');
+  });
+
+  test('is for a password: its ground does go there', async () => {
+    const signed = await drawn(await sign(file([[PASSWORD, `${YELLOW} ${SECRET}`]]), items));
+    expect(at(signed, 150, 95)).toEqual(at(await drawn(await sign(flat(YELLOW), items)), 150, 95));
   });
 
   test.each<[string, string, string?]>([

@@ -142,6 +142,16 @@ export function kindOf(dict: PDFDict): FormField['kind'] {
   }
 }
 
+/**
+ * Tells of a field or a note whether it is a field for a password. As on the screen, one that is marked is enough for all of its
+ * name. It goes by the names, because a page that the file lists twice may have got fields of its own by now.
+ */
+export function secretsIn(doc: PDFDocument, shown: Widget[]): (note: PDFDict) => boolean {
+  const marked = shown.flatMap((widget) => (widget.kind === 'password' ? widgetDict(doc, widget) ?? [] : []));
+  const names = new Set(marked.map(fullName));
+  return (note) => kindOf(note) === 'text' && ((flagsOf(note) & AcroTextFlags.Password) !== 0 || names.has(fullName(note)));
+}
+
 /** What a field that nobody changed holds, the way one of its places shows it: a text, or any number of options. */
 export function valueIn({ kind, isPassword }: Pick<FormField, 'kind' | 'isPassword'>, place: PDFDict): string[] {
   const value = inherited(place, 'V', 'DV');
