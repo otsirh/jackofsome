@@ -20,6 +20,12 @@ interface Field {
 
 const [WIDTH, HEIGHT] = [400, 340];
 
+/**
+ * How much higher or lower a line may be on a screen with large pixels, in points. The end of a thin letter can be pale in
+ * one of them, and browsers put lines on whole ones. On the narrow screen further down it is looked at more closely.
+ */
+const LARGE_PIXELS = 1.5;
+
 async function openForm(page: Page, site: Site, fields: Field[]): Promise<void> {
   // The whole page is seen at once, and nothing lies over it.
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 1300 });
@@ -57,24 +63,28 @@ test('a text has the same lines in the same place on the screen and in the file'
     { name: 'in the middle', box: { x: 210, y: 100, width: 170, height: 62 }, size: 12, lines: true, align: 1, text: RENT },
     { name: 'on the right', box: { x: 210, y: 172, width: 170, height: 62 }, size: 12, lines: true, align: 2, text: RENT },
     { name: 'one line on the right', box: { x: 210, y: 244, width: 170, height: 20 }, size: 12, align: 2, text: 'by bank transfer' },
-    // Firefox ends no line inside of such a number, and the others do.
-    { name: 'numbers with hyphens', box: { x: 210, y: 274, width: 170, height: 56 }, size: 10, lines: true, text: 'Pay to BG80-BNBG-9661-1020-3456-78 until 2026-12-31, or call +359-888-123-456' },
+    // Firefox ends no line inside of such a number, and the others do. A comma would be read as two lines where a pale row of
+    // pixels lies between its point and its tail, and nothing else hangs below the line.
+    { name: 'numbers with hyphens', box: { x: 210, y: 274, width: 170, height: 56 }, size: 10, lines: true, text: 'Pay to BG80-BNBG-9661-1020-3456-78 until 2026-12-31 or call +359-888-123-456' },
   ];
   await fillIn(page, site, fields);
-  await expectSameLines({ page, site, looks }, fields);
+  await expectSameLines({ page, site, looks }, fields, LARGE_PIXELS);
 });
 
 test('a word that only just has room on its line stays there, and one that only just has none does not come up', async ({ page, site, looks }) => {
+  // Nothing in them hangs below its line, where small letters would touch those of the next one, and nothing stands alone above
+  // the rest, as the dot of an i would.
+  const text = 'The tenant sent the rent to the bank there and then';
   // How wide the first three to seven words are in the file, at a size of 1. Browsers round the widths of letters, each in its own way.
-  const widths = [7.17138, 8.83936, 10.84033, 12.17432, 14.62061];
+  const widths = [6.94922, 8.61719, 10.61816, 11.72998, 13.39795];
   const fields = [{ more: 0.02, sizes: [6, 9, 14, 11, 9] }, { more: -0.02, sizes: [8, 10, 13, 11, 7] }].flatMap(({ more, sizes }, column) =>
     sizes.map((size, row) => ({
       name: `${row + 3} words at ${size} points, and ${more}`,
       box: { x: 10 + 195 * column, y: 10 + 65 * row, width: widths[row]! * size + 6 + more, height: 56 },
-      size, lines: true, align: row % 3, text: 'The tenant pays the rent by bank transfer on time',
+      size, lines: true, align: row % 3, text,
     })));
   await fillIn(page, site, fields);
-  await expectSameLines({ page, site, looks }, fields);
+  await expectSameLines({ page, site, looks }, fields, LARGE_PIXELS);
 });
 
 test('signs of Chinese are as wide next to each other as they are in the file', async ({ page, site, looks }) => {
@@ -97,14 +107,25 @@ test('signs of Chinese are as wide next to each other as they are in the file', 
 });
 
 test.describe('on a narrow screen, where a point of the page is less than a pixel', () => {
-  test.use({ viewport: { width: 400, height: 1300 }, deviceScaleFactor: 2 });
+  // With four of its own for each pixel it shows exactly where a letter begins and ends.
+  test.use({ viewport: { width: 400, height: 1300 }, deviceScaleFactor: 4 });
   test('the lines are at the same height as in the file as well', async ({ page, site, looks }) => {
     const fields = [
       { name: 'one line', box: { x: 20, y: 10, width: 170, height: 20 }, size: 12, text: 'by bank transfer' },
       ...[7, 8, 10, 12, 20].map((size, index) => ({ name: `${size} points`, box: { x: index % 2 ? 210 : 20, y: 40 + 100 * Math.floor(index / 2), width: 170, height: 90 }, size, lines: true, text: 'To the owner\nby bank transfer\nevery month' })),
+      // Which ones the browser puts a pixel or two too high depends on the size, and on the height of the field.
+      ...[{ size: 7, y: 10, height: 20 }, { size: 11, y: 10, height: 20 }, { size: 9, y: 240, height: 20 }, { size: 14, y: 240, height: 20 }, { size: 6, y: 270, height: 10 }, { size: 14, y: 270, height: 18 }].map(
+        ({ size, y, height }, index) => ({ name: `one line of ${height} with ${size} points`, box: { x: index % 2 ? 300 : 210, y, width: 80, height }, size, text: 'Exit HE' }),
+      ),
     ];
     await fillIn(page, site, fields);
-    await expectSameLines({ page, site, looks }, fields);
+    const layer = page.getByRole('region', { name: 'Page 1', exact: true }).locator('[data-tool]');
+    await page.getByRole('button', { name: 'Text', exact: true }).click();
+    await site.clickAt(layer, [215, 310], WIDTH);
+    await page.keyboard.insertText('Exit HE');
+    await page.keyboard.press('Escape');
+    await site.clickAt(layer, [390, 335], WIDTH);
+    await expectSameLines({ page, site, looks }, [...fields, { name: 'a text on the page', box: { x: 210, y: 295, width: 100, height: 40 } }]);
   });
 });
 

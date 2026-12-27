@@ -171,10 +171,14 @@ function TextField({ widget, text, isChanged, scale }: TextProps) {
   // One line fills the box, and its letters are in the middle. What enlarges the letters by themselves does the same to a line.
   const lineHeight = ((multiline ? fit.lineHeight : rect.height / unit) / fit.size) * fontSize;
   const fontFamily = documentFontFamily(text.value, lang);
-  let [above, left, right] = [0, fit.side * point, fit.side * point];
-  if (multiline) {
-    // The first line makes up for the letters standing higher or lower in their lines than in the file.
-    above = Math.max(0, (fit.top + fit.lineHeight / 2 + MIDDLE * fit.size) * point - baselineOf(`${fontSize}px/${lineHeight}px ${fontFamily}`));
+  /** How much further down the first line stands in the file than the browser puts it here, in its whole pixels. */
+  const lower = text.value === '' ? 0 : (fit.top + fit.lineHeight / 2 + MIDDLE * fit.size) * point - baselineOf(`${fontSize}px/${lineHeight}px ${fontFamily}`);
+  let [above, below, left, right] = [0, 0, fit.side * point, fit.side * point];
+  if (!multiline) {
+    // The box keeps its height, and the line is in the middle of what these two leave of it. So it goes half as far.
+    [above, below] = [Math.max(0, 2 * lower), Math.max(0, -2 * lower)];
+  } else {
+    above = Math.max(0, lower);
     // The lines stay where they are. Only the side that is free gets more or less room, or both if they are in the middle.
     const share = { left: 0, center: 0.5, right: 1 }[align];
     left -= fit.wider * point * share + ownPadding();
@@ -194,7 +198,7 @@ function TextField({ widget, text, isChanged, scale }: TextProps) {
       // Those of other scripts would stand higher or lower than in the file, and what hangs below a letter would be cut off.
       ...(!multiline && { height: 'auto', minHeight: place.height, maxHeight: place.height }),
       marginLeft: -beyond.left / larger,
-      padding: `${above}px ${right + beyond.right}px 0 ${left + beyond.left}px`,
+      padding: `${above}px ${right + beyond.right}px ${below}px ${left + beyond.left}px`,
       fontFamily,
       fontSize,
       lineHeight: `${lineHeight}px`,

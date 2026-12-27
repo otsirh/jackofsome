@@ -63,7 +63,7 @@ select.formField:enabled:not([multiple]) {
 @media (hover: hover) { .item:hover { outline: 1px dashed #2146c7; outline-offset: 2px; } }
 .item[data-selected] { z-index: 2; outline: 1.5px solid #2146c7; outline-offset: 2px; }
 .item > svg, .item > img { display: block; width: 100%; height: 100%; }
-.itemText { display: block; min-width: 1ch; white-space: pre; unicode-bidi: plaintext; text-align: start; }
+.itemText { position: relative; display: block; min-width: 1ch; white-space: pre; unicode-bidi: plaintext; text-align: start; }
 .handle { position: absolute; right: -11px; bottom: -11px; width: 20px; height: 20px; border: 3px solid #fff; border-radius: 50%; background: #2146c7; box-shadow: 0 0 0 1px #2146c7; cursor: nwse-resize; touch-action: pinch-zoom; }
 .itemTools { position: absolute; left: -2px; bottom: calc(100% + 8px); display: flex; background: #14202a; border-radius: 8px; cursor: default; }
 .itemTools[data-below] { bottom: auto; top: calc(100% + 14px); }

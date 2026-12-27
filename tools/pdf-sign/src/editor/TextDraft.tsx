@@ -8,6 +8,7 @@ import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import type { Size } from './place.ts';
 import { ItemTools } from './PlacedItem.tsx';
+import { lowerInFile } from './quirks.ts';
 import { typed } from './typed.ts';
 
 interface Props {
@@ -35,12 +36,16 @@ export function TextDraft({ draft, describedBy, page, scale, onType, onResize, o
   }, [draft.id]);
   useAboveKeyboard(input, draft);
 
-  const { around, input: own } = typingBox(textBlock(draft, page, lang), scale, startsRight(draft.text), useExactLetters());
+  const exact = useExactLetters();
+  const block = textBlock(draft, page, lang);
+  const { around, input: own } = typingBox(block, scale, startsRight(draft.text), exact);
+  const fontFamily = documentFontFamily(draft.text, lang);
+  const lower = lowerInFile(block.size * scale, exact(block.size * scale), fontFamily);
   return (
     <div
       className={css.draft}
       data-draft
-      style={{ ...around, left: draft.x * scale, top: draft.y * scale, fontFamily: documentFontFamily(draft.text, lang) }}
+      style={{ ...around, left: draft.x * scale, top: draft.y * scale, fontFamily }}
       onClick={(event) => event.stopPropagation()}
       // The buttons are a part of it: with the keyboard they are gone to from the text, which stays open.
       onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && onCommit()}
@@ -58,7 +63,7 @@ export function TextDraft({ draft, describedBy, page, scale, onType, onResize, o
         aria-label={t.text}
         aria-describedby={describedBy}
         value={draft.text}
-        style={own}
+        style={{ ...own, top: Number(own.top) + lower }}
         {...STAYS_HERE}
         {...typed(plainText, onType)}
       />

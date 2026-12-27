@@ -1503,10 +1503,11 @@ draws or writes a text with several lines can have it from there. A text on the 
 `fitBlock()` next to it, in this tool and in annotate. There the browser breaks none: the screen shows the lines that go
 into the file. Only the box for typing breaks its own, and `typingBox()` makes it just as wide as it has to be for the
 same ones, with room on all sides for signs that stand far above or below their letters.
-Some of what a browser does to a text in a field cannot be turned off by its style, such as letters that stand on whole
-pixels. `editor/quirks.ts` asks the browser about that, and the field makes up for it. Browsers also round the widths of
-letters, which could take a word to another line. So where one only just has room on its line, or only just has none,
-there is a little more or less room on the screen than in the file.
+Some of what a browser does to a text cannot be turned off by its style, such as lines that stand on whole pixels.
+`editor/quirks.ts` asks the browser about that, and fields and texts on the page make up for it. What remains is less than
+a pixel: Chromium moves the line of a field only by whole ones. Browsers also round the widths of letters, which could take
+a word to another line. So where one only just has room on its line, or only just has none, there is a little more or less
+room on the screen than in the file.
 Preview and Safari do not show the drawing of a text, but draw it anew by the style that is stored with it in `/DA`. So
 the color has to be there in a way that they can read, and the font has to be one that they have: Arial, whose letters
 are as wide as Arimo's. How far apart the lines are is up to them alone, so here they are just as far apart. They also

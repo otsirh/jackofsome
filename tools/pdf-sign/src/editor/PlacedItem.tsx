@@ -7,6 +7,7 @@ import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import { Icon } from './Icon.tsx';
 import { dragCorner, type Size } from './place.ts';
+import { lowerInFile } from './quirks.ts';
 
 interface Props {
   item: Item;
@@ -125,11 +126,13 @@ export function PlacedItem({
     const { lines, width, height } = textBlock(item, page, lang);
     style.width = width * scale;
     style.height = height * scale;
-    const { fontSize, larger } = exact(item.size * scale);
+    const letters = exact(item.size * scale);
+    const { fontSize, larger } = letters;
+    const fontFamily = documentFontFamily(item.text, lang);
     body = (
       <span
         className={css.itemText} translate="no"
-        style={{ width: `${100 * larger}%`, fontSize, fontFamily: documentFontFamily(item.text, lang), ...broughtDown(larger) }}
+        style={{ top: lowerInFile(item.size * scale, letters, fontFamily), width: `${100 * larger}%`, fontSize, fontFamily, ...broughtDown(larger) }}
       >
         {lines.join('\n')}
       </span>
