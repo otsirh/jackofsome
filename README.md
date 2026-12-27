@@ -330,6 +330,11 @@ said to reload in spite of it. There the page takes a pull for itself if it begi
 further down and goes on past the top still reloads. On every iPhone the button in Safari that loads the page anew does
 so without a question, and so does closing the tab.
 
+Pulled to the side past its edge, a page makes way for the one before it: in most browsers with two fingers on a
+touchpad, and in Edge on Windows with one finger on the screen. As long as there is something to lose, that is held back
+in the same way. Where there is a touch screen it is held back also while a file is only open (`shell.css`), or whoever
+begins to move a page of it to the right would find it closed.
+
 What takes a while, such as a file that is being read, comes into the history with `insert` or `rebase`, and never with
 `set`: something may have been undone in the meantime, and `set` would take away that it can be redone.
 

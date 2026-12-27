@@ -9,7 +9,7 @@ const filesWith = (text: RegExp) => (
 );
 
 test('nothing scrolls smoothly past the kit, or it would also for people who get sick from it', () => {
-  expect(filesWith(/'smooth'|scroll-behavior/)).toEqual(['packages/kit/src/bringIntoView.ts']);
+  expect(filesWith(/'smooth'|\bscroll-behavior/)).toEqual(['packages/kit/src/bringIntoView.ts']);
 });
 
 test('nothing but the kit has an animation: transitions are switched off for those people, and this would not be', () => {

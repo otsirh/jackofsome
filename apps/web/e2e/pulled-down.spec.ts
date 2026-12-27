@@ -1,10 +1,14 @@
-import { expect, png, test, type Page, type Place } from '@jackofsome/e2e';
+import { expect, pdf, png, test, type Page, type Place } from '@jackofsome/e2e';
 
-// The browsers of Playwright never load a page anew when it is pulled down. What the real ones go by can be seen here.
-const isHeld = (page: Page) => page.evaluate(() => {
-  const [html, body] = [document.documentElement, document.body].map((element) => getComputedStyle(element).overscrollBehaviorY);
-  return html === 'none' && body === 'none';
-});
+// The browsers of Playwright never load a page anew when it is pulled down, and only Edge goes back when it is pulled to the
+// side. What the real ones go by can be seen here.
+const isHeld = async (page: Page, ways: ('Y' | 'X')[] = ['Y', 'X']) => {
+  const held = await page.evaluate((ways) => ways.map((way) =>
+    [document.documentElement, document.body].every((element) => getComputedStyle(element)[`overscrollBehavior${way}`] === 'none')), ways);
+  // All of them, or none.
+  expect(new Set(held).size).toBe(1);
+  return held[0]!;
+};
 const box = (page: Page) => page.getByRole('textbox', { name: 'JSON' });
 
 test('a page cannot be pulled down while something on it would be lost', async ({ page, site }) => {
@@ -26,13 +30,49 @@ test('a page can be pulled down as long as a file is only open', async ({ page, 
   await site.drop(png('shot.png', 400, 300));
   const picture = page.getByRole('img', { name: 'Image with annotations' });
   await expect(picture).toBeVisible();
-  expect(await isHeld(page)).toBe(false);
+  expect(await isHeld(page, ['Y'])).toBe(false);
 
   await page.getByRole('button', { name: 'Box', exact: true }).click();
   await site.drag(picture, [50, 50], [150, 150], 400);
-  await expect.poll(() => isHeld(page)).toBe(true);
+  await expect.poll(() => isHeld(page, ['Y'])).toBe(true);
   await site.download(page.getByRole('button', { name: 'Download', exact: true }));
-  await expect.poll(() => isHeld(page)).toBe(false);
+  await expect.poll(() => isHeld(page, ['Y'])).toBe(false);
+});
+
+test.describe('where there is a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  test('no finger that goes to the side closes a file, even if it is only open', async ({ page, site }) => {
+    await site.open('/pdf-pages');
+    await expect(page.locator('[data-files-from]')).toBeAttached();
+    expect(await isHeld(page)).toBe(false);
+    await site.drop(await pdf('contract.pdf', ['First', 'Second']));
+    await expect(page.getByRole('listitem')).toHaveCount(2);
+    expect(await isHeld(page, ['X'])).toBe(true);
+    expect(await isHeld(page, ['Y'])).toBe(false);
+    await site.follow('jackofsome');
+    expect(await isHeld(page)).toBe(false);
+  });
+
+  test('in Edge such a finger is the way back only as long as no file is open', async ({ page, site }, { project }) => {
+    test.skip(project.name !== 'edge', 'No other browser of Playwright goes back');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const dropzone = page.locator('[data-files-from]');
+    for (const isOpen of [true, false]) {
+      await site.open('/');
+      await page.locator('main a[href="/pdf-pages"]').click();
+      await expect(dropzone).toBeVisible();
+      if (isOpen) await site.drop(await pdf('contract.pdf', ['First', 'Second']));
+      const part = isOpen ? page.getByRole('listitem').first() : dropzone;
+      const { x } = (await part.boundingBox())!;
+      const hands = await site.hands(part);
+      for (let step = 0; step <= 10; step++) await hands.fingers([30 - x + step * 28, 60]);
+      await hands.fingers();
+      // It takes a moment to go there.
+      if (isOpen) await page.waitForTimeout(2500);
+      await expect(page).toHaveURL(isOpen ? '/pdf-pages' : '/');
+    }
+  });
 });
 
 test.describe('on an older iPhone', () => {

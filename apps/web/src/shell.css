@@ -37,6 +37,13 @@
 
 .tool { --accent-text: light-dark(var(--accent), color-mix(in oklab, var(--accent), white 55%)); flex: 1; display: flex; flex-direction: column; min-height: 0; }
 
+/* A finger that goes to the right is the way back for Edge on Windows. It is also how somebody begins to move a page of a file, or a
+   picture, and so it closes no file, even if nothing was changed yet. Where a tool waits for one, it does what it does elsewhere.
+   Older browsers go by the second of the two. */
+@media (any-pointer: coarse) {
+  :root:has(.tool):not(:has([data-files-from='page'])), :root:has(.tool):not(:has([data-files-from='page'])) body { overscroll-behavior-x: none; }
+}
+
 /* In high contrast a tool has no color of its own, and its icon is drawn like the words beside it. */
 @media (forced-colors: active) {
   .home-tools svg { background: none; stroke: currentColor; }
