@@ -14,11 +14,12 @@ test.each<[string, string, Record<number, string>]>([
   ['in a field', '', { 8: `<< /FT /Sig /T (seller) /V 9 0 R ${place(60)} >>` }],
   ['in a field that is shown by a part of it', '', { 8: '<< /FT /Sig /T (seller) /V 9 0 R /Kids [11 0 R] >>', 11: `<< /Parent 8 0 R ${place(60)} >>` }],
   ['in no field, but as a whole', '/Perms << /DocMDP 9 0 R >>', { 8: '<< /FT /Tx /T (seller) /V (Maria) >>' }],
+  ['in a field, and whose other field names itself as its parent', '', { 8: `<< /FT /Sig /T (seller) /V 9 0 R ${place(60)} >>`, 10: BUYER.replace('<<', '<< /Parent 10 0 R') }],
 ])('of a contract that the seller has signed %s, only the buyer is asked to sign', async (_, catalog, objects) => {
   const { bytes } = rawPdf('contract.pdf', {
     ...rawPages(['Contract'], `/Annots [${11 in objects ? 11 : 8} 0 R 10 0 R]`),
     1: `<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [8 0 R 10 0 R] /SigFlags 3 >> ${catalog} >>`,
-    ...objects, 9: SIGNATURE, 10: BUYER,
+    9: SIGNATURE, 10: BUYER, ...objects,
   });
   const { widgets, digitallySigned, close } = await openPdf(new File([bytes as Uint8Array<ArrayBuffer>], 'contract.pdf'));
   close();

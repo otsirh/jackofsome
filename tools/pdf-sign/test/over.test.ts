@@ -222,6 +222,17 @@ describe('a field that something was put on', () => {
     expect((await textsIn(await sign(unread, items))).page).toBe('BeforeHere');
   });
 
+  test.each<[string, string, string?]>([
+    ['a box to tick', '/FT /Btn /T (box)'], ['a list', '/FT /Ch /T (list)'], ['of no kind', '/T (odd)'], ['of no kind, and has a look', '/T (odd)', YELLOW],
+  ])('names itself as its parent, and is %s: that comes to an end', async (_, says, look) => {
+    for (const parent of [20, 21]) {
+      const own = `/Subtype /Widget /Parent ${parent} 0 R /MK << /BG [1 1 .6] >> ${says}`;
+      const signed = await sign(file([[own, look], ['/Subtype /Widget /Parent 20 0 R /Rect [0 0 9 9]']]), items);
+      expect((await textsIn(signed)).page).toBe('BeforeHere');
+      expect(at(await drawn(signed), 190, 115)).toEqual([255, 255, 153]);
+    }
+  });
+
   test('is a round button without a drawing: its ground is round as well', async () => {
     const signed = await drawn(await sign(file([['/Subtype /Widget /FT /Btn /Ff 32768 /T (way) /MK << /BG [1 1 .6] >>']]), items));
     expect([at(signed, 155, 115), at(signed, 190, 115)]).toEqual([[255, 255, 153], [255, 255, 255]]);

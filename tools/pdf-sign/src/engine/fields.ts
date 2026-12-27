@@ -4,7 +4,7 @@ import {
   type PDFDocument, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { unpacked } from '@jackofsome/pdf/content';
-import { count, entry, inherited, numbers, sizeOf, text } from './entries.ts';
+import { count, entry, inherited, numbers, sizeOf, text, upFrom } from './entries.ts';
 import { MASK } from './text.ts';
 import type { Widget } from './types.ts';
 
@@ -222,7 +222,7 @@ const hasName = (dict: PDFDict): boolean => dict.lookup(NAME) !== undefined;
 /** A field's name as readers build it: its own and its parents', joined by dots. Levels without a name are left out. */
 function fullName(dict: PDFDict): string {
   const names: string[] = [];
-  for (let node: PDFObject | undefined = dict; node instanceof PDFDict; node = node.lookup(PARENT)) {
+  for (const node of upFrom(dict)) {
     // One that is no text still counts, but there is nothing to read in it.
     if (hasName(node)) names.unshift(text(node.lookup(NAME)) ?? '');
   }

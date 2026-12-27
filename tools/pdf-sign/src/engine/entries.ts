@@ -8,6 +8,15 @@ import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFString, type PD
 
 export const entry = (dict: PDFObject | undefined, name: string): PDFObject | undefined => (dict instanceof PDFDict ? dict.lookup(PDFName.of(name)) : undefined);
 
+/** An object of a form, and then those above it. Each comes once: in a damaged file they may lead in a ring. */
+export function* upFrom(dict: PDFDict): Generator<PDFDict> {
+  const met = new Set<PDFDict>();
+  for (let node: PDFObject | undefined = dict; node instanceof PDFDict && !met.has(node); node = entry(node, 'Parent')) {
+    met.add(node);
+    yield node;
+  }
+}
+
 /**
  * What an object of a form says, or else the nearest one above it that says anything. If none does,
  * the next name is tried. An entry that leads nowhere still counts as said, as it does in pdf.js:
@@ -15,9 +24,7 @@ export const entry = (dict: PDFObject | undefined, name: string): PDFObject | un
  */
 export function inherited(dict: PDFDict, ...names: string[]): PDFObject | undefined {
   for (const key of names.map((name) => PDFName.of(name))) {
-    for (let node: PDFObject | undefined = dict; node instanceof PDFDict; node = entry(node, 'Parent')) {
-      if (node.get(key, true)) return node.lookup(key);
-    }
+    for (const node of upFrom(dict)) if (node.get(key, true)) return node.lookup(key);
   }
   return undefined;
 }
