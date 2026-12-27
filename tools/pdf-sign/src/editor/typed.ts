@@ -47,8 +47,9 @@ export const typed = (
     /** Everything else: keys, a text that is dragged in, the emoji of a phone. */
     onChange({ target: box, nativeEvent }: ChangeEvent<Box>) {
       const { inputType } = nativeEvent as Partial<InputEvent>;
-      // What an input method suggests is its own until the person accepts it. To change that would end its work.
-      if (composing.has(box)) onType(box.value, inputType, false);
+      // What an input method suggests is its own until the person accepts it. To change that would end its work. And a text
+      // that is dragged about in the box is on its way. If the box was written into now, it would not find its place there.
+      if (composing.has(box) || inputType === 'deleteByDrag') onType(box.value, inputType, false);
       else take(box, inputType);
     },
     onCompositionStart({ currentTarget: box }: CompositionEvent<Box>) {

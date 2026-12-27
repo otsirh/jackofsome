@@ -18,7 +18,7 @@ interface Props {
   /** The size of the page, in points. */
   page: Size;
   scale: number;
-  onType: (text: string) => void;
+  onType: (text: string, typing?: string) => void;
   onResize: (larger: boolean) => void;
   onCommit: () => void;
   onRemove: () => void;

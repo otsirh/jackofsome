@@ -24,6 +24,7 @@ import { Icon, type IconName } from './Icon.tsx';
 import { keepOnPage, moved, resized, same, sameWork, sizeOf, withRoom, type InLines } from './place.ts';
 import { PlacedItem } from './PlacedItem.tsx';
 import { TextDraft } from './TextDraft.tsx';
+import { useDragged } from './useDragged.ts';
 
 /**
  * Writing the file takes a library that looking at it does not, so it is fetched apart. Still, it is
@@ -59,6 +60,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const entry = useRef<Entry | null>(null);
   /** Whether the browser is taking something back right now. */
   const isUndoing = useRef(false);
+  const { dropped, toDrag } = useDragged(({ dataset }) => pdf.widgets.find(({ id }) => id === dataset.field)?.field);
   /** What Undo or Redo has led from, and what to. */
   const [turned, setTurned] = useState<[from: Work, to: Work] | null>(null);
   const [draft, setDraft] = useState<TextItem | null>(null);
@@ -128,7 +130,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
    * The text that is being typed, as it will be kept. Spaces at the end of a line cannot be seen. Safari places an Arabic
    * line as if they were not there, and the file would not.
    */
-  const kept = draft && { ...draft, text: draft.text.replace(/[^\S\n]+$/gm, '').trimEnd() };
+  const toKeep = (draft: TextItem): TextItem => ({ ...draft, text: draft.text.replace(/[^\S\n]+$/gm, '').trimEnd() });
+  const kept = draft && toKeep(draft);
   /** What the file gets if it is saved now, with the text that is still being typed. */
   const written = kept ? [...items.filter(({ id }) => id !== kept.id), kept] : items;
   // Until a font has come, another one stands in for it, and a text can be narrower than it will be.
@@ -167,6 +170,16 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     else if (kept.text) change(kept);
     // The keyboard goes from the text box to the text, which can be moved then.
     if (kept.text && keyboard.on) setSelected(kept.id);
+  };
+
+  /** A part of the text that is being typed is on its way into a field. For Undo there has to be the text as it was. */
+  const moveOut = (rest: TextItem) => {
+    const from = sameWork(work, history.present) ? history.present : work;
+    if (from === work) history.set(() => work);
+    const kept = toKeep(rest);
+    const now = { ...work, items: [...items.filter(({ id }) => id !== kept.id), ...(kept.text ? [kept] : [])] };
+    history.set(() => now);
+    entry.current = { from, now, full: from, shortest: 0, drop: dropped.current };
   };
 
   const clickPage = (event: MouseEvent<HTMLDivElement>, page: number) => {
@@ -382,7 +395,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   /** Whether this is a field of the form in which nobody is typing. Then it has nothing of its own to take back. */
   const isAtRest = (target: EventTarget | null) => {
     const { field } = (target as HTMLElement).dataset;
-    return field !== undefined && !(entry.current?.widget.id === field && entry.current.now === history.present);
+    return field !== undefined && !(entry.current?.widget?.id === field && entry.current.now === history.present);
   };
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const step = historyShortcut(event);
@@ -444,7 +457,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         across={pdf.pages[widget.page]!.width}
         scale={scale}
         onChange={(value, typing, isCleaned) => {
-          const more = fillIn(history, entry.current, { widget, value, typing }, (work) => valueIn(work, widget));
+          const more = fillIn(history, entry.current, { widget, value, typing, drop: dropped.current }, (work) => valueIn(work, widget));
           // Where the browser has nothing it could take back, Ctrl+Z is for the page.
           entry.current = isCleaned ? null : more;
         }}
@@ -541,7 +554,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       <div
         className={css.viewer} ref={viewer}
         // Whoever leaves a field is done with it. When another window comes to the front, they are still there.
-        onBlur={(event) => event.target !== document.activeElement && (entry.current = null)}
+        onBlur={(event) => event.target !== document.activeElement && !dropped.current && (entry.current = null)}
+        {...toDrag}
       >
         {pdf.pages.map((info, page) => (
           <div
@@ -598,7 +612,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                   describedBy={`${keysId}-typing`}
                   page={info}
                   scale={scale}
-                  onType={(text) => setDraft({ ...draft, text })}
+                  onType={(text, typing) => {
+                    const next = { ...draft, text };
+                    setDraft(next);
+                    if (typing === 'deleteByDrag' && dropped.current?.box.dataset.field) moveOut(next);
+                  }}
                   onResize={(larger) => {
                     const next = resized(draft, larger, info, inLines);
                     setDraft(next);

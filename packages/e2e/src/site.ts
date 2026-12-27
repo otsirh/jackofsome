@@ -287,12 +287,39 @@ export class Site {
     await area.hover({ position: await onScreen(area, from, width) });
     const { x, y } = (await area.boundingBox())!;
     const [start, end] = [await onScreen(area, from, width), await onScreen(area, to, width)];
+    await this.carry([x + start.x, y + start.y], [x + end.x, y + end.y], meanwhile);
+  }
+
+  /**
+   * Selects a text in a box, drags it with the mouse and lets it go in another box, or elsewhere in the same. It begins with a
+   * line, and is let go where one begins there. The first line is 0.
+   */
+  async dragText(box: Locator, text: string, other: Locator, line = 0): Promise<void> {
+    await box.focus();
+    const own = await box.evaluate((element, text) => {
+      const field = element as HTMLInputElement | HTMLTextAreaElement;
+      const at = field.value.lastIndexOf(text);
+      field.setSelectionRange(at, at + text.length);
+      return field.value.slice(0, at).split('\n').length - 1;
+    }, text);
+    await this.getThere();
+    const [{ letter, ...start }, end] = [await box.evaluate(startOfLine, own), await other.evaluate(startOfLine, line)];
+    // Firefox drags a text only if it is taken hold of behind the middle of its first letter.
+    start.x += letter;
+    await other.hover({ position: end });
+    await box.hover({ position: start });
+    const [from, to] = [(await box.boundingBox())!, (await other.boundingBox())!];
+    await this.carry([from.x + start.x, from.y + start.y], [to.x + end.x, to.y + end.y]);
+  }
+
+  /** The mouse is there already. */
+  private async carry([fromX, fromY]: Place, [toX, toY]: Place, meanwhile?: () => Promise<unknown>): Promise<void> {
     await this.page.mouse.down();
     // A hand rests for a moment before it moves. Chromium and Safari drag what is selected only after such a press.
     await this.page.waitForTimeout(200);
-    await this.page.mouse.move(x + (start.x + end.x) / 2, y + (start.y + end.y) / 2, { steps: 4 });
+    await this.page.mouse.move((fromX + toX) / 2, (fromY + toY) / 2, { steps: 4 });
     await meanwhile?.();
-    await this.page.mouse.move(x + end.x, y + end.y, { steps: 4 });
+    await this.page.mouse.move(toX, toY, { steps: 4 });
     await this.page.mouse.up();
   }
 
@@ -475,6 +502,17 @@ async function onScreen(area: Locator, [x, y]: Place, width?: number): Promise<{
   const box = (await area.boundingBox())!;
   const scale = width === undefined ? 1 : box.width / width;
   return { x: x * scale, y: y * scale };
+}
+
+/** Runs in the page. Where a line of a text box begins, half-way up its letters, from the corner of the box, and how large they are. */
+function startOfLine(box: Element, line: number): { x: number; y: number; letter: number } {
+  const { width, height } = box.getBoundingClientRect();
+  const style = getComputedStyle(box);
+  const [left, top, lineHeight, letter] = [style.paddingLeft, style.paddingTop, style.lineHeight, style.fontSize].map(parseFloat) as [number, number, number, number];
+  // Where a browser would not draw letters as small as they have to be, the whole box is made smaller.
+  const scale = width / (box as HTMLElement).offsetWidth;
+  const y = box instanceof HTMLTextAreaElement ? (top + (line + 0.5) * lineHeight) * scale : height / 2;
+  return { x: (left + 1) * scale, y, letter: letter * scale };
 }
 
 /** Runs in the page. What has more in it than it is wide: the page itself, or a part of it that only a screen can scroll. */

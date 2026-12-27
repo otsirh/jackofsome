@@ -1,5 +1,7 @@
+import { createElement, type ChangeEvent, type DragEvent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
-import { afterChange, inBox, opened } from '../src/lineEnds.ts';
+import { afterChange, inBox, opened, useLineEnds } from '../src/lineEnds.ts';
 
 /** What the box holds, one change after the other, and what is handed over at the end. */
 const edit = (file: string, ...typed: string[]) => typed.reduce((text, now) => afterChange(text, now), opened(file)).text;
@@ -67,6 +69,49 @@ test('a text that was cut, or pasted over, brings its line ends back', () => {
     // From there on it is the text of the file again.
     expect(afterChange(afterChange(other, box), `${box}\nand`).text).toBe(`${before.text}${file.at(-1) === '\n' ? '\r\n' : '\r'}and`);
   }
+});
+
+test('a text that is dragged over from another box brings its line ends along', () => {
+  const file = 'one\r\ntwo\nthree\r';
+  const moved = afterChange(opened(''), inBox(file), file);
+  expect(moved.text).toBe(file);
+  expect(afterChange(moved, 'one\ntwo\nthree\nfour\n').text).toBe(`${file}four\r`);
+  // Undo, and Redo.
+  expect(afterChange(afterChange(moved, ''), inBox(file)).text).toBe(file);
+  // Inside of another text it goes by that one.
+  expect(afterChange(opened('zero\nfour\n'), 'zero\none\ntwo\nfour\n', 'one\r\ntwo\r\n').text).toBe('zero\none\ntwo\nfour\n');
+});
+
+/** A box with this text, and what it has told of the changes in it. */
+function boxWith(text: string) {
+  const told: string[][] = [];
+  const target = {};
+  let box!: ReturnType<typeof useLineEnds>;
+  renderToStaticMarkup(createElement(() => {
+    box = useLineEnds(text, (...change) => told.push(change));
+    return null;
+  }));
+  return {
+    told,
+    /** Begins to drag a part of the text. What this returns ends it. */
+    drag(selectionStart: number, selectionEnd: number) {
+      const currentTarget = Object.assign(target, { selectionStart, selectionEnd });
+      box.onDragStart({ currentTarget } as unknown as DragEvent<HTMLTextAreaElement>);
+      return box.onDragEnd;
+    },
+    change(value: string, inputType: string) {
+      box.onChange({ target: Object.assign(target, { value }), nativeEvent: { inputType } } as unknown as ChangeEvent<HTMLTextAreaElement>);
+    },
+  };
+}
+
+test('a text that is dragged elsewhere in its box leaves the line ends of the others, also if both changes are told as one', () => {
+  // Safari tells of it only when the text is back in, and calls it by the first half.
+  const box = boxWith('one\r\ntwo\nthree\rfour\r\n');
+  const letGo = box.drag(4, 8);
+  box.change('two\none\nthree\nfour\n', 'deleteByDrag');
+  letGo();
+  expect(box.told).toEqual([['two\r\none\r\nthree\rfour\r\n', 'typed']]);
 });
 
 test('what is handed over is what the box holds, whatever was typed', () => {

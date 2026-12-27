@@ -89,10 +89,12 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
 
+  /** The form as it is by now. Undo can change both limits before the page is drawn anew, see `hearOfAll()`. */
+  const latest = useRef(form);
   const change = (part: Partial<Form>) => {
-    const next = { ...form, ...part };
-    setForm(next);
-    storage.set('form', JSON.stringify(next));
+    latest.current = { ...latest.current, ...part };
+    setForm(latest.current);
+    storage.set('form', JSON.stringify(latest.current));
   };
   const [writesWebp, setWritesWebp] = useState(true);
   useEffect(() => {

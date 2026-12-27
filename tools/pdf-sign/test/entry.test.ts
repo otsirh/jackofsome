@@ -14,14 +14,20 @@ function openForm(given = '') {
   const valueIn = ({ changes }: Work, { field }: Widget) => changes[field] ?? (field === 'name' ? given : '');
   return {
     /** From now on there is this in the field. */
-    fill(value: FieldValue, typing?: string, widget = NAME) {
+    fill(value: FieldValue, typing?: string, widget = NAME, drop?: object) {
       const steps = {
         present: history.present,
         set: (change: (work: Work) => Work) => take({ kind: 'set', change }),
         replace: (change: (work: Work) => Work) => take({ kind: 'replace', change }),
         undo: () => take({ kind: 'undo' }),
       };
-      entry = fillIn(steps, entry, { widget, value, typing }, (work) => valueIn(work, widget));
+      entry = fillIn(steps, entry, { widget, value, typing, drop }, (work) => valueIn(work, widget));
+    },
+    /** Drags a part of the name, which is `rest` without it, to another place, where there is `value` then. */
+    drag(rest: string, value: string, widget = NAME) {
+      const drop = {};
+      this.fill(rest, 'deleteByDrag', NAME, drop);
+      this.fill(value, 'insertFromDrop', widget, drop);
     },
     /** Types letter by letter after what is there. `<` takes the last one away. */
     type(keys: string, widget = NAME) {
@@ -69,6 +75,36 @@ test('a text that is dragged into another field is a step there', () => {
   form.fill('Sofia', 'insertFromDrop', CITY);
   expect(form.steps()).toEqual(['', 'Sofia', '[Sofia]']);
   expect(form.steps(CITY)).toEqual(['', '', '[Sofia]']);
+});
+
+test('a text that is dragged from one field into another is one step', () => {
+  const form = openForm();
+  form.type('Block B');
+  form.drag('Block ', 'B', CITY);
+  expect(form.steps()).toEqual(['', 'Block B', '[Block ]']);
+  expect(form.steps(CITY)).toEqual(['', '', '[B]']);
+  // From here on Ctrl+Z is for the page, which has both in one step.
+  expect(form.isTyping()).toBe(false);
+});
+
+test('a text that is dragged about in its field is one step, and none if the field says the same after it', () => {
+  const form = openForm();
+  form.type('Maria Petrova');
+  form.drag('Maria ', 'PetrovaMaria ');
+  expect(form.steps()).toEqual(['', 'Maria Petrova', '[PetrovaMaria ]']);
+
+  const same = openForm('11');
+  same.drag('1', '11');
+  expect(same.isUntouched()).toBe(true);
+});
+
+test('a text that is dragged out of the window is a step, and what is dragged in later is another one', () => {
+  const form = openForm();
+  form.type('Maria Petrova');
+  form.fill('Maria', 'deleteByDrag');
+  form.fill('Sofia', 'insertFromDrop', CITY);
+  expect(form.steps()).toEqual(['', 'Maria Petrova', 'Maria', '[Maria]']);
+  expect(form.steps(CITY)).toEqual(['', '', '', '[Sofia]']);
 });
 
 test('a slip that is put right is no step', () => {

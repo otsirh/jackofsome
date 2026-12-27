@@ -354,6 +354,13 @@ longer than until a new one is begun in the empty box. The browser cannot undo t
 into a box is no step for it. Worse, in Chromium and Safari the steps before it stay, and "Redo" would write letters of
 the old text into the new one. So `TextPane` puts up a new box for every text that nobody has typed into it.
 
+A selected text can be dragged from one box into another. Safari has changed both before it tells the page of the first,
+and React writes what it knows into every box that it draws anew: the text would be in neither. So `keepChanges.ts` in the
+shell sees to it that the page hears of the first box before the second one changes. With Undo, Chromium too changes both
+at once, and then React has to hear of both together. In Safari and Firefox the page hears only of the box that the text
+was dragged into, and puts it back into the other one itself. A text that is dragged about within its box is left to the
+browser.
+
 ### What a browser would keep
 
 Browsers offer to keep what people type, and to fill it in on other sites and other devices. What is typed here belongs
@@ -1279,7 +1286,8 @@ test('a page is turned', async ({ page, site }) => {
 - **It waits for what a person would wait for,** and never for a while. A test that passes only sometimes is a mistake to
   be found, so nothing is tried a second time.
 - **It is faster than a person.** From a button to a place on a page or a picture a hand needs a moment, and only then has
-  the tool said above it what can be done now. So `site.clickAt()` and `site.drag()` wait as long.
+  the tool said above it what can be done now. So `site.clickAt()` and `site.drag()` wait as long, and so does
+  `site.dragText()`, which drags a text from box to box.
 - **Two presses in one place** right after each other are a double click, of which only the first one counts. A test
   that means both lets the clock of the page go on in between: `page.clock.install()` before the page is opened, and
   then `page.clock.runFor(600)`.
@@ -1539,6 +1547,9 @@ and it does not know what has been put into them since: Chromium and Safari then
 the page stops it there, and takes its own step instead. That goes for "Undo" in the menu of the browser as well. What
 the browser has not put into a field itself, it cannot take back at all: a character that the page has replaced, or a
 text from a program that fills in forms. After those, Ctrl+Z is for the page at once.
+A text that is dragged from one field into another, or from the page into a field, is one step for both
+(`editor/useDragged.ts`). The browser would take it out of the one also if the other has no room for all of it. So then it
+stays where it was, and the other gets as much of it as fits.
 To make a long file takes a while, and the person can go on working meanwhile. What they do in that time is not in it,
 and they hear that as soon as they have the file. When Undo leads back to what is in it, the message goes.
 An odd entry in a field, such as a word where a number belongs, spoils nothing but itself. `engine/entries.ts` reads
@@ -1950,6 +1961,7 @@ Korean has spaces, so a line with Korean letters is cut only at them, even if it
 Two files that differ only in their line ends are not called the same, so this tool gets the text of a file with the
 line ends it has (`keepLineEnds`). The box gives every line back with `\n`, so while a person types, `lineEnds.ts` in the
 kit puts back what was there. New lines get the same line ends, and another text pasted over the file gets none of them.
+A text that is dragged into an empty box has the line ends that it had in the other one.
 For the other tools `readText` turns them into `\n` too, and a place in the text is then the same place in the box.
 
 Each line is read in its own direction, whatever that of the page is. Chromium and Firefox scroll a text box only to the

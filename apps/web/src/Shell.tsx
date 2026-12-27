@@ -9,6 +9,7 @@ import {
 import { Link, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { handOut, type Answer, type Given } from './handOut.ts';
 import { InsideApp } from './InsideApp.tsx';
+import { hearOfAll } from './keepChanges.ts';
 import { keepKeyboard } from './keepKeyboard.ts';
 import { keepSite } from './keepSite.ts';
 import { setPageLang } from './keepWhole.ts';
@@ -263,7 +264,7 @@ export function ToolPage({ tool }: { tool: ToolManifest }) {
   useTitle(`${tool.name[lang]} · jackofsome`);
 
   return (
-    <div className="tool" style={accent(tool)}>
+    <div className="tool" style={accent(tool)} onInput={hearOfAll}>
       {/* The page shows by itself which tool it is. Who listens to it goes from one heading to the next to find out. */}
       <h1 className="said">{tool.name[lang]}</h1>
       <Notices>

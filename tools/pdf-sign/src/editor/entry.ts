@@ -12,7 +12,8 @@ export interface Work {
  * wants to take back an address letter by letter. For a slip in the middle of it the browser has an undo of its own.
  */
 export interface Entry {
-  widget: Widget;
+  /** The field, or none if this has begun in a text on the page. */
+  widget?: Widget;
   /** The work before the first letter. */
   from: Work;
   /** The work with the last one. Once the history is somewhere else, something else was done, and the entry is over. */
@@ -21,6 +22,8 @@ export interface Entry {
   full: Work;
   /** The length of the text when it was shortest. */
   shortest: number;
+  /** The drop that has taken a part of the text out of its box, if it was dragged. What this brings into a box is the same step. */
+  drop?: object | null;
 }
 
 /** So many letters, one after the other, are more than a slip that somebody corrects. */
@@ -42,12 +45,13 @@ function missing(from: FieldValue, to: FieldValue): number {
 /**
  * Takes a new value of a field into the history, and tells which entry goes on after it. `typing` is the `inputType` of the
  * event that it came with. It is left out for what is settled at once: a tick, a choice in a list, or a text that a program
- * has filled in. `valueIn` says what the field has in it.
+ * has filled in. `drop` is there while the browser takes a text from one box of the page to another. `valueIn` says what the
+ * field has in it.
  */
 export function fillIn(
   { present, set, replace, undo }: Pick<ReturnType<typeof useHistory<Work>>, 'present' | 'set' | 'replace' | 'undo'>,
   entry: Entry | null,
-  { widget, value, typing }: { widget: Widget; value: FieldValue; typing?: string },
+  { widget, value, typing, drop }: { widget: Widget; value: FieldValue; typing?: string; drop?: object | null },
   valueIn: (work: Work) => FieldValue,
 ): Entry | null {
   const was = valueIn(present);
@@ -62,6 +66,12 @@ export function fillIn(
     begin(present);
     return null;
   }
+  if (drop && entry?.drop === drop) {
+    // Within one field it can be let go so that the text is what it was.
+    replace(() => (isSame(value, valueIn(entry.from)) ? entry.from : next));
+    return null;
+  }
+  if (typing === 'deleteByDrag') return { ...begin(present), drop };
   if (entry?.widget !== widget || entry.now !== present || entry.now === entry.from) return begin(present);
 
   const { from, full, shortest } = entry;
