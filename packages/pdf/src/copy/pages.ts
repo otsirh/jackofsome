@@ -19,6 +19,7 @@ const name = PDFName.of;
 export class PageCopier {
   private readonly forms: FormMerger;
   private readonly layers: Layers = { all: [], off: [] };
+  private readonly languages: Language[] = [];
   /** Copied pages whose content could not be read. They came with their whole list of resources, used or not. */
   readonly unread: PDFPage[] = [];
 
@@ -99,13 +100,15 @@ export class PageCopier {
 
     this.forms.add(doc, copier, roots);
     copyLayers(doc, copier, this.layers);
+    this.languages.push(languageOf(doc));
     return copies;
   }
 
-  /** The forms and the layers of all that was copied. Once, after the last document. */
+  /** The forms and the layers of all that was copied, and its language. Once, after the last document. */
   finish(): void {
     this.forms.finish();
     addLayers(this.result, this.layers);
+    addLanguage(this.result, this.languages);
   }
 }
 
@@ -432,4 +435,26 @@ function copyLayers(doc: PDFDocument, copier: Copier, layers: Layers): void {
 function addLayers(result: PDFDocument, { all, off }: Layers): void {
   if (all.length === 0) return;
   result.catalog.set(name('OCProperties'), result.context.obj({ OCGs: all, D: { Order: all, OFF: off } }));
+}
+
+// ------------------------------------------------------------------- language
+
+/** The language, the letters that it is written with, and where it is spoken, as far as a document says so. */
+type Language = (string | undefined)[];
+
+/** `sr-Latn-RS`. Some programs write `bg_BG`. What may follow could be anything, so it is not taken. */
+const LANGUAGE = /^([a-z]{2,3})(?:[-_]([a-z]{4}))?(?:[-_]([a-z]{2}|\d{3}))?(?=$|[-_])/i;
+
+/** In which language a document says that it is. A screen reader chooses the voice by that. */
+function languageOf({ catalog }: PDFDocument): Language {
+  return LANGUAGE.exec(textIn(catalog.lookup(name('Lang'))) ?? '')?.slice(1) ?? [];
+}
+
+/** The new document says what all those agree on that say anything: if they are in `en-US` and in `en-GB`, that it is in English. */
+function addLanguage(result: PDFDocument, languages: Language[]): void {
+  const [language, ...more] = [0, 1, 2].map((part) => {
+    const [first, ...others] = languages.flatMap((said) => said[part] ?? []);
+    return others.every((other) => other.toLowerCase() === first!.toLowerCase()) ? first : undefined;
+  });
+  if (language) result.setLanguage([language, ...more].filter(Boolean).join('-'));
 }

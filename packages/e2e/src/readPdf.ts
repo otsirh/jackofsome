@@ -62,7 +62,7 @@ export interface PdfBookmark {
 
 export interface PdfContent {
   pages: PdfPage[];
-  /** What the file says about itself, such as `Title`. */
+  /** What the file says about itself, such as `Title` and `Language`. */
   info: Record<string, unknown>;
   /** Whether it is locked, with a password or only against changes. */
   isLocked: boolean;

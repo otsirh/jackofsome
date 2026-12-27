@@ -91,9 +91,9 @@ async function inFile(shown: PDFDocumentProxy, boxes: ReadonlyMap<number, Rect[]
  * A new file in which each page that has a picture is that picture and nothing more. The other
  * pages are copied as they are, with only what they show.
  *
- * Nothing else is taken from the original: not its bookmarks, attached files, title or author, and
- * not the earlier versions of itself that a file may still hold. The original is read, never
- * changed and saved again, because then all of that would stay. It is of no use afterwards.
+ * Nothing else is taken from the original but its language: not its bookmarks, attached files, title
+ * or author, and not the earlier versions of itself that a file may still hold. The original is read,
+ * never changed and saved again, because then all of that would stay. It is of no use afterwards.
  */
 export async function redact(original: PDFDocument, pictures: ReadonlyMap<number, Picture>): Promise<Uint8Array> {
   const count = original.getPageCount();

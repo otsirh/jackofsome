@@ -679,8 +679,8 @@ file has the letters that were on the screen, also if the site has changed its l
 pdf.js sees the fonts as they are in the file. There the language is put behind the names of the font, which the page
 gets anyway. And a font for such characters keeps its kind there: they are all of one width, so pdf.js takes it for that
 of a typewriter, and a contract in Mincho would come out in Gothic. When pdf-redact compares the new file with what was
-shown, the language is left out (`shown.ts`): the new file does not say one as a whole, and a page would lose its text
-for a guess.
+shown, the language is left out (`shown.ts`): the new file may say less of its own than the old one does, and a page
+would lose its text for a guess.
 
 ### PDF portfolios
 
@@ -1508,6 +1508,11 @@ circles or its numbers are wrong, and is written anew from nothing but what it s
 follow each other as the files do. No heading says which file they are from, because what that was called on somebody's
 computer is in none of the documents, and whoever gets the new one would read it there.
 
+The new file says in which language it is, because a screen reader chooses its voice by that. If it is made of several
+files, it says as much as they agree on: with one in American and one in British English that it is in English, with one
+in Bulgarian and one in English nothing. A file that does not say it does not count. pdf-redact does the same, so only
+what can be a language is taken, and whatever else is written in its place stays behind.
+
 A photo has more of that inside it: who took it, where and when, who is on it, and a small picture that may still show
 what was cut off since. A program that makes a PDF puts the photo in as it came from the camera, and no reader shows the
 rest. So from a JPEG and a JPEG 2000 only the picture is taken (`copy/notes.ts`), byte for byte, with what says how its
@@ -1539,9 +1544,9 @@ page that cannot be read, if it has any of what a deleted one draws.
 
 Limitations:
 
-- What is about a document as a whole is not carried over: the title, the author and the language, the thumbnails and the
-  own numbers of the pages, how a reader is to open it, the structure for screen readers, and the word that it is fit for
-  an archive (PDF/A).
+- What else is about a document as a whole is not carried over: the title and the author, the thumbnails and the own
+  numbers of the pages, how a reader is to open it, the structure for screen readers, and the word that it is fit for an
+  archive (PDF/A).
 - Files attached to a page or a picture without a mark are left out, and the tool does not name them, because no reader
   does.
 - Illustrator and other programs that keep their own copy in a file open the new one as any PDF, without that copy.

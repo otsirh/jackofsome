@@ -258,7 +258,8 @@ const isFont = (object: unknown): object is Font => typeof object === 'object' &
 
 /**
  * All of a font that has to do with how it looks, but for the lines of its letters. The language of the letters is the same in a
- * new file, unless it was guessed from what the old one says of itself as a whole. That is no reason to make a picture of a page.
+ * new file, unless it was guessed from what the old one says of itself as a whole. Of that the new one may say less, and it is no
+ * reason to make a picture of a page.
  */
 const whatCounts = ({ systemFontInfo, fallbackName, missingFile, isInvalidPDFjsFont, isType3Font, fontMatrix, black, bold, italic, remeasure, vertical }: Font) => [
   systemFontInfo && [systemFontInfo.baseFontName, systemFontInfo.src, systemFontInfo.style],
