@@ -1,5 +1,5 @@
 import {
-  accentColors, bringIntoView, builtIn, direction, Dropzone, isLang, kitMessages, LangContext, LANGS, LeftOutContext, loadLanguage, loadOnce,
+  accentColors, bringIntoView, builtIn, Dropzone, isLang, kitMessages, LangContext, LANGS, LeftOutContext, loadLanguage, loadOnce,
   Notices, Sentence, setApart, TakenContext, toolStorage, Trouble, UnseenNotice, useLang, useMessages, useNames, usePageFiles, useSettled,
   useSlow, type Lang, type ToolManifest,
 } from '@jackofsome/kit';
@@ -11,6 +11,7 @@ import { handOut, type Answer, type Given } from './handOut.ts';
 import { InsideApp } from './InsideApp.tsx';
 import { keepKeyboard } from './keepKeyboard.ts';
 import { keepSite } from './keepSite.ts';
+import { setPageLang } from './keepWhole.ts';
 import { messages } from './messages.ts';
 import { tools } from './registry.ts';
 import { Safe, TroublePage } from './Trouble.tsx';
@@ -32,10 +33,7 @@ function initialLang(): Lang {
 /** Holds the language. It needs nothing that is still to be fetched, so it stands whatever happens to the rest. */
 export function Shell() {
   const [lang, setLang] = useState(initialLang);
-  useLayoutEffect(() => {
-    document.documentElement.lang = lang;
-    document.documentElement.dir = direction(lang);
-  }, [lang]);
+  useLayoutEffect(() => setPageLang(lang), [lang]);
   useEffect(ignoreStrayDrops, []);
   useEffect(keepKeyboard, []);
 

@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { askAhead, Home, LastResort, NotFound, Shell, ToolPage } from './Shell.tsx';
 import { keepChanges } from './keepChanges.ts';
+import { keepWhole } from './keepWhole.ts';
 import { tools } from './registry.ts';
 
 const router = createBrowserRouter(
@@ -33,6 +34,7 @@ router.subscribe(({ location }) => {
 });
 
 keepChanges();
+keepWhole();
 watchHands();
 ignoreSecondPress();
 stayWhenPrinted();

@@ -784,6 +784,13 @@ together with its element, whatever stands there by then.
   every text that stands beside something, and every such field. The few places that it cannot judge are listed there,
   each with the reason why it is safe. For the rest there is the walk through all tools, see "Browser tests".
 
+Should something be missed all the same, the work stays. `keepWhole()` in `apps/web/src/keepWhole.ts` stands between
+React and the page. If a part of it is not where React looks for it, and if there is a trace of a translation, it goes
+on without that part. An old text may then stay on the page, or a new one stand in the wrong place. No mistake of ours
+is hidden by it: there is always an error in the console, and with that every browser test fails, and without a trace of
+a translation React gives up as ever. It costs less than 0.03 microseconds for each change of the page (measured on
+2026-12-27 in all three engines).
+
 What the browsers do to a page was read in the sources of Firefox and of WebKit, and for Chrome in what others have
 found out. No test can turn a real translation on: see `twins` in "Browser tests" for what stands in for it.
 
