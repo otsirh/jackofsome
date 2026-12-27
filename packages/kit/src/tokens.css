@@ -41,7 +41,7 @@ svg { flex: none; }
   min-height: 2.5rem; padding: 4px 14px; border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--surface); font-weight: 500; line-height: 1.25; cursor: pointer;
 }
-.btn:hover { border-color: var(--muted); }
+@media (hover: hover) { .btn:hover { border-color: var(--muted); } }
 .btn:is(:disabled, [aria-disabled='true']) { opacity: .45; cursor: default; }
 /* Busy with what it was pressed for. */
 .trouble + .btn[aria-disabled='true'] { cursor: progress; }
@@ -49,7 +49,7 @@ svg { flex: none; }
   background: color-mix(in oklab, var(--accent) 16%, var(--surface)); border-color: var(--accent-text); color: light-dark(var(--accent-pressed), var(--accent-text));
 }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn-primary:hover { background: color-mix(in oklab, var(--accent), black 15%); }
+@media (hover: hover) { .btn-primary:hover { background: color-mix(in oklab, var(--accent), black 15%); } }
 .btn-large { min-height: 3.25rem; padding: 4px 28px; font-size: 1.125rem; }
 /* All its texts, such as "Copy" and "Copied", lie unseen under the one that is shown, each in a line of its own. So the button stays as wide. */
 .btn-steady { flex-direction: column; gap: 0; }
@@ -192,7 +192,7 @@ body:has(.notice-afloat) .notice-unseen { --most: 3; }
 .file-about > .notice { margin-top: 6px; }
 .file-actions { display: flex; align-items: center; gap: 4px; }
 .file-remove { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--muted); cursor: pointer; }
-.file-remove:hover { background: color-mix(in oklab, var(--ink) 9%, transparent); color: var(--ink); }
+@media (hover: hover) { .file-remove:hover { background: color-mix(in oklab, var(--ink) 9%, transparent); color: var(--ink); } }
 /* Where there is less room, the two sizes stand in two lines, which are no higher than a button. */
 .files-total { display: flex; flex-wrap: wrap; gap: 0 6px; padding-inline-end: 6px; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.25; white-space: nowrap; }
 .files-total strong { color: var(--ink); font-weight: 600; }

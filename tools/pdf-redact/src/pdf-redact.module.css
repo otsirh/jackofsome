@@ -45,7 +45,8 @@
 .layer { cursor: crosshair; touch-action: pan-x pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 /* As black as in the finished file, so the page looks the way it will be sent. */
 .box { position: absolute; background: #000; cursor: move; }
-.box:hover, .box:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+.box:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+@media (hover: hover) { .box:hover { outline: 2px solid var(--mark); outline-offset: 1px; } }
 /* What the keyboard goes to or moves comes out from under the toolbar. For a mouse nothing scrolls. */
 .box:focus-visible, .handle:focus-visible { scroll-margin: var(--below-toolbar, 8.75rem) 20px 20px; }
 /* One finger takes it along at once, and two make the page larger. */

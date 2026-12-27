@@ -16,6 +16,17 @@ test('nothing but the kit has an animation: transitions are switched off for tho
   expect(filesWith(/@keyframes|\banimation:|\.animate\(/)).toEqual(['packages/kit/src/tokens.css']);
 });
 
+test('what the pointer is over looks different only where a pointer can be over something', () => {
+  // On a phone what was touched last would look like that until something else is touched.
+  const hovers = globSync('{apps,packages,tools}/*/src/**/*.css', { cwd: root }).flatMap((file) => {
+    const style = readFileSync(resolve(root, file), 'utf8').replace(/\/\*.*?\*\//gs, '');
+    const others = style.replace(/@media \(hover: hover\) \{([^{}]*\{[^{}]*\})*\s*\}/g, '');
+    expect(others.length, file).toBeGreaterThan(0);
+    return (others.match(/[^{};]*:hover[^{}]*/g) ?? []).map((rule) => `${file}: ${rule.trim()}`);
+  });
+  expect(hovers).toEqual([]);
+});
+
 test('a press stops the page where it is as long as it glides, and does nothing to it later', () => {
   vi.useFakeTimers();
   const [press, been] = [() => window.dispatchEvent(new Event('pointerdown')), [] as number[]];

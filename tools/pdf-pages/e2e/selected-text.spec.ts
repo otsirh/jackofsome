@@ -19,6 +19,14 @@ test('a page is taken to another place while everything around it is selected', 
   await takeToTheEnd(page, site, (...way) => site.drag(...way));
 });
 
+test('of the pages themselves nothing is selected, or a finger that rests beside one would select the names of all', async ({ page, site }) => {
+  await site.open('/pdf-pages');
+  await site.drop(await pdf('contract.pdf', ['First', 'Second']));
+  await expect(page.getByText('contract.pdf, p. 2')).toBeVisible();
+  await site.selectAll(page.getByRole('list'));
+  expect(await site.selectedText()).not.toContain('contract.pdf');
+});
+
 test.describe('with a finger', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chromium lets a test move a finger');
   test.use({ hasTouch: true });

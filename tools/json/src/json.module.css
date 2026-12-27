@@ -37,7 +37,7 @@
 /* On the way back up with the keyboard the rows come in at the upper edge of the window. The line above the tree lies there, and would cover them. */
 .tree button { scroll-margin-top: var(--below-toolbar, 6.875rem); }
 .row { display: flex; align-items: flex-start; border-radius: 5px; }
-.row:hover { background: var(--bg); }
+@media (hover: hover) { .row:hover { background: var(--bg); } }
 .row[data-selected] { background: color-mix(in oklab, var(--accent) 18%, var(--surface)); }
 .toggle { flex: none; display: grid; place-items: center; width: 1.5rem; height: calc(1.3125rem + 5px); padding: 0; border: 0; background: none; color: var(--muted); }
 button.toggle { cursor: pointer; }
@@ -50,7 +50,7 @@ button.toggle { cursor: pointer; }
 .number { color: light-dark(#1d4fb8, #9dbdff); }
 .boolean, .null { color: light-dark(#8a2f86, #eea3e8); }
 .more { min-height: 2.25rem; padding: 0 8px; border: 0; background: none; color: var(--accent-text); font: 500 .9375rem var(--font); cursor: pointer; }
-.more:hover { text-decoration: underline; }
+@media (hover: hover) { .more:hover { text-decoration: underline; } }
 
 @media (max-width: 53.75em) {
   /* If the box shared the room that is left with the tree, it would shrink when a row is unfolded, and move the row away from under the pointer. */
