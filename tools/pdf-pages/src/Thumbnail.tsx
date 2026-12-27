@@ -1,27 +1,37 @@
-import { freeCanvas, showCanvas, usePixelRatio } from '@jackofsome/kit';
+import { freeCanvas, showCanvas, usePixelRatio, useSettled } from '@jackofsome/kit';
 import { draw, PageNote, type Drawing, type Shown } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import type { Turn } from './engine/pages.ts';
 import css from './pdf-pages.module.css';
 import type { Source } from './sources.ts';
 
-/** Longest side in CSS pixels, enough to recognise a page. */
-const SIZE = 200;
-
 /** A small picture of the page. The box is square, so turning it does not move anything around. */
 export function Thumbnail({ source, index, turn }: { source: Source; index: number; turn: Turn }) {
   const holder = useRef<HTMLSpanElement>(null);
-  const [near, setNear] = useState(false);
-  // Not less than 1: a canvas is as large on the page as it has pixels, unless its box is smaller, so when the browser is zoomed out
-  // the page would shrink inside its box. A photo has the pixels that it has, and nothing is done to it for another screen.
-  const ratio = Math.max(1, usePixelRatio());
-  const longest = SIZE * (source.kind === 'pdf' ? ratio : 1);
+  /** How wide the box is, in CSS pixels. 0 while it is not near the screen. */
+  const [size, setSize] = useState(0);
+  const near = size > 0;
+  const ratio = usePixelRatio();
+  // A photo has the pixels that it has, and nothing is done to it for another size or screen.
+  const pixels = source.kind === 'pdf' ? size * ratio : 0;
+  // The first size counts at once. After that, what is drawn stays until the window keeps still.
+  const longest = useSettled(pixels, 200) || pixels;
   /** Of a PDF. A photo is read when it is opened. */
   const [shown, setShown] = useState<Shown | null>(null);
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setNear(entry!.isIntersecting), { rootMargin: '800px 0px' });
-    observer.observe(holder.current!);
-    return () => observer.disconnect();
+    const element = holder.current!;
+    // Of thousands of pages, only the few that are near are measured each time that the window gets another size.
+    const measuring = new ResizeObserver(([entry]) => setSize(entry!.contentRect.width));
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry!.isIntersecting) return measuring.observe(element);
+      measuring.disconnect();
+      setSize(0);
+    }, { rootMargin: '800px 0px' });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      measuring.disconnect();
+    };
   }, []);
 
   // What is shown can be more than a full circle, so that a turn always goes the short way round.
@@ -54,6 +64,8 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
       canvas.className = 'paper';
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
+      // The longer side fills the box, however many pixels it has. So the page is stretched until it is drawn for another size.
+      canvas.style[viewport.width > viewport.height ? 'width' : 'height'] = '100%';
       drawing = draw(page, { canvas, viewport });
       // The small picture is all that is needed of the page. What it took to draw it is let go.
       await drawing.drawn.finally(() => {
@@ -67,7 +79,7 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
     })().catch((error: unknown) => {
       if (stale) return;
       console.error(error);
-      // If there was a picture for another screen, that stays.
+      // If there was a picture for another screen or another size, that stays.
       setShown((before) => before ?? 'nothing');
     });
     return () => {

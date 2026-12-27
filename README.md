@@ -451,7 +451,9 @@ blurred beside a text that is not. So whoever draws for the screen goes by `useP
 when that changes: a page or a thumbnail only while it is near, and the old picture stays until the new one is finished.
 The pages do not ask the browser one by one. With 3000 of them open, nothing would move for three seconds then. Safari
 says nothing of its zoom when it is asked about the screen (measured in the WebKit of macOS 27.3), so the hook looks at
-the ratio each time the page gets another size as well.
+the ratio each time the page gets another size as well. The small pages in pdf-pages are drawn for their boxes, which go
+by the window. While somebody pulls at its edge, the old pictures are only stretched. Once it has kept still for 0.2
+seconds, those near the screen are drawn anew.
 
 A JPEG has no transparency, and where an image has nothing, the browser writes black. So an image that can be
 see-through gets white under it before it is saved as a JPEG. Whether anything in it is see-through, `isSeeThrough()`

@@ -1,4 +1,4 @@
-import { expect, pdf, png, test, type Locator } from '@jackofsome/e2e';
+import { expect, pdf, png, test, type Locator, type Page } from '@jackofsome/e2e';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chromium lets a test zoom, or drag the window to another screen');
 // So wide that the pages keep their size when the browser zooms in by a step. Otherwise they would be drawn anew because of that.
@@ -79,6 +79,7 @@ function countDrawings(): void {
     return getContext.apply(this, how);
   } as typeof getContext;
 }
+const drawings = (page: Page) => page.evaluate(() => (window as unknown as { drawn: Set<HTMLCanvasElement> }).drawn.size);
 
 // Of the sixty pages in pdf-sign, only the first two are near.
 for (const [tool, file, places, near] of [['pdf-sign', contract, '[role=region]', 2], ['pdf-pages', await document(5), 'li', 5]] as const) {
@@ -86,18 +87,45 @@ for (const [tool, file, places, near] of [['pdf-sign', contract, '[role=region]'
     // So narrow that zooming gives the pages another size as well.
     await page.setViewportSize({ width: 1000, height: 900 });
     await page.addInitScript(countDrawings);
-    const drawings = () => page.evaluate(() => (window as unknown as { drawn: Set<HTMLCanvasElement> }).drawn.size);
     await site.open(`/${tool}`);
     await site.drop(file);
     const pictures = page.locator(places).locator('canvas');
     await expect(pictures).toHaveCount(near);
     const before = await sharpness(pictures.first());
-    expect(await drawings(), 'at first').toBe(near);
+    expect(await drawings(page), 'at first').toBe(near);
 
     for (const [index, [change, by]] of ([['moveToScreen', 2], ['zoom', 1.25]] as const).entries()) {
       await site[change](by);
       for (const picture of await pictures.all()) await expect.poll(() => sharpness(picture), `${change} ${by}`).toBeNear(before, 0.1);
-      expect(await drawings(), `${change} ${by}`).toBe((index + 2) * near);
+      expect(await drawings(page), `${change} ${by}`).toBe((index + 2) * near);
     }
   });
 }
+
+test('while somebody pulls at the edge of the window, pdf-pages only stretches its pages, and then draws each one near the screen once', async ({ page, site }) => {
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.clock.install();
+  await page.addInitScript(countDrawings);
+  await site.open('/pdf-pages');
+  // While the clock stands still, nothing that waits comes to its end.
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await site.drop(await document(5));
+  await expect.poll(() => drawings(page), 'at first, at once').toBe(5);
+  await page.clock.resume();
+  const pictures = page.locator('li canvas');
+  await expect(pictures).toHaveCount(5);
+  await page.clock.pauseAt(Date.now() + 120_000);
+  for (let width = 950; width >= 700; width -= 50) await page.setViewportSize({ width, height: 900 });
+  // The pages are twice as large now.
+  for (const picture of await pictures.all()) {
+    await expect.poll(() => sharpness(picture)).toBeNear({ across: 0.5, down: 0.5 }, 0.1);
+    expect(await picture.evaluate((canvas) => canvas.clientHeight / canvas.parentElement!.clientHeight), 'how much of its box the page fills').toBeCloseTo(1, 1);
+  }
+  // The clock does not hold back the worker that reads the page once more, before anything could be drawn.
+  await page.waitForTimeout(300);
+  expect(await drawings(page), 'while the window is pulled').toBe(5);
+
+  await page.clock.resume();
+  for (const picture of await pictures.all()) await expect.poll(() => sharpness(picture)).toBeNear({ across: 1, down: 1 }, 0.1);
+  expect(await drawings(page), 'after that').toBe(10);
+});
