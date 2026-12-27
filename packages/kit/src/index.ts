@@ -32,6 +32,7 @@ export * from './orGivenUp.ts';
 export * from './MissingNotice.tsx';
 export * from './i18n.ts';
 export * from './characters.ts';
+export { FROM_RIGHT } from './direction.ts';
 export * from './numbers.ts';
 export * from './storage.ts';
 export * from './crc32.ts';

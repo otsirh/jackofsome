@@ -113,19 +113,24 @@ test('a long text is selected and looks as if it were in one piece', async ({ pa
         range.setEnd(node, at + 1);
         return range.getBoundingClientRect();
       };
-      let length = 0;
-      const starts = Array.from(element.childNodes).filter((node) => node instanceof Text).map((node) => {
-        const start = { at: length, place: place(node, 0) };
-        length += node.length;
-        return start;
-      });
-      // Joins the pieces.
-      element.textContent = element.textContent;
+      /** Every piece, and where in the whole text it begins. */
+      const pieces = () => {
+        const found: { node: Text; from: number }[] = [];
+        const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (let from = 0; texts.nextNode(); from += found.at(-1)!.node.length) found.push({ node: texts.currentNode as Text, from });
+        return found;
+      };
+      const starts = pieces().map(({ node, from }) => ({ from, place: place(node, 0) }));
+      // Joins them, but the Arabic text keeps the element that it has for itself.
+      for (const mark of element.querySelectorAll('wbr')) mark.remove();
+      element.normalize();
+      const joined = pieces();
       const away = starts.map((start) => {
-        const { left, top } = place(element.firstChild!, start.at);
+        const { node, from } = joined.findLast((piece) => piece.from <= start.from)!;
+        const { left, top } = place(node, start.from - from);
         return Math.hypot(left - start.place.left, top - start.place.top);
       });
-      return { pieces: starts.length, away };
+      return { pieces: starts.length - joined.length, away };
     });
     expect(pieces).toBeGreaterThan(5);
     // A browser rounds the width of each piece. A new row would be 20 px away.

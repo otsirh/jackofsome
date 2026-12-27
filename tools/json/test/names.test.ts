@@ -1,5 +1,6 @@
+import { setApart } from '@jackofsome/kit';
 import { expect, test } from 'vitest';
-import { childPath, nameOf, shortNameOf } from '../src/names.ts';
+import { childPath, inSentence, nameOf, shortNameOf } from '../src/names.ts';
 
 // What nobody can see is given by its number. It could not be told apart here either.
 test.each([
@@ -47,4 +48,9 @@ test('of a very long key only the beginning is in a sentence, and no letter is c
   expect(shortNameOf('👨‍👩‍👧'.repeat(1000))).toMatch(/^(?:👨‍👩‍👧){10,}…$/u);
   expect(shortNameOf(`\u200b${'a'.repeat(10_000)}`)).toMatch(/^"\\u200ba{90,100}…"$/);
   expect(shortNameOf('')).toBe('""');
+});
+
+test('in a sentence an escape is read from the left also in an Arabic name, and no other name gets marks for that', () => {
+  expect(inSentence('سطر\nسطر')).toBe(setApart('"سطر\u200e\\n\u200eسطر"'));
+  for (const key of ['مبلغ', 'first name', 'x\ny', '']) expect(inSentence(key)).toBe(setApart(nameOf(key)));
 });

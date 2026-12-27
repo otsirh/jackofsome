@@ -1,11 +1,12 @@
 import {
-  awaiting, CopyButton, DownloadButton, downloadBytes, emptyBox, hasUnsavedText, keep, kindOf, lookOf, pieces, savedElsewhere, Sentence, setApart,
-  showInText, TextPane, useMessages, useNameOf, usePrinting, useUpToDate, writingOf,
+  awaiting, CopyButton, DownloadButton, downloadBytes, emptyBox, hasUnsavedText, keep, kindOf, lookOf, savedElsewhere, Sentence, setApart, showInText,
+  TextPane, useMessages, useNameOf, usePrinting, useUpToDate, writingOf,
   type TextBox, type ToolProps, type Way,
 } from '@jackofsome/kit';
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { beginning } from './beginning.ts';
 import { fileName } from './fileName.ts';
+import { inOrder } from './inOrder.tsx';
 import css from './json.module.css';
 import { messages } from './messages.ts';
 import { inSentence } from './names.ts';
@@ -161,7 +162,7 @@ function TextView({ node, indent }: { node: JsonNode; indent: string }) {
     // One character more than there is room for tells whether this is all.
     const text = printJson(node, indent, room + 1);
     const start = beginning(text, room);
-    return [pieces(start), start === text] as const;
+    return [inOrder(start), start === text] as const;
   }, [node, indent, room]);
   return (
     <>
@@ -197,10 +198,12 @@ function Excerpt({ source, problem: { offset, found } }: { source: string; probl
   const after = source.slice(offset + found.length).split('\n', 1)[0]!;
   // The cut can go through the middle of an emoji, and half of one is not a character.
   const whole = (text: string) => text.replace(/\p{Surrogate}/gu, '');
-  return (
-    <pre className={css.excerpt} translate="no">
-      {(before.length > 40 ? '…' : '') + whole(before.slice(-40))}<mark>{lookOf(found).trim() ? found : ' '}</mark>
-      {whole(after.slice(0, 40)) + (after.length > 40 ? '…' : '')}
-    </pre>
-  );
+  const start = (before.length > 40 ? '…' : '') + whole(before.slice(-40));
+  const spot = lookOf(found).trim() ? found : ' ';
+  const end = whole(after.slice(0, 40)) + (after.length > 40 ? '…' : '');
+  const draw = (part: string, from: number) => {
+    const at = start.length - from;
+    return at < 0 || at >= part.length ? part : [part.slice(0, at), <mark key="">{part.slice(at, at + spot.length)}</mark>, part.slice(at + spot.length)];
+  };
+  return <pre className={css.excerpt} translate="no">{inOrder(start + spot + end, draw)}</pre>;
 }

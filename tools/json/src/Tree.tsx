@@ -1,5 +1,6 @@
 import { pieces, useMessages, usePrinting } from '@jackofsome/kit';
 import { useEffect, useState } from 'react';
+import { inOrder, TURNS } from './inOrder.tsx';
 import css from './json.module.css';
 import { messages } from './messages.ts';
 import { nameOf, shortNameOf } from './names.ts';
@@ -44,15 +45,15 @@ function Branch({ node, name, depth, selected, onSelect, room }: Props & { room:
   return (
     <li>
       <div className={css.row} data-selected={selected === node || undefined}>
-        {count > 0 ? (
+        {count > 0 && (
           <button type="button" className={css.toggle} data-once aria-expanded={open} aria-label={`${open ? t.collapse : t.expand} ${typeof name === 'string' ? shortNameOf(name) : name ?? t.root}`} onClick={() => setOpen(!open)}>
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
           </button>
-        ) : <span className={css.toggle} />}
+        )}
         <button type="button" className={css.entry} onClick={() => onSelect([])}>
-          {name !== undefined && <span className={typeof name === 'number' ? css.index : css.key} translate="no">{`${typeof name === 'string' ? nameOf(name) : name}: `}</span>}
+          {typeof name === 'number' ? <span className={css.index} translate="no">{`${name}: `}</span> : name !== undefined && keyBefore(nameOf(name))}
           {container
-            ? <span className={css.count}>{`${node.kind === 'object' ? '{ }' : '[ ]'} ${count > 0 ? t.count[node.kind](count) : ''}`}</span>
+            ? size(node.kind === 'object' ? '{ } ' : '[ ] ', count > 0 ? t.count[node.kind](count) : '')
             : <span className={css[node.kind]} translate="no">{node.kind === 'string' ? pieces(`"${node.value}"`) : node.raw}</span>}
         </button>
       </div>
@@ -75,4 +76,20 @@ function Branch({ node, name, depth, selected, onSelect, room }: Props & { room:
       )}
     </li>
   );
+}
+
+/*
+ * An Arabic word would draw the colon and the number beside it over to its other side, so it has an element of its own there.
+ * Only there: in a tree of a hundred thousand rows every element in a row takes its time.
+ */
+
+function keyBefore(name: string) {
+  if (!TURNS.test(name)) return <span className={css.key} translate="no">{`${name}: `}</span>;
+  // One in quotes can have escapes in it.
+  return <span className={css.key} translate="no"><bdi>{name.startsWith('"') ? inOrder(name) : name}</bdi>{': '}</span>;
+}
+
+function size(brackets: string, count: string) {
+  if (!TURNS.test(count)) return <span className={css.count}>{brackets + count}</span>;
+  return <><span className={css.count}>{brackets}</span><bdi className={css.count}>{count}</bdi></>;
 }

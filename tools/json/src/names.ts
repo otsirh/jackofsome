@@ -1,4 +1,4 @@
-import { BLANK, setApart, UNSEEN } from '@jackofsome/kit';
+import { BLANK, FROM_RIGHT, setApart, UNSEEN } from '@jackofsome/kit';
 import { beginning } from './beginning.ts';
 
 /**
@@ -6,6 +6,8 @@ import { beginning } from './beginning.ts';
  * right there: what parts two letters of Persian, what joins an emoji, the wide space between two words of Japanese.
  */
 const HIDDEN = new RegExp(String.raw`[${BLANK}${UNSEEN}](?<![^\0-\x7f](?:\p{M}|[\u200c\u200d\u3000](?=[^\0-\x7f]))|\ufe0f(?=\u20e3))`, 'gu');
+/** What JSON writes for a character that cannot stand between quotes as it is, such as `\n`, or for several in a row. */
+export const ESCAPES = /(?:\\(?:u[\da-f]{4}|.))+/gisu;
 /** So many letters of a key are enough to know it by. */
 const MOST = 100;
 
@@ -26,8 +28,11 @@ export function shortNameOf(key: string): string {
   return nameOf(start === key ? key : `${start}…`);
 }
 
-/** The same, set apart for a `<Sentence>`. */
-export const inSentence = (key: string): string => setApart(shortNameOf(key));
+/** The same, set apart for a `<Sentence>`. In an Arabic name an escape is still read from the left, or `\n` would look like `n\`. */
+export function inSentence(key: string): string {
+  const name = shortNameOf(key);
+  return setApart(name.startsWith('"') && FROM_RIGHT.test(name) ? name.replace(ESCAPES, '\u200e$&\u200e') : name);
+}
 
 /** The path to a child, the way it is written in JavaScript. */
 export function childPath(parent: string, key: string | number): string {

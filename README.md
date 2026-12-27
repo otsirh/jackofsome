@@ -2124,6 +2124,13 @@ If the box turned round with the first letter, Firefox would forget what can be 
 text that was deleted by mistake. When the language is changed to Arabic or from it, the whole page turns round, and
 there Firefox does forget it. The text itself stays.
 
+An Arabic or a Hebrew word draws the signs and the numbers beside it over to its other side, and after such a key -12.5
+would read "12.5-". So in the tree, in a path, in the formatted text and in the excerpt with a mistake every text with such
+letters has an element of its own (`inOrder.tsx`, `Tree.tsx`). It is read in the direction of its first letter. Everything
+around it is read from the left, and so are the escapes in it. Unicode has marks for the same purpose, but they would be
+copied along, and what is copied has to be the text and nothing else. In the box nothing can be set apart, and there the
+signs stand where the browser puts them.
+
 Parsing and showing a large text takes a while, and typing does not wait for it. A button that is pressed before the page
 has caught up goes by the text in the box, and not by the one that is still shown. `parseLater()` parses each text once,
 for the page or for the button, whichever comes first. If it is no JSON any more, nothing is handed over, and the page says
