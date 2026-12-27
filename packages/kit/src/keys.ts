@@ -44,6 +44,16 @@ export function belongsToInputMethod(event: Pick<KeyboardEvent, 'isComposing' | 
   return event.isComposing || event.keyCode === TAKEN;
 }
 
+/**
+ * Whether a key press asks to save: Ctrl+S, or ⌘S on a Mac. With Shift it is another shortcut, and the browser's.
+ *
+ * It counts in the middle of a word that an input method is still at work on. In Korean the last syllable always is, until the
+ * next key. Only a press that the input method has taken for itself is not for the page.
+ */
+export function isSaveShortcut(event: Pressed & Pick<KeyboardEvent, 'keyCode'>): boolean {
+  return hasCommandKey(event) && !event.shiftKey && shortcutLetter(event) === 's' && event.keyCode !== TAKEN;
+}
+
 /** The inputs with no text in them. All the others are typed into, also those for a number or a date. */
 const WITHOUT_TEXT = ['checkbox', 'radio', 'range', 'color', 'file', 'image', 'button', 'submit', 'reset'];
 

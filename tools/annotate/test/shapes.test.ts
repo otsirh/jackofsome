@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
-  bounds, bringInside, clipTo, constrain, dragHandle, handleAt, handles, inLines, inSight, moveBy, moveHandle, moveWithin, nextStep, rectFrom, shapeAt,
-  startShape, wholePixels, type AreaShape, type ArrowShape, type Shape, type StepShape, type TextShape,
+  bounds, bringInside, clipTo, constrain, dragHandle, handleAt, handles, inLines, inSight, moveBy, moveHandle, moveWithin, nextStep, rectFrom, sameShapes,
+  shapeAt, startShape, wholePixels, withText, type AreaShape, type ArrowShape, type Shape, type StepShape, type TextShape,
 } from '../src/shapes.ts';
 
 const measure = (text: TextShape) => inLines(text, (line, size) => line.length * size * 0.5);
@@ -125,6 +125,22 @@ describe('with the arrow keys', () => {
     // A line that is longer than the picture shows where it begins.
     expect(bringInside({ ...text, x: 300, text: 'x'.repeat(50) }, view, measure)).toMatchObject({ x: 50, y: 120 });
   });
+});
+
+test('a text that is still being typed is where it will be once it is done', () => {
+  const longer = { ...text, text: 'аб\nвгд е' };
+  expect(withText([box, text, arrow], longer)).toEqual([box, longer, arrow]);
+  expect(withText([box, arrow], longer)).toEqual([box, arrow, longer]);
+  // Emptied, it goes, and a new one that nobody has written anything into does not come.
+  expect(withText([box, text, arrow], { ...text, text: '' })).toEqual([box, arrow]);
+  expect(withText([box, arrow], { ...text, text: '' })).toEqual([box, arrow]);
+});
+
+test('two pictures are the same if the same is seen of them, and in the same order', () => {
+  expect(sameShapes([box, text], [box, { ...text }])).toBe(true);
+  for (const others of [[box], [box, text, arrow], [text, box], [box, { ...text, text: 'аб' }], [box, { ...text, color: '#00f' }]]) {
+    expect(sameShapes([box, text], others)).toBe(false);
+  }
 });
 
 test('step numbers continue from the highest', () => {

@@ -1,7 +1,7 @@
 import { ReadBackNotice } from '@jackofsome/image';
 import {
-  bringIntoView, Button, Dropzone, FileIcon, FilesTotal, formatBytes, inItsPlace, keepAsking, kitMessages, MissingNotice, Notices, parseLimit, splitUnit,
-  STAYS_HERE, toolStorage, unitName, UNITS, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
+  bringIntoView, DownloadButton, Dropzone, FileIcon, FilesTotal, formatBytes, inItsPlace, keepAsking, kitMessages, MissingNotice, Notices, parseLimit,
+  splitUnit, STAYS_HERE, toolStorage, unitName, UNITS, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
   type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { loadPdfjs, PasswordDialog, pdfMessages, useOtherReasons } from '@jackofsome/pdf';
@@ -145,13 +145,13 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
           ) : (
             <button ref={addButton} type="button" className="btn" onClick={() => input.current!.click()}>{t.other}</button>
           )}
-          <Button
+          <DownloadButton
             className="btn btn-primary" busy={packing ? fileList.packing : null}
             off={packing || typing || allNew.length === 0 || next !== null}
             onClick={() => void download()}
           >
             {items.length > 1 ? fileList.downloadAll : fileList.download}
-          </Button>
+          </DownloadButton>
         </div>
       </div>
 

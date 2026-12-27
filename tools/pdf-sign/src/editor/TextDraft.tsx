@@ -44,7 +44,7 @@ export function TextDraft({ draft, describedBy, page, scale, onType, onResize, o
   return (
     <div
       className={css.draft}
-      data-draft
+      data-draft={draft.id}
       style={{ ...around, left: draft.x * scale, top: draft.y * scale, fontFamily }}
       onClick={(event) => event.stopPropagation()}
       // The buttons are a part of it: with the keyboard they are gone to from the text, which stays open.

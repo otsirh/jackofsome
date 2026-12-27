@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { belongsToField, belongsToInputMethod, hasCommandKey, historyShortcut, shortcutLetter } from '../src/keys.ts';
+import { belongsToField, belongsToInputMethod, hasCommandKey, historyShortcut, isSaveShortcut, shortcutLetter } from '../src/keys.ts';
 
 const press = (key: string, code: string, held: Partial<Record<'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey', boolean>> = {}) => ({
   key, code, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...held,
@@ -31,6 +31,26 @@ test('undo and redo', () => {
   // German: the key that types Z asks to undo, the one in its QWERTY place to redo.
   expect(historyShortcut(press('z', 'KeyY', { ctrlKey: true }))).toBe('undo');
   expect(historyShortcut(press('y', 'KeyZ', { ctrlKey: true }))).toBe('redo');
+});
+
+test('saving', () => {
+  const asksToSave = (key: string, code: string, held: Parameters<typeof press>[2], keyCode = 83) => isSaveShortcut({ ...press(key, code, held), keyCode });
+  for (const held of [{ ctrlKey: true }, { metaKey: true }]) {
+    expect(asksToSave('s', 'KeyS', held)).toBe(true);
+    // With the caps lock on.
+    expect(asksToSave('S', 'KeyS', held)).toBe(true);
+    expect(asksToSave('ы', 'KeyS', held)).toBe(true);
+    expect(asksToSave('σ', 'KeyS', held)).toBe(true);
+    // Dvorak has S elsewhere, and O where it is on a QWERTY keyboard.
+    expect(asksToSave('s', 'Semicolon', held)).toBe(true);
+    expect(asksToSave('o', 'KeyS', held)).toBe(false);
+    // "Save as" is the browser's, and so is AltGr+S, which types ś on a Polish keyboard.
+    expect(asksToSave('S', 'KeyS', { ...held, shiftKey: true })).toBe(false);
+    expect(asksToSave('ś', 'KeyS', { ...held, altKey: true })).toBe(false);
+    // An input method has taken it for itself.
+    expect(asksToSave('Process', 'KeyS', held, 229)).toBe(false);
+  }
+  expect(asksToSave('s', 'KeyS', {})).toBe(false);
 });
 
 test('what is not a shortcut is left alone', () => {

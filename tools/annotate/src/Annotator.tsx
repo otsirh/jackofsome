@@ -1,8 +1,8 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
-  belongsToField, belongsToInputMethod, bringIntoView, Button, downloadBytes, endTyping, hasCommandKey, hasUnsavedWork, Hint, historyShortcut,
-  isFromRight, LINE_HEIGHT, newFileName, Notices, shortcutLetter, STAYS_HERE, typingBox, useAboveKeyboard, useExactLetters, useHistory, useKeyboard, useMessages,
-  useOnePointer, usePixelRatio, usePrinting, useSaid, useSamePlace, useUnsavedGuard, useUpToDate, visiblePart, type History,
+  belongsToField, belongsToInputMethod, bringIntoView, Button, DownloadButton, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut,
+  isFromRight, LINE_HEIGHT, newFileName, Notices, shortcutLetter, STAYS_HERE, typingBox, useAboveKeyboard, useExactLetters, useHistory, useKeyboard,
+  useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid, useSamePlace, useUnsavedGuard, useUpToDate, visiblePart, type History,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import css from './annotate.module.css';
@@ -12,8 +12,8 @@ import { Icon, type IconName } from './Icon.tsx';
 import { messages } from './messages.ts';
 import { ARROW_KEYS, KEYS, keysFor, ShapeElement, ShapeLayer } from './ShapeLayer.tsx';
 import {
-  bounds, bringInside, clipTo, constrain, dragHandle, fontSize, handleAt, isArea, moveBy, moveWithin, nextStep, rectFrom, settle, shapeAt,
-  startShape, touches, withRoom, type Point, type Rect, type Shape, type StepShape, type TextShape,
+  bounds, bringInside, clipTo, constrain, dragHandle, fontSize, handleAt, isArea, moveBy, moveWithin, nextStep, rectFrom, sameShapes, settle, shapeAt,
+  startShape, touches, withRoom, withText, type Point, type Rect, type Shape, type StepShape, type TextShape,
 } from './shapes.ts';
 
 const TOOLS = ['arrow', 'box', 'ellipse', 'marker', 'pen', 'text', 'step', 'hide', 'crop', 'select'] as const satisfies IconName[];
@@ -37,6 +37,7 @@ interface Scene {
   /** Null for the whole image. */
   crop: Rect | null;
 }
+const isSame = (one: Scene, other: Scene) => one.crop === other.crop && sameShapes(one.shapes, other.shapes);
 
 /**
  * What a press on the picture has begun. It happens on release, and until then it is only shown: so nothing is left
@@ -106,9 +107,13 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     return isAsBefore ? { ...before, color: text.color } : settle(text, sizes, view, measureText);
   };
   const draft = asked && settled(asked);
+  /** As it will be kept: a line that has only been begun has nothing in it. */
+  const kept = asked && settled({ ...asked, text: asked.text.trimEnd() });
+  /** The history as if that text was done. This is what goes into a file or a copy, however far the person has got with it. */
+  const now: History<Scene> = kept ? { ...history, past: [...history.past, scene], present: { ...scene, shapes: withText(scene.shapes, kept) } } : history;
   const tooLong = [...scene.shapes.filter((shape) => shape.id !== draft?.id), draft].some((shape) => shape?.kind === 'text' && !measureText(shape).isWhole);
 
-  const dirty = hasUnsavedWork(history, saved, ({ shapes, crop }) => shapes.length === 0 && !crop) || Boolean(draft?.text.trim());
+  const dirty = hasUnsavedWork(now, saved, ({ shapes, crop }) => shapes.length === 0 && !crop, isSame);
   useUnsavedGuard(dirty, t.unsaved);
   useEffect(() => {
     onDirty(dirty);
@@ -202,19 +207,17 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   };
   /** Ends typing. Without `keep` the text is thrown away, also one that was there before. */
   const closeDraft = (keep: boolean) => {
-    if (!asked || draftClosed.current) return;
+    if (!kept || draftClosed.current) return;
     draftClosed.current = true;
-    const original = scene.shapes.find((shape) => shape.id === asked.id);
-    const text = keep ? asked.text.trimEnd() : '';
+    const original = scene.shapes.find((shape) => shape.id === kept.id);
     setAsked(null);
-    if (text.trim() === '') {
-      if (original) remove(asked.id);
+    if (!keep || !kept.text) {
+      if (original) remove(kept.id);
       return;
     }
-    const shape = settled({ ...asked, text });
-    if (!original) add(shape);
-    else if (JSON.stringify(original) !== JSON.stringify(shape)) update(shape);
-    setSelectedId(asked.id);
+    if (!original) add(kept);
+    else if (JSON.stringify(original) !== JSON.stringify(kept)) update(kept);
+    setSelectedId(kept.id);
   };
 
   const activeColor = selected?.color ?? COLORS[tool === 'marker' ? markerColor : color];
@@ -381,13 +384,13 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     setProblem(null);
     setCapped(false);
     setRefused(null);
-    const result = renderImage(bitmap, scene.shapes, view, 'image/png');
+    const result = renderImage(bitmap, now.present.shapes, view, 'image/png');
     const picture = result.then(({ blob }) => blob);
     try {
       // Safari needs the promise itself, inside the click.
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': picture })]);
       setCapped((await result).capped);
-      setSaved(history);
+      setSaved(now);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (error) {
@@ -398,8 +401,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
       setProblem(reason instanceof CanvasLimitError ? 'tooLarge' : 'copyFailed');
     }
   };
-  // A text that is still being typed is in no file.
-  const isUpToDate = useUpToDate<object>(draft?.text.trim() ? {} : scene);
+  const isUpToDate = useUpToDate(now.present, isSame);
   const download = async () => {
     setProblem(null);
     setCapped(false);
@@ -407,24 +409,15 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     try {
       // A photo stays a photo: as a PNG it would be many times heavier. One that is see-through comes back as a PNG all the same.
       const type = image.lossy === null ? null : image.lossy ? 'image/jpeg' : 'image/png';
-      const { blob, capped } = await renderImage(bitmap, scene.shapes, view, type, image.size);
+      const { blob, capped } = await renderImage(bitmap, now.present.shapes, view, type, image.size);
       const name = newFileName(image.name, `-marked.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`);
-      void downloadBytes(new Uint8Array(await blob.arrayBuffer()), name, blob.type, undefined, isUpToDate).then((isTaken) => isTaken && setSaved(history));
+      void downloadBytes(new Uint8Array(await blob.arrayBuffer()), name, blob.type, undefined, isUpToDate).then((isTaken) => isTaken && setSaved(now));
       setCapped(capped);
     } catch (error) {
       if (error instanceof ReadBackError) return setRefused('download');
       console.error(error);
       setProblem(error instanceof CanvasLimitError ? 'tooLarge' : 'downloadFailed');
     }
-  };
-  /** As the picture is by now. A text that has just been finished is not in the one that the button was drawn with. */
-  const latest = useRef({ copy, download });
-  useLayoutEffect(() => {
-    latest.current = { copy, download };
-  });
-  const handOver = (way: 'copy' | 'download') => {
-    endTyping();
-    void latest.current[way]();
   };
 
   // --------------------------------------------------------------- keyboard
@@ -531,10 +524,12 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.other}</button>
           <div className={css.group}>
-            <button type="button" className="btn" title={t.download} onClick={() => handOver('download')}><Icon name="download" /><span>{t.download}</span></button>
+            <DownloadButton className="btn" title={t.download} off={false} onClick={() => void download()}>
+              <Icon name="download" /><span>{t.download}</span>
+            </DownloadButton>
             <button
               type="button" className="btn btn-primary btn-steady" title={copied ? t.copied : t.copy} data-texts={`${t.copy}\n${t.copied}`}
-              aria-live="polite" onClick={() => handOver('copy')}
+              aria-live="polite" onClick={() => void copy()}
             >
               <Icon name={copied ? 'check' : 'copy'} /><span>{copied ? t.copied : t.copy}</span>
             </button>
@@ -546,7 +541,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         {problem && <p className="error" role="alert" ref={bringIntoView}>{t[problem]}</p>}
         {tooLong && <p className="error" role="alert" ref={bringIntoView}>{t.tooLong}</p>}
         {capped && <div className={css.notice}><p className="notice" role="status" ref={bringIntoView}>{t.capped}</p></div>}
-        {refused && <div className={css.notice}><ReadBackNotice onRetry={() => handOver(refused)} /></div>}
+        {refused && <div className={css.notice}><ReadBackNotice onRetry={() => void (refused === 'copy' ? copy() : download())} /></div>}
         <Hint
           id={keysId} on={keyboard.on} tool={tool} text={t.hints[tool]} twoFingers={isFinger && goesOn && !scrolls && t.twoFingers}
           button={t.keys[tool === 'crop' || tool === 'select' || tool === 'pen' ? tool : 'put']} keys={t.keys} things={KEYS} thing={thing}

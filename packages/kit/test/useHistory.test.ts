@@ -88,6 +88,21 @@ describe('leaving', () => {
     expectAsked(true, 'a b undo file redo', 'a undo file redo');
   });
 
+  test('goes by what comes of the work, where that can be told', () => {
+    // A text that is still being typed is another object every time that somebody looks, and is in the file all the same.
+    const isBlank = (made: string[]) => made.length === 0;
+    const isSame = (one: string[], other: string[]) => one.join() === other.join();
+    const isAskedNow = (now: History<string[]>, saved: History<string[]>) => hasUnsavedWork(now, saved, isBlank, isSame);
+    const typing: History<string[]> = { past: [], present: ['a'], future: [] };
+    const done: History<string[]> = { past: [[]], present: ['a'], future: [] };
+    expect(isAskedNow({ ...typing }, typing)).toBe(false);
+    expect(isAskedNow(done, typing)).toBe(false);
+    expect(isAskedNow(advance(done, undo), typing)).toBe(false);
+    expect(isAskedNow({ ...typing, present: ['a', 'b'] }, typing)).toBe(true);
+    expect(isAskedNow({ past: [], present: [], future: [['b']] }, typing)).toBe(true);
+    expect(isAskedNow(typing, { past: [], present: [], future: [] })).toBe(true);
+  });
+
   test('asks about what has changed because something came in by itself', () => {
     const more: HistoryStep<string[]> = { kind: 'insert', change: (made) => [...made, 'x'] };
     const saved: History<string[]> = { past: [[]], present: ['a'], future: [['a', 'b']] };

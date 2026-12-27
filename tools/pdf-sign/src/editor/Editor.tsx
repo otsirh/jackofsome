@@ -1,7 +1,7 @@
 import {
-  belongsToField, bringIntoView, builtIn, Button, downloadBytes, forgetFailures, formatPercent, hasUnsavedWork, Hint, historyShortcut, ignoreHeldKey,
-  isAtWork, keepAsking, kitMessages, LoadError, loadOnce, MissingNotice, newFileName, Notices, Sentence, setApart, Still, takeHold, Trouble,
-  useHistory, useKeyboard, useLang, useMessages, useSaid, useSlow, useUnsavedGuard, useUpToDate, visiblePart, type History,
+  belongsToField, bringIntoView, builtIn, Button, DownloadButton, downloadBytes, forgetFailures, formatPercent, hasUnsavedWork, Hint, historyShortcut,
+  ignoreHeldKey, isAtWork, keepAsking, kitMessages, LoadError, loadOnce, MissingNotice, newFileName, Notices, Sentence, setApart, Still, takeHold,
+  Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useSlow, useUnsavedGuard, useUpToDate, visiblePart, type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -92,10 +92,6 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   /** The pages that could not be drawn here. Other programs use pdf.js as well, and what is added to such a page is not seen in them either. */
   const undrawn = useRef(new Set<number>());
 
-  const isBlank = ({ items, changes }: Work) => items.length === 0 && Object.keys(changes).length === 0;
-  const dirty = hasUnsavedWork(history, saved, isBlank) || Boolean(draft?.text.trim());
-  useUnsavedGuard(dirty, t.unsaved);
-
   const blanks = useBlanks(pdf);
 
   const toolbar = useRef<HTMLDivElement>(null);
@@ -132,10 +128,15 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
    */
   const toKeep = (draft: TextItem): TextItem => ({ ...draft, text: draft.text.replace(/[^\S\n]+$/gm, '').trimEnd() });
   const kept = draft && toKeep(draft);
-  /** What the file gets if it is saved now, with the text that is still being typed. */
-  const written = kept ? [...items.filter(({ id }) => id !== kept.id), kept] : items;
+  /** The history as if that text was done. The file gets it as well, however far the person has got with it. */
+  const now: History<Work> = !kept ? history
+    : { ...history, past: [...history.past, history.present], present: { items: [...items.filter(({ id }) => id !== kept.id), kept], changes } };
+  const work = now.present;
+  const isBlank = (state: Work) => Object.keys(state.changes).length === 0 && sameWork(state, { ...state, items: [] });
+  const dirty = hasUnsavedWork(now, saved, isBlank, sameWork);
+  useUnsavedGuard(dirty, t.unsaved);
   // Until a font has come, another one stands in for it, and a text can be narrower than it will be.
-  const fontsMissing = useDocumentFonts(writtenTexts(pdf, written, changes), lang);
+  const fontsMissing = useDocumentFonts(writtenTexts(pdf, work.items, changes), lang);
 
   const add = (item: Item) => {
     setItems((items) => [...items, item]);
@@ -226,7 +227,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const itemsOn = (page: number) =>
     placed.filter((item) => item.id !== draft?.id && (item.page === page || (item.id === held?.id && held.page === page)));
   const focusOn = (id: string) => {
-    const element = viewer.current?.querySelector<HTMLElement>(`[data-item="${id}"], [data-field="${id}"]`) ?? null;
+    const element = viewer.current?.querySelector<HTMLElement>(`[data-item="${id}"], [data-field="${id}"], [data-draft="${id}"] textarea`) ?? null;
     element?.focus({ preventScroll: true });
     return element;
   };
@@ -281,14 +282,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const overfull = (widgets: Widget[]) => widgets.filter((widget) =>
     widget.kind === 'text' && !widget.comb && widget.field in changes && !fitField(widget, changes[widget.field] as string, lang).isWhole);
   /** The texts that are too long for their page even in the smallest letters. */
-  const tooLong = () => written.filter((item) => item.kind === 'text' && !inLines(item, pdf.pages[item.page]!).isWhole);
+  const tooLong = () => work.items.filter((item) => item.kind === 'text' && !inLines(item, pdf.pages[item.page]!).isWhole);
   const namesOf = (widgets: Widget[]) => [...new Set(widgets.map(({ label, page }) => `${setApart(label)} (${t.page(page + 1)})`))];
 
-  const work: Work = { items: written, changes };
   const isUpToDate = useUpToDate(work, sameWork);
   /** `known` are the fields, the texts and the pages of which the person knows it, and wants the file all the same. */
   const download = async (known: (string | number)[] = []) => {
-    const current = kept ? { ...history.present, items: written } : history.present;
     setExporting('loading');
     setProblem(null);
     setTrouble(null);
@@ -301,7 +300,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       const { exportPdf, LeftOutError, PictureError, UnsupportedCharactersError } = await loadExport();
       try {
         // Only with the fonts here are the texts as wide as they will be in the file.
-        await documentFonts(writtenTexts(pdf, current.items, changes), lang);
+        await documentFonts(writtenTexts(pdf, work.items, changes), lang);
         setExporting('writing');
         // A large one can take minutes, and the person may have left the file by then.
         if (!viewer.current) return;
@@ -312,9 +311,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           return showWhere(news);
         }
         // A text goes into the file in the lines that it has on the screen.
-        const inFile = current.items.map(place).map((item) =>
+        const inFile = work.items.map(place).map((item) =>
           (item.kind === 'text' ? { ...item, text: inLines(item, pdf.pages[item.page]!).lines.join('\n') } : item));
-        const { bytes, widgets, unseenOn } = await exportPdf({ ...pdf, ...current, items: inFile, loadFont: documentFontBytes, lang, open: openFinished })
+        const { bytes, widgets, unseenOn } = await exportPdf({ ...pdf, ...work, items: inFile, loadFont: documentFontBytes, lang, open: openFinished })
           .then((bytes) => ({ bytes, widgets: [], unseenOn: [] }), (error: unknown) => {
             if (!(error instanceof LeftOutError)) throw error;
             console.error(error);
@@ -325,11 +324,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         if (pages.some((page) => !known.includes(page))) return setUnseen({ pages, known });
         // Writing a long one takes a while, and the person may have left it meanwhile.
         if (!viewer.current) return;
-        const suffix = current.items.some((item) => item.kind === 'image') ? 'signed' : 'filled';
+        const suffix = work.items.some((item) => item.kind === 'image') ? 'signed' : 'filled';
         void downloadBytes(bytes, newFileName(pdf.fileName, `-${suffix}.pdf`), 'application/pdf', undefined, isUpToDate).then((isTaken) => {
           if (!isTaken) return;
-          setMade({ work: current, key: crypto.randomUUID() });
-          if (widgets.length === 0) setSaved({ ...history, present: current });
+          setMade({ work, key: crypto.randomUUID() });
+          if (widgets.length === 0) setSaved(now);
         });
         if (widgets.length > 0) setProblem(t.leftOut(namesOf(widgets).join(', ')));
       } catch (error) {
@@ -504,12 +503,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         </div>
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.otherFile}</button>
-          <Button
+          <DownloadButton
             className="btn btn-primary" off={exporting !== null} busy={!exporting ? null : fontsMissing ? t.loadingFont : t.preparing}
             onClick={() => void download()}
           >
             <Icon name="download" /><span>{t.download}</span>
-          </Button>
+          </DownloadButton>
         </div>
         <Still>
           {unwritten && <p className="error" role="alert"><Sentence>{unwritten}</Sentence></p>}

@@ -82,6 +82,8 @@ test.each([
   ['the button before it', [['keydown', { key: 'Enter', target: COPY }], ['click', { target: COPY }]]],
   ['a menu', [['keydown', { key: 'ArrowDown', target: DOWNLOAD }], ['change', { target: DOWNLOAD }]]],
   ['a shortcut', [['keydown', { key: 'c', ctrlKey: true }]]],
+  // The button may be off by then, because it was pressed already, and tell of no click any more.
+  ['the one that saves, wherever the focus is', [['keydown', { key: 's', ctrlKey: true, target: TEXT_BOX }]]],
 ] as const)('the keyboard asks for something as well, with %s', (_, events) => {
   tell('keydown', { key: 'Tab' });
   expect(kit.isAtWork()).toBe(true);

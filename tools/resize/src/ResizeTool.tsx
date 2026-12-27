@@ -3,9 +3,9 @@ import {
   type ImageFailure, type Lacks, type OutputType, type Size,
 } from '@jackofsome/image';
 import {
-  arrivalOf, bringIntoView, Button, downloadBlob, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange, inItsPlace,
-  isFolder, isMistake, kitMessages, LateError, LeftOutContext, LoadError, MissingNotice, Notices, openFolder, parseLimit, Sentence, splitUnit, STAYS_HERE,
-  toolStorage, unitName, UNITS, untilHere, useDownloadAll, useKeyboard, useLang, useMessages, useMissing, usePageFiles, useSettled,
+  arrivalOf, bringIntoView, downloadBlob, DownloadButton, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange,
+  inItsPlace, isFolder, isMistake, kitMessages, LateError, LeftOutContext, LoadError, MissingNotice, Notices, openFolder, parseLimit, Sentence, splitUnit,
+  STAYS_HERE, toolStorage, unitName, UNITS, untilHere, useDownloadAll, useKeyboard, useLang, useMessages, useMissing, usePageFiles, useSettled,
   type FileFailure, type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -272,13 +272,13 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
           <button type="button" className="btn files-add" title={t.add} aria-label={t.add} onClick={() => input.current!.click()}>
             <FileIcon name="add" /><span>{t.add}</span>
           </button>
-          <Button
+          <DownloadButton
             className="btn btn-primary" busy={packing ? fileList.packing : null}
             off={packing || typing || pending !== null || isAwaited || done.length === 0}
             onClick={() => void downloadAll(done.map((item) => ({ name: nameOf(item), blob: item.result!.blob })))}
           >
             {items.length === 1 ? fileList.download : fileList.downloadAll}
-          </Button>
+          </DownloadButton>
         </div>
       </div>
 

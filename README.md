@@ -51,7 +51,8 @@ The rules that keep it simple:
    folder, and `accent` must be a color on which white can be read. The tints and texts that are made of it can then be
    read as well: `packages/kit/test/accent.test.ts` computes them for every tool.
 2. A React component as the `default` export, taking `ToolProps`, and beside it its `messages` (see "The first visit to a
-   tool"). In its styles, whatever has letters in it or is pressed counts in `rem` (see "Larger letters").
+   tool"). In its styles, whatever has letters in it or is pressed counts in `rem` (see "Larger letters"). Its button for
+   the finished file is a `DownloadButton` from `@jackofsome/kit`, which Ctrl+S presses too (see "Without a mouse").
 3. The name and description in all languages are in `about.ts`, and the on-screen texts in `src/locales/<language>.ts`.
 4. `npm install`.
 5. A test in `e2e/` that goes from a file dropped on the home page to what the tool gives back (see "Browser tests").
@@ -862,9 +863,23 @@ A browser takes the focus away from a button that is `disabled` as well: "Undo" 
 while the file is being made. So the tools use `<Button off={…}>` from the kit instead. While the keyboard is on it, it
 keeps the focus and does nothing. `packages/kit/test/button.test.ts` finds a button that is switched off without it.
 
-Whoever presses a button by voice does not take the focus from the text that is being typed, as a mouse and the keyboard
-do. That text is in the finished file all the same: annotate ends it first (`endTyping()` in the kit), and pdf-sign puts
-it into the file as far as it goes.
+Everywhere else Ctrl+S, or ⌘S on a Mac, saves what one is working on. A browser offers to save the web page with it, as
+"Sign a PDF.html", and whoever presses Enter there out of habit takes that for the signed contract. So as soon as
+something is open in a tool, the key presses its button for the finished file, wherever the focus is. This is one rule in
+one place (`saveWithKey()` in the kit), and it presses that very button. So whatever holds for a press holds for the key: a
+button that is off does nothing, a second press in a row gives no second file, and a question stays a question. What is
+just being drawn or moved goes into the file as soon as it is let go. In an open dialog the key does nothing.
+
+All that a tool does for it is to have a `<DownloadButton>` where it would have a `<Button>`. That one says in its title
+which key it is, and tells screen readers in `aria-keyshortcuts`, by which the rule finds it. The browser keeps the key
+where nothing is open, in `diff`, which has nothing to save, and with Shift. If something is open that no file can be made
+of, such as a JSON text with a mistake in it, there is no such button. Then `data-no-file` says so, and the browser does
+not get the key either.
+
+Neither this key nor somebody who presses a button by voice takes the focus from the text that is being typed, as a mouse
+does. That text is in the finished file all the same, as far as it goes, and its box stays open: the next letters are for
+it. In pdf-sign and annotate `now` is the history as if the text was done. So nobody is asked about a text that is in the
+file already (see "Work that is in no file").
 
 ### With a pen, a finger or a mouse
 

@@ -1,7 +1,8 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  belongsToField, bringIntoView, Button, downloadBytes, formatPercent, glide, hasUnsavedWork, historyShortcut, MissingNotice, newFileName, Notices,
-  untilHere, useHistory, useKeyboard, useLang, useMessages, useUnsavedGuard, useUpToDate, type History,
+  belongsToField, bringIntoView, Button, DownloadButton, downloadBytes, formatPercent, glide, hasUnsavedWork, historyShortcut, MissingNotice,
+  newFileName, Notices, untilHere, useHistory, useKeyboard, useLang, useMessages, useUnsavedGuard, useUpToDate,
+  type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
@@ -225,12 +226,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         </div>
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.otherFile}</button>
-          <Button
+          <DownloadButton
             ref={downloadButton} className="btn btn-primary" busy={busy}
             off={boxes.present.length === 0 || progress !== null || covering !== null} onClick={() => void download()}
           >
             <Icon name="download" /><span>{t.download}</span>
-          </Button>
+          </DownloadButton>
         </div>
       </div>
 

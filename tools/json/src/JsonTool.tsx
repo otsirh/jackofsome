@@ -1,6 +1,7 @@
 import {
-  awaiting, CopyButton, downloadBytes, emptyBox, hasUnsavedText, keep, kindOf, lookOf, pieces, savedElsewhere, Sentence, setApart, showInText,
-  TextPane, useMessages, useNameOf, usePrinting, useUpToDate, writingOf, type TextBox, type ToolProps,
+  awaiting, CopyButton, DownloadButton, downloadBytes, emptyBox, hasUnsavedText, keep, kindOf, lookOf, pieces, savedElsewhere, Sentence, setApart,
+  showInText, TextPane, useMessages, useNameOf, usePrinting, useUpToDate, writingOf,
+  type TextBox, type ToolProps,
 } from '@jackofsome/kit';
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { beginning } from './beginning.ts';
@@ -63,7 +64,7 @@ export default function JsonTool({ initialFile }: ToolProps) {
         ) : result.problem.code === 'empty' ? (
           <p className={css.empty}>{t.empty}</p>
         ) : (
-          <div className={css.problem}>
+          <div className={css.problem} data-no-file>
             <p className="error"><Said problem={result.problem} /></p>
             <p>{t.where(result.problem.line, result.problem.column)}</p>
             <Excerpt source={settled.source} problem={result.problem} />
@@ -125,7 +126,7 @@ function Result({ node, duplicateKeys, hasMark, latest, isUpToDate, from, view, 
         </div>
         <div className={css.group}>
           <CopyButton text={text} onCopied={onSaved} />
-          <button type="button" className="btn" onClick={download}>{t.download}</button>
+          <DownloadButton className="btn" off={false} onClick={download}>{t.download}</DownloadButton>
         </div>
       </div>
       {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}><Sentence>{t.duplicates(duplicateKeys.slice(0, 10).map(setApart).join(', '))}</Sentence></p>}

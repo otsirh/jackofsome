@@ -1,7 +1,7 @@
 import '@fontsource-variable/golos-text';
 import '@jackofsome/kit/tokens.css';
 import './shell.css';
-import { ignoreSecondPress, stayWhenPrinted, watchHands } from '@jackofsome/kit';
+import { ignoreSecondPress, saveWithKey, stayWhenPrinted, watchHands } from '@jackofsome/kit';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
@@ -37,6 +37,7 @@ keepChanges();
 keepWhole();
 watchHands();
 ignoreSecondPress();
+saveWithKey();
 stayWhenPrinted();
 
 const draw = () => createRoot(document.getElementById('root')!).render(

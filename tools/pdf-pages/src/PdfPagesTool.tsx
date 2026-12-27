@@ -1,8 +1,8 @@
 import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice, useLacking } from '@jackofsome/image';
 import {
-  arrivalOf, belongsToField, bringIntoView, Button, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace, isFolder, keepAsking,
-  kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, Notices, openFolder, realType, Sentence, setApart, shortcutLetter, untilHere,
-  useHistory, useKeyboard, useMessages, useMissing, useNames, usePageFiles, useShowOnce, useUnsavedGuard, useUpToDate,
+  arrivalOf, belongsToField, bringIntoView, Button, DownloadButton, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace,
+  isFolder, keepAsking, kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, Notices, openFolder, realType, Sentence, setApart,
+  shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, useNames, usePageFiles, useShowOnce, useUnsavedGuard, useUpToDate,
   type History, type ToolProps,
 } from '@jackofsome/kit';
 import { loadPdfjs, PasswordDialog, pdfMessages, PrintInstead, useOtherReasons } from '@jackofsome/pdf';
@@ -344,12 +344,12 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
           </Button>
         </div>
         {/* Not with half of the files, unless somebody gives up those that do not arrive. But a lost connection does not keep anybody from what is here. */}
-        <Button
+        <DownloadButton
           ref={downloadButton} className={`btn btn-primary btn-steady ${css.download}`} title={t.download} data-texts={`${t.download}\n${t.saving}`}
           off={saving || (opening > 0 && !missing) || late.length > 0 || pages.length === 0} onClick={() => void download()}
         >
           <Icon name="download" /><span>{saving ? t.saving : t.download}</span>
-        </Button>
+        </DownloadButton>
       </div>
 
       <Notices className={css.messages}>

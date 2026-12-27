@@ -160,6 +160,17 @@ export function settle(text: TextShape, sizes: readonly number[], view: Rect, me
   return bringInside(fits, view, measure) as TextShape;
 }
 
+/** The shapes with this text among them, in its old place or on top of the others. One without letters is none of them. */
+export function withText(shapes: Shape[], text: TextShape): Shape[] {
+  const place = shapes.findIndex(({ id }) => id === text.id);
+  const at = place < 0 ? shapes.length : place;
+  return [...shapes.slice(0, at), ...(text.text ? [text] : []), ...shapes.slice(at + 1)];
+}
+
+/** Whether the same is seen of both. A text that is still being typed is another object every time that somebody looks. */
+export const sameShapes = (some: Shape[], others: Shape[]): boolean =>
+  some.length === others.length && some.every((shape, index) => shape === others[index] || JSON.stringify(shape) === JSON.stringify(others[index]));
+
 /** What starts in the middle of what is seen when there is no mouse to draw it with, in pixels of the screen. */
 const START = {
   arrow: { width: 120, height: 80 }, box: { width: 180, height: 110 }, ellipse: { width: 180, height: 110 },

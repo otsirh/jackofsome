@@ -36,18 +36,21 @@ export function advance<T>(history: History<T>, step: HistoryStep<T>): History<T
  * Whether leaving would lose work that is in no file. It is one rule for all tools, so that they ask alike.
  *
  * `saved` is where the history was when the last file was asked for, or at the opening if there is none yet. `isBlank`
- * tells the states in which nobody has done anything, such as the one right after the opening.
+ * tells the states in which nobody has done anything, such as the one right after the opening. `isSame` is for a tool in
+ * which the same can come of two of them: a text that went into the file while it was typed is another object once it is done.
  *
  * What is on the screen counts, unless it is what went into that file. An empty screen stands for what undo would bring
  * back to it. And what redo leads to counts, unless it was a step of the history by then: it is in the file, or it was
  * taken back before the file was made.
  */
-export function hasUnsavedWork<T>(now: History<T>, saved: History<T>, isBlank: (state: T) => boolean): boolean {
+export function hasUnsavedWork<T>(
+  now: History<T>, saved: History<T>, isBlank: (state: T) => boolean, isSame: (one: T, other: T) => boolean = Object.is,
+): boolean {
   const shown = ({ past, present }: History<T>) => [...past, present].findLast((state) => !isBlank(state));
-  const work = shown(now);
-  if (work !== undefined && work !== shown(saved)) return true;
+  const [work, inFile] = [shown(now), shown(saved)];
+  if (work !== undefined && work !== inFile && (inFile === undefined || !isSame(work, inFile))) return true;
   const known = new Set([...saved.past, saved.present, ...saved.future]);
-  return now.future.some((state) => !isBlank(state) && !known.has(state));
+  return now.future.some((state) => !isBlank(state) && !known.has(state) && ![...known].some((other) => isSame(state, other)));
 }
 
 /**

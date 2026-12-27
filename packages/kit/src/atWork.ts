@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { belongsToField, hasCommandKey, shortcutLetter } from './keys.ts';
+import { belongsToField, hasCommandKey, isSaveShortcut, shortcutLetter } from './keys.ts';
 
 /**
  * What asks the page for something: the button that stands out, those in a message, and the menu of languages at the top.
@@ -97,8 +97,9 @@ export function watchHands(): void {
   on(['wheel', 'touchmove'], () => (goneOn = true));
   on(['keydown'], (event) => {
     if (event.repeat || MODIFIERS.includes(event.key)) return;
-    // Where nothing can be typed, Ctrl+C is as good as the button that copies.
-    goneOn = !hasCommandKey(event) || shortcutLetter(event) !== 'c' || belongsToField(event);
+    // Ctrl+S is as good as the button for the file, and where nothing can be typed, Ctrl+C is as good as the one that copies.
+    const copies = hasCommandKey(event) && shortcutLetter(event) === 'c' && !belongsToField(event);
+    goneOn = !copies && !isSaveShortcut(event);
   });
   // Enter and the space bar press a button too, and that is a click as well. With the arrows a menu only changes.
   on(['click', 'change'], ({ target }) => {
