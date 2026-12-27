@@ -224,6 +224,7 @@ describe('a copied page shows no more and no less than the page did', () => {
     }, { drawn: 1 }],
     ['its font is in the list of the fields too', { 1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [9 0 R] >> >>' }, { text: 'Second' }],
     ['its font is in the list of the articles too', { 1: '<< /Type /Catalog /Pages 2 0 R /Threads [9 0 R] >>' }, { text: 'Second' }],
+    ['its font is in the list of the bookmarks too', { 1: '<< /Type /Catalog /Pages 2 0 R /Outlines << /First 9 0 R >> >>' }, { text: 'Second' }],
     ['its list of resources is in the list of the layers too', {
       1: '<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [10 0 R] /D << >> >> >>', 4: second('10 0 R'), 10: '<< /XObject << /X 11 0 R >> >>',
       7: stream('/X Do'), 11: stream('0 0 9 9 re f', '/Type /XObject /Subtype /Form /BBox [0 0 9 9]'),

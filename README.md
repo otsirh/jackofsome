@@ -1472,8 +1472,9 @@ not chosen becomes empty. Many programs give one list of resources to all pages,
 them, to notes and to the form. Of each such list only what the kept pages draw is taken (`copy/resources.ts`),
 otherwise the pictures of the deleted pages would stay in the file. For the same reason the layers on which only deleted
 pages draw something are left out, and so are the articles that go on from page to page, and what a button on a deleted
-page stands for in its group. `packages/pdf/test/left-out.test.ts` guards all this with documents made at random, in
-which everything has a word of its own: the new file must have those of the kept pages, and no others.
+page stands for in its group. A field brings the fields above it along. If a damaged file has a page or a bookmark in
+their place, that one stays behind. `packages/pdf/test/left-out.test.ts` guards all this with documents made at random,
+in which everything has a word of its own: the new file must have those of the kept pages, and no others.
 Form fields can still be filled in, and internal links lead to the page's new place. A page that a file lists in
 several places comes out as that many pages, for each to be turned by itself (`copy/duplicate.ts`, shared with
 pdf-sign).

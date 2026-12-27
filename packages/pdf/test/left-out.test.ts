@@ -1,4 +1,4 @@
-import { PDFDocument, PDFName, PDFPage, PDFRawStream, PDFString, type PDFContext, type PDFObject, type PDFRef } from '@cantoo/pdf-lib';
+import { PDFDict, PDFDocument, PDFName, PDFPage, PDFRawStream, PDFString, type PDFContext, type PDFObject, type PDFRef } from '@cantoo/pdf-lib';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { describe, expect, test } from 'vitest';
 import { PageCopier } from '../src/copy/pages.ts';
@@ -134,7 +134,7 @@ describe('what is only on a page that is left out stays behind', () => {
     ['an article that goes on there', (doc) => {
       const [thread, bead] = [doc.context.nextRef(), doc.context.nextRef()];
       doc.context.assign(thread, doc.context.obj({ F: bead, I: { Title: PDFString.of('LEFTARTICLE') } }));
-      doc.context.assign(bead, doc.context.obj({ T: thread, N: bead, V: bead, R: [0, 0, 9, 9] }));
+      doc.context.assign(bead, doc.context.obj({ T: thread, N: bead, V: bead, R: [0, 0, 9, 9], Name: PDFString.of('LEFTPART') }));
       doc.catalog.set(n('Threads'), doc.context.obj([thread]));
       return { S: 'Thread', B: bead };
     }],
@@ -162,6 +162,52 @@ describe('what is only on a page that is left out stays behind', () => {
       const [page, other] = [draw(doc, ''), draw(doc, '')];
       annotate(page, { Subtype: 'Widget', FT: 'Btn', Ff: 1 << 16, T: PDFString.of('KEPTBUTTON'), A: make(doc, other) });
     })).toEqual(['KEPTBUTTON']);
+  });
+
+  // A field may have another one above it, and says which. In a damaged file, or in one made for this, that may be anything.
+  test.each<[string, (doc: PDFDocument, other: PDFPage, own: PDFPage) => PDFObject]>([
+    ['the page that it is on', (_doc, _other, own) => own.ref],
+    ['a page that does not say that it is one', (doc, other) => {
+      other.node.delete(n('Type'));
+      put(other, { Contents: stream(doc, '% LEFTCONTENT') });
+      return other.ref;
+    }],
+    ['the list of the pages, with what they share', (doc) => {
+      const list = doc.catalog.get(n('Pages'))!;
+      doc.context.lookup(list, PDFDict).set(n('Resources'), doc.context.obj({ XObject: { Left: form(doc, '% LEFTDRAWING') } }));
+      return list;
+    }],
+    ['an article', (doc) => {
+      const thread = add(doc, { F: { R: [0, 0, 9, 9] }, I: { Title: PDFString.of('LEFTARTICLE') } });
+      doc.catalog.set(n('Threads'), doc.context.obj([thread]));
+      return thread;
+    }],
+    ['a bookmark', (doc, other) => {
+      const bookmark = add(doc, { Title: PDFString.of('LEFTBOOKMARK'), Dest: [other.ref, 'Fit'] });
+      doc.catalog.set(n('Outlines'), doc.context.obj({ First: bookmark, Last: bookmark }));
+      return bookmark;
+    }],
+  ])('though it is where the field above a kept one should be: %s', async (_, make) => {
+    const made = await PDFDocument.create();
+    const [page, other] = [draw(made, ''), draw(made, '')];
+    const field = annotate(page, { Subtype: 'Widget', FT: 'Tx', T: PDFString.of('name'), V: PDFString.of('KEPTTEXT'), Parent: make(made, other, page) });
+    made.catalog.set(n('AcroForm'), made.context.obj({ Fields: [field] }));
+    const doc = await keep(await PDFDocument.load(await made.save({ updateFieldAppearances: false })), [0]);
+    expect(textIn(doc)).not.toMatch(/LEFT/);
+    expect(doc.getForm().getTextField('name').getText()).toBe('KEPTTEXT');
+  });
+
+  test.each<[string, (above: PDFRef) => PDFRef[] | Dict]>([
+    ['Threads', (above) => [above]], ['Outlines', (above) => ({ First: above })],
+  ])('but not the field above a kept one, though a damaged file has it in another list too: %s', async (list, make) => {
+    const made = await PDFDocument.create();
+    const above = made.context.nextRef();
+    const field = annotate(draw(made, ''), { Subtype: 'Widget', Parent: above });
+    made.context.assign(above, made.context.obj({ FT: 'Tx', T: PDFString.of('name'), V: PDFString.of('KEPTTEXT'), Kids: [field] }));
+    made.catalog.set(n('AcroForm'), made.context.obj({ Fields: [above] }));
+    made.catalog.set(n(list), made.context.obj(make(above) as Dict));
+    const doc = await keep(await PDFDocument.load(await made.save({ updateFieldAppearances: false })), [0]);
+    expect(doc.getForm().getTextField('name').getText()).toBe('KEPTTEXT');
   });
 
   test('though it is a note that is on no page any more, and one that is answers it', async () => {

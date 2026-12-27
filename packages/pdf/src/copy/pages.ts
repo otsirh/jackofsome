@@ -54,18 +54,22 @@ export class PageCopier {
 
     // First everything is put in order in the source, which is thrown away
     // afterwards, so that copying does not reach for anything that must stay behind.
-    const leftOut = ownedElsewhere(doc);
+    const elsewhere = ownedElsewhere(doc);
+    const leftOut = new Set([...elsewhere.notes, ...elsewhere.others]);
     const annotations = chosen.map((page) => keepAnnotations(doc, page.node, targets, places, fields));
-    const roots = pruneFields(doc, fields);
-    // What is kept comes along, with the fields it hangs on.
+    // What is kept comes along, with the fields it hangs on. In a damaged file a page or a bookmark may be where such a field
+    // should be. That one stays behind, and nothing hangs on it any more.
     for (const kept of annotations.flat()) {
       let ref: PDFObject | undefined = kept;
       for (let level = 0; ref instanceof PDFRef && level < 50; level++) {
         leftOut.delete(ref);
-        const above: PDFObject | undefined = doc.context.lookup(ref);
-        ref = above instanceof PDFDict ? above.get(name('Parent')) : undefined;
+        const dict: PDFObject | undefined = doc.context.lookup(ref);
+        if (!(dict instanceof PDFDict)) break;
+        if (elsewhere.others.has(dict.get(name('Parent')) as PDFRef)) dict.delete(name('Parent'));
+        ref = dict.get(name('Parent'));
       }
     }
+    const roots = pruneFields(doc, fields);
     // What no page asks for must not be reached at all. A field leads to its boxes on other pages, so all of
     // the lists are cut down before anything is copied.
     const form = doc.catalog.lookup(name('AcroForm'));
@@ -199,27 +203,27 @@ function keepAnnotations(
 /**
  * All that belongs to one page or to the whole document, so that no page brings it along because something on it leads
  * there: a button that clears the fields of another page or goes to an article, an answer to a note that was removed. The
- * bookmarks tell of all pages. Those that are to come along are made anew (`bookmarks.ts`).
+ * bookmarks tell of all pages. Those that are to come along are made anew (`bookmarks.ts`). The notes and the fields are
+ * apart from the rest, because the kept ones do come along.
  */
-function ownedElsewhere(doc: PDFDocument): Set<PDFRef> {
+function ownedElsewhere(doc: PDFDocument): { notes: PDFRef[]; others: ReadonlySet<PDFRef> } {
   const { catalog, context } = doc;
   const form = catalog.lookup(name('AcroForm'));
+  // In a damaged file such a list may lead to a font, or to something else that a page needs. That has none of these entries.
+  const having = (refs: Set<PDFRef>, ...keys: string[]) => [...refs].filter((ref) => keys.some((key) => context.lookup(ref, PDFDict).has(name(key))));
   // A page may not say that it is one. That it is in the list of the pages is enough.
   const pages = reachedFrom(doc, [catalog.get(name('Pages'))], 'Kids');
   const onPages = (key: string) => [...pages].map((page) => context.lookup(page, PDFDict).get(name(key)));
-  const others = [
-    // The fields above a note and below another field, and the note that one answers.
-    ...reachedFrom(doc, [form instanceof PDFDict ? form.get(name('Fields')) : undefined, ...onPages('Annots')], 'Parent', 'Kids', 'IRT'),
-    // An article and its parts, which go on from page to page: the first of them, its article, and the parts next to it.
-    ...reachedFrom(doc, [catalog.get(name('Threads')), ...onPages('B')], 'F', 'T', 'N', 'V'),
-    ...reachedFrom(doc, [catalog.get(name('Outlines'))], 'First', 'Next'),
-  ];
-  // In a damaged file such a list may lead to a font, or to something else that a page is drawn with.
-  return new Set([...pages, ...others.filter((ref) => OF_THOSE.some((key) => context.lookup(ref, PDFDict).has(key)))]);
+  // The fields above a note and below another field, and the note that one answers.
+  const notes = reachedFrom(doc, [form instanceof PDFDict ? form.get(name('Fields')) : undefined, ...onPages('Annots')], 'Parent', 'Kids', 'IRT');
+  // An article and its parts, which go on from page to page: the first of them, its article, and the parts next to it.
+  const articles = reachedFrom(doc, [catalog.get(name('Threads')), ...onPages('B')], 'F', 'T', 'N', 'V');
+  const bookmarks = reachedFrom(doc, [catalog.get(name('Outlines'))], 'First', 'Next');
+  return {
+    notes: having(notes, 'Rect', 'FT', 'T', 'Kids', 'Parent', 'V', 'Contents'),
+    others: new Set([...pages, ...having(articles, 'F', 'R'), ...having(bookmarks, 'Title')]),
+  };
 }
-
-/** Every note, field and bookmark, every article and each of its parts has at least one of these, and nothing to draw with has any. */
-const OF_THOSE = ['Rect', 'FT', 'T', 'Kids', 'Parent', 'V', 'Contents', 'F', 'R', 'Title'].map(name);
 
 /** The dictionaries among these objects and in these lists, and all those that they lead to by any of these entries. */
 function reachedFrom({ context }: PDFDocument, open: (PDFObject | undefined)[], ...keys: string[]): Set<PDFRef> {
