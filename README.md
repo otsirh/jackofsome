@@ -1048,8 +1048,8 @@ twice as large. What can be as wide as it likes, such as an enlarged page of a P
 - Nothing up there gets wider by itself. It could go to the next row, and all that is under it would move, just when
   somebody presses it. The class `btn-steady` keeps room for what a button says only for a moment, such as "Copied", and
   `data-room` keeps it for what is no button, such as the size of all files. While a file is being made, `busy` of `Button`
-  says how far it has got, in the room of the usual words. Only a low window has no room to keep, and there it is one row
-  whatever they say.
+  says how far it has got, in the room of the usual words. A word that can be wider than those has a mark in its text
+  (`\u00ad`) where it may be parted. Only a low window has no room to keep, and there it is one row whatever they say.
 - In a low window, such as that of a phone lying on its side, they are one row, no more than 60 pixels high. What gives
   way for that, each tool says in its own styles: words beside an icon, the link to another file. In annotate the colors
   go to the side of the image, and in the dialog for a signature they go to the side of the pad. So all of that dialog is
