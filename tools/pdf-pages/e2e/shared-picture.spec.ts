@@ -1,5 +1,5 @@
 import { deflateSync } from 'node:zlib';
-import { expect, jpeg, rawPages, rawPdf, readPdf, stream, test, type TestFile } from '@jackofsome/e2e';
+import { expect, jpeg, rawPages, rawPdf, readPdf, stream, test, type Look, type TestFile } from '@jackofsome/e2e';
 
 const NAME = 'Maria Petrova';
 
@@ -94,6 +94,22 @@ test('if a page still carries a part of a deleted one, the person is asked befor
   // It looks the same, with the stamp. Only the edges are a little softer.
   const [now, before] = [await looks.pdf(saved), await looks.pdf(spread)];
   for (const [color, within] of [['#000000', 100], ['#e04030', 20]] as const) expect(now.find(color, within)).toBeNear(before.find(color, within)!, 2);
+});
+
+test('a page that becomes a picture, or is shown as one, has letters with gray edges', async ({ page, site, looks }) => {
+  await site.open('/pdf-pages');
+  await site.drop(spread);
+  // For the dots of their own screens, Linux and Windows draw them with coloured ones, and there nowhere else than here is it seen.
+  const small = await looks.drawnOn(page.getByRole('listitem').first().locator('canvas'));
+  const above = (look: Look) => look.part({ x: 0, y: 0, width: look.width, height: Math.floor(look.height / 2) });
+  expect(above(small).find('#000000', 160)).not.toBeNull();
+  expect(above(small).farFromGray(), 'in the list').toBeLessThan(8);
+
+  await page.getByRole('button', { name: 'Delete: Page 2' }).click();
+  await page.getByRole('button', { name: 'Download PDF' }).click();
+  const picture = await looks.picture(jpegIn(await site.download(page.getByRole('button', { name: 'Save as a picture' }))));
+  expect(above(picture).find('#000000', 60)).not.toBeNull();
+  expect(above(picture).farFromGray(), 'in the file').toBeLessThan(8);
 });
 
 test('the question is over once the pages are others', async ({ page, site }) => {

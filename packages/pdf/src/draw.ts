@@ -58,6 +58,15 @@ function render(page: PDFPageProxy, how: Parameters<PDFPageProxy['render']>[0]):
   return task;
 }
 
+/**
+ * Prepares a canvas for a page that is not only looked at as it is drawn, but goes into a file or gets turned. By itself pdf.js
+ * would take a context that is not see-through, on which Linux and Windows draw letters with coloured edges, made for the dots
+ * of a screen. It takes the one that is there.
+ */
+export function seeThrough(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
+  return canvas.getContext('2d', { willReadFrequently: true });
+}
+
 /** Draws a page. If a file of the site is missing for it, this goes on once the file is here. */
 export function draw(page: PDFPageProxy, { canvasFactory, onBegin, ...how }: How): Drawing {
   let whole = true;

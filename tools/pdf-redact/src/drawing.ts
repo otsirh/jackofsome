@@ -1,5 +1,5 @@
 import { CanvasLimitError, isSafe, readPixels } from '@jackofsome/image';
-import { draw } from '@jackofsome/pdf';
+import { draw, seeThrough } from '@jackofsome/pdf';
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Beyond, Size } from './boxes.ts';
 import { common, isEmpty, mend, uncovered, within, type Area, type Lost } from './engine/pixels.ts';
@@ -220,9 +220,8 @@ async function drawOnce(page: PDFPageProxy, canvas: HTMLCanvasElement, raster: R
 
   canvas.width = sheet.right;
   canvas.height = sheet.bottom;
-  // pdf.js gets this same one when it asks. It would ask for one that is not see-through, on which some systems draw
-  // letters with coloured edges for the dots of a screen, and those reach a pixel further.
-  const context = canvas.getContext('2d', { willReadFrequently: true });
+  // Coloured edges would also reach a pixel further than the letters.
+  const context = seeThrough(canvas);
   if (!context) throw new CanvasLimitError('No room for another canvas');
   watch(context, true);
 

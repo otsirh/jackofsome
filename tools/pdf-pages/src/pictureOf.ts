@@ -1,6 +1,6 @@
 import { assertReadsBack, encode, safeSize } from '@jackofsome/image';
 import { freeCanvas } from '@jackofsome/kit';
-import { draw } from '@jackofsome/pdf';
+import { draw, seeThrough } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Picture } from './engine/assemble.ts';
 
@@ -20,6 +20,7 @@ export async function pictureOf(doc: PDFDocumentProxy, index: number): Promise<P
   try {
     canvas.width = size.width;
     canvas.height = size.height;
+    seeThrough(canvas);
     // On some pages pdf.js reads back what it has drawn so far and draws with that.
     assertReadsBack();
     // Both sides are in whole pixels, so the scale is not quite the same across and down.

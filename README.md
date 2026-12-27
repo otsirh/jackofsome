@@ -1617,6 +1617,9 @@ text under the box, only black pixels. The color is solid for the same reason as
 sometimes be recovered. Before saving, the picture is read back from the canvas and every pixel under a box is checked
 to be black (`engine/pixels.ts`): a browser that is out of memory may accept the drawing and keep nothing of it.
 
+Whatever is drawn for a file is drawn on a canvas that is see-through (`seeThrough()`), also in `pdf-pages`. On any other,
+Linux and Windows draw letters with coloured edges, which make them sharper on their own screen and nowhere else.
+
 A box lies exactly on what it was drawn over, on a page of any size, and covers every pixel that it touches. The page
 and its boxes are measured by the same two scales, one across and one down (`engine/raster.ts`): both sides of the
 picture are in whole pixels, so the two are seldom quite the same, and on a long page that adds up.

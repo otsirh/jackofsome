@@ -41,6 +41,16 @@ export class Look {
     return right < 0 ? null : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
   }
 
+  /** How far its most colourful pixel is from gray: the most that two of its red, green and blue differ by. */
+  farFromGray(): number {
+    let most = 0;
+    for (let at = 0; at < this.pixels.length; at += 4) {
+      const color = this.pixels.subarray(at, at + 3);
+      most = Math.max(most, Math.max(...color) - Math.min(...color));
+    }
+    return most;
+  }
+
   /** A part of it, to compare or to search on its own. */
   part({ x, y, width, height }: Box): Look {
     if (x < 0 || y < 0 || x + width > this.width || y + height > this.height) throw new Error(`A picture of ${this.width} by ${this.height} has no such part: ${JSON.stringify({ x, y, width, height })}`);
@@ -118,8 +128,10 @@ export class Looks {
       canvas.width = Math.round(viewport.width);
       canvas.height = Math.round(viewport.height);
       if (lang) canvas.lang = lang;
+      // By itself, pdf.js takes one that is not see-through, and on that Linux and Windows give black letters coloured edges.
+      const context = canvas.getContext('2d', { willReadFrequently: true })!;
       await page.render({ canvas, viewport }).promise;
-      const { width, height, data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+      const { width, height, data } = context.getImageData(0, 0, canvas.width, canvas.height);
       await task.destroy();
       return { width, height, pixels: new Uint8Array(data.buffer) };
     }, { bytes: forPage(file), number, scale, password, lang }));

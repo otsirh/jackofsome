@@ -1,5 +1,5 @@
 import { freeCanvas, showCanvas, usePixelRatio, useSettled } from '@jackofsome/kit';
-import { draw, PageNote, type Drawing, type Shown } from '@jackofsome/pdf';
+import { draw, PageNote, seeThrough, type Drawing, type Shown } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import type { Turn } from './engine/pages.ts';
 import css from './pdf-pages.module.css';
@@ -64,6 +64,7 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
       canvas.className = 'paper';
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
+      seeThrough(canvas);
       // The longer side fills the box, however many pixels it has. So the page is stretched until it is drawn for another size.
       canvas.style[viewport.width > viewport.height ? 'width' : 'height'] = '100%';
       drawing = draw(page, { canvas, viewport });
