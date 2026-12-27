@@ -1,6 +1,6 @@
 import { PDFArray, PDFDict, PDFInvalidObject, PDFName, PDFRawStream, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
 import { isSpace, nameOf, unpacked } from '../content.ts';
-import { contentsOf, isPicture, resourcesOf } from './drawn.ts';
+import { contentsOf, isPicture, masksOf, resourcesOf } from './drawn.ts';
 
 const name = PDFName.of;
 const [RESOURCES, OF_FORM] = [name('Resources'), name('DR')];
@@ -91,8 +91,7 @@ export class UsedResources {
       } else if (!(object instanceof PDFRawStream)) {
         if (kind === PATTERN) follow(STATE, dict.lookup(STATE), lists);
       } else if (isPicture(object)) {
-        // What is see-through in a picture is a picture of its own.
-        for (const key of ['SMask', 'Mask']) follow(DRAWING, dict.lookup(name(key)), []);
+        for (const mask of masksOf(object)) objects.add(mask);
       } else if (kind === PATTERN || dict.lookup(name('Subtype')) === name('Form')) {
         draw(object, this.listOn(dict, RESOURCES), lists);
       }

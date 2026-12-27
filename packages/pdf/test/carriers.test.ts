@@ -1,4 +1,4 @@
-import { PDFArray, PDFDocument, PDFName, PDFString, type PDFContext, type PDFPage, type PDFRef } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDocument, PDFName, PDFStream, PDFString, type PDFContext, type PDFPage, type PDFRef } from '@cantoo/pdf-lib';
 import { describe, expect, test } from 'vitest';
 import { beyondOf, carriersOf } from '../src/copy/carriers.ts';
 import { at, holds, inverse, isEmpty, moved, overlap, SAME, times, type Box, type Matrix, type Point } from '../src/copy/geometry.ts';
@@ -81,6 +81,16 @@ describe('a page carries what is under a box on another one', () => {
     expect(await carriers((doc) => {
       const SMask = picture(doc);
       for (const index of [0, 1]) draw(doc, part(index), { XObject: { Im: picture(doc, 1 + index, [1, 1], { SMask }) } });
+    })).toEqual([1]);
+  });
+
+  test('if the picture was saved for each of them, and is what is see-through in itself', async () => {
+    expect(await carriers((doc) => {
+      for (const index of [0, 1]) {
+        const Im = picture(doc);
+        doc.context.lookup(Im, PDFStream).dict.set(n('SMask'), Im);
+        draw(doc, part(index), { XObject: { Im } });
+      }
     })).toEqual([1]);
   });
 

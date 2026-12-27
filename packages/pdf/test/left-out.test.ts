@@ -373,6 +373,15 @@ describe('what is only on a page that is left out stays behind', () => {
     })).toEqual(['KEPTCONTENT', 'KEPTFONT', 'KEPTNOTE']);
   });
 
+  test('though it is said to be see-through in what is see-through in a picture', async () => {
+    expect(await wordsWithFirst((doc) => {
+      const picture = (word: string, more: Dict = {}) => stream(doc, word, { Type: 'XObject', Subtype: 'Image', Width: word.length, Height: 1, ColorSpace: 'DeviceGray', BitsPerComponent: 8, ...more });
+      const other = picture('LEFTPICTURE');
+      draw(doc, '/X Do', { XObject: { X: picture('KEPTPICTURE', { SMask: picture('KEPTMASK', { SMask: other, Mask: other }) }) } });
+      draw(doc, '/X Do', { XObject: { X: other } });
+    })).toEqual(['KEPTMASK', 'KEPTPICTURE']);
+  });
+
   test('but not what the kept page draws as well', async () => {
     expect(await wordsWithFirst((doc) => {
       const [page, other] = [draw(doc, ''), draw(doc, '% LEFTPAGE')];

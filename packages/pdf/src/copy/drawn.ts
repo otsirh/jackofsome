@@ -360,10 +360,7 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
         yield drawingOf(object, now.matrix, view);
         continue;
       }
-      // What is see-through in a picture is a picture of its own.
-      for (const one of [object, object.dict.lookup(name('SMask')), object.dict.lookup(name('Mask'))]) {
-        if (one instanceof PDFRawStream) yield { ...view, object: one, kind: 'picture', edges: PICTURE };
-      }
+      for (const one of [object, ...masksOf(object)]) yield { ...view, object: one, kind: 'picture', edges: PICTURE };
       const isFull = isUpright(now.matrix) && !SEE_THROUGH.some((key) => object.dict.has(key));
       yield* paint('fill', overlap(now.box, moved(PICTURE, now.matrix)), () => object, () => [corners(PICTURE)], { isFull });
     } else if (command === 'ID') {
@@ -406,6 +403,13 @@ const PALE = 0.05;
 const CLEAR: Limit = { what: 'clear' };
 
 export const isPicture = ({ dict }: PDFRawStream): boolean => dict.lookup(name('Subtype')) === name('Image');
+
+/**
+ * What is see-through in a picture is a picture of its own. That one has none in turn: whatever a damaged file says of it, even
+ * that it is its own mask, no reader looks there.
+ */
+export const masksOf = ({ dict }: PDFRawStream): PDFRawStream[] =>
+  ['SMask', 'Mask'].map((key) => dict.lookup(name(key))).filter((mask) => mask instanceof PDFRawStream);
 
 const drawingOf = (object: PDFRawStream, matrix: Matrix, view: View & Pick<Drawn, 'at' | 'how' | 'lists' | 'within'>): Drawn => ({
   ...view, object, kind: 'drawing', matrix: times(matrixIn(object), matrix), edges: boxIn(object.dict.lookup(BBOX)),

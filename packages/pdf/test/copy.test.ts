@@ -253,6 +253,10 @@ describe('a copied page shows no more and no less than the page did', () => {
       4: second('<< /XObject << /X 10 0 R >> >>'), 7: stream('/X Do'),
       10: stream('Gray', '/Type /XObject /Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 /ColorSpace 99 0 R'),
     }, { drawn: 1 }],
+    ['its picture is what is see-through in itself', drawing('/BitsPerComponent 8 /ColorSpace /DeviceGray /SMask 10 0 R'), { drawn: 1 }],
+    ['so is another one in its picture, and the other way round', {
+      ...drawing('/BitsPerComponent 8 /ColorSpace /DeviceGray /SMask 11 0 R'), 11: stream('Mask', '/Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 /ColorSpace /DeviceGray /Mask 10 0 R'),
+    }, { drawn: 1 }],
     ['in place of the colours of its picture there is a page that stays behind', drawing('/BitsPerComponent 8 /ColorSpace 3 0 R'), { drawn: 1 }],
     ['in place of the first word about them there is one', drawing('/BitsPerComponent 8 /ColorSpace [3 0 R 0]'), { drawn: 1 }],
     ['in place of the size of a pixel there is one', drawing('/BitsPerComponent 3 0 R /ColorSpace /DeviceGray'), { drawn: 1 }],

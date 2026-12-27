@@ -259,10 +259,10 @@ function isSameStep(here: Step, there: Step, move: Matrix, place: Box): boolean 
     && corners(overlap(here.box, place)).every((corner) => holds([left - SLACK, bottom - SLACK, right + SLACK, top + SLACK], at(corner, back)));
 }
 
-/** A program may have saved a picture once more for every page that draws it, and what is see-through in it as well. */
-const isSamePicture = (one: PDFObject | undefined, other: PDFObject | undefined): boolean =>
+/** A program may have saved a picture once more for every page that draws it, and what is see-through in it as well (see `masksOf`). */
+const isSamePicture = (one: PDFObject | undefined, other: PDFObject | undefined, masks = ['SMask', 'Mask']): boolean =>
   one === other || (one instanceof PDFRawStream && other instanceof PDFRawStream
-    ? haveSameBytes(one, other) && ['SMask', 'Mask'].every((key) => isSamePicture(one.dict.lookup(name(key)), other.dict.lookup(name(key))))
+    ? haveSameBytes(one, other) && masks.every((key) => isSamePicture(one.dict.lookup(name(key)), other.dict.lookup(name(key)), []))
     : String(one) === String(other));
 
 /** Drawn smaller than this in proportion, it is there to be read by whoever makes it larger, but nobody would see that it is. */
