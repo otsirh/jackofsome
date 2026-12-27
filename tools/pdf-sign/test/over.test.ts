@@ -110,6 +110,16 @@ describe('what is added to a page is seen on top of', () => {
     ['a stamp that is a group', file([['']], {
       20: `<< ${STAMP} /AP << /N 40 0 R >> >>`, 40: stream(YELLOW, `/BBox [0 0 100 40] /Group << /S /Transparency >> ${LISTS}`),
     }), flat(YELLOW)],
+    ['a stamp that says to be a group, and what it says of that is wrong', file([['']], {
+      20: `<< ${STAMP} /AP << /N 40 0 R >> >>`, 40: stream(YELLOW, `/BBox [0 0 100 40] /Group 9 0 R ${LISTS}`),
+    }), flat(YELLOW)],
+    // In a group of its own a color darkens nothing that is outside of it. But readers do not go by the group that a look says to be.
+    ['a field that lies over the mark of a highlighter', file([['']], {
+      3: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] ${LISTS} /Contents 4 0 R /Annots [21 0 R 20 0 R] >>`,
+      20: `<< /Type /Annot /F 4 ${SIGNATURE} /Rect [100 80 200 170] /AP << /N 40 0 R >> >>`, 40: stream(YELLOW, `/BBox [0 0 100 40] ${LISTS}`),
+      21: '<< /Type /Annot /F 4 /Subtype /Highlight /Rect [20 150 130 190] /AP << /N 41 0 R >> >>',
+      41: stream('/Dark gs 1 1 0 rg 0 0 100 40 re f', `/BBox [0 0 100 40] /Group << /S /Transparency /I true >> ${LISTS}`),
+    }), file([], {}, 'q /Dark gs 1 1 0 rg 20 150 110 40 re f Q 1 1 .6 rg 100 80 100 90 re f')],
     ['a look that is stretched and turned', file([['']], {
       20: `<< ${STAMP} /AP << /N 40 0 R >> >>`, 40: stream('1 1 .6 rg 0 0 20 25 re f 1 0 0 rg 0 0 10 5 re f', `/BBox [0 0 20 50] /Matrix [0 1 -1 0 0 0] ${LISTS}`),
     }), flat('1 1 .6 rg 50 0 50 40 re f 1 0 0 rg 90 0 10 20 re f')],

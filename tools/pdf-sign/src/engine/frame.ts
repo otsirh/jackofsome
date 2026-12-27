@@ -107,15 +107,15 @@ export function draw(context: PDFContext, ...what: Parameters<PDFContext['formXO
 
 /**
  * A copy of the look of a field or a note, for another drawing to draw it. There it has to say what it is, which goes without
- * saying before. There it would count as well if it says that it is on a layer, and what it asks for but does not have,
- * readers would take from what is around it.
+ * saying before. There it would count as well if it says that it is on a layer, or a group that has nothing to do with the
+ * colors around it. And what it asks for but does not have, readers would take from there.
  */
 export function toDraw({ dict, contents }: PDFRawStream): PDFRawStream {
   const copy = PDFRawStream.of(dict.clone(), contents);
   copy.dict.set(PDFName.of('Type'), PDFName.of('XObject'));
   copy.dict.set(PDFName.of('Subtype'), PDFName.of('Form'));
   if (!(entry(dict, 'Resources') instanceof PDFDict)) copy.dict.set(PDFName.of('Resources'), dict.context.obj({}));
-  copy.dict.delete(PDFName.of('OC'));
+  for (const key of ['OC', 'Group']) copy.dict.delete(PDFName.of(key));
   return copy;
 }
 
