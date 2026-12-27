@@ -183,7 +183,8 @@ test.each([
   await new Promise((resolve) => setTimeout(resolve, 50));
   answer();
   expect(await whole).toBe(true);
-  expect([...canvas.getContext('2d')!.getImageData(50, 90, 1, 1).data.subarray(0, 3)]).toEqual([255, 0, 0]);
+  // In this corner there is no letter, however far down those of a system reach.
+  expect([...canvas.getContext('2d')!.getImageData(90, 10, 1, 1).data.subarray(0, 3)]).toEqual([255, 0, 0]);
   const { data } = canvas.getContext('2d')!.getImageData(25, 25, 75, 75);
   expect(data.some((value, index) => index % 4 === 0 && value < 100)).toBe(true);
 });

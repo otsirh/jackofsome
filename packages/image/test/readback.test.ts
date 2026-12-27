@@ -1,6 +1,5 @@
-import { globSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { filesOf, read } from '../../kit/test/code.ts';
 import { ReadBackError, readsBack } from '../src/readback.ts';
 import { canEncode, encode, isBlank, isSeeThrough, readPixels, toPngUrl } from '../src/scale.ts';
 import { dice } from './files.ts';
@@ -66,10 +65,9 @@ test('once the person allows it, the next try goes through', async () => {
 
 /** Read any other way, a canvas gives a wrong picture in some browsers and says nothing. No one would see it in our own. */
 test('no tool reads a canvas past the check', () => {
-  const root = resolve(import.meta.dirname, '../../..');
   // What the browser tests are written with is not a part of the site.
-  const reading = globSync('{apps,packages,tools}/*/src/**/*.{ts,tsx}', { cwd: root, exclude: ['packages/e2e/**'] })
-    .filter((file) => /\.(getImageData|toBlob|toDataURL|convertToBlob)\(/.test(readFileSync(resolve(root, file), 'utf8')));
+  const reading = filesOf('{apps,packages,tools}/*/src/**/*.{ts,tsx}', ['packages/e2e/**'])
+    .filter((file) => /\.(getImageData|toBlob|toDataURL|convertToBlob)\(/.test(read(file)));
   // The first of them is there for `encode()` alone, which makes the check before it.
-  expect(reading.sort()).toEqual(['encodeInWorker', 'readback', 'scale'].map((name) => `packages/image/src/${name}.ts`));
+  expect(reading).toEqual(['encodeInWorker', 'readback', 'scale'].map((name) => `packages/image/src/${name}.ts`));
 });

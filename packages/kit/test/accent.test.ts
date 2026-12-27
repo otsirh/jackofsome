@@ -1,15 +1,13 @@
-import { globSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { accentColors } from '../src/accent.ts';
 import type { ToolManifest } from '../src/tool.ts';
+import { filesOf, read, ROOT } from './code.ts';
 
-const ROOT = resolve(import.meta.dirname, '../../..');
-const read = (path: string) => readFileSync(resolve(ROOT, path), 'utf8');
 const TOKENS = read('packages/kit/src/tokens.css');
 
 const tools: ToolManifest[] = await Promise.all(
-  globSync('tools/*/manifest.ts', { cwd: ROOT }).map(async (path) => (await import(resolve(ROOT, path))).default),
+  filesOf('tools/*/manifest.ts').map(async (path) => (await import(resolve(ROOT, path))).default),
 );
 
 type Scheme = 'light' | 'dark';
@@ -94,7 +92,7 @@ const [text] = declared(TOKENS, `.btn${pressed}`, 'color');
 test('the word on a pressed button can be read on the tint of the color of every tool', () => {
   for (const { id, accent } of tools) {
     // A tool may have a tint of its own.
-    const styles = [TOKENS, ...globSync(`tools/${id}/src/**/*.css`, { cwd: ROOT }).map(read)];
+    const styles = [TOKENS, ...filesOf(`tools/${id}/src/**/*.css`).map(read)];
     const tints = styles.flatMap((css) => declared(css, pressed, 'background')).filter((background) => background.includes('var(--accent)'));
     for (const tint of tints) for (const scheme of ['light', 'dark'] as const) {
       const color = (written: string) => colorOf(written, scheme, accentColors(accent));

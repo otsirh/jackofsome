@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 import { create, type Font } from '@cantoo/fontkit';
-import { parseSync, type Plugin } from 'vite';
+import { normalizePath, parseSync, type Plugin } from 'vite';
 import { assets } from './vite-plugins.ts';
 
 const NODE_MODULES = resolve(import.meta.dirname, '../../node_modules');
@@ -110,7 +110,8 @@ export function licenses(): Plugin {
 /** Whose these files are, with every notice and license that goes along. Stops at a package without a license that we know. */
 export function listLicenses(files: string[]): string {
   const packages = new Map<string, string[]>();
-  for (const file of files.toSorted()) {
+  // Windows writes a path its own way, and would find no package in it.
+  for (const file of files.map((file) => normalizePath(file)).sort()) {
     if (/\.(css|html)$/.test(file) && TAKES_IN.test(readFileSync(file, 'utf8'))) {
       throw new Error(`${file} takes something in, and the build does not say what. Import it in a script instead.`);
     }
@@ -140,7 +141,7 @@ export function listLicenses(files: string[]): string {
 function packageOf(file: string): string | undefined {
   if (file.startsWith('\0jackofsome-')) return;
   // What the build tools add is called "\0vite/modulepreload-polyfill.js" or "\0rolldown/runtime.js".
-  return /^.*\/node_modules\/(@[^/]+\/)?[^/]+/.exec(file.startsWith('\0') ? join(NODE_MODULES, file.slice(1)) : file)?.[0];
+  return /^.*\/node_modules\/(@[^/]+\/)?[^/]+/.exec(file.startsWith('\0') ? normalizePath(join(NODE_MODULES, file.slice(1))) : file)?.[0];
 }
 
 function licensesOf(folder: string, about: About): Notice[] {
@@ -151,7 +152,7 @@ function licensesOf(folder: string, about: About): Notice[] {
   }
   const found = readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) => relative(folder, join(entry.parentPath, entry.name)))
+    .map((entry) => normalizePath(relative(folder, join(entry.parentPath, entry.name))))
     // In a folder "node_modules" are other packages, with licenses of their own.
     .filter((file) => LICENSE_FILE.test(file) && !file.startsWith('node_modules'))
     .sort();

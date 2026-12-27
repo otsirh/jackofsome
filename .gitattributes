@@ -1,0 +1,2 @@
+# Windows would give every file line ends of its own, and the site would not be the same wherever it is built.
+* text=auto eol=lf

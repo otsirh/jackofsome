@@ -6,7 +6,8 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { globSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { Script } from 'node:vm';
 import { brotliCompressSync, constants } from 'node:zlib';
@@ -58,7 +59,7 @@ async function read(address: string) {
 }
 
 test.each(pages)('%s says what it is before any script has run', async (address) => {
-  const about: { name: Localized<string>; description: Localized<string> } | null = address === '/' ? null : await import(join(ROOT, 'tools', address, 'about.ts'));
+  const about: { name: Localized<string>; description: Localized<string> } | null = address === '/' ? null : await import(pathToFileURL(join(ROOT, 'tools', address, 'about.ts')).href);
   const page = await read(address);
   expect((await ask(address)).status).toBe(200);
   // The same title that the scripts give it for whoever reads the site in English, as search engines do.
@@ -324,7 +325,7 @@ test('the service worker knows every file that a page may ask for, to the last b
   const built = globSync('{assets,tool-assets}/**', { cwd: dist, withFileTypes: true }).filter((file) => file.isFile());
   const checksums = built.map((file) => {
     const path = join(file.parentPath, file.name);
-    return [relative(dist, path), createHash('sha256').update(readFileSync(path)).digest('base64').slice(0, 16)];
+    return [relative(dist, path).replaceAll(sep, '/'), createHash('sha256').update(readFileSync(path)).digest('base64').slice(0, 16)];
   });
   expect(built.length).toBeGreaterThan(300);
   expect(Object.fromEntries(Object.entries(files).map(([file, [checksum]]) => [file, checksum]))).toEqual(Object.fromEntries(checksums));

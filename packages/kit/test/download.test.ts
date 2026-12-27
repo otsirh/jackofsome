@@ -1,7 +1,6 @@
 import { resolveObjectURL } from 'node:buffer';
-import { globSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { filesOf, read } from './code.ts';
 
 type Files = typeof import('../src/files.ts');
 let downloadBlob: Files['downloadBlob'];
@@ -359,9 +358,8 @@ test('a finished file is let go of after a minute, and until then the browser ca
 
 /** With a link of its own a tool would give two files again, and whoever wrote it would press it only once. */
 test('no tool hands over a file past the kit', () => {
-  const root = resolve(import.meta.dirname, '../../..');
   // What the browser tests are written with is not a part of the site.
-  const handing = globSync('{apps,packages,tools}/*/src/**/*.{ts,tsx}', { cwd: root, exclude: ['packages/e2e/**'] })
-    .filter((file) => /\.download = |<a\b[^>]*\sdownload\b|showSaveFilePicker|navigator\.share\(/.test(readFileSync(resolve(root, file), 'utf8')));
+  const handing = filesOf('{apps,packages,tools}/*/src/**/*.{ts,tsx}', ['packages/e2e/**'])
+    .filter((file) => /\.download = |<a\b[^>]*\sdownload\b|showSaveFilePicker|navigator\.share\(/.test(read(file)));
   expect(handing).toEqual(['packages/kit/src/files.ts', 'packages/kit/src/shareSheet.ts']);
 });

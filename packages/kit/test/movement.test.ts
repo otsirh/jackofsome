@@ -1,12 +1,8 @@
-import { globSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { smoothly } from '../src/bringIntoView.ts';
+import { filesOf, read } from './code.ts';
 
-const root = resolve(import.meta.dirname, '../../..');
-const filesWith = (text: RegExp) => (
-  globSync('{apps,packages,tools}/*/src/**/*.{ts,tsx,css}', { cwd: root }).filter((file) => text.test(readFileSync(resolve(root, file), 'utf8')))
-);
+const filesWith = (text: RegExp) => filesOf('{apps,packages,tools}/*/src/**/*.{ts,tsx,css}').filter((file) => text.test(read(file)));
 
 test('nothing scrolls smoothly past the kit, or it would also for people who get sick from it', () => {
   expect(filesWith(/'smooth'|\bscroll-behavior/)).toEqual(['packages/kit/src/bringIntoView.ts']);
@@ -18,8 +14,8 @@ test('nothing but the kit has an animation: transitions are switched off for tho
 
 test('what the pointer is over looks different only where a pointer can be over something', () => {
   // On a phone what was touched last would look like that until something else is touched.
-  const hovers = globSync('{apps,packages,tools}/*/src/**/*.css', { cwd: root }).flatMap((file) => {
-    const style = readFileSync(resolve(root, file), 'utf8').replace(/\/\*.*?\*\//gs, '');
+  const hovers = filesOf('{apps,packages,tools}/*/src/**/*.css').flatMap((file) => {
+    const style = read(file).replace(/\/\*.*?\*\//gs, '');
     const others = style.replace(/@media \(hover: hover\) \{([^{}]*\{[^{}]*\})*\s*\}/g, '');
     expect(others.length, file).toBeGreaterThan(0);
     return (others.match(/[^{};]*:hover[^{}]*/g) ?? []).map((rule) => `${file}: ${rule.trim()}`);

@@ -1,10 +1,9 @@
-import { globSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { LANGS } from '../src/i18n.ts';
+import { filesOf, ROOT } from './code.ts';
 
-const ROOT = resolve(import.meta.dirname, '../../..');
-const folders = globSync('{apps,packages,tools}/*/src/locales/en.ts', { cwd: ROOT }).map((file) => dirname(file));
+const folders = filesOf('{apps,packages,tools}/*/src/locales/en.ts').map((file) => dirname(file));
 
 /** Every text by its path. Functions are called with numbers and names that must show up in the result. */
 function flatten(value: unknown, path = ''): Map<string, string[]> {

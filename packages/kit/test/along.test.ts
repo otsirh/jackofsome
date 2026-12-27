@@ -1,15 +1,13 @@
-import { globSync, readFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Messages } from '../src/i18n.ts';
+import { filesOf, read, ROOT } from './code.ts';
 
-const ROOT = resolve(import.meta.dirname, '../../..');
 /** The site itself, the packages and the tools, as far as they have texts. */
-const folders = globSync('{apps,packages,tools}/*/src/messages.ts', { cwd: ROOT }).map((file) => dirname(dirname(file))).sort();
+const folders = filesOf('{apps,packages,tools}/*/src/messages.ts').map((file) => dirname(dirname(file)));
 const packages = folders.filter((folder) => folder.startsWith('packages/'));
 
-const read = (file: string) => readFileSync(file, 'utf8');
-const sources = (folder: string) => globSync(`${folder}/src/**/*.{ts,tsx}`, { cwd: ROOT }).map((file) => resolve(ROOT, file));
+const sources = (folder: string) => filesOf(`${folder}/src/**/*.{ts,tsx}`).map((file) => resolve(ROOT, file));
 
 /** Whether a file shows texts, by itself or with another file of its package. */
 function talks(file: string, seen = new Set<string>()): boolean {

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, createReadStream, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, normalize, resolve, sep } from 'node:path';
-import { transformWithOxc, type Plugin, type Rolldown } from 'vite';
+import { normalizePath, transformWithOxc, type Plugin, type Rolldown } from 'vite';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 
@@ -26,14 +26,15 @@ function collectAssets(): Map<string, string> {
   return assets;
 }
 
+/** All that is in a folder and in those inside it. Windows parts their names in a way of its own, and the site is the same wherever it is built. */
+const filesIn = (folder: string): string[] =>
+  readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((path) => statSync(join(folder, path)).isFile()).map((path) => path.replaceAll(sep, '/')).sort();
+
 /** Another one for every change in the files of these folders, or in their names. */
 function fingerprint(folders: Map<string, string>): string {
   const hash = createHash('sha256');
   for (const [target, folder] of folders) {
-    for (const file of readdirSync(folder, { recursive: true, encoding: 'utf8' }).sort()) {
-      const path = join(folder, file);
-      if (statSync(path).isFile()) hash.update(`${target}/${file}\n`).update(readFileSync(path));
-    }
+    for (const file of filesIn(folder)) hash.update(`${target}/${file}\n`).update(readFileSync(join(folder, file)));
   }
   return hash.digest('hex').slice(0, 8);
 }
@@ -202,8 +203,7 @@ export function serviceWorker({ retired = false } = {}): Plugin {
 /** The list in front of the worker. What is in it says the worker itself, at `VERSION`. */
 async function withList(code: string, outDir: string, bundle: Rolldown.OutputBundle): Promise<string> {
   const read = (path: string) => readFileSync(join(outDir, path));
-  const paths = readdirSync(outDir, { recursive: true, encoding: 'utf8' }).filter((path) => statSync(join(outDir, path)).isFile());
-  const built = paths.map((path) => path.replaceAll(sep, '/')).sort();
+  const built = filesIn(outDir);
 
   const missing = [...ahead].filter((file) => !built.includes(`${TOOL_ASSETS}/${file}`));
   if (missing.length > 0) throw new Error(`Declared as needed ahead, and not there: ${missing.join(', ')}`);
@@ -252,7 +252,7 @@ export function wholeParts(): Plugin {
     resolveId(id) {
       if (id !== '\0vite/preload-helper.js') return null;
       replaced = true;
-      return join(import.meta.dirname, 'src/preload.ts');
+      return normalizePath(join(import.meta.dirname, 'src/preload.ts'));
     },
     buildEnd(error) {
       if (!error && !replaced) this.error('Vite no longer asks for its preload helper by the name in wholeParts().');

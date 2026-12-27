@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Localized } from '@jackofsome/kit';
 import sharp from 'sharp';
-import type { Plugin, Rolldown } from 'vite';
+import { normalizePath, type Plugin, type Rolldown } from 'vite';
 import english from './src/locales/en.ts';
 import { waiting } from './waiting.ts';
 
@@ -98,7 +98,7 @@ export function pages(): Plugin {
 
         /** What the build has made of the script that the manifest of a tool loads, and all that has to be here for it to start. */
         const startOf = (tool: string) => {
-          const [code] = this.getModuleInfo(join(TOOLS, tool, 'manifest.ts'))?.dynamicallyImportedIds ?? [];
+          const [code] = this.getModuleInfo(normalizePath(join(TOOLS, tool, 'manifest.ts')))?.dynamicallyImportedIds ?? [];
           const chunk = Object.values(bundle).find((file) => file.type === 'chunk' && file.isDynamicEntry && file.facadeModuleId === code);
           if (!chunk) this.error(`The build has no script of its own for the tool "${tool}".`);
           return [...withImports(chunk.fileName, bundle)];

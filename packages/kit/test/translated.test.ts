@@ -1,7 +1,6 @@
-import { globSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { parseSync, Visitor, type ESTree } from 'vite';
 import { expect, test } from 'vitest';
+import { filesOf, read } from './code.ts';
 
 /**
  * What can come of a piece of code. In a list there may be `texts` that touch each other, and what `pieces()` hands out
@@ -165,8 +164,7 @@ test.each([
   '<pre translate="no">{pieces(text)}</pre>',
 ])('not named: %s', (code) => expect(torn('Tool.tsx', code)).toEqual([]));
 
-const root = resolve(import.meta.dirname, '../../..');
-const sources = globSync('{apps,packages,tools}/*/src/**/*.tsx', { cwd: root }).sort().map((file) => ({ file, code: readFileSync(resolve(root, file), 'utf8') }));
+const sources = filesOf('{apps,packages,tools}/*/src/**/*.tsx').map((file) => ({ file, code: read(file) }));
 
 test('no text stands beside anything else, or React would lose hold of it on a page that the browser translates', () => {
   expect(sources.flatMap(({ file, code }) => torn(file, code))).toEqual([
