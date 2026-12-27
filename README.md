@@ -1568,7 +1568,7 @@ Readers draw the fields of a form and the notes over their page, and so over all
 it is the other way round: a signature stands on a white field, or across a stamp. In the file it would lie under them, and
 nobody would see it. Every form made with pdf-lib has white fields, so this happens often. So whatever would hide something
 goes onto the page itself first, and what lies under it goes along (`engine/lower.ts`). The field or the note stays where it
-is, but without its ground, and without the color that Firefox and Preview would paint it with anew. It can still be filled
+is, but without its ground, and without the colors that Firefox and Preview would paint it with anew. It can still be filled
 in. What is written in a field stays there, over what was added: some readers write it anew, and on the page it would be
 there twice. Of a password nothing goes onto the page at all, or everybody could read it there. A field or a note that nothing
 lies on is left alone, and letters, thin lines and what a highlighter leaves hide nothing (`packages/pdf/src/copy/over.ts`).

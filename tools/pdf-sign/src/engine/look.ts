@@ -92,7 +92,6 @@ function same(some: Drawn[], others: Drawn[]): boolean {
   });
 }
 
-/** Commands as pdf.js has read them, each with what is written for it. */
 /** Whether all that was added to a page is there and in its place, whatever layers of the file are switched on. */
 async function isSeen(expected: Drawn[], page: PDFPageProxy, isEnclosed: boolean): Promise<boolean> {
   // Fields and notes do not belong to this. They have drawings of their own.

@@ -128,9 +128,10 @@ function putDown({ note, drawing, edges, fit }: Look, isUnder: boolean, isSecret
   }
   const says = entry(note, 'MK');
   if (says instanceof PDFDict) {
-    // Some readers draw the field anew, or make a box of it to type in. With a color of its own that would hide everything again.
+    // Some readers draw the field anew, or make a box of it to type in. With the colors of its ground and its frame that would
+    // hide everything again.
     const own = says.clone();
-    own.delete(name('BG'));
+    for (const key of ['BG', 'BC']) own.delete(name(key));
     note.set(name('MK'), own);
   }
   return ground && { drawing: ground, matrix: fit };

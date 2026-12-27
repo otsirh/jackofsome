@@ -165,6 +165,16 @@ describe('what is added to a page is seen on top of', () => {
     expect(at(await drawn(signed), 150, 95)).toEqual(at(await drawn(await sign(flat(YELLOW), items)), 150, 95));
   });
 
+  test('the wide frame of a field, also in a reader that draws it anew', async () => {
+    const wide = '0 0 1 RG 6 w 3 3 94 34 re S';
+    const across = [{ ...items[0]!, x: 90 }];
+    const signed = await sign(file([[`${LINE} /DA (/F1 7 Tf 0 g) /MK << /BG [1 1 .6] /BC [0 0 1] >> /BS << /W 6 >>`, `${YELLOW} ${wide} ${TYPED}`]], {
+      1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [20 0 R] /NeedAppearances true /DA (/F1 0 Tf 0 g) /DR << /Font << /F1 5 0 R >> >> >> >>',
+    }), across);
+    const plain = await drawn(await sign(flat(YELLOW, wide), across));
+    for (const [x, y] of [[103, 95], [103, 82], [150, 117]] as const) expect(at(await drawn(signed), x, y)).toEqual(at(plain, x, y));
+  });
+
   test('a box that is ticked at the same time', async () => {
     const bytes = file([['/Subtype /Widget /FT /Btn /T (box) /AS /Off /AP << /N << /Off 41 0 R >> >>']], { 41: stream(`${YELLOW} ${FRAME}`, `/BBox [0 0 100 40] ${LISTS}`) });
     const signed = await sign(bytes, items, { box: (await read(bytes)).widgets[0]!.id });
@@ -197,10 +207,10 @@ async function textsIn(bytes: Uint8Array, number = 1) {
 
 describe('a field that something was put on', () => {
   test('still has its text, once, and can be filled in again', async () => {
-    const bytes = await sign(file([[`${LINE} /DA (/F1 7 Tf 0 0 1 rg) /MK << /BG [1 1 .6] /BC [0 0 1] >>`, `${YELLOW} ${FRAME} ${TYPED}`]]), items);
+    const bytes = await sign(file([[`${LINE} /DA (/F1 7 Tf 0 0 1 rg) /MK << /BG [1 1 .6] /BC [0 0 1] /R 0 >>`, `${YELLOW} ${FRAME} ${TYPED}`]]), items);
     expect(await textsIn(bytes)).toEqual({ page: 'BeforeHere', fields: ['Anna'] });
-    // Without a color of its own: some readers paint the field anew, and that would hide everything again.
-    expect((await entries(bytes, 20)).lookup(n('MK'), PDFDict).keys()).toEqual([n('BC')]);
+    // Without colors of its own: some readers paint the field anew, and that would hide everything again.
+    expect((await entries(bytes, 20)).lookup(n('MK'), PDFDict).keys()).toEqual([n('R')]);
 
     const again = await sign(bytes, [], { name: 'Ivan' });
     expect(await textsIn(again)).toEqual({ page: 'BeforeHere', fields: ['Ivan'] });
@@ -223,7 +233,7 @@ describe('a field that something was put on', () => {
 
   test('has no drawing: what some readers would paint it with goes onto the page', async () => {
     const signed = await sign(file([[`${LINE} /MK << /BG [1 1 .6] /BC [0 0 1] >>`]]), items);
-    expect((await entries(signed, 20)).lookup(n('MK'), PDFDict).keys()).toEqual([n('BC')]);
+    expect((await entries(signed, 20)).lookup(n('MK'), PDFDict).keys()).toEqual([]);
     expect(differing(await drawn(signed), await drawn(await sign(flat(YELLOW, '0 0 1 RG .5 .5 99 39 re S'), items)))).toBe(0);
   });
 
@@ -271,7 +281,7 @@ describe('a field that something was put on', () => {
   test('is for a signature and has no drawing: no reader shows its color, so that is not drawn either', async () => {
     const signed = await sign(file([[`${SIGNATURE} /MK << /BG [1 1 .6] /BC [0 0 1] >>`]]), items);
     // But if there is one that does, it does not hide anything any more.
-    expect((await entries(signed, 20)).lookup(n('MK'), PDFDict).keys()).toEqual([n('BC')]);
+    expect((await entries(signed, 20)).lookup(n('MK'), PDFDict).keys()).toEqual([]);
     expect(differing(await drawn(signed), await drawn(await sign(flat(), items)))).toBe(0);
   });
 
