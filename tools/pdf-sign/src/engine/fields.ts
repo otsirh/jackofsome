@@ -70,7 +70,7 @@ export function findFields(doc: PDFDocument, shown: Widget[]): FoundFields {
   // As on the screen: one that is marked is enough for all the places of that name.
   for (const fields of named.values()) {
     const texts = fields.filter(({ kind }) => kind === 'text');
-    const isPassword = texts.some(({ parts }) => parts.some((part) => count(inherited(part, 'Ff')) & AcroTextFlags.Password));
+    const isPassword = texts.some(({ parts }) => parts.some((part) => flagsOf(part) & AcroTextFlags.Password));
     for (const field of texts) field.isPassword = isPassword;
   }
   const holders = new Map<string, Set<FormField>>();
@@ -130,17 +130,20 @@ function walk(doc: PDFDocument, from: PDFObject[]): Map<PDFDict, FormField> {
   return owners;
 }
 
+/** What the form says about a field with a single bit each, such as that it is a round button. */
+export const flagsOf = (dict: PDFDict): number => count(inherited(dict, 'Ff'));
+
 export function kindOf(dict: PDFDict): FormField['kind'] {
   switch (inherited(dict, 'FT')) {
     case PDFName.of('Tx'): return 'text';
     case PDFName.of('Ch'): return 'choice';
-    case PDFName.of('Btn'): return count(inherited(dict, 'Ff')) & AcroButtonFlags.PushButton ? undefined : 'button';
+    case PDFName.of('Btn'): return flagsOf(dict) & AcroButtonFlags.PushButton ? undefined : 'button';
     default: return undefined;
   }
 }
 
 /** What a field that nobody changed holds, the way one of its places shows it: a text, or any number of options. */
-export function valueIn({ kind, isPassword }: FormField, place: PDFDict): string[] {
+export function valueIn({ kind, isPassword }: Pick<FormField, 'kind' | 'isPassword'>, place: PDFDict): string[] {
   const value = inherited(place, 'V', 'DV');
   const listed = kind === 'choice' ? entry(place, 'I') : undefined;
   if (listed instanceof PDFArray && listed.size() > 0) {

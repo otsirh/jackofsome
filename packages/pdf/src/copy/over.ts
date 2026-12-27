@@ -1,5 +1,5 @@
 import { PDFArray, PDFDict, PDFName, type PDFPageLeaf } from '@cantoo/pdf-lib';
-import { type Look, type Step } from './drawn.ts';
+import { boxIn, type Look, type Step } from './drawn.ts';
 import { around, overlap, type Box } from './geometry.ts';
 import { hiding, SLACK, Stack } from './stack.ts';
 
@@ -42,6 +42,12 @@ const SEEN_THROUGH: ReadonlyMap<string, string> = new Map([
   ...['Highlight', 'Underline', 'StrikeOut', 'Squiggly', 'Ink', 'Caret', 'Square', 'Circle', 'Polygon', 'PolyLine', 'Line'].map((kind) => [kind, 'IC'] as const),
   ['FreeText', 'C'], ['Widget', 'BG'],
 ]);
+
+/** Whether a field or a note is in one of these places, whatever it looks like there. */
+export function isIn(note: PDFDict, places: Box[]): boolean {
+  const box = boxIn(note.lookup(name('Rect')));
+  return box !== undefined && places.some((place) => areOver(box, place));
+}
 
 /** Whether two boxes have more in common than their edges. */
 export function areOver(one: Box, other: Box): boolean {

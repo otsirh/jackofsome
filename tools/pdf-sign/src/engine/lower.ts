@@ -1,8 +1,11 @@
-import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFRef, type PDFDocument, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
+import {
+  AcroButtonFlags, AcroChoiceFlags, PDFArray, PDFDict, PDFName, PDFRawStream, PDFRef,
+  type PDFDocument, type PDFObject, type PDFPageLeaf,
+} from '@cantoo/pdf-lib';
 import { Commands, unpacked } from '@jackofsome/pdf/content';
-import { areOver, hides, isHidden, looksOn, notesOf, type Box, type Look } from '@jackofsome/pdf/over';
-import { entry } from './entries.ts';
-import { drawnStates, kindOf } from './fields.ts';
+import { areOver, hides, isHidden, isIn, looksOn, notesOf, type Box, type Look } from '@jackofsome/pdf/over';
+import { entry, inherited } from './entries.ts';
+import { drawnStates, flagsOf, kindOf, valueIn } from './fields.ts';
 import { draw, frameOf, toDraw } from './frame.ts';
 import { closed, repack } from './settle.ts';
 import type { Matrix } from './types.ts';
@@ -26,6 +29,13 @@ interface Lowered {
   harmless: string[];
 }
 
+/** What the notes of a page do not say themselves. */
+interface Known {
+  isOnSeveral: (note: PDFDict) => boolean;
+  /** The fields for a password. */
+  secrets: ReadonlySet<PDFDict>;
+}
+
 /**
  * Makes sure that nothing hides what is added to a page. Readers draw the fields of a form and the notes over their page, and
  * so over all that is added to it as well. On the screen a signature stands on a white field, or across a stamp. In the file
@@ -35,7 +45,7 @@ interface Lowered {
  * It cannot go there if the file leaves it to readers how it looks or whether it is there, or if another page has it too. Then
  * all of this stays as it is.
  */
-export function lower(page: PDFPageLeaf, places: Box[], isOnSeveral: (note: PDFDict) => boolean): Lowered {
+export function lower(page: PDFPageLeaf, places: Box[], { isOnSeveral, secrets }: Known): Lowered {
   const looks = [...looksOn(page, { alsoPrinted: true })];
   const hiding = new Set(looks.filter((look) => hides(page, look, places)));
   const harmless = looks.filter((look) => !hiding.has(look) && places.some((place) => areOver(look.box, place)));
@@ -52,10 +62,16 @@ export function lower(page: PDFPageLeaf, places: Box[], isOnSeveral: (note: PDFD
     if (isUnder || (hiding.has(look) && !up.has(look))) down.push({ look, isUnder });
   }
   return {
-    grounds: down.reverse().flatMap(({ look, isUnder }) => putDown(look, isUnder) ?? []),
-    isCovered: [...hiding].some((look) => up.has(look)),
+    grounds: down.reverse().flatMap(({ look, isUnder }) => putDown(look, isUnder, secrets.has(look.note)) ?? []),
+    isCovered: [...hiding].some((look) => up.has(look)) || notesOf(page).some((note) => isIn(note, places) && showsChosenLines(note)),
     harmless: idsOf(page, new Set(harmless.map(({ note }) => note))),
   };
+}
+
+/** Some readers draw a list anew, and the lines that are chosen in it on a ground of their own. Nothing in the file keeps them from it. */
+function showsChosenLines(note: PDFDict): boolean {
+  const isList = kindOf(note) === 'choice' && !(flagsOf(note) & AcroChoiceFlags.Combo);
+  return isList && !isHidden(note) && valueIn({ kind: 'choice', isPassword: false }, note).some(Boolean);
 }
 
 /** Those of these notes that are written into the list of the page itself become objects of their own. Without that they have no such id. */
@@ -85,12 +101,12 @@ export function notesOnSeveral(doc: PDFDocument): (note: PDFDict) => boolean {
   };
 }
 
-function putDown({ note, drawing, edges, fit }: Look, isUnder: boolean): Ground | undefined {
+function putDown({ note, drawing, edges, fit }: Look, isUnder: boolean, isSecret: boolean): Ground | undefined {
   const { context } = note;
   let ground: PDFRef | undefined;
   if (drawing) {
     const kind = kindOf(note);
-    const { below, above } = parted(drawing, isUnder || (kind !== 'text' && kind !== 'choice'));
+    const { below, above } = parted(drawing, isUnder || (kind !== 'text' && kind !== 'choice'), isSecret);
     const own = toDraw(drawing);
     own.dict.set(name('BBox'), context.obj(edges));
     if (below) repack(own, below);
@@ -103,8 +119,9 @@ function putDown({ note, drawing, edges, fit }: Look, isUnder: boolean): Ground 
     states?.set(entry(note, 'AS') as PDFName, context.register(rest));
     looks.set(name('N'), states ?? context.register(rest));
     note.set(name('AP'), looks);
-  } else {
-    const frame = frameOf(note);
+  } else if (inherited(note, 'FT') !== name('Sig')) {
+    // Readers draw the frame that the file describes. They do so for all but a field for a signature, which nobody sees.
+    const frame = frameOf(note, (flagsOf(note) & AcroButtonFlags.Radio) !== 0);
     ground = frame && draw(context, frame.operators, { BBox: [0, 0, frame.width, frame.height], Matrix: frame.turn });
   }
   const says = entry(note, 'MK');
@@ -124,33 +141,33 @@ const PAINTING: ReadonlySet<string> = new Set([...PATHS, 'Do', 'sh', 'ID']);
 const [SPACE, NOT_PAINTED] = [0x20, 0x6e];
 
 /**
- * What of a look goes onto the page, and what stays. Most of them go as a `whole`. But of a field that people write in, the
+ * What of a look goes onto the page, and what stays. Most of them go as a whole. But of a field that people write in, the
  * letters stay: some readers write them anew, at once or as soon as somebody clicks there, and then they would be there twice.
  * If anything is painted after them, though, it may be what hides them, and then they go too. What cannot be read here goes
- * just as it is stored.
+ * just as it is stored. Of a password no letters go at all, also none that a drawing in the look may have: readers do not show
+ * them in their field, and on the page they would.
  */
-function parted(drawing: PDFRawStream, isWhole: boolean): { below?: Uint8Array; above: Uint8Array } {
+function parted(drawing: PDFRawStream, isWhole: boolean, isSecret: boolean): { below?: Uint8Array; above: Uint8Array } {
   const nothing = new Uint8Array();
   let content: Uint8Array;
   try {
     content = unpacked(drawing, { upToDamage: true });
   } catch {
-    return { above: nothing };
+    return { below: isSecret ? nothing : undefined, above: nothing };
   }
-  const whole = { below: closed(content), above: nothing };
-  if (isWhole) return whole;
   const [below, above] = [content.slice(), content.slice()];
   const commands = new Commands(content);
   let hasLetters = false;
   for (let command = commands.next(); command; command = commands.next()) {
-    if (WRITING.has(command)) {
+    const isWriting = WRITING.has(command);
+    if (isWriting || (isSecret && command === 'Do')) below.fill(SPACE, commands.from, commands.to);
+    if (isWriting) {
       hasLetters = true;
-      below.fill(SPACE, commands.from, commands.to);
     } else if (PAINTING.has(command)) {
-      if (hasLetters) return whole;
+      if (hasLetters) isWhole = true;
       above.fill(SPACE, commands.from, commands.to);
       if (PATHS.has(command)) above[commands.to - 1] = NOT_PAINTED;
     }
   }
-  return { below: closed(below), above: hasLetters ? above : nothing };
+  return { below: closed(isWhole && !isSecret ? content : below), above: hasLetters && !isWhole ? above : nothing };
 }

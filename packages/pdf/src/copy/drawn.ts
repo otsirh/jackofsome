@@ -554,7 +554,7 @@ function matrixIn({ dict }: PDFRawStream): Matrix {
   return (numbers as Matrix | undefined) ?? SAME;
 }
 
-function boxIn(object: PDFObject | undefined): Box | undefined {
+export function boxIn(object: PDFObject | undefined): Box | undefined {
   const numbers = numbersIn(object, 4) as Box | undefined;
   return numbers && around([[numbers[0], numbers[1]], [numbers[2], numbers[3]]]);
 }

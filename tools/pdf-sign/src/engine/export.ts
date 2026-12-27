@@ -10,7 +10,7 @@ import { load, save } from '@jackofsome/pdf/write';
 import { fieldText, plainText, seenWith } from './characters.ts';
 import { count, entry, inherited } from './entries.ts';
 import { contentFor, drawValue, nameFont, wholeText, type Drawing } from './field-text.ts';
-import { drawnStates, findFields, optionsOf, valueIn, widgetDict, type FormField } from './fields.ts';
+import { drawnStates, findFields, flagsOf, optionsOf, valueIn, widgetDict, type FormField } from './fields.ts';
 import { draw, frameOf, placeOf, toDraw } from './frame.ts';
 import { boxIn, invert, multiply, pointIn } from './geometry.ts';
 import { touchedIn, unseenIn, type Drawn, type Made } from './look.ts';
@@ -117,7 +117,7 @@ async function make(
     if (failing.length > 0) throw new UnsupportedCharactersError(failing, written);
   }
   const form = await fillFields(doc, writer, input.widgets, input.changes);
-  const items = await drawItems(doc, writer, input.pages, input.items, cutShort);
+  const items = await drawItems(doc, writer, input, cutShort);
   return { ...form, ...items, bytes: await save(doc) };
 }
 
@@ -250,7 +250,7 @@ function store(form: PDFDict, field: FormField, value: string[], drawings: Drawi
     dict.set(INDICES, context.obj(value.map((text) => options.indexOf(text)).filter((index) => index >= 0).sort((a, b) => a - b)));
   }
 
-  const flags = count(inherited(dict, 'Ff'));
+  const flags = flagsOf(dict);
   if (kind === 'text' && flags & AcroTextFlags.RichText) dict.set(PDFName.of('Ff'), PDFNumber.of(flags & ~AcroTextFlags.RichText));
 
   // A field may leave its text style and its length limit to a parent, and the style to the form as a whole.
@@ -294,8 +294,6 @@ function fillButton(doc: PDFDocument, field: FormField, own: ButtonWidget[], cho
     target.set(PDFName.of('AS'), state);
   }
 }
-
-const flagsOf = (target: PDFDict): number => count(inherited(target, 'Ff'));
 
 /** Whether a button goes along with those of its state. A radio button does so only if the form says it. */
 const inUnison = (target: PDFDict): boolean => !(flagsOf(target) & AcroButtonFlags.Radio) || (flagsOf(target) & AcroButtonFlags.RadiosInUnison) !== 0;
@@ -358,7 +356,7 @@ function drawState({ context }: PDFDocument, target: PDFDict, state: PDFObject |
  * it lies under a field or a note.
  */
 async function drawItems(
-  doc: PDFDocument, writer: TextWriter, pages: PageInfo[], items: Item[], cutShort: ReadonlySet<number>,
+  doc: PDFDocument, writer: TextWriter, { pages, items, widgets }: ExportInput, cutShort: ReadonlySet<number>,
 ): Promise<Pick<Made, 'drawn' | 'places' | 'harmless' | 'enclosed'> & { covered: ReadonlySet<number> }> {
   separate(doc, new Set(items.map((item) => item.page)));
   const images = new Map<string, PDFImage>();
@@ -367,7 +365,8 @@ async function drawItems(
   const harmless = new Set<string>();
   const enclosed = new Set<number>();
   const covered = new Set<number>();
-  const isOnSeveral = notesOnSeveral(doc);
+  const secrets = new Set(widgets.flatMap((widget) => (widget.kind === 'password' ? widgetDict(doc, widget) ?? [] : [])));
+  const known = { isOnSeveral: notesOnSeveral(doc), secrets };
 
   for (const [index, info] of pages.entries()) {
     const own = items.filter((item) => item.page === index);
@@ -379,7 +378,7 @@ async function drawItems(
     const texts = new Map(own.map((item) => [item, item.kind === 'text' ? plainText(item.text).split('\n').map((line) => writer.layout(line, item.text)) : []]));
     const toSheet = invert(info.transform);
     const taken = own.map((item) => boxIn(toSheet, roomOf(item, texts.get(item)!)));
-    const lowered = lower(page.node, taken, isOnSeveral);
+    const lowered = lower(page.node, taken, known);
     if (lowered.isCovered) covered.add(index);
     else places.set(index, taken);
     for (const id of lowered.harmless) harmless.add(id);

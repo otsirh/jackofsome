@@ -8,7 +8,7 @@ import { steer } from '@jackofsome/kit';
 import { Commands } from '@jackofsome/pdf/content';
 import { fieldText } from './characters.ts';
 import { colorOf, count, entry, inherited, number, text } from './entries.ts';
-import { kindOf, optionsOf, type FormField } from './fields.ts';
+import { flagsOf, kindOf, optionsOf, type FormField } from './fields.ts';
 import { draw, frameOf } from './frame.ts';
 import { ASCENT, askedSize, BASELINE, DESCENT, fieldFontSize, fitText, isComb, LINE_HEIGHT, MIDDLE, sizeToRedraw } from './text.ts';
 import type { Line, TextWriter } from './writer.ts';
@@ -21,7 +21,7 @@ export function contentFor({ kind }: FormField, place: PDFDict, value: string[])
   if (kind === 'text') return value[0] ?? '';
   const options = optionsOf(place);
   const chosen = value.map((text) => options.find((option) => option.value === text)?.label ?? text);
-  if (count(inherited(place, 'Ff')) & AcroChoiceFlags.Combo) return chosen[0] ?? '';
+  if (flagsOf(place) & AcroChoiceFlags.Combo) return chosen[0] ?? '';
   return { options: options.length > 0 ? options.map(({ label }) => label) : chosen, chosen };
 }
 
@@ -151,7 +151,7 @@ function dictIn(dict: PDFDict, name: string): PDFDict {
 /** How a text goes into its field. What is chosen from a menu is a line like any other. */
 function layoutOf(form: PDFDict, place: PDFDict, width: number): { multiline: boolean; cells: number; align: number } {
   if (kindOf(place) !== 'text') return { multiline: false, cells: 0, align: 0 };
-  const flags = count(inherited(place, 'Ff'));
+  const flags = flagsOf(place);
   const has = (flag: AcroTextFlags) => (flags & flag) !== 0;
   const multiline = has(AcroTextFlags.Multiline);
   const limit = count(inherited(place, 'MaxLen'));

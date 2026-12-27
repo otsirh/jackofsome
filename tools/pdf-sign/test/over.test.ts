@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { PDFDict, PDFDocument, PDFName, PDFRef } from '@cantoo/pdf-lib';
+import { PDFDict, PDFDocument, PDFName, PDFRef, type PDFRawStream } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
 import { rawPdf, stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
@@ -209,6 +209,31 @@ describe('a field that something was put on', () => {
     expect(differing(await drawn(signed), await drawn(await sign(flat(YELLOW, '0 0 1 RG .5 .5 99 39 re S'), items)))).toBe(0);
   });
 
+  test('is for a password: whatever is in its drawing, no letters of it go onto the page, where everybody would show them', async () => {
+    const PASSWORD = `/Subtype /Widget /FT /Tx /Ff 8192 /T (code) /V (Rila) /MK << /BG [1 1 .6] >>`;
+    const SECRET = 'BT /F1 7 Tf 0 g 82 30 Td (Rila) Tj ET';
+    for (const look of [`${YELLOW} ${SECRET}`, `${SECRET} ${YELLOW}`, `${YELLOW} q /Inner Do Q`]) {
+      const signed = await sign(file([[PASSWORD, look]]), items);
+      expect((await textsIn(signed)).page).toBe('BeforeHere');
+      expect(at(await drawn(signed), 150, 95)).toEqual(at(await drawn(await sign(flat(YELLOW), items)), 150, 95));
+      expect(String((await entries(signed, 20)).get(n('V')))).toBe('(Rila)');
+    }
+    const unread = file([[PASSWORD]], { 20: `<< /Type /Annot /F 4 /Rect [100 80 200 120] ${PASSWORD} /AP << /N 40 0 R >> >>`, 40: predicted(`${YELLOW} ${SECRET}`, `/BBox [0 0 100 40] ${LISTS}`) });
+    expect((await textsIn(await sign(unread, items))).page).toBe('BeforeHere');
+  });
+
+  test('is a round button without a drawing: its ground is round as well', async () => {
+    const signed = await drawn(await sign(file([['/Subtype /Widget /FT /Btn /Ff 32768 /T (way) /MK << /BG [1 1 .6] >>']]), items));
+    expect([at(signed, 155, 115), at(signed, 190, 115)]).toEqual([[255, 255, 153], [255, 255, 255]]);
+  });
+
+  test('is for a signature and has no drawing: no reader shows its color, so that is not drawn either', async () => {
+    const signed = await sign(file([[`${SIGNATURE} /MK << /BG [1 1 .6] /BC [0 0 1] >>`]]), items);
+    // But if there is one that does, it does not hide anything any more.
+    expect((await entries(signed, 20)).lookup(n('MK'), PDFDict).keys()).toEqual([n('BC')]);
+    expect(differing(await drawn(signed), await drawn(await sign(flat(), items)))).toBe(0);
+  });
+
   test('is a box to tick: only the state that it is in has gone', async () => {
     const more = { 41: stream(`${WHITE} ${FRAME}`, `/BBox [0 0 100 40] ${LISTS}`), 42: stream(`${YELLOW} ${FRAME}`, `/BBox [0 0 100 40] ${LISTS}`) };
     const signed = await sign(file([['/Subtype /Widget /FT /Btn /T (box) /AS /Off /AP << /N << /Off 41 0 R /Yes 42 0 R >> >>']], more), items);
@@ -222,6 +247,16 @@ describe('a field that something was put on', () => {
     const [signed, plain] = [await sign(bytes, items), await sign(file([], {}, `q 1 0 0 1 100 80 cm ${YELLOW} Q q 1 0 0 1 100 20 cm ${YELLOW} Q`), items)];
     expect(differing(await drawn(signed), await drawn(plain))).toBe(0);
     expect(String((await entries(signed, 21)).lookup(n('AP'), PDFDict).get(n('N')))).toBe('40 0 R');
+  });
+
+  test('leaves those beside it as they are, to the byte', async () => {
+    const bytes = file([[SIGNATURE, YELLOW], [`${LINE} /Rect [100 20 200 60] /MK << /BG [1] >>`, `${WHITE} ${TYPED}`]]);
+    const [before, after] = await Promise.all([bytes, await sign(bytes, items)].map(async (bytes) => {
+      const beside = await entries(bytes, 21);
+      const { dict, contents } = beside.lookup(n('AP'), PDFDict).lookup(n('N')) as PDFRawStream;
+      return [String(beside), String(dict), Buffer.from(contents).toString('latin1')];
+    }));
+    expect(after).toEqual(before);
   });
 
   test('shows the same as before in the places around it', async () => {
@@ -253,6 +288,7 @@ describe('a note', () => {
     ['is left to them to draw as a line', ['/Subtype /Square /C [1 0 0]']],
     ['is left to them to write', ['/Subtype /FreeText /DA (/F1 9 Tf 0 g) /Contents (Paid)']],
     ['is a field without a color', ['/Subtype /Widget /FT /Tx /T (name) /MK << /BG [] /BC [0 0 1] >>']],
+    ['is a list with nothing chosen in it', ['/Subtype /Widget /FT /Ch /T (list) /Opt [(One) (Two)]', LETTERS]],
   ])('that %s stays as it is', async (_, note) => {
     const bytes = file([note]);
     const [before, after] = [await entries(bytes, 20), await entries(await sign(bytes, items), 20)];
@@ -263,6 +299,9 @@ describe('a note', () => {
     ['is left to readers to draw', [[['/Subtype /Square /IC [1 1 .6]']]]],
     ['is left to them to write on a color', [[['/Subtype /FreeText /DA (/F1 9 Tf 0 g) /Contents (Paid) /C [1 1 .6]']]]],
     ['is a stamp or a pin that each of them has another picture for', [[['/Subtype /Stamp /Name /Approved']]]],
+    // Some readers draw that anew, and put a bar of their own behind the line.
+    ['is a list with a line chosen in it', [[['/Subtype /Widget /FT /Ch /T (list) /Opt [(One) (Two)] /V (Two)', LETTERS]]]],
+    ['is one that has no drawing, or a color', [[['/Subtype /Widget /FT /Ch /T (list) /Opt [(One) (Two)] /V [(One) (Two)]']]]],
     ['lies over one that is left to them', [[['/Subtype /Square /C [1 0 0]'], [SIGNATURE, YELLOW]]]],
     ['is on a layer', [[['/Subtype /Stamp /OC 11 0 R', YELLOW]], { 11: '<< /Type /OCG /Name (Plan) >>' }]],
     ['is only seen on paper', [[['/Subtype /Stamp /F 36', YELLOW]]]],
