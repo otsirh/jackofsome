@@ -228,8 +228,9 @@ test('from a text box the keyboard gets to its buttons, and the text stays open'
   await site.tabTo(button(page, 'Larger'));
   await press(page, 'Enter', 6);
   expect((await placeOf(textBox(page))).height).toBeGreaterThan(before.height * 1.4);
-  // On its buttons the keys are for this text too, and nothing else is undone.
-  await page.keyboard.press('Control+z');
+  // On its buttons the keys are for this text too, and nothing else is undone. The letters stay: Chromium would take back
+  // the last one, wherever the keyboard is.
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(items(page)).toHaveCount(1);
   await expect(textBox(page)).toHaveValue('Agreed');
   await page.keyboard.press('Escape');

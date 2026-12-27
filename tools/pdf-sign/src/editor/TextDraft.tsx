@@ -1,4 +1,4 @@
-import { belongsToInputMethod, STAYS_HERE, typingBox, useAboveKeyboard, useExactLetters, useLang, useMessages } from '@jackofsome/kit';
+import { belongsToInputMethod, historyShortcut, STAYS_HERE, typingBox, useAboveKeyboard, useExactLetters, useLang, useMessages } from '@jackofsome/kit';
 import { useEffect, useRef } from 'react';
 import { plainText } from '../engine/characters.ts';
 import { startsRight } from '../engine/scripts.ts';
@@ -48,6 +48,8 @@ export function TextDraft({ draft, describedBy, page, scale, onType, onResize, o
         // On the buttons as well the keys are for this text. The page would put the tool away, or undo something else.
         event.stopPropagation();
         if (event.key === 'Escape' && !belongsToInputMethod(event.nativeEvent)) (event.target as HTMLElement).blur();
+        // From there Chromium would take back the last letter of the text, while the person looks at its size.
+        else if (event.target !== input.current && historyShortcut(event.nativeEvent)) event.preventDefault();
       }}
     >
       <textarea
