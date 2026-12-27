@@ -371,6 +371,12 @@ test.each([
   ['DA', '(/Helv 99999 Tf 0 g)', '(/Helv 0 Tf 0 g)'],
   ['DA', '(/Helv 0.001 Tf 0 g)', '(/Helv 0 Tf 0 g)'],
   ['DA', '(/Helv -12 Tf 0 g)', '(/Helv 0 Tf 0 g)'],
+  // Some programs save every space that they can.
+  ['DA', '(/Helv 12Tf 0 0 1rg)', '(/Helv 12 Tf 0 0 1 rg)'],
+  ['DA', '(0 0 1rg/Helv 12Tf)', '(/Helv 12 Tf 0 0 1 rg)'],
+  ['DA', '(1 0 0 0k/Helv 12Tf)', '(/Helv 12 Tf 1 0 0 0 k)'],
+  ['DA', '(/Helv 12 Tf0.2g)', '(/Helv 12 Tf 0.2 g)'],
+  ['DA', '(/Helv 12 Tf % in blue\n0 0 1 rg)', '(/Helv 12 Tf 0 0 1 rg)'],
 ])('/%s %s looks like %s', async (key, odd, right) => {
   expect(await lookOf(key, odd)).toEqual(await lookOf(key, right));
 });

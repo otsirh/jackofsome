@@ -5,6 +5,7 @@ import {
   type PDFOperator, type PDFRef,
 } from '@cantoo/pdf-lib';
 import { steer } from '@jackofsome/kit';
+import { Commands } from '@jackofsome/pdf/content';
 import { fieldText } from './characters.ts';
 import { colorOf, count, entry, inherited, number, text } from './entries.ts';
 import { kindOf, optionsOf, type FormField } from './fields.ts';
@@ -162,22 +163,19 @@ function layoutOf(form: PDFDict, place: PDFDict, width: number): { multiline: bo
 /** Color operators, by the number of components they take. */
 const COLORS = new Map([['g', 1], ['rg', 3], ['k', 4]]);
 
-/** The color and the size that the file asks for, in words such as `/Helv 12 Tf 0 0 1 rg`. The size is 0 if it leaves that open. */
+/**
+ * The color and the size that the file asks for, in drawing commands such as `/Helv 12 Tf 0 0 1 rg`. The size is 0 if it leaves
+ * that open.
+ */
 function styleOf(form: PDFDict, place: PDFDict): { color: number[]; size: number } {
-  const said = text(inherited(place, 'DA')) || text(entry(form, 'DA')) || '';
+  const commands = new Commands(new TextEncoder().encode(text(inherited(place, 'DA')) || text(entry(form, 'DA')) || ''));
+  const { numbers } = commands;
   let color = [0];
   let size = 0;
-  let operands: number[] = [];
-  for (const word of said.match(/\/?[^\s/]+/g) ?? []) {
-    const operand = Number(word);
-    if (Number.isFinite(operand)) {
-      operands.push(operand);
-      continue;
-    }
-    if (word === 'Tf' && operands.at(-1)! > 0) size = operands.at(-1)!;
-    const components = COLORS.get(word);
-    if (components && operands.length >= components) color = colorOf(operands.slice(-components));
-    operands = [];
+  for (let command = commands.next(); command; command = commands.next()) {
+    if (command === 'Tf' && numbers.at(-1)! > 0) size = numbers.at(-1)!;
+    const components = COLORS.get(command);
+    if (components && numbers.length >= components) color = colorOf(numbers.slice(-components));
   }
   return { color, size };
 }
