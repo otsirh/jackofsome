@@ -126,7 +126,8 @@ export function useLineEnds(text: string, onChange: (text: string, how: Change) 
         if (target.value.length > rest.length) before = afterChange(now, rest);
       }
       const next = afterChange(before, target.value, moved ?? pasted.current);
-      const how = target.value === pasted.current ? 'pastedOver' : NOT_TYPED[inputType] ?? 'typed';
+      // What has come out of a box of this page is nowhere else any more.
+      const how = target.value === pasted.current ? 'pastedOver' : (moved === undefined && NOT_TYPED[inputType]) || 'typed';
       pasted.current = undefined;
       setEdited(next);
       onChange(next.text, how);

@@ -114,6 +114,15 @@ test('a text that is dragged elsewhere in its box leaves the line ends of the ot
   expect(box.told).toEqual([['two\r\none\r\nthree\rfour\r\n', 'typed']]);
 });
 
+test('what was dragged out of a box of the page counts as typed, and what comes from elsewhere as pasted', () => {
+  const [from, to] = [boxWith('one\r\ntwo'), boxWith('')];
+  const letGo = from.drag(0, 4);
+  to.change('one\n', 'insertFromDrop');
+  letGo();
+  to.change('one\n', 'insertFromDrop');
+  expect(to.told).toEqual([['one\r\n', 'typed'], ['one\n', 'pasted']]);
+});
+
 test('what is handed over is what the box holds, whatever was typed', () => {
   // The same changes on every run.
   let seed = 1;

@@ -36,7 +36,8 @@ export function hasUnsavedText(box: TextBox): boolean {
 
 /**
  * How a person has changed the text in the box itself. What is pasted, or dropped as text, is somewhere else too, and after
- * `pastedOver` there is nothing else in the box. `undone` is a step back or forth.
+ * `pastedOver` there is nothing else in the box. What was dragged out of another box of the page is nowhere else, and counts
+ * as typed. `undone` is a step back or forth.
  */
 export type Change = 'typed' | 'pasted' | 'pastedOver' | 'undone';
 

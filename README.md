@@ -359,7 +359,7 @@ and React writes what it knows into every box that it draws anew: the text would
 shell sees to it that the page hears of the first box before the second one changes. With Undo, Chromium too changes both
 at once, and then React has to hear of both together. In Safari and Firefox the page hears only of the box that the text
 was dragged into, and puts it back into the other one itself. A text that is dragged about within its box is left to the
-browser.
+browser. When the tab is closed, what was dragged from box to box counts as typed: it is nowhere else.
 
 ### What a browser would keep
 

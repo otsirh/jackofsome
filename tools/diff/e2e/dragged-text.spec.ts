@@ -60,3 +60,12 @@ test('Undo puts a text that was dragged into the other box back where it was, an
   await expect(newer(page)).toHaveValue('Rent\nPaid\nTerm\n');
   await expect(verdict(page)).toHaveText('1 added');
 });
+
+test('closing the tab asks about what somebody has typed, also after it was dragged into the other box', async ({ page, site }) => {
+  await site.open('/diff');
+  await older(page).fill('Written by hand');
+  await site.dragText(older(page), 'Written by hand', newer(page));
+  await expect(older(page)).toHaveValue('');
+  await expect(newer(page)).toHaveValue('Written by hand');
+  expect(await page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(true);
+});
