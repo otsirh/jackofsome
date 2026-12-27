@@ -56,10 +56,12 @@ for (const [tool, sheet] of Object.entries(SHEETS)) {
       await page.setViewportSize({ width: WIDTH, height: HEIGHT });
       await site.open(`/${tool}`);
       await site.drop(await sheet());
-      await openText(page, HEIGHT - 60);
-      // With a palm on the glass the work is kept in its place in every frame. A font arrives, and a message takes one line more.
-      await page.evaluate((onItsWay) => {
+      // Under a palm that rests on the glass the work is kept in its place in every frame. A font arrives, and a message takes one line more.
+      await page.evaluate(() => {
         document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', buttons: 1, bubbles: true }));
+      });
+      await openText(page, HEIGHT - 60);
+      await page.evaluate((onItsWay) => {
         const from = scrollY;
         (onItsWay ? window : visualViewport!).addEventListener(onItsWay ? 'scroll' : 'resize', () => {
           if (!onItsWay || scrollY !== from) document.querySelector<HTMLElement>('main .notices')!.style.paddingTop = '24px';
@@ -93,6 +95,23 @@ for (const [tool, sheet] of Object.entries(SHEETS)) {
     expect((await place(page)).bottom, 'and no further than it has to be').toBeGreaterThan(HEIGHT - KEYBOARD - STRIP - 10);
   });
 
+  test(`a long text that is pasted comes up to its last line, although the browser goes there as well: ${tool}`, async ({ page, site }) => {
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await site.open(`/${tool}`);
+    await site.drop(await (tool === 'annotate' ? png('scan.png', 390, 3000, '#ffffff') : pdf('plan.pdf', [{ size: [595, 4800] }])));
+    await openText(page, HEIGHT - 60);
+    await site.openKeyboard(KEYBOARD);
+    await expect.poll(() => isAbove(page)).toBe(true);
+    await site.comeToRest();
+    const frame = () => page.locator('[data-draft]').evaluate((frame) => frame.getBoundingClientRect().toJSON() as DOMRect);
+    const { top, height } = await frame();
+    // It ends beyond the window. The browser goes there by itself, and knows nothing of the keyboard. Firefox does so a moment later than the others.
+    await page.keyboard.insertText(Array.from({ length: Math.ceil((HEIGHT - top) / height) + 5 }, (_, line) => `${line + 1}`).join('\n'));
+    await expect.poll(async () => (await frame()).bottom).toBeLessThan(HEIGHT - KEYBOARD - STRIP);
+    await site.comeToRest();
+    expect((await frame()).bottom, 'and no further than it has to be').toBeGreaterThan(HEIGHT - KEYBOARD - STRIP - 10);
+  });
+
   test(`whoever scrolls on with a finger as the keyboard comes up is not brought back: ${tool}`, async ({ page, site }) => {
     await page.setViewportSize({ width: WIDTH, height: HEIGHT });
     await site.open(`/${tool}`);
@@ -107,6 +126,32 @@ for (const [tool, sheet] of Object.entries(SHEETS)) {
     await site.openKeyboard(KEYBOARD);
     await page.waitForTimeout(600);
     expect((await place(page)).top).toBeCloseTo(top - 20, 0);
+  });
+
+  test(`the page does not move under a finger, and the text comes up once that has been lifted: ${tool}`, async ({ page, site }) => {
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await site.open(`/${tool}`);
+    await site.drop(await sheet());
+    await openText(page, HEIGHT - 60);
+    const touch = (type: string) => page.evaluate((type) => {
+      document.body.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'touch', bubbles: true }));
+    }, type);
+    const expectOnlyAfterIt = async (keyboard: number) => {
+      const { top } = await place(page);
+      await site.openKeyboard(keyboard);
+      await page.waitForTimeout(500);
+      expect((await place(page)).top).toBeCloseTo(top, 0);
+      await touch('pointerup');
+      await expect.poll(async () => (await place(page)).bottom).toBeLessThan(HEIGHT - keyboard - STRIP);
+      await site.comeToRest();
+    };
+    await touch('pointerdown');
+    await expectOnlyAfterIt(KEYBOARD - 60);
+    // Many press twice where once is enough. The second time the keyboard is just there.
+    await page.evaluate(() => visualViewport!.addEventListener('resize', () => {
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', bubbles: true }));
+    }));
+    await expectOnlyAfterIt(KEYBOARD);
   });
 
   test(`where only a part of a pixel is still covered, nothing is moved with every letter: ${tool}`, async ({ page, site }) => {

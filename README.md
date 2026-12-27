@@ -334,7 +334,10 @@ The box for a text on a page or on a picture opens where somebody has pressed, a
 that place. `useAboveKeyboard()` takes the page along, by no more than it has to. Safari does not do so by itself: such
 a box gets the focus with `preventScroll`, because on a computer the page is to stay where it is. It also has a strip of
 up to 18 pixels over the keyboard's end of the window for its own bar, where a press only closes the keyboard, so the
-text stops 24 pixels above it. This was tried in iOS 27.3 on 2026-12-26.
+text stops 24 pixels above it. This was tried in iOS 27.3 on 2026-12-26. Browsers also go to the end of a long text that
+is pasted, but only as far as if there were no keyboard, and Firefox does so when the page is on its way already, which
+ends that way. So once the page is at rest, it is seen whether the text is still covered. And it stays where it is for as
+long as a finger is down: many press twice where once is enough, and the second press would meet something else.
 
 `packages/kit/src/atWork.ts` knows what the hands are at, for the whole site at once. A button that asks for something is
 known by its looks: the one that stands out and the one right before it, or one in a message. New files ask for something
