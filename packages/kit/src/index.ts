@@ -13,7 +13,7 @@ export * from './aboveKeyboard.ts';
 export * from './endTyping.ts';
 export * from './exactLetters.ts';
 export { isAtWork, watchHands } from './atWork.ts';
-export { bringIntoView, smoothly, useShowOnce } from './bringIntoView.ts';
+export { bringIntoView, glide, useShowOnce } from './bringIntoView.ts';
 export { Notices, Still } from './Notices.tsx';
 export * from './UnseenNotice.tsx';
 export * from './visiblePart.ts';

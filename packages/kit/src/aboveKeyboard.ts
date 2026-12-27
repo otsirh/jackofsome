@@ -1,10 +1,13 @@
 import { useEffect, useLayoutEffect, type RefObject } from 'react';
-import { smoothly } from './bringIntoView.ts';
+import { glide } from './bringIntoView.ts';
 import { isTurning } from './samePlace.ts';
 import { lowestEnd, reachOf, roomBelow, visibleWindow } from './visiblePart.ts';
 
-/** So long after the keyboard has come up it is seen whether the browser takes the page along by itself, in milliseconds. */
-const THEIR_TURN = 100;
+/**
+ * After the keyboard has come up, the browser may take the page along by itself, and something above the work may change. Once
+ * nothing has moved the page for so long, in milliseconds, it is seen whether the text is still covered.
+ */
+const AT_REST = 100;
 
 /**
  * Keeps a text that somebody types on a page or on a picture above the keyboard of a phone. Every browser does that for a
@@ -20,24 +23,27 @@ export function useAboveKeyboard(input: RefObject<HTMLTextAreaElement | null>, {
   useLayoutEffect(() => {
     const view = window.visualViewport!;
     let { height, scale } = view;
+    const stop = new AbortController();
+    const { signal } = stop;
     let look: ReturnType<typeof setTimeout>;
-    const onResize = () => {
+    const lookOnceAtRest = () => {
+      const { pageTop } = view;
+      clearTimeout(look);
+      look = setTimeout(() => (view.pageTop === pageTop ? raise(input.current!) : lookOnceAtRest()), AT_REST);
+    };
+    view.addEventListener('resize', () => {
       const { top } = visibleWindow();
       const frame = input.current!.parentElement!.getBoundingClientRect();
       // Whoever has gone to see something else meanwhile stays there. So does who has made the page larger with two fingers.
       const wasSeen = frame.bottom > top && frame.top < top + height;
       const isLower = view.height < height && view.scale === scale;
       ({ height, scale } = view);
-      if (!wasSeen || !isLower) return;
-      const { pageTop } = view;
-      clearTimeout(look);
-      look = setTimeout(() => view.pageTop === pageTop && raise(input.current!), THEIR_TURN);
-    };
-    view.addEventListener('resize', onResize);
-    return () => {
-      clearTimeout(look);
-      view.removeEventListener('resize', onResize);
-    };
+      if (wasSeen && isLower) lookOnceAtRest();
+    }, { signal });
+    // It is the person who scrolls. When the browser takes a finger for that, it says so in this way.
+    for (const type of ['wheel', 'pointercancel']) window.addEventListener(type, () => clearTimeout(look), { capture: true, passive: true, signal });
+    signal.addEventListener('abort', () => clearTimeout(look));
+    return () => stop.abort();
   }, [input]);
 
   // Every new line goes further down, and so do larger letters.
@@ -53,16 +59,21 @@ function isWindowCovered(): boolean {
 }
 
 function raise(input: HTMLTextAreaElement): void {
-  if (isTurning()) return;
+  // Safari scrolls whole pixels only, and would be asked for the rest of one with every letter.
+  if (isTurning() || hiddenOf(input) < 1) return;
+  // Not `scrollBy()`: for a page that glides already, Safari adds that to a place of which the page has not heard yet.
+  glide((behavior) => window.scrollTo({ top: window.scrollY + hiddenOf(input), behavior }));
+}
+
+/** By how much a text has to come up. That is nothing for one that has been closed meanwhile. */
+function hiddenOf(input: HTMLTextAreaElement): number {
   const frame = input.parentElement!;
   const sight = visibleWindow();
   let { top, bottom } = reachOf(frame);
   if (bottom - top > sight.bottom - sight.top - roomBelow(sight)) {
     // Not all of it has room. Then the end of the text is where the letters appear, and elsewhere the browser follows them.
-    if (input.selectionEnd < input.value.length) return;
+    if (input.selectionEnd < input.value.length) return 0;
     ({ bottom } = frame.getBoundingClientRect());
   }
-  const hidden = bottom - lowestEnd(input, sight);
-  // Safari scrolls whole pixels only, and would be asked for the rest of one with every letter.
-  if (hidden >= 1) window.scrollBy({ top: hidden, behavior: smoothly() });
+  return Math.max(0, bottom - lowestEnd(input, sight));
 }

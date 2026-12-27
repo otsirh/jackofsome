@@ -1,25 +1,45 @@
 import { useState, useSyncExternalStore } from 'react';
 import { isAtWork, whenLetGo } from './atWork.ts';
-import { endTurn } from './samePlace.ts';
+import { endTurn, isTurning } from './samePlace.ts';
 import { visiblePart } from './visiblePart.ts';
+
+/** Scrolls the page to where something is, in the way that it is told. */
+type Go = (behavior: ScrollBehavior) => void;
 
 /** For so long the page may be on its way, in milliseconds. */
 const LONGEST_WAY = 2000;
-let arrives: ReturnType<typeof setTimeout>;
+/** Ends when the page is no longer on its way anywhere. */
+let way: AbortController | undefined;
+/** Leads it there once more, for as long as nobody has gone somewhere else by hand. */
+let again: Go | undefined;
 
 /**
- * How the page goes to another place by itself. It glides, so that the eye can follow, and stops as soon as somebody presses
+ * Takes the page to another place by itself. It glides, so that the eye can follow, and stops as soon as somebody presses
  * on something: that must not go on under the hand. Movement makes some people sick, and whoever has asked the system for
  * less of it is there at once.
  */
-export function smoothly(): ScrollBehavior {
+export function glide(go: Go): void {
   endTurn();
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return 'auto';
-  window.addEventListener('pointerdown', standStill, { capture: true, once: true });
+  way?.abort();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return go('auto');
+  const { signal } = (way = new AbortController());
+  window.addEventListener('pointerdown', standStill, { capture: true, signal });
+  const letGo = () => (again = undefined);
+  for (const type of ['wheel', 'keydown']) window.addEventListener(type, letGo, { capture: true, passive: true, signal });
   // A press that comes later has nothing to stop.
-  clearTimeout(arrives);
-  arrives = setTimeout(() => window.removeEventListener('pointerdown', standStill, { capture: true }), LONGEST_WAY);
-  return 'smooth';
+  const arrives = setTimeout(arrive, LONGEST_WAY);
+  signal.addEventListener('abort', () => {
+    letGo();
+    clearTimeout(arrives);
+  });
+  again = go;
+  go('smooth');
+}
+const arrive = () => way!.abort();
+
+/** For whoever has just moved the page by what has changed on it. That has ended its way, and it goes on from there. */
+export function glideOn(): void {
+  if (!isTurning()) again?.('smooth');
 }
 
 /**
@@ -27,6 +47,7 @@ export function smoothly(): ScrollBehavior {
  * the same place would stop it as well, but if the page becomes shorter meanwhile, the next press goes past its button.
  */
 function standStill(): void {
+  arrive();
   const here = window.scrollY;
   for (const top of [here > 0 ? here - 1 : 1, here]) window.scrollTo({ top, behavior: 'instant' });
 }
@@ -59,7 +80,7 @@ export function useShowOnce() {
  * message is wider than what is seen, and there its lines are shown from their start.
  */
 export function leadTo(message: HTMLElement): void {
-  message.scrollIntoView({ behavior: smoothly(), block: message.offsetHeight > innerHeight / 2 ? 'start' : 'center', inline: 'start' });
+  glide((behavior) => message.scrollIntoView({ behavior, block: message.offsetHeight > innerHeight / 2 ? 'start' : 'center', inline: 'start' }));
 }
 
 /** The messages that came while the person was at work and that they have not seen yet, the oldest first. */

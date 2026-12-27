@@ -1,6 +1,6 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  belongsToField, bringIntoView, Button, downloadBytes, formatPercent, hasUnsavedWork, historyShortcut, MissingNotice, newFileName, Notices, smoothly,
+  belongsToField, bringIntoView, Button, downloadBytes, formatPercent, glide, hasUnsavedWork, historyShortcut, MissingNotice, newFileName, Notices,
   untilHere, useHistory, useKeyboard, useLang, useMessages, useUnsavedGuard, useUpToDate, type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
@@ -247,7 +247,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             covering={covering && t.redacting(covering.page, covering.pages)}
             added={boxes.present.filter(({ id }) => result.added?.has(id)).length}
             onDownload={upToDate && !isTaken ? () => downloadAnyway(result) : null}
-            onShow={(page) => pageElements.current[page]?.scrollIntoView({ behavior: smoothly(), block: 'start' })}
+            onShow={(page) => glide((behavior) => pageElements.current[page]?.scrollIntoView({ behavior, block: 'start' }))}
           />
         )}
         {pdf.lacksPages && <p className="notice" role="status">{pdfTexts.pagesMissing}</p>}

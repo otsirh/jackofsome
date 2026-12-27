@@ -275,7 +275,7 @@ and the work keeps its place on the screen:
 
 - **As long as the mouse, a pen or a finger is down, nothing comes there and nothing goes.** What the toolbar of pdf-sign
   says is in `<Still>`, which does the same. And a page that glides somewhere by itself stops at a press: whatever
-  scrolls it asks `smoothly()` how.
+  leads it there does so through `glide()`.
 - **What a message does, it does with the work as it is by then.** While nothing changes there, its buttons know only the
   work from before, and a palm may lie on a tablet for minutes. So a press on one of them lets go of everything else
   first. And a font that has arrived starts the download of pdf-sign (`Trouble`) only once nothing is held. Before that,
@@ -285,7 +285,9 @@ and the work keeps its place on the screen:
   scrolled up any further, and the place of what has gone stays empty until something else is said. A page that is all in
   the window cannot be scrolled at all, and gets longer by as much as it takes. Only what changes on the page counts for
   that. When a page gets shorter, or another one comes in its place, the browser scrolls by itself, and whoever chose a
-  tool far down on the home page would see an empty page if that were made up for.
+  tool far down on the home page would see an empty page if that were made up for. A page that was just gliding somewhere
+  stops half-way when it is moved. So it sets out again, or a text that somebody types would stay under the keyboard of
+  a phone.
 - **Whoever has done nothing since the button was pressed is led to the message:** `ref={bringIntoView}`. Whoever has gone
   on, which is to scroll, to type or to press something on the page, stays there. `UnseenNotice` then shows at the bottom
   how the message begins, with a button that leads there. A screen reader reads the message itself when it comes, and not
@@ -931,7 +933,7 @@ by as many pixels as before, and then page 7 stands where page 12 was. So whoeve
   it has finished turning, 0.3 seconds later. With its keyboard up, `visualViewport` hears of the turn 0.4 seconds after
   the window, and only then is it known how much is seen (both in iOS 27.3). So for a second the place is worked out
   again whenever something moves, and the page is put back there. That ends with the first press, turn of a wheel or
-  key, and when the site itself leads somewhere (`smoothly()`). Until then, what else scrolls to help keeps still
+  key, and when the site itself leads somewhere (`glide()`). Until then, what else scrolls to help keeps still
   (`isTurning()`). A slow phone is busy for longer than that, and tells the page only afterwards what has moved. So the
   second is not over before the page has heard of it (`later()`).
 - Of a text that somebody types it is the last line that stays, because that is where the next letter comes. On a phone

@@ -1,5 +1,6 @@
-import { expect, test, vi } from 'vitest';
-import { smoothly } from '../src/bringIntoView.ts';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { glide, glideOn } from '../src/bringIntoView.ts';
+import { stayWhenPrinted } from '../src/samePlace.ts';
 import { filesOf, read } from './code.ts';
 
 const filesWith = (text: RegExp) => filesOf('{apps,packages,tools}/*/src/**/*.{ts,tsx,css}').filter((file) => text.test(read(file)));
@@ -23,9 +24,9 @@ test('what the pointer is over looks different only where a pointer can be over 
   expect(hovers).toEqual([]);
 });
 
-test('a press stops the page where it is as long as it glides, and does nothing to it later', () => {
-  vi.useFakeTimers();
-  const [press, been] = [() => window.dispatchEvent(new Event('pointerdown')), [] as number[]];
+describe('the page goes somewhere by itself', () => {
+  /** Where the page was sent at once, and how it was led. */
+  const [been, led] = [[] as number[], vi.fn()];
   const page = Object.assign(new EventTarget(), {
     scrollY: 0,
     scrollTo: ({ top, behavior }: ScrollToOptions) => {
@@ -33,32 +34,94 @@ test('a press stops the page where it is as long as it glides, and does nothing 
       been.push((page.scrollY = top!));
     },
   });
-  vi.stubGlobal('window', page);
-  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  let wantsLess = false;
+  const tell = (type: string) => window.dispatchEvent(new Event(type));
 
-  for (const place of [0, 480.5]) {
-    expect(smoothly()).toBe('smooth');
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', page);
+    vi.stubGlobal('matchMedia', () => ({ matches: wantsLess }));
+    vi.stubGlobal('requestAnimationFrame', (act: () => void) => setTimeout(act, 16));
+    vi.stubGlobal('cancelAnimationFrame', clearTimeout);
+    [wantsLess, page.scrollY, been.length] = [false, 0, 0];
+    led.mockClear();
+    return () => {
+      // What is still on its way arrives, and the next test begins anew.
+      vi.runAllTimers();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    };
+  });
+
+  test('and glides there, or is there at once for whoever wants less movement', () => {
+    glide(led);
+    wantsLess = true;
+    glide(led);
+    expect(led.mock.calls).toEqual([['smooth'], ['auto']]);
+  });
+
+  test.each([0, 480.5])('and a press stops it where it is: %s', (place) => {
+    glide(led);
     page.scrollY = place;
-    been.length = 0;
-    press();
-    press();
+    tell('pointerdown');
+    tell('pointerdown');
     // Firefox stops only if there is somewhere to go.
     expect(been).toEqual([expect.any(Number), place]);
     expect(been[0]).not.toBe(place);
-  }
+  });
 
-  // By now it is there. The first of two glides does not end the time for the second.
-  been.length = 0;
-  smoothly();
-  vi.advanceTimersByTime(1500);
-  smoothly();
-  vi.advanceTimersByTime(1500);
-  press();
-  expect(been).toHaveLength(2);
-  smoothly();
-  vi.advanceTimersByTime(2000);
-  press();
-  expect(been).toHaveLength(2);
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
+  test('also after a key was pressed', () => {
+    glide(led);
+    tell('keydown');
+    tell('pointerdown');
+    expect(been).toHaveLength(2);
+  });
+
+  test('and a press that comes later does nothing to it', () => {
+    glide(led);
+    vi.advanceTimersByTime(1500);
+    // The first of two does not end the time for the second.
+    glide(led);
+    vi.advanceTimersByTime(1500);
+    tell('pointerdown');
+    expect(been).toHaveLength(2);
+    glide(led);
+    vi.advanceTimersByTime(2000);
+    tell('pointerdown');
+    expect(been).toHaveLength(2);
+  });
+
+  test('and goes on when it was moved meanwhile, to where it was last going', () => {
+    const other = vi.fn();
+    glide(other);
+    glide(led);
+    glideOn();
+    glideOn();
+    expect(led.mock.calls).toEqual([['smooth'], ['smooth'], ['smooth']]);
+    expect(other).toHaveBeenCalledOnce();
+  });
+
+  test.each([
+    ['somebody has stopped it', () => tell('pointerdown')],
+    ['somebody scrolls', () => tell('wheel')],
+    ['somebody presses a key', () => tell('keydown')],
+    ['it has long been there', () => vi.advanceTimersByTime(2000)],
+    ['it has just been printed, and is being put back to where it was before', () => {
+      stayWhenPrinted();
+      tell('beforeprint');
+      tell('afterprint');
+    }],
+  ])('but not if %s', (_, happens) => {
+    glide(led);
+    happens();
+    glideOn();
+    expect(led).toHaveBeenCalledOnce();
+  });
+
+  test('and there is nowhere to go on to for whoever was there at once', () => {
+    wantsLess = true;
+    glide(led);
+    glideOn();
+    expect(led).toHaveBeenCalledOnce();
+  });
 });

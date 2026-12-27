@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffectEvent, useLayoutEffect, useState, type RefObject } from 'react';
-import { smoothly } from './bringIntoView.ts';
+import { glide } from './bringIntoView.ts';
 import { filesOf } from './reading.ts';
 
 /**
@@ -32,7 +32,7 @@ export function usePageFiles(onFiles: ((files: File[]) => void) | null, { box, a
     const taken = files.slice(0, atMost);
     setTaken(taken.length < files.length ? taken : []);
     // What comes of the files is said in the box, and they may have been dropped far from it.
-    box?.current?.scrollIntoView({ behavior: smoothly(), block: 'nearest' });
+    if (box) glide((behavior) => box.current?.scrollIntoView({ behavior, block: 'nearest' }));
     onFiles(taken);
   };
   const receive = useEffectEvent(take);

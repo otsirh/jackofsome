@@ -1,5 +1,6 @@
 import { Component, createRef, memo } from 'react';
 import { isAtWork, useHeld } from './atWork.ts';
+import { glideOn } from './bringIntoView.ts';
 import type { Elements } from './Sentence.tsx';
 
 interface Props {
@@ -93,6 +94,7 @@ class Place extends Component<Props & { held: boolean }, object, Beginning> {
     // Beyond its top the page cannot be scrolled. What is lacking there stays empty, until something else is said.
     const lacking = was.onScreen - this.beginning().onScreen;
     if (isAtWork() && lacking > 0.5) Object.assign(region.style, { alignContent: 'start', minHeight: `${region.offsetHeight + lacking}px` });
+    glideOn();
   }
 
   render() {

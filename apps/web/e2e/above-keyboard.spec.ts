@@ -19,6 +19,10 @@ const place = (page: Page) => page.locator('main textarea').evaluate((input) => 
   const parts = [input.parentElement!, ...input.parentElement!.querySelectorAll('button')].map((part) => part.getBoundingClientRect());
   return { top: Math.min(...parts.map(({ top }) => top)), bottom: Math.max(...parts.map(({ bottom }) => bottom)) };
 });
+const isAbove = async (page: Page) => {
+  const { top, bottom } = await place(page);
+  return top > 0 && bottom < HEIGHT - KEYBOARD - STRIP;
+};
 
 for (const [tool, sheet] of Object.entries(SHEETS)) {
   const openText = async (page: Page, y: number) => {
@@ -37,18 +41,51 @@ for (const [tool, sheet] of Object.entries(SHEETS)) {
     expect(opened.bottom).toBeGreaterThan(HEIGHT - KEYBOARD);
 
     await site.openKeyboard(KEYBOARD);
-    const isAbove = async () => {
-      const { top, bottom } = await place(page);
-      return top > 0 && bottom < HEIGHT - KEYBOARD - STRIP;
-    };
-    await expect.poll(isAbove, 'It is above the keyboard, where it can be pressed on').toBe(true);
+    await expect.poll(() => isAbove(page), 'It is above the keyboard, where it can be pressed on').toBe(true);
     // No further than it has to be.
     await expect.poll(async () => (await place(page)).bottom).toBeGreaterThan(HEIGHT - KEYBOARD - STRIP - 10);
     for (const line of ['one', 'two', 'three', 'four']) {
       await page.keyboard.type(line);
       await page.keyboard.press('Enter');
     }
-    await expect.poll(isAbove, 'The fifth line is above it as well').toBe(true);
+    await expect.poll(() => isAbove(page), 'The fifth line is above it as well').toBe(true);
+  });
+
+  for (const [when, onItsWay] of [['the keyboard has just come up', false], ['the page is on its way', true]] as const) {
+    test(`it comes all the way up, although something above the work changes when ${when}: ${tool}`, async ({ page, site }) => {
+      await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+      await site.open(`/${tool}`);
+      await site.drop(await sheet());
+      await openText(page, HEIGHT - 60);
+      // With a palm on the glass the work is kept in its place in every frame. A font arrives, and a message takes one line more.
+      await page.evaluate((onItsWay) => {
+        document.body.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', buttons: 1, bubbles: true }));
+        const from = scrollY;
+        (onItsWay ? window : visualViewport!).addEventListener(onItsWay ? 'scroll' : 'resize', () => {
+          if (!onItsWay || scrollY !== from) document.querySelector<HTMLElement>('main .notices')!.style.paddingTop = '24px';
+        });
+      }, onItsWay);
+      await site.openKeyboard(KEYBOARD);
+      await expect.poll(() => isAbove(page)).toBe(true);
+      await site.comeToRest();
+      expect((await place(page)).bottom, 'and no further than it has to be').toBeGreaterThan(HEIGHT - KEYBOARD - STRIP - 10);
+    });
+  }
+
+  test(`whoever scrolls on with a finger as the keyboard comes up is not brought back: ${tool}`, async ({ page, site }) => {
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await site.open(`/${tool}`);
+    await site.drop(await sheet());
+    await openText(page, HEIGHT - 60);
+    const { top } = await place(page);
+    await page.evaluate(() => visualViewport!.addEventListener('resize', () => {
+      // That is how a page hears that the browser has taken a finger for scrolling.
+      document.body.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 9, pointerType: 'touch', bubbles: true }));
+      window.scrollBy({ top: 20, behavior: 'instant' });
+    }));
+    await site.openKeyboard(KEYBOARD);
+    await page.waitForTimeout(600);
+    expect((await place(page)).top).toBeCloseTo(top - 20, 0);
   });
 
   test(`where only a part of a pixel is still covered, nothing is moved with every letter: ${tool}`, async ({ page, site }) => {
@@ -59,10 +96,11 @@ for (const [tool, sheet] of Object.entries(SHEETS)) {
     // As Safari does it, which cuts off the fractions.
     const asked = await page.evaluateHandle(() => {
       const asked: number[] = [];
-      window.scrollBy = ((options: ScrollToOptions) => {
-        asked.push(options.top!);
-        window.scrollTo({ top: Math.floor(scrollY + options.top!), behavior: 'instant' });
-      }) as typeof window.scrollBy;
+      const scrollTo = window.scrollTo.bind(window);
+      window.scrollTo = (({ top }: ScrollToOptions) => {
+        asked.push(top!);
+        scrollTo({ top: Math.floor(top!), behavior: 'instant' });
+      }) as typeof window.scrollTo;
       return asked;
     });
     await site.openKeyboard(KEYBOARD + 0.5);
