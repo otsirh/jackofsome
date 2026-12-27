@@ -13,9 +13,12 @@ process.env.PLAYWRIGHT_LAST_RUN_OUTPUT_FILE ??= join(ROOT, 'node_modules/.cache/
 // its own, and Safari has no such mode. The narrow page of a phone is not the wide one.
 const SAME_IN_SAFARI = /@accessibility/;
 
+// From the root on, because another checkout may sit in a folder inside this one, with the same tests in it. On Windows
+// folders are parted by a backslash.
+const SPECS = new RegExp(`^${[ROOT.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'), '(apps|packages|tools)', '[^\\\\/]+', 'e2e', '.*\\.spec\\.ts'].join('[\\\\/]')}$`);
+
 export default defineConfig({
-  // From the root on, because another checkout may sit in a folder inside this one, with the same tests in it.
-  testMatch: new RegExp(`^${ROOT.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}/(apps|packages|tools)/[^/]+/e2e/.*\\.spec\\.ts$`),
+  testMatch: SPECS,
   outputDir: join('test-results', run),
   preserveOutput: 'failures-only',
   fullyParallel: true,
@@ -51,6 +54,8 @@ export default defineConfig({
     },
     { name: 'webkit', grepInvert: SAME_IN_SAFARI, use: devices['Desktop Safari'] },
     { name: 'phone', use: { ...devices['iPhone 14'], viewport: { width: 390, height: 844 } } },
+    // The one that comes with Windows. Nothing is installed for it, and other computers have none.
+    ...(process.platform === 'win32' ? [{ name: 'edge', use: { ...devices['Desktop Edge'], channel: 'msedge' } }] : []),
   ],
   webServer: {
     command: 'node packages/e2e/src/serve.ts',

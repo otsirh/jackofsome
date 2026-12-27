@@ -1,6 +1,4 @@
-import { globSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { beInsideAnApp, expect, grain, holdFiles, jpeg, pdf, png, rawPages, rawPdf, test, textFile, type Person, type Twins } from '@jackofsome/e2e';
+import { beInsideAnApp, expect, grain, holdFiles, jpeg, pdf, png, rawPages, rawPdf, test, textFile, TOOLS, type Person, type Twins } from '@jackofsome/e2e';
 
 // Many people let their browser translate every page that they open. What a tool says has to go on changing then, nothing
 // may break, and what the person has typed or opened stays as it is. All that comes from the person begins with "zebra"
@@ -233,7 +231,7 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
 };
 
 test('every tool is walked through', () => {
-  expect(Object.keys(WALKS)).toEqual(globSync('tools/*/manifest.ts', { cwd: resolve(import.meta.dirname, '../../..') }).map((path) => path.split('/')[1]).toSorted());
+  expect(Object.keys(WALKS)).toEqual(TOOLS);
 });
 
 for (const [tool, walk] of Object.entries(WALKS)) {

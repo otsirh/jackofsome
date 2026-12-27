@@ -26,8 +26,13 @@ class Glass {
     await this.draw(this.page.getByRole(role, { name, exact: true }), [[0.5, 0.5]]);
   }
 
+  /** The page, by a finger that rests before it is lifted. Otherwise it would glide on, and the next tap would only stop it. */
+  async move(thing: Locator, places: Place[]): Promise<void> {
+    await this.draw(thing, places, 200);
+  }
+
   /** Through these places of something, which are shares of its width and its height. */
-  async draw(thing: Locator, places: Place[]): Promise<void> {
+  async draw(thing: Locator, places: Place[], rest = 0): Promise<void> {
     const { x, y, width, height } = await this.box(thing);
     const { zoom } = await this.view();
     for (const [step, [across, down]] of places.entries()) {
@@ -36,6 +41,7 @@ class Glass {
       // Chromium wants them in the pixels of the page.
       await this.browser.send('Input.dispatchTouchEvent', { type: step === 0 ? 'touchStart' : 'touchMove', touchPoints: [{ x: left / zoom, y: top / zoom }] });
     }
+    if (rest > 0) await this.page.waitForTimeout(rest);
     await this.browser.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   }
 
@@ -165,7 +171,7 @@ test('a message that floats over the page is seen on an enlarged one too, as lar
   await glass.enlarge(sheet, 2.5);
   await expect.poll(() => glass.box(message)).toBeNear(usual, PIXEL);
   // It goes along when the page is moved under the glass, and gets no smaller and no larger with the page.
-  await glass.draw(sheet, [[0.6, 0.6], [0.5, 0.5], [0.4, 0.4]]);
+  await glass.move(sheet, [[0.6, 0.6], [0.5, 0.5], [0.4, 0.4]]);
   await expect.poll(() => glass.box(message)).toBeNear(usual, PIXEL);
   await glass.setZoom(1.5);
   await expect.poll(() => glass.box(message)).toBeNear(usual, PIXEL);
@@ -195,7 +201,7 @@ test('whoever looks at a part of an enlarged page still sees it when the phone i
   const width = () => sheet.evaluate((element) => element.getBoundingClientRect().width);
   await sheet.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   await glass.enlarge(sheet, 2.5);
-  await glass.draw(sheet, [[0.5, 0.5], [0.45, 0.45], [0.4, 0.4]]);
+  await glass.move(sheet, [[0.5, 0.5], [0.45, 0.45], [0.4, 0.4]]);
   const before = await middle();
   expect(before.across).toBeGreaterThan(0.52);
   // A page hears of a movement in the next frame. Nobody turns a phone before that.

@@ -25,6 +25,8 @@ export class Guard {
       // Some browsers write here that a file is missing, and not which one. It is reported below, with its address.
       if (message.type() !== 'error' || /^Failed to load resource: the server responded with a status of/.test(message.text())) return;
       if (CALLED_OFF.test(message.text())) return;
+      // A browser with tabs asks for the icon by itself, also after a test has cut the connection, and then for the usual one.
+      if (/\/(icon\.svg|favicon\.ico)$/.test(message.location().url)) return;
       const isBeingLeft = guard.isBeingLeft(message.page());
       guard.add(textOf(message).then((text) => (isPolicy(text) ? text : isBeingLeft ? null : `console.error: ${text}`)));
     });
@@ -82,7 +84,8 @@ export class Guard {
 
   private staysHere(address: string): boolean {
     const url = new URL(address);
-    return ['blob:', 'data:', 'about:'].includes(url.protocol) || url.origin === this.origin;
+    // Edge shows what was downloaded on a page of its own, which is in the browser.
+    return ['blob:', 'data:', 'about:', 'edge:'].includes(url.protocol) || url.origin === this.origin;
   }
 
   private watchPage(page: Page): void {

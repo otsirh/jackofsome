@@ -1,6 +1,4 @@
-import { globSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { expect, jpeg, pdf, png, test, textFile, textOf, type Locator, type Page, type TestFile } from '@jackofsome/e2e';
+import { expect, jpeg, pdf, png, test, textFile, textOf, TOOLS, type Locator, type Page, type TestFile } from '@jackofsome/e2e';
 
 const contract = await pdf('contract.pdf', ['Contract']);
 const annex = await pdf('annex.pdf', ['Annex']);
@@ -26,8 +24,7 @@ test('a file can be dropped beside the box, on the home page and in every tool',
   const files: Record<string, TestFile> = {
     annotate: photo, diff: notes, json: data, 'pdf-compress': contract, 'pdf-pages': contract, 'pdf-redact': contract, 'pdf-sign': contract, resize: photo,
   };
-  const folders = globSync('tools/*/manifest.ts', { cwd: resolve(import.meta.dirname, '../../..') });
-  expect(Object.keys(files)).toEqual(folders.map((path) => path.split('/')[1]).toSorted());
+  expect(Object.keys(files)).toEqual(TOOLS);
   for (const [tool, file] of Object.entries(files)) {
     await site.open(`/${tool}`);
     await site.drop(file, beside(page));

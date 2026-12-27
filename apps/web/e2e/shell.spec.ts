@@ -1,6 +1,4 @@
-import { globSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { expect, jpeg, pdf, test, textFile, type TestFile } from '@jackofsome/e2e';
+import { expect, jpeg, pdf, test, textFile, TOOLS, type TestFile } from '@jackofsome/e2e';
 
 const photo = jpeg('photo.jpg', 40, 30);
 const contract = await pdf('contract.pdf', ['Contract']);
@@ -11,8 +9,7 @@ test('every tool has a card on the home page, which opens it', async ({ page, si
   await site.open('/');
   const cards = page.getByRole('main').getByRole('listitem').getByRole('link');
   const addresses = await cards.evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-  const folders = globSync('tools/*/manifest.ts', { cwd: resolve(import.meta.dirname, '../../..') });
-  expect(addresses.toSorted()).toEqual(folders.map((path) => `/${path.split('/')[1]}`).toSorted());
+  expect(addresses.toSorted()).toEqual(TOOLS.map((tool) => `/${tool}`));
 
   for (const address of addresses) {
     const card = page.locator(`main a[href="${address}"]`);

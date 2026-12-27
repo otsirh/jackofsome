@@ -1,7 +1,5 @@
-import { globSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
-  expect, grain, heic, jpeg, pdf, png, readPdf, testWithWorker as test, textFile, textOf, withoutHeic, type Looks, type Page, type Site,
+  expect, grain, heic, jpeg, pdf, png, readPdf, testWithWorker as test, textFile, textOf, TOOLS, withoutHeic, type Looks, type Page, type Site,
 } from '@jackofsome/e2e';
 
 const WIDTH = 595;
@@ -80,8 +78,7 @@ const headline = (page: Page) => page.getByRole('heading', { level: 1 });
 test('after the first visit every tool opens and does its work without a connection', async ({ page, site, host, looks }) => {
   // Eight tools, one after another.
   test.setTimeout(120_000);
-  const tools = globSync('tools/*/manifest.ts', { cwd: resolve(import.meta.dirname, '../../..') }).map((path) => path.split('/')[1]!);
-  expect(Object.keys(WORK)).toEqual(tools.toSorted());
+  expect(Object.keys(WORK)).toEqual(TOOLS);
 
   await site.open('/');
   await host.isKept(page);

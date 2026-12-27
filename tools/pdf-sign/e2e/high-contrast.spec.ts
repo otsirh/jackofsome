@@ -61,7 +61,7 @@ test('a signature is made on white in high contrast, in the ink that is chosen',
     expect(pad.at(5, 5)).toBeColor('#ffffff');
     expect(pad.find(BLUE, 40)).not.toBeNull();
     for (const [name, color] of [['Blue', BLUE], ['Black', BLACK]] as const) {
-      const ink = await looks.screen(dialog.getByRole('button', { name }).locator('span'));
+      const ink = await looks.screen(dialog.getByRole('button', { name }).locator('span').first());
       expect(ink.at(ink.width / 2, ink.height / 2)).toBeColor(color);
     }
   }

@@ -1,8 +1,6 @@
-import { globSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   beInsideAnApp, brokenStencil, expect, grain, heic, HEIC_DECODER, holdFiles, jpeg, loseFiles, pdf, png, rawPages, rawPdf, stream, test,
-  textFile, withoutHeic, type Locator, type Page, type Site, type TestFile,
+  textFile, TOOLS, withoutHeic, type Locator, type Page, type Site, type TestFile,
 } from '@jackofsome/e2e';
 
 // A small phone. It is also what is left of a window 1280 pixels wide for a person who enlarges the page to 400 %.
@@ -359,7 +357,7 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
 };
 
 test('every tool is looked at', () => {
-  expect(Object.keys(WALKS)).toEqual(globSync('tools/*/manifest.ts', { cwd: resolve(import.meta.dirname, '../../..') }).map((path) => path.split('/')[1]).toSorted());
+  expect(Object.keys(WALKS)).toEqual(TOOLS);
 });
 
 for (const [tool, walk] of Object.entries(WALKS)) {

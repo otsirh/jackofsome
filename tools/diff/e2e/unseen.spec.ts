@@ -70,11 +70,8 @@ test('what is said below a line is not copied with it', async ({ page, site }) =
   await page.getByRole('textbox', { name: 'New version' }).fill('pass\u200bword\nB\u0430nk');
   await page.getByRole('button', { name: 'Side by side' }).click();
   await expect(page.getByRole('note')).toHaveText([/invisible/, /Latin/, /Cyrillic/]);
-  const copied = await page.getByRole('table').evaluate((table) => {
-    getSelection()!.selectAllChildren(table);
-    return getSelection()!.toString();
-  });
-  expect(copied.trim()).toBe('password\tpass\u200bword\nBank\tB\u0430nk');
+  await page.getByRole('table').evaluate((table) => getSelection()!.selectAllChildren(table));
+  expect((await site.selectedText()).trim()).toBe('password\tpass\u200bword\nBank\tB\u0430nk');
 });
 
 test('on paper and in high contrast no line goes through a space, where it would look like a minus', async ({ page, site, browserName }) => {

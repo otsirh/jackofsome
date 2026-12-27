@@ -45,9 +45,6 @@ test('the two versions of a line are a tab apart when they are copied by hand', 
   await page.getByRole('textbox').first().fill('Rent: 500\nPaid');
   await page.getByRole('textbox').last().fill('Rent: 600\nPaid');
   await page.getByRole('button', { name: 'Side by side' }).click();
-  const copied = await page.getByRole('table').evaluate((table) => {
-    getSelection()!.selectAllChildren(table);
-    return getSelection()!.toString();
-  });
-  expect(copied.trim()).toBe('Rent: 500\tRent: 600\nPaid\tPaid');
+  await page.getByRole('table').evaluate((table) => getSelection()!.selectAllChildren(table));
+  expect((await site.selectedText()).trim()).toBe('Rent: 500\tRent: 600\nPaid\tPaid');
 });

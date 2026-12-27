@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { dirname, join, sep } from 'node:path';
+import { dirname, join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { TestFile } from './files.ts';
@@ -78,7 +78,8 @@ export const PDFJS_FOLDER = dirname(createRequire(import.meta.url).resolve('pdfj
 /** Reads a PDF with the same pdf.js as the site, but here and not in the browser. */
 export async function readPdf(file: Pick<TestFile, 'bytes'>, { password }: { password?: string } = {}): Promise<PdfContent> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const folder = (name: string) => join(PDFJS_FOLDER, name) + sep;
+  // It wants a slash at the end of a folder, also where the system has another one.
+  const folder = (name: string) => `${join(PDFJS_FOLDER, name)}/`;
   const task = pdfjs.getDocument({
     data: new Uint8Array(file.bytes), // It keeps what it is given, and takes nothing but this.
     password,

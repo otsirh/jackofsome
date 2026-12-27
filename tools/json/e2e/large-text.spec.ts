@@ -103,9 +103,10 @@ test('a long text is selected and looks as if it were in one piece', async ({ pa
   for (const [view, whole] of [['Formatted', JSON.stringify(value, null, 2)], ['One line', JSON.stringify(value)]] as const) {
     await button(page, view).click();
     while (await note(page).isVisible()) await button(page, 'Show more').click();
-    const { selected, pieces, away } = await text(page).evaluate((element) => {
-      getSelection()!.selectAllChildren(element);
-      const selected = getSelection()!.toString();
+    await text(page).evaluate((element) => getSelection()!.selectAllChildren(element));
+    // Not `toBe`, which would show both of them.
+    expect((await site.selectedText()) === whole, view).toBe(true);
+    const { pieces, away } = await text(page).evaluate((element) => {
       const place = (node: Node, at: number) => {
         const range = new Range();
         range.setStart(node, at);
@@ -124,9 +125,8 @@ test('a long text is selected and looks as if it were in one piece', async ({ pa
         const { left, top } = place(element.firstChild!, start.at);
         return Math.hypot(left - start.place.left, top - start.place.top);
       });
-      return { selected, pieces: starts.length, away };
+      return { pieces: starts.length, away };
     });
-    expect(selected === whole, view).toBe(true);
     expect(pieces).toBeGreaterThan(5);
     // A browser rounds the width of each piece. A new row would be 20 px away.
     expect(Math.max(...away), view).toBeLessThan(5);

@@ -190,13 +190,13 @@ test('it says which fonts of its letters are not there', async ({ page, site, br
   await site.give(drawings.map(([name, content]) => textFile(name, svg(halves(20) + content))));
   await expect(downloadAll(page)).toBeEnabled();
   for (const [name, , said] of drawings) {
-    await expect(row(page, name).getByText(/^This browser does not have/), name).toHaveText(said ? [said] : []);
+    await expect(row(page, name).locator('p', { hasText: /^This browser does not have/ }), name).toHaveText(said ? [said] : []);
   }
 });
 
-test('no script in it runs, and it gets nothing from anywhere', async ({ page, site, looks, baseURL, browserName }) => {
-  // For each `on…` it says that it did not run it.
-  if (browserName === 'chromium') site.expectError(/inline event handler|\(script-src-attr\)/);
+test('no script in it runs, and it gets nothing from anywhere', async ({ page, site, looks, baseURL }, { project }) => {
+  // For each `on…` it says that it did not run it. Edge does not run it either, and says nothing.
+  if (project.name === 'chromium') site.expectError(/inline event handler|\(script-src-attr\)/);
   const asked: string[] = [];
   const away = createServer((request, response) => {
     asked.push(request.url!);
@@ -271,10 +271,9 @@ test('one that cannot be drawn is refused with the reason, and does not keep the
     // Three lines, each with the one before at all of its ten thousand corners.
     [textFile('lines.svg', svg([0, 1, 2, 3].map((level) => `<marker id="n${level + 1}"><path d="M0 0${'h1v1h1v1'.repeat(level ? 9000 : 0)}"
       marker-mid="url(#n${level})"/></marker>`).join('') + '<path d="M0 0h9v9h9" marker-mid="url(#n4)"/>')), REPEATS],
-    // The same with letters. Here every browser stops by itself, but of one long name five hundred times only Firefox has enough.
+    // The same with letters. Here every browser stops by itself, and some also at one long name five hundred times.
     [textFile('names.svg', `<!DOCTYPE svg [<!ENTITY n0 "ha">${names}]>${svg('<text y="9">&n9;</text>')}`), MISTAKE],
-    [textFile('long-name.svg', `<!DOCTYPE svg [<!ENTITY n "${'ha '.repeat(10_000)}">]>${svg(`<text y="9">${'&n;'.repeat(500)}</text>`)}`),
-      browserName === 'firefox' ? MISTAKE : REPEATS],
+    [textFile('long-name.svg', `<!DOCTYPE svg [<!ENTITY n "${'ha '.repeat(10_000)}">]>${svg(`<text y="9">${'&n;'.repeat(500)}</text>`)}`), new RegExp(`${REPEATS.source}|${MISTAKE.source}`)],
     [textFile('mistake.svg', svg(`${halves(20)}<g><path></g>`)), MISTAKE],
     [textFile('half.svg', svg().slice(0, 100)), /^The file is not complete/],
     [textFile('empty.svg', svg('<defs><rect width="9" height="9"/></defs>')), EMPTY],

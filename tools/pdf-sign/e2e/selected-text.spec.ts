@@ -34,11 +34,12 @@ test('text can still be selected, and dragged in a text box', async ({ page, sit
   const box = page.getByRole('textbox', { name: 'Text' });
   await box.fill('one two one');
   await box.dblclick();
-  expect(await box.evaluate((field: HTMLTextAreaElement) => field.value.slice(field.selectionStart, field.selectionEnd))).toBe('two');
+  // On Windows a double click takes the space after the word along.
+  expect(await box.evaluate((field: HTMLTextAreaElement) => field.value.slice(field.selectionStart, field.selectionEnd).trim())).toBe('two');
   const { width, height } = (await box.boundingBox())!;
   await site.drag(box, [width / 2, height / 2], [width - 2, height / 2]);
   // The browsers differ in the spaces that they leave.
-  await expect(box).toHaveValue(/^one +one *two$/);
+  await expect(box).toHaveValue(/^one +one *two *$/);
   await page.keyboard.press('Escape');
 
   await page.getByText('Click where you want to write.').click({ clickCount: 3 });

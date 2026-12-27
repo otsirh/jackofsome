@@ -1,6 +1,4 @@
-import { globSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { expect, jpeg, pdf, test, textFile, type TestFile } from '@jackofsome/e2e';
+import { expect, jpeg, pdf, test, textFile, TOOLS, type TestFile } from '@jackofsome/e2e';
 
 const contract = await pdf('contract.pdf', ['Contract']);
 const photo = jpeg('photo.jpg', 40, 30);
@@ -16,8 +14,7 @@ test('a file that is gone before it is read is not called damaged, on the home p
   site.expectError(/^console\.error: Error: unreadable/);
   // Safari notes it in the console by itself when a file is not there.
   if (browserName === 'webkit') site.expectError(/^console\.error: Failed to load resource/);
-  const folders = globSync('tools/*/manifest.ts', { cwd: resolve(import.meta.dirname, '../../..') });
-  expect(Object.keys(files)).toEqual(folders.map((path) => path.split('/')[1]).toSorted());
+  expect(Object.keys(files)).toEqual(TOOLS);
   for (const [tool, file] of Object.entries({ '': contract, ...files })) {
     await site.open(`/${tool}`);
     const letGo = await site.holdNextFile();

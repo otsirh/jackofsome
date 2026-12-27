@@ -89,6 +89,7 @@ test('whoever has done nothing since then is led to what came of it', async ({ p
 });
 
 test('a press stops the page on its way to a message', async ({ page, site }) => {
+  test.skip(process.platform === 'win32', 'Windows on a server animates nothing, and the page is there at once');
   await site.open('/pdf-redact');
   await site.drop(contract);
   await site.drag(paper(page, 12), ...TEXT, WIDTH);

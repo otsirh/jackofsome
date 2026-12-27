@@ -271,9 +271,9 @@ export class Site {
     expect(await this.selectedText()).not.toBe('');
   }
 
-  /** The text that is selected on the page. */
+  /** The text that is selected on the page. On Windows Firefox parts its lines with two characters. */
   selectedText(): Promise<string> {
-    return this.page.evaluate(() => String(getSelection()));
+    return this.page.evaluate(() => String(getSelection()).replaceAll('\r\n', '\n'));
   }
 
   /**
