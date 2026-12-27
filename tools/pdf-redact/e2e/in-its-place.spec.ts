@@ -92,20 +92,27 @@ test('a press stops the page on its way to a message', async ({ page, site }) =>
   await site.open('/pdf-redact');
   await site.drop(contract);
   await site.drag(paper(page, 12), ...TEXT, WIDTH);
-  const { x, y } = (await paper(page, 12).boundingBox())!;
-  const start = await page.evaluate(() => scrollY);
-  // The mouse is there already. On its way from the button it would come too late on a slow computer.
-  await page.mouse.move(x + 100, y + 60);
+  // Safari takes a fifth of a second for the whole way. A press from out here can take as long, so the page presses by itself.
+  const isPressed = await page.evaluateHandle(() => {
+    const start = scrollY;
+    const isPressed = new Promise<boolean>((resolve) => {
+      addEventListener('scroll', function press() {
+        if (scrollY > start - 50) return;
+        removeEventListener('scroll', press);
+        document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, pointerId: 1, pointerType: 'mouse', buttons: 1 }));
+        resolve(true);
+      });
+    });
+    return { isPressed };
+  });
   await site.download(() => download(page).press('Enter'));
-  await page.waitForFunction((start) => scrollY < start - 50, start);
-  await page.mouse.down();
+  await isPressed.evaluate(({ isPressed }) => isPressed);
   // Firefox is ahead of what the page itself knows, and goes back to that at first.
   await page.waitForTimeout(300);
   const at = await page.evaluate(() => scrollY);
   await settle(page);
   expect(await page.evaluate(() => scrollY)).toBeCloseTo(at, 0);
   await expect(ready(page)).not.toBeInViewport();
-  await page.mouse.up();
 });
 
 test('a message that goes away does not take the pages with it', async ({ page, site }) => {

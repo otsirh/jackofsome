@@ -83,9 +83,14 @@ test('a full field of cells shows every character while the cursor is still in i
   await page.keyboard.type('8001014509');
   // The browser would only have moved it when it draws the next frame.
   await page.waitForTimeout(200);
-  const inUse = await looks.screen(field);
+  /** Without its frame, which says that the field is in use. */
+  const inside = async () => {
+    const look = await looks.screen(field);
+    return look.part({ x: 2, y: 2, width: look.width - 4, height: look.height - 4 });
+  };
+  const inUse = await inside();
   await field.blur();
-  expect(inUse).toLookLike(await looks.screen(field));
+  expect(inUse).toLookLike(await inside());
   expect(inUse.part({ x: 0, y: 0, width: Math.floor(inUse.width / 10), height: inUse.height }).find('#000000', 90)).not.toBeNull();
 
   // These are too wide for the cells. There the place where the person writes has to be seen, as in any other field.
