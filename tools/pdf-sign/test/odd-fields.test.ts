@@ -187,7 +187,7 @@ describe('an odd entry', () => {
   ];
   /** What a field says of what it holds and how it looks, with entries of the right kind that make no sense all the same. */
   const KEYS: Record<string, string[]> = {
-    T: ['()', '(constructor)', '(__proto__)', '(a.b)'], TU: [], FT: [], Ff: [], DV: [], TI: [], Type: [], Subtype: [], F: [], AS: [],
+    T: ['()', '(constructor)', '(__proto__)', '(a.b)'], TU: [], FT: [], Ff: [], DV: [], TI: [], Type: ['/Page', '/Pages', '/Catalog'], Subtype: [], F: [], AS: [],
     Parent: [ref(PAGE), ref(PAGES)],
     V: ['[(two) (1)]', '[null (two)]', '(nowhere)', '/Nowhere'],
     DA: ['(255 0 0 rg /Helv 12 Tf)', '(100 0 0 0 k /Helv 12 Tf)', '(-1 g)', '(/Helv 99999 Tf 0 g)', '(/Helv -9 Tf 0 g)', '(/Helv 0.001 Tf)', '(Tf 0 0 rg)'],

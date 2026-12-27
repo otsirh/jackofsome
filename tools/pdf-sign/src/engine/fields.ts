@@ -94,7 +94,9 @@ function partOf(doc: PDFDocument, ref: PDFObject | undefined): PDFDict | undefin
   return object instanceof PDFDict && !isPage(object) ? object : undefined;
 }
 
-const isPage = (object: PDFObject | undefined): boolean => object instanceof PDFPageLeaf || object instanceof PDFPageTree;
+/** What has a kind, a name or a place on a page is no page, even if it says to be one. */
+const isPage = (object: PDFObject | undefined): boolean =>
+  (object instanceof PDFPageLeaf || object instanceof PDFPageTree) && !['FT', 'T', 'Rect'].some((key) => object.has(PDFName.of(key)));
 
 function widgetRef(widget: Widget): PDFRef | undefined {
   const reference = /^(\d+)R(\d*)$/.exec(widget.id);
