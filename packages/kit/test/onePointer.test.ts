@@ -3,15 +3,27 @@ import { onePointer, watchGlass, type Finger } from '../src/useOnePointer.ts';
 
 /** What is seen of the page. */
 let view: { scale: number; pageLeft: number; pageTop: number };
-/** By how much the page was scrolled, each time. */
-let scrolls: { left: number; top: number }[];
-/** By how much in all. */
-const scrolled = () => scrolls.reduce((all, { left, top }) => ({ left: all.left + left, top: all.top + top }), { left: 0, top: 0 });
+/** Where the page stands. */
+let page: { scrollX: number; scrollY: number };
+/** How far it has been scrolled by now. */
+const scrolled = () => ({ left: page.scrollX - 1000, top: page.scrollY - 1000 });
+let frames: (() => void)[];
+const nextFrame = () => {
+  const all = frames;
+  frames = [];
+  for (const act of all) act();
+};
 
 beforeEach(() => {
   view = { scale: 1, pageLeft: 0, pageTop: 0 };
-  scrolls = [];
-  vi.stubGlobal('window', { visualViewport: view, scrollBy: ({ left, top }: { left: number; top: number }) => void scrolls.push({ left, top }) });
+  page = { scrollX: 1000, scrollY: 1000 };
+  frames = [];
+  vi.stubGlobal('window', Object.assign(page, {
+    visualViewport: view,
+    scrollTo: ({ left, top }: { left: number; top: number }) => void Object.assign(page, { scrollX: left, scrollY: top }),
+  }));
+  vi.stubGlobal('requestAnimationFrame', (act: () => void) => frames.push(act));
+  vi.stubGlobal('cancelAnimationFrame', () => (frames = []));
 });
 afterEach(() => void vi.unstubAllGlobals());
 
@@ -20,6 +32,7 @@ interface Press {
   button?: number;
   buttons?: number;
   isPrimary?: boolean;
+  getCoalescedEvents?: () => { timeStamp: number; clientX: number; clientY: number; pageX: number; pageY: number }[];
 }
 
 /** A canvas, and the pointers over it. What it makes of what they do is in `done`. */
@@ -32,8 +45,10 @@ function start(options?: Parameters<typeof onePointer>[1], what: Finger = 'draws
     let last: [number, number] = [100, 100];
     const tell = (type: string, [clientX, clientY]: [number, number], other: Press, onCanvas = true) => {
       last = [clientX, clientY];
-      const event = { type, pointerType, pointerId: 1, isPrimary: true, button: -1, buttons: 0, clientX, clientY, timeStamp, ...own, ...other };
+      const place = { clientX, clientY, pageX: clientX + page.scrollX, pageY: clientY + page.scrollY };
+      const event = { type, pointerType, pointerId: 1, isPrimary: true, button: -1, buttons: 0, ...place, timeStamp, ...own, ...other };
       glass.hear(event);
+      if (hand.hadRested(event) && hand.rested()) done.push(`begin, by the ${name}`);
       for (const step of hand.hear(event)) done.push(`${step}, by the ${name}`);
       if (type === 'pointerdown' && onCanvas && hand.takes(event, what) && hand.isDrawing()) done.push(`begin, by the ${name}`);
     };
@@ -42,6 +57,11 @@ function start(options?: Parameters<typeof onePointer>[1], what: Finger = 'draws
       /** Somewhere else on the page, such as on the toolbar. */
       downBeside: () => tell('pointerdown', [0, 0], { button: 0, buttons: 1 }, false),
       move: (x: number, y = 100, buttons = 1) => tell('pointermove', [x, y], { buttons }),
+      /** Where it went while the page was busy, and how long after the place before. Then the page hears of all that in one move. */
+      goUnheard: (...way: [time: number, x: number][]) => {
+        const places = way.map(([time, x]) => ({ timeStamp: (timeStamp += time), clientX: x, clientY: 100, pageX: x, pageY: 100 }));
+        tell('pointermove', [places.at(-1)!.clientX, 100], { buttons: 1, getCoalescedEvents: () => places });
+      },
       up: ([x, y] = last) => tell('pointerup', [x, y], { button: 0 }),
       cancel: () => tell('pointercancel', [0, 0], {}),
     };
@@ -63,6 +83,7 @@ function start(options?: Parameters<typeof onePointer>[1], what: Finger = 'draws
       for (let frame = 0; frame < frames; frame++) glass.hearScroll({ timeStamp: (timeStamp += 16) });
     },
     holdsPage: () => hand.holdsPage(),
+    leave: () => hand.leave(),
   };
 }
 
@@ -231,14 +252,20 @@ test('two fingers that come down one after the other move the page, and leave no
   third.down(300, 500);
   third.move(300, 300);
   second.move(210, 460);
+  nextFrame();
   expect(scrolled()).toEqual({ left: -10, top: 40 });
   third.up();
 
   // Then only one of them is left, and with it the page goes as far as it does.
   finger.up();
+  nextFrame();
   third.down(300, 500);
   second.move(210, 440);
+  nextFrame();
+  expect(scrolled()).toEqual({ left: -10, top: 60 });
+  // The last part of the way is also gone, although nobody is on the glass any more.
   second.up([210, 430]);
+  nextFrame();
   expect(scrolled()).toEqual({ left: -10, top: 70 });
   third.move(300, 300);
   third.up();
@@ -246,6 +273,7 @@ test('two fingers that come down one after the other move the page, and leave no
 
   finger.down();
   finger.up([160, 100]);
+  nextFrame();
   expect(done.slice(3)).toEqual(['begin, by the finger', 'move, by the finger', 'end, by the finger']);
   expect(scrolled()).toEqual({ left: -10, top: 70 });
 });
@@ -255,12 +283,15 @@ test('however slowly two fingers go, the page stays with them', () => {
   finger.down(100, 500);
   second.down(200, 500);
   for (let step = 1; step <= 25; step++) {
+    // One of them is heard of before the frame, and the other one after it.
     finger.move(100, 500 - step);
+    nextFrame();
     second.move(200, 500 - step);
+    // Safari would leave out a part of a pixel.
+    expect(page.scrollY).toBe(1000 + step);
   }
+  nextFrame();
   expect(scrolled()).toEqual({ left: 0, top: 25 });
-  // Safari would leave out a part of a pixel.
-  expect(scrolls.every(({ top }) => Number.isInteger(top))).toBe(true);
 });
 
 test('as soon as the browser takes the two fingers for itself, the page leaves the rest to it', () => {
@@ -269,11 +300,27 @@ test('as soon as the browser takes the two fingers for itself, the page leaves t
   second.down(200, 500);
   finger.move(100, 490);
   second.move(200, 490);
+  nextFrame();
+  // Not even what it has heard since then.
+  finger.move(100, 480);
+  second.move(200, 480);
   finger.cancel();
   second.cancel();
   finger.move(100, 400);
   second.move(200, 400);
+  nextFrame();
   expect(scrolled()).toEqual({ left: 0, top: 10 });
+});
+
+test('once the canvas has gone, nothing scrolls the page for it any more', () => {
+  const { finger, second, leave } = start({ zooms: true });
+  finger.down(100, 500);
+  second.down(200, 500);
+  finger.move(100, 400);
+  second.move(200, 400);
+  leave();
+  nextFrame();
+  expect(scrolled()).toEqual({ left: 0, top: 0 });
 });
 
 test('a pen and a mouse go before two fingers as well, and so does a finger that comes when they have left out of sight', () => {
@@ -285,8 +332,9 @@ test('a pen and a mouse go before two fingers as well, and so does a finger that
     hands[tool].down();
     second.move(200);
     hands[tool].up([160, 100]);
+    nextFrame();
     expect(done).toEqual(['begin', 'move', 'end'].map((step) => `${step}, by the ${tool}`));
-    expect(scrolls).toEqual([]);
+    expect(scrolled()).toEqual({ left: 0, top: 0 });
   }
 });
 
@@ -338,6 +386,33 @@ test('where a finger scrolls the page, it has to rest before it draws', () => {
   finger.up();
   rest();
   expect(done).toEqual(['tap, by the finger']);
+});
+
+test('a busy page can still tell a finger that had rested from one that scrolls', () => {
+  const { done, finger, second, wait, holdsPage } = start({}, 'rests');
+  finger.down();
+  // Nobody holds a finger quite still.
+  finger.goUnheard([100, 104], [220, 108], [16, 130]);
+  expect(holdsPage()).toBe(true);
+  finger.goUnheard([400, 160]);
+  finger.up();
+  expect(done).toEqual(['begin', 'move', 'move', 'end'].map((step) => `${step}, by the finger`));
+
+  done.length = 0;
+  finger.down();
+  finger.goUnheard([40, 110], [400, 160]);
+  finger.up();
+  // An older Safari does not say when it left. Most fingers are there to scroll.
+  finger.down();
+  wait(400);
+  finger.move(160);
+  finger.up();
+  // What another one does says nothing about this one.
+  finger.down();
+  second.goUnheard([400, 160]);
+  finger.move(160);
+  finger.up();
+  expect(done).toEqual([]);
 });
 
 test('until it has rested, a finger can be about to scroll or to make the page larger, or it is the palm', () => {

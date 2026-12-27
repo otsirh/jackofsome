@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises';
 import { expect, PALMS, pdf, test, type Page, type Palm, type Place, type Site } from '@jackofsome/e2e';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chromium lets a test have a pen and fingers on the screen at once');
@@ -42,4 +43,59 @@ test('a quick drag goes to where it ends, although a busy phone tells only of it
   const { at, hands } = await openFour(page, site);
   await hands.flick(at(0), at(2, 40));
   await expect.poll(() => order(page)).toBe('2314');
+});
+
+test('a finger that has rested takes a page along, and one that scrolls does not, also when the page was busy meanwhile', async ({ page, site }) => {
+  const { at, hands } = await openFour(page, site);
+  const [[x, y], [toX]] = [at(0), at(3, 40)];
+  for (const [rested, then] of [[60, '1234'], [600, '2341']] as const) {
+    await hands.fingers([x, y]);
+    // In the middle of a frame. When that is over, both its own clock and the finger are waiting for it.
+    const busy = page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => {
+      const end = performance.now() + 1200;
+      while (performance.now() < end);
+      done();
+    })));
+    // `page.waitForTimeout()` would wait for the page, which has to take a picture of itself for the trace.
+    await setTimeout(rested);
+    const moves: Promise<void>[] = [];
+    for (let step = 1; step <= 10; step++) {
+      moves.push(hands.fingers([x + ((toX - x) * step) / 10, y]));
+      await setTimeout(16);
+    }
+    await Promise.all([busy, ...moves]);
+    await hands.fingers();
+    await expect.poll(() => order(page), `A finger that rested for ${rested} ms`).toBe(then);
+  }
+  // The first one has left nothing behind that could be undone.
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  await undo.click();
+  await expect.poll(() => order(page)).toBe('1234');
+  await expect(undo).toBeDisabled();
+});
+
+test('a page of the file is taken only once the page has heard of all that the finger has done meanwhile, and each time anew', async ({ page, site }) => {
+  await page.clock.install();
+  const { at, hands } = await openFour(page, site);
+  const taken = page.locator('[data-dragged]');
+  await page.clock.pauseAt('2100-01-01');
+  await hands.fingers(at(0));
+  // The page has been busy, and comes to its own clock before anything else. The moves may come only after the next frame.
+  await page.clock.fastForward(1000);
+  await page.clock.runFor(16);
+  await expect(taken).toHaveCount(0);
+  await page.clock.runFor(16);
+  await expect(taken).toHaveCount(1);
+  await hands.fingers();
+
+  // Two short touches, one after the other, are not a long one.
+  await hands.fingers(at(1));
+  await page.clock.runFor(200);
+  await hands.fingers();
+  await hands.fingers(at(1));
+  await page.clock.runFor(200);
+  await expect(taken).toHaveCount(0);
+  await page.clock.runFor(200);
+  await expect(taken).toHaveCount(1);
+  await hands.fingers();
 });

@@ -742,12 +742,17 @@ pdf-redact and the pages of pdf-pages, and in pdf-sign with what is placed on a 
   fingers that move the page or make it larger leave nothing of what the first of them has begun. They can do so also on
   what one finger takes along (`touch-action: pinch-zoom`, not `none`), for a signature is half as wide as the screen of
   a phone. Chromium leaves the page where it is if the first one had moved before the second was there, and Safari as long
-  as the two keep their distance. So until a browser takes over, the hook moves the page.
+  as the two keep their distance. So until a browser takes over, the hook moves the page. In Safari the screen follows a
+  script only after a while, and until then a finger seems to go wherever the page went: `twoFingers.ts` in the kit tells
+  the two apart. `packages/kit/test/safariGlass.ts` does what an iPad was seen to do, so that this can be tested.
 - Escape gives up what is being drawn or dragged.
 - Whoever has no pen draws with a finger. Where that scrolls the page, on the pages of pdf-redact and of pdf-pages, it has
-  to rest for a moment first, and then the page stays still under it. In annotate it draws at once, and two move the
-  picture, which the hint says to whoever needs it. With a tool that takes only a tap one finger scrolls, unless it has
-  something to take along. And wherever it can scroll, a finger that stops a gliding page does nothing else.
+  to rest for a moment first, and then the page stays still under it. While pages are being drawn, the page hears late of
+  a finger, before its own timers or after them. So whether it had rested goes by the times that the browser has noted
+  for its places, and before the page takes a finger for one that rests, it lets two more frames go by. In annotate a
+  finger draws at once, and two move the picture, which the hint says to whoever needs it. With a tool that takes only a
+  tap one finger scrolls, unless it has something to take along. And wherever it can scroll, a finger that stops a gliding
+  page does nothing else.
 
 What is dropped must leave no trace. So a press changes nothing before the release: until then, what it will add or change
 is only shown.

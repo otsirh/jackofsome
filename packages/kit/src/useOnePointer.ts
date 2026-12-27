@@ -1,6 +1,7 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { onWindow } from './onWindow.ts';
 import { takeHold } from './takeHold.ts';
+import { twoFingers } from './twoFingers.ts';
 
 /** For so long after a pen was last near the glass, in milliseconds, a touch may still be the hand that holds it. */
 const PEN_AT_HAND = 2000;
@@ -37,7 +38,10 @@ export type Finger =
   | 'taps';
 
 type Step = 'move' | 'end' | 'drop' | 'tap';
-type Heard = Pick<PointerEvent, 'type' | 'pointerId' | 'pointerType' | 'isPrimary' | 'button' | 'buttons' | 'clientX' | 'clientY' | 'timeStamp'>;
+type Heard = Pick<PointerEvent, 'type' | 'pointerId' | 'pointerType' | 'isPrimary' | 'button' | 'buttons' | 'clientX' | 'clientY' | 'pageX' | 'pageY' | 'timeStamp'> & {
+  /** Older ones of Safari do not have it. */
+  getCoalescedEvents?: () => Pick<PointerEvent, 'clientX' | 'clientY' | 'pageX' | 'pageY' | 'timeStamp'>[];
+};
 type Spot = { x: number; y: number };
 
 /** Knows what else was going on when something is pressed. */
@@ -80,27 +84,8 @@ export function onePointer(glass: ReturnType<typeof watchGlass>, { zooms = false
    * `begun`. `seen` is what was seen of the page when another finger joined it.
    */
   let holder: (Spot & { id: number; type: string; since: number; last: Spot; finger: Finger; begun: boolean; draws: boolean; seen?: string }) | null = null;
-  /** Two fingers that came together, and where each of them was last. Nothing is drawn until both have left. */
-  const pair = new Map<number, Spot>();
-  /** What is left of a pixel when the page has gone along with them. Safari scrolls by whole ones only. */
-  let rest: Spot = { x: 0, y: 0 };
-
-  /**
-   * The page goes along with the middle between the two. Chromium does that by itself only if neither of them had moved
-   * before the other was there, and Safari only once they go apart. Then they take both from the page (`pointercancel`).
-   */
-  const goAlong = ({ type, pointerId, clientX: x, clientY: y }: Heard): void => {
-    const last = pair.get(pointerId);
-    if (!last) return;
-    if (type !== 'pointercancel') {
-      const way = { x: rest.x + (last.x - x) / pair.size, y: rest.y + (last.y - y) / pair.size };
-      const [left, top] = [Math.trunc(way.x), Math.trunc(way.y)];
-      rest = { x: way.x - left, y: way.y - top };
-      if (zooms && (left || top)) window.scrollBy({ left, top, behavior: 'instant' });
-    }
-    if (type === 'pointermove') pair.set(pointerId, { x, y });
-    else pair.delete(pointerId);
-  };
+  /** Two fingers that came together. Nothing is drawn until both have left. */
+  const pair = twoFingers(zooms);
 
   const letGo = (...steps: Step[]): Step[] => {
     const { begun } = holder!;
@@ -116,10 +101,10 @@ export function onePointer(glass: ReturnType<typeof watchGlass>, { zooms = false
      */
     hear(event: Heard): Step[] {
       const press = event.type === 'pointerdown';
-      if (pair.size > 0) {
+      if (pair.areThere()) {
         // The same goes for the two as for one finger below.
-        if (event.pointerType === 'pen' || (press && event.isPrimary)) pair.clear();
-        else goAlong(event);
+        if (event.pointerType === 'pen' || (press && event.isPrimary)) pair.forget();
+        else pair.hear(event);
         return [];
       }
       if (!holder) return [];
@@ -148,7 +133,7 @@ export function onePointer(glass: ReturnType<typeof watchGlass>, { zooms = false
         holder.seen ??= seenOfPage();
         return [];
       }
-      pair.set(holder.id, holder.last).set(event.pointerId, { x: event.clientX, y: event.clientY });
+      pair.begin({ id: holder.id, ...holder.last }, event);
       return letGo('drop');
     },
 
@@ -158,7 +143,7 @@ export function onePointer(glass: ReturnType<typeof watchGlass>, { zooms = false
      */
     takes(press: Heard, finger: Finger = 'draws'): boolean {
       const { pointerId: id, pointerType: type, timeStamp: since, clientX: x, clientY: y } = press;
-      if (holder || pair.size > 0 || press.button !== 0) return false;
+      if (holder || pair.areThere() || press.button !== 0) return false;
       const isTouch = type === 'touch';
       if (isTouch) {
         if (glass.isPenAtHand(press) || (finger === 'rests' ? !press.isPrimary : zooms && glass.isSecond(press))) return false;
@@ -177,8 +162,20 @@ export function onePointer(glass: ReturnType<typeof watchGlass>, { zooms = false
       return (holder.begun = true);
     },
 
+    /**
+     * Whether a finger had rested before it went, when this is the first that the page hears of it. A busy page may hear of
+     * that before its own timers come. So this goes by when it happened on the glass: a move that is heard late knows of all
+     * the places in between.
+     */
+    hadRested(event: Heard): boolean {
+      if (holder?.begun !== false || event.type !== 'pointermove' || event.pointerId !== holder.id) return false;
+      const { x, y, since } = holder;
+      const first = event.getCoalescedEvents?.().find((place) => Math.hypot(place.clientX - x, place.clientY - y) >= SCROLLING);
+      return first !== undefined && first.timeStamp - since >= REST;
+    },
+
     /** Whether there is a pointer that draws, a finger that may still begin to, or two that move the page. */
-    isHolding: () => holder !== null || pair.size > 0,
+    isHolding: () => holder !== null || pair.areThere(),
     isDrawing: () => holder?.begun === true,
     /** Whether the page would scroll away under what is in hand, if the browser were left alone. */
     holdsPage: () => holder?.begun === true && (holder.finger === 'holds' || holder.finger === 'rests'),
@@ -189,6 +186,8 @@ export function onePointer(glass: ReturnType<typeof watchGlass>, { zooms = false
       holder = null;
       return true;
     },
+    /** The canvas has gone, and what comes after it is not to be scrolled. */
+    leave: () => pair.forget(),
   };
 }
 
@@ -199,6 +198,20 @@ const glass = watchGlass();
 function seenOfPage(): string {
   const { scale, pageLeft, pageTop } = window.visualViewport!;
   return [scale, pageLeft, pageTop].join();
+}
+
+/**
+ * Does something after so many milliseconds, once the page has heard of all that has happened on the glass until then. Gives
+ * the way to stop it. In a page that was busy a timer may come before the moves of a finger, and those come with the next frame
+ * or right after it. Before the one after that they were there every time, in Chromium and in the Safari of an iPad.
+ */
+function later(time: number, act: () => void): () => void {
+  let frame = 0;
+  const timer = setTimeout(() => (frame = requestAnimationFrame(() => (frame = requestAnimationFrame(act)))), time);
+  return () => {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+  };
 }
 
 interface Line<What extends unknown[]> {
@@ -225,7 +238,9 @@ interface Line<What extends unknown[]> {
  */
 export function useOnePointer<What extends unknown[] = []>({ rests, finger, begin, ...steps }: Line<What>, options?: Options) {
   const [pointers] = useState(() => onePointer(glass, options));
-  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** What a finger that has to rest begins when it has, and the way to stop waiting for that. */
+  const waiting = useRef<() => void>(undefined);
+  const stopWaiting = useRef<() => void>(undefined);
   /** For as long as there is something in hand. There can be thousands of pages to draw on, and the others need not hear of each move. */
   const listening = useRef<(() => void)[]>([]);
   const stopListening = () => {
@@ -238,6 +253,7 @@ export function useOnePointer<What extends unknown[] = []>({ rests, finger, begi
     begin(event, ...what);
   });
   const hear = useEffectEvent((event: PointerEvent) => {
+    if (pointers.hadRested(event)) waiting.current!();
     for (const step of pointers.hear(event)) {
       // It was let go somewhere else. Firefox would still send the next click here, wherever it is made.
       if (step === 'end' && event.type !== 'pointerup') (event.target as Element).releasePointerCapture(event.pointerId);
@@ -271,8 +287,9 @@ export function useOnePointer<What extends unknown[] = []>({ rests, finger, begi
     if (rests || finger) stops.push(onWindow('touchmove', (event) => pointers.holdsPage() && holdBack(event)));
     return () => {
       stopListening();
+      pointers.leave();
       for (const stop of stops) stop();
-      clearTimeout(rest.current);
+      stopWaiting.current?.();
     };
   }, []);
 
@@ -282,7 +299,8 @@ export function useOnePointer<What extends unknown[] = []>({ rests, finger, begi
     // From the next press on, it is known before the canvas hears of it whether something has to be dropped for it.
     listening.current = [...POINTERS.map((type) => onWindow(type, hear)), onWindow('keydown', giveUp)];
     if (pointers.isDrawing()) return start(canvas, event, what);
-    clearTimeout(rest.current);
-    rest.current = setTimeout(() => pointers.rested() && start(canvas, event, what), REST);
+    waiting.current = () => pointers.rested() && start(canvas, event, what);
+    stopWaiting.current?.();
+    stopWaiting.current = later(REST, waiting.current);
   };
 }
