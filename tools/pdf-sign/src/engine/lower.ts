@@ -45,7 +45,8 @@ interface Known {
  * there first, and all that lies under it goes along, or it would come to light.
  *
  * It cannot go there if the file leaves it to readers how it looks or whether it is there, or if another page has it too. Then
- * all of this stays as it is. Nor can the mark of a button that is on, or it would still be there once somebody has changed that.
+ * all of this stays as it is. Nor can what a button shows in one of its states only, above all its mark: it would still be there
+ * once somebody has changed that.
  */
 export function lower(page: PDFPageLeaf, places: Box[], { isOnSeveral, isSecret }: Known): Lowered {
   const looks = [...looksOn(page, { everywhere: true })];
@@ -66,8 +67,9 @@ export function lower(page: PDFPageLeaf, places: Box[], { isOnSeveral, isSecret 
       continue;
     }
     const button = apart(page, look);
-    if (button) buttons.set(look, button);
-    if (button && isOn(look.note)) staying.push(...spotsOf(page, button.left));
+    if (!button) continue;
+    buttons.set(look, button);
+    staying.push(...spotsOf(page, button.left));
   }
   const down: { look: Look; isUnder: boolean }[] = [];
   for (const look of [...looks].reverse()) {
@@ -75,14 +77,9 @@ export function lower(page: PDFPageLeaf, places: Box[], { isOnSeveral, isSecret 
     if (isUnder || (hiding.has(look) && !up.has(look))) down.push({ look, isUnder });
   }
   return {
-    isCovered: [...hiding].some((look) => up.has(look) || (isOn(look.note) && buttons.has(look) && isPaintedOver(page, buttons.get(look)!.left, places, PEN)))
+    isCovered: [...hiding].some((look) => up.has(look) || (buttons.has(look) && isPaintedOver(page, buttons.get(look)!.left, places, PEN)))
       || notesOf(page).some((note) => isIn(note, places) && (showsChosenLines(note) || showsSolidMark(note, places))),
-    grounds: down.reverse().flatMap(({ look, isUnder }) => {
-      const button = buttons.get(look);
-      // One that is off has no mark. If more than what it shows in every state would hide something, all of it may go.
-      const isWhole = !button || (!isOn(look.note) && (isUnder || isPaintedOver(page, button.left, places)));
-      return putDown(look, isUnder, isSecret(look.note), isWhole ? undefined : button) ?? [];
-    }),
+    grounds: down.reverse().flatMap(({ look, isUnder }) => putDown(look, isUnder, isSecret(look.note), buttons.get(look)) ?? []),
     hasPictures,
   };
 }
@@ -108,7 +105,7 @@ function showsSolidMark(note: PDFDict, places: Box[]): boolean {
 interface Button {
   /** What all of them begin with, for the page: its ground and its frame. Undefined if there is no such thing. */
   ground?: Uint8Array;
-  /** What each of them has besides. That stays in it, and says which state it is. */
+  /** What each of them has besides. That stays in it, and says which state it is in. */
   rests: Map<PDFName, PDFRawStream>;
   /** How it looks with what is left for its state. */
   left: Look;
@@ -121,7 +118,7 @@ function apart(page: PDFPageLeaf, look: Look): Button | undefined {
   if (!states || !drawing) return undefined;
   const drawings = states.keys().map((state) => [state, states.lookup(state)] as const)
     .filter((one): one is readonly [PDFName, PDFRawStream] => one[1] instanceof PDFRawStream);
-  // If there is none for Off, readers show nothing then, and that is all it has in common with the others.
+  // If there is none for Off, readers show nothing then, and so there is nothing that it shows in every state.
   const isDrawnOff = drawings.some(([state]) => state === OFF);
   const ends = isDrawnOff ? alikeAtFirst(page, drawings.map(([, one]) => withDrawing(look, one))) : [];
   const rests = new Map(drawings.map(([state, one], index) => [state, ends[index] ? without(one, ends[index]) : one]));

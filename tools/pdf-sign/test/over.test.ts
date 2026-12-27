@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { PDFDict, PDFDocument, PDFName, PDFRef, rgb, type PDFRawStream } from '@cantoo/pdf-lib';
+import { unpacked } from '@jackofsome/pdf/content';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
 import { rawPdf, stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
@@ -116,7 +117,7 @@ describe('what is added to a page is seen on top of', () => {
     ['a field with a path that begins before another command', file([[LINE, `1 1 .6 rg 0 0 q 100 40 re f Q ${TYPED}`]]), flat(YELLOW, TYPED)],
     ['a field whose font is named before something else that is drawn', file([[LINE, `${YELLOW} ${TYPED.replace('/F1', '/F1 /Photo Do')}`]]), flat(YELLOW, '/Photo Do', TYPED)],
     ['a box to tick', file([['/Subtype /Widget /FT /Btn /T (box) /AS /Off /AP << /N << /Off 41 0 R /Yes 42 0 R >> >>']], {
-      41: stream(`${WHITE} ${FRAME}`, `/BBox [0 0 100 40] ${LISTS}`), 42: stream(`${YELLOW} ${FRAME}`, `/BBox [0 0 100 40] ${LISTS}`),
+      41: stream(`${WHITE} ${FRAME}`, `/BBox [0 0 100 40] ${LISTS}`), 42: stream(`${WHITE} ${FRAME} 0 g 40 10 20 20 re f`, `/BBox [0 0 100 40] ${LISTS}`),
     }), flat(WHITE, FRAME)],
     ['a stamp', file([['/Subtype /Stamp', `1 .4 .4 rg 0 0 100 40 re f ${LETTERS}`]]), flat('1 .4 .4 rg 0 0 100 40 re f', LETTERS)],
     ['a stamp that is a picture', file([['/Subtype /Stamp', 'q 100 0 0 40 0 0 cm /Photo Do Q']]), flat('100 0 0 40 0 0 cm /Photo Do')],
@@ -310,11 +311,15 @@ describe('a field that something was put on', () => {
     expect(differing(await drawn(signed), await drawn(await sign(flat(), items)))).toBe(0);
   });
 
-  test('is a box to tick: only the state that it is in has gone', async () => {
-    const more = { 41: stream(`${WHITE} ${FRAME}`, `/BBox [0 0 100 40] ${LISTS}`), 42: stream(`${YELLOW} ${FRAME}`, `/BBox [0 0 100 40] ${LISTS}`) };
+  test('is a box to tick: what it shows in every state has gone from all of them', async () => {
+    const [ground, tick] = [`${WHITE} ${FRAME}`, 'BT /F1 34 Tf 0 g 38 8 Td (X) Tj ET'];
+    const more = { 41: stream(ground, `/BBox [0 0 100 40] ${LISTS}`), 42: stream(`${ground} ${tick}`, `/BBox [0 0 100 40] ${LISTS}`) };
     const signed = await sign(file([['/Subtype /Widget /FT /Btn /T (box) /AS /Off /AP << /N << /Off 41 0 R /Yes 42 0 R >> >>']], more), items);
     const states = (await entries(signed, 20)).lookup(n('AP'), PDFDict).lookup(n('N'), PDFDict);
-    expect([String(states.get(n('Yes'))), states.has(n('Off'))]).toEqual(['42 0 R', true]);
+    const [off, yes] = ['Off', 'Yes'].map((state) => new TextDecoder().decode(unpacked(states.lookup(n(state)) as PDFRawStream)));
+    expect(off).toBe('');
+    expect(yes).not.toMatch(/re (f|S)/);
+    expect(yes).toContain('(X) Tj');
     expect((await read(signed)).widgets.map(({ kind }) => kind)).toEqual(['checkbox']);
   });
 
@@ -390,6 +395,7 @@ describe('a button that something was put on shows what it is, also after somebo
     }],
     ['a letter in a frame that is painted last', { on: false, off: false }, `${YELLOW} ${TICK} ${FRAME}`, `${YELLOW} ${FRAME}`],
     ['a letter in a frame that is a broken line for Off', { on: false, off: false }, `${YELLOW} ${FRAME} ${TICK}`, `${YELLOW} [9 9] 0 d ${FRAME}`],
+    ['a letter in a wide frame that has another color for Off', { on: false, off: false }, `1 0 0 RG 2 w 1 1 98 38 re S ${TICK}`, '0 0 1 RG 2 w 1 1 98 38 re S'],
     ['a letter on a picture', { on: false, off: false }, `q 100 0 0 40 0 0 cm /Photo Do Q ${TICK}`, 'q 100 0 0 40 0 0 cm /Photo Do Q'],
     ['a letter on a picture among the commands', { on: false, off: false }, `q 100 0 0 40 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID \xc8 EI Q ${TICK}`, 'q 100 0 0 40 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID \xc8 EI Q'],
     // What is painted there would hide what was added, and it may not go.
@@ -398,14 +404,17 @@ describe('a button that something was put on shows what it is, also after somebo
     ['a dot and nothing else', { on: true, off: false }, DOT],
     ['a letter on a ground that is only there with it', { on: true, off: false }, `${YELLOW} ${TICK}`],
     ['a letter on a ground that is only there with it, and for Off there is a frame', { on: true, off: false }, `${YELLOW} ${FRAME} ${TICK}`, FRAME],
-    ['a ground of another color', { on: true, off: false }, `${YELLOW} ${FRAME}`, `${WHITE} ${FRAME}`],
-    ['a ground of the same numbers in another kind of color', { on: true, off: false }, '/DeviceRGB cs 0 0 0 sc 0 0 100 40 re f', '/DeviceCMYK cs 0 0 0 sc 0 0 100 40 re f'],
-    ['a square of another color', { on: true, off: false }, '0 g 38 8 24 24 re f', '1 1 .6 rg 38 8 24 24 re f'],
+    // The other way round: whoever ticks it must not see the cross for No any more, nor the ground that is only there for Off.
+    ['a letter, and for Off a cross that is painted with a brush', { on: false, off: true }, TICK, '1 0 0 RG 6 w 38 8 m 62 32 l 38 32 m 62 8 l S'],
+    ['a letter, and a ground that is only there for Off', { on: false, off: true }, TICK, YELLOW],
+    ['a ground of another color', { on: true, off: true }, `${YELLOW} ${FRAME}`, `${WHITE} ${FRAME}`],
+    ['a ground of the same numbers in another kind of color', { on: true, off: true }, '/DeviceRGB cs 0 0 0 sc 0 0 100 40 re f', '/DeviceCMYK cs 0 0 0 sc 0 0 100 40 re f'],
+    ['a square of another color', { on: true, off: true }, '0 g 38 8 24 24 re f', '1 1 .6 rg 38 8 24 24 re f'],
     ['the same dot in another place', { on: true, off: false }, DOT, `1 0 0 1 -24 0 cm ${DOT}`],
     ['the same dot in another size', { on: true, off: false }, DOT, DOT, { 41: look(DOT, '[25 0 125 40]') }],
-    ['another picture', { on: true, off: false }, 'q 100 0 0 40 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID \xc8 EI Q', 'q 100 0 0 40 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID \x64 EI Q'],
+    ['another picture', { on: true, off: true }, 'q 100 0 0 40 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID \xc8 EI Q', 'q 100 0 0 40 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID \x64 EI Q'],
     ['a dot under a ground that lets it shine through', { on: true, off: false }, `${DOT} /Half gs ${YELLOW}`, `/Half gs ${YELLOW}`],
-    ['a drawing for Off that cannot be read', { on: true, off: false }, `${YELLOW} ${TICK}`, '', { 41: predicted(YELLOW, `/BBox [0 0 100 40] ${LISTS}`) }],
+    ['a drawing for Off that cannot be read', { on: true, off: true }, `${YELLOW} ${TICK}`, '', { 41: predicted(YELLOW, `/BBox [0 0 100 40] ${LISTS}`) }],
   ])('%s', async (_, asked, ...looks) => {
     const found = await Promise.all((['Yes', 'Off'] as const).map(async (state) => {
       const bytes = box(state, ...looks);
@@ -419,20 +428,12 @@ describe('a button that something was put on shows what it is, also after somebo
         isSeen: pictures.map(([after, before]) => String(at(after, 185, 90)) !== String(at(before, 185, 90))),
       };
     }));
-    const isAlwaysSeen = !asked.on;
+    // Whichever state it was in, it is seen in each one that shows nothing over it.
+    const isSeen = [asked.on, asked.off].map((isHidden) => (isHidden ? expect.anything() : true));
     expect(found).toEqual([
-      { state: 'Yes', isAsked: asked.on, others: [0, 0], isSeen: isAlwaysSeen ? [true, true] : expect.anything() },
-      { state: 'Off', isAsked: asked.off, others: [0, 0], isSeen: isAlwaysSeen ? [true, true] : [expect.anything(), true] },
+      { state: 'Yes', isAsked: asked.on, others: [0, 0], isSeen },
+      { state: 'Off', isAsked: asked.off, others: [0, 0], isSeen },
     ]);
-  });
-
-  // Nobody who ticks it later would see what is under a wide one. But as long as it is off, that lies on top.
-  test('a wide frame of another color for each state', async () => {
-    const wide = (color: string) => `${color} RG 2 w 1 1 98 38 re S`;
-    const bytes = box('Off', wide('1 0 0'), wide('0 0 1'));
-    const [low] = [[{ ...across[0]!, y: 100 }] as Item[]];
-    const picture = await drawn(await sign(bytes, low));
-    expect(differing(picture, await drawn(await sign(flat(wide('0 0 1')), low)))).toBe(0);
   });
 
   test.each<[string, says: string, off?: string]>([
