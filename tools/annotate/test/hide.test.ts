@@ -46,8 +46,8 @@ const pixelsOf = (picture: Picture) =>
 test('images that differ only in what cannot be seen come out the same', () => {
   let seed = 1;
   const roll = (below: number) => {
-    seed = (seed * 1103515245 + 12345) % 2 ** 31;
-    return (seed >> 8) % below;
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+    return (seed >>> 16) % below;
   };
   for (let round = 0; round < 80; round++) {
     const image = area(0, 0, 12 + roll(12), 12 + roll(12));

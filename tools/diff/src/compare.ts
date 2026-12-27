@@ -415,8 +415,9 @@ const ATTACHED = String.raw`(?:\u200D\p{Extended_Pictographic}|[\p{M}\p{Grapheme
 const TOKENS = new RegExp([
   // The other joiner divides Persian words, but with a vowel sign after it, it is inside a letter.
   String.raw`${WORD}(?:\u200C(?=\p{M})${WORD})*`,
-  String.raw`\s+`,
-  String.raw`(?:\p{Regional_Indicator}{2}|\S)${ATTACHED}`,
+  // Some that count as spaces have no width. Each of them is a sign of its own, like any that nobody can see.
+  String.raw`[^\S\f\v\u2028\u2029\uFEFF]+`,
+  String.raw`(?:\p{Regional_Indicator}{2}|[^])${ATTACHED}`,
 ].join('|'), 'gu');
 /** Any single character. The three parts of a Korean one can be characters of their own. */
 const CHARACTER = new RegExp(
@@ -668,7 +669,8 @@ function markWhole(words: Piece[], others: Piece[]): void {
     const oddHere = remembered((text): Odd | undefined => {
       const [first] = partsOf(text) as [string];
       const isOdd = ODD.test(text) ? isAboutSpaces || !SPACE.test(text) : isAstray(first);
-      const kind = isOdd && !inOther.has(first) ? kindOf(first, '') : null;
+      // A mark on nothing but what cannot be seen always says what is there. The other line can have the same under an accent.
+      const kind = isOdd && (word.look === '' || !inOther.has(first)) ? kindOf(first, '') : null;
       return kind ? { character: first, kind } : undefined;
     });
     word.letters = characters(word.text).map((text) => ({ text, counts: '', key: '', look: '', changed: true, named: oddHere(text) }));

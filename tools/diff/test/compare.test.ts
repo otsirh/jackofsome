@@ -252,14 +252,28 @@ test('a line so long that finding its words could take all the time is compared 
 });
 
 test.each([
+  // Some that nobody can see count as spaces. They are told apart from the ones beside them, which can be seen.
+  ['\uFEFF', '\uFEFF[ ]', undefined, undefined],
+  ['край\fначало на нова страница', 'край\f[  ]начало на нова страница', undefined, undefined],
+  ['едно\uFEFFдве три четири', 'едно[ ]\uFEFF[ ]две три четири', undefined, undefined],
+  ['\uFEFF', '\uFEFF[\uFEFF]', undefined, [{ character: '\uFEFF', kind: 'unseen' }]],
+  // An accent has nothing here to stand on, and the mark on the left would be one that nobody can see.
+  ['край [\u00AD]', 'край [\u00AD\u0301]', [{ character: '\u00AD', kind: 'unseen' }], undefined],
+])('a mark is on what can be seen, or it says what is there: %j, %j', (left, right, oddLeft, oddRight) => {
+  expectMarks(left, right);
+  const [row] = compare(left.replace(/[[\]]/g, ''), right.replace(/[[\]]/g, ''), exact)!.rows;
+  expect([row!.left!.odd, row!.right!.odd]).toEqual([oddLeft, oddRight]);
+});
+
+test.each([
   ['words', Segmenter],
   ['letters', undefined],
 ])('whatever the texts, compared by %s: nothing is lost, no character is cut in two, only what differs is marked', async (_, dictionary) => {
   const how = await compareWith(dictionary);
   let seed = 1;
   const random = (below: number) => {
-    seed = (seed * 1103515245 + 12345) % 2 ** 31;
-    return (seed >> 16) % below;
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+    return (seed >>> 16) % below;
   };
   // Characters as a reader sees them. Those in a row share a part, so a mark could cut them in two. A stroke divides the characters of a word.
   const rows = [
