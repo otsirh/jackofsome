@@ -83,6 +83,9 @@ export function usePageFiles(onFiles: ((files: File[]) => void) | null, { box, a
 /** A box that takes files from the whole page. One that takes only what lands on it says `here`. */
 const FROM_PAGE = '[data-files-from=page]';
 
+/** Whether a file is on its way to a box. Another one would take its place, so a box that waits for none goes before it. */
+const isAwaiting = (box: Element) => box.matches('[data-file-awaited]');
+
 /**
  * The box that a file goes into when it is dropped: the one it lands on, or else the nearest of those that take files from
  * the whole page. Of two boxes side by side, that is the one in the same half of the page.
@@ -92,9 +95,10 @@ function boxAt({ clientX: x, clientY: y }: DragEvent): Element | undefined {
     const { left, right, top, bottom } = box.getBoundingClientRect();
     return Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
   };
-  return [...document.querySelectorAll('[data-files-from]')]
+  const boxes = [...document.querySelectorAll('[data-files-from]')]
     .filter((box) => box.matches(FROM_PAGE) || distance(box) === 0)
-    .sort((one, other) => distance(one) - distance(other))[0];
+    .sort((one, other) => distance(one) - distance(other));
+  return boxes.find((box) => distance(box) === 0 || !isAwaiting(box)) ?? boxes[0];
 }
 
 /** One picture that was copied may come in several formats, each as a file called `image`. The first is all that is needed. */
@@ -106,7 +110,7 @@ function pastedFiles({ clipboardData }: ClipboardEvent): File[] {
 /** The box that a file goes into when it is pasted: the one with the cursor in it, or else the first. */
 function boxInUse({ target }: ClipboardEvent): Element | undefined {
   const boxes = [...document.querySelectorAll(FROM_PAGE)];
-  return boxes.find((box) => box.contains(target as Node)) ?? boxes[0];
+  return boxes.find((box) => box.contains(target as Node)) ?? boxes.find((box) => !isAwaiting(box)) ?? boxes[0];
 }
 
 /**

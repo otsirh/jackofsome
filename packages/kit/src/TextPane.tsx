@@ -99,7 +99,10 @@ export function TextPane({ label, placeholder, box, onChange, keepLineEnds, onPa
   };
 
   return (
-    <section ref={pane} data-files-from={text === '' ? 'page' : 'here'} className={over ? 'text-pane text-pane-over' : 'text-pane'}>
+    <section
+      ref={pane} data-files-from={text === '' ? 'page' : 'here'} data-file-awaited={opening || undefined}
+      className={over ? 'text-pane text-pane-over' : 'text-pane'}
+    >
       <header>
         <label htmlFor={id}>{label}</label>
         {text !== '' && <button type="button" className="btn btn-quiet" onClick={press(cleared)}>{t.clear}</button>}

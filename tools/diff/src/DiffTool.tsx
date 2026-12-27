@@ -120,12 +120,16 @@ export default function DiffTool({ initialFiles }: ToolProps) {
   );
 }
 
-/** Two files are the two versions. A single one goes to the side that is still empty, or else to the first. */
+/**
+ * Two files are the two versions. A single one goes to the side that is still empty, or else to the first. If another file is
+ * on its way there, that one gives way only if the other side is not empty.
+ */
 function given(sides: Side[], files: File[]): Side[] {
   const [older, newer] = olderFirst(files);
-  const free = sides.findIndex(({ box }) => box.text === '');
+  const empty = sides.filter(({ box }) => box.text === '');
+  const free = empty.find(({ box }) => !box.awaited) ?? empty[0] ?? sides[0]!;
   return sides.map(({ id, box }, index) => {
-    const file = newer ? [older, newer][index] : index === Math.max(free, 0) ? older : undefined;
+    const file = newer ? [older, newer][index] : id === free.id ? older : undefined;
     return { id, box: file ? awaiting(box, file) : box };
   });
 }

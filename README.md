@@ -69,6 +69,8 @@ that the tool cannot do its work without are named in `jackofsome.ahead` too, an
 A file may be dropped or pasted anywhere on the page. `usePageFiles()` from `@jackofsome/kit` takes both, and `Dropzone`
 and `TextPane` have it inside, so a new tool need not do anything for it. The box lights up as soon as a file is over the
 page. Of two boxes the nearest one takes the file, and a pasted one goes where the cursor is, or else into the first.
+If another file is still on its way to that box, the new one goes into the other, as long as that is empty and the file
+was not dropped right on the first.
 What is pasted where a password goes is for that field, and never a file to open.
 
 Work that is open must not be lost to a file that was dropped by mistake. So with something on the page every tool
@@ -1932,7 +1934,8 @@ Compares line by line, and in the changed lines marks only the words that differ
 pairs lines by similarity, so an inserted line does not upset the comparison below it.
 Of two files dropped together, on the home page or in the tool, `order.ts` takes one for the old version: by the names,
 if they say so (`old` and `new`, `v1` and `v2`, a date), and otherwise by the dates of change. A single file from the
-home page goes into the box that is still empty, or else into the first.
+home page goes into the box that is still empty, or else into the first. While a file is on its way to one of two empty
+boxes, that is the other one.
 
 "Ignore spaces" ignores all of them, as `diff -w` does: "10 %" is the same as "10%", and "1 000" as "1000". They still
 show where a word ends, and each text is shown with its own. A line that is called changed always has something marked.
