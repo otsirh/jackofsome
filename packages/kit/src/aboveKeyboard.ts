@@ -63,5 +63,6 @@ function raise(input: HTMLTextAreaElement): void {
     ({ bottom } = frame.getBoundingClientRect());
   }
   const hidden = bottom - lowestEnd(input, sight);
-  if (hidden > 0) window.scrollBy({ top: hidden, behavior: smoothly() });
+  // Safari scrolls whole pixels only, and would be asked for the rest of one with every letter.
+  if (hidden >= 1) window.scrollBy({ top: hidden, behavior: smoothly() });
 }

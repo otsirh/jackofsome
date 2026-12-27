@@ -51,6 +51,30 @@ for (const [tool, sheet] of Object.entries(SHEETS)) {
     await expect.poll(isAbove, 'The fifth line is above it as well').toBe(true);
   });
 
+  test(`where only a part of a pixel is still covered, nothing is moved with every letter: ${tool}`, async ({ page, site }) => {
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await site.open(`/${tool}`);
+    await site.drop(await sheet());
+    await openText(page, HEIGHT - 60);
+    // As Safari does it, which cuts off the fractions.
+    const asked = await page.evaluateHandle(() => {
+      const asked: number[] = [];
+      window.scrollBy = ((options: ScrollToOptions) => {
+        asked.push(options.top!);
+        window.scrollTo({ top: Math.floor(scrollY + options.top!), behavior: 'instant' });
+      }) as typeof window.scrollBy;
+      return asked;
+    });
+    await site.openKeyboard(KEYBOARD + 0.5);
+    await expect.poll(() => asked.evaluate((asked) => asked.length), 'It is brought up').toBeGreaterThan(0);
+    await page.keyboard.type('a');
+    await page.waitForTimeout(200);
+    const before = await asked.evaluate((asked) => asked.length);
+    await page.keyboard.type('few more letters');
+    await page.waitForTimeout(200);
+    expect(await asked.evaluate((asked, before) => asked.slice(before), before)).toEqual([]);
+  });
+
   test(`a text that has room above the keyboard stays where it is, whatever is typed into it: ${tool}`, async ({ page, site }) => {
     await page.setViewportSize({ width: WIDTH, height: HEIGHT });
     await site.open(`/${tool}`);
