@@ -1,6 +1,6 @@
 import {
   accentColors, bringIntoView, builtIn, direction, Dropzone, isLang, kitMessages, LangContext, LANGS, LeftOutContext, loadLanguage, loadOnce,
-  Notices, TakenContext, toolStorage, Trouble, UnseenNotice, useLang, useLate, useMessages, useNames, usePageFiles, useSettled, useSlow,
+  Notices, TakenContext, toolStorage, Trouble, UnseenNotice, useLang, useMessages, useNames, usePageFiles, useSettled, useSlow,
   type Lang, type ToolManifest,
 } from '@jackofsome/kit';
 import {
@@ -138,8 +138,7 @@ function Header({ lang, onChoose }: { lang: Lang; onChoose: (lang: Lang) => void
 export function Home() {
   const lang = useLang();
   const t = useMessages(messages);
-  const { fileFailures, late } = useMessages(kitMessages);
-  const problems = { ...t, ...fileFailures };
+  const problems = { ...t, ...useMessages(kitMessages).fileFailures };
   const navigate = useNavigate();
   useTitle('jackofsome');
   useEffect(() => keepSite(lang), [lang]);
@@ -150,8 +149,8 @@ export function Home() {
   const looking = dropped.length > 0 && !answer;
   // It is over at once, unless a file has to come from iCloud or a network drive first.
   const slow = useSettled(looking, 400) && looking;
-  const [first] = dropped;
-  const isLate = useLate(looking && dropped.length === 1 && first instanceof File ? first : null);
+  /** The only one of them, if there are no others. */
+  const [alone, setAlone] = useState<File | null>(null);
 
   const start = (tool: ToolManifest, files: File[]) => {
     handoff = files;
@@ -159,6 +158,7 @@ export function Home() {
   };
   const open = (files: readonly Given[]) => {
     setAnswer(null);
+    setAlone(null);
     setDropped(files);
   };
   // Those that the system opens the installed site with, see `file_handlers` in manifest.webmanifest. The browser keeps them until
@@ -172,7 +172,7 @@ export function Home() {
   useEffect(() => {
     if (dropped.length === 0) return;
     let stale = false;
-    handOut(dropped).then((next) => {
+    handOut(dropped, (file) => stale || setAlone(file)).then((next) => {
       // Other files may have been dropped in the meantime, or a tool opened from the list below.
       if (stale) return;
       if (next.tools.length === 1) start(next.tools[0]!, next.files);
@@ -187,8 +187,7 @@ export function Home() {
     <main className="home">
       <h1>{t.headline}</h1>
       <p className="home-lead">{t.lead}</p>
-      <Dropzone onFiles={open} title={slow ? t.loading : t.drop} action={t.choose}>
-        {isLate && <p role="alert">{late(1)}</p>}
+      <Dropzone onFiles={open} opening={looking ? alone : null} title={slow ? t.loading : t.drop} action={t.choose}>
         {answer?.problem && (
           <p className="error" role="alert">
             {answer.problem.name && <strong>{answer.problem.name}: </strong>}

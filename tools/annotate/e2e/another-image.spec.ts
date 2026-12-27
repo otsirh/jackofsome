@@ -54,6 +54,26 @@ test('another image asks also about marks that were undone, because redo would b
   expect(asked).toEqual([QUESTION, QUESTION]);
 });
 
+test('another image that does not arrive says so above the one that is open, and takes its place once it is here', async ({ page, site }) => {
+  const late = page.getByText('The file has not arrived yet.');
+  await page.clock.install();
+  await site.open('/annotate');
+  await site.drop(shot);
+  await expect(undo(page)).toBeVisible();
+  const letCome = await site.holdFile('other.png');
+  await site.drop(other, beside(page));
+  await expect(page.getByText('Opening…')).toBeVisible();
+  await page.clock.runFor(9000);
+  await expect(late).toHaveCount(0);
+  await page.clock.runFor(1000);
+  await expect(late).toBeVisible();
+  expect((await site.download(page.getByRole('button', { name: 'Download' }))).name).toBe('shot-marked.png');
+
+  await letCome();
+  await expect(late).toHaveCount(0);
+  expect((await site.download(page.getByRole('button', { name: 'Download' }))).name).toBe('other-marked.png');
+});
+
 test('marks made while another image is on its way are not lost, nor for an image that does not open', async ({ page, site }) => {
   await site.open('/annotate');
   await site.drop(shot);

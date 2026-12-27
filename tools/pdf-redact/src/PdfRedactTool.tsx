@@ -63,7 +63,13 @@ export default function PdfRedactTool({ initialFile }: ToolProps) {
   return (
     <main className={css.start}>
       {/* Here too while a file is being opened: if another one comes, that is the one that is meant. */}
-      <Dropzone accept={['application/pdf']} title={state.step === 'opening' ? t.opening : t.dropTitle} action={t.choose} onFile={choose}>
+      <Dropzone
+        accept={['application/pdf']}
+        title={state.step === 'opening' ? t.opening : t.dropTitle}
+        action={t.choose}
+        onFile={choose}
+        opening={state.step === 'opening' ? request?.file : null}
+      >
         <p className={css.muted}>{t.local}</p>
         {state.step === 'choose' && state.error && <p className="error" role="alert">{{ ...t.openErrors, ...otherReasons }[state.error]}</p>}
       </Dropzone>

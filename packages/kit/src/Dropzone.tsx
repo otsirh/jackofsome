@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useMessages } from './i18n.ts';
 import { useLate } from './late.ts';
 import { messages } from './messages.ts';
@@ -10,6 +10,8 @@ interface Props {
   onFile?: (file: File) => void;
   /** Instead of `onFile`, where several files at once make sense. Then the tool has to say which of them it waits for, see `arrivalOf()`. */
   onFiles?: (files: File[]) => void;
+  /** The file that nothing goes on without, for as long as it is being opened. It may have to arrive first, and then this box says so. */
+  opening?: Blob | null;
   title: string;
   action: string;
   children?: ReactNode;
@@ -19,17 +21,12 @@ interface Props {
 let asked: HTMLInputElement;
 
 /** The box that a tool starts with. A file may be dropped or pasted anywhere on the page. */
-export function Dropzone({ accept, onFile, onFiles, title, action, children }: Props) {
+export function Dropzone({ accept, onFile, onFiles, opening, title, action, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const { late } = useMessages(messages);
-  /** The last one that was given to `onFile`. This box stays until it is open. */
-  const [given, setGiven] = useState<File | null>(null);
-  const isLate = useLate(given);
-  const { over, take } = usePageFiles(onFiles ?? (([file]) => {
-    onFile?.(file!);
-    setGiven(file!);
-  }), { box, atMost: onFiles ? undefined : 1 });
+  const isLate = useLate(opening);
+  const { over, take } = usePageFiles(onFiles ?? (([file]) => onFile?.(file!)), { box, atMost: onFiles ? undefined : 1 });
   // Not `onChange`, because React hears only of what is on the page. A file that was given before may open while the picker
   // is there, and take this box away. What is chosen then is for the tool all the same.
   useLayoutEffect(() => {

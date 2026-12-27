@@ -1,18 +1,18 @@
-import { expect, pdf, png, test, textFile, type Page } from '@jackofsome/e2e';
+import { expect, holdFiles, pdf, png, test, textFile, type Page } from '@jackofsome/e2e';
 
 const LATE = 'The file has not arrived yet. It may still be on its way from the cloud or from another computer. We will go on with it as soon as it is here.';
 const box = (page: Page) => page.locator('.dropzone');
 const row = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name });
 
 const firstPage = (page: Page) => page.getByRole('region', { name: 'Page 1' });
-/** Those that open one file, each with a file for it, and where that is seen once it is open. */
+/** Those that open one file, each with a file for it, where that is seen once it is open, and the script of the tool. */
 const TOOLS = {
-  annotate: { file: png('far.png', 40, 30), opened: (page: Page) => page.getByRole('img', { name: 'Image with annotations' }) },
-  json: { file: textFile('far.json', '{"far": 1}'), opened: (page: Page) => page.getByText('Valid JSON') },
-  'pdf-redact': { file: pdf('far.pdf', ['Far']), opened: firstPage },
-  'pdf-sign': { file: pdf('far.pdf', ['Far']), opened: firstPage },
+  annotate: { file: png('far.png', 40, 30), opened: (page: Page) => page.getByRole('img', { name: 'Image with annotations' }), script: /\/AnnotateTool-.*\.js$/ },
+  json: { file: textFile('far.json', '{"far": 1}'), opened: (page: Page) => page.getByText('Valid JSON'), script: /\/JsonTool-.*\.js$/ },
+  'pdf-redact': { file: pdf('far.pdf', ['Far']), opened: firstPage, script: /\/PdfRedactTool-.*\.js$/ },
+  'pdf-sign': { file: pdf('far.pdf', ['Far']), opened: firstPage, script: /\/PdfSignTool-.*\.js$/ },
 };
-for (const [tool, { file, opened }] of Object.entries(TOOLS)) {
+for (const [tool, { file, opened, script }] of Object.entries(TOOLS)) {
   test(`${tool} says after ten seconds that its file has not arrived yet, and opens it once it is here`, async ({ page, site }) => {
     await page.clock.install();
     await site.open(`/${tool}`);
@@ -23,6 +23,25 @@ for (const [tool, { file, opened }] of Object.entries(TOOLS)) {
     await page.clock.runFor(9000);
     await expect(page.getByText(LATE)).toHaveCount(0);
     await page.clock.runFor(1000);
+    await expect(page.getByText(LATE)).toBeVisible();
+
+    await letCome();
+    await expect(opened(page)).toBeVisible();
+    await expect(page.getByText(LATE)).toHaveCount(0);
+  });
+
+  test(`${tool} says so also of a file that was given to it before the tool itself was here`, async ({ page, site }) => {
+    await page.clock.install();
+    await site.open('/');
+    const code = await holdFiles(page, script);
+    await page.locator(`a[href="/${tool}"]`).click();
+    await expect.poll(() => code.asked).toHaveLength(1);
+    const far = await file;
+    const letCome = await site.holdFile(far.name);
+    await site.drop(far, page.getByText('Loading…'));
+    code.letGo();
+    await expect(page.getByText('Opening…')).toBeVisible();
+    await page.clock.runFor(10_000);
     await expect(page.getByText(LATE)).toBeVisible();
 
     await letCome();

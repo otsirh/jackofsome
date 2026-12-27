@@ -6,12 +6,12 @@ const photo = jpeg('photo.jpg', 40, 30);
 const answer = (page: Page) => page.getByRole('main').getByRole('alert');
 
 /**
- * Opens the site as the system does when somebody has installed it and chooses it under "Open with" for these files. The
- * browsers of the tests install nothing, so this stands in for one that does: it keeps the files until the page asks for them,
- * and gives them once. Of a file that is only a name here nothing else is left: it was moved away in the meantime.
+ * Does as the system when somebody has installed the site and chooses it under "Open with" for these files. The browsers of
+ * the tests install nothing, so this stands in for one that does: it keeps the files until the page asks for them, and gives
+ * them once. Of a file that is only a name here nothing else is left: it was moved away in the meantime.
  */
-async function openWith(page: Page, site: Site, ...files: (TestFile | string)[]): Promise<void> {
-  const script = await page.addInitScript((given) => {
+function launchWith(page: Page, ...files: (TestFile | string)[]) {
+  return page.addInitScript((given) => {
     const files = given.map(({ name, bytes }) => ({
       name,
       getFile: async () => {
@@ -23,8 +23,12 @@ async function openWith(page: Page, site: Site, ...files: (TestFile | string)[])
     const setConsumer = (take: (launch: { files: object[] }) => void) => launches.splice(0).forEach(take);
     Object.defineProperty(window, 'launchQueue', { value: { setConsumer }, configurable: true });
   }, files.map((file) => (typeof file === 'string' ? { name: file } : { name: file.name, bytes: [...file.bytes] })));
+}
+
+async function openWith(page: Page, site: Site, ...files: (TestFile | string)[]): Promise<void> {
+  const launch = await launchWith(page, ...files);
   await site.open('/');
-  await script.dispose();
+  await launch.dispose();
 }
 
 test('files that are opened with the installed site go the way of dropped ones, and only once', async ({ page, site }) => {
@@ -58,6 +62,23 @@ test('what is wrong with a file that is opened with the installed site is said a
   await expect(answer(page)).toHaveText(new RegExp(`^${gone}`));
   await openWith(page, site, photo, 'contract.pdf');
   await expect(answer(page)).toHaveText(new RegExp(`^contract.pdf: ${gone}`));
+});
+
+test('a file that the site is opened with, and that does not arrive, says so as a dropped one does', async ({ page, site }) => {
+  await page.clock.install();
+  await launchWith(page, photo);
+  // Only the home page asks for it, and before that it has to be out of reach.
+  await site.open('/json');
+  const letCome = await site.holdFile('photo.jpg');
+  await page.getByRole('link', { name: 'jackofsome' }).click();
+  await expect(page.getByRole('main')).toContainText('Loading…');
+  await page.clock.runFor(10_000);
+  await expect(answer(page)).toHaveText(
+    'The file has not arrived yet. It may still be on its way from the cloud or from another computer. We will go on with it as soon as it is here.',
+  );
+
+  await letCome();
+  await expect(answer(page)).toContainText('What should we do with photo.jpg?');
 });
 
 test('the installed site is opened without files as before', async ({ page, site }) => {

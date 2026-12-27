@@ -68,6 +68,7 @@ export default function PdfSignTool({ initialFile }: ToolProps) {
         title={state.step === 'opening' ? t.opening : t.dropTitle}
         action={t.choose}
         onFile={choose}
+        opening={state.step === 'opening' ? request?.file : null}
       >
         <p className={css.muted}>{t.local}</p>
         {state.step === 'choose' && state.error && <p className="error" role="alert">{{ ...t.openErrors, ...otherReasons }[state.error]}</p>}

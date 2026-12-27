@@ -23,8 +23,11 @@ const UNREADABLE = 'unreadable';
  */
 export type Given = File | Pick<FileSystemFileHandle, 'name' | 'getFile'>;
 
-/** Finds the tools for these files by what the files really are, which is not always what they are called. */
-export async function handOut(given: readonly Given[]): Promise<Answer> {
+/**
+ * Finds the tools for these files by what the files really are, which is not always what they are called. `onAlone` hears of
+ * a file that has come alone before anybody looks into it: it may be long in coming, and nothing goes on without it.
+ */
+export async function handOut(given: readonly Given[], onAlone?: (file: File) => void): Promise<Answer> {
   const files: File[] = [];
   for (const one of given) {
     try {
@@ -35,6 +38,7 @@ export async function handOut(given: readonly Given[]): Promise<Answer> {
   }
   if (files.some(isFolder)) return handOutFolders(files);
   const several = files.length > 1;
+  if (!several) onAlone?.(files[0]!);
   const types = await Promise.all(files.map((file) => (several ? typeOfOne(file) : realType(file)).catch(() => UNREADABLE)));
   const able = tools.filter(({ accepts, acceptsMany = [], atMost = Infinity }) => (
     several ? files.length <= atMost && types.every((type) => acceptsMany.includes(type)) : accepts.includes(types[0]!)

@@ -26,7 +26,7 @@ const A_LOOK = 1;
 /** How many are late now, also of those that nobody waits for any more: what lies beside them will not come any sooner. */
 let late = 0;
 /** Those that came late. They are let through the next time: where every look takes that long, none would ever have its turn. */
-const come = new WeakSet<File>();
+const come = new WeakSet<Blob>();
 
 /**
  * Waits for a file of the person, for whoever opens several of them one after another. One can be there to be chosen, and
@@ -34,7 +34,7 @@ const come = new WeakSet<File>();
  * If not a byte of it is here after ten seconds, this rejects with a `LateError`. Then the next file can have its turn, and
  * this one another as soon as it is here. While one is late the next ones get only a second: they may all lie in one place.
  */
-export async function arrivalOf(file: File, givenUp?: AbortSignal, seconds = late > 0 ? A_LOOK : SLOW): Promise<void> {
+export async function arrivalOf(file: Blob, givenUp?: AbortSignal, seconds = late > 0 ? A_LOOK : SLOW): Promise<void> {
   givenUp?.throwIfAborted();
   if (come.delete(file)) return;
   // Whether it can be read, whoever opens it finds out, and also why not.
@@ -55,7 +55,7 @@ export async function arrivalOf(file: File, givenUp?: AbortSignal, seconds = lat
 }
 
 /** Whether the file that is being opened is long in coming, for whoever opens a single one. */
-export function useLate(file: File | null | undefined): boolean {
+export function useLate(file: Blob | null | undefined): boolean {
   const [isLate, setIsLate] = useState(false);
   useEffect(() => {
     if (!file) return;

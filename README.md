@@ -106,8 +106,9 @@ does so only after 0.4 seconds, because a message that comes and goes would only
 A file can be there to be chosen, and still has to come from iCloud or from a network drive first. That takes minutes,
 or never ends, and no browser says so. So when not a byte of a file is here after ten seconds (the same `SLOW` as for
 the files of the site), the page says that it has not arrived yet, and that it will go on with it as soon as it is here.
-Nothing is given up. All of this is in `packages/kit/src/late.ts`. The boxes for one file and the home page have it
-inside (`useLate()`), and look into a file only if it is not open by then. A tool that opens several files one after
+Nothing is given up. All of this is in `packages/kit/src/late.ts`. Whoever waits for a single file has `useLate()`, which
+looks into it only if it is not open by then. The box that a tool starts with has it inside, and the tool tells the box
+what is being opened (`opening`): the file may have come before the tool. A tool that opens several files one after
 another calls `arrivalOf()` before it begins with one, and gets a `LateError` if that one is late: then the others go
 first, and this one has its turn once it is here. As long as one is late, the next ones are waited for only a second,
 because they may all lie in the same place. Of several files on the home page a late one goes by its name, so that the
