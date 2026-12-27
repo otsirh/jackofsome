@@ -1545,7 +1545,9 @@ as it is stored. So does one whose content pdf-lib cannot unpack: it is taken fo
 else in place of its list of fonts or pictures, pdf.js draws nothing from the first text or picture on. A signature
 needs such a list, and with it all that nobody has seen would be there at once. So everything that such a page draws is
 put into a drawing of its own, which keeps what the page had. The drawing commands are read by
-`packages/pdf/src/content.ts` the way pdf.js reads them. The other PDF tools look at pages with it, too.
+`packages/pdf/src/content.ts` the way pdf.js reads them. If a damaged page has more numbers before a command than it
+takes, pdf.js keeps the rest for the next one that has too few, and so does this. The other PDF tools look at pages with
+it, too.
 A figure or a pattern on the page, the look of a note, or a letter in a font whose letters are drawings may also close
 more than it opens. Other readers pass over that. pdf.js then goes back to what the page around it has kept, and once
 something is added, the rest of the page would come out in another place, upside down or not at all. So that is put
@@ -1559,8 +1561,9 @@ show what was entered. If something is missing on a page, the file is made once 
 by itself goes into a drawing of its own: when pdf.js gives up a drawing, it goes on with what comes after it. Every
 other page keeps its content as it is stored. If that does not help, the person hears which page it is, and is asked
 before there is a file. The look does not go by the reason, so it finds mistakes of ours as well. Nothing is drawn for
-it, and pictures larger than those that were added are not unpacked: with 300 pages, and something on three of them, it
-takes 0.1 to 0.3 seconds (measured on 2026-12-26 in Chromium, on a busy computer).
+it, and pictures larger than those that were added are not unpacked, unless a note that lies over one of them has some:
+with 300 pages, and something on three of them, it takes 0.1 to 0.3 seconds (measured on 2026-12-26 in Chromium, on a
+busy computer).
 Readers draw the fields of a form and the notes over their page, and so over all that is added to it as well. On the screen
 it is the other way round: a signature stands on a white field, or across a stamp. In the file it would lie under them, and
 nobody would see it. Every form made with pdf-lib has white fields, so this happens often. So whatever would hide something
@@ -1571,7 +1574,8 @@ there twice. Of a password nothing goes onto the page at all, or everybody could
 lies on is left alone, and letters, thin lines and what a highlighter leaves hide nothing (`packages/pdf/src/copy/over.ts`).
 Some cannot go onto the page: if the file leaves it to the reader how they look or whether they are there, or if another page
 has them too. And in a list, some readers paint the line that is chosen anew each time. Then the person hears which page it
-is, and is asked, as above. The look at the finished file goes by all of this as well.
+is, and is asked, as above. The same happens if the look at the finished file finds anything over what was added. It follows
+what pdf.js paints for each field and note there, and does not go by what `lower.ts` made of them (`engine/painted.ts`).
 A file may list one page in several places, and what is drawn on it in one of them would come out in all. So first
 `engine/separate.ts` gives each of its places a page of its own, with the same content. A form on it stays one form:
 what is filled in on one of these pages is on the others too.
