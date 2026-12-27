@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { PDFDict, PDFDocument, PDFName, PDFRef, type PDFRawStream } from '@cantoo/pdf-lib';
+import { PDFDict, PDFDocument, PDFName, PDFRef, rgb, type PDFRawStream } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
 import { rawPdf, stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
@@ -41,8 +41,9 @@ async function drawn(bytes: Uint8Array, intent = 'display'): Promise<ImageData> 
   return context.getImageData(0, 0, canvas.width, canvas.height);
 }
 /** On how many of the pixels two drawings of the page differ, by more than what a curve is rounded to. */
-const differing = (one: ImageData, other: ImageData) =>
-  Array.from({ length: one.width * one.height }, (_, at) => [0, 1, 2].some((part) => Math.abs(one.data[at * 4 + part]! - other.data[at * 4 + part]!) > 8)).filter(Boolean).length;
+const differing = (one: ImageData, other: ImageData, counts = (_x: number, _y: number) => true) =>
+  Array.from({ length: one.width * one.height }, (_, at) => counts(at % one.width, Math.floor(at / one.width))
+    && [0, 1, 2].some((part) => Math.abs(one.data[at * 4 + part]! - other.data[at * 4 + part]!) > 8)).filter(Boolean).length;
 
 /** The color of a single pixel. */
 const at = ({ data, width }: ImageData, x: number, y: number) => Array.from(data.slice((y * width + x) * 4, (y * width + x) * 4 + 3));
@@ -342,6 +343,236 @@ describe('a field that something was put on', () => {
       return !(x >= 100 && x < 182 && y >= 82 && y < 122);
     });
     expect(around(after)).toEqual(around(before));
+  });
+});
+
+/** The same file after somebody has changed these buttons in another program. */
+async function put(bytes: Uint8Array, states: Record<number, string>): Promise<Uint8Array> {
+  const doc = await PDFDocument.load(bytes);
+  for (const [id, state] of Object.entries(states)) {
+    const button = doc.context.lookup(PDFRef.of(Number(id)), PDFDict);
+    button.set(n('AS'), n(state));
+    if (button.has(n('V'))) button.set(n('V'), n(state));
+  }
+  return doc.save();
+}
+
+describe('a button that something was put on shows what it is, also after somebody has changed it in another program:', () => {
+  /** It lies on the right half of the button, and so on the right half of its mark. */
+  const across: Item[] = [{ id: '1', page: 0, kind: 'image', src: PIXEL, x: 150, y: 85, width: 40, height: 30 }];
+  const isBeside = (x: number, y: number) => x < 150 || x >= 190 || y < 85 || y >= 115;
+  /** The file that the person gets, and whether they are asked before that. */
+  const signed = async (bytes: Uint8Array, changes?: FieldValues) => {
+    const error = await sign(bytes, across, changes).then((made) => ({ bytes: made, isAsked: false }), (error: unknown) => error as LeftOutError);
+    return error instanceof LeftOutError ? { bytes: error.bytes, isAsked: true } : error;
+  };
+
+  const TICK = 'BT /F1 34 Tf 0 g 38 8 Td (X) Tj ET';
+  const PEN = 'q 1.5 w 0 G 36 20 m 46 8 l 64 32 l S Q';
+  const DOT = '0 g 38 20 m 38 26.6 43.4 32 50 32 c 56.6 32 62 26.6 62 20 c 62 13.4 56.6 8 50 8 c 43.4 8 38 13.4 38 20 c f';
+  const look = (content: string, box = '[0 0 100 40]') => stream(content, `/BBox ${box} ${LISTS}`);
+  /** It has a look for Yes, and one for Off if there is any. */
+  const box = (state: string, yes: string, off?: string, more: Objects = {}) => file([
+    [`/Subtype /Widget /FT /Btn /T (box) /V /${state} /AS /${state} /AP << /N << ${off === undefined ? '' : '/Off 41 0 R'} /Yes 42 0 R >> >>`],
+  ], { 41: look(off ?? ''), 42: look(yes), ...more });
+
+  test.each<[string, asked: { on: boolean; off: boolean }, ...Parameters<typeof box> extends [string, ...infer Rest] ? Rest : never]>([
+    ['a letter on a ground that is always there', { on: false, off: false }, `${YELLOW} ${FRAME} ${TICK}`, `${YELLOW} ${FRAME}`],
+    ['a letter and nothing else', { on: false, off: false }, TICK],
+    ['a letter in a frame', { on: false, off: false }, `${FRAME} ${TICK}`, FRAME],
+    ['a letter, and for Off another one', { on: false, off: false }, `${YELLOW} ${TICK}`, `${YELLOW} ${TICK.replace('X', 'O')}`],
+    // This is how pdf-lib draws it: the same, but with one q more around it.
+    ['a line drawn with a pen', { on: false, off: false }, `q q ${WHITE} ${FRAME} Q ${PEN} Q`, `q ${WHITE} ${FRAME} Q`],
+    // And this is how it was drawn here, by an earlier visit.
+    ['a line drawn with a pen on the drawing for Off', { on: false, off: false }, `q /Ground Do Q ${PEN}`, `${YELLOW} ${FRAME}`, {
+      42: stream(`q /Ground Do Q ${PEN}`, '/BBox [0 0 100 40] /Resources << /XObject << /Ground 43 0 R >> >>'),
+      43: stream(`${YELLOW} ${FRAME}`, `/Type /XObject /Subtype /Form /BBox [0 0 100 40] ${LISTS}`),
+    }],
+    ['a letter in a frame that is painted last', { on: false, off: false }, `${YELLOW} ${TICK} ${FRAME}`, `${YELLOW} ${FRAME}`],
+    ['a letter in a frame that is a broken line for Off', { on: false, off: false }, `${YELLOW} ${FRAME} ${TICK}`, `${YELLOW} [9 9] 0 d ${FRAME}`],
+    ['a letter on a picture', { on: false, off: false }, `q 100 0 0 40 0 0 cm /Photo Do Q ${TICK}`, 'q 100 0 0 40 0 0 cm /Photo Do Q'],
+    ['a letter on a picture among the commands', { on: false, off: false }, `q 100 0 0 40 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID \xc8 EI Q ${TICK}`, 'q 100 0 0 40 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID \xc8 EI Q'],
+    // What is painted there would hide what was added, and it may not go.
+    ['a dot in a frame', { on: true, off: false }, `${FRAME} ${DOT}`, FRAME],
+    ['a dot on a ground', { on: true, off: false }, `${YELLOW} ${FRAME} ${DOT}`, `${YELLOW} ${FRAME}`],
+    ['a dot and nothing else', { on: true, off: false }, DOT],
+    ['a letter on a ground that is only there with it', { on: true, off: false }, `${YELLOW} ${TICK}`],
+    ['a letter on a ground that is only there with it, and for Off there is a frame', { on: true, off: false }, `${YELLOW} ${FRAME} ${TICK}`, FRAME],
+    ['a ground of another color', { on: true, off: false }, `${YELLOW} ${FRAME}`, `${WHITE} ${FRAME}`],
+    ['a ground of the same numbers in another kind of color', { on: true, off: false }, '/DeviceRGB cs 0 0 0 sc 0 0 100 40 re f', '/DeviceCMYK cs 0 0 0 sc 0 0 100 40 re f'],
+    ['a square of another color', { on: true, off: false }, '0 g 38 8 24 24 re f', '1 1 .6 rg 38 8 24 24 re f'],
+    ['the same dot in another place', { on: true, off: false }, DOT, `1 0 0 1 -24 0 cm ${DOT}`],
+    ['the same dot in another size', { on: true, off: false }, DOT, DOT, { 41: look(DOT, '[25 0 125 40]') }],
+    ['another picture', { on: true, off: false }, 'q 100 0 0 40 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID \xc8 EI Q', 'q 100 0 0 40 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID \x64 EI Q'],
+    ['a dot under a ground that lets it shine through', { on: true, off: false }, `${DOT} /Half gs ${YELLOW}`, `/Half gs ${YELLOW}`],
+    ['a drawing for Off that cannot be read', { on: true, off: false }, `${YELLOW} ${TICK}`, '', { 41: predicted(YELLOW, `/BBox [0 0 100 40] ${LISTS}`) }],
+  ])('%s', async (_, asked, ...looks) => {
+    const found = await Promise.all((['Yes', 'Off'] as const).map(async (state) => {
+      const bytes = box(state, ...looks);
+      const made = await signed(bytes);
+      const pictures = await Promise.all(['Yes', 'Off'].map(async (now) => [await drawn(await put(made.bytes, { 20: now })), await drawn(await put(bytes, { 20: now }))] as const));
+      return {
+        state, isAsked: made.isAsked,
+        // On how many pixels beside what was added the page is another one than it would be without it, if the button is on and if it is off.
+        others: pictures.map(([after, before]) => differing(after, before, isBeside)),
+        // No mark goes as far as this. Whatever is here lies on what was added.
+        isSeen: pictures.map(([after, before]) => String(at(after, 185, 90)) !== String(at(before, 185, 90))),
+      };
+    }));
+    const isAlwaysSeen = !asked.on;
+    expect(found).toEqual([
+      { state: 'Yes', isAsked: asked.on, others: [0, 0], isSeen: isAlwaysSeen ? [true, true] : expect.anything() },
+      { state: 'Off', isAsked: asked.off, others: [0, 0], isSeen: isAlwaysSeen ? [true, true] : [expect.anything(), true] },
+    ]);
+  });
+
+  // Nobody who ticks it later would see what is under a wide one. But as long as it is off, that lies on top.
+  test('a wide frame of another color for each state', async () => {
+    const wide = (color: string) => `${color} RG 2 w 1 1 98 38 re S`;
+    const bytes = box('Off', wide('1 0 0'), wide('0 0 1'));
+    const [low] = [[{ ...across[0]!, y: 100 }] as Item[]];
+    const picture = await drawn(await sign(bytes, low));
+    expect(differing(picture, await drawn(await sign(flat(wide('0 0 1')), low)))).toBe(0);
+  });
+
+  test.each<[string, says: string, off?: string]>([
+    ['has a drawing for Off only', '/AP << /N << /Off 41 0 R >> >>', `${YELLOW} ${FRAME}`],
+    ['has no drawing, but colors', '/MK << /BG [1 1 .6] /BC [0 0 1] >>'],
+    ['has no drawing and no color', ''],
+  ])('one that is ticked at the same time, and %s', async (_, says, off = '') => {
+    const bytes = file([[`/Subtype /Widget /FT /Btn /T (box) ${says}`]], { 41: look(off) });
+    const ticked = { box: (await read(bytes)).widgets[0]!.id };
+    const [made, plain] = [await signed(bytes, ticked), await sign(bytes, [], ticked)];
+    expect(made.isAsked).toBe(false);
+    const state = String((await entries(made.bytes, 20)).get(n('AS'))).slice(1);
+    for (const now of [state, 'Off', state]) {
+      const [picture, other] = [await drawn(await put(made.bytes, { 20: now })), await drawn(await put(plain, { 20: now }))];
+      expect(differing(picture, other, isBeside), now).toBe(0);
+      expect(at(picture, 185, 90), now).not.toEqual(at(other, 185, 90));
+    }
+  });
+
+  test('those of a form that is made with pdf-lib, with a ground and without', async () => {
+    for (const backgroundColor of [undefined, rgb(1, 1, 0.6)]) {
+      const doc = await PDFDocument.create();
+      const page = doc.addPage([300, 200]);
+      const colors = { textColor: rgb(0, 0, 0), backgroundColor, borderColor: rgb(0, 0, 1) };
+      const box = doc.getForm().createCheckBox('box');
+      box.addToPage(page, { x: 100, y: 80, width: 40, height: 40, ...colors });
+      const way = doc.getForm().createRadioGroup('way');
+      way.addOptionToPage('One', page, { x: 150, y: 80, width: 40, height: 40, ...colors });
+      way.addOptionToPage('Two', page, { x: 200, y: 80, width: 40, height: 40, ...colors });
+      box.check();
+      way.select('One');
+      const bytes = await doc.save();
+      const numbers = [box, way].flatMap(({ acroField }) => acroField.getWidgets().map(({ dict }) => doc.context.getObjectRef(dict)!.objectNumber));
+      const on = [box.acroField, way.acroField].flatMap((field) => field.getWidgets().map((widget) => widget.getOnValue()!.decodeText()));
+
+      // Over the bottom half of all three, and so over half of the dot.
+      const low: Item[] = [{ id: '1', page: 0, kind: 'image', src: PIXEL, x: 95, y: 100, width: 150, height: 25 }];
+      const above = (_: number, y: number) => y < 100;
+      const error = await sign(bytes, low).then(() => null, (error: unknown) => error as LeftOutError);
+      expect(error).toBeInstanceOf(LeftOutError);
+      const [first, ...ways] = numbers as [number, number, number];
+      for (const states of [{ [first]: 'Off' }, { [ways[0]]: 'Off', [ways[1]]: on[2]! }]) {
+        expect(differing(await drawn(await put(error!.bytes, states)), await drawn(await put(bytes, states)), above)).toBe(0);
+      }
+      // Of the tick alone nobody is asked: that is a line.
+      await sign(bytes, [{ ...low[0]!, width: 50 } as Item]);
+    }
+  });
+
+  test('two round buttons, and the other one is chosen later', async () => {
+    const RING = '0 0 1 RG 44 20 m 44 30.5 35.5 39 25 39 c 14.5 39 6 30.5 6 20 c 6 9.5 14.5 1 25 1 c 35.5 1 44 9.5 44 20 c S';
+    const own = (content: string) => stream(content, `/BBox [0 0 50 40] ${LISTS}`);
+    const pair = (chosen: 'One' | 'Two', mark: string, ground: string) => file([
+      [`/Subtype /Widget /Parent 19 0 R /Rect [100 80 150 120] /AS /${chosen === 'One' ? 'One' : 'Off'} /AP << /N << /Off 41 0 R /One 42 0 R >> >>`],
+      [`/Subtype /Widget /Parent 19 0 R /Rect [150 80 200 120] /AS /${chosen === 'Two' ? 'Two' : 'Off'} /AP << /N << /Off 41 0 R /Two 42 0 R >> >>`],
+    ], {
+      1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [19 0 R] /DA (/F1 0 Tf 0 g) >> >>',
+      19: `<< /FT /Btn /Ff 32768 /T (way) /V /${chosen} /Kids [20 0 R 21 0 R] >>`,
+      // As many programs do, for all buttons that look the same.
+      41: own(`${ground} ${RING}`), 42: own(`${ground} ${RING} ${mark}`),
+    });
+    /** Over the right half of the first button and the left half of the other. */
+    const between: Item[] = [{ id: '1', page: 0, kind: 'image', src: PIXEL, x: 125, y: 85, width: 50, height: 30 }];
+    const beside = (x: number, y: number) => x < 125 || x >= 175 || y < 85 || y >= 115;
+    const save = (bytes: Uint8Array) => sign(bytes, between).then(() => null, (error: unknown) => error as LeftOutError);
+    for (const mark of ['0 g 17 12 16 16 re f', 'BT /F1 20 Tf 0 g 17 12 Td (O) Tj ET']) {
+      for (const ground of ['', '1 1 .6 rg 0 0 50 40 re f']) {
+        const bytes = pair('One', mark, ground);
+        // A dot hides what is under it, also if it is a letter.
+        const error = await save(bytes);
+        expect(error, `${ground} ${mark}`).toBeInstanceOf(LeftOutError);
+        const later = await drawn(await put(error!.bytes, { 20: 'Off', 21: 'Two' }));
+        // One dot, as in the file in which the other one was chosen before: beside what was added, and where the first dot was under it.
+        expect(differing(later, await drawn(await put(bytes, { 20: 'Off', 21: 'Two' })), beside), `${ground} ${mark}`).toBe(0);
+        const other = await drawn((await save(pair('Two', mark, ground)))!.bytes);
+        expect(differing(later, other, (x, y) => x >= 125 && x < 134 && y >= 92 && y < 108), `${ground} ${mark}`).toBe(0);
+      }
+    }
+  });
+});
+
+describe('a button that is on', () => {
+  /** On the middle of it, and at its right end. */
+  const [middle, end] = [140, 180].map((x): Item[] => [{ id: '1', page: 0, kind: 'image', src: PIXEL, x, y: 85, width: 15, height: 30 }]) as [Item[], Item[]];
+  const isAsked = (bytes: Uint8Array, items: Item[]) => sign(bytes, items).then(() => false, (error: unknown) => {
+    if (error instanceof LeftOutError) return true;
+    throw error;
+  });
+  const LETTER = 'BT /F1 34 Tf 0 g 38 8 Td (o) Tj ET';
+
+  // Letters leave in sight what is under them. But not these: they are written, and one sees a dot, a square, a diamond or a star.
+  test.each<[string, says: string, isSolid: boolean]>([
+    ['a round one', '/Ff 32768', true],
+    ['a round one that says that it has a dot', '/Ff 32768 /MK << /CA (l) >>', true],
+    ['a round one that has a tick', '/Ff 32768 /MK << /CA (4) >>', false],
+    ['a round one that nobody sees', '/Ff 32768 /F 2', false],
+    ['a box', '', false],
+    ['a box that has a cross', '/MK << /CA (8) >>', false],
+    ['a box that has a square', '/MK << /CA (n) >>', true],
+    ['a box that has a star', '/MK << /CA (H) >>', true],
+  ])('has a mark that is written, and is %s', async (_, says, isSolid) => {
+    const button = (state: string, looks: string) => file([[`/Subtype /Widget /FT /Btn /T (box) /V /${state} /AS /${state} ${says} ${looks}`]], { 42: stream(LETTER, `/BBox [0 0 100 40] ${LISTS}`) });
+    const LOOKS = '/AP << /N << /Yes 42 0 R >> >>';
+    expect(await isAsked(button('Yes', LOOKS), middle)).toBe(isSolid);
+    // Without a drawing readers write the same.
+    expect(await isAsked(button('Yes', ''), middle)).toBe(isSolid);
+    expect(await isAsked(button('Yes', LOOKS), end)).toBe(false);
+    expect(await isAsked(button('Off', LOOKS), middle)).toBe(false);
+  });
+
+  // TCPDF makes such boxes, and does not say anywhere else what their mark is.
+  test.each<[string, writes: string, isSolid: boolean]>([
+    ['a square', '(n) Tj', true],
+    ['a square in other digits', '<6E> Tj', true],
+    ['a dot that is moved a little', '[-20 (l)] TJ', true],
+    ['a cross', '(8) Tj', false],
+    ['a word', '(null) Tj', false],
+  ])('has a mark that is written as %s', async (_, writes, isSolid) => {
+    const looks = { 42: stream(`BT /F5 34 Tf 0 g 38 8 Td ${writes} ET`, '/BBox [0 0 100 40] /Resources << /Font << /F5 << /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >> >> >>') };
+    const bytes = file([['/Subtype /Widget /FT /Btn /T (box) /V /Yes /AS /Yes /AP << /N << /Yes 42 0 R >> >>']], looks);
+    expect(await isAsked(bytes, middle)).toBe(isSolid);
+    expect(await isAsked(bytes, end)).toBe(false);
+    // In a note it is a letter like any other.
+    expect(await isAsked(file([['/Subtype /Stamp /AP << /N 42 0 R >>']], looks), middle)).toBe(false);
+  });
+
+  test('and lies under another field: its mark does not come to light, and the person is told', async () => {
+    const button = (state: string, mark = LETTER, rect = '[100 80 200 120]') => file([
+      [`/Subtype /Widget /FT /Btn /T (box) /Rect ${rect} /AS /${state} /AP << /N << /Off 42 0 R /Yes 43 0 R >> >>`], [SIGNATURE, WHITE],
+    ], { 42: stream(YELLOW, `/BBox [0 0 100 40] ${LISTS}`), 43: stream(`${YELLOW} ${mark}`, `/BBox [0 0 100 40] ${LISTS}`) });
+    const error = await sign(button('Yes'), items).then(() => null, (error: unknown) => error as LeftOutError);
+    expect(error).toBeInstanceOf(LeftOutError);
+    // Nothing of it went onto the page, nor did what lies over it.
+    expect(differing(await drawn(error!.bytes), await drawn(button('Yes')))).toBe(0);
+    // One that is off shows nothing that anybody could change, and goes along.
+    expect(differing(await drawn(await sign(button('Off'), items)), await drawn(await sign(flat(WHITE), items)))).toBe(0);
+    // And so does the ground of one that is on, if its mark is somewhere else.
+    const [bytes, mark] = [button('Yes', '0 G 36 20 m 46 8 l 64 32 l S', '[20 80 120 120]'), '0 G 36 20 m 46 8 l 64 32 l S'];
+    const same = file([], {}, `q 1 0 0 1 20 80 cm ${YELLOW} ${mark} Q q 1 0 0 1 100 80 cm ${WHITE} Q`);
+    expect(differing(await drawn(await sign(bytes, items)), await drawn(await sign(same, items)))).toBe(0);
   });
 });
 

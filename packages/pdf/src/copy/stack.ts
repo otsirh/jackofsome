@@ -1,5 +1,5 @@
 import { PDFRawStream, type PDFPageLeaf } from '@cantoo/pdf-lib';
-import { isDrawn, isPicture, shownBox, stepsIn, stepsOn, type Drawn, type Step } from './drawn.ts';
+import { isDrawn, isPicture, shownBox, stepsIn, stepsOn, type Drawn, type Painted, type Step } from './drawn.ts';
 import { around, corners, isEmpty, meet, moved, overlap, widthOf, type Box, type Point, type Shape } from './geometry.ts';
 
 /** With more drawings on it than this, a page is no document any more, or one that draws itself without end. */
@@ -80,6 +80,15 @@ export class Stack {
     for (const top of this.topsIn(step)) if (meet(top.box, place)) yield* this.partsOf(top.step, place, isKnown);
   }
 
+  /** All that is painted or written in a drawing, one after another, also by the drawings in it. Of each it says which command of this drawing it comes from. */
+  *allIn(drawing: Drawn, from?: number): Generator<Painted> {
+    for (const step of this.in(drawing)) {
+      const at = from ?? step.at;
+      if (!isDrawn(step)) yield { ...step, at };
+      else if (step.kind === 'drawing' && !step.mask) yield* this.allIn(step, at);
+    }
+  }
+
   private topsIn(drawing?: Drawn): readonly Top[] {
     const known = this.tops.get(drawing);
     if (known) return known;
@@ -95,22 +104,22 @@ export class Stack {
 }
 
 /** The shapes of all that hides something among these steps. */
-export const hiding = (steps: Iterable<Step>): Generator<Shape> => solid(shapesOf(steps));
+export const hiding = (steps: Iterable<Step>, thin?: number): Generator<Shape> => solid(shapesOf(steps), thin);
 
 function* shapesOf(steps: Iterable<Step>): Generator<Shape> {
   for (const step of steps) if (step.kind === 'paint') yield* step.shapes();
 }
 
-/** Those of these shapes that hide something. A line does not, but several side by side do. */
-export function* solid(shapes: Iterable<Shape>): Generator<Shape> {
+/** Those of these shapes that hide something. A line does not, but several side by side do. One counts as a line if it is not wider than `thin`. */
+export function* solid(shapes: Iterable<Shape>, thin = LINE): Generator<Shape> {
   const lines: Shape[] = [];
   for (const shape of shapes) {
     const width = widthOf(shape);
-    if (width > LINE) yield shape;
+    if (width > thin) yield shape;
     else if (width > 0) lines.push(shape);
   }
   // Twice, because small squares make lines first.
-  for (const band of bandsOf(bandsOf(lines))) if (widthOf(band) > LINE) yield band;
+  for (const band of bandsOf(bandsOf(lines))) if (widthOf(band) > thin) yield band;
 }
 
 /** A line of a point is a little wider than that, once its numbers have been rounded. */

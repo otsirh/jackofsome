@@ -1,4 +1,4 @@
-import { around, corners, filledBy, HALF, linesAlong, overlap, partIn, type Box, type Shape } from '@jackofsome/pdf/over';
+import { around, corners, filledBy, HALF, isSolidMark, linesAlong, markIn, overlap, partIn, type Box, type Shape } from '@jackofsome/pdf/over';
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { multiply, pointIn } from './geometry.ts';
 import type { Matrix } from './types.ts';
@@ -40,18 +40,30 @@ const PICTURES = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OP
 /** All that paints anything, but for letters and paths. */
 export const PAINTING: ReadonlySet<number> = new Set(Object.entries(OPS).filter(([name]) => /^(paint|shading|raw|beginGroup)/.test(name)).map(([, command]) => command));
 
+/** Something that is painted over a page. */
+interface Painted {
+  /** What pdf.js calls the field or the note that it belongs to. */
+  id: string;
+  /** Where it is, in the measures of the page. */
+  shape: Shape;
+  /** Whether it is a letter that nobody can read through, if it is the mark of a button. */
+  isLetter?: boolean;
+}
+
 /**
- * What the fields and the notes paint over a page, one shape after the other, in the measures of the page. It is what pdf.js
- * has read there. What lets most of what is under it through is left out, and so are letters.
+ * What the fields and the notes paint over a page, one shape after the other. It is what pdf.js has read there. What lets most of
+ * what is under it through is left out, and so are letters, but for the few that may be a dot or a square.
  */
-export function* paintedByNotes({ fnArray, argsArray }: List): Generator<Shape> {
+export function* paintedByNotes({ fnArray, argsArray }: List): Generator<Painted> {
   let now: State | undefined;
+  let id = '';
   let kept: State[] = [];
   let isCutting = false;
   for (const [index, command] of fnArray.entries()) {
     const args = argsArray[index] as unknown[];
     if (command === OPS.beginAnnotation) {
-      const [, edges, place, turn] = args as [string, Box, Matrix, Matrix];
+      const [own, edges, place, turn] = args as [string, Box, Matrix, Matrix];
+      id = own;
       now = { ...FRESH, matrix: multiply(place, turn), edges };
       kept = [];
       isCutting = false;
@@ -62,7 +74,7 @@ export function* paintedByNotes({ fnArray, argsArray }: List): Generator<Shape> 
 
     const { matrix, edges, opacity, blend, isFaint } = now;
     const isAnywhere = edges === EVERYWHERE;
-    const onPage = (shape: Shape): Shape => (isAnywhere ? corners(edges) : partIn(shape.map(([x, y]) => pointIn(matrix, x, y)), edges));
+    const onPage = (shape: Shape): Painted => ({ id, shape: isAnywhere ? corners(edges) : partIn(shape.map(([x, y]) => pointIn(matrix, x, y)), edges) });
     const within = (box: Box | null | undefined, own = matrix): Box => (isAnywhere || !box ? edges : overlap(edges, around(corners(box).map(([x, y]) => pointIn(own, x, y)))));
     const isSeenThrough = (tool: 'fill' | 'stroke') => isFaint || opacity[tool] <= HALF || DARKENING.has(blend);
 
@@ -111,11 +123,14 @@ export function* paintedByNotes({ fnArray, argsArray }: List): Generator<Shape> 
       }
       if (isCutting) now = { ...now, edges: within(extent) };
       isCutting = false;
+    } else if (command === OPS.showText) {
+      const letters = (args[0] as (number | { unicode: string })[]).map((letter) => (typeof letter === 'object' ? letter.unicode : ''));
+      if (isSolidMark(letters.join('')) && !isSeenThrough('fill')) yield { id, shape: corners(markIn(edges)), isLetter: true };
     } else if (PICTURES.has(command)) {
       if (!isSeenThrough('fill')) yield onPage(corners([0, 0, 1, 1]));
     } else if (PAINTING.has(command)) {
       // How far it goes is not among what it needs.
-      if (!isSeenThrough('fill')) yield corners(edges);
+      if (!isSeenThrough('fill')) yield { id, shape: corners(edges) };
     }
   }
 }

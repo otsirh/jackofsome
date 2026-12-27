@@ -1,9 +1,10 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, type PDFPageLeaf } from '@cantoo/pdf-lib';
-import { boxIn, hasColor, type Look, type Step } from './drawn.ts';
-import { around, overlap, type Box, type Shape } from './geometry.ts';
-import { hiding, SLACK, solid, Stack } from './stack.ts';
+import { isSameStep } from './carriers.ts';
+import { boxIn, hasColor, type Drawn, type Look, type Painted, type Step } from './drawn.ts';
+import { around, overlap, SAME, type Box, type Shape } from './geometry.ts';
+import { hiding, SEAM, SLACK, solid, Stack } from './stack.ts';
 
-export { isHidden, isPicture, looksOn, notesOf, type Look } from './drawn.ts';
+export { boxIn, isHidden, isPicture, looksOn, notesOf, withDrawing, type Look } from './drawn.ts';
 export { around, corners, meet, overlap, partIn, type Box, type Shape } from './geometry.ts';
 export { filledBy, linesAlong } from './paths.ts';
 
@@ -11,7 +12,8 @@ export { filledBy, linesAlong } from './paths.ts';
  * Whether a field or a note hides something in one of these places on its page. Letters do not, nor do thin lines and what a
  * highlighter leaves: what is under them can still be read. What cannot be read here may hide anything.
  */
-export function hides(page: PDFPageLeaf, { note, box, drawing, step }: Look, places: Box[]): boolean {
+export function hides(page: PDFPageLeaf, look: Look, places: Box[]): boolean {
+  const { note, box, drawing } = look;
   const under = places.filter((place) => areOver(box, place));
   if (under.length === 0) return false;
   // Some readers make a box of a field, to type in, and give it these colors, whatever its drawing looks like.
@@ -23,20 +25,76 @@ export function hides(page: PDFPageLeaf, { note, box, drawing, step }: Look, pla
     // Each reader has its own picture for a stamp or a pin.
     return ground === undefined || hasColor(note, ground);
   }
+  return isPaintedOver(page, look, under);
+}
+
+/** Whether the drawing alone hides something there, whatever colors the file gives the field besides. `thin` is how wide a line may be that hides nothing. */
+export function isPaintedOver(page: PDFPageLeaf, { step }: Look, places: Box[], thin?: number): boolean {
   const stack = new Stack(page);
   try {
-    return under.some((place) => isAnyOver(hiding(stack.partsOf(step, place, isSeenThrough)), place));
+    return places.some((place) => isAnyOver(hiding(stack.partsOf(step, place, isSeenThrough), thin), place));
   } catch {
     return true;
   }
 }
 
 /** The same for shapes that are painted there. */
-export const hide = (shapes: Iterable<Shape>, place: Box): boolean => isAnyOver(solid(shapes), place);
+export const hide = (shapes: Iterable<Shape>, place: Box, thin?: number): boolean => isAnyOver(solid(shapes, thin), place);
+
+/** Many programs draw a tick or a cross with a pen that is up to 2 wide. It goes across what is under it, and that can still be read. */
+export const PEN = 2 + SEAM;
+
+/**
+ * Other programs write the mark of a button. It is a letter, but if it is a dot, a square, a diamond or a star, nobody can read
+ * what is under it. In the font for that they are these letters.
+ */
+export const isSolidMark = (letters: string): boolean => /^[lnuH]$/.test(letters);
+
+/** Where the mark of a button is, however it is drawn: in the middle. */
+export function markIn([left, bottom, right, top]: Box): Box {
+  const [x, y, reach] = [(left + right) / 2, (bottom + top) / 2, Math.min(right - left, top - bottom) / 4];
+  return [x - reach, y - reach, x + reach, y + reach];
+}
 
 function isAnyOver(shapes: Iterable<Shape>, place: Box): boolean {
   for (const shape of shapes) if (areOver(around(shape), place)) return true;
   return false;
+}
+
+/**
+ * How far these looks of one field are the same from the beginning. For each of them it is where that ends in its own content.
+ * Whatever is painted up to there is painted in all of them, in the same place, the same way and the same color. Letters are
+ * never among it, nor is anything that comes after them.
+ */
+export function alikeAtFirst(page: PDFPageLeaf, looks: Look[]): number[] {
+  let all: Painted[][];
+  try {
+    const stack = new Stack(page);
+    all = looks.map(({ step }) => [...stack.allIn(step as Drawn)]);
+  } catch {
+    return looks.map(() => 0);
+  }
+  const [first = []] = all;
+  let count = 0;
+  while (count < first.length && all.every((painted) => painted[count] && isAlike(painted[count]!, first[count]!))) count++;
+  // A command may paint more than one thing, and it is in as a whole or not at all.
+  while (count > 0 && all.some((painted) => painted[count]?.at === painted[count - 1]!.at)) count--;
+  return all.map((painted) => painted[count - 1]?.at ?? 0);
+}
+
+function isAlike(one: Painted, other: Painted): boolean {
+  if (one.kind === 'letters' || other.kind === 'letters') return false;
+  return isSameStep(one, other, SAME, one.box) && isSameStep(other, one, SAME, other.box)
+    && [0, 1].every((part) => String(one.color?.[part]) === String(other.color?.[part]));
+}
+
+/** Where there is anything of a look: letters too, and thin lines. If nobody can tell, that is all over its place. */
+export function spotsOf(page: PDFPageLeaf, { box, step }: Look): Box[] {
+  try {
+    return [...new Stack(page).allIn(step as Drawn)].flatMap(({ shapes }) => shapes()).map(around);
+  } catch {
+    return [box];
+  }
 }
 
 const name = PDFName.of;

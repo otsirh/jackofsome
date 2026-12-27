@@ -52,6 +52,8 @@ export interface Painted extends Placed {
   what: () => unknown;
   /** Where on the page there may be something of it. */
   shapes: () => Shape[];
+  /** The color as it is written, and what kind of color its numbers are for if they do not say it themselves. */
+  color?: readonly [as?: PDFObject | string, kind?: PDFObject];
   /** It takes up all of these shapes, and nothing shines through it. That is said only where it is sure: of upright rectangles and pictures. */
   isSolid?: boolean;
 }
@@ -67,9 +69,10 @@ interface State extends View {
   opacity: Record<Tool, number>;
   /** How its colours are blended with those under it. */
   blend: string;
-  /** How wide a line is, and what its ends look like. */
+  /** How wide a line is, what its ends look like, and in which parts it is drawn if it is a broken one, as it is written. */
   width: number;
   ends: number;
+  dashes?: string;
   /** The letters that follow are not only drawn: what comes after them is cut to their shapes. */
   cutsToText: boolean;
   /** How large they are, how far they stand above their line, and how far it is to the next one. */
@@ -79,6 +82,8 @@ interface State extends View {
   /** What is painted with: a pattern, or a colour as it is written. */
   fill?: PDFObject | string;
   stroke?: PDFObject | string;
+  /** What kind of colours the numbers of an `sc` are for. */
+  kinds: Partial<Record<Tool, PDFObject>>;
 }
 type Tool = 'fill' | 'stroke';
 
@@ -92,6 +97,8 @@ const WRITES = new Set(['Tj', 'TJ', '\'', '"']);
 const NEEDS: Readonly<Record<string, number>> = { cm: 6, w: 1, J: 1, Tf: 1, Ts: 1, TL: 1, Td: 2, TD: 2, Tm: 6, ...PATH };
 /** Commands of these kinds take a colour that is no pattern. */
 const [FILL_COLORS, STROKE_COLORS] = [new Set(['cs', 'sc', 'scn', 'g', 'rg', 'k']), new Set(['CS', 'SC', 'SCN', 'G', 'RG', 'K'])];
+/** Of these, the numbers are for the kind of colour that was named before. */
+const COMPONENTS = new Set(['sc', 'scn', 'SC', 'SCN']);
 const latin1 = new TextDecoder('latin1');
 
 /** Whether there is anything to see in a content, besides the drawings and pictures that are drawn in it. There may be, if it cannot be read. */
@@ -163,27 +170,34 @@ export function* looksOn(page: PDFPageLeaf, { from = 0, everywhere = false } = {
     if (!rect || (isHidden(note) && !(everywhere && isPrinted(note)))) continue;
     const box = overlap(start.box, rect);
     const view = { ...start, box, at: from + index + 1 };
-    const [width, height] = [rect[2] - rect[0], rect[3] - rect[1]];
-    let edges: Box = [0, 0, width, height];
-    let fit: Matrix = [1, 0, 0, 1, rect[0], rect[1]];
     const drawing = lookOf(note);
-    if (!drawing) {
+    if (drawing) {
+      yield lookWith(note, rect, drawing, view);
+    } else if (isDrawnByReader(note, everywhere ? ['BG', 'BC'] : ['BG'])) {
       const step: Step = { ...view, kind: 'paint', what: () => note, shapes: () => [corners(box)] };
-      if (isDrawnByReader(note, everywhere ? ['BG', 'BC'] : ['BG'])) yield { note, box, edges, fit, step };
-      continue;
+      yield { note, box, edges: [0, 0, rect[2] - rect[0], rect[3] - rect[1]], fit: [1, 0, 0, 1, rect[0], rect[1]], step };
     }
-    const drawn = drawingOf(drawing, SAME, view);
-    const said = drawn.edges ?? edges;
-    const own = moved(said, drawn.matrix);
-    // One that says of itself that it has no size is drawn by pdf.js all the same, neither larger nor smaller than it is.
-    if (!isEmpty(own)) {
-      const [x, y] = [width / (own[2] - own[0]), height / (own[3] - own[1])];
-      edges = said;
-      fit = [x, 0, 0, y, rect[0] - own[0] * x, rect[1] - own[1] * y];
-    }
-    yield { note, box, edges, fit, drawing, step: { ...drawn, edges, matrix: times(drawn.matrix, fit) } };
   }
 }
+
+function lookWith(note: PDFDict, rect: Box, drawing: PDFRawStream, view: Parameters<typeof drawingOf>[2]): Look & { drawing: PDFRawStream; step: Drawn } {
+  const [width, height] = [rect[2] - rect[0], rect[3] - rect[1]];
+  let edges: Box = [0, 0, width, height];
+  let fit: Matrix = [1, 0, 0, 1, rect[0], rect[1]];
+  const drawn = drawingOf(drawing, SAME, view);
+  const said = drawn.edges ?? edges;
+  const own = moved(said, drawn.matrix);
+  // One that says of itself that it has no size is drawn by pdf.js all the same, neither larger nor smaller than it is.
+  if (!isEmpty(own)) {
+    const [x, y] = [width / (own[2] - own[0]), height / (own[3] - own[1])];
+    edges = said;
+    fit = [x, 0, 0, y, rect[0] - own[0] * x, rect[1] - own[1] * y];
+  }
+  return { note, box: view.box, edges, fit, drawing, step: { ...drawn, edges, matrix: times(drawn.matrix, fit) } };
+}
+
+/** How the same field or note would look with another drawing: a box to tick has one for each of its states. */
+export const withDrawing = ({ note, step }: Look, drawing: PDFRawStream) => lookWith(note, boxIn(note.lookup(name('Rect')))!, drawing, { lists: [], ...step });
 
 // Whatever is not what it should be is passed over, as readers do. The library would throw.
 export function resourcesOf(page: PDFPageLeaf): PDFDict | undefined {
@@ -235,7 +249,7 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
     return undefined;
   };
 
-  let now: State = { box: start.box, limits: start.limits, matrix: start.matrix, opacity: { fill: 1, stroke: 1 }, blend: PLAIN, width: 1, ends: 0, cutsToText: false, size: 0, rise: 0, leading: 0 };
+  let now: State = { box: start.box, limits: start.limits, matrix: start.matrix, opacity: { fill: 1, stroke: 1 }, blend: PLAIN, width: 1, ends: 0, cutsToText: false, size: 0, rise: 0, leading: 0, kinds: {} };
   const saved: State[] = [];
   /** The layers that are open: each of them is there or not, as whoever reads the file likes. */
   const layers: Limit[][] = [];
@@ -267,7 +281,7 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
     if (now.opacity[tool] < PALE || isEmpty(box)) return;
     const [step, means] = [here(), how(tool)];
     yield {
-      ...step, kind: 'paint', box, how: means, what: once(what), isSolid: isFull && means.length === 0 && step.limits.length === 0,
+      ...step, kind: 'paint', box, how: means, what: once(what), color: [now[tool], now.kinds[tool]], isSolid: isFull && means.length === 0 && step.limits.length === 0,
       shapes: once(() => shapes().map((shape) => partIn(shape.map((corner) => at(corner, matrix)), box))),
     };
   };
@@ -275,6 +289,11 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
   const paintAll = (box: Box, what: () => unknown, isFull: boolean) => paint('fill', box, what, () => [corners(box)], { matrix: SAME, isFull });
 
   const written = () => latin1.decode(commands.said).trim();
+  /** The same for later, when the next commands have been read. */
+  const kept = () => {
+    const own = commands.said;
+    return () => latin1.decode(own).trim();
+  };
   let begin = 0;
   for (let command = commands.next(); command; command = commands.next()) {
     while (parts.length > 0 && begin < commands.to) {
@@ -303,7 +322,7 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
     } else if (command === 'n' || FILLS.has(command) || STROKES.has(command)) {
       const own = path.upTo(commands);
       const said = () => latin1.decode(own).trim();
-      const { box, matrix, width, ends } = now;
+      const { box, matrix, width, ends, dashes } = now;
       if (FILLS.has(command) || cuts) {
         const inPath = path.box ? cutTo(now, matrix, path.box, path.isBox ? undefined : said()) : { ...now, limits: [...now.limits, UNKNOWN()] };
         if (FILLS.has(command)) {
@@ -318,7 +337,7 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
         yield* tiles(now.stroke, { ...now, limits: [...now.limits, UNKNOWN()] });
         const [left, bottom, right, top] = path.box ?? [0, 0, 0, 0];
         const wider: Box = [left - width, bottom - width, right + width, top + width];
-        if (path.box) yield* paint('stroke', overlap(box, moved(wider, matrix)), () => `${width} ${said()}`, () => linesAlong(own, width, ends > 0));
+        if (path.box) yield* paint('stroke', overlap(box, moved(wider, matrix)), () => `${dashes ?? ''} ${width} ${said()}`, () => linesAlong(own, width, ends > 0));
       }
       path = new Path(content);
       cuts = false;
@@ -331,7 +350,7 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
       // Where they begin and end on their line depends on the font. So does how far they go above and below it, but no font goes as far as this.
       const [below, above] = [rise - Math.abs(size), rise + 2 * Math.abs(size)];
       yield {
-        ...here(), kind: 'letters', what: written,
+        ...here(), kind: 'letters', what: kept(),
         shapes: () => [Number.isFinite(size) ? partIn(corners([-1e5, below, 1e5, above]).map((corner) => at(corner, matrix)), box) : corners(box)],
       };
     } else if (command === 'BT') {
@@ -359,10 +378,14 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
       now = { ...now, width: numbers.at(-1)! };
     } else if (command === 'J') {
       now = { ...now, ends: numbers.at(-1)! };
+    } else if (command === 'd') {
+      now = { ...now, dashes: written() };
     } else if (FILL_COLORS.has(command) || STROKE_COLORS.has(command)) {
       const colour = written();
+      const tool: Tool = FILL_COLORS.has(command) ? 'fill' : 'stroke';
       const pattern = command.toLowerCase() === 'scn' && colour.includes('/') ? find('Pattern', commands.name) : undefined;
-      now = { ...now, [FILL_COLORS.has(command) ? 'fill' : 'stroke']: pattern ?? colour };
+      const kind = command === 'cs' || command === 'CS' ? find('ColorSpace', commands.name) ?? nameOf(commands.name) : COMPONENTS.has(command) ? now.kinds[tool] : undefined;
+      now = { ...now, [tool]: pattern ?? colour, kinds: { ...now.kinds, [tool]: kind } };
     } else if (command === 'gs') {
       const settings = find('ExtGState', commands.name);
       if (!(settings instanceof PDFDict)) continue;
@@ -373,7 +396,8 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
       };
       now = {
         ...now, opacity: { fill: number('ca', now.opacity.fill), stroke: number('CA', now.opacity.stroke) }, blend: blend ? String(blend) : now.blend,
-        width: number('LW', now.width), ends: number('LC', now.ends), size: settings.has(name('Font')) ? NaN : now.size,
+        width: number('LW', now.width), ends: number('LC', now.ends), dashes: settings.lookup(name('D'))?.toString() ?? now.dashes,
+        size: settings.has(name('Font')) ? NaN : now.size,
       };
       if (mask) now = { ...now, mask: undefined };
       if (mask instanceof PDFDict) {
@@ -399,7 +423,7 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
       const isFull = isUpright(now.matrix) && !SEE_THROUGH.some((key) => object.dict.has(key));
       yield* paint('fill', overlap(now.box, moved(PICTURE, now.matrix)), () => object, () => [corners(PICTURE)], { isFull });
     } else if (command === 'ID') {
-      yield* paint('fill', overlap(now.box, moved(PICTURE, now.matrix)), written, () => [corners(PICTURE)]);
+      yield* paint('fill', overlap(now.box, moved(PICTURE, now.matrix)), kept(), () => [corners(PICTURE)]);
     } else if (command === 'sh') {
       const shading = find('Shading', commands.name);
       // Its colours may end before the box does.

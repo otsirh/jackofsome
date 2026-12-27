@@ -18,6 +18,9 @@ const PIXEL =
 const items: Item[] = [{ id: '1', page: 0, kind: 'image', src: PIXEL, x: 155, y: 85, width: 40, height: 30 }];
 
 type Objects = Parameters<typeof rawPdf>[1];
+/** A box that is ticked, with a drawing for that: a tick as many programs draw it, with a pen that is a little wider than a line. */
+const TICKED = '/Subtype /Widget /FT /Btn /T (box) /AS /Yes /AP << /N << /Yes 40 0 R >> >>';
+const TICK = '1.5 w 60 20 m 70 8 l 88 32 l S';
 const LISTS = `/Resources << /Font << /F1 5 0 R >> /ExtGState << /Dark << /BM /Multiply >> /Half << /ca .4 /CA .4 >> /Wide << /LW 30 >> >>
   /Shading << /Fade << /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 100 0] /Function << /FunctionType 2 /Domain [0 1] /N 1 >> >> >>
   /XObject << /Photo 9 0 R /Inner 10 0 R /Group 11 0 R /Stencil 12 0 R >> >>`;
@@ -79,6 +82,9 @@ describe('the look at the finished file finds by itself what is over something t
     ['a look that is stretched and turned', '', '/AP << /N 41 0 R >>', { 41: stream('1 g 0 0 20 25 re f', '/BBox [0 0 20 50] /Matrix [0 1 -1 0 0 0]') }],
     ['a field that is nothing but a color, which the viewer of Firefox makes a box of', '', '/Subtype /Widget /FT /Tx /T (name) /MK << /BG [1] >>'],
     ['the wide frame of such a box', '', '/Subtype /Widget /FT /Tx /T (name) /MK << /BC [1 0 0] >> /BS << /W 8 >>'],
+    ['a dot in a box to tick', '60 8 24 24 re f', TICKED],
+    ['a tick that is drawn with a brush', `${TICK.replace('1.5', '4')}`, TICKED],
+    ['lines like that of a tick, in a note', TICK],
   ])('%s', async (_, look, says, more) => {
     expect(await isAsked(look, says, more)).toBe(true);
   });
@@ -95,6 +101,7 @@ describe('the look at the finished file finds by itself what is over something t
     ['a group that does so', '/Dark gs /Group Do'],
     ['what lets most of it through', '/Half gs 1 g 0 0 100 40 re B'],
     ['a path that is not painted', '0 0 100 40 re n'],
+    ['the tick in a box to tick', TICK, TICKED],
     ['nothing', ' '],
     ['a hidden field with a color', '', '/F 2 /Subtype /Widget /FT /Tx /T (name) /MK << /BG [1] >>'],
     ['the wide frame of a field around it', '', '/Subtype /Widget /FT /Tx /T (name) /MK << /BC [1 0 0] >> /BS << /W 4 >>'],

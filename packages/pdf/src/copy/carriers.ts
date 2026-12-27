@@ -247,7 +247,7 @@ function keyOf(step: Step): unknown {
 const whatIs = (step: Step): unknown => (isDrawn(step) ? step.object : step.what());
 
 /** Whether it is painted here over all of the place that it is painted over there, and in the same way. */
-function isSameStep(here: Step, there: Step, move: Matrix, place: Box): boolean {
+export function isSameStep(here: Step, there: Step, move: Matrix, place: Box): boolean {
   const [what, other] = [whatIs(here), whatIs(there)];
   const back = inverse(move);
   const [left, bottom, right, top] = there.box;

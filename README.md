@@ -1572,8 +1572,11 @@ nobody would see it. Every form made with pdf-lib has white fields, so this happ
 goes onto the page itself first, and what lies under it goes along (`engine/lower.ts`). The field or the note stays where it
 is, but without its ground, and without the colors that Firefox and Preview would paint it with anew. It can still be filled
 in. What is written in a field stays there, over what was added: some readers write it anew, and on the page it would be
-there twice. Of a password nothing goes onto the page at all, or everybody could read it there. A field or a note that nothing
-lies on is left alone, and letters, thin lines and what a highlighter leaves hide nothing (`packages/pdf/src/copy/over.ts`).
+there twice. Of a password nothing goes onto the page at all, or everybody could read it there. Of a box to tick or a round
+button only that goes onto the page which it shows in every state, such as its ground and its frame. The tick or the dot stays
+in the field: somebody may untick the box in another program, and must not see the old tick then. A tick hides nothing. A dot
+does, so whoever puts something on one is asked, as above. A field or a note that nothing lies on is left alone, and letters,
+thin lines and what a highlighter leaves hide nothing (`packages/pdf/src/copy/over.ts`).
 Some cannot go onto the page: if the file leaves it to the reader how they look or whether they are there, or if another page
 has them too. And in a list, some readers paint the line that is chosen anew each time. Then the person hears which page it
 is, and is asked, as above. The same happens if the look at the finished file finds anything over what was added. It follows

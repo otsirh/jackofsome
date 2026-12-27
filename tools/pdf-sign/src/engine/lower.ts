@@ -1,7 +1,10 @@
 import { AcroButtonFlags, AcroChoiceFlags, PDFDict, PDFName, PDFRawStream, type PDFDocument, type PDFPageLeaf, type PDFRef } from '@cantoo/pdf-lib';
 import { Commands, joined, unpacked } from '@jackofsome/pdf/content';
-import { areOver, hides, isHidden, isIn, isPicture, looksOn, notesOf, type Box, type Look } from '@jackofsome/pdf/over';
-import { entry, inherited } from './entries.ts';
+import {
+  alikeAtFirst, areOver, boxIn, hides, isHidden, isIn, isPaintedOver, isPicture, isSolidMark, looksOn, markIn, notesOf, PEN,
+  spotsOf, withDrawing, type Box, type Look,
+} from '@jackofsome/pdf/over';
+import { entry, inherited, text } from './entries.ts';
 import { drawnStates, flagsOf, kindOf, valueIn } from './fields.ts';
 import { draw, frameOf, toDraw } from './frame.ts';
 import { closed, repack } from './settle.ts';
@@ -10,6 +13,7 @@ import type { Matrix } from './types.ts';
 const name = PDFName.of;
 const LAYER = name('OC');
 const WIDGET = name('Widget');
+const OFF = name('Off');
 
 /** What is drawn on a page before anything is added to it, and what puts it in its place. */
 interface Ground {
@@ -41,7 +45,7 @@ interface Known {
  * there first, and all that lies under it goes along, or it would come to light.
  *
  * It cannot go there if the file leaves it to readers how it looks or whether it is there, or if another page has it too. Then
- * all of this stays as it is.
+ * all of this stays as it is. Nor can the mark of a button that is on, or it would still be there once somebody has changed that.
  */
 export function lower(page: PDFPageLeaf, places: Box[], { isOnSeveral, isSecret }: Known): Lowered {
   const looks = [...looksOn(page, { everywhere: true })];
@@ -51,20 +55,79 @@ export function lower(page: PDFPageLeaf, places: Box[], { isOnSeveral, isSecret 
 
   const staysUp = ({ note, drawing }: Look) =>
     note.has(LAYER) || (!drawing && entry(note, 'Subtype') !== WIDGET) || isHidden(note) || isOnSeveral(note);
-  // What lies over one that stays cannot go either.
-  const staying: Look[] = [];
-  if (hiding.size > 0) for (const look of looks) if (staysUp(look) || staying.some(({ box }) => areOver(box, look.box))) staying.push(look);
-  const up = new Set(staying);
+  const up = new Set<Look>();
+  const buttons = new Map<Look, Button>();
+  // What lies over something that stays cannot go either.
+  const staying: Box[] = [];
+  if (hiding.size > 0) for (const look of looks) {
+    if (staysUp(look) || staying.some((box) => areOver(box, look.box))) {
+      up.add(look);
+      staying.push(look.box);
+      continue;
+    }
+    const button = apart(page, look);
+    if (button) buttons.set(look, button);
+    if (button && isOn(look.note)) staying.push(...spotsOf(page, button.left));
+  }
   const down: { look: Look; isUnder: boolean }[] = [];
   for (const look of [...looks].reverse()) {
     const isUnder = down.some(({ look: { box } }) => areOver(box, look.box));
     if (isUnder || (hiding.has(look) && !up.has(look))) down.push({ look, isUnder });
   }
   return {
-    grounds: down.reverse().flatMap(({ look, isUnder }) => putDown(look, isUnder, isSecret(look.note)) ?? []),
-    isCovered: [...hiding].some((look) => up.has(look)) || notesOf(page).some((note) => isIn(note, places) && showsChosenLines(note)),
+    isCovered: [...hiding].some((look) => up.has(look) || (isOn(look.note) && buttons.has(look) && isPaintedOver(page, buttons.get(look)!.left, places, PEN)))
+      || notesOf(page).some((note) => isIn(note, places) && (showsChosenLines(note) || showsSolidMark(note, places))),
+    grounds: down.reverse().flatMap(({ look, isUnder }) => {
+      const button = buttons.get(look);
+      // One that is off has no mark. If more than what it shows in every state would hide something, all of it may go.
+      const isWhole = !button || (!isOn(look.note) && (isUnder || isPaintedOver(page, button.left, places)));
+      return putDown(look, isUnder, isSecret(look.note), isWhole ? undefined : button) ?? [];
+    }),
     hasPictures,
   };
+}
+
+/** Whether it is a box that is ticked, or the one of several round buttons that is chosen. */
+function isOn(note: PDFDict): boolean {
+  const state = entry(note, 'AS');
+  return state instanceof PDFName && state !== OFF && kindOf(note) === 'button';
+}
+
+/**
+ * Whether a button that is on has a mark over one of these places that nobody can read through. Readers may write it themselves.
+ * If the file does not say which one it is, a round button has a dot, and a box a tick.
+ */
+function showsSolidMark(note: PDFDict, places: Box[]): boolean {
+  const mark = text(entry(entry(note, 'MK'), 'CA')) || (flagsOf(note) & AcroButtonFlags.Radio ? 'l' : '4');
+  if (!isSolidMark(mark) || !isOn(note) || isHidden(note)) return false;
+  const middle = markIn(boxIn(entry(note, 'Rect'))!);
+  return places.some((place) => areOver(middle, place));
+}
+
+/** A button that has a drawing for each of its states, taken apart. */
+interface Button {
+  /** What all of them begin with, for the page: its ground and its frame. Undefined if there is no such thing. */
+  ground?: Uint8Array;
+  /** What each of them has besides. That stays in it, and says which state it is. */
+  rests: Map<PDFName, PDFRawStream>;
+  /** How it looks with what is left for its state. */
+  left: Look;
+}
+
+/** Undefined for all that is no button, and for one that looks the same whether it is on or off. */
+function apart(page: PDFPageLeaf, look: Look): Button | undefined {
+  const { note, drawing } = look;
+  const states = kindOf(note) === 'button' ? drawnStates(note) : undefined;
+  if (!states || !drawing) return undefined;
+  const drawings = states.keys().map((state) => [state, states.lookup(state)] as const)
+    .filter((one): one is readonly [PDFName, PDFRawStream] => one[1] instanceof PDFRawStream);
+  // If there is none for Off, readers show nothing then, and that is all it has in common with the others.
+  const isDrawnOff = drawings.some(([state]) => state === OFF);
+  const ends = isDrawnOff ? alikeAtFirst(page, drawings.map(([, one]) => withDrawing(look, one))) : [];
+  const rests = new Map(drawings.map(([state, one], index) => [state, ends[index] ? without(one, ends[index]) : one]));
+  const state = entry(note, 'AS') as PDFName;
+  const end = ends[drawings.findIndex(([one]) => one === state)];
+  return { ground: end ? closed(unpacked(drawing).subarray(0, end)) : undefined, rests, left: withDrawing(look, rests.get(state)!) };
 }
 
 /** Some readers draw a list anew, and the lines that are chosen in it on a ground of their own. Nothing in the file keeps them from it. */
@@ -103,24 +166,30 @@ export function notesOnSeveral(doc: PDFDocument): (note: PDFDict) => boolean {
   };
 }
 
-function putDown({ note, drawing, edges, fit }: Look, isUnder: boolean, isSecret: boolean): Ground | undefined {
+function putDown({ note, drawing, edges, fit }: Look, isUnder: boolean, isSecret: boolean, button?: Button): Ground | undefined {
   const { context } = note;
   let ground: PDFRef | undefined;
-  if (drawing) {
-    const kind = kindOf(note);
-    const { below, above } = parted(drawing, isUnder || (kind !== 'text' && kind !== 'choice'), isSecret);
+  const put = (drawing: PDFRawStream, content?: Uint8Array) => {
     const own = toDraw(drawing);
     own.dict.set(name('BBox'), context.obj(edges));
-    if (below) repack(own, below);
+    if (content) repack(own, content);
     ground = context.register(own);
-
-    const rest = PDFRawStream.of(drawing.dict.clone(), drawing.contents);
-    repack(rest, above);
-    const looks = (entry(note, 'AP') as PDFDict).clone();
+  };
+  if (button) {
+    if (button.ground) {
+      put(drawing!, button.ground);
+      const states = drawnStates(note)!.clone();
+      for (const [state, rest] of button.rests) states.set(state, context.register(rest));
+      setLooks(note, states);
+    }
+  } else if (drawing) {
+    const kind = kindOf(note);
+    const { below, above } = parted(drawing, isUnder || (kind !== 'text' && kind !== 'choice'), isSecret);
+    put(drawing, below);
+    const rest = context.register(withContent(drawing, above));
     const states = drawnStates(note)?.clone();
-    states?.set(entry(note, 'AS') as PDFName, context.register(rest));
-    looks.set(name('N'), states ?? context.register(rest));
-    note.set(name('AP'), looks);
+    states?.set(entry(note, 'AS') as PDFName, rest);
+    setLooks(note, states ?? rest);
   } else if (inherited(note, 'FT') !== name('Sig')) {
     // Readers draw the frame that the file describes. They do so for all but a field for a signature, which nobody sees.
     const frame = frameOf(note, (flagsOf(note) & AcroButtonFlags.Radio) !== 0);
@@ -137,11 +206,39 @@ function putDown({ note, drawing, edges, fit }: Look, isUnder: boolean, isSecret
   return ground && { drawing: ground, matrix: fit };
 }
 
+function setLooks(note: PDFDict, normal: PDFDict | PDFRef): void {
+  const looks = (entry(note, 'AP') as PDFDict).clone();
+  looks.set(name('N'), normal);
+  note.set(name('AP'), looks);
+}
+
+/** The same drawing with something else in it. */
+function withContent({ dict, contents }: PDFRawStream, content: Uint8Array): PDFRawStream {
+  const copy = PDFRawStream.of(dict.clone(), contents);
+  repack(copy, content);
+  return copy;
+}
+
 const WRITING: ReadonlySet<string> = new Set(['Tj', 'TJ', '\'', '"']);
 /** The commands that paint a path. What it was cut to stays, also if nothing is painted. */
 const PATHS: ReadonlySet<string> = new Set(['S', 's', 'f', 'F', 'f*', 'B', 'B*', 'b', 'b*']);
 const PAINTING: ReadonlySet<string> = new Set([...PATHS, 'Do', 'sh', 'ID']);
 const NOT_PAINTED = Uint8Array.of(0x6e);
+
+/** The same drawing without all that is painted up to there. What comes after it finds everything as it was. */
+function without(drawing: PDFRawStream, end: number): PDFRawStream {
+  const rest: Uint8Array[] = [];
+  let isEmpty = true;
+  const commands = new Commands(unpacked(drawing));
+  for (let command = commands.next(); command; command = commands.next()) {
+    if (commands.lacks) continue;
+    const isPainted = PAINTING.has(command);
+    if (!isPainted || commands.to > end) rest.push(commands.said);
+    else if (PATHS.has(command)) rest.push(NOT_PAINTED);
+    isEmpty &&= commands.to <= end || !(isPainted || WRITING.has(command));
+  }
+  return withContent(drawing, isEmpty ? new Uint8Array() : joined(rest));
+}
 
 /**
  * What of a look goes onto the page, and what stays. Most of them go as a whole. But of a field that people write in, the

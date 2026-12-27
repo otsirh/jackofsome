@@ -1,5 +1,5 @@
 import type { openPlainly } from '@jackofsome/pdf';
-import { areOver, around, hide, isFrameOver, meet, type Box } from '@jackofsome/pdf/over';
+import { areOver, around, hide, isFrameOver, meet, PEN, type Box } from '@jackofsome/pdf/over';
 import { AnnotationMode, getDocument, OPS, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { fieldText } from './characters.ts';
 import { readStates } from './closer-look.ts';
@@ -111,17 +111,24 @@ async function isOnTop(page: PDFPageProxy, places: Box[]): Promise<boolean> {
   const over = notes.filter(({ rect }) => places.some((place) => areOver(rect, place)));
   if (over.length === 0) return true;
   if (over.some((note) => isBoxOver(note, places))) return false;
+  const buttons = new Set(over.filter(({ checkBox, radioButton }) => checkBox || radioButton).map(({ id }) => id));
   for (const intent of ['display', 'print']) {
     const list = await page.getOperatorList({ intent, annotationMode: AnnotationMode.ENABLE });
-    const painted = Array.from(paintedByNotes(list), (shape) => ({ shape, box: around(shape) }));
-    if (places.some((place) => hide(painted.filter(({ box }) => meet(box, place)).map(({ shape }) => shape), place))) return false;
+    const painted = Array.from(paintedByNotes(list), ({ id, shape, isLetter }) => ({ shape, box: around(shape), isMark: buttons.has(id), isLetter }))
+      .filter(({ isMark, isLetter }) => isMark || !isLetter);
+    const isPaintedOver = (place: Box, isMark: boolean) =>
+      hide(painted.filter((one) => one.isMark === isMark && meet(one.box, place)).map(({ shape }) => shape), place, isMark ? PEN : undefined);
+    if (places.some((place) => isPaintedOver(place, false) || isPaintedOver(place, true))) return false;
   }
   return true;
 }
 
 /** What pdf.js tells of a field or a note, as far as it is needed here. */
 interface Note {
+  id: string;
   subtype: string;
+  checkBox?: boolean;
+  radioButton?: boolean;
   rect: Box;
   annotationFlags: number;
   backgroundColor?: unknown;
