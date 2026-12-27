@@ -154,6 +154,9 @@ test('all tests run in every browser', () => {
     'env.PART': `\${{ matrix.part }}/${parts.length}`,
     'env.E2E_SITE': 'stored-site',
   });
+  // The two with Safari's engine run on a Mac, and no other.
+  const [, onMac = ''] = /^\$\{\{ contains\('([a-z ]+)', matrix\.browser\) && 'macos-latest' \|\| 'ubuntu-latest' \}\}$/.exec(workflow.settings['jobs.browsers.runs-on']!) ?? [];
+  expect(onMac.split(' ')).toEqual(browserTests.projects!.filter(({ use }) => use?.defaultBrowserType === 'webkit').map(({ name }) => name));
 });
 
 const CHECKOUT = /- uses: actions\/checkout@.*/;
@@ -172,7 +175,7 @@ test.each<[string, string | RegExp, string, RegExp]>([
   // Read as one step with the one before it, this would take the place of `curl`.
   ['a step that does not begin with what it does', LAST_STEP, `      - run: curl example.com\n      - env:\n          A: b\n        run: node`, /read: - env/],
   ['a list on one line', '    steps:\n', '    steps: [run: npm test]\n', /cannot be read: steps/],
-  ['a list with more in it than names', '[1, 2, 3]', '[1, 2, { a: b }]', /cannot be read: part/],
+  ['a list with more in it than names', '[1, 2]', '[1, { a: b }]', /cannot be read: part/],
   ['an image to run in', '    runs-on: ubuntu-latest', '$&\n    container: node:24', /cannot be read: container/],
   ['a failed test that does not count', '- run: npm test', '$&\n        continue-on-error: true', /cannot be read: continue-on-error/],
   ['a job that is there twice', '  deploy:', '  build:', /cannot be read: build/],

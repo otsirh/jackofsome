@@ -1239,13 +1239,14 @@ The site is at https://jackofsome.com, as static files on Cloudflare Workers, wi
 in `wrangler.jsonc`, together with the domain.
 
 Every push to `main` deploys by itself (`.github/workflows/deploy.yml`), in three steps. `build` makes the site, stores it
-and runs the unit tests. `browsers` runs the browser tests on what was stored. One computer would take hours for them, so
-every browser has three, each with a third of the tests. `deploy` uploads what was stored, and then checks that
-https://jackofsome.com answers with it. If anything fails before the upload, the site stays as it was. What the browser
-tests saw can be downloaded from the page of that run for a while.
+and runs the unit tests. `browsers` runs the browser tests on what was stored, on eight computers at once: two for each
+browser, with half of the tests. `deploy` uploads what was stored, and then checks that https://jackofsome.com answers with
+it. All of it takes about a quarter of an hour. If anything fails before the upload, the site stays as it was. What the
+browser tests saw can be downloaded from the page of that run for a while.
 
 A pull request goes only through the first two, and so does any other branch that is started by hand: Actions → Deploy →
-Run workflow. This is how to try a change in the browsers on Linux without touching the site.
+Run workflow. This is how to try a change without touching the site. Chromium and Firefox run on Linux there, where much is
+as on Windows: other fonts, wider menus, letters with coloured edges, Ctrl in place of ⌘. Safari's engine runs on a Mac.
 
 The key to the site is the secret `CLOUDFLARE_API_TOKEN`: the Cloudflare token "jackofsome GitHub deploy", which can
 only upload Workers and attach them to this domain. Whoever has it can put another site in the place of this one. So the
