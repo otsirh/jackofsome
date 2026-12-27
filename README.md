@@ -1202,8 +1202,8 @@ one until a second is over. A worker need not wait, so there it makes them (see 
 ### Browser tests
 
 `npm run e2e` builds the site and uses it the way a person does, in Chromium, in Firefox, in WebKit, which is the engine
-of Safari, and in WebKit once more as a phone. The browsers are downloaded once, with
-`npx playwright install chromium firefox webkit`. What follows `--` picks some of the tests:
+of Safari, and in WebKit once more as a phone. On Windows it does so in Edge too, in the one that is there. The others are
+downloaded once, with `npx playwright install chromium firefox webkit`. What follows `--` picks some of the tests:
 
 ```bash
 npm run e2e -- tools/resize --project=chromium     # one tool in one browser: chromium, firefox, webkit or phone
@@ -1303,15 +1303,16 @@ test('a page is turned', async ({ page, site }) => {
 The site is at https://jackofsome.com, as static files on Cloudflare Workers, with no code on the server. The setup is
 in `wrangler.jsonc`, together with the domain.
 
-Every push to `main` deploys by itself (`.github/workflows/deploy.yml`), in three steps. `build` makes the site, stores it
-and runs the unit tests. `browsers` runs the browser tests on what was stored, on eight computers at once: two for each
-browser, with half of the tests. `deploy` uploads what was stored, and then checks that https://jackofsome.com answers with
-it. All of it takes about a quarter of an hour. If anything fails before the upload, the site stays as it was. What the
-browser tests saw can be downloaded from the page of that run for a while.
+Every push to `main` deploys by itself (`.github/workflows/deploy.yml`). `build` makes the site and stores it. `unit` runs
+the unit tests on Linux and on Windows, and `browsers` the browser tests on what was stored, on twelve computers at once:
+two for each browser, with half of the tests. `deploy` uploads what was stored, and then checks that https://jackofsome.com
+answers with it. All of it takes less than twenty minutes. If anything fails before the upload, the site stays as it was.
+What the browser tests saw can be downloaded from the page of that run for a while.
 
-A pull request goes only through the first two, and so does any other branch that is started by hand: Actions → Deploy →
-Run workflow. This is how to try a change without touching the site. Chromium and Firefox run on Linux there, where much is
-as on Windows: other fonts, wider menus, letters with coloured edges, Ctrl in place of ⌘. Safari's engine runs on a Mac.
+A pull request goes through all but the last, and so does any other branch that is started by hand: Actions → Deploy →
+Run workflow. This is how to try a change without touching the site. Safari's engine runs on a Mac there, Chromium on
+Linux, Edge on Windows, and Firefox on both. The same browser is not the same everywhere: the fonts are others, letters have
+coloured edges, a finger does other things, and it is Ctrl in place of ⌘.
 
 The key to the site is the secret `CLOUDFLARE_API_TOKEN`: the Cloudflare token "jackofsome GitHub deploy", which can
 only upload Workers and attach them to this domain. Whoever has it can put another site in the place of this one. So the
@@ -1320,8 +1321,8 @@ workflow keeps to these rules, and the tests in `packages/deploy` fail when a ch
 - **Only one step sees the key,** and nothing runs beside it that the upload does not need. The build and the tests run
   the code of all our packages, so they are in other jobs. `deploy` installs only wrangler, which has a package of
   its own for that, `packages/deploy`.
-- **What is uploaded is what was tested.** The site is stored before the first test starts. GitHub lets nobody change
-  what is stored, and every job asks for it by its number.
+- **What is uploaded is what was tested.** The browsers try the site as it is stored. GitHub lets nobody change what is
+  stored, and every job asks for it by its number.
 - **All code is named exactly:** the actions by their commit, because a tag can be moved to other code, and the packages
   by the lock file, with their checksums. Their install scripts do not run. Once a month Dependabot proposes newer
   versions (`.github/dependabot.yml`), and its pull requests are tested like any other. Whether a commit really is the
