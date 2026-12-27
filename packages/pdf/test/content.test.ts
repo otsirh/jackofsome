@@ -230,6 +230,12 @@ describe('unpacking', async () => {
   /** What goes into the description of a stream, written the short way. */
   type Entries = NonNullable<Parameters<PDFContext['stream']>[1]>;
   const packed = deflateSync(bytes('q 1 0 0 1 5 5 cm'));
+  /** Whether pdf.js finds the command in it, if that is what a page draws. */
+  const isFound = async (content: Uint8Array, entries: Entries) => {
+    const { bytes: file } = rawPdf('odd.pdf', { ...rawPages(['']), 5: stream(content, String(context.obj(entries)).slice(2, -2)) });
+    const page = await (await getDocument({ data: file, verbosity: 0 }).promise).getPage(1);
+    return (await page.getOperatorList()).fnArray.includes(OPS.transform);
+  };
 
   test('gives the commands, packed or not', () => {
     expect(text(unpacked(context.stream(bytes('q Q'), {})))).toBe('q Q');
@@ -238,10 +244,29 @@ describe('unpacking', async () => {
     expect(text(unpacked(context.stream(twice, { Filter: ['ASCIIHexDecode', 'FlateDecode'], DecodeParms: [null, null] })))).toBe('q 1 0 0 1 5 5 cm');
   });
 
-  test('takes the bytes as they are if there is neither a name nor a list for how they are packed', () => {
-    for (const Filter of [null, 5, true, PDFString.of('FlateDecode'), { Name: 'FlateDecode' }]) {
-      const plain = context.stream(bytes('q Q'), { Filter, DecodeParms: { Predictor: 12 } });
-      for (const upToDamage of [false, true]) expect(text(unpacked(plain, { upToDamage }))).toBe('q Q');
+  // These names are for the small pictures among the commands. But pdf.js goes by them here too, and before the others.
+  test.each<[string, Entries]>([
+    ['the short names alone', { F: 'FlateDecode', DP: { Predictor: 1 } }],
+    ['a list under the short name', { F: ['FlateDecode'], DP: [null] }],
+    ['the short name, and another way under the long one', { F: 'FlateDecode', Filter: 'ASCIIHexDecode' }],
+    ['the short name, and other settings under the long one', { Filter: 'FlateDecode', DP: {}, DecodeParms: { Predictor: 12, Columns: 4 } }],
+    ['the short name, and nothing but that there are no settings', { Filter: 'FlateDecode', DP: null, DecodeParms: { Predictor: 12, Columns: 4 } }],
+    ['the short word for the way', { Filter: 'Fl' }],
+    ['the short words for two ways', { F: ['AHx', 'Fl'] }],
+  ])('gives the commands if it is said by %s', async (_, entries) => {
+    const content = entries.F instanceof Array && entries.F.length > 1 ? bytes(`${Buffer.from(packed).toString('hex')}>`) : packed;
+    expect(await isFound(content, entries)).toBe(true);
+    for (const upToDamage of [false, true]) expect(text(unpacked(context.stream(content, entries), { upToDamage }))).toBe('q 1 0 0 1 5 5 cm');
+  });
+
+  test('takes the bytes as they are if there is neither a name nor a list for how they are packed', async () => {
+    const plain = bytes('q 1 0 0 1 5 5 cm');
+    for (const way of [null, 5, true, PDFString.of('FlateDecode'), { Name: 'FlateDecode' }]) {
+      for (const entries of [{ Filter: way }, { F: way, Filter: 'FlateDecode' }]) {
+        const says = { ...entries, DecodeParms: { Predictor: 12 } };
+        expect(await isFound(plain, says)).toBe(true);
+        for (const upToDamage of [false, true]) expect(text(unpacked(context.stream(plain, says), { upToDamage }))).toBe('q 1 0 0 1 5 5 cm');
+      }
     }
   });
 
@@ -250,6 +275,9 @@ describe('unpacking', async () => {
     // pdf-lib would undo the packing alone, and give out numbers that mean nothing.
     ['differences from a guess', { Filter: 'FlateDecode', DecodeParms: { Predictor: 12, Columns: 4 } }],
     ['differences from a guess, among other ways', { Filter: ['FlateDecode'], DecodeParms: [{ Predictor: 2 }] }],
+    ['a way nobody knows, by its short name', { F: 'Whatever', Filter: 'FlateDecode' }],
+    ['differences from a guess, by its short name', { Filter: 'FlateDecode', DP: { Predictor: 12, Columns: 4 } }],
+    ['differences from a guess, with a short name only for the way', { F: 'FlateDecode', DecodeParms: { Predictor: 12, Columns: 4 } }],
   ])('refuses content packed in %s', (_, entries) => {
     for (const upToDamage of [false, true]) expect(() => unpacked(context.stream(packed, entries), { upToDamage })).toThrow();
   });

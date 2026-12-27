@@ -153,7 +153,8 @@ function enclose(page: PDFPageLeaf, content: Uint8Array | undefined): boolean {
     // It stays packed as it is. That takes no more room, and nobody has to know how to unpack it.
     const { contents, dict } = parts[0];
     drawing = context.stream(contents, says);
-    for (const key of PACKING) if (dict.has(key)) drawing.dict.set(key, dict.get(key)!);
+    // Also what says that there is nothing: pdf.js goes by the short names first, whatever they say.
+    for (const key of PACKING) if (dict.get(key, true)) drawing.dict.set(key, dict.get(key, true)!);
   } else if (content) {
     drawing = context.flateStream(content, says);
   } else {

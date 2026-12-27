@@ -1,7 +1,8 @@
 import { PDFDict, PDFInvalidObject, PDFRef, PDFStream } from '@cantoo/pdf-lib';
+import { deflateSync } from 'node:zlib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
-import { rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';
+import { rawPages, rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';
 import { load, save } from '../src/write.ts';
 
 /** What the description of a file says beside the title and the like, as pdf.js reads it. */
@@ -106,6 +107,47 @@ describe('a stream that does not end with the word for it', () => {
   test('stays as it is if there is no such word: nobody can say that there is nothing in it', async () => {
     const result = await save(await load(drawing('0 0 9 9 re f', 'no ending'), null));
     expect(Buffer.from(result).toString('latin1')).toContain('stream\n0 0 9 9 re f\nno ending');
+  });
+});
+
+describe('how a stream is packed', () => {
+  const COMMANDS = 'BT /F1 20 Tf 60 742 Td (Seen) Tj ET';
+  const FLATE = deflateSync(COMMANDS);
+  /** With a zero in front of its only row: nothing was taken away from what comes after that. */
+  const ROW = deflateSync(`\0${COMMANDS}`);
+  const HEX = `${FLATE.toString('hex')}>`;
+  const IN_ROWS = `<< /Predictor 12 /Columns ${COMMANDS.length} >>`;
+  /** A page that draws this, packed as it says, in object 5. */
+  const packed = (content: string | Uint8Array, says: string) => rawPdf('odd.pdf', { ...rawPages(['']), 5: stream(content, says), 9: '/FlateDecode' }).bytes;
+  const textIn = async (file: Uint8Array) => {
+    const page = await (await getDocument({ data: file.slice(), verbosity: 0 }).promise).getPage(1);
+    return (await page.getTextContent()).items.map((item) => ('str' in item ? item.str : '')).join('');
+  };
+  /** What a file says of that stream, and what pdf.js reads there. */
+  const read = async (file: Uint8Array) => {
+    const doc = await load(file, null);
+    const { dict } = doc.context.lookup(PDFRef.of(5), PDFStream);
+    return { says: String(dict).replace(/\/Length \d+/, '').replace(/\s+/g, ' ').slice(3, -3).trim(), text: await textIn(file), saved: await save(doc) };
+  };
+
+  // These names are for the small pictures among the commands of a page. pdf.js goes by them for every stream, and before
+  // the others, and nobody else does.
+  test.each<[string, string | Uint8Array, string]>([
+    ['/F /FlateDecode', FLATE, '/Filter /FlateDecode'],
+    ['/F 9 0 R', FLATE, '/Filter 9 0 R'],
+    ['/F /FlateDecode /Filter /ASCIIHexDecode', FLATE, '/Filter /FlateDecode'],
+    ['/F [/ASCIIHexDecode /FlateDecode] /DP [null null]', HEX, '/Filter [ /ASCIIHexDecode /FlateDecode ] /DecodeParms [ null null ]'],
+    [`/Filter /FlateDecode /DP ${IN_ROWS}`, ROW, `/Filter /FlateDecode /DecodeParms ${IN_ROWS}`],
+    [`/DecodeParms ${IN_ROWS} /Filter /FlateDecode /DP null`, FLATE, '/DecodeParms null /Filter /FlateDecode'],
+  ])('is said in full in the new file, for all readers: %s', async (says, content, inFull) => {
+    const before = await read(packed(content, says));
+    expect(before).toMatchObject({ says: inFull, text: 'Seen' });
+    expect(await read(before.saved)).toMatchObject({ says: inFull, text: 'Seen' });
+  });
+
+  // It may also be the name of a file that has the content. pdf.js takes what is here as it is, and most readers do not mind the name.
+  test.each(['/F (page.bin) /Filter /FlateDecode', '/F << /Type /Filespec >> /Filter /FlateDecode /DP null', '/F null /Filter /FlateDecode'])('stays as it is said if there is no way to pack under the short name: %s', async (says) => {
+    expect(await read(packed(COMMANDS, says))).toMatchObject({ says, text: 'Seen' });
   });
 });
 

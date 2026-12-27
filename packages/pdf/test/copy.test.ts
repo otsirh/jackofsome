@@ -462,15 +462,16 @@ describe('what was noted inside a photo stays behind', () => {
         XObject: {
           Photo: photo('ONPAGE'), Other: photo('SOFT', { SMask: photo('MASK') }), Old: photo('STENCILED', { Mask: photo('STENCIL') }),
           New: picture(doc, jpeg2000(...notes.map((note) => `${note}WAVES`)), { Filter: 'JPXDecode' }),
+          Short: picture(doc, jpeg2000(...notes.map((note) => `${note}RIPPLES`)), { Filter: 'JPX' }),
         },
         Pattern: { Dots: context.register(context.stream('/Tile Do', { PatternType: 1, Resources: { XObject: { Tile: photo('TILE') } } })) },
       }));
-      page.node.set(n('Contents'), context.register(context.flateStream('/Photo Do /Other Do /Old Do /New Do /Pattern cs /Dots scn')));
+      page.node.set(n('Contents'), context.register(context.flateStream('/Photo Do /Other Do /Old Do /New Do /Short Do /Pattern cs /Dots scn')));
       annotate(page, { Subtype: 'Stamp', AP: { N: drawing(doc, '/Seal Do', { Resources: { XObject: { Seal: photo('SEAL') } } }) } });
     });
     const secrets = (all: string) => [...new Set(all.match(/secret[a-z]+/g))].sort();
     const source = await file('SECRET');
-    expect(secrets(everything(source))).toEqual(['secretmask', 'secretonpage', 'secretseal', 'secretsoft', 'secretstencil', 'secretstenciled', 'secrettile', 'secretwaves']);
+    expect(secrets(everything(source))).toEqual(['secretmask', 'secretonpage', 'secretripples', 'secretseal', 'secretsoft', 'secretstencil', 'secretstenciled', 'secrettile', 'secretwaves']);
     const { all } = await keep(source, [0]);
     expect(secrets(all)).toEqual([]);
     // The new file is the one that would have come out had nobody noted anything.
@@ -492,6 +493,13 @@ describe('what was noted inside a photo stays behind', () => {
     // How its colours are stored. A viewer would guess, and be wrong.
     expect(String(dict.lookup(n('DecodeParms')))).toContain(entries.DecodeParms ? '/ColorTransform 0' : 'undefined');
     expect(dict.has(n('Width'))).toBe(true);
+  });
+
+  test('also if a short name says how it is stored: pdf.js goes by that, and shows the photo', async () => {
+    const made = await make((doc) => drawn(doc, '/Photo Do', doc.context.obj({ XObject: { Photo: picture(doc, jpeg('SECRET'), { F: 'DCTDecode' }) } })));
+    const { saved } = await keep(await load(await made.save(), null), [0]);
+    const { contents } = saved.getPage(0).node.Resources()!.lookup(n('XObject'), PDFDict).lookup(n('Photo')) as PDFRawStream;
+    expect(Buffer.from(contents)).toEqual(jpeg());
   });
 
   test.each<[string, Uint8Array, Dict]>([

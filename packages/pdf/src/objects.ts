@@ -106,6 +106,23 @@ export function waysOf(dict: PDFDict, around: Around): [way: PDFName, parms: PDF
   });
 }
 
+/**
+ * Says in full how a stream is packed. There are short names for that, for the small pictures among the commands of a page,
+ * and pdf.js goes by them in every stream, and first. Nobody else does: not pdf-lib, nor whoever packs the stream in another
+ * way and says so by the long names, nor most readers of the new file.
+ */
+function sayInFull(dict: PDFDict, around: Around): void {
+  const way = valueIn(dict, around, F);
+  // It may also name a file that has the content. pdf.js then takes what is here as it is, and most others do not mind it.
+  if (dict.get(F, true) && !(way instanceof PDFName || way instanceof PDFArray)) return;
+  for (const [short, long] of [[F, FILTER], [DP, PARMS]] as const) {
+    const value = dict.get(short, true);
+    if (!value) continue;
+    dict.set(long, value);
+    dict.delete(short);
+  }
+}
+
 /** What a stream has in it without the end of its last line, if the file is wrong about its length. */
 const bare = new WeakMap<PDFRawStream, () => Uint8Array>();
 
@@ -232,6 +249,7 @@ export class Reader {
     this.advance();
 
     this.content = { from, to: Math.max(from, to) };
+    sayInFull(dict, around);
     const unlock = this.keyTo(dict);
     const stream = PDFRawStream.of(dict, unlock(bytes.slice(from, this.content.to)));
     if (!isRight) {
@@ -281,7 +299,6 @@ export class Reader {
       };
     }
     // Nothing is locked in the new file, and there a reader would look for that way in vain.
-    for (const name of [F, DP]) dict.delete(name);
     dict.set(FILTER, around.context.obj(ways.slice(1).map(([way]) => way)));
     dict.set(PARMS, around.context.obj(ways.slice(1).map(([, parms]) => parms ?? PDFNull)));
     return unlock;

@@ -651,7 +651,9 @@ pdf.js does it, also where a step is odd:
   to the first page or to the last one (`trust.ts`), pdf.js does not go by them any more, and looks through the file by
   itself. Then this does so too, by the same rules. What no list leads to is not in the new file.
 - `objects.ts` reads the objects as the classes `Lexer` and `Parser` do. What pdf.js cannot read cannot be read in the
-  new file either: if it were left out, a page could show more than it did.
+  new file either: if it were left out, a page could show more than it did. How a stream is packed may be said by the
+  short names that are for small pictures among drawing commands, `/F` for `/Filter` and `/DP` for `/DecodeParms`. pdf.js
+  goes by them first, and Preview and Chrome not at all: to them such a page is empty. In the new file it is said in full.
 - `unpack.ts` and `inflate.ts` unpack the lists and the packs. If one of them is damaged, pdf.js goes on with what
   comes before the damage, to the byte.
 - `page-tree.ts` is told which objects of the file the shown pages are (`page.ref` in pdf.js). If the list of pages has

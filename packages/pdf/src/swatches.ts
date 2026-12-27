@@ -12,7 +12,7 @@ const [BITS, COLOURS, MANY, MASK] = [name('BitsPerComponent'), name('ColorSpace'
 /** What it takes to unpack a picture. The last one is only for JPEG 2000: whether the picture says itself where it is see-through. */
 const UNPACKING = ['Filter', 'DecodeParms', 'SMaskInData'].map(name);
 /** Readers know these entries by short names too, and pdf.js goes by the short one if there are both. */
-const SHORT = ['F', 'DP', 'W', 'H', 'BPC', 'CS', 'IM'].map(name);
+const SHORT = ['W', 'H', 'BPC', 'CS', 'IM'].map(name);
 
 /** So many dots a swatch has across and down, unless the picture itself has fewer. Some programs cut a page into strips of eight rows. */
 const [WIDE, HIGH] = [64, 8];
@@ -21,6 +21,8 @@ const SAID = 32 + 64 + 256;
 const SIZES = /(\/(?:Width|Height)\s+)(\d+)/g;
 const WAYS = /(\/Filter\s*)(\/[^\s/[\]<>()]+|\[[^[\]]*\])/;
 const TYPE = /\/Type\s*\/XObject/;
+/** The short names of what says how it is packed. `load` has said that in full in `doc`, but in the file they are still there. */
+const SHORT_WAYS = /\/(?:F|DP)(?=[\s/[<(%])/;
 /** Pictures of these kinds may say themselves what their dots are made of. A swatch cannot, so that has to be written about it. */
 const TELLS_ITSELF = /\/(?:JPX|JBIG2)Decode\s*\]?$/;
 
@@ -72,7 +74,7 @@ export function withSwatches(file: Uint8Array, doc: PDFDocument): Uint8Array {
 /** What is written about a picture, and in its place, just as long, what is to be written about its swatch. Null if that cannot be done. */
 function swatchOf(written: string): string | null {
   const ways = WAYS.exec(written)?.[2];
-  if (!ways || written.match(SIZES)?.length !== 2) return null;
+  if (!ways || SHORT_WAYS.test(written) || written.match(SIZES)?.length !== 2) return null;
   const isStencil = /\/ImageMask\s+true/.test(written);
   const lacking = isStencil ? '' : (written.includes('/ColorSpace') ? '' : '/CS/G') + (written.includes('/BitsPerComponent') ? '' : '/BPC 8');
   if (lacking && !(TELLS_ITSELF.test(ways) && TYPE.test(written))) return null;

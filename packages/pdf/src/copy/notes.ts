@@ -9,8 +9,10 @@ const [FILTER, PARMS] = [name('Filter'), name('DecodeParms')];
 // In a PDF the colour profile inside a JPEG does not count. But pdf.js leaves it to the browser to unpack one, and Chromium and
 // Safari do go by it.
 const jpeg = (bytes: Uint8Array) => bareJpeg(bytes, { profile: true });
-/** The two ways of storing a picture that have room for more than that. The first has a short name, which readers know as well. */
-const WITH_NOTES = new Map<PDFObject | undefined, (bytes: Uint8Array) => Uint8Array | null>([[name('DCTDecode'), jpeg], [name('DCT'), jpeg], [name('JPXDecode'), bareJpeg2000]]);
+/** The two ways of storing a picture that have room for more than that. They have short names, which readers know as well. */
+const WITH_NOTES = new Map<PDFObject | undefined, (bytes: Uint8Array) => Uint8Array | null>([
+  [name('DCTDecode'), jpeg], [name('DCT'), jpeg], [name('JPXDecode'), bareJpeg2000], [name('JPX'), bareJpeg2000],
+]);
 
 /**
  * A photo without what was noted inside it: by whom, where and when it was taken, who is on it, how it looked before it was

@@ -17,6 +17,8 @@ const WAYS: [how: string, name: string, content: string, spec: string, file: Str
   ['packed twice', 'twice.txt', 'packed twice', '/UF (twice.txt)', stream(`${deflateSync('packed twice').toString('hex')}>`, '/Filter [/ASCIIHexDecode /FlateDecode] /DecodeParms [null null]')],
   ['packed in rows', 'rows.txt', 'in rows '.repeat(4), '/UF (rows.txt)',
     stream(deflateSync(inRows('in rows '.repeat(4), 8)), '/Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 8 >>')],
+  ['packed, and said so by names for small pictures', 'short.txt', 'by short names '.repeat(3), '/UF (short.txt)',
+    stream(deflateSync(inRows('by short names '.repeat(3), 15)), '/F /FlateDecode /DP << /Predictor 12 /Columns 15 >>')],
   ['packed as old programs did', 'runs.txt', 'aaaaaaaab', '/UF (runs.txt)', stream(Uint8Array.of(249, 97, 0, 98, 128), '/Filter /RunLengthDecode')],
   ['with a wrong length', 'length.txt', 'longer than it says', '/UF (length.txt)', stream(deflateSync('longer than it says'), '/Length 3 /Filter /FlateDecode')],
   ['cut off', 'cut.txt', 'c'.repeat(500), '/UF (cut.txt)', stream(deflateSync('c'.repeat(500)).subarray(0, -5), '/Filter /FlateDecode')],

@@ -1,6 +1,7 @@
 import {
   decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFInvalidObject, PDFName, PDFNull, PDFRef, type PDFObject, type PDFPage, type PDFRawStream,
 } from '@cantoo/pdf-lib';
+import { deflateSync } from 'node:zlib';
 import { describe, expect, test } from 'vitest';
 import { closed, settle } from '../src/engine/settle.ts';
 
@@ -113,6 +114,14 @@ describe('a page', () => {
     expect(contentsOf(page)).toEqual(['q\n5 w\nQ\n']);
   });
 
+  test('keeps a part that says by a short name how it is packed, as pdf.js reads it', async () => {
+    const { page, parts } = await made('q');
+    for (const entries of [{ F: 'FlateDecode' }, { F: ['Fl'], Filter: 'ASCIIHexDecode' }]) parts.push(page.doc.context.register(page.doc.context.stream(deflateSync('5 w'), entries)));
+    page.node.set(n('Contents'), page.doc.context.obj(parts));
+    settle(page.node);
+    expect(contentsOf(page)).toEqual(['q\n5 w\n5 w\nQ\n']);
+  });
+
   test('is taken for well made if its content cannot be read', async () => {
     const { page, parts } = await made('q');
     parts.push(page.doc.context.register(page.doc.context.stream('?', { Filter: 'Whatever' })));
@@ -171,7 +180,11 @@ describe('a page', () => {
     page.node.set(n('Contents'), part);
     settle(page.node);
     expect(contentsOf(page)).toEqual(['/Page Do']);
-    const drawing = page.node.Resources()!.lookup(n('XObject'), PDFDict).lookup(n('Page')) as PDFRawStream;
-    expect(drawing.dict.get(n('Filter'))).toBe(n('Whatever'));
+    const drawing = () => page.node.Resources()!.lookup(n('XObject'), PDFDict).lookup(n('Page')) as PDFRawStream;
+    expect(drawing().dict.get(n('Filter'))).toBe(n('Whatever'));
+    // Also if it says by a short name that it is not packed. pdf.js goes by that, and the drawing has to say it too.
+    page.node.set(n('Contents'), context.register(context.stream('5 w', { F: null, Filter: 'FlateDecode' })));
+    settle(page.node, true);
+    expect(['F', 'Filter'].map((key) => String(drawing().dict.get(n(key), true)))).toEqual(['null', '/FlateDecode']);
   });
 });

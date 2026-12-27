@@ -1,4 +1,7 @@
-import { PDFArray, PDFDocument, PDFName, PDFStream, PDFString, type PDFContext, type PDFPage, type PDFRef } from '@cantoo/pdf-lib';
+import {
+  decodePDFRawStream, PDFArray, PDFDocument, PDFName, PDFRawStream, PDFStream, PDFString, type PDFContext, type PDFPage, type PDFRef,
+} from '@cantoo/pdf-lib';
+import { deflateSync } from 'node:zlib';
 import { describe, expect, test } from 'vitest';
 import { beyondOf, carriersOf } from '../src/copy/carriers.ts';
 import { at, holds, inverse, isEmpty, moved, overlap, SAME, times, type Box, type Matrix, type Point } from '../src/copy/geometry.ts';
@@ -159,6 +162,23 @@ describe('a page carries what is under a box on another one', () => {
       const Im = picture(doc);
       for (const index of [1, 1]) drawn(doc, index, { Im });
     })).toEqual([]);
+  });
+
+  test.each(DEEP)('if the picture is %s, and a short name says how all of that is packed', async (_, drawn) => {
+    // pdf.js goes by that name too. Without it nobody can tell what is drawn there.
+    const shown = (first: number) => carriers((doc) => {
+      const Im = picture(doc);
+      for (const index of [first, 1]) drawn(doc, index, { Im });
+      for (const [ref, object] of doc.context.enumerateIndirectObjects()) {
+        if (!(object instanceof PDFRawStream) || ref === Im) continue;
+        const plain = decodePDFRawStream(object).decode();
+        object.dict.delete(n('Filter'));
+        object.dict.set(n('F'), n('FlateDecode'));
+        object.updateContents(deflateSync(plain));
+      }
+    });
+    expect(await shown(0)).toEqual([1]);
+    expect(await shown(1)).toEqual([]);
   });
 
   test.each(DEEP)('right beyond its edge, if the picture is %s', async (where, drawn) => {

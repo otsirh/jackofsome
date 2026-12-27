@@ -234,6 +234,14 @@ describe('a large picture is not unpacked, for that would take too long', () => 
     if (/JPX|JBIG2/.test(filter)) expect(await swatch(dots(50), `/Filter ${filter}`)).toMatchObject({ width: 64, height: 8 });
   });
 
+  test('but one is left as it is if it says by a short name how it is packed, for pdf.js would go by that and not by what a swatch says', async () => {
+    const { bytes: file } = rawPdf('picture.pdf', {
+      ...rawPages(['']), 3: '<< /XObject << /X 6 0 R >> >>', 5: stream('/X Do'),
+      6: stream(dots(50), '/Type /XObject /Subtype /Image /Width 2480 /Height 3508 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /ASCIIHexDecode /F /FlateDecode'),
+    });
+    expect(withSwatches(file, await load(file, null))).toEqual(file);
+  });
+
   test.each([2, 3, 4, 5] as const)('however the file is locked: revision %i', async (revision) => {
     const says = '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode';
     expect(await swatch(dots(50), says, { revision, user: '' })).toEqual(await swatch(dots(50), says));

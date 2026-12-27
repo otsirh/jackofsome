@@ -27,13 +27,11 @@ export function unpacked(stream: PDFObject | undefined, { upToDamage = false } =
   // As in some blank pages: nothing was packed, and is said to be. Readers do not ask how, and see nothing.
   if (stream instanceof PDFRawStream && stream.contents.length === 0) return new Uint8Array();
   if (!(stream instanceof PDFRawStream)) throw new Error('This content cannot be read');
-  // pdf.js goes by a name or a list of them. With anything else there it takes the bytes as they are, and pdf-lib none.
-  const way = stream.dict.lookup(PDFName.of('Filter'));
-  const isPacked = way instanceof PDFName || way instanceof PDFArray;
-  if (isPacked && isPredicted(stream)) throw new Error('This content cannot be read');
+  const packing = packingOf(stream.dict);
+  if (isPredicted(packing)) throw new Error('This content cannot be read');
   let packed: (ReturnType<typeof decodePDFRawStream> & { buffer?: Uint8Array }) | undefined;
   try {
-    packed = decodePDFRawStream(isPacked ? stream : PDFRawStream.of(stream.dict.context.obj({}), stream.contents));
+    packed = decodePDFRawStream(PDFRawStream.of(packing, stream.contents));
     const bytes = firstBytes(packed);
     if (bytes.length === AT_ONCE && !upToDamage) throw new Error('There is more in this content than there is room for');
     return bytes;
@@ -45,9 +43,27 @@ export function unpacked(stream: PDFObject | undefined, { upToDamage = false } =
   }
 }
 
+/** The ways to pack bytes that have a short name too. It is for the small pictures among the commands, but pdf.js takes it for any stream. */
+export const LONG = new Map<PDFObject | undefined, PDFName>(Object.entries({
+  Fl: 'FlateDecode', LZW: 'LZWDecode', A85: 'ASCII85Decode', AHx: 'ASCIIHexDecode', RL: 'RunLengthDecode',
+}).map(([short, long]) => [PDFName.of(short), PDFName.of(long)]));
+
+/**
+ * What says how a stream is packed: as pdf.js reads it, and in the words that pdf-lib knows. The entries have short names as
+ * well, and pdf.js goes by those first. It takes a name or a list of them. With anything else there the bytes count as they are.
+ */
+function packingOf(dict: PDFDict): PDFDict {
+  const said = (short: string, long: string) => dict.lookup(PDFName.of(dict.get(PDFName.of(short), true) ? short : long));
+  const inFull = (way: PDFObject | undefined) => LONG.get(way) ?? way ?? null;
+  const way = said('F', 'Filter');
+  if (!(way instanceof PDFName || way instanceof PDFArray)) return dict.context.obj({});
+  const Filter = way instanceof PDFName ? inFull(way) : way.asArray().map((_, index) => inFull(way.lookup(index)));
+  return dict.context.obj({ Filter, DecodeParms: said('DP', 'DecodeParms') });
+}
+
 /** Whether each byte is stored as its distance from a guess. pdf-lib does not undo that, and gives out the distances. */
-function isPredicted({ dict }: PDFRawStream): boolean {
-  const parms = dict.lookup(PDFName.of('DecodeParms'));
+function isPredicted(packing: PDFDict): boolean {
+  const parms = packing.lookup(PDFName.of('DecodeParms'));
   const each = parms instanceof PDFArray ? parms.asArray().map((_, index) => parms.lookup(index)) : [parms];
   return each.some((one) => {
     const predictor = one instanceof PDFDict && one.lookup(PDFName.of('Predictor'));

@@ -1,14 +1,14 @@
 import { decodePDFRawStream, PDFDict, PDFName, PDFNumber, PDFRawStream, type PDFObject } from '@cantoo/pdf-lib';
 import { guess } from './bytes.ts';
-import { AT_ONCE, firstBytes } from './content.ts';
+import { AT_ONCE, firstBytes, LONG } from './content.ts';
 import { inflate } from './inflate.ts';
 import { integerIn, valueIn, waysOf, type Around } from './objects.ts';
 
 const name = PDFName.of;
 const EARLY_CHANGE = name('EarlyChange');
 
-/** The ways to pack bytes. The short names are for small pictures in a content, but pdf.js takes them here too. */
-const LONG: Record<string, string> = { Fl: 'FlateDecode', LZW: 'LZWDecode', A85: 'ASCII85Decode', AHx: 'ASCIIHexDecode', RL: 'RunLengthDecode' };
+/** The ways to pack bytes. */
+const WAYS = [...LONG.values()];
 /** The ways to pack pictures, and one that hardly any program knows yet. */
 const NOT_HERE = ['DCT', 'DCTDecode', 'JPX', 'JPXDecode', 'CCF', 'CCITTFaxDecode', 'JBIG2Decode', 'BrotliDecode'];
 
@@ -18,13 +18,14 @@ const NOT_HERE = ['DCT', 'DCTDecode', 'JPX', 'JPXDecode', 'CCF', 'CCITTFaxDecode
  */
 export function unpack({ dict, contents }: PDFRawStream, around: Around): Uint8Array {
   return waysOf(dict, around).reduce((packed, [written, parms]) => {
-    const way = LONG[written.decodeText()] ?? written.decodeText();
+    const Filter = LONG.get(written) ?? written;
+    const way = Filter.decodeText();
     if (way === 'FlateDecode') return withoutGuesses(inflate(packed), parms, around);
     if (NOT_HERE.includes(way)) throw new Error('Nothing but a picture is packed like this');
     // Of a word that means nothing pdf.js takes what is there as it is.
-    if (!Object.values(LONG).includes(way)) return packed;
+    if (!WAYS.includes(Filter)) return packed;
     const early = parms instanceof PDFDict ? integerIn(valueIn(parms, around, EARLY_CHANGE)) : undefined;
-    const own = around.context.obj({ Filter: way, DecodeParms: { EarlyChange: early ?? 1 } });
+    const own = around.context.obj({ Filter, DecodeParms: { EarlyChange: early ?? 1 } });
     const plain = firstBytes(decodePDFRawStream(PDFRawStream.of(own, packed)));
     if (plain.length === AT_ONCE) throw new Error('There is more in this stream than there is room for');
     return way === 'LZWDecode' ? withoutGuesses(plain, parms, around) : plain;

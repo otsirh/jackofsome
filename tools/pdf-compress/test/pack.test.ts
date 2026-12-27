@@ -102,6 +102,23 @@ test('rows that were changed so that they pack better stay changed, and it still
   expect([says(after, 'Filter'), says(after, 'DecodeParms')]).toEqual(['/FlateDecode', 'undefined']);
 });
 
+// pdf.js goes by the short names, and before the others. What it shows is what the person has seen, and has to be the same in every reader.
+test('what says by short names how it is packed is packed again as well, and then says it by the names that all readers know', async () => {
+  const rows = CONTENT.subarray(0, 121 * 150);
+  const kept = { Predictor: 15, Colors: 3, Columns: 40 };
+  const file = await pressed(await holding({
+    Settings: [flate(rows, 1), { Filter: 'FlateDecode', DP: kept, DecodeParms: { Predictor: 1 } }],
+    All: [ascii85(flate(rows, 1)), { F: ['ASCII85Decode', 'FlateDecode'], DP: [null, kept], Filter: 'LZWDecode' }],
+  }));
+  for (const name of ['Settings', 'All']) {
+    const after = await held(file, name);
+    expect(new Uint8Array(inflateSync(after.contents)), name).toEqual(rows);
+    expect(after.contents.length, name).toBeLessThan(flate(rows, 1).length);
+    expect([says(after, 'Filter'), says(after, 'DecodeParms').replace(/\s+/g, ' ')], name).toEqual(['/FlateDecode', '<< /Predictor 15 /Colors 3 /Columns 40 >>']);
+    expect([after.dict.has(n('F')), after.dict.has(n('DP'))], name).toEqual([false, false]);
+  }
+});
+
 test('around a picture only the letters go, and the picture itself and its settings stay', async () => {
   const photo = fakeJpeg(300, 200, 3, 3000);
   const fax = { K: -1, Columns: 1728 };
@@ -151,7 +168,7 @@ test('what is not ours to pack stays byte for byte, and so does all it says abou
     InAnotherFile: [zeros, { F: PDFString.of('data.bin') }],
     InAnotherFilePacked: [zeros, { FFilter: 'FlateDecode' }],
     ShortNames: [haste, { Filter: 'Fl' }],
-    ShortNamesOfSettings: [haste, { Filter: 'FlateDecode', DP: { Predictor: 1 } }],
+    ShortNamesInAnotherFile: [haste, { F: PDFString.of('data.bin'), Filter: 'FlateDecode', DP: { Predictor: 1 } }],
     Locked: [hex(CONTENT), { Filter: ['ASCIIHexDecode', 'Crypt'], DecodeParms: [null, { Name: 'Identity' }] }],
     Unknown: [hex(CONTENT), { Filter: ['ASCIIHexDecode', 'BrotliDecode'] }],
     NoFilter: [CONTENT, { Filter: PDFString.of('FlateDecode') }],

@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib';
 import { rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';
 
 /**
@@ -209,6 +210,12 @@ export const damaged: Damaged[] = [
   ['a page has an empty list where there is a font above', below('/Resources []'), ALL],
   // pdf-lib leaves such objects out of the new file.
   ['what two pages draw says that it is a list of contents, or a pack of objects', written({ 7: text('Second', '/Type /XRef'), 8: text('Third', '/Type /ObjStm') }), ALL],
+  // The short names are for the small pictures among the commands. pdf.js goes by them for any stream, and before the others.
+  ['what the pages draw is packed, and it is said by short names how', written({
+    6: stream(deflateSync(text('First').body), '/F /FlateDecode'),
+    7: stream(`${deflateSync(text('Second').body).toString('hex')}>`, '/F [/AHx /Fl] /Filter /ASCII85Decode'),
+    8: stream(deflateSync(text('Third').body), '/Filter /FlateDecode /DP null /DecodeParms << /Predictor 12 /Columns 9 >>'),
+  }), ALL],
   // The next new object would get the number of the first one, and the page would be written in whatever that is.
   ['the fonts of two pages are missing', written({
     4: page(7).replace('/F1 9 0 R', '/F1 10 0 R'), 5: page(8).replace('/F1 9 0 R', '/F1 99999999999999999999 0 R'),
