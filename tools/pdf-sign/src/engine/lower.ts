@@ -1,0 +1,156 @@
+import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFRef, type PDFDocument, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
+import { Commands, unpacked } from '@jackofsome/pdf/content';
+import { areOver, hides, isHidden, looksOn, notesOf, type Box, type Look } from '@jackofsome/pdf/over';
+import { entry } from './entries.ts';
+import { drawnStates, kindOf } from './fields.ts';
+import { draw, frameOf, toDraw } from './frame.ts';
+import { closed, repack } from './settle.ts';
+import type { Matrix } from './types.ts';
+
+const name = PDFName.of;
+const LAYER = name('OC');
+const WIDGET = name('Widget');
+
+/** What is drawn on a page before anything is added to it, and what puts it in its place. */
+interface Ground {
+  drawing: PDFRef;
+  matrix: Matrix;
+}
+
+interface Lowered {
+  /** One after the other. */
+  grounds: Ground[];
+  /** Whether something that has to stay hides one of the places. */
+  isCovered: boolean;
+  /** Those that lie over one of the places and stay there, by the ids that pdf.js has for them. What is under them is seen. */
+  harmless: string[];
+}
+
+/**
+ * Makes sure that nothing hides what is added to a page. Readers draw the fields of a form and the notes over their page, and
+ * so over all that is added to it as well. On the screen a signature stands on a white field, or across a stamp. In the file
+ * it would lie under them, and nobody would see it. So what hides one of these `places` goes onto the page itself, to be drawn
+ * there first, and all that lies under it goes along, or it would come to light.
+ *
+ * It cannot go there if the file leaves it to readers how it looks or whether it is there, or if another page has it too. Then
+ * all of this stays as it is.
+ */
+export function lower(page: PDFPageLeaf, places: Box[], isOnSeveral: (note: PDFDict) => boolean): Lowered {
+  const looks = [...looksOn(page, { alsoPrinted: true })];
+  const hiding = new Set(looks.filter((look) => hides(page, look, places)));
+  const harmless = looks.filter((look) => !hiding.has(look) && places.some((place) => areOver(look.box, place)));
+
+  const staysUp = ({ note, drawing }: Look) =>
+    note.has(LAYER) || (!drawing && entry(note, 'Subtype') !== WIDGET) || isHidden(note) || isOnSeveral(note);
+  // What lies over one that stays cannot go either.
+  const staying: Look[] = [];
+  if (hiding.size > 0) for (const look of looks) if (staysUp(look) || staying.some(({ box }) => areOver(box, look.box))) staying.push(look);
+  const up = new Set(staying);
+  const down: { look: Look; isUnder: boolean }[] = [];
+  for (const look of [...looks].reverse()) {
+    const isUnder = down.some(({ look: { box } }) => areOver(box, look.box));
+    if (isUnder || (hiding.has(look) && !up.has(look))) down.push({ look, isUnder });
+  }
+  return {
+    grounds: down.reverse().flatMap(({ look, isUnder }) => putDown(look, isUnder) ?? []),
+    isCovered: [...hiding].some((look) => up.has(look)),
+    harmless: idsOf(page, new Set(harmless.map(({ note }) => note))),
+  };
+}
+
+/** Those of these notes that are written into the list of the page itself become objects of their own. Without that they have no such id. */
+function idsOf(page: PDFPageLeaf, notes: ReadonlySet<PDFObject | undefined>): string[] {
+  const list = page.lookup(name('Annots'));
+  if (!(list instanceof PDFArray)) return [];
+  return list.asArray().flatMap((note, index) => {
+    if (!notes.has(page.context.lookup(note))) return [];
+    const ref = note instanceof PDFRef ? note : page.context.register(note);
+    if (ref !== note) list.set(index, ref);
+    return [`${ref.objectNumber}R${ref.generationNumber || ''}`];
+  });
+}
+
+/** Tells of a note whether several pages have it. That is looked up once for all of them, and only if somebody asks. */
+export function notesOnSeveral(doc: PDFDocument): (note: PDFDict) => boolean {
+  let all: Set<PDFDict> | undefined;
+  return (note) => {
+    if (!all) {
+      all = new Set();
+      const met = new Set<PDFDict>();
+      for (const page of new Set(doc.getPages().map(({ node }) => node))) {
+        for (const one of new Set(notesOf(page))) (met.has(one) ? all : met).add(one);
+      }
+    }
+    return all.has(note);
+  };
+}
+
+function putDown({ note, drawing, edges, fit }: Look, isUnder: boolean): Ground | undefined {
+  const { context } = note;
+  let ground: PDFRef | undefined;
+  if (drawing) {
+    const kind = kindOf(note);
+    const { below, above } = parted(drawing, isUnder || (kind !== 'text' && kind !== 'choice'));
+    const own = toDraw(drawing);
+    own.dict.set(name('BBox'), context.obj(edges));
+    if (below) repack(own, below);
+    ground = context.register(own);
+
+    const rest = PDFRawStream.of(drawing.dict.clone(), drawing.contents);
+    repack(rest, above);
+    const looks = (entry(note, 'AP') as PDFDict).clone();
+    const states = drawnStates(note)?.clone();
+    states?.set(entry(note, 'AS') as PDFName, context.register(rest));
+    looks.set(name('N'), states ?? context.register(rest));
+    note.set(name('AP'), looks);
+  } else {
+    const frame = frameOf(note);
+    ground = frame && draw(context, frame.operators, { BBox: [0, 0, frame.width, frame.height], Matrix: frame.turn });
+  }
+  const says = entry(note, 'MK');
+  if (says instanceof PDFDict) {
+    // Some readers draw the field anew, or make a box of it to type in. With a color of its own that would hide everything again.
+    const own = says.clone();
+    own.delete(name('BG'));
+    note.set(name('MK'), own);
+  }
+  return ground && { drawing: ground, matrix: fit };
+}
+
+const WRITING: ReadonlySet<string> = new Set(['Tj', 'TJ', '\'', '"']);
+/** The commands that paint a path. What it was cut to stays, also if nothing is painted. */
+const PATHS: ReadonlySet<string> = new Set(['S', 's', 'f', 'F', 'f*', 'B', 'B*', 'b', 'b*']);
+const PAINTING: ReadonlySet<string> = new Set([...PATHS, 'Do', 'sh', 'ID']);
+const [SPACE, NOT_PAINTED] = [0x20, 0x6e];
+
+/**
+ * What of a look goes onto the page, and what stays. Most of them go as a `whole`. But of a field that people write in, the
+ * letters stay: some readers write them anew, at once or as soon as somebody clicks there, and then they would be there twice.
+ * If anything is painted after them, though, it may be what hides them, and then they go too. What cannot be read here goes
+ * just as it is stored.
+ */
+function parted(drawing: PDFRawStream, isWhole: boolean): { below?: Uint8Array; above: Uint8Array } {
+  const nothing = new Uint8Array();
+  let content: Uint8Array;
+  try {
+    content = unpacked(drawing, { upToDamage: true });
+  } catch {
+    return { above: nothing };
+  }
+  const whole = { below: closed(content), above: nothing };
+  if (isWhole) return whole;
+  const [below, above] = [content.slice(), content.slice()];
+  const commands = new Commands(content);
+  let hasLetters = false;
+  for (let command = commands.next(); command; command = commands.next()) {
+    if (WRITING.has(command)) {
+      hasLetters = true;
+      below.fill(SPACE, commands.from, commands.to);
+    } else if (PAINTING.has(command)) {
+      if (hasLetters) return whole;
+      above.fill(SPACE, commands.from, commands.to);
+      if (PATHS.has(command)) above[commands.to - 1] = NOT_PAINTED;
+    }
+  }
+  return { below: closed(below), above: hasLetters ? above : nothing };
+}

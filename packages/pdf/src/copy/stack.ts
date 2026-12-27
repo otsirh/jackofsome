@@ -67,16 +67,17 @@ export class Stack {
     for (let one: Drawn | undefined = thing; one; one = one.within) {
       for (const top of this.topsIn(one.within)) {
         // What a mask lets through is all that can be seen of the mask.
-        if (top.step.at > one.at && meet(top.box, place) && !(one.mask && top.step.limits.includes(one.mask))) yield* this.partsOf(top, place, isKnown);
+        if (top.step.at > one.at && meet(top.box, place) && !(one.mask && top.step.limits.includes(one.mask))) yield* this.partsOf(top.step, place, isKnown);
       }
     }
   }
 
-  private *partsOf({ step }: Top, place: Box, isKnown: (step: Step) => boolean): Generator<Step> {
+  /** What there is of a drawing in some place: it, and all that is painted in it there. Of what `isKnown`, nothing is looked at. Throws if some of it cannot be read. */
+  *partsOf(step: Step, place: Box, isKnown: (step: Step) => boolean = () => false): Generator<Step> {
     if (isKnown(step)) return;
     yield step;
     if (!isDrawn(step)) return;
-    for (const top of this.topsIn(step)) if (meet(top.box, place)) yield* this.partsOf(top, place, isKnown);
+    for (const top of this.topsIn(step)) if (meet(top.box, place)) yield* this.partsOf(top.step, place, isKnown);
   }
 
   private topsIn(drawing?: Drawn): readonly Top[] {

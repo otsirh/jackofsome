@@ -124,29 +124,61 @@ export const isDrawn = (step: Step): step is Drawn => 'object' in step;
 
 /** All that comes onto a page, one after another. */
 export function* stepsOn(page: PDFPageLeaf): Generator<Step> {
-  const resources = resourcesOf(page);
-  const start = { box: shownBox(page), limits: [], matrix: SAME, how: [], lists: resources ? [resources] : [] };
   const parts = contentsOf(page);
   const contents = parts.map((part) => unpacked(part));
-  yield* follow(contents, start, parts as PDFRawStream[]);
+  yield* follow(contents, startOn(page), parts as PDFRawStream[]);
+  for (const { step } of looksOn(page, { from: contents.reduce((sum, { length }) => sum + length + 1, 0) })) yield step;
+}
 
-  let place = contents.reduce((sum, { length }) => sum + length + 1, 0);
-  for (const note of notesOf(page)) {
+function startOn(page: PDFPageLeaf) {
+  const resources = resourcesOf(page);
+  return { box: shownBox(page), limits: [], matrix: SAME, how: [], lists: resources ? [resources] : [] };
+}
+
+/** How a field of a form or a note looks on its page. */
+export interface Look {
+  note: PDFDict;
+  /** Where it is, as far as the page shows it. */
+  box: Box;
+  /** How large the drawing is, in its own measures. */
+  edges: Box;
+  /** What makes the drawing fill the place of the note, however large it is (ISO 32000-2, 12.5.5). */
+  fit: Matrix;
+  /** Undefined if there is none in the file, and readers draw the note as they like. */
+  drawing?: PDFRawStream;
+  step: Step;
+}
+
+/**
+ * All that lies over what a page draws by itself: its fields and its notes, one after another. `from` is where that ends.
+ * `alsoPrinted`: with those that are not on the screen, but on paper.
+ */
+export function* looksOn(page: PDFPageLeaf, { from = 0, alsoPrinted = false } = {}): Generator<Look> {
+  const start = startOn(page);
+  for (const [index, note] of notesOf(page).entries()) {
     const rect = boxIn(note.lookup(name('Rect')));
-    place++;
-    if (isHidden(note) || !rect) continue;
-    const look = lookOf(note);
-    if (!look) {
-      if (isDrawnByReader(note)) yield { ...start, kind: 'paint', at: place, box: overlap(start.box, rect), what: () => note, shapes: () => [corners(overlap(start.box, rect))] };
+    if (!rect || (isHidden(note) && !(alsoPrinted && isPrinted(note)))) continue;
+    const box = overlap(start.box, rect);
+    const view = { ...start, box, at: from + index + 1 };
+    const [width, height] = [rect[2] - rect[0], rect[3] - rect[1]];
+    let edges: Box = [0, 0, width, height];
+    let fit: Matrix = [1, 0, 0, 1, rect[0], rect[1]];
+    const drawing = lookOf(note);
+    if (!drawing) {
+      const step: Step = { ...view, kind: 'paint', what: () => note, shapes: () => [corners(box)] };
+      if (isDrawnByReader(note)) yield { note, box, edges, fit, step };
       continue;
     }
-    const drawing = drawingOf(look, SAME, { ...start, at: place });
-    // However large the look is, it is made to fill the place of the note (ISO 32000-2, 12.5.5).
-    const own = moved(drawing.edges ?? [0, 0, 1, 1], drawing.matrix);
-    const [width, height] = [own[2] - own[0], own[3] - own[1]];
-    const [x, y] = isEmpty(own) ? [1, 1] : [(rect[2] - rect[0]) / width, (rect[3] - rect[1]) / height];
-    const fit: Matrix = [x, 0, 0, y, rect[0] - own[0] * x, rect[1] - own[1] * y];
-    yield { ...drawing, matrix: times(drawing.matrix, fit) };
+    const drawn = drawingOf(drawing, SAME, view);
+    const said = drawn.edges ?? edges;
+    const own = moved(said, drawn.matrix);
+    // One that says of itself that it has no size is drawn by pdf.js all the same, neither larger nor smaller than it is.
+    if (!isEmpty(own)) {
+      const [x, y] = [width / (own[2] - own[0]), height / (own[3] - own[1])];
+      edges = said;
+      fit = [x, 0, 0, y, rect[0] - own[0] * x, rect[1] - own[1] * y];
+    }
+    yield { note, box, edges, fit, drawing, step: { ...drawn, edges, matrix: times(drawn.matrix, fit) } };
   }
 }
 
@@ -493,9 +525,12 @@ export function shownBox(page: PDFPageLeaf): Box {
 }
 
 /** It is not drawn on the screen: of an unknown kind, hidden, or only for print. */
-export function isHidden(note: PDFDict): boolean {
+export const isHidden = (note: PDFDict): boolean => (flagsOf(note) & (1 | 2 | 32)) !== 0;
+const isPrinted = (note: PDFDict): boolean => (flagsOf(note) & (1 | 2 | 4)) === 4;
+
+function flagsOf(note: PDFDict): number {
   const flags = note.lookup(name('F'));
-  return flags instanceof PDFNumber && (flags.asNumber() & (1 | 2 | 32)) !== 0;
+  return flags instanceof PDFNumber ? flags.asNumber() : 0;
 }
 
 /** Whether readers give a note a look of their own, if it has none. A link has nothing to look at, and an empty field only if it says so. */

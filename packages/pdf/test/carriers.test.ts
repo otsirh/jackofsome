@@ -539,6 +539,21 @@ describe('a page carries what is under a box on another one, if there is somethi
     for (const Subtype of ['Link', 'Popup', 'Widget']) expect(await noted(() => ({ Subtype }))).toEqual([]);
   });
 
+  test('as a note whose look does not say how large it is, or says that it is nothing', async () => {
+    // pdf.js makes these neither larger nor smaller, and shows as much of them as there is room for in the note.
+    const noted = (content: string, more: Dict) => carriers((doc) => {
+      const Im = picture(doc);
+      draw(doc, HEAD, { XObject: { Im } });
+      const look = stream(doc, content, { Type: 'XObject', Subtype: 'Form', Resources: {}, ...more });
+      const note = doc.context.obj({ Type: 'Annot', Subtype: 'Stamp', Rect: [40, 290, 110, 370], AP: { N: look } });
+      draw(doc, HEAD, { XObject: { Im } }).node.addAnnot(doc.context.register(note));
+    }, COVERED);
+    for (const more of [{}, { BBox: [0, 0, 0, 0] }, { BBox: [0, 0, 70, 0] }] satisfies Dict[]) {
+      expect(await noted('1 g 0 0 70 80 re f', more)).toEqual([1]);
+      expect(await noted('1 g 0 0 1 1 re f', more)).toEqual([]);
+    }
+  });
+
   test('unless the page shows it at another place as well', async () => {
     const again = (...more: string[]) => carriers(head(undefined, ['', ''], ['', [SOLID, ...more].join(' ')]), COVERED);
     expect(await again(`1 0 0 1 0 -200 cm ${HEAD}`)).toEqual([]);

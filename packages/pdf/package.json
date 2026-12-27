@@ -15,6 +15,7 @@
     "./lying": "./src/lying.ts",
     "./notes": "./src/copy/notes.ts",
     "./odd-form": "./src/odd-form.ts",
+    "./over": "./src/copy/over.ts",
     "./same": "./src/same.ts",
     "./shared": "./src/copy/shared.ts",
     "./signatures": "./src/signatures.ts",

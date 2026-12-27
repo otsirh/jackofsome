@@ -1,16 +1,16 @@
 import type { openPlainly } from '@jackofsome/pdf';
+import { areOver, type Box } from '@jackofsome/pdf/over';
 import { AnnotationMode, getDocument, OPS, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { fieldText } from './characters.ts';
 import { readStates } from './closer-look.ts';
-import { multiply } from './geometry.ts';
+import { multiply, pointIn, type Point } from './geometry.ts';
 import { findOn, isOn, readPage } from './read.ts';
 import type { ButtonWidget, FieldValue, FieldValues, Matrix, Widget } from './types.ts';
 
-type Point = [x: number, y: number];
-
 /** What a single command draws. */
 export interface Drawn {
-  what: 'letters' | 'lines' | 'picture';
+  /** A drawing is what a field had under its letters. It had to go under all the rest. */
+  what: 'letters' | 'lines' | 'picture' | 'drawing';
   /** How many letters, or how many dots the picture has. */
   size: number;
   /** Where on the page as it is seen: both ends of the line that the letters stand on, or two corners. */
@@ -23,6 +23,10 @@ export interface Made {
   bytes: Uint8Array;
   /** For each page (zero-based) with something added to it all of that, one after the other. */
   drawn: ReadonlyMap<number, Drawn[]>;
+  /** Where on these pages it is, in the measures of the file. Not for those where something is known to lie over it. */
+  places: ReadonlyMap<number, Box[]>;
+  /** The fields and notes that lie over such a place, but hide nothing there. */
+  harmless: ReadonlySet<string>;
   /** Those of these pages on which all that the page draws by itself is in a drawing of its own. */
   enclosed: ReadonlySet<number>;
   /** The places in the form that were filled in. */
@@ -45,7 +49,7 @@ interface Form {
  * was added is missing or is not in its place, and the places in the form that do not show what was entered.
  */
 export async function unseenIn(made: Made, form: Form, open: typeof openPlainly = openHere): Promise<{ pages: number[]; widgets: Widget[] }> {
-  const { bytes, drawn, enclosed, filled } = made;
+  const { bytes, drawn, places, harmless, enclosed, filled } = made;
   const unseen: { pages: number[]; widgets: Widget[] } = { pages: [], widgets: [] };
   const touched = touchedIn(made);
   if (touched.length === 0) return unseen;
@@ -60,7 +64,8 @@ export async function unseenIn(made: Made, form: Form, open: typeof openPlainly 
     for (const index of touched) {
       const page = await doc.getPage(index + 1);
       const expected = drawn.get(index);
-      if (expected && !(await isSeen(expected, page, enclosed.has(index)))) unseen.pages.push(index);
+      const isThere = !expected || (await isSeen(expected, page, enclosed.has(index)) && await isOnTop(page, places.get(index) ?? [], harmless));
+      if (!isThere) unseen.pages.push(index);
       if (filled.some((widget) => widget.page === index)) unseen.widgets.push(...await unfilledOn(page, index, made, form));
       page.cleanup();
     }
@@ -102,6 +107,30 @@ async function isSeen(expected: Drawn[], page: PDFPageProxy, isEnclosed: boolean
 }
 
 /**
+ * Whether no field and no note paints anything over what was added, on the screen or on paper. Readers draw them after all that
+ * the page has. What there was of that has to be on the page itself by now.
+ */
+async function isOnTop(page: PDFPageProxy, places: Box[], harmless: ReadonlySet<string>): Promise<boolean> {
+  const isOver = (id: string, box: Box) => !harmless.has(id) && places.some((place) => areOver(box, place));
+  const notes = await page.getAnnotations({ intent: 'any' }) as { id: string; rect: Box }[];
+  if (!notes.some(({ id, rect }) => isOver(id, rect))) return true;
+  for (const intent of ['display', 'print']) {
+    const { fnArray, argsArray }: List = await page.getOperatorList({ intent, annotationMode: AnnotationMode.ENABLE });
+    let isLooking = false;
+    for (const [index, command] of fnArray.entries()) {
+      const args = argsArray[index] as unknown[];
+      if (command === OPS.beginAnnotation) isLooking = isOver(args[0] as string, args[1] as Box);
+      else if (command === OPS.endAnnotation) isLooking = false;
+      else if (isLooking && (command === OPS.constructPath ? !SEEN_THROUGH.has(args[0]) : PAINTING.has(command))) return false;
+    }
+  }
+  return true;
+}
+
+/** What is done with a path that hides nothing: a line along it, or nothing at all. A form can ask readers to draw its frames anew. */
+const SEEN_THROUGH: ReadonlySet<unknown> = new Set([OPS.stroke, OPS.closeStroke, OPS.endPath]);
+
+/**
  * The same commands, but without those that pdf.js passes over while all layers are switched off: where a drawing or a group on
  * a layer begins and where it ends. A q and a Q it does not pass over. Whoever reads the file can switch each layer on and off,
  * and what is off on a screen may be on in print. How much is kept with only some of them on lies between the two.
@@ -131,8 +160,18 @@ const STEPS: ReadonlyMap<number, [of: 'q' | 'drawing' | 'mark', step: 1 | -1]> =
   [OPS.beginMarkedContent, ['mark', 1]], [OPS.beginMarkedContentProps, ['mark', 1]], [OPS.endMarkedContent, ['mark', -1]],
 ]);
 
+/** Where the drawing or the group ends that begins here. Undefined if it does not, or if anything in it is left open. */
+function endOf(fnArray: number[], from: number): number | undefined {
+  let open = 0;
+  for (let index = from; index < fnArray.length; index++) {
+    const [of, step] = STEPS.get(fnArray[index]!) ?? [];
+    if (of === 'drawing' && (open += step!) === 0) return isEven({ fnArray: fnArray.slice(from, index + 1) }) ? index : undefined;
+  }
+  return undefined;
+}
+
 /** Whether these commands end all that they begin, and nothing else. */
-function isEven({ fnArray }: List): boolean {
+function isEven({ fnArray }: Pick<List, 'fnArray'>): boolean {
   const open = { q: 0, drawing: 0, mark: 0 };
   for (const command of fnArray) {
     const [of, step] = STEPS.get(command) ?? [];
@@ -197,7 +236,7 @@ async function drawnOnTop(page: PDFPageProxy, { fnArray, argsArray }: List, isEn
   const groups: number[] = [];
   /** For each part that is marked and still open, whether that is a layer, which can be switched off. */
   const marked: boolean[] = [];
-  const seenAt = (x: number, y: number): Point => multiply(toView, [1, 0, 0, 1, x, y]).slice(4) as Point;
+  const seenAt = (x: number, y: number) => pointIn(toView, x, y);
   let fontSize = 0;
   let [x, y] = [0, 0];
   for (let index = around.length; index < fnArray.length; index++) {
@@ -248,6 +287,15 @@ async function drawnOnTop(page: PDFPageProxy, { fnArray, argsArray }: List, isEn
         case OPS.constructPath: {
           const [x1, y1, x2, y2] = args[2] as [number, number, number, number];
           drawn.push({ what: 'lines', size: 0, from: seenAt(x1, y1), to: seenAt(x2, y2) });
+          break;
+        }
+        case OPS.beginGroup:
+        case OPS.paintFormXObjectBegin: {
+          const end = endOf(fnArray, index);
+          // If pdf.js gives it up on the way, the rest is drawn as if it belonged to it.
+          if (end === undefined) return [];
+          drawn.push({ what: 'drawing', size: 0, from: seenAt(0, 0), to: seenAt(1, 1) });
+          index = end;
           break;
         }
         case OPS.paintImageXObject:

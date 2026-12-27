@@ -5,21 +5,23 @@ import {
   type PDFDocument, type PDFFont, type PDFImage, type PDFObject, type PDFRawStream,
 } from '@cantoo/pdf-lib';
 import type { openPlainly } from '@jackofsome/pdf';
+import type { Box } from '@jackofsome/pdf/over';
 import { load, save } from '@jackofsome/pdf/write';
 import { fieldText, plainText, seenWith } from './characters.ts';
 import { count, entry, inherited } from './entries.ts';
 import { contentFor, drawValue, nameFont, wholeText, type Drawing } from './field-text.ts';
 import { drawnStates, findFields, optionsOf, valueIn, widgetDict, type FormField } from './fields.ts';
 import { draw, frameOf, placeOf, toDraw } from './frame.ts';
-import { invert, multiply } from './geometry.ts';
+import { boxIn, invert, multiply, pointIn } from './geometry.ts';
 import { touchedIn, unseenIn, type Drawn, type Made } from './look.ts';
+import { lower, notesOnSeveral } from './lower.ts';
 import { isOn } from './read.ts';
 import { compose, type FontId } from './scripts.ts';
 import { separate } from './separate.ts';
 import { settle } from './settle.ts';
 import { BASELINE, LINE_HEIGHT, MARK_GRID, MARK_PATHS, MARK_STROKE } from './text.ts';
-import { TextWriter } from './writer.ts';
-import type { ButtonWidget, FieldValues, ImageItem, Item, PageInfo, Widget } from './types.ts';
+import { TextWriter, type Line } from './writer.ts';
+import type { ButtonWidget, FieldValues, ImageItem, Item, PageInfo, Rect, Widget } from './types.ts';
 
 export interface ExportInput {
   bytes: Uint8Array;
@@ -91,13 +93,16 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
     cause ??= error;
   }
   const leftOut = [...made.leftOut, ...unseen.widgets];
+  const unseenOn = [...new Set([...unseen.pages, ...made.covered])].sort((one, other) => one - other);
   // Better an error than a file that quietly lacks what was typed.
-  if (leftOut.length > 0 || unseen.pages.length > 0) throw new LeftOutError(made.bytes, leftOut, unseen.pages, cause);
+  if (leftOut.length > 0 || unseenOn.length > 0) throw new LeftOutError(made.bytes, leftOut, unseenOn, cause);
   return made.bytes;
 }
 
 /** Writes the file. What these pages (zero-based) draw by themselves goes into a drawing of its own there. See `settle`. */
-async function make(input: ExportInput, cutShort: ReadonlySet<number> = new Set()): Promise<Made & { leftOut: Widget[]; cause?: unknown }> {
+async function make(
+  input: ExportInput, cutShort: ReadonlySet<number> = new Set(),
+): Promise<Made & { leftOut: Widget[]; covered: ReadonlySet<number>; cause?: unknown }> {
   const doc = await load(input.bytes, input.password, { pages: input.pages.map(({ ref }) => ref) });
   const writer = await TextWriter.create(doc, input.loadFont, input.lang);
 
@@ -112,8 +117,8 @@ async function make(input: ExportInput, cutShort: ReadonlySet<number> = new Set(
     if (failing.length > 0) throw new UnsupportedCharactersError(failing, written);
   }
   const form = await fillFields(doc, writer, input.widgets, input.changes);
-  const { drawn, enclosed } = await drawItems(doc, writer, input.pages, input.items, cutShort);
-  return { ...form, drawn, enclosed, bytes: await save(doc) };
+  const items = await drawItems(doc, writer, input.pages, input.items, cutShort);
+  return { ...form, ...items, bytes: await save(doc) };
 }
 
 function writtenTexts({ widgets, changes, items }: ExportInput): WrittenText[] {
@@ -348,14 +353,21 @@ function drawState({ context }: PDFDocument, target: PDFDict, state: PDFObject |
 
 // --------------------------------------------------------------- placed items
 
-/** Draws what was put on the pages, and tells what there has to be to see on each of them. */
+/**
+ * Draws what was put on the pages, and tells what there has to be to see on each of them. On those that are `covered`, some of
+ * it lies under a field or a note.
+ */
 async function drawItems(
   doc: PDFDocument, writer: TextWriter, pages: PageInfo[], items: Item[], cutShort: ReadonlySet<number>,
-): Promise<Pick<Made, 'drawn' | 'enclosed'>> {
+): Promise<Pick<Made, 'drawn' | 'places' | 'harmless' | 'enclosed'> & { covered: ReadonlySet<number> }> {
   separate(doc, new Set(items.map((item) => item.page)));
   const images = new Map<string, PDFImage>();
   const all = new Map<number, Drawn[]>();
+  const places = new Map<number, Box[]>();
+  const harmless = new Set<string>();
   const enclosed = new Set<number>();
+  const covered = new Set<number>();
+  const isOnSeveral = notesOnSeveral(doc);
 
   for (const [index, info] of pages.entries()) {
     const own = items.filter((item) => item.page === index);
@@ -364,6 +376,20 @@ async function drawItems(
     if (settle(page.node, cutShort.has(index))) enclosed.add(index);
     const drawn: Drawn[] = [];
     all.set(index, drawn);
+    const texts = new Map(own.map((item) => [item, item.kind === 'text' ? plainText(item.text).split('\n').map((line) => writer.layout(line, item.text)) : []]));
+    const toSheet = invert(info.transform);
+    const taken = own.map((item) => boxIn(toSheet, roomOf(item, texts.get(item)!)));
+    const lowered = lower(page.node, taken, isOnSeveral);
+    if (lowered.isCovered) covered.add(index);
+    else places.set(index, taken);
+    for (const id of lowered.harmless) harmless.add(id);
+    for (const { drawing, matrix } of lowered.grounds) {
+      page.pushOperators(
+        pushGraphicsState(), concatTransformationMatrix(...matrix), drawObject(page.node.newXObject('Under', drawing)), popGraphicsState(),
+      );
+      const toView = multiply(info.transform, matrix);
+      drawn.push({ what: 'drawing', size: 0, from: pointIn(toView, 0, 0), to: pointIn(toView, 1, 1) });
+    }
     const keys = new Map<PDFFont, string>();
     const fontKey = (font: PDFFont) => {
       let key = keys.get(font);
@@ -375,13 +401,13 @@ async function drawItems(
     // rotation, crop box or unit size.
     page.pushOperators(
       pushGraphicsState(),
-      concatTransformationMatrix(...multiply(invert(info.transform), [1, 0, 0, -1, 0, info.height])),
+      concatTransformationMatrix(...multiply(toSheet, [1, 0, 0, -1, 0, info.height])),
     );
     for (const item of own) {
       const top = info.height - item.y;
       if (item.kind === 'text') {
-        const lines = plainText(item.text).split('\n').map((line) => writer.layout(line, item.text));
-        const width = Math.max(...lines.map((line) => line.width));
+        const lines = texts.get(item)!;
+        const width = widest(lines);
         for (const [row, line] of lines.entries()) {
           if (line.runs.length === 0) continue;
           // Lines that start from the right share their right edge, as on the screen.
@@ -423,7 +449,16 @@ async function drawItems(
     }
     page.pushOperators(popGraphicsState());
   }
-  return { drawn: all, enclosed };
+  return { drawn: all, places, harmless, enclosed, covered };
+}
+
+const widest = (lines: Line[]) => Math.max(...lines.map(({ width }) => width));
+
+/** The room that an item takes on its page. A text takes as much as its lines. */
+function roomOf(item: Item, lines: Line[]): Rect {
+  if (item.kind === 'image') return item;
+  const [across, down] = item.kind === 'mark' ? [1, 1] : [widest(lines), lines.length * LINE_HEIGHT];
+  return { x: item.x, y: item.y, width: across * item.size, height: down * item.size };
 }
 
 async function embed(doc: PDFDocument, item: ImageItem): Promise<PDFImage> {

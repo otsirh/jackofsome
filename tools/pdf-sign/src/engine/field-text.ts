@@ -9,7 +9,7 @@ import { Commands } from '@jackofsome/pdf/content';
 import { fieldText } from './characters.ts';
 import { colorOf, count, entry, inherited, number, text } from './entries.ts';
 import { kindOf, optionsOf, type FormField } from './fields.ts';
-import { frameOf } from './frame.ts';
+import { draw, frameOf } from './frame.ts';
 import { ASCENT, askedSize, BASELINE, DESCENT, fieldFontSize, fitText, isComb, LINE_HEIGHT, MIDDLE, sizeToRedraw } from './text.ts';
 import type { Line, TextWriter } from './writer.ts';
 
@@ -108,12 +108,12 @@ export function drawValue(form: PDFDict, place: PDFDict, content: Content, write
     }),
   ]);
   const paint = setFillingColor(componentsToColor(color)!);
-  const stream = form.context.register(form.context.formXObject([
+  const stream = draw(form.context, [
     concatTransformationMatrix(...turn),
     pushGraphicsState(), ...operators, popGraphicsState(),
     rectangle(inset, inset, width - 2 * inset, height - 2 * inset), clip(), endPath(),
     beginMarkedContent('Tx'), pushGraphicsState(), ...ground, beginText(), paint, ...shown, endText(), popGraphicsState(), endMarkedContent(),
-  ], { BBox: box, Resources: { Font: Object.fromEntries(used) } }));
+  ], { BBox: box, Resources: { Font: Object.fromEntries(used) } });
   // On one line: Preview and Safari do not show the drawing of a text, they draw it anew by this, and would not see a
   // color that has a line to itself. The text would be black on every Mac and iPhone.
   return { place, stream, style: `${paint} ${setFontAndSize(writer.base.name, redrawn ?? size)}` };

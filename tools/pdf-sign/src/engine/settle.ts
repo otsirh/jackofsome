@@ -118,13 +118,16 @@ function pairInside(drawing: PDFRawStream): Iterable<PDFName> {
     return [];
   }
   const { paired, asked } = followed(content);
-  if (paired !== content) {
-    const packed = drawing.dict.context.flateStream(paired);
-    for (const key of PACKING) drawing.dict.delete(key);
-    drawing.dict.set(FILTER, packed.dict.get(FILTER)!);
-    drawing.updateContents(packed.getContents());
-  }
+  if (paired !== content) repack(drawing, paired);
   return asked;
+}
+
+/** Gives a drawing another content. */
+export function repack(drawing: PDFRawStream, content: Uint8Array): void {
+  const packed = drawing.dict.context.flateStream(content);
+  for (const key of PACKING) drawing.dict.delete(key);
+  drawing.dict.set(FILTER, packed.dict.get(FILTER)!);
+  drawing.updateContents(packed.getContents());
 }
 
 /** What says how a stream is packed. pdf.js goes by the short names as well. */
