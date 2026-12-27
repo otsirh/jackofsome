@@ -72,6 +72,27 @@ for (const [tool, sheet] of Object.entries(SHEETS)) {
     });
   }
 
+  test(`it comes above all of the keyboard, although that gets a line of suggestions once the page is on its way: ${tool}`, async ({ page, site }) => {
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await site.open(`/${tool}`);
+    await site.drop(await sheet());
+    await openText(page, HEIGHT - 60);
+    await page.evaluate((height) => {
+      const from = scrollY;
+      const grow = () => {
+        if (scrollY === from) return;
+        window.removeEventListener('scroll', grow);
+        Object.defineProperty(visualViewport, 'height', { configurable: true, value: height });
+        visualViewport!.dispatchEvent(new Event('resize'));
+      };
+      window.addEventListener('scroll', grow);
+    }, HEIGHT - KEYBOARD);
+    await site.openKeyboard(KEYBOARD - 60);
+    await expect.poll(() => isAbove(page)).toBe(true);
+    await site.comeToRest();
+    expect((await place(page)).bottom, 'and no further than it has to be').toBeGreaterThan(HEIGHT - KEYBOARD - STRIP - 10);
+  });
+
   test(`whoever scrolls on with a finger as the keyboard comes up is not brought back: ${tool}`, async ({ page, site }) => {
     await page.setViewportSize({ width: WIDTH, height: HEIGHT });
     await site.open(`/${tool}`);

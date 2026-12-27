@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, type RefObject } from 'react';
-import { glide } from './bringIntoView.ts';
+import { glide, glideOn } from './bringIntoView.ts';
 import { isTurning } from './samePlace.ts';
 import { lowestEnd, reachOf, roomBelow, visibleWindow } from './visiblePart.ts';
 
@@ -26,19 +26,32 @@ export function useAboveKeyboard(input: RefObject<HTMLTextAreaElement | null>, {
     const stop = new AbortController();
     const { signal } = stop;
     let look: ReturnType<typeof setTimeout>;
-    const lookOnceAtRest = () => {
-      const { pageTop } = view;
-      clearTimeout(look);
-      look = setTimeout(() => (view.pageTop === pageTop ? raise(input.current!) : lookOnceAtRest()), AT_REST);
-    };
-    view.addEventListener('resize', () => {
+    /**
+     * Whether some of the text is in the window, be it under the keyboard. Without that, `before` was seen of it, in pixels.
+     * Whoever has gone to see something else meanwhile stays there.
+     */
+    const isHere = (before: number) => {
       const { top } = visibleWindow();
       const frame = input.current!.parentElement!.getBoundingClientRect();
-      // Whoever has gone to see something else meanwhile stays there. So does who has made the page larger with two fingers.
-      const wasSeen = frame.bottom > top && frame.top < top + height;
-      const isLower = view.height < height && view.scale === scale;
+      return frame.bottom > top && frame.top < top + before;
+    };
+    const lookOnceAtRest = (before: number) => {
+      const { pageTop } = view;
+      clearTimeout(look);
+      look = setTimeout(() => {
+        if (view.pageTop !== pageTop) lookOnceAtRest(before);
+        else if (isHere(before)) raise(input.current!);
+      }, AT_REST);
+    };
+    view.addEventListener('resize', () => {
+      const before = height;
+      const isLower = view.height < before && view.scale === scale;
       ({ height, scale } = view);
-      if (wasSeen && isLower) lookOnceAtRest();
+      // So does who has made the page larger with two fingers.
+      if (!isLower) return;
+      // A keyboard may get a line of suggestions once the page is on its way already, which has further to go then.
+      glideOn();
+      if (isHere(before)) lookOnceAtRest(before);
     }, { signal });
     // It is the person who scrolls. When the browser takes a finger for that, it says so in this way.
     for (const type of ['wheel', 'pointercancel']) window.addEventListener(type, () => clearTimeout(look), { capture: true, passive: true, signal });
