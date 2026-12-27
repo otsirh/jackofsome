@@ -29,7 +29,7 @@
 /* An iPhone on its side enlarges the letters of a wide text by themselves, up to 1.6 times, and leaves the numbers of its lines
    as they are (seen in iOS 27.3). What a person has set still counts. */
 :root { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 400 1rem/1.5 var(--font); overflow-wrap: anywhere; }
+body { margin: 0; padding-bottom: var(--beyond, 0); background: var(--bg); color: var(--ink); font: 400 1rem/1.5 var(--font); overflow-wrap: anywhere; }
 h1, h2, p { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
 /* Beside words that go on in the next line, an icon stays as wide as it is. */
@@ -245,6 +245,8 @@ body:has(.notice-afloat) .notice-unseen { --most: 3; }
    backgrounds as well, and what is around a picture would need more ink than the picture. */
 @media print {
   :root { color-scheme: light; --bg: #ffffff; --sunken: #ffffff; }
+  /* Only in a window has the work a place to keep (Notices.tsx), and here it would be a sheet more. */
+  body { padding: 0; }
   .btn, .file-remove, .notice-afloat, .notice-unseen, .said { display: none; }
   /* Safari has it stay at the top of the window on paper too. There it would lie over what the page was scrolled to. */
   main .toolbar { position: static; min-height: 0; padding: 0; border: 0; }

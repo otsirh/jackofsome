@@ -11,8 +11,8 @@ interface Props {
  * away from the person:
  *
  * - As long as the mouse, a pen or a finger is down, everything here stays as it is. What has come meanwhile is shown then.
- * - The work keeps its place on the screen, and the page is scrolled by as much as there is more or less above it. Only for
- *   whoever is at the very top and waits for an answer the work makes room.
+ * - The work keeps its place on the screen, and the page is scrolled by as much as there is more or less above it. A page that
+ *   is all in the window gets longer for that. Only for whoever is at the very top and waits for an answer the work makes room.
  *
  * What stays as it is knows only the work of that time. A press on one of its buttons lets go of all that is held before
  * the button hears of it (`watchHands()`). What acts by itself has to wait until nothing is held, as `Trouble` does.
@@ -26,6 +26,9 @@ export function Notices({ className, children }: Props) {
 export const Still = ({ children }: { children: ReactNode }) => <Kept held={useHeld()}>{children}</Kept>;
 
 const Kept = memo(({ children }: { held: boolean; children: ReactNode }) => children, (_, { held }) => held);
+
+/** By so many pixels the page goes on below its end. */
+const lengthenPage = (by: number): void => document.body.style.setProperty('--beyond', `${Math.max(0, by)}px`);
 
 /** Makes up for all that changes above the work. Only a class hears of a change before it is on the page. */
 class Place extends Component<Props & { held: boolean }, object, number> {
@@ -47,6 +50,7 @@ class Place extends Component<Props & { held: boolean }, object, number> {
 
   componentWillUnmount() {
     cancelAnimationFrame(this.frame);
+    lengthenPage(0);
   }
 
   /** Not everything that changes is rendered: a font arrives, and makes a line longer. */
@@ -62,7 +66,13 @@ class Place extends Component<Props & { held: boolean }, object, number> {
     if (Math.abs(this.end() - was) < 0.5) return;
     const region = this.region.current!;
     Object.assign(region.style, { alignContent: '', minHeight: '' });
-    if (isAtWork() || window.scrollY > 0) window.scrollBy({ top: this.end() - was, behavior: 'instant' });
+    lengthenPage(0);
+    if (isAtWork() || window.scrollY > 0) {
+      const { scrollHeight, clientHeight } = document.documentElement;
+      const more = this.end() - was;
+      lengthenPage(more - (scrollHeight - clientHeight - window.scrollY));
+      window.scrollBy({ top: more, behavior: 'instant' });
+    }
     // Beyond its top the page cannot be scrolled. What is lacking there stays empty, until something else is said.
     const lacking = was - this.end();
     if (isAtWork() && lacking > 0.5) Object.assign(region.style, { alignContent: 'start', minHeight: `${region.offsetHeight + lacking}px` });
