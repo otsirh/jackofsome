@@ -13,7 +13,7 @@ const texts: Texts = {
   identical: 'Metinler tamamen aynı.',
   equivalent: 'Gösterilecek fark yok. Metinler yalnızca satır sonlarında veya yok saymayı seçtiğiniz şeylerde farklı.',
   none: 'Gösterilecek fark yok.',
-  inPieces: (letter: string, lines: string) => `“${letter}” gibi bazı harfler bir sürümde tek karakterden, diğerinde birkaç karakterden oluşuyor (yeni sürümdeki satırlar: ${lines}). Okuyan için aynılar, ama bir program onları ayırt edebilir.`,
+  inPieces: (letter: string, lines: string) => `“${letter}” gibi bazı harfler iki sürümde farklı biçimde kayıtlı (yeni sürümdeki satırlar: ${lines}). Okuyan için aynılar, ama bir program onları ayırt edebilir.`,
   besides: 'Bunun dışında metinler yalnızca satır sonlarında veya yok saymayı seçtiğiniz şeylerde farklı.',
   tooDifferent: 'Metinler burada karşılaştırılamayacak kadar büyük ve farklı. Daha küçük bir bölümle deneyin.',
   summary: (changed: number, added: number, removed: number) =>

@@ -13,7 +13,7 @@ const texts: Texts = {
   identical: '2つのテキストは完全に同じです。',
   equivalent: '表示する違いはありません。異なるのは改行コードか、無視するように選んだ部分だけです。',
   none: '表示する違いはありません。',
-  inPieces: (letter: string, lines: string) => `「${letter}」のように、一方のバージョンでは1文字、もう一方では複数の文字で書かれている文字があります（新バージョンの行：${lines}）。読む人には同じですが、プログラムは区別することがあります。`,
+  inPieces: (letter: string, lines: string) => `「${letter}」のように、2つのバージョンで保存のされ方が異なる文字があります（新バージョンの行：${lines}）。読む人には同じですが、プログラムは区別することがあります。`,
   besides: 'そのほかに異なるのは、改行コードか、無視するように選んだ部分だけです。',
   tooDifferent: 'テキストが大きく、違いも多すぎるため、ここでは比較できません。一部分に絞ってお試しください。',
   summary: (changed: number, added: number, removed: number) =>

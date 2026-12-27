@@ -101,13 +101,14 @@ test('on paper and in high contrast no line goes through a space, where it would
 
 test('letters that only a program can tell apart are not marked, but they are mentioned', async ({ page, site }) => {
   await site.open('/diff');
-  await page.getByRole('textbox', { name: 'Old version' }).fill('Cafe\u0301\nRent: 500\nМои\u0306\nКраи\u0306');
-  await page.getByRole('textbox', { name: 'New version' }).fill('Café\nRent: 500\nМой\nКрай');
+  await page.getByRole('textbox', { name: 'Old version' }).fill('Cafe\u0301\nRent: 500\nМои\u0306\nΚ\u1f71ποιος');
+  // In the last line it is one character in both: Unicode has the letter twice.
+  await page.getByRole('textbox', { name: 'New version' }).fill('Café\nRent: 500\nМой\nΚ\u03acποιος');
   const status = page.getByRole('status');
   await expect(status).toContainText('No differences to show.');
-  expect(plain((await status.textContent())!)).toContain('such as “é”, are one character in one version and several in the other (lines in the new version: 1, 3–4)');
+  expect(plain((await status.textContent())!)).toContain('such as “é”, are stored differently in the two versions (lines in the new version: 1, 3–4)');
   // Beside a real difference it is said as well.
-  await page.getByRole('textbox', { name: 'New version' }).fill('Café\nRent: 600\nМой\nКрай');
+  await page.getByRole('textbox', { name: 'New version' }).fill('Café\nRent: 600\nМой\nΚ\u03acποιος');
   await expect(status).toContainText('1 line changed');
   await expect(status).toContainText('such as “');
   await expect(page.locator('ins')).toHaveText(['600']);

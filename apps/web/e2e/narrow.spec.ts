@@ -118,7 +118,7 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await page.getByRole('textbox').first().fill(`${LONG} caf\u00e9`);
     await page.getByRole('textbox').last().fill(`${LONG}\u200b\u00a0cafe\u0301`);
     await expect(page.getByRole('note')).toBeVisible();
-    await expect(page.getByText('are one character in one version')).toBeVisible();
+    await expect(page.getByText('are stored differently in the two versions')).toBeVisible();
     await site.expectToFit('characters that nobody can see, and an accent on its own');
   },
 

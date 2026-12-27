@@ -13,7 +13,7 @@ const texts: Texts = {
   identical: 'I testi sono identici.',
   equivalent: 'Nessuna differenza da mostrare. I testi differiscono solo nelle interruzioni di riga o in ciò che hai scelto di ignorare.',
   none: 'Nessuna differenza da mostrare.',
-  inPieces: (letter: string, lines: string) => `Alcune lettere, come “${letter}”, sono un solo carattere in una versione e più caratteri nell’altra (righe della nuova versione: ${lines}). Per chi legge sono uguali, ma un programma può distinguerle.`,
+  inPieces: (letter: string, lines: string) => `Alcune lettere, come “${letter}”, sono salvate in modo diverso nelle due versioni (righe della nuova versione: ${lines}). Per chi legge sono uguali, ma un programma può distinguerle.`,
   besides: 'Per il resto, i testi differiscono solo nelle interruzioni di riga o in ciò che hai scelto di ignorare.',
   tooDifferent: 'I testi sono troppo grandi e diversi per confrontarli qui. Prova con una parte più piccola.',
   summary: (changed: number, added: number, removed: number) =>

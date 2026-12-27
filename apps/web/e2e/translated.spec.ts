@@ -62,7 +62,7 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
     await twins.expectSame('invisible character');
     await fill(twins, 'Old version', 'zebra\u00e9 1');
     await fill(twins, 'New version', 'zebrae\u0301 1');
-    await twins.expectSame('are one character in one version and several in the other');
+    await twins.expectSame('are stored differently in the two versions');
     await speakGerman(twins, 'Keine Unterschiede');
   },
 

@@ -14,7 +14,7 @@ const texts: Texts = {
   identical: 'Teksty są identyczne.',
   equivalent: 'Brak różnic do pokazania. Teksty różnią się tylko zakończeniami wierszy lub tym, co jest ignorowane.',
   none: 'Brak różnic do pokazania.',
-  inPieces: (letter: string, lines: string) => `Niektóre litery, na przykład „${letter}”, są w jednej wersji jednym znakiem, a w drugiej kilkoma (wiersze w nowej wersji: ${lines}). Dla czytelnika są takie same, ale program może je odróżnić.`,
+  inPieces: (letter: string, lines: string) => `Niektóre litery, na przykład „${letter}”, są w każdej wersji zapisane inaczej (wiersze w nowej wersji: ${lines}). Dla czytelnika są takie same, ale program może je odróżnić.`,
   besides: 'Poza tym teksty różnią się tylko zakończeniami wierszy lub tym, co jest ignorowane.',
   tooDifferent: 'Teksty są zbyt duże i zbyt różne, aby je tu porównać. Spróbuj z mniejszym fragmentem.',
   summary: (changed: number, added: number, removed: number) =>

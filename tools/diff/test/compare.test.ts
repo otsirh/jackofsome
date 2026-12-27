@@ -1,3 +1,4 @@
+import { lookOf } from '@jackofsome/kit';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -281,7 +282,7 @@ test.each([
     'ก เ\u0E01 แ\u0E01 ก\u0E32 ก\u0E33 ก\u0E49 แ\u0E23|ก', '◌\u0E35 ◌\u0E34', 'ກ ເ\u0E81 ກ\u0EB0 ເຂົ້າ', 'ត ត្រ ត្ត ប៊\u200Cិ ប៊\u200Dិ ប៊\u200Dី', 'န န္တ န္ဒ ကို ကိ',
     '👍\u{1F3FB} 👍\u{1F3FD} 👍', '👩\u200D👩\u200D👧 👩\u200D👩\u200D👦 👩 👩\u200D', '🇧🇬 🇧🇪', '1\uFE0F\u20E3 2\uFE0F\u20E3 1', '❤\uFE0F ❤ ❤\uFE0F\u200D🔥', 'ශ්\u200Dරී ශ්\u200Dරි', 'र\u200C\u094D|य र',
     // What looks the same and is not, and what is the same in one piece and in several.
-    'а a α', 'В в B b', 'k K \u212A k\u200D', '1 １ 1|１', 'ﬁ f|i', '; \u037E', '- \u2011 –', 'カ ｶ 力 ｶﾞ', '神 \uFA19', 'ي ی', '\u200B \u00AD \u200E \uFEFF \u200B|\u00AD',
+    'а a α', 'В в B b', 'k K \u212A k\u200D', '1 １ 1|１', 'ﬁ f|i', '; \u037E', '- \u2011 –', 'カ ｶ 力 ｶﾞ', '神 \uFA19', 'ي ی', '\u200B \u00AD \u200E \uFEFF \u200B|\u00AD', '\u200C \u200D \uFE0F \u034F \u200C|\u200D',
     'é e\u0301 е\u0301', 'й и\u0306', '한 \u1112\u1161\u11AB 하\u11AB 하',
   ].map((row) => row.split(' ').map((word) => word.split('|')));
   rows.push([[' '], [' ', ' '], ['\u3000'], ['\u00A0'], ['\t'], [' ', '\u00A0'], [' ', '\uFEFF']]);
@@ -326,7 +327,7 @@ test.each([
         const unmarked = (line: Line) => seen(line.parts.map((part) => (part.changed ? '' : part.text)).join(''));
         expect(unmarked(left)).toBe(unmarked(right));
         // Each mark can be seen as well: if there is nothing in it to see, it says what is there.
-        const unseen = [left, right].flatMap((line) => line.parts.filter(({ changed, odd, text }) => changed && !odd && /^[\u200B\u00AD\u200E\uFEFF]+$/.test(text)));
+        const unseen = [left, right].flatMap((line) => line.parts.filter(({ changed, odd, text }) => changed && !odd && lookOf(text) === ''));
         expect(unseen).toEqual([]);
         for (const line of [left, right]) expect(line.parts.some(({ odd }) => odd)).toBe((line.odd ?? []).length > 0);
       }

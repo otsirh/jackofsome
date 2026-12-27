@@ -13,7 +13,7 @@ const texts: Texts = {
   identical: '两段文本完全相同。',
   equivalent: '没有可显示的差异。两段文本仅在换行符或你选择忽略的内容上有所不同。',
   none: '没有可显示的差异。',
-  inPieces: (letter: string, lines: string) => `有些字母（例如“${letter}”）在一个版本中是一个字符，在另一个版本中是多个字符（新版本中的行：${lines}）。读起来没有区别，但程序可以区分它们。`,
+  inPieces: (letter: string, lines: string) => `有些字母（例如“${letter}”）在两个版本中的存储方式不同（新版本中的行：${lines}）。读起来没有区别，但程序可以区分它们。`,
   besides: '除此之外，两段文本仅在换行符或你选择忽略的内容上有所不同。',
   tooDifferent: '文本太大且差异过多，无法在此比较。请试试其中较小的一部分。',
   summary: (changed: number, added: number, removed: number) =>

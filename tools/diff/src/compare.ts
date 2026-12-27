@@ -40,8 +40,9 @@ export interface Comparison {
   removed: number;
   changed: number;
   /**
-   * Lines with a letter that is one character in one version and several in the other, by their numbers in the new one, and the
-   * first such letter. To a reader it is the same letter, so it is not marked, but to a program it is not.
+   * Lines with a letter that is stored differently in the two versions, by their numbers in the new one, and the first such
+   * letter: in one piece or in several, or as one of two characters that Unicode calls the same. To a reader it is the same
+   * letter, so it is not marked, but to a program it is not.
    */
   inPieces: { letter: string; lines: number[] } | null;
 }
@@ -419,9 +420,9 @@ const TOKENS = new RegExp([
   String.raw`[^\S\f\v\u2028\u2029\uFEFF]+`,
   String.raw`(?:\p{Regional_Indicator}{2}|[^])${ATTACHED}`,
 ].join('|'), 'gu');
-/** Any single character. The three parts of a Korean one can be characters of their own. */
+/** Any single character. The three parts of a Korean one can be characters of their own. Nothing is written on what nobody can see. */
 const CHARACTER = new RegExp(
-  String.raw`(?:(?:[\u1100-\u1112][\u1161-\u1175]|[\uAC00-\uD7A3])[\u11A8-\u11C2]?|\p{Regional_Indicator}{2}|[^])${ATTACHED}`, 'gu',
+  String.raw`[${UNSEEN}]|(?:(?:[\u1100-\u1112][\u1161-\u1175]|[\uAC00-\uD7A3])[\u11A8-\u11C2]?|\p{Regional_Indicator}{2}|[^])${ATTACHED}`, 'gu',
 );
 
 /**
@@ -432,14 +433,15 @@ const UNSPACED = String.raw`\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\u3006\u30FC\uFF70\u
 /** Such letters in a row, with everything attached to them. A vowel sign cannot begin it: it stays on what it is written on. */
 const RUN = new RegExp(String.raw`((?=\p{L})[${UNSPACED}][${UNSPACED}\p{M}\u200C\u200D]*)`, 'u');
 
-/** Such a letter and the spaces after it, which need not be the end of a word. */
-const SPACED = new RegExp(String.raw`([${UNSPACED}])[\s\u200B]+`, 'gu');
+/** Such a letter and the spaces after it, which need not be the end of a word. Two of the Khmer ones cannot be seen, and can stand anywhere. */
+const SPACED = new RegExp(String.raw`(?![${UNSEEN}])([${UNSPACED}])[\s\u200B]+`, 'gu');
 
 /**
  * Korean has spaces, also around words written with Chinese characters. A line may have only such words in one version
- * and Korean letters in the other, so one Korean line is enough for both to be cut at spaces only.
+ * and Korean letters in the other, so one Korean line is enough for both to be cut at spaces only. Four of the letters
+ * cannot be seen, and people put them into texts in any language.
  */
-const KOREAN = /\p{sc=Hang}/u;
+const KOREAN = new RegExp(String.raw`(?=\p{sc=Hang})[^${UNSEEN}]`, 'u');
 
 /** Divides letters that have no spaces between the words. */
 type Cut = (run: string) => string[];
@@ -499,7 +501,8 @@ interface Piece extends Part {
   key: string;
   /** What counts in how it looks. Nothing if nobody can see it. */
   look: string;
-  named?: Odd;
+  /** What is odd in it. */
+  named?: Odd[];
   /** Its characters, where they are not all marked alike. */
   letters?: Piece[];
 }
@@ -535,12 +538,18 @@ function compareWords(left: string, right: string, options: CompareOptions, time
   const alike = rest <= 0 ? undefined : options.ignoreCase
     ? inCommonIf(sought(wordsA), sought(wordsB), time.commonLook, rest, options, time)
     : inCommon(looks(wordsA), looks(wordsB), rest);
-  if (!alike) return [{ parts: [{ text: left, changed: true }] }, { parts: [{ text: right, changed: true }] }];
+  if (!alike) {
+    for (const piece of [...a, ...b]) piece.changed = true;
+    return [toLine(left, a), toLine(right, b)];
+  }
 
+  // To a reader the words of such a line are the same, and only the spaces between them are not. A joiner in Persian is like a
+  // narrow one, so what nobody can see has to be named here also where it belongs. Most lines have nothing of all that.
+  const isSpacing = (ODD.test(left) || ODD.test(right)) && withoutSpaces(left) === withoutSpaces(right);
   let i = 0;
   let j = 0;
   for (const [alikeA, alikeB] of [...alike, [wordsA.length, wordsB.length] as const]) {
-    if (alikeA > i || alikeB > j) markBlock(wordsA.slice(i, alikeA), wordsB.slice(j, alikeB), options, time);
+    if (alikeA > i || alikeB > j) markBlock(wordsA.slice(i, alikeA), wordsB.slice(j, alikeB), isSpacing, options, time);
     if (alikeA < wordsA.length) markAlike([wordsA[alikeA]!], [wordsB[alikeB]!], options, time);
     i = alikeA + 1;
     j = alikeB + 1;
@@ -548,8 +557,10 @@ function compareWords(left: string, right: string, options: CompareOptions, time
   return [toLine(left, a), toLine(right, b)];
 }
 
+const withoutSpaces = (line: string) => lookOf(line).replace(/\s+/g, '');
+
 /** Marks the words of a changed block. Of the text that looks the same at its start and at its end, only what differs. */
-function markBlock(a: Piece[], b: Piece[], options: CompareOptions, time: Time): void {
+function markBlock(a: Piece[], b: Piece[], isSpacing: boolean, options: CompareOptions, time: Time): void {
   // Where case does not count, two texts can be the same and not look the same: SS and ß.
   if (options.ignoreCase && isSame(a, b, options, time)) return;
   const [startA, startB] = alikeIn(a, b).at(-1) ?? [0, 0];
@@ -558,8 +569,8 @@ function markBlock(a: Piece[], b: Piece[], options: CompareOptions, time: Time):
   markAlike(a.slice(a.length - endA), b.slice(b.length - endB), options, time);
   const restA = a.slice(startA, a.length - endA);
   const restB = b.slice(startB, b.length - endB);
-  markWhole(restA, restB);
-  markWhole(restB, restA);
+  markWhole(restA, restB, isSpacing);
+  markWhole(restB, restA, isSpacing);
 }
 
 /**
@@ -615,9 +626,12 @@ function markAlike(a: Piece[], b: Piece[], options: CompareOptions, time: Time):
         const oddLike = remembered((letter) => oddIn(letter, like));
         for (const letter of letters) {
           letter.changed = true;
-          letter.named = isSeen ? oddLike(letter.text) : { character: letter.text, kind: 'unseen' };
+          letter.named = isSeen ? oddLike(letter.text) : unseenIn(letter.text);
         }
       }
+      // Both can have the same in another order, or one of them has it twice.
+      const all = [...one, ...other];
+      if (!all.some(({ named }) => named!.length > 0)) for (const letter of all) letter.named = unseenIn(letter.text);
     }
     i = endA;
     j = endB;
@@ -641,38 +655,47 @@ const partsOf = (text: string): string[] =>
  * What is odd about a character that looks the same as another one. To a reader it is one, but there can be more in it: accents,
  * or something invisible.
  */
-function oddIn(letter: string, other: string): Odd | undefined {
+function oddIn(letter: string, other: string): Odd[] {
   const others = new Set(partsOf(other));
   const whole = composed(letter);
   const isOne = Array.from(whole).length === 1;
-  for (const part of new Set(partsOf(letter))) {
-    if (others.has(part)) continue;
+  const odd = Array.from(new Set(partsOf(letter))).flatMap((part): Odd[] => {
+    if (others.has(part)) return [];
     // An accent alone would tell a reader less than the letter that has it.
     const character = /\p{M}/u.test(part) && isOne ? whole : part;
     const kind = kindOf(character, other);
-    if (kind) return { character, kind };
-  }
-  return undefined;
+    return kind ? [{ character, kind }] : [];
+  });
+  // Of what can be seen, one is enough to say what the letter is.
+  const seen = odd.find(({ kind }) => kind !== 'unseen');
+  return odd.filter((one) => one === seen || one.kind === 'unseen');
 }
 
-/** Marks words that only one of the lines has, and what is odd in them on its own: whoever sees another word looks no further. */
-function markWhole(words: Piece[], others: Piece[]): void {
+/** All that nobody can see in a text. */
+const unseenIn = (text: string): Odd[] =>
+  Array.from(text).filter((character) => IS_UNSEEN.test(character)).map((character) => ({ character, kind: 'unseen' }));
+
+/**
+ * Marks words that only one of the lines has, and what is odd in them on its own: whoever sees another word looks no further.
+ * `isSpacing`: the lines differ only in their spaces, and in what nobody can see.
+ */
+function markWhole(words: Piece[], others: Piece[], isSpacing: boolean): void {
+  for (const word of words) word.changed = true;
+  const isMixed = (text: string) => LATIN.test(text) && NOT_LATIN.test(text);
+  const strange = words.filter(({ text }) => ODD.test(text) || isMixed(text));
+  if (strange.length === 0) return;
   const [own, other] = [words, others].map((pieces) => pieces.map(({ text }) => text).join('')) as [string, string];
   const inOther = new Set(other);
   // A space that came or went together with words is a space like any.
-  const isAboutSpaces = lookOf(own).trim() === '' || /\s/.test(lookOf(other));
-  for (const word of words) {
-    word.changed = true;
-    const isMixed = LATIN.test(word.text) && NOT_LATIN.test(word.text);
-    if (!isMixed && !ODD.test(word.text)) continue;
-    const isAstray = isMixed ? strangersIn(word.text) : () => false;
-    const oddHere = remembered((text): Odd | undefined => {
-      const [first] = partsOf(text) as [string];
-      const isOdd = ODD.test(text) ? isAboutSpaces || !SPACE.test(text) : isAstray(first);
-      // A mark on nothing but what cannot be seen always says what is there. The other line can have the same under an accent.
-      const kind = isOdd && (word.look === '' || !inOther.has(first)) ? kindOf(first, '') : null;
-      return kind ? { character: first, kind } : undefined;
-    });
+  const isAboutSpaces = isSpacing || lookOf(own).trim() === '' || /\s/.test(lookOf(other));
+  const astray = new Set(unseenIn(isSpacing ? own : own.replace(AT_HOME, '')).map(({ character }) => character));
+  for (const word of strange) {
+    const isAstray = isMixed(word.text) ? strangersIn(word.text) : () => false;
+    const oddHere = remembered((letter) => partsOf(letter).flatMap((character): Odd[] => {
+      const isOdd = IS_UNSEEN.test(character) ? astray.has(character) : SPACE.test(character) ? isAboutSpaces : isAstray(character);
+      const kind = isOdd && !inOther.has(character) ? kindOf(character, '') : null;
+      return kind ? [{ character, kind }] : [];
+    }));
     word.letters = characters(word.text).map((text) => ({ text, counts: '', key: '', look: '', changed: true, named: oddHere(text) }));
   }
 }
@@ -680,8 +703,21 @@ function markWhole(words: Piece[], others: Piece[]): void {
 const LATIN = /\p{sc=Latn}/u;
 const NOT_LATIN = /[\p{sc=Cyrl}\p{sc=Grek}\p{sc=Armn}]/u;
 const SPACE = new RegExp(`^[${BLANK}]`, 'u');
-/** What is empty, or has no look, and does not belong to the character before it. */
-const ODD = new RegExp(`[${BLANK}]|(?![\\p{M}\\u200C\\u200D])[${UNSEEN}]`, 'u');
+const IS_UNSEEN = new RegExp(`^[${UNSEEN}]`, 'u');
+/** What is empty, or has no look. */
+const ODD = new RegExp(`[${BLANK}${UNSEEN}]`, 'u');
+
+/** Letters that have the same form whatever stands beside them: those of Europe, Korea, China and Japan. */
+const APART = String.raw`\p{sc=Latn}\p{sc=Cyrl}\p{sc=Grek}\p{sc=Armn}\p{sc=Hang}\p{sc=Hani}\p{sc=Hira}\p{sc=Kana}`;
+/** Characters with something after them that nobody can see and that belongs there. */
+const AT_HOME = new RegExp([
+  // The flag of England is a black one with letters behind it, and a figure on a key is one with a frame around it.
+  String.raw`\u{1F3F4}[\u{E0020}-\u{E007F}]+`, String.raw`[\d#*]\uFE0F\u20E3`,
+  // What joins two pictures into one, or the letters of Persian and Hindi, or keeps them from it.
+  String.raw`(?![${APART}${UNSEEN}])[\p{L}\p{Extended_Pictographic}\p{Regional_Indicator}](?:(?![${UNSEEN}])[\p{M}\p{Emoji_Modifier}])*\p{VS}?[\u200C\u200D]`,
+  // What chooses one form of a picture, of a Chinese character or of a Mongolian letter.
+  String.raw`[\p{Extended_Pictographic}\p{sc=Hani}\p{sc=Mong}]\p{VS}`,
+].join('|'), 'gu');
 
 /**
  * Tells which letters have got into a word in another alphabet, which has one that looks the same. A word is in the alphabet
@@ -698,23 +734,30 @@ function toLine(line: string, words: Piece[]): Omit<Line, 'number'> {
   const parts: Part[] = [];
   const odd = new Map<string, Odd>();
   const pieces = words.flatMap((word) => word.letters ?? word);
+  const isNamed = ({ named }: Piece) => named !== undefined && named.length > 0;
   let start = 0;
   let end = 0;
-  pieces.forEach(({ text, changed, named }, index) => {
-    end += text.length;
-    if (named && !odd.has(named.character)) odd.set(named.character, named);
+  pieces.forEach((piece, index) => {
+    end += piece.text.length;
+    for (const one of piece.named ?? []) if (!odd.has(one.character)) odd.set(one.character, one);
     const next = pieces[index + 1];
-    if (next && next.changed === changed && !next.named === !named) return;
-    parts.push({ text: line.slice(start, end), changed, ...(named && { odd: true }) });
+    if (next && next.changed === piece.changed && isNamed(next) === isNamed(piece)) return;
+    const text = line.slice(start, end);
+    // Of a mark on nothing but what nobody can see there would be nothing to see. So it always says what is there.
+    const unseen = piece.changed && ALL_UNSEEN.test(text) ? unseenIn(text) : [];
+    for (const one of unseen) if (!odd.has(one.character)) odd.set(one.character, one);
+    parts.push({ text, changed: piece.changed, ...((isNamed(piece) || unseen.length > 0) && { odd: true }) });
     start = end;
   });
   return { parts, ...(odd.size > 0 && { odd: [...odd.values()] }) };
 }
 
+const ALL_UNSEEN = new RegExp(`^[${UNSEEN}]+$`, 'u');
+
 /** Letters in a row, each of them in one piece. After the first piece come accents, or the parts of a Korean letter. */
 const IN_ONE = /[^\p{M}\u1161-\u1175\u11A8-\u11C2]+(?![\p{M}\u1161-\u1175\u11A8-\u11C2])/gu;
 
-/** Finds the lines with a letter that is not marked, and yet is in one piece in one version and in several in the other. */
+/** Finds the lines with a letter that is not marked, and yet is stored differently in the two versions. */
 function findPieces(rows: Row[], options: CompareOptions): Comparison['inPieces'] {
   const unmarked = ({ parts }: Line) => parts.reduce((text, part) => (part.changed ? text : text + part.text), '');
   // Where case does not count, letters in one piece can be the same though they are written in another way. Those in several stay,

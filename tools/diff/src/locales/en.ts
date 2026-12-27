@@ -12,7 +12,7 @@ const texts = {
   identical: 'The texts are exactly the same.',
   equivalent: 'No differences to show. The texts differ only in line endings or in what you chose to ignore.',
   none: 'No differences to show.',
-  inPieces: (letter: string, lines: string) => `Some letters, such as “${letter}”, are one character in one version and several in the other (lines in the new version: ${lines}). To a reader they are the same, but a program can tell them apart.`,
+  inPieces: (letter: string, lines: string) => `Some letters, such as “${letter}”, are stored differently in the two versions (lines in the new version: ${lines}). To a reader they are the same, but a program can tell them apart.`,
   besides: 'Apart from that, the texts differ only in line endings or in what you chose to ignore.',
   tooDifferent: 'The texts are too large and too different to compare here. Try a smaller part of them.',
   summary: (changed: number, added: number, removed: number) =>

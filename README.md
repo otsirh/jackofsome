@@ -1953,9 +1953,16 @@ it for a part of the text, it needs no mouse, a screen reader comes by it, and i
 words are matched by their look, but what is marked goes by the characters alone, so nothing that differs can pass for
 the same. Wide letters and digits, such as １２ and ＰＤＦ, are a difference too.
 
-A letter such as é, й or 한 can be one character or several, and a Mac, a PDF and Windows differ in that. To whoever reads
-it, it is the same letter, and it is not marked. A program can tell the two apart, so the page says in a sentence that
-there are such letters, and in which lines.
+What nobody can see is always called by its name where two lines differ in nothing else, whatever stands beside it, and so
+is every mark with nothing else in it. Some of these characters are at home behind the one before them: the zero width
+non-joiner in many Persian words, the joiners in Hindi and in emoji, the sign that makes a heart red. In a word that is
+another one anyway they are not mentioned (`AT_HOME` in `compare.ts`), but more of them than belong there are: a text can be
+hidden in them. `test/named.test.ts` puts all kinds of such characters in all kinds of places, and
+`test/every-difference.test.ts` compares thousands of texts made up by chance: if two differ, something is seen or named.
+
+A letter such as é, й or 한 can be one character or several, and a Mac, a PDF and Windows differ in that. A few, such as the
+Greek ά, Unicode simply has twice. To whoever reads it, it is the same letter, and it is not marked. A program can tell the
+two apart, so the page says in a sentence that there are such letters, and in which lines.
 
 Chinese, Japanese, Thai, Lao, Khmer and Burmese put no spaces between words, so there the browser's own dictionary
 (`Intl.Segmenter`) says where a word ends. Every browser has its own, so in these languages the marks may differ a

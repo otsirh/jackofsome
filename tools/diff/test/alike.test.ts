@@ -107,6 +107,14 @@ test('the same letters in one piece and in several are the same, and it is said 
   expect(compare(inPieces, whole, exact)!.rows.map((row) => show(row.left)).join('\n')).toBe(inPieces);
 });
 
+test('a letter that Unicode has twice, each time in one piece, is the same letter too', () => {
+  for (const [one, other, letter] of [['κ\u1f71ποιος', 'κ\u03acποιος', 'ά'], ['f\u0340', 'f\u0300', 'f\u0300']] as const) {
+    for (const [left, right] of [[one, other], [other, one]] as const) {
+      expect(compare(left, right, exact)).toMatchObject({ changed: 0, added: 0, removed: 0, inPieces: { letter, lines: [1] } });
+    }
+  }
+});
+
 test('beside another change the letters in pieces are not marked, but they are counted', () => {
   const { rows, inPieces } = compare('first\nМои\u0306 край, 5', 'first\nadded\nМой край, 6', exact)!;
   expect(rows.map((row) => [show(row.left), show(row.right)])).toEqual([['first', 'first'], [null, 'added'], ['Мои\u0306 край, [5]', 'Мой край, [6]']]);
