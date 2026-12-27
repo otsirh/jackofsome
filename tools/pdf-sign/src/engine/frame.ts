@@ -1,7 +1,7 @@
 import {
   clip, componentsToColor, degrees, drawEllipse, drawLine, drawRectangle, endPath, lineTo, moveTo, PDFArray, PDFDict, PDFName,
-  PDFStream, popGraphicsState, pushGraphicsState,
-  type Color, type PDFObject, type PDFOperator,
+  PDFRawStream, PDFStream, popGraphicsState, pushGraphicsState,
+  type Color, type PDFContext, type PDFObject, type PDFOperator, type PDFRef,
 } from '@cantoo/pdf-lib';
 import { colorOf, entry, inRange, number, numbers, sizeOf, text } from './entries.ts';
 import type { Matrix } from './types.ts';
@@ -97,6 +97,26 @@ export function frameOf(widget: PDFDict, isRadio = false): Frame | undefined {
     }
   }
   return { width, height, turn, box: [0, 0, across, up], inset: thickness * bands, round, operators };
+}
+
+/** A new drawing in the file. It can be read like those that came with it: what is under a signature has to be found there. */
+export function draw(context: PDFContext, ...what: Parameters<PDFContext['formXObject']>): PDFRef {
+  const drawing = context.formXObject(...what);
+  return context.register(PDFRawStream.of(drawing.dict, drawing.getContents()));
+}
+
+/**
+ * A copy of the look of a field or a note, for another drawing to draw it. There it has to say what it is, which goes without
+ * saying before. There it would count as well if it says that it is on a layer, and what it asks for but does not have,
+ * readers would take from what is around it.
+ */
+export function toDraw({ dict, contents }: PDFRawStream): PDFRawStream {
+  const copy = PDFRawStream.of(dict.clone(), contents);
+  copy.dict.set(PDFName.of('Type'), PDFName.of('XObject'));
+  copy.dict.set(PDFName.of('Subtype'), PDFName.of('Form'));
+  if (!(entry(dict, 'Resources') instanceof PDFDict)) copy.dict.set(PDFName.of('Resources'), dict.context.obj({}));
+  copy.dict.delete(PDFName.of('OC'));
+  return copy;
 }
 
 /**

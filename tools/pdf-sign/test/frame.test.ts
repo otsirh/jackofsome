@@ -1,6 +1,5 @@
 import {
-  decodePDFRawStream, PDFArray, PDFBool, PDFDict, PDFDocument, PDFName, PDFNumber, PDFObjectParser,
-  type PDFRawStream,
+  decodePDFRawStream, PDFArray, PDFBool, PDFDict, PDFDocument, PDFName, PDFNumber, PDFObjectParser, PDFRawStream, PDFRef, PDFString,
 } from '@cantoo/pdf-lib';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -333,11 +332,16 @@ test('the screen knows of the same room in a field as the file', async () => {
 describe('a box that has no drawing for when it is on', () => {
   /** Whether there is a mark this far to the right of the middle of the box, and this far up. */
   const isMarked = (show: Picture, [left, bottom]: Rect, across: number, up: number) => show(left + 10 + across, bottom + 10 + up) === 'mark';
-  /** Gives every box a drawing for when it is off, and only that. */
-  const drawnOff = (bytes: Uint8Array, content: string, dict: Record<string, number[]>) => changed(bytes, (doc) => {
-    const drawing = doc.context.register(doc.context.stream(content, { Type: 'XObject', Subtype: 'Form', ...dict }));
+  /** Gives every box a drawing for when it is off, and only that. The file has a layer that is not shown, as object 99. */
+  const drawnOff = (bytes: Uint8Array, content: string, says: string) => changed(bytes, (doc) => {
+    const layer = PDFRef.of(99);
+    doc.context.assign(layer, doc.context.obj({ Type: 'OCG', Name: PDFString.of('Notes') }));
+    doc.catalog.set(n('OCProperties'), doc.context.obj({ OCGs: [layer], D: { OFF: [layer] } }));
+    const dict = PDFObjectParser.forBytes(new TextEncoder().encode(`<< ${says} >>`), doc.context).parseObject() as PDFDict;
+    const drawing = doc.context.register(PDFRawStream.of(dict, new TextEncoder().encode(content)));
     for (const widget of widgetsOf(doc)) widget.set(n('AP'), doc.context.obj({ N: { Off: drawing } }));
   });
+  const FORM = '/Type /XObject /Subtype /Form';
 
   test('has its frame when it is off again as well', async () => {
     const boxes = [TICK_BOX, RADIO_BUTTON].map((field) => `${field} /MK << ${LINE} ${BACK} >> /BS << /S /B >>`);
@@ -382,7 +386,7 @@ describe('a box that has no drawing for when it is on', () => {
     const turns = [0, 90, 180, 270, -90, -180, 450];
     const boxes = await file(...turns.map((angle) => `${TICK_BOX} /MK << /R ${angle} >>`));
     // With a drawing for off, only the frame comes from it. It looks the same whichever way it is turned, and most do not turn it.
-    for (const bytes of [boxes, await drawnOff(boxes, '1 1 18 18 re S', { BBox: [0, 0, 20, 20] })]) {
+    for (const bytes of [boxes, await drawnOff(boxes, '1 1 18 18 re S', `${FORM} /BBox [0 0 20 20]`)]) {
       const show = await picture(await filled(await changed(bytes, (doc) => doc.getPage(0).node.set(n('Rotate'), PDFNumber.of(rotate)))));
       const corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const;
       const seen = turns.map((_, index) => corners.map(([across, up], corner) => {
@@ -397,13 +401,16 @@ describe('a box that has no drawing for when it is on', () => {
   });
 
   const frame = '0 0 0.8 RG 1 1 0.6 rg 2 w 0 0 20 20 re f 1 1 18 18 re S 1 0 0 RG 0 19 m 20 19 l S';
-  test.each<[string, string, Record<string, number[]>]>([
-    ['as it is', frame, { BBox: [0, 0, 20, 20] }],
-    ['larger, and moved', `0.5 0 0 0.5 30 40 cm ${frame}`, { BBox: [30, 40, 40, 50] }],
-    ['turned', frame, { BBox: [0, 0, 20, 20], Matrix: [0, 1, -1, 0, 0, 0] }],
-  ])('keeps the drawing it has for off under its mark: %s', async (_, content, dict) => {
+  test.each([
+    ['as it is', frame, `${FORM} /BBox [0 0 20 20]`],
+    ['larger, and moved', `0.5 0 0 0.5 30 40 cm ${frame}`, `${FORM} /BBox [30 40 40 50]`],
+    ['turned', frame, `${FORM} /BBox [0 0 20 20] /Matrix [0 1 -1 0 0 0]`],
+    // It goes without saying that the look of a field is a drawing, and readers do not ask it for a layer.
+    ['without a word on what it is', frame, '/BBox [0 0 20 20]'],
+    ['on a layer that is not shown', frame, `${FORM} /BBox [0 0 20 20] /OC 99 0 R`],
+  ])('keeps the drawing it has for off under its mark: %s', async (_, content, says) => {
     const boxes = [TICK_BOX, RADIO_BUTTON];
-    const bytes = await drawnOff(await file(...boxes), content, dict);
+    const bytes = await drawnOff(await file(...boxes), content, says);
     const [off, on] = [await picture(await filled(bytes, nothing)), await picture(await filled(bytes))];
     for (const [index, field] of boxes.entries()) {
       const rect = rectOf(field, index);
@@ -414,10 +421,10 @@ describe('a box that has no drawing for when it is on', () => {
     }
   });
 
-  test.each<[string, Record<string, number[]>]>([
-    ['is of no size', { BBox: [0, 0, 0, 0] }], ['is turned into nothing', { BBox: [0, 0, 20, 20], Matrix: [0, 0, 0, 0, 0, 0] }], ['does not say its size', {}],
-  ])('gets the frame the file gives it if its drawing for off %s', async (_, dict) => {
-    const ticked = await filled(await drawnOff(await file(`${TICK_BOX} /MK << ${LINE} >>`), '', dict));
+  test.each([
+    ['is of no size', `${FORM} /BBox [0 0 0 0]`], ['is turned into nothing', `${FORM} /BBox [0 0 20 20] /Matrix [0 0 0 0 0 0]`], ['does not say its size', FORM],
+  ])('gets the frame the file gives it if its drawing for off %s', async (_, says) => {
+    const ticked = await filled(await drawnOff(await file(`${TICK_BOX} /MK << ${LINE} >>`), '', says));
     for (const bytes of [ticked, await filled(ticked, nothing)]) expect(around(await picture(bytes), rectOf(TICK_BOX), 0.4)).toBe('line line line line');
   });
 });

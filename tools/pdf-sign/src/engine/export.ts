@@ -2,7 +2,7 @@ import {
   AcroButtonFlags, AcroTextFlags, beginText, concatTransformationMatrix, drawCheckMark, drawEllipse, drawObject, endText, LineCapStyle,
   moveText, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber, PDFStream, PDFString, popGraphicsState, pushGraphicsState, rgb,
   setFillingRgbColor,
-  type PDFDocument, type PDFFont, type PDFImage, type PDFObject,
+  type PDFDocument, type PDFFont, type PDFImage, type PDFObject, type PDFRawStream,
 } from '@cantoo/pdf-lib';
 import type { openPlainly } from '@jackofsome/pdf';
 import { load, save } from '@jackofsome/pdf/write';
@@ -10,7 +10,7 @@ import { fieldText, plainText, seenWith } from './characters.ts';
 import { count, entry, inherited } from './entries.ts';
 import { contentFor, drawValue, nameFont, wholeText, type Drawing } from './field-text.ts';
 import { drawnStates, findFields, optionsOf, valueIn, widgetDict, type FormField } from './fields.ts';
-import { frameOf, placeOf } from './frame.ts';
+import { draw, frameOf, placeOf, toDraw } from './frame.ts';
 import { invert, multiply } from './geometry.ts';
 import { touchedIn, unseenIn, type Drawn, type Made } from './look.ts';
 import { isOn } from './read.ts';
@@ -323,11 +323,10 @@ function drawState({ context }: PDFDocument, target: PDFDict, state: PDFObject |
   const { width, height, turn, box, inset, round, operators } = frame;
 
   const states = drawnStates(target)?.clone() ?? context.obj({});
-  let place = placeOf(states.lookup(OFF), box[2], box[3]);
-  if (!place) {
-    states.set(OFF, context.register(context.formXObject(operators, { BBox: [0, 0, width, height], Matrix: turn })));
-    place = [1, 0, 0, 1, 0, 0];
-  }
+  const off = states.lookup(OFF);
+  const place = placeOf(off, box[2], box[3]);
+  const ground = place ? context.register(toDraw(off as PDFRawStream)) : draw(context, operators, { BBox: [0, 0, width, height], Matrix: turn });
+  if (!place) states.set(OFF, ground);
 
   if (state !== OFF) {
     const size = Math.min(width, height) / 2 - inset;
@@ -335,10 +334,10 @@ function drawState({ context }: PDFDocument, target: PDFDict, state: PDFObject |
     const mark = round
       ? drawEllipse({ ...centre, xScale: size / 2, yScale: size / 2, borderColor: undefined, borderWidth: 0 })
       : drawCheckMark({ ...centre, size, thickness: 1.5 });
-    states.set(state, context.register(context.formXObject([
-      pushGraphicsState(), concatTransformationMatrix(...place), drawObject(OFF), popGraphicsState(),
+    states.set(state, draw(context, [
+      pushGraphicsState(), ...(place ? [concatTransformationMatrix(...place)] : []), drawObject(OFF), popGraphicsState(),
       concatTransformationMatrix(...turn), ...mark,
-    ], { BBox: box, Resources: { XObject: { Off: states.get(OFF)! } } })));
+    ], { BBox: box, Resources: { XObject: { Off: ground } } }));
   }
 
   const said = entry(target, 'AP');
