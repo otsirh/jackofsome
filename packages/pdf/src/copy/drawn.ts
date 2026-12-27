@@ -155,7 +155,10 @@ export interface Look {
  */
 export function* looksOn(page: PDFPageLeaf, { from = 0, alsoPrinted = false } = {}): Generator<Look> {
   const start = startOn(page);
-  for (const [index, note] of notesOf(page).entries()) {
+  const notes = notesOf(page);
+  const isField = (note: PDFDict) => note.lookup(name('Subtype')) === name('Widget');
+  // pdf.js and Chrome draw all fields last, wherever they stand in the list. Preview goes by the list.
+  for (const [index, note] of [...notes.filter((note) => !isField(note)), ...notes.filter(isField)].entries()) {
     const rect = boxIn(note.lookup(name('Rect')));
     if (!rect || (isHidden(note) && !(alsoPrinted && isPrinted(note)))) continue;
     const box = overlap(start.box, rect);
@@ -570,9 +573,9 @@ export function boxIn(object: PDFObject | undefined): Box | undefined {
   return numbers && around([[numbers[0], numbers[1]], [numbers[2], numbers[3]]]);
 }
 
-/** So many numbers from the beginning of a list, if that has them. */
+/** The numbers in a list, if it has just so many. Of a longer one readers take none. */
 export function numbersIn(object: PDFObject | undefined, count: number): number[] | undefined {
-  if (!(object instanceof PDFArray) || object.size() < count) return undefined;
+  if (!(object instanceof PDFArray) || object.size() !== count) return undefined;
   const numbers = Array.from({ length: count }, (_, index) => object.lookup(index)).map((value) => (value instanceof PDFNumber ? value.asNumber() : NaN));
   return numbers.every(Number.isFinite) ? numbers : undefined;
 }

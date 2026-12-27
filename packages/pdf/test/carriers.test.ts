@@ -548,10 +548,25 @@ describe('a page carries what is under a box on another one, if there is somethi
       const note = doc.context.obj({ Type: 'Annot', Subtype: 'Stamp', Rect: [40, 290, 110, 370], AP: { N: look } });
       draw(doc, HEAD, { XObject: { Im } }).node.addAnnot(doc.context.register(note));
     }, COVERED);
-    for (const more of [{}, { BBox: [0, 0, 0, 0] }, { BBox: [0, 0, 70, 0] }] satisfies Dict[]) {
+    for (const more of [{}, { BBox: [0, 0, 0, 0] }, { BBox: [0, 0, 70, 0] }, { BBox: [0, 0, 1, 1, 5] }] satisfies Dict[]) {
       expect(await noted('1 g 0 0 70 80 re f', more)).toEqual([1]);
       expect(await noted('1 g 0 0 1 1 re f', more)).toEqual([]);
     }
+  });
+
+  test('as a field that comes before it in the list of notes: pdf.js draws all fields last', async () => {
+    const listed = (...notes: [Subtype: string, content: string][]) => carriers((doc) => {
+      const XObject = { Im: picture(doc) };
+      draw(doc, HEAD, { XObject });
+      const page = draw(doc, '');
+      for (const [Subtype, content] of notes) {
+        page.node.addAnnot(doc.context.register(doc.context.obj({ Type: 'Annot', Subtype, Rect: WHOLE, AP: { N: form(doc, content, { XObject }) } })));
+      }
+    }, COVERED);
+    expect(await listed(['Widget', SOLID], ['Stamp', HEAD])).toEqual([1]);
+    expect(await listed(['Stamp', HEAD], ['Widget', SOLID])).toEqual([1]);
+    expect(await listed(['Stamp', SOLID], ['Stamp', HEAD])).toEqual([]);
+    expect(await listed(['Widget', HEAD], ['Stamp', SOLID])).toEqual([]);
   });
 
   test('unless the page shows it at another place as well', async () => {

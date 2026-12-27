@@ -132,8 +132,12 @@ describe('what is added to a page is seen on top of', () => {
     ['a look that asks for what it does not have', file([['']], { 20: `<< ${STAMP} /AP << /N 40 0 R >> >>`, 40: stream(`${YELLOW} q /Inner Do Q`, '/BBox [0 0 100 40]') }), flat(YELLOW)],
     ['a look that leaves everything open', file([['/Subtype /Stamp', `q .5 0 0 .5 0 0 cm /Span BMC 1 1 .6 rg 0 0 200 80 re f BT /F1 9 Tf`]]), flat(YELLOW)],
     ['one that does not say how large it is', file([['/Subtype /Stamp', `%box\n${YELLOW} 0 0 1 rg 0 0 10 10 re f`]]), flat(YELLOW, '0 0 1 rg 0 0 10 10 re f')],
+    // A box has four numbers. If there are more, nobody goes by it.
+    ['one that says how large it is in too many numbers', file([['']], { 20: `<< ${STAMP} /AP << /N 40 0 R >> >>`, 40: stream(`${YELLOW} ${LETTERS}`, `/BBox [0 0 1 1 5 5] ${LISTS}`) }), flat(YELLOW, LETTERS)],
     ['two that lie on each other', file([['/Subtype /Square', `0 .6 1 rg 0 0 100 40 re f ${LETTERS}`], [SIGNATURE, YELLOW]]), flat(YELLOW)],
     ['one that lies on another one only in part', file([['/Subtype /Square /Rect [60 60 160 100]', `0 .6 1 rg 0 0 100 40 re f ${LETTERS}`], [SIGNATURE, YELLOW]]), flat(`1 0 0 1 -40 -20 cm 0 .6 1 rg 0 0 100 40 re f ${LETTERS}`, YELLOW)],
+    // pdf.js and Chrome draw all fields after all other notes, wherever they stand in the list.
+    ['a field that is listed before what it lies on', file([[SIGNATURE, YELLOW], ['/Subtype /Square /Rect [60 60 160 100]', `0 .6 1 rg 0 0 100 40 re f ${LETTERS}`]]), flat(`1 0 0 1 -40 -20 cm 0 .6 1 rg 0 0 100 40 re f ${LETTERS}`, YELLOW)],
     ['a field of a page that pdf.js does not read to its end', file([[SIGNATURE, YELLOW]], {}, '/Pattern cs /Nowhere scn 0 0 9 9 re f'), flat(YELLOW)],
   ])('%s', async (_, bytes, same) => {
     const signed = await sign(bytes, items);
@@ -373,8 +377,8 @@ describe('a note', () => {
     const beside = await saved([`${SIGNATURE} /Rect [100 80 150 120]`, YELLOW], [`${LAYERED} /Rect [150 80 200 120]`, YELLOW]);
     expect(beside.looks).toEqual([false, true]);
     expect([at(beside.picture, 140, 100), at(beside.picture, 170, 100)]).toEqual([at(plain, 140, 100), [255, 255, 153]]);
-    // The stamp is over the field.
-    expect((await saved([SIGNATURE, YELLOW], [LAYERED, YELLOW])).looks).toEqual([false, true]);
+    // The stamp is over a note.
+    expect((await saved(['/Subtype /Square', YELLOW], [LAYERED, YELLOW])).looks).toEqual([false, true]);
     // It is under the field. If that went, it would come to light.
     expect((await saved([LAYERED, YELLOW], [SIGNATURE, WHITE])).looks).toEqual([true, true]);
   });
