@@ -39,11 +39,10 @@ class Glass {
     await this.browser.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   }
 
-  /** Two fingers around something, which stays where it is. */
-  async enlarge(thing: Locator, scaleFactor: number): Promise<void> {
-    const { x, y, width, height } = await this.box(thing);
-    await this.browser.send('Input.synthesizePinchGesture', { x: x + width / 2, y: y + height / 2, scaleFactor, gestureSourceType: 'touch' });
-    expect((await this.view()).zoom).toBeGreaterThan(1.3);
+  /** As if two fingers had made the page larger, with something in the middle. What real ones do is in `palm.spec.ts`. */
+  async enlarge(thing: Locator, zoom: number): Promise<void> {
+    await this.setZoom(zoom);
+    await thing.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
   }
 
   async setZoom(zoom: number): Promise<void> {

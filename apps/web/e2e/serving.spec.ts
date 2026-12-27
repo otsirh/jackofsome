@@ -109,8 +109,10 @@ test.describe('with nothing held back', () => {
     await site.open('/');
     await page.getByRole('link', { name: 'Fill and sign PDF' }).click();
     await expect(page.locator('.tool main')).toBeVisible();
-    // Not even a warning, such as the one for every name in our headers that the browser does not know.
-    expect(said).toEqual([]);
+    // Not even a warning, such as the one for every name in our headers that the browser does not know. On Linux, Bluetooth
+    // for pages is still behind a switch in Chromium. The name stays there for the systems where it is not.
+    const onLinux = "Error with Permissions-Policy header: Unrecognized feature: 'bluetooth'.";
+    expect(said.filter((text) => process.platform !== 'linux' || text !== onLinux)).toEqual([]);
   });
 });
 

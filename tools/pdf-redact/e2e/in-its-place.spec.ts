@@ -94,8 +94,9 @@ test('a press stops the page on its way to a message', async ({ page, site }) =>
   await site.drag(paper(page, 12), ...TEXT, WIDTH);
   const { x, y } = (await paper(page, 12).boundingBox())!;
   const start = await page.evaluate(() => scrollY);
-  await site.download(download(page));
+  // The mouse is there already. On its way from the button it would come too late on a slow computer.
   await page.mouse.move(x + 100, y + 60);
+  await site.download(() => download(page).press('Enter'));
   await page.waitForFunction((start) => scrollY < start - 50, start);
   await page.mouse.down();
   // Firefox is ahead of what the page itself knows, and goes back to that at first.

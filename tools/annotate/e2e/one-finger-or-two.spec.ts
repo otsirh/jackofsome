@@ -11,7 +11,11 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const marks = (page: Page) => page.getByRole('group');
 const hint = (page: Page) => page.locator('.hint');
 const scrolled = (page: Page) => page.evaluate(() => window.scrollY);
-const scrollTo = (page: Page, top: number) => page.evaluate((top) => window.scrollTo(0, top), top);
+/** And waits a moment. A finger that comes down while the page still moves only stops it. */
+async function scrollTo(page: Page, top: number): Promise<void> {
+  await page.evaluate((top) => window.scrollTo(0, top), top);
+  await page.waitForTimeout(200);
+}
 /** Fingers go 250 pixels up here. The page goes along for most of that: a browser first waits whether they mean to scroll. */
 const ALONG = 150;
 

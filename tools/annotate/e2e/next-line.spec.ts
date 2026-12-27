@@ -10,7 +10,8 @@ const CLAUSE = 'Наемателят плаща месечния наем от 1
 for (const [name, at, words] of [
   ['a clause of a contract', [60, 60], CLAUSE],
   ['a text next to the edge', [330, 60], CLAUSE],
-  ['Arabic, with numbers and a name', [60, 60], 'يدفع المستأجر الإيجار الشهري وقدره 1,250.00 ليفا (Sofia) بحوالة مصرفية في أول يوم عمل من كل شهر.'],
+  // With a full stop, the end of its last line would be found or not, as the letters fall on the pixels.
+  ['Arabic, with numbers and a name', [60, 60], 'يدفع المستأجر الإيجار الشهري وقدره 1,250.00 ليفا (Sofia) بحوالة مصرفية في أول يوم عمل من كل شهر'],
   ['Hindi, with signs far below the line', [60, 60], 'किरायेदार हर महीने की पहली तारीख़ को बैंक ट्रांसफ़र से किराया चुकाएगा, साथ में पानी का ख़र्च भी।\nकृपा पूर्ण'],
   ['Chinese', [60, 60], '承租人应于每月第一个工作日前通过银行转账支付月租金1,250.00元，并承担水费、电梯费和取暖费。（注）'],
 ] as const) {

@@ -87,7 +87,8 @@ export function toolAssets(): Plugin {
  *
  * Only names that Chromium has had for years belong here. Brave and other browsers made from it leave some of the newer
  * features out, and for every name that they do not know they write a warning into the console of each page. The name
- * would protect nobody there: a browser that does not know it does not have the feature either.
+ * would protect nobody there: a browser that does not know it does not have the feature either. `bluetooth` is one that
+ * Chromium knows everywhere but on Linux.
  */
 const UNUSED = `
   accelerometer bluetooth camera display-capture fullscreen geolocation gyroscope hid idle-detection local-fonts

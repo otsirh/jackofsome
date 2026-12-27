@@ -1211,9 +1211,11 @@ test('a page is turned', async ({ page, site }) => {
   can go away, fall silent or get a new version of the site (`packages/e2e/src/host.ts`).
 - **It waits for what a person would wait for,** and never for a while. A test that passes only sometimes is a mistake to
   be found, so nothing is tried a second time.
-- **It is faster than a person,** and two presses in one place right after each other are a double click, of which only
-  the first one counts. A test that means both lets the clock of the page go on in between: `page.clock.install()`
-  before the page is opened, and then `page.clock.runFor(600)`.
+- **It is faster than a person.** From a button to a place on a page or a picture a hand needs a moment, and only then has
+  the tool said above it what can be done now. So `site.clickAt()` and `site.drag()` wait as long.
+- **Two presses in one place** right after each other are a double click, of which only the first one counts. A test
+  that means both lets the clock of the page go on in between: `page.clock.install()` before the page is opened, and
+  then `page.clock.runFor(600)`.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
   colors, in English and in Arabic. It also asks for a heading, a main part and a name for every toolbar and row of
   tabs, and that a screen reader reads out every message. One that only repeats another says so with `aria-live="off"`.

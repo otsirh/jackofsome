@@ -35,6 +35,10 @@ function tooLong(buttons: Element[]): (string | null)[] {
   }).map((button) => button.textContent);
 }
 
+// To measure takes a while, on a slow computer more than ten seconds. By then the page would say that something is long in coming.
+// So here no seconds go by for it (`afterAwake()`).
+test.beforeEach(({ page }) => page.addInitScript(() => void Object.assign(window, { setInterval: () => 0 })));
+
 /** Such files of the site do not arrive until this is called. */
 async function holdBack(page: Page, files: RegExp): Promise<() => void> {
   let letGo = () => {};

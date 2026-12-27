@@ -111,11 +111,19 @@ export class Site {
     await picker.setFiles(asList(files).map(toPayload));
   }
 
-  /** For a person who has only a keyboard: from the next page on, the test fails if the page hears of a mouse or a finger. */
+  /**
+   * For a person who has only a keyboard: from the next page on, the test fails if the page hears of a mouse or a finger.
+   * On Linux and on Windows, Chromium tells every new page where the mouse is, although nobody has moved it. So a movement
+   * counts only from the first key on.
+   */
   async putMouseAway(): Promise<void> {
     await this.page.addInitScript(() => {
+      let hasBegun = false;
+      window.addEventListener('keydown', () => (hasBegun = true), true);
       for (const type of ['pointermove', 'pointerdown', 'mousemove', 'mousedown', 'touchstart', 'wheel']) {
-        window.addEventListener(type, () => console.error(`There is no mouse here, and the page hears of a ${type}`), true);
+        window.addEventListener(type, () => {
+          if (hasBegun || !type.endsWith('move')) console.error(`There is no mouse here, and the page hears of a ${type}`);
+        }, true);
       }
     });
   }
@@ -162,6 +170,11 @@ export class Site {
       Object.defineProperty(visualViewport, 'height', { configurable: true, value: innerHeight - height });
       visualViewport!.dispatchEvent(new Event('resize'));
     }, height);
+  }
+
+  /** Waits until the page has stood still for some frames. On a slow computer that takes longer than any time one could think of. */
+  comeToRest(): Promise<void> {
+    return this.page.evaluate(comeToRest);
   }
 
   private async changeScreen(width: number, height: number, deviceScaleFactor: number): Promise<void> {
@@ -236,7 +249,16 @@ export class Site {
    * pixels of the picture or the points of the page, and the place is in the same. Left out, both are as on the screen.
    */
   async clickAt(area: Locator, place: Place, width?: number): Promise<void> {
+    await this.getThere();
     await area.click({ position: await onScreen(area, place, width) });
+  }
+
+  /**
+   * Nobody gets from a button to the work as fast as a test. What a tool says above the work changes 100 ms after a press
+   * (`atWork.ts` in the kit). With more lines the work can go down by as much, and a place measured just before that is gone.
+   */
+  private async getThere(): Promise<void> {
+    await this.page.waitForTimeout(150);
   }
 
   /**
@@ -259,6 +281,7 @@ export class Site {
    * when it is halfway there.
    */
   async drag(area: Locator, from: Place, to: Place, width?: number, meanwhile?: () => Promise<unknown>): Promise<void> {
+    await this.getThere();
     // Each scrolls there if it has to, and makes sure that nothing lies on top.
     await area.hover({ position: await onScreen(area, to, width) });
     await area.hover({ position: await onScreen(area, from, width) });
@@ -279,6 +302,7 @@ export class Site {
    * others it can tap, with `locator.tap()`.
    */
   async dragFinger(area: Locator, from: Place, to: Place, { width, rested }: { width?: number; rested?: () => Promise<unknown> } = {}): Promise<void> {
+    await this.getThere();
     await area.scrollIntoViewIfNeeded();
     const { x, y } = (await area.boundingBox())!;
     const [start, end] = [await onScreen(area, from, width), await onScreen(area, to, width)];
@@ -295,7 +319,7 @@ export class Site {
     await this.page.waitForTimeout(100);
     await touch('touchEnd');
     await browser.detach();
-    await this.page.evaluate(comeToRest);
+    await this.comeToRest();
   }
 
   /**
@@ -303,6 +327,7 @@ export class Site {
    * have them all at once, in a context with `hasTouch`.
    */
   async hands(area: Locator, width?: number): Promise<Hands> {
+    await this.getThere();
     await area.scrollIntoViewIfNeeded();
     const { x, y, ...size } = (await area.boundingBox())!;
     const scale = width === undefined ? 1 : size.width / width;
