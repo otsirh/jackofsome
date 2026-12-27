@@ -1,7 +1,7 @@
 import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice, useLacking } from '@jackofsome/image';
 import {
   arrivalOf, belongsToField, bringIntoView, Button, DownloadButton, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace,
-  isFolder, keepAsking, kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, Notices, openFolder, realType, Sentence, setApart,
+  isFolder, keepAsking, kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, Notices, openFolder, Outdated, realType, Sentence, setApart,
   shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, useNames, usePageFiles, useShowOnce, useUnsavedGuard, useUpToDate,
   type History, type ToolProps, type Way,
 } from '@jackofsome/kit';
@@ -9,7 +9,7 @@ import { loadPdfjs, PasswordDialog, pdfMessages, PrintInstead, useOtherReasons }
 import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { AttachedNotice } from './AttachedNotice.tsx';
 import type { Picture } from './engine/assemble.ts';
-import { hasUnsaved, movePages, SourceError, StillThereError, turnPages, type Page } from './engine/pages.ts';
+import { hasUnsaved, movePages, sameContents, SourceError, StillThereError, turnPages, type Contents, type Page } from './engine/pages.ts';
 import { Icon } from './Icon.tsx';
 import { messages } from './messages.ts';
 import css from './pdf-pages.module.css';
@@ -26,6 +26,12 @@ const TYPES = ['application/pdf', ...IMAGE_TYPES];
 /** Writing the file takes a library that looking at pages does not, so it is fetched apart. */
 const loadEngine = () => import('./engine/assemble.ts');
 const NONE: ReadonlySet<string> = new Set();
+
+/** What a file was made from, and where the history was then. */
+interface Made {
+  from: Contents;
+  at: History<Page[]>;
+}
 
 export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
@@ -61,9 +67,11 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const making = useRef<AbortController>(null);
   /** Where the history was when the last file was made. */
   const [saved, setSaved] = useState<History<Page[]>>(history);
+  /** The last file that the person has got. */
+  const [made, setMade] = useState<Made & { key: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  /** A file that is not handed over yet, because these pages in it carry a part of a deleted one. And what it was made from. */
-  const [still, setStill] = useState<{ carrying: Page[]; bytes: Uint8Array; made: History<Page[]> } | null>(null);
+  /** A file that is not handed over yet, because these pages in it carry a part of a deleted one. */
+  const [still, setStill] = useState<Made & { carrying: Page[]; bytes: Uint8Array } | null>(null);
   /** Pages to save as pictures once the browser lets the page read what it draws. */
   const [undrawn, setUndrawn] = useState<Page[]>([]);
   const input = useRef<HTMLInputElement>(null);
@@ -205,16 +213,20 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   }, [hasPages]);
 
   /** What the new file is made from. With something else it is another file. */
-  const contents = useMemo(() => ({ pages, withAttached }), [pages, withAttached]);
+  const contents = useMemo((): Contents => ({ pages, withAttached }), [pages, withAttached]);
   // Without a question nothing is set, because that alone would draw all the pages once more.
   useEffect(() => {
     if (still) setStill(null);
   }, [contents]);
 
-  const isUpToDate = useUpToDate(contents);
-  const handOver = (bytes: Uint8Array, made: History<Page[]>, way: Way, madeFrom?: unknown) => {
-    const name = newFileName(sources.get(made.present[0]!.source)!.name, '-pages.pdf');
-    void downloadBytes(bytes, name, 'application/pdf', madeFrom, isUpToDate, way).then((isTaken) => isTaken && setSaved(made));
+  const isUpToDate = useUpToDate(contents, sameContents);
+  const handOver = (bytes: Uint8Array, { at, from }: Made, way: Way, madeFrom?: unknown) => {
+    const name = newFileName(sources.get(from.pages[0]!.source)!.name, '-pages.pdf');
+    void downloadBytes(bytes, name, 'application/pdf', madeFrom, () => isUpToDate(from), way).then((isTaken) => {
+      if (!isTaken) return;
+      setSaved(at);
+      setMade({ at, from, key: crypto.randomUUID() });
+    });
   };
   /** How the file was asked for last. Whoever answers a question about it, or has it tried again, still means that. */
   const [asked, setAsked] = useState<Way>('download');
@@ -224,6 +236,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     setSaving(true);
     setProblem(null);
     setUndrawn([]);
+    setMade(null);
     // While pictures are made, the question that this is the answer to stays: if there is none, the file can still be had.
     if (asPictures.length === 0) setStill(null);
     try {
@@ -235,11 +248,11 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         signal.throwIfAborted();
       }
       const data = new Map([...sources].map(([id, source]) => [id, source.data]));
-      handOver(await assemble(data, pages, signal, pictures, withAttached), history, way, contents);
+      handOver(await assemble(data, pages, signal, pictures, withAttached), { at: history, from: contents }, way, contents);
       setStill(null);
     } catch (error) {
       if (signal.aborted) return;
-      if (error instanceof StillThereError) return setStill({ carrying: error.pages, bytes: error.bytes, made: history });
+      if (error instanceof StillThereError) return setStill({ carrying: error.pages, bytes: error.bytes, at: history, from: contents });
       if (error instanceof ReadBackError) return setUndrawn(asPictures);
       console.error(error);
       const broken = error instanceof SourceError && sources.get(error.source);
@@ -363,15 +376,16 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         {refusal}
         {failureList}
         {problem && <p className="error" role="alert" ref={bringIntoView}><Sentence>{problem}</Sentence></p>}
+        {made && <Outdated key={made.key} isUpToDate={sameContents(contents, made.from)} />}
         {undrawn.length > 0 && <ReadBackNotice onRetry={() => void download(asked, undrawn)} />}
         {still && (
           <div className="notice" ref={bringIntoView}>
             <div role="alert">
-              <p>{t.stillThere(still.carrying.map((page) => still.made.present.indexOf(page) + 1).join(', '))}</p>
+              <p>{t.stillThere(still.carrying.map((page) => still.from.pages.indexOf(page) + 1).join(', '))}</p>
               <p>{t.asPicture}</p>
             </div>
             <Button className="btn btn-primary" off={saving} onClick={() => void download(asked, still.carrying)}>{t.savePicture}</Button>
-            <Button className="btn" off={saving} onClick={() => handOver(still.bytes, still.made, asked)}>
+            <Button className="btn" off={saving} onClick={() => handOver(still.bytes, still, asked)}>
               {asked === 'share' ? t.shareAnyway : t.downloadAnyway}
             </Button>
           </div>

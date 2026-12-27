@@ -1,8 +1,9 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
   belongsToField, belongsToInputMethod, bringIntoView, Button, DownloadButton, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut,
-  isFromRight, LINE_HEIGHT, newFileName, Notices, shortcutLetter, STAYS_HERE, typingBox, useAboveKeyboard, useExactLetters, useHistory, useKeyboard,
-  useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid, useSamePlace, useUnsavedGuard, useUpToDate, visiblePart, type History, type Way,
+  isFromRight, LINE_HEIGHT, newFileName, Notices, Outdated, shortcutLetter, STAYS_HERE, typingBox, useAboveKeyboard, useExactLetters, useHistory,
+  useKeyboard, useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid, useSamePlace, useUnsavedGuard, useUpToDate, visiblePart, type History,
+  type Way,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import css from './annotate.module.css';
@@ -92,6 +93,8 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
 
   /** Where the history was when the image was last asked for, to be copied or downloaded. */
   const [saved, setSaved] = useState<History<Scene>>(history);
+  /** What the last file shows that the person has got. */
+  const [made, setMade] = useState<{ scene: Scene; key: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [problem, setProblem] = useState<'tooLarge' | 'copyFailed' | 'downloadFailed' | null>(null);
   /** The browser had no room for the image at its full size, and what was copied or downloaded is smaller. */
@@ -406,12 +409,17 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     setProblem(null);
     setCapped(false);
     setRefused(null);
+    setMade(null);
     try {
       // A photo stays a photo: as a PNG it would be many times heavier. One that is see-through comes back as a PNG all the same.
       const type = image.lossy === null ? null : image.lossy ? 'image/jpeg' : 'image/png';
       const { blob, capped } = await renderImage(bitmap, now.present.shapes, view, type, image.size);
       const name = newFileName(image.name, `-marked.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`);
-      void downloadBytes(new Uint8Array(await blob.arrayBuffer()), name, blob.type, undefined, isUpToDate, way).then((isTaken) => isTaken && setSaved(now));
+      void downloadBytes(new Uint8Array(await blob.arrayBuffer()), name, blob.type, undefined, isUpToDate, way).then((isTaken) => {
+        if (!isTaken) return;
+        setSaved(now);
+        setMade({ scene: now.present, key: crypto.randomUUID() });
+      });
       setCapped(capped);
     } catch (error) {
       if (error instanceof ReadBackError) return setRefused(way);
@@ -541,6 +549,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         {problem && <p className="error" role="alert" ref={bringIntoView}>{t[problem]}</p>}
         {tooLong && <p className="error" role="alert" ref={bringIntoView}>{t.tooLong}</p>}
         {capped && <div className={css.notice}><p className="notice" role="status" ref={bringIntoView}>{t.capped}</p></div>}
+        {made && <Outdated key={made.key} className={css.notice} isUpToDate={isSame(now.present, made.scene)} />}
         {refused && <div className={css.notice}><ReadBackNotice onRetry={() => void (refused === 'copy' ? copy() : download(refused))} /></div>}
         <Hint
           id={keysId} on={keyboard.on} tool={tool} text={t.hints[tool]} twoFingers={isFinger && goesOn && !scrolls && t.twoFingers}

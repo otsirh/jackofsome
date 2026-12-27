@@ -109,9 +109,10 @@ export function dismissWaiting(): void {
 
 /**
  * For a tool that takes a while to make its file: whether the work on the screen is still the same as when the file was
- * asked for. `downloadBlob()` takes this along with the file, in case that has to wait for another press.
+ * asked for, or as it was in what the file was `made` from. `downloadBlob()` takes this along with the file, in case that has
+ * to wait for another press.
  */
-export function useUpToDate<T>(work: T, isSame: (one: T, other: T) => boolean = Object.is): () => boolean {
+export function useUpToDate<T>(work: T, isSame: (one: T, other: T) => boolean = Object.is): (made?: T) => boolean {
   const now = useRef(work);
   useLayoutEffect(() => {
     now.current = work;
@@ -122,5 +123,5 @@ export function useUpToDate<T>(work: T, isSame: (one: T, other: T) => boolean = 
     // When the tool is gone, its file can still be had, but nobody could make another one.
     if (said.waiting && !said.waiting.isUpToDate()) end(said.waiting, false);
   }, []);
-  return () => isSame(work, now.current);
+  return (made = work) => isSame(made, now.current);
 }

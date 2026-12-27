@@ -23,7 +23,7 @@ export function downloadBytes(
  *
  * A file with the time in it, as a new PDF or a ZIP has, is never the same twice, and two blobs cannot be compared on the
  * spot. For these `madeFrom` says what the file was made from: an object that stays the same one for as long as the file
- * would be the same.
+ * would be the same, or a text that does.
  *
  * A file that takes a while to be made may have to wait for another press, see `share()`. For such a one `isUpToDate` tells
  * whether the work is still the same by then, see `useUpToDate()`.

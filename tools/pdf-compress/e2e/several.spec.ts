@@ -14,6 +14,8 @@ const textsOf = (files: TestFile[]) => Promise.all(files.map(async (file) => (aw
 
 const SMALLER = 'Nothing was lost: the file was only packed more tightly.';
 const GONE = 'The file could not be read. It may have been moved, deleted or changed since it was chosen. Choose it again.';
+/** Where that is said of an archive. What floats over the list only leads there. */
+const outdated = (page: Page) => page.locator('[role=status]').filter({ hasText: 'The file was made without your latest changes. Download it again.' });
 
 test('several PDFs dropped on the home page get under the limit, and come in one archive', async ({ page, site }) => {
   await site.open('/', upTo(10));
@@ -227,6 +229,28 @@ test('a file that was to stay as it is, but is gone by now, is not missing witho
   const files = readZip(await site.download(all(page)));
   expect(files.map(({ name }) => name)).toEqual(['contract-small.pdf', 'annex-small.pdf']);
   await expect(row(page, 'letter.pdf').getByRole('alert')).toHaveText(GONE);
+  // The person has changed nothing.
+  await expect(all(page)).toBeEnabled();
+  await expect(outdated(page)).toHaveCount(0);
+});
+
+test('whoever changes the list while the archive is put together hears that it is without that', async ({ page, site }) => {
+  await site.open('/pdf-compress', upTo(10));
+  await site.drop([loose('contract.pdf', 'Contract'), loose('annex.pdf', 'Annex'), loose('plan.pdf', 'Plan')]);
+  await expect(page.getByText(SMALLER)).toHaveCount(3);
+  // From here on nothing but the archive reads the files.
+  const letGo = await site.holdNextFile();
+  const first = await site.download(async () => {
+    await all(page).click();
+    await page.getByRole('button', { name: 'Remove: annex.pdf' }).click();
+    await letGo();
+  });
+  expect(readZip(first).map(({ name }) => name)).toEqual(['contract-small.pdf', 'annex-small.pdf', 'plan-small.pdf']);
+  await expect(outdated(page)).toBeVisible();
+
+  const second = await site.download(all(page));
+  expect(readZip(second).map(({ name }) => name)).toEqual(['contract-small.pdf', 'plan-small.pdf']);
+  await expect(outdated(page)).toHaveCount(0);
 });
 
 test('a browser that withholds what it draws holds up only the files with pictures, until it is allowed', async ({ page, site }) => {

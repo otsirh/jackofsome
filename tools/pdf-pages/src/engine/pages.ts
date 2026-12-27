@@ -29,6 +29,20 @@ export interface Page {
   turn: Turn;
 }
 
+/** What a new file is made of. With something else it is another one. */
+export interface Contents {
+  pages: Page[];
+  /** The PDFs whose attached files go into it. */
+  withAttached: ReadonlySet<string>;
+}
+
+/** Whether the same file comes of both. A page that was turned once around, or moved there and back, is where it was. */
+export function sameContents(one: Contents, other: Contents): boolean {
+  return one.pages.length === other.pages.length && one.withAttached.size === other.withAttached.size
+    && one.pages.every(({ id, turn }, index) => id === other.pages[index]!.id && turn === other.pages[index]!.turn)
+    && [...one.withAttached].every((source) => other.withAttached.has(source));
+}
+
 /** Moves the chosen pages, in their current order, in front of what is now at `before`. */
 export function movePages(pages: Page[], ids: ReadonlySet<string>, before: number): Page[] {
   const chosen = pages.filter((page) => ids.has(page.id));

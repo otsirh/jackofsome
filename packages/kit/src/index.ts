@@ -14,6 +14,7 @@ export * from './exactLetters.ts';
 export { isAtWork, watchHands } from './atWork.ts';
 export { bringIntoView, glide, useShowOnce } from './bringIntoView.ts';
 export { Notices, Still } from './Notices.tsx';
+export * from './Outdated.tsx';
 export * from './UnseenNotice.tsx';
 export * from './visiblePart.ts';
 export { stayWhenPrinted, useSamePlace } from './samePlace.ts';

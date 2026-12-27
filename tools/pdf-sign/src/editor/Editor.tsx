@@ -1,6 +1,6 @@
 import {
   belongsToField, bringIntoView, builtIn, Button, DownloadButton, downloadBytes, forgetFailures, formatPercent, hasUnsavedWork, Hint, historyShortcut,
-  ignoreHeldKey, isAtWork, keepAsking, kitMessages, LoadError, loadOnce, MissingNotice, newFileName, Notices, Sentence, setApart, Still, takeHold,
+  ignoreHeldKey, isAtWork, keepAsking, LoadError, loadOnce, MissingNotice, newFileName, Notices, Outdated, Sentence, setApart, Still, takeHold,
   Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useSlow, useUnsavedGuard, useUpToDate, visiblePart, type History, type Way,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
@@ -534,7 +534,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             <button type="button" className={css.link} onClick={() => void download(asked, [...unseen.known, ...unseen.pages])}>{anyway}</button>
           </p>
         )}
-        {made && <Outdated key={made.key} made={made.work} work={work} />}
+        {made && <Outdated key={made.key} isUpToDate={sameWork(work, made.work)} />}
         {isSlow && <div className="notice" ref={bringIntoView}><p className="trouble" role="alert">{builtIn[lang].slow}</p></div>}
         {trouble && (
           <div key={trouble.key} className="notice" ref={bringIntoView}>
@@ -650,18 +650,6 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       )}
     </main>
   );
-}
-
-/**
- * Says that a file was made without something that had been done by the time it came. What is done after that is not in it
- * either, and everybody knows it.
- */
-function Outdated({ made, work }: { made: Work; work: Work }) {
-  const { outdated } = useMessages(kitMessages);
-  const [lacksSome, setLacksSome] = useState(() => !sameWork(work, made));
-  // Undo leads back to what is in the file.
-  if (lacksSome && sameWork(work, made)) setLacksSome(false);
-  return lacksSome && <p className="notice" role="status" ref={bringIntoView}>{outdated}</p>;
 }
 
 /** The printed lines of every page, found in the background after opening. */

@@ -359,6 +359,11 @@ history with where it was when the last file that the person has got was asked f
 So nobody is asked who has only opened a file, nor who has downloaded the work and undone all of it after that. Each
 tool says for itself which states are blank: no boxes, no marks, or the pages as they were when they were opened.
 
+Some files take a while to be made, and the page goes on meanwhile. Whoever deletes a page by then, or chooses another
+format, gets a file without that, and nothing about it would look wrong. So every tool with such a file keeps what it was
+made from, and says so if the work has changed by the time that the person has it (`<Outdated>`). It says nothing more
+once the work is again as it is in the file. What is changed later is not in the file either, and everybody knows it.
+
 A phone loads the page anew when somebody pulls it down past its top, which is soon done by mistake while scrolling up.
 An iPhone does not even ask before that: Safari has no `beforeunload` there. So as long as there is something to lose,
 the page cannot be pulled (`holdPull()` in the kit). What Safari obeys was tried in iOS 27.3. It is

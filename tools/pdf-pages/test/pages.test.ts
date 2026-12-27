@@ -1,6 +1,6 @@
 import { advance, type History, type HistoryStep } from '@jackofsome/kit';
 import { describe, expect, test } from 'vitest';
-import { hasUnsaved, turnPages, type Page } from '../src/engine/pages.ts';
+import { hasUnsaved, movePages, sameContents, turnPages, type Contents, type Page } from '../src/engine/pages.ts';
 
 const nothing: History<Page[]> = { past: [], present: [], future: [] };
 const take = (history: History<Page[]>, ...steps: HistoryStep<Page[]>[]) => steps.reduce(advance<Page[]>, history);
@@ -51,4 +51,22 @@ describe('leaving the page', () => {
     expect(hasUnsaved(take(undone, redo, undo), undone)).toBe(false);
     expect(hasUnsaved(take(undone, deleteAll), undone)).toBe(false);
   });
+});
+
+test('the same file comes of the same pages, turned and in an order as before, with the same attached files', () => {
+  const page = (id: string): Page => ({ id, source: id[0]!, index: Number(id[1]), turn: 0 });
+  const pages = ['a0', 'a1', 'b0'].map(page);
+  const made: Contents = { pages, withAttached: new Set(['a']) };
+  const isSame = (change: Partial<Contents>) => sameContents(made, { ...made, ...change });
+  const [first, last] = [new Set(['a0']), new Set(['b0'])];
+
+  expect(isSame({ pages: pages.map((one) => ({ ...one })), withAttached: new Set(['a']) })).toBe(true);
+  expect(isSame({ pages: turnPages(pages, first) })).toBe(false);
+  expect(isSame({ pages: [1, 2, 3, 4].reduce((now) => turnPages(now, first), pages) })).toBe(true);
+  expect(isSame({ pages: movePages(pages, last, 0) })).toBe(false);
+  expect(isSame({ pages: movePages(movePages(pages, last, 0), last, 3) })).toBe(true);
+  expect(isSame({ pages: pages.slice(1) })).toBe(false);
+  expect(isSame({ pages: [...pages, page('b1')] })).toBe(false);
+  expect(isSame({ withAttached: new Set() })).toBe(false);
+  expect(isSame({ withAttached: new Set(['b']) })).toBe(false);
 });

@@ -4,11 +4,11 @@ import {
 } from '@jackofsome/image';
 import {
   arrivalOf, bringIntoView, downloadBlob, DownloadButton, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange,
-  inItsPlace, isFolder, isMistake, kitMessages, LateError, LeftOutContext, LoadError, MissingNotice, Notices, openFolder, parseLimit, Sentence, splitUnit,
-  STAYS_HERE, toolStorage, unitName, UNITS, untilHere, useDownloadAll, useKeyboard, useLang, useMessages, useMissing, usePageFiles, useSettled,
+  inItsPlace, isFolder, isMistake, kitMessages, LateError, LeftOutContext, LoadError, MissingNotice, Notices, openFolder, Outdated, parseLimit, Sentence,
+  splitUnit, STAYS_HERE, toolStorage, unitName, UNITS, untilHere, useDownloadAll, useKeyboard, useLang, useMessages, useMissing, usePageFiles, useSettled,
   type FileFailure, type ToolProps, type Unit,
 } from '@jackofsome/kit';
-import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { convert, type Settings } from './convert.ts';
 import { messages } from './messages.ts';
 import { outputName } from './names.ts';
@@ -207,9 +207,9 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
 
   const done = items.filter((item) => item.result?.madeFor === key);
   const nameOf = ({ file, result }: Item) => outputName(file.name, result!.blob.type as OutputType);
-  /** What the archive is made of. With something else it is another one. */
-  const contents = useMemo(() => ({ items, type, typedBytes, typedSide }), [items, type, typedBytes, typedSide]);
-  const { packing, failed: packingFailed, downloadAll } = useDownloadAll('images.zip', contents);
+  // The settings in the fields may not have reached the images yet.
+  const contents = JSON.stringify([type, typedBytes, typedSide, items.map(({ id, result }) => [id, result?.madeFor])]);
+  const { packing, failed: packingFailed, made, downloadAll } = useDownloadAll('images.zip', contents);
 
   // ---------------------------------------------------------------- render
 
@@ -284,6 +284,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
 
       <Notices>
         {packingFailed && <p className={`error ${css.problem}`} role="alert" ref={bringIntoView}>{fileList.packingFailed}</p>}
+        {made && <Outdated key={made.key} className={css.refused} isUpToDate={made.isUpToDate} />}
         {refused && <div className={css.refused}><ReadBackNotice onRetry={() => setRefused(false)} /></div>}
       </Notices>
 

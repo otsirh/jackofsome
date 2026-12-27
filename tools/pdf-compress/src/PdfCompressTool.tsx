@@ -1,11 +1,11 @@
 import { ReadBackNotice } from '@jackofsome/image';
 import {
-  bringIntoView, DownloadButton, Dropzone, FileIcon, FilesTotal, formatBytes, inItsPlace, keepAsking, kitMessages, MissingNotice, Notices, parseLimit,
-  splitUnit, STAYS_HERE, toolStorage, unitName, UNITS, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
+  bringIntoView, DownloadButton, Dropzone, FileIcon, FilesTotal, formatBytes, inItsPlace, keepAsking, kitMessages, MissingNotice, Notices, Outdated,
+  parseLimit, splitUnit, STAYS_HERE, toolStorage, unitName, UNITS, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
   type ToolProps, type Unit, type Way,
 } from '@jackofsome/kit';
 import { loadPdfjs, PasswordDialog, pdfMessages, useOtherReasons } from '@jackofsome/pdf';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { isLocked, readyFor } from './files.ts';
 import { messages } from './messages.ts';
 import css from './pdf-compress.module.css';
@@ -84,9 +84,9 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
 
   const ready = readyFor(items, limit);
   const allNew = ready.filter(({ isNew }) => isNew);
-  /** What the archive is made of. With something else it is another one. */
-  const contents = useMemo(() => ({ items, typed }), [items, typed]);
-  const { packing, failed: packingFailed, downloadAll } = useDownloadAll('documents.zip', contents);
+  // A file that turns out to be gone changes nothing here. The archive goes without it, and its row says so.
+  const contents = JSON.stringify([typed, items.map(({ id, opened, made }) => [id, opened !== null, made?.limit])]);
+  const { packing, failed: packingFailed, made, downloadAll } = useDownloadAll('documents.zip', contents);
   const download = (way: Way) => downloadAll(allNew.length === ready.length ? ready : stillThere(ready), way);
 
   // ----------------------------------------------------------------- render
@@ -177,6 +177,7 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
         <>
           <Notices>
             {packingFailed && <p className={`error ${css.above}`} role="alert" ref={bringIntoView}>{fileList.packingFailed}</p>}
+            {made && <Outdated key={made.key} className={css.above} isUpToDate={made.isUpToDate} />}
             {limit === null && <p className={`${css.muted} ${css.above}`}>{t.askLimitEach}</p>}
             {refused && <div className={css.above}>{refused}</div>}
           </Notices>
