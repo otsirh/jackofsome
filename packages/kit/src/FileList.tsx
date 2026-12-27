@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
 import { Button } from './Button.tsx';
 import { useLang, useMessages } from './i18n.ts';
 import { messages } from './messages.ts';
 import { formatBytes } from './numbers.ts';
+import type { Elements } from './Sentence.tsx';
 
 const PATHS = {
   add: 'M12 5v14M5 12h14',
@@ -28,11 +28,11 @@ interface Props {
   name: string;
   /** How large the file is that it came as. Null for a folder that is not open yet. */
   size: number | null;
-  preview?: ReactNode;
+  preview?: Elements;
   /** What is known of the file besides its size. */
-  facts?: ReactNode;
+  facts?: Elements;
   /** What came of it so far. */
-  children?: ReactNode;
+  children?: Elements;
   /** Hands over what was made of this one alone. Null where the button for all of them does the same. */
   download: { off: boolean; onClick: () => void } | null;
   onRemove: () => void;
@@ -49,7 +49,7 @@ export function FileRow({ number, name, size, preview, facts, children, download
     <li className="file-row" data-number={number}>
       {preview}
       <div className="file-about">
-        <p className="file-name" title={name}><bdi>{name}</bdi></p>
+        <p className="file-name" title={name} translate="no"><bdi>{name}</bdi></p>
         <p className="file-facts">
           {size !== null && <span>{formatBytes(size, lang)}</span>}
           {facts}
@@ -81,7 +81,7 @@ export function FilesTotal({ finished }: { finished: readonly { before: number; 
   const total = (which: 'before' | 'after') => formatBytes(finished.reduce((sum, file) => sum + file[which], 0), lang);
   return (
     <p className="files-total" role="status">
-      <span data-room={room}>{finished.length > 0 && <>{total('before')}<FileIcon name="becomes" /></>}</span>
+      <span data-room={room}>{finished.length > 0 && <><span>{total('before')}</span><FileIcon name="becomes" /></>}</span>
       <strong data-room={room}>{finished.length > 0 && total('after')}</strong>
     </p>
   );

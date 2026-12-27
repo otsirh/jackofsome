@@ -6,9 +6,11 @@ import { beLikeAnIphone } from './iphone.ts';
 import { Looks } from './looks.ts';
 import { png } from './samples/pictures.ts';
 import { Site } from './site.ts';
+import { Twins } from './translated.ts';
 
 interface PerTest {
   site: Site;
+  twins: Twins;
   guard: Guard;
   pictures: void;
 }
@@ -49,6 +51,12 @@ export const test = base.extend<PerTest, PerWorker>({
     { auto: true, box: true },
   ],
   site: async ({ page, guard }, use) => use(new Site(page, guard)),
+  twins: async ({ context, page, site, guard, browserName, isMobile }, use) => {
+    const other = await context.newPage();
+    // Chrome for the iPhone has the engine of Safari, and translates as it does everywhere.
+    const translator = browserName === 'firefox' ? 'Firefox' : browserName === 'webkit' && !isMobile ? 'Safari' : 'Chrome';
+    await use(new Twins({ page, site }, { page: other, site: new Site(other, guard) }, translator));
+  },
   looks: [
     async ({ browser }, use) => {
       const looks = new Looks(browser);

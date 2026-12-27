@@ -69,7 +69,9 @@ test('what cannot be written is named and shown, until all of it is mended', asy
   await download.click();
 
   const text = layer(page, 3).locator('[data-item]');
-  await expect(message).toHaveText(/ page 3, in “\u2068…аря за всичко! 😀 Мария .\u2069”, .*: 😀 \u2068U\+F0C4\u2069 \(unknown symbol\)\./);
+  await expect(message).toHaveText(/ page 3, in “…аря за всичко! 😀 Мария .”, .*: 😀 U\+F0C4 \(unknown symbol\)\./);
+  // The words of the person stand apart, or Arabic ones would turn the sentence around.
+  await expect(message.locator('bdi')).toHaveText([/^…аря за всичко! 😀 Мария .$/, 'U+F0C4']);
   await expect(text).toBeFocused();
   await expect(text).toBeInViewport({ ratio: 1 });
   await expect(message).toBeInViewport({ ratio: 1 });
@@ -78,7 +80,7 @@ test('what cannot be written is named and shown, until all of it is mended', asy
   await page.getByRole('textbox', { name: 'Text' }).fill('Благодаря за всичко!');
   await page.keyboard.press('Escape');
   await download.click();
-  await expect(message).toHaveText(/ page 1, in “\u2068Мария 👍🏽\u2069”, .*: 👍🏽\./);
+  await expect(message).toHaveText(/ page 1, in “Мария 👍🏽”, .*: 👍🏽\./);
   await expect(name).toBeFocused();
   await expect(name).toBeInViewport({ ratio: 1 });
 

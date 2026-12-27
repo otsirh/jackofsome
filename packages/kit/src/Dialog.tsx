@@ -1,11 +1,12 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { ignoreHeldKey } from './keys.ts';
 import { openInSight } from './openInSight.ts';
+import type { Elements } from './Sentence.tsx';
 
 interface Props {
   title: string;
   onClose: () => void;
-  children: ReactNode;
+  children: Elements;
 }
 
 /** Native modal dialog: focus trapping and Esc come from the browser. */

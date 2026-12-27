@@ -1,4 +1,4 @@
-import { Button, useMessages } from '@jackofsome/kit';
+import { Button, isFromRight, Sentence, setApart, useMessages } from '@jackofsome/kit';
 import type { PointerEvent } from 'react';
 import type { Page } from './engine/pages.ts';
 import { Icon } from './Icon.tsx';
@@ -25,7 +25,8 @@ interface Props {
 
 export function Tile({ page, source, number, last, selected, dragged, drop, onPointerDown, onSelect, onRotate, onRemove, onMove }: Props) {
   const t = useMessages(messages);
-  const origin = source.pageCount > 1 ? t.from(source.name, page.index + 1) : source.name;
+  const originOf = (name: string) => (source.pageCount > 1 ? t.from(name, page.index + 1) : name);
+  const origin = originOf(source.name);
   const action = (label: string) => ({ type: 'button' as const, title: label, 'aria-label': `${label}: ${t.page(number)}` });
   return (
     <li className={css.tile} data-number={number} data-selected={selected || undefined} data-dragged={dragged || undefined} data-drop={drop}>
@@ -38,7 +39,11 @@ export function Tile({ page, source, number, last, selected, dragged, drop, onPo
         <Thumbnail source={source} index={page.index} turn={page.turn} />
         {selected && <span className={css.check}><Icon name="check" /></span>}
       </button>
-      <p className={css.caption}><strong>{number}</strong> <span title={origin} dir="auto">{origin}</span></p>
+      <p className={css.caption}>
+        <strong>{`${number} `}</strong>
+        {/* It goes by the name. Of one that is too long, the beginning is to be read. */}
+        <span title={origin} dir={isFromRight(source.name) ? 'rtl' : 'ltr'}><Sentence>{originOf(setApart(source.name))}</Sentence></span>
+      </p>
       <div className={css.actions}>
         <Button {...action(t.earlier)} off={number === 1} onClick={() => onMove(-1)}><Icon name="earlier" /></Button>
         <button {...action(t.rotate)} onClick={onRotate}><Icon name="rotate" /></button>

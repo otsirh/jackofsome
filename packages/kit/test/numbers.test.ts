@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { LANGS, type Lang } from '../src/i18n.ts';
-import { formatBytes, formatChange, parseLimit, parseNumber, splitUnit, UNITS, unitName, type Unit } from '../src/numbers.ts';
+import { formatBytes, formatChange, formatPercent, parseLimit, parseNumber, splitUnit, UNITS, unitName, type Unit } from '../src/numbers.ts';
 
 const langs = Object.keys(LANGS) as Lang[];
 
@@ -53,6 +53,13 @@ test('the change is a signed share of the original', () => {
   expect(formatChange(-0.31, 'en')).toBe('-31%');
   expect(formatChange(1.47, 'en')).toBe('+147%');
   expect(formatChange(0, 'en')).toBe('0%');
+});
+
+test('a part of something is in hundredths, with the sign where the language puts it', () => {
+  expect(formatPercent(1.254, 'en')).toBe('125%');
+  expect(plain(formatPercent(0.5, 'fr'))).toBe('50 %');
+  expect(formatPercent(1.25, 'tr')).toBe('%125');
+  expect(formatPercent(1.25, 'ar')).toContain('125');
 });
 
 test('a limit can be typed with a comma or a point', () => {

@@ -40,8 +40,10 @@
   display: inline-block; width: 100%; font-family: var(--font); white-space: normal; text-align: -webkit-match-parent; text-align: match-parent;
   user-select: none; -webkit-user-select: none;
 }
-.names > span:not(:last-child) { margin-inline-end: 12px; }
-.names bdi { margin-inline: 1px; white-space: pre; }
+/* A box for each name with its frames, or Safari would take the row for one sentence when it translates the page, and leave out an empty frame in it. */
+.names > span { display: inline-block; }
+.names > span:not(:last-child) { margin-inline-end: 16px; }
+.names :is(.odd, .unseen) { margin-inline: 1px; white-space: pre; }
 /* An empty frame does not keep the space after it from being left out where a row begins, and its name would touch it. */
 .names .unseen { margin-inline: 4px; }
 /* Where there are no backgrounds. Anywhere else a line through figures would only make them hard to read. */

@@ -1,7 +1,7 @@
 import {
   accentColors, bringIntoView, builtIn, direction, Dropzone, isLang, kitMessages, LangContext, LANGS, LeftOutContext, loadLanguage, loadOnce,
-  Notices, TakenContext, toolStorage, Trouble, UnseenNotice, useLang, useMessages, useNames, usePageFiles, useSettled, useSlow,
-  type Lang, type ToolManifest,
+  Notices, Sentence, setApart, TakenContext, toolStorage, Trouble, UnseenNotice, useLang, useMessages, useNames, usePageFiles, useSettled,
+  useSlow, type Lang, type ToolManifest,
 } from '@jackofsome/kit';
 import {
   startTransition, Suspense, use, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction,
@@ -124,11 +124,11 @@ function Header({ lang, onChoose }: { lang: Lang; onChoose: (lang: Lang) => void
   const t = builtIn[useLang()];
   return (
     <header className="shell-header">
-      <Link to="/" className="shell-logo">jackofsome</Link>
+      <Link to="/" className="shell-logo" translate="no">jackofsome</Link>
       <label className="shell-lang">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18" /></svg>
         <select aria-label={t.language} value={lang} onChange={(event) => onChoose(event.target.value as Lang)}>
-          {Object.entries(LANGS).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
+          {Object.entries(LANGS).map(([code, name]) => <option key={code} value={code} lang={code} translate="no">{name}</option>)}
         </select>
       </label>
     </header>
@@ -190,13 +190,13 @@ export function Home() {
       <Dropzone onFiles={open} opening={looking ? alone : null} title={slow ? t.loading : t.drop} action={t.choose}>
         {answer?.problem && (
           <p className="error" role="alert">
-            {answer.problem.name && <strong>{answer.problem.name}: </strong>}
-            {problems[answer.problem.reason]}
+            {answer.problem.name && <strong translate="no">{`${answer.problem.name}: `}</strong>}
+            <span>{problems[answer.problem.reason]}</span>
           </p>
         )}
         {answer && answer.tools.length > 0 && (
           <div className="home-choice" role="alert">
-            <p>{t.which(answer.files[0]!.name, answer.count ?? answer.files.length)}</p>
+            <p><Sentence>{t.which(setApart(answer.files[0]!.name), answer.count ?? answer.files.length)}</Sentence></p>
             {answer.tools.map((tool) => (
               <button key={tool.id} type="button" className="btn btn-primary" style={accent(tool)} onClick={() => start(tool, answer.files)}>
                 {tool.name[lang]}
@@ -266,12 +266,12 @@ export function ToolPage({ tool }: { tool: ToolManifest }) {
       <Notices>
         {taken.length > 0 && (
           <p className="notice shell-notice" role="alert" ref={bringIntoView}>
-            {onlyTaken(list(taken.map(({ name }) => name)), taken.length)}
+            <Sentence>{onlyTaken(list(taken.map(({ name }) => name)), taken.length)}</Sentence>
           </p>
         )}
         {leftOut.length > 0 && (
           <p className="notice shell-notice" role="alert" ref={bringIntoView}>
-            {t.leftOut(list(leftOut), leftOut.length)}
+            <Sentence>{t.leftOut(list(leftOut), leftOut.length)}</Sentence>
           </p>
         )}
       </Notices>
@@ -320,7 +320,7 @@ function Tool({ tool, files }: { tool: ToolManifest; files: File[] }) {
 
 export function NotFound() {
   const t = useMessages(messages);
-  return <main className="shell-message"><h1>{t.notFound}</h1> <Link to="/">{t.home}</Link></main>;
+  return <main className="shell-message"><h1>{`${t.notFound} `}</h1><Link to="/">{t.home}</Link></main>;
 }
 
 /** For what goes wrong in `Shell` itself, where not even the language is known. */

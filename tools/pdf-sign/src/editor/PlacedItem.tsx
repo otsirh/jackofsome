@@ -127,7 +127,10 @@ export function PlacedItem({
     style.height = height * scale;
     const { fontSize, larger } = exact(item.size * scale);
     body = (
-      <span className={css.itemText} style={{ width: `${100 * larger}%`, fontSize, fontFamily: documentFontFamily(item.text, lang), ...broughtDown(larger) }}>
+      <span
+        className={css.itemText} translate="no"
+        style={{ width: `${100 * larger}%`, fontSize, fontFamily: documentFontFamily(item.text, lang), ...broughtDown(larger) }}
+      >
         {lines.join('\n')}
       </span>
     );

@@ -39,13 +39,13 @@ export function Outcome({ result, upToDate, isTaken, onCover, covering, added, o
   const ref = isTaken || exposed.length + leftovers.length + unseenOn.length > 0 ? showOnce('outcome') : undefined;
   const list = (texts: string[]) => (
     <ul className={css.sought}>
-      {texts.map((text) => <li key={text} className={css.words} dir="auto">{text}</li>)}
+      {texts.map((text) => <li key={text} className={css.words} dir="auto" translate="no">{text}</li>)}
     </ul>
   );
   const buttonsTo = (pages: number[]) => pages.map((page) => (
     <button key={page} type="button" className="btn" onClick={() => onShow(page)}>{t.page(page + 1)}</button>
   ));
-  const downloadAnyway = onDownload && <button type="button" className="btn" onClick={onDownload}><Icon name="download" />{t.downloadAnyway}</button>;
+  const downloadAnyway = onDownload && <button type="button" className="btn" onClick={onDownload}><Icon name="download" /><span>{t.downloadAnyway}</span></button>;
   // Also when something was found: whoever covers that has still not seen this.
   const unseen = unseenOn.length > 0 && (
     <>
@@ -67,8 +67,8 @@ export function Outcome({ result, upToDate, isTaken, onCover, covering, added, o
       <ul className={css.found}>
         {closed.map(({ name, count, pages }) => (
           <li key={name ?? ''}>
-            <span className={css.words} dir="auto">{name ?? t.closedData}</span>
-            {count > 1 && <span>× {count}</span>}
+            <span className={css.words} dir="auto" translate={name ? 'no' : undefined}>{name ?? t.closedData}</span>
+            {count > 1 && <span>{`× ${count}`}</span>}
             {buttonsTo(pages)}
           </li>
         ))}
@@ -95,7 +95,7 @@ export function Outcome({ result, upToDate, isTaken, onCover, covering, added, o
       <ul className={css.found}>
         {texts.map(({ text, pages }) => (
           <li key={text}>
-            <span className={css.words} dir="auto">{text}</span>
+            <span className={css.words} dir="auto" translate="no">{text}</span>
             {buttonsTo(pages)}
             {pages.length === 0 && <span>{t.outOfSight}</span>}
           </li>
@@ -107,14 +107,14 @@ export function Outcome({ result, upToDate, isTaken, onCover, covering, added, o
       <section ref={ref} className={css.outcome} data-kind="warning" role="alert">
         {exposed.length > 0 && (
           <>
-            <h2><Icon name="warning" />{t.sticksOut}</h2>
+            <h2><Icon name="warning" /><span>{t.sticksOut}</span></h2>
             <p>{t.sticksOutWhy}</p>
             {placesOf(exposed)}
           </>
         )}
         {leftovers.length > 0 && (
           <>
-            <h2><Icon name="warning" />{t.stillThere}</h2>
+            <h2><Icon name="warning" /><span>{t.stillThere}</span></h2>
             <p>{t.stillThereWhy}</p>
             {placesOf(said)}
           </>
@@ -123,7 +123,7 @@ export function Outcome({ result, upToDate, isTaken, onCover, covering, added, o
         {/* Not read out: the whole warning would be, again and again, with every page that is counted. */}
         <div className={css.choices} aria-live="off">
           {canCover && (
-            <Button className="btn btn-primary" off={covering !== null} busy={covering} onClick={onCover}><Icon name="box" />{cover}</Button>
+            <Button className="btn btn-primary" off={covering !== null} busy={covering} onClick={onCover}><Icon name="box" /><span>{cover}</span></Button>
           )}
           {downloadAnyway}
         </div>
@@ -140,7 +140,7 @@ export function Outcome({ result, upToDate, isTaken, onCover, covering, added, o
   if (!upToDate) return isTaken && !wasTrue && <p ref={ref} className="notice" role="status">{outdated}</p>;
   return (
     <section ref={ref} className={css.outcome} data-kind={unseen ? 'warning' : 'done'} role={unseen ? 'alert' : 'status'}>
-      <h2><Icon name={unseen ? 'warning' : 'done'} />{unseen ? t.unseen : isTaken ? t.done : t.checked}</h2>
+      <h2><Icon name={unseen ? 'warning' : 'done'} /><span>{unseen ? t.unseen : isTaken ? t.done : t.checked}</span></h2>
       {unseen}
       {unseen && <div className={css.choices}>{downloadAnyway}</div>}
       <p>{t.nowPictures(result.pictures)}</p>
@@ -150,7 +150,7 @@ export function Outcome({ result, upToDate, isTaken, onCover, covering, added, o
       {byHand}
       {searched.length + tooShort.length + unread.length === 0 && <p>{t.nothingToSearch}</p>}
       {result.named && <p>{t.renamed}</p>}
-      <p className={css.muted}>{t.blind} {t.dropped}</p>
+      <p className={css.muted}>{`${t.blind} ${t.dropped}`}</p>
     </section>
   );
 }

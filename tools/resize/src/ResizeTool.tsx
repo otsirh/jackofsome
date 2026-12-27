@@ -4,7 +4,7 @@ import {
 } from '@jackofsome/image';
 import {
   arrivalOf, bringIntoView, Button, downloadBlob, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange, inItsPlace,
-  isFolder, isMistake, kitMessages, LateError, LeftOutContext, LoadError, MissingNotice, Notices, openFolder, parseLimit, splitUnit, STAYS_HERE,
+  isFolder, isMistake, kitMessages, LateError, LeftOutContext, LoadError, MissingNotice, Notices, openFolder, parseLimit, Sentence, splitUnit, STAYS_HERE,
   toolStorage, unitName, UNITS, untilHere, useDownloadAll, useKeyboard, useLang, useMessages, useMissing, usePageFiles, useSettled,
   type FileFailure, type ToolProps, type Unit,
 } from '@jackofsome/kit';
@@ -301,7 +301,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
               preview={<span className={css.preview}>{item.preview && <img src={item.preview} alt="" />}</span>}
               facts={
                 <>
-                  {item.original && <span dir="ltr">{item.original.width} × {item.original.height}</span>}
+                  {item.original && <span dir="ltr">{`${item.original.width} × ${item.original.height}`}</span>}
                   {kind && <span>{kind}</span>}
                 </>
               }
@@ -313,7 +313,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
                 <p className={`file-facts ${css.result}`}>
                   <FileIcon name="becomes" />
                   <strong>{formatBytes(result.blob.size, lang)}</strong>
-                  {resized && <span dir="ltr">{result.size.width} × {result.size.height}</span>}
+                  {resized && <span dir="ltr">{`${result.size.width} × ${result.size.height}`}</span>}
                   <span>{FORMAT_NAMES[result.blob.type]}</span>
                   {/* A drawing is not made of pixels, and next to those it hardly weighs anything. */}
                   {item.original && <span dir="ltr" className={growth > 0 ? css.grew : css.shrank}>{formatChange(growth, lang)}</span>}
@@ -323,7 +323,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
               {!failure && !result && <p className={css.muted} role="status">{item.isLate ? late(1) : isInWork ? t.working : fileList.waiting}</p>}
               {result?.capped && <p className={css.muted}>{t.capped}</p>}
               {item.animated && <p className={css.muted}>{t.still}</p>}
-              {lacking(item.lacks).map((notice) => <p key={notice} className={css.muted}>{notice}</p>)}
+              {lacking(item.lacks).map((notice) => <p key={notice} className={css.muted}><Sentence>{notice}</Sentence></p>)}
             </FileRow>
           );
         })}

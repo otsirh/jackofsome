@@ -1,7 +1,7 @@
 import {
-  belongsToField, bringIntoView, builtIn, Button, downloadBytes, forgetFailures, hasUnsavedWork, Hint, historyShortcut, ignoreHeldKey, isAtWork,
-  keepAsking, kitMessages, LoadError, loadOnce, MissingNotice, newFileName, Notices, Still, takeHold, Trouble, useHistory, useKeyboard, useLang,
-  useMessages, useSaid, useSlow, useUnsavedGuard, useUpToDate, visiblePart, type History,
+  belongsToField, bringIntoView, builtIn, Button, downloadBytes, forgetFailures, formatPercent, hasUnsavedWork, Hint, historyShortcut, ignoreHeldKey,
+  isAtWork, keepAsking, kitMessages, LoadError, loadOnce, MissingNotice, newFileName, Notices, Sentence, setApart, Still, takeHold, Trouble,
+  useHistory, useKeyboard, useLang, useMessages, useSaid, useSlow, useUnsavedGuard, useUpToDate, visiblePart, type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -269,7 +269,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     widget.kind === 'text' && !widget.comb && widget.field in changes && !fitField(widget, changes[widget.field] as string, lang).isWhole);
   /** The texts that are too long for their page even in the smallest letters. */
   const tooLong = () => written.filter((item) => item.kind === 'text' && !inLines(item, pdf.pages[item.page]!).isWhole);
-  const namesOf = (widgets: Widget[]) => [...new Set(widgets.map(({ label, page }) => `${label} (${t.page(page + 1)})`))];
+  const namesOf = (widgets: Widget[]) => [...new Set(widgets.map(({ label, page }) => `${setApart(label)} (${t.page(page + 1)})`))];
 
   const work: Work = { items: written, changes };
   const isUpToDate = useUpToDate(work, sameWork);
@@ -486,7 +486,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         </div>
         <div className={css.group}>
           <button type="button" className="btn" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomBy(1 / 1.2)}><Icon name="minus" /></button>
-          <button type="button" className={css.zoom} title={t.zoomFit} onClick={zoomFit}>{Math.round((scale / ACTUAL_SIZE) * 100)}%</button>
+          <button type="button" className={css.zoom} title={t.zoomFit} onClick={zoomFit}>{formatPercent(scale / ACTUAL_SIZE, lang)}</button>
           <button type="button" className="btn" aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoomBy(1.2)}><Icon name="plus" /></button>
         </div>
         <div className={`${css.group} ${css.finish}`}>
@@ -495,15 +495,15 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             className="btn btn-primary" off={exporting !== null} busy={!exporting ? null : fontsMissing ? t.loadingFont : t.preparing}
             onClick={() => void download()}
           >
-            <Icon name="download" />{t.download}
+            <Icon name="download" /><span>{t.download}</span>
           </Button>
         </div>
         <Still>
-          {unwritten && <p className="error" role="alert">{unwritten}</p>}
+          {unwritten && <p className="error" role="alert"><Sentence>{unwritten}</Sentence></p>}
           {(stillCut.length > 0 || beyondPage) && (
             <p className="error" role="alert">
-              {stillCut.length > 0 && `${t.cutOff(stillCut.length > 5 ? `${stillCut.slice(0, 5).join(', ')}…` : stillCut.join(', '))} `}
-              {beyondPage && `${t.tooLong(beyondPage.page + 1)} `}
+              {stillCut.length > 0 && <Sentence>{`${t.cutOff(stillCut.length > 5 ? `${stillCut.slice(0, 5).join(', ')}…` : stillCut.join(', '))} `}</Sentence>}
+              {beyondPage && <span>{`${t.tooLong(beyondPage.page + 1)} `}</span>}
               {cutOff.length > 0 && <button type="button" className={css.link} onClick={() => void download(cutOff)}>{t.downloadAnyway}</button>}
             </p>
           )}
@@ -511,10 +511,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       </div>
 
       <Notices className={css.messages}>
-        {problem && <p className="error" role="alert" ref={bringIntoView}>{problem}</p>}
+        {problem && <p className="error" role="alert" ref={bringIntoView}><Sentence>{problem}</Sentence></p>}
         {unseen && (
           <p className="error" role="alert" ref={bringIntoView}>
-            {`${t.unseen(unseen.pages.map((page) => page + 1).join(', '))} `}
+            <span>{`${t.unseen(unseen.pages.map((page) => page + 1).join(', '))} `}</span>
             <button type="button" className={css.link} onClick={() => void download([...unseen.known, ...unseen.pages])}>{t.downloadAnyway}</button>
           </p>
         )}

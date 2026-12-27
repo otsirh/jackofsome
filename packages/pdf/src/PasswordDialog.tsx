@@ -67,16 +67,16 @@ export function PasswordDialog({ file, wrong, onPassword, onCancel }: Props) {
         // that would lead away from the site, to an empty page.
         onSubmit={open}
       >
-        <p className="dialog-file">{file.name}</p>
+        <p className="dialog-file" translate="no">{file.name}</p>
         <label className="dialog-field">
-          {t.password}
+          <span>{t.password}</span>
           <input
             // The word is not in the name: with any other than this, Safari takes the Greek field for a code that comes in
             // a message.
             ref={input} name="password" id={NO_LOGIN} autoFocus
             // Not only for slips of the finger: in a password field macOS allows Latin keyboards only,
             // so `парола` can be pasted there but not typed.
-            type={shown ? 'text' : 'password'}
+            type={shown ? undefined : 'password'}
             // An Arabic page would otherwise show `secret!` as `!secret`.
             dir="auto"
             {...STAYS_HERE} autoCapitalize="off" autoCorrect="off"
@@ -96,7 +96,7 @@ export function PasswordDialog({ file, wrong, onPassword, onCancel }: Props) {
           }}
         >
           <input type="checkbox" checked={shown} onChange={(event) => setShown(event.target.checked)} />
-          {t.show}
+          <span>{t.show}</span>
         </label>
         {wrong && <p className="error" role="alert">{t.wrong}</p>}
         <div className="dialog-actions">

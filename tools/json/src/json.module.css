@@ -30,7 +30,7 @@
 /* As high as the buttons, which is enough for two lines. Of a longer path the end is seen, where one row differs from the
    next. The rest goes on up to the border, so one sees that there is more, and can be scrolled to. */
 .path { flex: 1 1 10rem; display: flex; flex-direction: column-reverse; height: calc(2.5rem + 8px); margin-top: -8px; padding-top: 8px; overflow-y: auto; overflow-wrap: anywhere; font: .875rem/1.25 var(--mono); }
-.path code { margin-block: auto; font: inherit; }
+.path > * { margin-block: auto; font: inherit; }
 
 .tree { margin: 0; padding: 8px; list-style: none; font: .875rem/1.5 var(--mono); }
 .tree ul { margin: 0 0 0 calc(.75rem - 1px); padding: 0 0 0 9px; list-style: none; border-left: 1px solid var(--line); }

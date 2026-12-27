@@ -15,7 +15,7 @@ export function ReadBackNotice({ onRetry }: Props) {
   return (
     <div className="notice" ref={bringIntoView}>
       <div role="alert">
-        <p>{t.refused} {t.allow}</p>
+        <p>{`${t.refused} ${t.allow}`}</p>
         {still && <p>{t.still}</p>}
       </div>
       {/* Asked before anything else, while this is still the click itself: Firefox then puts the question to the person. */}

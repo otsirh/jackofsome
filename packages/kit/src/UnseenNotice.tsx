@@ -23,11 +23,26 @@ export function UnseenNotice() {
   return (
     <div className="notice notice-closable notice-unseen" aria-live="off" ref={floatInSight}>
       {/* Taken over each time this is rendered, once the message itself has been: it may be in another language by now. */}
-      <p ref={(line) => void (line && (line.textContent = startOf(message).textContent))} />
+      <p><span ref={(line) => void line?.replaceChildren(...partsOf(startOf(message)))} /></p>
       <div>
         <button type="button" className="btn" onClick={show}>{t.show}</button>
         <button type="button" className="file-remove" data-once title={t.close} aria-label={t.close} onClick={() => forget(message)}><FileIcon name="remove" /></button>
       </div>
     </div>
   );
+}
+
+/** The texts of a message, each in an element of its own, and the names in it still marked as what is not to be translated. */
+function partsOf(message: HTMLElement): HTMLElement[] {
+  const texts = document.createTreeWalker(message, NodeFilter.SHOW_TEXT);
+  const parts: HTMLElement[] = [];
+  while (texts.nextNode()) {
+    const text = texts.currentNode;
+    const isName = text.parentElement!.closest('[translate="no"]') !== null;
+    const part = document.createElement(isName ? 'bdi' : 'span');
+    if (isName) part.translate = false;
+    part.textContent = text.textContent;
+    parts.push(part);
+  }
+  return parts;
 }

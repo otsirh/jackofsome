@@ -2,8 +2,8 @@ import {
   CanvasLimitError, IMAGE_PICKER, imageFailure, imageMessages, ReadBackError, ReadBackNotice, useLacking, type ImageFailure,
 } from '@jackofsome/image';
 import {
-  bringIntoView, builtIn, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages, MissingNotice, STAYS_HERE, useLang, useMessages,
-  useOnePointer, usePixelRatio, useSettled, useSlow, type FileFailure,
+  bringIntoView, builtIn, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages, MissingNotice, Sentence, setApart, STAYS_HERE,
+  useLang, useMessages, useOnePointer, usePixelRatio, useSettled, useSlow, type FileFailure,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
@@ -136,8 +136,8 @@ export function SignatureDialog({ onDone, onClose }: Props) {
               />
             </label>
             <div className={css.besidePhoto}>
-              {photo.taken && <p className="notice" role="alert">{onlyTaken(photo.taken, 1)}</p>}
-              {lacking(photo.lacks).map((notice) => <p key={notice} className="notice" role="status">{notice}</p>)}
+              {photo.taken && <p className="notice" role="alert"><Sentence>{onlyTaken(setApart(photo.taken), 1)}</Sentence></p>}
+              {lacking(photo.lacks).map((notice) => <p key={notice} className="notice" role="status"><Sentence>{notice}</Sentence></p>)}
               {photo.problem === 'refused' ? <ReadBackNotice onRetry={photo.retry} />
                 : photo.problem ? <p className="error" role="alert" ref={bringIntoView}>{problems[photo.problem]}</p>
                 : photo.slow ? <p className={css.muted} role="status">{t.opening}</p>
@@ -145,7 +145,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
               <MissingNotice inPlace />
               <label className="dialog-check">
                 <input type="checkbox" checked={photo.clean} onChange={(event) => photo.setClean(event.target.checked)} />
-                {t.removeBackground}
+                <span>{t.removeBackground}</span>
               </label>
             </div>
           </>
@@ -155,7 +155,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
             {(['blue', 'black'] as const).map((value) => (
               <button key={value} type="button" className="btn" aria-pressed={color === value} onClick={() => setColor(value)}>
                 <span className={css.swatch} style={{ background: COLORS[value] }} />
-                {t[value]}
+                <span>{t[value]}</span>
               </button>
             ))}
             {mode === 'draw' && (
@@ -169,7 +169,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
 
       <label className="dialog-check">
         <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
-        {t.remember}
+        <span>{t.remember}</span>
       </label>
       {notKept && <p className="notice" role="alert" ref={bringIntoView}>{t.signatureNotKept}</p>}
       {isLate && <div className="notice" ref={bringIntoView}><p className="trouble" role="alert">{builtIn[lang].slow}</p></div>}
@@ -285,13 +285,13 @@ function TypePad({ name, onName, font, onFont, color, label }: {
   return (
     <div className={css.typePad}>
       <label className="dialog-field">
-        {label}
+        <span>{label}</span>
         <input {...STAYS_HERE} autoFocus value={name} maxLength={60} onChange={(event) => onName(event.target.value)} />
       </label>
       <div className={css.typed}>
         {SIGNATURE_FONTS.map((family) => (
           <button key={family} type="button" className="btn" aria-pressed={font === family} onClick={() => onFont(family)}>
-            <span style={{ fontFamily: `"${family}"`, color }}>{name.trim() || label}</span>
+            <span style={{ fontFamily: `"${family}"`, color }} translate={name.trim() ? 'no' : undefined}>{name.trim() || label}</span>
           </button>
         ))}
       </div>

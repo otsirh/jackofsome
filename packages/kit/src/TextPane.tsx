@@ -1,5 +1,5 @@
 import {
-  useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject,
+  useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type RefObject,
 } from 'react';
 import { hasToWrap } from './direction.ts';
 import { readText } from './files.ts';
@@ -10,6 +10,7 @@ import { useLate } from './late.ts';
 import { useLineEnds } from './lineEnds.ts';
 import { messages } from './messages.ts';
 import { FileError } from './reading.ts';
+import type { Elements } from './Sentence.tsx';
 import { STAYS_HERE } from './staysHere.ts';
 import { awaiting, broughtBack, changed, cleared, notOpened, opened, savedElsewhere, type TextBox } from './textBox.ts';
 import { usePageFiles } from './usePageFiles.ts';
@@ -28,7 +29,7 @@ interface Props {
   /** Given while there is room for two files at once: takes them if they come together. */
   onPair?: (files: File[]) => void;
   inputRef?: RefObject<HTMLTextAreaElement | null>;
-  children?: ReactNode;
+  children?: Elements;
 }
 
 /**

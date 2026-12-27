@@ -54,10 +54,10 @@ function Branch({ node, name, path, depth, selected, onSelect, room }: Props & {
           </button>
         ) : <span className={css.toggle} />}
         <button type="button" className={css.entry} onClick={() => onSelect({ path, node })}>
-          {name !== undefined && <span className={typeof name === 'number' ? css.index : css.key}>{name === '' ? '""' : name}: </span>}
+          {name !== undefined && <span className={typeof name === 'number' ? css.index : css.key} translate="no">{`${name === '' ? '""' : name}: `}</span>}
           {container
-            ? <span className={css.count}>{node.kind === 'object' ? '{ }' : '[ ]'} {count > 0 && t.count[node.kind](count)}</span>
-            : <span className={css[node.kind]}>{node.kind === 'string' ? pieces(`"${node.value}"`) : node.raw}</span>}
+            ? <span className={css.count}>{`${node.kind === 'object' ? '{ }' : '[ ]'} ${count > 0 ? t.count[node.kind](count) : ''}`}</span>
+            : <span className={css[node.kind]} translate="no">{node.kind === 'string' ? pieces(`"${node.value}"`) : node.raw}</span>}
         </button>
       </div>
       {children.length > 0 && (

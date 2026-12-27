@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useMessages } from './i18n.ts';
 import { useLate } from './late.ts';
 import { messages } from './messages.ts';
+import type { Elements } from './Sentence.tsx';
 import { usePageFiles } from './usePageFiles.ts';
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
   opening?: Blob | null;
   title: string;
   action: string;
-  children?: ReactNode;
+  children?: Elements;
 }
 
 /** The field whose picker was opened last. Once it has left the page, a browser may throw it away unless somebody holds on to it. */

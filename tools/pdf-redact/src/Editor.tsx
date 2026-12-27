@@ -1,7 +1,7 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  belongsToField, bringIntoView, Button, downloadBytes, hasUnsavedWork, historyShortcut, MissingNotice, newFileName, Notices, smoothly, untilHere,
-  useHistory, useKeyboard, useMessages, useUnsavedGuard, useUpToDate, type History,
+  belongsToField, bringIntoView, Button, downloadBytes, formatPercent, hasUnsavedWork, historyShortcut, MissingNotice, newFileName, Notices, smoothly,
+  untilHere, useHistory, useKeyboard, useLang, useMessages, useUnsavedGuard, useUpToDate, type History,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
@@ -24,6 +24,7 @@ const loadSave = () => import('./save.ts');
 const NEW_BOX = { width: 170, height: 36 };
 
 export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }) {
+  const lang = useLang();
   const t = useMessages(messages);
   const pdfTexts = useMessages(pdfMessages);
   const boxes = useHistory<Box[]>([]);
@@ -210,7 +211,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       <PrintInstead />
       <div className={`toolbar ${css.toolbar}`} role="toolbar" aria-label={pdf.fileName}>
         <div className={css.group}>
-          <button type="button" className="btn" data-once title={t.box} ref={boxButton} onClick={addInView}><Icon name="box" />{t.box}</button>
+          <button type="button" className="btn" data-once title={t.box} ref={boxButton} onClick={addInView}><Icon name="box" /><span>{t.box}</span></button>
           <Button className="btn" aria-label={t.remove} title={t.remove} off={!chosen} onClick={() => chosen && remove(chosen.id)}><Icon name="remove" /></Button>
         </div>
         <div className={css.group}>
@@ -219,7 +220,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         </div>
         <div className={css.group}>
           <button type="button" className="btn" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomBy(1 / 1.2)}><Icon name="minus" /></button>
-          <button type="button" className={css.zoom} title={t.zoomFit} onClick={zoomFit}>{Math.round((scale / ACTUAL_SIZE) * 100)}%</button>
+          <button type="button" className={css.zoom} title={t.zoomFit} onClick={zoomFit}>{formatPercent(scale / ACTUAL_SIZE, lang)}</button>
           <button type="button" className="btn" aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoomBy(1.2)}><Icon name="plus" /></button>
         </div>
         <div className={`${css.group} ${css.finish}`}>
@@ -228,7 +229,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             ref={downloadButton} className="btn btn-primary" busy={busy}
             off={boxes.present.length === 0 || progress !== null || covering !== null} onClick={() => void download()}
           >
-            <Icon name="download" />{t.download}
+            <Icon name="download" /><span>{t.download}</span>
           </Button>
         </div>
       </div>

@@ -45,7 +45,7 @@ test('a mistyped password can be seen and corrected', async ({ page, site }) => 
   await expect(password).toHaveAttribute('type', 'password');
 
   await page.getByText('Show password').click();
-  await expect(password).toHaveAttribute('type', 'text');
+  await expect(password).toHaveJSProperty('type', 'text');
   await expect(password).toBeFocused();
   // All of it is selected, and the arrow leads to its end.
   for (const key of ['ArrowRight', 'Backspace', 'Backspace', 'e', 't', 'Enter']) await page.keyboard.press(key);

@@ -39,9 +39,9 @@ export function Hint<Thing extends string>({ id, on, tool, text: own, twoFingers
   if (told && told !== last) setLast(told);
   /** What two fingers do stays together, and goes to the next line as a whole. */
   const inLines = (said: string) => {
-    if (!twoFingers || !said.includes(twoFingers)) return said;
+    if (!twoFingers || !said.includes(twoFingers)) return <span>{said}</span>;
     const [before, after] = said.split(twoFingers);
-    return <>{before}<span className="hint-line">{twoFingers}</span>{after}</>;
+    return <><span>{before}</span><span className="hint-line">{twoFingers}</span><span>{after}</span></>;
   };
 
   const hint = useRef<HTMLDivElement>(null);
@@ -59,10 +59,10 @@ export function Hint<Thing extends string>({ id, on, tool, text: own, twoFingers
         <p>
           <span aria-live="polite">
             {!thing && inLines(text)}
-            {onButton && <span> {button}</span>}
+            {onButton && <span>{` ${button}`}</span>}
           </span>
           {/* Not said as it changes: a screen reader says it together with the thing. */}
-          {thing && told}
+          {thing && <span>{told}</span>}
         </p>
         <span>{inLines(told ? text : last)}</span>
         {things.map((name) => <span key={name} id={`${id}-${name}`} hidden>{keys[name]}</span>)}

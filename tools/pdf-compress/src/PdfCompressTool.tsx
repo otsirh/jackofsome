@@ -158,7 +158,7 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
       {only ? (
         <>
           <section className={css.card}>
-            <p className={css.name} title={only.file.name}><bdi>{only.file.name}</bdi></p>
+            <p className={css.name} title={only.file.name} translate="no"><bdi>{only.file.name}</bdi></p>
             <p className={css.facts}>
               <span>{formatBytes(only.opened!.size, lang)}</span>
               <span>{t.pages(only.opened!.pages)}</span>

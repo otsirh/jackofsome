@@ -56,7 +56,8 @@ The rules that keep it simple:
 4. `npm install`.
 5. A test in `e2e/` that goes from a file dropped on the home page to what the tool gives back (see "Browser tests").
    And the same in short in `apps/web/e2e/offline.spec.ts`, which has every tool do its work without a connection, and
-   all that the tool can say in `apps/web/e2e/narrow.spec.ts`, which looks whether it fits on a small phone.
+   all that the tool can say in `apps/web/e2e/narrow.spec.ts`, which looks whether it fits on a small phone, and in
+   `apps/web/e2e/translated.spec.ts`, which looks whether it survives a translation.
 
 The address `/<id>`, the card on the home page, the page for search engines and the heading that a screen reader finds
 appear by themselves. The tool brings its `<main>`. Static files from npm packages (wasm and the like) are declared in
@@ -745,6 +746,47 @@ engine in macOS 27 gives its usual name, and when the key ends the composition, 
 `isComposing` is false by then, and only the key code tells. The dialogs that the browser itself closes, and the forms
 that it sends, leave these keys alone, in Chromium too. In a browser test, `site.compose()` types with an input method.
 
+### Pages that the browser translates
+
+Many people let their browser translate every page, and for whoever knows none of the 18 languages that is the only way.
+So the site does not forbid it. Chrome, Edge and Safari put texts of their own in the place of those on the page.
+Firefox takes a paragraph apart and puts it together anew, and so does Safari with the texts that stand in a row. React
+knows nothing of it. It went on writing into texts that were not on the page any more, so "125%" stayed there after
+"Zoom in". And when it wanted to take one of them away and did not find it, it gave up, and the whole tool was gone with
+the work in it: resize as soon as somebody typed a limit, json while a mistake was being mended
+([issue 11538](https://github.com/facebook/react/issues/11538) of React). So there is a rule:
+
+**An element has a single text in it and nothing else, or it has only elements.** Such a single text React writes anew
+together with its element, whatever stands there by then.
+
+```tsx
+<p>{t.total} <b>{size}</b></p>                    // This text would stay old, or take the tool with it.
+<p><span>{`${t.total} `}</span><b>{size}</b></p>  // This one is safe, and looks the same.
+```
+
+- **A component is no text either,** because it stands beside whatever is around it. And what a component puts beside
+  something of its own, such as the `children` of a `Dialog`, has the type `Elements`, and TypeScript lets no text
+  through.
+- **What belongs to the person is not to be translated,** or whoever looks for `договор.pdf` finds `contract.pdf`. So
+  `translate="no"` is on names of files, on what was typed or opened, on JSON, on the texts in diff, and on what lies on
+  a page or a picture, and never on anything that the site itself says. Inside of it a text may stand beside an element,
+  but not beside another text: Chrome is said to make one of the two.
+- **A name in a sentence** is set apart, and the sentence goes through `<Sentence>`, which gives each part an element
+  and marks the name: `<Sentence>{t.ready(setApart(file.name))}</Sentence>`. What `useNames()` and `codeOf()` give is
+  set apart already. An Arabic name does not turn an English sentence around then either. In a `title` or an
+  `aria-label` no part can be marked, so a name stands there as it is.
+- **No icon stands between two texts of a row.** When Safari puts a row together again, it leaves out what has no text.
+  The parts of a flex box are rows of their own, and so is a `<span>` with `display: inline-block`.
+- **A field for words has no `type="text"`,** which it would have anyway. Safari takes what a script has put into a
+  field that says so for a text of the page, and `translate="no"` does not keep it from that
+  ([bug 270495](https://bugs.webkit.org/show_bug.cgi?id=270495) of WebKit).
+- **A test reads the code** of the shell, the packages and all tools (`packages/kit/test/translated.test.ts`), and names
+  every text that stands beside something, and every such field. The few places that it cannot judge are listed there,
+  each with the reason why it is safe. For the rest there is the walk through all tools, see "Browser tests".
+
+What the browsers do to a page was read in the sources of Firefox and of WebKit, and for Chrome in what others have
+found out. No test can turn a real translation on: see `twins` in "Browser tests" for what stands in for it.
+
 ### Characters that are not what they seem
 
 Some characters cannot be seen, and some look like others: a no-break space, a soft hyphen, a Cyrillic а among Latin
@@ -1206,6 +1248,11 @@ test('a page is turned', async ({ page, site }) => {
 - **Inside another app:** after `beInsideAnApp(page)` a page has the name of a view in an app, and a share sheet of the
   test's own. `sheet.next('too late')` says what becomes of the next file there, and `sheet.files()` is what was shared.
   A link to a file fails the test, because in some apps the file would take the place of the page.
+- **On a page that the browser translates:** `twins` has the same page open twice, and one of the two is translated, in
+  the way of Chrome, Firefox or Safari, each in its own engine (`packages/e2e/src/translated.ts`). With `twins.both()`
+  the same is done on both, and `twins.expectSame('what the page says')` compares every text on them. All that comes
+  from the person begins with `zebra` there. By that it is told from what the site says, and has to stay as it is.
+  `apps/web/e2e/translated.spec.ts` goes through all tools with it, and a new message belongs in there.
 - **What is printed can be read too:** `site.print()` is the PDF that Chromium makes of it. In every browser
   `site.onPaper()` lays the page out as for a sheet of A4 or Letter, and makes sure that no line is cut off at its end.
 - **There is no service worker in the tests,** because what goes through one cannot be taken away from the page in every

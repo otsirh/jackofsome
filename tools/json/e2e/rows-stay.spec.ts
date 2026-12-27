@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@jackofsome/e2e';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const input = (page: Page) => page.getByRole('textbox');
-const path = (page: Page) => page.locator('code');
+const path = (page: Page) => page.locator('[class*="_path_"]');
 
 /** How far down on the page each button in the tree is. */
 const places = (page: Page) => (

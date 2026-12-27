@@ -20,3 +20,4 @@ export { grain, heic, jpeg, png, quarters, type HeicOptions, type JpegOptions, t
 export { outsideFont, rawPages, rawPdf, stream, type RawOptions, type Stream } from './samples/rawPdf.ts';
 export type { OpenOptions, Place, Scheme, Site } from './site.ts';
 export { test } from './test.ts';
+export type { Person, Twins } from './translated.ts';

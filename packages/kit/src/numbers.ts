@@ -116,3 +116,7 @@ export function parseLimit(text: string, lang: Lang, whole = false): number | nu
 /** How much heavier or lighter the new file is, for example −74%. */
 export const formatChange = (part: number, lang: Lang): string =>
   new Intl.NumberFormat(lang, { style: 'percent', signDisplay: 'exceptZero', numberingSystem: 'latn' }).format(part);
+
+/** A part of something in hundredths. Some languages put a space before the sign, and Turkish puts the sign first. */
+export const formatPercent = (part: number, lang: Lang): string =>
+  new Intl.NumberFormat(lang, { style: 'percent', numberingSystem: 'latn' }).format(part);

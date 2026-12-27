@@ -1,7 +1,7 @@
 import { aboutDrawing, IMAGE_PICKER, imageFailure, imageMessages, isLossy, openImage, useLacking, type ImageFailure } from '@jackofsome/image';
 import {
-  bringIntoView, Dropzone, FileError, isMistake, kitMessages, MissingNotice, Notices, readBytes, useLate, useMessages, usePageFiles, useSettled,
-  type FileFailure, type ToolProps,
+  bringIntoView, Dropzone, FileError, isMistake, kitMessages, MissingNotice, Notices, readBytes, Sentence, useLate, useMessages, usePageFiles,
+  useSettled, type FileFailure, type ToolProps,
 } from '@jackofsome/kit';
 import { useEffect, useRef, useState } from 'react';
 import css from './annotate.module.css';
@@ -86,7 +86,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
         <Notices>
           {slow ? <p className={css.problem} role="status">{isLate ? late(1) : openingText}</p>
             : problem && <p className={`error ${css.problem}`} role="alert" ref={bringIntoView}>{problems[problem]}</p>}
-          {lacking(aboutDrawing(image.bitmap)?.lacks).map((notice) => <p key={notice} className={`notice ${css.problem}`} role="status">{notice}</p>)}
+          {lacking(aboutDrawing(image.bitmap)?.lacks).map((notice) => <p key={notice} className={`notice ${css.problem}`} role="status"><Sentence>{notice}</Sentence></p>)}
         </Notices>
         <Annotator
           // A new image starts with a clean editor.

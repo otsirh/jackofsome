@@ -1,11 +1,15 @@
 import { useLang, useMessages } from './i18n.ts';
 import { messages } from './messages.ts';
+import { setApart } from './Sentence.tsx';
 
-/** Puts the names of files into a sentence, the way the language lists them. Of many it says the first few, and how many more files there are. */
+/**
+ * Puts the names of files into a sentence, the way the language lists them. Of many it says the first few, and how many more
+ * files there are. What it gives is for `<Sentence>`.
+ */
 export function useNames(): (names: string[]) => string {
   const lang = useLang();
   const { others } = useMessages(messages);
-  return (names) => new Intl.ListFormat(lang).format(shorten(names, others));
+  return (names) => new Intl.ListFormat(lang).format(shorten(names.map(setApart), others));
 }
 
 /** What to say of so many names. One that several files have is said once, and how many times it is there. */

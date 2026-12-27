@@ -1,6 +1,6 @@
 import {
-  awaiting, broughtByKeyboard, composed, direction, emptyBox, hasUnsavedText, keep, lookOf, pieces, TextPane, useLang, useMessages, useNameOf,
-  usePrinting, useSettled, type TextBox, type ToolProps,
+  awaiting, broughtByKeyboard, composed, direction, emptyBox, hasUnsavedText, keep, lookOf, pieces, Sentence, setApart, TextPane, useLang,
+  useMessages, useNameOf, usePrinting, useSettled, type TextBox, type ToolProps,
 } from '@jackofsome/kit';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { compare, fold, type Line, type Odd, type Part, type Row, type Section } from './compare.ts';
@@ -84,12 +84,12 @@ export default function DiffTool({ initialFiles }: ToolProps) {
 
       {/* Not once somebody has changed the text: it is not what is in the file any more. */}
       {sides.map(({ id, box: { from, edited } }, index) => from && !edited && (
-        <p key={id} className="print-only"><strong>{index === 0 ? t.left : t.right}</strong> <bdi>{from.name}</bdi></p>
+        <p key={id} className="print-only"><strong>{`${index === 0 ? t.left : t.right} `}</strong><bdi translate="no">{from.name}</bdi></p>
       ))}
       <div className={css.controls}>
         <button type="button" className="btn" data-once onClick={() => setSides(([one, other]) => [other!, one!])}>{t.swap}</button>
-        <label><input type="checkbox" checked={ignoreSpaces} onChange={(event) => choose({ ignoreSpaces: event.target.checked })} />{t.ignoreSpaces}</label>
-        <label><input type="checkbox" checked={ignoreCase} onChange={(event) => choose({ ignoreCase: event.target.checked })} />{t.ignoreCase}</label>
+        <label><input type="checkbox" checked={ignoreSpaces} onChange={(event) => choose({ ignoreSpaces: event.target.checked })} /><span>{t.ignoreSpaces}</span></label>
+        <label><input type="checkbox" checked={ignoreCase} onChange={(event) => choose({ ignoreCase: event.target.checked })} /><span>{t.ignoreCase}</span></label>
         <div className={css.views}>
           <button type="button" className="btn" aria-pressed={split} onClick={() => choose({ split: true })}>{t.split}</button>
           <button type="button" className="btn" aria-pressed={!split} onClick={() => choose({ split: false })}>{t.unified}</button>
@@ -98,7 +98,7 @@ export default function DiffTool({ initialFiles }: ToolProps) {
 
       <div className={css.status} role="status">
         <p>{status}</p>
-        {result?.inPieces && <p>{t.inPieces(`\u2068${result.inPieces.letter}\u2069`, places(result.inPieces.lines))}</p>}
+        {result?.inPieces && <p><Sentence>{t.inPieces(setApart(result.inPieces.letter), places(result.inPieces.lines))}</Sentence></p>}
         {result?.inPieces && !differs && composed(input.left) !== composed(input.right) && <p>{t.besides}</p>}
       </div>
       {differs && (
@@ -205,11 +205,13 @@ function Code({ line, side }: { line: Line | null; side: 'added' | 'removed' | n
         {side === 'removed' ? '−' : side === 'added' ? '+' : ''}
       </span>
       <span className={css.line} dir="auto">
-        {line.parts.map((part, index) => (
-          part.changed ? (
-            <Mark key={index} className={part.odd ? frame(part.text) : undefined} data-blank={isBlank(part) || undefined}>{pieces(part.text)}</Mark>
-          ) : pieces(part.text)
-        ))}
+        <span translate="no">
+          {line.parts.map((part, index) => (
+            part.changed ? (
+              <Mark key={index} className={part.odd ? frame(part.text) : undefined} data-blank={isBlank(part) || undefined}>{pieces(part.text)}</Mark>
+            ) : pieces(part.text)
+          ))}
+        </span>
         {line.odd && <Names odd={line.odd} />}
       </span>
     </td>
@@ -240,12 +242,12 @@ function Names({ odd }: { odd: Odd[] }) {
       {Array.from(named, ([name, characters]) => (
         <span key={name}>
           {characters.map((character) => (
-            <span key={character} aria-hidden={shown(character).trim() === ''}><bdi className={frame(character)}>{shown(character)}</bdi> </span>
+            <span key={character} aria-hidden={shown(character).trim() === ''} translate="no"><bdi className={frame(character)}>{shown(character)}</bdi> </span>
           ))}
-          {name}{' '}
+          <Sentence>{`${name} `}</Sentence>
         </span>
       ))}
-      {odd.length > MOST_NAMES && '…'}
+      {odd.length > MOST_NAMES && <span>…</span>}
     </span>
   );
 }

@@ -29,7 +29,9 @@ export function SelectedRow({ selection, isCurrent, onSaved }: Props) {
       <p aria-live="off">{t.hint}</p>
       <div>
         {/* A new one for every row, so that a long path is seen from its end again. The buttons stay, and are not read out again with it. */}
-        <div key={selection?.path} className={css.path} tabIndex={0}><code>{selection && (selection.path || t.root)}</code></div>
+        <div key={selection?.path} className={css.path} tabIndex={0}>
+          {selection?.path ? <code translate="no">{selection.path}</code> : <span>{selection && t.root}</span>}
+        </div>
         <div className={css.group}>
           <CopyButton about={selection?.node} label={t.copyPath} off={isAll} text={copy(({ path }) => path)} />
           <CopyButton

@@ -55,7 +55,7 @@ function Verdict({ made, size }: { made: Made; size: number }) {
       {after <= limit ? (
         how && <p className={css.muted}>{how}</p>
       ) : (
-        <p className="notice" role="status">{blob ? t.short(formatBytes(limit, lang)) : t.cannot} {why}</p>
+        <p className="notice" role="status">{`${blob ? t.short(formatBytes(limit, lang)) : t.cannot} ${why}`}</p>
       )}
     </>
   );

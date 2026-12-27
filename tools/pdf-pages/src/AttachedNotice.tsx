@@ -1,4 +1,4 @@
-import { useMessages, useNames } from '@jackofsome/kit';
+import { Sentence, useMessages, useNames } from '@jackofsome/kit';
 import { useId, useState } from 'react';
 import { messages } from './messages.ts';
 import css from './pdf-pages.module.css';
@@ -33,18 +33,17 @@ export function AttachedNotice({ sources, taken, onChange, off, showOnce }: Prop
   return groups.map((group) => {
     const ids = group.map((source) => source.id);
     const key = ids.includes(pressed) ? pressed : ids[0]!;
-    // The signs around a name keep it in one piece in a text that runs the other way.
-    const names = group.flatMap(({ attached }) => attached.map((name) => `\u2068${name}\u2069`));
+    const names = group.flatMap(({ attached }) => attached);
     const toggle = (isTaken: boolean) => {
       setPressed(key);
       onChange(new Set([...[...taken].filter((other) => !ids.includes(other)), ...(isTaken ? ids : [])]));
     };
     return (
       <div key={key} className={`notice ${css.attached}`} ref={showOnce(...ids)}>
-        <p id={id + key} role="status">{t.attached(list(names), names.length)}</p>
+        <p id={id + key} role="status"><Sentence>{t.attached(list(names), names.length)}</Sentence></p>
         <label>
           <input type="checkbox" checked={taken.has(key)} disabled={off} aria-describedby={id + key} onChange={(event) => toggle(event.target.checked)} />
-          {t.include}
+          <span>{t.include}</span>
         </label>
       </div>
     );

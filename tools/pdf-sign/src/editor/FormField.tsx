@@ -43,12 +43,12 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
   const style = placeOf(widget, scale);
   // The title is the name of the field for a screen reader too. In an `aria-label` browsers look for words such as
   // "Street address" and "Card number", and offer to keep what is typed into a contract, whatever `autocomplete` says.
-  const common = { className: css.formField, 'data-field': widget.id, title: label, disabled: readOnly };
+  const common = { className: css.formField, 'data-field': widget.id, title: label, disabled: readOnly, translate: 'no' as const };
 
   if (widget.kind === 'signature') {
     return (
       <button
-        type="button" {...common} aria-label={`${t.signHere}: ${label}`} className={css.signField}
+        type="button" {...common} translate={undefined} aria-label={`${t.signHere}: ${label}`} className={css.signField}
         style={{ ...style, '--beside': `${(across - rect.x) * scale}px` } as CSSProperties} onClick={onSign}
       >
         <span>{t.signHere}</span>
@@ -60,7 +60,7 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
     // As a field of the type "password" it would have browsers take the page for a login, and offer to keep what is in it.
     return (
       <input
-        type="text" {...STAYS_HERE} {...common} disabled data-password value={widget.isFilled ? MASK : ''}
+        {...STAYS_HERE} {...common} disabled data-password value={widget.isFilled ? MASK : ''}
         style={{ ...style, fontSize: Math.min(12, rect.height * 0.65) * scale }}
       />
     );
@@ -80,7 +80,7 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
     const cells = { fontSize, fontFamily: 'monospace', letterSpacing: `calc(${cell}px - 1ch)`, paddingLeft: `calc(${cell / 2}px - .5ch)`, paddingRight: 0 };
     return (
       <input
-        type="text" {...STAYS_HERE} {...text} style={{ ...placeOf(widget, scale, larger), ...cells }}
+        {...STAYS_HERE} {...text} style={{ ...placeOf(widget, scale, larger), ...cells }}
         // Behind the last cell there is no room for the cursor. A browser makes some, and the first character would be gone.
         onScroll={({ currentTarget: field }) => {
           if (field.scrollWidth - field.clientWidth < cell) field.scrollLeft = 0;
@@ -205,7 +205,7 @@ function TextField({ widget, text, isChanged, scale }: TextProps) {
   };
   return (
     <>
-      {multiline ? <textarea {...STAYS_HERE} {...box} /> : <input type="text" {...STAYS_HERE} {...box} />}
+      {multiline ? <textarea {...STAYS_HERE} {...box} /> : <input {...STAYS_HERE} {...box} />}
       {isCut && (
         <span
           id={noteId} className={css.fieldNote} role="alert" dir="auto"

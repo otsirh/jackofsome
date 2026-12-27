@@ -1,8 +1,8 @@
 import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice, useLacking } from '@jackofsome/image';
 import {
   arrivalOf, belongsToField, bringIntoView, Button, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace, isFolder, keepAsking,
-  kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, Notices, openFolder, realType, shortcutLetter, untilHere, useHistory, useKeyboard,
-  useMessages, useMissing, useNames, usePageFiles, useShowOnce, useUnsavedGuard, useUpToDate,
+  kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, Notices, openFolder, realType, Sentence, setApart, shortcutLetter, untilHere,
+  useHistory, useKeyboard, useMessages, useMissing, useNames, usePageFiles, useShowOnce, useUnsavedGuard, useUpToDate,
   type History, type ToolProps,
 } from '@jackofsome/kit';
 import { loadPdfjs, PasswordDialog, pdfMessages, PrintInstead, useOtherReasons } from '@jackofsome/pdf';
@@ -240,7 +240,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       if (error instanceof ReadBackError) return setUndrawn(asPictures);
       console.error(error);
       const broken = error instanceof SourceError && sources.get(error.source);
-      setProblem(broken ? t.sourceFailed(broken.name) : t.saveFailed);
+      setProblem(broken ? t.sourceFailed(setApart(broken.name)) : t.saveFailed);
     } finally {
       setSaving(false);
     }
@@ -283,12 +283,12 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const refusal = refused.length > 0 && <ReadBackNotice onRetry={() => addFiles(refused)} />;
   const failureList = failures.length > 0 && (
     <ul className={css.failures} role="alert" ref={bringIntoView}>
-      {failures.map(({ name, reason }, index) => <li key={index} className="error"><strong>{name}:</strong> {reasons[reason]}</li>)}
+      {failures.map(({ name, reason }, index) => <li key={index} className="error"><strong translate="no">{`${name}: `}</strong><span>{reasons[reason]}</span></li>)}
     </ul>
   );
   const lateNotice = late.length > 0 && (
     <div className={`notice ${css.late}`} ref={bringIntoView}>
-      <p role="alert"><strong>{list(late.map(({ name }) => name))}:</strong> {notArrived(late.length)}</p>
+      <p role="alert"><strong><Sentence>{`${list(late.map(({ name }) => name))}: `}</Sentence></strong><span>{notArrived(late.length)}</span></p>
       <button type="button" className="btn" onClick={goOnWithoutLate}>{t.goOnWithout(late.length)}</button>
     </div>
   );
@@ -356,7 +356,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         {lateNotice}
         {refusal}
         {failureList}
-        {problem && <p className="error" role="alert" ref={bringIntoView}>{problem}</p>}
+        {problem && <p className="error" role="alert" ref={bringIntoView}><Sentence>{problem}</Sentence></p>}
         {undrawn.length > 0 && <ReadBackNotice onRetry={() => void download(undrawn)} />}
         {still && (
           <div className="notice" ref={bringIntoView}>
@@ -370,9 +370,11 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         )}
         {/* Of several files, each has a notice of its own: which one to get again is what matters. */}
         {used.map(({ id, name, ...source }) => source.kind === 'pdf' && source.lacksPages && (
-          <p key={id} className="notice" role="status" ref={showOnce(`${id} lacks pages`)}><strong>{name}:</strong> {pagesMissing}</p>
+          <p key={id} className="notice" role="status" ref={showOnce(`${id} lacks pages`)}>
+            <strong translate="no">{`${name}: `}</strong><span>{pagesMissing}</span>
+          </p>
         ))}
-        {notices.map((notice) => <p key={notice} className="notice" role="status" ref={showOnce(notice)}>{notice}</p>)}
+        {notices.map((notice) => <p key={notice} className="notice" role="status" ref={showOnce(notice)}><Sentence>{notice}</Sentence></p>)}
         <AttachedNotice sources={used} taken={withAttached} onChange={setWithAttached} off={saving} showOnce={showOnce} />
         <p className={css.muted} role="status">{isOpening ? t.opening : pages.length === 0 ? t.empty : t.hint}</p>
       </Notices>

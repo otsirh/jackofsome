@@ -1,6 +1,7 @@
 import { useLang, useMessages, type Lang } from './i18n.ts';
 import type { Texts } from './locales/en.ts';
 import { messages } from './messages.ts';
+import { setApart } from './Sentence.tsx';
 
 /*
  * Characters that are not what they seem: nobody can see them, or they look like others. Because of them two texts differ
@@ -110,7 +111,7 @@ export function kindOf(character: string, like: string): Kind | null {
 }
 
 /** The number of a character in Unicode, by which it can be looked up. It is set apart, to stay in one piece in an Arabic sentence. */
-export const codeOf = (character: string): string => `\u2068U+${character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}\u2069`;
+export const codeOf = (character: string): string => setApart(`U+${character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`);
 
 const alphabetNames = new Map<Lang, Intl.DisplayNames>();
 

@@ -1,6 +1,6 @@
 import {
-  awaiting, CopyButton, downloadBytes, emptyBox, hasUnsavedText, keep, kindOf, lookOf, pieces, savedElsewhere, showInText, TextPane, useMessages,
-  useNameOf, usePrinting, useUpToDate, type TextBox, type ToolProps,
+  awaiting, CopyButton, downloadBytes, emptyBox, hasUnsavedText, keep, kindOf, lookOf, pieces, savedElsewhere, Sentence, setApart, showInText,
+  TextPane, useMessages, useNameOf, usePrinting, useUpToDate, type TextBox, type ToolProps,
 } from '@jackofsome/kit';
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { beginning } from './beginning.ts';
@@ -124,7 +124,7 @@ function Result({ node, duplicateKeys, latest, isUpToDate, from, view, onView, o
           <button type="button" className="btn" onClick={download}>{t.download}</button>
         </div>
       </div>
-      {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}>{t.duplicates(duplicateKeys.slice(0, 10).join(', '))}</p>}
+      {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}><Sentence>{t.duplicates(duplicateKeys.slice(0, 10).map(setApart).join(', '))}</Sentence></p>}
       {view === 'tree' ? (
         <>
           <SelectedRow selection={selection} isCurrent={() => latest() === node} onSaved={onSaved} />
@@ -157,7 +157,7 @@ function TextView({ node, indent }: { node: JsonNode; indent: string }) {
   }, [node, indent, room]);
   return (
     <>
-      <pre className={css.text} data-wrap={indent === '' || undefined} tabIndex={0} aria-live="off">{shown}</pre>
+      <pre className={css.text} data-wrap={indent === '' || undefined} tabIndex={0} aria-live="off" translate="no">{shown}</pre>
       {!isAll && (
         <div className={`notice ${css.rest}`}>
           <p>{t.beginning}</p>
@@ -173,11 +173,14 @@ function Said({ problem: { code, found, needed = '' } }: { problem: Problem }) {
   const t = useMessages(messages);
   const nameOf = useNameOf();
   const name = () => nameOf(found, kindOf(found, needed) ?? 'other');
-  switch (code) {
-    case 'odd-space': case 'unseen': return t.problems[code](name());
-    case 'look-alike': return t.problems[code](found, needed, name());
-    default: return t.problems[code](found);
-  }
+  const said = () => {
+    switch (code) {
+      case 'odd-space': case 'unseen': return t.problems[code](name());
+      case 'look-alike': return t.problems[code](setApart(found), setApart(needed), name());
+      default: return t.problems[code](setApart(found));
+    }
+  };
+  return <Sentence>{said()}</Sentence>;
 }
 
 /** The broken line with the exact spot marked, cut short when the line is long. */
@@ -187,9 +190,9 @@ function Excerpt({ source, problem: { offset, found } }: { source: string; probl
   // The cut can go through the middle of an emoji, and half of one is not a character.
   const whole = (text: string) => text.replace(/\p{Surrogate}/gu, '');
   return (
-    <pre className={css.excerpt}>
-      {before.length > 40 && '…'}{whole(before.slice(-40))}<mark>{lookOf(found).trim() ? found : ' '}</mark>
-      {whole(after.slice(0, 40))}{after.length > 40 && '…'}
+    <pre className={css.excerpt} translate="no">
+      {(before.length > 40 ? '…' : '') + whole(before.slice(-40))}<mark>{lookOf(found).trim() ? found : ' '}</mark>
+      {whole(after.slice(0, 40)) + (after.length > 40 ? '…' : '')}
     </pre>
   );
 }

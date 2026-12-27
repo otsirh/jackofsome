@@ -1,5 +1,5 @@
-import { direction, Trouble, useLang, type TroubleProps } from '@jackofsome/kit';
-import { Component, startTransition, type ReactNode } from 'react';
+import { direction, Trouble, useLang, type Elements, type TroubleProps } from '@jackofsome/kit';
+import { Component, startTransition } from 'react';
 
 /** What went wrong, in place of a page or of a part of it. */
 export function TroublePage(props: TroubleProps) {
@@ -8,9 +8,9 @@ export function TroublePage(props: TroubleProps) {
 }
 
 interface SafeProps {
-  children: ReactNode;
+  children: Elements;
   /** Stands above the message, where it takes the place of the whole page. */
-  header?: (reset: () => void) => ReactNode;
+  header?: (reset: () => void) => Elements;
 }
 
 /** Catches whatever goes wrong inside it, says so, and goes on from there as soon as that is possible. */

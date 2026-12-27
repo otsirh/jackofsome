@@ -1,5 +1,6 @@
 import {
-  bringIntoView, closeNotice, CopyButton, dismissWaiting, FileIcon, isInsideApp, kitMessages, takeWaiting, useMessages, useSaidInsideApp,
+  bringIntoView, closeNotice, CopyButton, dismissWaiting, FileIcon, isInsideApp, kitMessages, Sentence, setApart, takeWaiting, useMessages,
+  useSaidInsideApp,
 } from '@jackofsome/kit';
 import { useLocation } from 'react-router';
 import { messages } from './messages.ts';
@@ -23,7 +24,7 @@ export function InsideApp() {
       {isInsideApp() && !isClosed && (
         <div className="notice notice-closable shell-notice" key={times} ref={times > 0 ? bringIntoView : undefined}>
           {/* The address can be read as well: not every app lets a page copy it. */}
-          <p role="status">{t.insideApp} <bdi dir="ltr">{location.host}{path}</bdi></p>
+          <p role="status"><span>{`${t.insideApp} `}</span><bdi dir="ltr" translate="no">{location.host + path}</bdi></p>
           <div>
             <CopyButton text={location.origin + path} label={t.copyAddress} />
             {closeButton(closeNotice)}
@@ -32,7 +33,7 @@ export function InsideApp() {
       )}
       {waiting && (
         <div className="notice notice-closable shell-notice" key={waiting.key} ref={bringIntoView}>
-          <p role="alert">{isUpToDate ? t.ready(waiting.file.name) : outdated}</p>
+          <p role="alert"><Sentence>{isUpToDate ? t.ready(setApart(waiting.file.name)) : outdated}</Sentence></p>
           <div>
             {isUpToDate && <button type="button" className="btn btn-primary" data-once onClick={() => void takeWaiting()}>{fileList.download}</button>}
             {closeButton(dismissWaiting)}

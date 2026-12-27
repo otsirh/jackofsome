@@ -1,9 +1,10 @@
-import { Component, createRef, memo, type ReactNode } from 'react';
+import { Component, createRef, memo } from 'react';
 import { isAtWork, useHeld } from './atWork.ts';
+import type { Elements } from './Sentence.tsx';
 
 interface Props {
   className?: string;
-  children: ReactNode;
+  children: Elements;
 }
 
 /**
@@ -23,9 +24,9 @@ export function Notices({ className, children }: Props) {
 }
 
 /** For what is said elsewhere above the work, such as in a toolbar: it stays as it is for as long as a pointer is down. */
-export const Still = ({ children }: { children: ReactNode }) => <Kept held={useHeld()}>{children}</Kept>;
+export const Still = ({ children }: { children: Elements }) => <Kept held={useHeld()}>{children}</Kept>;
 
-const Kept = memo(({ children }: { held: boolean; children: ReactNode }) => children, (_, { held }) => held);
+const Kept = memo(({ children }: { held: boolean; children: Elements }) => children, (_, { held }) => held);
 
 /** By so many pixels the page goes on below its end. */
 const lengthenPage = (by: number): void => document.body.style.setProperty('--beyond', `${Math.max(0, by)}px`);

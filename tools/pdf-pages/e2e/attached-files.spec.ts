@@ -19,7 +19,9 @@ const attachedTo = async (file: TestFile) => (await readPdf(file)).attached;
 test('the data of an electronic invoice, which no page shows, is told of by name, and comes along when asked', async ({ page, site }) => {
   await site.open('/pdf-pages');
   await site.drop([await withFiles('invoice.pdf', 'Invoice', { 'factur-x.xml': DATA }), await pdf('terms.pdf', ['Terms'])]);
-  await expect(notice(page)).toHaveText(/^There is an attached file that no page shows: \u2068factur-x\.xml\u2069\. It goes into the new file only if you include it/);
+  await expect(notice(page)).toHaveText(/^There is an attached file that no page shows: factur-x\.xml\. It goes into the new file only if you include it/);
+  // A name stands apart, or an Arabic one would turn the sentence around.
+  await expect(notice(page).locator('bdi')).toHaveText('factur-x.xml');
   await site.expectAccessible();
   const without = await site.download(button(page, 'Download PDF'));
   expect(await attachedTo(without)).toEqual({});
@@ -59,14 +61,15 @@ test('whoever took attached files along is asked again about those that come lat
   // What comes along is said apart from what has not been asked about.
   await expect(notice(page)).toHaveCount(2);
   const later = notice(page, 'There are attached files');
-  await expect(later).toContainText('factur-x.xml\u2069, \u2068mail 1.txt\u2069, \u2068mail 2.txt\u2069, \u2068mail 3.txt\u2069, and 3 more. They go');
+  await expect(later).toContainText('factur-x.xml, mail 1.txt, mail 2.txt, mail 3.txt, and 3 more. They go');
+  await expect(later.locator('bdi')).toHaveText(['factur-x.xml', 'mail 1.txt', 'mail 2.txt', 'mail 3.txt']);
   await expect(box(later)).not.toBeChecked();
   await expect(box(notice(page, 'There is an attached file'))).toBeChecked();
   expect(await attachedTo(await site.download(button(page, 'Download PDF')))).toEqual({ 'factur-x.xml': 'first' });
 
   await box(later).check();
   await expect(notice(page)).toHaveCount(1);
-  await expect(notice(page)).toContainText('\u2068factur-x.xml\u2069 × 2, ');
+  await expect(notice(page)).toContainText('factur-x.xml × 2, ');
   await expect(box(page)).toBeChecked();
   expect(await attachedTo(await site.download(button(page, 'Download PDF')))).toEqual({
     'factur-x.xml': 'first', 'factur-x (2).xml': 'second', ...Object.fromEntries(names.map((name) => [name, name])),
