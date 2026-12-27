@@ -2,8 +2,9 @@ import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { describe, expect, test, vi } from 'vitest';
-import { rawPages, rawPdf, type RawOptions } from '../../e2e/src/samples/rawPdf.ts';
-import { openDocument } from '../src/open.ts';
+import { readPdf } from '../../e2e/src/readPdf.ts';
+import { rawPages, rawPdf, stream, type RawOptions } from '../../e2e/src/samples/rawPdf.ts';
+import { checkSaving, openDocument } from '../src/open.ts';
 import { load, save } from '../src/write.ts';
 import { damaged, lacking, overlooked, turnedDown, written } from './damaged.ts';
 
@@ -84,6 +85,21 @@ test('a locked file with a page missing opens with its password, and that one is
   const { texts } = await pagesOf(doc);
   close();
   expect({ texts, password, lacksPages }).toEqual({ texts: ['First', 'Third'], password: 'secret', lacksPages: true });
+});
+
+test('a page is missing in a file of which only the attached files are locked, and those are still in it, and still locked', async () => {
+  const { doc, bytes, password, lacksPages, close } = await openDocument(rawPdf('offer.pdf', {
+    ...rawPages(['First', 'Second', 'Third']),
+    ...pages('4 0 R 77 0 R 8 0 R', 3),
+    1: '<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(1) << /F (contract.txt) /EF << /F 20 0 R >> >>] >> >> >>',
+    20: stream('The contract', '/Type /EmbeddedFile'),
+  }, { lock: { revision: 4, user: 'secret', onlyFiles: true } }).bytes);
+  const { texts } = await pagesOf(doc);
+  close();
+  expect({ texts, lacksPages }).toEqual({ texts: ['First', 'Third'], lacksPages: true });
+  const saved = await save(await checkSaving(bytes, password));
+  await expect(readPdf({ bytes: saved })).rejects.toThrow('No password given');
+  expect(await readPdf({ bytes: saved }, { password: 'secret' })).toMatchObject({ pages: [{ text: 'First' }, { text: 'Third' }], attached: { 'contract.txt': 'The contract' } });
 });
 
 test('a page is missing, and what lies on the others cannot be read either', async () => {
