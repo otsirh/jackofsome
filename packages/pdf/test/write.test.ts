@@ -1,10 +1,11 @@
 import {
   decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFInvalidObject, PDFName, PDFRawStream, PDFStream, PDFString, StandardFonts,
-  type SaveOptions,
+  type PDFObject, type SaveOptions,
 } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
-import { load, save } from '../src/write.ts';
+import { load, partsOf, save } from '../src/write.ts';
+import { written as damaged } from './damaged.ts';
 
 const A4: [number, number] = [595, 842];
 const n = PDFName.of;
@@ -182,6 +183,39 @@ describe('what the document still uses', () => {
     const inner = lists(drawn.dict.lookup(n('Resources'), PDFDict));
     expect(inner).toHaveLength(1);
     for (const [name, value] of inner) expect(value, name).toBeInstanceOf(PDFDict);
+  });
+});
+
+// -------------------------------------------------------------- what is added
+
+describe('something can be put on a page', () => {
+  const page = (says: string) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 6 0 R ${says} >>`;
+  const add = async (doc: PDFDocument, index: number) => doc.getPage(index).drawText('Added', { x: 60, y: 600, size: 18, opacity: 0.5, font: await doc.embedFont(StandardFonts.Helvetica) });
+  /** Whether an object is written out within itself. Whoever writes that down never comes to an end. */
+  const holdsItself = (object: PDFObject, within: PDFObject[] = []): boolean => within.includes(object) || partsOf(object).some((part) => holdsItself(part, [...within, object]));
+
+  test.each<[string, Parameters<typeof damaged>[0]]>([
+    ['what it draws with is listed in the page itself', { 3: page('/Resources 3 0 R /Font << /F1 9 0 R >>') }],
+    ['the list above it leads to the page', { 2: '<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 /Resources 3 0 R >>', 3: page('/Font << /F1 9 0 R >>') }],
+    ['the list of its fonts is the one that this is in', { 3: page('/Resources 10 0 R'), 10: '<< /Font 10 0 R /F1 9 0 R >>' }],
+    ['the page is in place of its pictures and its states', { 3: page('/Resources << /Font << /F1 9 0 R >> /XObject 3 0 R /ExtGState 3 0 R >>') }],
+    ['the lists of two pages lead to each other', {
+      3: page('/Resources << /Font 10 0 R /XObject 4 0 R >>'), 4: page('/Resources << /Font 10 0 R /ExtGState 3 0 R >>').replace('6 0 R', '7 0 R'), 10: '<< /F1 9 0 R >>',
+    }],
+  ])('though %s', async (_, objects) => {
+    const doc = await load(damaged(objects), null);
+    for (const index of [0, 1]) await add(doc, index);
+    for (const index of [0, 1]) expect(holdsItself(doc.getPage(index).node)).toBe(false);
+    expect(await texts(await save(doc))).toEqual(['FirstAdded', 'SecondAdded', 'Third']);
+  });
+
+  test('and what all the pages draw with is in the file once, not once for each of them', async () => {
+    const shared = (content: number) => page('/Resources 10 0 R').replace('6 0 R', `${content} 0 R`);
+    const doc = await load(damaged({ 3: shared(6), 4: shared(7), 5: shared(8), 10: '<< /Font 11 0 R /XObject 12 0 R >>', 11: '<< /F1 9 0 R /Shared 9 0 R >>', 12: '<< /Shared null >>' }), null);
+    for (const index of [0, 1, 2]) await add(doc, index);
+    const result = await save(doc, { useObjectStreams: false });
+    expect(written(result).match(/\/Shared/g)).toHaveLength(2);
+    expect(await texts(result)).toEqual(['FirstAdded', 'SecondAdded', 'ThirdAdded']);
   });
 });
 

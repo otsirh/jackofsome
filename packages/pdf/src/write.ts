@@ -1,6 +1,6 @@
 import {
-  CustomFontEmbedder, PDFArray, PDFCrossRefSection, PDFCrossRefStream, PDFDict, PDFDocument, PDFHeader, PDFInvalidObject, PDFNull, PDFPageTree,
-  PDFParser, PDFRef, PDFStream, PDFWriter, waitForTick, type PDFContext, type PDFObject, type SaveOptions,
+  CustomFontEmbedder, PDFArray, PDFCrossRefSection, PDFCrossRefStream, PDFDict, PDFDocument, PDFHeader, PDFInvalidObject, PDFName, PDFNull, PDFPageLeaf,
+  PDFPageTree, PDFParser, PDFRef, PDFStream, PDFWriter, waitForTick, type PDFContext, type PDFObject, type SaveOptions,
 } from '@cantoo/pdf-lib';
 import { asText } from './bytes.ts';
 import { keysFrom, Locked, type Keys } from './lock.ts';
@@ -108,6 +108,26 @@ const inBlocks = (list: string): string =>
   list.replace(/\d+ beginbfchar\n([^]*)endbfchar\n/, (_, entries: string) =>
     (entries.match(/(?:<.+\n){1,100}/g) ?? [])
       .map((block) => `${block.split('\n').length - 1} beginbfchar\n${block}endbfchar\n`).join(''));
+
+const [RESOURCES, ANNOTS, ...KINDS] = ['Resources', 'Annots', 'Font', 'XObject', 'ExtGState'].map(PDFName.of) as [PDFName, PDFName, ...PDFName[]];
+
+/**
+ * Before pdf-lib puts something on a page, it writes the lists that this goes into straight into the page. In a damaged file
+ * such a list may lead back to the page, or to itself. Then the page was a part of itself, and to write it had no end. And a
+ * list that all the pages share was in the file once for each page that something was put on. So whatever the page only
+ * refers to stays where it is.
+ */
+const { normalize } = PDFPageLeaf.prototype;
+PDFPageLeaf.prototype.normalize = function () {
+  const { context } = this;
+  const list = this.getInheritableAttribute(RESOURCES);
+  const resources = context.lookup(list);
+  const said: [PDFDict, PDFName, PDFObject | undefined][] = [[this, RESOURCES, list], [this, ANNOTS, this.get(ANNOTS)]];
+  if (resources instanceof PDFDict) for (const kind of KINDS) said.push([resources, kind, resources.get(kind)]);
+  normalize.call(this);
+  // Where a reference led to nothing, there is a new list now.
+  for (const [owner, key, ref] of said) if (ref instanceof PDFRef && owner.get(key) === context.lookup(ref)) owner.set(key, ref);
+};
 
 /*
  * What follows in pdf-lib takes time that grows with the square of what is in the file. With a few thousand objects nobody

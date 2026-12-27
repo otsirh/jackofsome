@@ -724,6 +724,9 @@ table, which makes hundreds of thousands. So nothing may go through all of them 
 many that takes a hundred times as long. pdf-lib does so where it writes the list of contents, both the packed one and
 the table, and where it puts a page to the end. `packages/pdf/src/write.ts` replaces these three. To save a structure of
 200,000 objects took more than a minute and a half, and now takes two seconds. The files are the same, to the last byte.
+And before pdf-lib puts something on a page, it writes the lists that this goes into straight into the page. One that all
+the pages share would be in the file once for every page with initials on it, and one that leads back to the page, as it
+may in a damaged file, had no end. So `write.ts` has the page go on referring to them.
 
 What to look out for: whatever is looked for more than once stands in a `Map` or a `Set`. And no list that comes from a
 file is handed to a call as its arguments, as in `push(...list)`: with more than about 120,000 Chromium ends in an error.
