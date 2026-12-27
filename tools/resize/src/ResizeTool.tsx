@@ -31,17 +31,12 @@ const storage = toolStorage('resize');
 
 /** What was asked for last time is most likely wanted again. */
 function savedForm(): Form {
-  let saved: Partial<Form> = {};
-  try {
-    saved = JSON.parse(storage.get('form') ?? '{}') as Partial<Form>;
-  } catch {
-    // Not ours, or damaged: start afresh.
-  }
+  const { type, bytes, unit, side } = storage.getFields<Form>('form');
   return {
-    type: TYPES.includes(saved.type!) ? saved.type! : 'image/jpeg',
-    bytes: typeof saved.bytes === 'string' ? saved.bytes : '',
-    unit: saved.unit === 'kb' ? 'kb' : 'mb',
-    side: typeof saved.side === 'string' ? saved.side : '',
+    type: TYPES.find((one) => one === type) ?? 'image/jpeg',
+    bytes: typeof bytes === 'string' ? bytes : '',
+    unit: unit === 'kb' ? 'kb' : 'mb',
+    side: typeof side === 'string' ? side : '',
   };
 }
 

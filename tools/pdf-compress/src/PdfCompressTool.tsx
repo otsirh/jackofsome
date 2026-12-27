@@ -25,13 +25,8 @@ const storage = toolStorage('pdf-compress');
 
 /** A portal's limit is the same the next time its form is filled in. */
 function savedForm(): Form {
-  let saved: Partial<Form> = {};
-  try {
-    saved = JSON.parse(storage.get('form') ?? '{}') as Partial<Form>;
-  } catch {
-    // Not ours, or damaged: start afresh.
-  }
-  return { bytes: typeof saved.bytes === 'string' ? saved.bytes : '', unit: saved.unit === 'kb' ? 'kb' : 'mb' };
+  const { bytes, unit } = storage.getFields<Form>('form');
+  return { bytes: typeof bytes === 'string' ? bytes : '', unit: unit === 'kb' ? 'kb' : 'mb' };
 }
 
 /** No file is asked to be smaller than this: an empty page takes about as much. */
