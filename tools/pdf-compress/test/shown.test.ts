@@ -29,6 +29,9 @@ test('transformations add up, and are put back by Q', async () => {
   expect(await drawn('q 0.1 0 0 0.1 0 0 cm q 738 0 0 859 734 6466 cm /Im0 Do Q Q')).toEqual({ Im0: [73.8, 85.9] });
   expect(await drawn('q 5 0 0 5 0 0 cm Q q 100 0 0 80 0 0 cm /Im0 Do Q')).toEqual({ Im0: [100, 80] });
   expect(await drawn('q 2 0 0 2 0 0 cm q 3 0 0 3 0 0 cm Q 10 0 0 10 0 0 cm /Im0 Do Q')).toEqual({ Im0: [20, 20] });
+  // What is too much for one command is for the next one that has too little. Without all six numbers there is nothing to move.
+  expect(await drawn('/Im0 300 0 0 q 200 50 60 cm Do Q')).toEqual({ Im0: [300, 200] });
+  expect(await drawn('q 40 0 0 30 0 0 cm 5 5 cm /Im0 Do Q Do')).toEqual({ Im0: [40, 30] });
   // More Qs than qs is a mistake some files have. Nothing is put back then.
   expect(await drawn('Q Q 40 0 0 30 0 0 cm /Im0 Do')).toEqual({ Im0: [40, 30] });
 });

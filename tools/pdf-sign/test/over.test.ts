@@ -102,6 +102,10 @@ describe('what is added to a page is seen on top of', () => {
     ['a white field with a text in it', file([[LINE, `${WHITE} ${FRAME} ${TYPED}`]]), flat(WHITE, FRAME, TYPED)],
     ['a field whose ground comes after its text', file([[LINE, `BT /F1 20 Tf 0 g 5 12 Td (Anna) Tj ET 1 1 .6 rg 0 0 40 40 re f`]]), flat('1 1 .6 rg 0 0 40 40 re f', 'BT /F1 20 Tf 0 g 5 12 Td (Anna) Tj ET 1 1 .6 rg 0 0 40 40 re f')],
     ['a field with a picture for its ground', file([[LINE, `q 100 0 0 40 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID \xc8 EI Q ${TYPED}`]]), flat('100 0 0 40 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID \xc8 EI', TYPED)],
+    // pdf.js gives what is too much for one command to the next that has too little.
+    ['a field whose ground is put in its place by numbers that stand before another command', file([[LINE, `100 0 0 q 40 0 0 cm /Photo Do Q ${TYPED}`]]), flat('100 0 0 40 0 0 cm /Photo Do', TYPED)],
+    ['a field with a path that begins before another command', file([[LINE, `1 1 .6 rg 0 0 q 100 40 re f Q ${TYPED}`]]), flat(YELLOW, TYPED)],
+    ['a field whose font is named before something else that is drawn', file([[LINE, `${YELLOW} ${TYPED.replace('/F1', '/F1 /Photo Do')}`]]), flat(YELLOW, '/Photo Do', TYPED)],
     ['a box to tick', file([['/Subtype /Widget /FT /Btn /T (box) /AS /Off /AP << /N << /Off 41 0 R /Yes 42 0 R >> >>']], {
       41: stream(`${WHITE} ${FRAME}`, `/BBox [0 0 100 40] ${LISTS}`), 42: stream(`${YELLOW} ${FRAME}`, `/BBox [0 0 100 40] ${LISTS}`),
     }), flat(WHITE, FRAME)],

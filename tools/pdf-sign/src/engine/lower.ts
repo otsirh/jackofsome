@@ -1,5 +1,5 @@
 import { AcroButtonFlags, AcroChoiceFlags, PDFDict, PDFName, PDFRawStream, type PDFDocument, type PDFPageLeaf, type PDFRef } from '@cantoo/pdf-lib';
-import { Commands, unpacked } from '@jackofsome/pdf/content';
+import { Commands, joined, unpacked } from '@jackofsome/pdf/content';
 import { areOver, hides, isHidden, isIn, isPicture, looksOn, notesOf, type Box, type Look } from '@jackofsome/pdf/over';
 import { entry, inherited } from './entries.ts';
 import { drawnStates, flagsOf, kindOf, valueIn } from './fields.ts';
@@ -140,7 +140,7 @@ const WRITING: ReadonlySet<string> = new Set(['Tj', 'TJ', '\'', '"']);
 /** The commands that paint a path. What it was cut to stays, also if nothing is painted. */
 const PATHS: ReadonlySet<string> = new Set(['S', 's', 'f', 'F', 'f*', 'B', 'B*', 'b', 'b*']);
 const PAINTING: ReadonlySet<string> = new Set([...PATHS, 'Do', 'sh', 'ID']);
-const [SPACE, NOT_PAINTED] = [0x20, 0x6e];
+const NOT_PAINTED = Uint8Array.of(0x6e);
 
 /**
  * What of a look goes onto the page, and what stays. Most of them go as a whole. But of a field that people write in, the
@@ -157,19 +157,18 @@ function parted(drawing: PDFRawStream, isWhole: boolean, isSecret: boolean): { b
   } catch {
     return { below: isSecret ? nothing : undefined, above: nothing };
   }
-  const [below, above] = [content.slice(), content.slice()];
+  const below: Uint8Array[] = [];
+  const above: Uint8Array[] = [];
   const commands = new Commands(content);
   let hasLetters = false;
   for (let command = commands.next(); command; command = commands.next()) {
+    if (commands.lacks) continue;
     const isWriting = WRITING.has(command);
-    if (isWriting || (isSecret && command === 'Do')) below.fill(SPACE, commands.from, commands.to);
-    if (isWriting) {
-      hasLetters = true;
-    } else if (PAINTING.has(command)) {
-      if (hasLetters) isWhole = true;
-      above.fill(SPACE, commands.from, commands.to);
-      if (PATHS.has(command)) above[commands.to - 1] = NOT_PAINTED;
-    }
+    if (!isWriting && !(isSecret && command === 'Do')) below.push(commands.said);
+    if (!PAINTING.has(command)) above.push(commands.said);
+    else if (PATHS.has(command)) above.push(NOT_PAINTED);
+    isWhole ||= hasLetters && PAINTING.has(command);
+    hasLetters ||= isWriting;
   }
-  return { below: closed(isWhole && !isSecret ? content : below), above: hasLetters && !isWhole ? above : nothing };
+  return { below: closed(isWhole && !isSecret ? content : joined(below)), above: hasLetters && !isWhole ? joined(above) : nothing };
 }

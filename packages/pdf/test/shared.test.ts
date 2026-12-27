@@ -365,6 +365,17 @@ describe('what only a page that is left out shows of a picture is no longer in i
     expect(numbersOf(picturesIn(doc)[0]!, rows)).toEqual(nearest(ROWS, [0, 40]));
   });
 
+  test('also if the page that is left out has some of the numbers for it before another command', async () => {
+    const rows = Array.from({ length: ROWS }, (_, row) => new Uint8Array(ACROSS).fill(row));
+    const doc = await read((made) => {
+      const Im = picture(made, rows);
+      draw(made, part(0), { XObject: { Im } });
+      draw(made, part(1).replace(/q (\S+ \S+)/, '$1 q'), { XObject: { Im } });
+    });
+    expect(await leaveBehind(doc, [0])).toEqual([]);
+    expect(numbersOf(picturesIn(doc)[0]!, rows)).toEqual(nearest(ROWS, [0, 40]));
+  });
+
   test.each<[what: string, damage: (contents: Buffer) => Uint8Array]>([
     ['has a line break after it', (contents) => Buffer.concat([contents, Buffer.from('\r\n\r\n')])],
     ['has a wrong checksum', (contents) => contents.fill(0, contents.length - 4)],
@@ -459,6 +470,16 @@ describe('a page is named if it carries something of another one all the same', 
     const before = stored(doc);
     expect(await leaveBehind(doc, [3, 2, 0])).toEqual([2, 0]);
     expect(stored(doc)).toEqual(before);
+  });
+
+  // Preview puts it in the same place as pdf.js, but Chrome does not.
+  test('because readers do not agree on where it draws a picture', async () => {
+    const doc = await read((made) => {
+      const Im = picture(made, noise(GRAY));
+      draw(made, part(0).replace(/q (\S+ \S+)/, '$1 q'), { XObject: { Im } });
+      draw(made, part(1), { XObject: { Im } });
+    });
+    expect(await leaveBehind(doc, [0])).toEqual([0]);
   });
 
   test('because each of them shows another half of the same text', async () => {

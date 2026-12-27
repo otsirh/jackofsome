@@ -70,6 +70,7 @@ function follow(content: Uint8Array, resources: PDFDict | undefined, start: Matr
   const remembered: Matrix[] = [];
   const commands = new Commands(content);
   for (let command = commands.next(); command; command = commands.next()) {
+    if (commands.lacks) continue;
     if (command === 'q') {
       remembered.push(matrix);
     } else if (command === 'Q') {

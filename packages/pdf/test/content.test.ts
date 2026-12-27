@@ -32,7 +32,41 @@ describe('drawing commands', () => {
     const commands = new Commands(bytes('q -1.5 0 +2 .5 7. 10 cm /F1 12 Tf /Two#20words Do Q'));
     const found = [];
     for (let command = commands.next(); command; command = commands.next()) found.push([command, ...commands.numbers, commands.name]);
-    expect(found).toEqual([['q', ''], ['cm', -1.5, 0, 2, 0.5, 7, 10, ''], ['Tf', 12, 'F1'], ['Do', 'Two#20words'], ['Q', 'Two#20words']]);
+    expect(found).toEqual([['q', ''], ['cm', -1.5, 0, 2, 0.5, 7, 10, ''], ['Tf', 12, 'F1'], ['Do', 'Two#20words'], ['Q', '']]);
+  });
+
+  // pdf.js does it like this, and so does Preview. Others forget what is too much.
+  test.each<[string, [said: string, ...numbers: number[]][]]>([
+    ['80 0 0 q 30 0 0 cm', [['q'], ['80 0 0 30 0 0 cm', 80, 0, 0, 30, 0, 0]]],
+    ['1 2 3 4 q 5 w 6 7 8 cm q', [['q'], ['5 w', 5], ['2 3 4 6 7 8 cm', 2, 3, 4, 6, 7, 8], ['q']]],
+    ['/F1 /G1 gs 9 Tf', [['/G1 gs'], ['/F1 9 Tf', 9]]],
+    ['/F1 (a) [ 1 /B ] true << /C 2 >> q 3 rg W Tj', [['q'], ['true << /C 2 >> 3 rg', 3], ['W'], ['[ 1 /B ] Tj']]],
+    // The last ones are its own.
+    ['1 0 0 g', [['0 g', 0]]],
+    // These take as many as there are, and nothing that was written before.
+    ['1 2 q 3 4 5 6 7 scn sc', [['q'], ['3 4 5 6 7 scn', 3, 4, 5, 6, 7], ['sc']]],
+    // What does not mean anything takes nothing.
+    ['1 0 xyz 0 null 1 5 5 cm', [['1 0 xyz 0 null 1 5 5 cm', 1, 0, 0, 1, 5, 5]]],
+    ['1 2 BI /W 3 /H 4 ID a\nEI l', [['BI /W 3 /H 4 ID a\nEI'], ['1 2 l', 1, 2]]],
+  ])('give what is too much to the next one that has too little: %s', (content, expected) => {
+    const commands = new Commands(bytes(content));
+    const found: [string, ...number[]][] = [];
+    while (commands.next()) found.push([text(commands.said).trim().replace(/\s+/g, ' ').replace('ID a EI', 'ID a\nEI'), ...commands.numbers]);
+    expect(found).toEqual(expected);
+  });
+
+  test('with too little for them are passed over, with all they have', () => {
+    const commands = new Commands(bytes('7 q 1 2 3 4 cm 5 w w 6 /F1 Tf /F2 Tf 8 9 l'));
+    const found = [];
+    for (let command = commands.next(); command; command = commands.next()) found.push([command, commands.lacks]);
+    expect(found).toEqual([['q', false], ['cm', true], ['w', false], ['w', true], ['Tf', false], ['Tf', true], ['l', false]]);
+  });
+
+  test('take the name that is theirs', () => {
+    const commands = new Commands(bytes('/F1 /G1 gs 9 Tf /P << /MCID 1 /X /Y >> BDC 5 Do'));
+    const found = [];
+    while (commands.next()) found.push(commands.name);
+    expect(found).toEqual(['G1', 'F1', 'P', '']);
   });
 
   test('each has its piece of the content, and what follows the last one is told apart', () => {
@@ -76,10 +110,10 @@ describe('words that stand together', () => {
 
   test.each<[string, [string, ...number[]][]]>([
     ['1 0 0RG0 0 m10 10 l.5w', [['RG', 1, 0, 0], ['m', 0, 0], ['l', 10, 10], ['w', 0.5]]],
-    ['1.5.3 5+5 .5.5-3 l', [['l', 1.5, 0.3, 5, 5, 0.5, 0.53]]],
-    ['--5 -.5 5-3 5- 5.-3 l', [['l', -5, -0.5, 53, 5, 5.3]]],
-    ['-\n5 +\r\n5 -\r.5 l', [['l', -5, 5, -0.5]]],
-    ['- . --. -\n. +(a) l', [['l', 0, 0, 0, 0, 0]]],
+    ['1.5.3 5+5 .5.5-3 sc', [['sc', 1.5, 0.3, 5, 5, 0.5, 0.53]]],
+    ['--5 -.5 5-3 5- 5.-3 sc', [['sc', -5, -0.5, 53, 5, 5.3]]],
+    ['-\n5 +\r\n5 -\r.5 sc', [['sc', -5, 5, -0.5]]],
+    ['- . --. -\n. +(a) sc', [['sc', 0, 0, 0, 0, 0]]],
     ['5e3 5x l', [['l', 5, 5]]],
     // Those in a list are for the list.
     ['[3 2]0 d/P<</MCID 5>>BDC7Tw', [['d', 0], ['BDC'], ['Tw', 7]]],
@@ -89,7 +123,7 @@ describe('words that stand together', () => {
 
   test('that nobody can read are stepped over as one', () => {
     // pdf.js gives up on the page at each of them. Other readers go on.
-    expect(numbered('-q Q +-5 l .x S 5 ---5 w 7 ..5q -[(a)] d')).toEqual([['Q'], ['l'], ['S'], ['w', 5], ['d', 7, 0]]);
+    expect(numbered('-q Q +-5 l .x S 5 ---5 w 7 ..5q -[(a)] sc')).toEqual([['Q'], ['l'], ['S'], ['w', 5], ['sc', 7, 0]]);
   });
 
   test('are odd, because not all readers understand them, and so are other words that some do not', () => {
@@ -100,8 +134,8 @@ describe('words that stand together', () => {
     };
     expect(odd('q 1 0 0 1 -5. +.5 cm[(a)1.5.3 x]TJ/F1 9 Tf BI /IM true ID fQ 5-3\nEI Q')).toEqual([false, false]);
     for (const content of ['fQ', 'Q1 0 0 rg', 'xyz', 'true', '\x80q']) expect(odd(content), content).toEqual([true, false]);
-    // Whoever reads another number has all that comes after it in another place.
-    for (const content of ['5 0cm', '1.5.3 w', '6.1e-17 w', '5-3 w', '5- w', '--5 w', '-\n5 w', '- w', '. w', '-q', 'BI /W 9ID a\nEI']) {
+    // Whoever reads another number has all that comes after it in another place, and so has whoever forgets one.
+    for (const content of ['80 0 0 q 30 0 0 cm', '5 w w', '5 0cm', '1.5.3 w', '6.1e-17 w', '5-3 w', '5- w', '--5 w', '-\n5 w', '- w', '. w', '-q', 'BI /W 9ID a\nEI']) {
       expect(odd(content), content).toEqual([true, true]);
     }
   });
@@ -118,12 +152,14 @@ describe('words that stand together', () => {
       BT: ['beginText', 0], ET: ['endText', 0], Tc: ['setCharSpacing', 1], Tw: ['setWordSpacing', 1], TL: ['setLeading', 1], Ts: ['setTextRise', 1],
       Td: ['moveText', 2], TD: ['setLeadingMoveText', 2], 'T*': ['nextLine', 0], d0: ['setCharWidth', 2],
     };
+    // Sometimes there are too many before a command, or too few.
+    const AMISS = [0, 0, 0, 0, -1, 1, -2, 2, 5];
     const NUMBERS = ['0', '7', '-3', '--4', '+5', '.5', '6.', '-.25', '5-3', '-1.5-', '-\n8', '- ', '.\n', '00.10', '1234567.891'];
     const OTHERS = ['', '', '', '', 'Xq ', 'EMQ ', 'BM', 'fal', 'true', 'nul', '%Q\n', '\x80', '\x80\xffQ '];
     const contents = Array.from({ length: 200 }, () => {
       const parts = Array.from({ length: 20 }, () => {
         const command = pick(Object.keys(COMMANDS));
-        const numbers = Array.from({ length: COMMANDS[command]![1] }, () => pick(NUMBERS));
+        const numbers = Array.from({ length: Math.max(0, COMMANDS[command]![1] + pick(AMISS)) }, () => pick(NUMBERS));
         return [numbers.join(pick([' ', '\n', '\t% 5 Q\r'])), command, pick(OTHERS)].join(pick(['', '', ' ']));
       });
       // Always the same one at the end, to see that no other is missing there: pdf.js itself adds a Q for each q that has none.
@@ -135,8 +171,12 @@ describe('words that stand together', () => {
     const doc = await getDocument({ data: rawPdf('random.pdf', objects).bytes, verbosity: 0 }).promise;
     for (const [index, content] of contents.entries()) {
       const { fnArray, argsArray } = await (await doc.getPage(index + 1)).getOperatorList();
-      const ours = numbered(content).map(([command, ...numbers]) => [OPS[COMMANDS[command]![0]], ...numbers]);
-      const theirs = ours.map((_, at) => [fnArray[at], ...(argsArray[at] ?? [])]);
+      const ours: number[][] = [];
+      const commands = new Commands(bytes(content));
+      for (let command = commands.next(); command; command = commands.next()) {
+        if (!commands.lacks) ours.push([OPS[COMMANDS[command]![0]], ...commands.numbers]);
+      }
+      const theirs = ours.map((_, at) => [fnArray[at], ...((argsArray[at] ?? []) as unknown[]).filter((one) => typeof one === 'number')]);
       expect({ content, read: ours }).toEqual({ content, read: theirs });
     }
   });

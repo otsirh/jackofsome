@@ -82,9 +82,30 @@ const codeOf = (word: string) => Array.from(word).reduce((code, letter) => code 
  * whatever lies on the way is in here too, as `BM` between `B` and `BMC`. What is no command stands for nothing.
  */
 const KNOWN: ReadonlyMap<number, string> = new Map<number, string>([
-  ...['BM', 'BD', 'true', 'fa', 'fal', 'fals', 'false', 'nu', 'nul', 'null'].map((word) => [codeOf(word), ''] as const),
-  ...Object.values(PDFOperatorNames).map((word) => [codeOf(word), word] as const),
+  ...['BM', 'BD', 'fa', 'fal', 'fals', 'nu', 'nul', 'null'].map((word) => [codeOf(word), ''] as const),
+  ...['true', 'false', ...Object.values(PDFOperatorNames)].map((word) => [codeOf(word), word] as const),
 ]);
+/**
+ * How many things each command takes, of the numbers, names, texts and lists that are written before it. Those that are not in
+ * here set a color by its parts, and take all there are.
+ */
+const TAKES: ReadonlyMap<string, number> = new Map(Object.entries({
+  0: 'q Q h W W* n S s f F f* B B* b b* BT ET T* EMC BX EX ID',
+  1: 'w J j M i ri gs cs CS g G sh Do Tc Tw Tz TL Tr Ts Tj TJ \' BMC MP EI',
+  2: 'm l d Tf Td TD BDC DP d0',
+  3: 'rg RG "',
+  4: 're v y k K',
+  6: 'c cm Tm d1',
+}).flatMap(([count, words]) => words.split(' ').map((word) => [word, Number(count)] as const)));
+
+/** Something that is written for a command, up to whatever comes after it. */
+interface Operand {
+  from: number;
+  to: number;
+  /** If it is one. */
+  number?: number;
+}
+
 /** The description of a small picture whose data is written in letters (ASCII 85), up to a ~ and a >. */
 const IN_LETTERS = /\/(?:F|Filter)\s*\[?\s*\/(?:A85|ASCII85Decode)/;
 const latin1 = new TextDecoder('latin1');
@@ -93,33 +114,60 @@ const latin1 = new TextDecoder('latin1');
  * Reads drawing commands one after the other, as pdf.js does, which shows the pages. The numbers, names, texts and lists
  * that a command needs are written before it. They are only stepped over, with care for what may hold any bytes. Where
  * pdf.js gives up on the page, as at the word `-q`, this steps over the word and goes on, as other readers do.
+ *
+ * If there is more before a command than it takes, only the last of it is its own. The rest is for the next commands that have
+ * too little. pdf.js and Preview do it like this, but Chrome does not.
  */
 export class Commands {
-  /** The numbers written for the command, without those in a list. */
+  /** The numbers that the command takes, without those in a list. */
   readonly numbers: number[] = [];
+  /** Whether there is less than it takes. Then readers pass over it. */
+  lacks = false;
   /**
    * Where a word begins right behind another one, as in `TjET` or `0cm`. Some programs save the space there. pdf.js tells
    * the two from each other, but Chrome and Preview take them for one word that means nothing.
    */
   readonly joints: number[] = [];
-  /** Where the command begins, with all that is written for it, and where it ends. */
+  /** Where the command begins, with all that is written before it, and where it ends. */
   from = 0;
   to = 0;
   /**
    * Whether there was a word that other readers may take for something else, and whether one of them began like a number: two
-   * that stand together, one that is no command, or a number such as `5-3`.
+   * that stand together, one that is no command, or a number such as `5-3`. Of a command with too little before it they make
+   * different things as well.
    */
   hasOdd = false;
   hasOddNumber = false;
   // Where the last name stands. Most are names of fonts, and hardly any is ever asked for.
   private nameFrom = 0;
   private nameTo = 0;
+  /** How many things are written before the command, and where its own word begins. */
+  private count = 0;
+  private wordFrom = 0;
+  /** Where each of them begins, if anybody asks. For nearly all commands their number is right, and that is enough. */
+  private starts?: number[];
+  /** What was too much for the commands so far. */
+  private readonly spare: Operand[] = [];
+  /** What the command takes, if that is not all that is written before it, and nothing else. */
+  private taken?: Operand[];
 
   constructor(private readonly content: Uint8Array) {}
 
-  /** The last name written for the command. */
+  /** The last name that the command takes. */
   get name(): string {
     return String.fromCharCode(...this.content.subarray(this.nameFrom, this.nameTo));
+  }
+
+  /** The command with what it takes, as it is written in the content. */
+  get said(): Uint8Array {
+    const { content, taken } = this;
+    if (!taken) return content.subarray(this.from, this.to);
+    return joined([...taken.map(({ from, to }) => content.subarray(from, to)), content.subarray(this.wordFrom, this.to)]);
+  }
+
+  /** Whether some of what is written up to here is for no command yet, or was not for the one that it is written before. */
+  get hasSpare(): boolean {
+    return this.taken !== undefined || this.spare.length > 0;
   }
 
   /**
@@ -128,22 +176,60 @@ export class Commands {
    * one command, ID, with all from the BI to the EI. One that never ends is none, and takes all the rest.
    */
   next(): string | undefined {
-    this.numbers.length = 0;
+    this.numbers.length = this.count = this.nameFrom = this.nameTo = 0;
+    this.taken = undefined;
+    this.lacks = false;
     this.from = this.to;
     let word = this.word();
-    let isPicture = false;
+    let picture: { from: number; count: number } | undefined;
     // Readers step over a word that is no command.
     while (word === '' || word === 'BI') {
-      isPicture ||= word === 'BI';
-      this.hasOdd ||= !isPicture;
+      if (word === 'BI') picture ??= { from: this.wordFrom, count: this.count };
+      this.hasOdd ||= !picture;
       word = this.word();
     }
-    if (word !== 'ID' || !isPicture) return word;
-    // What follows is data, not another word.
-    if (this.joints.at(-1) === this.to) this.joints.pop();
-    const end = this.afterData();
-    this.to = end ?? this.content.length;
-    return end === undefined ? undefined : word;
+    if (word === 'ID' && picture) {
+      // What follows is data, not another word.
+      if (this.joints.at(-1) === this.to) this.joints.pop();
+      const end = this.afterData();
+      this.to = end ?? this.content.length;
+      if (end === undefined) return undefined;
+      // What stands between the two describes the picture, and is for no command.
+      this.count = picture.count;
+      this.wordFrom = picture.from;
+    }
+    const takes = word === undefined ? undefined : TAKES.get(word);
+    if (takes !== undefined && takes !== this.count) this.take(takes);
+    return word;
+  }
+
+  /** Gives the command what it takes, if there is more or less than that before it. */
+  private take(takes: number): void {
+    const { content, numbers, spare, from, wordFrom } = this;
+    const again = new Commands(content.subarray(from, wordFrom));
+    const starts: number[] = again.starts = [];
+    while (again.word() !== undefined);
+    const each = again.numbers.values();
+    const written = starts.map((start, index): Operand => {
+      const first = content[from + start]!;
+      const isNumber = first >= 0x2b && first <= 0x39 && first !== 0x2f;
+      return { from: from + start, to: from + (starts[index + 1] ?? wordFrom - from), number: isNumber ? each.next().value : undefined };
+    });
+    const extra = Math.max(0, written.length - takes);
+    for (const one of written.slice(0, extra)) spare.push(one);
+    const taken = written.slice(extra);
+    while (taken.length < takes && spare.length > 0) taken.unshift(spare.pop()!);
+    this.taken = taken;
+    this.lacks = taken.length < takes;
+    if (written.length < takes) this.hasOdd = this.hasOddNumber = true;
+
+    numbers.length = this.nameFrom = this.nameTo = 0;
+    for (const { from, number } of taken) {
+      if (number !== undefined) numbers.push(number);
+      if (content[from] !== 0x2f) continue;
+      this.nameFrom = from + 1;
+      this.nameTo = afterWord(content, from + 1);
+    }
   }
 
   /** The next word that stands by itself, not in a text or a list, and is no number. It is empty if it is no command. */
@@ -159,16 +245,27 @@ export class Commands {
       } else if (byte === 0x25) { // % starts a comment, up to the end of the line.
         while (at < end && content[at] !== 10 && content[at] !== 13) at++;
       } else if (byte === 0x28) { // ( starts a text.
+        if (lists === 0) this.met(at);
         at = afterText(content, at);
       } else if (byte === 0x3c && content[at + 1] !== 0x3c) { // < starts a text written as hex digits.
+        if (lists === 0) this.met(at);
         while (at < end && content[at] !== 0x3e) at++;
         at++;
       } else if (byte === 0x2f) { // / starts a name.
-        this.nameFrom = at + 1;
-        this.nameTo = at = afterWord(content, at + 1);
+        const from = at + 1;
+        at = afterWord(content, from);
+        if (lists === 0) {
+          this.met(from - 1);
+          this.nameFrom = from;
+          this.nameTo = at;
+        }
       } else if (KIND[byte] === 2) { // [ and << start a list, ] and >> end it.
-        if (byte === 0x5b || byte === 0x3c) lists++;
-        else if (lists > 0 && (byte === 0x5d || byte === 0x3e)) lists--;
+        if (byte === 0x5b || byte === 0x3c) {
+          if (lists === 0) this.met(at);
+          lists++;
+        } else if (lists > 0 && (byte === 0x5d || byte === 0x3e)) {
+          lists--;
+        }
         at += (byte === 0x3c || byte === 0x3e) && content[at + 1] === byte ? 2 : 1;
       } else if (lists > 0) {
         at = afterWord(content, at);
@@ -178,6 +275,7 @@ export class Commands {
         const number = this.number(at);
         if (Number.isNaN(number)) return '';
         numbers.push(number);
+        this.met(at);
         at = this.to;
       }
     }
@@ -188,6 +286,7 @@ export class Commands {
   /** The word that begins here, empty if it is no command. */
   private command(from: number): string {
     const { content } = this;
+    this.wordFrom = from;
     let code = content[from]!;
     let known = KNOWN.get(code);
     let at = from + 1;
@@ -203,7 +302,16 @@ export class Commands {
       known = longer;
     }
     this.stopAt(at);
-    return known ?? '';
+    if (known !== 'true' && known !== 'false') return known ?? '';
+    // These are not commands, but something that one takes.
+    this.met(from);
+    return '';
+  }
+
+  /** Something begins here that a command can take. */
+  private met(at: number): void {
+    this.count++;
+    this.starts?.push(at);
   }
 
   /** The number that begins here. NaN if there is none, and then the whole word is stepped over. */

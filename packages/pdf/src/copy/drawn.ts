@@ -236,7 +236,9 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
   const saved: State[] = [];
   /** The layers that are open: each of them is there or not, as whoever reads the file likes. */
   const layers: Limit[][] = [];
-  let path = new Path();
+  const content = joined(contents);
+  const commands = new Commands(content);
+  let path = new Path(content);
   let cuts = false;
   let wroteCut = false;
   /** Where the line begins that is being written, in the measures of the moment. */
@@ -244,8 +246,6 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
   const go = (x: number, y: number) => {
     line = times([1, 0, 0, 1, x, y], line);
   };
-  const content = joined(contents);
-  const commands = new Commands(content);
   const how = (tool: Tool) => {
     const [opacity, ink] = [now.opacity[tool], asSaid(now[tool])];
     if (opacity === 1 && now.blend === PLAIN) return typeof now[tool] === 'object' ? [...start.how, ink] : start.how;
@@ -271,7 +271,7 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
   /** The same for a rectangle that is as large as the box. */
   const paintAll = (box: Box, what: () => unknown, isFull: boolean) => paint('fill', box, what, () => [corners(box)], { matrix: SAME, isFull });
 
-  const written = () => latin1.decode(content.subarray(commands.from, commands.to)).trim();
+  const written = () => latin1.decode(commands.said).trim();
   let begin = 0;
   for (let command = commands.next(); command; command = commands.next()) {
     while (parts.length > 0 && begin < commands.to) {
@@ -280,7 +280,7 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
       parts = parts.slice(1);
     }
     const { numbers } = commands;
-    if (numbers.length < (NEEDS[command] ?? 0)) continue;
+    if (commands.lacks || numbers.length < (NEEDS[command] ?? 0)) continue;
     if (command === 'q') {
       saved.push(now);
     } else if (command === 'Q') {
@@ -288,17 +288,17 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
     } else if (command === 'cm') {
       now = { ...now, matrix: times(numbers.slice(-6) as Matrix, now.matrix) };
     } else if (command === 'm' || command === 'l') {
-      path.add(commands.from, numbers.slice(-2));
+      path.add(commands, numbers.slice(-2));
     } else if (command === 're') {
       const [x, y, width, height] = numbers.slice(-4) as Box;
-      path.add(commands.from, [x, y, x + width, y, x + width, y + height, x, y + height]);
+      path.add(commands, [x, y, x + width, y, x + width, y + height, x, y + height]);
     } else if (command === 'c' || command === 'v' || command === 'y') {
-      path.add(commands.from, numbers.slice(-NEEDS[command]!));
+      path.add(commands, numbers.slice(-NEEDS[command]!));
       path.isCurved = true;
     } else if (command === 'W' || command === 'W*') {
       cuts = true;
     } else if (command === 'n' || FILLS.has(command) || STROKES.has(command)) {
-      const own = content.subarray(path.from, commands.to);
+      const own = path.upTo(commands);
       const said = () => latin1.decode(own).trim();
       const { box, matrix, width, ends } = now;
       if (FILLS.has(command) || cuts) {
@@ -317,7 +317,7 @@ function* follow(contents: Uint8Array[], start: View & Pick<Drawn, 'matrix' | 'h
         const wider: Box = [left - width, bottom - width, right + width, top + width];
         if (path.box) yield* paint('stroke', overlap(box, moved(wider, matrix)), () => `${width} ${said()}`, () => linesAlong(own, width, ends > 0));
       }
-      path = new Path();
+      path = new Path(content);
       cuts = false;
     } else if (WRITES.has(command)) {
       for (const pattern of [now.fill, now.stroke]) yield* tiles(pattern, { ...now, limits: [...now.limits, UNKNOWN()] });
@@ -460,12 +460,23 @@ class Path {
   box?: Box;
   isCurved = false;
   /** Where it begins among the commands. */
-  from = 0;
+  private from = 0;
+  /** Its commands one by one, once any of them may take what is written elsewhere. */
+  private parts?: Uint8Array[];
   private count = 0;
   private readonly first: Point[] = [];
 
-  add(from: number, values: number[]): void {
-    if (!this.box) this.from = from;
+  constructor(private readonly content: Uint8Array) {}
+
+  /** As it is written, up to the command that is done with it. */
+  upTo(last: Commands): Uint8Array {
+    return this.parts ? joined([...this.parts, last.said]) : this.content.subarray(this.from, last.to);
+  }
+
+  add(command: Commands, values: number[]): void {
+    if (!this.box) this.from = command.from;
+    if (command.hasSpare) this.parts ??= [this.content.subarray(this.from, command.from)];
+    this.parts?.push(command.said);
     for (let index = 0; index + 1 < values.length; index += 2) {
       const [x, y] = [values[index]!, values[index + 1]!];
       const [left, bottom, right, top] = this.box ?? [x, y, x, y];
