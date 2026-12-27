@@ -1,4 +1,5 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { later } from './later.ts';
 import { onWindow } from './onWindow.ts';
 import { takeHold } from './takeHold.ts';
 import { twoFingers } from './twoFingers.ts';
@@ -198,20 +199,6 @@ const glass = watchGlass();
 function seenOfPage(): string {
   const { scale, pageLeft, pageTop } = window.visualViewport!;
   return [scale, pageLeft, pageTop].join();
-}
-
-/**
- * Does something after so many milliseconds, once the page has heard of all that has happened on the glass until then. Gives
- * the way to stop it. In a page that was busy a timer may come before the moves of a finger, and those come with the next frame
- * or right after it. Before the one after that they were there every time, in Chromium and in the Safari of an iPad.
- */
-function later(time: number, act: () => void): () => void {
-  let frame = 0;
-  const timer = setTimeout(() => (frame = requestAnimationFrame(() => (frame = requestAnimationFrame(act)))), time);
-  return () => {
-    clearTimeout(timer);
-    cancelAnimationFrame(frame);
-  };
 }
 
 interface Line<What extends unknown[]> {

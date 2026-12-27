@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react';
+import { later } from './later.ts';
 import { onWindow } from './onWindow.ts';
 import { lineOf, lowestEnd, reachOf, roomBelow, sightOfWork, visibleWindow, type Sight } from './visiblePart.ts';
 
@@ -200,8 +201,8 @@ function beginTurn(): AbortSignal {
   turn = new AbortController();
   const { signal } = turn;
   for (const type of ['pointerdown', 'wheel', 'keydown']) window.addEventListener(type, endTurn, { capture: true, passive: true, signal });
-  const timer = setTimeout(endTurn, LONGEST_TURN);
-  signal.addEventListener('abort', () => clearTimeout(timer));
+  // On a slow phone a page that has just been turned is busy for longer than that, and hears only afterwards what the browser did.
+  signal.addEventListener('abort', later(LONGEST_TURN, endTurn));
   return signal;
 }
 

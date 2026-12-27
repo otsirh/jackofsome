@@ -93,14 +93,28 @@ for (const tool of PAGES) {
 /** When an iPhone has finished turning, it goes once more to where it would have the page, and works that out with the sizes from before. */
 const jumpAfterTurns = (page: Page) => page.evaluate(() => addEventListener('resize', () => {
   const here = window.scrollY;
-  setTimeout(() => window.scrollTo({ top: here, behavior: 'instant' }), 300);
+  const page = document.documentElement;
+  page.toggleAttribute('data-turning', true);
+  setTimeout(() => {
+    window.scrollTo({ top: here, behavior: 'instant' });
+    page.toggleAttribute('data-turning', false);
+  }, 300);
 }));
-/** Turns the phone, and waits until the sheets have followed and the browser has had its way. */
-async function turn(page: Page, sheet: Locator, size: { width: number; height: number }): Promise<void> {
+/** Waits until the browser has had its way, and the page has answered. */
+async function untilTurned(site: Site, sheet: Locator): Promise<void> {
+  await expect(sheet.page().locator('html[data-turning]')).toHaveCount(0);
+  await site.comeToRest();
+}
+/** Gives the window another size, and waits until the sheets have followed. */
+async function resize(sheet: Locator, size: { width: number; height: number }): Promise<void> {
   const { width } = (await sheet.boundingBox())!;
-  await page.setViewportSize(size);
+  await sheet.page().setViewportSize(size);
   await expect.poll(async () => (await sheet.boundingBox())!.width).not.toBe(width);
-  await page.waitForTimeout(600);
+}
+/** Turns the phone, and waits until all that is over. */
+async function turn(site: Site, sheet: Locator, size: { width: number; height: number }): Promise<void> {
+  await resize(sheet, size);
+  await untilTurned(site, sheet);
 }
 
 for (const tool of [...PAGES, 'annotate']) {
@@ -110,11 +124,26 @@ for (const tool of [...PAGES, 'annotate']) {
     await jumpAfterTurns(page);
     await goTo(sheet, 0.3);
     for (const [where, size] of [['on its side', TURNED], ['upright again', UPRIGHT]] as const) {
-      await turn(page, sheet, size);
+      await turn(site, sheet, size);
       expect(await middleOf(sheet), where).toBeNear({ down: 0.3 }, 0.01);
     }
   });
 }
+
+test('also on a slow phone, which hears of all that only when it should be long over', async ({ page, site }) => {
+  await page.setViewportSize(UPRIGHT);
+  const sheet = await open(page, site, 'annotate');
+  await jumpAfterTurns(page);
+  await goTo(sheet, 0.3);
+  await page.evaluate(() => addEventListener('resize', () => setTimeout(() => {
+    const end = performance.now() + 1500;
+    while (performance.now() < end);
+  }, 100)));
+  for (const [where, size] of [['on its side', TURNED], ['upright again', UPRIGHT]] as const) {
+    await turn(site, sheet, size);
+    expect(await middleOf(sheet), where).toBeNear({ down: 0.3 }, 0.01);
+  }
+});
 
 test('whoever has made the window as low as the buttons is still at the same page when it is larger again', async ({ page, site }) => {
   await page.setViewportSize({ width: 700, height: 800 });
@@ -122,7 +151,7 @@ test('whoever has made the window as low as the buttons is still at the same pag
   await goTo(sheet, 0.5);
   await page.setViewportSize({ width: 700, height: 40 });
   await page.waitForTimeout(200);
-  await turn(page, sheet, { width: 900, height: 800 });
+  await turn(site, sheet, { width: 900, height: 800 });
   const { down } = await middleOf(sheet);
   expect(down).toBeGreaterThan(0);
   expect(down).toBeLessThan(1);
@@ -202,7 +231,7 @@ for (const [tool, put] of Object.entries(PUT)) {
       await goTo(sheet, 0.5);
       const toolbar = await page.getByRole('toolbar').evaluate((element) => element.getBoundingClientRect().bottom);
       const thing = await put(page, edge === 'upper' ? toolbar + 22 : UPRIGHT.height - 22);
-      await turn(page, sheet, TURNED);
+      await turn(site, sheet, TURNED);
       expect(await placeOf(thing)).toMatchObject({ isSeen: true });
     });
   }
@@ -220,7 +249,7 @@ test('what is selected and higher than the window stays where it is when the pho
     return { height, down: (top + height / 2 - start) / (innerHeight - start) };
   });
   const { down } = await share();
-  await turn(page, sheet, TURNED);
+  await turn(site, sheet, TURNED);
   const after = await share();
   expect(after.height).toBeGreaterThan(TURNED.height * 2);
   expect(after).toBeNear({ down }, 0.02);
@@ -235,7 +264,7 @@ test('of a text that has no room together with its buttons all is in sight but t
   await page.keyboard.press('Escape');
   // A press would open it to be written in.
   await page.locator('[data-item]').focus();
-  await turn(page, sheet, TURNED);
+  await turn(site, sheet, TURNED);
   const { top, bottom } = await page.locator('[data-item][data-selected]').evaluate((element) => {
     const { top, bottom } = element.getBoundingClientRect();
     return { top: top - document.querySelector('[role=toolbar]')!.getBoundingClientRect().bottom, bottom };
@@ -261,11 +290,13 @@ type Seen = [from: number, to: number];
  * After that `seen` is what is left of the window. All the while the toolbar is said to be where it would be if it had
  * scrolled along with the page. When that is over, no event tells of it.
  *
- * It returns where the text was in between.
+ * Also in between some of the text is seen.
  */
-async function turnWithKeyboard(page: Page, sheet: Locator, size: { width: number; height: number }, seen: Seen): Promise<Typed> {
-  await page.evaluate(([from, to]) => {
+async function turnWithKeyboard(site: Site, sheet: Locator, size: { width: number; height: number }, seen: Seen, where: string): Promise<void> {
+  const page = sheet.page();
+  const goOn = await page.evaluateHandle(([from, to]) => {
     const view = visualViewport!;
+    const toolbar = document.querySelector('[role=toolbar]')!;
     const say = (what: Record<string, () => number>) => {
       for (const [name, get] of Object.entries(what)) Object.defineProperty(view, name, { configurable: true, get });
       view.dispatchEvent(new Event('resize'));
@@ -273,23 +304,26 @@ async function turnWithKeyboard(page: Page, sheet: Locator, size: { width: numbe
     const { width, pageLeft, pageTop } = view;
     say({ width: () => width, pageLeft: () => pageLeft, pageTop: () => pageTop, offsetTop: () => 0, height: () => 212 });
     addEventListener('resize', () => {
-      const toolbar = document.querySelector('[role=toolbar]')!;
       const { x, y, width, height } = toolbar.getBoundingClientRect();
       const before = scrollY;
       toolbar.getBoundingClientRect = () => new DOMRect(x, y + before - scrollY, width, height);
-      setTimeout(() => {
-        for (const name of ['width', 'pageLeft']) Reflect.deleteProperty(view, name);
-        say({ pageTop: () => scrollY + from, offsetTop: () => from, height: () => to - from });
-      }, 400);
-      setTimeout(() => Reflect.deleteProperty(toolbar, 'getBoundingClientRect'), 500);
     }, { once: true });
+    return () => new Promise<void>((done) => {
+      for (const name of ['width', 'pageLeft']) Reflect.deleteProperty(view, name);
+      say({ pageTop: () => scrollY + from, offsetTop: () => from, height: () => to - from });
+      setTimeout(() => {
+        Reflect.deleteProperty(toolbar, 'getBoundingClientRect');
+        done();
+      }, 100);
+    });
   }, seen);
-  const { width } = (await sheet.boundingBox())!;
-  await page.setViewportSize(size);
-  await expect.poll(async () => (await sheet.boundingBox())!.width).not.toBe(width);
-  const between = await typedIn(page);
-  await page.waitForTimeout(600);
-  return between;
+  await resize(sheet, size);
+  await untilTurned(site, sheet);
+  const { top, bottom } = await typedIn(page);
+  expect(bottom, `${where}, in between`).toBeGreaterThan(0);
+  expect(top, `${where}, in between`).toBeLessThan(212);
+  await goOn.evaluate((goOn) => goOn());
+  await site.comeToRest();
 }
 
 /** Opens something to type in, low in the window. */
@@ -337,14 +371,12 @@ for (const [what, start] of Object.entries(TYPED)) {
     await jumpAfterTurns(page);
     await site.openKeyboard(UPRIGHT.height - 369);
     for (const [where, size, seen] of BOTH_WAYS) {
-      const between = await turnWithKeyboard(page, sheet, size, seen);
-      expect(between.bottom, `${where}, in between`).toBeGreaterThan(0);
-      expect(between.top, `${where}, in between`).toBeLessThan(212);
+      await turnWithKeyboard(site, sheet, size, seen, where);
       const { top, bottom, line } = await typedIn(page);
       expectEndInSight({ top, bottom, line }, seen, where);
 
       await page.keyboard.type('.');
-      await page.waitForTimeout(400);
+      await site.comeToRest();
       const after = await typedIn(page);
       // The browser may want to see all of a line that has no room. Whichever part of it, nothing else is seen.
       if (line > seen[1] - seen[0]) {
@@ -368,7 +400,7 @@ test('nobody else moves the page while the phone is turned, whatever part of a p
     await page.keyboard.type('Sofia');
     await jumpAfterTurns(page);
     await site.openKeyboard(UPRIGHT.height - 369);
-    await turnWithKeyboard(page, sheet, size, seen);
+    await turnWithKeyboard(site, sheet, size, seen, `${where}, at ${y}`);
     expectEndInSight(await typedIn(page), seen, `${where}, at ${y}`);
   }
 });
@@ -383,7 +415,7 @@ for (const what of ['a text on a page', 'a text on a picture']) {
     await page.waitForTimeout(800);
     await jumpAfterTurns(page);
     for (const [where, size, seen] of BOTH_WAYS) {
-      await turnWithKeyboard(page, sheet, size, seen);
+      await turnWithKeyboard(site, sheet, size, seen, where);
       const typed = await typedIn(page);
       expect(typed.bottom - typed.top, where).toBeGreaterThan(100);
       expectEndInSight(typed, seen, where);
@@ -409,7 +441,7 @@ for (const [caret, part] of [['end', 'last line'], ['start', 'middle']] as const
     };
     const before = await height();
     for (const size of [TURNED, UPRIGHT]) {
-      await turn(page, sheet, size);
+      await turn(site, sheet, size);
       expect(await height()).toBeNear(before, 0.01);
     }
   });
@@ -428,6 +460,6 @@ test('the field that somebody has pressed last stays in sight when the phone is 
   // Whatever goes on in the page after a press is over by now.
   await page.waitForTimeout(300);
   await field('Place and date').click();
-  await turn(page, page.getByRole('region', { name: 'Page 1' }), TURNED);
+  await turn(site, page.getByRole('region', { name: 'Page 1' }), TURNED);
   expect(await placeOf(field('Place and date'))).toMatchObject({ isSeen: true });
 });

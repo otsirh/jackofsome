@@ -50,22 +50,28 @@ for (const [tool, fill] of Object.entries(LONG)) {
 
     for (const [engine, wait, late] of [['a computer', 0, null], ['an iPhone', 1300, 182]] as const) {
       // An iPhone leaves the page scrolled only as far as the paper went, a little after it has said that all is over (seen in iOS 27.3).
-      await page.evaluate((late) => window.addEventListener('afterprint', () => {
-        if (late !== null) setTimeout(() => window.scrollTo({ top: late, behavior: 'instant' }), 50);
-      }, { once: true }), late);
+      const over = await page.evaluateHandle((late) => ({
+        yet: new Promise<void>((done) => {
+          window.addEventListener('afterprint', () => setTimeout(() => {
+            if (late !== null) window.scrollTo({ top: late, behavior: 'instant' });
+            done();
+          }, 50), { once: true });
+        }),
+      }), late);
       await site.onPaper('A4', async () => {
         // It takes a while to choose a printer. Whatever happens in the window meanwhile, nothing is where it was.
         await page.waitForTimeout(wait);
         await page.evaluate(() => window.dispatchEvent(new Event('scroll')));
       });
-      await page.waitForTimeout(300);
+      await over.evaluate(({ yet }) => yet);
+      await site.comeToRest();
       expect(await top(page), engine).toBeCloseTo(before, 0);
     }
 
     // What Chromium itself does, and nobody else lets a test see that.
     if (browserName !== 'chromium') return;
     await site.print();
-    await page.waitForTimeout(300);
+    await site.comeToRest();
     expect(await top(page), 'really printed').toBeCloseTo(before, 0);
   });
 }

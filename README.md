@@ -862,7 +862,8 @@ by as many pixels as before, and then page 7 stands where page 12 was. So whoeve
   the window, and only then is it known how much is seen (both in iOS 27.3). So for a second the place is worked out
   again whenever something moves, and the page is put back there. That ends with the first press, turn of a wheel or
   key, and when the site itself leads somewhere (`smoothly()`). Until then, what else scrolls to help keeps still
-  (`isTurning()`).
+  (`isTurning()`). A slow phone is busy for longer than that, and tells the page only afterwards what has moved. So the
+  second is not over before the page has heard of it (`later()`).
 - Of a text that somebody types it is the last line that stays, because that is where the next letter comes. On a phone
   on its side there is less room above the keyboard than a line takes. Then it is in the middle, and what is cut off is
   the space above and below its letters.
