@@ -19,7 +19,7 @@ concurrency:
 # Actions are named by their commit, because a tag can be moved to other code. Dependabot renews the commit and the
 # version behind it together. The tests in packages/deploy watch over this file.
 jobs:
-  # Runs the code of all our packages, so it never sees the key.
+  # Runs the code of all our packages, so it never sees the key. The same goes for `browsers`.
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -40,7 +40,7 @@ jobs:
       - run: npm audit signatures
       - run: npm run build
       # Stored before the first test starts, because nobody can change it after that. The browsers try the site as it
-      # comes back from there, and the other job uploads the same one. Both ask for it by its number.
+      # comes back from there, and the last job uploads the same one. All of them ask for it by its number.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: site
         with:
@@ -49,26 +49,52 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
+      - run: npm test
+
+  # One after another these would take hours. So every browser has three computers, each with a third of the tests.
+  browsers:
+    needs: build
+    strategy:
+      # The others go on when one of them fails, to have it all in one run.
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit, phone]
+        part: [1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ steps.site.outputs.artifact-id }}
+          artifact-ids: ${{ needs.build.outputs.site }}
           path: stored-site
-      - run: npm test
-      # Not cached, on Playwright's advice: it takes about as long, and Linux needs some packages of its own anyway.
-      - run: node_modules/.bin/playwright install --with-deps --only-shell chromium firefox webkit
-      - run: npm run e2e
+      # Not cached, on Playwright's advice: it takes about as long, and Linux needs some packages of its own anyway. The
+      # phone is a WebKit too.
+      - run: node_modules/.bin/playwright install --with-deps --only-shell "${BROWSER/phone/webkit}"
         env:
+          BROWSER: ${{ matrix.browser }}
+      - run: npm run e2e -- --project="$BROWSER" --shard="$PART"
+        env:
+          BROWSER: ${{ matrix.browser }}
+          PART: ${{ matrix.part }}/3
           E2E_SITE: stored-site
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: failed-browser-tests
+          name: failed-tests-${{ matrix.browser }}-${{ matrix.part }}
           path: test-results
           if-no-files-found: ignore
 
   # The only job with the key, so it does nothing but upload. README says where the key belongs ("Deployment").
   deploy:
-    needs: build
+    needs: [build, browsers]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -1234,23 +1234,24 @@ test('a page is turned', async ({ page, site }) => {
 The site is at https://jackofsome.com, as static files on Cloudflare Workers, with no code on the server. The setup is
 in `wrangler.jsonc`, together with the domain.
 
-Every push to `main` deploys by itself (`.github/workflows/deploy.yml`), in two jobs. `build` makes the site, stores it
-and runs all the tests, those in the browsers on what was stored. `deploy` uploads what was stored, and then checks that
+Every push to `main` deploys by itself (`.github/workflows/deploy.yml`), in three steps. `build` makes the site, stores it
+and runs the unit tests. `browsers` runs the browser tests on what was stored. One computer would take hours for them, so
+every browser has three, each with a third of the tests. `deploy` uploads what was stored, and then checks that
 https://jackofsome.com answers with it. If anything fails before the upload, the site stays as it was. What the browser
 tests saw can be downloaded from the page of that run for a while.
 
-A pull request goes only through `build`, and so does any other branch that is started by hand: Actions → Deploy → Run
-workflow. This is how to try a change in the browsers on Linux without touching the site.
+A pull request goes only through the first two, and so does any other branch that is started by hand: Actions → Deploy →
+Run workflow. This is how to try a change in the browsers on Linux without touching the site.
 
 The key to the site is the secret `CLOUDFLARE_API_TOKEN`: the Cloudflare token "jackofsome GitHub deploy", which can
 only upload Workers and attach them to this domain. Whoever has it can put another site in the place of this one. So the
 workflow keeps to these rules, and the tests in `packages/deploy` fail when a change breaks one of them:
 
 - **Only one step sees the key,** and nothing runs beside it that the upload does not need. The build and the tests run
-  the code of all our packages, so they are in the other job. `deploy` installs only wrangler, which has a package of
+  the code of all our packages, so they are in other jobs. `deploy` installs only wrangler, which has a package of
   its own for that, `packages/deploy`.
 - **What is uploaded is what was tested.** The site is stored before the first test starts. GitHub lets nobody change
-  what is stored, and both jobs ask for it by its number.
+  what is stored, and every job asks for it by its number.
 - **All code is named exactly:** the actions by their commit, because a tag can be moved to other code, and the packages
   by the lock file, with their checksums. Their install scripts do not run. Once a month Dependabot proposes newer
   versions (`.github/dependabot.yml`), and its pull requests are tested like any other. Whether a commit really is the

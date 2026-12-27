@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
+import browserTests from '../../../playwright.config.ts';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const WORKFLOWS = join(ROOT, '.github/workflows');
@@ -22,7 +23,7 @@ const BESIDE_THE_KEY = [
 const ACTION = /^ {6}- uses: [\w-]+\/[\w-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/;
 // Only characters that can be seen. A few others end a line for YAML but not in an editor, and could hide a step in a comment.
 const COMMENT = /^ *(?:#[ -~]*)?$/;
-const LINE = /^((?: {2})*)(- )?([\w-]+):(?: (\[main\]|[\w$./][ -~]*))?$/;
+const LINE = /^((?: {2})*)(- )?([\w-]+):(?: (\[\w+(?:, \w+)*\]|[\w$./][ -~]*))?$/;
 /**
  * What may stand in a workflow: each key after the ones that it stands under, and with `=` if it has a value. Others are
  * not known here because they need a thought first. `container` brings in code, `continue-on-error` lets a failed test
@@ -35,13 +36,14 @@ const KNOWN = [
   /^concurrency(\.group=|\.cancel-in-progress=)?$/,
   /^jobs(\.[\w-]+)?$/,
   /^jobs\.[\w-]+\.(needs=|if=|runs-on=|timeout-minutes=|environment(\.name=|\.url=)?|outputs(\.\w+=)?|steps)$/,
+  /^jobs\.[\w-]+\.strategy(\.fail-fast=|\.matrix(\.\w+=)?)?$/,
   /^jobs\.[\w-]+\.steps\.\d+\.(uses=|run=|id=|if=|(with|env)(\.[\w-]+=)?)$/,
 ];
 
 /** What a step says, as `{ uses: …, 'with.path': … }`. */
 type Step = Record<string, string>;
 interface Workflow {
-  /** Everything outside the steps, as `{ 'jobs.deploy.needs': 'build' }`. */
+  /** Everything outside the steps, as `{ 'jobs.browsers.needs': 'build' }`. */
   settings: Record<string, string>;
   steps: Record<string, Step[]>;
 }
@@ -105,7 +107,7 @@ function problems(text: string): string[] {
     if (String(does) !== String(BESIDE_THE_KEY)) found.push('the job with the key does not do what it should, in that order');
     if (jobSteps.some((step) => step.if)) found.push('goes on after something has failed');
     if (settings[`jobs.${job}.if`] !== "github.ref == 'refs/heads/main'") found.push('uploads not only from main');
-    if (settings[`jobs.${job}.needs`] !== 'build') found.push('uploads what has not been tested');
+    if (settings[`jobs.${job}.needs`] !== '[build, browsers]') found.push('uploads what has not been tested');
   }
   return found;
 }
@@ -122,18 +124,36 @@ test('one step has the key, and nothing but wrangler is installed for it', () =>
   expect(needs).toEqual({ wrangler: expect.any(String) });
 });
 
+const stepOf = ({ steps }: Workflow, job: string, does: string) => steps[job]!.find((step) => what(step).startsWith(does));
+
 test('the browsers try the very files that are uploaded', () => {
-  const { settings, steps } = read(deploy);
-  const build = steps.build!.map(what);
-  const step = (job: string, does: string) => steps[job]!.find((step) => what(step) === does);
+  const workflow = read(deploy);
+  const build = workflow.steps.build!.map(what);
   // Stored before the first test starts, and from then on asked for by its number: a name could be given a second time.
-  expect(build.indexOf('actions/upload-artifact')).toBeLessThan(Math.min(build.indexOf('npm test'), build.indexOf('npm run e2e')));
-  expect(step('build', 'actions/upload-artifact')).toMatchObject({ id: 'site', 'with.path': 'apps/web/dist' });
-  expect(settings['jobs.build.outputs.site']).toBe('${{ steps.site.outputs.artifact-id }}');
-  const from = (number: string, path: string) => ({ uses: expect.any(String), 'with.artifact-ids': number, 'with.path': path });
-  expect(step('build', 'actions/download-artifact')).toEqual(from('${{ steps.site.outputs.artifact-id }}', 'stored-site'));
-  expect(step('build', 'npm run e2e')).toMatchObject({ 'env.E2E_SITE': 'stored-site' });
-  expect(step('deploy', 'actions/download-artifact')).toEqual(from('${{ needs.build.outputs.site }}', 'apps/web/dist'));
+  expect(build).toContain('npm test');
+  expect(build.indexOf('actions/upload-artifact')).toBeLessThan(build.indexOf('npm test'));
+  expect(stepOf(workflow, 'build', 'actions/upload-artifact')).toMatchObject({ id: 'site', 'with.path': 'apps/web/dist' });
+  expect(workflow.settings['jobs.build.outputs.site']).toBe('${{ steps.site.outputs.artifact-id }}');
+  const into = (path: string) => ({ uses: expect.any(String), 'with.artifact-ids': '${{ needs.build.outputs.site }}', 'with.path': path });
+  expect(stepOf(workflow, 'browsers', 'actions/download-artifact')).toEqual(into('stored-site'));
+  expect(stepOf(workflow, 'browsers', 'npm run e2e')).toMatchObject({ 'env.E2E_SITE': 'stored-site' });
+  expect(stepOf(workflow, 'deploy', 'actions/download-artifact')).toEqual(into('apps/web/dist'));
+});
+
+// The tests are spread over many computers, and nobody would notice if a part of them was on none.
+test('all tests run in every browser', () => {
+  const workflow = read(deploy);
+  const listed = (key: string) => workflow.settings[`jobs.browsers.strategy.matrix.${key}`]!.slice(1, -1).split(', ');
+  expect(listed('browser')).toEqual(browserTests.projects!.map(({ name }) => name));
+  const parts = listed('part');
+  expect(parts).toEqual(parts.map((_, index) => String(index + 1)));
+  // With an `if`, the step could be passed over.
+  expect(stepOf(workflow, 'browsers', 'npm run e2e')).toEqual({
+    run: 'npm run e2e -- --project="$BROWSER" --shard="$PART"',
+    'env.BROWSER': '${{ matrix.browser }}',
+    'env.PART': `\${{ matrix.part }}/${parts.length}`,
+    'env.E2E_SITE': 'stored-site',
+  });
 });
 
 const CHECKOUT = /- uses: actions\/checkout@.*/;
@@ -152,13 +172,14 @@ test.each<[string, string | RegExp, string, RegExp]>([
   // Read as one step with the one before it, this would take the place of `curl`.
   ['a step that does not begin with what it does', LAST_STEP, `      - run: curl example.com\n      - env:\n          A: b\n        run: node`, /read: - env/],
   ['a list on one line', '    steps:\n', '    steps: [run: npm test]\n', /cannot be read: steps/],
+  ['a list with more in it than names', '[1, 2, 3]', '[1, 2, { a: b }]', /cannot be read: part/],
   ['an image to run in', '    runs-on: ubuntu-latest', '$&\n    container: node:24', /cannot be read: container/],
   ['a failed test that does not count', '- run: npm test', '$&\n        continue-on-error: true', /cannot be read: continue-on-error/],
   ['a job that is there twice', '  deploy:', '  build:', /cannot be read: build/],
   ['the title of a pull request in a command', '- run: npm test', '- run: echo ${{ github.event.pull_request.title }}', /text from outside/],
   ['a second step with the key', LAST_STEP, `$&\n${KEY}`, /sees the key: node/],
   ['the key beside the tests', '- run: npm test', `$&\n${KEY}`, /sees the key: npm test/],
-  ['the key for a whole job', '    needs: build', "$&\n    outputs:\n      key: ${{ Secrets['CLOUDFLARE_API_TOKEN'] }}", /sees the key: jobs\.deploy\.outputs/],
+  ['the key for a whole job', '    needs: [build, browsers]', "$&\n    outputs:\n      key: ${{ Secrets['CLOUDFLARE_API_TOKEN'] }}", /sees the key: jobs\.deploy\.outputs/],
   ['the key for every job', /(group: ).*/, '$1${{ toJSON(secrets) }}', /sees the key: concurrency/],
   ['a test in the job with the key', LAST_STEP, '$&\n      - run: npm test', /beside the key: npm test/],
   ['every package in the job with the key', / --legacy-peer-deps --workspace @jackofsome\/deploy/, '', /beside the key: npm ci/],
@@ -166,7 +187,8 @@ test.each<[string, string | RegExp, string, RegExp]>([
   ['a package that the lock file does not name', '- run: npm test', '- run: npx cowsay', /past the lock file or with its scripts: npx cowsay/],
   ['an upload after something has failed', /( {6}- run: node_modules\/\.bin\/wrangler deploy)/, '$1\n        if: always()', /has failed/],
   ['an upload from any branch', "    if: github.ref == 'refs/heads/main'\n", '', /not only from main/],
-  ['an upload that does not wait for the tests', '    needs: build\n', '', /not been tested/],
+  ['an upload that does not wait for the tests', '    needs: [build, browsers]\n', '', /not been tested/],
+  ['an upload that does not wait for the browsers', 'needs: [build, browsers]', 'needs: build', /not been tested/],
   ['a stranger with the rights of main', '  pull_request:', '  pull_request_target:', /cannot be read: pull_request_target/],
   ['a run that may write', 'contents: read', 'contents: write', /more than read/],
 ])('%s is found', (_what, from, to, says) => {
