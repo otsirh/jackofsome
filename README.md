@@ -873,6 +873,10 @@ pdf-redact and the pages of pdf-pages, and in pdf-sign with what is placed on a 
   finger draws at once, and two move the picture, which the hint says to whoever needs it. With a tool that takes only a
   tap one finger scrolls, unless it has something to take along. And wherever it can scroll, a finger that stops a gliding
   page does nothing else.
+- A quick finger is still on its way when it is lifted. Chromium sets off to glide then, also where nothing scrolls, and all
+  that the next tap does is stop that: whoever had just signed tapped "Place signature" in vain. So there the moves of a
+  finger that draws are held back as well. On a Mac it does not do that, and `apps/web/e2e/quick-strokes.spec.ts` says
+  something only on Linux and on Windows.
 
 What is dropped must leave no trace. So a press changes nothing before the release: until then, what it will add or change
 is only shown.

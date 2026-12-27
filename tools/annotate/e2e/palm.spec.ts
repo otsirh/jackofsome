@@ -74,8 +74,9 @@ test('two fingers make the picture larger, and leave nothing of what the first o
   const hands = await site.hands(canvas(page), WIDTH);
   const zoom = () => page.evaluate(() => visualViewport!.scale);
   /** The first finger goes this far before the second one comes down beside it, and then they move apart. After that all is seen again as before. */
-  const pinch = async ([x, y]: Place, alone: number) => {
+  const pinch = async ([x, y]: Place, alone: number, late = 0) => {
     for (let way = 0; way <= alone; way += 5) await hands.fingers([x - way, y]);
+    await page.waitForTimeout(late);
     for (let way = 0; way <= 60; way += 5) await hands.fingers([x - alone - way, y], [x + 200 + way, y]);
     await hands.fingers();
     await expect.poll(zoom).toBeGreaterThan(1.2);
@@ -90,6 +91,9 @@ test('two fingers make the picture larger, and leave nothing of what the first o
   // Chromium does not tell the page that it has begun to zoom if the first finger has drawn something by then.
   await button(page, 'Pen').click();
   await pinch([300, 300], 40);
+  await expect(shapes(page)).toHaveCount(1);
+  // So late that it could be the palm, and only the page getting larger says that it is not.
+  await pinch([300, 300], 40, 500);
   await expect(shapes(page)).toHaveCount(1);
   // A tap with two fingers is not one that puts a number there.
   await button(page, 'Number').click();

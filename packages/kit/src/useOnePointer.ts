@@ -17,8 +17,11 @@ const TOGETHER = 300;
 const REST = 300;
 /** One that has gone this far before that, in pixels, scrolls. */
 const SCROLLING = 5;
-/** A page that is scrolled again and again, with less than this between, in milliseconds, glides. A busy phone is not even. */
-const GLIDING = 150;
+/**
+ * A page that has not been scrolled for so long has come to rest, in milliseconds. If there has been no frame since, it may
+ * only be `busy`, and glides by leaps. But a finger that comes later than that is not there to stop it.
+ */
+const AT_REST = { idle: 150, busy: 500 };
 
 const POINTERS = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
 
@@ -39,34 +42,57 @@ export type Finger =
   | 'taps';
 
 type Step = 'move' | 'end' | 'drop' | 'tap';
-type Heard = Pick<PointerEvent, 'type' | 'pointerId' | 'pointerType' | 'isPrimary' | 'button' | 'buttons' | 'clientX' | 'clientY' | 'pageX' | 'pageY' | 'timeStamp'> & {
+type Heard = Pick<PointerEvent, 'type' | 'pointerId' | 'pointerType' | 'isPrimary' | 'button' | 'buttons' | 'clientX' | 'clientY' | 'pageX' | 'pageY' | 'timeStamp' | 'composedPath'> & {
   /** Older ones of Safari do not have it. */
   getCoalescedEvents?: () => Pick<PointerEvent, 'clientX' | 'clientY' | 'pageX' | 'pageY' | 'timeStamp'>[];
 };
 type Spot = { x: number; y: number };
+
+/** When something was last scrolled, how many times without coming to rest, and whether there was a frame since in which it stood still. */
+type Scrolling = { last: number; times: number; stood: boolean };
+const NEVER: Scrolling = { last: -Infinity, times: 0, stood: true };
+/** What was scrolled only once or twice was put somewhere else, and does not glide. */
+const GLIDES = 3;
+
+/** All that takes along what is under a pointer when it scrolls. What lies beside it does not, as a text box that somebody types in. */
+const areasUnder = (press: Heard): EventTarget[] =>
+  // Chromium moves a page that has been made larger only under the glass, and the window hears nothing of that.
+  [...press.composedPath(), window.visualViewport!];
 
 /** Knows what else was going on when something is pressed. */
 export function watchGlass() {
   let pen = -Infinity;
   /** When the first finger came down that is on the glass, wherever on the page. */
   let finger = -Infinity;
-  /** When the page was last scrolled, and how many times in a row. */
-  let scrolled = { last: -Infinity, times: 0 };
+  /** The page, and the parts of it that scroll by themselves. */
+  const scrolled = new WeakMap<EventTarget, Scrolling>();
   return {
     /** Also of a pen that is still in the air, that has its button pressed or that is turned around to erase. Those draw nothing. */
     hear({ type, pointerType, isPrimary, timeStamp }: Heard): void {
       if (pointerType === 'pen') pen = timeStamp;
       if (type === 'pointerdown' && pointerType === 'touch' && isPrimary) finger = timeStamp;
     },
-    hearScroll({ timeStamp }: Pick<Event, 'timeStamp'>): void {
-      scrolled = { last: timeStamp, times: timeStamp - scrolled.last < GLIDING ? scrolled.times + 1 : 1 };
+    hearScroll({ target, timeStamp }: Pick<Event, 'target' | 'timeStamp'>): void {
+      const { last, times, stood } = scrolled.get(target!) ?? NEVER;
+      const now = { last: timeStamp, times: stood && timeStamp - last > AT_REST.idle ? 1 : times + 1, stood: false };
+      scrolled.set(target!, now);
+      // The first of them belongs to the frame that this comes with. In the next one it would be heard of again before that.
+      requestAnimationFrame(() => requestAnimationFrame(() => (now.stood = true)));
     },
     /** That goes by the time and not by whether the pen has left: the page is not always told, and a finger must never be shut out for good. */
     isPenAtHand: ({ timeStamp }: Heard): boolean => timeStamp - pen < PEN_AT_HAND,
     /** Whether it is the second of two fingers that belong together. A thumb that holds the phone has been there for longer. */
     isSecond: ({ isPrimary, timeStamp }: Heard): boolean => !isPrimary && timeStamp - finger < TOGETHER,
-    /** Once or twice, the page was only put somewhere else. */
-    isGliding: ({ timeStamp }: Heard): boolean => scrolled.times > 2 && timeStamp - scrolled.last < GLIDING,
+    /** Whether what is pressed glides away under the finger. A busy page may have scrolled on by the time that it hears of the press. */
+    isGliding: (areas: EventTarget[], press: number): boolean => areas.some((area) => {
+      const { last, times, stood } = scrolled.get(area) ?? NEVER;
+      return times >= GLIDES && press - last <= (stood ? AT_REST.idle : AT_REST.busy);
+    }),
+    /** Whether it has glided on since the press. */
+    hasGlided: (areas: EventTarget[], press: number): boolean => areas.some((area) => {
+      const { last, times } = scrolled.get(area) ?? NEVER;
+      return times >= GLIDES && last > press;
+    }),
   };
 }
 
@@ -84,15 +110,17 @@ export function onePointer(glass: ReturnType<typeof watchGlass>, { zooms = false
    * The pointer that draws, when and where it came down, and where it was last. A finger that has to rest first has not
    * `begun`. `seen` is what was seen of the page when another finger joined it.
    */
-  let holder: (Spot & { id: number; type: string; since: number; last: Spot; finger: Finger; begun: boolean; draws: boolean; seen?: string }) | null = null;
+  let holder: (Spot & { id: number; type: string; since: number; areas: EventTarget[]; last: Spot; finger: Finger; begun: boolean; draws: boolean; seen?: string }) | null = null;
   /** Two fingers that came together. Nothing is drawn until both have left. */
   const pair = twoFingers(zooms);
 
+  /** Whether the page was too busy to say before the press that it glides, and the finger came to stop it. */
+  const hasGlided = () => glass.hasGlided(holder!.areas, holder!.since);
+
   const letGo = (...steps: Step[]): Step[] => {
-    const { begun } = holder!;
+    const own: Step[] = holder!.begun ? steps : steps.includes('end') && !hasGlided() ? ['tap'] : [];
     holder = null;
-    if (begun) return steps;
-    return steps.includes('end') ? ['tap'] : [];
+    return own;
   };
 
   return {
@@ -146,20 +174,25 @@ export function onePointer(glass: ReturnType<typeof watchGlass>, { zooms = false
       const { pointerId: id, pointerType: type, timeStamp: since, clientX: x, clientY: y } = press;
       if (holder || pair.areThere() || press.button !== 0) return false;
       const isTouch = type === 'touch';
+      const areas = areasUnder(press);
       if (isTouch) {
         if (glass.isPenAtHand(press) || (finger === 'rests' ? !press.isPrimary : zooms && glass.isSecond(press))) return false;
         // Where a page can be scrolled, people stop it with a finger, and mean nothing of what lies under it.
-        if (finger !== 'draws' && glass.isGliding(press)) return false;
+        if (finger !== 'draws' && glass.isGliding(areas, since)) return false;
       }
       // A pen and a mouse take hold at once everywhere. And under a pen, the page would scroll away as well.
       const does = isTouch || finger === 'draws' ? finger : 'holds';
-      holder = { id, type, since, x, y, last: { x, y }, finger: does, begun: does !== 'rests', draws: false };
+      holder = { id, type, since, areas, x, y, last: { x, y }, finger: does, begun: does !== 'rests', draws: false };
       return true;
     },
 
     /** The time is up. Whether there is a finger that has rested for as long, and begins its line now. */
     rested(): boolean {
       if (!holder || holder.begun) return false;
+      if (hasGlided()) {
+        holder = null;
+        return false;
+      }
       return (holder.begun = true);
     },
 
@@ -178,8 +211,11 @@ export function onePointer(glass: ReturnType<typeof watchGlass>, { zooms = false
     /** Whether there is a pointer that draws, a finger that may still begin to, or two that move the page. */
     isHolding: () => holder !== null || pair.areThere(),
     isDrawing: () => holder?.begun === true,
-    /** Whether the page would scroll away under what is in hand, if the browser were left alone. */
-    holdsPage: () => holder?.begun === true && (holder.finger === 'holds' || holder.finger === 'rests'),
+    /**
+     * Whether the browser is to do nothing of its own with the moves of what is in hand. The page would scroll away under
+     * it, or glide. But where a finger only draws, a second one can still come to make the page larger.
+     */
+    holdsPage: () => holder?.begun === true && (holder.finger === 'draws' ? glidesAnyway() && !holder.seen : holder.finger !== 'taps'),
 
     /** Whether there was a line to give up. Its pointer may still be down, and nothing comes of that any more. */
     giveUp(): boolean {
@@ -194,6 +230,19 @@ export function onePointer(glass: ReturnType<typeof watchGlass>, { zooms = false
 
 /** The same for all that can be drawn on. */
 const glass = watchGlass();
+
+/**
+ * Whether the browser sets off to glide as soon as a finger is lifted in motion, also where it lets nothing scroll. Chromium
+ * does, except on a Mac. The next tap only stops that and presses nothing, on Windows even many seconds later: whoever had
+ * signed with a quick finger tapped "Place signature" in vain (seen in Chromium and Edge 158). After moves that a page
+ * has held back it does not set off. No other browser is known to do that, and Safari would not make the page larger
+ * with a second finger any more.
+ */
+const glidesAnyway = (): boolean => 'InputDeviceCapabilities' in window;
+
+const holdBack = (event: TouchEvent): void => {
+  if (event.cancelable) event.preventDefault();
+};
 
 /** Which part of the page is seen, and how large. */
 function seenOfPage(): string {
@@ -265,7 +314,8 @@ export function useOnePointer<What extends unknown[] = []>({ rests, finger, begi
   useLayoutEffect(() => {
     const stops = POINTERS.map((type) => onWindow(type, glass.hear));
     stops.push(onWindow('scroll', glass.hearScroll));
-    const holdBack = (event: TouchEvent) => event.cancelable && event.preventDefault();
+    // It is told once for all of them, however often this is asked for, and may go on when they have gone.
+    window.visualViewport!.addEventListener('scroll', glass.hearScroll);
     // Nothing comes of what touches the glass beside a line. A palm that is there only for a moment would press what is under it.
     stops.push(onWindow('touchend', (event) => pointers.isDrawing() && holdBack(event)));
     // And the page must not scroll away under a finger that draws. A browser settles when a touch begins whether its moves can
@@ -285,6 +335,9 @@ export function useOnePointer<What extends unknown[] = []>({ rests, finger, begi
     if (!pointers.takes(event, does)) return;
     // From the next press on, it is known before the canvas hears of it whether something has to be dropped for it.
     listening.current = [...POINTERS.map((type) => onWindow(type, hear)), onWindow('keydown', giveUp)];
+    // The touch that belongs to this press comes after it, so this is in time for all its moves. If something listened
+    // before that, the browser would ask the page at every scroll.
+    if (pointers.holdsPage()) listening.current.push(onWindow('touchmove', (move) => pointers.holdsPage() && holdBack(move)));
     if (pointers.isDrawing()) return start(canvas, event, what);
     waiting.current = () => pointers.rested() && start(canvas, event, what);
     stopWaiting.current?.();

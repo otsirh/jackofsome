@@ -127,23 +127,46 @@ test('a tap does what the tool is for', async ({ page, site }) => {
   await expect(button(page, 'Delete')).toBeDisabled();
 });
 
+/** Lets something scroll a little further in every frame until a finger comes down, as it does after a quick one. */
+const glide = (page: Page, what: 'page' | 'enlarged page' | 'text box') => page.evaluate((what) => new Promise<void>((resolve) => {
+  let [frame, last, times] = [0, 0, 0];
+  const go = (now: number) => {
+    if (what === 'page') window.scrollBy(0, 1);
+    // A script cannot move an enlarged page under the glass. This is all that is heard of it.
+    else (what === 'text box' ? document.querySelector('main textarea')! : visualViewport!).dispatchEvent(new Event('scroll'));
+    // On a busy computer a frame can be so late that nobody would call this gliding.
+    times = now - last < 250 ? times + 1 : 0;
+    last = now;
+    if (times === 10) resolve();
+    frame = requestAnimationFrame(go);
+  };
+  frame = requestAnimationFrame(go);
+  window.addEventListener('pointerdown', () => cancelAnimationFrame(frame), { capture: true, once: true });
+}), what);
+
 test('a tap that stops a gliding page is for nothing else', async ({ page, site }) => {
+  for (const what of ['page', 'enlarged page'] as const) {
+    await open(page, site);
+    await button(page, 'Number').tap();
+    await glide(page, what);
+    await page.touchscreen.tap(195, 450);
+    await page.waitForTimeout(300);
+    await expect(marks(page), what).toHaveCount(0);
+    await page.touchscreen.tap(195, 550);
+    await expect(marks(page), what).toHaveAccessibleName('Number 1');
+  }
+});
+
+test('whoever has just typed something finishes it with a single tap', async ({ page, site }) => {
   await open(page, site);
-  await button(page, 'Number').tap();
-  await page.evaluate(() => {
-    let frame = 0;
-    const glide = () => {
-      window.scrollBy(0, 1);
-      frame = requestAnimationFrame(glide);
-    };
-    glide();
-    window.addEventListener('pointerdown', () => cancelAnimationFrame(frame), { capture: true, once: true });
-  });
-  await expect.poll(() => scrolled(page)).toBeGreaterThan(10);
-  await page.touchscreen.tap(195, 450);
-  await page.waitForTimeout(300);
-  await page.touchscreen.tap(195, 550);
-  await expect(marks(page)).toHaveAccessibleName('Number 1');
+  await button(page, 'Text').tap();
+  await page.touchscreen.tap(100, 600);
+  await page.keyboard.insertText('Here');
+  // With every letter the box grows, and in Chromium it scrolls a little then. The picture beside it does not.
+  await glide(page, 'text box');
+  await page.touchscreen.tap(300, 400);
+  await expect(page.getByRole('textbox')).toBeHidden();
+  await expect(marks(page)).toHaveCount(1);
 });
 
 test('whoever points with a finger reads what two of them do, where that helps', async ({ page, site }) => {

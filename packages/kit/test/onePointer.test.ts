@@ -7,23 +7,27 @@ let view: { scale: number; pageLeft: number; pageTop: number };
 let page: { scrollX: number; scrollY: number };
 /** How far it has been scrolled by now. */
 const scrolled = () => ({ left: page.scrollX - 1000, top: page.scrollY - 1000 });
-let frames: (() => void)[];
+let frames: Map<number, () => void>;
 const nextFrame = () => {
   const all = frames;
-  frames = [];
-  for (const act of all) act();
+  frames = new Map();
+  for (const act of all.values()) act();
 };
 
 beforeEach(() => {
   view = { scale: 1, pageLeft: 0, pageTop: 0 };
   page = { scrollX: 1000, scrollY: 1000 };
-  frames = [];
+  frames = new Map();
   vi.stubGlobal('window', Object.assign(page, {
     visualViewport: view,
     scrollTo: ({ left, top }: { left: number; top: number }) => void Object.assign(page, { scrollX: left, scrollY: top }),
   }));
-  vi.stubGlobal('requestAnimationFrame', (act: () => void) => frames.push(act));
-  vi.stubGlobal('cancelAnimationFrame', () => (frames = []));
+  let asked = 0;
+  vi.stubGlobal('requestAnimationFrame', (act: () => void) => {
+    frames.set(++asked, act);
+    return asked;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
 });
 afterEach(() => void vi.unstubAllGlobals());
 
@@ -37,6 +41,7 @@ interface Press {
 
 /** A canvas, and the pointers over it. What it makes of what they do is in `done`. */
 function start(options?: Parameters<typeof onePointer>[1], what: Finger = 'draws') {
+  const [canvas, wholePage] = [new EventTarget(), new EventTarget()];
   const glass = watchGlass();
   const hand = onePointer(glass, options);
   const done: string[] = [];
@@ -46,7 +51,8 @@ function start(options?: Parameters<typeof onePointer>[1], what: Finger = 'draws
     const tell = (type: string, [clientX, clientY]: [number, number], other: Press, onCanvas = true) => {
       last = [clientX, clientY];
       const place = { clientX, clientY, pageX: clientX + page.scrollX, pageY: clientY + page.scrollY };
-      const event = { type, pointerType, pointerId: 1, isPrimary: true, button: -1, buttons: 0, ...place, timeStamp, ...own, ...other };
+      const composedPath = () => [canvas, wholePage];
+      const event = { type, pointerType, pointerId: 1, isPrimary: true, button: -1, buttons: 0, ...place, timeStamp, composedPath, ...own, ...other };
       glass.hear(event);
       if (hand.hadRested(event) && hand.rested()) done.push(`begin, by the ${name}`);
       for (const step of hand.hear(event)) done.push(`${step}, by the ${name}`);
@@ -73,14 +79,22 @@ function start(options?: Parameters<typeof onePointer>[1], what: Finger = 'draws
     mouse: pointer('mouse', 'mouse'),
     finger: pointer('finger', 'touch', { pointerId: 7 }),
     second: pointer('second finger', 'touch', { pointerId: 8, isPrimary: false }),
-    wait: (ms: number) => void (timeStamp += ms),
+    wait: (ms: number) => {
+      timeStamp += ms;
+      nextFrame();
+    },
+    /** The page is busy for so long, and hears of nothing. */
+    stall: (ms: number) => void (timeStamp += ms),
     /** The time that a finger has to rest is up. */
     rest: () => void (hand.rested() && done.push('begin, by the finger')),
     /** Whether Escape was for the line. */
     escape: () => hand.giveUp(),
-    /** The page glides on by itself, for so many frames. */
-    glide: (frames: number) => {
-      for (let frame = 0; frame < frames; frame++) glass.hearScroll({ timeStamp: (timeStamp += 16) });
+    /** The page glides on by itself, for so many frames, or something on it does. A busy one has a frame only `every` so many milliseconds. */
+    glide: (count: number, { area = wholePage, every = 16 }: { area?: EventTarget; every?: number } = {}) => {
+      for (let frame = 0; frame < count; frame++) {
+        glass.hearScroll({ target: area, timeStamp: (timeStamp += every) });
+        nextFrame();
+      }
     },
     holdsPage: () => hand.holdsPage(),
     leave: () => hand.leave(),
@@ -495,24 +509,78 @@ test('the page stays where it is under what takes hold of something, and otherwi
   expect(holds('draws', 'finger')).toEqual([false, false]);
   // A pen draws at once, wherever it is.
   for (const finger of ['holds', 'rests', 'taps'] as const) expect(holds(finger, 'pen'), finger).toEqual([true, true]);
+
+  // Chromium would set off to glide after a quick stroke, although nothing scrolls, and lose the next tap.
+  Object.assign(page, { InputDeviceCapabilities: Object });
+  expect(holds('draws', 'finger')).toEqual([true, true]);
+  expect(holds('draws', 'pen')).toEqual([true, true]);
+  expect(holds('taps', 'finger')).toEqual([false, false]);
+  expect(holds('rests', 'finger')).toEqual([false, true]);
+  // Two fingers are for the browser again, also if the second one comes so late that it may be the palm.
+  for (const late of [100, 400]) {
+    const { finger, second, wait, holdsPage } = start({ zooms: true });
+    finger.down();
+    finger.move(160);
+    expect(holdsPage()).toBe(true);
+    wait(late);
+    second.down(300);
+    expect(holdsPage(), `${late} ms`).toBe(false);
+  }
 });
 
 test('a finger that comes down while the page glides only stops it', () => {
   for (const what of ['holds', 'rests', 'taps'] as const) {
-    const { done, finger, glide, rest, wait } = start({}, what);
+    const { done, finger, glide, rest, stall, wait } = start({}, what);
     glide(20);
     finger.down();
     rest();
     finger.up();
     expect(done, what).toEqual([]);
+    // A busy phone has only a few frames for that, and long ones.
+    wait(1000);
+    glide(4, { every: 400 });
+    stall(400);
+    finger.down();
+    rest();
+    finger.up();
+    expect(done, what).toEqual([]);
+
+    // On an idle one there are frames at the very end in which it does not get on by a whole pixel.
+    wait(1000);
+    glide(20);
+    wait(100);
+    finger.down();
+    rest();
+    finger.up();
+    expect(done, what).toEqual([]);
+
+    const line = ['begin, by the finger', 'end, by the finger'];
     // It has come to rest since, or it was only put somewhere else.
     wait(200);
+    finger.down();
+    rest();
+    finger.up();
+    wait(500);
     glide(2);
     finger.down();
     rest();
     finger.up();
-    expect(done, what).toEqual(['begin, by the finger', 'end, by the finger']);
+    expect(done, what).toEqual([...line, ...line]);
+    // It was so busy that nothing says so. But a finger that comes that late is not there to stop anything.
+    glide(20);
+    stall(700);
+    finger.down();
+    rest();
+    finger.up();
+    expect(done.slice(4), what).toEqual(line);
   }
+
+  // Chromium moves a page that has been made larger only under the glass. The window is not told, and the view is.
+  const { done, finger, glide } = start({}, 'taps');
+  glide(20, { area: window.visualViewport! });
+  finger.down();
+  finger.up();
+  expect(done).toEqual([]);
 
   // Where one finger never scrolls, it draws at once all the same, and so does a pen.
   for (const [what, tool] of [['draws', 'finger'], ['taps', 'pen']] as const) {
@@ -520,6 +588,45 @@ test('a finger that comes down while the page glides only stops it', () => {
     glide(20);
     hands[tool].down();
     expect(done).toEqual([`begin, by the ${tool}`]);
+  }
+});
+
+test('a page that was too busy to say that it glides can still say so while the finger rests', () => {
+  for (const enlarged of [false, true]) {
+    const { done, finger, glide, rest, stall, wait } = start({}, 'rests');
+    const goOn = (frames: number) => glide(frames, enlarged ? { area: window.visualViewport! } : {});
+    for (const rests of [true, false]) {
+      goOn(5);
+      stall(900);
+      finger.down();
+      goOn(1);
+      if (rests) rest();
+      finger.move(102);
+      finger.up();
+    }
+    expect(done).toEqual([]);
+
+    // It was put somewhere else right before that, and only once.
+    wait(1000);
+    finger.down();
+    goOn(1);
+    rest();
+    finger.up();
+    expect(done).toEqual(['begin, by the finger', 'end, by the finger']);
+  }
+});
+
+test('what scrolls beside it takes nothing away under the finger', () => {
+  for (const what of ['holds', 'rests', 'taps'] as const) {
+    const { done, finger, glide, rest } = start({}, what);
+    // A text box that grows while somebody types scrolls a little with every letter.
+    const beside = { area: new EventTarget() };
+    glide(20, beside);
+    finger.down();
+    glide(1, beside);
+    rest();
+    finger.up();
+    expect(done, what).toEqual(['begin, by the finger', 'end, by the finger']);
   }
 });
 
