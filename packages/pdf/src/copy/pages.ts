@@ -1,13 +1,13 @@
 import {
-  PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFPage, PDFPageLeaf, PDFRawStream, PDFRef, PDFString,
+  PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFPage, PDFPageLeaf, PDFRawStream, PDFRef, PDFStream, PDFString,
   type PDFDocument, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { dropOddName } from '../odd-form.ts';
 import { Copier } from './copier.ts';
-import { isPage } from './drawn.ts';
+import { contentsOf, isPage, isPicture } from './drawn.ts';
 import { duplicate, inherited } from './duplicate.ts';
 import { placeOf, placesIn, textIn } from './names.ts';
-import { UsedResources } from './resources.ts';
+import { allLooksOf, UsedResources, withParents } from './resources.ts';
 
 const name = PDFName.of;
 const TYPE = name('Type');
@@ -58,7 +58,7 @@ export class PageCopier {
     // First everything is put in order in the source, which is thrown away
     // afterwards, so that copying does not reach for anything that must stay behind.
     const elsewhere = ownedElsewhere(doc);
-    const leftOut = new Set([...elsewhere.notes, ...elsewhere.others]);
+    const leftOut = new Set<PDFObject>([...elsewhere.notes, ...elsewhere.others]);
     const annotations = chosen.map((page) => keepAnnotations(doc, page.node, targets, places, fields, elsewhere.others));
     // What is kept comes along, with the fields it hangs on. In a damaged file a page or a bookmark may be where such a field
     // should be. That one stays behind, and nothing hangs on it any more.
@@ -80,10 +80,15 @@ export class PageCopier {
     const notes = annotations.map((refs) => refs.map((ref) => doc.context.lookup(ref, PDFDict)));
     const uses = chosen.map((page, position) => used.on(page.node, notes[position]!));
     used.cut();
+    // Whatever else leads to something that is drawn or written, it comes along only with a page that shows it.
+    const drawn = new Set(uses.flatMap(({ objects }) => [...objects]));
+    const written = new Set(notes.flat().flatMap(withParents).flatMap(textsOf));
+    for (const drawing of elsewhere.drawings) if (!drawn.has(drawing)) leftOut.add(drawing);
+    for (const text of elsewhere.texts) if (!drawn.has(text) && !written.has(text)) leftOut.add(text);
     // A button may switch layers that nothing is drawn on but what stays behind.
     const layers = layersIn(doc);
     if (layers.length > 0 && uses.every(({ isRead }) => isRead)) {
-      const drawnOn = layersOf([...notes.flat(), ...uses.flatMap(({ objects }) => [...objects])]);
+      const drawnOn = layersOf([...notes.flat(), ...drawn]);
       for (const layer of layers) if (isLayer(doc.context.lookup(layer)) && !drawnOn.has(doc.context.lookup(layer))) leftOut.add(layer);
     }
     const copier = new Copier(doc.context, result.context, targets, leftOut);
@@ -210,10 +215,13 @@ function keepAnnotations(
 /**
  * All that belongs to one page or to the whole document, so that no page brings it along because something on it leads
  * there: a button that clears the fields of another page or goes to an article, an answer to a note that was removed. The
- * bookmarks tell of all pages. Those that are to come along are made anew (`bookmarks.ts`). The notes and the fields are
- * apart from the rest, because the kept ones do come along.
+ * bookmarks tell of all pages. Those that are to come along are made anew (`bookmarks.ts`).
+ *
+ * Some of it comes along all the same: the notes and the fields that are kept, with what is written in them, and of all the
+ * drawings those that a page draws itself. In a damaged file, or in one made for this, anything may lead to the others: the
+ * height of a page, say, to the commands of another one.
  */
-function ownedElsewhere(doc: PDFDocument): { notes: PDFRef[]; others: ReadonlySet<PDFRef> } {
+function ownedElsewhere(doc: PDFDocument): { notes: PDFRef[]; others: ReadonlySet<PDFRef>; drawings: PDFObject[]; texts: PDFObject[] } {
   const { catalog, context } = doc;
   const form = catalog.lookup(name('AcroForm'));
   const dictOf = (ref: PDFRef) => context.lookup(ref, PDFDict);
@@ -223,7 +231,9 @@ function ownedElsewhere(doc: PDFDocument): { notes: PDFRef[]; others: ReadonlySe
   const pages = new Set([...reachedFrom(doc, [catalog.get(name('Pages'))], 'Kids')].filter((ref) => isPage(dictOf(ref))));
   // Others say what they are, wherever they are: a page may have been taken out of the list and still be in the file.
   const whole: PDFRef[] = [];
+  const drawings: PDFObject[] = [];
   for (const [ref, object] of context.enumerateIndirectObjects()) {
+    if (isDrawing(object)) drawings.push(object);
     const type = object instanceof PDFDict && object.lookup(TYPE);
     if (!type) continue;
     if ((type === PAGE || type === PAGES) && isPage(object)) pages.add(ref);
@@ -231,14 +241,32 @@ function ownedElsewhere(doc: PDFDocument): { notes: PDFRef[]; others: ReadonlySe
   }
   const onPages = (key: string) => [...pages].map((page) => dictOf(page).get(name(key)));
   // The fields above a note and below another field, and the note that one answers.
-  const notes = reachedFrom(doc, [form instanceof PDFDict ? form.get(name('Fields')) : undefined, ...onPages('Annots')], 'Parent', 'Kids', 'IRT');
+  const notes = having(reachedFrom(doc, [form instanceof PDFDict ? form.get(name('Fields')) : undefined, ...onPages('Annots')], 'Parent', 'Kids', 'IRT'), ...OF_NOTE);
   // An article and its parts, which go on from page to page: the first of them, its article, and the parts next to it.
   const articles = reachedFrom(doc, [catalog.get(name('Threads')), ...onPages('B')], 'F', 'T', 'N', 'V');
   const bookmarks = reachedFrom(doc, [catalog.get(name('Outlines'))], 'First', 'Next');
   return {
-    notes: having(notes, 'Rect', 'FT', 'T', 'Kids', 'Parent', 'V', 'Contents'),
+    notes,
     others: new Set([...pages, ...whole, ...having(articles, 'F', 'R'), ...having(bookmarks, 'Title')]),
+    // The commands of a page do not say what they are, and the look of a note may not say it either.
+    drawings: [...drawings, ...[...[...pages].flatMap((page) => contentsOf(dictOf(page))), ...notes.flatMap((note) => allLooksOf(dictOf(note)))].filter(isStream)],
+    texts: notes.flatMap((note) => textsOf(dictOf(note))),
   };
+}
+
+/** What a note or a field has. */
+const OF_NOTE = ['Rect', 'FT', 'T', 'Kids', 'Parent', 'V', 'Contents'];
+
+/** What is written in a note or a field, as far as that stands on its own because it is long. */
+const textsOf = (note: PDFDict): PDFObject[] => ['Contents', 'RC', 'V', 'DV', 'RV'].map((key) => note.lookup(name(key))).filter(isStream);
+
+const isStream = (object: PDFObject | undefined): object is PDFStream => object instanceof PDFStream;
+
+/** Whether it is there to be shown on a page: a picture, a drawing, a pattern, or a text that is read out in place of what is drawn. */
+function isDrawing(object: PDFObject): boolean {
+  if (object instanceof PDFRawStream) return isPicture(object) || object.dict.lookup(name('Subtype')) === name('Form') || object.dict.has(name('PatternType'));
+  // Whoever wrote a note or a field may have put such a text there as well.
+  return object instanceof PDFDict && ['ActualText', 'Alt'].some((key) => textIn(object.lookup(name(key))) !== undefined) && !OF_NOTE.some((key) => object.has(name(key)));
 }
 
 /**

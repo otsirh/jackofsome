@@ -27,7 +27,7 @@ export interface Use {
   resources?: PDFObject;
   /** All that is asked for, by the page itself and by whatever it draws, however deep: pictures, drawings, patterns, fonts. */
   objects: ReadonlySet<PDFObject>;
-  /** False if some of the content, or its list, cannot be read. Nobody knows what it asks for then, and the lists stay whole. */
+  /** False if some of the content, or its list, cannot be read. Nobody knows what it asks for then, and the lists that it has stay whole. */
   isRead: boolean;
 }
 
@@ -114,7 +114,13 @@ export class UsedResources {
       open.delete(drawing);
       const { content, own, around } = drawing;
       const lists = own ? [own, ...around] : [...around];
-      for (const [kind, one] of this.askedIn(content) ?? []) {
+      const asked = this.askedIn(content);
+      // Nobody knows what this one asks for. It may be all that there is.
+      for (const list of asked ? [] : lists) {
+        list.isWhole = true;
+        for (const kind of BY_NAME) for (const object of list.all(kind)) follow(kind, object, lists);
+      }
+      for (const [kind, one] of asked ?? []) {
         const found = own?.ask(kind, one);
         // For what its own list lacks, and for everything if it has none, some readers turn to the page and others to the drawing around it.
         for (const object of found ? [found] : [...around].map((list) => list.ask(kind, one))) follow(kind, object, lists);
@@ -124,7 +130,6 @@ export class UsedResources {
     // Without it a page of which nothing could be shown would show its text, in some other font.
     const isUnreadable = page.context.lookup(listed) instanceof PDFInvalidObject;
     const isRead = !isUnreadable && [...drawings.keys()].every((content) => this.askedIn(content));
-    if (!isRead) for (const { own, around } of [...drawings.values()].flat()) for (const list of [own, ...around]) if (list) list.isWhole = true;
     // A list that all the pages use as it is stays one list.
     return { resources: ofPage.fewer() ?? (all || isUnreadable ? listed : undefined), objects, isRead };
   }

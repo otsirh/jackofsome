@@ -37,7 +37,7 @@ function inflated(bytes: Uint8Array): Uint8Array | undefined {
 
 describe('what is only on a page that is left out stays behind', () => {
   const put = (page: PDFPage, entries: Dict) => page.doc.context.obj(entries).entries().forEach(([key, value]) => page.node.set(key, value));
-  const add = ({ context }: PDFDocument, entries: Dict) => context.register(context.obj(entries));
+  const add = ({ context }: PDFDocument, entries: Dict | PDFObject[]) => context.register(context.obj(entries as Dict));
   const stream = ({ context }: PDFDocument, content: string, entries: Dict = {}) => context.register(context.flateStream(content, entries));
   const form = (doc: PDFDocument, content: string, entries: Dict = {}) => stream(doc, content, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 9, 9], ...entries });
   const font = (doc: PDFDocument, BaseFont: string) => add(doc, { Type: 'Font', Subtype: 'Type1', BaseFont });
@@ -277,6 +277,116 @@ describe('what is only on a page that is left out stays behind', () => {
     })).toEqual(['KEPTANSWER']);
   });
 
+  // No program writes such an entry, and no reader minds it. But a file can be damaged like this, or made for it.
+  test.each<[string, (doc: PDFDocument, other: PDFPage) => PDFRef]>([
+    ['the commands of that page', (doc, other) => {
+      const content = stream(doc, '% LEFTCONTENT');
+      put(other, { Contents: content });
+      return content;
+    }],
+    ['the list of its commands', (doc, other) => {
+      const parts = add(doc, [stream(doc, '% LEFTCONTENT'), stream(doc, '% LEFTPART')]);
+      put(other, { Contents: parts });
+      return parts;
+    }],
+    ['a part of its commands', (doc, other) => {
+      const parts = [stream(doc, '% LEFTCONTENT'), stream(doc, '% LEFTPART')];
+      put(other, { Contents: parts });
+      return parts[1]!;
+    }],
+    ['the commands of a page that does not say that it is one', (doc, other) => {
+      const content = stream(doc, '% LEFTCONTENT');
+      put(other, { Contents: content });
+      other.node.delete(n('Type'));
+      return content;
+    }],
+    ['the commands of a page that is in no list', (doc) => {
+      const content = stream(doc, '% LEFTCONTENT');
+      add(doc, { Type: 'Page', Contents: content });
+      return content;
+    }],
+    ['a picture on it', (doc, other) => {
+      const picture = stream(doc, 'LEFTPICTURE', { Type: 'XObject', Subtype: 'Image', Width: 11, Height: 1, ColorSpace: 'DeviceGray', BitsPerComponent: 8 });
+      put(other, { Contents: stream(doc, '/X Do'), Resources: { XObject: { X: picture } } });
+      return picture;
+    }],
+    ['a drawing on it', (doc, other) => {
+      const drawing = form(doc, '% LEFTDRAWING');
+      put(other, { Contents: stream(doc, '/X Do'), Resources: { XObject: { X: drawing } } });
+      return drawing;
+    }],
+    ['a pattern on it', (doc, other) => {
+      const pattern = stream(doc, '% LEFTPATTERN', { PatternType: 1 });
+      put(other, { Contents: stream(doc, '/Pattern cs /X scn'), Resources: { Pattern: { X: pattern } } });
+      return pattern;
+    }],
+    // To pdf.js such a drawing does not have to say what it is.
+    ['the look of a note on it', (doc, other) => {
+      const look = stream(doc, '% LEFTLOOK');
+      annotate(other, { Subtype: 'Stamp', AP: { N: look } });
+      return look;
+    }],
+    ['the look of a box on it, once that is ticked', (doc, other) => {
+      const look = stream(doc, '% LEFTLOOK');
+      annotate(other, { Subtype: 'Widget', FT: 'Btn', T: PDFString.of('box'), AS: 'Off', AP: { N: { Yes: look } } });
+      return look;
+    }],
+    ['what is written in a field on it', (doc, other) => {
+      const text = stream(doc, 'LEFTVALUE');
+      annotate(other, { Subtype: 'Widget', FT: 'Tx', T: PDFString.of('name'), V: text });
+      return text;
+    }],
+    ['what is written in a note on it, in bold letters and others', (doc, other) => {
+      const text = stream(doc, '<body><b>LEFTRICH</b></body>');
+      annotate(other, { Subtype: 'FreeText', RC: text });
+      return text;
+    }],
+    ['what is read out of it', (doc, other) => {
+      const said = add(doc, { ActualText: PDFString.of('LEFTTEXT') });
+      put(other, { Contents: stream(doc, '/Span /X BDC EMC'), Resources: { Properties: { X: said } } });
+      return said;
+    }],
+  ])('though something leads there that has no business to: %s', async (_, make) => {
+    expect(await wordsWithFirst((doc) => {
+      const [page, other] = [draw(doc, '% KEPTCONTENT\nBT /F1 9 Tf (a) Tj ET'), draw(doc, '% LEFTPAGE')];
+      const stray = make(doc, other);
+      const Resources = { Font: { F1: add(doc, { Type: 'Font', Subtype: 'Type1', BaseFont: 'KEPTFONT', FirstChar: stray }) } };
+      put(page, { MediaBox: [0, 0, 300, stray], Resources });
+      annotate(page, { Subtype: 'Text', Contents: PDFString.of('KEPTNOTE'), AP: stray, Border: [0, 0, stray] });
+    })).toEqual(['KEPTCONTENT', 'KEPTFONT', 'KEPTNOTE']);
+  });
+
+  test('but not what the kept page draws as well', async () => {
+    expect(await wordsWithFirst((doc) => {
+      const [page, other] = [draw(doc, ''), draw(doc, '% LEFTPAGE')];
+      // A page may draw all that is on another one, or a part of it.
+      const [shared, whole, look] = [stream(doc, '% KEPTCONTENT'), form(doc, '% KEPTDRAWING'), stream(doc, '% KEPTLOOK')];
+      const picture = stream(doc, 'KEPTPICTURE', { Type: 'XObject', Subtype: 'Image', Width: 11, Height: 1, ColorSpace: 'DeviceGray', BitsPerComponent: 8, SMask: stream(doc, 'KEPTMASK', { Subtype: 'Image' }) });
+      const list = { XObject: { Whole: whole, X: picture } };
+      put(page, { Contents: [shared, stream(doc, '/Whole Do /X Do')], Resources: list });
+      put(other, { Contents: [shared, whole, look], Resources: list });
+      annotate(page, { Subtype: 'Stamp', AP: { N: look } });
+      const [value, rich] = [stream(doc, 'KEPTVALUE'), stream(doc, '<body><b>KEPTRICH</b></body>')];
+      const field = add(doc, { FT: 'Tx', T: PDFString.of('name'), V: value, RV: rich });
+      for (const one of [page, other]) annotate(one, { Subtype: 'Widget', Parent: field, RC: rich });
+      // Each part of what a box looks like may be an object of its own.
+      const states = add(doc, { Yes: stream(doc, '% KEPTTICK'), Off: stream(doc, '% KEPTEMPTY') });
+      annotate(page, { Subtype: 'Widget', FT: 'Btn', T: PDFString.of('box'), AS: 'Off', AP: add(doc, { N: states }), MK: add(doc, { CA: PDFString.of('4'), IF: add(doc, { SW: 'KEPTFIT' }) }) });
+    })).toEqual(['KEPTCONTENT', 'KEPTDRAWING', 'KEPTEMPTY', 'KEPTFIT', 'KEPTLOOK', 'KEPTMASK', 'KEPTPICTURE', 'KEPTRICH', 'KEPTTICK', 'KEPTVALUE']);
+  });
+
+  test('but not what the page may draw, if nobody can read what it does', async () => {
+    expect(await wordsWithFirst((doc) => {
+      const picture = (word: string) => stream(doc, word, { Type: 'XObject', Subtype: 'Image', Width: word.length, Height: 1, ColorSpace: 'DeviceGray', BitsPerComponent: 8 });
+      const inner = form(doc, '/P Do', { Resources: { XObject: { P: picture('KEPTPICTURE') } } });
+      const letters = { Type: 'Font', Subtype: 'Type3', CharProcs: { a: stream(doc, '/L Do') }, Resources: { XObject: { L: form(doc, '% KEPTLETTER') } } };
+      const page = draw(doc, '', { XObject: { Inner: inner }, Font: { F1: letters }, ExtGState: { G: { SMask: { S: 'Alpha', G: form(doc, '% KEPTMASK') } } } });
+      // Packed in a way that only a reader of pictures would know.
+      put(page, { Contents: doc.context.register(doc.context.stream('/Inner Do', { Filter: 'JPXDecode' })) });
+      draw(doc, '% LEFTPAGE');
+    })).toEqual(['KEPTLETTER', 'KEPTMASK', 'KEPTPICTURE']);
+  });
+
   // Which one is chosen is said by a name. Some programs write it, or what the button stands for, as a text.
   test.each<[string, PDFObject, string]>([
     ['a kept one', n('KEPTC'), '/KEPTC'], ['a kept one, as a text', PDFString.of('KEPTTHIRD'), '(KEPTTHIRD)'], ['none', n('Off'), '/Off'],
@@ -403,9 +513,10 @@ function maze(doc: PDFDocument, seed: number) {
     const { asks, content } = asking();
     const { list, entry } = listed(depth);
     const own = word(what);
+    // If this is no layer but a text to be read out, it says nothing here: that is for a part of what is drawn, which asks for it by name.
     const layer = chance(0.1) ? thing('Properties', depth) : undefined;
     const ref = context.register(context.flateStream(`% ${own}\n${content}`, { ...entries, ...entry, ...(layer && { OC: layer.ref }), ...hung() }));
-    return { word: own, ref, asks, list, parts: layer ? [layer] : [] };
+    return { word: own, ref, asks, list, parts: layer && layers.includes(layer) ? [layer] : [] };
   };
   const form = (what: string, depth: number) => drawing(what, depth, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 9, 9] });
   const plain = (own: string, entries: Dict, parts: Thing[] = []): Thing => ({ word: own, ref: context.register(context.obj({ ...entries, ...hung() })), asks: [], parts });

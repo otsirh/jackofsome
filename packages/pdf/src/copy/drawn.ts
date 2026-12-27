@@ -169,7 +169,7 @@ export function isPage(dict: PDFDict): boolean {
   return has('Resources') && !has('CharProcs');
 }
 
-export function contentsOf(page: PDFPageLeaf): PDFObject[] {
+export function contentsOf(page: PDFDict): PDFObject[] {
   const contents = page.lookup(name('Contents'));
   return (contents instanceof PDFArray ? contents.asArray().map((_, index) => contents.lookup(index)) : [contents]).filter((part) => part !== undefined);
 }

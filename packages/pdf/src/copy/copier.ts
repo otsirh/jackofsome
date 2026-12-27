@@ -72,8 +72,8 @@ export class Copier {
     private readonly to: PDFContext,
     /** Pages to keep, and where each one goes. */
     pages: ReadonlyMap<PDFRef, PDFRef>,
-    /** What else belongs to the pages that are left out. */
-    private readonly leftOut: ReadonlySet<PDFRef>,
+    /** What else belongs to the pages that are left out, or a reference to it. */
+    private readonly leftOut: ReadonlySet<PDFObject>,
   ) {
     for (const [source, target] of pages) this.copied.set(source, target);
     // If the attached files are still locked, the lock does not come along, and nobody could open them without it.
@@ -132,7 +132,7 @@ export class Copier {
     const known = this.copied.get(ref);
     if (known) return known;
     const target = this.from.lookup(ref);
-    if (this.leftOut.has(ref)) return LEADS.has(entry) ? PDFNull : this.emptyLike(target);
+    if (this.leftOut.has(ref) || (target && this.leftOut.has(target))) return LEADS.has(entry) ? PDFNull : this.emptyLike(target);
     const copy = this.to.nextRef();
     this.copied.set(ref, copy);
     // What leads nowhere leads nowhere here either. With null pdf.js would take the colours of a photo from the photo itself.
