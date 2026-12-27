@@ -357,12 +357,12 @@ function drawState({ context }: PDFDocument, target: PDFDict, state: PDFObject |
  */
 async function drawItems(
   doc: PDFDocument, writer: TextWriter, { pages, items, widgets }: ExportInput, cutShort: ReadonlySet<number>,
-): Promise<Pick<Made, 'drawn' | 'places' | 'harmless' | 'enclosed'> & { covered: ReadonlySet<number> }> {
+): Promise<Pick<Made, 'drawn' | 'places' | 'hasPictures' | 'enclosed'> & { covered: ReadonlySet<number> }> {
   separate(doc, new Set(items.map((item) => item.page)));
   const images = new Map<string, PDFImage>();
   const all = new Map<number, Drawn[]>();
   const places = new Map<number, Box[]>();
-  const harmless = new Set<string>();
+  let hasPictures = false;
   const enclosed = new Set<number>();
   const covered = new Set<number>();
   const known = { isOnSeveral: notesOnSeveral(doc), isSecret: secretsIn(doc, widgets) };
@@ -380,7 +380,7 @@ async function drawItems(
     const lowered = lower(page.node, taken, known);
     if (lowered.isCovered) covered.add(index);
     else places.set(index, taken);
-    for (const id of lowered.harmless) harmless.add(id);
+    hasPictures ||= lowered.hasPictures;
     for (const { drawing, matrix } of lowered.grounds) {
       page.pushOperators(
         pushGraphicsState(), concatTransformationMatrix(...matrix), drawObject(page.node.newXObject('Under', drawing)), popGraphicsState(),
@@ -447,7 +447,7 @@ async function drawItems(
     }
     page.pushOperators(popGraphicsState());
   }
-  return { drawn: all, places, harmless, enclosed, covered };
+  return { drawn: all, places, hasPictures, enclosed, covered };
 }
 
 const widest = (lines: Line[]) => Math.max(...lines.map(({ width }) => width));

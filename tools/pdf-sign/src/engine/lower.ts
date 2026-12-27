@@ -1,9 +1,6 @@
-import {
-  AcroButtonFlags, AcroChoiceFlags, PDFArray, PDFDict, PDFName, PDFRawStream, PDFRef,
-  type PDFDocument, type PDFObject, type PDFPageLeaf,
-} from '@cantoo/pdf-lib';
+import { AcroButtonFlags, AcroChoiceFlags, PDFDict, PDFName, PDFRawStream, type PDFDocument, type PDFPageLeaf, type PDFRef } from '@cantoo/pdf-lib';
 import { Commands, unpacked } from '@jackofsome/pdf/content';
-import { areOver, hides, isHidden, isIn, looksOn, notesOf, type Box, type Look } from '@jackofsome/pdf/over';
+import { areOver, hides, isHidden, isIn, isPicture, looksOn, notesOf, type Box, type Look } from '@jackofsome/pdf/over';
 import { entry, inherited } from './entries.ts';
 import { drawnStates, flagsOf, kindOf, valueIn } from './fields.ts';
 import { draw, frameOf, toDraw } from './frame.ts';
@@ -25,8 +22,8 @@ interface Lowered {
   grounds: Ground[];
   /** Whether something that has to stay hides one of the places. */
   isCovered: boolean;
-  /** Those that lie over one of the places and stay there, by the ids that pdf.js has for them. What is under them is seen. */
-  harmless: string[];
+  /** Whether any that lies over one of the places and stays there may have a picture in its drawing. */
+  hasPictures: boolean;
 }
 
 /** What a page does not say of its fields and notes itself. */
@@ -50,6 +47,7 @@ export function lower(page: PDFPageLeaf, places: Box[], { isOnSeveral, isSecret 
   const looks = [...looksOn(page, { alsoPrinted: true })];
   const hiding = new Set(looks.filter((look) => hides(page, look, places)));
   const harmless = looks.filter((look) => !hiding.has(look) && places.some((place) => areOver(look.box, place)));
+  const hasPictures = harmless.some(({ drawing }) => drawing && hasPicture(drawing));
 
   const staysUp = ({ note, drawing }: Look) =>
     note.has(LAYER) || (!drawing && entry(note, 'Subtype') !== WIDGET) || isHidden(note) || isOnSeveral(note);
@@ -65,7 +63,7 @@ export function lower(page: PDFPageLeaf, places: Box[], { isOnSeveral, isSecret 
   return {
     grounds: down.reverse().flatMap(({ look, isUnder }) => putDown(look, isUnder, isSecret(look.note)) ?? []),
     isCovered: [...hiding].some((look) => up.has(look)) || notesOf(page).some((note) => isIn(note, places) && showsChosenLines(note)),
-    harmless: idsOf(page, new Set(harmless.map(({ note }) => note))),
+    hasPictures,
   };
 }
 
@@ -75,16 +73,19 @@ function showsChosenLines(note: PDFDict): boolean {
   return isList && !isHidden(note) && valueIn({ kind: 'choice', isPassword: false }, note).some(Boolean);
 }
 
-/** Those of these notes that are written into the list of the page itself become objects of their own. Without that they have no such id. */
-function idsOf(page: PDFPageLeaf, notes: ReadonlySet<PDFObject | undefined>): string[] {
-  const list = page.lookup(name('Annots'));
-  if (!(list instanceof PDFArray)) return [];
-  return list.asArray().flatMap((note, index) => {
-    if (!notes.has(page.context.lookup(note))) return [];
-    const ref = note instanceof PDFRef ? note : page.context.register(note);
-    if (ref !== note) list.set(index, ref);
-    return [`${ref.objectNumber}R${ref.generationNumber || ''}`];
-  });
+/** Whether there is a picture in a drawing, or among what it can draw. It may be anywhere in there, and need not be seen. */
+function hasPicture(drawing: PDFRawStream, met = new Set<PDFRawStream>()): boolean {
+  if (isPicture(drawing)) return true;
+  if (met.has(drawing)) return false;
+  met.add(drawing);
+  try {
+    const commands = new Commands(unpacked(drawing, { upToDamage: true }));
+    for (let command = commands.next(); command; command = commands.next()) if (command === 'ID') return true;
+  } catch {
+    return true;
+  }
+  const others = entry(entry(drawing.dict, 'Resources'), 'XObject');
+  return others instanceof PDFDict && others.keys().map((key) => others.lookup(key)).some((one) => one instanceof PDFRawStream && hasPicture(one, met));
 }
 
 /** Tells of a note whether several pages have it. That is looked up once for all of them, and only if somebody asks. */

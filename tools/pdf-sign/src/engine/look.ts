@@ -1,9 +1,10 @@
 import type { openPlainly } from '@jackofsome/pdf';
-import { areOver, type Box } from '@jackofsome/pdf/over';
+import { areOver, around, hide, meet, type Box } from '@jackofsome/pdf/over';
 import { AnnotationMode, getDocument, OPS, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { fieldText } from './characters.ts';
 import { readStates } from './closer-look.ts';
 import { multiply, pointIn, type Point } from './geometry.ts';
+import { PAINTING, paintedByNotes, type List } from './painted.ts';
 import { findOn, isOn, readPage } from './read.ts';
 import type { ButtonWidget, FieldValue, FieldValues, Matrix, Widget } from './types.ts';
 
@@ -25,8 +26,8 @@ export interface Made {
   drawn: ReadonlyMap<number, Drawn[]>;
   /** Where on these pages it is, in the measures of the file. Not for those where something is known to lie over it. */
   places: ReadonlyMap<number, Box[]>;
-  /** The fields and notes that lie over such a place, but hide nothing there. */
-  harmless: ReadonlySet<string>;
+  /** Whether a field or a note that lies over such a place may have a picture in its drawing. */
+  hasPictures: boolean;
   /** Those of these pages on which all that the page draws by itself is in a drawing of its own. */
   enclosed: ReadonlySet<number>;
   /** The places in the form that were filled in. */
@@ -49,7 +50,7 @@ interface Form {
  * was added is missing or is not in its place, and the places in the form that do not show what was entered.
  */
 export async function unseenIn(made: Made, form: Form, open: typeof openPlainly = openHere): Promise<{ pages: number[]; widgets: Widget[] }> {
-  const { bytes, drawn, places, harmless, enclosed, filled } = made;
+  const { bytes, drawn, places, hasPictures, enclosed, filled } = made;
   const unseen: { pages: number[]; widgets: Widget[] } = { pages: [], widgets: [] };
   const touched = touchedIn(made);
   if (touched.length === 0) return unseen;
@@ -58,13 +59,13 @@ export async function unseenIn(made: Made, form: Form, open: typeof openPlainly 
     // Nothing is drawn here, so the browser does not need the fonts.
     disableFontFace: true, useSystemFonts: true,
     // To unpack a scan takes longer than all the rest. So whatever is larger than the pictures that were added is passed over.
-    maxImageSize: Math.max(0, ...pictures.map(({ size }) => size)),
+    maxImageSize: hasPictures ? -1 : Math.max(0, ...pictures.map(({ size }) => size)),
   });
   try {
     for (const index of touched) {
       const page = await doc.getPage(index + 1);
       const expected = drawn.get(index);
-      const isThere = !expected || (await isSeen(expected, page, enclosed.has(index)) && await isOnTop(page, places.get(index) ?? [], harmless));
+      const isThere = !expected || (await isSeen(expected, page, enclosed.has(index)) && await isOnTop(page, places.get(index) ?? []));
       if (!isThere) unseen.pages.push(index);
       if (filled.some((widget) => widget.page === index)) unseen.widgets.push(...await unfilledOn(page, index, made, form));
       page.cleanup();
@@ -92,11 +93,6 @@ function same(some: Drawn[], others: Drawn[]): boolean {
 }
 
 /** Commands as pdf.js has read them, each with what is written for it. */
-interface List {
-  fnArray: number[];
-  argsArray: unknown[];
-}
-
 /** Whether all that was added to a page is there and in its place, whatever layers of the file are switched on. */
 async function isSeen(expected: Drawn[], page: PDFPageProxy, isEnclosed: boolean): Promise<boolean> {
   // Fields and notes do not belong to this. They have drawings of their own.
@@ -108,27 +104,25 @@ async function isSeen(expected: Drawn[], page: PDFPageProxy, isEnclosed: boolean
 
 /**
  * Whether no field and no note paints anything over what was added, on the screen or on paper. Readers draw them after all that
- * the page has. What there was of that has to be on the page itself by now.
+ * the page has. What there was of that has to be on the page itself by now. Whoever wrote the file has looked for it already,
+ * but as pdf-lib reads such a drawing. This goes by what pdf.js reads.
  */
-async function isOnTop(page: PDFPageProxy, places: Box[], harmless: ReadonlySet<string>): Promise<boolean> {
-  const isOver = (id: string, box: Box) => !harmless.has(id) && places.some((place) => areOver(box, place));
-  const notes = await page.getAnnotations({ intent: 'any' }) as { id: string; rect: Box }[];
-  if (!notes.some(({ id, rect }) => isOver(id, rect))) return true;
+async function isOnTop(page: PDFPageProxy, places: Box[]): Promise<boolean> {
+  const notes = await page.getAnnotations({ intent: 'any' }) as { rect: Box; annotationFlags: number; backgroundColor?: unknown }[];
+  const over = notes.filter(({ rect }) => places.some((place) => areOver(rect, place)));
+  if (over.length === 0) return true;
+  // The viewer of Firefox makes a box of a field, to type in, and gives it this color. One that is hidden is not there at all.
+  if (over.some(({ backgroundColor, annotationFlags }) => backgroundColor && (annotationFlags & HIDDEN) === 0)) return false;
   for (const intent of ['display', 'print']) {
-    const { fnArray, argsArray }: List = await page.getOperatorList({ intent, annotationMode: AnnotationMode.ENABLE });
-    let isLooking = false;
-    for (const [index, command] of fnArray.entries()) {
-      const args = argsArray[index] as unknown[];
-      if (command === OPS.beginAnnotation) isLooking = isOver(args[0] as string, args[1] as Box);
-      else if (command === OPS.endAnnotation) isLooking = false;
-      else if (isLooking && (command === OPS.constructPath ? !SEEN_THROUGH.has(args[0]) : PAINTING.has(command))) return false;
-    }
+    const list = await page.getOperatorList({ intent, annotationMode: AnnotationMode.ENABLE });
+    const painted = Array.from(paintedByNotes(list), (shape) => ({ shape, box: around(shape) }));
+    if (places.some((place) => hide(painted.filter(({ box }) => meet(box, place)).map(({ shape }) => shape), place))) return false;
   }
   return true;
 }
 
-/** What is done with a path that hides nothing: a line along it, or nothing at all. A form can ask readers to draw its frames anew. */
-const SEEN_THROUGH: ReadonlySet<unknown> = new Set([OPS.stroke, OPS.closeStroke, OPS.endPath]);
+/** Any of these three marks: of an unknown kind, hidden, or not for the screen. */
+const HIDDEN = 1 | 2 | 32;
 
 /**
  * The same commands, but without those that pdf.js passes over while all layers are switched off: where a drawing or a group on
@@ -208,9 +202,6 @@ async function lettersAndPatterns(page: PDFPageProxy, commands: List): Promise<L
   all.delete(commands);
   return [...all];
 }
-
-/** All that puts something on a page. */
-const PAINTING: ReadonlySet<number> = new Set(Object.entries(OPS).filter(([name]) => /^(paint|shading|raw|beginGroup)/.test(name)).map(([, command]) => command));
 
 /**
  * What is drawn on a page once its own content is over. If everything comes out as it was meant to, that is all that was

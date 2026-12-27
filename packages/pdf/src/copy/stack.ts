@@ -94,16 +94,20 @@ export class Stack {
   }
 }
 
-/** The shapes of all that hides something. A line does not, but several side by side do. */
-export function* hiding(steps: Iterable<Step>): Generator<Shape> {
+/** The shapes of all that hides something among these steps. */
+export const hiding = (steps: Iterable<Step>): Generator<Shape> => solid(shapesOf(steps));
+
+function* shapesOf(steps: Iterable<Step>): Generator<Shape> {
+  for (const step of steps) if (step.kind === 'paint') yield* step.shapes();
+}
+
+/** Those of these shapes that hide something. A line does not, but several side by side do. */
+export function* solid(shapes: Iterable<Shape>): Generator<Shape> {
   const lines: Shape[] = [];
-  for (const step of steps) {
-    if (step.kind !== 'paint') continue;
-    for (const shape of step.shapes()) {
-      const width = widthOf(shape);
-      if (width > LINE) yield shape;
-      else if (width > 0) lines.push(shape);
-    }
+  for (const shape of shapes) {
+    const width = widthOf(shape);
+    if (width > LINE) yield shape;
+    else if (width > 0) lines.push(shape);
   }
   // Twice, because small squares make lines first.
   for (const band of bandsOf(bandsOf(lines))) if (widthOf(band) > LINE) yield band;

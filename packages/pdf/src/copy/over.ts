@@ -1,10 +1,11 @@
 import { PDFArray, PDFDict, PDFName, type PDFPageLeaf } from '@cantoo/pdf-lib';
 import { boxIn, type Look, type Step } from './drawn.ts';
-import { around, overlap, type Box } from './geometry.ts';
-import { hiding, SLACK, Stack } from './stack.ts';
+import { around, overlap, type Box, type Shape } from './geometry.ts';
+import { hiding, SLACK, solid, Stack } from './stack.ts';
 
-export { isHidden, looksOn, notesOf, type Look } from './drawn.ts';
-export type { Box } from './geometry.ts';
+export { isHidden, isPicture, looksOn, notesOf, type Look } from './drawn.ts';
+export { around, corners, meet, overlap, partIn, type Box, type Shape } from './geometry.ts';
+export { filledBy, linesAlong } from './paths.ts';
 
 /**
  * Whether a field or a note hides something in one of these places on its page. Letters do not, nor do thin lines and what a
@@ -23,13 +24,18 @@ export function hides(page: PDFPageLeaf, { note, box, drawing, step }: Look, pla
   }
   const stack = new Stack(page);
   try {
-    return under.some((place) => {
-      for (const shape of hiding(stack.partsOf(step, place, isSeenThrough))) if (areOver(around(shape), place)) return true;
-      return false;
-    });
+    return under.some((place) => isAnyOver(hiding(stack.partsOf(step, place, isSeenThrough)), place));
   } catch {
     return true;
   }
+}
+
+/** The same for shapes that are painted there. */
+export const hide = (shapes: Iterable<Shape>, place: Box): boolean => isAnyOver(solid(shapes), place);
+
+function isAnyOver(shapes: Iterable<Shape>, place: Box): boolean {
+  for (const shape of shapes) if (areOver(around(shape), place)) return true;
+  return false;
 }
 
 const name = PDFName.of;
@@ -63,6 +69,6 @@ const hasColor = (dict: unknown, key: string): boolean => {
 /** With these a color only makes darker what is there. What is written in black stays that. */
 const DARKENING = /^\[?\s*\/(?:Multiply|Darken|ColorBurn)\b/;
 /** Of what is under it, this much has to be left. */
-const HALF = 0.5;
+export const HALF = 0.5;
 
 const isSeenThrough = ({ how }: Step): boolean => how.some((said) => (typeof said === 'number' ? said <= HALF : typeof said === 'string' && DARKENING.test(said)));
