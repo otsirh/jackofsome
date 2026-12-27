@@ -186,7 +186,7 @@ describe('a page keeps a list that is of no use', () => {
 
 // To pdf.js it is not all the same whether there is nothing, something else, or something that nobody can read.
 describe('a copied page shows no more and no less than the page did', () => {
-  /** What pdf.js shows of a page: its text, or null if it cannot read the page, and how many drawings and pictures. */
+  /** What pdf.js shows of a page: its text, or null if it cannot read the page, and how many drawings, pictures and patterns. */
   const look = async (file: Uint8Array, index: number) => {
     const doc = await getDocument({ data: file.slice(), isOffscreenCanvasSupported: false, verbosity: 0 }).promise;
     const page = await doc.getPage(index + 1);
@@ -199,7 +199,7 @@ describe('a copied page shows no more and no less than the page did', () => {
       const [first, second] = argsArray[at] as unknown[] ?? [];
       if (command === OPS.beginMarkedContentProps) seen.push(layers.isVisible(second));
       else if (command === OPS.endMarkedContent) seen.pop();
-      else if (command === OPS.constructPath && !seen.includes(false)) drawn++;
+      else if ((command === OPS.constructPath || command === OPS.setFillColorN) && !seen.includes(false)) drawn++;
       // Null if its colours cannot be told.
       else if (command === OPS.paintImageXObject && (await new Promise((resolve) => page.objs.get(first as string, resolve)))) drawn++;
     }
@@ -211,6 +211,19 @@ describe('a copied page shows no more and no less than the page did', () => {
     1: `<< /Type /Catalog /Pages 2 0 R /OCProperties << ${layers} >> >>`, 4: second('<< /Properties << /One 10 0 R /Two 11 0 R >> >>'), 7: stream(content),
     10: '<< /Type /OCG /Name (One) >>', 11: '<< /Type /OCG /Name (Two) >>',
   });
+  /** Something that is drawn as long as whoever saw the group of layers that it is on: this one, with the second layer hidden. */
+  const inGroup = (group: string) => ({
+    ...onLayers('/OCGs [10 0 R 11 0 R] /D << /OFF [11 0 R] >>', '/OC /Group BDC 0 0 9 9 re f EMC'), 4: second('<< /Properties << /Group 12 0 R >> >>'), 12: `<< /Type /OCMD ${group} >>`,
+  });
+  /** The page draws one thing, a picture unless it is said otherwise. */
+  const drawing = (says: string, content = 'Gray', kind = '/Subtype /Image /Width 2 /Height 2') => ({
+    4: second('<< /XObject << /X 10 0 R >> >>'), 7: stream('/X Do'), 10: stream(content, `/Type /XObject ${kind} ${says}`),
+  });
+  /** On the page is a note, which looks like this. */
+  const noted = (says: string) => ({
+    4: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 7 0 R /Annots [10 0 R] >>', 7: stream(''),
+    10: `<< /Type /Annot /Subtype /Square /Rect [0 0 9 9] /AP << /N 11 0 R >> ${says} >>`, 11: stream('0 0 9 9 re f', '/Type /XObject /Subtype /Form /BBox [0 0 9 9]'),
+  });
 
   test.each<[string, Parameters<typeof written>[0], { text?: string | null; drawn?: number }]>([
     ['nobody can read its list of resources', { 4: second('10 0 R'), 10: '<< /Font << /F1 9 0 R >> ) >>' }, { text: null }],
@@ -221,6 +234,20 @@ describe('a copied page shows no more and no less than the page did', () => {
     ['the colours of its picture are not there', {
       4: second('<< /XObject << /X 10 0 R >> >>'), 7: stream('/X Do'),
       10: stream('Gray', '/Type /XObject /Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 /ColorSpace 99 0 R'),
+    }, { drawn: 1 }],
+    ['in place of the colours of its picture there is a page that stays behind', drawing('/BitsPerComponent 8 /ColorSpace 3 0 R'), { drawn: 1 }],
+    ['in place of the first word about them there is one', drawing('/BitsPerComponent 8 /ColorSpace [3 0 R 0]'), { drawn: 1 }],
+    ['in place of the size of a pixel there is one', drawing('/BitsPerComponent 3 0 R /ColorSpace /DeviceGray'), { drawn: 1 }],
+    ['in place of the layer of its picture there is one', drawing('/BitsPerComponent 8 /ColorSpace /DeviceGray /OC 3 0 R'), { drawn: 1 }],
+    ['in place of the layer of its drawing there is one', drawing('/OC 3 0 R', '0 0 9 9 re f', '/Subtype /Form /BBox [0 0 9 9]'), { drawn: 1 }],
+    ['in place of the layer of a note there is one', noted('/OC 3 0 R'), { drawn: 1 }],
+    ['in place of the colours of a pattern there is one', {
+      4: second('<< /Pattern << /P << /PatternType 2 /Shading 3 0 R >> >> >>'), 7: stream('/Pattern cs /P scn'),
+    }, { drawn: 1 }],
+    ['of two layers that have to be shown one is hidden, and in place of the other there is one', inGroup('/OCGs [11 0 R 3 0 R] /P /AllOn'), { drawn: 0 }],
+    ['and the same is said in the other way', inGroup('/VE [/Not [/And 3 0 R 11 0 R]]'), { drawn: 0 }],
+    ['a note goes together with one that is on no page any more', {
+      ...noted('/IRT 12 0 R /RT /Group'), 12: '<< /Type /Annot /Subtype /Square /Rect [0 0 9 9] /T (Removed) >>',
     }, { drawn: 1 }],
     ['its font is in the list of the fields too', { 1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [9 0 R] >> >>' }, { text: 'Second' }],
     ['its font is in the list of the articles too', { 1: '<< /Type /Catalog /Pages 2 0 R /Threads [9 0 R] >>' }, { text: 'Second' }],

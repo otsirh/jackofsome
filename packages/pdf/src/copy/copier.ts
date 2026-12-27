@@ -44,25 +44,42 @@ const NAMES_BELOW = new Map<PDFName, number>([
 ]);
 
 /**
+ * The entries by which one thing in a document leads to another: a note to its page, to its window and to the one that it
+ * answers, a button to what it clears, hides, plays or goes to. If that is left out, they lead nowhere.
+ */
+const LEADS = new Set<PDFName | undefined>([
+  'P', 'Parent', 'Popup', 'IRT', 'Kids', 'Dest', 'D', 'B', 'T', 'Fields', 'State', 'Annotation', 'AN', 'TA',
+].map(name));
+
+/**
  * Copies objects, and everything they refer to, into another document.
  *
  * pdf-lib has its own copier, but it follows references into pages that were
  * left out: a link or a form field was enough for a deleted page to stay
  * hidden in the new file. Here a reference to a page is either to a page that
- * was asked for, or null. And what programs keep in a file for themselves
+ * was asked for, or to nothing. And what programs keep in a file for themselves
  * stays behind, whatever it hangs on.
+ *
+ * In a damaged file a page may be where a font should be, or a colour, or the
+ * layer that something is on. To a reader it is not the same whether there is
+ * something of no use or nothing at all: it may take some other font, and then a
+ * text is there to read that nobody has seen, or not draw a picture that was
+ * there. So in such a place there still is something, but it is empty.
  */
 export class Copier {
   private readonly copied = new Map<PDFRef, PDFRef>();
-  private readonly pending: [from: PDFRef, to: PDFRef, steps: number][] = [];
+  private readonly pending: [from: PDFRef, to: PDFRef, entry: PDFName | undefined, steps: number][] = [];
   private readonly notTaken: ReadonlySet<PDFName>;
+  /** What is there in place of a dictionary that is left out, and in place of a stream. */
+  private emptyDict?: PDFRef;
+  private emptyStream?: PDFRef;
 
   constructor(
     private readonly from: PDFContext,
     private readonly to: PDFContext,
     /** Pages to keep, and where each one goes. */
     pages: ReadonlyMap<PDFRef, PDFRef>,
-    /** What else belongs to the pages that are left out. A reference to any of it becomes null too. */
+    /** What else belongs to the pages that are left out. */
     private readonly leftOut: ReadonlySet<PDFRef>,
   ) {
     for (const [source, target] of pages) this.copied.set(source, target);
@@ -75,23 +92,23 @@ export class Copier {
     return this.copied.get(ref);
   }
 
-  /** `entry` is the one that the object stands under, if any. It tells whether the keys in it are names that somebody chose. */
+  /** `entry` is the one that the object stands under, unless that is a name that somebody chose. */
   copy(object: PDFObject, entry?: PDFName): PDFObject {
-    const result = this.convert(object, entry && NAMES_BELOW.get(entry));
+    const result = this.convert(object, entry, entry && NAMES_BELOW.get(entry));
     // A list instead of recursion: long chains of references would overflow the stack.
     for (let next = this.pending.pop(); next; next = this.pending.pop()) {
-      const [from, to, steps] = next;
-      this.to.assign(to, this.convert(this.from.lookup(from)!, steps));
+      const [from, to, entry, steps] = next;
+      this.to.assign(to, this.convert(this.from.lookup(from)!, entry, steps));
     }
     return result;
   }
 
   /** `steps` is how far below the object there are names that somebody chose. With 1 they are its own keys, with 0 there are none. */
-  private convert(object: PDFObject, steps = 0): PDFObject {
-    if (object instanceof PDFRef) return this.reference(object, steps);
+  private convert(object: PDFObject, entry?: PDFName, steps = 0): PDFObject {
+    if (object instanceof PDFRef) return this.reference(object, entry, steps);
     if (object instanceof PDFArray) {
       const array = PDFArray.withContext(this.to);
-      for (const item of object.asArray()) array.push(this.convert(item));
+      for (const item of object.asArray()) array.push(this.convert(item, entry));
       return array;
     }
     if (object instanceof PDFStream) {
@@ -109,27 +126,33 @@ export class Copier {
   private dictionary(source: PDFDict, steps: number): PDFDict {
     const dict = PDFDict.withContext(this.to);
     for (const [key, value] of source.entries()) {
-      if (steps !== 1 && this.notTaken.has(key)) continue;
-      const copy = this.convert(value, steps > 0 ? steps - 1 : NAMES_BELOW.get(key));
-      // In a damaged file a page may be where a font should be, and then pdf.js draws no text. If there were nothing, it would
-      // take some other font, and a text would be there to read that nobody has seen. So there still is something else.
-      const isElse = steps === 1 && copy === PDFNull && this.from.lookup(value) instanceof PDFDict;
-      dict.set(key, isElse ? this.to.obj({}) : copy);
+      const isChosen = steps === 1;
+      if (!isChosen && this.notTaken.has(key)) continue;
+      const copy = this.convert(value, isChosen ? undefined : key, steps > 0 ? steps - 1 : NAMES_BELOW.get(key));
+      // To pdf.js a note that says it answers nothing still is an answer, and it does not draw every one of those.
+      if (copy !== PDFNull || value === PDFNull) dict.set(key, copy);
     }
     return dict;
   }
 
-  private reference(ref: PDFRef, steps: number): PDFObject {
+  private reference(ref: PDFRef, entry: PDFName | undefined, steps: number): PDFObject {
     const known = this.copied.get(ref);
     if (known) return known;
-    if (this.leftOut.has(ref)) return PDFNull;
     const target = this.from.lookup(ref);
-    if (target instanceof PDFPageLeaf || target instanceof PDFPageTree || target instanceof PDFCatalog) return PDFNull;
-    if (target instanceof PDFDict && WHOLE_DOCUMENT.has(target.lookup(TYPE))) return PDFNull;
+    if (this.leftOut.has(ref) || isOfWholeDocument(target)) return LEADS.has(entry) ? PDFNull : this.emptyLike(target);
     const copy = this.to.nextRef();
     this.copied.set(ref, copy);
     // What leads nowhere leads nowhere here either. With null pdf.js would take the colours of a photo from the photo itself.
-    if (target) this.pending.push([ref, copy, steps]);
+    if (target) this.pending.push([ref, copy, entry, steps]);
     return copy;
   }
+
+  /** By a reference, as before: of several layers that all have to be shown, pdf.js counts only those. */
+  private emptyLike(object: PDFObject | undefined): PDFRef {
+    if (object instanceof PDFStream) return (this.emptyStream ??= this.to.register(this.to.stream('')));
+    return (this.emptyDict ??= this.to.register(this.to.obj({})));
+  }
 }
+
+const isOfWholeDocument = (object: PDFObject | undefined): boolean =>
+  object instanceof PDFPageLeaf || object instanceof PDFPageTree || object instanceof PDFCatalog || (object instanceof PDFDict && WHOLE_DOCUMENT.has(object.lookup(TYPE)));
