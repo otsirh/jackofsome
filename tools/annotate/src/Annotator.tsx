@@ -4,7 +4,7 @@ import {
   isFromRight, LINE_HEIGHT, newFileName, Notices, shortcutLetter, STAYS_HERE, typingBox, useAboveKeyboard, useExactLetters, useHistory, useKeyboard, useMessages,
   useOnePointer, usePixelRatio, usePrinting, useSaid, useSamePlace, useUnsavedGuard, useUpToDate, visiblePart, type History,
 } from '@jackofsome/kit';
-import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import css from './annotate.module.css';
 import type { OpenedImage } from './AnnotateTool.tsx';
 import { contrast, drawMark, drawScene, FONT, measureAgain, measureText, renderImage } from './draw.ts';
@@ -119,7 +119,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const available = useWidth(frame);
-  const goesOn = useGoesOn(frame);
+  const goesOn = useGoesOn(frame, available);
   const isFinger = useFinger();
   const scale = Math.min(1, available / view.width);
   const ratio = Math.min(usePixelRatio(), 1 / scale > 1 ? 1 / scale : 1);
@@ -646,25 +646,31 @@ function useWidth(element: RefObject<HTMLElement | null>): number {
   return width;
 }
 
-/** Whether the picture goes on below the window when the page is at its top, so that the page has to be moved to see the rest. */
-function useGoesOn(element: RefObject<HTMLElement | null>): boolean {
+/**
+ * Whether the picture goes on below the window when the page is at its top, so that the page has to be moved to see the rest.
+ * `width` is the one for which the picture has its size.
+ */
+function useGoesOn(element: RefObject<HTMLElement | null>, width: number): boolean {
   const [goesOn, setGoesOn] = useState(false);
-  useLayoutEffect(() => {
-    const measure = () => {
-      const page = document.documentElement;
-      // From the page itself: an iPhone counts the places of elements from the corner of what is seen, and not from that of the window.
-      setGoesOn(element.current!.getBoundingClientRect().bottom - page.getBoundingClientRect().top > page.clientHeight);
-    };
+  const measure = useEffectEvent(() => {
+    // For a moment the picture is still as large as in the window that was wider before. This comes again when it has its new size.
+    if (element.current!.clientWidth !== width) return;
+    const page = document.documentElement;
+    // From the page itself: an iPhone counts the places of elements from the corner of what is seen, and not from that of the window.
+    setGoesOn(element.current!.getBoundingClientRect().bottom - page.getBoundingClientRect().top > page.clientHeight);
+  });
+  useLayoutEffect(() => measure(), [width]);
+  useEffect(() => {
     // What stands above the picture makes the page higher as well.
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => measure());
     observer.observe(document.body);
-    window.addEventListener('resize', measure);
-    measure();
+    const hear = () => measure();
+    window.addEventListener('resize', hear);
     return () => {
       observer.disconnect();
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('resize', hear);
     };
-  }, [element]);
+  }, []);
   return goesOn;
 }
 

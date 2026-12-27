@@ -14,9 +14,9 @@ async function tops(page: Page, site: Site, thing: Locator, widths = [...PHONES,
     await site.chooseLanguage(lang);
     for (const width of widths) {
       await page.setViewportSize({ width, height: 700 });
-      await page.evaluate(() => scrollTo(0, 0));
       const where = `${lang} at ${width}`;
-      found[where] = (await thing.boundingBox())!.y;
+      // From the top of the page and not of the window: what is selected stays in sight, and for that the page is scrolled.
+      found[where] = await thing.evaluate((element) => Math.round(element.getBoundingClientRect().top + scrollY));
       expect(await page.locator('.toolbar button').evaluateAll(tooLong), where).toEqual([]);
     }
   }

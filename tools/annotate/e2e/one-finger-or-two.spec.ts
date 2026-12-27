@@ -155,6 +155,25 @@ test('whoever points with a finger reads what two of them do, where that helps',
   await expect(hint(page)).not.toContainText(TWO_FINGERS);
 });
 
+test('it never says so while the window gets another size, if all can be seen in both', async ({ page, site }) => {
+  const [wide, narrow] = [{ width: 844, height: 690 }, { width: 390, height: 690 }];
+  await page.setViewportSize(wide);
+  await site.open('/annotate');
+  // As large as it is in the wide window, it would go on below the narrow one.
+  await site.drop(png('small.png', 600, 400, '#ffffff'));
+  await expect.poll(() => picture(page).boundingBox()).toBeNear({ width: 600 });
+  const said = await hint(page).evaluateHandle((hint) => {
+    const said = [hint.textContent];
+    new MutationObserver(() => said.push(hint.textContent)).observe(hint, { childList: true, characterData: true, subtree: true });
+    return said;
+  });
+  for (const [size, width] of [[narrow, 370], [wide, 600], [narrow, 370]] as const) {
+    await page.setViewportSize(size);
+    await expect.poll(() => picture(page).boundingBox()).toBeNear({ width });
+  }
+  expect((await said.jsonValue()).join(' | ')).not.toContain(TWO_FINGERS);
+});
+
 test('the picture stays where it is when the hint says more or less', async ({ page, site }) => {
   await open(page, site);
   for (const top of [0, 200]) {
