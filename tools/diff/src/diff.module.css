@@ -10,8 +10,8 @@
 .controls label { display: flex; align-items: center; gap: 8px; min-height: 2.5rem; cursor: pointer; }
 .controls input { width: 1.125rem; min-width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--accent); }
 .views { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
-.status p:first-child { font-size: 1.125rem; font-weight: 500; }
-.status p + p { max-width: 47.5rem; margin-top: 4px; }
+.status p { max-width: 47.5rem; margin-top: 4px; }
+.status [role] > p:first-child { max-width: none; margin-top: 0; font-size: 1.125rem; font-weight: 500; }
 
 .scroller { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .scroller table { width: 100%; border-collapse: collapse; table-layout: fixed; font: .875rem/1.6 var(--mono); }

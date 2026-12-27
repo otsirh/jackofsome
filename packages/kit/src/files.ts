@@ -1,3 +1,4 @@
+import { crc32 } from './crc32.ts';
 import type { Lang } from './i18n.ts';
 import { isInsideApp } from './insideApp.ts';
 import { FileError, readBytes } from './reading.ts';
@@ -202,9 +203,29 @@ export class NotTextError extends Error {}
  * into: a place in the text is then the same place in the box.
  */
 export async function readText(file: File, lang: Lang, { keepLineEnds = false } = {}): Promise<string> {
-  const text = decode(await readBytes(file), lang);
+  const bytes = await readBytes(file);
+  const { text, encoding } = decode(bytes, lang);
+  const hasMark = utf16Of(bytes) !== undefined || (encoding === 'UTF-8' && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf);
+  const isPlain = encoding === 'UTF-8' && !hasMark && !/[^\0-\x7f]/.test(text);
+  writings.set(file, { encoding, hasMark, isPlain, checksum: crc32(bytes) });
   return keepLineEnds ? text : text.replace(/\r\n?/g, '\n');
 }
+
+/** How a text is written in its file. The text itself does not show any of this, and yet a program can fail because of it. */
+export interface Writing {
+  /** What it was read as, by the name that people know. In a file in an old encoding nothing says which one it is, and this is a guess. */
+  encoding: string;
+  /** Whether the file starts with a byte order mark, which tells programs that it is in Unicode and is no part of the text. */
+  hasMark: boolean;
+  /** Whether it has nothing but the characters that are the same in all encodings except UTF-16. Then it could be in any of them. */
+  isPlain: boolean;
+  /** Of all that is in the file. Two that are not the same can still have the same text, such as where a letter is broken. */
+  checksum: number;
+}
+
+const writings = new WeakMap<Blob, Writing>();
+/** Known as soon as `readText()` has read the file. */
+export const writingOf = (file: Blob): Writing | undefined => writings.get(file);
 
 /** Which UTF-16 a text is in, by the mark that it starts with. Undefined for one in any other encoding. */
 export function utf16Of([first, second]: Uint8Array): 'utf-16le' | 'utf-16be' | undefined {
@@ -212,32 +233,33 @@ export function utf16Of([first, second]: Uint8Array): 'utf-16le' | 'utf-16be' | 
   return first === 0xfe && second === 0xff ? 'utf-16be' : undefined;
 }
 
-function decode(bytes: Uint8Array, lang: Lang): string {
+function decode(bytes: Uint8Array, lang: Lang): Pick<Writing, 'encoding'> & { text: string } {
+  const readAs = (encoding: string, options?: TextDecoderOptions) => ({ encoding, text: new TextDecoder(encoding, options).decode(bytes) });
   const utf16 = utf16Of(bytes);
-  if (utf16) return new TextDecoder(utf16).decode(bytes);
+  if (utf16) return readAs(utf16.toUpperCase());
   if (bytes.includes(0)) throw new NotTextError();
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return readAs('UTF-8', { fatal: true });
   } catch {
     // A file cut off in the middle of a letter, or with a few bad bytes in it, is UTF-8 all the same.
     // Read as UTF-8, text in an old encoding has hardly a letter that comes out whole.
-    const text = new TextDecoder('utf-8').decode(bytes);
+    const inUtf8 = readAs('UTF-8');
     let whole = 0;
     let broken = 0;
-    for (const character of text) {
+    for (const character of inUtf8.text) {
       if (character === '\ufffd') broken++;
       else if (character > '\x7f') whole++;
     }
-    return whole > broken ? text : new TextDecoder(oldEncoding(bytes, lang)).decode(bytes);
+    return whole > broken ? inUtf8 : readAs(oldEncoding(bytes, lang));
   }
 }
 
-/** The encoding that text files had in each language before Unicode. */
+/** The encoding that text files had in each language before Unicode, by the name that people know. A browser takes it in capitals too. */
 export const OLD_ENCODINGS: Partial<Record<Lang, string>> = {
-  bg: 'windows-1251', ru: 'windows-1251', uk: 'windows-1251',
-  pl: 'windows-1250', ro: 'windows-1250',
-  el: 'windows-1253', tr: 'windows-1254', ar: 'windows-1256',
-  zh: 'gb18030', ja: 'shift_jis', ko: 'euc-kr',
+  bg: 'Windows-1251', ru: 'Windows-1251', uk: 'Windows-1251',
+  pl: 'Windows-1250', ro: 'Windows-1250',
+  el: 'Windows-1253', tr: 'Windows-1254', ar: 'Windows-1256',
+  zh: 'GB18030', ja: 'Shift_JIS', ko: 'EUC-KR',
 };
 
 /**
@@ -262,7 +284,7 @@ function oldEncoding(bytes: Uint8Array, lang: Lang): string {
     if (run >= 3) inWords += run;
     run = 0;
   }
-  return inWords * 2 > letters ? 'windows-1251' : 'windows-1252';
+  return inWords * 2 > letters ? 'Windows-1251' : 'Windows-1252';
 }
 
 /** An extension has a Latin letter and no spaces: "Contract 12.03.2026" and "Contract No. 5" come without one. */

@@ -746,7 +746,9 @@ starts to work. Fetched only once the dialog opens, they would take the whole to
 and for good if they do not come. `npm test` says which ones a tool has left out.
 
 The chosen language also decides how a text file that is not UTF-8 is read: in the old encoding of that language
-(`readText` in `packages/kit/src/files.ts`), for example Windows-1251 for Bulgarian.
+(`readText` in `packages/kit/src/files.ts`), for example Windows-1251 for Bulgarian. What a tool gets is the text alone.
+How it is written in the file, `writingOf(file)` says after that: in which encoding it was read, whether it starts with a
+byte order mark, and a checksum of all its bytes.
 
 Keyboard shortcuts are recognized by the letter the key types, and on a layout without Latin letters by the key's
 position (`packages/kit/src/keys.ts`). So Ctrl+Z works on both a German and a Bulgarian keyboard.
@@ -1975,6 +1977,24 @@ line ends it has (`keepLineEnds`). The box gives every line back with `\n`, so w
 kit puts back what was there. New lines get the same line ends, and another text pasted over the file gets none of them.
 A text that is dragged into an empty box has the line ends that it had in the other one.
 For the other tools `readText` turns them into `\n` too, and a place in the text is then the same place in the box.
+If something else differs as well, the page says so of the line ends in addition, with the lines, also if it is only the
+last one that has none in one of the files. Nothing of it is marked, and whoever makes only the marked lines the same would
+still see others changed in git.
+
+Two files can have the same text and not be the same. `files.ts` finds out what is different about them, and the page says it
+above the lines, because it is in none of them:
+
+- **Only one starts with a byte order mark.** `readText` leaves it out of the text, where nobody would see it. But Excel does
+  not read Cyrillic in a CSV without it, and PHP, a shell or `JSON.parse` fails because of it.
+- **They are in different encodings.** In an old file nothing says which one it is in, so the page says what it was read as.
+  If one of them has nothing but Latin letters without accents, digits and the usual signs, it is the same in all of them but
+  UTF-16, and nothing is said.
+- **Something else,** such as another broken letter that is shown as the same �. Then the page says only that the files are not
+  the same, which it knows by their checksums.
+
+What is typed or pasted is no file, so it has neither an encoding nor line ends of its own to speak of. A byte order mark can
+come along with it. Then it is its first character, the same as the mark of a file on the other side, and a difference in the
+first line if there is none. A screen reader hears of all this once, and not again with every letter that is typed.
 
 Each line is read in its own direction, whatever that of the page is. Chromium and Firefox scroll a text box only to the
 side where the lines end that are read like the page, and nobody would see the end of a long one that is read the other
@@ -1984,6 +2004,10 @@ way. So a text with a line in Arabic or Hebrew wraps, and in the Arabic interfac
 
 Has its own parser (`parse.ts`) instead of `JSON.parse`: it says where and why the text is broken, keeps numbers
 exactly as they are written (`JSON.parse` rounds the long ones) and warns about repeated keys.
+
+A byte order mark at the start is no mistake: whoever writes JSON must not put one there, and whoever reads it may pass over it
+([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259#section-8.1)). Many programs do not, and refuse the file. So the JSON is
+valid, and a note says that the mark is there. What is copied or downloaded has none.
 
 The line and the column of a mistake are the ones a person sees in the box: an emoji is one character, and a byte order
 mark at the start is none. `showInText` in `packages/kit` brings the place into view, because most browsers do not

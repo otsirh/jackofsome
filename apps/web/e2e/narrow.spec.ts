@@ -120,6 +120,17 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await expect(page.getByRole('note')).toBeVisible();
     await expect(page.getByText('are stored differently in the two versions')).toBeVisible();
     await site.expectToFit('characters that nobody can see, and an accent on its own');
+
+    // All that there is to say about two files, also in the languages with the longest words.
+    await site.drop(textFile('new.txt', `\ufeff${LONG}\r\nЦена\r\n5\r\n`), page.locator('.text-pane').last());
+    await site.drop({ name: 'old.txt', bytes: Uint8Array.of(...Buffer.from(LONG), 0x0a, 0xd6, 0xe5, 0xed, 0xe0, 0x0a) }, page.locator('.text-pane').first());
+    await expect(page.getByText('The line endings differ too')).toBeVisible();
+    await expect(page.getByText('starts with a byte order mark')).toBeVisible();
+    await expect(page.getByText('was read as Windows-1251')).toBeVisible();
+    for (const lang of ['en', 'de', 'ru'] as const) {
+      await site.chooseLanguage(lang);
+      await site.expectToFit(`what is said about two files, in ${lang}`);
+    }
   },
 
   async json(page, site) {
@@ -146,6 +157,12 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await page.getByRole('textbox').fill(`{"${LONG}": tru\u0435}`);
     await expect(page.getByText('but it is another character')).toBeVisible();
     await site.expectToFit('a letter that only looks right');
+    await page.getByRole('textbox').fill(`\ufeff{"${LONG}": 1}`);
+    await expect(page.getByText('At the start there is a byte order mark')).toBeVisible();
+    for (const lang of ['de', 'ru', 'en'] as const) {
+      await site.chooseLanguage(lang);
+      await site.expectToFit(`a mark that nobody can see, in ${lang}`);
+    }
     await button(page, 'Clear').click();
     await expect(page.getByText('Your earlier text is not lost.')).toBeVisible();
     await site.expectToFit('a text that can be brought back');

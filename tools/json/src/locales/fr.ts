@@ -14,6 +14,7 @@ const texts: Texts = {
   empty: 'Le JSON mis en forme apparaîtra ici.',
   valid: 'JSON valide',
   duplicates: (keys: string) => `Clés répétées dans un même objet : ${keys}. La plupart des programmes ne gardent que la dernière valeur.`,
+  mark: 'Au début se trouve une marque d’ordre des octets (BOM), que personne ne voit. Elle n’a pas sa place dans du JSON, et beaucoup de programmes refusent un fichier qui en contient une. « Copier » et « Télécharger » vous donnent le JSON sans elle.',
   where: (line: number, column: number) => `Ligne ${line}, colonne ${column}`,
   show: 'Voir dans le texte',
   ordinarySpaces: 'Remplacer par des espaces ordinaires',

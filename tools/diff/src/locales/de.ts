@@ -11,10 +11,14 @@ const texts: Texts = {
   unified: 'Eine Spalte',
   empty: 'Füge auf beiden Seiten Text ein, um die Unterschiede zu sehen.',
   identical: 'Die Texte sind genau gleich.',
+  filesDiffer: 'Die Texte sind genau gleich, aber die Dateien nicht.',
   equivalent: 'Keine Unterschiede anzuzeigen. Die Texte unterscheiden sich nur in den Zeilenenden oder in dem, was du ignorierst.',
   none: 'Keine Unterschiede anzuzeigen.',
   inPieces: (letter: string, lines: string) => `Einige Buchstaben, zum Beispiel „${letter}“, sind in den beiden Versionen unterschiedlich gespeichert (Zeilen in der neuen Version: ${lines}). Beim Lesen sind sie gleich, aber ein Programm kann sie unterscheiden.`,
   besides: 'Ansonsten unterscheiden sich die Texte nur in den Zeilenenden oder in dem, was du ignorierst.',
+  lineEnds: (lines: string) => `Auch die Zeilenenden sind verschieden (Zeilen in der neuen Version: ${lines}).`,
+  mark: (isNew: boolean) => `Nur die ${isNew ? 'neue' : 'alte'} Version beginnt mit einer Bytereihenfolge-Markierung (BOM). Sie sagt Programmen, wie die Datei zu lesen ist, und ist im Text nicht zu sehen. Manche Programme brauchen sie, andere scheitern daran.`,
+  encodings: (older: string, newer: string) => `Die Dateien sind unterschiedlich kodiert: Die alte Version wurde als ${older} gelesen, die neue als ${newer}. Ein Programm, das die eine Kodierung für die andere hält, zeigt falsche Buchstaben.`,
   tooDifferent: 'Die Texte sind zu groß und zu verschieden, um sie hier zu vergleichen. Probiere es mit einem kleineren Teil.',
   summary: (changed: number, added: number, removed: number) =>
     [

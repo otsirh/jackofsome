@@ -5,6 +5,7 @@ import {
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { compare, fold, type Line, type Odd, type Part, type Row, type Section } from './compare.ts';
 import css from './diff.module.css';
+import { otherEnds, versionsOf } from './files.ts';
 import { messages } from './messages.ts';
 import { olderFirst } from './order.ts';
 import { MOST, roomOnPaper } from './paper.ts';
@@ -49,7 +50,8 @@ export default function DiffTool({ initialFiles }: ToolProps) {
   const onPair = left === '' && right === '' ? (files: File[]) => setSides((sides) => given(sides, files)) : undefined;
 
   // Typing stays smooth: the comparison follows once the text settles.
-  const input = useSettled(useMemo(() => ({ left, right }), [left, right]), 200);
+  const [older, newer] = [sides[0]!.box, sides[1]!.box];
+  const input = useSettled(useMemo(() => versionsOf(older, newer), [left, older.from, older.edited, right, newer.from, newer.edited]), 200);
   const ready = input.left !== '' && input.right !== '';
   const result = useMemo(
     () => (ready ? compare(input.left, input.right, { ignoreCase, ignoreSpaces }) : null),
@@ -57,6 +59,7 @@ export default function DiffTool({ initialFiles }: ToolProps) {
   );
   const sections = useDeferredValue(useMemo(() => (result ? fold(result.rows) : []), [result]));
   const differs = result && result.added + result.removed + result.changed > 0;
+  const ends = useMemo(() => (differs && input.areFiles ? otherEnds(input.left, input.right, result.rows) : []), [differs, input, result]);
   /** The longer of the two texts has the longest number for a line. */
   const last = Math.max(...(['left', 'right'] as const).map((side) => result?.rows.findLast((row) => row[side])?.[side]!.number ?? 0));
   const printing = usePrinting();
@@ -67,7 +70,8 @@ export default function DiffTool({ initialFiles }: ToolProps) {
     if (!result) status = t.tooDifferent;
     else if (differs) status = t.summary(result.changed, result.added, result.removed);
     else if (result.inPieces) status = t.none;
-    else status = input.left === input.right ? t.identical : t.equivalent;
+    else if (input.left !== input.right) status = t.equivalent;
+    else status = input.filesDiffer ? t.filesDiffer : t.identical;
   }
 
   return (
@@ -96,10 +100,18 @@ export default function DiffTool({ initialFiles }: ToolProps) {
         </div>
       </div>
 
-      <div className={css.status} role="status">
-        <p>{status}</p>
-        {result?.inPieces && <p><Sentence>{t.inPieces(setApart(result.inPieces.letter), places(result.inPieces.lines))}</Sentence></p>}
-        {result?.inPieces && !differs && composed(input.left) !== composed(input.right) && <p>{t.besides}</p>}
+      <div className={css.status}>
+        <div role="status">
+          <p>{status}</p>
+          {result?.inPieces && <p><Sentence>{t.inPieces(setApart(result.inPieces.letter), places(result.inPieces.lines))}</Sentence></p>}
+          {result?.inPieces && !differs && composed(input.left) !== composed(input.right) && <p>{t.besides}</p>}
+        </div>
+        {/* What nobody finds in the lines. The status is read out as a whole whenever a letter changes it, and this stays as it is. */}
+        <div aria-live="polite">
+          {ends.length > 0 && <p><Sentence>{t.lineEnds(places(ends))}</Sentence></p>}
+          {ready && input.marked && <p>{t.mark(input.marked === 'right')}</p>}
+          {ready && input.encodings && <p><Sentence>{t.encodings(setApart(input.encodings[0]), setApart(input.encodings[1]))}</Sentence></p>}
+        </div>
       </div>
       {differs && (
         <div className={css.scroller}>

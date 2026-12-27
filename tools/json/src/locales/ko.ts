@@ -13,6 +13,7 @@ const texts: Texts = {
   empty: '정렬된 JSON이 여기에 표시돼요.',
   valid: '올바른 JSON',
   duplicates: (keys: string) => `한 객체 안에서 중복된 키: ${keys}. 대부분의 프로그램은 마지막 값만 유지해요.`,
+  mark: '맨 앞에 눈에 보이지 않는 바이트 순서 표시(BOM)가 있어요. JSON에는 없어야 하고, 이 표시가 있는 파일을 받지 않는 프로그램이 많아요. “복사”와 “다운로드”로는 이 표시가 없는 JSON을 받을 수 있어요.',
   where: (line: number, column: number) => `${line}행 ${column}열`,
   show: '텍스트에서 보기',
   ordinarySpaces: '일반 공백으로 바꾸기',

@@ -13,6 +13,7 @@ const texts: Texts = {
   empty: 'Biçimlendirilmiş JSON burada görünecek.',
   valid: 'Geçerli JSON',
   duplicates: (keys: string) => `Aynı nesnede tekrarlanan anahtarlar: ${keys}. Çoğu program yalnızca son değeri tutar.`,
+  mark: 'Başta kimsenin göremediği bir bayt sırası işareti (BOM) var. JSON’da olmaması gerekir ve birçok program bu işaretin bulunduğu dosyayı kabul etmez. “Kopyala” ve “İndir” size JSON’u bu işaret olmadan verir.',
   where: (line: number, column: number) => `Satır ${line}, sütun ${column}`,
   show: 'Metinde göster',
   ordinarySpaces: 'Normal boşluklarla değiştir',

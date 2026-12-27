@@ -11,10 +11,14 @@ const texts: Texts = {
   unified: 'Uma coluna',
   empty: 'Coloque texto nos dois lados para ver as diferenças.',
   identical: 'Os textos são exatamente iguais.',
+  filesDiffer: 'Os textos são exatamente iguais, mas os arquivos não.',
   equivalent: 'Não há diferenças a mostrar. Os textos só diferem nas quebras de linha ou no que você decidiu ignorar.',
   none: 'Não há diferenças a mostrar.',
   inPieces: (letter: string, lines: string) => `Algumas letras, como “${letter}”, estão gravadas de forma diferente nas duas versões (linhas da versão nova: ${lines}). Para quem lê, são iguais, mas um programa pode distingui-las.`,
   besides: 'Fora isso, os textos só diferem nas quebras de linha ou no que você decidiu ignorar.',
+  lineEnds: (lines: string) => `As quebras de linha também são diferentes (linhas da versão nova: ${lines}).`,
+  mark: (isNew: boolean) => `Só a versão ${isNew ? 'nova' : 'antiga'} começa com uma marca de ordem de bytes (BOM). Ela diz aos programas como ler o arquivo e não aparece no texto. Alguns programas precisam dela, e outros dão erro por causa dela.`,
+  encodings: (older: string, newer: string) => `Os arquivos têm codificações diferentes: a versão antiga foi lida como ${older}, e a nova, como ${newer}. Um programa que confunde uma com a outra mostra letras erradas.`,
   tooDifferent: 'Os textos são grandes e diferentes demais para comparar aqui. Tente com um trecho menor.',
   summary: (changed: number, added: number, removed: number) =>
     [

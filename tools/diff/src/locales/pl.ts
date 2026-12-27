@@ -12,10 +12,14 @@ const texts: Texts = {
   unified: 'Jedna kolumna',
   empty: 'Wstaw tekst po obu stronach, aby zobaczyć różnice.',
   identical: 'Teksty są identyczne.',
+  filesDiffer: 'Teksty są identyczne, ale pliki nie.',
   equivalent: 'Brak różnic do pokazania. Teksty różnią się tylko zakończeniami wierszy lub tym, co jest ignorowane.',
   none: 'Brak różnic do pokazania.',
   inPieces: (letter: string, lines: string) => `Niektóre litery, na przykład „${letter}”, są w każdej wersji zapisane inaczej (wiersze w nowej wersji: ${lines}). Dla czytelnika są takie same, ale program może je odróżnić.`,
   besides: 'Poza tym teksty różnią się tylko zakończeniami wierszy lub tym, co jest ignorowane.',
+  lineEnds: (lines: string) => `Różnią się też zakończenia wierszy (wiersze w nowej wersji: ${lines}).`,
+  mark: (isNew: boolean) => `Tylko ${isNew ? 'nowa' : 'stara'} wersja zaczyna się od znacznika kolejności bajtów (BOM). Mówi on programom, jak czytać plik, i nie widać go w tekście. Niektóre programy go potrzebują, a w innych powoduje błędy.`,
+  encodings: (older: string, newer: string) => `Pliki mają różne kodowania: starą wersję odczytano jako ${older}, a nową jako ${newer}. Program, który weźmie jedno za drugie, pokaże złe litery.`,
   tooDifferent: 'Teksty są zbyt duże i zbyt różne, aby je tu porównać. Spróbuj z mniejszym fragmentem.',
   summary: (changed: number, added: number, removed: number) =>
     [

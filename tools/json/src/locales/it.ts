@@ -13,6 +13,7 @@ const texts: Texts = {
   empty: 'Qui comparirà il JSON formattato.',
   valid: 'JSON valido',
   duplicates: (keys: string) => `Chiavi ripetute nello stesso oggetto: ${keys}. La maggior parte dei programmi tiene solo l’ultimo valore.`,
+  mark: 'All’inizio c’è un indicatore dell’ordine dei byte (BOM), che nessuno vede. In JSON non deve esserci, e molti programmi rifiutano un file che lo contiene. Con “Copia” e “Scarica” ottieni il JSON senza.',
   where: (line: number, column: number) => `Riga ${line}, colonna ${column}`,
   show: 'Mostra nel testo',
   ordinarySpaces: 'Sostituisci con spazi normali',

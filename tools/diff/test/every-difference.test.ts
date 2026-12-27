@@ -1,9 +1,10 @@
-import { lookOf } from '@jackofsome/kit';
+import { emptyBox, lookOf, readText, type Lang, type TextBox } from '@jackofsome/kit';
 import { expect, test } from 'vitest';
 import { compare, type CompareOptions, type Line } from '../src/compare.ts';
+import { versionsOf } from '../src/files.ts';
 
 // Whoever compares two texts goes by what the tool says. So if they differ, at least one difference is seen or named, and if
-// they are called exactly the same, they are, down to the last character.
+// they are called exactly the same, they are: down to the last character, and two files down to the last byte.
 
 let seed = 7;
 const random = (below: number) => {
@@ -74,4 +75,37 @@ test('where two texts differ, at least one difference is seen or named, and ever
   }
   // Each of the cases has come up, and often.
   for (const [what, count] of Object.entries(found)) expect(count, what).toBeGreaterThan(100);
+});
+
+const utf8 = (text: string) => [...new TextEncoder().encode(text)];
+const utf16 = (text: string, isLittle: boolean) => Array.from(text, (_, index) => text.charCodeAt(index)).flatMap((unit) => (isLittle ? [unit & 0xff, unit >> 8] : [unit >> 8, unit & 0xff]));
+/** Cyrillic in the encoding of old Windows, and what is the same in every encoding. */
+const old = (text: string) => Array.from(text, (letter) => (letter > '\x7f' ? letter.codePointAt(0)! - 0x350 : letter.charCodeAt(0)));
+
+test('two files are called the same only if they are, down to the last byte', async () => {
+  const found = { same: 0, marked: 0, encodings: 0, onlyBytes: 0 };
+  const read = async (bytes: number[], lang: Lang): Promise<TextBox> => {
+    const from = new File([Uint8Array.from(bytes)], 'a.txt');
+    return { ...emptyBox, text: await readText(from, lang, { keepLineEnds: true }), from };
+  };
+  for (let round = 0; round < 3000; round++) {
+    const text = Array.from({ length: 1 + random(6) }, () => any(['Цена', 'а', 'б', ' ', '5', ';', '\n', '\r\n', 'лв'])).join('');
+    /** As different programs save the same text. A few of them break a letter, or lose the last byte. */
+    const save = (): number[] => [
+      () => utf8(text), () => utf8(text), () => [0xef, 0xbb, 0xbf, ...utf8(text)], () => [0xef, 0xbb, 0xbf, ...utf8(`\ufeff${text}`)], () => utf8(`\ufeff${text}`),
+      () => [0xff, 0xfe, ...utf16(text, true)], () => [0xfe, 0xff, ...utf16(text, false)], () => old(text),
+      () => [...utf8(`Цена ${text}`), any([0xd0, 0xd1, 0xc3])], () => utf8(`Цена ${text}\ufffd`), () => [0xff, 0xfe, ...utf16(text, true), any([1, 2])],
+    ][random(11)]!();
+    const lang = any(['bg', 'ru', 'en'] as const);
+    const [left, right] = [save(), save()];
+    const [one, other] = [await read(left, lang), await read(right, lang)];
+    const versions = versionsOf(one, other);
+    const said = JSON.stringify([left, right, lang]);
+    const areSame = left.length === right.length && left.every((byte, index) => byte === right[index]);
+    if (areSame) expect(versions, said).toMatchObject({ left: one.text, right: other.text, filesDiffer: false, marked: undefined, encodings: undefined });
+    if (versions.left !== versions.right) continue;
+    expect(versions.filesDiffer, said).toBe(!areSame);
+    found[areSame ? 'same' : versions.encodings ? 'encodings' : versions.marked ? 'marked' : 'onlyBytes']++;
+  }
+  for (const [what, count] of Object.entries(found)) expect(count, what).toBeGreaterThan(20);
 });

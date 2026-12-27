@@ -12,6 +12,7 @@ const texts = {
   empty: 'The formatted JSON will appear here.',
   valid: 'Valid JSON',
   duplicates: (keys: string) => `Keys repeated within one object: ${keys}. Most programs keep only the last value.`,
+  mark: 'At the start there is a byte order mark (BOM), which nobody can see. It does not belong in JSON, and many programs refuse a file that has one. “Copy” and “Download” give you the JSON without it.',
   where: (line: number, column: number) => `Line ${line}, column ${column}`,
   show: 'Show in text',
   ordinarySpaces: 'Replace with ordinary spaces',

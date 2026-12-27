@@ -60,6 +60,16 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
     await twins.expectSame('no-break space');
     await fill(twins, 'New version', 'zebra 1\nzebra\u200b2\nzebra 3');
     await twins.expectSame('invisible character');
+    const marked = textFile('zebra1.txt', '\ufeffzebra 1\r\nzebra 2\r\n');
+    const inUtf16 = { name: 'zebra1.txt', bytes: Buffer.from('\ufeffzebra 1\r\nzebra 2\r\n', 'utf16le') };
+    await twins.both(async (person) => {
+      await person.site.drop(textFile('zebra2.txt', 'zebra 1\nzebra 3\n'), textbox(person, 'New version'));
+      await person.site.drop(marked, textbox(person, 'Old version'));
+    });
+    await twins.expectSame('starts with a byte order mark');
+    await twins.expectSame('The line endings differ too');
+    await twins.both((person) => person.site.drop(inUtf16, textbox(person, 'Old version')));
+    await twins.expectSame('The files are in different encodings');
     await fill(twins, 'Old version', 'zebra\u00e9 1');
     await fill(twins, 'New version', 'zebrae\u0301 1');
     await twins.expectSame('are stored differently in the two versions');
@@ -81,6 +91,7 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
       ['{"zebra1": 1', 'The text ends before the JSON does.'],
       [`{"zebra1": "${'zebra'.repeat(50)}" "zebra"}`, 'Line 1, column 265'],
       ['{"zebra1":\u00a01}', 'no-break space'],
+      ['\ufeff{"zebra1": 1}', 'At the start there is a byte order mark'],
     ] as const) {
       await fill(twins, 'JSON', text);
       await twins.expectSame(says);

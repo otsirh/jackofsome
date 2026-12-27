@@ -14,6 +14,7 @@ const texts: Texts = {
   empty: 'Tutaj pojawi się sformatowany JSON.',
   valid: 'Poprawny JSON',
   duplicates: (keys: string) => `Powtórzone klucze w jednym obiekcie: ${keys}. Większość programów zachowuje tylko ostatnią wartość.`,
+  mark: 'Na początku jest znacznik kolejności bajtów (BOM), którego nikt nie widzi. W JSON-ie nie powinno go być i wiele programów odrzuca plik, który go ma. „Kopiuj” i „Pobierz” dają JSON bez niego.',
   where: (line: number, column: number) => `Wiersz ${line}, kolumna ${column}`,
   show: 'Pokaż w tekście',
   ordinarySpaces: 'Zamień na zwykłe spacje',

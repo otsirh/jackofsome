@@ -235,8 +235,8 @@ function misjudge({ translator, dots }: { translator: Translator; dots: string }
     const text = data.replaceAll(dots, '').trim();
     if (data.includes(dots)) {
       if (text.includes('zebra')) found.add(`translates what is not its own: ${text}`);
-      // A single letter is no word: it is one that the person typed, or part of the number of a character.
-    } else if (/\p{L}{2}/u.test(text.replace(location.host + location.pathname, '').replace(/\w*zebra[\w.-]*|jackofsome/g, ''))) {
+      // A single letter is no word: it is one that the person typed, or part of the number of a character. Nor is the name of an encoding.
+    } else if (/\p{L}{2}/u.test(text.replace(location.host + location.pathname, '').replace(/\w*zebra[\w.-]*|jackofsome|UTF-\w+/g, ''))) {
       found.add(`does not translate: ${text}`);
     }
   }

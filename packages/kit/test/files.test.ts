@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { fileType, isWordType, newFileName, NotTextError, readText, realType, uniqueNames } from '../src/files.ts';
+import { fileType, isWordType, newFileName, NotTextError, readText, realType, uniqueNames, writingOf } from '../src/files.ts';
 
 const file = (bytes: number[], name = 'a.txt') => new File([new Uint8Array(bytes)], name);
 const bytesIn = (text: string) => new TextEncoder().encode(text).length;
@@ -153,6 +153,48 @@ test('line ends come out as a text box holds them, so that places in the two are
 test('line ends stay as they are in the file for whoever has to tell them apart', async () => {
   const mixed = 'Windows\r\nold Mac\rthe rest\n';
   expect(await readText(new File([mixed], 'a.txt'), 'en', { keepLineEnds: true })).toBe(mixed);
+});
+
+const MARK = [0xef, 0xbb, 0xbf];
+const utf8 = (text: string) => [...new TextEncoder().encode(text)];
+
+test.each([
+  ['UTF-8', utf8('Щерьо'), 'bg', { text: 'Щерьо', encoding: 'UTF-8', hasMark: false, isPlain: false }],
+  ['UTF-8 with a mark', [...MARK, ...utf8('Щерьо')], 'bg', { text: 'Щерьо', encoding: 'UTF-8', hasMark: true, isPlain: false }],
+  // The mark says that it is in Unicode, whatever is in it.
+  ['plain letters after a mark', [...MARK, ...utf8('a;b')], 'bg', { text: 'a;b', encoding: 'UTF-8', hasMark: true, isPlain: false }],
+  ['plain letters, which are the same in nearly every encoding', utf8('a;b'), 'bg', { text: 'a;b', encoding: 'UTF-8', hasMark: false, isPlain: true }],
+  // Only the first one is a mark.
+  ['a file that has the mark twice', [...MARK, ...MARK, ...utf8('a;b')], 'bg', { text: '\ufeffa;b', encoding: 'UTF-8', hasMark: true, isPlain: false }],
+  ['a file cut off in the middle of a letter', utf8('Здравей, свят').slice(0, -1), 'en', { text: 'Здравей, свя\ufffd', encoding: 'UTF-8', hasMark: false, isPlain: false }],
+  ['UTF-16 from Windows', [0xff, 0xfe, 0x61, 0], 'en', { text: 'a', encoding: 'UTF-16LE', hasMark: true, isPlain: false }],
+  ['UTF-16 the other way round', [0xfe, 0xff, 0, 0x61], 'en', { text: 'a', encoding: 'UTF-16BE', hasMark: true, isPlain: false }],
+  ['the old encoding of Bulgarian', [0xd9, 0xe5, 0xf0, 0xfc, 0xee], 'bg', { text: 'Щерьо', encoding: 'Windows-1251', hasMark: false, isPlain: false }],
+  ['the old encoding of Japanese', [0x93, 0xfa, 0x96, 0x7b], 'ja', { text: '日本', encoding: 'Shift_JIS', hasMark: false, isPlain: false }],
+  // There the three bytes are three letters, and they stand in the text.
+  ['an old encoding that begins with the same bytes', [...MARK, 0xd9, 0xe5, 0xf0, 0xfc, 0xee], 'bg', { text: 'п»їЩерьо', encoding: 'Windows-1251', hasMark: false, isPlain: false }],
+] as const)('it is known how a text file is written: %s', async (_, bytes, lang, { text, ...writing }) => {
+  const read = file([...bytes]);
+  expect(writingOf(read)).toBeUndefined();
+  expect(await readText(read, lang)).toBe(text);
+  expect(writingOf(read)).toMatchObject(writing);
+});
+
+test('two files with the same text and other bytes in them are told apart', async () => {
+  const checksum = async (bytes: number[], lang: 'en' | 'ja' = 'en') => {
+    const read = file(bytes);
+    await readText(read, lang);
+    return writingOf(read)!.checksum;
+  };
+  const cutOff = utf8('Здравей, свят').slice(0, -1);
+  expect(await readText(file(cutOff), 'en')).toBe(await readText(file(utf8('Здравей, свя\ufffd')), 'en'));
+  expect(await checksum(cutOff)).not.toBe(await checksum(utf8('Здравей, свя\ufffd')));
+  expect(await checksum(cutOff)).toBe(await checksum(cutOff));
+  // Two makers of computers gave the same sign two places.
+  const [nec, ibm] = [[0x81, 0xe6], [0x87, 0x9a]].map((sign) => [0x93, 0xfa, ...sign]);
+  expect(await readText(file(nec!), 'ja')).toBe('日∵');
+  expect(await readText(file(ibm!), 'ja')).toBe('日∵');
+  expect(await checksum(nec!, 'ja')).not.toBe(await checksum(ibm!, 'ja'));
 });
 
 test('files that are not text are refused', async () => {

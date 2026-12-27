@@ -13,6 +13,7 @@ const texts: Texts = {
   empty: '整形されたJSONがここに表示されます。',
   valid: '有効なJSON',
   duplicates: (keys: string) => `同じオブジェクト内で重複しているキー：${keys}。ほとんどのプログラムは最後の値だけを保持します。`,
+  mark: '先頭に、目に見えないバイトオーダーマーク（BOM）があります。JSONには入れないことになっていて、これがあるファイルを受け付けないプログラムも多くあります。「コピー」と「ダウンロード」では、BOMのないJSONを取得できます。',
   where: (line: number, column: number) => `${line}行目、${column}列目`,
   show: 'テキストで表示',
   ordinarySpaces: '通常の空白に置き換える',

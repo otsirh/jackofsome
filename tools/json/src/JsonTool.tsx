@@ -1,6 +1,6 @@
 import {
   awaiting, CopyButton, downloadBytes, emptyBox, hasUnsavedText, keep, kindOf, lookOf, pieces, savedElsewhere, Sentence, setApart, showInText,
-  TextPane, useMessages, useNameOf, usePrinting, useUpToDate, type TextBox, type ToolProps,
+  TextPane, useMessages, useNameOf, usePrinting, useUpToDate, writingOf, type TextBox, type ToolProps,
 } from '@jackofsome/kit';
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { beginning } from './beginning.ts';
@@ -38,6 +38,8 @@ export default function JsonTool({ initialFile }: ToolProps) {
     const now = latest.parsed();
     return now.ok ? now.node : null;
   };
+  // A file has it before its text, and what was pasted can have it as its first character.
+  const hasMark = (box.from && writingOf(box.from)?.hasMark) || settled.source.startsWith('\ufeff');
   // The tree is downloaded in lines, as it is under "Formatted".
   const isUpToDate = useUpToDate({ source, view }, (one, other) => one.source === other.source && (one.view === 'minified') === (other.view === 'minified'));
   const showProblem = () => {
@@ -55,7 +57,7 @@ export default function JsonTool({ initialFile }: ToolProps) {
       <section className={css.result} aria-live="polite">
         {result.ok ? (
           <Result
-            node={result.node} duplicateKeys={result.duplicateKeys} latest={latestNode} isUpToDate={isUpToDate} from={box.from} view={view}
+            node={result.node} duplicateKeys={result.duplicateKeys} hasMark={hasMark} latest={latestNode} isUpToDate={isUpToDate} from={box.from} view={view}
             onView={(view) => change((kept) => ({ ...kept, view }))} onSaved={() => setBox((box) => savedElsewhere(box, source))}
           />
         ) : result.problem.code === 'empty' ? (
@@ -79,6 +81,8 @@ export default function JsonTool({ initialFile }: ToolProps) {
 interface ResultProps {
   node: JsonNode;
   duplicateKeys: string[];
+  /** Whether it starts with a byte order mark. Whoever reads JSON may pass over one, as it is done here, but many programs do not. */
+  hasMark: boolean;
   /** What is in the box at this moment: `node`, unless the page still has to catch up, or null if it is no JSON any more. */
   latest: () => JsonNode | null;
   /** Whether a file that is made now would still be the same, see `downloadBlob()`. */
@@ -91,7 +95,7 @@ interface ResultProps {
   onSaved: () => void;
 }
 
-function Result({ node, duplicateKeys, latest, isUpToDate, from, view, onView, onSaved }: ResultProps) {
+function Result({ node, duplicateKeys, hasMark, latest, isUpToDate, from, view, onView, onSaved }: ResultProps) {
   const t = useMessages(messages);
   const [selection, setSelection] = useState<Selection | null>(null);
   // A layout effect, so that the buttons for a row go in the same moment as the row, and nobody can press them after that.
@@ -125,6 +129,7 @@ function Result({ node, duplicateKeys, latest, isUpToDate, from, view, onView, o
         </div>
       </div>
       {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}><Sentence>{t.duplicates(duplicateKeys.slice(0, 10).map(setApart).join(', '))}</Sentence></p>}
+      {hasMark && <p className={`notice ${css.notice}`}>{t.mark}</p>}
       {view === 'tree' ? (
         <>
           <SelectedRow selection={selection} isCurrent={() => latest() === node} onSaved={onSaved} />
