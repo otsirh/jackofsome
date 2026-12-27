@@ -54,6 +54,14 @@ svg { flex: none; }
 /* All its texts, such as "Copy" and "Copied", lie unseen under the one that is shown, each in a line of its own. So the button stays as wide. */
 .btn-steady { flex-direction: column; gap: 0; }
 .btn-steady::after { content: attr(data-texts); height: 0; overflow: hidden; visibility: hidden; white-space: pre-line; }
+/* The one that shares is an icon, whatever the bar of a tool makes of its other buttons. What room it takes there, the others give, so
+   that no row gets higher by it. Words may stand in two lines beside it, which are no higher than the icon. */
+button.btn.btn-share { flex: none; min-width: 2.5rem; padding: 0; }
+button.btn.btn-share svg { display: block; }
+:has(> .btn-share) > .btn { padding-block: 0; line-height: 1.15; overflow-wrap: break-word; text-wrap: balance; }
+/* The words of Chinese and Korean stay whole there, like all others. In Japanese nothing says where one of them ends. Elsewhere this would
+   keep Safari from parting a long word at the mark that is in it for that. */
+:has(> .btn-share) > .btn:is(:lang(zh), :lang(ko)) { word-break: keep-all; }
 /* What one says while it is busy lies over its usual words, which are not seen then, and is no wider than they are: Button.tsx.
    Two lines of it are no higher than the button. */
 .btn-states { flex: 1; display: grid; }
@@ -206,6 +214,14 @@ body:has(.notice-afloat) .notice-unseen { --most: 3; }
    every list that says where its things stand, as `inItsPlace()` asks for. */
 [data-number] button { scroll-margin: var(--below-toolbar, 10.625rem) 0 20px; }
 
+/* The button that shares has the room of these words. */
+.files-add:has(+ .btn-share) { width: 2.5rem; padding: 0; }
+.files-add:has(+ .btn-share) span { display: none; }
+@media (max-width: 62.5em) {
+  .file-actions .btn-share + .btn { width: 2.5rem; padding: 0; }
+  .file-actions .btn-share + .btn span { display: none; }
+}
+
 @media (max-width: 47.5em) {
   .file-list { padding-inline: 12px; }
   /* The buttons go to the next line where the longest word has no room beside them. */
@@ -213,6 +229,8 @@ body:has(.notice-afloat) .notice-unseen { --most: 3; }
   .file-about { flex-basis: min-content; overflow-wrap: break-word; }
   .file-name { contain: inline-size; }
   .file-actions { margin-inline-start: auto; }
+  /* Three buttons take no more room than two. The cross stands under the others, and both lines are as high as the text beside them. */
+  .file-actions:has(.btn-share) { flex-wrap: wrap; justify-content: flex-end; max-width: calc(5rem + 4px); margin-block: -4px; }
   .file-actions .btn, .files-add { width: 2.5rem; padding: 0; }
   .file-actions .btn span, .files-add span { display: none; }
   .files-total { flex: 1 1 min-content; max-width: max-content; margin-inline-end: auto; }

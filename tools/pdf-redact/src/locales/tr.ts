@@ -24,7 +24,8 @@ const texts: Texts = {
   otherFile: 'Başka dosya',
   download: 'PDF indir',
   redacting: (page: number, pages: number) => `Sayfa ${page} / ${pages}…`,
-  checking: 'Denetleniyor…',
+  // The mark says where this word may be parted: it can be wider than the button that it is on.
+  checking: 'Denet\u00adleniyor…',
   page: (n: number) => `Sayfa ${n}`,
   becomesPicture: 'Resme dönüşecek',
 
@@ -71,6 +72,7 @@ const texts: Texts = {
   coveredThere: (count: number) => `Eklenen kutu: ${count}. Sonucu gözden geçirin ve yeniden indirin.`,
   noneAdded: 'Hiç kutu eklenmedi. Hâlâ açıkta kalan bir şey varsa elle örtün ve yeniden indirin.',
   downloadAnyway: 'Olduğu gibi indir',
+  shareAnyway: 'Olduğu gibi paylaş',
 
   unseen: 'Her şey gösterilemiyor',
   unseenOn: (pages: string) => `Sayfa ${pages} üzerinde burada gösterilemeyen bir şey var, bu yüzden onu görmemiş olabilirsiniz. İndirdiğiniz dosyada kalır. Orijinali başka bir programda açıp o sayfaya bakın. Orada kaybolması gereken bir şey varsa belgeyi o programdan PDF olarak yazdırıp yeni dosyayla baştan başlayın.`,

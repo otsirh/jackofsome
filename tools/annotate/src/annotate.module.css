@@ -16,7 +16,11 @@
 .finish .group { gap: inherit; }
 .finish :global(.btn) { padding: 0 16px; }
 .finish svg { display: none; }
+/* The button that shares has its room from the margins of the others. */
+.finish :global(.btn-share) ~ :global(.btn) { padding: 0 8px; }
+.finish:has(:global(.btn-share)) { gap: 6px; }
 .link { min-height: 2.5rem; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.finish:has(:global(.btn-share)) .link { padding: 0; }
 
 .color { width: 2rem; height: 2rem; padding: 0; border: 1px solid var(--muted); border-radius: 50%; cursor: pointer; forced-color-adjust: none; }
 .color[aria-pressed='true'] { outline: 3px solid var(--accent-text); outline-offset: 2px; }
@@ -73,6 +77,14 @@
   .stage { padding-inline: 10px; }
   .shape, .handle { scroll-margin-top: var(--below-toolbar, 15.625rem); }
 }
+/* With one more button in it, this row is as full as it can be. What room is left over goes to the link first. In less than 20em the
+   letters are larger than usual, and it may be two rows. */
+@media (20em <= width <= 30em) {
+  .finish:has(:global(.btn-share)) { gap: 5px; }
+  .finish:has(:global(.btn-share)) .link { flex-grow: 9; }
+  .finish .group:has(:global(.btn-share)) { flex: 1 1 min-content; flex-wrap: nowrap; overflow-wrap: break-word; }
+  .finish :global(.btn-share) ~ :global(.btn) { flex: 1 1 auto; padding: 0 6px; }
+}
 /* So that on the smallest phones, too, there are two rows of tools, and one of colors. */
 @media (max-width: 21.875em) {
   .toolbar { gap: 4px 3px; }
@@ -80,6 +92,9 @@
   .group { gap: 4px; }
   .finish :global(.btn) { padding: 0 10px; }
   .size { width: 1.875rem; }
+  .finish:has(:global(.btn-share)) { gap: 4px; }
+  .finish :global(.btn-share) + :global(.btn) svg { display: block; }
+  .finish :global(.btn-share) + :global(.btn) span { display: none; }
 }
 
 /* A low window: tokens.css says which. The tools and what they made keep their row, and the colors go to the side of the picture. */
@@ -97,6 +112,9 @@
 @media (min-width: 35em) and (width < 50em) and (max-height: 30em) {
   .group > :global(.btn) { min-width: 2.375rem; padding: 0 8px; }
   .finish { gap: 2px; }
+  .toolbar:has(:global(.btn-share)) .tools :global(.btn) { min-width: 1.875rem; }
+  .toolbar:has(:global(.btn-share)) .group > :global(.btn) { min-width: 2.125rem; padding: 0 6px; }
+  .finish:has(:global(.btn-share)) { gap: 2px; }
   .finish svg { display: block; }
   /* Not shown, but there for a screen reader, which reads out that something was copied. */
   .finish span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

@@ -2,10 +2,10 @@ import { useSyncExternalStore } from 'react';
 import { belongsToField, hasCommandKey, isSaveShortcut, shortcutLetter } from './keys.ts';
 
 /**
- * What asks the page for something: the button that stands out, those in a message, and the menu of languages at the top.
- * Whoever has pressed one of these waits for the answer.
+ * What asks the page for something: the button that stands out, the one that shares, those in a message, and the menu of
+ * languages at the top. Whoever has pressed one of these waits for the answer.
  */
-const ASKING = '.btn-primary, :is(.notice, [role=alert], [role=status]) :is(button, label), header select';
+const ASKING = '.btn-primary, .btn-share, :is(.notice, [role=alert], [role=status]) :is(button, label), header select';
 /** Pressed alone they do nothing. They are also the first that is heard of whoever goes to another window for a while. */
 const MODIFIERS = ['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'];
 /**

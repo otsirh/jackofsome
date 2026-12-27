@@ -1,5 +1,5 @@
 import { beInsideAnApp, expect, pdf, png, readPdf, test, textOf, type Page, type Place } from '@jackofsome/e2e';
-import { AT_WORK, button, storage } from './atWork.ts';
+import { AT_WORK, button, FILES, isAsked, storage } from './atWork.ts';
 
 // Ctrl+S, or ⌘S on a Mac, saves the web page. Whoever has something open in a tool means their work, so there the key presses
 // the button for the finished file.
@@ -21,17 +21,6 @@ async function keeps(page: Page, act: () => Promise<unknown>): Promise<boolean> 
   return kept[0]!;
 }
 const press = (page: Page, keys = 'ControlOrMeta+s') => keeps(page, () => page.keyboard.press(keys));
-
-/** The button of each tool for what `AT_WORK` has made there, and the name of that file. */
-const FILES: Record<string, [button: string, file: string]> = {
-  annotate: ['Download', 'photo-marked.png'],
-  json: ['Download', 'data.json'],
-  'pdf-compress': ['Download all', 'documents.zip'],
-  'pdf-pages': ['Download PDF', 'contract-pages.pdf'],
-  'pdf-redact': ['Download PDF', 'contract-redacted.pdf'],
-  'pdf-sign': ['Download PDF', 'form-filled.pdf'],
-  resize: ['Download all', 'images.zip'],
-};
 
 for (const [tool, work] of Object.entries(AT_WORK)) {
   test(`the key gives the file that the button gives, and the button says so: ${tool}`, async ({ page, site }) => {
@@ -102,9 +91,6 @@ test('the key works in a field and in a menu of a form, and leaves the person th
 });
 
 test.describe('a text that is being typed is in the file, and the person goes on typing', () => {
-  /** Whether somebody who closes the tab now is asked first, because of work that is in no file. */
-  const isAsked = (page: Page) => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
-
   test('on a page', async ({ page, site }) => {
     await site.open('/pdf-sign');
     await site.drop(await pdf('contract.pdf', ['']));

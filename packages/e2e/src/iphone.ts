@@ -54,6 +54,49 @@ export interface ShareSheet {
 
 interface Kept { files: { file: File; pressed: boolean }[]; outcomes: Outcome[] }
 
+/** For the pages that are opened from here on. Without a sheet, the browser does not know of sharing at all. */
+async function useShareSheet(page: Page, isThere = true): Promise<ShareSheet> {
+  await page.addInitScript((isThere) => {
+    const kept: Kept = { files: [], outcomes: [] };
+    Object.assign(window, { shareSheet: kept });
+    const share = async ({ files }: { files: File[] }) => {
+      kept.files.push(...files.map((file) => ({ file, pressed: navigator.userActivation.isActive })));
+      const outcome = kept.outcomes.shift() ?? 'taken';
+      if (outcome !== 'taken') throw new DOMException('', outcome === 'closed' ? 'AbortError' : 'NotAllowedError');
+    };
+    const canShare = ({ files }: { files: File[] }) => files.length > 0;
+    for (const [name, value] of Object.entries({ share, canShare })) {
+      Object.defineProperty(Navigator.prototype, name, { value: isThere ? value : undefined, configurable: true });
+    }
+  }, isThere);
+
+  const inPage = () => page.evaluateHandle(() => (window as unknown as { shareSheet: Kept }).shareSheet);
+  return {
+    async next(...outcomes) {
+      await (await inPage()).evaluate((kept, outcomes) => void kept.outcomes.push(...outcomes), outcomes);
+    },
+    async files() {
+      return (await inPage()).evaluate(({ files }) => Promise.all(files.map(async ({ file, pressed }) => (
+        { name: file.name, type: file.type, bytes: new Uint8Array(await file.arrayBuffer()), pressed }
+      ))));
+    },
+  };
+}
+
+/**
+ * The pages that are opened from here on are on a phone, in a browser that can share files. In Chromium and Firefox it is
+ * one with Android, where fewer types of files can be shared, and in WebKit an iPhone. With `isIphone` it is one everywhere.
+ */
+export async function beOnAPhone(page: Page, { isIphone = false } = {}): Promise<ShareSheet> {
+  await page.addInitScript((isIphone) => {
+    const { matchMedia } = window;
+    window.matchMedia = (query) => matchMedia(query === '(pointer: coarse)' ? 'all' : query);
+    // Only Safari has it.
+    if (isIphone && !('GestureEvent' in window)) Object.assign(window, { GestureEvent: class {} });
+  }, isIphone);
+  return useShareSheet(page);
+}
+
 /**
  * The pages that are opened from here on are open inside an app, as for whoever has followed a link in Messenger, in Viber or
  * in a mail program. An iPhone can share files there. Of a file that a link leads to nothing comes, or the app shows it in
@@ -68,29 +111,6 @@ export async function beInsideAnApp(page: Page, phone: keyof typeof VIEWS = 'iPh
       if (!this.download) click.call(this);
       else if (isIphone) console.error(`The app shows ${this.download} in place of the page, and the work is gone`);
     };
-
-    const kept: Kept = { files: [], outcomes: [] };
-    Object.assign(window, { shareSheet: kept });
-    const share = async ({ files }: { files: File[] }) => {
-      kept.files.push(...files.map((file) => ({ file, pressed: navigator.userActivation.isActive })));
-      const outcome = kept.outcomes.shift() ?? 'taken';
-      if (outcome !== 'taken') throw new DOMException('', outcome === 'closed' ? 'AbortError' : 'NotAllowedError');
-    };
-    const canShare = ({ files }: { files: File[] }) => files.length > 0;
-    for (const [name, value] of Object.entries({ share, canShare })) {
-      Object.defineProperty(Navigator.prototype, name, { value: isIphone ? value : undefined, configurable: true });
-    }
   }, { name: VIEWS[phone], isIphone: phone === 'iPhone' });
-
-  const inPage = () => page.evaluateHandle(() => (window as unknown as { shareSheet: Kept }).shareSheet);
-  return {
-    async next(...outcomes) {
-      await (await inPage()).evaluate((kept, outcomes) => void kept.outcomes.push(...outcomes), outcomes);
-    },
-    async files() {
-      return (await inPage()).evaluate(({ files }) => Promise.all(files.map(async ({ file, pressed }) => (
-        { name: file.name, type: file.type, bytes: new Uint8Array(await file.arrayBuffer()), pressed }
-      ))));
-    },
-  };
+  return useShareSheet(page, phone === 'iPhone');
 }

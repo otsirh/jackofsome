@@ -38,7 +38,9 @@ export function Row({ number, item, limit, isNext, progress, isAlone, typing, on
     <FileRow
       number={number} name={file.name} size={opened?.size ?? (isFolder(file) ? null : file.size)}
       facts={opened && <span>{t.pages(opened.pages)}</span>}
-      download={isAlone && !(isEarlier && result) ? null : { off: typing || !result, onClick: () => void downloadBlob(result!.blob!, smallerName(file)) }}
+      download={isAlone && !(isEarlier && result) ? null : {
+        fileType: 'application/pdf', off: typing || !result, onClick: (way) => void downloadBlob(result!.blob!, smallerName(file), undefined, undefined, way),
+      }}
       onRemove={onRemove}
     >
       {(isAwaited || (!opened && !failure)) && <p className={css.muted} role="status">{isAwaited ? late(1) : isNext ? t.opening : fileList.waiting}</p>}

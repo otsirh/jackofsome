@@ -1,19 +1,19 @@
 import {
   bringIntoView, closeNotice, CopyButton, dismissWaiting, FileIcon, isInsideApp, kitMessages, Sentence, setApart, takeWaiting, useMessages,
-  useSaidInsideApp,
+  useSaidOfFiles,
 } from '@jackofsome/kit';
 import { useLocation } from 'react-router';
 import { messages } from './messages.ts';
 
 /**
  * For whoever has followed a link in another app, such as Messenger or a mail program: that files may not be saved from
- * there, said before anybody has begun to work. And a file that was finished too late for the share sheet, with a button that
- * hands it over at once (`share()` in the kit).
+ * there, said before anybody has begun to work. And, wherever the page is open, a file that was finished too late for the share
+ * sheet, with a button that hands it over at once (`share()` in the kit).
  */
 export function InsideApp() {
   const t = useMessages(messages);
   const { close, fileList, outdated } = useMessages(kitMessages);
-  const { isClosed, times, waiting, isUpToDate } = useSaidInsideApp();
+  const { isClosed, times, waiting, isUpToDate } = useSaidOfFiles();
   // Apps put something of their own behind the address, such as `?fbclid=…`.
   const path = useLocation().pathname;
   const closeButton = (onClick: () => void) => (
@@ -35,7 +35,11 @@ export function InsideApp() {
         <div className="notice notice-closable shell-notice" key={waiting.key} ref={bringIntoView}>
           <p role="alert"><Sentence>{isUpToDate ? t.ready(setApart(waiting.file.name)) : outdated}</Sentence></p>
           <div>
-            {isUpToDate && <button type="button" className="btn btn-primary" data-once onClick={() => void takeWaiting()}>{fileList.download}</button>}
+            {isUpToDate && (
+              <button type="button" className="btn btn-primary" data-once onClick={() => void takeWaiting()}>
+                {isInsideApp() ? fileList.download : fileList.share}
+              </button>
+            )}
             {closeButton(dismissWaiting)}
           </div>
         </div>

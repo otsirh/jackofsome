@@ -41,6 +41,7 @@ const texts: Texts = {
   asPicture: '存为图片后，页面看起来不变，也不再含有其他内容。但其中的文字将无法再选中，链接也会失效。',
   savePicture: '存为图片',
   downloadAnyway: '按现状下载',
+  shareAnyway: '按现状共享',
   unsaved: '你的页面尚未下载。要放弃吗？',
 };
 

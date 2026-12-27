@@ -2,7 +2,7 @@ import { ReadBackNotice } from '@jackofsome/image';
 import {
   bringIntoView, DownloadButton, Dropzone, FileIcon, FilesTotal, formatBytes, inItsPlace, keepAsking, kitMessages, MissingNotice, Notices, parseLimit,
   splitUnit, STAYS_HERE, toolStorage, unitName, UNITS, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
-  type ToolProps, type Unit,
+  type ToolProps, type Unit, type Way,
 } from '@jackofsome/kit';
 import { loadPdfjs, PasswordDialog, pdfMessages, useOtherReasons } from '@jackofsome/pdf';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -87,7 +87,7 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
   /** What the archive is made of. With something else it is another one. */
   const contents = useMemo(() => ({ items, typed }), [items, typed]);
   const { packing, failed: packingFailed, downloadAll } = useDownloadAll('documents.zip', contents);
-  const download = () => downloadAll(allNew.length === ready.length ? ready : stillThere(ready));
+  const download = (way: Way) => downloadAll(allNew.length === ready.length ? ready : stillThere(ready), way);
 
   // ----------------------------------------------------------------- render
 
@@ -146,9 +146,9 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
             <button ref={addButton} type="button" className="btn" onClick={() => input.current!.click()}>{t.other}</button>
           )}
           <DownloadButton
-            className="btn btn-primary" busy={packing ? fileList.packing : null}
+            fileType="application/pdf" className="btn btn-primary" busy={packing ? fileList.packing : null}
             off={packing || typing || allNew.length === 0 || next !== null}
-            onClick={() => void download()}
+            onClick={(way) => void download(way)}
           >
             {items.length > 1 ? fileList.downloadAll : fileList.download}
           </DownloadButton>

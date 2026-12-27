@@ -273,9 +273,9 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
             <FileIcon name="add" /><span>{t.add}</span>
           </button>
           <DownloadButton
-            className="btn btn-primary" busy={packing ? fileList.packing : null}
+            fileType={type} className="btn btn-primary" busy={packing ? fileList.packing : null}
             off={packing || typing || pending !== null || isAwaited || done.length === 0}
-            onClick={() => void downloadAll(done.map((item) => ({ name: nameOf(item), blob: item.result!.blob })))}
+            onClick={(way) => void downloadAll(done.map((item) => ({ name: nameOf(item), blob: item.result!.blob })), way)}
           >
             {items.length === 1 ? fileList.download : fileList.downloadAll}
           </DownloadButton>
@@ -307,7 +307,9 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
                   {kind && <span>{kind}</span>}
                 </>
               }
-              download={items.length > 1 || (failure && result) ? { off: typing || !result, onClick: () => void downloadBlob(result!.blob, nameOf(item)) } : null}
+              download={items.length > 1 || (failure && result) ? {
+                fileType: type, off: typing || !result, onClick: (way) => void downloadBlob(result!.blob, nameOf(item), undefined, undefined, way),
+              } : null}
               onRemove={() => remove(item)}
             >
               {failure && <p className="error" role="alert">{failures[failure]}</p>}

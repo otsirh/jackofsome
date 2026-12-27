@@ -70,6 +70,7 @@ const texts: Texts = {
   cutOff: (fields: string) => `다음 입력란은 글이 너무 길어 끝부분이 파일에 보이지 않아요: ${fields}. ${shorten}`,
   tooLong: (page: number) => `${page}페이지의 글이 너무 길어 페이지에 다 들어가지 않고, 끝부분은 파일에 담기지 않아요. 내용을 줄이거나 나머지를 다른 페이지에 써 주세요.`,
   downloadAnyway: '그래도 다운로드',
+  shareAnyway: '그래도 공유',
   notSaved: '파일이 아직 저장되지 않았어요. 변경 사항은 그대로 남아 있어요.',
   reloadLoses: '새로고침하면 변경 사항이 사라져요.',
   unsaved: '다운로드하지 않은 변경 사항이 있어요. 버릴까요?',

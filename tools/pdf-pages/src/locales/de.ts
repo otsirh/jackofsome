@@ -43,6 +43,7 @@ const texts: Texts = {
   asPicture: 'Als Bild gespeichert sieht die Seite genauso aus und enthält sonst nichts. Ihr Text lässt sich dann aber nicht mehr markieren, und ihre Links funktionieren nicht mehr.',
   savePicture: 'Als Bild speichern',
   downloadAnyway: 'So herunterladen',
+  shareAnyway: 'So teilen',
   unsaved: 'Deine Seiten wurden nicht heruntergeladen. Verwerfen?',
 };
 

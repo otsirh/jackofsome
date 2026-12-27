@@ -27,6 +27,7 @@ const texts: Texts = {
   fileList: {
     download: '다운로드',
     downloadAll: '모두 다운로드',
+    share: '공유',
     packing: '준비 중…',
     packingFailed: '파일을 하나로 묶지 못했어요. 하나씩 다운로드해 주세요.',
     remove: '제거',

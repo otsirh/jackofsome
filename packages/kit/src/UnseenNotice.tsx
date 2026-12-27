@@ -1,5 +1,5 @@
 import { forget, leadTo, startOf, useUnseen } from './bringIntoView.ts';
-import { FileIcon } from './FileList.tsx';
+import { FileIcon } from './FileIcon.tsx';
 import { floatInSight } from './floatInSight.ts';
 import { useMessages } from './i18n.ts';
 import { messages } from './messages.ts';

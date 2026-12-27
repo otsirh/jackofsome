@@ -44,6 +44,7 @@ const texts: Texts = {
   asPicture: 'Zapisana jako obraz strona wygląda tak samo i nie zawiera nic więcej. Jej tekstu nie da się już jednak zaznaczyć, a linki przestaną działać.',
   savePicture: 'Zapisz jako obraz',
   downloadAnyway: 'Pobierz bez zmian',
+  shareAnyway: 'Udostępnij bez zmian',
   unsaved: 'Twoje strony nie zostały pobrane. Odrzucić je?',
 };
 

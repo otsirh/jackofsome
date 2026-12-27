@@ -44,6 +44,7 @@ const texts: Texts = {
   asPicture: 'Salvată ca imagine, pagina arată la fel și nu conține nimic altceva. Textul ei nu va mai putea însă fi selectat, iar linkurile nu vor mai funcționa.',
   savePicture: 'Salvează ca imagine',
   downloadAnyway: 'Descarcă așa cum este',
+  shareAnyway: 'Partajează așa cum este',
   unsaved: 'Paginile nu au fost descărcate. Renunți la ele?',
 };
 

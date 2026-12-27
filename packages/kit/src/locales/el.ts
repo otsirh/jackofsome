@@ -30,7 +30,9 @@ const texts: Texts = {
   fileList: {
     download: 'Λήψη',
     downloadAll: 'Λήψη όλων',
-    packing: 'Προετοιμασία…',
+    share: 'Κοινή χρήση',
+    // The mark says where this word may be parted: it can be wider than the button that it is on.
+    packing: 'Προετοι\u00adμασία…',
     packingFailed: 'Τα αρχεία δεν μπόρεσαν να μπουν σε ένα. Κατέβασέ τα ένα ένα.',
     remove: 'Αφαίρεση',
     waiting: 'Σε αναμονή…',

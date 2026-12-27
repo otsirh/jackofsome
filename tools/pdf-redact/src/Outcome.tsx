@@ -1,4 +1,4 @@
-import { Button, kitMessages, useMessages, useShowOnce } from '@jackofsome/kit';
+import { Button, kitMessages, useMessages, useShowOnce, type Way } from '@jackofsome/kit';
 import { useState } from 'react';
 import type { Leftover } from './engine/check.ts';
 import { read, says } from './engine/same.ts';
@@ -13,6 +13,8 @@ interface Props {
   upToDate: boolean;
   /** The person has the file. Inside another app that can take a while, see `downloadBlob()`. */
   isTaken: boolean;
+  /** How it was asked for, if not to be saved. */
+  way?: Way;
   /** Puts boxes over what was found on the pages. */
   onCover: () => void;
   /** How far that has come, while it goes on. */
@@ -26,7 +28,7 @@ interface Props {
 }
 
 /** What the look through the finished file found. */
-export function Outcome({ result, upToDate, isTaken, onCover, covering, added, onDownload, onShow }: Props) {
+export function Outcome({ result, upToDate, isTaken, way = 'download', onCover, covering, added, onDownload, onShow }: Props) {
   const t = useMessages(messages);
   const { outdated } = useMessages(kitMessages);
   const showOnce = useShowOnce();
@@ -45,7 +47,11 @@ export function Outcome({ result, upToDate, isTaken, onCover, covering, added, o
   const buttonsTo = (pages: number[]) => pages.map((page) => (
     <button key={page} type="button" className="btn" onClick={() => onShow(page)}>{t.page(page + 1)}</button>
   ));
-  const downloadAnyway = onDownload && <button type="button" className="btn" onClick={onDownload}><Icon name="download" /><span>{t.downloadAnyway}</span></button>;
+  const downloadAnyway = onDownload && (
+    <button type="button" className="btn" onClick={onDownload}>
+      {way === 'share' ? <span>{t.shareAnyway}</span> : <><Icon name="download" /><span>{t.downloadAnyway}</span></>}
+    </button>
+  );
   // Also when something was found: whoever covers that has still not seen this.
   const unseen = unseenOn.length > 0 && (
     <>
@@ -140,7 +146,9 @@ export function Outcome({ result, upToDate, isTaken, onCover, covering, added, o
   if (!upToDate) return isTaken && !wasTrue && <p ref={ref} className="notice" role="status">{outdated}</p>;
   return (
     <section ref={ref} className={css.outcome} data-kind={unseen ? 'warning' : 'done'} role={unseen ? 'alert' : 'status'}>
-      <h2><Icon name={unseen ? 'warning' : 'done'} /><span>{unseen ? t.unseen : isTaken ? t.done : t.checked}</span></h2>
+      <h2>
+        <Icon name={unseen ? 'warning' : 'done'} /><span>{unseen ? t.unseen : isTaken && way === 'download' ? t.done : t.checked}</span>
+      </h2>
       {unseen}
       {unseen && <div className={css.choices}>{downloadAnyway}</div>}
       <p>{t.nowPictures(result.pictures)}</p>

@@ -3,7 +3,7 @@ import {
   arrivalOf, belongsToField, bringIntoView, Button, DownloadButton, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace,
   isFolder, keepAsking, kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, Notices, openFolder, realType, Sentence, setApart,
   shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, useNames, usePageFiles, useShowOnce, useUnsavedGuard, useUpToDate,
-  type History, type ToolProps,
+  type History, type ToolProps, type Way,
 } from '@jackofsome/kit';
 import { loadPdfjs, PasswordDialog, pdfMessages, PrintInstead, useOtherReasons } from '@jackofsome/pdf';
 import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -212,12 +212,15 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   }, [contents]);
 
   const isUpToDate = useUpToDate(contents);
-  const handOver = (bytes: Uint8Array, made: History<Page[]>, madeFrom?: unknown) => {
+  const handOver = (bytes: Uint8Array, made: History<Page[]>, way: Way, madeFrom?: unknown) => {
     const name = newFileName(sources.get(made.present[0]!.source)!.name, '-pages.pdf');
-    void downloadBytes(bytes, name, 'application/pdf', madeFrom, isUpToDate).then((isTaken) => isTaken && setSaved(made));
+    void downloadBytes(bytes, name, 'application/pdf', madeFrom, isUpToDate, way).then((isTaken) => isTaken && setSaved(made));
   };
-  const download = async (asPictures: Page[] = []) => {
+  /** How the file was asked for last. Whoever answers a question about it, or has it tried again, still means that. */
+  const [asked, setAsked] = useState<Way>('download');
+  const download = async (way: Way, asPictures: Page[] = []) => {
     const { signal } = (making.current = new AbortController());
+    setAsked(way);
     setSaving(true);
     setProblem(null);
     setUndrawn([]);
@@ -232,7 +235,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         signal.throwIfAborted();
       }
       const data = new Map([...sources].map(([id, source]) => [id, source.data]));
-      handOver(await assemble(data, pages, signal, pictures, withAttached), history, contents);
+      handOver(await assemble(data, pages, signal, pictures, withAttached), history, way, contents);
       setStill(null);
     } catch (error) {
       if (signal.aborted) return;
@@ -344,12 +347,15 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
           </Button>
         </div>
         {/* Not with half of the files, unless somebody gives up those that do not arrive. But a lost connection does not keep anybody from what is here. */}
-        <DownloadButton
-          ref={downloadButton} className={`btn btn-primary btn-steady ${css.download}`} title={t.download} data-texts={`${t.download}\n${t.saving}`}
-          off={saving || (opening > 0 && !missing) || late.length > 0 || pages.length === 0} onClick={() => void download()}
-        >
-          <Icon name="download" /><span>{saving ? t.saving : t.download}</span>
-        </DownloadButton>
+        <div className={css.finish}>
+          <DownloadButton
+            fileType="application/pdf" ref={downloadButton} className={`btn btn-primary btn-steady ${css.download}`} title={t.download}
+            data-texts={`${t.download}\n${t.saving}`} onClick={(way) => void download(way)}
+            off={saving || (opening > 0 && !missing) || late.length > 0 || pages.length === 0}
+          >
+            <Icon name="download" /><span>{saving ? t.saving : t.download}</span>
+          </DownloadButton>
+        </div>
       </div>
 
       <Notices className={css.messages}>
@@ -357,15 +363,17 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         {refusal}
         {failureList}
         {problem && <p className="error" role="alert" ref={bringIntoView}><Sentence>{problem}</Sentence></p>}
-        {undrawn.length > 0 && <ReadBackNotice onRetry={() => void download(undrawn)} />}
+        {undrawn.length > 0 && <ReadBackNotice onRetry={() => void download(asked, undrawn)} />}
         {still && (
           <div className="notice" ref={bringIntoView}>
             <div role="alert">
               <p>{t.stillThere(still.carrying.map((page) => still.made.present.indexOf(page) + 1).join(', '))}</p>
               <p>{t.asPicture}</p>
             </div>
-            <Button className="btn btn-primary" off={saving} onClick={() => void download(still.carrying)}>{t.savePicture}</Button>
-            <Button className="btn" off={saving} onClick={() => handOver(still.bytes, still.made)}>{t.downloadAnyway}</Button>
+            <Button className="btn btn-primary" off={saving} onClick={() => void download(asked, still.carrying)}>{t.savePicture}</Button>
+            <Button className="btn" off={saving} onClick={() => handOver(still.bytes, still.made, asked)}>
+              {asked === 'share' ? t.shareAnyway : t.downloadAnyway}
+            </Button>
           </div>
         )}
         {/* Of several files, each has a notice of its own: which one to get again is what matters. */}

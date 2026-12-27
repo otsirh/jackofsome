@@ -1,4 +1,7 @@
-import { beInsideAnApp, expect, grain, holdFiles, jpeg, pdf, png, rawPages, rawPdf, test, textFile, TOOLS, type Person, type Twins } from '@jackofsome/e2e';
+import {
+  beInsideAnApp, beOnAPhone, expect, grain, holdFiles, jpeg, pdf, png, rawPages, rawPdf, test, textFile, TOOLS, type Person, type ShareSheet,
+  type Twins,
+} from '@jackofsome/e2e';
 
 // Many people let their browser translate every page that they open. What a tool says has to go on changing then, nothing
 // may break, and what the person has typed or opened stays as it is. All that comes from the person begins with "zebra"
@@ -307,4 +310,21 @@ test('whoever has it open inside another app is told so on a translated page too
   await fill(twins, 'JSON', '{"zebra": 2}');
   await twins.expectSame('The file was made without your latest changes.');
   await speakGerman(twins, '/json');
+});
+
+test('whoever shares a file from a phone is asked and told the same on a translated page', async ({ twins }) => {
+  const sheets = new Map<Person, ShareSheet>();
+  await twins.both(async (person) => sheets.set(person, await beOnAPhone(person.page)));
+  await twins.open('/pdf-redact');
+  await twins.both(({ site }) => site.drop(rawPdf('zebra.pdf', rawPages(['zebra1', 'zebra1 zebra2']))));
+  await twins.both((person) => person.site.drag(sheet(person, 1), [50, 75], [400, 110], WIDTH));
+  // The question is about what was asked for last, so the words of its button change.
+  for (const [name, answer] of [['Share', 'Share as it is'], ['Download PDF', 'Download as it is'], ['Share', 'Share as it is']] as const) {
+    await press(twins, name);
+    await twins.expectSame(answer);
+  }
+  await twins.both((person) => sheets.get(person)!.next('too late'));
+  await press(twins, 'Share as it is');
+  await twins.expectSame('zebra-redacted.pdf is ready.');
+  await speakGerman(twins, 'zebra-redacted.pdf');
 });

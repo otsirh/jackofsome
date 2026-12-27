@@ -1,4 +1,5 @@
-import { beInsideAnApp, expect, pdf, png, readPdf, readZip, test, textOf, type Page, type ShareSheet } from '@jackofsome/e2e';
+import { beInsideAnApp, expect, pdf, png, readPdf, readZip, test, textOf, type Page } from '@jackofsome/e2e';
+import { shared } from './atWork.ts';
 
 test.skip(({ browserName }) => browserName === 'firefox', 'No app shows a page with the engine of Firefox');
 
@@ -11,12 +12,6 @@ const PHONE = { width: 390, height: 660 };
 
 /** Longer than a page takes to move by itself. */
 const settle = (page: Page) => page.waitForTimeout(1000);
-
-/** The files in the sheet, as soon as there are so many. */
-async function shared(sheet: ShareSheet, count: number) {
-  await expect.poll(async () => (await sheet.files()).length).toBe(count);
-  return sheet.files();
-}
 
 test('whoever has followed a link in another app is told before they begin, and can take the address along', async ({ page, site }) => {
   await beInsideAnApp(page);

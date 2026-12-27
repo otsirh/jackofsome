@@ -42,6 +42,7 @@ const texts = {
   asPicture: 'Saved as a picture, the page looks the same and holds nothing else. But its text can no longer be selected, and its links stop working.',
   savePicture: 'Save as a picture',
   downloadAnyway: 'Download as it is',
+  shareAnyway: 'Share as it is',
   unsaved: 'Your pages have not been downloaded. Discard them?',
 };
 

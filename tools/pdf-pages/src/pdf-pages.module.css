@@ -8,8 +8,10 @@
 .toolbar { gap: 8px 14px; min-height: calc(2.5rem + 17px); }
 .group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .count { padding-inline-end: 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.download { margin-inline-start: auto; }
+.finish { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
 .download svg { display: none; }
+/* The button that shares has the room of these words. Under each page the same icons say it alone. */
+.toolbar:has(:global(.btn-share)) .group .group :global(.btn) > span { display: none; }
 .messages { display: grid; gap: 8px; justify-items: center; padding: 14px 20px 0; text-align: center; }
 .attached label { display: inline-flex; align-items: center; gap: 8px; min-height: 2.5rem; cursor: pointer; }
 /* 13 pixels, as in the browsers, and more with larger letters. */
@@ -50,7 +52,9 @@
   .toolbar { padding: 6px 10px; gap: 6px; }
   .group, .group > * { order: 2; }
   .group + .group { display: contents; }
-  .download { order: 1; }
+  .finish { order: 1; }
+  .toolbar:has(:global(.btn-share)) .add { width: 2.5rem; padding: 0; }
+  .toolbar:has(:global(.btn-share)) .add span { display: none; }
   .group :global(.btn) { padding: 0 10px; }
   .group :global(.btn) > span, .count, .keep:disabled { display: none; }
   .keep { flex-grow: 1; }

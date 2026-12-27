@@ -30,7 +30,9 @@ const texts: Texts = {
   fileList: {
     download: 'Свали',
     downloadAll: 'Свали всички',
-    packing: 'Подготвяне…',
+    share: 'Сподели',
+    // The mark says where this word may be parted: it can be wider than the button that it is on.
+    packing: 'Подгот\u00adвяне…',
     packingFailed: 'Файловете не могат да се съберат в един. Свали ги един по един.',
     remove: 'Махни',
     waiting: 'Чака…',

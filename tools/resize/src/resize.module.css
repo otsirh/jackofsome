@@ -36,8 +36,18 @@
   .options { gap: 8px 14px; }
   .finish { position: sticky; top: 0; z-index: 10; margin: 0; border-bottom: 1px solid var(--line); }
   .finish :global(.btn-primary) { flex: 1 1 auto; }
+  /* With one more button in it, the row is as full as it can be: words stand in two lines before any of them goes to the next one. */
+  .finish:has(:global(.btn-share)) { column-gap: 4px; }
+  .finish:has(:global(.btn-share)) > :global(.btn) { flex: 9 1 min-content; min-width: 2.5rem; max-width: max-content; padding: 0 6px; }
+  .finish > :global(.btn-share) + :global(.btn) { max-width: none; }
+  .finish:has(:global(.btn-share)) > :global(.files-total) { padding-inline-end: 0; }
   .refused { padding-inline: 12px; }
   .preview { width: 48px; height: 48px; }
+}
+@media (width < 22.5em) {
+  /* For a single file there is one long word to say, which cannot stand in two lines. */
+  .finish:has(:global(.btn-share)) { padding-inline: 8px; }
+  .finish:has(:global(.btn-share)) > :global(.btn) { padding: 0 5px; }
 }
 @media (width < 35em) and (max-height: 30em) and (pointer: fine) {
   .finish { position: static; }

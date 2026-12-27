@@ -30,7 +30,8 @@ const texts: Texts = {
   zoomOut: 'Pomniejsz',
   zoomFit: 'Dopasuj szerokość',
   download: 'Pobierz PDF',
-  preparing: 'Przygotowywanie…',
+  // The mark says where this word may be parted: it can be wider than the button that it is on.
+  preparing: 'Przygoto\u00adwywanie…',
   loadingFont: 'Wczytywanie czcionki…',
   otherFile: 'Inny plik',
   page: (n: number) => `Strona ${n}`,
@@ -70,6 +71,7 @@ const texts: Texts = {
   cutOff: (fields: string) => `Tekst w tych polach jest za długi i jego końca nie byłoby widać w pliku: ${fields}. ${shorten}`,
   tooLong: (page: number) => `Tekst na stronie ${page} jest za długi, żeby się na niej zmieścić, i jego końca nie będzie w pliku. Skróć go albo napisz resztę na innej stronie.`,
   downloadAnyway: 'Pobierz mimo to',
+  shareAnyway: 'Udostępnij mimo to',
   notSaved: 'Plik nie został jeszcze zapisany. Twoje zmiany nadal tu są.',
   reloadLoses: 'Po odświeżeniu Twoje zmiany przepadną.',
   unsaved: 'Masz niepobrane zmiany. Odrzucić je?',

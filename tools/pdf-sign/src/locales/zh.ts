@@ -70,6 +70,7 @@ const texts: Texts = {
   cutOff: (fields: string) => `以下字段中的文字太长，末尾部分不会显示在文件中：${fields}。${shorten}`,
   tooLong: (page: number) => `第 ${page} 页上的文字太长，页面放不下，末尾部分不会写入文件。请缩短文字，或把其余内容写在另一页上。`,
   downloadAnyway: '仍然下载',
+  shareAnyway: '仍然共享',
   notSaved: '文件尚未存储。你的修改仍然保留。',
   reloadLoses: '重新加载后，你的修改将会丢失。',
   unsaved: '你有尚未下载的修改。要放弃吗？',

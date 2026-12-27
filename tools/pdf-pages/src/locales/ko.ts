@@ -41,6 +41,7 @@ const texts: Texts = {
   asPicture: '그림으로 저장하면 페이지는 똑같아 보이고 다른 내용은 남지 않아요. 대신 글자를 더 이상 선택할 수 없고 링크도 작동하지 않아요.',
   savePicture: '그림으로 저장',
   downloadAnyway: '이대로 다운로드',
+  shareAnyway: '이대로 공유',
   unsaved: '아직 페이지를 다운로드하지 않았어요. 버릴까요?',
 };
 

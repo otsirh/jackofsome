@@ -2,16 +2,21 @@ import { crc32 } from './crc32.ts';
 import type { Lang } from './i18n.ts';
 import { isInsideApp } from './insideApp.ts';
 import { FileError, readBytes } from './reading.ts';
-import { remindOfNotice, share } from './shareSheet.ts';
+import { openSheet, remindOfNotice, share } from './shareSheet.ts';
+
+/** Where the person wants a finished file: with the other files of the device, or in the share sheet of the system, to send it on. */
+export type Way = 'download' | 'share';
 
 /** The same as `downloadBlob()`, for a file that is not a blob yet. */
-export function downloadBytes(bytes: Uint8Array, fileName: string, type: string, madeFrom: unknown = bytes, isUpToDate?: () => boolean): Promise<boolean> {
-  return downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }), fileName, madeFrom, isUpToDate);
+export function downloadBytes(
+  bytes: Uint8Array, fileName: string, type: string, madeFrom: unknown = bytes, isUpToDate?: () => boolean, way?: Way,
+): Promise<boolean> {
+  return downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }), fileName, madeFrom, isUpToDate, way);
 }
 
 /**
- * Hands a finished file over to the browser, which saves it. In the end it says whether the person has got it: from a
- * browser at once, and from inside another app only after a while, or never. Until then the work is in no file.
+ * Hands a finished file over to the browser, which saves it, or to the share sheet (`way`). In the end it says whether the
+ * person has got it: what is saved at once, and what is shared only after a while, or never. Until then the work is in no file.
  *
  * Many people press every button twice, and then wonder which of the two files is the right one. So a file is handed over
  * once, until the person asks for it anew. What has changed is another file, however fast it is asked for.
@@ -23,14 +28,30 @@ export function downloadBytes(bytes: Uint8Array, fileName: string, type: string,
  * A file that takes a while to be made may have to wait for another press, see `share()`. For such a one `isUpToDate` tells
  * whether the work is still the same by then, see `useUpToDate()`.
  */
-export function downloadBlob(blob: Blob, fileName: string, madeFrom: unknown = blob, isUpToDate?: () => boolean): Promise<boolean> {
-  if (last?.name === fileName && isSame(last.madeFrom, madeFrom)) {
+export function downloadBlob(
+  blob: Blob, fileName: string, madeFrom: unknown = blob, isUpToDate?: () => boolean, way: Way = 'download',
+): Promise<boolean> {
+  return once(fileName, way, madeFrom, () => handOver(blob, fileName, way, isUpToDate));
+}
+
+/**
+ * The same for several files that are shared together, each of them as it is: from an archive nobody gets the pictures to the
+ * others on their phone. It throws if the system refuses that, because there are very many of them, or very large ones.
+ */
+export function shareFiles(files: { name: string; blob: Blob }[], name: string, madeFrom: unknown): Promise<boolean> {
+  return once(name, 'share', madeFrom, () => untilTaken(openSheet(files.map(({ name, blob }) => asFile(blob, name)))));
+}
+
+const asFile = (blob: Blob, name: string) => new File([blob], name, { type: blob.type });
+
+function once(name: string, way: Way, madeFrom: unknown, give: () => Promise<boolean>): Promise<boolean> {
+  if (last?.name === name && last.way === way && isSame(last.madeFrom, madeFrom)) {
     last.at = last.pressed;
     return last.taken;
   }
-  const taken = handOver(blob, fileName, isUpToDate);
+  const taken = give();
   const now = performance.now();
-  const current = (last = { name: fileName, madeFrom, taken, at: now, pressed: now });
+  const current = (last = { name, way, madeFrom, taken, at: now, pressed: now });
   // Heard here before the tool hears of them. Adding them once more changes nothing.
   for (const type of ['click', 'keydown']) window.addEventListener(type, onPress, true);
   for (const type of ['drop', 'paste', 'change']) window.addEventListener(type, forget, true);
@@ -41,24 +62,37 @@ export function downloadBlob(blob: Blob, fileName: string, madeFrom: unknown = b
   return taken;
 }
 
+/** Whoever has closed the share sheet again may ask for the same anew at once. */
+function untilTaken(taken: Promise<boolean>): Promise<boolean> {
+  taken.then((isTaken) => isTaken || forget(), forget);
+  return taken;
+}
+
 /**
  * Inside another app it depends on that app what becomes of a link to a file. In the web view of macOS 27, which has the
  * engine of Safari, nothing comes of it, or the file takes the place of the page, and with it all the work: whatever the
  * link says, and also from inside a frame. So there no link is followed if the browser can share the file.
  */
-function handOver(blob: Blob, fileName: string, isUpToDate?: () => boolean): Promise<boolean> {
+function handOver(blob: Blob, fileName: string, way: Way, isUpToDate?: () => boolean): Promise<boolean> {
   const isInside = isInsideApp();
-  if (isInside) {
-    const file = new File([blob], fileName, { type: blob.type });
+  if (isInside || way === 'share') {
+    const file = asFile(blob, fileName);
     // On Android a page in an app has nothing to share with.
     if (navigator.canShare?.({ files: [file] })) {
-      return share(file, isUpToDate).then((isTaken) => {
-        // Then it may be asked for anew at once.
-        if (!isTaken) forget();
-        return isTaken;
-      });
+      return untilTaken(share(file, isUpToDate, () => {
+        if (isInside) remindOfNotice();
+        // A browser saves what it does not share, so nobody is left with nothing.
+        else save(blob, fileName);
+        return !isInside;
+      }));
     }
   }
+  save(blob, fileName);
+  if (isInside) remindOfNotice();
+  return Promise.resolve(!isInside);
+}
+
+function save(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(toSave(blob));
   const link = document.createElement('a');
   link.href = url;
@@ -66,8 +100,6 @@ function handOver(blob: Blob, fileName: string, isUpToDate?: () => boolean): Pro
   link.click();
   // Not before: Safari reads the blob after click() returns.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  if (isInside) remindOfNotice();
-  return Promise.resolve(!isInside);
 }
 
 /**
@@ -83,6 +115,7 @@ function toSave(blob: Blob): Blob {
 /** The file that was handed over last. Null once it may be asked for anew. */
 let last: {
   name: string;
+  way: Way;
   madeFrom: unknown;
   /** Whether the person has got it. */
   taken: Promise<boolean>;

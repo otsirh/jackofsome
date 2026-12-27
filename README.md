@@ -52,7 +52,8 @@ The rules that keep it simple:
    read as well: `packages/kit/test/accent.test.ts` computes them for every tool.
 2. A React component as the `default` export, taking `ToolProps`, and beside it its `messages` (see "The first visit to a
    tool"). In its styles, whatever has letters in it or is pressed counts in `rem` (see "Larger letters"). Its button for
-   the finished file is a `DownloadButton` from `@jackofsome/kit`, which Ctrl+S presses too (see "Without a mouse").
+   the finished file is a `DownloadButton` from `@jackofsome/kit`, which Ctrl+S presses too (see "Without a mouse"), and
+   which has one for sharing beside it on a phone (see "Shared from a phone").
 3. The name and description in all languages are in `about.ts`, and the on-screen texts in `src/locales/<language>.ts`.
 4. `npm install`.
 5. A test in `e2e/` that goes from a file dropped on the home page to what the tool gives back (see "Browser tests").
@@ -179,7 +180,7 @@ prepared, the page goes on, and whoever leaves the tool gives the archive up.
 both and comes from the kit (`FileList.tsx`): a row for each file (`FileRow`), with what came of it, a button for that
 one and a button that takes it off the list, and above them how much all of them took before and take now
 (`FilesTotal`). `useDownloadAll()` is for the button that hands over all of them: a single file as it is, and several in
-one ZIP.
+one ZIP. To be shared, they all stay as they are.
 
 - The files are worked on one after another. Each needs several times its own size in memory, and on a phone Safari ends
   a page that takes too much.
@@ -227,6 +228,33 @@ a browser that saves files would do more harm than a view that nobody has notice
 (the names are in `packages/kit/test/insideApp.test.ts`). Messenger, Viber and the others have not been tried
 themselves, and neither has Android.
 
+### Shared from a phone
+
+Whoever has signed a contract on a phone mostly wants to send it to somebody, and would first have to look for it among
+everything that was ever downloaded there. So on phones and tablets a second button stands beside the one that
+downloads, and opens the share sheet of the system. It comes with `DownloadButton` and with every row of a list. What a
+tool says for it is only of which type its file is.
+
+- **It goes the way of the button beside it.** Both call the same function of the tool. That one gets `'download'` or
+  `'share'`, and hands it on to `downloadBlob()`. So all that holds for the one button holds for the other, and none of
+  it is written twice: the check in `pdf-redact`, the questions in `pdf-sign`, a text that is still being typed, a
+  second press, and a file that was finished too late and waits for a press of its own (see "Open inside another app").
+  A tool that has to ask something first remembers how it was asked for the file, and the button with the answer says
+  so: "Share as it is".
+- **It is there only where it is of use** (`isShareable()`): on a device for fingers, in a browser that can share a file
+  of this type, and not inside another app, where "Download" opens the sheet already. Chrome on Android says of any file
+  that it can be shared, and then refuses all but a few types. PDF files and pictures are among those and JSON is not,
+  so `json` has the button on an iPhone alone. No phone with Android was at hand to try that.
+- **Several files are shared as they are,** and not in an archive, so that an iPhone can save all pictures to its photos
+  at once. If the system does not take so many or such large ones, the page says so, and "Download all" is still there.
+- **A single file that the sheet does not take is saved** like any other, so that nobody is left with nothing.
+- **No row of buttons gets higher by it,** in any language, on any phone or tablet: `apps/web/e2e/share.spec.ts`
+  compares the rows with it and without it. It has its room from the margins of the others, and from words that an icon
+  beside them says as well. All of that goes by the class `btn-share`, so on a computer everything looks as it did.
+
+It is called what the system calls it in each language, as seen in iOS 27.3, and has the sign that people know from
+there: an arrow out of a box with Apple, and three points that belong together elsewhere.
+
 ### Download pressed twice
 
 Many people press every button twice, and would get two files and wonder which one is right. So `downloadBytes()` and
@@ -235,9 +263,10 @@ click, for Enter pressed twice or held down, and also when the file takes a whil
 seconds later, it comes again.
 
 The same file means the same name and the same bytes. What has changed is handed over however fast it is asked for, and
-a press that led to a question or a mistake, and to no file, does not count. A second press is known by the clicks that
-the browser counts, at the speed set in the system. Keys and fingers nobody counts, so for them it is one second. After
-something was dropped, pasted or chosen, the next press is a new one.
+a press that led to a question or a mistake, and to no file, does not count. Nor does one that shares the file, if the
+next is to download it. A second press is known by the clicks that the browser counts, at the speed set in the system.
+Keys and fingers nobody counts, so for them it is one second. After something was dropped, pasted or chosen, the next
+press is a new one.
 
 A new PDF and a ZIP have the time in them and are never the same twice, and two blobs cannot be compared on the spot.
 For these the argument `madeFrom` says what the file was made from: an object that stays the same one for as long as the
@@ -1294,6 +1323,8 @@ test('a page is turned', async ({ page, site }) => {
 - **Inside another app:** after `beInsideAnApp(page)` a page has the name of a view in an app, and a share sheet of the
   test's own. `sheet.next('too late')` says what becomes of the next file there, and `sheet.files()` is what was shared.
   A link to a file fails the test, because in some apps the file would take the place of the page.
+- **On a phone that can share:** after `beOnAPhone(page)` a page has the button for it, and the same sheet. It is one
+  with Android in Chromium and Firefox, and an iPhone in WebKit. The project `phone` has the button by itself.
 - **On a page that the browser translates:** `twins` has the same page open twice, and one of the two is translated, in
   the way of Chrome, Firefox or Safari, each in its own engine (`packages/e2e/src/translated.ts`). With `twins.both()`
   the same is done on both, and `twins.expectSame('what the page says')` compares every text on them. All that comes

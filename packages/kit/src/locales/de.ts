@@ -30,6 +30,7 @@ const texts: Texts = {
   fileList: {
     download: 'Herunterladen',
     downloadAll: 'Alle herunterladen',
+    share: 'Teilen',
     packing: 'Wird vorbereitet…',
     packingFailed: 'Die Dateien ließen sich nicht zusammenpacken. Lade sie einzeln.',
     remove: 'Entfernen',

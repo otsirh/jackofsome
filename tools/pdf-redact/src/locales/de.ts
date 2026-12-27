@@ -75,6 +75,7 @@ const texts: Texts = {
   coveredThere: (count: number) => `Neue Balken: ${count}. Sieh dir das Ergebnis an und lade die Datei dann erneut herunter.`,
   noneAdded: 'Es wurden keine Balken hinzugefügt. Falls noch etwas nicht verdeckt ist, verdecke es von Hand und lade die Datei dann erneut herunter.',
   downloadAnyway: 'So herunterladen',
+  shareAnyway: 'So teilen',
 
   unseen: 'Nicht alles lässt sich anzeigen',
   unseenOn: (pages: string) => `Auf Seite ${pages} ist etwas, das sich hier nicht anzeigen lässt, du hast es also vielleicht nicht gesehen. Es bleibt in der Datei, die du herunterlädst. Öffne das Original in einem anderen Programm und sieh dir diese Seite an. Wenn dort etwas verschwinden muss, drucke das Dokument in diesem Programm als PDF und fang mit der neuen Datei von vorn an.`,

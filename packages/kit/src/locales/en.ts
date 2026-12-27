@@ -28,6 +28,7 @@ const texts = {
   fileList: {
     download: 'Download',
     downloadAll: 'Download all',
+    share: 'Share',
     packing: 'Preparing…',
     packingFailed: 'The files could not be put together. Download them one by one.',
     remove: 'Remove',

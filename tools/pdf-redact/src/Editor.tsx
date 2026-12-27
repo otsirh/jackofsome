@@ -2,7 +2,7 @@ import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
   belongsToField, bringIntoView, Button, DownloadButton, downloadBytes, formatPercent, glide, hasUnsavedWork, historyShortcut, MissingNotice,
   newFileName, Notices, untilHere, useHistory, useKeyboard, useLang, useMessages, useUnsavedGuard, useUpToDate,
-  type History,
+  type History, type Way,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
@@ -113,13 +113,16 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   }, []);
 
   const isUpToDate = useUpToDate(boxes.present);
-  const deliver = (saved: Saved, made: History<Box[]>) => {
+  const deliver = (saved: Saved, made: History<Box[]>, way: Way) => {
     const name = saved.named ? 'redacted.pdf' : newFileName(pdf.fileName, '-redacted.pdf');
-    void downloadBytes(saved.bytes, name, 'application/pdf', made.present, isUpToDate).then((isTaken) => isTaken && setDownloaded(made));
+    void downloadBytes(saved.bytes, name, 'application/pdf', made.present, isUpToDate, way).then((isTaken) => isTaken && setDownloaded(made));
   };
-  const download = async () => {
+  /** How the file was asked for last. Whoever answers a question about it, or has it tried again, still means that. */
+  const [asked, setAsked] = useState<Way>('download');
+  const download = async (way: Way) => {
     const { signal } = leaving.current!;
     const current = boxes.present;
+    setAsked(way);
     setProblem(null);
     setRefused(false);
     setResult(null);
@@ -130,7 +133,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         const saved = await save(pdf, current, notWhole.current, setProgress, signal);
         if (signal.aborted) return;
         // With something still to be seen beside the boxes or to be read elsewhere, or that nobody has seen, the person decides first.
-        if (saved.exposed.length + saved.leftovers.length + saved.unseenOn.length === 0) deliver(saved, boxes);
+        if (saved.exposed.length + saved.leftovers.length + saved.unseenOn.length === 0) deliver(saved, boxes, way);
         // Not before that: it speaks of the new file, and if there was no room for one, there is none.
         setResult({ ...saved, key: crypto.randomUUID(), boxes: current });
       } catch (error) {
@@ -153,7 +156,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const downloadAnyway = (saved: Saved) => {
     setProblem(null);
     try {
-      deliver(saved, boxes);
+      deliver(saved, boxes, asked);
     } catch (error) {
       console.error(error);
       setProblem(t.saveFailed);
@@ -227,8 +230,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.otherFile}</button>
           <DownloadButton
-            ref={downloadButton} className="btn btn-primary" busy={busy}
-            off={boxes.present.length === 0 || progress !== null || covering !== null} onClick={() => void download()}
+            fileType="application/pdf" ref={downloadButton} className="btn btn-primary" busy={busy}
+            off={boxes.present.length === 0 || progress !== null || covering !== null} onClick={(way) => void download(way)}
           >
             <Icon name="download" /><span>{t.download}</span>
           </DownloadButton>
@@ -237,13 +240,14 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
       <Notices className={css.messages}>
         {problem && <p className="error" role="alert" ref={bringIntoView}>{problem}</p>}
-        {refused && <ReadBackNotice onRetry={() => void download()} />}
+        {refused && <ReadBackNotice onRetry={() => void download(asked)} />}
         {result && (
           <Outcome
             key={result.key}
             result={result}
             upToDate={upToDate}
             isTaken={isTaken}
+            way={asked}
             onCover={() => void coverFound(result)}
             covering={covering && t.redacting(covering.page, covering.pages)}
             added={boxes.present.filter(({ id }) => result.added?.has(id)).length}

@@ -30,7 +30,8 @@ const texts: Texts = {
   zoomOut: 'Uzaklaştır',
   zoomFit: 'Genişliğe sığdır',
   download: 'PDF indir',
-  preparing: 'Hazırlanıyor…',
+  // The mark says where this word may be parted: it can be wider than the button that it is on.
+  preparing: 'Hazır\u00adlanıyor…',
   loadingFont: 'Yazı tipi yükleniyor…',
   otherFile: 'Başka dosya',
   page: (n: number) => `Sayfa ${n}`,
@@ -70,6 +71,7 @@ const texts: Texts = {
   cutOff: (fields: string) => `Şu alanlardaki metin sığmayacak kadar uzun ve sonu dosyada görünmeyecek: ${fields}. ${shorten}`,
   tooLong: (page: number) => `${page}. sayfadaki metin sayfaya sığmayacak kadar uzun ve sonu dosyada olmayacak. Metni kısaltın ya da kalanını başka bir sayfaya yazın.`,
   downloadAnyway: 'Yine de indir',
+  shareAnyway: 'Yine de paylaş',
   notSaved: 'Dosya henüz kaydedilmedi. Değişiklikleriniz hâlâ burada.',
   reloadLoses: 'Sayfayı yenilerseniz değişiklikleriniz kaybolur.',
   unsaved: 'İndirmediğiniz değişiklikler var. Silinsin mi?',

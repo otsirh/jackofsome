@@ -1,26 +1,11 @@
 import { Button } from './Button.tsx';
+import { ShareButton } from './DownloadButton.tsx';
+import { FileIcon } from './FileIcon.tsx';
+import type { Way } from './files.ts';
 import { useLang, useMessages } from './i18n.ts';
 import { messages } from './messages.ts';
 import { formatBytes } from './numbers.ts';
 import type { Elements } from './Sentence.tsx';
-
-const PATHS = {
-  add: 'M12 5v14M5 12h14',
-  remove: 'M6 6l12 12M18 6L6 18',
-  download: 'M12 4v11M7 11l5 5 5-5M5 20h14',
-  becomes: 'M4 12h15M13 6l6 6-6 6',
-} as const;
-
-export function FileIcon({ name }: { name: keyof typeof PATHS }) {
-  return (
-    <svg
-      viewBox="0 0 24 24" style={{ width: '1.125rem', height: '1.125rem' }} aria-hidden="true" data-icon={name}
-      fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-    >
-      <path d={PATHS[name]} />
-    </svg>
-  );
-}
 
 interface Props {
   /** Where it stands in the list, counted from 1. */
@@ -34,7 +19,7 @@ interface Props {
   /** What came of it so far. */
   children?: Elements;
   /** Hands over what was made of this one alone. Null where the button for all of them does the same. */
-  download: { off: boolean; onClick: () => void } | null;
+  download: { fileType: string; off: boolean; onClick: (way: Way) => void } | null;
   onRemove: () => void;
 }
 
@@ -58,9 +43,12 @@ export function FileRow({ number, name, size, preview, facts, children, download
       </div>
       <div className="file-actions">
         {download && (
-          <Button className="btn" title={t.download} aria-label={`${t.download}: ${name}`} off={download.off} onClick={download.onClick}>
-            <FileIcon name="download" /><span>{t.download}</span>
-          </Button>
+          <>
+            <ShareButton {...download} name={name} />
+            <Button className="btn" title={t.download} aria-label={`${t.download}: ${name}`} off={download.off} onClick={() => download.onClick('download')}>
+              <FileIcon name="download" /><span>{t.download}</span>
+            </Button>
+          </>
         )}
         <button type="button" className="file-remove" title={t.remove} aria-label={`${t.remove}: ${name}`} onClick={onRemove}><FileIcon name="remove" /></button>
       </div>

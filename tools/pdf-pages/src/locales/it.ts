@@ -43,6 +43,7 @@ const texts: Texts = {
   asPicture: 'Salvata come immagine, la pagina appare uguale e non contiene altro. Però il suo testo non si potrà più selezionare e i suoi link non funzioneranno più.',
   savePicture: 'Salva come immagine',
   downloadAnyway: 'Scarica così com’è',
+  shareAnyway: 'Condividi così com’è',
   unsaved: 'Non hai scaricato le tue pagine. Vuoi eliminarle?',
 };
 

@@ -41,6 +41,7 @@ const texts: Texts = {
   asPicture: '画像として保存すると、見た目は変わらず、ほかの内容は残りません。ただし、文字を選択できなくなり、リンクも使えなくなります。',
   savePicture: '画像として保存',
   downloadAnyway: 'このままダウンロード',
+  shareAnyway: 'このまま共有',
   unsaved: 'ページはまだダウンロードされていません。破棄しますか？',
 };
 

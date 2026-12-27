@@ -25,7 +25,8 @@ const texts: Texts = {
   otherFile: 'Inny plik',
   download: 'Pobierz PDF',
   redacting: (page: number, pages: number) => `Strona ${page} z ${pages}…`,
-  checking: 'Sprawdzanie…',
+  // The mark says where this word may be parted: it can be wider than the button that it is on.
+  checking: 'Spraw\u00addzanie…',
   page: (n: number) => `Strona ${n}`,
   becomesPicture: 'Stanie się obrazem',
 
@@ -87,6 +88,7 @@ const texts: Texts = {
   coveredThere: (count: number) => `Dodane prostokąty: ${count}. Sprawdź wynik i pobierz ponownie.`,
   noneAdded: 'Nie dodano żadnych prostokątów. Jeśli coś jest jeszcze odkryte, zakryj to ręcznie i pobierz ponownie.',
   downloadAnyway: 'Pobierz bez zmian',
+  shareAnyway: 'Udostępnij bez zmian',
 
   unseen: 'Nie wszystko można pokazać',
   unseenOn: (pages: string) => `Na stronie ${pages} jest coś, czego nie można tu pokazać, więc być może nic o tym nie wiesz. Pozostaje to w pliku, który pobierasz. Otwórz oryginał w innym programie i przejrzyj tę stronę. Jeśli coś ma z niej zniknąć, wydrukuj dokument do PDF z tamtego programu i zacznij od nowa z nowym plikiem.`,

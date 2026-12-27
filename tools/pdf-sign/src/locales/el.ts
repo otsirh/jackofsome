@@ -30,7 +30,8 @@ const texts: Texts = {
   zoomOut: 'Σμίκρυνση',
   zoomFit: 'Προσαρμογή στο πλάτος',
   download: 'Λήψη PDF',
-  preparing: 'Προετοιμασία…',
+  // The mark says where this word may be parted: it can be wider than the button that it is on.
+  preparing: 'Προετοι\u00adμασία…',
   // Not what is loaded: in some fonts of Linux and Windows the word for a font is wider than the button of a phone.
   loadingFont: 'Φόρτωση…',
   otherFile: 'Άλλο αρχείο',
@@ -71,6 +72,7 @@ const texts: Texts = {
   cutOff: (fields: string) => `Το κείμενο σε αυτά τα πεδία είναι πολύ μεγάλο και το τέλος του δεν θα φαίνεται στο αρχείο: ${fields}. ${shorten}`,
   tooLong: (page: number) => `Το κείμενο στη σελίδα ${page} είναι πολύ μεγάλο για να χωρέσει σε αυτήν και το τέλος του δεν θα υπάρχει στο αρχείο. Συντόμευσέ το ή γράψε το υπόλοιπο σε άλλη σελίδα.`,
   downloadAnyway: 'Λήψη παρ’ όλα αυτά',
+  shareAnyway: 'Κοινή χρήση παρ’ όλα αυτά',
   notSaved: 'Το αρχείο δεν έχει αποθηκευτεί ακόμη. Οι αλλαγές σου είναι εδώ.',
   reloadLoses: 'Με την επαναφόρτωση οι αλλαγές σου θα χαθούν.',
   unsaved: 'Έχεις αλλαγές που δεν έχεις κατεβάσει. Να απορριφθούν;',

@@ -29,6 +29,7 @@ const texts: Texts = {
   fileList: {
     download: '下载',
     downloadAll: '全部下载',
+    share: '共享',
     packing: '正在准备…',
     packingFailed: '无法把文件打包在一起。请逐个下载。',
     remove: '移除',

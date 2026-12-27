@@ -1,7 +1,7 @@
 import {
   awaiting, CopyButton, DownloadButton, downloadBytes, emptyBox, hasUnsavedText, keep, kindOf, lookOf, pieces, savedElsewhere, Sentence, setApart,
   showInText, TextPane, useMessages, useNameOf, usePrinting, useUpToDate, writingOf,
-  type TextBox, type ToolProps,
+  type TextBox, type ToolProps, type Way,
 } from '@jackofsome/kit';
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { beginning } from './beginning.ts';
@@ -108,10 +108,10 @@ function Result({ node, duplicateKeys, hasMark, latest, isUpToDate, from, view, 
     return now && printJson(now, indent);
   };
   // If it is no JSON any more, nothing is saved. What is wrong with it, the page says as soon as it has caught up.
-  const download = () => {
+  const download = (way: Way) => {
     const now = text();
     if (now === null) return;
-    void downloadBytes(new TextEncoder().encode(now), fileName(from), 'application/json', undefined, isUpToDate).then((isTaken) => isTaken && onSaved());
+    void downloadBytes(new TextEncoder().encode(now), fileName(from), 'application/json', undefined, isUpToDate, way).then((isTaken) => isTaken && onSaved());
   };
 
   // A screen reader reads out what comes new into the result: what is wrong with the text, or that it is valid. Not so all that is
@@ -126,7 +126,7 @@ function Result({ node, duplicateKeys, hasMark, latest, isUpToDate, from, view, 
         </div>
         <div className={css.group}>
           <CopyButton text={text} onCopied={onSaved} />
-          <DownloadButton className="btn" off={false} onClick={download}>{t.download}</DownloadButton>
+          <DownloadButton fileType="application/json" className="btn" off={false} onClick={download}>{t.download}</DownloadButton>
         </div>
       </div>
       {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}><Sentence>{t.duplicates(duplicateKeys.slice(0, 10).map(setApart).join(', '))}</Sentence></p>}

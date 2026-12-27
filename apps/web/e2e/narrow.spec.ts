@@ -1,7 +1,8 @@
 import {
-  beInsideAnApp, brokenStencil, expect, grain, heic, HEIC_DECODER, holdFiles, jpeg, loseFiles, pdf, png, rawPages, rawPdf, stream, test,
+  beInsideAnApp, beOnAPhone, brokenStencil, expect, grain, heic, HEIC_DECODER, holdFiles, jpeg, loseFiles, pdf, png, rawPages, rawPdf, stream, test,
   textFile, TOOLS, withoutHeic, type Locator, type Page, type Site, type TestFile,
 } from '@jackofsome/e2e';
+import { AT_WORK, storage, WITH_LESS } from './atWork.ts';
 
 // A small phone. It is also what is left of a window 1280 pixels wide for a person who enlarges the page to 400 %.
 test.use({ viewport: { width: 320, height: 568 } });
@@ -37,6 +38,9 @@ const damaged = rawPdf('plan.pdf', {
   7: stream('q 200 0 0 100 60 542 cm /Stencil Do Q'),
   30: brokenStencil(),
 });
+/** A double page that was cut in two. Each half carries all of it. */
+const half = (left: number) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1190 842] /CropBox [${left} 0 ${left + 595} 842] /Resources 3 0 R /Contents 5 0 R >>`;
+const spread = rawPdf('spread.pdf', { ...rawPages(['Left', 'Right']), 4: half(0), 6: half(595) });
 
 /** How it begins, what is said of a file that does not arrive. */
 const LATE = 'The file has not arrived yet.';
@@ -239,10 +243,8 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await expect(button(page, 'Go on without it')).toBeVisible();
     await site.expectToFit('pages, of which one is selected and one cannot be shown whole, and what is to be said about their files');
 
-    // A double page that was cut in two. Each half carries all of it.
-    const half = (left: number) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1190 842] /CropBox [${left} 0 ${left + 595} 842] /Resources 3 0 R /Contents 5 0 R >>`;
     await site.open('/pdf-pages');
-    await site.drop(rawPdf('spread.pdf', { ...rawPages(['Left', 'Right']), 4: half(0), 6: half(595) }));
+    await site.drop(spread);
     await button(page, 'Delete: Page 2').click();
     await button(page, 'Download PDF').click();
     await expect(said(page)).toContainText('still holds a part of a deleted page');
@@ -447,4 +449,47 @@ test('what is said to whoever has the page open inside another app fits on a nar
   await button(page, 'Delete: Page 2').click();
   await expect(said(page)).toContainText('The file was made without your latest changes.');
   await site.expectToFit('a file that waits and does not have the latest changes');
+});
+
+for (const [tool, work] of Object.entries(AT_WORK)) {
+  test(`${tool} fits on a small phone, where it has a button more, for sharing`, async ({ page, site }) => {
+    await beOnAPhone(page, { isIphone: true });
+    await site.open(`/${tool}`, { storage });
+    await work(page, site);
+    await expect(page.getByRole('button', { name: 'Share' }).first()).toBeVisible();
+    await site.expectToFit('all of its buttons');
+    if (!WITH_LESS[tool]) return;
+    await WITH_LESS[tool](page);
+    await site.expectToFit('its buttons for a single file, or with nothing selected');
+  });
+}
+
+test('what is said to whoever shares a file fits on a small phone', async ({ page, site }) => {
+  site.expectError(/Error: password/);
+  const sheet = await beOnAPhone(page);
+  await site.open('/pdf-redact');
+  await site.drop(await pdf(`${LONG}.pdf`, ['Maria Petrova', 'Maria Petrova']));
+  await site.drag(page.getByRole('region', { name: 'Page 1' }), [50, 60], [200, 90], 595);
+  await button(page, 'Share').click();
+  await expect(button(page, 'Share as it is')).toBeVisible();
+  await site.expectToFit('the warning that a text is in other places too');
+  await sheet.next('too late');
+  await button(page, 'Share as it is').click();
+  await expect(said(page).filter({ hasText: 'is ready.' })).toBeVisible();
+  await site.expectToFit('a finished file that waits for another press');
+
+  await site.open('/pdf-pages');
+  await site.drop(spread);
+  await button(page, 'Delete: Page 2').click();
+  await button(page, 'Share').click();
+  await expect(button(page, 'Share as it is')).toBeVisible();
+  await site.expectToFit('the question about a page that still carries another one');
+
+  await site.open('/pdf-sign');
+  await site.drop(contract);
+  await unlock(page);
+  await page.getByRole('textbox', { name: 'total' }).fill(LONG.repeat(3));
+  await button(page, 'Share').click();
+  await expect(button(page, 'Share anyway')).toBeVisible();
+  await site.expectToFit('the question about a text that is too long for its field');
 });

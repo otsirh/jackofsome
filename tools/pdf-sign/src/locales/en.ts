@@ -69,6 +69,7 @@ const texts = {
   cutOff: (fields: string) => `The text in these fields is too long, and its end would not be seen in the file: ${fields}. ${shorten}`,
   tooLong: (page: number) => `The text on page ${page} is too long to fit on it, and its end will not be in the file. Make it shorter, or write the rest on another page.`,
   downloadAnyway: 'Download anyway',
+  shareAnyway: 'Share anyway',
   notSaved: 'The file has not been saved yet. Your changes are still here.',
   reloadLoses: 'Your changes will be lost when you reload.',
   unsaved: 'You have changes you have not downloaded. Discard them?',

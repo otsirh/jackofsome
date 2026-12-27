@@ -44,6 +44,7 @@ const texts: Texts = {
   asPicture: 'Enregistrée sous forme d’image, la page garde le même aspect et ne contient rien d’autre. En revanche, son texte ne pourra plus être sélectionné et ses liens ne fonctionneront plus.',
   savePicture: 'Enregistrer comme image',
   downloadAnyway: 'Télécharger tel quel',
+  shareAnyway: 'Partager tel quel',
   unsaved: 'Vos pages n’ont pas été téléchargées. Les abandonner ?',
 };
 

@@ -24,7 +24,8 @@ const texts: Texts = {
   otherFile: 'Otro archivo',
   download: 'Descargar PDF',
   redacting: (page: number, pages: number) => `Página ${page} de ${pages}…`,
-  checking: 'Comprobando…',
+  // The mark says where this word may be parted: it can be wider than the button that it is on.
+  checking: 'Compro\u00adbando…',
   page: (n: number) => `Página ${n}`,
   becomesPicture: 'Pasa a ser imagen',
 
@@ -75,6 +76,7 @@ const texts: Texts = {
   coveredThere: (count: number) => `Recuadros añadidos: ${count}. Revisa el resultado y descarga de nuevo.`,
   noneAdded: 'No se añadió ningún recuadro. Si algo sigue sin tapar, tápalo a mano y descarga de nuevo.',
   downloadAnyway: 'Descargar tal como está',
+  shareAnyway: 'Compartir tal como está',
 
   unseen: 'No todo se puede mostrar',
   unseenOn: (pages: string) => `En la página ${pages} hay algo que no se puede mostrar aquí, así que quizá no lo hayas visto. Sigue en el archivo que descargas. Abre el original con otro programa y mira esa página. Si algo de ella tiene que desaparecer, imprime el documento como PDF desde ese programa y empieza de nuevo con el archivo nuevo.`,

@@ -1,19 +1,54 @@
 import type { ComponentProps } from 'react';
 import { Button } from './Button.tsx';
+import { FileIcon } from './FileIcon.tsx';
+import type { Way } from './files.ts';
+import { useMessages } from './i18n.ts';
+import { messages } from './messages.ts';
+import { isShareable } from './shareSheet.ts';
+
+const isApple = () => /^(Mac|iP)/.test(navigator.platform);
 
 /**
  * The key as people write it, and as a screen reader is told of it. What Ctrl is elsewhere, is ⌘ with Apple. The mark in front
  * of that keeps the two in their order where text is read from the right.
  */
-const keyNames = () => (/^(Mac|iP)/.test(navigator.platform) ? (['\u200e⌘S', 'Meta+S'] as const) : (['Ctrl+S', 'Control+S'] as const));
+const keyNames = () => (isApple() ? (['\u200e⌘S', 'Meta+S'] as const) : (['Ctrl+S', 'Control+S'] as const));
+
+interface Props extends Omit<ComponentProps<typeof Button>, 'onClick'> {
+  /** What comes of it, such as `application/pdf`. A phone does not share every type. */
+  fileType: string;
+  /** Makes the file and hands it over: `downloadBlob()` takes the way along. */
+  onClick: (way: Way) => void;
+}
 
 /**
  * The button of a tool for its finished file. Ctrl+S, or ⌘S on a Mac, presses it too: `saveWithKey()` finds it by
  * `aria-keyshortcuts`. Its title says so as well, but only where there is a mouse. Nobody else sees a title, and a phone
  * would read out a key that it does not have.
+ *
+ * On a phone a second button beside it opens the share sheet. Only the way that the file takes in the end tells the two apart.
  */
-export function DownloadButton({ title, ...rest }: ComponentProps<typeof Button>) {
+export function DownloadButton({ fileType, title, off, onClick, ...rest }: Props) {
   const [key, spoken] = keyNames();
   const withKey = title ? `${title} (${key})` : key;
-  return <Button {...rest} title={matchMedia('(any-hover: hover)').matches ? withKey : title} aria-keyshortcuts={spoken} />;
+  return (
+    <>
+      <ShareButton fileType={fileType} off={off} onClick={onClick} />
+      <Button
+        {...rest} title={matchMedia('(any-hover: hover)').matches ? withKey : title} aria-keyshortcuts={spoken}
+        off={off} onClick={() => onClick('download')}
+      />
+    </>
+  );
+}
+
+/** Nothing where a file of this type cannot be shared. In a list, `name` says which file it is for. */
+export function ShareButton({ fileType, name, off, onClick }: Pick<Props, 'fileType' | 'off' | 'onClick'> & { name?: string }) {
+  const { share } = useMessages(messages).fileList;
+  if (!isShareable(fileType)) return null;
+  return (
+    <Button className="btn btn-share" title={share} aria-label={name ? `${share}: ${name}` : share} off={off} onClick={() => onClick('share')}>
+      <FileIcon name={isApple() ? 'shareOnApple' : 'shareElsewhere'} />
+    </Button>
+  );
 }

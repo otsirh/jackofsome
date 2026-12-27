@@ -30,6 +30,7 @@ const texts: Texts = {
   fileList: {
     download: 'Descarcă',
     downloadAll: 'Descarcă tot',
+    share: 'Partajează',
     packing: 'Se pregătește…',
     packingFailed: 'Fișierele nu au putut fi puse laolaltă. Descarcă-le pe rând.',
     remove: 'Elimină',

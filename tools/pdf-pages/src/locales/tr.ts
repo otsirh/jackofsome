@@ -43,6 +43,7 @@ const texts: Texts = {
   asPicture: 'Resim olarak kaydedilen sayfa aynı görünür ve başka bir şey içermez. Ancak metni artık seçilemez ve bağlantıları çalışmaz.',
   savePicture: 'Resim olarak kaydet',
   downloadAnyway: 'Olduğu gibi indir',
+  shareAnyway: 'Olduğu gibi paylaş',
   unsaved: 'Sayfalarınızı indirmediniz. Silinsin mi?',
 };
 

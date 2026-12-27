@@ -1,4 +1,4 @@
-import { expect, grain, jpeg, pdf, png, rawPages, rawPdf, stream, type Page, type Site } from '@jackofsome/e2e';
+import { expect, grain, jpeg, pdf, png, rawPages, rawPdf, stream, type Page, type ShareSheet, type Site } from '@jackofsome/e2e';
 
 const photo = png('photo.png', 600, 400, '#ffffff');
 export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -41,8 +41,34 @@ export const AT_WORK: Record<string, (page: Page, site: Site) => Promise<void>> 
     await expect(button(page, 'Download all')).toBeEnabled();
   },
 };
+/** The same with less in it: with a single file, or with nothing selected, there are other buttons and other words on them. */
+export const WITH_LESS: Record<string, (page: Page) => Promise<void>> = {
+  'pdf-compress': (page) => page.getByRole('button', { name: 'Remove: ' }).last().click(),
+  'pdf-pages': (page) => button(page, 'Clear selection').click(),
+  resize: (page) => page.getByRole('button', { name: 'Remove: ' }).last().click(),
+};
 const signature = `data:image/png;base64,${Buffer.from(png('signature.png', 300, 100, '#1c3296').bytes).toString('base64')}`;
 export const storage = { 'jackofsome:pdf-sign:signature': JSON.stringify({ src: signature }) };
+
+/** The button of each tool for what `AT_WORK` has made there, and the name of that file. */
+export const FILES: Record<string, [button: string, file: string]> = {
+  annotate: ['Download', 'photo-marked.png'],
+  json: ['Download', 'data.json'],
+  'pdf-compress': ['Download all', 'documents.zip'],
+  'pdf-pages': ['Download PDF', 'contract-pages.pdf'],
+  'pdf-redact': ['Download PDF', 'contract-redacted.pdf'],
+  'pdf-sign': ['Download PDF', 'form-filled.pdf'],
+  resize: ['Download all', 'images.zip'],
+};
+
+/** Whether somebody who closes the tab now is asked first, because of work that is in no file. */
+export const isAsked = (page: Page) => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+
+/** The files in the share sheet, as soon as there are so many. */
+export async function shared(sheet: ShareSheet, count: number) {
+  await expect.poll(async () => (await sheet.files()).length).toBe(count);
+  return sheet.files();
+}
 
 /** The height of what stays at the top of the window, however far the page is scrolled. */
 export const staying = (page: Page) => page.evaluate(() =>

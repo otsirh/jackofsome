@@ -70,6 +70,7 @@ const texts: Texts = {
   cutOff: (fields: string) => `次の欄は文字が多すぎて収まらず、最後の部分がファイルに表示されません：${fields}。${shorten}`,
   tooLong: (page: number) => `${page}ページの文字が多すぎてページに収まらず、最後の部分はファイルに入りません。短くするか、続きを別のページに書いてください。`,
   downloadAnyway: 'このままダウンロード',
+  shareAnyway: 'このまま共有',
   notSaved: 'ファイルはまだ保存されていません。変更内容は残っています。',
   reloadLoses: '再読み込みすると、変更内容は失われます。',
   unsaved: 'ダウンロードしていない変更があります。破棄しますか？',

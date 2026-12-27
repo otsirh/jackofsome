@@ -2,7 +2,7 @@ import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@
 import {
   belongsToField, belongsToInputMethod, bringIntoView, Button, DownloadButton, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut,
   isFromRight, LINE_HEIGHT, newFileName, Notices, shortcutLetter, STAYS_HERE, typingBox, useAboveKeyboard, useExactLetters, useHistory, useKeyboard,
-  useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid, useSamePlace, useUnsavedGuard, useUpToDate, visiblePart, type History,
+  useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid, useSamePlace, useUnsavedGuard, useUpToDate, visiblePart, type History, type Way,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import css from './annotate.module.css';
@@ -97,7 +97,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   /** The browser had no room for the image at its full size, and what was copied or downloaded is smaller. */
   const [capped, setCapped] = useState(false);
   /** What to try again once the browser lets the page read what it has drawn. */
-  const [refused, setRefused] = useState<'copy' | 'download' | null>(null);
+  const [refused, setRefused] = useState<'copy' | Way | null>(null);
 
   const sizes = SIZES.map((width) => width * unit);
   /** What comes of a text. One that was there before stays where it is, until there are other words in it or it has another size. */
@@ -402,7 +402,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     }
   };
   const isUpToDate = useUpToDate(now.present, isSame);
-  const download = async () => {
+  const download = async (way: Way) => {
     setProblem(null);
     setCapped(false);
     setRefused(null);
@@ -411,10 +411,10 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
       const type = image.lossy === null ? null : image.lossy ? 'image/jpeg' : 'image/png';
       const { blob, capped } = await renderImage(bitmap, now.present.shapes, view, type, image.size);
       const name = newFileName(image.name, `-marked.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`);
-      void downloadBytes(new Uint8Array(await blob.arrayBuffer()), name, blob.type, undefined, isUpToDate).then((isTaken) => isTaken && setSaved(now));
+      void downloadBytes(new Uint8Array(await blob.arrayBuffer()), name, blob.type, undefined, isUpToDate, way).then((isTaken) => isTaken && setSaved(now));
       setCapped(capped);
     } catch (error) {
-      if (error instanceof ReadBackError) return setRefused('download');
+      if (error instanceof ReadBackError) return setRefused(way);
       console.error(error);
       setProblem(error instanceof CanvasLimitError ? 'tooLarge' : 'downloadFailed');
     }
@@ -524,7 +524,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.other}</button>
           <div className={css.group}>
-            <DownloadButton className="btn" title={t.download} off={false} onClick={() => void download()}>
+            <DownloadButton fileType={image.lossy ? 'image/jpeg' : 'image/png'} className="btn" title={t.download} off={false} onClick={(way) => void download(way)}>
               <Icon name="download" /><span>{t.download}</span>
             </DownloadButton>
             <button
@@ -541,7 +541,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         {problem && <p className="error" role="alert" ref={bringIntoView}>{t[problem]}</p>}
         {tooLong && <p className="error" role="alert" ref={bringIntoView}>{t.tooLong}</p>}
         {capped && <div className={css.notice}><p className="notice" role="status" ref={bringIntoView}>{t.capped}</p></div>}
-        {refused && <div className={css.notice}><ReadBackNotice onRetry={() => void (refused === 'copy' ? copy() : download())} /></div>}
+        {refused && <div className={css.notice}><ReadBackNotice onRetry={() => void (refused === 'copy' ? copy() : download(refused))} /></div>}
         <Hint
           id={keysId} on={keyboard.on} tool={tool} text={t.hints[tool]} twoFingers={isFinger && goesOn && !scrolls && t.twoFingers}
           button={t.keys[tool === 'crop' || tool === 'select' || tool === 'pen' ? tool : 'put']} keys={t.keys} things={KEYS} thing={thing}

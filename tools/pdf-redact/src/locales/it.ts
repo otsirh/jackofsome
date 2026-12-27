@@ -75,6 +75,7 @@ const texts: Texts = {
   coveredThere: (count: number) => `Riquadri aggiunti: ${count}. Controlla il risultato e scarica di nuovo.`,
   noneAdded: 'Nessun riquadro aggiunto. Se qualcosa è ancora scoperto, coprilo a mano e scarica di nuovo.',
   downloadAnyway: 'Scarica così com’è',
+  shareAnyway: 'Condividi così com’è',
 
   unseen: 'Non tutto si può mostrare',
   unseenOn: (pages: string) => `A pagina ${pages} c’è qualcosa che qui non si può mostrare, quindi forse non l’hai visto. Resta nel file che scarichi. Apri l’originale con un altro programma e guarda quella pagina. Se lì qualcosa deve sparire, stampa il documento come PDF da quel programma e ricomincia con il nuovo file.`,

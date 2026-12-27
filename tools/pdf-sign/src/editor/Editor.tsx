@@ -1,7 +1,7 @@
 import {
   belongsToField, bringIntoView, builtIn, Button, DownloadButton, downloadBytes, forgetFailures, formatPercent, hasUnsavedWork, Hint, historyShortcut,
   ignoreHeldKey, isAtWork, keepAsking, kitMessages, LoadError, loadOnce, MissingNotice, newFileName, Notices, Sentence, setApart, Still, takeHold,
-  Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useSlow, useUnsavedGuard, useUpToDate, visiblePart, type History,
+  Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useSlow, useUnsavedGuard, useUpToDate, visiblePart, type History, type Way,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -286,8 +286,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const namesOf = (widgets: Widget[]) => [...new Set(widgets.map(({ label, page }) => `${setApart(label)} (${t.page(page + 1)})`))];
 
   const isUpToDate = useUpToDate(work, sameWork);
+  /** How the file was asked for last. Whoever answers a question about it, or has it tried again, still means that. */
+  const [asked, setAsked] = useState<Way>('download');
   /** `known` are the fields, the texts and the pages of which the person knows it, and wants the file all the same. */
-  const download = async (known: (string | number)[] = []) => {
+  const download = async (way: Way, known: (string | number)[] = []) => {
+    setAsked(way);
     setExporting('loading');
     setProblem(null);
     setTrouble(null);
@@ -325,7 +328,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         // Writing a long one takes a while, and the person may have left it meanwhile.
         if (!viewer.current) return;
         const suffix = work.items.some((item) => item.kind === 'image') ? 'signed' : 'filled';
-        void downloadBytes(bytes, newFileName(pdf.fileName, `-${suffix}.pdf`), 'application/pdf', undefined, isUpToDate).then((isTaken) => {
+        void downloadBytes(bytes, newFileName(pdf.fileName, `-${suffix}.pdf`), 'application/pdf', undefined, isUpToDate, way).then((isTaken) => {
           if (!isTaken) return;
           setMade({ work, key: crypto.randomUUID() });
           if (widgets.length === 0) setSaved(now);
@@ -468,6 +471,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   // Shorter by now, a text may have room, and then there is nothing left to ask.
   const stillCut = namesOf(overfull(pdf.widgets.filter(({ id }) => cutOff.includes(id))));
   const [beyondPage] = tooLong();
+  const anyway = asked === 'share' ? t.shareAnyway : t.downloadAnyway;
   const hint = tool === 'select' && hasFields && items.length === 0 ? t.hints.fields : t.hints[tool];
   /** What the keyboard is on, for the hint. */
   const thing = draft && keyboard.on ? 'typing' : onItem && (placed.find(({ id }) => id === selected)?.kind === 'text' ? 'text' : 'other');
@@ -504,8 +508,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.otherFile}</button>
           <DownloadButton
-            className="btn btn-primary" off={exporting !== null} busy={!exporting ? null : fontsMissing ? t.loadingFont : t.preparing}
-            onClick={() => void download()}
+            fileType="application/pdf" className="btn btn-primary" off={exporting !== null} busy={!exporting ? null : fontsMissing ? t.loadingFont : t.preparing}
+            onClick={(way) => void download(way)}
           >
             <Icon name="download" /><span>{t.download}</span>
           </DownloadButton>
@@ -516,7 +520,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             <p className="error" role="alert">
               {stillCut.length > 0 && <Sentence>{`${t.cutOff(stillCut.length > 5 ? `${stillCut.slice(0, 5).join(', ')}…` : stillCut.join(', '))} `}</Sentence>}
               {beyondPage && <span>{`${t.tooLong(beyondPage.page + 1)} `}</span>}
-              {cutOff.length > 0 && <button type="button" className={css.link} onClick={() => void download(cutOff)}>{t.downloadAnyway}</button>}
+              {cutOff.length > 0 && <button type="button" className={css.link} onClick={() => void download(asked, cutOff)}>{anyway}</button>}
             </p>
           )}
         </Still>
@@ -527,14 +531,14 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         {unseen && (
           <p className="error" role="alert" ref={bringIntoView}>
             <span>{`${t.unseen(unseen.pages.map((page) => page + 1).join(', '))} `}</span>
-            <button type="button" className={css.link} onClick={() => void download([...unseen.known, ...unseen.pages])}>{t.downloadAnyway}</button>
+            <button type="button" className={css.link} onClick={() => void download(asked, [...unseen.known, ...unseen.pages])}>{anyway}</button>
           </p>
         )}
         {made && <Outdated key={made.key} made={made.work} work={work} />}
         {isSlow && <div className="notice" ref={bringIntoView}><p className="trouble" role="alert">{builtIn[lang].slow}</p></div>}
         {trouble && (
           <div key={trouble.key} className="notice" ref={bringIntoView}>
-            <Trouble error={trouble.error} intro={t.notSaved} caution={t.reloadLoses} onArrived={() => void download()} />
+            <Trouble error={trouble.error} intro={t.notSaved} caution={t.reloadLoses} onArrived={() => void download(asked)} />
           </div>
         )}
         {pdf.lacksPages && <p className="notice" role="status">{pdfTexts.pagesMissing}</p>}

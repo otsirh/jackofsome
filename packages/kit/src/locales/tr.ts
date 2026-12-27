@@ -30,7 +30,9 @@ const texts: Texts = {
   fileList: {
     download: 'İndir',
     downloadAll: 'Tümünü indir',
-    packing: 'Hazırlanıyor…',
+    share: 'Paylaş',
+    // The mark says where this word may be parted: it can be wider than the button that it is on.
+    packing: 'Hazır\u00adlanıyor…',
     packingFailed: 'Dosyalar bir araya getirilemedi. Tek tek indirin.',
     remove: 'Kaldır',
     waiting: 'Bekliyor…',

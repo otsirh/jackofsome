@@ -37,8 +37,24 @@ p.above { text-align: center; }
   .toolbar { padding-inline: 12px; }
   .finish { flex: 1 1 auto; }
   .finish :global(.btn-primary) { flex: 1 1 auto; }
+  /* With one more button in it, the row is as full as it can be: words stand in two lines before any of them goes to the next one. */
+  .finish:has(:global(.btn-share)) { column-gap: 4px; }
+  .finish:has(:global(.btn-share)) > :global(.btn) { flex: 9 1 min-content; min-width: 2.5rem; max-width: max-content; padding: 0 6px; }
+  .finish > :global(.btn-share) + :global(.btn) { max-width: none; }
+  .finish:has(:global(.btn-share)) > :global(.files-total) { padding-inline-end: 0; }
   .card, .messages { width: calc(100% - 24px); }
   .above { padding-inline: 12px; }
+}
+@media (width < 22.5em) {
+  /* For a single file there is one long word to say, which cannot stand in two lines. */
+  .toolbar:has(:global(.btn-share)) { padding-inline: 8px; }
+  .finish:has(:global(.btn-share)) > :global(.btn) { padding: 0 5px; }
+}
+@media (22.5em <= width <= 47.5em) {
+  /* So it says how much room all of its buttons need, and not only the widest. In Japanese the words do not say it: a line may end anywhere in them. */
+  .toolbar:where(:has(:global(.btn-share))) { column-gap: 10px; }
+  .finish:where(:has(:global(.btn-share))) { flex-wrap: nowrap; }
+  .finish:where(:has(:global(.btn-share)):not(:lang(ja))) { flex-basis: min-content; }
 }
 /* A low window: tokens.css says which. Words and sizes stand in two lines before the buttons go to another row. The room there is
    goes to that half of the row which needs it. */
@@ -51,6 +67,7 @@ p.above { text-align: center; }
   .finish { flex-wrap: nowrap; column-gap: 8px; }
   .finish :global(.files-add) { min-width: 2.5rem; }
   .finish :global(.btn-primary) { padding-inline: 10px; }
+  .finish:has(:global(.btn-share)) > :global(.files-total) { flex-grow: 0; }
 }
 
 /* What came of the files, without what is there to be filled in and pressed. */
