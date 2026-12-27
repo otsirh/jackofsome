@@ -102,6 +102,24 @@ test('what was begun is finished first, unless the limit is another one or someb
   expect(next()).toBe('c.pdf');
 });
 
+test('one that has not arrived yet lets the others go first, and until it has only what was made of it before can be had', () => {
+  let files = change(withAdded(NONE, [file('a.pdf'), file('b.pdf')]), 'a', { isLate: true });
+  const next = () => nameOf(nextOf(files.items, 500, null));
+  expect(next()).toBe('b.pdf');
+  files = change(files, 'a', { isLate: false });
+  expect(next()).toBe('a.pdf');
+
+  // It can also be opened and then not arrive when it is to be made smaller, or was made smaller for another limit before.
+  files = change(open({ a: 1000, b: 1000 }), 'a', { isLate: true, made: made(700, 650) });
+  expect(next()).toBe('b.pdf');
+  files = change(files, 'b', { made: made(500, 400) });
+  expect(next()).toBeNull();
+  expect(readyFor(files.items, 500).map(({ name }) => name)).toEqual(['b-small.pdf']);
+  expect(readyFor(files.items, 700).map(({ name }) => name)).toEqual(['a-small.pdf']);
+  files = change(files, 'a', { isLate: false });
+  expect(next()).toBe('a.pdf');
+});
+
 test('nothing is tried twice for the same limit', () => {
   let files = change(open({ a: 1000 }), 'a', { made: made(500, null) });
   expect(isDue(find(files, 'a'), 500)).toBe(false);

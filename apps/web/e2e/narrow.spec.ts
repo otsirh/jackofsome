@@ -40,6 +40,8 @@ const damaged = rawPdf('plan.pdf', {
   30: brokenStencil(),
 });
 
+/** How it begins, what is said of a file that does not arrive. */
+const LATE = 'The file has not arrived yet.';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const said = (page: Page) => page.getByRole('alert');
 
@@ -123,6 +125,7 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
   },
 
   async json(page, site) {
+    await page.clock.install();
     await site.open('/json');
     await site.drop(unknown('data.json'), page.locator('.text-pane'));
     await expect(said(page)).toHaveText('This is not a text file.');
@@ -148,10 +151,17 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await button(page, 'Clear').click();
     await expect(page.getByText('Your earlier text is not lost.')).toBeVisible();
     await site.expectToFit('a text that can be brought back');
+    await site.holdFile('late.json');
+    await site.drop(textFile('late.json', '{}'), page.locator('.text-pane'));
+    await expect(page.getByText('Opening…')).toBeVisible();
+    await page.clock.runFor(10_000);
+    await expect(page.getByText(LATE)).toBeVisible();
+    await site.expectToFit('a file that has not arrived yet');
   },
 
   async 'pdf-compress'(page, site) {
     site.expectError(/Error: invalid/);
+    await page.clock.install();
     await site.open('/pdf-compress');
     await site.drop(unknown(`${LONG}.pdf`));
     await expect(said(page)).toContainText('It cannot be opened as a PDF.');
@@ -169,10 +179,14 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     const scan = await pdf(`${LONG}.pdf`, [{
       draw: async (sheet, { doc }) => sheet.drawImage(await doc.embedJpg(jpeg('scan.jpg', 400, 300, grain).bytes), { x: 50, y: 100, width: 400, height: 300 }),
     }]);
-    await site.drop([unknown(`${LONG}.pdf`), contract, scan], page.locator('main'));
+    await site.holdFile('late.pdf');
+    await site.drop([unknown('late.pdf'), unknown(`${LONG}.pdf`), contract, scan], page.locator('main'));
+    await expect(page.getByText('Opening…')).toBeVisible();
+    await page.clock.runFor(10_000);
+    await expect(page.getByText(LATE)).toBeVisible();
     await expect(page.getByText('It cannot get down to 2 kB.')).toBeVisible();
     await expect(button(page, 'Download all')).toBeEnabled();
-    await site.expectToFit('several files, of which one does not open, one has a password and one does not get as small');
+    await site.expectToFit('several files, of which one has not arrived, one does not open, one has a password and one does not get as small');
   },
 
   async 'pdf-pages'(page, site) {
@@ -183,6 +197,14 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await site.drop([unknown(`${LONG}.pdf`), textFile('letter.docx', 'A letter')]);
     await expect(page.getByRole('listitem')).toHaveCount(2);
     await site.expectToFit('files that do not open');
+
+    // This stays, and stands above the pages later.
+    await site.holdFile(`late_${LONG}.pdf`);
+    await site.drop(unknown(`late_${LONG}.pdf`));
+    await expect(page.getByText('Opening…')).toBeVisible();
+    await page.clock.runFor(10_000);
+    await expect(said(page)).toContainText(LATE);
+    await site.expectToFit('a file that has not arrived yet');
 
     await site.drop(contract);
     await page.getByLabel('Password', { exact: true }).fill('wrong');
@@ -199,6 +221,7 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await page.getByRole('button', { name: 'Page 2. ' }).click();
     await expect(button(page, 'Keep only selected')).toBeEnabled();
     await expect(page.getByRole('checkbox', { name: 'Include in the new file' })).toBeVisible();
+    await expect(button(page, 'Go on without it')).toBeVisible();
     await site.expectToFit('pages, of which one is selected and one cannot be shown whole, and what is to be said about their files');
 
     // A double page that was cut in two. Each half carries all of it.
@@ -302,18 +325,23 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
   async resize(page, site) {
     site.expectError(/^console\.error: \w*Error: /);
     await withoutHeic(page);
+    await page.clock.install();
     await site.open('/resize');
     await site.expectToFit('no image yet');
+    await site.holdFile('late.png');
     await site.drop([
-      unknown(`${LONG}.jpg`), jpeg(`${LONG}.jpeg`, 800, 600, grain), photo, drawing,
+      unknown('late.png'), unknown(`${LONG}.jpg`), jpeg(`${LONG}.jpeg`, 800, 600, grain), photo, drawing,
       // Three that no picture can be made of: one with a letter that is none, one that is a part of itself, and one with nothing in it.
       { name: 'letter.svg', bytes: Buffer.from('<svg><title>\xff</title></svg>', 'latin1') },
       textFile('endless.svg', '<svg id="a"><use href="#a"/></svg>'), svg('empty', ''),
     ]);
+    await expect(page.getByText('Working…')).toBeVisible();
+    await page.clock.runFor(10_000);
+    await expect(page.getByText(LATE)).toBeVisible();
     await expect(said(page)).toHaveCount(4);
     await expect(button(page, 'Download all')).toBeEnabled();
     await expectNotes(page);
-    await site.expectToFit('images, and some that do not open');
+    await site.expectToFit('images, and some that do not open or have not arrived');
     const limits = ['File up to', 'Longest side up to'].map((name) => page.getByRole('textbox', { name }));
     for (const limit of limits) await limit.fill('1 5');
     await expect(said(page).filter({ hasText: 'This size cannot be read.' })).toHaveCount(2);
@@ -364,6 +392,12 @@ test('all that the home page says, and what stands in place of a tool, fits on a
   await site.drop([photo, textFile(`${LONG}.tiff`, 'x')]);
   await expect(said(page)).toContainText('There is no tool for this kind of image yet.');
   await site.expectToFit('a file that no tool opens');
+  await site.holdFile('late.pdf');
+  await site.drop(unknown('late.pdf'));
+  await expect(page.locator('.dropzone')).toContainText('Loading…');
+  await page.clock.runFor(10_000);
+  await expect(said(page)).toContainText(LATE);
+  await site.expectToFit('a file that has not arrived yet');
   await holdFiles(page, /\/assets\/JsonTool-/);
   await page.locator('a[href="/json"]').click();
   await expect(page.getByText('Loading…')).toBeVisible();

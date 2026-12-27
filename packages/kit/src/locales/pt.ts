@@ -24,6 +24,9 @@ const texts: Texts = {
     tooMany: 'Há arquivos demais nesta pasta e nas subpastas. Solte uma pasta menor ou só os arquivos de que você precisa.',
     unreadable: 'Não foi possível ler o arquivo. Talvez ele tenha sido movido, excluído ou alterado depois de escolhido. Escolha o arquivo de novo.',
   },
+  late: (count: number) => (count > 1
+    ? 'Os arquivos ainda não chegaram. Talvez ainda estejam a caminho, vindos da nuvem ou de outro computador. Continuaremos com eles assim que chegarem.'
+    : 'O arquivo ainda não chegou. Talvez ainda esteja a caminho, vindo da nuvem ou de outro computador. Continuaremos com ele assim que chegar.'),
   fileList: {
     download: 'Baixar',
     downloadAll: 'Baixar tudo',

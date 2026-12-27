@@ -1,5 +1,6 @@
 .start { width: 100%; max-width: 53.75rem; margin: 0 auto; padding: 48px 20px 80px; }
 .muted { color: var(--muted); }
+.late { overflow-wrap: anywhere; }
 .failures { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; text-align: center; overflow-wrap: anywhere; }
 
 .editor { flex: 1; display: flex; flex-direction: column; background: var(--sunken); }

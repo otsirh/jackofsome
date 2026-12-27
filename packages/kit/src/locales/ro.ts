@@ -24,6 +24,9 @@ const texts: Texts = {
     tooMany: 'Sunt prea multe fișiere în acest dosar și în dosarele din el. Trage un dosar mai mic sau doar fișierele de care ai nevoie.',
     unreadable: 'Fișierul nu a putut fi citit. Poate că a fost mutat, șters sau modificat după ce a fost ales. Alege-l din nou.',
   },
+  late: (count: number) => (count > 1
+    ? 'Fișierele nu au ajuns încă. Poate că se descarcă din cloud sau de pe alt computer. Vom continua cu ele imediat ce ajung.'
+    : 'Fișierul nu a ajuns încă. Poate că se descarcă din cloud sau de pe alt computer. Vom continua cu el imediat ce ajunge.'),
   fileList: {
     download: 'Descarcă',
     downloadAll: 'Descarcă tot',

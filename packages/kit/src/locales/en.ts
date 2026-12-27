@@ -22,6 +22,9 @@ const texts = {
     tooMany: 'There are too many files in this folder and in the folders inside it. Drop a smaller one, or only the files that you need.',
     unreadable: 'The file could not be read. It may have been moved, deleted or changed since it was chosen. Choose it again.',
   },
+  late: (count: number): string => (count > 1
+    ? 'The files have not arrived yet. They may still be on their way from the cloud or from another computer. We will go on with them as soon as they are here.'
+    : 'The file has not arrived yet. It may still be on its way from the cloud or from another computer. We will go on with it as soon as it is here.'),
   fileList: {
     download: 'Download',
     downloadAll: 'Download all',

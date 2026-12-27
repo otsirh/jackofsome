@@ -6,7 +6,7 @@ import {
 } from '@jackofsome/kit';
 import { loadPdfjs, PasswordDialog, pdfMessages, useOtherReasons } from '@jackofsome/pdf';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { isDue, isLocked, readyFor } from './files.ts';
+import { isLocked, readyFor } from './files.ts';
 import { messages } from './messages.ts';
 import css from './pdf-compress.module.css';
 import { Row } from './Row.tsx';
@@ -39,7 +39,7 @@ const LEAST_BYTES = 1000;
 
 export default function PdfCompressTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
-  const { fileList } = useMessages(kitMessages);
+  const { fileList, late } = useMessages(kitMessages);
   const pdfTexts = useMessages(pdfMessages);
   const otherReasons = useOtherReasons();
   const lang = useLang();
@@ -110,6 +110,7 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
       <main className={css.start}>
         <Dropzone accept={ACCEPT} title={only && !failure ? t.opening : t.dropTitle} action={t.choose} onFiles={addFiles}>
           <p className={css.muted}>{t.local}</p>
+          {only?.isLate && <p role="alert">{late(1)}</p>}
           {failure && !isLocked(failure) && <p className="error" role="alert">{{ ...t.failures, ...otherReasons }[failure]}</p>}
         </Dropzone>
         {passwordDialog}
@@ -151,7 +152,7 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
           )}
           <Button
             className="btn btn-primary" busy={packing ? fileList.packing : null}
-            off={packing || typing || allNew.length === 0 || items.some((item) => isDue(item, limit))}
+            off={packing || typing || allNew.length === 0 || next !== null}
             onClick={() => void download()}
           >
             {items.length > 1 ? fileList.downloadAll : fileList.download}

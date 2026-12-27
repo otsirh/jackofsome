@@ -5,6 +5,7 @@ const texts: Texts = {
   choose: 'Scegli file',
   local: 'I file restano nel tuo browser. Non vengono mai caricati.',
   opening: 'Apertura…',
+  goOnWithout: () => 'Continua senza',
   failures: {
     word: 'Questo è un file Word. Salvalo come PDF e aggiungilo di nuovo.',
     xfa: 'Solo Adobe Reader può aprire questo modulo. Stampalo da lì come PDF e aggiungi il nuovo file.',

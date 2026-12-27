@@ -222,6 +222,16 @@ export class Site {
   }
 
   /**
+   * Holds back the file with this name, however often the page asks for it or for a part of it: one that has to come from
+   * iCloud, and nobody knows whether it ever will. `begun`: how it begins can be read, and only the whole of it does not
+   * come. What this returns lets it come.
+   */
+  async holdFile(name: string, { begun = false } = {}): Promise<() => Promise<void>> {
+    const letCome = await this.page.evaluateHandle(holdReads, { name, begun });
+    return () => letCome.evaluate((letCome) => letCome());
+  }
+
+  /**
    * Clicks a place on a picture or on a page of a document. `width` is how wide that is in its own measure, the
    * pixels of the picture or the points of the page, and the place is in the same. Left out, both are as on the screen.
    */
@@ -467,6 +477,25 @@ function holdNextRead(): () => Promise<void> {
     await read;
     await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
   };
+}
+
+/** Runs in the page. */
+function holdReads({ name, begun }: { name: string; begun: boolean }): () => void {
+  const { arrayBuffer, slice } = Blob.prototype;
+  const held = new WeakSet<Blob>();
+  const isHeld = (blob: Blob) => held.has(blob) || (blob instanceof File && blob.name === name);
+  let letCome = () => {};
+  const here = new Promise<void>((resolve) => (letCome = resolve));
+  Blob.prototype.slice = function (...range) {
+    const part = slice.apply(this, range);
+    if (isHeld(this) && !begun) held.add(part);
+    return part;
+  };
+  Blob.prototype.arrayBuffer = async function () {
+    if (isHeld(this)) await here;
+    return arrayBuffer.call(this);
+  };
+  return letCome;
 }
 
 /** Runs in the page. What a finger scrolls is moved outside the page's own thread, which hears of it some frames later. */

@@ -3,9 +3,9 @@ import {
   type ImageFailure, type Lacks, type OutputType, type Size,
 } from '@jackofsome/image';
 import {
-  bringIntoView, Button, downloadBlob, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange, inItsPlace, isFolder,
-  isMistake, kitMessages, LeftOutContext, LoadError, MissingNotice, Notices, openFolder, parseLimit, splitUnit, STAYS_HERE, toolStorage, unitName,
-  UNITS, untilHere, useDownloadAll, useKeyboard, useLang, useMessages, useMissing, usePageFiles, useSettled,
+  arrivalOf, bringIntoView, Button, downloadBlob, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange, inItsPlace,
+  isFolder, isMistake, kitMessages, LateError, LeftOutContext, LoadError, MissingNotice, Notices, openFolder, parseLimit, splitUnit, STAYS_HERE,
+  toolStorage, unitName, UNITS, untilHere, useDownloadAll, useKeyboard, useLang, useMessages, useMissing, usePageFiles, useSettled,
   type FileFailure, type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -68,6 +68,8 @@ interface Item {
   failure: 'open' | 'browser' | 'tooLarge' | ImageFailure | FileFailure | null;
   /** The decoder of HEIC photos did not arrive, or is long in coming, and without it this one cannot be opened. */
   lacksDecoder: boolean;
+  /** It has not arrived yet, from iCloud or a network drive for example. */
+  isLate: boolean;
   /** The last one, whatever has failed since: if the file is gone by now, nobody can make it again. */
   result: {
     blob: Blob;
@@ -81,7 +83,7 @@ interface Item {
 
 export default function ResizeTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
-  const { notOpened, fileFailures, fileList } = useMessages(kitMessages);
+  const { notOpened, fileFailures, fileList, late } = useMessages(kitMessages);
   const failures = { ...t.failures, ...useMessages(imageMessages), browser: notOpened, ...fileFailures };
   const lacking = useLacking();
   const lang = useLang();
@@ -135,6 +137,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
     return () => addresses.forEach((address) => URL.revokeObjectURL(address));
   }, []);
 
+  const update = (id: string, part: Partial<Item>) => setItems((list) => list.map((item) => (item.id === id ? { ...item, ...part } : item)));
   const remove = (item: Item) => {
     forget(item.preview);
     setItems((list) => list.filter((other) => other.id !== item.id));
@@ -144,20 +147,25 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   // One image at a time, in order: each takes memory for all of its pixels while it is worked on.
   // That includes one given up halfway, which is why the next waits for it to let go.
   const queue = useRef(Promise.resolve());
+  /** The one that was begun last, and the settings that it was begun with. */
+  const [begun, setBegun] = useState<{ id: string; key: string } | null>(null);
   const unfinished = items.filter(({ doneFor, result }) => doneFor !== key && result?.madeFor !== key);
-  // One that has to wait for the decoder lets the others go first.
-  const pending = refused || !settings ? null : unfinished.find((item) => !item.lacksDecoder) ?? null;
+  // One that has to wait for the decoder, or has not arrived itself, lets the others go first. By the time it can have its
+  // turn, one of those may be half done, and that is finished before.
+  const ready = refused || !settings ? [] : unfinished.filter((item) => !item.lacksDecoder && !item.isLate);
+  const pending = ready.find(({ id }) => id === begun?.id && key === begun.key) ?? ready[0] ?? null;
   useEffect(() => {
     if (!pending || !settings) return;
     // Given up when the settings change or the image is removed before it is ready.
     const stop = new AbortController();
     const { id, file } = pending;
-    const finish = (outcome: Partial<Item>) =>
-      setItems((list) => list.map((item) => (item.id === id ? { ...item, failure: null, ...outcome, doneFor: key } : item)));
+    setBegun({ id, key });
+    const finish = (outcome: Partial<Item>) => update(id, { failure: null, ...outcome, doneFor: key });
     const fail = (error: unknown) => {
       if (stop.signal.aborted) return;
       if (error instanceof ReadBackError) return setRefused(true);
-      if (error instanceof LoadError) return setItems((list) => list.map((item) => (item.id === id ? { ...item, lacksDecoder: true } : item)));
+      if (error instanceof LoadError) return update(id, { lacksDecoder: true });
+      if (error instanceof LateError) return error.tell((isLate) => update(id, { isLate }));
       console.error(error);
       finish({ failure: imageFailure(error) ?? (error instanceof FileError ? error.reason : isMistake(error) ? 'browser' : 'open') });
     };
@@ -169,7 +177,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
       }, fail);
       return () => stop.abort();
     }
-    const work = queue.current.then(() => convert(file, settings, !pending.preview, stop.signal));
+    const work = queue.current.then(() => arrivalOf(file, stop.signal)).then(() => convert(file, settings, !pending.preview, stop.signal));
     queue.current = work.then(() => {}, () => {});
     work.then(
       ({ preview, result, capped, ...about }) => {
@@ -317,7 +325,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
                 </p>
               )}
               {failure && result && <p className={css.muted}>{fileList.before}</p>}
-              {!failure && !result && <p className={css.muted} role="status">{isInWork ? t.working : fileList.waiting}</p>}
+              {!failure && !result && <p className={css.muted} role="status">{item.isLate ? late(1) : isInWork ? t.working : fileList.waiting}</p>}
               {result?.capped && <p className={css.muted}>{t.capped}</p>}
               {item.animated && <p className={css.muted}>{t.still}</p>}
               {lacking(item.lacks).map((notice) => <p key={notice} className={css.muted}>{notice}</p>)}
@@ -342,7 +350,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
 function newItem(file: File): Item {
   return {
     id: crypto.randomUUID(), file, from: fileType(file), preview: null, original: null, animated: false,
-    doneFor: null, failure: null, lacksDecoder: false, result: null,
+    doneFor: null, failure: null, lacksDecoder: false, isLate: false, result: null,
   };
 }
 

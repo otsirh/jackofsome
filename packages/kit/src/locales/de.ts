@@ -24,6 +24,9 @@ const texts: Texts = {
     tooMany: 'In diesem Ordner und seinen Unterordnern sind zu viele Dateien. Lege einen kleineren Ordner ab oder nur die Dateien, die du brauchst.',
     unreadable: 'Die Datei ließ sich nicht lesen. Vielleicht wurde sie nach dem Auswählen verschoben, gelöscht oder geändert. Wähle sie noch einmal aus.',
   },
+  late: (count: number) => (count > 1
+    ? 'Die Dateien sind noch nicht angekommen. Vielleicht sind sie noch aus der Cloud oder von einem anderen Computer unterwegs. Sobald sie da sind, machen wir mit ihnen weiter.'
+    : 'Die Datei ist noch nicht angekommen. Vielleicht ist sie noch aus der Cloud oder von einem anderen Computer unterwegs. Sobald sie da ist, machen wir mit ihr weiter.'),
   fileList: {
     download: 'Herunterladen',
     downloadAll: 'Alle herunterladen',

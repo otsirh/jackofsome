@@ -24,6 +24,9 @@ const texts: Texts = {
     tooMany: 'W tym folderze i jego podfolderach jest za dużo plików. Upuść mniejszy folder albo tylko te pliki, których potrzebujesz.',
     unreadable: 'Nie udało się odczytać pliku. Mógł zostać przeniesiony, usunięty lub zmieniony po wybraniu. Wybierz go jeszcze raz.',
   },
+  late: (count: number) => (count > 1
+    ? 'Pliki jeszcze nie dotarły. Być może wciąż się pobierają z chmury lub z innego komputera. Zajmiemy się nimi, gdy tylko dotrą.'
+    : 'Plik jeszcze nie dotarł. Być może wciąż się pobiera z chmury lub z innego komputera. Zajmiemy się nim, gdy tylko dotrze.'),
   fileList: {
     download: 'Pobierz',
     downloadAll: 'Pobierz wszystkie',

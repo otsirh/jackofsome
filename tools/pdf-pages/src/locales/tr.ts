@@ -5,6 +5,7 @@ const texts: Texts = {
   choose: 'Dosya seç',
   local: 'Dosyalar tarayıcınızda kalır. Hiçbir yere yüklenmez.',
   opening: 'Açılıyor…',
+  goOnWithout: (count: number) => (count > 1 ? 'Onlarsız devam et' : 'Onsuz devam et'),
   failures: {
     word: 'Bu bir Word dosyası. PDF olarak kaydedip tekrar ekleyin.',
     xfa: 'Bu formu yalnızca Adobe Reader açabilir. Oradan PDF olarak yazdırıp yeni dosyayı ekleyin.',

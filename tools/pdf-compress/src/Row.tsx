@@ -1,7 +1,7 @@
 import { downloadBlob, FileRow, isFolder, kitMessages, useMessages } from '@jackofsome/kit';
 import { pdfMessages, useOtherReasons } from '@jackofsome/pdf';
 import type { Progress } from './engine/compress.ts';
-import { failureFor, isLocked, smallerName, type Item } from './files.ts';
+import { failureFor, isDue, isLocked, smallerName, type Item } from './files.ts';
 import { messages } from './messages.ts';
 import css from './pdf-compress.module.css';
 import { Cautions, Smaller, Standing } from './Standing.tsx';
@@ -26,9 +26,11 @@ interface Props {
 export function Row({ number, item, limit, isNext, progress, isAlone, typing, onPassword, onRemove }: Props) {
   const t = useMessages(messages);
   const pdfTexts = useMessages(pdfMessages);
-  const { fileList } = useMessages(kitMessages);
+  const { fileList, late } = useMessages(kitMessages);
   const reasons = { ...t.failures, ...useOtherReasons() };
   const { file, opened, failure, made } = item;
+  // Nobody has to wait for it to have what is made already.
+  const isAwaited = item.isLate && isDue(item, limit);
   // Where nothing came of this limit, what was made for the one before can still be had.
   const isEarlier = failureFor(item, limit) !== null;
   const result = made?.blob && (isEarlier || made.limit === limit) ? made : null;
@@ -39,7 +41,7 @@ export function Row({ number, item, limit, isNext, progress, isAlone, typing, on
       download={isAlone && !(isEarlier && result) ? null : { off: typing || !result, onClick: () => void downloadBlob(result!.blob!, smallerName(file)) }}
       onRemove={onRemove}
     >
-      {!opened && !failure && <p className={css.muted} role="status">{isNext ? t.opening : fileList.waiting}</p>}
+      {(isAwaited || (!opened && !failure)) && <p className={css.muted} role="status">{isAwaited ? late(1) : isNext ? t.opening : fileList.waiting}</p>}
       {isLocked(failure) ? (
         <div className="notice">
           <p role="status">{pdfTexts.title}</p>
@@ -50,7 +52,7 @@ export function Row({ number, item, limit, isNext, progress, isAlone, typing, on
       )}
       {opened?.lacksPages && <p className="notice" role="status">{pdfTexts.pagesMissing}</p>}
       {opened?.cover && <p className="notice" role="status">{pdfTexts[opened.cover]}</p>}
-      {opened && limit !== null && <Standing item={item} limit={limit} isNext={isNext} progress={progress} />}
+      {opened && limit !== null && !isAwaited && <Standing item={item} limit={limit} isNext={isNext} progress={progress} />}
       {isEarlier && result && (
         <>
           <Smaller size={opened!.size} blob={result.blob!} />

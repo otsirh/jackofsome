@@ -103,6 +103,17 @@ box's file picker, the box is gone, but `Dropzone` gives the tool what is chosen
 While a file is on its way, the box says "Opening…". Pictures and texts are nearly always there at once, and for them it
 does so only after 0.4 seconds, because a message that comes and goes would only flicker.
 
+A file can be there to be chosen, and still has to come from iCloud or from a network drive first. That takes minutes,
+or never ends, and no browser says so. So when not a byte of a file is here after ten seconds (the same `SLOW` as for
+the files of the site), the page says that it has not arrived yet, and that it will go on with it as soon as it is here.
+Nothing is given up. All of this is in `packages/kit/src/late.ts`. The boxes for one file and the home page have it
+inside (`useLate()`), and look into a file only if it is not open by then. A tool that opens several files one after
+another calls `arrivalOf()` before it begins with one, and gets a `LateError` if that one is late: then the others go
+first, and this one has its turn once it is here. As long as one is late, the next ones are waited for only a second,
+because they may all lie in the same place. Of several files on the home page a late one goes by its name, so that the
+tool can go on with the others. Only the beginning of a file is looked at: one that stops half-way is not noticed, and
+neither is a folder of which not even the list arrives.
+
 Whatever nobody takes, the shell turns away, files as well as links (`ignoreStrayDrops()` in `Shell.tsx`): left to
 itself, a browser opens them, in a new tab or in place of the page. Only text fields still take text and links.
 
@@ -172,6 +183,8 @@ one ZIP.
 - A row that is taken off the list lets go of everything that belongs to it, and the work on it is given up. Opening a
   file cannot be called off, and one that first has to come from iCloud or a network drive may take minutes, or never
   come. So the next one waits three seconds for it to let go of its memory, and then goes on without it (`orGivenUp()`).
+- A file that does not arrive lets the others go first (see "Dropped and pasted files"). Its row says so, and all that is
+  finished can be downloaded without it.
 
 ### Files on an iPhone
 
@@ -1164,7 +1177,8 @@ test('a page is turned', async ({ page, site }) => {
   WebP or an AVIF is a `png()` that sharp has packed (`tools/annotate/e2e/photo-weight.spec.ts`).
 - **Files of the site get lost in the test:** with `loseFiles()` they get no answer, the home page comes in their place,
   or a new version of the site has taken them away. With `holdFiles()` they are long in coming, and after
-  `page.clock.runFor(10_000)` the page has noticed. Without any connection there is `context.setOffline()`.
+  `page.clock.runFor(10_000)` the page has noticed. Without any connection there is `context.setOffline()`. A file of
+  the person is held back in the same way with `site.holdFile()`.
 - **Chromium itself is asked** whether it would keep the password of a file, or an address from a contract
   (`apps/web/e2e/kept-by-chromium.spec.ts`). Only the whole Chromium keeps such things. The command above fetches it
   together with the small one, in which all other tests run. GitHub fetches only the small one, and there these tests are
@@ -1497,6 +1511,11 @@ in which everything has a word of its own: the new file must have those of the k
 Form fields can still be filled in, and internal links lead to the page's new place. A page that a file lists in
 several places comes out as that many pages, for each to be turned by itself (`copy/duplicate.ts`, shared with
 pdf-sign).
+
+A file that does not arrive lets the others go first here too (see "Dropped and pasted files"), and its pages come to
+where it was given. But there is no list with a row for it, so a message above the pages names it. Until it is here
+nothing can be downloaded, because a document in which a part is missing looks like a whole one. Whoever does not want
+to wait goes on without it, with the button in the message.
 
 Files made by one program bring the same logo, letterhead and color profile, each its own. In the new file these are
 there once (`packages/pdf/src/same.ts`, shared with pdf-compress): forty invoices of 120 kB each, saved on a Mac, come to

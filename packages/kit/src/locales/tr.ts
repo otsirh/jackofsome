@@ -24,6 +24,9 @@ const texts: Texts = {
     tooMany: 'Bu klasörde ve alt klasörlerinde çok fazla dosya var. Daha küçük bir klasör ya da yalnızca ihtiyacınız olan dosyaları bırakın.',
     unreadable: 'Dosya okunamadı. Seçildikten sonra taşınmış, silinmiş veya değiştirilmiş olabilir. Dosyayı yeniden seçin.',
   },
+  late: (count: number) => (count > 1
+    ? 'Dosyalar henüz gelmedi. Hâlâ buluttan veya başka bir bilgisayardan indiriliyor olabilirler. Gelir gelmez onlarla devam edeceğiz.'
+    : 'Dosya henüz gelmedi. Hâlâ buluttan veya başka bir bilgisayardan indiriliyor olabilir. Gelir gelmez onunla devam edeceğiz.'),
   fileList: {
     download: 'İndir',
     downloadAll: 'Tümünü indir',

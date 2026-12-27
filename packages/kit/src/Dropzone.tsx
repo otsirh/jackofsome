@@ -1,11 +1,14 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useMessages } from './i18n.ts';
+import { useLate } from './late.ts';
+import { messages } from './messages.ts';
 import { usePageFiles } from './usePageFiles.ts';
 
 interface Props {
   /** What the file picker offers: MIME types and extensions. Without it, any file. Dropped and pasted files are passed on unchecked. */
   accept?: string[];
   onFile?: (file: File) => void;
-  /** Instead of `onFile`, where several files at once make sense. */
+  /** Instead of `onFile`, where several files at once make sense. Then the tool has to say which of them it waits for, see `arrivalOf()`. */
   onFiles?: (files: File[]) => void;
   title: string;
   action: string;
@@ -19,7 +22,14 @@ let asked: HTMLInputElement;
 export function Dropzone({ accept, onFile, onFiles, title, action, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const { over, take } = usePageFiles(onFiles ?? (([file]) => onFile?.(file!)), { box, atMost: onFiles ? undefined : 1 });
+  const { late } = useMessages(messages);
+  /** The last one that was given to `onFile`. This box stays until it is open. */
+  const [given, setGiven] = useState<File | null>(null);
+  const isLate = useLate(given);
+  const { over, take } = usePageFiles(onFiles ?? (([file]) => {
+    onFile?.(file!);
+    setGiven(file!);
+  }), { box, atMost: onFiles ? undefined : 1 });
   // Not `onChange`, because React hears only of what is on the page. A file that was given before may open while the picker
   // is there, and take this box away. What is chosen then is for the tool all the same.
   useLayoutEffect(() => {
@@ -44,6 +54,7 @@ export function Dropzone({ accept, onFile, onFiles, title, action, children }: P
         {action}
       </button>
       {children}
+      {isLate && <p role="alert">{late(1)}</p>}
       <input ref={input} type="file" hidden multiple={Boolean(onFiles)} accept={accept?.join(',')} />
     </div>
   );

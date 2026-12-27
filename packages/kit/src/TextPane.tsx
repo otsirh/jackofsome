@@ -6,6 +6,7 @@ import { readText } from './files.ts';
 import { direction, useLang, useMessages } from './i18n.ts';
 import { broughtByKeyboard } from './keyboard.ts';
 import { historyShortcut, ignoreHeldKey } from './keys.ts';
+import { useLate } from './late.ts';
 import { useLineEnds } from './lineEnds.ts';
 import { messages } from './messages.ts';
 import { FileError } from './reading.ts';
@@ -46,6 +47,7 @@ export function TextPane({ label, placeholder, box, onChange, keepLineEnds, onPa
   const opening = awaited !== undefined;
   // It is there at once, unless it has to come from iCloud or a network drive first.
   const slow = useSettled(opening, 400) && opening;
+  const isLate = useLate(awaited);
 
   const typing = useLineEnds(text, (text, how) => onChange((box) => changed(box, text, how)));
   const wraps = useMemo(() => hasToWrap(typing.value, direction(lang)), [typing.value, lang]);
@@ -116,7 +118,7 @@ export function TextPane({ label, placeholder, box, onChange, keepLineEnds, onPa
         onKeyDown={onKeyDown} onCopy={onCopy} onCut={onCopy}
         {...STAYS_HERE} autoCapitalize="off" autoCorrect="off"
       />
-      {slow ? <p role="status">{t.opening}</p>
+      {slow ? <p role="status">{isLate ? t.late(1) : t.opening}</p>
         : failure && <p className="error" role="alert">{failure === 'notText' ? t.notText : t.fileFailures[failure]}</p>}
       <div aria-live="polite">
         {before && (

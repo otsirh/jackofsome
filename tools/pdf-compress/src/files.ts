@@ -21,6 +21,8 @@ export interface Item {
   opened: Opened | null;
   /** Why it does not open. */
   failure: OpenFailure | null;
+  /** It has not arrived yet, from iCloud or a network drive for example. */
+  isLate: boolean;
   /** What was made of it last, whatever has failed since: if the file is gone by now, nobody can make it again. */
   made: Made | null;
   /** The limit for which nothing came of it, if that was the last one, and why. `refused`: the browser does not let the page read what it draws. */
@@ -59,7 +61,7 @@ export const withChange = ({ items, listed }: Files, id: string, part: Partial<I
   listOf(items.map((item) => (item.id === id ? { ...item, ...part } : item)), listed);
 
 function newItem(file: File): Item {
-  return { id: crypto.randomUUID(), file, password: '', opened: null, failure: null, made: null, failed: null };
+  return { id: crypto.randomUUID(), file, password: '', opened: null, failure: null, isLate: false, made: null, failed: null };
 }
 
 function listOf(items: Item[], listed: boolean): Files {
@@ -80,10 +82,11 @@ export function isDue({ opened, failure, made, failed }: Item, limit: number | n
 /**
  * What to work on next. All files are opened before the first of them is made smaller: that is quick, and whoever has to
  * type a password or to look for a file that is whole should hear of it at once. What was begun is finished first, so that
- * nobody loses time by adding files. Only a password is tried right away, because somebody is waiting for the answer.
+ * nobody loses time by adding files. Only a password is tried right away, because somebody is waiting for the answer. One
+ * that has not arrived yet lets the others go first.
  */
 export function nextOf(items: Item[], limit: number | null, begun: { id: string; limit: number } | null): Item | null {
-  const due = items.filter((item) => isDue(item, limit));
+  const due = items.filter((item) => !item.isLate && isDue(item, limit));
   const closed = due.filter(({ opened }) => !opened);
   return closed.find(({ password }) => password !== '')
     ?? due.find(({ id, opened }) => opened && id === begun?.id && limit === begun.limit)

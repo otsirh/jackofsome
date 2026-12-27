@@ -24,6 +24,9 @@ const texts: Texts = {
     tooMany: 'Ce dossier et ses sous-dossiers contiennent trop de fichiers. Déposez un dossier plus petit, ou seulement les fichiers dont vous avez besoin.',
     unreadable: 'Le fichier n’a pas pu être lu. Il a peut-être été déplacé, supprimé ou modifié depuis qu’il a été choisi. Choisissez-le à nouveau.',
   },
+  late: (count: number) => (count > 1
+    ? 'Les fichiers ne sont pas encore arrivés. Ils sont peut-être en route depuis le cloud ou un autre ordinateur. Nous continuerons avec eux dès qu’ils seront là.'
+    : 'Le fichier n’est pas encore arrivé. Il est peut-être en route depuis le cloud ou un autre ordinateur. Nous continuerons avec lui dès qu’il sera là.'),
   fileList: {
     download: 'Télécharger',
     downloadAll: 'Tout télécharger',

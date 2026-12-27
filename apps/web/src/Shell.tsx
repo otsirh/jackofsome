@@ -1,6 +1,6 @@
 import {
   accentColors, bringIntoView, builtIn, direction, Dropzone, isLang, kitMessages, LangContext, LANGS, LeftOutContext, loadLanguage, loadOnce,
-  Notices, TakenContext, toolStorage, Trouble, UnseenNotice, useLang, useMessages, useNames, usePageFiles, useSettled, useSlow,
+  Notices, TakenContext, toolStorage, Trouble, UnseenNotice, useLang, useLate, useMessages, useNames, usePageFiles, useSettled, useSlow,
   type Lang, type ToolManifest,
 } from '@jackofsome/kit';
 import {
@@ -138,7 +138,8 @@ function Header({ lang, onChoose }: { lang: Lang; onChoose: (lang: Lang) => void
 export function Home() {
   const lang = useLang();
   const t = useMessages(messages);
-  const problems = { ...t, ...useMessages(kitMessages).fileFailures };
+  const { fileFailures, late } = useMessages(kitMessages);
+  const problems = { ...t, ...fileFailures };
   const navigate = useNavigate();
   useTitle('jackofsome');
   useEffect(() => keepSite(lang), [lang]);
@@ -149,6 +150,8 @@ export function Home() {
   const looking = dropped.length > 0 && !answer;
   // It is over at once, unless a file has to come from iCloud or a network drive first.
   const slow = useSettled(looking, 400) && looking;
+  const [first] = dropped;
+  const isLate = useLate(looking && dropped.length === 1 && first instanceof File ? first : null);
 
   const start = (tool: ToolManifest, files: File[]) => {
     handoff = files;
@@ -185,6 +188,7 @@ export function Home() {
       <h1>{t.headline}</h1>
       <p className="home-lead">{t.lead}</p>
       <Dropzone onFiles={open} title={slow ? t.loading : t.drop} action={t.choose}>
+        {isLate && <p role="alert">{late(1)}</p>}
         {answer?.problem && (
           <p className="error" role="alert">
             {answer.problem.name && <strong>{answer.problem.name}: </strong>}

@@ -1,5 +1,5 @@
 import { ReadBackError } from '@jackofsome/image';
-import { FileError, isFolder, LeftOutContext, openFolder, orGivenUp, readBytes, untilHere } from '@jackofsome/kit';
+import { arrivalOf, FileError, isFolder, LateError, LeftOutContext, openFolder, orGivenUp, readBytes, untilHere } from '@jackofsome/kit';
 import { whyNotOpened } from '@jackofsome/pdf';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { recode } from './codec.ts';
@@ -32,10 +32,12 @@ export function useFiles(initialFiles: File[], limit: number | null) {
         tellLeftOut(leftOut);
         setFiles((all) => withContents(all, id, files));
       } else {
+        await arrivalOf(file, signal);
         change(id, { opened: await orGivenUp(() => check(file, password, { keep: !listed, givenUp: signal }), signal) });
       }
     } catch (error) {
       if (signal.aborted) return;
+      if (error instanceof LateError) return error.tell((isLate) => change(id, { isLate }));
       const failure = whyNotOpened(error);
       if (failure !== 'password' && failure !== 'wrong-password') console.error(error);
       change(id, { failure });
@@ -52,6 +54,7 @@ export function useFiles(initialFiles: File[], limit: number | null) {
       change(id, { made: { ...outcome, limit, blob }, failed: null });
     } catch (error) {
       if (signal.aborted) return;
+      if (error instanceof LateError) return error.tell((isLate) => change(id, { isLate }));
       console.error(error);
       change(id, { failed: { limit, reason: error instanceof ReadBackError ? 'refused' : error instanceof FileError ? error.reason : 'failed' } });
     }
@@ -104,6 +107,7 @@ export function useFiles(initialFiles: File[], limit: number | null) {
 /** Makes a file fit in the limit. When this is over, the document that it takes for that is let go of. */
 async function smaller({ file, size, password, isRelisted }: Opened, limit: number, signal: AbortSignal, onProgress: (progress: Progress) => void): Promise<Outcome> {
   const { compress, load } = await untilHere(loadEngine, signal);
+  await arrivalOf(file, signal);
   const doc = await load(await orGivenUp(() => readBytes(file), signal), password, isRelisted);
   return compress(doc, size, { limit, recode, signal, onProgress });
 }

@@ -4,6 +4,7 @@ const texts = {
   choose: 'Choose files',
   local: 'The files stay in your browser. They are never uploaded.',
   opening: 'Opening…',
+  goOnWithout: (count: number): string => (count > 1 ? 'Go on without them' : 'Go on without it'),
   failures: {
     word: 'This is a Word file. Save it as a PDF and add it again.',
     xfa: 'Only Adobe Reader can open this form. Print it to PDF from there and add the new file.',

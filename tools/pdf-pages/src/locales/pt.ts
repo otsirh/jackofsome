@@ -5,6 +5,7 @@ const texts: Texts = {
   choose: 'Escolher arquivos',
   local: 'Os arquivos ficam no seu navegador. Eles nunca são enviados.',
   opening: 'Abrindo…',
+  goOnWithout: (count: number) => (count > 1 ? 'Continuar sem eles' : 'Continuar sem ele'),
   failures: {
     word: 'Este é um arquivo do Word. Salve como PDF e adicione de novo.',
     xfa: 'Só o Adobe Reader abre este formulário. Imprima-o em PDF por lá e adicione o novo arquivo.',

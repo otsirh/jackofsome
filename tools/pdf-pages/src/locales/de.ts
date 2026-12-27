@@ -5,6 +5,7 @@ const texts: Texts = {
   choose: 'Dateien wählen',
   local: 'Die Dateien bleiben in deinem Browser. Sie werden nie hochgeladen.',
   opening: 'Wird geöffnet…',
+  goOnWithout: () => 'Ohne sie weitermachen',
   failures: {
     word: 'Das ist eine Word-Datei. Speichere sie als PDF und füge sie erneut hinzu.',
     xfa: 'Dieses Formular kann nur Adobe Reader öffnen. Drucke es dort als PDF und füge die neue Datei hinzu.',

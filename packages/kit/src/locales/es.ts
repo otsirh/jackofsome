@@ -24,6 +24,9 @@ const texts: Texts = {
     tooMany: 'Hay demasiados archivos en esta carpeta y en sus subcarpetas. Suelta una más pequeña o solo los archivos que necesitas.',
     unreadable: 'No se pudo leer el archivo. Puede que se haya movido, eliminado o cambiado después de elegirlo. Elígelo de nuevo.',
   },
+  late: (count: number) => (count > 1
+    ? 'Los archivos aún no han llegado. Puede que todavía estén en camino desde la nube o desde otro equipo. Seguiremos con ellos en cuanto lleguen.'
+    : 'El archivo aún no ha llegado. Puede que todavía esté en camino desde la nube o desde otro equipo. Seguiremos con él en cuanto llegue.'),
   fileList: {
     download: 'Descargar',
     downloadAll: 'Descargar todo',

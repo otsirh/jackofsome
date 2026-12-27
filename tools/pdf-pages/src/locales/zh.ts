@@ -5,6 +5,7 @@ const texts: Texts = {
   choose: '选择文件',
   local: '文件只留在你的浏览器中，绝不会上传。',
   opening: '正在打开…',
+  goOnWithout: (count: number) => (count > 1 ? '不等它们，继续' : '不等它，继续'),
   failures: {
     word: '这是 Word 文件。请存为 PDF 后重新添加。',
     xfa: '此表单只能用 Adobe Reader 打开。请在其中打印为 PDF，再添加新文件。',

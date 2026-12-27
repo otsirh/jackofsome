@@ -6,6 +6,7 @@ const texts: Texts = {
   choose: 'Alege fișiere',
   local: 'Fișierele rămân în browserul tău. Nu sunt încărcate nicăieri.',
   opening: 'Se deschide…',
+  goOnWithout: (count: number) => (count > 1 ? 'Continuă fără ele' : 'Continuă fără el'),
   failures: {
     word: 'Acesta este un fișier Word. Salvează-l ca PDF și adaugă-l din nou.',
     xfa: 'Acest formular se deschide doar cu Adobe Reader. Tipărește-l de acolo în PDF și adaugă fișierul nou.',

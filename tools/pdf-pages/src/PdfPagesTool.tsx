@@ -1,8 +1,8 @@
 import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice, useLacking } from '@jackofsome/image';
 import {
-  belongsToField, bringIntoView, Button, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace, isFolder, keepAsking, LeftOutContext,
-  MissingNotice, newFileName, Notices, openFolder, realType, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing,
-  usePageFiles, useShowOnce, useUnsavedGuard, useUpToDate,
+  arrivalOf, belongsToField, bringIntoView, Button, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace, isFolder, keepAsking,
+  kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, Notices, openFolder, realType, shortcutLetter, untilHere, useHistory, useKeyboard,
+  useMessages, useMissing, useNames, usePageFiles, useShowOnce, useUnsavedGuard, useUpToDate,
   type History, type ToolProps,
 } from '@jackofsome/kit';
 import { loadPdfjs, PasswordDialog, pdfMessages, PrintInstead, useOtherReasons } from '@jackofsome/pdf';
@@ -30,8 +30,10 @@ const NONE: ReadonlySet<string> = new Set();
 export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
   const { pagesMissing, portfolio, wrapper, lockedFiles } = useMessages(pdfMessages);
+  const { late: notArrived } = useMessages(kitMessages);
   const reasons = { ...t.failures, ...useMessages(imageMessages), ...useOtherReasons() };
   const lacking = useLacking();
+  const list = useNames();
   const history = useHistory<Page[]>([]);
   const pages = history.present;
   /** Nothing has been opened yet. */
@@ -45,6 +47,9 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const anchor = useRef<string | null>(null);
 
   const [opening, setOpening] = useState(0);
+  /** Files that have not arrived yet. Each has its turn once it is here, unless it is given up by then. */
+  const [late, setLate] = useState<{ name: string; wait: AbortController }[]>([]);
+  const isOpening = opening > 0 || late.length > 0;
   /** A file of the site did not arrive, and opening goes on only when it does. */
   const missing = useMissing();
   const [failures, setFailures] = useState<{ name: string; reason: AddFailure }[]>([]);
@@ -98,7 +103,10 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
           for (const file of files) await open(file);
           return;
         }
-        if (line === queue && (await realType(file)) === 'image/heic') return lineUp(photos, () => open(file, number, photos));
+        if (line === queue) {
+          await arrivalOf(file, signal);
+          if ((await realType(file)) === 'image/heic') return lineUp(photos, () => open(file, number, photos));
+        }
         const source = await readSource(file, (_, wrong) => new Promise((resolve) => {
           const answer = (password: string | null) => {
             setQuestion(null);
@@ -117,6 +125,15 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         });
       } catch (error) {
         if (signal.aborted) return;
+        if (error instanceof LateError) {
+          const waiting = { name: file.name, wait: new AbortController() };
+          setLate((list) => [...list, waiting]);
+          return void error.here.then(() => {
+            if (signal.aborted || waiting.wait.signal.aborted) return;
+            setLate((list) => list.filter((other) => other !== waiting));
+            lineUp(queue, () => open(file, number));
+          });
+        }
         if (error instanceof ReadBackError) return setRefused((list) => [...list, file]);
         console.error(error);
         const reason = error instanceof AddError || error instanceof FileError ? error.reason : 'browser';
@@ -124,6 +141,10 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       }
     };
     for (const file of files) lineUp(queue, () => open(file));
+  };
+  const goOnWithoutLate = () => {
+    for (const { wait } of late) wait.abort();
+    setLate((list) => list.filter(({ wait }) => !wait.signal.aborted));
   };
   const { over, take } = usePageFiles(blank ? null : addFiles);
 
@@ -265,6 +286,12 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       {failures.map(({ name, reason }, index) => <li key={index} className="error"><strong>{name}:</strong> {reasons[reason]}</li>)}
     </ul>
   );
+  const lateNotice = late.length > 0 && (
+    <div className={`notice ${css.late}`} ref={bringIntoView}>
+      <p role="alert"><strong>{list(late.map(({ name }) => name))}:</strong> {notArrived(late.length)}</p>
+      <button type="button" className="btn" onClick={goOnWithoutLate}>{t.goOnWithout(late.length)}</button>
+    </div>
+  );
   const dialog = question && (
     <PasswordDialog key={question.file.name} file={question.file} wrong={question.wrong} onPassword={question.answer} onCancel={() => question.answer(null)} />
   );
@@ -272,8 +299,9 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   if (blank) {
     return (
       <main className={css.start}>
-        <Dropzone accept={ACCEPT} title={opening > 0 ? t.opening : t.dropTitle} action={t.choose} onFiles={addFiles}>
+        <Dropzone accept={ACCEPT} title={isOpening ? t.opening : t.dropTitle} action={t.choose} onFiles={addFiles}>
           <p className={css.muted}>{t.local}</p>
+          {lateNotice}
           {refusal}
           {failureList}
         </Dropzone>
@@ -315,16 +343,17 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
             {t.keep}
           </Button>
         </div>
-        {/* Not with half of the files, but a lost connection does not keep anybody from what is here. */}
+        {/* Not with half of the files, unless somebody gives up those that do not arrive. But a lost connection does not keep anybody from what is here. */}
         <Button
           ref={downloadButton} className={`btn btn-primary btn-steady ${css.download}`} title={t.download} data-texts={`${t.download}\n${t.saving}`}
-          off={saving || (opening > 0 && !missing) || pages.length === 0} onClick={() => void download()}
+          off={saving || (opening > 0 && !missing) || late.length > 0 || pages.length === 0} onClick={() => void download()}
         >
           <Icon name="download" /><span>{saving ? t.saving : t.download}</span>
         </Button>
       </div>
 
       <Notices className={css.messages}>
+        {lateNotice}
         {refusal}
         {failureList}
         {problem && <p className="error" role="alert" ref={bringIntoView}>{problem}</p>}
@@ -345,7 +374,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         ))}
         {notices.map((notice) => <p key={notice} className="notice" role="status" ref={showOnce(notice)}>{notice}</p>)}
         <AttachedNotice sources={used} taken={withAttached} onChange={setWithAttached} off={saving} showOnce={showOnce} />
-        <p className={css.muted} role="status">{opening > 0 ? t.opening : pages.length === 0 ? t.empty : t.hint}</p>
+        <p className={css.muted} role="status">{isOpening ? t.opening : pages.length === 0 ? t.empty : t.hint}</p>
       </Notices>
 
       <ul className={css.grid} ref={grid}>

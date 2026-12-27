@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'vitest';
-import { gone } from '../../../packages/kit/test/gone.ts';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { chosen, gone } from '../../../packages/kit/test/gone.ts';
 import { handOut, type Given } from '../src/handOut.ts';
 
 /** A file that begins like this. Each character is one byte. */
@@ -16,6 +16,8 @@ const JPEG = '\xff\xd8\xff\xe0\0\x10JFIF\0';
 const TIFF = 'II*\0\x08\0\0\0';
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg"/>';
 const WORD = `PK\x03\x04${'\0'.repeat(22)}\x11\0\0\0word/document.xml`;
+afterEach(() => void vi.useRealTimers());
+
 const PDF_TOOLS = ['pdf-compress', 'pdf-pages', 'pdf-redact', 'pdf-sign'];
 const IMAGE_TOOLS = ['annotate', 'resize'];
 
@@ -37,6 +39,33 @@ test('a file that cannot be read any more goes to no tool, and of several it is 
   expect(await answer(file('a.pdf', PDF), gone('b.pdf'))).toEqual({ reason: 'unreadable', name: 'b.pdf' });
   // This is a folder on the disk, and has not gone anywhere.
   expect(await answer(gone('Letter.pages'))).toEqual({ reason: 'office' });
+});
+
+test('one of several that does not arrive goes by its name after ten seconds, and one alone is waited for, as is one with a name that says nothing', async () => {
+  vi.useFakeTimers();
+  const pass = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
+  let letCome = () => {};
+  const here = new Promise<ArrayBuffer>((resolve) => (letCome = () => resolve(new TextEncoder().encode(PDF.padEnd(5000)).buffer)));
+  const far = (name: string) => chosen(name, () => here);
+  const ask = (...files: File[]) => {
+    const heard = vi.fn();
+    void answer(...files).then(heard);
+    return heard;
+  };
+
+  const several = ask(file('a.pdf', PDF), far('b.pdf'));
+  await pass(9);
+  expect(several).not.toHaveBeenCalled();
+  await pass(1);
+  expect(several).toHaveBeenCalledWith(['pdf-compress', 'pdf-pages']);
+  const [alone, nameless] = [ask(far('a.pdf')), ask(file('a.pdf', PDF), far('scan'))];
+  await pass(60);
+  expect(alone).not.toHaveBeenCalled();
+  expect(nameless).not.toHaveBeenCalled();
+  letCome();
+  await pass(1);
+  expect(alone).toHaveBeenCalledWith(PDF_TOOLS);
+  expect(nameless).toHaveBeenCalledWith(['pdf-compress', 'pdf-pages']);
 });
 
 test('files that are opened with the installed site are fetched first, and what is gone by then is said as of any other', async () => {

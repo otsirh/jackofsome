@@ -1,4 +1,6 @@
-import { FileError, fileType, isFolder, isOfficeType, isWordType, openFolder, realType, withType, type FileFailure, type ToolManifest } from '@jackofsome/kit';
+import {
+  arrivalOf, FileError, fileType, isFolder, isOfficeType, isWordType, openFolder, realType, withType, type FileFailure, type ToolManifest,
+} from '@jackofsome/kit';
 import { tools } from './registry.ts';
 
 /** What the home page answers to the files dropped on it. */
@@ -33,7 +35,7 @@ export async function handOut(given: readonly Given[]): Promise<Answer> {
   }
   if (files.some(isFolder)) return handOutFolders(files);
   const several = files.length > 1;
-  const types = await Promise.all(files.map((file) => realType(file).catch(() => UNREADABLE)));
+  const types = await Promise.all(files.map((file) => (several ? typeOfOne(file) : realType(file)).catch(() => UNREADABLE)));
   const able = tools.filter(({ accepts, acceptsMany = [], atMost = Infinity }) => (
     several ? files.length <= atMost && types.every((type) => acceptsMany.includes(type)) : accepts.includes(types[0]!)
   ));
@@ -46,6 +48,16 @@ export async function handOut(given: readonly Given[]): Promise<Answer> {
   return { files, tools: [], problem: { reason: several ? 'unsupportedTogether' : 'unsupported' } };
 }
 
+/**
+ * What one of several files is. One that does not arrive goes by its name, if that says anything, or the others would have
+ * to wait for it here. The tool tells which one it is, and goes on with the others.
+ */
+async function typeOfOne(file: File): Promise<string> {
+  const claimed = fileType(file);
+  const isHere = await arrivalOf(file).then(() => true, () => false);
+  return isHere || claimed === '' ? realType(file) : claimed;
+}
+
 const EVERY_TYPE = tools.flatMap(({ accepts, acceptsMany = [] }) => [...accepts, ...acceptsMany]);
 
 /** The same where folders are among the files, by what is in them. */
@@ -53,7 +65,7 @@ async function handOutFolders(dropped: File[]): Promise<Answer> {
   const contents: File[][] = [];
   for (const file of dropped) {
     try {
-      contents.push(isFolder(file) ? (await openFolder(file, EVERY_TYPE)).files : [withType(file, await realType(file))]);
+      contents.push(isFolder(file) ? (await openFolder(file, EVERY_TYPE)).files : [withType(file, await typeOfOne(file))]);
     } catch (error) {
       if (!(error instanceof FileError)) throw error;
       return { files: dropped, tools: [], problem: { reason: error.reason, name: dropped.length > 1 ? file.name : undefined } };

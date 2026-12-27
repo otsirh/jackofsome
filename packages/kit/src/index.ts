@@ -24,6 +24,7 @@ export * from './worker.ts';
 export { afterAwake } from './awake.ts';
 export * from './loading.ts';
 export { useSlow } from './slow.ts';
+export * from './late.ts';
 export * from './builtIn.ts';
 export * from './Trouble.tsx';
 export * from './waiting.ts';
