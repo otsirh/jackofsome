@@ -237,6 +237,23 @@ describe('what is only on a page that is left out stays behind', () => {
     })).toEqual(['KEPTADDRESS', 'KEPTBUTTON', 'KEPTLETTER']);
   });
 
+  // Without the layer, what is hidden on it would be there to see.
+  test('though it is also a layer that the kept page is drawn on, of which no more than that is taken', async () => {
+    expect(await wordsWithFirst((doc) => {
+      const layer = add(doc, { Type: 'OCG', Name: PDFString.of('KEPTLAYER') });
+      const group = add(doc, { Type: 'OCMD', OCGs: [layer], P: 'AllOn' });
+      draw(doc, '/OC /L BDC EMC', { Properties: { L: group } });
+      const other = draw(doc, '% LEFTPAGE');
+      put(other, { Annots: [layer, group] });
+      for (const [ref, text] of [[layer, 'LEFTNOTE'], [group, 'LEFTGROUP']] as const) {
+        const entries = { Subtype: 'Stamp', Rect: [0, 0, 9, 9], Contents: PDFString.of(text), AP: { N: form(doc, '% LEFTLOOK') }, P: other.ref };
+        for (const [key, value] of doc.context.obj(entries).entries()) doc.context.lookup(ref, PDFDict).set(key, value);
+      }
+      doc.context.lookup(group, PDFDict).set(n('P'), n('AllOn'));
+      doc.catalog.set(n('OCProperties'), doc.context.obj({ OCGs: [layer], D: { OFF: [layer] } }));
+    })).toEqual(['KEPTLAYER']);
+  });
+
   // In a damaged file, or in one made for this, anything may be there.
   test.each<[string, (doc: PDFDocument, other: PDFPage) => PDFObject]>([
     ['a page', (_, other) => other.ref],
@@ -380,11 +397,14 @@ describe('what is only on a page that is left out stays behind', () => {
       const picture = (word: string) => stream(doc, word, { Type: 'XObject', Subtype: 'Image', Width: word.length, Height: 1, ColorSpace: 'DeviceGray', BitsPerComponent: 8 });
       const inner = form(doc, '/P Do', { Resources: { XObject: { P: picture('KEPTPICTURE') } } });
       const letters = { Type: 'Font', Subtype: 'Type3', CharProcs: { a: stream(doc, '/L Do') }, Resources: { XObject: { L: form(doc, '% KEPTLETTER') } } };
-      const page = draw(doc, '', { XObject: { Inner: inner }, Font: { F1: letters }, ExtGState: { G: { SMask: { S: 'Alpha', G: form(doc, '% KEPTMASK') } } } });
+      const layers = ['KEPTLAYER', 'LEFTLAYER'].map((Name) => add(doc, { Type: 'OCG', Name: PDFString.of(Name) })) as [PDFRef, PDFRef];
+      doc.catalog.set(n('OCProperties'), doc.context.obj({ OCGs: layers }));
+      const page = draw(doc, '', { XObject: { Inner: inner }, Font: { F1: letters }, ExtGState: { G: { SMask: { S: 'Alpha', G: form(doc, '% KEPTMASK') } } }, Properties: { L: layers[0] } });
       // Packed in a way that only a reader of pictures would know.
       put(page, { Contents: doc.context.register(doc.context.stream('/Inner Do', { Filter: 'JPXDecode' })) });
-      draw(doc, '% LEFTPAGE');
-    })).toEqual(['KEPTLETTER', 'KEPTMASK', 'KEPTPICTURE']);
+      annotate(page, { Subtype: 'Link', A: { S: 'SetOCGState', State: ['Toggle', ...layers] } });
+      draw(doc, '% LEFTPAGE', { Properties: { L: layers[1] } });
+    })).toEqual(['KEPTLAYER', 'KEPTLETTER', 'KEPTMASK', 'KEPTPICTURE']);
   });
 
   // Which one is chosen is said by a name. Some programs write it, or what the button stands for, as a text.

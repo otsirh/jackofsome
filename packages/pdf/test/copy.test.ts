@@ -217,6 +217,8 @@ describe('a copied page shows no more and no less than the page did', () => {
   };
   /** The second page of the three, which says this about what it draws with. */
   const second = (resources: string) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources ${resources} /Contents 7 0 R >>`;
+  /** The third page, with these notes on it. */
+  const thirdWith = (notes: string) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 9 0 R >> >> /Contents 8 0 R /Annots [${notes}] >>`;
   const onLayers = (layers: string, content = '/OC /One BDC 0 0 9 9 re f EMC /OC /Two BDC 0 0 9 9 re f EMC') => ({
     1: `<< /Type /Catalog /Pages 2 0 R /OCProperties << ${layers} >> >>`, 4: second('<< /Properties << /One 10 0 R /Two 11 0 R >> >>'), 7: stream(content),
     10: '<< /Type /OCG /Name (One) >>', 11: '<< /Type /OCG /Name (Two) >>',
@@ -233,6 +235,11 @@ describe('a copied page shows no more and no less than the page did', () => {
   const noted = (says: string, type = 'Annot') => ({
     4: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 7 0 R /Annots [10 0 R] >>', 7: stream(''),
     10: `<< /Type /${type} /Subtype /Square /Rect [0 0 9 9] /AP << /N 11 0 R >> ${says} >>`, 11: stream('0 0 9 9 re f', '/Type /XObject /Subtype /Form /BBox [0 0 9 9]'),
+  });
+  /** The page draws on two layers. The second one is hidden, and to another page, or to the document, it is this as well. */
+  const alsoLayer = (says: string, elsewhere: Parameters<typeof written>[0], catalog = '') => ({
+    ...onLayers('/OCGs [10 0 R 11 0 R] /D << /OFF [11 0 R] >>'), 11: `<< /Type /OCG /Name (Two) ${says} >>`,
+    1: `<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [10 0 R 11 0 R] /D << /OFF [11 0 R] >> >> ${catalog} >>`, ...elsewhere,
   });
   const shading = '<< /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 9 9] /Function << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >> >>';
 
@@ -271,6 +278,18 @@ describe('a copied page shows no more and no less than the page did', () => {
     ['its note is in the list of the pages too', {
       ...noted('/Parent 12 0 R'), 2: '<< /Type /Pages /Kids [10 0 R 4 0 R 5 0 R] /Count 3 >>', 12: '<< /FT /Btn /T (box) /Kids [10 0 R] >>',
     }, { drawn: 1 }],
+    ['its hidden layer is above a note of another page', alsoLayer('', { 5: thirdWith('12 0 R'), 12: '<< /Type /Annot /Subtype /Text /Rect [0 0 9 9] /Parent [11 0 R 0] >>' }), { drawn: 1 }],
+    ['its hidden layer is among the notes of another page', alsoLayer('/Rect [0 0 9 9] /Contents (Note)', { 5: thirdWith('11 0 R') }), { drawn: 1 }],
+    ['its hidden layer is a field', alsoLayer('/FT /Tx /T (name) /V (Bob)', {}, '/AcroForm << /Fields [11 0 R] >>'), { drawn: 1 }],
+    ['its hidden layer is a bookmark', alsoLayer('/Title (Third) /Dest [5 0 R /Fit]', {}, '/Outlines << /First 11 0 R /Last 11 0 R >>'), { drawn: 1 }],
+    ['the hidden layer of its drawing is a text to be read out', {
+      ...drawing('/OC 11 0 R', '0 0 9 9 re f', '/Subtype /Form /BBox [0 0 9 9]'), 11: '<< /Type /OCG /Name (Two) /ActualText (Two) >>',
+      1: '<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [11 0 R] /D << /OFF [11 0 R] >> >> >>',
+    }, { drawn: 0 }],
+    ['the group of layers that hides it is a field', {
+      ...inGroup('/OCGs [11 0 R] /FT /Tx /T (name)'),
+      1: '<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [10 0 R 11 0 R] /D << /OFF [11 0 R] >> >> /AcroForm << /Fields [12 0 R] >> >>',
+    }, { drawn: 0 }],
     ['its font is in the list of the fields too', { 1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [9 0 R] >> >>' }, { text: 'Second' }],
     ['its font is in the list of the articles too', { 1: '<< /Type /Catalog /Pages 2 0 R /Threads [9 0 R] >>' }, { text: 'Second' }],
     ['its font is in the list of the bookmarks too', { 1: '<< /Type /Catalog /Pages 2 0 R /Outlines << /First 9 0 R >> >>' }, { text: 'Second' }],

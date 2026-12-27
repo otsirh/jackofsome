@@ -72,7 +72,7 @@ export class Copier {
     private readonly to: PDFContext,
     /** Pages to keep, and where each one goes. */
     pages: ReadonlyMap<PDFRef, PDFRef>,
-    /** What else belongs to the pages that are left out, or a reference to it. */
+    /** What else belongs to the pages that are left out. */
     private readonly leftOut: ReadonlySet<PDFObject>,
   ) {
     for (const [source, target] of pages) this.copied.set(source, target);
@@ -132,7 +132,7 @@ export class Copier {
     const known = this.copied.get(ref);
     if (known) return known;
     const target = this.from.lookup(ref);
-    if (this.leftOut.has(ref) || (target && this.leftOut.has(target))) return LEADS.has(entry) ? PDFNull : this.emptyLike(target);
+    if (target && this.leftOut.has(target)) return LEADS.has(entry) ? PDFNull : this.emptyLike(target);
     const copy = this.to.nextRef();
     this.copied.set(ref, copy);
     // What leads nowhere leads nowhere here either. With null pdf.js would take the colours of a photo from the photo itself.
@@ -141,7 +141,7 @@ export class Copier {
   }
 
   /** By a reference, as before: of several layers that all have to be shown, pdf.js counts only those. */
-  private emptyLike(object: PDFObject | undefined): PDFRef {
+  private emptyLike(object: PDFObject): PDFRef {
     if (object instanceof PDFStream) return (this.emptyStream ??= this.to.register(this.to.stream('')));
     return (this.emptyDict ??= this.to.register(this.to.obj({})));
   }

@@ -65,10 +65,11 @@ export class PageCopier {
     for (const kept of annotations.flat()) {
       let ref: PDFObject | undefined = kept;
       for (let level = 0; ref instanceof PDFRef && level < 50; level++) {
-        leftOut.delete(ref);
         const dict: PDFObject | undefined = doc.context.lookup(ref);
         if (!(dict instanceof PDFDict)) break;
-        if (elsewhere.others.has(dict.get(name('Parent')) as PDFRef)) dict.delete(name('Parent'));
+        leftOut.delete(dict);
+        const above = dict.lookup(name('Parent'));
+        if (above && elsewhere.others.has(above)) dict.delete(name('Parent'));
         ref = dict.get(name('Parent'));
       }
     }
@@ -85,11 +86,18 @@ export class PageCopier {
     const written = new Set(notes.flat().flatMap(withParents).flatMap(textsOf));
     for (const drawing of elsewhere.drawings) if (!drawn.has(drawing)) leftOut.add(drawing);
     for (const text of elsewhere.texts) if (!drawn.has(text) && !written.has(text)) leftOut.add(text);
-    // A button may switch layers that nothing is drawn on but what stays behind.
-    const layers = layersIn(doc);
-    if (layers.length > 0 && uses.every(({ isRead }) => isRead)) {
+    const layers = layersIn(doc).map((layer) => doc.context.lookup(layer));
+    if (layers.length > 0) {
       const drawnOn = layersOf([...notes.flat(), ...drawn]);
-      for (const layer of layers) if (isLayer(doc.context.lookup(layer)) && !drawnOn.has(doc.context.lookup(layer))) leftOut.add(layer);
+      // A button may switch layers that nothing is drawn on but what stays behind.
+      for (const layer of layers) if (isLayer(layer) && !drawnOn.has(layer)) leftOut.add(layer);
+      // In a damaged file a layer may be something else as well, a note of another page or a bookmark. Without the layer, what
+      // is hidden on it would be there to see. So it comes along as a layer, and as nothing else.
+      for (const one of drawnOn) {
+        if (!(one instanceof PDFDict) || !leftOut.has(one) || !LAYERS.has(one.lookup(TYPE))) continue;
+        for (const key of one.keys()) if (!OF_LAYER.has(key)) one.delete(key);
+        leftOut.delete(one);
+      }
     }
     const copier = new Copier(doc.context, result.context, targets, leftOut);
 
@@ -188,7 +196,7 @@ function keepAnnotations(
   for (const entry of page.Annots()?.asArray() ?? []) {
     const found = doc.context.lookup(entry);
     // Without a place on the page it is no note. In a damaged file it may be a page or a bookmark.
-    if (!(found instanceof PDFDict) || (others.has(entry) && !found.has(name('Rect')))) continue;
+    if (!(found instanceof PDFDict) || (others.has(found) && !found.has(name('Rect')))) continue;
     // The list of the pages may have it too. Then a new page takes its place there, and the note goes on as another object.
     const isListed = entry instanceof PDFRef && targets.has(entry);
     const dict = isListed ? found.clone() : found;
@@ -221,25 +229,24 @@ function keepAnnotations(
  * drawings those that a page draws itself. In a damaged file, or in one made for this, anything may lead to the others: the
  * height of a page, say, to the commands of another one.
  */
-function ownedElsewhere(doc: PDFDocument): { notes: PDFRef[]; others: ReadonlySet<PDFRef>; drawings: PDFObject[]; texts: PDFObject[] } {
+function ownedElsewhere(doc: PDFDocument): Record<'notes' | 'drawings' | 'texts', PDFObject[]> & { others: ReadonlySet<PDFObject> } {
   const { catalog, context } = doc;
   const form = catalog.lookup(name('AcroForm'));
-  const dictOf = (ref: PDFRef) => context.lookup(ref, PDFDict);
   // In a damaged file such a list may lead to a font, or to something else that a page needs. That has none of these entries.
-  const having = (refs: Set<PDFRef>, ...keys: string[]) => [...refs].filter((ref) => keys.some((key) => dictOf(ref).has(name(key))));
+  const having = (dicts: Set<PDFDict>, ...keys: string[]) => [...dicts].filter((dict) => keys.some((key) => dict.has(name(key))));
   // A page may not say that it is one. That it is in the list of the pages is enough.
-  const pages = new Set([...reachedFrom(doc, [catalog.get(name('Pages'))], 'Kids')].filter((ref) => isPage(dictOf(ref))));
+  const pages = new Set([...reachedFrom(doc, [catalog.get(name('Pages'))], 'Kids')].filter(isPage));
   // Others say what they are, wherever they are: a page may have been taken out of the list and still be in the file.
-  const whole: PDFRef[] = [];
+  const whole: PDFDict[] = [];
   const drawings: PDFObject[] = [];
-  for (const [ref, object] of context.enumerateIndirectObjects()) {
+  for (const [, object] of context.enumerateIndirectObjects()) {
     if (isDrawing(object)) drawings.push(object);
     const type = object instanceof PDFDict && object.lookup(TYPE);
     if (!type) continue;
-    if ((type === PAGE || type === PAGES) && isPage(object)) pages.add(ref);
-    else if (isOfDocument(object, type)) whole.push(ref);
+    if ((type === PAGE || type === PAGES) && isPage(object)) pages.add(object);
+    else if (isOfDocument(object, type)) whole.push(object);
   }
-  const onPages = (key: string) => [...pages].map((page) => dictOf(page).get(name(key)));
+  const onPages = (key: string) => [...pages].map((page) => page.get(name(key)));
   // The fields above a note and below another field, and the note that one answers.
   const notes = having(reachedFrom(doc, [form instanceof PDFDict ? form.get(name('Fields')) : undefined, ...onPages('Annots')], 'Parent', 'Kids', 'IRT'), ...OF_NOTE);
   // An article and its parts, which go on from page to page: the first of them, its article, and the parts next to it.
@@ -249,8 +256,8 @@ function ownedElsewhere(doc: PDFDocument): { notes: PDFRef[]; others: ReadonlySe
     notes,
     others: new Set([...pages, ...whole, ...having(articles, 'F', 'R'), ...having(bookmarks, 'Title')]),
     // The commands of a page do not say what they are, and the look of a note may not say it either.
-    drawings: [...drawings, ...[...[...pages].flatMap((page) => contentsOf(dictOf(page))), ...notes.flatMap((note) => allLooksOf(dictOf(note)))].filter(isStream)],
-    texts: notes.flatMap((note) => textsOf(dictOf(note))),
+    drawings: [...drawings, ...[...[...pages].flatMap(contentsOf), ...notes.flatMap(allLooksOf)].filter(isStream)],
+    texts: notes.flatMap(textsOf),
   };
 }
 
@@ -281,8 +288,8 @@ function isOfDocument(dict: PDFDict, type: PDFObject): boolean {
 }
 
 /** The dictionaries among these objects and in these lists, and all those that they lead to by any of these entries. */
-function reachedFrom({ context }: PDFDocument, open: (PDFObject | undefined)[], ...keys: string[]): Set<PDFRef> {
-  const found = new Set<PDFRef>();
+function reachedFrom({ context }: PDFDocument, open: (PDFObject | undefined)[], ...keys: string[]): Set<PDFDict> {
+  const found = new Set<PDFDict>();
   const met = new Set<PDFObject>();
   while (open.length > 0) {
     const next = open.pop();
@@ -292,7 +299,7 @@ function reachedFrom({ context }: PDFDocument, open: (PDFObject | undefined)[], 
     // One by one, since a list may be longer than what a call takes.
     if (object instanceof PDFArray) for (const part of object.asArray()) open.push(part);
     if (!(object instanceof PDFDict)) continue;
-    if (next instanceof PDFRef) found.add(next);
+    found.add(object);
     open.push(...keys.map((key) => object.get(name(key))));
   }
   return found;
@@ -432,8 +439,13 @@ interface Layers {
   off: PDFObject[];
 }
 
+/** A layer, and several together. pdf.js goes by nothing else to find out who sees what is drawn on it. */
+const LAYERS = new Set<PDFObject | undefined>(['OCG', 'OCMD'].map(name));
+/** What these have: a name that readers show, and all that says who sees them. */
+const OF_LAYER = new Set(['Type', 'Name', 'Intent', 'Usage', 'OCGs', 'P', 'VE'].map(name));
+
 /** In a damaged file the list of the layers may lead to something else, that a page is drawn with. */
-function isLayer(object: PDFObject | undefined): boolean {
+function isLayer(object: PDFObject | undefined): object is PDFDict {
   if (!(object instanceof PDFDict)) return false;
   const type = object.lookup(name('Type'));
   return type ? type === name('OCG') : object.has(name('Name'));
@@ -459,7 +471,8 @@ function layersOf(objects: PDFObject[]): Set<PDFObject | undefined> {
     found.add(object);
     const dict = object instanceof PDFRawStream ? object.dict : object;
     if (dict instanceof PDFDict) open.push(...['OC', 'OCGs', 'VE'].map((key) => dict.lookup(name(key))));
-    else if (dict instanceof PDFArray) open.push(...dict.asArray().map((_, index) => dict.lookup(index)));
+    // One by one, since a list may be longer than what a call takes.
+    else if (dict instanceof PDFArray) for (let index = 0; index < dict.size(); index++) open.push(dict.lookup(index));
   }
   return found;
 }
