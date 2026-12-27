@@ -281,7 +281,9 @@ and the work keeps its place on the screen:
 - **What comes and what goes moves the page along,** so that the work stays where it is. Browsers do that too, but not
   near the top of a page: measured on 2026-12-26 in Chromium, Firefox and WebKit. At the very top a page cannot be
   scrolled up any further, and the place of what has gone stays empty until something else is said. A page that is all in
-  the window cannot be scrolled at all, and gets longer by as much as it takes.
+  the window cannot be scrolled at all, and gets longer by as much as it takes. Only what changes on the page counts for
+  that. When a page gets shorter, or another one comes in its place, the browser scrolls by itself, and whoever chose a
+  tool far down on the home page would see an empty page if that were made up for.
 - **Whoever has done nothing since the button was pressed is led to the message:** `ref={bringIntoView}`. Whoever has gone
   on, which is to scroll, to type or to press something on the page, stays there. `UnseenNotice` then shows at the bottom
   how the message begins, with a button that leads there. A screen reader reads the message itself when it comes, and not

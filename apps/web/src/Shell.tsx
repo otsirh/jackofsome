@@ -6,7 +6,7 @@ import {
 import {
   startTransition, Suspense, use, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction,
 } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { handOut, type Answer, type Given } from './handOut.ts';
 import { InsideApp } from './InsideApp.tsx';
 import { keepKeyboard } from './keepKeyboard.ts';
@@ -65,6 +65,11 @@ function Page({ onChange }: { onChange: (lang: Lang) => void }) {
   const lang = useLang();
   const t = useMessages(messages);
   const { pathname } = useLocation();
+  const navigation = useNavigationType();
+  // Another page begins at its top. The browser knows only the way back, to where one has been on that page.
+  useLayoutEffect(() => {
+    if (navigation === 'PUSH') window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [pathname]);
   const chosen = useRef(lang);
   /** The language that was chosen, until it is here. `error` says what keeps it. */
   const [awaited, setAwaited] = useState<{ lang: Lang; error?: unknown } | null>(null);

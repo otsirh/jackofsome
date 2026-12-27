@@ -30,23 +30,33 @@ const Kept = memo(({ children }: { held: boolean; children: Elements }) => child
 
 /** By so many pixels the page goes on below its end. */
 const lengthenPage = (by: number): void => document.body.style.setProperty('--beyond', `${Math.max(0, by)}px`);
+const beyondEnd = (): number => parseFloat(document.body.style.getPropertyValue('--beyond')) || 0;
+
+interface Beginning {
+  onScreen: number;
+  onPage: number;
+}
 
 /** Makes up for all that changes above the work. Only a class hears of a change before it is on the page. */
-class Place extends Component<Props & { held: boolean }, object, number> {
+class Place extends Component<Props & { held: boolean }, object, Beginning> {
   private readonly region = createRef<HTMLDivElement>();
   private frame = 0;
 
-  /** Where the work begins on the screen. */
-  private end = () => this.region.current!.getBoundingClientRect().bottom;
-
-  getSnapshotBeforeUpdate() {
-    return this.end();
+  /** Where the work begins now. */
+  private beginning(): Beginning {
+    const { bottom } = this.region.current!.getBoundingClientRect();
+    return { onScreen: bottom, onPage: bottom + window.scrollY };
   }
 
-  componentDidUpdate(before: { held: boolean }, _: object, was: number) {
+  getSnapshotBeforeUpdate() {
+    return this.beginning();
+  }
+
+  componentDidUpdate(_: object, __: object, was: Beginning) {
     this.hold(was);
-    if (this.props.held && !before.held) this.watch();
-    if (!this.props.held) cancelAnimationFrame(this.frame);
+    // From here on anew, or the next frame would make up for the same once more, and take back what has been scrolled meanwhile.
+    cancelAnimationFrame(this.frame);
+    if (this.props.held) this.watch();
   }
 
   componentWillUnmount() {
@@ -56,26 +66,32 @@ class Place extends Component<Props & { held: boolean }, object, number> {
 
   /** Not everything that changes is rendered: a font arrives, and makes a line longer. */
   private watch() {
-    const [onScreen, onPage] = [this.end(), this.end() + window.scrollY];
+    const was = this.beginning();
     this.frame = requestAnimationFrame(() => {
-      if (Math.abs(this.end() + window.scrollY - onPage) > 0.5) this.hold(onScreen);
+      this.hold(was);
       this.watch();
     });
   }
 
-  private hold(was: number) {
-    if (Math.abs(this.end() - was) < 0.5) return;
+  private hold(was: Beginning) {
+    // If the work begins elsewhere only on the screen, the page was scrolled. The browser does that itself when a page gets
+    // shorter, or when there is another one in its place.
+    if (Math.abs(this.beginning().onPage - was.onPage) < 0.5) return;
     const region = this.region.current!;
+    const beyond = beyondEnd();
     Object.assign(region.style, { alignContent: '', minHeight: '' });
     lengthenPage(0);
     if (isAtWork() || window.scrollY > 0) {
       const { scrollHeight, clientHeight } = document.documentElement;
-      const more = this.end() - was;
-      lengthenPage(more - (scrollHeight - clientHeight - window.scrollY));
+      const now = this.beginning();
+      const more = now.onScreen - was.onScreen;
+      // For what is above the work and for nothing else: whoever was at the end of a long page would see an empty one.
+      const most = beyond + now.onPage - was.onPage;
+      lengthenPage(Math.min(most, more - (scrollHeight - clientHeight - window.scrollY)));
       window.scrollBy({ top: more, behavior: 'instant' });
     }
     // Beyond its top the page cannot be scrolled. What is lacking there stays empty, until something else is said.
-    const lacking = was - this.end();
+    const lacking = was.onScreen - this.beginning().onScreen;
     if (isAtWork() && lacking > 0.5) Object.assign(region.style, { alignContent: 'start', minHeight: `${region.offsetHeight + lacking}px` });
   }
 
