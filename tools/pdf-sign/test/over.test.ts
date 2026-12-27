@@ -93,6 +93,14 @@ const STAMP = '/Type /Annot /F 4 /Subtype /Stamp /Rect [100 80 200 120]';
 /** Objects of the finished file. */
 const entries = async (bytes: Uint8Array, id: number) => (await PDFDocument.load(bytes)).context.lookup(PDFRef.of(id), PDFDict);
 const n = (name: string) => PDFName.of(name);
+/**
+ * What the file says of the colors of a field: of its ground and of its frame. Readers that draw it anew, or make a box of it, go
+ * by that. And if the color of the frame is missing, Preview takes black. An empty list says that there is none.
+ */
+async function colorsOf(bytes: Uint8Array, id: number) {
+  const says = (await entries(bytes, id)).lookup(n('MK'), PDFDict);
+  return ['BG', 'BC'].map((key) => (says.has(n(key)) ? String(says.get(n(key))) : 'missing'));
+}
 
 describe('what is added to a page is seen on top of', () => {
   test.each<[string, Uint8Array, Uint8Array]>([
@@ -210,7 +218,8 @@ describe('a field that something was put on', () => {
     const bytes = await sign(file([[`${LINE} /DA (/F1 7 Tf 0 0 1 rg) /MK << /BG [1 1 .6] /BC [0 0 1] /R 0 >>`, `${YELLOW} ${FRAME} ${TYPED}`]]), items);
     expect(await textsIn(bytes)).toEqual({ page: 'BeforeHere', fields: ['Anna'] });
     // Without colors of its own: some readers paint the field anew, and that would hide everything again.
-    expect((await entries(bytes, 20)).lookup(n('MK'), PDFDict).keys()).toEqual([n('R')]);
+    expect(await colorsOf(bytes, 20)).toEqual(['[ ]', '[ ]']);
+    expect(String((await entries(bytes, 20)).lookup(n('MK'), PDFDict).get(n('R')))).toBe('0');
 
     const again = await sign(bytes, [], { name: 'Ivan' });
     expect(await textsIn(again)).toEqual({ page: 'BeforeHere', fields: ['Ivan'] });
@@ -233,8 +242,18 @@ describe('a field that something was put on', () => {
 
   test('has no drawing: what some readers would paint it with goes onto the page', async () => {
     const signed = await sign(file([[`${LINE} /MK << /BG [1 1 .6] /BC [0 0 1] >>`]]), items);
-    expect((await entries(signed, 20)).lookup(n('MK'), PDFDict).keys()).toEqual([]);
+    expect(await colorsOf(signed, 20)).toEqual(['[ ]', '[ ]']);
     expect(differing(await drawn(signed), await drawn(await sign(flat(YELLOW, '0 0 1 RG .5 .5 99 39 re S'), items)))).toBe(0);
+  });
+
+  // Some readers draw it all the same, and pdf.js does if the form asks for that.
+  test.each(['', '/NeedAppearances true'])('has no drawing and no ground, but a wide frame: what lies across that is seen %s', async (says) => {
+    const across = [{ ...items[0]!, x: 90 }];
+    const signed = await sign(file([['/Subtype /Widget /FT /Tx /T (name) /MK << /BC [0 0 1] >> /BS << /W 6 >>']], {
+      1: `<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [20 0 R] ${says} >> >>`,
+    }), across);
+    expect(await colorsOf(signed, 20)).toEqual(['missing', '[ ]']);
+    expect(differing(await drawn(signed), await drawn(await sign(flat('0 0 1 RG 6 w 3 3 94 34 re S'), across)))).toBe(0);
   });
 
   const PASSWORD = '/Subtype /Widget /FT /Tx /Ff 8192 /T (code) /V (Rila) /MK << /BG [1 1 .6] >>';
@@ -281,7 +300,7 @@ describe('a field that something was put on', () => {
   test('is for a signature and has no drawing: no reader shows its color, so that is not drawn either', async () => {
     const signed = await sign(file([[`${SIGNATURE} /MK << /BG [1 1 .6] /BC [0 0 1] >>`]]), items);
     // But if there is one that does, it does not hide anything any more.
-    expect((await entries(signed, 20)).lookup(n('MK'), PDFDict).keys()).toEqual([]);
+    expect(await colorsOf(signed, 20)).toEqual(['[ ]', '[ ]']);
     expect(differing(await drawn(signed), await drawn(await sign(flat(), items)))).toBe(0);
   });
 
@@ -339,6 +358,8 @@ describe('a note', () => {
     ['is left to them to draw as a line', ['/Subtype /Square /C [1 0 0]']],
     ['is left to them to write', ['/Subtype /FreeText /DA (/F1 9 Tf 0 g) /Contents (Paid)']],
     ['is a field without a color', ['/Subtype /Widget /FT /Tx /T (name) /MK << /BG [] /BC [0 0 1] >>']],
+    ['is a field with a wide frame around what was added', ['/Subtype /Widget /FT /Tx /T (name) /Rect [60 40 260 160] /MK << /BC [0 0 1] >> /Border [0 0 10]']],
+    ['is one that says nothing of the color of its wide frame', ['/Subtype /Widget /FT /Tx /T (name) /MK << /R 0 >> /BS << /W 15 >>']],
     ['is a list with nothing chosen in it', ['/Subtype /Widget /FT /Ch /T (list) /Opt [(One) (Two)]', LETTERS]],
   ])('that %s stays as it is', async (_, note) => {
     const bytes = file([note]);

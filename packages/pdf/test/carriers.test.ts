@@ -534,6 +534,8 @@ describe('a page carries what is under a box on another one, if there is somethi
     expect(await noted((doc) => ({ Subtype: 'Stamp', AP: { N: form(doc, '.1 w 0 0 10 10 re S', {}, { BBox: [0, 0, 10, 10] }) } }))).toEqual([]);
     expect(await noted(() => ({ Subtype: 'Square', IC: [1, 1, 1] }))).toEqual([1]);
     expect(await noted(() => ({ Subtype: 'Widget', FT: 'Tx', MK: { BG: [1] } }))).toEqual([1]);
+    // No color at all is written like this.
+    expect(await noted(() => ({ Subtype: 'Widget', FT: 'Tx', MK: { BG: [] } }))).toEqual([]);
     // There is nothing to see of these.
     expect(await noted((doc) => ({ Subtype: 'Stamp', F: 2, ...look(doc) }))).toEqual([]);
     for (const Subtype of ['Link', 'Popup', 'Widget']) expect(await noted(() => ({ Subtype }))).toEqual([]);

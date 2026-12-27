@@ -78,6 +78,7 @@ describe('the look at the finished file finds by itself what is over something t
     ['anything, once more is closed than was opened', '', '/AP << /N 41 0 R >>', { 41: predicted('Q 1 g 0 0 1 1 re f') }],
     ['a look that is stretched and turned', '', '/AP << /N 41 0 R >>', { 41: stream('1 g 0 0 20 25 re f', '/BBox [0 0 20 50] /Matrix [0 1 -1 0 0 0]') }],
     ['a field that is nothing but a color, which the viewer of Firefox makes a box of', '', '/Subtype /Widget /FT /Tx /T (name) /MK << /BG [1] >>'],
+    ['the wide frame of such a box', '', '/Subtype /Widget /FT /Tx /T (name) /MK << /BC [1 0 0] >> /BS << /W 8 >>'],
   ])('%s', async (_, look, says, more) => {
     expect(await isAsked(look, says, more)).toBe(true);
   });
@@ -96,6 +97,8 @@ describe('the look at the finished file finds by itself what is over something t
     ['a path that is not painted', '0 0 100 40 re n'],
     ['nothing', ' '],
     ['a hidden field with a color', '', '/F 2 /Subtype /Widget /FT /Tx /T (name) /MK << /BG [1] >>'],
+    ['the wide frame of a field around it', '', '/Subtype /Widget /FT /Tx /T (name) /MK << /BC [1 0 0] >> /BS << /W 4 >>'],
+    ['the wide frame of a hidden field', '', '/F 2 /Subtype /Widget /FT /Tx /T (name) /MK << /BC [1 0 0] >> /BS << /W 8 >>'],
     ['a ground beside it that only pdf.js can read', '', '/AP << /N 41 0 R >>', { 41: predicted('1 g 0 0 50 40 re f') }],
   ])('but not %s', async (_, look, says, more) => {
     expect(await isAsked(look, says, more)).toBe(false);

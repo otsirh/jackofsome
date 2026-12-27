@@ -151,16 +151,16 @@ export interface Look {
 
 /**
  * All that lies over what a page draws by itself: its fields and its notes, one after another. `from` is where that ends.
- * `alsoPrinted`: with those that are not on the screen, but on paper.
+ * `everywhere`: with those that are not on the screen but on paper, and the fields of which only some readers show their frame.
  */
-export function* looksOn(page: PDFPageLeaf, { from = 0, alsoPrinted = false } = {}): Generator<Look> {
+export function* looksOn(page: PDFPageLeaf, { from = 0, everywhere = false } = {}): Generator<Look> {
   const start = startOn(page);
   const notes = notesOf(page);
   const isField = (note: PDFDict) => note.lookup(name('Subtype')) === name('Widget');
   // pdf.js and Chrome draw all fields last, wherever they stand in the list. Preview goes by the list.
   for (const [index, note] of [...notes.filter((note) => !isField(note)), ...notes.filter(isField)].entries()) {
     const rect = boxIn(note.lookup(name('Rect')));
-    if (!rect || (isHidden(note) && !(alsoPrinted && isPrinted(note)))) continue;
+    if (!rect || (isHidden(note) && !(everywhere && isPrinted(note)))) continue;
     const box = overlap(start.box, rect);
     const view = { ...start, box, at: from + index + 1 };
     const [width, height] = [rect[2] - rect[0], rect[3] - rect[1]];
@@ -169,7 +169,7 @@ export function* looksOn(page: PDFPageLeaf, { from = 0, alsoPrinted = false } = 
     const drawing = lookOf(note);
     if (!drawing) {
       const step: Step = { ...view, kind: 'paint', what: () => note, shapes: () => [corners(box)] };
-      if (isDrawnByReader(note)) yield { note, box, edges, fit, step };
+      if (isDrawnByReader(note, everywhere ? ['BG', 'BC'] : ['BG'])) yield { note, box, edges, fit, step };
       continue;
     }
     const drawn = drawingOf(drawing, SAME, view);
@@ -547,11 +547,17 @@ function flagsOf(note: PDFDict): number {
   return flags instanceof PDFNumber ? flags.asNumber() : 0;
 }
 
-/** Whether readers give a note a look of their own, if it has none. A link has nothing to look at, and an empty field only if it says so. */
-function isDrawnByReader(note: PDFDict): boolean {
+/** Whether readers give a note a look of their own, if it has none. A link has nothing to look at, and an empty field only if it has one of these colors. */
+function isDrawnByReader(note: PDFDict, colors: string[]): boolean {
   const [kind, field] = [note.lookup(name('Subtype')), note.lookup(name('MK'))];
-  if (kind === name('Widget')) return field instanceof PDFDict && field.has(name('BG'));
+  if (kind === name('Widget')) return colors.some((key) => hasColor(field, key));
   return kind !== name('Link') && kind !== name('Popup');
+}
+
+/** Whether there is a color under this name. An empty list says that there is none. */
+export function hasColor(dict: PDFObject | undefined, key: string): boolean {
+  const color = dict instanceof PDFDict ? dict.lookup(name(key)) : undefined;
+  return color instanceof PDFArray && color.size() > 0;
 }
 
 /** How a note looks as it lies there. A box to tick has a look for each of its states. */

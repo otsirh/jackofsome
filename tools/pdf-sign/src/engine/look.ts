@@ -1,5 +1,5 @@
 import type { openPlainly } from '@jackofsome/pdf';
-import { areOver, around, hide, meet, type Box } from '@jackofsome/pdf/over';
+import { areOver, around, hide, isFrameOver, meet, type Box } from '@jackofsome/pdf/over';
 import { AnnotationMode, getDocument, OPS, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { fieldText } from './characters.ts';
 import { readStates } from './closer-look.ts';
@@ -107,17 +107,32 @@ async function isSeen(expected: Drawn[], page: PDFPageProxy, isEnclosed: boolean
  * but as pdf-lib reads such a drawing. This goes by what pdf.js reads.
  */
 async function isOnTop(page: PDFPageProxy, places: Box[]): Promise<boolean> {
-  const notes = await page.getAnnotations({ intent: 'any' }) as { rect: Box; annotationFlags: number; backgroundColor?: unknown }[];
+  const notes = await page.getAnnotations({ intent: 'any' }) as Note[];
   const over = notes.filter(({ rect }) => places.some((place) => areOver(rect, place)));
   if (over.length === 0) return true;
-  // The viewer of Firefox makes a box of a field, to type in, and gives it this color. One that is hidden is not there at all.
-  if (over.some(({ backgroundColor, annotationFlags }) => backgroundColor && (annotationFlags & HIDDEN) === 0)) return false;
+  if (over.some((note) => isBoxOver(note, places))) return false;
   for (const intent of ['display', 'print']) {
     const list = await page.getOperatorList({ intent, annotationMode: AnnotationMode.ENABLE });
     const painted = Array.from(paintedByNotes(list), (shape) => ({ shape, box: around(shape) }));
     if (places.some((place) => hide(painted.filter(({ box }) => meet(box, place)).map(({ shape }) => shape), place))) return false;
   }
   return true;
+}
+
+/** What pdf.js tells of a field or a note, as far as it is needed here. */
+interface Note {
+  subtype: string;
+  rect: Box;
+  annotationFlags: number;
+  backgroundColor?: unknown;
+  borderColor?: unknown;
+  borderStyle: { width: number };
+}
+
+/** The viewer of Firefox makes a box of a field, to type in, and gives it these colors. One that is hidden is not there at all. */
+function isBoxOver({ subtype, rect, annotationFlags, backgroundColor, borderColor, borderStyle }: Note, places: Box[]): boolean {
+  if (subtype !== 'Widget' || (annotationFlags & HIDDEN) !== 0) return false;
+  return Boolean(backgroundColor) || (Boolean(borderColor) && isFrameOver(rect, borderStyle.width, places));
 }
 
 /** Any of these three marks: of an unknown kind, hidden, or not for the screen. */

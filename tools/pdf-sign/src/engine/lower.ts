@@ -44,7 +44,7 @@ interface Known {
  * all of this stays as it is.
  */
 export function lower(page: PDFPageLeaf, places: Box[], { isOnSeveral, isSecret }: Known): Lowered {
-  const looks = [...looksOn(page, { alsoPrinted: true })];
+  const looks = [...looksOn(page, { everywhere: true })];
   const hiding = new Set(looks.filter((look) => hides(page, look, places)));
   const harmless = looks.filter((look) => !hiding.has(look) && places.some((place) => areOver(look.box, place)));
   const hasPictures = harmless.some(({ drawing }) => drawing && hasPicture(drawing));
@@ -129,9 +129,9 @@ function putDown({ note, drawing, edges, fit }: Look, isUnder: boolean, isSecret
   const says = entry(note, 'MK');
   if (says instanceof PDFDict) {
     // Some readers draw the field anew, or make a box of it to type in. With the colors of its ground and its frame that would
-    // hide everything again.
+    // hide everything again. So it says that it has none. If it said nothing, Preview would give it a black frame.
     const own = says.clone();
-    for (const key of ['BG', 'BC']) own.delete(name(key));
+    for (const key of ['BG', 'BC'].map(name)) if (own.has(key)) own.set(key, context.obj([]));
     note.set(name('MK'), own);
   }
   return ground && { drawing: ground, matrix: fit };

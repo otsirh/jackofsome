@@ -1,5 +1,5 @@
-import { PDFArray, PDFDict, PDFName, type PDFPageLeaf } from '@cantoo/pdf-lib';
-import { boxIn, type Look, type Step } from './drawn.ts';
+import { PDFArray, PDFDict, PDFName, PDFNumber, type PDFPageLeaf } from '@cantoo/pdf-lib';
+import { boxIn, hasColor, type Look, type Step } from './drawn.ts';
 import { around, overlap, type Box, type Shape } from './geometry.ts';
 import { hiding, SLACK, solid, Stack } from './stack.ts';
 
@@ -14,8 +14,9 @@ export { filledBy, linesAlong } from './paths.ts';
 export function hides(page: PDFPageLeaf, { note, box, drawing, step }: Look, places: Box[]): boolean {
   const under = places.filter((place) => areOver(box, place));
   if (under.length === 0) return false;
-  // Some readers make a box of a field, to type in, and give it this color, whatever its drawing looks like.
-  if (hasColor(note.lookup(name('MK')), 'BG')) return true;
+  // Some readers make a box of a field, to type in, and give it these colors, whatever its drawing looks like.
+  const colors = note.lookup(name('MK'));
+  if (hasColor(colors, 'BG') || (hasColor(colors, 'BC') && isFrameOver(boxIn(note.lookup(name('Rect')))!, frameWidth(note), under))) return true;
   if (!drawing) {
     const kind = note.lookup(name('Subtype'));
     const ground = kind instanceof PDFName ? SEEN_THROUGH.get(kind.decodeText()) : undefined;
@@ -55,16 +56,24 @@ export function isIn(note: PDFDict, places: Box[]): boolean {
   return box !== undefined && places.some((place) => areOver(box, place));
 }
 
+/** Whether a frame as wide as this lies over one of these places. It is drawn along the edges of the box, on the inside. */
+export function isFrameOver([left, bottom, right, top]: Box, width: number, places: Box[]): boolean {
+  const sides: Box[] = [[left, bottom, left + width, top], [right - width, bottom, right, top], [left, bottom, right, bottom + width], [left, top - width, right, top]];
+  return sides.some((side) => places.some((place) => areOver(side, place)));
+}
+
+/** How wide the frame of a field is. Readers take 1 if the file does not say. */
+function frameWidth(note: PDFDict): number {
+  const [style, older] = [note.lookup(name('BS')), note.lookup(name('Border'))];
+  const said = style instanceof PDFDict ? style.lookup(name('W')) : older instanceof PDFArray && older.size() > 2 ? older.lookup(2) : undefined;
+  return said instanceof PDFNumber ? said.asNumber() : 1;
+}
+
 /** Whether two boxes have more in common than their edges. */
 export function areOver(one: Box, other: Box): boolean {
   const [left, bottom, right, top] = overlap(one, other);
   return right - left > SLACK && top - bottom > SLACK;
 }
-
-const hasColor = (dict: unknown, key: string): boolean => {
-  const color = dict instanceof PDFDict ? dict.lookup(name(key)) : undefined;
-  return color instanceof PDFArray && color.size() > 0;
-};
 
 /** With these a color only makes darker what is there. What is written in black stays that. */
 const DARKENING = /^\[?\s*\/(?:Multiply|Darken|ColorBurn)\b/;
