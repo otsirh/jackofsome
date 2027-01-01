@@ -12,7 +12,7 @@ export { readPdf, unpackPdf, type PdfAnnotation, type PdfBookmark, type PdfConte
 export { readCameraNotes } from './readCameraNotes.ts';
 export { readZip } from './readZip.ts';
 export type { CameraNotes } from './samples/camera.ts';
-export { brokenGradient, brokenPicture, brokenStencil, fax, jpeg2000 } from './samples/decoded.ts';
+export { brokenGradient, brokenPicture, brokenStencil, fax, jpeg2000, scan, shapes } from './samples/decoded.ts';
 export { displayP3 } from './samples/displayP3.ts';
 export { insideFont } from './samples/insideFont.ts';
 export type { LockOptions } from './samples/lock.ts';

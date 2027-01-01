@@ -50,7 +50,7 @@ export interface PageOf {
   pages: number;
 }
 
-/** The page that is being drawn, and then the look through the finished file. */
+/** The page that is being drawn, and then all that is done with the file as a whole: it is put together and looked through. */
 export type Progress = PageOf | 'checking';
 
 /**
@@ -100,7 +100,8 @@ export async function save(
       // pdf.js keeps what it decoded for a page until it is told to let go. A page on screen stays as it is.
       page.cleanup();
     }
-    return redact(original, pictures, (pages) => (fontTellsOn = pages)).catch(async (error: unknown) => {
+    progress('checking');
+    return redact(original, pictures, (pages) => (fontTellsOn = pages), givenUp).catch(async (error: unknown) => {
       // The way out is a box on each of these pages. But if one cannot be drawn whole, that would be turned down too, and this says so.
       if (error instanceof UnreadablePagesError) for (const index of error.pages) await pictureOf(await pdf.doc.getPage(index + 1), [], []);
       throw error;
@@ -111,7 +112,6 @@ export async function save(
   // picture of what was seen takes its place. If there can be none, this fails.
   let changed = 0;
   for (;;) {
-    progress('checking');
     const otherwise = await changedPages(pdf, redacted, [...pdf.pages.keys()].filter((index) => !pictures.has(index)), givenUp);
     if (otherwise.length === 0) break;
     changed += otherwise.length;

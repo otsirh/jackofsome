@@ -4,6 +4,7 @@ import type { PageRef } from '@jackofsome/pdf';
 import { beyondOf, carriersOf, type Box } from '@jackofsome/pdf/carriers';
 import { PageCopier } from '@jackofsome/pdf/copy';
 import { cutFonts, renameAll } from '@jackofsome/pdf/fonts';
+import { rewriteScans, scansIn } from '@jackofsome/pdf/scans';
 import { load, pageFor } from '@jackofsome/pdf/write';
 import { Util, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { rectFrom, type Beyond, type Rect, type Size } from '../boxes.ts';
@@ -98,10 +99,11 @@ async function inFile(shown: PDFDocumentProxy, boxes: ReadonlyMap<number, Rect[]
  *
  * The fonts of the other pages have only the letters that these show. Where one has to stay as it was, and may tell
  * what was on the pages that are pictures, `tell` gets the pages (zero-based) that it is on. What these pages call
- * their fonts, pictures and the like is new, too.
+ * their fonts, pictures and the like is new, too. Scans that were made of the same shapes as some of those that stay
+ * behind get dots of their own.
  */
 export async function redact(
-  original: PDFDocument, pictures: ReadonlyMap<number, Picture>, tell: (pages: number[]) => void = () => {},
+  original: PDFDocument, pictures: ReadonlyMap<number, Picture>, tell: (pages: number[]) => void = () => {}, givenUp?: AbortSignal,
 ): Promise<Uint8Array> {
   const count = original.getPageCount();
   const result = await PDFDocument.create();
@@ -130,6 +132,7 @@ export async function redact(
   const kept = Array.from({ length: count }, (_, index) => index).filter((index) => !redacted.has(index));
   tell(await cutFonts(original, kept));
   await renameAll(original, kept);
+  const scans = scansIn(original);
   const copier = new PageCopier(result);
   const copies = copier.copy(original, kept, redacted);
   const unread = kept.filter((_, position) => copier.unread.includes(copies[position]!));
@@ -137,5 +140,6 @@ export async function redact(
 
   for (let index = 0; index < count; index++) result.addPage(redacted.get(index) ?? copies[kept.indexOf(index)]!);
   copier.finish();
+  await rewriteScans(result, scans, givenUp);
   return result.save({ updateFieldAppearances: false });
 }

@@ -1927,6 +1927,14 @@ and from how many others there were some. `renameAll()` numbers them anew, in th
 ask for them, and puts them into their lists like that. Lists from which the same drawing takes something get the same
 names. A form and its fields refer to fonts by name themselves, so nothing in their lists is renamed.
 
+Scans in black and white may share more than a list. Many programs that pack them as JBIG2 take the pages apart into
+shapes, a letter or the stroke of a pen, and write each shape once for many pages (`/JBIG2Globals`). Then a signature
+from under a box would be in the file with any other page. So if something that stays behind was made of the same
+shapes, `rewriteScans()` (`packages/pdf/src/scans.ts`) writes the scans of the other pages anew: dot by dot as pdf.js
+reads them, without any loss, and with nothing in them but their own dots. They take more room than with the shapes, 60
+to 105 KB for a page of text at 300 dots per inch. As a fax that would be 100 to 150 KB, and deflated 140 to 210 KB. All
+other scans stay as they are.
+
 A page without a box can carry what is under one all the same. What several pages draw is in the file once: many
 websites save a page as one tall picture that moves up from page to page, and a double page is cut in two by showing
 one half of it on each. So `carriersOf` (`packages/pdf/src/copy/carriers.ts`) follows what the pages draw, however
