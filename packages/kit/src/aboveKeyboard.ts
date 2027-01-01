@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { glide, glideOn } from './bringIntoView.ts';
+import { AFTER_FINGER, fingersOn, type Pressed } from './lifted.ts';
 import { isTurning } from './samePlace.ts';
 import { lowestEnd, reachOf, roomBelow, visibleWindow } from './visiblePart.ts';
 
@@ -28,10 +29,10 @@ export function useAboveKeyboard(input: RefObject<HTMLTextAreaElement | null>, {
     let { height, scale } = view;
     const stop = new AbortController();
     const { signal } = stop;
-    const on = <Type extends 'pointerdown' | 'pointerup' | 'pointercancel' | 'wheel'>(type: Type, act: (event: WindowEventMap[Type]) => void) =>
+    const on = <Type extends keyof WindowEventMap>(type: Type, act: (event: WindowEventMap[Type]) => void) =>
       window.addEventListener(type, act, { capture: true, passive: true, signal });
     /** What has been pressed since and is still held. A palm that rests on the glass was there before the text. */
-    const down = new Set<number>();
+    const down = new Map<number, Pressed>();
     let timer: ReturnType<typeof setTimeout>;
     /** Has the page looked at once more, as long as that is still to be done. */
     let again: (() => void) | undefined;
@@ -71,14 +72,16 @@ export function useAboveKeyboard(input: RefObject<HTMLTextAreaElement | null>, {
       glideOn();
       if (isHere(before)) lookOnceAtRest(before);
     }, { signal });
-    on('pointerdown', ({ pointerId }) => {
-      down.add(pointerId);
+    const letGo = (pointer: number) => {
+      down.delete(pointer);
+      again?.();
+    };
+    on('pointerdown', ({ pointerId, pointerType, target }) => {
+      down.set(pointerId, { pointerType, target });
       clearTimeout(timer);
     });
-    on('pointerup', ({ pointerId }) => {
-      down.delete(pointerId);
-      again?.();
-    });
+    on('pointerup', ({ pointerId }) => letGo(pointerId));
+    for (const type of AFTER_FINGER) on(type, ({ target }) => fingersOn(target, down).forEach(letGo));
     // It is the person who scrolls. When the browser takes a finger for that, it says so in this way.
     on('pointercancel', ({ pointerId }) => {
       down.delete(pointerId);

@@ -154,6 +154,31 @@ describe('what has to wait until all is let go', () => {
     expect(isDone()).toBe(true);
   });
 
+  // An iPhone tells of the press on the cursor in a text box, and of nothing after it but what comes of its menu.
+  test.each([
+    ['a word is selected', 'mouseup'], ['something is typed', 'keydown'], ['a word is put there', 'beforeinput'],
+    ['something is copied', 'copy'], ['something is pasted', 'paste'],
+  ])('does not wait for ever for a finger that the system has kept to itself, once %s there', (_, type) => {
+    tell('pointerdown', { target: TEXT_BOX, pointerType: 'touch' });
+    kit.whenLetGo(act);
+    tell(type, { target: PAGE });
+    expect(isDone()).toBe(false);
+    tell(type, { target: TEXT_BOX });
+    expect(isDone()).toBe(true);
+  });
+
+  test('waits for a palm and for the mouse, also while something is typed', () => {
+    press(1, 'touch');
+    tell('pointerdown', { target: TEXT_BOX, pointerId: 2 });
+    kit.whenLetGo(act);
+    tell('keydown', { target: TEXT_BOX, key: 'a' });
+    expect(isDone()).toBe(false);
+    tell('pointerup', { target: TEXT_BOX, pointerId: 2, buttons: 0 });
+    expect(isDone()).toBe(false);
+    tell('touchend', { touches: [] });
+    expect(isDone()).toBe(true);
+  });
+
   test('does not wait for ever for a button that was let go where the page could not see it', () => {
     press();
     kit.whenLetGo(act);

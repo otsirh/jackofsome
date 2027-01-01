@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { belongsToField, hasCommandKey, isSaveShortcut, shortcutLetter } from './keys.ts';
+import { AFTER_FINGER, fingersOn, type Pressed } from './lifted.ts';
 
 /**
  * What asks the page for something: the button that stands out, the one that shares, those in a message, and the menu of
@@ -16,8 +17,8 @@ const CLICK_COMES = 100;
 
 /** The person has scrolled, drawn or typed since they last asked for something. */
 let goneOn = false;
-/** The mouse, the pens and the fingers that are down, each with its kind. */
-const down = new Map<number, string>();
+/** The mouse, the pens and the fingers that are down. */
+const down = new Map<number, Pressed>();
 let isHeld = false;
 let release: ReturnType<typeof setTimeout>;
 const listeners = new Set<() => void>();
@@ -43,7 +44,7 @@ function letGoOfAll(): void {
   clearTimeout(release);
   hold(false);
 }
-const allOf = (type: string): number[] => [...down.keys()].filter((pointer) => down.get(pointer) === type);
+const allOf = (type: string): number[] => [...down.keys()].filter((pointer) => down.get(pointer)!.pointerType === type);
 
 /** Whether the person has gone on working since they last asked for something. Then they are not to be taken away from there. */
 export const isAtWork = (): boolean => goneOn;
@@ -79,7 +80,7 @@ export function watchHands(): void {
     goneOn = !asks(target);
     // On the scrollbar of the window nobody tells when it is let go. A list that opens may keep that to itself as well.
     if (!goneOn || button !== 0 || target === document.documentElement || (target as Element).closest('select')) return;
-    down.set(pointerId, pointerType);
+    down.set(pointerId, { pointerType, target });
     hold(true);
   });
   on(['pointermove'], ({ buttons, pointerId }) => {
@@ -92,6 +93,10 @@ export function watchHands(): void {
   });
   on(['touchend', 'touchcancel'], ({ touches }) => {
     if (touches.length === 0) letGo(...allOf('touch'));
+  });
+  on([...AFTER_FINGER], ({ target }) => {
+    const lifted = fingersOn(target, down);
+    if (lifted.length > 0) letGo(...lifted);
   });
 
   on(['wheel', 'touchmove'], () => (goneOn = true));

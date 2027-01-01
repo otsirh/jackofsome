@@ -159,6 +159,21 @@ for (const [tool, sheet] of Object.entries(SHEETS)) {
     await expectOnlyAfterIt(KEYBOARD);
   });
 
+  test(`it comes up also after a finger of which nobody says that it was lifted: ${tool}`, async ({ page, site }) => {
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await site.open(`/${tool}`);
+    await site.drop(await sheet());
+    await openText(page, HEIGHT - 60);
+    const input = page.locator('main textarea');
+    // Once on the cursor. That brings up the menu of the system, and Safari on an iPhone tells of nothing but the press.
+    await input.evaluate((input) => input.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', bubbles: true })));
+    // "Paste" in that menu. Then something above the work changes, as soon as the page is on its way.
+    await input.evaluate((input) => input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true })));
+    await page.evaluate(() => addEventListener('scroll', () => window.scrollBy({ top: -40, behavior: 'instant' }), { once: true }));
+    await site.openKeyboard(KEYBOARD);
+    await expect.poll(async () => (await place(page)).bottom).toBeLessThan(HEIGHT - KEYBOARD - STRIP);
+  });
+
   test(`where only a part of a pixel is still covered, nothing is moved with every letter: ${tool}`, async ({ page, site }) => {
     await page.setViewportSize({ width: WIDTH, height: HEIGHT });
     await site.open(`/${tool}`);

@@ -1,5 +1,5 @@
 import { setTimeout } from 'node:timers/promises';
-import { expect, PALMS, pdf, test, type Page, type Palm, type Place, type Site } from '@jackofsome/e2e';
+import { expect, PALMS, pdf, test, type Locator, type Page, type Palm, type Place, type Site } from '@jackofsome/e2e';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chromium lets a test have a pen and fingers on the screen at once');
 test.use({ hasTouch: true });
@@ -98,4 +98,28 @@ test('a page of the file is taken only once the page has heard of all that the f
   await page.clock.runFor(200);
   await expect(taken).toHaveCount(1);
   await hands.fingers();
+});
+
+test('a finger that rests takes a page, although the one before it is still said to be there', async ({ page, site }) => {
+  await site.open('/pdf-pages');
+  await site.drop([await pdf('contract.pdf', ['First', 'Second', 'Third']), await pdf('locked.pdf', ['Fourth', 'Fifth'], { password: 'secret' })]);
+  const middle = async (thing: Locator): Promise<Place> => {
+    const { x, y, width, height } = (await thing.boundingBox())!;
+    return [x + width / 2, y + height / 2];
+  };
+  const hands = await site.hands(page.locator('body'));
+  // Safari on an iPhone tells nothing of a finger on the cursor but that it is down, and takes the next one for the second. Here
+  // the first one does stay. But the key in the field means that the hand has gone on.
+  const password = page.getByLabel('Password', { exact: true });
+  await password.fill('secret');
+  const lost = await middle(password);
+  await hands.fingers(lost);
+  await password.press('Enter');
+  await expect(tiles(page)).toHaveCount(5);
+  const [[x, y], [toX]] = [await middle(tiles(page).first()), await middle(tiles(page).nth(2))];
+  await hands.fingers(lost, [x, y]);
+  await expect(page.locator('[data-dragged]')).toHaveCount(1);
+  for (let step = 1; step <= 10; step++) await hands.fingers(lost, [x + ((toX + 40 - x) * step) / 10, y]);
+  await hands.fingers();
+  await expect.poll(() => order(page)).toBe('23112');
 });

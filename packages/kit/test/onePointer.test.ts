@@ -39,6 +39,8 @@ interface Press {
   getCoalescedEvents?: () => { timeStamp: number; clientX: number; clientY: number; pageX: number; pageY: number }[];
 }
 
+const TEXT_BOX = new EventTarget();
+
 /** A canvas, and the pointers over it. What it makes of what they do is in `done`. */
 function start(options?: Parameters<typeof onePointer>[1], what: Finger = 'draws') {
   const [canvas, wholePage] = [new EventTarget(), new EventTarget()];
@@ -52,7 +54,8 @@ function start(options?: Parameters<typeof onePointer>[1], what: Finger = 'draws
       last = [clientX, clientY];
       const place = { clientX, clientY, pageX: clientX + page.scrollX, pageY: clientY + page.scrollY };
       const composedPath = () => [canvas, wholePage];
-      const event = { type, pointerType, pointerId: 1, isPrimary: true, button: -1, buttons: 0, ...place, timeStamp, composedPath, ...own, ...other };
+      const target = onCanvas ? canvas : TEXT_BOX;
+      const event = { type, target, pointerType, pointerId: 1, isPrimary: true, button: -1, buttons: 0, ...place, timeStamp, composedPath, ...own, ...other };
       glass.hear(event);
       if (hand.hadRested(event) && hand.rested()) done.push(`begin, by the ${name}`);
       for (const step of hand.hear(event)) done.push(`${step}, by the ${name}`);
@@ -60,8 +63,8 @@ function start(options?: Parameters<typeof onePointer>[1], what: Finger = 'draws
     };
     return {
       down: (x = 100, y = 100, press: Press = {}) => tell('pointerdown', [x, y], { button: 0, buttons: 1, ...press }),
-      /** Somewhere else on the page, such as on the toolbar. */
-      downBeside: () => tell('pointerdown', [0, 0], { button: 0, buttons: 1 }, false),
+      /** Somewhere else on the page, such as in a text box. */
+      downBeside: (press: Press = {}) => tell('pointerdown', [0, 0], { button: 0, buttons: 1, ...press }, false),
       move: (x: number, y = 100, buttons = 1) => tell('pointermove', [x, y], { buttons }),
       /** Where it went while the page was busy, and how long after the place before. Then the page hears of all that in one move. */
       goUnheard: (...way: [time: number, x: number][]) => {
@@ -98,6 +101,13 @@ function start(options?: Parameters<typeof onePointer>[1], what: Finger = 'draws
     },
     holdsPage: () => hand.holdsPage(),
     leave: () => hand.leave(),
+    /** One finger leaves the glass, and so many are still there. */
+    fingerLeaves: (identifier: number, left: number) => {
+      const list = (...identifiers: number[]) => identifiers.map((id) => ({ identifier: id })) as unknown as TouchList;
+      glass.hearLeave({ changedTouches: list(identifier), touches: list(...Array.from({ length: left }, (_, index) => 100 + index)) });
+    },
+    /** Something becomes of the text box that is only heard once no finger is on it any more. */
+    textBoxIsUsed: () => glass.hearAfterFinger({ target: TEXT_BOX }),
   };
 }
 
@@ -456,6 +466,44 @@ test('until it has rested, a finger can be about to scroll or to make the page l
     hands.finger.up();
     expect(hands.done).toEqual([`begin, by the ${tool}`]);
   }
+});
+
+test('a finger is the first one also if Safari never said that the one before was lifted', () => {
+  // What brings up the menu with "Paste" is kept from the page: it hears of the press, and of nothing after that.
+  const ways: Record<string, (hands: ReturnType<typeof start>) => void> = {
+    'its end comes only with the next finger': ({ fingerLeaves }) => fingerLeaves(1, 1),
+    'something was pasted there': ({ textBoxIsUsed }) => textBoxIsUsed(),
+    'none is left on the glass': ({ fingerLeaves }) => fingerLeaves(9, 0),
+  };
+  for (const [way, use] of Object.entries(ways)) {
+    for (const [what, begins] of [['rests', ['begin, by the finger']], ['draws', []]] as const) {
+      const hands = start({ zooms: true }, what);
+      hands.pointer('lost finger', 'touch').downBeside();
+      hands.wait(50);
+      use(hands);
+      const next = hands.pointer('next finger', 'touch', { pointerId: 2, isPrimary: false });
+      next.down();
+      hands.rest();
+      expect(hands.done, `${way}, and the next one ${what}`).toEqual(begins.length > 0 ? begins : ['begin, by the next finger']);
+      // And one beside it is the second.
+      hands.wait(50);
+      hands.second.down(200);
+      expect(hands.done.at(-1)).toMatch(/^drop, /);
+    }
+  }
+});
+
+test('a palm that holds the page is still there, whatever becomes of a text box or of other fingers', () => {
+  const { done, second, pointer, wait, rest, fingerLeaves, textBoxIsUsed } = start({}, 'rests');
+  const palm = pointer('palm', 'touch', { pointerId: 3 });
+  palm.down();
+  palm.cancel();
+  wait(1000);
+  textBoxIsUsed();
+  fingerLeaves(9, 1);
+  second.down(300);
+  rest();
+  expect(done).toEqual([]);
 });
 
 test('where it takes only a tap, a finger that goes any further scrolls the page', () => {

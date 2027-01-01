@@ -1,5 +1,6 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { later } from './later.ts';
+import { AFTER_FINGER, fingersOn, type Pressed } from './lifted.ts';
 import { onWindow } from './onWindow.ts';
 import { takeHold } from './takeHold.ts';
 import { twoFingers } from './twoFingers.ts';
@@ -24,6 +25,8 @@ const SCROLLING = 5;
 const AT_REST = { idle: 150, busy: 500 };
 
 const POINTERS = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
+/** When a finger leaves the glass, also one that the browser has taken from the page to scroll it. */
+const LEAVES = ['touchend', 'touchcancel'] as const;
 
 interface Options {
   /** Two fingers move the page there and make it larger, also once the first one draws. `touch-action` has to let them. */
@@ -42,7 +45,7 @@ export type Finger =
   | 'taps';
 
 type Step = 'move' | 'end' | 'drop' | 'tap';
-type Heard = Pick<PointerEvent, 'type' | 'pointerId' | 'pointerType' | 'isPrimary' | 'button' | 'buttons' | 'clientX' | 'clientY' | 'pageX' | 'pageY' | 'timeStamp' | 'composedPath'> & {
+type Heard = Pick<PointerEvent, 'type' | 'target' | 'pointerId' | 'pointerType' | 'isPrimary' | 'button' | 'buttons' | 'clientX' | 'clientY' | 'pageX' | 'pageY' | 'timeStamp' | 'composedPath'> & {
   /** Older ones of Safari do not have it. */
   getCoalescedEvents?: () => Pick<PointerEvent, 'clientX' | 'clientY' | 'pageX' | 'pageY' | 'timeStamp'>[];
 };
@@ -62,16 +65,33 @@ const areasUnder = (press: Heard): EventTarget[] =>
 /** Knows what else was going on when something is pressed. */
 export function watchGlass() {
   let pen = -Infinity;
-  /** When the first finger came down that is on the glass, wherever on the page. */
+  /** The fingers on the glass, wherever on the page, and when the first of them came down. */
+  const fingers = new Map<number, Pressed>();
   let finger = -Infinity;
+  /** Safari counts one that it has kept from the page as still there, and calls the next one the second. */
+  const isFirst = ({ isPrimary, pointerId }: Heard): boolean => isPrimary || [...fingers.keys()].every((other) => other === pointerId);
   /** The page, and the parts of it that scroll by themselves. */
   const scrolled = new WeakMap<EventTarget, Scrolling>();
   return {
     /** Also of a pen that is still in the air, that has its button pressed or that is turned around to erase. Those draw nothing. */
-    hear({ type, pointerType, isPrimary, timeStamp }: Heard): void {
+    hear(event: Heard): void {
+      const { type, pointerType, pointerId, target, timeStamp } = event;
       if (pointerType === 'pen') pen = timeStamp;
-      if (type === 'pointerdown' && pointerType === 'touch' && isPrimary) finger = timeStamp;
+      if (pointerType !== 'touch') return;
+      if (type === 'pointerup') fingers.delete(pointerId);
+      if (type !== 'pointerdown') return;
+      if (isFirst(event)) {
+        fingers.clear();
+        finger = timeStamp;
+      }
+      fingers.set(pointerId, { pointerType, target });
     },
+    /** Safari has the same numbers for its touches and its pointers. Elsewhere the last one that leaves is enough to know. */
+    hearLeave({ touches, changedTouches }: Pick<TouchEvent, 'touches' | 'changedTouches'>): void {
+      for (const { identifier } of changedTouches) fingers.delete(identifier);
+      if (touches.length === 0) fingers.clear();
+    },
+    hearAfterFinger: ({ target }: Pick<Event, 'target'>): void => fingersOn(target, fingers).forEach((pointer) => fingers.delete(pointer)),
     hearScroll({ target, timeStamp }: Pick<Event, 'target' | 'timeStamp'>): void {
       const { last, times, stood } = scrolled.get(target!) ?? NEVER;
       const now = { last: timeStamp, times: stood && timeStamp - last > AT_REST.idle ? 1 : times + 1, stood: false };
@@ -81,8 +101,10 @@ export function watchGlass() {
     },
     /** That goes by the time and not by whether the pen has left: the page is not always told, and a finger must never be shut out for good. */
     isPenAtHand: ({ timeStamp }: Heard): boolean => timeStamp - pen < PEN_AT_HAND,
+    /** Whether it is the only one of its kind that is down, whatever the browser says. The page has to have heard of the press already. */
+    isFirst,
     /** Whether it is the second of two fingers that belong together. A thumb that holds the phone has been there for longer. */
-    isSecond: ({ isPrimary, timeStamp }: Heard): boolean => !isPrimary && timeStamp - finger < TOGETHER,
+    isSecond: (press: Heard): boolean => !isFirst(press) && press.timeStamp - finger < TOGETHER,
     /** Whether what is pressed glides away under the finger. A busy page may have scrolled on by the time that it hears of the press. */
     isGliding: (areas: EventTarget[], press: number): boolean => areas.some((area) => {
       const { last, times, stood } = scrolled.get(area) ?? NEVER;
@@ -132,7 +154,7 @@ export function onePointer(glass: ReturnType<typeof watchGlass>, { zooms = false
       const press = event.type === 'pointerdown';
       if (pair.areThere()) {
         // The same goes for the two as for one finger below.
-        if (event.pointerType === 'pen' || (press && event.isPrimary)) pair.forget();
+        if (event.pointerType === 'pen' || (press && glass.isFirst(event))) pair.forget();
         else pair.hear(event);
         return [];
       }
@@ -153,7 +175,7 @@ export function onePointer(glass: ReturnType<typeof watchGlass>, { zooms = false
         return ['move'];
       }
       // If it is the first of its kind on the glass, the one before has left, and the page was not told.
-      if (press && event.isPrimary && event.pointerType === holder.type) return letGo('drop');
+      if (press && event.pointerType === holder.type && glass.isFirst(event)) return letGo('drop');
       if (holder.type !== 'touch') return [];
       if (event.pointerType === 'pen' || (press && event.pointerType === 'mouse')) return letGo('drop');
       if (!press || (holder.begun && !zooms)) return [];
@@ -176,7 +198,7 @@ export function onePointer(glass: ReturnType<typeof watchGlass>, { zooms = false
       const isTouch = type === 'touch';
       const areas = areasUnder(press);
       if (isTouch) {
-        if (glass.isPenAtHand(press) || (finger === 'rests' ? !press.isPrimary : zooms && glass.isSecond(press))) return false;
+        if (glass.isPenAtHand(press) || (finger === 'rests' ? !glass.isFirst(press) : zooms && glass.isSecond(press))) return false;
         // Where a page can be scrolled, people stop it with a finger, and mean nothing of what lies under it.
         if (finger !== 'draws' && glass.isGliding(areas, since)) return false;
       }
@@ -312,7 +334,11 @@ export function useOnePointer<What extends unknown[] = []>({ rests, finger, begi
   });
   // `useEffect` may stop listening only a moment after the canvas has gone.
   useLayoutEffect(() => {
-    const stops = POINTERS.map((type) => onWindow(type, glass.hear));
+    const stops = [
+      ...POINTERS.map((type) => onWindow(type, glass.hear)),
+      ...LEAVES.map((type) => onWindow(type, glass.hearLeave)),
+      ...AFTER_FINGER.map((type) => onWindow(type, glass.hearAfterFinger)),
+    ];
     stops.push(onWindow('scroll', glass.hearScroll));
     // It is told once for all of them, however often this is asked for, and may go on when they have gone.
     window.visualViewport!.addEventListener('scroll', glass.hearScroll);

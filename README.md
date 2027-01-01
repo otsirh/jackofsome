@@ -343,6 +343,13 @@ long as a finger is down: many press twice where once is enough, and the second 
 known by its looks: the one that stands out and the one right before it, or one in a message. New files ask for something
 as well, and so does another language.
 
+An iPhone does not always say that a finger was lifted. If a touch in a text brings up the menu with "Paste", or
+selects a word, the page hears that the finger came down, and of its end only with the next touch, or never. That next
+one is then called the second on the glass (seen in iOS 27.3 on 2026-12-27). The page would wait with its messages,
+with ⌘S and with a text that is still covered, and pdf-pages would not take the page under a finger that rests. So
+whatever the page hears of a text only once nobody touches it any more, such as a key or a paste, says that the finger
+has gone (`lifted.ts` in the kit).
+
 ### Work that is in no file
 
 Before work is lost, a tool asks: when the person closes the tab or follows a link (`useUnsavedGuard()` from

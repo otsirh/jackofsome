@@ -9,7 +9,7 @@ export class Hands {
 
   constructor(private readonly browser: CDPSession, private readonly onGlass: (place: Place) => Point) {}
 
-  /** Where the fingers are from now on. With fewer than before, the last ones have been lifted. */
+  /** Where the fingers are from now on. Without a place all of them are lifted: Chromium has no way to lift only one of two. */
   async fingers(...places: Place[]): Promise<void> {
     await this.touch(places.length === 0 ? 'touchEnd' : places.length > this.down ? 'touchStart' : 'touchMove', places);
   }

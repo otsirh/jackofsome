@@ -321,6 +321,16 @@ test('what is in the hand is in the file as it is let go', async ({ page, site, 
   expect([mark.x + mark.width / 2, mark.y + mark.height / 2]).toEqual([expect.closeTo(300, -1.2), expect.closeTo(250, -1.2)]);
 });
 
+test('it does not wait for a finger of which nobody says that it was lifted', async ({ page, site }) => {
+  await site.open('/json');
+  const input = page.getByRole('textbox', { name: 'JSON' });
+  await input.fill('[1,2]');
+  await expect(button(page, 'Download')).toBeVisible();
+  // On the cursor, which brings up the menu of the system. Safari on an iPad tells of nothing but the press.
+  await input.evaluate((input) => input.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', bubbles: true })));
+  await site.download(() => press(page));
+});
+
 test('the person is led to what the tool has to say, as after a press on the button', async ({ page, site }) => {
   await site.open('/pdf-redact');
   await site.drop(await pdf('contract.pdf', ['One', 'Two', 'Three']));
