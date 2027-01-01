@@ -39,7 +39,7 @@ export function keepKeyboard() {
   const changes = new MutationObserver(() => {
     if (waiting || !on || on.isConnected) return;
     waiting = true;
-    // React tells a tool only after the page has been drawn.
+    // A tool may still put the keyboard on something itself, and React may tell it only after the page has been drawn.
     requestAnimationFrame(() => setTimeout(goOn));
   });
   const onFocusIn = ({ target }: FocusEvent) => {

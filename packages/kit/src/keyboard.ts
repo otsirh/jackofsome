@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEvent } from 'react';
 import { belongsToField, ignoreHeldKey } from './keys.ts';
 
 /**
@@ -37,7 +37,8 @@ export function useKeyboard(next: (last: HTMLElement) => HTMLElement | null, wor
     };
   }, []);
 
-  useEffect(() => {
+  // At once. The shell goes on by itself soon after something has gone, and on a slow computer it would come first (`keepKeyboard()`).
+  useLayoutEffect(() => {
     const wanted = asked !== answered.current;
     answered.current = asked;
     // Deleted, undone or done with. The browser then leaves the keyboard on nothing at all.

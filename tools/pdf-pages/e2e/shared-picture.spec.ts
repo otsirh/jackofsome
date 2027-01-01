@@ -96,6 +96,28 @@ test('if a page still carries a part of a deleted one, the person is asked befor
   for (const [color, within] of [['#000000', 100], ['#e04030', 20]] as const) expect(now.find(color, within)).toBeNear(before.find(color, within)!, 2);
 });
 
+test('on a slow computer too the keyboard is back where it came from when the question has gone', async ({ page, site }) => {
+  // There everything takes React so long that it lets the browser go on in between, and what it still has to do comes late.
+  await page.addInitScript(() => {
+    const { postMessage } = MessagePort.prototype;
+    MessagePort.prototype.postMessage = function (message: unknown) {
+      setTimeout(() => postMessage.call(this, message), 100);
+    };
+    const now = performance.now.bind(performance);
+    let lost = 0;
+    performance.now = () => now() + (lost += 10);
+  });
+  await site.open('/pdf-pages');
+  await site.drop(spread);
+  await page.getByRole('button', { name: 'Move later: Page 1' }).click();
+  await page.getByRole('button', { name: 'Delete: Page 1' }).click();
+  await page.getByRole('button', { name: 'Download PDF' }).click();
+  await site.tabTo(page.getByRole('button', { name: 'Save as a picture' }));
+  await site.download(() => page.keyboard.press('Enter'));
+  await expect(page.getByRole('alert')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeFocused();
+});
+
 test('a page that becomes a picture, or is shown as one, has letters with gray edges', async ({ page, site, looks }) => {
   await site.open('/pdf-pages');
   await site.drop(spread);
