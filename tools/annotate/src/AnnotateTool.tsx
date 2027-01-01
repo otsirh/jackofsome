@@ -1,4 +1,4 @@
-import { aboutDrawing, IMAGE_PICKER, imageFailure, imageMessages, isLossy, openImage, useLacking, type ImageFailure } from '@jackofsome/image';
+import { aboutDrawing, IMAGE_PICKER, imageFailure, imageMessages, isAnimated, isLossy, openImage, useLacking, type ImageFailure } from '@jackofsome/image';
 import {
   bringIntoView, Dropzone, FileError, isMistake, kitMessages, MissingNotice, Notices, readBytes, Sentence, useLate, useMessages, usePageFiles,
   useSettled, type FileFailure, type ToolProps,
@@ -15,13 +15,16 @@ export interface OpenedImage {
   /** How many bytes there were in its file, and whether it has lost something to come to so few: null if the file did not tell. */
   size: number;
   lossy: boolean | null;
+  /** The picture in the file moves. What is opened does not: it is the first frame. */
+  animated: boolean;
   bitmap: ImageBitmap;
 }
 
 export default function AnnotateTool({ initialFile }: ToolProps) {
   const t = useMessages(messages);
   const { opening: openingText, late, notOpened, fileFailures } = useMessages(kitMessages);
-  const problems = { ...t, ...useMessages(imageMessages), notOpened, ...fileFailures };
+  const ofImages = useMessages(imageMessages);
+  const problems = { ...t, ...ofImages, notOpened, ...fileFailures };
   const lacking = useLacking();
   const [image, setImage] = useState<OpenedImage | null>(null);
   const [problem, setProblem] = useState<'openFailed' | 'notOpened' | 'nothingToPaste' | ImageFailure | FileFailure | null>(null);
@@ -43,12 +46,12 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
     // It was about the image before, and this one may have to wait for a file of the site.
     setProblem(null);
     try {
-      const lossy = isLossy(await readBytes(file));
+      const { lossy, animated } = await lookInto(file);
       const bitmap = await openImage(file, signal);
       // Only now: an image that does not open takes the place of nothing, and there may be more to lose by the time it does.
       if (signal.aborted || (dirty.current && !window.confirm(t.unsaved))) return bitmap.close();
       dirty.current = false;
-      setImage({ name, size: file.size, lossy, bitmap });
+      setImage({ name, size: file.size, lossy, animated: animated || Boolean(aboutDrawing(bitmap)?.moves), bitmap });
     } catch (error) {
       if (signal.aborted) return;
       console.error(error);
@@ -86,6 +89,7 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
         <Notices>
           {slow ? <p className={css.problem} role="status">{isLate ? late(1) : openingText}</p>
             : problem && <p className={`error ${css.problem}`} role="alert" ref={bringIntoView}>{problems[problem]}</p>}
+          {image.animated && <p className={`notice ${css.problem}`} role="status">{ofImages.animated}</p>}
           {lacking(aboutDrawing(image.bitmap)?.lacks).map((notice) => <p key={notice} className={`notice ${css.problem}`} role="status"><Sentence>{notice}</Sentence></p>)}
         </Notices>
         <Annotator
@@ -118,6 +122,15 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
       <MissingNotice />
     </main>
   );
+}
+
+/**
+ * What only the bytes of a file tell about its picture. Nothing holds on to them after that: once the picture is open, all of its
+ * pixels are in memory, and there may be no room for the file as well.
+ */
+async function lookInto(file: Blob): Promise<Pick<OpenedImage, 'lossy' | 'animated'>> {
+  const bytes = await readBytes(file);
+  return { lossy: isLossy(bytes), animated: isAnimated(bytes) };
 }
 
 /** Frees an image once it is off the screen. A photo takes tens of megabytes, and a phone has few to spare. */

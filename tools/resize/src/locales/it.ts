@@ -16,7 +16,6 @@ const texts: Texts = {
     tooLarge: 'Questa immagine è troppo grande per questo browser. Imposta un limite più basso per il lato lungo.',
   },
   capped: 'Questo browser non ha spazio per un’immagine così grande, quindi è stata rimpicciolita.',
-  still: 'Un’animazione diventa un’immagine fissa.',
   clean: 'I nuovi file non conservano nulla della fotocamera, per esempio il luogo dello scatto.',
 };
 

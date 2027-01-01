@@ -26,12 +26,14 @@ const WIDTH = 595;
 const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
   async annotate(twins) {
     await twins.open('/annotate');
-    const drawing = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><text x="20" y="300" font-family="zebra">zebra</text></svg>';
+    const drawing = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><text x="20" y="300" font-family="zebra">zebra<animate attributeName="x" to="40" dur="1s"/></text></svg>';
     await twins.both(({ site }) => site.drop(textFile('zebra.svg', drawing)));
     await twins.expectSame('This browser does not have the font zebra');
+    await twins.expectSame('An animation becomes a still image.');
     await press(twins, 'Hide');
     await twins.expectSame('Drag over what must not be seen.');
-    await twins.both(({ page, site }) => site.drag(page.locator('canvas'), [50, 50], [300, 200], 600));
+    // Not as far as where the page would have to be scrolled: the buttons stay at its top, and would be over the beginning.
+    await twins.both(({ page, site }) => site.drag(page.locator('canvas'), [50, 50], [300, 120], 600));
     await press(twins, 'Text');
     await twins.both(({ page, site }) => site.clickAt(page.locator('canvas'), [400, 100], 600));
     await write(twins, 'zebra');

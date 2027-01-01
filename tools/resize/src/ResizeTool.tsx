@@ -79,7 +79,8 @@ interface Item {
 export default function ResizeTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
   const { notOpened, fileFailures, fileList, late } = useMessages(kitMessages);
-  const failures = { ...t.failures, ...useMessages(imageMessages), browser: notOpened, ...fileFailures };
+  const ofImages = useMessages(imageMessages);
+  const failures = { ...t.failures, ...ofImages, browser: notOpened, ...fileFailures };
   const lacking = useLacking();
   const lang = useLang();
   const [form, setForm] = useState(savedForm);
@@ -327,7 +328,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
               {failure && result && <p className={css.muted}>{fileList.before}</p>}
               {!failure && !result && <p className={css.muted} role="status">{item.isLate ? late(1) : isInWork ? t.working : fileList.waiting}</p>}
               {result?.capped && <p className={css.muted}>{t.capped}</p>}
-              {item.animated && <p className={css.muted}>{t.still}</p>}
+              {item.animated && <p className={css.muted}>{ofImages.animated}</p>}
               {lacking(item.lacks).map((notice) => <p key={notice} className={css.muted}><Sentence>{notice}</Sentence></p>)}
             </FileRow>
           );

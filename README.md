@@ -499,10 +499,10 @@ no longer than reading the file. One without it is followed block by block, as a
 bytes from a missing half. Two things cannot be told: a BMP or a WebP that was filled up with zeros to its full length,
 and damage in the middle of a file that has its end.
 
-Of an animated image, only the first frame is opened. `resize` says so, because its file takes the place of one that
-moved. The other tools do not: on a page, or under marks, a still image is what a person expects. Whether an image moves
-is told by counting its frames (`isAnimated()` in `sniff.ts`), and not by its format or by what the file calls itself:
-many a GIF holds a single image, and so can a HEIC or an AVIF that says it is a sequence.
+Of an animated image, only the first frame is opened. `resize` and `annotate` say so, because their file takes the place
+of one that moved. The PDF tools do not: on a page, a still image is what a person expects. Whether an image moves is
+told by counting its frames (`isAnimated()` in `sniff.ts`), and not by its format or by what the file calls itself: many
+a GIF holds a single image, and so can a HEIC or an AVIF that says it is a sequence.
 
 Drawing and saving are in `scale.ts`. The browser limits how large an image it can hold (Safari on an older iPhone:
 4096 × 4096 pixels in total), but going over the limit gives no error: the canvas stays empty, and Chrome saves only

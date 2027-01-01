@@ -16,8 +16,8 @@ const unknown = (name: string): TestFile => ({ name, bytes: Uint8Array.of(0, 1, 
 const svg = (name: string, content: string) => textFile(`${name}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">${content}</svg>`);
 /** Its letters are in a font that nobody has. They are white, so that nobody takes them for a signature. */
 const words = `<rect width="600" height="400" fill="#fff"/><text y="99" fill="#fff" font-family="${LONG}">Text</text>`;
-/** With a picture in it that is in another file as well. */
-const drawing = svg(LONG, `${words}<image width="60" height="40" href="photo.jpg"/>`);
+/** With a picture in it that is in another file as well, and it moves. */
+const drawing = svg(LONG, `${words}<image width="60" height="40" href="photo.jpg"/><animate attributeName="opacity" to="1" dur="1s"/>`);
 /** Signed, locked, not complete, a portfolio with another file in it, with a field that a script would work out and one for a password: there is something to say about each. */
 const contract = rawPdf(`${LONG}.pdf`, {
   ...rawPages(['Maria Petrova', 'Signed by Maria Petrova']),
@@ -89,9 +89,10 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await button(page, 'Copy').click();
     await expect(said(page).last()).toContainText('The browser did not allow copying.');
     await expectNotes(page);
+    await expect(page.getByText('An animation becomes a still image.')).toBeVisible();
     // Its hint is the longest.
     await button(page, 'Hide').click();
-    await site.expectToFit('a drawing that lacks a picture, is cropped, has a mark and could not be copied, and another image that was left out');
+    await site.expectToFit('a drawing that moves and lacks a picture, is cropped, has a mark and could not be copied, and another image that was left out');
     await button(page, 'Text').click();
     await site.clickAt(canvas, [100, 100], 560);
     await page.keyboard.insertText(`${LONG} `.repeat(60));
