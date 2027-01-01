@@ -20,12 +20,15 @@ export function keepSite(lang: Lang): void {
   if (!isFirst) return tell();
   // On the first visit there is no worker yet, and after a deploy a new one comes, with other files to fetch.
   workers.addEventListener('controllerchange', tell);
-  const start = () => {
+  const start = async () => {
     tell();
-    workers.register(`${import.meta.env.BASE_URL}service-worker.js`).catch(() => {
-      // Some browsers let a page store nothing, by the wish of whoever uses them. The site then works as it did before.
-    });
+    try {
+      await workers.register(`${import.meta.env.BASE_URL}service-worker.js`);
+    } catch {
+      // Some browsers let a page store nothing, by the wish of whoever uses them. Or an extension has put something of its own in
+      // this place, which gives back no promise, or fails at once. The site then works as it did before.
+    }
   };
-  if (document.readyState === 'complete') start();
-  else addEventListener('load', start, { once: true });
+  if (document.readyState === 'complete') void start();
+  else addEventListener('load', () => void start(), { once: true });
 }

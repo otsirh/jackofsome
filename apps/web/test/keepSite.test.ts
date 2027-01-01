@@ -76,11 +76,25 @@ test.each([
   expect(told).toEqual([]);
 });
 
-test('a browser that lets the page store nothing is no reason for an error', async () => {
-  // Vitest fails a test that leaves an error behind which nobody has caught.
-  register.mockRejectedValue(new DOMException('The operation is insecure.', 'SecurityError'));
+const insecure = () => new DOMException('The operation is insecure.', 'SecurityError');
+
+test.each([
+  ['lets the page store nothing', () => Promise.reject(insecure())],
+  ['says so at once', () => { throw insecure(); }],
+  // An extension may put such a one there.
+  ['has something of its own there, which gives back nothing', (() => {}) as unknown as () => Promise<void>],
+])('a browser that %s is no reason for an error, before the page has loaded and after that', async (_, answer) => {
+  register.mockImplementation(answer);
   keepSite('en');
   happens('load');
-  await new Promise((resolve) => setTimeout(resolve));
   expect(register).toHaveBeenCalledOnce();
+
+  // Then it starts where the tool is being shown, which would break with it.
+  vi.stubGlobal('document', { readyState: 'complete' });
+  vi.resetModules();
+  const anew = await import('../src/keepSite.ts');
+  anew.keepSite('en');
+  expect(register).toHaveBeenCalledTimes(2);
+  // Vitest fails a test that leaves an error behind which nobody has caught.
+  await new Promise((resolve) => setTimeout(resolve));
 });
