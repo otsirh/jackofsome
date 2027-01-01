@@ -29,6 +29,7 @@ test('thousands of small changes do not hold the page', async ({ page, site }) =
   // Not by its role: Playwright would look at every cell for that, and the page would stand still meanwhile.
   const firstRow = page.locator('tr').first();
   await site.open('/diff');
+  const slowness = await site.slowness();
   const result = await longestStop(page, async () => {
     await site.drop([file('v1.csv', 600), file('v2.csv', 700)], page.getByRole('textbox').first());
     await expect(firstRow).toContainText('Maria');
@@ -41,6 +42,6 @@ test('thousands of small changes do not hold the page', async ({ page, site }) =
     });
     await expect(firstRow).toContainText('Marianna');
   });
-  expect(result, 'the longest stop before the result').toBeLessThan(2000);
-  expect(letters, 'the longest stop after a few letters').toBeLessThan(1000);
+  expect(result, 'the longest stop before the result').toBeLessThan(2000 * slowness);
+  expect(letters, 'the longest stop after a few letters').toBeLessThan(1000 * slowness);
 });

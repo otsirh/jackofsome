@@ -15,20 +15,22 @@ test('a huge line does not hold the page', async ({ page, site, browserName }) =
     ? 'Наемът се плаща до пето число, the rent is paid by the fifth, يدفع الإيجار قبل اليوم الخامس. '.repeat(2000)
     : 'يدفع الإيجار قبل اليوم الخامس من كل شهر. '.repeat(5000);
   await site.open('/diff');
+  const slowness = await site.slowness();
   await site.drop([textFile('old.txt', 'Наем'), textFile('new.txt', `Наем\n${line}`)], page.getByRole('textbox').first());
   await expect(page.getByRole('status')).toHaveText('1 added');
-  expect(await changeView(page)).toBeLessThan(1500);
+  expect(await changeView(page)).toBeLessThan(1500 * slowness);
   await expect(page.getByRole('table')).toContainText(line);
 });
 
 test('thousands of marks in one line do not hold the page either', async ({ page, site }) => {
   const words = Array.from({ length: 10_000 }, (_, index) => `дума${index}`);
   await site.open('/diff');
+  const slowness = await site.slowness();
   // With spaces where no row can end, the hardest for Safari.
   await site.drop([textFile('old.txt', words.join(' ')), textFile('new.txt', words.join('\u00a0'))], page.getByRole('textbox').first());
   await expect(page.getByRole('status')).toHaveText('1 line changed');
   await expect(page.locator('ins')).toHaveCount(9_999);
-  expect(await changeView(page)).toBeLessThan(4000);
+  expect(await changeView(page)).toBeLessThan(4000 * slowness);
   await expect(page.locator('ins')).toHaveCount(9_999);
 });
 

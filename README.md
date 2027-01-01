@@ -1367,7 +1367,8 @@ test('a page is turned', async ({ page, site }) => {
   browser. The tests that are about it use `testWithWorker` instead of `test`. Each of them has a host of its own, which
   can go away, fall silent or get a new version of the site (`packages/e2e/src/host.ts`).
 - **It waits for what a person would wait for,** and never for a while. A test that passes only sometimes is a mistake to
-  be found, so nothing is tried a second time.
+  be found, so nothing is tried a second time. Where the time itself counts, because the page must not stand still, the
+  limit is multiplied by `site.slowness()`. That lays out a plain text and says how many times as long as usual it took.
 - **It is faster than a person.** From a button to a place on a page or a picture a hand needs a moment, and only then has
   the tool said above it what can be done now. So `site.clickAt()` and `site.drag()` wait as long, and so does
   `site.dragText()`, which drags a text from box to box.

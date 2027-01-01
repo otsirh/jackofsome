@@ -177,6 +177,15 @@ export class Site {
     return this.page.evaluate(comeToRest);
   }
 
+  /**
+   * How many times as long as usual this computer needs for what a page does by itself, and never less than once. A limit in milliseconds
+   * is multiplied by it, or a slow computer would fail where nothing holds the page. To be asked before the page has much to do.
+   */
+  async slowness(): Promise<number> {
+    const engine = this.page.context().browser()!.browserType().name() as keyof typeof USUAL_TIME;
+    return Math.max(1, (await this.page.evaluate(layOutText)) / USUAL_TIME[engine]);
+  }
+
   private async changeScreen(width: number, height: number, deviceScaleFactor: number): Promise<void> {
     this.screen ??= await this.page.context().newCDPSession(this.page);
     await this.screen.send('Emulation.setDeviceMetricsOverride', { width: Math.round(width), height: Math.round(height), deviceScaleFactor, mobile: false });
@@ -574,6 +583,24 @@ function comeToRest(): Promise<void> {
     };
     nextFrame();
   });
+}
+
+/** What `layOutText` takes on the computer where the limits were found, in milliseconds: an Apple M4, on 2027-01-01. */
+const USUAL_TIME = { chromium: 20, firefox: 55, webkit: 45 };
+
+/** Runs in the page. Milliseconds to lay out a plain text with no word twice, the quickest of some times: other programs come in between. */
+function layOutText(): number {
+  const box = document.createElement('div');
+  box.style.cssText = 'position: fixed; width: 600px; visibility: hidden';
+  document.body.append(box);
+  const times = Array.from({ length: 5 }, (_, time) => {
+    const start = performance.now();
+    box.textContent = Array.from({ length: 50_000 }, (_, word) => `word${time}${word}`).join(' ');
+    box.getBoundingClientRect();
+    return performance.now() - start;
+  });
+  box.remove();
+  return Math.min(...times);
 }
 
 /** The key code by which every browser says that an input method has taken a key. */
