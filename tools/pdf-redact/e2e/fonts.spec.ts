@@ -1,6 +1,7 @@
 import { expect, outsideFont, rawPages, rawPdf, readPdf, stream, test, type Page, type Site, type TestFile } from '@jackofsome/e2e';
 import { CFF_PROGRAMS } from '../../../packages/pdf/test/cff.ts';
 import { PROGRAMS } from '../../../packages/pdf/test/fonts.ts';
+import { TYPE1_PROGRAMS } from '../../../packages/pdf/test/type1.ts';
 
 /** What two documents say on the first page, and what both of them say on the second one. */
 const [COVERED, STAYS] = [['Мартин Желев 0887 315 946', 'Ева Захариева-Цонева 0899 120 475'], 'Опит Езици Препоръки 2019 CV'];
@@ -17,7 +18,7 @@ async function cover(page: Page, site: Site, file: TestFile) {
   return site.download(page.getByRole('button', { name: 'Download PDF' }));
 }
 
-for (const [program, write] of Object.entries({ ...PROGRAMS, ...CFF_PROGRAMS })) {
+for (const [program, write] of Object.entries({ ...PROGRAMS, ...CFF_PROGRAMS, ...TYPE1_PROGRAMS })) {
   test(`a font by ${program} does not tell which letters were covered on another page`, async ({ page, site, looks }) => {
     const files = COVERED.map((covered) => ({ name: 'cv.pdf', mimeType: 'application/pdf', bytes: write([covered, STAYS]) }));
     const [one, other] = [await cover(page, site, files[0]!), await cover(page, site, files[1]!)];

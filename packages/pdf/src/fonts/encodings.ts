@@ -27,8 +27,16 @@ const MORE: Readonly<Record<string, string>> = {
   Euro: '€', notequal: '≠', infinity: '∞', lessequal: '≤', greaterequal: '≥', partialdiff: '∂', summation: '∑', product: '∏', pi: 'π', integral: '∫',
   Omega: '\u2126', radical: '√', approxequal: '≈', Delta: '\u2206', lozenge: '◊', apple: '\uf8ff',
 };
+/** And those that the fonts of TeX have besides, for texts and for what is usual in formulas. */
+export const IN_TEX: Readonly<Record<string, string>> = {
+  ff: 'ﬀ', ffi: 'ﬃ', ffl: 'ﬄ', Gamma: 'Γ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Upsilon: 'Υ', Phi: 'Φ', Psi: 'Ψ',
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', nu: 'ν', xi: 'ξ',
+  rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
+  arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓', element: '∈', universal: '∀', existential: '∃', similar: '∼', proportional: '∝',
+  union: '∪', intersection: '∩', logicaland: '∧', logicalor: '∨', equivalence: '≡', asteriskmath: '∗',
+};
 
-const LETTER_OF: ReadonlyMap<string, string> = new Map([...STANDARD_NAMES.map((name, index): [string, string] => [name, LETTERS[index]!]), ...Object.entries(MORE)]);
+const LETTER_OF: ReadonlyMap<string, string> = new Map([...STANDARD_NAMES.map((name, index): [string, string] => [name, LETTERS[index]!]), ...Object.entries(MORE), ...Object.entries(IN_TEX)]);
 const NAME_OF: ReadonlyMap<string, string> = new Map(Array.from(LETTER_OF, ([name, letter]) => [letter, name]));
 
 /** Names with a number of which readers believe that it is the letter itself. In some fonts it only says how many there were before. */

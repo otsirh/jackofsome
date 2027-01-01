@@ -21,7 +21,7 @@ const biasOf = ({ length }: Shared) => (length < 1240 ? 107 : length < 33900 ? 1
 /** The commands for stems come with pairs of numbers, one for each stem. */
 const STEMS = new Set([1, 3, 18, 23]);
 /** More steps than any letter has. Ten pieces may each have the next one in it a hundred times, and that would never end. */
-const MANY_STEPS = 100_000;
+export const MANY_STEPS = 100_000;
 /** How many numbers these take. If there is one more before the first of them, that is the width. */
 const MOVES = new Map([[21, 2], [22, 1], [4, 1]]);
 

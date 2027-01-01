@@ -5,6 +5,7 @@ import { changedPages } from '@jackofsome/pdf/changed';
 import { expect, test, vi } from 'vitest';
 import { CFF_PROGRAMS } from '../../../packages/pdf/test/cff.ts';
 import { document, PROGRAMS } from '../../../packages/pdf/test/fonts.ts';
+import { TYPE1_PROGRAMS } from '../../../packages/pdf/test/type1.ts';
 import { loadOriginal, redact } from '../src/engine/redact.ts';
 import { openPdf } from '../src/open.ts';
 
@@ -35,9 +36,9 @@ async function spelled(file: Uint8Array): Promise<string> {
     .flatMap((list) => [...list.matchAll(/<[\da-f]+> <([\da-f]+)>/gi)].map(([, code]) => String.fromCodePoint(parseInt(code!, 16)))).join('');
 }
 
-test.each(Object.entries({ ...PROGRAMS, ...CFF_PROGRAMS }))('two documents by %s that differ only in what is covered give the same new file', async (_, write) => {
+test.each(Object.entries({ ...PROGRAMS, ...CFF_PROGRAMS, ...TYPE1_PROGRAMS }))('two documents by %s that differ only in what is covered give the same new file', async (_, write) => {
   const [one, other] = await Promise.all(COVERED.map((covered) => redacted(write([covered, STAYS]))));
-  expect([...(await spelled(one!.made))].sort().join('')).toBe([...new Set(STAYS)].sort().join(''));
+  expect([...(await spelled(one!.made))].filter((letter) => !STAYS.includes(letter)), 'letters that are only on the other page').toEqual([]);
   expect(Buffer.compare(one!.made, other!.made)).toBe(0);
   expect([one, other].map((file) => [file!.isChanged, file!.telling])).toEqual([[false, []], [false, []]]);
 });

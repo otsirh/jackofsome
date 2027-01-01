@@ -3,14 +3,16 @@ import { readFileSync } from 'node:fs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test, vi } from 'vitest';
 import { stream } from '../../e2e/src/samples/rawPdf.ts';
-import { letterNamed, nameIn, STANDARD_NAMES } from '../src/fonts/encodings.ts';
+import { IN_TEX, letterNamed, nameIn, STANDARD_NAMES } from '../src/fonts/encodings.ts';
 import { Cff } from '../src/fonts/cff.ts';
 import { cutFonts } from '../src/fonts/index.ts';
 import { TrueType } from '../src/fonts/truetype.ts';
+import { Type1 } from '../src/fonts/type1.ts';
 import { tellUnknown } from '../src/letters.ts';
 import { shownIn, TOLD_APART } from '../src/shown.ts';
 import { cff } from './cff.ts';
 import { advanceOf, box, called, document, fontFile, inOrder, join, lookup, outlines, sizeOf, toUnicode, trueType, words } from './fonts.ts';
+import { numbers, type1 } from './type1.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself, here with what the site adds to it.
@@ -129,11 +131,11 @@ describe('a font that names an encoding', () => {
 test('the names of the letters stand for what pdf.js reads under them', async () => {
   const encodings = ['StandardEncoding', 'WinAnsiEncoding', 'MacRomanEncoding'];
   const codes = Array.from({ length: 223 }, (_, index) => 33 + index);
-  const lists = [...encodings.map((encoding) => codes.map((code) => nameIn(encoding, code))), STANDARD_NAMES.slice(1, 224)];
+  const lists = [...encodings.map((encoding) => codes.map((code) => nameIn(encoding, code))), STANDARD_NAMES.slice(1, 224), Object.keys(IN_TEX)];
   const font = (encoding: string) => `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding ${encoding} >>`;
   const contents = lists.map((names, index) => `BT /F${index} 1 Tf 5 700 Td <${codes.filter((_, place) => names[place]).map((code) => code.toString(16)).join('')}> Tj ET`);
   const bytes = document(contents, lists.map((_, index) => `/F${index} ${20 + index} 0 R`).join(' '), Object.fromEntries([
-    ...encodings.map((encoding, index) => [20 + index, font(`/${encoding}`)]), [23, font(`<< /Differences [33 ${STANDARD_NAMES.slice(1, 224).map((name) => `/${name}`).join(' ')}] >>`)],
+    ...encodings.map((encoding, index) => [20 + index, font(`/${encoding}`)]), ...[3, 4].map((index) => [20 + index, font(`<< /Differences [33 ${lists[index]!.map((name) => `/${name}`).join(' ')}] >>`)]),
   ]));
   const doc = await getDocument({ data: bytes, verbosity: 0 }).promise;
   const read = await Promise.all(lists.map(async (_, index) => {
@@ -232,4 +234,22 @@ test.each<[string, (font: Buffer) => number]>([
   expect(new Cff(font).names).toEqual(['.notdef', 'a', 'b']);
   font[find(font)] = 200;
   expect(() => new Cff(font)).toThrow('of this font is damaged');
+});
+
+test('a letter of a Type 1 font brings along what it is put together from, and the pieces that it calls', () => {
+  const box = (...size: number[]) => [...numbers(0, 500), 13, ...numbers(size[0]!), 6, ...numbers(size[1]!), 7, 9, 14];
+  // The fifth piece goes on with the one whose number is ahead of it, by way of a program that every font of this kind has.
+  const pieces = [[11], [11], [11], [11], [...numbers(1, 3), 12, 16, 12, 17, 10, 11], [...numbers(0, 20), 1, 11], [...numbers(0, 30), 1, 11]];
+  const font = new Type1(type1({
+    A: [...numbers(0, 600), 13, ...numbers(5, 4), 10, ...numbers(400), 6, ...numbers(700), 7, 9, 14], acute: box(100, 50), B: box(900, 900),
+    // The accent goes 150 to the side and 700 up.
+    Aacute: [...numbers(0, 600), 13, ...numbers(0, 150, 700, 65, 194), 12, 6],
+  }, { pieces }).bytes);
+  const { bytes, box: all, lengths } = font.with([{ id: font.names.indexOf('Aacute'), name: 'g33', cid: 0 }], { title: 'Own', codes: [33] });
+  const made = new Type1(bytes);
+  expect([made.names, [...made.encoding()], all]).toEqual([['.notdef', 'g33', 'A', 'acute'], [[33, 1]], [0, 0, 400, 750]]);
+  expect(made.boxes()[1]).toEqual(all);
+  expect(lengths.reduce((sum, length) => sum + length)).toBe(bytes.length);
+  // The sixth piece is needed. The seventh is not, and the list ends before it.
+  expect((made as unknown as { pieces: unknown[] }).pieces).toHaveLength(6);
 });

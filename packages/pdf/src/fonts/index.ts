@@ -9,6 +9,7 @@ import { encodingOf, isTelling, letterNamed, listed, nameIn, nameOfLetter, stand
 import { meaningsIn, tableOf, UNKNOWN } from './meanings.ts';
 import { Texts, type Shown } from './texts.ts';
 import { TrueType } from './truetype.ts';
+import { Type1 } from './type1.ts';
 
 const name = PDFName.of;
 const [BASE_FONT, DESCRIPTOR, SUBTYPE] = [name('BaseFont'), name('FontDescriptor'), name('Subtype')];
@@ -137,7 +138,7 @@ function simple(context: PDFContext, font: PDFDict, shown: Shown): Made {
   const hasMissing = drawn.length < letters.length;
 
   const title = plainName(font, descriptor);
-  let made: { bytes: Uint8Array; box: Box };
+  let made: { bytes: Uint8Array; box: Box; lengths?: number[] };
   /** The names that the new font has for its letters. */
   const names = new Map<number, string>();
   if (program instanceof TrueType) {
@@ -184,7 +185,7 @@ function findIn(program: TrueType, encoding: Encoding, isSymbolic: boolean, mean
   return (code) => ({ id: find(code), name: nameOf(code) });
 }
 
-function findByName(program: Cff, encoding: Encoding, isSymbolic: boolean): Find {
+function findByName(program: Cff | Type1, encoding: Encoding, isSymbolic: boolean): Find {
   const builtIn = encoding.base === undefined && isSymbolic ? program.encoding() : undefined;
   return (code) => {
     const called = encoding.nameOf(code) ?? (builtIn ? undefined : standardName(code));
@@ -221,6 +222,7 @@ function composite(context: PDFContext, font: PDFDict, shown: Shown): Made {
   const hasNumbers = ordering instanceof PDFString && COLLECTIONS.includes(ordering.decodeText());
   const meanings = meaningsIn(font);
   const program = programOf(fileIn(descriptor));
+  if (program instanceof Type1) throw new Error('This font has one byte for each letter, and not two');
   if (hasNumbers && program instanceof Cff && !program.hasNumbers) throw new Error('This font is of a collection, and its letters have no numbers in it');
 
   const find = program instanceof TrueType ? findByMap(own, program) : findByNumber(program);
@@ -331,9 +333,10 @@ function fileIn(descriptor: PDFDict): Uint8Array {
 }
 
 /** A font file, by what is in it. What the document says of its kind does not count, as in pdf.js. */
-function programOf(file: Uint8Array): TrueType | Cff {
+function programOf(file: Uint8Array): TrueType | Cff | Type1 {
   const start = String.fromCharCode(...file.subarray(0, 4));
   if (start === '\0\x01\0\0' || start === 'true') return new TrueType(file);
+  if (start.startsWith('%!')) return new Type1(file);
   return new Cff(start === 'OTTO' ? new TrueType(file).compact : file);
 }
 
@@ -367,7 +370,7 @@ const OF_FONT = ['FontFamily', 'FontStretch', 'FontWeight', 'ItalicAngle', 'Lang
 const MEASURES = ['Ascent', 'Descent', 'Leading', 'CapHeight', 'XHeight', 'StemV', 'StemH'].map(name);
 
 function descriptorOf(
-  context: PDFContext, old: PDFDict, { title, flags, bytes, box, program, isComposite }: { title: string; flags: number; bytes: Uint8Array; box: Box; program: TrueType | Cff; isComposite: boolean },
+  context: PDFContext, old: PDFDict, { title, flags, bytes, box, lengths, program, isComposite }: { title: string; flags: number; bytes: Uint8Array; box: Box; lengths?: number[]; program: TrueType | Cff | Type1; isComposite: boolean },
 ): PDFRef {
   const around = box.map((side, index) => (index < 2 ? Math.floor(side) : Math.ceil(side)));
   // A box that is exactly as large as the letters are was counted over them, and then so was the rest, also what kind of letters they are.
@@ -383,6 +386,7 @@ function descriptorOf(
     if (value) descriptor.set(key, value);
   }
   if (program instanceof TrueType) descriptor.set(name('FontFile2'), context.register(context.flateStream(bytes, { Length1: bytes.length })));
+  else if (lengths) descriptor.set(name('FontFile'), context.register(context.flateStream(bytes, { Length1: lengths[0]!, Length2: lengths[1]!, Length3: lengths[2]! })));
   else descriptor.set(name('FontFile3'), context.register(context.flateStream(bytes, { Subtype: isComposite ? 'CIDFontType0C' : 'Type1C' })));
   return context.register(descriptor);
 }
