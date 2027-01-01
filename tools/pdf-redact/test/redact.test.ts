@@ -4,7 +4,7 @@ import {
 } from '@cantoo/pdf-lib';
 import { CanvasLimitError } from '@jackofsome/image';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { getDocument, OPS, VerbosityLevel, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument, OPS, Util, VerbosityLevel, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test, vi } from 'vitest';
 import type { Cover, Rect } from '../src/boxes.ts';
 import { check, named } from '../src/engine/check.ts';
@@ -194,6 +194,20 @@ test('a page saved as its pixels is shown as those pixels, gray or in colour', a
     { width: 3, height: 2, place: [WIDTH, 0, 0, 220, 0, HEIGHT - 220], pixels: gray },
     { width: 2, height: 2, place: [WIDTH, 0, 0, 200, 0, 0], pixels: colour },
   ]);
+});
+
+test('a page larger than any may be in units of one point is as large as it was, in larger ones', async () => {
+  // A plan of ten metres and more. The upper third of it is white.
+  const [width, height] = [36_000, 18_000];
+  const source = await make((doc, font) => void write(doc, font, 'PLAN'));
+  const original = await loadOriginal({ bytes: source, password: null, pages: await refsOf(await open(source)) });
+  const page = await (await open(await redact(original, new Map([[0, { width, height, parts: [{ x: 0, y: 6000, width, height: 12_000, bytes: JPEG }] }]])))).getPage(1);
+  expect(page.getViewport({ scale: 1 })).toMatchObject({ width, height });
+  expect(Math.max(...page.view)).toBeLessThanOrEqual(14_400);
+
+  const { fnArray, argsArray } = await page.getOperatorList();
+  const place = fnArray.flatMap((fn, index) => (fn === OPS.transform ? [argsArray[index] as number[]] : [])).reduce((one, other) => Util.transform(one, other) as number[]);
+  expect(place.map((part) => Math.round(part * page.userUnit))).toEqual([width, 0, 0, 12_000, 0, 0]);
 });
 
 /** A picture as a canvas hands it back: red, green and blue of every pixel, each of them solid unless it says otherwise. */

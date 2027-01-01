@@ -1,6 +1,6 @@
 import {
-  CustomFontEmbedder, PDFArray, PDFCrossRefSection, PDFCrossRefStream, PDFDict, PDFDocument, PDFHeader, PDFInvalidObject, PDFName, PDFNull, PDFPageLeaf,
-  PDFPageTree, PDFParser, PDFRef, PDFStream, PDFWriter, waitForTick, type PDFContext, type PDFObject, type SaveOptions,
+  concatTransformationMatrix, CustomFontEmbedder, PDFArray, PDFCrossRefSection, PDFCrossRefStream, PDFDict, PDFDocument, PDFHeader, PDFInvalidObject, PDFName,
+  PDFNull, PDFNumber, PDFPage, PDFPageLeaf, PDFPageTree, PDFParser, PDFRef, PDFStream, PDFWriter, waitForTick, type PDFContext, type PDFObject, type SaveOptions,
 } from '@cantoo/pdf-lib';
 import { asText } from './bytes.ts';
 import { keysFrom, Locked, type Keys } from './lock.ts';
@@ -226,4 +226,22 @@ export function sweep(doc: PDFDocument): void {
     }
   }
   for (const [ref] of context.enumerateIndirectObjects()) if (!reached.has(ref)) context.delete(ref);
+}
+
+/** The most units that PDF allows a side of a page. */
+const MOST_UNITS = 14_400;
+
+/**
+ * A page of this size in points that a picture is to go on. It still has to be put among the pages of the document. In one
+ * as large as the plan of a building, a unit stands for several points. What is drawn on it is measured in points all the same.
+ */
+export function pageFor(doc: PDFDocument, { width, height }: { width: number; height: number }): PDFPage {
+  const page = PDFPage.create(doc);
+  const unit = Math.max(1, Math.ceil(Math.max(width, height) / MOST_UNITS));
+  page.setSize(width / unit, height / unit);
+  if (unit > 1) {
+    page.node.set(PDFName.of('UserUnit'), PDFNumber.of(unit));
+    page.pushOperators(concatTransformationMatrix(1 / unit, 0, 0, 1 / unit, 0, 0));
+  }
+  return page;
 }

@@ -442,6 +442,12 @@ describe('what is on several pages, and each of them shows another part of it', 
     expect(last.node.Annots()!.lookup(0, PDFDict).lookup(n('Dest'), PDFArray).get(0)).toBe(picture.ref);
   });
 
+  test('as a picture, a page larger than any may be in units of one point has larger ones', async () => {
+    const pictures = new Map([['a0', { bytes: JPEG, width: 36_000, height: 9000 }]]);
+    const picture = (await PDFDocument.load(await assemble(new Map([['a', pdf(await cutInTwo())]]), chosen, undefined, pictures))).getPage(1);
+    expect([picture.getSize(), picture.node.get(n('UserUnit'))]).toEqual([{ width: 12_000, height: 3000 }, PDFNumber.of(3)]);
+  });
+
   test('nobody is asked about pages that are all in the new file', async () => {
     const result = await assemble(new Map([['a', pdf(await cutInTwo())]]), [page('a', 1), page('a', 0)]);
     expect(await texts(result)).toEqual(['RIGHTHALF', 'LEFTHALF']);

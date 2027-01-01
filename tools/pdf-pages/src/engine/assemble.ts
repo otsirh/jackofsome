@@ -1,11 +1,11 @@
-import { degrees, PDFDocument, PDFPage } from '@cantoo/pdf-lib';
+import { degrees, PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
 import type { PageRef } from '@jackofsome/pdf';
 import { attach, attachedTo, type Attached } from '@jackofsome/pdf/attached';
 import { addBookmarks, bookmarksTo, type Bookmark } from '@jackofsome/pdf/bookmarks';
 import { PageCopier } from '@jackofsome/pdf/copy';
 import { keepOnce } from '@jackofsome/pdf/same';
 import { leaveBehind } from '@jackofsome/pdf/shared';
-import { load, save } from '@jackofsome/pdf/write';
+import { load, pageFor, save } from '@jackofsome/pdf/write';
 import { SourceError, StillThereError, type Page } from './pages.ts';
 
 export type SourceData =
@@ -54,8 +54,7 @@ export async function assemble(
       const picture = pictures.get(page.id);
       if (!picture) continue;
       const { bytes, width, height } = picture;
-      const made = PDFPage.create(result);
-      made.setSize(width, height);
+      const made = pageFor(result, { width, height });
       made.drawImage(await result.embedJpg(bytes), { x: 0, y: 0, width, height });
       ready.set(page, made);
       pictured.set(page.index, made);

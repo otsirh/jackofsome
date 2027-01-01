@@ -1,9 +1,9 @@
-import { concatTransformationMatrix, drawObject, PDFDocument, PDFPage, popGraphicsState, pushGraphicsState } from '@cantoo/pdf-lib';
+import { concatTransformationMatrix, drawObject, PDFDocument, popGraphicsState, pushGraphicsState, type PDFPage } from '@cantoo/pdf-lib';
 import { bareJpeg } from '@jackofsome/image/jpeg';
 import type { PageRef } from '@jackofsome/pdf';
 import { beyondOf, carriersOf, type Box } from '@jackofsome/pdf/carriers';
 import { PageCopier } from '@jackofsome/pdf/copy';
-import { load } from '@jackofsome/pdf/write';
+import { load, pageFor } from '@jackofsome/pdf/write';
 import { Util, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { rectFrom, type Beyond, type Rect, type Size } from '../boxes.ts';
 
@@ -101,8 +101,7 @@ export async function redact(original: PDFDocument, pictures: ReadonlyMap<number
 
   const redacted = new Map<number, PDFPage>();
   for (const [index, { width, height, parts }] of pictures) {
-    const page = PDFPage.create(result);
-    page.setSize(width, height);
+    const page = pageFor(result, { width, height });
     for (const { bytes, pixels, ...part } of parts) {
       // A PDF counts from the foot of the page.
       const place = { x: part.x, y: height - part.y - part.height, width: part.width, height: part.height };
