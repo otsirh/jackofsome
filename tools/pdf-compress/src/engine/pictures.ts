@@ -1,9 +1,11 @@
 import { PDFArray, PDFDict, PDFName, PDFNull, PDFNumber, PDFRawStream, PDFRef, PDFStream, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 import { wholeJpeg } from '@jackofsome/image/jpeg';
 import { untilHere } from '@jackofsome/kit';
+import { everyObject } from '@jackofsome/pdf/write';
 import { colorsOf, inBytes, isReversed, samplesPerPixel, type Colors, type Components } from './colors.ts';
 import { readJpeg, withoutNotes, type JpegInfo } from './jpeg.ts';
 import { predictorOf, readSamples, unpack } from './samples.ts';
+import { picturesIn } from './shown.ts';
 
 const name = PDFName.of;
 
@@ -84,6 +86,14 @@ export function findPictures(doc: PDFDocument): Picture[] {
       if (mask) masks.add(mask);
     }
   }
+  // Anything on a page may be drawn through a whole drawing as well, and the pictures in that are masks like the others.
+  const drawings: PDFRawStream[] = [];
+  for (const object of everyObject(doc)) {
+    const soft = object instanceof PDFDict && object.lookup(name('SMask'));
+    const drawing = soft instanceof PDFDict && soft.lookup(name('G'));
+    if (drawing instanceof PDFRawStream) drawings.push(drawing);
+  }
+  for (const ref of picturesIn(drawings)) masks.add(ref);
 
   const pictures: Picture[] = [];
   for (const [ref, stream] of images) {

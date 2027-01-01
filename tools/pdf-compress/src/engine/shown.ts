@@ -43,6 +43,13 @@ export function shownSizes(doc: PDFDocument): Map<PDFRef, Shown> {
   return walk.finish();
 }
 
+/** Every picture that these drawings show, also in the drawings and patterns within them. */
+export function picturesIn(drawings: PDFRawStream[]): Iterable<PDFRef> {
+  const walk = new Walk();
+  for (const drawing of drawings) walk.addUnmeasured(drawing);
+  return walk.finish().keys();
+}
+
 class Walk {
   readonly shown = new Map<PDFRef, Shown>();
   /** How many more drawings will be measured. */

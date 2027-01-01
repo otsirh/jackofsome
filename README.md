@@ -2495,6 +2495,8 @@ These stay as they are too:
 - JPEG 2000. It describes its colors inside itself, of the browsers only Safari can read it on its own, and there is
   less to gain: at the same size it is closer to the original than a JPEG.
 - Images in which one color is made see-through (`Mask` with a list): no color comes back from a JPEG exactly.
+- Images in a drawing that other things are seen through (the `SMask` of a graphics state). Their shades say how much is
+  seen, as in the mask of an image.
 - Lab and special inks (`Separation`, `DeviceN`), a JPEG for which the PDF says how its colors are stored
   (`ColorTransform`), samples of 2 bits that are stored as differences, and images written among the drawing commands of
   a page. They are rare or small, and have not been tried.

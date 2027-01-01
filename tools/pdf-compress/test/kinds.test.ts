@@ -290,6 +290,24 @@ describe('a picture that is seen through a mask', () => {
     expect(given.mask).toEqual({ width: 1600, height: 1200, bytes: fine });
   });
 
+  test('may itself be what the rest of a page is seen through, and then it stays byte for byte', async () => {
+    const grey = (doc: PDFDocument, seed: number) => picture(doc, flat(noise(90_000, seed)), { Width: 300, Height: 300, ColorSpace: 'DeviceGray', Filter: 'FlateDecode' });
+    const source = await make((doc) => {
+      const drawing = (content: string, more: Record<string, unknown>) => doc.context.register(doc.context.stream(content, { BBox: [0, 0, 600, 800], ...more } as never));
+      const [plain, within, tile] = [grey(doc, 1), grey(doc, 2), grey(doc, 3)];
+      const inner = drawing('/Deep Do', { Subtype: 'Form', Resources: { XObject: { Deep: within } } });
+      const pattern = drawing('/Tile Do', { PatternType: 1, PaintType: 1, TilingType: 1, XStep: 600, YStep: 800, Resources: { XObject: { Tile: tile } } });
+      const group = drawing('/Plain Do /Inner Do /Pattern cs /P scn 0 0 600 800 re f', {
+        Subtype: 'Form', Group: { S: 'Transparency', CS: 'DeviceGray' }, Resources: { XObject: { Plain: plain, Inner: inner }, Pattern: { P: pattern } },
+      });
+      const added = page(doc, [600, 800], '/G gs /Photo Do', { Photo: jpeg(doc, 800, 600, 50_000), Plain: plain, Within: within, Tile: tile });
+      added.node.Resources()!.set(n('ExtGState'), doc.context.obj({ G: { SMask: { S: 'Luminosity', G: group } } }));
+    });
+    const result = await run(source, 1, codec().recode);
+    expect(result.recoded).toBe(1);
+    for (const key of ['Plain', 'Within', 'Tile']) expect((await shownOn(result.file, key)).contents).toEqual((await shownOn(source, key)).contents);
+  });
+
   test('may have a mask that is a JPEG itself', async () => {
     const slope = new Uint8Array(PIXELS).map((_, at) => at % WIDTH);
     /** Seen through a JPEG with so many rows in it. */
