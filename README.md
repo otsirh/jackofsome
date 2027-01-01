@@ -2516,6 +2516,9 @@ other: 2.75 times as long as it is wide. A slide, a page in Legal and all that a
 are seen whole. So that a hair more of length does not double what the images keep, the width begins to count before
 that, and more and more, from almost twice as long as wide.
 
+If an image is shown in several places, the largest one counts. Where that cannot be measured, it is taken to fill a
+sheet: in a note or a field, in a pattern, in a letter of a font, and on a page that cannot be read.
+
 The settings are arranged as a ladder (`engine/levels.ts`). First the quality falls, from 0.9 to 0.6 at no more than
 300 pixels per inch, and only then the pixels, down to 72 per inch: as in `resize`, a large image at slightly lower
 quality keeps more than a small one at high quality. The search is for the gentlest step with which the file fits. For
@@ -2552,7 +2555,8 @@ Limitations:
   be for printing at full size.
 - A long image that stands on a page of the usual shape, as a strip a finger wide, is measured as it stands there, and
   whoever enlarges the strip to read it finds less than before.
-- An image that is not drawn directly on a page (in a note, in a pattern) is taken as shown on a whole sheet.
+- An image in a note, a field, a pattern or a letter of a font keeps as many pixels as if it filled a sheet, however
+  small it is there.
 - Images lose the camera's notes and their own color profile in the JPEG. The profile written in the PDF itself stays.
 - A file with a password is downloaded without the password. An electronic signature stays in the file, but is no longer
   valid. There is a message for both.

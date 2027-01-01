@@ -41,7 +41,7 @@ export function levels(densest: number): Level[] {
 
 /**
  * How many pixels the picture has to an inch of the sheet, along the side where they are fewer.
- * One that is not seen on any page is taken to fill a sheet: nothing is shown larger than that.
+ * One that was not found anywhere is taken to fill a sheet: hardly anything is shown larger than that.
  */
 export function densityOf({ width, height }: Picture, shown: Shown | undefined): number {
   if (!shown || !(shown.width > 0 && shown.height > 0)) return 1 / unitOnSheet(width, height);

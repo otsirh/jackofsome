@@ -1,4 +1,4 @@
-import { PDFNumber, type PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
+import { PDFDict, PDFNumber, type PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
 import { describe, expect, test } from 'vitest';
 import { unitOnSheet } from '../../../packages/pdf/src/sheet.ts';
 import { codec, jpeg, make, n, page, run } from './helpers.ts';
@@ -74,4 +74,93 @@ test('from two sheets on the width of a page counts, and a page that is hardly s
   expect(width(1000)).toBe(short);
   // Whatever is no longer than a slide is measured whole.
   for (const length of [1, 4 / 3, Math.SQRT2, 14 / 8.5, 16 / 9]) expect(width(length)).toBeCloseTo(Math.min(short, long / length));
+});
+
+describe('a picture that is small on a page, and is shown somewhere else too', () => {
+  const SMALL = 'q 60 0 0 85 0 0 cm /Im0 Do Q';
+  /** What is left of it, if `build` puts it somewhere else as well. Alone on its page it would come out 250 by 354 at the mildest. */
+  const left = (build: (doc: PDFDocument, photo: ReturnType<typeof jpeg>, small: PDFPage) => void) => leftOf((doc) => {
+    const photo = jpeg(doc, 1654, 2339, 800_000);
+    build(doc, photo, page(doc, A4, SMALL, { Im0: photo }));
+  });
+  const FULL = 'q 595 0 0 842 0 0 cm /I Do Q';
+  const drawing = (doc: PDFDocument, content: string, entries: Record<string, unknown>) =>
+    doc.context.register(doc.context.stream(content, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, ...A4], ...entries } as never));
+  const AS_A_SHEET = [[1654, 2339], [595, 842]];
+
+  test('nowhere else', async () => {
+    expect(await left(() => {})).toEqual([[250, 354], [60, 85]]);
+  });
+
+  test('in a stamp', async () => {
+    const annotated = (looks: (look: unknown) => unknown) => left((doc, photo, small) => {
+      const look = drawing(doc, FULL, { Resources: { XObject: { I: photo } } });
+      small.node.set(n('Annots'), doc.context.obj([{ Type: 'Annot', Subtype: 'Stamp', Rect: [0, 0, ...A4], F: 4, AP: looks(look) as never }]));
+    });
+    expect(await annotated((look) => ({ N: look }))).toEqual(AS_A_SHEET);
+    // A button while it is pressed, in one of its states.
+    expect(await annotated((look) => ({ D: { On: look } }))).toEqual(AS_A_SHEET);
+  });
+
+  test('in a stamp that is drawn on a page as well, but small', async () => {
+    expect(await left((doc, photo, small) => {
+      const look = drawing(doc, FULL, { Resources: { XObject: { I: photo } } });
+      small.node.Resources()!.lookup(n('XObject'), PDFDict).set(n('Look'), look);
+      small.node.set(n('Contents'), doc.context.register(doc.context.stream('q 0.1 0 0 0.1 0 0 cm /Look Do Q')));
+      small.node.set(n('Annots'), doc.context.obj([{ Type: 'Annot', Subtype: 'Stamp', Rect: [0, 0, ...A4], F: 4, AP: { N: look } }]));
+    })).toEqual(AS_A_SHEET);
+  });
+
+  test('in a pattern', async () => {
+    expect(await left((doc, photo, small) => {
+      const pattern = doc.context.register(doc.context.stream(FULL, {
+        Type: 'Pattern', PatternType: 1, PaintType: 1, TilingType: 1, BBox: [0, 0, ...A4], XStep: 595, YStep: 842, Resources: { XObject: { I: photo } },
+      }));
+      small.node.Resources()!.set(n('Pattern'), doc.context.obj({ P: pattern }));
+      small.node.set(n('Contents'), doc.context.register(doc.context.stream(`${SMALL} /Pattern cs /P scn 0 0 595 842 re f`)));
+    })).toEqual(AS_A_SHEET);
+  });
+
+  test('in a letter of a font', async () => {
+    expect(await left((doc, photo, small) => {
+      const letter = doc.context.register(doc.context.stream('1000 0 d0 1000 0 0 1000 0 0 cm /I Do'));
+      small.node.Resources()!.set(n('Font'), doc.context.obj({ F: {
+        Type: 'Font', Subtype: 'Type3', FontBBox: [0, 0, 1000, 1000], FontMatrix: [0.001, 0, 0, 0.001, 0, 0], CharProcs: { a: letter },
+        Encoding: { Differences: [97, 'a'] }, FirstChar: 97, LastChar: 97, Widths: [1000], Resources: { XObject: { I: photo } },
+      } }));
+      small.node.set(n('Contents'), doc.context.register(doc.context.stream(`${SMALL} BT /F 800 Tf (a) Tj ET`)));
+    })).toEqual(AS_A_SHEET);
+  });
+
+  test('in a drawing that only such a place shows', async () => {
+    expect(await left((doc, photo, small) => {
+      const inner = drawing(doc, FULL, { Resources: { XObject: { I: photo } } });
+      const look = drawing(doc, '/Inner Do', { Resources: { XObject: { Inner: inner } } });
+      small.node.set(n('Annots'), doc.context.obj([{ Type: 'Annot', Subtype: 'Stamp', Rect: [0, 0, ...A4], F: 4, AP: { N: look } }]));
+    })).toEqual(AS_A_SHEET);
+  });
+
+  test('on a page that cannot be read', async () => {
+    expect(await left((doc, photo) => {
+      const broken = page(doc, A4, '', { Im0: photo });
+      broken.node.set(n('Contents'), doc.context.register(doc.context.stream(FULL, { Filter: 'JBIG2Decode' })));
+    })).toEqual(AS_A_SHEET);
+  });
+
+  test('on a page that is never reached among so many drawings', async () => {
+    expect(await left((doc, photo) => {
+      const nothing = drawing(doc, '', { Resources: { XObject: { I: photo } } });
+      for (let pages = 0; pages < 2; pages++) page(doc, A4, '/N Do '.repeat(12_000), { N: nothing });
+      page(doc, A4, FULL, { I: photo });
+    })).toEqual(AS_A_SHEET);
+  });
+
+  test('in a stamp, and on a page even larger than a sheet', async () => {
+    expect(await leftOf((doc) => {
+      const photo = jpeg(doc, 1654, 2339, 800_000);
+      const look = drawing(doc, FULL, { Resources: { XObject: { I: photo } } });
+      const added = page(doc, A4, 'q 1190 0 0 1684 0 0 cm /Im0 Do Q', { Im0: photo });
+      added.node.set(n('Annots'), doc.context.obj([{ Type: 'Annot', Subtype: 'Stamp', Rect: [0, 0, ...A4], F: 4, AP: { N: look } }]));
+    })).toEqual([[1654, 2339], [1191, 1684]]);
+  });
 });

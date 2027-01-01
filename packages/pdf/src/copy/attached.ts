@@ -1,11 +1,11 @@
 import {
-  PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFString,
+  PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFString,
   type PDFContext, type PDFDocument, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { uniqueNames } from '@jackofsome/kit';
 import { fileIn } from '../objects.ts';
 import { areSame } from '../same.ts';
-import { partsOf } from '../write.ts';
+import { everyObject } from '../write.ts';
 import { namesIn, textIn } from './names.ts';
 
 const name = PDFName.of;
@@ -84,16 +84,13 @@ export function attachedTo(doc: PDFDocument): Attached[] {
  * password, and nobody is asked for theirs. They can stay where they are, since the lock is in the document as well, as long
  * as nobody changes a byte of them. In another one they are of no use.
  */
-export function lockedFiles({ context }: PDFDocument): ReadonlySet<PDFObject> {
+export function lockedFiles(doc: PDFDocument): ReadonlySet<PDFObject> {
   const found = new Set<PDFObject>();
-  const open = context.trailerInfo.Encrypt ? context.enumerateIndirectObjects().map(([, object]) => object) : [];
-  while (open.length > 0) {
-    const object = open.pop()!;
+  for (const object of doc.context.trailerInfo.Encrypt ? everyObject(doc) : []) {
     // It does not have to say what it is.
     if (object instanceof PDFRawStream && object.dict.lookup(name('Type')) === name('EmbeddedFile')) found.add(object);
     const files = object instanceof PDFDict ? object.lookup(name('EF')) : undefined;
     if (files instanceof PDFDict) for (const system of files.keys()) if (files.lookup(system) instanceof PDFRawStream) found.add(files.lookup(system)!);
-    open.push(...partsOf(object).filter((part) => !(part instanceof PDFRef)));
   }
   return found;
 }

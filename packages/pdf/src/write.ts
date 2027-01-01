@@ -203,6 +203,17 @@ export function partsOf(object: PDFObject | undefined): PDFObject[] {
   return [...asText(bytes).matchAll(WRITTEN)].map(([, number, generation]) => PDFRef.of(Number(number), Number(generation)));
 }
 
+/** Every object of a document, also those that are written within another one. */
+export function* everyObject({ context }: PDFDocument): Generator<PDFObject> {
+  const open = context.enumerateIndirectObjects().map(([, object]) => object);
+  while (open.length > 0) {
+    const object = open.pop()!;
+    yield object;
+    // What it only points to has its own turn.
+    for (const part of partsOf(object)) if (!(part instanceof PDFRef)) open.push(part);
+  }
+}
+
 /**
  * Lets go of everything that nothing in the document points to any more. A program that takes
  * a page out often leaves its pictures in the file, and so does every change that was saved

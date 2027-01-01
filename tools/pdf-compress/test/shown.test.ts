@@ -118,14 +118,22 @@ test('content in several parts is read as one', async () => {
   expect(sizes).toEqual({ Im0: [100, 90] });
 });
 
-test('a picture that no page shows, and a page that cannot be read, say nothing', async () => {
+test('a picture that no page shows, and an empty page, say nothing', async () => {
   const sizes = await shown((doc) => {
     const photo = jpeg(doc, 10, 10, 100);
-    page(doc, [612, 792], 'q 100 0 0 90 0 0 cm /Im0 Do Q', { Im0: photo, Unused: jpeg(doc, 10, 10, 100), Lost: photo });
-    const broken = page(doc, [612, 792], '', { Lost: photo });
-    broken.node.set(n('Contents'), doc.context.register(doc.context.stream('q 999 0 0 999 0 0 cm /Lost Do Q', { Filter: 'JBIG2Decode' })));
-    const empty = doc.addPage([612, 792]);
+    page(doc, [612, 792], 'q 100 0 0 90 0 0 cm /Im0 Do Q', { Im0: photo, Unused: jpeg(doc, 10, 10, 100) });
+    const empty = page(doc, [612, 792], '', { Im0: photo });
     empty.node.delete(n('Contents'));
   });
-  expect(sizes).toEqual({ Im0: [100, 90], Lost: [100, 90] });
+  expect(sizes).toEqual({ Im0: [100, 90] });
+});
+
+test('all that a page may show that cannot be read is taken to fill a sheet', async () => {
+  const sizes = await shown((doc) => {
+    const photo = jpeg(doc, 10, 10, 100);
+    page(doc, [612, 792], 'q 100 0 0 90 0 0 cm /Im0 Do /Other Do Q', { Im0: jpeg(doc, 10, 10, 100), Lost: photo, Other: photo });
+    const broken = page(doc, [612, 792], '', { Lost: photo });
+    broken.node.set(n('Contents'), doc.context.register(doc.context.stream('q 9 0 0 9 0 0 cm /Lost Do Q', { Filter: 'JBIG2Decode' })));
+  });
+  expect(sizes).toEqual({ Im0: [100, 90], Lost: [612, 612], Other: [612, 612] });
 });
