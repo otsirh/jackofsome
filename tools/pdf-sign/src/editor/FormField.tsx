@@ -1,9 +1,9 @@
 import { broughtDown, ownPadding, STAYS_HERE, typed, useExactLetters, useLang, useMessages } from '@jackofsome/kit';
-import { useId, useMemo, type ComponentProps, type CSSProperties } from 'react';
+import { useId, useMemo, type ComponentProps, type CSSProperties, type FocusEvent } from 'react';
 import { fieldText } from '../engine/characters.ts';
-import { isOn } from '../engine/read.ts';
+import { isOn, optionFor } from '../engine/read.ts';
 import { fieldFontSize, MASK, MIDDLE } from '../engine/text.ts';
-import type { ButtonWidget, FieldValue, TextWidget, Widget } from '../engine/types.ts';
+import type { ButtonWidget, FieldValue, Option, TextWidget, Widget } from '../engine/types.ts';
 import { documentFontFamily, fitField, fontsHere } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
@@ -27,6 +27,9 @@ interface Props {
   onSign: () => void;
 }
 
+/** So many pixels of a list that other texts can be written into belong to its arrow. A finger has to find it too. */
+const ARROW = 24;
+
 /** Whether a key is just being dealt with. What a list reports now, it has done itself. A choice from its menu comes later. */
 let byKey = false;
 const onKey = () => {
@@ -36,7 +39,6 @@ const onKey = () => {
 
 export function FormField({ widget, value, isChanged, chosen, across, scale, onChange, onSign }: Props) {
   const t = useMessages(messages);
-  const lang = useLang();
   const exact = useExactLetters();
   const { rect, label, readOnly } = widget;
   const style = placeOf(widget, scale);
@@ -72,6 +74,24 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
       maxLength: widget.maxLength || undefined,
       ...typed((written, whole) => fieldText(widget, written, whole), onChange),
     };
+    if (widget.options?.length) {
+      const { options } = widget;
+      const option = optionFor(widget, text.value);
+      const arrow = Math.min(ARROW, (rect.width * scale) / 2);
+      // If what the form keeps an option under was written, the file will show the name of that option. Undo takes both for one.
+      const onBlur = ({ target }: FocusEvent) =>
+        option && option.label !== text.value && target !== document.activeElement && onChange(option.label, 'insertReplacementText');
+      return (
+        <>
+          <TextField widget={widget} text={{ ...text, onBlur }} isChanged={isChanged} scale={scale} arrow={arrow} />
+          <List
+            {...common} widget={widget} options={options} chosen={text.value ? [option?.value ?? text.value] : []}
+            scale={scale} arrow={arrow}
+            onChoose={([value = ''], typing) => onChange(options.find((option) => option.value === value)?.label ?? value, typing)}
+          />
+        </>
+      );
+    }
     if (!widget.comb) return <TextField widget={widget} text={text} isChanged={isChanged} scale={scale} />;
     const { fontSize, larger } = exact(fieldFontSize(widget) * widget.unit * scale);
     // One cell per character: a monospaced advance equal to the cell width.
@@ -89,33 +109,8 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
   }
 
   if (widget.kind === 'choice') {
-    const { fontSize, larger } = exact((widget.multiple ? 11 : Math.min(12, rect.height * 0.65)) * scale);
-    const fontFamily = documentFontFamily(widget.options.map((option) => option.label).join(' '), lang);
-    const list = { ...placeOf(widget, scale, larger), fontSize, fontFamily };
-    const selected = value as string[];
-    // The arrows and the first letters of a name go past other options on the way to the one that is meant.
-    const choose = (values: string[]) => onChange(values, byKey ? 'key' : undefined);
-    if (widget.multiple) {
-      return (
-        <select
-          multiple autoComplete="off" {...common} style={list} value={selected}
-          onKeyDown={onKey} onKeyPress={onKey}
-          onChange={(event) => choose([...event.target.selectedOptions].map((option) => option.value))}
-        >
-          {widget.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
-      );
-    }
-    return (
-      <select
-        autoComplete="off" {...common} style={list} value={selected[0] ?? ''}
-        onKeyDown={onKey} onKeyPress={onKey}
-        onChange={(event) => choose(event.target.value ? [event.target.value] : [])}
-      >
-        {!widget.options.some((option) => option.value === '') && <option value="" />}
-        {widget.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
-    );
+    const { options, multiple } = widget;
+    return <List {...common} widget={widget} options={options} chosen={value as string[]} multiple={multiple} scale={scale} onChoose={onChange} />;
   }
 
   const on = isOn(widget, chosen);
@@ -148,14 +143,56 @@ function placeOf({ rect }: Widget, scale: number, larger = 1): CSSProperties {
   };
 }
 
+interface ListProps extends Pick<ComponentProps<'select'>, 'className' | 'title' | 'disabled' | 'translate'> {
+  widget: Widget;
+  options: Option[];
+  /** The values of what is chosen. */
+  chosen: string[];
+  multiple?: boolean;
+  scale: number;
+  /** How many pixels its arrow has, if it is over a box to write in. The list lies over all of it, but lets only the arrow be seen and pressed. */
+  arrow?: number;
+  onChoose: (chosen: string[], typing?: string) => void;
+}
+
+/** What there is to choose from, and what the field holds besides. A form can come with something that nobody could choose in it. */
+function List({ widget, options, chosen, multiple = false, scale, arrow, onChoose, ...common }: ListProps) {
+  const lang = useLang();
+  const { fontSize, larger } = useExactLetters()((multiple ? 11 : Math.min(12, widget.rect.height * 0.65)) * scale);
+  const others = chosen.filter((value) => !options.some((option) => option.value === value)).map((value) => ({ value, label: value }));
+  const all = [...others, ...options];
+  const style = {
+    ...placeOf(widget, scale, larger),
+    fontSize,
+    fontFamily: documentFontFamily(all.map(({ label }) => label).join(' '), lang),
+    ...(arrow && { paddingRight: arrow * larger, clipPath: `inset(0 0 0 calc(100% - ${arrow * larger}px))` }),
+  };
+  return (
+    <select
+      autoComplete="off" {...common} data-over={arrow ? true : undefined} multiple={multiple} style={style} value={multiple ? chosen : chosen[0] ?? ''}
+      onKeyDown={onKey} onKeyPress={onKey}
+      onChange={({ target }) => {
+        const values = Array.from(target.selectedOptions, ({ value }) => value);
+        // The arrows and the first letters of a name go past other options on the way to the one that is meant.
+        onChoose(multiple ? values : values.filter(Boolean), byKey ? 'key' : undefined);
+      }}
+    >
+      {!multiple && !options.some(({ value }) => value === '') && <option value="" />}
+      {all.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+    </select>
+  );
+}
+
 interface TextProps extends Pick<Props, 'isChanged' | 'scale'> {
   widget: TextWidget;
   /** What the box to write in is like, whether it is for one line or for several. */
   text: ComponentProps<'input'> & ComponentProps<'textarea'> & { value: string };
+  /** How many pixels the arrow of a list takes from it on the right. */
+  arrow?: number;
 }
 
 /** A text has the size, the lines and the place that it will have in the file. */
-function TextField({ widget, text, isChanged, scale }: TextProps) {
+function TextField({ widget, text, isChanged, scale, arrow = 0 }: TextProps) {
   const t = useMessages(messages);
   const lang = useLang();
   const exact = useExactLetters();
@@ -197,7 +234,7 @@ function TextField({ widget, text, isChanged, scale }: TextProps) {
       // Those of other scripts would stand higher or lower than in the file, and what hangs below a letter would be cut off.
       ...(!multiline && { height: 'auto', minHeight: place.height, maxHeight: place.height }),
       marginLeft: -beyond.left / larger,
-      padding: `${above}px ${right + beyond.right}px ${below}px ${left + beyond.left}px`,
+      padding: `${above}px ${right + beyond.right + arrow * larger}px ${below}px ${left + beyond.left}px`,
       fontFamily,
       fontSize,
       lineHeight: `${lineHeight}px`,

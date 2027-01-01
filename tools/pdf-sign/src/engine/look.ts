@@ -5,7 +5,7 @@ import { fieldText } from './characters.ts';
 import { readStates } from './closer-look.ts';
 import { multiply, pointIn, type Point } from './geometry.ts';
 import { PAINTING, paintedByNotes, type List } from './painted.ts';
-import { findOn, isOn, readPage } from './read.ts';
+import { findOn, isOn, optionFor, readPage } from './read.ts';
 import type { ButtonWidget, FieldValue, FieldValues, Matrix, Widget } from './types.ts';
 
 /** What a single command draws. */
@@ -358,8 +358,9 @@ async function unfilledOn(page: PDFPageProxy, index: number, { bytes, filled, is
       return wasChosen === isOn(found as ButtonWidget, chosenIn(again, held)) && (!wasChosen || hasAppearance);
     }
     if (widget.kind !== 'text') return [...entered].sort().join('\n') === [...held].sort().join('\n') && (entered.length === 0 || hasAppearance);
-    const text = fieldText(widget, entered as string);
-    return text === held && (!/\S/.test(text) || (hasAppearance && (isFormUndrawn || textContent !== undefined)));
+    const text = optionFor(widget, entered as string)?.label ?? fieldText(widget, entered as string);
+    // What is drawn in a list pdf.js does not tell.
+    return text === held && (!/\S/.test(text) || (hasAppearance && (isFormUndrawn || Boolean(widget.options) || textContent !== undefined)));
   };
   return filled.filter((widget) => widget.page === index && !isFilled(widget));
 }

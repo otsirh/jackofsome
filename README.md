@@ -1650,6 +1650,14 @@ letters that are too wide for their cells still move, or the end of the text cou
 A list that looks as the browser likes is at least 18 pixels high in Safari, and 15 on an iPhone, whatever its style
 says. It would lie on the field under it, and in a narrow one there would be no room for what is chosen. So a list has
 no look of the browser's, and the arrow in it is ours.
+What a list holds need not be one of its options: a program has put it there, or somebody has written it. So whatever
+it is, the list shows it as one more, for as long as it is chosen. Where the form lets other texts be written too, the
+field is one of text that has the options at hand. A list lies over it, of which only the arrow can be seen and
+pressed. Browsers do have a field like that (`<datalist>`), but it offers only what begins with the letters that are
+in it already. Whoever writes the name of an option has chosen that option, and the file says so (`optionFor()` in
+`engine/read.ts`). The same goes for what the form keeps it under, which may be a code of two letters. Readers show
+the name for that, and so does the field as soon as it is left. Where two options have the same name, nobody could
+tell which one is meant, so such a list stays one to choose from.
 Undo goes back through everything in the order in which it was done, on the pages and in the form (`editor/entry.ts`). A
 tick or a choice in a list is one step, without the options that the arrows went past on the way. A text is one step too,
 from its first letter until the field is left. Only when much of it is cleared at once, or one letter after the other,

@@ -36,8 +36,16 @@ interface WidgetBase {
   readOnly: boolean;
 }
 
+export interface Option {
+  /** What the file has for it. */
+  value: string;
+  label: string;
+}
+
 export interface TextWidget extends WidgetBase {
   kind: 'text';
+  /** What there is to choose from, if this is a list that takes other texts too. */
+  options?: Option[];
   /** The way it is read, which is on its side if the file turns it, and in the points of its own page. */
   width: number;
   height: number;
@@ -67,7 +75,7 @@ export interface ChoiceWidget extends WidgetBase {
   /** The options stand one below the other. A dropdown shows only the one that is chosen. */
   list: boolean;
   multiple: boolean;
-  options: { value: string; label: string }[];
+  options: Option[];
 }
 
 export interface SignatureWidget extends WidgetBase {
@@ -87,7 +95,7 @@ export interface PasswordWidget extends WidgetBase {
 export type Widget = TextWidget | ButtonWidget | ChoiceWidget | SignatureWidget | PasswordWidget;
 
 /**
- * Text: the text. Choice: the chosen option values.
+ * Text: the text, which is the label of an option if one is chosen. Choice: the values of the chosen options.
  * Checkbox and radio: the id of the widget that is on, or '' for none.
  */
 export type FieldValue = string | string[];

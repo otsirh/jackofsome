@@ -1,4 +1,5 @@
 import { plainText } from './characters.ts';
+import { optionFor } from './read.ts';
 import { compose, fontOrder, inRange, SIGN, type FontId } from './scripts.ts';
 import type { FieldValues, Item, Widget, WrittenField } from './types.ts';
 
@@ -14,7 +15,7 @@ export function writtenTexts(form: { widgets: Widget[]; redrawn: WrittenField[] 
   for (const widget of form.widgets) {
     const value = changes[widget.field];
     if (value === undefined) continue;
-    if (widget.kind === 'text') texts.push(value as string);
+    if (widget.kind === 'text') texts.push(optionFor(widget, value as string)?.label ?? value as string);
     if (widget.kind === 'choice') {
       const { list, options } = widget;
       texts.push(...(value as string[]).map((chosen) => options.find((option) => option.value === chosen)?.label ?? chosen));

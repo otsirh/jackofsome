@@ -75,7 +75,8 @@ export function findFields(doc: PDFDocument, shown: Widget[]): FoundFields {
   const sharing = groupedBy(all, namedObject);
   const holders = new Map<string, Set<FormField>>();
   for (const widget of shown) {
-    const isAlike = ({ kind }: FormField) => kind === (widget.kind === 'checkbox' || widget.kind === 'radio' ? 'button' : widget.kind);
+    const alike = widget.kind === 'checkbox' || widget.kind === 'radio' ? 'button' : widget.kind === 'text' && widget.options ? 'choice' : widget.kind;
+    const isAlike = ({ kind }: FormField) => kind === alike;
     const fields = holders.get(widget.field) ?? new Set();
     holders.set(widget.field, fields);
     const dict = widgetDict(doc, widget);

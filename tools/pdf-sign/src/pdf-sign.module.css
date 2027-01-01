@@ -59,6 +59,8 @@ select.formField:enabled:not([multiple]) {
   padding-right: max(1.4em, 12 * var(--pixel));
   background: #e6ecff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E") right .2em center / max(1em, 9 * var(--pixel)) no-repeat;
 }
+/* Of this one only the arrow is seen, and a line around it would not be. */
+select.formField[data-over]:focus-visible { outline-offset: calc(-2 * var(--pixel)); }
 .signField { display: flex; align-items: flex-start; padding: 0; background: none; outline: 1.5px dashed #a86f00; cursor: pointer; }
 /* A corner tag, so a signature already drawn in the page stays readable. */
 .signField span { padding: 3px 6px; background: #ffd65c; font: 600 .75rem/1 var(--font); white-space: nowrap; }

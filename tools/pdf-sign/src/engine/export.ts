@@ -15,13 +15,13 @@ import { draw, frameOf, placeOf, toDraw } from './frame.ts';
 import { boxIn, invert, multiply, pointIn } from './geometry.ts';
 import { touchedIn, unseenIn, type Drawn, type Made } from './look.ts';
 import { lower, notesOnSeveral } from './lower.ts';
-import { isOn } from './read.ts';
+import { isOn, optionFor } from './read.ts';
 import { compose, type FontId } from './scripts.ts';
 import { separate } from './separate.ts';
 import { settle } from './settle.ts';
 import { BASELINE, LINE_HEIGHT, MARK_GRID, MARK_PATHS, MARK_STROKE } from './text.ts';
 import { TextWriter, type Line } from './writer.ts';
-import type { ButtonWidget, FieldValues, ImageItem, Item, PageInfo, Rect, Widget } from './types.ts';
+import type { ButtonWidget, FieldValues, ImageItem, Item, PageInfo, Rect, TextWidget, Widget } from './types.ts';
 
 export interface ExportInput {
   bytes: Uint8Array;
@@ -129,7 +129,7 @@ function writtenTexts({ widgets, changes, items }: ExportInput): WrittenText[] {
     const value = changes[widget.field];
     if (value === undefined) continue;
     // The names of what there is to choose come from the form, and nobody could change them here. They are drawn as far as can be.
-    if (widget.kind === 'text') add(widget, value as string);
+    if (widget.kind === 'text' && !optionFor(widget, value as string)) add(widget, value as string);
   }
   return texts;
 }
@@ -166,6 +166,7 @@ async function fillFields(
     }
   };
 
+  const asked = new Map(changed.map((widget) => [widget.field, widget]));
   const filled = new Set<FormField>();
   /** What was entered into the fields of text and of choices. */
   const entered = new Map<FormField, string[]>();
@@ -177,7 +178,8 @@ async function fillFields(
         if (attempt(() => fillButton(doc, field, own, value as string))) filled.add(field);
       } else if (typeof value === 'string') {
         const maxLength = count(inherited(field.dict, 'MaxLen'));
-        const text = fieldText({ maxLength, multiline: (flagsOf(field.dict) & AcroTextFlags.Multiline) !== 0 }, value);
+        const text = optionFor(asked.get(key) as TextWidget, value)?.value
+          ?? fieldText({ maxLength, multiline: (flagsOf(field.dict) & AcroTextFlags.Multiline) !== 0 }, value);
         entered.set(field, text ? [text] : []);
       } else {
         entered.set(field, value);

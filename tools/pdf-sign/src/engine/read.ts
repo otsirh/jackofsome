@@ -1,6 +1,6 @@
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { isComb } from './text.ts';
-import type { ButtonWidget, FieldValue, Matrix, PageInfo, Rect, Widget, WrittenField } from './types.ts';
+import type { ButtonWidget, FieldValue, Matrix, Option, PageInfo, Rect, TextWidget, Widget, WrittenField } from './types.ts';
 
 /** The parts of a pdf.js widget annotation we rely on; its own types say `any`. */
 interface PdfjsWidget {
@@ -37,6 +37,8 @@ interface PdfjsWidget {
 }
 
 const RADIOS_IN_UNISON = 1 << 25;
+/** Of a list: something else can be written there as well. */
+const TAKES_OTHERS = 1 << 18;
 /** How pdf.js names the frames that look raised and sunken. */
 const BEVELED = 3;
 const SUNKEN = 4;
@@ -58,7 +60,7 @@ export async function readPage(
   widgets: Widget[],
   values: Record<string, FieldValue>,
   written: WrittenField[] = [],
-  { keys = new Map(widgets.map(({ field, kind }) => [field, TYPES[kind]])), passwords = new Set(), apart = new Map() }: Known = {},
+  { keys = new Map(widgets.map((widget) => [widget.field, typeOf(widget)])), passwords = new Set(), apart = new Map() }: Known = {},
 ): Promise<PageInfo> {
   const viewport = page.getViewport({ scale: 1 });
   const add = (widget: Widget) => widgets.push(widget);
@@ -73,10 +75,10 @@ export async function readPage(
       value: exportValue ?? displayValue ?? '',
       label: displayValue ?? exportValue ?? '',
     }));
+    const shown = stored.map((value) => options.find((option) => option.value === value)?.label ?? value);
     if (data.fieldType === 'Tx' && data.fieldValue && !isPassword) {
       written.push({ id: data.id, field, texts: stored, drawn: !data.hasAppearance || data.textContent !== undefined });
     } else if (data.fieldType === 'Ch') {
-      const shown = stored.map((value) => options.find((option) => option.value === value)?.label ?? value);
       written.push({ id: data.id, field, texts: data.combo ? shown : [options.map(({ label }) => label).join('\n')] });
     }
     if (data.hidden) continue;
@@ -88,11 +90,12 @@ export async function readPage(
     // pdf.js draws these into the page itself, so an input on top would show them twice. Only a password is not to be seen there.
     if (data.readOnly && !isPassword && (data.fieldType === 'Tx' || data.fieldType === 'Btn')) continue;
     const base = { id: data.id, field, label: data.alternativeText || data.fieldName, page: index, rect, readOnly: data.readOnly };
+    const takesOthers = data.fieldType === 'Ch' && data.combo && (data.fieldFlags & TAKES_OTHERS) !== 0 && !data.readOnly && haveOwnNames(options);
 
     if (isPassword) {
       add({ ...base, kind: 'password', isFilled: Boolean(data.fieldValue) });
       values[field] ??= '';
-    } else if (data.fieldType === 'Tx') {
+    } else if (data.fieldType === 'Tx' || takesOthers) {
       const [across, up] = [right - left, top - bottom];
       const [width, height] = data.rotation % 180 === 0 ? [across, up] : [up, across];
       add({
@@ -107,8 +110,9 @@ export async function readPage(
         comb: isComb(data.comb ?? false, data.maxLen ?? 0, width),
         fontSize: data.defaultAppearanceData?.fontSize ?? 0,
         align: (['left', 'center', 'right'] as const)[data.textAlignment ?? 0] ?? 'left',
+        ...(takesOthers && { options }),
       });
-      values[field] ??= typeof data.fieldValue === 'string' ? data.fieldValue : '';
+      values[field] ??= takesOthers ? shown[0] ?? '' : typeof data.fieldValue === 'string' ? data.fieldValue : '';
     } else if (data.checkBox || data.radioButton) {
       const onValue = (data.checkBox ? data.exportValue : data.buttonValue) ?? '';
       // A radio button that has no drawing has no value either, so it cannot be told to have the same one as another.
@@ -138,6 +142,22 @@ function insetOf({ borderStyle: { width, style }, borderColor }: PdfjsWidget, sh
 }
 
 const TYPES: Record<Widget['kind'], string> = { text: 'Tx', password: 'Tx', checkbox: 'Btn', radio: 'Btn', choice: 'Ch', signature: 'Sig' };
+
+/** What pdf.js calls its type. */
+const typeOf = (widget: Widget): string => (widget.kind === 'text' && widget.options ? 'Ch' : TYPES[widget.kind]);
+
+/** Whether the name of each option says which one is meant. An empty name means an empty field, and nothing else does. */
+function haveOwnNames(options: Option[]): boolean {
+  const named = new Map(options.map(({ label, value }) => [label, value]));
+  return options.every(({ label, value }) => named.get(label) === value && (label === '') === (value === ''));
+}
+
+/**
+ * The option that is meant by what is written in a list. Somebody can also write down what the form keeps an option under, and
+ * then readers show the name of that option. The screen and the file have to agree on it, so both ask here.
+ */
+export const optionFor = ({ options = [] }: TextWidget, text: string): Option | undefined =>
+  (text === '' ? undefined : options.find(({ label }) => label === text) ?? options.find(({ value }) => value === text));
 
 /**
  * What the value of a field is kept under. That is its name, unless another field had it first: one of another type, or the same

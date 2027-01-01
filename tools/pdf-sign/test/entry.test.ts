@@ -210,3 +210,14 @@ test('a choice is a step, and the options that the keys go past are none', () =>
   form.fill(['Ruse'], undefined, CITY);
   expect(form.steps(CITY)).toEqual(['', 'Sofia', 'Varna', 'Vratsa', '[Ruse]']);
 });
+
+test('so it is in a list that other texts can be written into as well, and what is written there is a step', () => {
+  const form = openForm();
+  form.type('Burgas', CITY);
+  form.leave();
+  // None of these has a letter of the next one. In a text that would be one long answer after the other, all of them lost.
+  for (const city of ['Veliko Tarnovo', 'Shumshumshum', 'Pleplepleple']) form.fill(city, 'key', CITY);
+  form.leave();
+  form.fill('Vidin', undefined, CITY);
+  expect(form.steps(CITY)).toEqual(['', 'Burgas', 'Pleplepleple', '[Vidin]']);
+});

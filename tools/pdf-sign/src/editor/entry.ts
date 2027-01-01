@@ -84,8 +84,8 @@ export function fillIn(
     return null;
   }
   // Whoever clears a long answer by mistake wants it back, so what was there gets a step of its own. An input method and
-  // the spelling of a phone change their own words all the time, and mean nothing by it.
-  const isOwn = !/^history|Composition|Replacement/.test(typing);
+  // the spelling of a phone change their own words all the time, and mean nothing by it. And the arrows go past long names.
+  const isOwn = !/^history|^key$|Composition|Replacement/.test(typing);
   if (isOwn && ((typing.startsWith('delete') && missing(was, value) > 1) || missing(valueIn(full), value) >= MUCH)) {
     replace(() => full);
     return begin(full);
