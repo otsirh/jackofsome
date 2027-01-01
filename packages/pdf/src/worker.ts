@@ -6,6 +6,7 @@ import { tellLanguages } from './letters.ts';
 import { loadPdfjs } from './pdfjs.ts';
 import { wereNeeded } from './standIns.ts';
 import standInsUrl from './standIns.worker.ts?worker&url';
+import { markUnnamed } from './unnamed.ts';
 import { listen, LOST } from './whole.ts';
 
 /** Files of the site by their address. Null is one that has to be done without. */
@@ -104,7 +105,7 @@ const start = loadOnce(async (_: void) => {
   // The worker is what reads a stranger's file. Started from a script made in the page, it is under the page's policy.
   const before = `(${askThePage})();\n(${tellOfLosses})(${LOST});\n`;
   // What reads the fonts and the pictures, pdf.js keeps to itself. Only the same script can reach it.
-  const after = `\n(${tellLanguages})(PartialEvaluator);\n${REFUSING}`;
+  const after = `\n(${tellLanguages})(PartialEvaluator);\n(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap);\n${REFUSING}`;
   const address = URL.createObjectURL(new Blob([standIns, before, script, after], { type: 'text/javascript' }));
   return { pdfjs, address, atOnce: Object.fromEntries(colours.map((url, index) => [url, files[index]!])) };
 });

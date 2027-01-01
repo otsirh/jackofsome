@@ -2012,6 +2012,10 @@ Limitations:
   and asks the person to look for the text by hand. If there are some on a page that stays to be read, it names the
   page. The exact text is in the file too, beside the shapes (`ActualText`), but pdf.js does not hand it over. Now and
   then a file names the wrong letter, and nothing shows it: "रवि" may come as "रिव".
+- Some files say it for no letter of a font at all. Mostly the numbers of the letters are then those that they have
+  everywhere, and the text can be read. But some programs number them as they come, from 1 or from 33 on, and pdf.js
+  would read "Иван" as `!"#$`. Such a font is known by its numbers, which follow one another without a gap, and its
+  letters are "�" too (`packages/pdf/src/unnamed.ts`). If a program leaves gaps, they are taken for what they are not.
 - For the search, a letter counts as covered when its middle is under the box. Whether something of it still shows beside
   the box is asked of the page, but only if it is text. How much of a word a box leaves on a scanned page or a photo, the
   tool cannot tell, also where text from recognition (OCR) lies under it, nor in a stamp that is drawn with other words
