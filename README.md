@@ -1559,7 +1559,9 @@ end of the word for God in Arabic it fails, and nothing could be saved. `mendSig
 font also wants the signs of a letter in a certain order, or the dot of a Hebrew one comes out on its other side, which
 makes another letter of it. `compose()` in `engine/scripts.ts` sees to that. So the signs are where a browser has them,
 as `test/reading.test.ts` checks, and `test/layout.test.ts` lays out words of every script with signs in any number and
-order.
+order. A text that somebody made for fun can have a hundred thousand of them on one letter. Each is looked at once, or
+saving would take minutes (`test/many-signs.test.ts`), and what is stacked many times as high as a letter is left out of
+the drawing: a font has no number for a place that high.
 In the scripts of India, in Sinhala and in Khmer the letters of a syllable join, hang below each other and change places.
 fontkit does some of this otherwise than browsers do, and a name would have other shapes in the file than on the screen.
 `engine/syllables.ts` puts that right, from outside too. It goes by HarfBuzz, with which Chromium and Firefox lay out text:

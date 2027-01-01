@@ -314,6 +314,15 @@ test('the font says rightly how large its glyphs can be: programs make room for 
   }
 });
 
+test('signs that are stacked higher than a font can say are left out, and do not come out below the letter', async () => {
+  const [font] = (await fontsIn(await written(`a${'\u0301'.repeat(1000)}`))).values();
+  // By the outlines, since what a glyph says of its size would be wrong with them.
+  const shapes = Array.from({ length: font!.numGlyphs }, (_, id) => (font!.getGlyph(id)._getContours() as { y: number }[][]).flat().map(({ y }) => y));
+  const letter = shapes.reduce((one, other) => (one.length > other.length ? one : other));
+  expect(Math.max(...letter), 'How high the letter goes with its signs').toBeGreaterThan(10 * font!.unitsPerEm);
+  expect(Math.min(...letter), 'How far it goes below the line').toBeGreaterThan(-0.05 * font!.unitsPerEm);
+});
+
 test('the list of what the glyphs stand for has at most 100 entries in a block, as the rules for such lists want it', async () => {
   const lines = Array.from({ length: 10 }, (_, line) => String.fromCodePoint(...Array.from({ length: 25 }, (_, index) => 0x100 + 25 * line + index)));
   const bytes = await written(lines.join('\n'));

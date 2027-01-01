@@ -34,7 +34,7 @@ interface Subset {
   _addGlyph(id: number): number;
 }
 /** A shape on its way through fontkit. */
-interface GlyphInfo { id: number; codePoints: number[]; isMark: boolean; ligatureComponent: number | null }
+interface GlyphInfo { id: number; codePoints: number[]; isMark: boolean; ligatureComponent: number | null; markAttachment: number | null }
 /** What puts the signs on the letters. */
 interface Positioning {
   /** The features that the font has for the script of the text. */
@@ -195,12 +195,12 @@ async function embed(doc: PDFDocument, bytes: Uint8Array): Promise<LoadedFont> {
       const read: { letter: typeof shapes; text: string }[] = [];
       for (const [index, letter] of letters.entries()) {
         // For a sign without a letter the font draws a circle, which nobody wrote.
-        if (!texts[index] && read.length > 0) read.at(-1)!.letter.push(...letter);
+        if (!texts[index] && read.length > 0) for (const shape of letter) read.at(-1)!.letter.push(shape);
         else read.push({ letter, text: texts[index]! });
       }
       for (const { letter, text } of rtl ? read.reverse() : read) {
         const wide = letter.filter((shape) => shape.width > 0);
-        const start = Math.min(...(wide.length > 0 ? wide : letter).map(({ x }) => x));
+        const [start] = edges((wide.length > 0 ? wide : letter).map(({ x }) => x));
         const end = wide.reduce((x, shape) => x + shape.width, start);
         // Programs turn a line from right to left around character by character. Some do the same with the text of a
         // glyph and some do not, so there each character has a glyph. All but the first are empty. Those of letters
@@ -213,7 +213,7 @@ async function embed(doc: PDFDocument, bytes: Uint8Array): Promise<LoadedFont> {
           put(x, make([], room, char));
           x += room;
         }
-        put(x, make(letter.map((shape) => ({ id: shape.id, x: shape.x - x, y: shape.y })), end - x, first));
+        put(x, make(drawable(letter.map((shape) => ({ id: shape.id, x: shape.x - x, y: shape.y }))), end - x, first));
       }
       return { glyphs, places, width };
     },
@@ -237,27 +237,43 @@ function mendSigns(font: FontkitFont): void {
   // What keeps letters apart or joins them, and what keeps signs in their order, has done its work by now. fontkit would
   // take it for the letter. After what joins, only the scripts of India have signs that go back to the letter before it.
   const applyFeatures = positioning.applyFeatures.bind(positioning);
+  /** Where the last letter before each shape is. */
+  let letterBefore: number[] = [];
   positioning.applyFeatures = (features, glyphs, positions) => {
     const unseen = [0x34f, 0x200c, ...(positioning.features.abvm ? [0x200d] : [])];
     const isSeen = (_: unknown, index: number) => !unseen.includes(glyphs[index]!.codePoints[0]!);
-    applyFeatures(features, glyphs.filter(isSeen), positions.filter(isSeen));
+    const seen = glyphs.filter(isSeen);
+    let last = -1;
+    letterBefore = seen.map(({ isMark }, index) => {
+      const before = last;
+      if (!isMark) last = index;
+      return before;
+    });
+    applyFeatures(features, seen, positions.filter(isSeen));
   };
   const applyLookup = positioning.applyLookup.bind(positioning);
   positioning.applyLookup = (type, table) => {
     if (type === 4 || type === 5) {
-      const { glyphs, glyphIterator } = positioning;
-      let index = glyphIterator.index - 1;
-      while (index >= 0 && glyphs[index]!.isMark) index--;
-      const letter = glyphs[index];
+      const { glyphs, glyphIterator: { index } } = positioning;
+      const letter = glyphs[letterBefore[index]!];
+      if (!letter) return false;
       // Of the shapes that one letter is drawn with, fontkit goes back to the first, even if the font has the place for
       // the sign on a later one.
-      if (letter && type === 4 && positioning.coverageIndex(table.baseCoverage, letter.id) >= 0) letter.ligatureComponent = 0;
+      if (type === 4 && positioning.coverageIndex(table.baseCoverage, letter.id) >= 0) letter.ligatureComponent = 0;
       // On a shape of several letters, the font has places for the signs of each. fontkit counts the characters instead,
       // which can be more: the word for God in Arabic has places on four letters, and with its inner signs it is written
       // with six characters. For a sign at its end, fontkit read past the last place and failed. What the characters are
       // is not needed any more: the text of the shape has been taken from them before.
-      const places = letter && type === 5 && table.ligatureArray![positioning.coverageIndex(table.ligatureCoverage, letter.id)];
+      const places = type === 5 && table.ligatureArray![positioning.coverageIndex(table.ligatureCoverage, letter.id)];
       if (places) letter.codePoints = places.map(() => 0);
+      // fontkit looks for the letter from each sign back, past all the others. With a hundred thousand of them on one letter
+      // that would take most of a minute. So for that long the letter stands right before the sign.
+      const [sign, before] = [glyphs[index]!, glyphs[index - 1]!];
+      glyphs[index - 1] = letter;
+      const isPlaced = applyLookup(type, table);
+      glyphs[index - 1] = before;
+      if (isPlaced && sign.markAttachment === index - 1) sign.markAttachment = letterBefore[index]!;
+      return isPlaced;
     }
     return applyLookup(type, table);
   };
@@ -265,6 +281,16 @@ function mendSigns(font: FontkitFont): void {
 
 /** The ids of the glyphs that are put together here come after all that a font can have. */
 const PUT_TOGETHER = 0x10000;
+/**
+ * A letter can have any number of signs on it, and a glyph cannot. Those that are in the same place look like one. And all
+ * measures in a font have 16 bits. What is stacked higher than that, which is many times the height of a letter, would come
+ * out somewhere else.
+ */
+function drawable(parts: Part[]): Part[] {
+  const near = parts.filter(({ x, y }) => Math.abs(x) < 0x6000 && Math.abs(y) < 0x6000);
+  return [...new Map(near.map((part) => [`${part.id} ${part.x} ${part.y}`, part])).values()];
+}
+
 /** Nothing but a shape as the font has it. */
 const isPlain = ({ parts: [part, ...others] }: Glyph) => part !== undefined && others.length === 0 && part.x === 0 && part.y === 0;
 
@@ -297,7 +323,13 @@ function compound(parts: Part[], font: FontkitFont, codeOf: (id: number) => numb
   };
 }
 
-const edges = (values: number[]): [least: number, most: number] => [Math.min(...values), Math.max(...values)];
+// A letter with its signs can have more of anything than a call takes as its arguments, which in Chromium is about 120,000.
+const textOf = (codePoints: number[]) => codePoints.map((code) => String.fromCodePoint(code)).join('');
+function edges(values: number[]): [least: number, most: number] {
+  let [least, most] = [Infinity, -Infinity];
+  for (const value of values) [least, most] = [Math.min(least, value), Math.max(most, value)];
+  return [least, most];
+}
 
 /**
  * What fontkit makes of a character: it takes a vowel sign apart that goes on two sides of a letter. Unicode has the parts
@@ -316,26 +348,36 @@ function readingOrder(text: string, letters: number[][]): string[] {
   const parts = written.map((char) => partsOf(Array.from(char)[0]!));
   const known = new Set(parts.flat());
   const result: string[] = [];
-  let group: string[] = [];
-  let size = 0;
+  // A group is some letters, and the characters from `start` to `end`. Both are counted as they come: a text can be a letter
+  // with a hundred thousand signs on it, and going over all of them again for each one would take minutes.
+  let [size, start, end] = [0, 0, 0];
+  /** How many parts the letters have that the characters do not, by part and in all. Below zero it is the other way round. */
+  const uneven = new Map<string, number>();
+  let more = 0;
+  const count = (part: string, by: 1 | -1) => {
+    const now = (uneven.get(part) ?? 0) + by;
+    if (now === 0) uneven.delete(part);
+    else uneven.set(part, now);
+    more += by;
+  };
   for (const [index, codePoints] of letters.entries()) {
-    // What the font draws can have a character that is not in the text, and none for a joiner.
-    group.push(...[...String.fromCodePoint(...codePoints).normalize('NFKD')].filter((part) => known.has(part)));
     size++;
-    let count = 0;
-    while (count < parts.length && parts.slice(0, count).flat().length < group.length) count++;
-    const last = index === letters.length - 1;
-    if (!last && (count === 0 || parts.slice(0, count).flat().sort().join() !== [...group].sort().join())) continue;
-    parts.splice(0, count);
-    const part = written.splice(0, last ? written.length : count);
+    for (const code of codePoints) {
+      // What the font draws can have a character that is not in the text, and none for a joiner.
+      for (const part of String.fromCodePoint(code).normalize('NFKD')) if (known.has(part)) count(part, 1);
+    }
+    for (; more > 0 && end < parts.length; end++) for (const part of parts[end]!) count(part, -1);
+    if (index === letters.length - 1) end = written.length;
+    else if (end === start || uneven.size > 0) continue;
     for (; size > 1; size--) {
       // With its marks: some programs give a glyph no width if it stands for nothing else.
-      let count = 1;
-      while (part.length - count >= size && /^\p{Mn}/u.test(part[count]!)) count++;
-      result.push(part.splice(0, count).join(''));
+      let next = Math.min(start + 1, end);
+      while (end - next >= size && /^\p{Mn}/u.test(written[next]!)) next++;
+      result.push(written.slice(start, next).join(''));
+      start = next;
     }
-    result.push(part.join(''));
-    group = [];
+    result.push(written.slice(start, end).join(''));
+    start = end;
     size = 0;
   }
   return result;
@@ -425,7 +467,7 @@ export class TextWriter {
       const own = used.get(font) ?? new Map<Glyph, string>();
       used.set(font, own);
       for (const glyph of glyphs) {
-        if (!own.has(glyph)) own.set(glyph, `${String.fromCodePoint(...glyph.codePoints)} ${JSON.stringify([glyph.parts, glyph.advanceWidth])}`);
+        if (!own.has(glyph)) own.set(glyph, `${textOf(glyph.codePoints)} ${JSON.stringify([glyph.parts, glyph.advanceWidth])}`);
       }
     }
     for (const [font, glyphs] of used) font.encode([...glyphs].sort(([, one], [, other]) => (one < other ? -1 : 1)).map(([glyph]) => glyph));
@@ -474,7 +516,7 @@ export class TextWriter {
       const ratio = font.unit / before.unit;
       return {
         font: before,
-        glyphs: run.glyphs.map(({ codePoints, advanceWidth }) => before.blank(String.fromCodePoint(...codePoints), Math.round(advanceWidth * ratio))),
+        glyphs: run.glyphs.map(({ codePoints, advanceWidth }) => before.blank(textOf(codePoints), Math.round(advanceWidth * ratio))),
         places: run.places.map((place) => place * ratio),
         width: run.width * ratio,
       };
