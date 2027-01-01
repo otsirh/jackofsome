@@ -1,7 +1,7 @@
 import { untilHere } from '@jackofsome/kit';
 import { checkSaving, coverOf, OpenError, openFile, openPlainly, whyNotOpened, type Cover } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { drawnAnew, findOn, readPage, type FieldTypes } from './read.ts';
+import { drawnAnew, findOn, readPage } from './read.ts';
 import type { FieldValue, FieldValues, PageInfo, Widget, WrittenField } from './types.ts';
 
 export interface OpenedPdf {
@@ -31,8 +31,15 @@ export interface OpenedPdf {
 export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Promise<OpenedPdf> {
   const { doc, bytes, password, lacksPages, close } = await openFile(file, typed, givenUp);
   try {
-    const contents = await read(doc);
+    const passwords = new Set<string>();
+    let contents = await read(doc, passwords);
     const written = await checkSaving(bytes, password, contents.pages.map(({ ref }) => ref), givenUp);
+    const places = [...contents.widgets, ...contents.redrawn];
+    if (new Set(places.map(({ id }) => id)).size > new Set(places.map(({ field }) => field)).size) {
+      const { tellApart } = await untilHere(() => import('./closer-look.ts'), givenUp);
+      const apart = tellApart(written, places);
+      if (apart.size > 0) contents = { ...contents, ...await readPages(doc, passwords, apart) };
+    }
     const { isSigned } = await untilHere(() => import('@jackofsome/pdf/signatures'), givenUp);
     const digitallySigned = isSigned(written);
     if (digitallySigned && contents.widgets.some(({ kind }) => kind === 'signature')) {
@@ -61,8 +68,8 @@ export const openFinished: typeof openPlainly = async (file, password, how) => {
   return opened;
 };
 
-async function read(doc: PDFDocumentProxy) {
-  const passwords = new Set<string>();
+/** For `passwords` and `apart` see `readPage()`. */
+async function read(doc: PDFDocumentProxy, passwords: Set<string>) {
   let contents = await readPages(doc, passwords);
   // The mark is about the field as a whole, but some files have it on one of its places only, and that can be the last one.
   if (passwords.size > 0) contents = await readPages(doc, passwords);
@@ -70,15 +77,14 @@ async function read(doc: PDFDocumentProxy) {
   return { ...contents, hasCalculations: Boolean(calculated?.length) };
 }
 
-/** For `passwords` see `readPage()`. */
-async function readPages(doc: PDFDocumentProxy, passwords: Set<string>) {
+async function readPages(doc: PDFDocumentProxy, passwords: Set<string>, apart?: ReadonlyMap<string, string>) {
   const pages: PageInfo[] = [];
   const widgets: Widget[] = [];
   const values: Record<string, FieldValue> = {};
   const written: WrittenField[] = [];
-  const types: FieldTypes = new Map();
+  const keys = new Map<string, string>();
   for (let index = 0; index < doc.numPages; index++) {
-    pages.push(await readPage(await doc.getPage(index + 1), index, widgets, values, written, types, passwords));
+    pages.push(await readPage(await doc.getPage(index + 1), index, widgets, values, written, { keys, passwords, apart }));
   }
   return { pages, widgets, values, redrawn: drawnAnew(written) };
 }

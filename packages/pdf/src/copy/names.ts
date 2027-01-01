@@ -9,6 +9,27 @@ export function textIn(object: PDFObject | undefined): string | undefined {
   return bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? new TextDecoder().decode(bytes) : object.decodeText();
 }
 
+/** Gives out each name once. Whoever asks for one that is taken gets it with a number. */
+export class FreeNames {
+  private readonly taken: Set<string>;
+  /** The next number for each name. Without it, every one of a thousand copies of a form would count from the beginning. */
+  private readonly next = new Map<string, number>();
+
+  constructor(taken: Iterable<string> = []) {
+    this.taken = new Set(taken);
+  }
+
+  take(wanted: string): string {
+    let free = wanted;
+    for (let number = this.next.get(wanted) ?? 2; this.taken.has(free); number++) {
+      free = `${wanted}_${number}`;
+      this.next.set(wanted, number + 1);
+    }
+    this.taken.add(free);
+    return free;
+  }
+}
+
 /**
  * All that a tree of names leads to, in its order, each with its name. The tree may have any number of levels. In a damaged
  * file a name may be missing, and a branch may lead back to where it hangs.

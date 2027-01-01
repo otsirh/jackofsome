@@ -22,7 +22,7 @@ export function writtenTexts(form: { widgets: Widget[]; redrawn: WrittenField[] 
     }
   }
   if (Object.keys(changes).length === 0) return texts;
-  return [...texts, ...form.redrawn.flatMap((field) => (changes[field.name] === undefined ? field.texts : []))];
+  return [...texts, ...form.redrawn.flatMap(({ field, texts }) => (changes[field] === undefined ? texts : []))];
 }
 
 /**

@@ -41,42 +41,43 @@ const RADIOS_IN_UNISON = 1 << 25;
 const BEVELED = 3;
 const SUNKEN = 4;
 
-/** The type of the first widget with each key. Kept beside the widgets, because a form may have thousands of them to look through. */
-export type FieldTypes = Map<string, PdfjsWidget['fieldType']>;
+/** What is known of the form already, from the pages before and from the file itself. */
+interface Known {
+  /** Which field has each key. Kept beside the widgets, because a form may have thousands of them to look through. */
+  keys?: Map<string, string>;
+  /** The names of the fields for a password. Those that the page itself marks are added. */
+  passwords?: Set<string>;
+  /** What `tellApart()` says of the fields that have a name in common. */
+  apart?: ReadonlyMap<string, string>;
+}
 
-/**
- * Reads a page's size and adds its form widgets, their current values, and what is written in all of its fields. A field is
- * for a password if `passwords` has its name, and those that the page itself marks are added there.
- */
+/** Reads a page's size and adds its form widgets, their current values, and what is written in all of its fields. */
 export async function readPage(
   page: PDFPageProxy,
   index: number,
   widgets: Widget[],
   values: Record<string, FieldValue>,
   written: WrittenField[] = [],
-  types: FieldTypes = new Map(widgets.map(({ field, kind }): [string, PdfjsWidget['fieldType']] => [field, TYPES[kind]]).reverse()),
-  passwords: Set<string> = new Set(),
+  { keys = new Map(widgets.map(({ field, kind }) => [field, TYPES[kind]])), passwords = new Set(), apart = new Map() }: Known = {},
 ): Promise<PageInfo> {
   const viewport = page.getViewport({ scale: 1 });
-  const add = (widget: Widget) => {
-    widgets.push(widget);
-    if (!types.has(widget.field)) types.set(widget.field, TYPES[widget.kind]);
-  };
+  const add = (widget: Widget) => widgets.push(widget);
 
   for (const data of (await page.getAnnotations()) as PdfjsWidget[]) {
     if (data.subtype !== 'Widget' || !data.fieldName) continue;
     if (data.fieldType === 'Tx' && data.password) passwords.add(data.fieldName);
     const isPassword = data.fieldType === 'Tx' && passwords.has(data.fieldName);
+    const field = keyOf(data, keys, apart);
     const stored = [data.fieldValue ?? []].flat();
     const options = (data.options ?? []).map(({ exportValue, displayValue }) => ({
       value: exportValue ?? displayValue ?? '',
       label: displayValue ?? exportValue ?? '',
     }));
     if (data.fieldType === 'Tx' && data.fieldValue && !isPassword) {
-      written.push({ name: data.fieldName, texts: stored, drawn: !data.hasAppearance || data.textContent !== undefined });
+      written.push({ id: data.id, field, texts: stored, drawn: !data.hasAppearance || data.textContent !== undefined });
     } else if (data.fieldType === 'Ch') {
       const shown = stored.map((value) => options.find((option) => option.value === value)?.label ?? value);
-      written.push({ name: data.fieldName, texts: data.combo ? shown : [options.map(({ label }) => label).join('\n')] });
+      written.push({ id: data.id, field, texts: data.combo ? shown : [options.map(({ label }) => label).join('\n')] });
     }
     if (data.hidden) continue;
     const [left, bottom, right, top] = data.rect as [number, number, number, number];
@@ -86,7 +87,6 @@ export async function readPage(
     if (rect.width < 1 || rect.height < 1) continue;
     // pdf.js draws these into the page itself, so an input on top would show them twice. Only a password is not to be seen there.
     if (data.readOnly && !isPassword && (data.fieldType === 'Tx' || data.fieldType === 'Btn')) continue;
-    const field = keyOf(data, types, values);
     const base = { id: data.id, field, label: data.alternativeText || data.fieldName, page: index, rect, readOnly: data.readOnly };
 
     if (isPassword) {
@@ -137,15 +137,18 @@ function insetOf({ borderStyle: { width, style }, borderColor }: PdfjsWidget, sh
   return inset < shorter / 2 ? inset : bands;
 }
 
-const TYPES: Record<Widget['kind'], PdfjsWidget['fieldType']> = { text: 'Tx', password: 'Tx', checkbox: 'Btn', radio: 'Btn', choice: 'Ch', signature: 'Sig' };
+const TYPES: Record<Widget['kind'], string> = { text: 'Tx', password: 'Tx', checkbox: 'Btn', radio: 'Btn', choice: 'Ch', signature: 'Sig' };
 
 /**
- * What the value of a field is kept under. That is its name, since fields of the same name have the
- * same value. But a field of another type cannot share it, and a name can be one that every object
- * knows, such as "constructor". Such a field gets a key of its own.
+ * What the value of a field is kept under. That is its name, unless another field had it first: one of another type, or the same
+ * one in the next copy of the form. A name can also be one that every object knows, such as "constructor". Such a field gets a
+ * key of its own.
  */
-function keyOf({ fieldName, fieldType }: PdfjsWidget, types: FieldTypes, values: Record<string, FieldValue>): string {
-  return !(fieldName in values) || types.get(fieldName) === fieldType ? fieldName : `${fieldName}\0${fieldType}`;
+function keyOf({ id, fieldName, fieldType }: PdfjsWidget, keys: Map<string, string>, apart: ReadonlyMap<string, string>): string {
+  const own = `${fieldType}${apart.get(id) ?? ''}`;
+  const key = (keys.get(fieldName) ?? own) === own && !(fieldName in {}) ? fieldName : `${fieldName}\0${own}`;
+  keys.set(key, own);
+  return key;
 }
 
 /**

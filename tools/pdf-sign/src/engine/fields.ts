@@ -4,6 +4,7 @@ import {
   type PDFDocument, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { unpacked } from '@jackofsome/pdf/content';
+import { FreeNames } from '@jackofsome/pdf/names';
 import { count, entry, inherited, numbers, sizeOf, text, upFrom } from './entries.ts';
 import { MASK } from './text.ts';
 import type { Widget } from './types.ts';
@@ -27,6 +28,8 @@ export interface FoundFields {
   all: FormField[];
   /** For the value of each field the reader showed, the fields of the file that hold it. */
   holders: Map<string, Set<FormField>>;
+  /** Every name in the form, also of what only has fields below it. */
+  names: Set<string>;
 }
 
 const KIDS = PDFName.of('Kids');
@@ -38,8 +41,9 @@ const FORM = PDFName.of('AcroForm');
  * Matches the fields the reader showed with the fields of the file.
  *
  * A widget is matched by the object it is, not by its name: the two libraries
- * build and decode names differently. Other fields of the same name hold the
- * same value, so they are matched too.
+ * build and decode names differently, and every copy of a form in the file has
+ * the same names. What takes its name from the same object is the same field,
+ * so that is matched too.
  *
  * pdf-lib's own fields are not used. It gives up on the whole form at the
  * first entry that leads nowhere or is not what it should be, and files do
@@ -62,31 +66,76 @@ export function findFields(doc: PDFDocument, shown: Widget[]): FoundFields {
   const owners = walk(doc, [...listed.asArray(), ...widgets.map(([ref]) => ref)]);
 
   const all = [...new Set(owners.values())].filter(({ kind, widgets }) => kind && widgets.length > 0);
-  const named = new Map<string, FormField[]>();
-  for (const field of all) {
-    const name = fullName(field.dict);
-    named.set(name, [...(named.get(name) ?? []), field]);
-  }
   // As on the screen: one that is marked is enough for all the places of that name.
-  for (const fields of named.values()) {
+  for (const fields of groupedBy(all, fullName).values()) {
     const texts = fields.filter(({ kind }) => kind === 'text');
     const isPassword = texts.some(({ parts }) => parts.some((part) => flagsOf(part) & AcroTextFlags.Password));
     for (const field of texts) field.isPassword = isPassword;
   }
+  const sharing = groupedBy(all, namedObject);
   const holders = new Map<string, Set<FormField>>();
   for (const widget of shown) {
     const isAlike = ({ kind }: FormField) => kind === (widget.kind === 'checkbox' || widget.kind === 'radio' ? 'button' : widget.kind);
-    let fields = holders.get(widget.field);
-    if (!fields) holders.set(widget.field, (fields = new Set(named.get(widget.field)?.filter(isAlike))));
+    const fields = holders.get(widget.field) ?? new Set();
+    holders.set(widget.field, fields);
     const dict = widgetDict(doc, widget);
     const owner = dict && owners.get(dict);
-    if (owner && isAlike(owner)) fields.add(owner);
+    if (!owner || fields.has(owner)) continue;
+    for (const field of sharing.get(namedObject(owner.dict)) ?? []) if (isAlike(field)) fields.add(field);
   }
-  return { all, holders };
+  return { all, holders, names: new Set(Array.from(new Set(owners.values()), ({ dict }) => fullName(dict))) };
+}
+
+function groupedBy<Key>(fields: FormField[], keyOf: (dict: PDFDict) => Key): Map<Key, FormField[]> {
+  const groups = new Map<Key, FormField[]>();
+  for (const field of fields) {
+    const key = keyOf(field.dict);
+    const group = groups.get(key);
+    if (group) group.push(field);
+    else groups.set(key, [field]);
+  }
+  return groups;
+}
+
+/**
+ * Sees to it that no field that was filled in has the name of another one. Other programs take all fields of a name for one, and
+ * whoever goes on with the file there would overwrite one with the other. The first on the pages keeps the name.
+ */
+export function nameApart(doc: PDFDocument, shown: Widget[], { all, holders, names }: FoundFields): void {
+  const filled = new Set([...holders.values()].flatMap((fields) => Array.from(fields, ({ dict }) => fullName(dict))));
+  const keys = new Map(shown.map((widget) => [widgetDict(doc, widget), widget.field]));
+  const free = new FreeNames(names);
+  const keepers = new Map<string, string | PDFDict>();
+  const given = new Map<string | PDFDict, string>();
+  const met = new Set<PDFDict>();
+  const renamed = new Set<PDFDict>();
+  for (const place of [...keys.keys(), ...all.flatMap(({ widgets }) => widgets)]) {
+    const object = place && namedObject(place);
+    if (!object || met.has(object)) continue;
+    met.add(object);
+    const name = fullName(object);
+    // Of a round button that nobody sees it cannot be told to which others it belongs.
+    if (!filled.has(name) || (!keys.has(place) && flagsOf(place) & AcroButtonFlags.Radio)) continue;
+    const field = keys.get(place) ?? object;
+    if (!keepers.has(name)) keepers.set(name, field);
+    if (keepers.get(name) === field) continue;
+    const own = given.get(field) ?? free.take(name);
+    given.set(field, own);
+    // The object itself has only the last part of the name, and the number goes to its end.
+    object.set(NAME, PDFHexString.fromText(`${text(object.lookup(NAME)) ?? ''}${own.slice(name.length)}`));
+    renamed.add(object);
+  }
+  // Scripts go by names too. One of the second copy would add up the numbers of the first, so it is not to run any more.
+  const order = entry(doc.catalog.lookup(FORM), 'CO');
+  if (!(order instanceof PDFArray)) return;
+  for (let index = order.size() - 1; index >= 0; index--) {
+    const dict = partOf(doc, order.get(index));
+    if (dict && renamed.has(namedObject(dict))) order.remove(index);
+  }
 }
 
 /** The object a widget is. The reader's id for it is the object's number. */
-export const widgetDict = (doc: PDFDocument, widget: Widget): PDFDict | undefined => partOf(doc, widgetRef(widget));
+export const widgetDict = (doc: PDFDocument, widget: Pick<Widget, 'id'>): PDFDict | undefined => partOf(doc, widgetRef(widget));
 
 /** An object that can be a part of a form. Pages have parents and kids as well, but they are none, even if a field lists one. */
 function partOf(doc: PDFDocument, ref: PDFObject | undefined): PDFDict | undefined {
@@ -98,9 +147,15 @@ function partOf(doc: PDFDocument, ref: PDFObject | undefined): PDFDict | undefin
 const isPage = (object: PDFObject | undefined): boolean =>
   (object instanceof PDFPageLeaf || object instanceof PDFPageTree) && !['FT', 'T', 'Rect'].some((key) => object.has(PDFName.of(key)));
 
-function widgetRef(widget: Widget): PDFRef | undefined {
+function widgetRef(widget: Pick<Widget, 'id'>): PDFRef | undefined {
   const reference = /^(\d+)R(\d*)$/.exec(widget.id);
   return reference ? PDFRef.of(Number(reference[1]), Number(reference[2] || 0)) : undefined;
+}
+
+/** Has every place say which field it belongs to. It may leave that out where the field lists it. */
+export function mendPlaces(doc: PDFDocument): void {
+  const listed = entry(entry(doc.catalog, 'AcroForm'), 'Fields');
+  if (listed instanceof PDFArray) walk(doc, listed.asArray());
 }
 
 /** The field that each object belongs to, for all that these lead to. */
@@ -228,6 +283,12 @@ function adopt(listed: PDFArray, reached: ReadonlyMap<PDFDict, FormField>, ref: 
 }
 
 const hasName = (dict: PDFDict): boolean => dict.lookup(NAME) !== undefined;
+
+/** The object that gives a field its name: itself, or the nearest one above it that has any. Two of these are two fields. */
+export function namedObject(dict: PDFDict): PDFDict {
+  for (const node of upFrom(dict)) if (hasName(node)) return node;
+  return dict;
+}
 
 /** A field's name as readers build it: its own and its parents', joined by dots. Levels without a name are left out. */
 function fullName(dict: PDFDict): string {

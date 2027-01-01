@@ -2,6 +2,7 @@ import { PDFCrossRefSection, PDFCrossRefStream, PDFDict, PDFDocument, PDFName, P
 import { describe, expect, test, vi } from 'vitest';
 import { rawPages, rawPdf } from '../../e2e/src/samples/rawPdf.ts';
 import { addBookmarks, bookmarksTo } from '../src/copy/bookmarks.ts';
+import { FreeNames } from '../src/copy/names.ts';
 import { PageCopier } from '../src/copy/pages.ts';
 import { leaveBehind } from '../src/copy/shared.ts';
 import { load, save } from '../src/write.ts';
@@ -182,4 +183,12 @@ test('the page gets its turn after every fifty objects that are written, however
   // First they are packed, and then they are written.
   expect(pauses.mock.calls.length).toBeGreaterThanOrEqual(200);
   pauses.mockRestore();
+});
+
+test('a name is given out once, and then with the next number, also to a great many', () => {
+  const names = new FreeNames(['town', 'town_3']);
+  expect(['town', 'town', 'name', 'name', 'town_2'].map((wanted) => names.take(wanted))).toEqual(['town_2', 'town_4', 'name', 'name_2', 'town_2_2']);
+  // To try every number from the beginning for each of them would take minutes.
+  const given = Array.from({ length: 200_000 }, () => names.take('name'));
+  expect([given[0], given.at(-1), new Set(given).size]).toEqual(['name_3', 'name_200002', 200_000]);
 });

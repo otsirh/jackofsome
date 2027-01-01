@@ -1,12 +1,12 @@
 import {
-  PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFPage, PDFPageLeaf, PDFRawStream, PDFRef, PDFStream, PDFString,
+  AcroButtonFlags, PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFPage, PDFPageLeaf, PDFRawStream, PDFRef, PDFStream, PDFString,
   type PDFDocument, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { dropOddName } from '../odd-form.ts';
 import { Copier } from './copier.ts';
 import { contentsOf, isPage, isPicture } from './drawn.ts';
 import { duplicate, inherited } from './duplicate.ts';
-import { placeOf, placesIn, textIn } from './names.ts';
+import { FreeNames, placeOf, placesIn, textIn } from './names.ts';
 import { allLooksOf, UsedResources, withParents } from './resources.ts';
 
 const name = PDFName.of;
@@ -377,10 +377,16 @@ function forgetButtons(group: PDFDict, buttons: PDFArray, kept: ReadonlySet<PDFO
   if (values instanceof PDFArray) group.set(name('Opt'), group.context.obj(values.asArray().filter((_, index) => kept.has(buttons.get(index)))));
 }
 
+/** Whether this is one button of a choice, and no field holds it together with the others. Some programs write them like that. */
+function isRoundButton(field: PDFDict): boolean {
+  const flags = field.lookup(name('Ff'));
+  return !field.has(name('Kids')) && field.lookup(name('FT')) === name('Btn') && flags instanceof PDFNumber && (flags.asNumber() & AcroButtonFlags.Radio) !== 0;
+}
+
 /** Keeps forms fillable. Fields with the same name in two files must not become one field. */
 class FormMerger {
   private readonly fields: PDFRef[] = [];
-  private readonly names = new Set<string>();
+  private readonly names = new FreeNames();
   private readonly resources: PDFDict;
   private needAppearances = false;
 
@@ -392,6 +398,8 @@ class FormMerger {
     if (roots.length === 0) return;
     const form = doc.catalog.lookup(name('AcroForm'));
     const settings = form instanceof PDFDict ? form : doc.context.obj({});
+    /** What the round buttons are called now that are fields by themselves. Only one of those with the same name can be on. */
+    const buttons = new Map<string, string>();
 
     for (const root of roots) {
       const ref = copier.copy(root) as PDFRef;
@@ -403,9 +411,9 @@ class FormMerger {
       }
       const original = textIn(field.lookup(name('T')));
       if (original !== undefined) {
-        let unique = original;
-        for (let count = 2; this.names.has(unique); count++) unique = `${original}_${count}`;
-        this.names.add(unique);
+        const known = isRoundButton(field) ? buttons : undefined;
+        const unique = known?.get(original) ?? this.names.take(original);
+        known?.set(original, unique);
         if (unique !== original) field.set(name('T'), PDFHexString.fromText(unique));
       }
       this.fields.push(ref);

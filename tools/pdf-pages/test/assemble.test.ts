@@ -171,6 +171,19 @@ test('two fields do not become one either if their files write the same name in 
   expect([...fields!.keys()]).toEqual(['Име', 'Име_2']);
 });
 
+test('round buttons that are fields by themselves still exclude each other, and those of two files do not', async () => {
+  const button = (left: number, value: string) => `<< /Type /Annot /Subtype /Widget /Rect [${left} 700 ${left + 20} 720] /FT /Btn /Ff ${1 << 15} /T (way) /AS /Off /AP << /N << /${value} 10 0 R /Off 10 0 R >> >> >>`;
+  const { bytes } = rawPdf('form.pdf', {
+    ...rawPages(['Form'], '/Annots [8 0 R 9 0 R]'),
+    1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [8 0 R 9 0 R] >> >>',
+    8: button(60, 'post'), 9: button(90, 'courier'), 10: stream('0 0 20 20 re f', '/Type /XObject /Subtype /Form /BBox [0 0 20 20]'),
+  });
+  const result = await assemble(new Map([['a', pdf(bytes)], ['b', pdf(bytes)]]), [page('a', 0), page('b', 0)]);
+  const doc = await getDocument({ data: result, verbosity: 0 }).promise;
+  const names = await Promise.all([1, 2].map(async (number) => (await (await doc.getPage(number)).getAnnotations()).map(({ fieldName }) => fieldName)));
+  expect(names).toEqual([['way', 'way'], ['way_2', 'way_2']]);
+});
+
 test('of a signed form only the look of the signature comes along, and no rights that its author gave to Adobe Reader', async () => {
   const signature = '<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 100 200 300] /Contents <00> >>';
   const { bytes } = rawPdf('form.pdf', {

@@ -10,7 +10,7 @@ import { load, save } from '@jackofsome/pdf/write';
 import { fieldText, plainText, seenWith } from './characters.ts';
 import { count, entry, inherited } from './entries.ts';
 import { contentFor, drawValue, nameFont, wholeText, type Drawing } from './field-text.ts';
-import { drawnStates, findFields, flagsOf, optionsOf, secretsIn, valueIn, widgetDict, type FormField } from './fields.ts';
+import { drawnStates, findFields, flagsOf, nameApart, optionsOf, secretsIn, valueIn, widgetDict, type FormField } from './fields.ts';
 import { draw, frameOf, placeOf, toDraw } from './frame.ts';
 import { boxIn, invert, multiply, pointIn } from './geometry.ts';
 import { touchedIn, unseenIn, type Drawn, type Made } from './look.ts';
@@ -151,7 +151,8 @@ async function fillFields(
 ): Promise<Pick<Made, 'filled' | 'isFormUndrawn'> & { leftOut: Widget[]; cause?: unknown }> {
   const changed = widgets.filter((widget) => changes[widget.field] !== undefined);
   if (changed.length === 0) return { filled: [], leftOut: [], isFormUndrawn: false };
-  const { all, holders } = findFields(doc, changed);
+  const found = findFields(doc, changed);
+  const { all, holders } = found;
   const form = doc.getForm().acroForm.dict;
 
   let cause: unknown;
@@ -221,6 +222,7 @@ async function fillFields(
     if (value) filled.add(field);
   }
   if (entered.size > 0) nameFont(form, writer);
+  nameApart(doc, widgets, found);
   const without = (fields: Set<FormField>, from: Widget[]) => {
     const parts = new Set<PDFDict | undefined>([...fields].flatMap((field) => field.parts));
     return from.filter((widget) => !parts.has(widgetDict(doc, widget)));

@@ -13,6 +13,7 @@
     "./duplicate": "./src/copy/duplicate.ts",
     "./lost-pages": "./src/lost-pages.ts",
     "./lying": "./src/lying.ts",
+    "./names": "./src/copy/names.ts",
     "./notes": "./src/copy/notes.ts",
     "./odd-form": "./src/odd-form.ts",
     "./over": "./src/copy/over.ts",

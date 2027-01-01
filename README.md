@@ -1601,6 +1601,17 @@ Form fields are found by `engine/fields.ts` rather than by pdf-lib's own travers
 because of one broken spot (a field outside the list, a reference to nothing, a field without an appearance). This
 way, forms that were not made by the rules can be filled in too, and every field on the screen is written to its own
 field in the file.
+A field is the object in the file that has a name, and not the name. Programs that join files put two filled copies of
+one form into one and leave every name in there twice. pdf.js tells only the names, so `tellApart()` in
+`engine/closer-look.ts` looks at the objects. Each copy shows its own answers and is filled in by itself. That also
+goes for a field with the same answer in both: whoever filled in two copies has the same town in them by chance, and a
+change that went over to the other copy would overwrite an answer without a word. If a program has written a single
+field as several objects, they have to be filled in one by one, and everybody can see that. Acrobat and Firefox do
+take all fields of a name for one. So where one of them is filled in here, the first on the pages keeps the name, and
+the others get a number, as they do in pdf-pages. A script that computes something knows only the names as well. In a
+later copy it would do so with the numbers of the first, so it no longer runs in a field that has got another name.
+Only for round buttons the name counts: if each is an object by itself, those of a name still exclude each other, until
+another page has the same ones again.
 A field that the form marks as one for a password is switched off, and a message says why: a PDF holds what is in its
 fields for everyone to read. What the file already has in it stays there, but is shown nowhere. The field has dots in its
 place, the same number for every password, on the screen and in the file if that asks for all its fields to be drawn
@@ -1660,8 +1671,7 @@ what a form says as readers do: an entry of the wrong kind is as good as none. O
 by that scale, because cut off at 1, as readers do it, most colors turn almost white. A field that cannot be written all
 the same stays as it was, everything else is saved, and the tool says which field it is and on which page.
 Of radio buttons that stand for the same, pdf.js cannot tell which one is on. Then `engine/closer-look.ts` looks into
-the file with pdf-lib while it is opened. That is fetched only for such a file, because all the others open without that
-library.
+the file with pdf-lib while it is opened. That is fetched only for a file with something that pdf.js cannot tell.
 A signature that the person asks to be remembered stays in this browser only (`signature/store.ts`). It is used again
 only if it is exactly as it was written, which the checksums in the PNG tell, and its size is taken from the picture,
 not from what is written next to it. That a picture opens says too little: browsers show a damaged one as well as they
@@ -1704,9 +1714,10 @@ page or a bookmark may be in the place of such a field, and the height of a page
 something counts as a page if it has what a page has, whatever it says of itself, and a drawing, a picture or a text
 comes along only with a page that shows it. `packages/pdf/test/left-out.test.ts` guards all this with documents made at
 random, in which everything has a word of its own: the new file must have those of the kept pages, and no others.
-Form fields can still be filled in, and internal links lead to the page's new place. A page that a file lists in
-several places comes out as that many pages, for each to be turned by itself (`copy/duplicate.ts`, shared with
-pdf-sign).
+Form fields can still be filled in, and internal links lead to the page's new place. If a second file has fields with
+the same names, they get a number (`FreeNames` in `copy/names.ts`, shared with pdf-sign), or other programs would take
+the two for one. A page that a file lists in several places comes out as that many pages, for each to be turned by
+itself (`copy/duplicate.ts`, shared with pdf-sign).
 
 A file that does not arrive lets the others go first here too (see "Dropped and pasted files"), and its pages come to
 where it was given. But there is no list with a row for it, so a message above the pages names it. Until it is here

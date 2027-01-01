@@ -25,7 +25,10 @@ export interface PageInfo {
 interface WidgetBase {
   /** The pdf.js annotation id: the object number, e.g. "12R". */
   id: string;
-  /** What the value is kept under: the full name of the field. Several widgets can share one field. */
+  /**
+   * What the value is kept under: the full name of the field, or a key of its own if another field has that name too. Several
+   * widgets can share one field.
+   */
   field: string;
   label: string;
   page: number;
@@ -92,7 +95,9 @@ export type FieldValues = Readonly<Record<string, FieldValue>>;
 
 /** What a field shows in the file as it came, also one that cannot be seen or filled in. */
 export interface WrittenField {
-  name: string;
+  /** The same as those of a widget. */
+  id: string;
+  field: string;
   texts: string[];
   /** Whether the file itself has the drawing of it. Known only of text fields. */
   drawn?: boolean;

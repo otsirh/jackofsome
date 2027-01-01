@@ -131,6 +131,13 @@ function something(widget: Widget, values: FieldValues): FieldValue {
   return values[widget.field] === widget.id ? '' : widget.id;
 }
 
+/** What the fields of a file hold once it is saved. Those that had a name in common have their own by then, so it goes by the places. */
+function heldIn(again: OpenedPdf, { widgets }: OpenedPdf): FieldValues {
+  const keys = new Map(widgets.map(({ id, field }) => [id, field]));
+  // A place that pdf.js could not show before may be there now. Its field is not new.
+  return Object.fromEntries(again.widgets.map(({ id, field }) => [keys.get(id) ?? field, again.values[field]!]));
+}
+
 const fill = (pdf: OpenedPdf, changes: FieldValues) => exportPdf({ ...pdf, changes, items: [], loadFont: async () => font, lang: 'en' });
 const reopen = (bytes: Uint8Array, password?: string) => openPdf(new File([new Uint8Array(bytes)], 'filled.pdf'), password);
 
@@ -224,7 +231,7 @@ describe('an odd entry', () => {
       if (!widget.field.startsWith('left alone') && widget.kind !== 'password') changes[widget.field] ??= something(widget, opened.values);
     }
     const again = await reopen(await fill(opened, changes));
-    expect(again.values).toEqual({ ...opened.values, ...changes });
+    expect(heldIn(again, opened)).toEqual({ ...opened.values, ...changes });
     expect(await wrongIn(again, changes)).toEqual([]);
     expect(again.pages).toEqual(opened.pages);
   }
@@ -347,7 +354,7 @@ test('fields of the same name but of another kind have values of their own', asy
   const fields = opened.widgets.map(({ field }) => field);
   expect(fields.map((field) => opened.values[field])).toEqual(['old', ['two'], '', 'old']);
   const changes = { [fields[0]!]: typed, [fields[1]!]: ['1'] };
-  expect((await reopen(await fill(opened, changes))).values).toEqual({ ...opened.values, ...changes });
+  expect(heldIn(await reopen(await fill(opened, changes)), opened)).toEqual({ ...opened.values, ...changes });
 });
 
 /** What the text looks like in a line that has this entry. */
@@ -402,7 +409,6 @@ describe('a field that is shown in two places', () => {
     ['it and its places are three objects', (id, field, first, second) => [{ ...field, Kids: list(id + 1, id + 2) }, { ...first, Parent: ref(id) }, { ...second, Parent: ref(id) }]],
     ['it is one object with the first place, and lists itself', (id, field, first, second) => [{ ...field, ...first, Kids: list(id, id + 1) }, { ...second, Parent: ref(id) }]],
     ['it is one object with the first place, and lists only the second', (id, field, first, second) => [{ ...field, ...first, Kids: list(id + 1) }, { ...second, Parent: ref(id) }]],
-    ['each place is a field with the same name', (_, field, first, second) => [{ ...field, ...first }, { ...field, ...second }]],
   ])('holds and shows in both what was entered in one of them: %s', async (_, objects) => {
     const form = formOf();
     add(form, (id) => objects(id, { ...LINE, T: '(line)' }, at(700), at(600)));
