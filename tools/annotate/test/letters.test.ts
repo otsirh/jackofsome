@@ -12,7 +12,7 @@ afterAll(() => void vi.unstubAllGlobals());
 
 const whole = { x: 0, y: 0, width: 200, height: 100 };
 const photo = { ...whole, at: () => [255, 255, 255, 255] } as unknown as ImageBitmap;
-const text: TextShape = { id: 'text', kind: 'text', color: '#e0261b', size: 4, x: 10, y: 10, text: '直\n骨' };
+const text: TextShape = { id: 'text', kind: 'text', color: '#e0261b', size: 4, unit: 1, x: 10, y: 10, text: '直\n骨' };
 
 test('the finished image has the letters of the language that the page is in', async () => {
   for (const lang of ['ja', 'zh', 'bg']) {

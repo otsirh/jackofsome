@@ -24,7 +24,7 @@ const noise = (x: number, y: number, solid = 255): Color => {
 const written = (paper: Color, ink: Color): Look => (x, y) => (noise(x, y)[0] < 64 ? ink : paper);
 
 const area = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
-const mark = (kind: AreaShape['kind'], where: Rect): AreaShape => ({ id: kind, kind, color: 'rgb(255 210 31)', size: 4, ...where });
+const mark = (kind: AreaShape['kind'], where: Rect): AreaShape => ({ id: kind, kind, color: 'rgb(255 210 31)', size: 4, unit: 1, ...where });
 const hide = (x: number, y: number, width: number, height: number) => mark('hide', area(x, y, width, height));
 const touches = (one: Rect, x: number, y: number) => x + 1 > one.x && x < one.x + one.width && y + 1 > one.y && y < one.y + one.height;
 

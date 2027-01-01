@@ -5,7 +5,7 @@ import {
 } from '../src/shapes.ts';
 
 const measure = (text: TextShape) => inLines(text, (line, size) => line.length * size * 0.5);
-const base = { color: '#f00', size: 4 };
+const base = { color: '#f00', size: 4, unit: 1 };
 const box: AreaShape = { ...base, id: 'box', kind: 'box', x: 100, y: 100, width: 200, height: 100 };
 const arrow: ArrowShape = { ...base, id: 'arrow', kind: 'arrow', from: { x: 0, y: 0 }, to: { x: 100, y: 0 } };
 const text: TextShape = { ...base, id: 'text', kind: 'text', x: 150, y: 120, text: 'аб\nвгд' };

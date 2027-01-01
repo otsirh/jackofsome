@@ -5,7 +5,7 @@ import { open, pageWithRoomFor, type Color, type Picture } from './page.ts';
 
 afterEach(() => void vi.unstubAllGlobals());
 
-const hide: AreaShape = { id: 'hide', kind: 'hide', color: '#000000', size: 4, x: 3000, y: 1000, width: 600, height: 400 };
+const hide: AreaShape = { id: 'hide', kind: 'hide', color: '#000000', size: 4, unit: 1, x: 3000, y: 1000, width: 600, height: 400 };
 const whole = (width: number, height: number): Rect => ({ x: 0, y: 0, width, height });
 
 /** On the photo, every pixel says where it is: it has its x in place of red and its y in place of green. In blue, there are stripes. */

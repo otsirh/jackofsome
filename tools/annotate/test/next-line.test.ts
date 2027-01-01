@@ -13,7 +13,7 @@ const SIZES = [SMALL, MEDIUM, LARGE];
 const picture = { x: 0, y: 0, width: 1200, height: 800 };
 const WORDS = 'aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk llll mmmm';
 
-const placed = (at: { x: number; y: number }, size = MEDIUM): TextShape => ({ id: 'text', kind: 'text', color: '#e0261b', size, ...at, text: '' });
+const placed = (at: { x: number; y: number }, size = MEDIUM): TextShape => ({ id: 'text', kind: 'text', color: '#e0261b', size, unit: 1, ...at, text: '' });
 /** What comes of a text that is written there: with every letter it gets the room that there is from where it was before. */
 const written = (at: { x: number; y: number }, text: string, size = MEDIUM, view = picture) =>
   settle({ ...withRoom(placed(at, size), size, view, measure), text }, SIZES, view, measure);

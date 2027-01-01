@@ -16,6 +16,7 @@ import {
   bounds, bringInside, clipTo, constrain, dragHandle, fontSize, handleAt, isArea, moveBy, moveWithin, nextStep, rectFrom, sameShapes, settle, shapeAt,
   startShape, touches, withRoom, withText, type Point, type Rect, type Shape, type StepShape, type TextShape,
 } from './shapes.ts';
+import { SIZES, sizesOf, sizingAfterCrop, sizingOf, type Sizing } from './sizes.ts';
 
 const TOOLS = ['arrow', 'box', 'ellipse', 'marker', 'pen', 'text', 'step', 'hide', 'crop', 'select'] as const satisfies IconName[];
 type Tool = (typeof TOOLS)[number];
@@ -23,20 +24,13 @@ type Tool = (typeof TOOLS)[number];
 const COLORS = { red: '#e0261b', yellow: '#ffd21f', green: '#1c9a4b', blue: '#1f62e0', black: '#14181b', white: '#ffffff' } as const;
 type Color = keyof typeof COLORS;
 
-/** Stroke widths for an image 1200 pixels wide; larger images get proportionally thicker ones. */
-const SIZES = [2.5, 4, 7] as const;
-
-/** How much to multiply them by. On a small screen also enough for medium text to be readable there. */
-function sizeUnit(width: number, height: number): number {
-  const natural = Math.min(5, Math.max(0.6, Math.max(width, height) / 1200));
-  const shownAt = Math.min(1, (window.innerWidth - 40) / width);
-  return Math.max(natural, 17 / fontSize({ size: SIZES[1] }) / shownAt);
-}
+/** What is seen of the image, and how large new marks are there. */
+type View = Rect & Sizing;
 
 interface Scene {
   shapes: Shape[];
   /** Null for the whole image. */
-  crop: Rect | null;
+  crop: View | null;
 }
 const isSame = (one: Scene, other: Scene) => one.crop === other.crop && sameShapes(one.shapes, other.shapes);
 
@@ -65,10 +59,9 @@ interface Props {
 export function Annotator({ image, over, onDirty, onClose }: Props) {
   const t = useMessages(messages);
   const { bitmap } = image;
-  // The same from one render to the next: the picture is drawn again only when what it shows changes.
-  const full = useMemo<Rect>(() => ({ x: 0, y: 0, width: bitmap.width, height: bitmap.height }), [bitmap]);
-  // Fixed when the image opens: turning the phone must not change sizes already in use.
-  const [unit] = useState(() => sizeUnit(bitmap.width, bitmap.height));
+  // The same from one render to the next: the picture is drawn again only when what it shows changes. And turning the phone must
+  // not change sizes already in use.
+  const [full] = useState<View>(() => ({ x: 0, y: 0, width: bitmap.width, height: bitmap.height, ...sizingOf(bitmap, window.innerWidth - 40) }));
 
   const history = useHistory<Scene>({ shapes: [], crop: null });
   const scene = history.present;
@@ -102,12 +95,11 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   /** What to try again once the browser lets the page read what it has drawn. */
   const [refused, setRefused] = useState<'copy' | Way | null>(null);
 
-  const sizes = SIZES.map((width) => width * unit);
   /** What comes of a text. One that was there before stays where it is, until there are other words in it or it has another size. */
   const settled = (text: TextShape): TextShape => {
     const before = scene.shapes.find((shape) => shape.id === text.id);
     const isAsBefore = before?.kind === 'text' && before.text === text.text && before.size === text.size;
-    return isAsBefore ? { ...before, color: text.color } : settle(text, sizes, view, measureText);
+    return isAsBefore ? { ...before, color: text.color } : settle(text, sizesOf(text), view, measureText);
   };
   const draft = asked && settled(asked);
   /** As it will be kept: a line that has only been begun has nothing in it. */
@@ -188,7 +180,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     setSelectedId(null);
     say(t.removed);
   };
-  const setCrop = (crop: Rect | null) => {
+  const setCrop = (crop: View | null) => {
     history.set((present) => ({ ...present, crop }));
     setSelectedId(null);
   };
@@ -198,7 +190,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     const y = Math.round(area.y);
     const crop = { x, y, width: Math.round(area.x + area.width) - x, height: Math.round(area.y + area.height) - y };
     if (crop.width * scale < 8 || crop.height * scale < 8) return false;
-    setCrop(crop);
+    setCrop({ ...crop, ...sizingAfterCrop(crop, available, view) });
     setTool('select');
     return true;
   };
@@ -233,9 +225,11 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   };
   const chooseSize = (index: number) => {
     setSize(index);
-    const size = sizes[index]!;
-    if (asked) setAsked(withRoom(asked, size, view, measureText));
-    else if (selected) update(selected.kind === 'text' ? settled(withRoom(selected, size, view, measureText)) : { ...selected, size });
+    if (asked) setAsked(withRoom(asked, sizesOf(asked)[index]!, view, measureText));
+    else if (selected) {
+      const size = sizesOf(selected)[index]!;
+      update(selected.kind === 'text' ? settled(withRoom(selected, size, view, measureText)) : { ...selected, size });
+    }
   };
 
   // --------------------------------------------------------------- new ones
@@ -245,7 +239,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     const box = canvas.current!.getBoundingClientRect();
     return { x: view.x + (clientX - box.left) / scale, y: view.y + (clientY - box.top) / scale };
   };
-  const newBase = () => ({ id: crypto.randomUUID(), color: COLORS[tool === 'marker' ? markerColor : color], size: sizes[size]! });
+  const newBase = () => ({ id: crypto.randomUUID(), color: COLORS[tool === 'marker' ? markerColor : color], size: sizesOf(view)[size]!, unit: view.unit });
   const newStep = (at: Point): StepShape => ({ ...newBase(), kind: 'step', ...at, number: nextStep(scene.shapes) });
   const newText = ({ x, y }: Point): TextShape => {
     const base = newBase();
@@ -265,7 +259,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
       setSelectedId(null);
       const width = Math.min(view.width, Math.max(seen.width * 0.8, 40 / scale));
       const height = Math.min(view.height, Math.max(seen.height * 0.8, 40 / scale));
-      const area: Shape = { id: 'frame', color: '', size: 0, kind: 'box', x: middle.x - width / 2, y: middle.y - height / 2, width, height };
+      const area: Shape = { id: 'frame', color: '', size: 0, unit: 0, kind: 'box', x: middle.x - width / 2, y: middle.y - height / 2, width, height };
       if (!framed) setCropFrame({ shape: bringInside(area, view, measureText), view });
     } else {
       const shape = bringInside(tool === 'step' ? newStep(middle) : startShape(newBase(), tool, middle, view, 1 / scale), view, measureText);
@@ -506,7 +500,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
           {SIZES.map((width, index) => (
             <button
               key={width} type="button" className={css.size} title={t.sizes[index]} aria-label={t.sizes[index]}
-              aria-pressed={((draft ?? selected)?.size ?? sizes[size]) === sizes[index]}
+              aria-pressed={styled ? styled.size === sizesOf(styled)[index] : index === size}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => chooseSize(index)}
             >

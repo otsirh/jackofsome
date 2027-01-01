@@ -2199,6 +2199,17 @@ even Arabic gets another font. A canvas has its language from the page, and outs
 finished file is put into the page, out of sight, while it is drawn (`inPage` in the kit), and so are the one that
 measures text and, in pdf-sign, the one for a typed signature.
 
+How large marks are goes by what is seen of the picture (`sizes.ts`). Arrows, frames, numbers and letters have three
+sizes, and each is a multiple of a unit that follows from the longer side of the picture. On a small screen the unit is
+also large enough for medium letters to be readable there. After a crop, new marks get the unit of what is left, as if
+that had been opened by itself: with the one of the whole photo, four letters could fill half of it. Only where the new
+one would be less than a quarter smaller, the old one stays, because marks of one kind that differ just a little look
+like a mistake. Turning the phone changes nothing.
+
+A mark keeps the unit that it was made with, also when the crop is taken back, and for this mark the three buttons stand
+for the sizes of that unit. So "Thick" makes every mark thicker than "Medium" does, and two arrows from before the crop
+can always be made alike again.
+
 A text that comes to the edge of the picture goes on in the next line, as in pdf-sign (`withRoom()` and `settle()`). If it
 is too high for the picture, it gets the next smaller one of the three sizes, and if that does not help either, the tool
 says that the end is missing. A canvas breaks no lines, and does not find out by itself which way one is read. Firefox

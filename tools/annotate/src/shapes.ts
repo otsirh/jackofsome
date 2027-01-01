@@ -16,6 +16,8 @@ interface Base {
   color: string;
   /** Stroke width; text and number sizes follow from it. */
   size: number;
+  /** What the three that it can have are multiples of: see `sizesOf()`. */
+  unit: number;
 }
 
 export type ArrowShape = Base & { kind: 'arrow'; from: Point; to: Point };

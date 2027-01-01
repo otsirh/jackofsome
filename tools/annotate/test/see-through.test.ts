@@ -10,7 +10,7 @@ const SKIN: Color = [200, 120, 80, 255];
 const EDGE: Color = [200, 120, 80, 130];
 
 const area = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
-const mark = (kind: AreaShape['kind'], where: Rect): AreaShape => ({ id: kind, kind, color: 'rgb(255 210 31)', size: 4, ...where });
+const mark = (kind: AreaShape['kind'], where: Rect): AreaShape => ({ id: kind, kind, color: 'rgb(255 210 31)', size: 4, unit: 1, ...where });
 
 const IMAGE = area(0, 0, 60, 40);
 /** Somebody lifted out of a photo: nothing around them, and an edge that is half there. */
