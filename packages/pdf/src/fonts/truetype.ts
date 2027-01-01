@@ -40,6 +40,12 @@ export class TrueType {
     this.isLong = this.tables.get('head')?.getInt16(50) !== 0;
   }
 
+  /** The outlines of PostScript that some files of this kind have in place of those of TrueType. */
+  get compact(): Uint8Array {
+    const { buffer, byteOffset, byteLength } = this.table('CFF ');
+    return new Uint8Array(buffer, byteOffset, byteLength);
+  }
+
   /** How many of its own units there are to the size of a letter. */
   get units(): number {
     return this.table('head').getUint16(18);

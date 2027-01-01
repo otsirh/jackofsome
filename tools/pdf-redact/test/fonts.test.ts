@@ -3,6 +3,7 @@ import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { decodePDFRawStream, PDFDocument, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
 import { changedPages } from '@jackofsome/pdf/changed';
 import { expect, test, vi } from 'vitest';
+import { CFF_PROGRAMS } from '../../../packages/pdf/test/cff.ts';
 import { document, PROGRAMS } from '../../../packages/pdf/test/fonts.ts';
 import { loadOriginal, redact } from '../src/engine/redact.ts';
 import { openPdf } from '../src/open.ts';
@@ -34,7 +35,7 @@ async function spelled(file: Uint8Array): Promise<string> {
     .flatMap((list) => [...list.matchAll(/<[\da-f]+> <([\da-f]+)>/gi)].map(([, code]) => String.fromCodePoint(parseInt(code!, 16)))).join('');
 }
 
-test.each(Object.entries(PROGRAMS))('two documents by %s that differ only in what is covered give the same new file', async (_, write) => {
+test.each(Object.entries({ ...PROGRAMS, ...CFF_PROGRAMS }))('two documents by %s that differ only in what is covered give the same new file', async (_, write) => {
   const [one, other] = await Promise.all(COVERED.map((covered) => redacted(write([covered, STAYS]))));
   expect([...(await spelled(one!.made))].sort().join('')).toBe([...new Set(STAYS)].sort().join(''));
   expect(Buffer.compare(one!.made, other!.made)).toBe(0);

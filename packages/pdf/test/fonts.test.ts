@@ -4,10 +4,12 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test, vi } from 'vitest';
 import { stream } from '../../e2e/src/samples/rawPdf.ts';
 import { letterNamed, nameIn, STANDARD_NAMES } from '../src/fonts/encodings.ts';
+import { Cff } from '../src/fonts/cff.ts';
 import { cutFonts } from '../src/fonts/index.ts';
 import { TrueType } from '../src/fonts/truetype.ts';
 import { tellUnknown } from '../src/letters.ts';
 import { shownIn, TOLD_APART } from '../src/shown.ts';
+import { cff } from './cff.ts';
 import { advanceOf, box, called, document, fontFile, inOrder, join, lookup, outlines, sizeOf, toUnicode, trueType, words } from './fonts.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
@@ -219,4 +221,15 @@ test('what a font counts over its letters is counted anew', () => {
   expect([10, 34].map((at) => table('hhea').getUint16(at))).toEqual([advanceOf('m'), 2]);
   // When it was made, and when it was changed.
   expect([20, 24, 28, 32].map((at) => table('head').getUint32(at))).toEqual([0, 0, 0, 0]);
+});
+
+test.each<[string, (font: Buffer) => number]>([
+  // It comes with the numbers of "a" and "b" behind it.
+  ['the kind of the list of letters', (font) => font.indexOf(Uint8Array.of(0, 0, 66, 0, 67))],
+  ['how many bytes the numbers in a list have', () => 6],
+])('a font with damage in %s is given up, and not read on and on', (_, find) => {
+  const font = Buffer.from(cff(['a', 'b'], { names: ['a', 'b'] }));
+  expect(new Cff(font).names).toEqual(['.notdef', 'a', 'b']);
+  font[find(font)] = 200;
+  expect(() => new Cff(font)).toThrow('of this font is damaged');
 });

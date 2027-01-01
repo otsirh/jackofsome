@@ -1911,10 +1911,11 @@ program counted over all its letters goes as well: the six capitals before the n
 around the letters. Codes that go by an encoding are the same in every document. They stay, and so do the names of the
 letters, because macOS fits small letters to the dots of a screen by both.
 
-So far this is for TrueType fonts, with one byte or two for each letter. A page without a box must not look other than
-before, so whatever is not certain stays as it is: fonts of other kinds, damaged ones, and those where nobody can tell
-what a code stands for. If a page with a box is written in such a font as well, the tool names the pages that still
-have it. A box on such a page makes it a picture.
+This is for fonts with the outlines of TrueType, or with the curves of PostScript in their compact form (CFF), and with
+one byte or two for each letter. A page without a box must not look other than before, so whatever is not certain stays
+as it is: fonts of other kinds, damaged ones, and those where nobody can tell what a code stands for. If a page with a
+box is written in such a font as well, the tool names the pages that still have it. A box on such a page makes it a
+picture.
 
 A page without a box can carry what is under one all the same. What several pages draw is in the file once: many
 websites save a page as one tall picture that moves up from page to page, and a double page is cut in two by showing

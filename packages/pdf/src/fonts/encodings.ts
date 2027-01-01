@@ -45,6 +45,12 @@ export function letterNamed(name: string): string | undefined {
   return LETTER_OF.get(name) ?? (code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : undefined);
 }
 
+/**
+ * Whether a name says something of the letter itself. Many programs number the letters, `g12`, by the order in which a document
+ * uses them. The numbers in `uni0416` and `afii10024` are those of the letter, in any document.
+ */
+export const isTelling = (name: string): boolean => /^(?:[A-Za-z]+(?:[._][A-Za-z_]+)*|uni(?:[\dA-F]{4})+|u[\dA-F]{4,6}|afii\d{5,6}|SF\d{6}|H\d{5})$/.test(name);
+
 /** Where the standard encoding has the letters: from this code to that one those with the numbers from this one on. */
 const STANDARD_RUNS = [
   [32, 126, 1], [161, 175, 96], [177, 180, 111], [182, 189, 115], [191, 191, 123], [193, 200, 124], [202, 203, 132], [205, 208, 134],
