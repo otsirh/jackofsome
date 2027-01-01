@@ -33,12 +33,18 @@ async function spelled(file: Uint8Array): Promise<string> {
   const { context } = await PDFDocument.load(file);
   const streams = context.enumerateIndirectObjects().flatMap(([, object]) => (object instanceof PDFRawStream && !object.dict.has(PDFName.of('Subtype')) ? [object] : []));
   return streams.map((stream) => Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1')).flatMap((text) => text.split(/beginbfchar|endbfchar/).filter((_, index) => index % 2 === 1))
-    .flatMap((list) => [...list.matchAll(/<[\da-f]+> <([\da-f]+)>/gi)].map(([, code]) => String.fromCodePoint(parseInt(code!, 16)))).join('');
+    .flatMap((list) => [...list.matchAll(/<[\da-f]+> <([\da-f]+)>/gi)].map(([, code]) => Buffer.from(code!, 'hex').swap16().toString('utf16le'))).join('');
 }
 
-test.each(Object.entries({ ...PROGRAMS, ...CFF_PROGRAMS, ...TYPE1_PROGRAMS }))('two documents by %s that differ only in what is covered give the same new file', async (_, write) => {
-  const [one, other] = await Promise.all(COVERED.map((covered) => redacted(write([covered, STAYS]))));
-  expect([...(await spelled(one!.made))].filter((letter) => !STAYS.includes(letter)), 'letters that are only on the other page').toEqual([]);
+test.each([
+  ...Object.entries({ ...PROGRAMS, ...CFF_PROGRAMS, ...TYPE1_PROGRAMS }).map(([name, write]) => [name, write, COVERED, STAYS] as const),
+  // A font of so many letters comes in parts, and what each of them is called depends on the ones before it.
+  ['Chrome in Chinese', PROGRAMS.Chrome!, ['王小明 身份证 🦊', '李秀英 护照号'], '第二页保持不变 2019 👍'] as const,
+  // After this text the letters are numbered already as they will be.
+  ['macOS with the same words before', PROGRAMS.macOS!, ['Опит', 'Мартин'], 'Опит'] as const,
+])('two documents by %s that differ only in what is covered give the same new file', async (_, write, covered, stays) => {
+  const [one, other] = await Promise.all(covered.map((text) => redacted(write([text, stays]))));
+  expect([...(await spelled(one!.made))].filter((letter) => !stays.includes(letter)), 'letters that are only on the other page').toEqual([]);
   expect(Buffer.compare(one!.made, other!.made)).toBe(0);
   expect([one, other].map((file) => [file!.isChanged, file!.telling])).toEqual([[false, []], [false, []]]);
 });

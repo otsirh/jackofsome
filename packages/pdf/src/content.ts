@@ -1,5 +1,5 @@
 import {
-  decodePDFRawStream, PDFArray, PDFDict, PDFName, PDFNumber, PDFOperatorNames, PDFRawStream, UnsupportedEncodingError,
+  decodePDFRawStream, mergeUint8Arrays, PDFArray, PDFDict, PDFName, PDFNumber, PDFOperatorNames, PDFRawStream, UnsupportedEncodingError,
   type PDFObject,
 } from '@cantoo/pdf-lib';
 import { KIND } from './bytes.ts';
@@ -81,6 +81,21 @@ export function joined(parts: Uint8Array[]): Uint8Array {
     at += part.length + 1;
   }
   return whole;
+}
+
+/** Writes something else in some places of a stream, whoever it is that leads to it. */
+export function replaceIn(stream: PDFRawStream, places: { from: number; to: number; bytes: Uint8Array }[]): void {
+  const content = unpacked(stream);
+  const pieces: Uint8Array[] = [];
+  let read = 0;
+  for (const { from, to, bytes } of places.sort((one, other) => one.from - other.from)) {
+    pieces.push(content.subarray(read, from), bytes);
+    read = to;
+  }
+  const { dict } = stream;
+  for (const key of ['F', 'DecodeParms', 'DP']) dict.delete(PDFName.of(key));
+  dict.set(PDFName.of('Filter'), PDFName.of('FlateDecode'));
+  stream.updateContents(dict.context.flateStream(mergeUint8Arrays([...pieces, content.subarray(read)])).getContents());
 }
 
 /** The name in the library for one that is written in a file or in a content. Any byte of it may stand there as a # and its number. */
@@ -176,6 +191,11 @@ export class Commands {
   /** The last name that the command takes. */
   get name(): string {
     return String.fromCharCode(...this.content.subarray(this.nameFrom, this.nameTo));
+  }
+
+  /** Where that stands, from behind its slash. Undefined if there is none. */
+  get nameAt(): [from: number, to: number] | undefined {
+    return this.nameFrom > 0 ? [this.nameFrom, this.nameTo] : undefined;
   }
 
   /** The command with what it takes, as it is written in the content. */

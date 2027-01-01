@@ -8,6 +8,7 @@ import { areCounted } from '../unnamed.ts';
 import { Cff } from './cff.ts';
 import { encodingOf, isNumber, isTelling, letterNamed, listed, nameIn, nameOfLetter, standardName, type Encoding } from './encodings.ts';
 import { meaningsIn, tableOf, UNKNOWN } from './meanings.ts';
+import { Names } from './names.ts';
 import { Texts, type Shown } from './texts.ts';
 import { TrueType } from './truetype.ts';
 import { Type1 } from './type1.ts';
@@ -56,6 +57,20 @@ export async function cutFonts(doc: PDFDocument, kept: number[]): Promise<number
     own.on(pages[index]!);
     return own.fonts.some(({ fonts }) => [...fonts].flatMap(marksOf).some((mark) => telling.includes(mark)));
   });
+}
+
+/**
+ * Gives new names to all that these pages (zero-based) ask for in their lists of resources, by what they show and nothing else.
+ * It comes after `cutFonts`: some letters are drawings, and those that are only on other pages ask for something as well.
+ */
+export async function renameAll(doc: PDFDocument, kept: number[]): Promise<void> {
+  const names = new Names();
+  const texts = new Texts(doc.catalog.lookup(name('AcroForm')), names);
+  for (const index of kept) {
+    texts.on(doc.getPage(index).node);
+    await breathe();
+  }
+  names.renew();
 }
 
 /**

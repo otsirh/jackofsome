@@ -1920,6 +1920,13 @@ tell whether a code is a letter or only its number. So does a font that a form h
 fills them in may need any letter of it. If a page with a box is written in such a font as well, the tool names the
 pages that still have it. A box on such a page makes it a picture.
 
+A page asks for its fonts, pictures and patterns by a name, and the names tell as well. Chrome divides a font with many
+letters into parts of 255, puts only those into the file that are needed, and calls each by the number of its object. So
+on the second page of a Chinese document the names would say from which part the first letter of the covered one was,
+and from how many others there were some. `renameAll()` numbers them anew, in the order in which the pages without a box
+ask for them, and puts them into their lists like that. Lists from which the same drawing takes something get the same
+names. A form and its fields refer to fonts by name themselves, so nothing in their lists is renamed.
+
 A page without a box can carry what is under one all the same. What several pages draw is in the file once: many
 websites save a page as one tall picture that moves up from page to page, and a double page is cut in two by showing
 one half of it on each. So `carriersOf` (`packages/pdf/src/copy/carriers.ts`) follows what the pages draw, however
@@ -2076,8 +2083,9 @@ Limitations:
   locked, see [Locked PDF files](#locked-pdf-files)), filled-in fields, invisible text from recognition (OCR), text
   outside the visible part of the page.
 - A font that the tool cannot make anew still tells which letters were under the boxes, and maybe in which order. The
-  tool names the pages that have it. It does not say what the names and the number of the fonts tell: a program that
-  divides a font with many letters into several shows by that in which of them a letter was.
+  tool names the pages that have it. It does not say what the number of the fonts tells: LibreOffice divides a font with
+  many letters into several and fills them in the order in which the letters come up, so which ones are together on a
+  page depends on those before it.
 - The check searches for every line under the boxes, and separately for the long numbers and email addresses in it. It
   reads the text of the pages, the fields, the comments and the link addresses. Then it looks past them
   (`engine/unseen.ts`): at the strings in the file, such as bookmarks and the choices in a list, at what is drawn

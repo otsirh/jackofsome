@@ -1,7 +1,8 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFRawStream, PDFString, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
-import { Commands, isSpace, joined, nameOf, unpacked } from '../content.ts';
+import { Commands, isSpace, joined, nameOf, replaceIn, unpacked } from '../content.ts';
 import { contentsOf, isPicture, notesOf, resourcesOf } from '../copy/drawn.ts';
 import { allLooksOf, valuesOf, withParents } from '../copy/resources.ts';
+import { LISTS, type Names } from './names.ts';
 
 const name = PDFName.of;
 const [RESOURCES, FONT] = [name('Resources'), name('Font')];
@@ -43,14 +44,16 @@ export class Texts {
   private readonly byFont = new Map<PDFDict, Shown>();
   private readonly byWords = new Map<string, Shown>();
   private readonly places = new Map<PDFRawStream, Map<number, Place>>();
-  /** What was read already, and with what around it. All the pages may draw the same. */
-  private readonly met = new Map<PDFObject, Set<string>>();
+  /** What was read already, with which lists and, if it asks for something that they do not have, with which ones around them. */
+  private readonly met = new Map<PDFRawStream, Set<string>>();
   /** What is being read: a drawing, the one in it, and so on. */
   private readonly open = new Set<PDFRawStream>();
+  /** The lists of which nobody knows what is written with them. */
+  private readonly givenUp = new Set<PDFDict>();
   private readonly numbers = new Map<unknown, number>();
 
-  /** `form` is the one that the fields on the pages belong to, if there are any. */
-  constructor(private readonly form: PDFObject | undefined) {}
+  /** `form` is the one that the fields on the pages belong to, if there are any. `names` gets what all the contents ask for by name. */
+  constructor(private readonly form: PDFObject | undefined, private readonly names?: Names) {}
 
   get fonts(): Shown[] {
     return [...new Set(this.byFont.values())];
@@ -62,8 +65,15 @@ export class Texts {
     const lists = own ? [own] : [];
     const notes = notesOf(page);
     this.read(contentsOf(page), lists, [], { isSpaced: false });
-    for (const look of notes.flatMap(allLooksOf)) if (look instanceof PDFRawStream && !isPicture(look)) this.draw(look, listsOn(look.dict), lists, { isSpaced: false });
     const fields = notes.filter((note) => note.lookup(name('Subtype')) === name('Widget'));
+    const ofForm = this.form instanceof PDFDict ? listsOn(this.form, name('DR')) : [];
+    for (const note of notes) for (const look of allLooksOf(note)) {
+      if (!(look instanceof PDFRawStream) || isPicture(look)) continue;
+      const own = listsOn(look.dict);
+      // Fields, and notes that are a text, also say what the font for it is called in there.
+      if (note.has(name('DA')) || fields.includes(note)) for (const list of own) this.names?.keep(list);
+      this.draw(look, own, [...lists, ...ofForm], { isSpaced: false });
+    }
     if (fields.length === 0) return;
     // Whoever fills in a field may need any letter of the fonts that the form has for it, or that it has a list of itself.
     for (const field of [this.form, ...fields.flatMap(withParents)]) for (const list of field instanceof PDFDict ? listsOn(field, name('DR')) : []) this.giveUp(list);
@@ -110,43 +120,59 @@ export class Texts {
     return this.numbers.get(thing)!;
   }
 
-  /** Something that is drawn with these lists. */
-  private draw(drawing: PDFRawStream, lists: PDFDict[], around: PDFDict[], state: State): void {
-    const key = [...lists, '', ...around, state.font, state.isSpaced].map((thing) => this.numberOf(thing)).join();
+  /**
+   * Something that is drawn with these lists. `around` is where some readers look for what the lists do not have. Gives back whether
+   * anything in it asks for that. If not, it is read only once, and all the pages may draw it.
+   */
+  private draw(drawing: PDFRawStream, lists: PDFDict[], around: PDFDict[], state: State): boolean {
+    const keyOf = (...more: unknown[]) => [...lists, state.font, state.isSpaced, ...more].map((thing) => this.numberOf(thing)).join();
+    const [own, whole] = [keyOf(), keyOf('around', ...around)];
     const known = this.met.get(drawing) ?? new Set();
+    this.met.set(drawing, known);
     // In a damaged file a drawing may lead to itself.
-    if (known.has(key) || this.open.has(drawing)) return;
-    this.met.set(drawing, known.add(key));
+    if (known.has(own) || this.open.has(drawing)) return false;
+    if (known.has(whole)) return true;
     this.open.add(drawing);
-    this.read([drawing], lists, around, state);
+    const looksAround = this.read([drawing], lists, around, state);
     this.open.delete(drawing);
+    known.add(looksAround ? whole : own);
+    return looksAround;
   }
 
-  /** `around` is where some readers look for what is not in these lists. */
-  private read(parts: PDFObject[], lists: PDFDict[], around: PDFDict[], start: State): void {
+  private read(parts: PDFObject[], lists: PDFDict[], around: PDFDict[], start: State): boolean {
     let contents: Uint8Array[];
     try {
       contents = parts.map((part) => unpacked(part));
     } catch {
       for (const list of [...lists, ...around]) this.giveUp(list);
-      return;
+      return true;
     }
+    let looksAround = false;
+    this.names?.see([...lists, ...around]);
     /** Where each part begins in all of it. */
     const starts = contents.map((_, index) => contents.slice(0, index).reduce((sum, { length }) => sum + length + 1, 0));
-    const find = (kind: string, key: string): PDFObject | undefined => {
-      const among = (all: PDFDict[]) => {
-        for (const list of all) {
-          const entries = list.lookup(name(kind));
-          const found = entries instanceof PDFDict && entries.lookup(nameOf(key));
-          if (found) return found;
-        }
-        return undefined;
-      };
-      const found = among(lists);
-      const other = found ? undefined : among(around);
-      // pdf.js does not look there, and others do. So nobody can say which letters it is that they show.
-      if (other && kind === 'Font') this.giveUp(around[0]!.context.obj({ Font: { Font: other } }));
-      return found;
+    /** In which part something stands, and where there. */
+    const placeOf = ([from, to]: [number, number]) => {
+      const index = starts.findLastIndex((start) => start <= from);
+      return { part: parts[index] as PDFRawStream, from: from - starts[index]!, to: to - starts[index]! };
+    };
+    /** What a command asks for by its name, and whether only some readers find it, because the lists do not have it, but one around them. */
+    const find = (kind: PDFName, at: [number, number]): [found?: PDFObject, isAround?: boolean] => {
+      const key = nameOf(commands.name);
+      const among = (resources: PDFDict[]) => resources.map((one) => one.lookup(kind)).filter((list) => list instanceof PDFDict);
+      const own = among(lists);
+      const all = [...own, ...among(around)];
+      const index = all.findIndex((list) => list.lookup(key));
+      const { part, ...place } = placeOf(at);
+      this.names?.ask(part, { ...place, key }, index < 0 ? all : all.slice(0, index + 1));
+      looksAround ||= index < 0 || index >= own.length;
+      return [all[index]?.lookup(key), index >= own.length];
+    };
+    /** The font that comes next. pdf.js does not look around for it, and others do. So nobody can say which letters it is that they show. */
+    const take = (font: PDFObject | undefined, isAround = false, before?: Shown): Shown | undefined => {
+      if (!isAround || !font) return this.font(font);
+      this.giveUp(lists.concat(around)[0]!.context.obj({ Font: { Font: font } }));
+      return before;
     };
 
     let now: State = { ...start };
@@ -154,41 +180,38 @@ export class Texts {
     /** A drawing with no list of its own has the one of what it is drawn in. */
     const inside = (drawing: PDFRawStream) => {
       const own = listsOn(drawing.dict);
-      this.draw(drawing, own.length > 0 ? own : lists, [...lists, ...around], now);
+      if (this.draw(drawing, own.length > 0 ? own : lists, [...lists, ...around], now)) looksAround = true;
     };
     const content = joined(contents);
     const commands = new Commands(content);
     for (let command = commands.next(); command; command = commands.next()) {
+      const kind = LISTS.get(command);
+      const [found, isAround] = kind && commands.nameAt ? find(kind, commands.nameAt) : [];
       if (commands.lacks) continue;
       if (command === 'q') saved.push({ ...now });
       else if (command === 'Q') now = saved.pop() ?? now;
-      else if (command === 'Tf') now.font = this.font(find('Font', commands.name));
+      else if (command === 'Tf') now.font = take(found, isAround);
       else if (command === 'Tw') now.isSpaced = commands.numbers[0] !== 0;
       else if (command === 'Do') {
-        const drawing = find('XObject', commands.name);
-        if (drawing instanceof PDFRawStream && !isPicture(drawing)) inside(drawing);
+        if (found instanceof PDFRawStream && !isPicture(found)) inside(found);
       } else if (command === 'scn' || command === 'SCN') {
-        const pattern = commands.name ? find('Pattern', commands.name) : undefined;
         // What the list of a pattern lacks, pdf.js takes from the one around it.
-        if (pattern instanceof PDFRawStream) this.draw(pattern, [...listsOn(pattern.dict), ...lists], around, { isSpaced: false });
+        if (found instanceof PDFRawStream && this.draw(found, [...listsOn(found.dict), ...lists], around, { isSpaced: false })) looksAround = true;
       } else if (command === 'gs') {
-        const entry = find('ExtGState', commands.name);
-        if (!(entry instanceof PDFDict)) continue;
-        const [font, mask] = [entry.lookup(FONT), entry.lookup(name('SMask'))];
-        if (font instanceof PDFArray && font.size() > 0) now.font = this.font(font.lookup(0));
+        if (!(found instanceof PDFDict)) continue;
+        const [font, mask] = [found.lookup(FONT), found.lookup(name('SMask'))];
+        if (font instanceof PDFArray && font.size() > 0) now.font = take(font.lookup(0), isAround, now.font);
         const group = mask instanceof PDFDict ? mask.lookup(name('G')) : undefined;
         if (group instanceof PDFRawStream) inside(group);
       } else if (command === 'Tj' || command === 'TJ' || command === '\'' || command === '"') {
         if (command === '"') now.isSpaced = commands.numbers[0] !== 0;
-        for (const [from, to] of commands.texts) {
-          const index = starts.findLastIndex((start) => start <= from);
-          this.write(parts[index] as PDFRawStream, { from: from - starts[index]!, to: to - starts[index]!, font: now.font }, codesIn(content, from, to, now.font?.size ?? 1), now.isSpaced);
-        }
+        for (const at of commands.texts) this.write({ ...placeOf(at), font: now.font }, codesIn(content, ...at, now.font?.size ?? 1), now.isSpaced);
       }
     }
+    return looksAround;
   }
 
-  private write(part: PDFRawStream, { from, to, font }: Omit<Place, 'font'> & { font?: Shown }, codes: number[], isSpaced: boolean): void {
+  private write({ part, from, to, font }: Omit<Place, 'font'> & { part: PDFRawStream; font?: Shown }, codes: number[], isSpaced: boolean): void {
     const places = this.places.get(part) ?? new Map<number, Place>();
     this.places.set(part, places);
     const known = places.get(from);
@@ -202,8 +225,9 @@ export class Texts {
 
   /** Nobody knows what is written in the fonts of this list, or of anything that can be drawn with it. */
   private giveUp(list: PDFDict): void {
-    if (this.met.has(list)) return;
-    this.met.set(list, new Set());
+    if (this.givenUp.has(list)) return;
+    this.givenUp.add(list);
+    this.names?.keep(list);
     const fonts = valuesOf(list.lookup(FONT));
     for (const state of valuesOf(list.lookup(name('ExtGState')))) {
       const [font, mask] = state instanceof PDFDict ? [state.lookup(FONT), state.lookup(name('SMask'))] : [];
@@ -224,35 +248,13 @@ export class Texts {
 
   /** Writes the texts anew, with these codes in place of the old ones. */
   rewrite(codes: ReadonlyMap<Shown, ReadonlyMap<number, number>>): void {
-    const others = new Set([...codes].filter(([, own]) => [...own].some(([code, next]) => code !== next)).map(([font]) => font));
     for (const [part, places] of this.places) {
-      const own = [...places.values()].filter(({ font }) => others.has(font)).sort((one, other) => one.from - other.from);
+      const own = [...places.values()].filter(({ font }) => codes.has(font));
       if (own.length === 0) continue;
       const content = unpacked(part);
-      const texts = own.map(({ from, to, font }) => inHex(codesIn(content, from, to, font.size!).map((code) => codes.get(font)!.get(code)!), font.size!));
-      const made = new Uint8Array(own.reduce((sum, { from, to }, index) => sum - (to - from) + texts[index]!.length, content.length));
-      let [read, written] = [0, 0];
-      const copy = (bytes: Uint8Array) => {
-        made.set(bytes, written);
-        written += bytes.length;
-      };
-      for (const [index, { from, to }] of own.entries()) {
-        copy(content.subarray(read, from));
-        copy(texts[index]!);
-        read = to;
-      }
-      copy(content.subarray(read));
-      replace(part, made);
+      replaceIn(part, own.map(({ from, to, font }) => ({ from, to, bytes: inHex(codesIn(content, from, to, font.size!).map((code) => codes.get(font)!.get(code)!), font.size!) })));
     }
   }
-}
-
-/** Puts something else into a stream, whoever it is that leads to it. */
-function replace(stream: PDFRawStream, bytes: Uint8Array): void {
-  const { dict } = stream;
-  for (const key of ['F', 'DecodeParms', 'DP']) dict.delete(name(key));
-  dict.set(name('Filter'), name('FlateDecode'));
-  stream.updateContents(dict.context.flateStream(bytes).getContents());
 }
 
 const listsOn = (dict: PDFDict, key = RESOURCES): PDFDict[] => {

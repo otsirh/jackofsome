@@ -23,6 +23,7 @@ await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(scrip
 type Objects = Parameters<typeof document>[2];
 
 const HIDDEN = 'Мартин';
+const DRAWING = '/Type /XObject /Subtype /Form /BBox [0 0 600 800]';
 /** A font with these letters, by the order in which they come up, as the objects from number 20 on. */
 const ordered = (letters: string[], says = '', more: Objects = {}): Objects => ({
   20: `<< /Type /Font /Subtype /TrueType /BaseFont /AAAAAA+Own /FirstChar 1 /LastChar ${letters.length} /Widths [${letters.map(advanceOf).join(' ')}] /FontDescriptor 21 0 R /ToUnicode 23 0 R ${says} >>`,
@@ -340,12 +341,17 @@ test.each<[string, string, Objects?]>([
   expect(said(doc)).toBe(before);
 });
 
-test('a drawing that leads to itself is read once', async () => {
+test.each<[string, string, Objects]>([
+  ['leads to itself', '/X 30 0 R', { 30: stream('BT /F1 12 Tf <0506> Tj ET /X Do', `${DRAWING} /Resources << /Font << /F1 20 0 R >> /XObject << /X 30 0 R >> >>`) }],
+  // pdf.js does not find it there, and other readers do.
+  ['has one that is only in the list of the page', '/X 30 0 R /Y 31 0 R', {
+    30: stream('/Y Do', `${DRAWING} /Resources << >>`), 31: stream('BT /F1 12 Tf <0506> Tj ET', `${DRAWING} /Resources << /Font << /F1 20 0 R >> >>`),
+  }],
+])('a drawing %s, and the font in it is cut', async (_, drawings, objects) => {
   const letters = inOrder([HIDDEN]);
-  const own = '/Type /XObject /Subtype /Form /BBox [0 0 600 800] /Resources << /Font << /F1 20 0 R >> /XObject << /X 30 0 R >> >>';
-  const doc = await PDFDocument.load(document(['', '/X Do'], '>> /XObject << /X 30 0 R >> /Font <<', { ...ordered(letters), 30: stream(`BT /F1 12 Tf ${codes('тр', letters)} Tj ET /X Do`, own) }));
+  const doc = await PDFDocument.load(document(['', '/X Do'], `>> /XObject << ${drawings} >> /Font <<`, { ...ordered(letters), ...objects }));
   expect(await cutFonts(doc, [1])).toEqual([]);
-  expect(said(doc)).toContain(`/Widths [ ${advanceOf('т')} ${advanceOf('р')} ]`);
+  expect(said(doc)).toContain(`/Widths [ ${[5, 6].map((code) => advanceOf(letters[code - 1]!)).join(' ')} ]`);
 });
 
 test('only the pages that have such a font are named, and only if a page that goes has it too', async () => {

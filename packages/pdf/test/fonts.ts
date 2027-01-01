@@ -84,10 +84,11 @@ export function called(names: (string | undefined)[]): Uint8Array {
 export const hex = (value: number, digits: number) => value.toString(16).padStart(digits, '0');
 export const packed = (body: string | Uint8Array, says = ''): Stream => stream(deflateSync(body), `/Filter /FlateDecode ${says}`);
 
+const inUtf16 = (text: string) => Array.from({ length: text.length }, (_, index) => hex(text.charCodeAt(index), 4)).join('');
 /** Which text each code stands for, as programs write it down. */
 export const toUnicode = (letters: string[], codeOf: (letter: string) => number, digits: number): Stream => packed(`/CIDInit/ProcSet findresource begin
 12 dict begin begincmap /CMapType 2 def 1 begincodespacerange <${'0'.repeat(digits)}> <${'f'.repeat(digits)}> endcodespacerange
-${letters.length} beginbfchar\n${letters.map((letter) => `<${hex(codeOf(letter), digits)}> <${hex(letter.codePointAt(0)!, 4)}>`).join('\n')}\nendbfchar
+${letters.length} beginbfchar\n${letters.map((letter) => `<${hex(codeOf(letter), digits)}> <${inUtf16(letter)}>`).join('\n')}\nendbfchar
 endcmap end end`);
 
 /** The objects of a document, by their numbers, with its pages and what they say. Its fonts come after that, from number 20 on. */
@@ -178,25 +179,56 @@ const cairo: Program = (texts) => {
 /**
  * Chrome takes the font of the system like this, and any other that it may not put into a file. Every letter is a drawing with a
  * name, here by its number in that font. Some of them, as the little pictures that people write, draw something with a name too.
+ *
+ * Each font has room for 256 letters, by their numbers, and is called by the number of its object. Those are given out as the
+ * document needs them. So are the ones of what the last page draws besides: a picture, half of it see-through, and a gradient.
  */
 const chrome: Program = (texts) => {
-  const letters = [...inOrder(texts)].sort();
-  const codeOf = (letter: string) => (letter < '\x7f' ? letter.charCodeAt(0) + 0x60 : letter.charCodeAt(0) & 0xff);
-  const nameOf = (letter: string) => `g${hex(0x300 + codeOf(letter), 3).toUpperCase()}`;
-  const all = Array.from({ length: Math.max(...letters.map(codeOf)) + 1 }, (_, code) => letters.find((letter) => codeOf(letter) === code));
+  const idOf = (letter: string) => letter.codePointAt(0)! + 0x60;
+  const codeOf = (letter: string) => idOf(letter) & 0xff;
+  const partOf = (letter: string) => idOf(letter) >> 8;
+  const nameOf = (letter: string) => `g${hex(idOf(letter), 3).toUpperCase()}`;
   const isPicture = (letter: string) => /\d/.test(letter);
-  const [width, height] = [0, 1].map((side) => Math.max(...letters.map((letter) => sizeOf(letter)[side]!)));
+  const parts = [...new Set(inOrder(texts).map(partOf))];
+  const numberOf = (letter: string) => 20 + parts.indexOf(partOf(letter)) * 4;
+  const next = 20 + parts.length * 4;
+  const letters = [...inOrder(texts)].sort();
+  /** The number of its drawing, and after that the one of what this draws. */
+  const drawingOf = (letter: string) => 500 + letters.indexOf(letter) * 2;
   const draw = (letter: string) => `0 0 ${sizeOf(letter).join(' ')} re f`;
-  const start = (letter: string) => `${advanceOf(letter)} 0 0 0 ${sizeOf(letter).join(' ')} d1`;
-  return document(texts.map((text) => `1 0 0 -1 0 842 cm BT /F4 20 Tf 1 0 0 -1 40 60 Tm <${Array.from(text, (letter) => hex(codeOf(letter), 2)).join('')}> Tj ET`), '/F4 20 0 R', {
-    20: `<< /Type /Font /Subtype /Type3 /FontMatrix [0.001 0 0 0.001 0 0] /FirstChar 0 /LastChar ${all.length - 1} /FontBBox [0 0 ${width} ${height}] /CIDToGIDMap /Identity /ToUnicode 22 0 R /FontDescriptor 21 0 R
+
+  const fontOf = (part: number) => {
+    const own = letters.filter((letter) => partOf(letter) === part);
+    const all = Array.from({ length: Math.max(...own.map(codeOf)) + 1 }, (_, code) => own.find((letter) => codeOf(letter) === code));
+    const [width, height] = [0, 1].map((side) => Math.max(...own.map((letter) => sizeOf(letter)[side]!)));
+    const number = numberOf(own[0]!);
+    return {
+      [number]: `<< /Type /Font /Subtype /Type3 /FontMatrix [0.001 0 0 0.001 0 0] /FirstChar 0 /LastChar ${all.length - 1} /FontBBox [0 0 ${width} ${height}] /CIDToGIDMap /Identity /ToUnicode ${number + 2} 0 R /FontDescriptor ${number + 1} 0 R
 /Widths [${all.map((letter) => (letter === undefined ? 0 : advanceOf(letter))).join(' ')}] /Encoding << /Type /Encoding /Differences [0 ${all.map((letter) => `/${letter === undefined ? 'g0' : nameOf(letter)}`).join(' ')}] >>
-/Resources << /XObject << ${letters.filter(isPicture).map((letter) => `/X${nameOf(letter)} ${200 + codeOf(letter)} 0 R`).join(' ')} >> >> /CharProcs << /g0 23 0 R ${letters.map((letter) => `/${nameOf(letter)} ${500 + codeOf(letter)} 0 R`).join(' ')} >> >>`,
-    21: '<< /Type /FontDescriptor /FontName /.SFNS-Regular /Flags 4 /ItalicAngle 0 /Ascent 950 /Descent -210 /CapHeight 700 /StemV 80 >>',
-    22: toUnicode(letters, codeOf, 2),
-    23: packed('600 0 0 0 500 700 d1 0 0 500 700 re f'),
-    ...Object.fromEntries(letters.map((letter) => [500 + codeOf(letter), packed(isPicture(letter) ? `${advanceOf(letter)} 0 d0 /X${nameOf(letter)} Do` : `${start(letter)} ${draw(letter)}`)])),
-    ...Object.fromEntries(letters.filter(isPicture).map((letter) => [200 + codeOf(letter), packed(draw(letter), `/Type /XObject /Subtype /Form /BBox [0 0 ${sizeOf(letter).join(' ')}]`)])),
+/Resources << /XObject << ${own.filter(isPicture).map((letter) => `/X${nameOf(letter)} ${drawingOf(letter) + 1} 0 R`).join(' ')} >> >> /CharProcs << /g0 ${number + 3} 0 R ${own.map((letter) => `/${nameOf(letter)} ${drawingOf(letter)} 0 R`).join(' ')} >> >>`,
+      [number + 1]: '<< /Type /FontDescriptor /FontName /.SFNS-Regular /Flags 4 /ItalicAngle 0 /Ascent 950 /Descent -210 /CapHeight 700 /StemV 80 >>',
+      [number + 2]: toUnicode(own, codeOf, 2),
+      [number + 3]: packed('600 0 0 0 500 700 d1 0 0 500 700 re f'),
+    };
+  };
+  const pageOf = (text: string, index: number) => {
+    const isLast = index === texts.length - 1;
+    const runs = Array.from(text, (letter) => `/F${numberOf(letter)} 20 Tf <${hex(codeOf(letter), 2)}> Tj`).join('\n');
+    const more = isLast ? `q /G${next} gs 80 0 0 -40 40 140 cm /X${next + 1} Do Q /Pattern cs /P${next + 2} scn 40 200 80 40 re f` : '';
+    const fonts = [...new Set(Array.from(text, numberOf))].sort((one, other) => one - other);
+    return [
+      [3 + index * 2, `<< /Type /Page /Parent 2 0 R /Contents ${4 + index * 2} 0 R /Resources << ${isLast ? `/ExtGState << /G${next} ${next} 0 R >> /Pattern << /P${next + 2} ${next + 2} 0 R >> /XObject << /X${next + 1} ${next + 1} 0 R >>` : ''} /Font << ${fonts.map((number) => `/F${number} ${number} 0 R`).join(' ')} >> >> >>`],
+      [4 + index * 2, packed(`1 0 0 -1 0 842 cm BT 1 0 0 -1 40 60 Tm ${runs} ET ${more}`)],
+    ] as const;
+  };
+  return document(texts, '', {
+    ...Object.fromEntries(texts.flatMap(pageOf)),
+    ...Object.assign({}, ...parts.map(fontOf)) as Record<number, string | Stream>,
+    [next]: '<< /Type /ExtGState /ca 0.5 >>',
+    [next + 1]: packed(Uint8Array.of(255, 0, 0, 0, 160, 0, 0, 0, 255, 240, 200, 0), '/Type /XObject /Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 /ColorSpace /DeviceRGB'),
+    [next + 2]: '<< /Type /Pattern /PatternType 2 /Shading << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [40 0 120 0] /Extend [true true] /Function << /FunctionType 2 /Domain [0 1] /C0 [1 0.5 0] /C1 [0 0.5 1] /N 1 >> >> >>',
+    ...Object.fromEntries(letters.map((letter) => [drawingOf(letter), packed(isPicture(letter) ? `${advanceOf(letter)} 0 d0 /X${nameOf(letter)} Do` : `${advanceOf(letter)} 0 0 0 ${sizeOf(letter).join(' ')} d1 ${draw(letter)}`)])),
+    ...Object.fromEntries(letters.filter(isPicture).map((letter) => [drawingOf(letter) + 1, packed(draw(letter), `/Type /XObject /Subtype /Form /BBox [0 0 ${sizeOf(letter).join(' ')}]`)])),
   });
 };
 
