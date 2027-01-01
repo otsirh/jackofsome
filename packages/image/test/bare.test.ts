@@ -1,9 +1,11 @@
 import { deflateSync } from 'node:zlib';
 import sharp, { type Sharp } from 'sharp';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { barePicture, goesOn, squaresOfJpeg } from '../src/bare.ts';
+import { barePicture, isSeenInJpeg } from '../src/bare.ts';
+import { isFilledUp } from '../src/filledUp.ts';
 import { bareJpeg, DATA } from '../src/jpeg.ts';
 import { barePng, isSeenInPng } from '../src/png.ts';
+import type { OutputType } from '../src/scale.ts';
 import { bareWebp, cutWebp, wholeWebp } from '../src/webp.ts';
 import { END, jpeg, join, noise, png, pngChunk, pngFrameHead, pngFrames, pngRemark, segment, u16, u32, webp, zeros, type JpegOptions } from './files.ts';
 import { pageIn } from './page.ts';
@@ -102,18 +104,14 @@ describe('of a PNG', () => {
   });
 });
 
+/** Where a JPEG says how high and how wide it is. */
+const sizeAt = (bytes: Uint8Array) => bytes.findIndex((byte, at) => byte === 0xff && [0xc0, 0xc2].includes(bytes[at + 1]!)) + 5;
+/** The same JPEG, which now says that it is smaller. That is how much of it a browser shows. */
+const cutJpeg = (bytes: Uint8Array, width: number, height: number) => join(bytes.subarray(0, sizeAt(bytes)), u16(height), u16(width), bytes.subarray(sizeAt(bytes) + 4));
+
 describe('of a JPEG', () => {
-  const bare = (options: JpegOptions) => bareJpeg(jpeg(options)) as Bytes;
-  const frameAt = (bytes: Uint8Array) => bytes.findIndex((byte, at) => byte === 0xff && [0xc0, 0xc2].includes(bytes[at + 1]!));
-  /** The size that it says it has. */
-  const sizeOf = (bytes: Uint8Array) => {
-    const [, , , , , high, low, left, right] = bytes.subarray(frameAt(bytes));
-    return { width: (left! << 8) | right!, height: (high! << 8) | low! };
-  };
-  const withHeight = (bytes: Uint8Array, height: number) => {
-    const at = frameAt(bytes) + 5;
-    return join(bytes.subarray(0, at), u16(height), bytes.subarray(at + 2));
-  };
+  /** Of noise, and its sides end where its blocks do. */
+  const bare = (options: JpegOptions) => bareJpeg(jpeg({ width: 64, height: 64, ...options })) as Bytes;
 
   /** In front of this marker, where no decoder minds. */
   const withWord = (bytes: Uint8Array, marker: number) => {
@@ -121,33 +119,31 @@ describe('of a JPEG', () => {
     return join(bytes.subarray(0, at), 'Anna', bytes.subarray(at));
   };
 
-  test.each<[string, JpegOptions, { width: number; height: number }]>([
-    ['as cameras store it', {}, { width: 80, height: 64 }],
-    ['with restarts', { restart: 3 }, { width: 80, height: 64 }],
-    ['colors in full', { sampling: [[1, 1], [1, 1], [1, 1]] }, { width: 72, height: 56 }],
-    ['grey', { sampling: [[1, 1]] }, { width: 72, height: 56 }],
-    ['a scan for each color', { scans: 'apart' }, { width: 72, height: 56 }],
-    ['from rough to fine', { scans: 'progressive' }, { width: 72, height: 56 }],
-    ['from rough to fine, with restarts', { scans: 'progressive', restart: 4 }, { width: 72, height: 56 }],
-  ])('it is known where its squares end: %s', async (_, options, size) => {
-    const squares = (await squaresOfJpeg(bare(options), signal))!;
-    expect(sizeOf(squares.whole)).toEqual(size);
-    // All of its steps are 4.
-    expect(squares.within).toBeCloseTo(13.6);
+  test.each<[string, JpegOptions]>([
+    ['as cameras store it', {}],
+    ['with restarts', { restart: 3 }],
+    ['colors in full', { sampling: [[1, 1], [1, 1], [1, 1]] }],
+    ['grey', { sampling: [[1, 1]] }],
+    ['a scan for each color', { scans: 'apart' }],
+    ['from rough to fine', { scans: 'progressive' }],
+    ['from rough to fine, with restarts', { scans: 'progressive', restart: 4 }],
+  ])('all of it can be seen: %s', async (_, options) => {
+    expect(await isSeenInJpeg(bare(options), signal)).toBe(true);
   });
 
   test.each<[string, Uint8Array]>([
-    ['more rows than it says', withHeight(bare({}), 20)],
-    ['more rows than it says, from rough to fine', withHeight(bare({ scans: 'progressive' }), 20)],
-    ['more rows than it says, and a restart in front of them', withHeight(bare({ width: 64, height: 64, sampling: [[1, 1]], restart: 8 }), 32)],
+    ['more rows than it says', cutJpeg(bare({}), 64, 32)],
+    ['more rows than it says, from rough to fine', cutJpeg(bare({ scans: 'progressive' }), 64, 32)],
+    ['more rows than it says, and a restart in front of them', cutJpeg(bare({ sampling: [[1, 1]], restart: 8 }), 64, 32)],
     ['a word behind the last block', join(bare({}).subarray(0, -2), 'Anna', END)],
     ['a word in front of a restart', withWord(bare({ restart: 3 }), 0xd1)],
     ['a second picture under the first', join(bare({}).subarray(0, -2), bare({ seed: 5 }).subarray(bare({ seed: 5 }).findLastIndex((byte, at, all) => byte === 0xff && all[at + 1] === DATA)))],
+    ['two lists of steps in place of one', bare({ notes: [segment(0xdb, [0], noise(64))] })],
     ['a part that no browser knows', bare({ notes: [segment(0xf7, 'Anna')] })],
     ['inks for a press', bare({ sampling: [[1, 1], [1, 1], [1, 1], [1, 1]] })],
     ['no end', bare({}).subarray(0, -2)],
   ])('nothing is certain about one with %s', async (_, bytes) => {
-    expect(await squaresOfJpeg(new Uint8Array(bytes), signal)).toBeNull();
+    expect(await isSeenInJpeg(new Uint8Array(bytes), signal)).toBe(false);
   });
 });
 
@@ -180,29 +176,68 @@ describe('of a WebP', () => {
   });
 });
 
-describe('beyond an edge', () => {
-  /** Rows of one color each, 32 pixels wide, or with this brightness for each pixel. */
-  const rows = (count: number, brightness: (x: number, y: number) => number) =>
-    Uint8ClampedArray.from({ length: count * 32 * 4 }, (_, at) => ((at & 3) === 3 ? 255 : brightness((at >> 2) % 32, Math.floor((at >> 2) / 32))));
-  /** Letters of a few pixels, black on white. */
-  const letters = (x: number, y: number) => (y > 0 && (x * 7 + y * 5) % 11 < 4 ? 0 : 255);
+type Color = [red: number, green: number, blue: number];
+/** Both sides end where a JPEG and a WebP begin another square. */
+const [WIDTH, HEIGHT] = [160, 96];
+const painted = (paint: (x: number, y: number) => Color) =>
+  sharp(Uint8Array.from({ length: WIDTH * HEIGHT * 3 }, (_, at) => paint(Math.floor(at / 3) % WIDTH, Math.floor(at / 3 / WIDTH))[at % 3]!), { raw: { width: WIDTH, height: HEIGHT, channels: 3 } });
+/** Many colors, and no two pixels the same. */
+const GRAIN = noise(WIDTH * HEIGHT * 3);
+const grain = painted((x, y) => [0, 1, 2].map((channel) => 128 + 60 * Math.sin((x + y * channel) / 9) + GRAIN[(y * WIDTH + x) * 3 + channel]! / 4 - 32) as Color);
+/** Letters of 5 by 7 pixels, down to the last row and the last column. `within` says where on the paper there are any. */
+const letters = (ink: Color, paper: Color = [255, 255, 255], within = (_x: number, _y: number) => true) => painted((x, y) => {
+  const letter = (Math.floor(x / 6) * 7 + (y >> 3) * 5) % 26;
+  const isInk = x % 6 < 5 && y % 8 > 0 && GRAIN[letter * 40 + (y % 8) * 5 + (x % 6)]! < 90;
+  return isInk && within(x, y) ? ink : paper;
+});
+const pale = (shade: number): Color => [shade, shade, shade];
+const packed = async (picture: Sharp) => new Uint8Array(await picture.toBuffer());
 
-  test('the last row may go on, with the marks that packing leaves', () => {
-    const edge = (x: number, y: number) => 100 + x * 4 + (y > 0 ? ((x * 5 + y * 3) % 7) - 3 : 0);
-    for (const left of [0, 3, 7]) expect(goesOn(rows(16, edge), 32, left, 13)).toBe(true);
+describe('beyond the edges of a JPEG', () => {
+  const isSeen = async (bytes: Uint8Array) => isSeenInJpeg(bareJpeg(bytes) as Bytes, signal);
+
+  test.each<[string, (picture: Sharp) => Sharp]>([
+    ['roughly', (picture) => picture.jpeg({ quality: 30 })],
+    ['finely', (picture) => picture.jpeg({ quality: 90 })],
+    ['with its colors in full', (picture) => picture.jpeg({ quality: 60, chromaSubsampling: '4:4:4' })],
+    ['in gray', (picture) => picture.greyscale().jpeg({ quality: 60 })],
+    ['from rough to fine', (picture) => picture.jpeg({ quality: 60, progressive: true })],
+    // This one leaves out some of what there was.
+    ['in as few bytes as it can', (picture) => picture.jpeg({ quality: 85, mozjpeg: true })],
+  ])('there is nothing if a program saved it %s, whatever its size', async (_, pack) => {
+    for (let less = 1; less < 16; less++) {
+      const size = { width: WIDTH - less, height: HEIGHT - ((less * 7) % 16) };
+      const file = await packed(pack(grain.clone().extract({ left: 0, top: 0, ...size })));
+      expect(await isSeen(file), `${size.width} by ${size.height}`).toBe(true);
+    }
   });
 
-  test('a square of which nothing is seen may be even as well', () => {
-    const even = (_: number, y: number) => (y < 4 ? 200 : 40);
-    expect(goesOn(rows(12, even), 32, 3, 13)).toBe(true);
-    // But not one of which something is seen.
-    expect(goesOn(rows(12, even), 32, 7, 13)).toBe(false);
+  test.each<[string, ink: Color, paper: Color | undefined, width: number, height: number, within?: (x: number, y: number) => boolean]>([
+    ['below it', [0, 0, 0], undefined, WIDTH, HEIGHT - 14],
+    ['to the right of it', pale(0xee), undefined, WIDTH - 14, HEIGHT],
+    ['in a single corner', pale(0xcc), undefined, WIDTH - 11, HEIGHT - 11, (x, y) => x >= WIDTH - 11 && y >= HEIGHT - 11],
+    ['in blocks of which nothing is seen', pale(0xdd), undefined, WIDTH, HEIGHT - 8, (_, y) => y >= HEIGHT - 8],
+    ['in a single row', pale(0x99), undefined, WIDTH, HEIGHT - 1, (_, y) => y >= HEIGHT - 1],
+    ['so pale that hardly anything of them is stored', pale(0xf6), undefined, WIDTH, HEIGHT - 14],
+    // They are as bright as the paper.
+    ['in another color alone', [220, 160, 178], [180, 180, 180], WIDTH, HEIGHT - 14],
+  ])('letters are noticed %s', async (_, ink, paper, width, height, within) => {
+    const whole = await packed(letters(ink, paper, within).jpeg({ quality: 75 }));
+    expect(await isSeen(whole)).toBe(true);
+    expect(await isSeen(cutJpeg(whole, width, height))).toBe(false);
   });
 
-  test('nothing else may be there', () => {
-    for (const left of [0, 3, 7]) expect(goesOn(rows(16, letters), 32, left, 30)).toBe(false);
-    // Not even in a single square at the end.
-    expect(goesOn(rows(9, (x, y) => (x > 24 ? letters(x, y) : 255)), 32, 0, 30)).toBe(false);
+  test('what is stored was there: a program may leave something out, and never adds to it', () => {
+    /** How many of the 63 waves may stand alone in a block that is the same from here on, each of them a single step high. */
+    const passing = (height: number, from: { across: number; down: number }) => {
+      const alone = Array.from({ length: 63 }, (_, wave) => Int32Array.from({ length: 64 }, (_, at) => (at === wave + 1 ? height : 0)));
+      return alone.filter((values) => isFilledUp(values, zeros(64).fill(10), from)).length;
+    };
+    for (const height of [1, -1]) {
+      expect(passing(height, { across: 7, down: 0 })).toBe(7);
+      expect(passing(height, { across: 0, down: 7 })).toBe(7);
+      expect(passing(height, { across: 0, down: 0 })).toBe(0);
+    }
   });
 });
 
@@ -261,5 +296,48 @@ describe('the picture of a file', () => {
     const end = await barePicture(file(), 'image/png', shown(), Infinity, stop.signal).catch((error: unknown) => error);
     expect(end).toBe(stop.signal.reason);
     expect(open).toBe(1);
+  });
+});
+
+describe('the picture of a file that was cut without being saved anew', () => {
+  /** What a browser shows of it. */
+  const openWithSharp = async (file: Blob) => {
+    const { data, info: { width, height } } = await sharp(await file.arrayBuffer()).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    return { width, height, data, close: () => {} } as unknown as ImageBitmap;
+  };
+  const pictureOf = async (bytes: Uint8Array, type: OutputType) => {
+    const file = new File([new Uint8Array(bytes)], 'cut');
+    const picture = await barePicture(file, type, await openWithSharp(file), Infinity, signal);
+    return picture && new Uint8Array(await picture.arrayBuffer());
+  };
+  beforeEach(() => {
+    pageIn((drawn) => drawn);
+    vi.stubGlobal('createImageBitmap', openWithSharp);
+  });
+  afterEach(() => void vi.unstubAllGlobals());
+
+  /** Two lines of letters or one are below the edge. A JPEG that goes from rough to fine has nothing there but the rest of its last blocks. */
+  const ways: Record<string, { type: OutputType; pack: (picture: Sharp) => Sharp; cut: (bytes: Uint8Array) => Uint8Array }> = {
+    JPEG: { type: 'image/jpeg', pack: (picture) => picture.jpeg({ quality: 75 }), cut: (bytes) => cutJpeg(bytes, WIDTH, HEIGHT - 14) },
+    'JPEG that goes from rough to fine': { type: 'image/jpeg', pack: (picture) => picture.jpeg({ quality: 75, progressive: true }), cut: (bytes) => cutJpeg(bytes, WIDTH, HEIGHT - 7) },
+    WebP: { type: 'image/webp', pack: (picture) => picture.webp({ quality: 90 }), cut: (bytes) => join(bytes.subarray(0, 28), [HEIGHT - 14, 0], bytes.subarray(30)) },
+    'WebP that was cut at its right side': { type: 'image/webp', pack: (picture) => picture.webp({ quality: 90 }), cut: (bytes) => join(bytes.subarray(0, 26), [WIDTH - 14, 0], bytes.subarray(28)) },
+  };
+
+  test.each(Object.entries(ways))('is not taken out of a %s, however pale the letters are that were cut off', async (_, { type, pack, cut }) => {
+    for (const shade of [0xdd, 0xee, 0xf6]) {
+      const whole = await packed(pack(letters(pale(shade))));
+      expect(await pictureOf(whole, type)).toEqual(whole);
+      expect(await pictureOf(cut(whole), type), `letters of ${shade}`).toBeNull();
+    }
+  });
+
+  test('is taken out of any other, also if its sides end anywhere', async () => {
+    const size = { left: 0, top: 0, width: WIDTH - 9, height: HEIGHT - 13 };
+    const rough = await packed(grain.clone().extract(size).jpeg({ quality: 30 }));
+    expect(await pictureOf(rough, 'image/jpeg')).toEqual(rough);
+    // Of a WebP only if there is an even margin.
+    const sheet = await packed(letters(pale(0), undefined, (x, y) => x < WIDTH - 20 && y < HEIGHT - 20).extract(size).webp({ quality: 30 }));
+    expect(await pictureOf(sheet, 'image/webp')).toEqual(sheet);
   });
 });

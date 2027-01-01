@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { bareJpeg, wholeJpeg } from '../src/jpeg.ts';
+import { bareJpeg, readPicture, wholeJpeg } from '../src/jpeg.ts';
 import { dice, END, jpeg, join, noise, segment, u16, zeros, type JpegOptions } from './files.ts';
 
 /** Every way of storing a picture that is common: how the colours are sampled, how many scans there are, and whether they are parted. */
@@ -225,4 +225,24 @@ describe('a JPEG with nothing but its picture', () => {
       expect(bareJpeg(join(damaged, exif))).toEqual(damaged);
     }
   });
+});
+
+test('whoever asks for the values of its blocks gets the same ones, however they are stored', () => {
+  const valuesOf = (options: JpegOptions) => {
+    const blocks: Record<string, Int32Array> = {};
+    const nothing = () => {};
+    const reading = readPicture(jpeg({ sampling: [[1, 1], [1, 1], [1, 1]], detail: 60, ...options }), {
+      block: ({ id }, at) => (blocks[`${id} ${at}`] ??= new Int32Array(64)),
+      segment: nothing, scan: nothing, value: nothing, bit: nothing, end: nothing, restart: nothing, finish: nothing,
+    });
+    while (!reading.next().done);
+    return blocks;
+  };
+  const blocks = valuesOf({});
+  expect(Object.keys(blocks)).toHaveLength(3 * 9 * 7);
+  // They go from -15 to 15.
+  expect([...new Set(Object.values(blocks).flatMap((values) => [...values]))]).toHaveLength(31);
+  for (const options of [{ restart: 3 }, { scans: 'apart' }, { scans: 'progressive' }, { scans: 'progressive', restart: 4 }] as const) {
+    expect(valuesOf(options)).toEqual(blocks);
+  }
 });

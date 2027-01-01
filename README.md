@@ -549,9 +549,11 @@ stored there, to the last bit. It never hands over the file itself, and nothing 
   the height that the file says. A PNG is unpacked for this and a JPEG followed block by block. Of a WebP only the
   browser can tell, so it is given the same file without its last bytes, and with a row more, and has to refuse both.
 - JPEG and WebP store an image in squares of 8 or 16 pixels, and a cut may leave up to 15 rows in the last ones, enough
-  for a line of small print. A program that saves an image fills them up with the pixels at the edge, so what goes on
-  very differently is a remnant. How differently is too much depends on the quality. That was measured on 2027-01-01,
-  with text, photos and noise at qualities from 5 to 95.
+  for a line of small print. A program that saves an image fills them up with the pixels at the edge. How a remnant
+  looks does not tell it from that: however pale it is, it can be made out again. Of a JPEG it is known what is stored,
+  so `isFilledUp()` (`filledUp.ts`) finds out whether a program that fills a square up can have stored it that way. Of a
+  WebP only the pixels are known, and there the last ones have to go on to a hair. In a sheet with margins they do. In a
+  photo they hardly ever do, so it is drawn anew unless both its sides are multiples of 16.
 - In a PNG the pixels that are not there at all may still have the colors of what was rubbed out. So all of them have to
   have the same color. A WebP that can be seen through is not taken out at all.
 - The result is opened and has to look like the image did, pixel by pixel. So a photo that a note turns, and one whose

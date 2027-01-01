@@ -26,6 +26,18 @@ const formatsIn = (browserName: string) => Object.keys(PACKED).filter((format) =
 const filesOf = (format: string, change: (picture: Sharp) => Sharp = (picture) => picture): Promise<TestFile[]> =>
   Promise.all(PACKED[format]!.map(async ([name, pack]) => ({ name, bytes: new Uint8Array(await change(pack(sheet.clone())).toBuffer()) })));
 
+/** Where a file of each format says how high it is. */
+const say: Record<string, (bytes: Buffer, height: number) => void> = {
+  PNG(bytes, height) {
+    bytes.writeUInt32BE(height, 20);
+    bytes.writeUInt32BE(crc32(bytes.subarray(12, 29)), 29);
+  },
+  JPG: (bytes, height) => void bytes.writeUInt16BE(height, bytes.findIndex((byte, at) => byte === 0xff && [0xc0, 0xc2].includes(bytes[at + 1]!)) + 5),
+  WebP: (bytes, height) => void bytes.writeUInt16LE(height, 28),
+};
+/** Whether a file still has the last of what is stored in another one, in front of its end. */
+const hasEndOf = (saved: TestFile, other: TestFile) => Buffer.from(saved.bytes).includes(other.bytes.subarray(-100, -60));
+
 const maxBytes = (page: Page) => page.getByRole('textbox', { name: 'File up to' });
 /** Saves the files again in the format that they have. */
 async function open(page: Page, site: Site, format: string, files: TestFile[]): Promise<void> {
@@ -57,15 +69,6 @@ test('a picture that is light already keeps every pixel, and leaves behind what 
 });
 
 test('rows that a picture has below its edge are not handed over with it', async ({ page, site, looks, browserName }) => {
-  /** Where a file of each format says how high it is. */
-  const say: Record<string, (bytes: Buffer, height: number) => void> = {
-    PNG(bytes, height) {
-      bytes.writeUInt32BE(height, 20);
-      bytes.writeUInt32BE(crc32(bytes.subarray(12, 29)), 29);
-    },
-    JPG: (bytes, height) => void bytes.writeUInt16BE(height, bytes.findIndex((byte, at) => byte === 0xff && [0xc0, 0xc2].includes(bytes[at + 1]!)) + 5),
-    WebP: (bytes, height) => void bytes.writeUInt16LE(height, 28),
-  };
   for (const format of formatsIn(browserName)) {
     const [whole] = await filesOf(format);
     // Many rows too many, and a single line of letters within the last squares.
@@ -77,9 +80,34 @@ test('rows that a picture has below its edge are not handed over with it', async
     await open(page, site, format, files);
     for (const [index, saved] of (await saveAll(page, site)).entries()) {
       expect((await looks.picture(saved)).height).toBe(files[index]!.height);
-      // The last of what is stored in the file, in front of its end.
-      expect(Buffer.from(saved.bytes).includes(whole!.bytes.subarray(-100, -60)), `${saved.name} holds what is below its edge`).toBe(false);
+      expect(hasEndOf(saved, whole!), `${saved.name} holds what is below its edge`).toBe(false);
     }
+  }
+});
+
+test('letters that were cut off are left behind however pale they are, and an ordinary picture is taken whatever its size', async ({ page, site, browserName }) => {
+  /** The last letters go down to the last row. */
+  const pale = sharp(png('pale.png', WIDTH, HEIGHT, (x, y, ...size) => (letters(x, y + 9, ...size) === '#ffffff' ? '#ffffff' : '#e0e0e0')).bytes).removeAlpha();
+  /** How many rows go: the last line of letters, or most of it. A JPEG that goes from rough to fine cannot be read any more if a whole row of its blocks is gone. */
+  const ways: Record<string, [name: string, rows: number, pack: (picture: Sharp) => Sharp][]> = {
+    JPG: [['baseline.jpg', 13, (picture) => picture.jpeg({ quality: 75 })], ['from-rough-to-fine.jpg', 7, (picture) => picture.jpeg({ quality: 75, progressive: true })]],
+    WebP: [['lossy.webp', 13, (picture) => picture.webp({ quality: 75 })]],
+  };
+  for (const format of formatsIn(browserName).filter((format) => ways[format])) {
+    const files: (TestFile & { isCut: boolean })[] = [];
+    for (const [name, rows, pack] of ways[format]!) {
+      const whole = await pack(pale.clone()).toBuffer();
+      const cut = Buffer.from(whole);
+      say[format]!(cut, HEIGHT - rows);
+      files.push({ name: `whole-${name}`, bytes: new Uint8Array(whole), isCut: false }, { name: `cut-${name}`, bytes: new Uint8Array(cut), isCut: true });
+    }
+    if (format === 'JPG') {
+      const odd = await sheet.clone().extract({ left: 0, top: 0, width: WIDTH - 9, height: HEIGHT - 13 }).jpeg({ quality: 45 }).toBuffer();
+      files.push({ name: 'odd.jpg', bytes: new Uint8Array(odd), isCut: false });
+    }
+    await open(page, site, format, files);
+    const saved = await saveAll(page, site);
+    expect(saved.map((file, index) => [files[index]!.name, hasEndOf(file, files[index]!)])).toEqual(files.map(({ name, isCut }) => [name, !isCut]));
   }
 });
 
