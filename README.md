@@ -1796,6 +1796,11 @@ number (`FreeNames` in `copy/names.ts`, shared with pdf-sign). Within a file the
 programs write a field that is in several places as several fields. But if two of one name hold different answers, the
 file was put together from filled copies, and each copy is treated like a file of its own.
 
+A field says by a name, such as `F1`, which font is for it, and programs give the same names to different fonts. So a
+second font of one name gets a number in the new form, and the fields of its file say that one (`copy/form-lists.ts`).
+The same font stays one. What somebody types in several fonts and sizes names them in another way, as on a website, and
+there is nothing to change in it.
+
 What a form works out by itself, such as a total, goes on being worked out, in the same order. Scripts do that, and they
 reach for other fields by their names (`copy/scripts.ts`). In a form that got new names, its scripts get them too. But a
 sum leaves out without a word what it does not find, and a wrong number is worse than none. So a script stays only if

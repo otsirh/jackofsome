@@ -160,3 +160,76 @@ describe('a form that calculates', () => {
     }
   });
 });
+
+describe('what fields are filled in with', () => {
+  const font = (base: string, more = '') => `<< /Type /Font /Subtype /Type1 /BaseFont /${base} ${more} >>`;
+  const lists = (...fonts: [name: string, font: string][]) => `/DR << /Font << ${fonts.map(([name, font]) => `/${name} ${font}`).join(' ')} >> >>`;
+  const style = (name: string) => `/DA (/${name} 12 Tf 0 g)`;
+  const both = (first: Uint8Array, second: Uint8Array) => put([first, second], [[1, 1], [2, 1]]);
+
+  /** Of each field and of each note on the pages, which font a reader takes for it, and under which name. Nothing if it has to look for one itself. */
+  async function fontsIn(made: Uint8Array): Promise<string[]> {
+    const doc = await PDFDocument.load(made);
+    const fonts = doc.catalog.lookup(PDFName.of('AcroForm'), PDFDict).lookup(PDFName.of('DR'), PDFDict).lookupMaybe(PDFName.of('Font'), PDFDict);
+    const used = new Set<PDFName>();
+    const said = doc.getPages().flatMap(({ node }) => node.Annots()!.asArray().map((_, index) => {
+      let dict: PDFDict | undefined = node.Annots()!.lookup(index, PDFDict);
+      while (!dict!.has(PDFName.of('DA'))) dict = dict!.lookup(PDFName.of('Parent'), PDFDict);
+      const name = PDFName.of((dict!.lookup(PDFName.of('DA')) as PDFString | PDFHexString).decodeText().match(/^\/(\S+) 12 Tf 0 g$/)![1]!);
+      used.add(name);
+      return `${name} ${fonts?.lookupMaybe(name, PDFDict)?.get(PDFName.of('BaseFont')) ?? 'nothing'}`;
+    }));
+    // Nothing is there that no field says.
+    expect(fonts?.keys().filter((name) => !used.has(name)) ?? []).toEqual([]);
+    return said;
+  }
+
+  test('is the font of their own form, if another one has the same name', async () => {
+    const text = form([[1, 'name'], [1, 'town', style('F1')]], { says: `${style('F1')} ${lists(['F1', font('Helvetica')])}` });
+    const signs = form([[1, 'name'], [1, 'town', style('F1')]], { says: `${style('F1')} ${lists(['F1', '9 0 R'])}`, objects: { 9: font('ZapfDingbats') } });
+    expect(await fontsIn(await both(text, signs))).toEqual(['/F1 /Helvetica', '/F1 /Helvetica', '/F1_2 /ZapfDingbats', '/F1_2 /ZapfDingbats']);
+    // A third one has the same as the second. And the order of the files is not the order of the fonts.
+    expect(await fontsIn(await put([signs, text, signs], [[1, 1], [2, 1], [3, 1]])))
+      .toEqual([...Array(2).fill('/F1 /ZapfDingbats'), ...Array(2).fill('/F1_2 /Helvetica'), ...Array(2).fill('/F1 /ZapfDingbats')]);
+  });
+
+  test('is one font if it is the same in both', async () => {
+    const own = (first: number, name = '') => ({
+      says: `${style('Helv#20Bold')} ${lists(['Helv#20Bold', `${first} 0 R`])}`,
+      objects: { [first]: font('Helvetica', `${name} /Encoding ${first + 1} 0 R /ToUnicode ${first + 2} 0 R`), [first + 1]: '<< /Type /Encoding /Differences [24 /breve /caron] >>', [first + 2]: stream('1 begincmap endcmap') },
+    });
+    const [one, same, other] = [own(40), own(50), own(60, '/FirstChar 0')].map((more) => form([[1, 'name']], more)) as [Uint8Array, Uint8Array, Uint8Array];
+    expect(await fontsIn(await both(one, same))).toEqual(['/Helv#20Bold /Helvetica', '/Helv#20Bold /Helvetica']);
+    expect(await fontsIn(await both(one, other))).toEqual(['/Helv#20Bold /Helvetica', '/Helv#20Bold_2 /Helvetica']);
+  });
+
+  test('is not the font of another form, where their own has none of that name', async () => {
+    const [signs, none] = [form([[1, 'name', style('F1')]], { says: lists(['F1', font('ZapfDingbats')]) }), form([[1, 'name', style('F1')]])];
+    expect(await fontsIn(await both(signs, none))).toEqual(['/F1 /ZapfDingbats', '/F1_2 nothing']);
+    expect(await fontsIn(await both(none, signs))).toEqual(['/F1 nothing', '/F1_2 /ZapfDingbats']);
+    // Readers find this one in how the field looks.
+    const shown = form([[1, 'name', `${style('F1')} /AP << /N 30 0 R >>`]], { objects: { 30: stream('BT /F1 12 Tf (Maria) Tj ET', `/Type /XObject /Subtype /Form /BBox [0 0 9 9] /Resources << /Font << /F1 ${font('Courier')} >> >>`) } });
+    expect((await fontsIn(await both(signs, shown)))[1]).toBe('/F1 /ZapfDingbats');
+  });
+
+  test('is right for a note, for the parts of a field and for colours too', async () => {
+    const file = (base: string, gray: number) => form([[1, 'name', style('F1')]], {
+      says: `${lists(['F1', font(base)]).replace(/>>$/, `/ColorSpace << /C1 [/CalGray << /WhitePoint [1 1 1] /Gamma ${gray} >>] >> >>`)}`,
+      objects: {
+        4: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources 3 0 R /Contents 5 0 R /Annots [20 0 R 31 0 R 32 0 R] >>`,
+        30: `<< /FT /Tx /T (parts) /DA (/F1 12 Tf /C1 cs 0.5 sc) /Kids [31 0 R] >>`,
+        31: '<< /Type /Annot /Subtype /Widget /Rect [0 0 9 9] /Parent 30 0 R >>',
+        32: `<< /Type /Annot /Subtype /FreeText /Rect [0 0 9 9] ${style('F1')} >>`,
+      },
+    });
+    const doc = await PDFDocument.load(await both(file('Helvetica', 1), file('Courier', 2)));
+    const says = doc.getPages().map(({ node }) => [0, 1, 2].map((index) => {
+      const note = node.Annots()!.lookup(index, PDFDict);
+      return ((note.lookup(PDFName.of('DA')) ?? note.lookup(PDFName.of('Parent'), PDFDict).lookup(PDFName.of('DA'))) as PDFString | PDFHexString).decodeText();
+    }));
+    expect(says).toEqual([['/F1 12 Tf 0 g', '/F1 12 Tf /C1 cs 0.5 sc', '/F1 12 Tf 0 g'], ['/F1_2 12 Tf 0 g', '/F1_2 12 Tf /C1_2 cs 0.5 sc', '/F1_2 12 Tf 0 g']]);
+    const all = doc.catalog.lookup(PDFName.of('AcroForm'), PDFDict).lookup(PDFName.of('DR'), PDFDict);
+    expect(Object.fromEntries(all.keys().map((kind) => [String(kind), all.lookup(kind, PDFDict).keys().map(String)])))
+      .toEqual({ '/Font': ['/F1', '/F1_2'], '/ColorSpace': ['/C1', '/C1_2'] });
+  });
+});

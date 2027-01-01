@@ -7,6 +7,7 @@ import { actionsFrom, actionsOn } from './actions.ts';
 import type { Copier } from './copier.ts';
 import { notesOf } from './drawn.ts';
 import { inherited } from './duplicate.ts';
+import { FormLists } from './form-lists.ts';
 import { FreeNames, namesIn, textIn } from './names.ts';
 import { withParents } from './resources.ts';
 import { fieldsNamedIn, madeIn, renameFields, scriptOf, setScript, silence, usesAnyOf } from './scripts.ts';
@@ -175,13 +176,13 @@ export class FormMerger {
   private readonly fields: PDFRef[] = [];
   private readonly order: PDFRef[] = [];
   private readonly names = new FreeNames();
-  private readonly resources: PDFDict;
+  private readonly lists: FormLists;
   private needAppearances = false;
   /** How many forms there are. What reaches for fields and has none in its own file counts as one too. */
   private count = 0;
 
   constructor(private readonly result: PDFDocument) {
-    this.resources = result.context.obj({});
+    this.lists = new FormLists(result);
   }
 
   /**
@@ -364,14 +365,7 @@ export class FormMerger {
     if (roots.length === 0) return;
     const settings = asDict(doc.catalog.lookup(name('AcroForm')));
     this.needAppearances ||= String(settings?.lookup(name('NeedAppearances'))) === 'true';
-    const resources = asDict(settings?.lookup(name('DR')));
-    for (const category of resources?.keys() ?? []) {
-      const entries = resources!.lookup(category);
-      if (!(entries instanceof PDFDict)) continue;
-      if (!this.resources.has(category)) this.resources.set(category, this.result.context.obj({}));
-      const merged = this.resources.lookup(category, PDFDict);
-      for (const [key, value] of entries.entries()) if (!merged.has(key)) merged.set(key, copier.copy(value));
-    }
+    this.lists.add(asDict(settings?.lookup(name('DR'))), copier, new Set(copies.flatMap(({ node }) => notesOf(node)).flatMap(withParents)));
   }
 
   /** Puts the forms together. `pages` are all that were copied. */
@@ -389,7 +383,7 @@ export class FormMerger {
     }
     if (this.fields.length === 0) return;
     const { context } = this.result;
-    const form = context.obj({ Fields: this.fields, DR: this.resources });
+    const form = context.obj({ Fields: this.fields, DR: this.lists.lists });
     const order = stillCalculated(context, this.order, silenced);
     if (order.length > 0) form.set(name('CO'), context.obj(order));
     if (this.needAppearances) form.set(name('NeedAppearances'), context.obj(true));

@@ -1,6 +1,6 @@
 import { PDFArray, PDFDict, PDFDocument, PDFInvalidObject, PDFName, PDFRawStream, PDFRef, PDFString, type PDFContext, type PDFObject, type PDFPage } from '@cantoo/pdf-lib';
 import { expect, test } from 'vitest';
-import { keepOnce } from '../src/same.ts';
+import { areAlike, keepOnce } from '../src/same.ts';
 import { load, save } from '../src/write.ts';
 
 const n = PDFName.of;
@@ -300,4 +300,27 @@ test('in documents made at random every way leads to the same as before', async 
     gone += count(before) - count(after);
   }
   expect(gone).toBeGreaterThan(400);
+});
+
+test('two things are alike if all that they lead to is, and what leads back to itself is no trouble', async () => {
+  const doc = await PDFDocument.create();
+  const { context } = doc;
+  const font = (contents: Uint8Array, more: Entries = {}) => put(doc, { Type: 'Font', Widths: [1, 2, 3], FontDescriptor: { FontFile2: putStream(doc, contents) }, ...more });
+  const alike = (one?: PDFObject, other?: PDFObject) => areAlike(context, one, other);
+  expect(alike(font(bytes(1)), font(bytes(1)))).toBe(true);
+  expect(alike(font(bytes(1)), context.lookup(font(bytes(1))))).toBe(true);
+  const others = [font(bytes(2)), font(bytes(1, 1999)), font(bytes(1), { Widths: [1, 2] }), font(bytes(1), { Widths: [1, 2, 4] }), font(bytes(1), { Name: 'F1' }), undefined, n('Font')];
+  for (const [index, other] of others.entries()) expect(alike(font(bytes(1)), other), String(index)).toBe(false);
+  expect(alike(undefined, undefined)).toBe(true);
+
+  /** As many as that, each leading to the next one, and the last one to the first. */
+  const ring = (length: number, last = 1) => {
+    const refs = Array.from({ length }, () => context.nextRef());
+    refs.forEach((ref, index) => context.assign(ref, context.obj({ Next: refs[(index + 1) % length]!, Says: index === length - 1 ? last : 1 })));
+    return refs[0];
+  };
+  expect(alike(ring(3), ring(3))).toBe(true);
+  expect(alike(ring(3), ring(3, 2))).toBe(false);
+  expect(alike(ring(50_000), ring(50_000))).toBe(true);
+  expect(alike(ring(50_000), ring(49_999))).toBe(false);
 });

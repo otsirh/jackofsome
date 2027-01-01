@@ -92,6 +92,38 @@ function isLikeNoOther(object: PDFObject | undefined): boolean {
 }
 
 /**
+ * Whether two things say the same and hold the same bytes, and all that they lead to does as well, in the same places. Nothing
+ * is like nothing.
+ */
+export function areAlike(context: PDFContext, one: PDFObject | undefined, other: PDFObject | undefined): boolean {
+  const open = [[one, other]];
+  /** What each object was held against. If it comes up again, it has to be against the same, so nothing is looked at twice. */
+  const met = new Map<PDFObject, PDFObject>();
+  for (let pair = open.pop(); pair; pair = open.pop()) {
+    const [a, b] = pair.map((object) => context.lookup(object));
+    if (a === b) continue;
+    if (!a || !b || a.constructor !== b.constructor) return false;
+    const before = met.get(a);
+    if (before === b) continue;
+    if (before) return false;
+    met.set(a, b);
+    if (a instanceof PDFRawStream && b instanceof PDFRawStream) {
+      if (a.contents.length !== b.contents.length || !areSame(a.contents, b.contents)) return false;
+      open.push([a.dict, b.dict]);
+    } else if (a instanceof PDFDict && b instanceof PDFDict) {
+      if (a.keys().length !== b.keys().length) return false;
+      for (const [key, value] of a.entries()) open.push([value, b.get(key)]);
+    } else if (a instanceof PDFArray && b instanceof PDFArray) {
+      if (a.size() !== b.size()) return false;
+      for (const [index, value] of a.asArray().entries()) open.push([value, b.get(index)]);
+    } else if (String(a) !== String(b)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
  * Gives bytes in short: the same for the same bytes, and something else for others. Null if two that differ would come
  * out the same. Of most streams no other is as long, and those are not even read.
  */
