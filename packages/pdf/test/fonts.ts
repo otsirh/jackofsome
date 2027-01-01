@@ -209,21 +209,21 @@ const nameOf = (letter: string): string => {
 /**
  * One byte for each letter, which is its code in Windows. Others, here those of Bulgarian, take the numbers that are free, in the
  * order in which they come up, and have a name. Nothing else says which letter is which. Of a letter that the document does not
- * have the width is 0. Many documents of offices are like that.
+ * have the width is 0. Many documents of offices are like that, and some leave out the font, because everybody has it.
  */
-const distiller: Program = (texts) => {
+const distiller = (isInside: boolean): Program => (texts) => {
   const letters = inOrder(texts);
   const others = letters.filter((letter) => letter >= '\x7f');
   const codeOf = (letter: string) => (letter < '\x7f' ? letter.charCodeAt(0) : 128 + others.indexOf(letter));
   const [first, last] = [Math.min(...letters.map(codeOf)), Math.max(...letters.map(codeOf))];
   const all = Array.from({ length: last - first + 1 }, (_, index) => letters.find((letter) => codeOf(letter) === first + index));
-  const title = 'HJKLMN+TimesNewRomanPSMT';
+  const title = isInside ? 'HJKLMN+TimesNewRomanPSMT' : 'TimesNewRomanPSMT';
   return document(texts.map((text) => `BT /TT0 1 Tf 12 0 0 12 72 720 Tm <${Array.from(text, (letter) => hex(codeOf(letter), 2)).join('')}> Tj ET`), '/TT0 20 0 R', {
     20: `<< /Type /Font /Subtype /TrueType /BaseFont /${title} /FirstChar ${first} /LastChar ${last} /Widths [${all.map((letter) => (letter ? advanceOf(letter) : 0)).join(' ')}] /FontDescriptor 21 0 R
 /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [128 ${others.map((letter) => `/${nameOf(letter)}`).join(' ')}] >> >>`,
-    21: descriptor(title, 32, '/FontFile2 22 0 R'),
-    22: packed(trueType(letters, { cmap: characters(letters) })),
+    21: descriptor(title, 32, isInside ? '/FontFile2 22 0 R' : ''),
+    22: isInside ? packed(trueType(letters, { cmap: characters(letters) })) : 'null',
   });
 };
 
-export const PROGRAMS: Record<string, Program> = { LibreOffice: libreOffice, macOS: quartz, Word: word, cairo, Chrome: chrome, Distiller: distiller };
+export const PROGRAMS: Record<string, Program> = { LibreOffice: libreOffice, macOS: quartz, Word: word, cairo, Chrome: chrome, Distiller: distiller(true), 'Distiller with a font left out': distiller(false) };

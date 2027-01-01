@@ -12,7 +12,7 @@ import { tellUnknown } from '../src/letters.ts';
 import { shownIn, TOLD_APART } from '../src/shown.ts';
 import { areCounted, markUnnamed } from '../src/unnamed.ts';
 import { cff } from './cff.ts';
-import { advanceOf, box, called, descriptor, document, fontFile, inOrder, join, lookup, outlines, sizeOf, toUnicode, trueType, words } from './fonts.ts';
+import { advanceOf, box, called, descriptor, document, fontFile, inOrder, join, lookup, outlines, PROGRAMS, sizeOf, toUnicode, trueType, words } from './fonts.ts';
 import { numbers, type1 } from './type1.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
@@ -227,6 +227,31 @@ describe('a font does not say all of its letters', () => {
     const stays = after === STAYS;
     expect([one!.before, one!.text, one!.telling]).toEqual([before, stays ? before : after, stays ? [1] : []]);
     if (!stays) expect(await alone(other!.doc)).toEqual(await alone(one!.doc));
+  });
+});
+
+describe('a font that is not in the file', () => {
+  const write = (shown: string) => PROGRAMS['Distiller with a font left out']!([HIDDEN, shown]);
+
+  // The digits are all as wide as one another in most fonts, and in this one any sign is as wide as itself.
+  test('letters of one width do not turn it into a typewriter', async () => {
+    const { telling, text } = await cut(write('11'));
+    expect([telling, text]).toEqual([[], '11']);
+  });
+
+  test('one that everybody has needs no widths, and only its list of names tells', async () => {
+    const { telling, text, doc } = await cut(document([1, 3].map((code) => `BT /F1 12 Tf 50 700 Td <0${code}0${code + 1}> Tj ET`), '/F1 20 0 R', {
+      20: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /Differences [1 /G /H /e /y] >> >>',
+    }));
+    expect([telling, text, said(doc).match(/Differences.*?\]/)?.[0]]).toEqual([[], 'ey', 'Differences [ 33 /e 34 /y ]']);
+  });
+
+  test.each([
+    ['a letter has a name that nobody knows here', '/afii10032', '/afii99999'],
+    ['it says that it is only a part', 'TimesNewRomanPSMT', 'ABCDEF+TimesRoman'],
+  ])('it stays if %s', async (_, one, other) => {
+    const bytes = Buffer.from(Buffer.from(write('Опит')).toString('latin1').replaceAll(one, other), 'latin1');
+    expect((await cut(Uint8Array.from(bytes))).telling).toEqual([1]);
   });
 });
 
