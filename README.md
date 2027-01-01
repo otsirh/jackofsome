@@ -1617,6 +1617,10 @@ fields for everyone to read. What the file already has in it stays there, but is
 place, the same number for every password, on the screen and in the file if that asks for all its fields to be drawn
 anew. The drawing that the file itself has of the field is not shown either, because the letters can be in it. One place
 that is marked is enough for all the places of that name. It may be on the last page, so such a form is read twice.
+What nobody can see, nobody can fill in. So there is no box for a field that the form hides, that is on a layer which
+is off on a screen, or that is outside the part of its page that readers show. What is written there would be missing
+in one program, and lie over other letters in the next. Such a field keeps what it holds. If it has another place that
+can be seen, what is filled in there goes for all of them.
 A field that is filled in is drawn anew, and its frame with it. pdf-lib knows only plain frames, and leaves out one whose
 width the file does not say. `engine/frame.ts` draws them the way readers do for a field without a drawing of its own:
 dashed, underlined or shaded, and turned with the field. So the frames do not give away which fields were filled in here.

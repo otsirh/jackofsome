@@ -1,4 +1,4 @@
-import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { isComb } from './text.ts';
 import type { ButtonWidget, FieldValue, Matrix, Option, PageInfo, Rect, TextWidget, Widget, WrittenField } from './types.ts';
 
@@ -20,6 +20,8 @@ interface PdfjsWidget {
   /** It says so of a field of any type, but it means something only for a text. */
   password: boolean;
   hidden: boolean;
+  /** The layer that it is on, if any. */
+  oc?: unknown;
   hasAppearance: boolean;
   textContent?: string[];
   multiLine?: boolean;
@@ -51,7 +53,12 @@ interface Known {
   passwords?: Set<string>;
   /** What `tellApart()` says of the fields that have a name in common. */
   apart?: ReadonlyMap<string, string>;
+  /** Which layers of the file are to be seen on a screen. */
+  layers?: Layers;
 }
+
+/** pdf.js has a name for this type, but does not hand it out. */
+export type Layers = Awaited<ReturnType<PDFDocumentProxy['getOptionalContentConfig']>>;
 
 /** Reads a page's size and adds its form widgets, their current values, and what is written in all of its fields. */
 export async function readPage(
@@ -60,7 +67,7 @@ export async function readPage(
   widgets: Widget[],
   values: Record<string, FieldValue>,
   written: WrittenField[] = [],
-  { keys = new Map(widgets.map((widget) => [widget.field, typeOf(widget)])), passwords = new Set(), apart = new Map() }: Known = {},
+  { keys = new Map(widgets.map((widget) => [widget.field, typeOf(widget)])), passwords = new Set(), apart = new Map(), layers }: Known = {},
 ): Promise<PageInfo> {
   const viewport = page.getViewport({ scale: 1 });
   const add = (widget: Widget) => widgets.push(widget);
@@ -81,12 +88,14 @@ export async function readPage(
     } else if (data.fieldType === 'Ch') {
       written.push({ id: data.id, field, texts: data.combo ? shown : [options.map(({ label }) => label).join('\n')] });
     }
-    if (data.hidden) continue;
+    // What nobody can see, nobody can fill in: the letters would be missing here, and lie over others in another program.
+    if (data.hidden || layers?.isVisible(data.oc) === false) continue;
     const [left, bottom, right, top] = data.rect as [number, number, number, number];
     const [x1, y1] = viewport.convertToViewportPoint(left, bottom) as [number, number];
     const [x2, y2] = viewport.convertToViewportPoint(right, top) as [number, number];
     const rect: Rect = { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
-    if (rect.width < 1 || rect.height < 1) continue;
+    const [across, down] = [[rect.x, rect.width, viewport.width], [rect.y, rect.height, viewport.height]].map(seenOf);
+    if (across! < 1 || down! < 1) continue;
     // pdf.js draws these into the page itself, so an input on top would show them twice. Only a password is not to be seen there.
     if (data.readOnly && !isPassword && (data.fieldType === 'Tx' || data.fieldType === 'Btn')) continue;
     const base = { id: data.id, field, label: data.alternativeText || data.fieldName, page: index, rect, readOnly: data.readOnly };
@@ -132,6 +141,9 @@ export async function readPage(
 
   return { width: viewport.width, height: viewport.height, transform: viewport.transform as Matrix, ref: page.ref };
 }
+
+/** How much of something is on the page that begins here and is so long. */
+const seenOf = ([from, length, page]: number[]): number => Math.min(from! + length!, page!) - Math.max(from!, 0);
 
 /** What the frame takes from a field on each side. For the file `frameOf` says it, and a test holds the two together. */
 function insetOf({ borderStyle: { width, style }, borderColor }: PdfjsWidget, shorter: number): number {

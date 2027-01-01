@@ -5,7 +5,7 @@ import { fieldText } from './characters.ts';
 import { readStates } from './closer-look.ts';
 import { multiply, pointIn, type Point } from './geometry.ts';
 import { PAINTING, paintedByNotes, type List } from './painted.ts';
-import { findOn, isOn, optionFor, readPage } from './read.ts';
+import { findOn, isOn, optionFor, readPage, type Layers } from './read.ts';
 import type { ButtonWidget, FieldValue, FieldValues, Matrix, Widget } from './types.ts';
 
 /** What a single command draws. */
@@ -62,12 +62,13 @@ export async function unseenIn(made: Made, form: Form, open: typeof openPlainly 
     maxImageSize: hasPictures ? -1 : Math.max(0, ...pictures.map(({ size }) => size)),
   });
   try {
+    const layers = await doc.getOptionalContentConfig();
     for (const index of touched) {
       const page = await doc.getPage(index + 1);
       const expected = drawn.get(index);
       const isThere = !expected || (await isSeen(expected, page, enclosed.has(index)) && await isOnTop(page, places.get(index) ?? []));
       if (!isThere) unseen.pages.push(index);
-      if (filled.some((widget) => widget.page === index)) unseen.widgets.push(...await unfilledOn(page, index, made, form));
+      if (filled.some((widget) => widget.page === index)) unseen.widgets.push(...await unfilledOn(page, index, made, form, layers));
       page.cleanup();
     }
     return unseen;
@@ -340,10 +341,12 @@ interface Look {
 }
 
 /** The places on a page that do not hold what was entered there when the form is read once more, or do not show it. */
-async function unfilledOn(page: PDFPageProxy, index: number, { bytes, filled, isFormUndrawn }: Made, { widgets, changes }: Form): Promise<Widget[]> {
+async function unfilledOn(
+  page: PDFPageProxy, index: number, { bytes, filled, isFormUndrawn }: Made, { widgets, changes }: Form, layers: Layers,
+): Promise<Widget[]> {
   const again: Widget[] = [];
   const values: Record<string, FieldValue> = {};
-  await readPage(page, index, again, values);
+  await readPage(page, index, again, values, [], { layers });
   await findOn({ widgets: again, values }, () => readStates(bytes, null));
   const looks = new Map((await page.getAnnotations() as Look[]).map((look) => [look.id, look]));
   const isFilled = (widget: Widget): boolean => {

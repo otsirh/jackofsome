@@ -82,9 +82,9 @@ async function readPages(doc: PDFDocumentProxy, passwords: Set<string>, apart?: 
   const widgets: Widget[] = [];
   const values: Record<string, FieldValue> = {};
   const written: WrittenField[] = [];
-  const keys = new Map<string, string>();
+  const known = { keys: new Map<string, string>(), passwords, apart, layers: await doc.getOptionalContentConfig() };
   for (let index = 0; index < doc.numPages; index++) {
-    pages.push(await readPage(await doc.getPage(index + 1), index, widgets, values, written, { keys, passwords, apart }));
+    pages.push(await readPage(await doc.getPage(index + 1), index, widgets, values, written, known));
   }
   return { pages, widgets, values, redrawn: drawnAnew(written) };
 }

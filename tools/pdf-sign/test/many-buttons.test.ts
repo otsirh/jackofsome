@@ -13,9 +13,15 @@ const page = {
   getViewport: () => ({ width: 595, height: 842, convertToViewportPoint: (x: number, y: number) => [x, 842 - y] }),
   getAnnotations: async () => buttons,
 };
+const doc = {
+  numPages: 1,
+  getPage: async () => page,
+  getCalculationOrderIds: async () => null,
+  getOptionalContentConfig: async () => ({ isVisible: () => true }),
+};
 vi.mock('@jackofsome/pdf', async (original) => ({
   ...(await original<object>()),
-  openFile: async () => ({ doc: { numPages: 1, getPage: async () => page, getCalculationOrderIds: async () => null }, close: () => {} }),
+  openFile: async () => ({ doc, close: () => {} }),
   checkSaving: () => PDFDocument.create(),
   coverOf: async () => null,
 }));
