@@ -1,6 +1,7 @@
 import { PDFDict, PDFDocument, PDFRef } from '@cantoo/pdf-lib';
 import { expect, test } from 'vitest';
-import { shownSizes, unitOnSheet } from '../src/engine/shown.ts';
+import { unitOnSheet } from '../../../packages/pdf/src/sheet.ts';
+import { shownSizes } from '../src/engine/shown.ts';
 import { jpeg, make, n, page } from './helpers.ts';
 
 /** How large the pictures of a hand-written file are shown, in points of a Letter page, by the name the first page shows them under. */

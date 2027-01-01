@@ -245,12 +245,12 @@ test('what the codec cannot make, or makes wrongly, is left as it was', async ()
     page(doc, A4, Object.keys(widths).map((name) => `q 595 0 0 842 0 0 cm /${name} Do Q`).join(' '), pictures);
   });
   const { recode } = codec();
-  const faulty: Recode = async (pixels, size, quality) => {
+  const faulty: Recode = async (pixels, size, quality, least) => {
     if (pixels.width === widths.Refused) return null;
     if (pixels.width === widths.WrongKind) return fakeJpeg(size.width, size.height, 1, 1000);
     if (pixels.width === widths.Grown) return fakeJpeg(pixels.width * 2, pixels.height * 2, 3, 1000);
     if (pixels.width === widths.Rubbish) return noise(1000);
-    return recode(pixels, size, quality);
+    return recode(pixels, size, quality, least);
   };
   const result = await run(source, 1, faulty);
 
@@ -260,6 +260,21 @@ test('what the codec cannot make, or makes wrongly, is left as it was', async ()
   for (const name of ['Refused', 'WrongKind', 'Grown', 'Rubbish']) {
     expect((await shownOn(result.file, name)).contents, name).toEqual((await shownOn(source, name)).contents);
   }
+});
+
+test('a browser that has no room for a picture may make a smaller one, but none that is too small to be read', async () => {
+  const source = await make((doc) => scan(doc, 1, 2480, 3508, 300_000));
+  const { recode, calls } = codec();
+  const withRoomFor = (part: number): Recode => (pixels, { width, height }, quality, least) => {
+    expect(least).toEqual({ width: 595, height: 842 });
+    return recode(pixels, { width: Math.round(width * part), height: Math.round(height * part) }, quality, least);
+  };
+  const half = await run(source, 250_000, withRoomFor(0.5));
+  expect(calls[0]).toMatchObject({ width: 1240, height: 1754, quality: BEST });
+  expect(half).toMatchObject({ recoded: 1, failed: 0 });
+  expect(numberOf(await shownOn(half.file, 'Im0'), 'Width')).toBe(1240);
+  // A fifth is less than the harshest level would leave.
+  expect(await run(source, 250_000, withRoomFor(0.2))).toMatchObject({ recoded: 0, failed: 1 });
 });
 
 describe('a picture that there is no room to unpack', () => {
@@ -320,9 +335,9 @@ describe('a picture that is not whole', () => {
     const source = await withPicture(photo.subarray(0, -2), 'DCTDecode');
     const given: Uint8Array[] = [];
     const { recode } = codec();
-    const result = await run(source, 1, (pixels, size, quality) => {
+    const result = await run(source, 1, (pixels, ...asked) => {
       if (pixels.components === 1) given.push(pixels.bytes);
-      return recode(pixels, size, quality);
+      return recode(pixels, ...asked);
     });
 
     expect(result).toMatchObject({ recoded: 2, failed: 0, broken: 0 });

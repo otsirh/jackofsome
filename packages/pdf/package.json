@@ -21,6 +21,7 @@
     "./same": "./src/same.ts",
     "./scans": "./src/scans.ts",
     "./shared": "./src/copy/shared.ts",
+    "./sheet": "./src/sheet.ts",
     "./signatures": "./src/signatures.ts",
     "./write": "./src/write.ts"
   },

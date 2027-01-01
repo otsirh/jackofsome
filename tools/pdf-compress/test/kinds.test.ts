@@ -17,9 +17,9 @@ async function press(build: (doc: PDFDocument) => PDFRef): Promise<{ given: Pixe
   const source = await make((doc) => void page(doc, A4, 'q 595 0 0 355 0 0 cm /Im0 Do Q', { Im0: build(doc) }));
   const given: Pixels[] = [];
   const { recode } = codec(0.05);
-  const result = await run(source, 1, (pixels, size, quality) => {
+  const result = await run(source, 1, (pixels, ...asked) => {
     given.push(pixels);
-    return recode(pixels, size, quality);
+    return recode(pixels, ...asked);
   });
   expect(result).toMatchObject({ recoded: 1, failed: 0, broken: 0 });
   return { given: given[0]!, after: await shownOn(result.file, 'Im0'), before: await shownOn(source, 'Im0') };

@@ -5,16 +5,22 @@ import { keepOnce } from '@jackofsome/pdf/same';
 import { isSigned } from '@jackofsome/pdf/signatures';
 import { save as write } from '@jackofsome/pdf/write';
 import { readJpeg, withoutNotes } from './jpeg.ts';
-import { densityOf, levels, sizeAt, type Level } from './levels.ts';
+import { COARSEST, densityOf, levels, sizeAt, type Level } from './levels.ts';
 import { pack } from './pack.ts';
 import { findPictures, pixelsOf, withJpeg, type Picture, type Pixels } from './pictures.ts';
 import { shownSizes } from './shown.ts';
 
 /**
  * Makes a JPEG of a picture at a size and a quality, with as many samples a pixel as it came
- * with. Null if it cannot. A result smaller than asked for is taken as it comes.
+ * with. Null if it cannot. One that has no room for this size may make a smaller picture, but
+ * below `least` nobody could read it any more, and it is not taken.
  */
-export type Recode = (pixels: Pixels, size: { width: number; height: number }, quality: number) => Promise<Uint8Array | null>;
+export type Recode = (pixels: Pixels, size: Size, quality: number, least: Size) => Promise<Uint8Array | null>;
+
+interface Size {
+  width: number;
+  height: number;
+}
 
 export interface Progress {
   /** Which pass over the pictures this is, from 1. Each tries another level. */
@@ -155,10 +161,12 @@ async function search(doc: PDFDocument, pictures: Picture[], original: number, r
       return 'failed';
     }
     if (!pixels) return 'broken';
-    const jpeg = await recode(pixels, sizeAt(picture, density.get(picture)!, level.density), level.quality);
+    const sized = (most: number) => sizeAt(picture, density.get(picture)!, most);
+    const least = sized(COARSEST);
+    const jpeg = await recode(pixels, sized(level.density), level.quality, least);
     const made = jpeg && readJpeg(jpeg);
     if (!made || made.components !== picture.components || made.width > picture.width || made.height > picture.height) return 'failed';
-    if (picture.rigid && (made.width < picture.width || made.height < picture.height)) return 'failed';
+    if (made.width < least.width || made.height < least.height) return 'failed';
     return { bytes: withoutNotes(jpeg), width: made.width, height: made.height };
   };
 

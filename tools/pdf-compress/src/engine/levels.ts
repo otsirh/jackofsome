@@ -1,5 +1,6 @@
+import { unitOnSheet } from '@jackofsome/pdf/sheet';
 import type { Picture } from './pictures.ts';
-import { unitOnSheet, type Shown } from './shown.ts';
+import type { Shown } from './shown.ts';
 
 /** How hard the pictures are pressed: none keeps more pixels to an inch of the sheet than this, and all are saved at this quality. */
 export interface Level {

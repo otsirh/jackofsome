@@ -2509,6 +2509,13 @@ How many pixels an image needs depends on how large it is shown. `engine/shown.t
 pages and measures each image against a sheet as wide as Letter and as tall as A4, onto which its page is fitted. The
 page size in the file is no measure: a phone makes the page as large as the photo, sometimes over a meter.
 
+Nobody reads a page that is much longer than a sheet as a whole. Fitted onto one, a chat or a web page that was saved in
+one piece would be a strip a finger wide. It is read piece by piece, so its width fills the sheet, and of a wide page its
+height (`unitOnSheet()` in `packages/pdf/src/sheet.ts`). The line is where a page is as long as two sheets, one below the
+other: 2.75 times as long as it is wide. A slide, a page in Legal and all that a phone has on its screen are shorter and
+are seen whole. So that a hair more of length does not double what the images keep, the width begins to count before
+that, and more and more, from almost twice as long as wide.
+
 The settings are arranged as a ladder (`engine/levels.ts`). First the quality falls, from 0.9 to 0.6 at no more than
 300 pixels per inch, and only then the pixels, down to 72 per inch: as in `resize`, a large image at slightly lower
 quality keeps more than a small one at high quality. The search is for the gentlest step with which the file fits. For
@@ -2541,7 +2548,10 @@ Limitations:
   smallest it can and says how much of the file does not depend on the images. It never gives a file larger than the
   original.
 - It does not go below 72 pixels per inch and quality 0.6: small text in a scan stops being readable.
-- A large poster is measured as a sheet, and its images come out coarser than it needs for printing at full size.
+- A large poster is measured as a sheet, and a long banner as several, so their images come out coarser than they need to
+  be for printing at full size.
+- A long image that stands on a page of the usual shape, as a strip a finger wide, is measured as it stands there, and
+  whoever enlarges the strip to read it finds less than before.
 - An image that is not drawn directly on a page (in a note, in a pattern) is taken as shown on a whole sheet.
 - Images lose the camera's notes and their own color profile in the JPEG. The profile written in the PDF itself stays.
 - A file with a password is downloaded without the password. An electronic signature stays in the file, but is no longer

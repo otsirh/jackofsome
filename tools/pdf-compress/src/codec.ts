@@ -12,15 +12,15 @@ import { shrink } from './engine/shrink.ts';
  * the file. Only `ReadBackError` is passed on: no picture can be stored again then, and the
  * person can do something about it.
  */
-export const recode: Recode = async (pixels, size, quality) => {
+export const recode: Recode = async (pixels, size, quality, least) => {
   try {
     if (pixels.form === 'samples') {
       // Nothing on this way waits for the browser, and a scan of many pages would hold the page still from the first to the last.
       await breathe();
-      return await store(pixels, size, quality);
+      return await store(pixels, size, quality, least);
     }
     // What is seen through a mask is made smaller only where it is known how much of each pixel shows.
-    const canvas = await draw(pixels, pixels.mask ? pixels : size);
+    const canvas = await draw(pixels, pixels.mask ? pixels : size, least);
     if (!canvas) return null;
     try {
       if (pixels.components === 3 && !pixels.mask) return await write(canvas, quality);
@@ -28,7 +28,7 @@ export const recode: Recode = async (pixels, size, quality) => {
     } finally {
       freeCanvas(canvas);
     }
-    return await store(pixels, { width: Math.min(size.width, pixels.width), height: Math.min(size.height, pixels.height) }, quality);
+    return await store(pixels, { width: Math.min(size.width, pixels.width), height: Math.min(size.height, pixels.height) }, quality, least);
   } catch (error) {
     if (error instanceof ReadBackError) throw error;
     console.error(error);
@@ -37,24 +37,28 @@ export const recode: Recode = async (pixels, size, quality) => {
 };
 
 /** A JPEG on a canvas of this size. Null if the browser makes something else of it than the file describes: a picture of another size, or a turned one. */
-async function draw({ bytes, width, height }: Pixels, size: Size): Promise<HTMLCanvasElement | null> {
+async function draw({ bytes, width, height }: Pixels, size: Size, least: Size): Promise<HTMLCanvasElement | null> {
   // The samples are the file's own, in whatever colours it means by them. The browser is not to read them as any colours of its own.
   const bitmap = await createImageBitmap(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }), { colorSpaceConversion: 'none' });
   try {
-    return bitmap.width === width && bitmap.height === height ? asLargeAs(size, (fitting) => drawScaled(bitmap, fitting)) : null;
+    return bitmap.width === width && bitmap.height === height ? asLargeAs(size, least, (fitting) => drawScaled(bitmap, fitting)) : null;
   } finally {
     bitmap.close();
   }
 }
 
-/** What is made at the size asked for, or at the largest that every browser has room for if this one has none for that. */
-function asLargeAs(size: Size, make: (size: Size) => HTMLCanvasElement): HTMLCanvasElement {
+/**
+ * What is made at the size asked for, or at the largest that every browser has room for if this one has none for that. Of a
+ * long picture that may be a strip that nobody can read, so this does not go below `least`. Throws if there is no room for that either.
+ */
+function asLargeAs(size: Size, least: Size, make: (size: Size) => HTMLCanvasElement): HTMLCanvasElement {
   try {
     return make(size);
   } catch (error) {
     const safe = safeSize(size);
-    if (!(error instanceof CanvasLimitError) || safe.width * safe.height >= size.width * size.height) throw error;
-    return make(safe);
+    const fitting = safe.width < least.width || safe.height < least.height ? least : safe;
+    if (!(error instanceof CanvasLimitError) || fitting.width * fitting.height >= size.width * size.height) throw error;
+    return make(fitting);
   }
 }
 
@@ -75,10 +79,10 @@ function samplesOn(canvas: HTMLCanvasElement, { components, mask }: Pixels): Pix
 }
 
 /** Bare samples as a JPEG of this size. */
-async function store(pixels: Pixels, size: Size, quality: number): Promise<Uint8Array | null> {
+async function store(pixels: Pixels, size: Size, quality: number, least: Size): Promise<Uint8Array | null> {
   // A browser writes JPEGs in red, green and blue only.
   if (pixels.components !== 3) return encodeJpeg(shrink(pixels, size), size.width, size.height, pixels.components, quality);
-  const canvas = asLargeAs(size, ({ width, height }) => drawCanvas({ width, height }, (context) => {
+  const canvas = asLargeAs(size, least, ({ width, height }) => drawCanvas({ width, height }, (context) => {
     const samples = shrink(pixels, { width, height });
     const data = new Uint8ClampedArray(width * height * 4).fill(255);
     for (let from = 0, to = 0; from < samples.length; to++) for (let part = 0; part < 3; part++) data[to * 4 + part] = samples[from++]!;

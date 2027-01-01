@@ -19,6 +19,7 @@ export type { LockOptions } from './samples/lock.ts';
 export { pdf, readFont, type Line, type PageSketch, type PdfOptions } from './samples/pdf.ts';
 export { grain, heic, jpeg, png, quarters, type HeicOptions, type JpegOptions, type Paint, type PictureOptions } from './samples/pictures.ts';
 export { outsideFont, rawPages, rawPdf, stream, type RawOptions, type Stream } from './samples/rawPdf.ts';
+export { smallPrint, type SmallPrint } from './samples/smallPrint.ts';
 export type { OpenOptions, Place, Scheme, Site } from './site.ts';
 export { test } from './test.ts';
 export { TOOLS } from './tools.ts';

@@ -1,5 +1,6 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 import { Commands, joined, unpacked } from '@jackofsome/pdf/content';
+import { unitOnSheet } from '@jackofsome/pdf/sheet';
 
 const name = PDFName.of;
 
@@ -7,18 +8,6 @@ const name = PDFName.of;
 export interface Shown {
   width: number;
   height: number;
-}
-
-/**
- * The sheet that every page is measured against, in points: as wide as Letter and as tall as
- * A4. A page is read on a screen or printed to fit, whatever size its file gives it, and a
- * phone makes each page as large as the photo on it: a metre or more.
- */
-const SHEET = { short: 612, long: 842 };
-
-/** How many inches one unit of a box takes once the box is fitted to the sheet. */
-export function unitOnSheet(width: number, height: number): number {
-  return Math.min(SHEET.long / Math.max(width, height), SHEET.short / Math.min(width, height)) / 72;
 }
 
 /** Where one step to the right and one step up end after a transformation. Where it moves things does not matter here. */
