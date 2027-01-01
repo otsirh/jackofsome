@@ -177,7 +177,12 @@ function sheetAt(y: number, sheets: Sheets): number {
  */
 export function stayWhenPrinted(): void {
   let top = 0;
-  onWindow('beforeprint', () => { top = window.scrollY; });
+  onWindow('beforeprint', () => {
+    top = window.scrollY;
+    // A slow phone tells the page only when it is on the screen again, and before it says that all is over, that the paper has
+    // scrolled it. And choosing a printer may take any time.
+    beginTurn({ lasts: true });
+  });
   onWindow('afterprint', () => {
     const goBack = () => window.scrollTo({ top, behavior: 'instant' });
     window.addEventListener('scroll', goBack, { signal: beginTurn() });
@@ -192,17 +197,17 @@ export function stayWhenPrinted(): void {
  */
 const LONGEST_TURN = 1000;
 let turn: AbortController | undefined;
-/** Whether the page has just been turned or printed. Then its place is kept here, and nobody else scrolls to help. */
+/** Whether the page is being printed, or has just been printed or turned. Its place is kept here then, and nobody else scrolls to help. */
 export const isTurning = (): boolean => turn !== undefined;
 
-/** It returns the signal that this is over. */
-function beginTurn(): AbortSignal {
+/** It returns the signal that this is over. One that `lasts` is ended by no time, only by the person or by the next one. */
+function beginTurn({ lasts = false } = {}): AbortSignal {
   endTurn();
   turn = new AbortController();
   const { signal } = turn;
   for (const type of ['pointerdown', 'wheel', 'keydown']) window.addEventListener(type, endTurn, { capture: true, passive: true, signal });
   // On a slow phone a page that has just been turned is busy for longer than that, and hears only afterwards what the browser did.
-  signal.addEventListener('abort', later(LONGEST_TURN, endTurn));
+  if (!lasts) signal.addEventListener('abort', later(LONGEST_TURN, endTurn));
   return signal;
 }
 

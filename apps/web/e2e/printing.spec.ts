@@ -85,6 +85,39 @@ test('whoever scrolls right after printing is not taken back', async ({ page, si
   await expect.poll(() => top(page)).toBeGreaterThan(200);
 });
 
+test('on a slow phone too whoever has printed is still at the same page of a document, and stays there when it is made larger', async ({ page, site }) => {
+  // No frame comes there while the page is on the paper. Only when it is on the screen again it hears that the paper has scrolled it,
+  // and the browser has not said by then that all is over.
+  await page.addInitScript(() => {
+    const paper = matchMedia('print');
+    let isScrolled = false;
+    window.addEventListener('scroll', (event) => {
+      if (!paper.matches) return;
+      event.stopImmediatePropagation();
+      isScrolled = true;
+    }, true);
+    window.addEventListener('afterprint', () => isScrolled && window.dispatchEvent(new Event('scroll')), true);
+    window.ResizeObserver = class extends ResizeObserver {
+      constructor(tell: ResizeObserverCallback) {
+        super((news, observer) => paper.matches || tell(news, observer));
+      }
+    };
+  });
+  await page.setViewportSize({ width: 834, height: 700 });
+  await site.open('/pdf-sign');
+  await site.drop(contract);
+  const sheet = page.getByRole('region', { name: 'Page 30', exact: true });
+  await sheet.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await site.comeToRest();
+  const before = await top(page);
+  await site.onPaper('A4', async () => {});
+  await site.comeToRest();
+  expect(await top(page)).toBeCloseTo(before, 0);
+  await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+  await expect.poll(() => top(page), 'The pages above it are larger now').toBeGreaterThan(before + 100);
+  await expect(sheet).toBeInViewport({ ratio: 0.3 });
+});
+
 const photo = png('photo.png', 400, 300, '#3a6ea5');
 const GIVEN: [tool: string, ...files: TestFile[]][] = [
   ['annotate', photo], ['pdf-compress', contract], ['pdf-compress', contract, contract], ['pdf-pages', contract],

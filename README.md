@@ -469,6 +469,8 @@ mode too. Each tool says so in its own styles, under `@media print`, and what ho
   lies over what is in the middle of a sheet.
 - Afterwards the page is still where it was (`stayWhenPrinted()` in the kit). On paper it is often only a sheet long,
   and Chromium and an iPhone leave it scrolled no further than that, also when somebody has only looked at the preview.
+  A slow phone tells the page so only when it is on the screen again. So from `beforeprint` on it is not the person who
+  scrolls.
 - A canvas that is drawn anew while the page is on its way to the printer, Chromium puts into a PDF stroke by stroke, and
   with it what the later strokes cover. The file would have the whole photo in it, with everything that is hidden. So
   `annotate` leaves the picture as it is then, and only puts a text that is still being typed on top.
