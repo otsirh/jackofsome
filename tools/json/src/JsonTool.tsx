@@ -9,7 +9,7 @@ import { fileName } from './fileName.ts';
 import { inOrder } from './inOrder.tsx';
 import css from './json.module.css';
 import { messages } from './messages.ts';
-import { inSentence } from './names.ts';
+import { inList } from './names.ts';
 import { MOST_TEXT } from './paper.ts';
 import { ordinarySpaces, parseLater, printJson, type JsonNode, type Problem } from './parse.ts';
 import { replaceInText } from './replaceInText.ts';
@@ -132,7 +132,7 @@ function Result({ node, duplicateKeys, hasMark, latest, isUpToDate, from, view, 
           <DownloadButton fileType="application/json" className="btn" off={false} onClick={download}>{t.download}</DownloadButton>
         </div>
       </div>
-      {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}><Sentence>{t.duplicates(duplicateKeys.slice(0, 10).map(inSentence).join(', '))}</Sentence></p>}
+      {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}><Sentence>{t.duplicates(inList(duplicateKeys))}</Sentence></p>}
       {hasMark && <p className={`notice ${css.notice}`}>{t.mark}</p>}
       {view === 'tree' ? (
         <>

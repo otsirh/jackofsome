@@ -34,6 +34,10 @@ export function inSentence(key: string): string {
   return setApart(name.startsWith('"') && FROM_RIGHT.test(name) ? name.replace(ESCAPES, '\u200e$&\u200e') : name);
 }
 
+/** Several of them in a sentence. Nobody reads hundreds, and the mark at the end says that there are more. */
+export const inList = (keys: string[], most = 10): string =>
+  [...keys.slice(0, most).map(inSentence), ...(keys.length > most ? ['…'] : [])].join(', ');
+
 /** The path to a child, the way it is written in JavaScript. */
 export function childPath(parent: string, key: string | number): string {
   if (typeof key === 'number') return `${parent}[${key}]`;
