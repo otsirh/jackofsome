@@ -12,8 +12,11 @@ export interface Limits {
   soft?: number;
 }
 
-/** One version of the image. `quality` means nothing to a format that keeps every pixel. */
-export type Render = (size: Size, quality: number) => Promise<Blob>;
+/**
+ * One version of the image. `quality` means nothing to a format that keeps every pixel. Of a version above the firm limit it
+ * is enough to know about its size.
+ */
+export type Render<Version = Blob> = (size: Size, quality: number) => Promise<Version>;
 /** The image as it is in its file already, if it can be handed over like that and takes no more than `most` bytes. */
 export type AsItIs = (most: number) => Promise<Blob | null>;
 
@@ -28,9 +31,9 @@ const STEPS = 4;
  * No version has more of the image in it than its own file, though. So if that fits, it is the one, unless the best of the
  * others is as light.
  */
-export async function fitBytes(
-  full: Size, lossy: boolean, limits: Limits, render: Render, asItIs: AsItIs = async () => null,
-): Promise<{ blob: Blob; size: Size }> {
+export async function fitBytes<Version extends { size: number }>(
+  full: Size, lossy: boolean, limits: Limits, render: Render<Version>, asItIs: AsItIs = async () => null,
+): Promise<{ blob: Version | Blob; size: Size }> {
   const hard = limits.hard ?? Infinity;
   const wish = Math.min(hard, limits.soft ?? Infinity);
 
@@ -59,7 +62,7 @@ export async function fitBytes(
 }
 
 /** The highest quality at this size that fits, given that the lowest one does. */
-async function finest(size: Size, limit: number, lowest: Blob, render: Render): Promise<Blob> {
+async function finest<Version extends { size: number }>(size: Size, limit: number, lowest: Version, render: Render<Version>): Promise<Version> {
   let fits = lowest;
   let [low, high] = [FLOOR, BEST];
   for (let step = 0; step < STEPS; step++) {

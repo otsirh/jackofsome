@@ -1,5 +1,6 @@
 import {
-  aboutDrawing, barePicture, CanvasLimitError, drawScaled, encode, fitWithin, isAnimated, openImage, safeSize, type Lacks, type OutputType, type Size,
+  aboutDrawing, barePicture, CanvasLimitError, drawScaled, encode, fitWithin, isAnimated, lightPng, openImage, safeSize, type Lacks, type OutputType,
+  type Size,
 } from '@jackofsome/image';
 import { freeCanvas, orGivenUp, readBytes, realType } from '@jackofsome/kit';
 import { fitBytes, type AsItIs } from './fit.ts';
@@ -40,7 +41,8 @@ export async function convert(file: File, settings: Settings, withPreview: boole
   const { animated, from, bitmap } = await orGivenUp(() => open(file, settings.maxSide ?? undefined, signal), signal);
   const drawing = aboutDrawing(bitmap);
   const { type } = settings;
-  const versions = renderer(bitmap, type, signal);
+  const hard = settings.maxBytes ?? Infinity;
+  const versions = renderer(bitmap, type, hard, signal);
   try {
     const original = { width: bitmap.width, height: bitmap.height };
     const preview = withPreview ? await thumbnail(bitmap, original) : null;
@@ -54,13 +56,18 @@ export async function convert(file: File, settings: Settings, withPreview: boole
     };
 
     const lossy = type !== 'image/png';
-    const hard = settings.maxBytes ?? Infinity;
     // Saved again in the format it came in, a picture should not come out heavier.
     const soft = lossy && from === type ? file.size : undefined;
-    const fit = (size: Size, asItIs?: AsItIs) => fitBytes(size, lossy, { hard, soft }, versions.render, asItIs).catch((error: unknown) => {
-      if (error instanceof CanvasLimitError) return null;
-      throw error;
-    });
+    const fit = async (size: Size, asItIs?: AsItIs): Promise<Converted['result']> => {
+      try {
+        const best = await fitBytes(size, lossy, { hard, soft }, versions.render, asItIs);
+        // Only a version that is too heavy may be without its file.
+        return best.blob instanceof Blob ? { blob: best.blob, size: best.size } : null;
+      } catch (error) {
+        if (error instanceof CanvasLimitError) return null;
+        throw error;
+      }
+    };
 
     let result = await fit(wanted, asItIs);
     if (!result) {
@@ -105,8 +112,8 @@ async function thumbnail(bitmap: ImageBitmap, original: Size): Promise<Blob | nu
   }
 }
 
-/** Keeps the canvas of the last size drawn, because several qualities are tried at each size. */
-function renderer(bitmap: ImageBitmap, type: OutputType, signal: AbortSignal) {
+/** Keeps the canvas of the last size drawn, because several qualities are tried at each size. `most` is how many bytes are not too many. */
+function renderer(bitmap: ImageBitmap, type: OutputType, most: number, signal: AbortSignal) {
   let canvas: HTMLCanvasElement | null = null;
   const release = () => {
     if (canvas) freeCanvas(canvas);
@@ -114,15 +121,15 @@ function renderer(bitmap: ImageBitmap, type: OutputType, signal: AbortSignal) {
   };
   return {
     release,
-    async render(size: Size, quality: number): Promise<Blob> {
+    async render(size: Size, quality: number): Promise<Blob | { size: number }> {
       signal.throwIfAborted();
       if (canvas?.width !== size.width || canvas.height !== size.height) {
         release();
         canvas = drawScaled(bitmap, size, type === 'image/jpeg' ? '#fff' : undefined); // JPEG has no transparency.
       }
-      const blob = await encode(canvas, type, quality);
-      if (!blob) throw new CanvasLimitError();
-      return blob;
+      const version = type === 'image/png' ? await lightPng(canvas, signal, most) : await encode(canvas, type, quality);
+      if (!version) throw new CanvasLimitError();
+      return version;
     },
   };
 }

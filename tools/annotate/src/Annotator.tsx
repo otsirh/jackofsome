@@ -381,7 +381,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     setProblem(null);
     setCapped(false);
     setRefused(null);
-    const result = renderImage(bitmap, now.present.shapes, view, 'image/png');
+    const result = renderImage(bitmap, now.present.shapes, view, 'clipboard');
     const picture = result.then(({ blob }) => blob);
     try {
       // Safari needs the promise itself, inside the click.

@@ -1,7 +1,6 @@
-import { resolve } from 'node:path';
-import { build, type Rolldown } from 'vite';
 import { expect, png, quarters, test } from '@jackofsome/e2e';
 import type { encode, OutputType } from '../src/scale.ts';
+import { writer } from './writer.ts';
 
 const COLORS = quarters('#c03030', '#30a050', '#3050c0', '#e0c040');
 
@@ -18,20 +17,9 @@ test('no picture waits until the page has nothing else to do', async ({ page, si
   await expect(page.getByRole('button', { name: /^Download: /, disabled: false })).toHaveCount(20);
 });
 
-/** What the tools have their pictures written with, for the page itself. No tool asks it for all that it has to get right. */
-async function writer(): Promise<string> {
-  const [{ output }] = (await build({
-    configFile: false,
-    logLevel: 'silent',
-    define: { 'process.env.NODE_ENV': '"production"' },
-    build: { write: false, target: 'es2023', lib: { entry: resolve(import.meta.dirname, '../src/scale.ts'), name: 'writer', formats: ['iife'] } },
-  })) as [Rolldown.RolldownOutput];
-  return `${output[0].code}; void (globalThis.writer = writer);`;
-}
-
 test('a file is the same, byte for byte, as the one that the page would write', async ({ page, site, browserName }) => {
   await site.open('/resize');
-  await page.evaluate(await writer());
+  await page.evaluate(await writer('scale.ts'));
   const { different, byPage } = await page.evaluate(async () => {
     const { encode: write } = (globalThis as unknown as { writer: { encode: typeof encode } }).writer;
     const { toBlob } = HTMLCanvasElement.prototype;

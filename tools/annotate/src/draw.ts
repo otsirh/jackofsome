@@ -1,4 +1,4 @@
-import { CanvasLimitError, drawCanvas, encode, isSeeThrough, safeSize, type OutputType, type Size } from '@jackofsome/image';
+import { CanvasLimitError, drawCanvas, encode, isSeeThrough, lightPng, safeSize, type OutputType, type Size } from '@jackofsome/image';
 import { freeCanvas, inPage, isFromRight, LINE_HEIGHT, rememberBlocks } from '@jackofsome/kit';
 import { drawCover, drawPicture, lookAt } from './cover.ts';
 import { arrowHead, inLines, stepRadius, type ArrowShape, type MeasureText, type Rect, type Shape, type TextShape } from './shapes.ts';
@@ -152,15 +152,17 @@ const HEAVY = 3;
  * Without a `type`, it is a PNG unless that is many times heavier than a JPEG, as it is of a photo, and also than the
  * `fileSize` bytes that the image came in. A photo that has lost nothing so far takes about as many, and stays whole.
  * A JPEG has no transparency. If anything in the finished image is see-through, it is a PNG instead, as its `blob` says.
+ * For the clipboard it is always a PNG, and one that is soon made: there every browser unpacks it, and packs it anew.
  * Rejects with `CanvasLimitError` if there is no room even for the smaller one.
  */
 export async function renderImage(
-  image: ImageBitmap, shapes: Shape[], view: Rect, type: OutputType | null, fileSize = 0,
+  image: ImageBitmap, shapes: Shape[], view: Rect, type: OutputType | 'clipboard' | null, fileSize = 0,
 ): Promise<{ blob: Blob; capped: boolean }> {
   const render = async (size: Size): Promise<Blob> => {
     const canvas = drawCanvas(size, (context) => inPage(context.canvas, () => drawScene(context, image, shapes, view, 'high')));
     try {
       const context = canvas.getContext('2d')!;
+      if (type === 'clipboard') return written(await encode(canvas, 'image/png'));
       const wanted = type ?? 'image/jpeg';
       const format = wanted === 'image/jpeg' && isSeeThrough(context) ? 'image/png' : wanted;
       if (format === 'image/jpeg') {
@@ -169,12 +171,12 @@ export async function renderImage(
         context.fillStyle = 'rgb(255 255 255)';
         context.fillRect(0, 0, size.width, size.height);
       }
-      const blob = await encode(canvas, format, 0.92);
-      if (!blob) throw new CanvasLimitError('The browser cannot write a picture this large');
-      if (type || format === 'image/png') return blob;
+      if (format === 'image/png') return written(await lightPng(canvas));
+      const jpeg = written(await encode(canvas, format, 0.92));
+      if (type) return jpeg;
       const own = (fileSize * view.width * view.height) / (image.width * image.height);
       const png = await encode(canvas, 'image/png');
-      return png && png.size < HEAVY * Math.max(blob.size, own) ? png : blob;
+      return (png && png.size < HEAVY * Math.max(jpeg.size, own) && (await lightPng(canvas))) || jpeg;
     } finally {
       // As large as the photo itself, and made again for every copy and download.
       freeCanvas(canvas);
@@ -187,4 +189,9 @@ export async function renderImage(
     if (!(error instanceof CanvasLimitError) || safe.width * safe.height >= view.width * view.height) throw error;
     return { blob: await render(safe), capped: true };
   }
+}
+
+function written(file: Blob | null): Blob {
+  if (!file) throw new CanvasLimitError('The browser cannot write a picture this large');
+  return file;
 }

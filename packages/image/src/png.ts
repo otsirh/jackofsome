@@ -1,5 +1,6 @@
-import { breathe } from '@jackofsome/kit';
+import { breathe, crc32 } from '@jackofsome/kit';
 import { onePiece } from './jpeg.ts';
+import type { Size } from './scale.ts';
 import { letters } from './sniff.ts';
 
 /** How many numbers a pixel is made of, by the kind of the picture: gray, in color, with a list of its colors, and the first two again with how solid a pixel is. */
@@ -14,6 +15,9 @@ interface Chunk {
   whole: Uint8Array<ArrayBuffer>;
   content: Uint8Array<ArrayBuffer>;
 }
+
+/** Says that the colors are sRGB. A browser takes them for that anyway, and another program perhaps for the colors of its screen. */
+const SRGB = Uint8Array.of(0, 0, 0, 1, 0x73, 0x52, 0x47, 0x42, 0, 0xae, 0xce, 0x1c, 0xe9);
 
 /** A PNG is a row of chunks: four bytes of length, four letters of type, the content and a check sum. What stands behind the last one is none of them. */
 function* chunks(bytes: Uint8Array<ArrayBuffer>): Generator<Chunk> {
@@ -130,4 +134,45 @@ export function guess(kind: number, left: number, above: number, corner: number)
   const byAbove = Math.abs(left - corner);
   const byCorner = Math.abs(left + above - 2 * corner);
   return byLeft <= byAbove && byLeft <= byCorner ? left : byAbove <= byCorner ? above : corner;
+}
+
+/** What goes into a PNG, with its rows packed already. */
+export interface Packed {
+  /** How many bits each number has, and what the numbers are, as in `NUMBERS`. */
+  bits: number;
+  kind: number;
+  /** The colors, if the numbers are places in a list, and how solid each of the first ones is. All the others are solid. */
+  list: Uint8Array<ArrayBuffer>;
+  solid: Uint8Array<ArrayBuffer>;
+  rows: Uint8Array<ArrayBuffer>[];
+}
+
+/** The PNG around it, which says nothing but what the picture needs. */
+export async function framePng({ width, height }: Size, { bits, kind, list, solid, rows }: Packed): Promise<Blob> {
+  return new Blob([
+    Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a),
+    ...await chunk('IHDR', [four(width), four(height), Uint8Array.of(bits, kind, 0, 0, 0)]),
+    SRGB,
+    ...(list.length ? await chunk('PLTE', [list]) : []),
+    ...(solid.length ? await chunk('tRNS', [solid]) : []),
+    ...await chunk('IDAT', rows),
+    ...await chunk('IEND', []),
+  ], { type: 'image/png' });
+}
+
+async function chunk(type: string, content: Uint8Array<ArrayBuffer>[]): Promise<Uint8Array<ArrayBuffer>[]> {
+  const name = new TextEncoder().encode(type);
+  let sum = crc32(name);
+  for (const part of content) {
+    sum = crc32(part, sum);
+    await breathe();
+  }
+  return [four(content.reduce((length, part) => length + part.length, 0)), name, ...content, four(sum)];
+}
+
+/** A number in four bytes. */
+function four(value: number): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(4);
+  new DataView(bytes.buffer).setUint32(0, value);
+  return bytes;
 }

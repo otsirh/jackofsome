@@ -529,6 +529,32 @@ same, byte for byte, and these things keep it so:
   picture the worker has to write two colors, and the page looks at whether they are the ones in the file.
 - If there is no worker, if it breaks, has not begun after two seconds or cannot make a picture, the page makes it.
 
+But a browser writes a PNG with 32 bits for each pixel, whatever is on the picture, and packs it in haste. So a PNG that
+goes into a file is made by `lightPng()`. Pixel by pixel it is the same picture. Of a screenshot it takes half as many
+bytes as in Chromium and Safari, and four fifths of what Firefox makes of it, and of a photo some two thirds (measured
+on 2027-01-01). That takes its time, up to 0.1 seconds for each megapixel of a screenshot and 0.3 of a photo, so a
+worker does it (`packPng.ts`):
+
+- At most 256 colors stand in a list, and a pixel is a place in it, of 1, 2, 4 or 8 bits. Any other picture has only as
+  many numbers for each pixel as it needs: none for how solid it is where nothing can be seen through, and one in place
+  of three where all is gray.
+- The rows are packed in two ways at once, as they are and as the distance of each byte from a guess, and the lighter
+  one is taken. Letters are lighter in the first way and photos in the second.
+- The page hands over a megapixel at a time, and the next one when the worker asks for it. So the whole picture is never
+  in memory a second time, and in between the page can be used, and the work given up. To write a file of 50 megapixels
+  Safari's engine took up to 576 MB on top of the canvas, and now it takes 62 MB (measured on 2027-01-02).
+- A canvas keeps a color times how solid it is. So where a picture can be seen through, what the page reads is the
+  result of a division, and not always the number in the file. With a graphics card Chromium rounds halves the other
+  way, so there such rows are put on a canvas in memory and read from that. Firefox rounds everything down, so there
+  they are read from a black ground, where nothing is divided.
+- What is too heavy for a limit is not packed to the end. Four rows of every 32 that are left tell how heavy it would
+  be, to 4 percent, and `fit.ts` in `resize` goes on from there.
+- The file says that its colors are sRGB, and nothing else. Without that, some programs take them for the colors of the
+  screen.
+- If there is no such worker, `encode()` makes the file, and also for a canvas in other colors than sRGB or without
+  transparency, which no tool has: there Chromium reads other numbers than it writes. What goes to the clipboard is made
+  by `encode()` as well, because every browser unpacks it there and packs it anew.
+
 What is on a canvas is drawn for one screen. When the window is dragged to a sharper one, or the browser zooms in, it is
 blurred beside a text that is not. So whoever draws for the screen goes by `usePixelRatio()` from the kit and draws anew
 when that changes: a page or a thumbnail only while it is near, and the old picture stays until the new one is finished.
@@ -538,10 +564,10 @@ the ratio each time the page gets another size as well. The small pages in pdf-p
 by the window. While somebody pulls at its edge, the old pictures are only stretched. Once it has kept still for 0.2
 seconds, those near the screen are drawn anew.
 
-An image that is drawn and saved anew may come out worse than it was: a browser writes a PNG with 32 bits for each pixel
-where a program had packed it with 8, and a photo that was saved roughly takes more room when it is saved finely, and
-still loses a little more. So `barePicture()` (`bare.ts`) takes the picture out of a PNG, a JPEG or a WebP as it is
-stored there, to the last bit. It never hands over the file itself, and nothing that cannot be seen:
+An image that is drawn and saved anew may come out worse than it was: some programs pack a PNG for minutes, and a photo
+that was saved roughly takes more room when it is saved finely, and still loses a little more. So `barePicture()`
+(`bare.ts`) takes the picture out of a PNG, a JPEG or a WebP as it is stored there, to the last bit. It never hands over
+the file itself, and nothing that cannot be seen:
 
 - Only the parts that the picture needs are kept, and not the notes, the small copy of the image, a color profile or
   what stands behind the end.
@@ -569,9 +595,9 @@ tells from its pixels. The kind of file does not say: a screenshot in HEIC often
 solid everywhere.
 
 Some browsers alter what a page reads back from its canvas, so that the page cannot use it to identify the computer.
-So a canvas is read only with `encode()`, `readPixels()` and `toPngUrl()`, and they first ask `readsBack()`
-(`readback.ts`): it draws two colors and looks at whether the same ones come back. A test makes sure that no tool
-reads directly. Measured in the browsers themselves, on 2026-12-25:
+So a canvas is read only with `encode()`, `lightPng()`, `readPixels()` and `toPngUrl()`, and they first ask
+`readsBack()` (`readback.ts`): it draws two colors and looks at whether the same ones come back. A test makes sure that
+no tool reads directly. Measured in the browsers themselves, on 2026-12-25:
 
 - Light noise, up to 3 steps out of 255, is let through: it cannot be seen in a photo. Brave shifts colors by 1, and
   Safari's engine with the private window protection by up to 3. Firefox 162 changes nothing in strict or in private
@@ -2413,10 +2439,10 @@ what a JPEG of good quality takes away after that cannot be seen. A PNG, a GIF, 
 have not, and lose nothing here either.
 
 The rest do not tell: an AVIF that keeps the color of every pixel, which may be a photo or a page full of colored
-letters, and rarer kinds such as TIFF, which only Safari opens. These are made in both types, and the PNG is saved
-unless it is more than three times as heavy as the JPEG and as the file that was opened (`renderImage()` in `draw.ts`).
-The others are not weighed like that: it takes several times as long as the JPEG alone, and an image near the limit
-could change its type with every mark.
+letters, and rarer kinds such as TIFF, which only Safari opens. Of these the browser makes both types, and a PNG is
+saved unless that one is more than three times as heavy as the JPEG and as the file that was opened (`renderImage()`
+in `draw.ts`). The others are not weighed like that: it takes several times as long as the JPEG alone, and an image
+near the limit could change its type with every mark.
 
 An iPhone writes HEIC files with nothing around their subject, when a person lifts it out of a photo. So a photo too is
 saved as a PNG if anything in the finished image is see-through. If that part is cropped away or hidden, it is a JPEG
@@ -2444,10 +2470,10 @@ chosen there. Only the pen needs a pointer: what it has drawn can be moved and d
 Turns images into JPG, PNG or WebP and shrinks them to a given file size or to a given long side.
 When the file has to fit a limit, `fit.ts` lowers the quality first, but only until it starts to show, and only then
 the dimensions: a large image at slightly lower quality keeps more than a small one at high quality. Saved again in
-its own format and size, an image may be lighter already than the best that the browser makes of it. Then its picture is
-taken out of its file as it is, and loses nothing (`barePicture()`, see "Images"). Images are processed one at a time,
-because each takes up memory for all of its pixels. Several finished images are downloaded in one ZIP, without
-compression: the images are already compressed.
+its own format and size, an image may be lighter already than what is made of it here. Then its picture is taken out of
+its file as it is, and loses nothing (`barePicture()`, see "Images"). Images are processed one at a time, because each
+takes up memory for all of its pixels. Several finished images are downloaded in one ZIP, without compression: the
+images are already compressed.
 
 A limit can be typed together with its unit, as any of the languages writes it: "2 MB", "500 кБ", "1200 px". The list
 beside the field then shows which unit was understood. Only the units that the form itself offers count (`splitUnit()`
@@ -2464,6 +2490,7 @@ Limitations:
 - Not every image can be taken out of its file as it is: not one that moves, that a note turns, or that has other colors
   than sRGB, no WebP that can be seen through, and none with something in it that is not seen. Saved again in its own
   format, such an image may come out heavier than it was, and smaller if there is a limit, even one that it was within.
+  A PNG seldom does, because most programs do not pack it as tightly.
 - Sizes are in thousands, not in 1024s: 1 MB is 1,000,000 bytes. This way the file also fits where the limit is counted
   the other way.
 - WebP is offered only if the browser can save it.

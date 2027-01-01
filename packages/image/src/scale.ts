@@ -113,12 +113,14 @@ function draw(source: ImageBitmap | HTMLCanvasElement, size: Size, background?: 
  * A canvas of this size with what `paint` draws on it, for a picture that is to be saved.
  * Throws `CanvasLimitError` if the browser has no room for one this large.
  */
-export function drawCanvas({ width, height }: Size, paint: (context: CanvasRenderingContext2D) => void): HTMLCanvasElement {
+export function drawCanvas(
+  { width, height }: Size, paint: (context: CanvasRenderingContext2D) => void, settings?: CanvasRenderingContext2DSettings,
+): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   try {
     canvas.width = width;
     canvas.height = height;
-    const context = canvas.getContext('2d');
+    const context = canvas.getContext('2d', settings);
     if (!context) throw new Error('No room for another canvas');
     // Without room for it, a canvas may take drawing without a word and stay empty.
     // Only nothing at all means that: Safari adds noise to what a page reads back, and a black pixel comes a little see-through.
