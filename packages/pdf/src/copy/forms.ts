@@ -272,7 +272,8 @@ export class FormMerger {
 
     /** What each action is for: the pages and the forms that it is on. */
     const uses = new Map<PDFDict, { pages: Set<number>; forms: Set<Form> }>();
-    const kept = new Set<PDFObject | undefined>();
+    /** The pages that each note and each field is on. */
+    const on = new Map<PDFObject | undefined, Set<number>>();
     let form = forms[0] ?? emptyForm();
     notes.forEach((onPage, page) => {
       const lines = onPage.map(withParents);
@@ -280,7 +281,7 @@ export class FormMerger {
       form = lines.map((line) => formOf.get(line.at(-1)!)).find(Boolean) ?? form;
       for (const line of [[chosen[page]!.node], ...lines]) {
         for (const owner of line) {
-          kept.add(owner);
+          on.set(owner, (on.get(owner) ?? new Set()).add(page));
           for (const action of actionsOn(owner)) {
             const use = uses.get(action) ?? { pages: new Set(), forms: new Set() };
             uses.set(action, use);
@@ -291,22 +292,23 @@ export class FormMerger {
       }
     });
 
-    let leftBehind: Set<string> | undefined;
+    const ofDocument = scriptsOfAll(doc);
+    let madeElsewhere: Set<string> | undefined;
     let isReaching = false;
     const silenced = new Set<PDFDict>();
     const stopped = new Set<number>();
     for (const [action, { pages, forms: [own, another] }] of uses) {
       const script = scriptOf(action);
       if (!script) {
-        this.settleList(action, own!, (written) => isGone(own!, written), kept);
+        this.settleList(action, own!, (written) => isGone(own!, written), (entry) => on.has(doc.context.lookup(entry)));
         continue;
       }
       const named = fieldsNamedIn(script);
       if (named?.length !== 0) isReaching = true;
-      leftBehind ??= madeElsewhere(doc, new Set(chosen));
+      madeElsewhere ??= new Set([...ofDocument, ...scriptsOfOthers(doc, new Set(chosen))].flatMap(madeIn));
       // If two forms share a script, it can say the names of only one.
       const works = named ? !named.some((written) => another || isGone(own!, written)) : isWhole && !another;
-      if (!works || usesAnyOf(script, leftBehind)) {
+      if (!works || usesAnyOf(script, madeElsewhere)) {
         silence(action);
         silenced.add(action);
         for (const page of pages) stopped.add(page);
@@ -315,12 +317,16 @@ export class FormMerger {
         if (named.some((written) => this.nameIn(own!, written) !== written)) setScript(action, renamed);
       }
     }
+    // Nobody does with the fields any more what the document did as a whole, such as putting in the date when it is opened.
+    for (const written of ofDocument.flatMap((script) => fieldsNamedIn(script) ?? [])) {
+      for (const { fields } of forms) for (const page of on.get(doc.context.lookup(fields.get(written)?.ref)) ?? []) stopped.add(page);
+    }
     this.count += forms.length || Number(isReaching);
     return { silenced, stopped };
   }
 
   /** Some buttons clear fields, send them off or hide them. They say which ones, by themselves or by their names, or mean all that there are. */
-  private settleList(action: PDFDict, form: Form, isGone: (written: string) => boolean, kept: ReadonlySet<PDFObject | undefined>): void {
+  private settleList(action: PDFDict, form: Form, isGone: (written: string) => boolean, isKept: (entry: PDFObject) => boolean): void {
     const { context } = action;
     const kind = action.lookup(name('S'));
     const isHiding = kind === name('Hide');
@@ -333,7 +339,7 @@ export class FormMerger {
       if (written === undefined) return [entry];
       return isGone(written) ? [] : [PDFHexString.fromText(this.nameIn(form, written))];
     });
-    if (left.some((entry) => entry instanceof PDFHexString || kept.has(context.lookup(entry)))) {
+    if (left.some((entry) => entry instanceof PDFHexString || isKept(entry))) {
       action.set(key, value instanceof PDFArray ? context.obj(left) : left[0]!);
       return;
     }
@@ -402,14 +408,16 @@ function stillCalculated(context: PDFContext, fields: PDFRef[], silenced: Readon
   });
 }
 
-/** The functions and the variables that come from what stays behind: the scripts of the whole document, and those of its other pages. */
-function madeElsewhere(doc: PDFDocument, chosen: ReadonlySet<PDFPage>): Set<string> {
-  const { catalog } = doc;
+const scriptsIn = (actions: Iterable<PDFDict>): string[] => Array.from(actions, scriptOf).filter((script) => script !== undefined);
+
+/** The scripts of the document as a whole. They stay behind. */
+function scriptsOfAll({ catalog }: PDFDocument): string[] {
   const named = asDict(catalog.lookup(name('Names')))?.lookup(name('JavaScript'));
+  return scriptsIn([...actionsFrom([catalog.lookup(name('OpenAction')), ...Array.from(namesIn(named), ([, action]) => action)]), ...actionsOn(catalog)]);
+}
+
+/** And those of the pages that stay behind. */
+function scriptsOfOthers(doc: PDFDocument, chosen: ReadonlySet<PDFPage>): string[] {
   const others = doc.getPages().filter((page) => !chosen.has(page)).map(({ node }) => node);
-  const actions = [
-    ...actionsFrom([catalog.lookup(name('OpenAction')), ...Array.from(namesIn(named), ([, action]) => action)]),
-    ...[catalog, ...others, ...others.flatMap(notesOf).flatMap(withParents)].flatMap((owner) => [...actionsOn(owner)]),
-  ];
-  return new Set(actions.flatMap((action) => madeIn(scriptOf(action) ?? '')));
+  return scriptsIn([...others, ...others.flatMap(notesOf).flatMap(withParents)].flatMap((owner) => [...actionsOn(owner)]));
 }

@@ -1809,8 +1809,9 @@ every field that it names is there, and if it uses no function of the document's
 because those stay behind. One that puts names together on the way could find the rows of another invoice as well. It
 stays only if its form is whole and the only one. With a script that goes, no name of a deleted field is left in the
 file. A field that worked itself out can be written into from then on, and keeps its number. That one may be right, and
-nobody can tell, so after the download a message names the pages. A button that clears or sends off a whole form goes on
-doing so with its own one and no other.
+nobody can tell, so after the download a message names the pages. It does so too if the document as a whole put
+something into a field, such as the date when it is opened. A button that clears or sends off a whole form goes on doing
+so with its own one and no other.
 
 A file that does not arrive lets the others go first here too (see "Dropped and pasted files"), and its pages come to
 where it was given. But there is no list with a row for it, so a message above the pages names it. Until it is here

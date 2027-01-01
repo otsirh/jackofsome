@@ -139,6 +139,17 @@ describe('a form that calculates', () => {
     }
   });
 
+  test('is named if the whole document put something into its fields', async () => {
+    const opened = script('this.getField("date").value = "1.1.2027";');
+    for (const says of [`/OpenAction ${opened}`, `/Names << /JavaScript << /Names [(a) ${opened}] >> >>`, `/AA << /WP ${opened} >>`]) {
+      const file = form([[1, 'name'], [2, 'date']], { says: `>> ${says} /ViewerPreferences <<` });
+      const stopped: string[][] = [];
+      await put([file], [[1, 1]], (pages) => stopped.push(pages));
+      await put([file], [[1, 1], [1, 2]], (pages) => stopped.push(pages));
+      expect(stopped).toEqual([['1:2']]);
+    }
+  });
+
   test('of several fields of one name goes on with those that are left', async () => {
     const file = form([[1, 'price'], [1, 'qty'], [1, 'total', product], [2, 'total', product], [2, 'price']], order(3));
     expect(await fillIn(await put([file], [[1, 1]]), [['price', '2'], ['qty', '4']])).toMatchObject({ total: '8' });
