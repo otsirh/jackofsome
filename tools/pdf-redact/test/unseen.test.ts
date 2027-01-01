@@ -18,6 +18,8 @@ type Dict = NonNullable<Parameters<PDFContext['stream']>[1]>;
 const bytes = (text: string) => new TextEncoder().encode(text);
 const utf16 = (text: string) => Buffer.from(`\ufeff${text}`, 'utf16le');
 const hex = (text: string) => utf16(text).swap16().toString('hex');
+/** Since PDF 2.0 a text may be in UTF-8, with a mark in front. */
+const utf8 = (text: string) => PDFHexString.of(Buffer.from(`\ufeff${text}`).toString('hex'));
 /** As in a file that is packed: every byte there is. */
 const DATA = Uint8Array.from({ length: 600 }, (_, index) => (index * index * 7 + index) % 256);
 /** The name, packed by a program before it was put into the file. */
@@ -74,6 +76,30 @@ describe('the check of the finished file', () => {
   ])('finds %s', async (_, plant) => {
     expect((await checked([NAME], plant)).found).toEqual([NAME]);
     expect((await checked(['Ivan Ivanov'], plant)).found).toEqual([]);
+  });
+
+  // In any other alphabet than the Latin one these read as something else, if they are not taken for what they are.
+  const MARIA = 'Мария Петрова';
+  /** A name has no mark in front. It is in UTF-8 if it is a text at all. */
+  const inBytes = (text: string) => Buffer.from(text).toString('latin1');
+  test.each<[string, (page: PDFPage) => void]>([
+    ['what a field is called', (page) => annotate(page, { Subtype: 'Widget', FT: 'Tx', T: utf8(MARIA) })],
+    ['what is said of a field', (page) => annotate(page, { Subtype: 'Widget', FT: 'Tx', TU: utf8(`Подпис на ${MARIA}`) })],
+    ['a choice in a list', (page) => annotate(page, { Subtype: 'Widget', FT: 'Ch', Opt: [utf8('Никой'), utf8(MARIA)] })],
+    ['what is read out in place of a drawing', ({ doc, node }) => node.set(n('Contents'), stream(doc, bytes(`/Span << /ActualText ${utf8(MARIA)} >> BDC 0 0 9 9 re f EMC`)))],
+    ['how a box to tick may look', (page) => annotate(page, { Subtype: 'Widget', FT: 'Btn', AP: { N: { [inBytes(MARIA)]: stream(page.doc, bytes('')) } } })],
+    ['what an ink is called', ({ doc, node }) => node.set(n('Resources'), doc.context.obj({ ColorSpace: { Cs1: ['Separation', inBytes(MARIA), 'DeviceGray', { FunctionType: 2, Domain: [0, 1], N: 1 }] } }))],
+    // Many programs forget the mark.
+    ['a text without the mark', (page) => annotate(page, { Subtype: 'Widget', FT: 'Tx', TU: PDFHexString.of(Buffer.from(MARIA).toString('hex')) })],
+    ['a text that is cut off in the middle of a letter', (page) => annotate(page, { Subtype: 'Widget', FT: 'Tx', TU: PDFHexString.of(utf8(`${MARIA}а`).asString().slice(0, -2)) })],
+  ])('finds what is written in UTF-8: %s', async (_, plant) => {
+    expect((await checked([MARIA], plant)).found).toEqual([MARIA]);
+    expect((await checked(['Иван Иванов'], plant)).found).toEqual([]);
+  });
+
+  test('names an attached file as it is called, also in UTF-8', async () => {
+    expect((await checked([NAME], (page) => annotate(page, { Subtype: 'FileAttachment', FS: { Type: 'Filespec', UF: utf8('бюджет.xlsx'), EF: { F: stream(page.doc, PACKED) } } }))).closed)
+      .toEqual([{ name: 'бюджет.xlsx', count: 1, pages: [0] }]);
   });
 
   test('reads code and the long text of a field in the letters that the format has for them, also for a short name', async () => {

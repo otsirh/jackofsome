@@ -1,5 +1,5 @@
 import {
-  degrees, PDFArray, PDFDict, PDFDocument, PDFInvalidObject, PDFName, PDFNumber, PDFRawStream, PDFString, decodePDFRawStream,
+  degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFInvalidObject, PDFName, PDFNumber, PDFRawStream, PDFString, decodePDFRawStream,
   type PDFContext, type PDFObject, type PDFPage,
 } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -156,6 +156,19 @@ test('forms stay fillable, also when both files use the same field name', async 
   expect(loaded.getTextField('person_2.name').getText()).toBe('Ivan');
   loaded.getTextField('person.name').setText('New');
   await loaded.doc.save();
+});
+
+test('two fields do not become one either if their files write the same name in two ways', async () => {
+  // In UTF-16, and in UTF-8 as PDF 2.0 has it.
+  const ways = [PDFHexString.fromText('Име'), PDFHexString.of(Buffer.from('\ufeffИме').toString('hex'))];
+  const [a, b] = await Promise.all(ways.map((title) => make((doc) => {
+    const field = doc.getForm().createTextField('name');
+    field.addToPage(doc.addPage());
+    field.acroField.dict.set(n('T'), title);
+  })));
+  const result = await assemble(new Map([['a', pdf(a!)], ['b', pdf(b!)]]), [page('a', 0), page('b', 0)]);
+  const fields = await (await getDocument({ data: result.slice(), verbosity: 0 }).promise).getFieldObjects();
+  expect([...fields!.keys()]).toEqual(['Име', 'Име_2']);
 });
 
 test('of a signed form only the look of the signature comes along, and no rights that its author gave to Adobe Reader', async () => {

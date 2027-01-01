@@ -58,7 +58,7 @@ export async function outOfSight(bytes: Uint8Array, texts: string[], open: Open)
   const walk = (object: PDFObject | undefined, key = ''): void => {
     if (object instanceof PDFString || object instanceof PDFHexString) {
       if (NOT_SAID.has(key)) return;
-      const written = object.decodeText();
+      const written = decoded(object.asBytes(), true);
       if (written.length > LONGEST_MARK && NO_TEXT.test(written)) closed.add(object);
       if (key === 'RC' || key === 'RV') passagesOf(written).forEach((passage) => look(passage, texts));
       else look(spelledOut(written), NUMBERED.has(key) ? texts.filter((text) => hasLetters(text) || !isShort(text)) : texts);
@@ -85,7 +85,7 @@ export async function outOfSight(bytes: Uint8Array, texts: string[], open: Open)
     }
   };
   /** The names that somebody chose are as good as a text. A short one is mostly a program's own. */
-  const lookAtNames = (names: (PDFObject | undefined)[]) => names.forEach((one) => one instanceof PDFName && look(one.decodeText(), long));
+  const lookAtNames = (names: (PDFObject | undefined)[]) => names.forEach((one) => one instanceof PDFName && look(decoded(one.asBytes(), false), long));
 
   const lookInto = (object: PDFObject, { content, isAll }: { content: Uint8Array; isAll: boolean }) => {
     const isFile = files.has(object);
@@ -108,7 +108,7 @@ export async function outOfSight(bytes: Uint8Array, texts: string[], open: Open)
     if (isDrawing) {
       // What is read out in place of a part of it. Often that is only a letter or two of a word, and says nothing by itself.
       for (const [, plainly, byNumbers] of commands.matchAll(READ_OUT)) {
-        const said = (byNumbers === undefined ? PDFString.of(plainly!) : PDFHexString.of(byNumbers.replace(/\s+/g, ''))).decodeText();
+        const said = decoded((byNumbers === undefined ? PDFString.of(plainly!) : PDFHexString.of(byNumbers.replace(/\s+/g, ''))).asBytes(), true);
         if (lettersIn(said) >= SHORTEST_IN_BYTES) look(said, texts);
       }
     } else if (!written.includes('\0')) {
@@ -191,7 +191,7 @@ function below(object: PDFObject | undefined): (PDFObject | undefined)[] {
 /** What an attached file is called, without the folders that it was in. */
 function fileName(file: PDFDict): string {
   const written = [file.lookup(name('UF')), file.lookup(name('F'))].find((one) => one instanceof PDFString || one instanceof PDFHexString);
-  return (written?.decodeText() ?? '').split(/[\\/]/).at(-1)!;
+  return (written ? decoded(written.asBytes(), true) : '').split(/[\\/]/).at(-1)!;
 }
 
 /** The names in a dictionary that somebody chose: how a box may look once it is ticked, what a field is set to, which stamp it is. The others are words of the format. */
@@ -246,15 +246,20 @@ const LONG_WORD = /(?<![\w+/=-])[\w+/=-]{200}/;
 /** Up to this long a string may be only a mark by which a program knows something again. */
 const LONGEST_MARK = 64;
 
+const UTF8 = new TextDecoder();
+/** What a text is written in, by the mark at its start. In a string of the file it may be UTF-8 since PDF 2.0, which pdf-lib does not know yet. */
+const MARKED: [writing: TextDecoder, ...mark: number[]][] =
+  [[UTF8, 0xef, 0xbb, 0xbf], [new TextDecoder('utf-16be'), 0xfe, 0xff], [new TextDecoder('utf-16le'), 0xff, 0xfe]];
+
 /**
  * What is written in these bytes: in the way that a mark at their start says, in UTF-8, or in one byte for each letter. For
  * a plain text of the file itself the format says which letter that is. Elsewhere it may be of any alphabet, and where
  * nobody can tell, the sign for a letter that cannot be read stands in its place.
  */
 function decoded(content: Uint8Array, isPlain: boolean): string {
-  const writing = content[0] === 0xfe && content[1] === 0xff ? 'utf-16be' : content[0] === 0xff && content[1] === 0xfe ? 'utf-16le' : 'utf-8';
-  const text = new TextDecoder(writing).decode(content);
-  if (!text.includes(UNREAD)) return text;
+  const [marked] = MARKED.find(([, ...mark]) => mark.every((byte, index) => content[index] === byte)) ?? [];
+  const text = (marked ?? UTF8).decode(content);
+  if (marked || !text.includes(UNREAD)) return text;
   if (isPlain) return pdfDocEncodingDecode(content);
   // Only the languages of western Europe can be told. There the letters with a mark stand between others, and not three in a row.
   const western = new TextDecoder('latin1').decode(content);

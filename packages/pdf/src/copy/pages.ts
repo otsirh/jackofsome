@@ -401,9 +401,8 @@ class FormMerger {
         const value = settings.get(key);
         if (value && !field.has(key)) field.set(key, copier.copy(value));
       }
-      const title = field.lookup(name('T'));
-      if (title instanceof PDFString || title instanceof PDFHexString) {
-        const original = title.decodeText();
+      const original = textIn(field.lookup(name('T')));
+      if (original !== undefined) {
         let unique = original;
         for (let count = 2; this.names.has(unique); count++) unique = `${original}_${count}`;
         this.names.add(unique);
