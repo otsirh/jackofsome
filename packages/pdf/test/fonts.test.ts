@@ -89,6 +89,28 @@ describe('a page looks and reads as before', () => {
     expect(said(doc)).not.toContain('/BaseFont /AAAAAA+Own');
   });
 
+  /** A page with a field that somebody can type in, and a font for it among what the form or the look of the field has. */
+  const form = (font: Objects, { all = '', own = '', text }: { all?: string; own?: string; text: string }) => document([`BT /F1 12 Tf 50 700 Td ${text} Tj ET`, ''], '/F1 20 0 R', {
+    ...font, 1: `<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [30 0 R] ${all} >> >>`, 5: '<< /Type /Page /Parent 2 0 R /Contents 6 0 R /Annots [30 0 R] >>',
+    30: `<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V () /Rect [50 600 300 640] /F 4 ${own} /AP << /N 31 0 R >> >>`,
+    31: stream(`BT /F1 12 Tf 5 5 Td ${text} Tj ET`, '/Type /XObject /Subtype /Form /BBox [0 0 250 40] /Resources << /Font << /F1 20 0 R >> >>'),
+  });
+
+  test.each([
+    ['the form has it in a list', { all: '/DR << /Font << /F1 20 0 R >> >>' }],
+    ['the field names it, and its look has it', { own: '/DA (/F1 12 Tf)' }],
+    ['the form names it for all fields, and the look of one has it', { all: '/DA (0 g /F#31 0 Tf)' }],
+  ])('a font to fill in a field with keeps all its letters: %s', async (_, offered) => {
+    const { telling, doc } = await cut(form(ordered(LETTERS), { ...offered, text: codes('тип', LETTERS) }));
+    expect([telling, said(doc).includes('/BaseFont /AAAAAA+Own')]).toEqual([[1], true]);
+  });
+
+  test('a font that is not in the file tells nothing if it lists the widths of all its signs', async () => {
+    const font = { 20: `<< /Type /Font /Subtype /TrueType /BaseFont /ArialMT /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 255 /Widths [${Array.from({ length: 224 }, (_, index) => 300 + index).join(' ')}] /FontDescriptor 21 0 R >>`, 21: descriptor('ArialMT', 32, '') };
+    const { telling, doc } = await cut(form(font, { all: '/DR << /Font << /F1 20 0 R >> >>', text: '(Opit)' }));
+    expect([telling, said(doc).includes('/LastChar 255')]).toEqual([[], true]);
+  });
+
   test('words are set further apart, and that goes by the code 32', async () => {
     const letters = [...inOrder([HIDDEN, 'Опит']), ...Array.from({ length: 23 }, (_, index) => String.fromCharCode(0x3b1 + index)), ' ', 'б'];
     expect(letters.indexOf(' ') + 1).toBe(32);

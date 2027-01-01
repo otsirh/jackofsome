@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFName, PDFRawStream, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFHexString, PDFName, PDFRawStream, PDFString, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
 import { Commands, isSpace, joined, nameOf, unpacked } from '../content.ts';
 import { contentsOf, isPicture, notesOf, resourcesOf } from '../copy/drawn.ts';
 import { allLooksOf, valuesOf, withParents } from '../copy/resources.ts';
@@ -65,6 +65,24 @@ export class Texts {
     if (fields.length === 0) return;
     // Whoever fills in a field may need any letter of the fonts that the form has for it, or that it has a list of itself.
     for (const field of [this.form, ...fields.flatMap(withParents)]) for (const list of field instanceof PDFDict ? listsOn(field, name('DR')) : []) this.giveUp(list);
+    // pdf.js first looks for it in what the field looks like now.
+    for (const field of fields) {
+      const called = this.nameForTyping(field);
+      for (const look of allLooksOf(field)) for (const list of look instanceof PDFRawStream ? listsOn(look.dict) : []) {
+        const fonts = list.lookup(FONT);
+        const font = called !== undefined && fonts instanceof PDFDict ? this.font(fonts.lookup(nameOf(called))) : undefined;
+        if (font) font.isUnsure = true;
+      }
+    }
+  }
+
+  /** What the font is called that a text is set in which somebody types into this field. */
+  private nameForTyping(field: PDFDict): string | undefined {
+    const said = [...withParents(field), this.form].map((one) => (one instanceof PDFDict ? one.lookup(name('DA')) : undefined)).find(Boolean);
+    const commands = new Commands(said instanceof PDFString || said instanceof PDFHexString ? said.asBytes() : new Uint8Array());
+    let called: string | undefined;
+    for (let command = commands.next(); command; command = commands.next()) if (command === 'Tf') called = commands.name;
+    return called;
   }
 
   /** The font that this is, if it is one. Two that say the same are one font. */

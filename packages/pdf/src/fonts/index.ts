@@ -14,7 +14,7 @@ import { Type1 } from './type1.ts';
 import { Type3 } from './type3.ts';
 
 const name = PDFName.of;
-const [BASE_FONT, DESCRIPTOR, ENCODING, SUBTYPE] = [name('BaseFont'), name('FontDescriptor'), name('Encoding'), name('Subtype')];
+const [BASE_FONT, DESCRIPTOR, ENCODING, SUBTYPE, WIDTHS] = [name('BaseFont'), name('FontDescriptor'), name('Encoding'), name('Subtype'), name('Widths')];
 
 /**
  * Takes out of the fonts of these pages (zero-based) every letter that the pages do not show, and numbers the others anew.
@@ -60,25 +60,35 @@ export async function cutFonts(doc: PDFDocument, kept: number[]): Promise<number
 
 /**
  * What in a font may say which letters a document uses: its file, its table of letters, its list of widths. Two fonts that
- * share one of them tell the same. A font that has none of it, as those that every reader has itself, tells nothing.
+ * share one of them tell the same. A font that has none of it, as those that every reader has itself, tells nothing, and neither
+ * does a list of all the widths of such a font.
  */
 function marksOf(font: PDFDict): string[] {
   const below = font.lookup(name('DescendantFonts'));
   const own = below instanceof PDFArray ? below.lookup(0) : undefined;
   return [font, own, own instanceof PDFDict ? own.lookup(DESCRIPTOR) : font.lookup(DESCRIPTOR)].flatMap((dict) => (dict instanceof PDFDict ? dict.entries() : []))
-    .filter(([key]) => TELLING.includes(key)).map(([key, value]) => `${key} ${value}`);
+    .filter(([key]) => TELLING.includes(key) && !(key === WIDTHS && isWhole(font))).map(([key, value]) => `${key} ${value}`);
 }
 const FILES = ['FontFile', 'FontFile2', 'FontFile3'].map(name);
-const TELLING = [...FILES, ...['ToUnicode', 'Widths', 'W', 'CharProcs'].map(name)];
+const TELLING = [...FILES, WIDTHS, ...['ToUnicode', 'W', 'CharProcs'].map(name)];
+
+/** Whether the file has the letters of this font themselves. */
+function isInside(font: PDFDict): boolean {
+  const descriptor = font.lookup(DESCRIPTOR);
+  return font.lookup(SUBTYPE) === name('Type3') || (descriptor instanceof PDFDict && FILES.some((key) => descriptor.has(key)));
+}
+
+/** Whether it is a font that is not in the file, with the widths of all its letters. Nobody writes with so many. */
+function isWhole(font: PDFDict): boolean {
+  const widths = listed(font.lookup(WIDTHS));
+  return !isInside(font) && widths.length >= 200 && widths.every((width) => Number(numberIn(width)) > 0);
+}
 
 /** Makes a font anew with only the letters that are shown, and gives back which code each of them has now. */
 function cut(context: PDFContext, shown: Shown): ReadonlyMap<number, number> {
   const [font] = shown.fonts as Iterable<PDFDict> as [PDFDict];
   if (shown.isUnsure || !shown.size) throw new Error('Nobody knows here what is written in this font');
-  const kind = font.lookup(SUBTYPE);
-  const descriptor = font.lookup(DESCRIPTOR);
-  const isInside = kind === name('Type3') || (descriptor instanceof PDFDict && FILES.some((key) => descriptor.has(key)));
-  const made = (kind === name('Type0') ? composite : isInside ? simple : outside)(context, font, shown);
+  const made = (font.lookup(SUBTYPE) === name('Type0') ? composite : isInside(font) ? simple : outside)(context, font, shown);
   for (const dict of shown.fonts) {
     for (const key of dict.keys()) dict.delete(key);
     for (const [key, value] of made.font.entries()) dict.set(key, value);
@@ -128,6 +138,7 @@ function outside(context: PDFContext, font: PDFDict, shown: Shown): Made {
   if (PART.test(nameOfFont(font, descriptor))) throw new Error('This is a part of a font, and the file does not have it');
   const encoding = encodingOf(font);
   const meanings = meaningsIn(font);
+  if (isWhole(font) && !meanings) throw new Error('This font tells nothing of the letters');
   // A code that goes by an encoding is the same in every document. The names that a font gives to others may come as it needs them.
   const codes = renumbered(shown, (code) => !encoding.own.has(code) || encoding.own.get(code) === nameIn(encoding.base ?? 'StandardEncoding', code));
   const sorted = Array.from(codes).sort(([, one], [, other]) => one - other);
@@ -147,13 +158,13 @@ function outside(context: PDFContext, font: PDFDict, shown: Shown): Made {
     made.set(ENCODING, named);
   }
   if (meanings) made.set(name('ToUnicode'), tableOf(context, sorted.map(([code, next]) => [next, meanings(code) || letterOf(code)] as const), 1));
-  if (font.has(name('Widths'))) {
+  if (font.has(WIDTHS)) {
     const widthOf = widthsIn(font, descriptor);
     const widths = sorted.map(([code, next]): [number, number] => [next, widthOf(code)]);
     // If all of them are as wide as one another, pdf.js takes a typewriter. So one more, that nobody writes, keeps it from that.
     const areAlike = (all: (number | undefined)[]) => new Set([numberIn(descriptor.lookup(name('MissingWidth'))), ...all].filter(Boolean)).size < 2;
     const other = BYTES.find((code) => !widths.some(([own]) => own === code));
-    if (other !== undefined && areAlike(widths.map(([, width]) => width)) && !areAlike(listed(font.lookup(name('Widths'))).map(numberIn))) widths.push([other, 1]);
+    if (other !== undefined && areAlike(widths.map(([, width]) => width)) && !areAlike(listed(font.lookup(WIDTHS)).map(numberIn))) widths.push([other, 1]);
     for (const [key, value] of Object.entries(widthsOf(widths))) made.set(name(key), context.obj(value as number));
   }
   if (descriptor === said) {
@@ -300,7 +311,7 @@ function findByName(program: Cff | Type1 | Type3, encoding: Encoding, isSymbolic
 
 /** How wide each letter is, in thousandths of its size. */
 function widthsIn(font: PDFDict, descriptor: PDFDict): (code: number) => number {
-  const widths = font.lookup(name('Widths'));
+  const widths = font.lookup(WIDTHS);
   if (!(widths instanceof PDFArray)) throw new Error('This font does not say how wide its letters are');
   const first = numberIn(font.lookup(name('FirstChar'))) ?? 0;
   const missing = numberIn(descriptor.lookup(name('MissingWidth'))) ?? 0;

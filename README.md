@@ -1916,8 +1916,9 @@ for each letter, and for those whose letters are small drawings (Type 3). Chrome
 that. A font that is not in the file, because everybody has it, as Arial and Times New Roman in many files of Word,
 tells the letters by its list of widths, and that is cut in the same way. A page without a box must not look other than
 before, so whatever is not certain stays as it is: fonts of other kinds, damaged ones, and those of which nobody can
-tell whether a code is a letter or only its number. If a page with a box is written in such a font as well, the tool
-names the pages that still have it. A box on such a page makes it a picture.
+tell whether a code is a letter or only its number. So does a font that a form has for its fields, because whoever
+fills them in may need any letter of it. If a page with a box is written in such a font as well, the tool names the
+pages that still have it. A box on such a page makes it a picture.
 
 A page without a box can carry what is under one all the same. What several pages draw is in the file once: many
 websites save a page as one tall picture that moves up from page to page, and a double page is cut in two by showing
