@@ -1,6 +1,6 @@
-import { isSafe, safeSize } from '@jackofsome/image';
+import { isSafe, safeSize, type Area } from '@jackofsome/image';
 import type { Beyond, Rect, Size } from '../boxes.ts';
-import { common, type Area } from './pixels.ts';
+import { common } from './pixels.ts';
 
 /** Pixels for an inch of the page, as an office scanner makes them: small print stays readable, on paper too. */
 const DPI = 200;
@@ -10,19 +10,6 @@ const DPI = 200;
  * can be, 200 inches, if it is no wider than 16, and for a sheet of A0 twice. Who opens the file needs the room for all of them.
  */
 const MOST = 8 * 4096 * 4096;
-
-/**
- * Where a page is drawn in several parts, each begins so many pixels after the one before it. That is few enough at a time for
- * a phone. And it is a multiple of 16: a JPEG keeps its pixels in blocks of that size at most, and so the pixels that two parts
- * share come out the same in both.
- */
-const STEP = 2800;
-
-/**
- * By how many pixels a part goes on under the next one. If they only touched, a program that shows the page smaller would mix
- * the last pixels of both with the white of the paper, and a light line would run through.
- */
-const UNDER = 64;
 
 /** The pixels that a page is drawn in, from edge to edge. */
 export interface Raster extends Size {
@@ -45,15 +32,6 @@ export function rastersOf({ width, height }: Size): Raster[] {
   const full = { width: Math.max(1, Math.round(width * dots)), height: Math.max(1, Math.round(height * dots)) };
   return (isSafe(full) ? [full] : [full, safeSize(full)]).map((size) => ({ ...size, across: size.width / width, down: size.height / height }));
 }
-
-/** The parts that a page is drawn and saved in, each on top of the one before it. Only one, if every browser can draw all of it at once. */
-export function partsOf({ width, height }: Size): Area[] {
-  if (isSafe({ width, height })) return [{ left: 0, top: 0, right: width, bottom: height }];
-  return cuts(height).flatMap(([top, bottom]) => cuts(width).map(([left, right]) => ({ left, top, right, bottom })));
-}
-
-const cuts = (length: number) =>
-  Array.from({ length: Math.max(1, Math.ceil((length - UNDER) / STEP)) }, (_, index) => [index * STEP, Math.min(length, (index + 1) * STEP + UNDER)] as const);
 
 /**
  * How much larger than it was drawn a box comes out on each side, in pixels, before it takes up whole ones. What is on a

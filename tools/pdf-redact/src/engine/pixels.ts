@@ -1,12 +1,4 @@
-import { CanvasLimitError, HAIR } from '@jackofsome/image';
-
-/** Pixels of a picture: from `left` and `top` up to `right` and `bottom`, without those. */
-export interface Area {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
+import { CanvasLimitError, HAIR, type Area } from '@jackofsome/image';
 
 export const isEmpty = ({ left, top, right, bottom }: Area) => left >= right || top >= bottom;
 

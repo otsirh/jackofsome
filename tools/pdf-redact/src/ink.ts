@@ -1,11 +1,11 @@
-import { CanvasLimitError, HAIR, readPixels } from '@jackofsome/image';
+import { CanvasLimitError, HAIR, partsOf, readPixels, type Area } from '@jackofsome/image';
 import { freeCanvas } from '@jackofsome/kit';
 import { draw, type Graphics } from '@jackofsome/pdf';
 import { OPS, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { around, innerOf, type Rect } from './boxes.ts';
 import type { Covered } from './engine/covered.ts';
-import { common, isEmpty, within, type Area } from './engine/pixels.ts';
-import { partsOf, pixelsOf, type Raster } from './engine/raster.ts';
+import { common, isEmpty, within } from './engine/pixels.ts';
+import { pixelsOf, type Raster } from './engine/raster.ts';
 import { joined } from './engine/repeats.ts';
 import type { Drawn } from './render.ts';
 

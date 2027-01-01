@@ -1,8 +1,8 @@
-import { isSafe } from '@jackofsome/image';
+import { isSafe, partsOf } from '@jackofsome/image';
 import { describe, expect, test } from 'vitest';
 import type { Rect, Size } from '../src/boxes.ts';
 import { isEmpty } from '../src/engine/pixels.ts';
-import { partsOf, pixelsUnder, pixelsWith, rastersOf, SPARE, type Raster } from '../src/engine/raster.ts';
+import { pixelsUnder, pixelsWith, rastersOf, SPARE, type Raster } from '../src/engine/raster.ts';
 
 /** From less than a letter to the longest page there can be, in points, and in between sizes that come out in no whole number of pixels. */
 const SIDES = [0.3, 3, 7.77, 58.1, 164.41, 390, 595.28, 841.89, 1700.79, 3370.4, 9000.3, 14_400];

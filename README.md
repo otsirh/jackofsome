@@ -596,9 +596,10 @@ A drawing is a stranger's document, which may have scripts, links and whole web 
 of the page: the browser reads it with `DOMParser` into a document of its own and draws it through an `<img>`, and in
 neither of the two does a script run or anything get fetched. In between, `svg.ts` gives it a size, on which browsers do
 not agree: `width` and `height`, else the shape of its `viewBox`, else 300 by 150. Its picture is at least 2200 pixels
-long, and in `resize` as long as is asked for. But lines that keep their width, `@media` and strong blurs go by the size,
-so the drawing itself keeps its own, and is put into another one that is as large as the picture. Only one of more than
-16 million letters is not, because that would take the browser three times as long, and twice the memory.
+long, in `resize` as long as is asked for, and in `pdf-pages` longer if the drawing is a long one. But lines that keep
+their width, `@media` and strong blurs go by the size, so the drawing itself keeps its own, and is put into another one
+that is as large as the picture. Only one of more than 16 million letters is not, because that would take the browser
+three times as long, and twice the memory.
 
 It is drawn as by day. What moves by a style sheet stands still a while after its beginning, and what moves by
 `<animate>` at its first moment. Pictures in other files are left out, and the tool says so (`useLacking()`). It also
@@ -1857,6 +1858,13 @@ sent cannot be taken back. Such a page can be saved as a picture. It looks the s
 and its links are gone, so that is for the person to decide, and the file can also be had as it is. The same goes for a
 page that cannot be read, if it has any of what a deleted one draws.
 
+An image gets a page of its own in A4, upright or on its side, and is saved as a JPEG with up to 2200 pixels on the
+long side (`engine/photo.ts`). That is 188 for each inch of the sheet: small print stays readable, and ten photos still
+fit in an email. A screenshot of a whole chat would be a strip a finger wide there, with a hundred pixels across. So an
+image that is at least 2.75 times as long as it is wide is measured as pdf-compress measures such a page: by its width,
+and a wide one by its height. Its page is as wide as A4 and as long as it takes. What is more than every browser can
+draw at once is saved in several pictures, as in pdf-redact.
+
 Limitations:
 
 - What else is about a document as a whole is not carried over: the title and the author, the thumbnails and the own
@@ -1871,7 +1879,8 @@ Limitations:
 - What a button does goes along as it is written. If its script names a field of a deleted page, the name stays.
 - Fonts come along whole, so they keep the letters of deleted pages too, and in scans that are packed as JBIG2 and share
   their shapes these stay as well. Only pdf-redact makes both anew.
-- Images are scaled down to 2200 pixels on the long side and placed on an A4 sheet.
+- Images are scaled down to 2200 pixels on the long side. From twice as long as wide they keep more, and from 2.75 times
+  up to 1600 on the short side. All of them are saved anew, also one that was a JPEG already.
 
 ### pdf-redact: redact a PDF
 

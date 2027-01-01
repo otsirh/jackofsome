@@ -8,7 +8,7 @@ import { assemble, type SourceData } from '../src/engine/assemble.ts';
 const manual = (language = '', options?: RawOptions, password: string | null = null): SourceData => ({
   kind: 'pdf', password, bytes: rawPdf('manual.pdf', { ...rawPages(['Cover', 'Care']), 1: `<< /Type /Catalog /Pages 2 0 R ${language && `/Lang ${language}`} >>`, 100: '(bg-BG)' }, options).bytes,
 });
-const photo: SourceData = { kind: 'image', bytes: jpeg('photo.jpg', 20, 10).bytes, width: 20, height: 10 };
+const photo: SourceData = { kind: 'image', width: 20, height: 10, parts: [{ bytes: jpeg('photo.jpg', 20, 10).bytes, x: 0, y: 0, width: 20, height: 10 }] };
 
 /** A new file with the second page of each of these, and the language that a reader finds in it: null if there is none. */
 async function together(...files: SourceData[]) {

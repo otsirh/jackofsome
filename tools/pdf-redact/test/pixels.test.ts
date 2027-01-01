@@ -1,5 +1,6 @@
+import type { Area } from '@jackofsome/image';
 import { describe, expect, test } from 'vitest';
-import { common, isEmpty, mend, uncovered, type Area } from '../src/engine/pixels.ts';
+import { common, isEmpty, mend, uncovered } from '../src/engine/pixels.ts';
 
 const holds = ({ left, top, right, bottom }: Area, x: number, y: number) => x >= left && x < right && y >= top && y < bottom;
 

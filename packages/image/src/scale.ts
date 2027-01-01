@@ -30,6 +30,36 @@ export function safeSize(size: Size): Size {
   return { width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)) };
 }
 
+/** Pixels of a picture: from `left` and `top` up to `right` and `bottom`, without those. */
+export interface Area {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * Where a picture is drawn in several parts, each begins so many pixels after the one before it. That is few enough at a time for
+ * a phone. And it is a multiple of 16: a JPEG keeps its pixels in blocks of that size at most, and so the pixels that two parts
+ * share come out the same in both.
+ */
+const STEP = 2800;
+
+/**
+ * By how many pixels a part goes on under the next one. If they only touched, a program that shows the page smaller would mix
+ * the last pixels of both with the white of the paper, and a light line would run through.
+ */
+const UNDER = 64;
+
+/** The parts that a picture on a page is drawn and saved in, each on top of the one before it. Only one, if every browser can draw all of it at once. */
+export function partsOf({ width, height }: Size): Area[] {
+  if (isSafe({ width, height })) return [{ left: 0, top: 0, right: width, bottom: height }];
+  return cuts(height).flatMap(([top, bottom]) => cuts(width).map(([left, right]) => ({ left, top, right, bottom })));
+}
+
+const cuts = (length: number) =>
+  Array.from({ length: Math.max(1, Math.ceil((length - UNDER) / STEP)) }, (_, index) => [index * STEP, Math.min(length, (index + 1) * STEP + UNDER)] as const);
+
 /** The browser has no room for a picture this large. Phones give a page far less of it than computers do. */
 export class CanvasLimitError extends Error {}
 

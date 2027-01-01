@@ -5,13 +5,14 @@ import {
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
 import { rawPages, rawPdf, stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
+import { drawnOn, shownBox } from '../../../packages/pdf/src/copy/drawn.ts';
 import { attachedInEveryWay, listedIn } from '../../../packages/pdf/test/attached.ts';
 import { assemble, type SourceData } from '../src/engine/assemble.ts';
 import { movePages, SourceError, StillThereError, turnPages, type Page, type Turn } from '../src/engine/pages.ts';
 
 const n = PDFName.of;
 const page = (source: string, index: number, turn: Turn = 0): Page => ({ id: `${source}${index}`, source, index, turn });
-const pdf = (bytes: Uint8Array, password: string | null = null): SourceData => ({ kind: 'pdf', bytes, password });
+const pdf = (bytes: Uint8Array, password: string | null = null) => ({ kind: 'pdf', bytes, password }) satisfies SourceData;
 
 async function make(build: (doc: PDFDocument) => void | Promise<void>): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -395,6 +396,7 @@ describe('layers', () => {
 
 /** The smallest valid JPEG header is enough: only its size is read here. */
 const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 10, 0, 20, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xd9]);
+const photo = (bytes = JPEG) => ({ kind: 'image', width: 20, height: 10, parts: [{ bytes, x: 0, y: 0, width: 20, height: 10 }] }) satisfies SourceData;
 
 describe('what is on several pages, and each of them shows another part of it', () => {
   const PARTS = ['ONFIRSTPAGE', 'ONSECONDPAGE', 'ONTHIRDPAGE'];
@@ -468,17 +470,37 @@ describe('what is on several pages, and each of them shows another part of it', 
 });
 
 test('a photo becomes an A4 page that fits it', async () => {
-  const result = await assemble(new Map([['i', { kind: 'image', bytes: JPEG, width: 20, height: 10 } as const]]), [page('i', 0, 90)]);
+  const result = await assemble(new Map([['i', photo()]]), [page('i', 0, 90)]);
   const added = (await PDFDocument.load(result)).getPage(0);
   expect(added.getWidth()).toBeCloseTo(841.89);
   expect(added.getRotation().angle).toBe(90);
 });
 
+test('a picture that is read in pieces gets a page as wide as A4 and as long as it takes', async () => {
+  const long = (width: number, height: number, ...parts: [x: number, y: number, width: number, height: number][]): SourceData =>
+    ({ kind: 'image', width, height, parts: parts.map(([x, y, width, height]) => ({ bytes: JPEG, x, y, width, height })) });
+  const result = await assemble(new Map([
+    ['chat', long(1080, 24_000, [0, 0, 1080, 12_064], [0, 12_000, 1080, 12_000])], ['timeline', long(24_000, 1080, [0, 0, 24_000, 1080])],
+    ['roll', long(1000, 50_000, [0, 0, 1000, 50_000])], ['phone', long(1170, 2532, [0, 0, 1170, 2532])],
+  ]), ['chat', 'timeline', 'roll', 'phone'].map((id) => page(id, 0)));
+  const [chat, timeline, roll, phone] = (await PDFDocument.load(result)).getPages().map(({ node }) => ({
+    size: shownBox(node).slice(2), unit: node.get(n('UserUnit')),
+    // Where each picture begins and ends across the page and up.
+    pictures: [...drawnOn(node)].filter(({ kind }) => kind === 'picture').map(({ matrix: [across, , , up, x, y] }) => [x, y, x + across, y + up].map(Math.round)),
+  }));
+  expect(chat).toMatchObject({ size: [595.28, expect.closeTo(13_228.44)], unit: undefined, pictures: [[0, 6579, 595, 13_228], [0, 0, 595, 6614]] });
+  expect(timeline).toMatchObject({ size: [expect.closeTo(13_228.44), 595.28], pictures: [[0, 0, 13_228, 595]] });
+  // No page may be longer than 14,400 units. They are larger ones here.
+  expect(roll).toMatchObject({ size: [expect.closeTo(198.43), expect.closeTo(9921.33)], unit: PDFNumber.of(3), pictures: [[0, 0, 198, 9921]] });
+  // One screen of a phone is seen whole, and can be printed.
+  expect(phone).toMatchObject({ size: [595.28, 841.89], pictures: [[103, 0, 492, 842]] });
+});
+
 test('a photo that was added twice is in the new file once, on both of its pages', async () => {
   // As large as a photo is: with a small one the pages around it would be most of the file.
-  const photo = (last: number): SourceData => ({ kind: 'image', bytes: Uint8Array.from([...JPEG, ...Array<number>(50_000).fill(1), last]), width: 20, height: 10 });
-  const made = async (second: SourceData) => assemble(new Map([['a', photo(1)], ['b', second]]), [page('a', 0), page('b', 0, 90)]);
-  const [same, other] = [await made(photo(1)), await made(photo(2))];
+  const ending = (last: number) => photo(Uint8Array.from([...JPEG, ...Array<number>(50_000).fill(1), last]));
+  const made = async (second: SourceData) => assemble(new Map([['a', ending(1)], ['b', second]]), [page('a', 0), page('b', 0, 90)]);
+  const [same, other] = [await made(ending(1)), await made(ending(2))];
   expect(other.length / same.length).toBeGreaterThan(1.9);
 
   const pictures = async (bytes: Uint8Array) => (await PDFDocument.load(bytes)).getPages()
@@ -543,7 +565,7 @@ test('a broken file is named', async () => {
 
 describe('when whoever asked for the file has left', () => {
   /** A file that notes when it is reached for, and may be the moment of leaving. */
-  const watched = (read: string[], id: string, data: SourceData, onRead?: () => void): SourceData => ({
+  const watched = <T extends { bytes: Uint8Array }>(read: string[], id: string, data: T, onRead?: () => void): T => ({
     ...data,
     get bytes() {
       read.push(id);
@@ -566,8 +588,8 @@ describe('when whoever asked for the file has left', () => {
 
   test('nothing comes out, however far it had got', async () => {
     const stop = new AbortController();
-    const photo = watched([], 'b', { kind: 'image', bytes: JPEG, width: 20, height: 10 }, () => stop.abort());
-    const sources = new Map([['a', pdf(await make((doc) => void withText(doc, 'text')))], ['b', photo]]);
+    const last = { ...photo(), parts: [watched([], 'b', photo().parts[0]!, () => stop.abort())] };
+    const sources = new Map<string, SourceData>([['a', pdf(await make((doc) => void withText(doc, 'text')))], ['b', last]]);
     await expect(assemble(sources, pages, stop.signal)).rejects.toThrow(/abort/i);
   });
 });

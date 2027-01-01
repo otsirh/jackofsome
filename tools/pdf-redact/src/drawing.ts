@@ -1,8 +1,8 @@
-import { CanvasLimitError, isSafe, readPixels } from '@jackofsome/image';
+import { CanvasLimitError, isSafe, readPixels, type Area } from '@jackofsome/image';
 import { draw, seeThrough } from '@jackofsome/pdf';
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Beyond, Size } from './boxes.ts';
-import { common, isEmpty, mend, uncovered, within, type Area, type Lost } from './engine/pixels.ts';
+import { common, isEmpty, mend, uncovered, within, type Lost } from './engine/pixels.ts';
 import { pixelsAround, pixelsOf, pixelsWith, SPARE, type Raster } from './engine/raster.ts';
 import { isLarger, REACH, reachIn, reachOf, type Reach } from './engine/reach.ts';
 

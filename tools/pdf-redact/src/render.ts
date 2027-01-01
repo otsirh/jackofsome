@@ -1,10 +1,10 @@
-import { assertReadsBack, CanvasLimitError, encode, readPixels } from '@jackofsome/image';
+import { assertReadsBack, CanvasLimitError, encode, partsOf, readPixels, type Area } from '@jackofsome/image';
 import { freeCanvas } from '@jackofsome/kit';
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Beyond, Rect } from './boxes.ts';
 import { drawPart, TooLargeError, UndrawnError } from './drawing.ts';
-import { blacken, mend, packed, type Area } from './engine/pixels.ts';
-import { partsOf, rastersOf, type Raster } from './engine/raster.ts';
+import { blacken, mend, packed } from './engine/pixels.ts';
+import { rastersOf, type Raster } from './engine/raster.ts';
 import type { Part, Picture } from './engine/redact.ts';
 
 /** The picture of a page, how many pixels it was drawn in, and which of each part are black now, counted from the corner of that part. */

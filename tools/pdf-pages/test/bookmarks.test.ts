@@ -281,7 +281,7 @@ test.each<[string, string, string]>([
 test('the bookmarks of several files stand one after the other, in the order in which the files begin in the new one', async () => {
   const first = manual(['A1', 'A2'], [['One', to(1), [['Two', to(2)]]], ['More', to(2)]]);
   const second = manual(['B1', 'B2'], [['Annex', to(1)], ['SECRET', to(2)]]);
-  const photo: SourceData = { kind: 'image', bytes: JPEG, width: 20, height: 10 };
+  const photo: SourceData = { kind: 'image', width: 20, height: 10, parts: [{ bytes: JPEG, x: 0, y: 0, width: 20, height: 10 }] };
   const without = manual(['C1'], [], { objects: { 1: '<< /Type /Catalog /Pages 2 0 R >>' } });
   const files = new Map([['a', pdf(first)], ['b', pdf(second)], ['photo', photo], ['c', pdf(without)], ['again', pdf(second)]]);
   const saved = await assemble(files, [chosen(1, 0, 'photo'), chosen(1, 0, 'b'), chosen(1, 0, 'c'), chosen(2), chosen(1), chosen(1, 0, 'again')]);

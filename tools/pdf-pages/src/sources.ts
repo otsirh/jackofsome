@@ -1,8 +1,11 @@
-import { aboutDrawing, drawScaled, encode, fitWithin, imageFailure, openImage, ReadBackError, type ImageFailure, type Lacks } from '@jackofsome/image';
+import {
+  aboutDrawing, drawScaled, encode, fitWithin, imageFailure, openImage, partsOf, ReadBackError, type Area, type ImageFailure, type Lacks, type Size,
+} from '@jackofsome/image';
 import { FileError, freeCanvas, isMistake, isWordType, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
 import { checkSaving, coverOf, openDocument, whyNotOpened, type Cover, type PageRef } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import type { SourceData } from './engine/assemble.ts';
+import type { Part, SourceData } from './engine/assemble.ts';
+import { LONGEST_SIDE, longestFor, pixelsFor } from './engine/photo.ts';
 
 interface Common {
   id: string;
@@ -85,27 +88,59 @@ async function refsOf(doc: PDFDocumentProxy): Promise<PageRef[]> {
   return refs;
 }
 
-/** About 190 dots per inch on A4: small print stays readable and ten photos still fit in an email. */
-const LONGEST_SIDE = 2200;
-
 /** Redrawing turns the photo the right way up, makes it smaller and drops the camera's data, such as location. */
 async function readImage(file: File, givenUp: AbortSignal): Promise<Source> {
+  let bitmap: ImageBitmap | undefined;
   try {
-    const bitmap = await openImage(file, givenUp);
-    const lacks = aboutDrawing(bitmap)?.lacks;
-    const { width, height } = fitWithin(bitmap, LONGEST_SIDE);
-    const canvas = drawScaled(bitmap, { width, height }, '#fff'); // JPEG has no transparency.
-    bitmap.close();
-    // Photos come many at a time, and each would hold its canvas until the browser got round to it.
-    const blob = await encode(canvas, 'image/jpeg', 0.88).finally(() => freeCanvas(canvas));
-    if (!blob) throw new Error('The browser could not encode the image');
-    const url = URL.createObjectURL(blob);
+    bitmap = await openImage(file, givenUp);
+    const longest = longestFor(bitmap);
+    // A drawing has as many pixels as it is asked for, and what shape it has is known only now.
+    if (aboutDrawing(bitmap) && Math.max(bitmap.width, bitmap.height) < longest) {
+      const sharper = await openImage(file, givenUp, longest).catch((error: unknown) => console.error(error));
+      // Where there is no room for so many, it stays as it came.
+      if (sharper) {
+        bitmap.close();
+        bitmap = sharper;
+      }
+    }
+    const size = pixelsFor(bitmap);
+    const parts: { jpeg: Blob; place: Omit<Part, 'bytes'> }[] = [];
+    for (const area of partsOf(size)) parts.push(await draw(bitmap, size, area));
+    // A long one is in several parts, or takes more memory than the small picture of a page is worth.
+    const isLong = Math.max(size.width, size.height) > LONGEST_SIDE;
+    const url = URL.createObjectURL(isLong ? await jpegOf(drawScaled(bitmap, fitWithin(bitmap, LONGEST_SIDE), '#fff')) : parts[0]!.jpeg);
     return {
-      id: crypto.randomUUID(), kind: 'image', name: file.name, pageCount: 1, url, lacks, close: () => URL.revokeObjectURL(url),
-      data: { kind: 'image', bytes: new Uint8Array(await blob.arrayBuffer()), width, height },
+      id: crypto.randomUUID(), kind: 'image', name: file.name, pageCount: 1, url, lacks: aboutDrawing(bitmap)?.lacks, close: () => URL.revokeObjectURL(url),
+      data: { kind: 'image', ...size, parts: await Promise.all(parts.map(async ({ jpeg, place }) => ({ bytes: new Uint8Array(await jpeg.arrayBuffer()), ...place }))) },
     };
   } catch (error) {
     if (error instanceof ReadBackError || error instanceof FileError) throw error;
     throw new AddError(imageFailure(error) ?? (isMistake(error) ? 'browser' : 'image'), { cause: error });
+  } finally {
+    bitmap?.close();
   }
+}
+
+/** A part of a picture that is to have this size, or all of it. */
+async function draw(bitmap: ImageBitmap, size: Size, { left, top, right, bottom }: Area): Promise<{ jpeg: Blob; place: Omit<Part, 'bytes'> }> {
+  const [across, down] = [bitmap.width / size.width, bitmap.height / size.height];
+  // It begins and ends between two pixels of the file, or a light line would run through where two parts meet.
+  const [x, y] = [Math.floor(left * across), Math.floor(top * down)];
+  const [width, height] = [Math.min(bitmap.width, Math.ceil(right * across)) - x, Math.min(bitmap.height, Math.ceil(bottom * down)) - y];
+  const isAll = width === bitmap.width && height === bitmap.height;
+  const piece = isAll ? bitmap : await createImageBitmap(bitmap, x, y, width, height);
+  try {
+    const place = { x: x / across, y: y / down, width: width / across, height: height / down };
+    return { jpeg: await jpegOf(drawScaled(piece, { width: Math.round(place.width), height: Math.round(place.height) }, '#fff')), place };
+  } finally {
+    if (!isAll) piece.close();
+  }
+}
+
+/** What is on a canvas, as a file. JPEG has no transparency, so the canvas has none either. */
+async function jpegOf(canvas: HTMLCanvasElement): Promise<Blob> {
+  // Photos come many at a time, and each would hold its canvas until the browser got round to it.
+  const blob = await encode(canvas, 'image/jpeg', 0.88).finally(() => freeCanvas(canvas));
+  if (!blob) throw new Error('The browser could not encode the image');
+  return blob;
 }

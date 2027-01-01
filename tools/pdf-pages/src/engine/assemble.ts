@@ -7,12 +7,23 @@ import { keepOnce } from '@jackofsome/pdf/same';
 import { leaveBehind } from '@jackofsome/pdf/shared';
 import { load, pageFor, save } from '@jackofsome/pdf/write';
 import { SourceError, StillThereError, type Page } from './pages.ts';
+import { paperFor } from './photo.ts';
 
 export type SourceData =
   /** The password as `openDocument` gives it back, and which object of the file each page is, if all of them can be shown. */
   | { kind: 'pdf'; bytes: Uint8Array; password: string | null; pages?: PageRef[] }
-  /** JPEG bytes, already the right way up. */
-  | { kind: 'image'; bytes: Uint8Array; width: number; height: number };
+  /** How many pixels it has, and the parts that it is stored in, each drawn over the ones before it. */
+  | { kind: 'image'; width: number; height: number; parts: Part[] };
+
+/** Of a picture, in its pixels from the upper left corner. */
+export interface Part {
+  /** A JPEG, already the right way up. */
+  bytes: Uint8Array;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 /** What a page of a PDF looks like, as a JPEG, and how large the page is in points. */
 export interface Picture {
@@ -20,8 +31,6 @@ export interface Picture {
   width: number;
   height: number;
 }
-
-const A4 = [595.28, 841.89] as const;
 
 /**
  * Builds a new PDF from the chosen pages, in this order. Nothing from any other page gets into it. If that cannot be
@@ -86,12 +95,15 @@ export async function assemble(
     if (page) {
       result.addPage(page);
     } else if (source.kind === 'image') {
-      page = result.addPage(source.width > source.height ? [A4[1], A4[0]] : [...A4]);
-      const scale = Math.min(page.getWidth() / source.width, page.getHeight() / source.height);
-      const width = source.width * scale;
-      const height = source.height * scale;
-      const image = await result.embedJpg(source.bytes);
-      page.drawImage(image, { x: (page.getWidth() - width) / 2, y: (page.getHeight() - height) / 2, width, height });
+      const paper = paperFor(source);
+      page = result.addPage(pageFor(result, paper));
+      const scale = Math.min(paper.width / source.width, paper.height / source.height);
+      const left = (paper.width - source.width * scale) / 2;
+      const top = (paper.height + source.height * scale) / 2;
+      for (const { bytes, x, y, width, height } of source.parts) {
+        const image = await result.embedJpg(bytes);
+        page.drawImage(image, { x: left + x * scale, y: top - (y + height) * scale, width: width * scale, height: height * scale });
+      }
     }
     page!.setRotation(degrees((page!.getRotation().angle + choice.turn) % 360));
   }
