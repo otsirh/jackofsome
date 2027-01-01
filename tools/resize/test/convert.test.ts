@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { jpeg, png, pngFrame, pngFrameHead, pngFrames, pngRemark } from '../../../packages/image/test/files.ts';
+import { jpeg, png, pngAlone, pngFrame, pngFrameHead, pngFrames, pngRemark } from '../../../packages/image/test/files.ts';
 import { pageIn } from '../../../packages/image/test/page.ts';
 import { convert, type Settings } from '../src/convert.ts';
 
@@ -108,7 +108,7 @@ describe('in a browser', () => {
   test('a picture that would only get heavier is taken out of its file, without what else is in there', async () => {
     browser({ width: 40, height: 30 });
     const { result, capped } = await convert(light, asPng, false, signal);
-    expect(new Uint8Array(await result!.blob.arrayBuffer())).toEqual(png());
+    expect(new Uint8Array(await result!.blob.arrayBuffer())).toEqual(pngAlone());
     expect(result).toMatchObject({ blob: { type: 'image/png' }, size: { width: 40, height: 30 } });
     expect(capped).toBe(false);
   });
@@ -117,7 +117,7 @@ describe('in a browser', () => {
     // It is compared in parts, each of a million pixels, and for those there is room.
     const size = { width: 1500, height: 1000 };
     browser({ ...size, room: 1_200_000 });
-    expect(await convert(light, { ...asPng, maxBytes: 4000 }, false, signal)).toMatchObject({ result: { blob: { size: png().length }, size }, capped: false });
+    expect(await convert(light, { ...asPng, maxBytes: 4000 }, false, signal)).toMatchObject({ result: { blob: { size: pngAlone().length }, size }, capped: false });
     expect((await convert(light, { ...asPng, maxBytes: 3000 }, false, signal)).result).toBeNull();
   });
 

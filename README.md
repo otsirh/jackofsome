@@ -570,7 +570,8 @@ that was saved roughly takes more room when it is saved finely, and still loses 
 the file itself, and nothing that cannot be seen:
 
 - Only the parts that the picture needs are kept, and not the notes, the small copy of the image, a color profile or
-  what stands behind the end.
+  what stands behind the end. A PNG says then that its colors are sRGB. If they are not, the last of these points finds
+  that out.
 - The stored data has to be as long as the image is high, and no longer: a program that cuts an image may change only
   the height that the file says. A PNG is unpacked for this and a JPEG followed block by block. Of a WebP only the
   browser can tell, so it is given the same file without its last bytes, and with a row more, and has to refuse both.

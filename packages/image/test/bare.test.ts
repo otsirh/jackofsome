@@ -7,7 +7,7 @@ import { bareJpeg, DATA, type Component, type Rows } from '../src/jpeg.ts';
 import { barePng, isSeenInPng } from '../src/png.ts';
 import type { OutputType } from '../src/scale.ts';
 import { bareWebp, cutWebp, wholeWebp } from '../src/webp.ts';
-import { END, jpeg, join, noise, png, pngChunk, pngFrameHead, pngFrames, pngRemark, segment, u16, u32, webp, zeros, type JpegOptions } from './files.ts';
+import { END, jpeg, join, noise, png, pngAlone, pngChunk, pngFrameHead, pngFrames, pngRemark, segment, u16, u32, webp, zeros, type JpegOptions } from './files.ts';
 import { pageIn } from './page.ts';
 
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -30,12 +30,15 @@ describe('of a PNG', () => {
   test('only the picture is left', () => {
     const notes = [pngRemark('Anna'), pngChunk('tIME', zeros(7)), pngChunk('eXIf', 'Sofia'), pngFrames(1), pngFrameHead()];
     const file = png({ size: 300, before: notes, after: [pngRemark('and Boris')] });
-    expect(barePng(join(file, 'what was there before'))).toEqual(png({ size: 300 }));
-    expect(barePng(png())).toEqual(png());
+    expect(barePng(join(file, 'what was there before'))).toEqual(pngAlone(300));
+    expect(barePng(png())).toEqual(pngAlone());
+    expect(barePng(pngAlone())).toEqual(pngAlone());
+    // This one takes as many bytes as what is said of the colors.
+    expect(barePng(png({ before: [pngChunk('bKGD', [7])] }))).toEqual(pngAlone());
   });
 
   test('the colors that are only a hint go as well, and a list that the picture is made of stays', async () => {
-    expect(barePng(png({ before: [pngChunk('PLTE', noise(30))] }))).toEqual(png());
+    expect(barePng(png({ before: [pngChunk('PLTE', noise(30))] }))).toEqual(pngAlone());
     const listed = await saved(() => 255, (picture) => picture.png({ palette: true }));
     expect(new TextDecoder('latin1').decode(barePng(listed)!)).toContain('PLTE');
   });
@@ -308,7 +311,7 @@ describe('the picture of a file', () => {
   test('is what is stored there, and nothing else of the file', async () => {
     const picture = (await barePicture(file(), 'image/png', shown(), Infinity, signal))!;
     expect(picture.type).toBe('image/png');
-    expect(new Uint8Array(await picture.arrayBuffer())).toEqual(png());
+    expect(new Uint8Array(await picture.arrayBuffer())).toEqual(pngAlone());
     expect(open).toBe(1);
   });
 
@@ -321,9 +324,9 @@ describe('the picture of a file', () => {
   });
 
   test('is not even opened if it takes more bytes than asked for', async () => {
-    expect(await barePicture(file(), 'image/png', shown(), png().length - 1, signal)).toBeNull();
+    expect(await barePicture(file(), 'image/png', shown(), pngAlone().length - 1, signal)).toBeNull();
     expect(opened).not.toHaveBeenCalled();
-    expect(await barePicture(file(), 'image/png', shown(), png().length, signal)).not.toBeNull();
+    expect(await barePicture(file(), 'image/png', shown(), pngAlone().length, signal)).not.toBeNull();
   });
 
   test('is not handed over if the browser does not open it, or has no room for it', async () => {

@@ -267,6 +267,9 @@ export function png({ size = 1000, before = [] as Uint8Array[], after = [] as Ui
   return join([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], pngChunk('IHDR', u32(width), u32(height), [8, 2, 0, 0, 0]), ...before, ...parts, ...after, pngChunk('IEND'));
 }
 
+/** The same picture and nothing else, but that its colors are sRGB. */
+export const pngAlone = (size?: number) => png({ size, before: [pngChunk('sRGB', [0])] });
+
 /** What a PNG that moves says in front of its picture: how many frames there will be. */
 export const pngFrames = (count: number) => pngChunk('acTL', u32(count), u32(0));
 /** The place and the time of a frame. In front of the picture it makes that the first one. */

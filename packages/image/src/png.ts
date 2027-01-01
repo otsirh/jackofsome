@@ -39,7 +39,7 @@ function kindOf(head: Uint8Array) {
 }
 
 /**
- * The PNG with its picture and nothing else. Null if it is of a rare kind: with more shades than a screen has, or stored in several goes.
+ * The PNG with its picture and nothing else, but that its colors are sRGB. Null if it is of a rare kind: with more shades than a screen has, or stored in several goes.
  *
  * What is left out may say who made the picture, when and with what, or be the picture as it was before somebody cut it:
  * there are programs that write the new file over the old one, and leave the rest of that behind the end.
@@ -55,7 +55,9 @@ export function barePng(bytes: Uint8Array<ArrayBuffer>): Uint8Array | null {
   if (all.some(({ type }) => /^[A-Z]/.test(type) && !NEEDED.includes(type)) || !BARE.test(kept.map(({ type }) => type).join(' '))) return null;
   // No program looks into the last one.
   if (kept.at(-1)!.content.length > 0) return null;
-  return onePiece([bytes.subarray(0, 8), ...kept.map(({ whole }) => whole)], bytes);
+  const [head, ...rest] = kept.map(({ whole }) => whole);
+  // Never the file itself, even if it is as long: then what is left out of it takes as many bytes as what it now says.
+  return onePiece([bytes.subarray(0, 8), head!, SRGB, ...rest], new Uint8Array());
 }
 
 /**
