@@ -43,7 +43,8 @@ export default function JsonTool({ initialFile }: ToolProps) {
     return now.ok ? now.node : null;
   };
   // A file has it before its text, and what was pasted can have it as its first character.
-  const hasMark = (box.from && writingOf(box.from)?.hasMark) || settled.source.startsWith('\ufeff');
+  const writing = box.from && writingOf(box.from);
+  const hasMark = writing?.hasMark || settled.source.startsWith('\ufeff');
   // The tree is downloaded in lines, as it is under "Formatted".
   const isUpToDate = useUpToDate({ source, view }, (one, other) => one.source === other.source && (one.view === 'minified') === (other.view === 'minified'));
   const showProblem = () => {
@@ -61,7 +62,8 @@ export default function JsonTool({ initialFile }: ToolProps) {
       <section className={css.result} aria-live="polite">
         {result.ok ? (
           <Result
-            node={result.node} duplicateKeys={result.duplicateKeys} hasMark={hasMark} latest={latestNode} isUpToDate={isUpToDate} from={box.from} view={view}
+            node={result.node} duplicateKeys={result.duplicateKeys} hasMark={hasMark} encoding={writing?.encoding} latest={latestNode} isUpToDate={isUpToDate}
+            from={box.from} view={view}
             onView={(view) => change((kept) => ({ ...kept, view }))} onSaved={() => setBox((box) => savedElsewhere(box, source))}
           />
         ) : result.problem.code === 'empty' ? (
@@ -87,6 +89,8 @@ interface ResultProps {
   duplicateKeys: string[];
   /** Whether it starts with a byte order mark. Whoever reads JSON may pass over one, as it is done here, but many programs do not. */
   hasMark: boolean;
+  /** What the file was read as. Other programs expect UTF-8, which RFC 8259 asks for, and so nothing tells them of another one. */
+  encoding?: string;
   /** What is in the box at this moment: `node`, unless the page still has to catch up, or null if it is no JSON any more. */
   latest: () => JsonNode | null;
   /** Whether a file that is made now would still be the same, see `downloadBlob()`. */
@@ -99,7 +103,7 @@ interface ResultProps {
   onSaved: () => void;
 }
 
-function Result({ node, duplicateKeys, hasMark, latest, isUpToDate, from, view, onView, onSaved }: ResultProps) {
+function Result({ node, duplicateKeys, hasMark, encoding = 'UTF-8', latest, isUpToDate, from, view, onView, onSaved }: ResultProps) {
   const t = useMessages(messages);
   const [selection, setSelection] = useState<Selection | null>(null);
   // A layout effect, so that the buttons for a row go in the same moment as the row, and nobody can press them after that.
@@ -133,7 +137,8 @@ function Result({ node, duplicateKeys, hasMark, latest, isUpToDate, from, view, 
         </div>
       </div>
       {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}><Sentence>{t.duplicates(inList(duplicateKeys))}</Sentence></p>}
-      {hasMark && <p className={`notice ${css.notice}`}>{t.mark}</p>}
+      {encoding !== 'UTF-8' ? <p className={`notice ${css.notice}`}><Sentence>{t.encoding(setApart(encoding))}</Sentence></p>
+        : hasMark && <p className={`notice ${css.notice}`}>{t.mark}</p>}
       {view === 'tree' ? (
         <>
           <SelectedRow selection={selection} isCurrent={() => latest() === node} onSaved={onSaved} />

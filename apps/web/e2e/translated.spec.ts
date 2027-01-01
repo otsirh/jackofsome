@@ -97,10 +97,13 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
       [`{"zebra1": "${'zebra'.repeat(50)}" "zebra"}`, 'Line 1, column 265'],
       ['{"zebra1":\u00a01}', 'no-break space'],
       ['\ufeff{"zebra1": 1}', 'At the start there is a byte order mark'],
+      ['{"zebra1": "zebra\u200bzebra"}', 'Valid JSON'],
     ] as const) {
       await fill(twins, 'JSON', text);
       await twins.expectSame(says);
     }
+    await twins.both((person) => person.site.drop({ name: 'zebra.json', bytes: Buffer.from('\ufeff{"zebra1": 1}', 'utf16le') }, textbox(person, 'JSON')));
+    await twins.expectSame('This file was read as');
     await fill(twins, 'JSON', '{"zebra1": [1]}');
     await press(twins, 'Formatted');
     await fill(twins, 'JSON', '{"zebra1": [2, 3]}');

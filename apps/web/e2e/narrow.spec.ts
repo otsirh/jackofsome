@@ -150,6 +150,9 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await button(page, 'twice: 2').click();
     await expect(page.getByText('This row has no path')).toBeVisible();
     await site.expectToFit('a selected row that no path leads to');
+    await page.getByRole('textbox').fill(`{"id": "${LONG}${'\u200b\u2060'.repeat(20)}"}`);
+    await expect(page.locator('[data-code]')).toBeVisible();
+    await site.expectToFit('a value with characters that nobody can see');
     await button(page, 'Formatted').click();
     await site.expectToFit('the formatted text');
     await page.getByRole('textbox').fill(JSON.stringify(LONG.repeat(600)));
@@ -179,6 +182,9 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await page.clock.runFor(10_000);
     await expect(page.getByText(LATE)).toBeVisible();
     await site.expectToFit('a file that has not arrived yet');
+    await site.drop({ name: 'old.json', bytes: Uint8Array.of(...Buffer.from('{"city": "'), 0xd6, 0xe5, 0xed, 0xe0, 0x22, 0x7d) }, page.locator('.text-pane'));
+    await expect(page.getByText('was read as Windows-1251')).toBeVisible();
+    await site.expectToFit('a file in an old encoding');
   },
 
   async 'pdf-compress'(page, site) {

@@ -14,6 +14,7 @@ const texts: Texts = {
   valid: '有効なJSON',
   duplicates: (keys: string) => `同じオブジェクト内で重複しているキー：${keys}。ほとんどのプログラムは最後の値だけを保持します。`,
   mark: '先頭に、目に見えないバイトオーダーマーク（BOM）があります。JSONには入れないことになっていて、これがあるファイルを受け付けないプログラムも多くあります。「コピー」と「ダウンロード」では、BOMのないJSONを取得できます。',
+  encoding: (name: string) => `このファイルは${name}として読み込みました。JSONの文字コードはUTF-8と決まっています。それ以外では、文字化けするプログラムや、ファイルを受け付けないプログラムが多くあります。「ダウンロード」では、UTF-8のファイルを取得できます。`,
   where: (line: number, column: number) => `${line}行目、${column}列目`,
   show: 'テキストで表示',
   ordinarySpaces: '通常の空白に置き換える',

@@ -15,6 +15,7 @@ const texts: Texts = {
   valid: 'JSON valid',
   duplicates: (keys: string) => `Chei repetate în același obiect: ${keys}. Majoritatea programelor păstrează doar ultima valoare.`,
   mark: 'La început se află un marcaj al ordinii octeților (BOM), pe care nu îl vede nimeni. Nu are ce căuta în JSON, iar multe programe refuză un fișier care îl are. Cu „Copiază” și „Descarcă” obții JSON-ul fără el.',
+  encoding: (name: string) => `Fișierul a fost citit ca ${name}. JSON-ul trebuie să fie în UTF-8, altfel multe programe afișează litere greșite sau refuză fișierul. Cu „Descarcă” obții un fișier în UTF-8.`,
   where: (line: number, column: number) => `Rândul ${line}, coloana ${column}`,
   show: 'Arată în text',
   ordinarySpaces: 'Înlocuiește cu spații obișnuite',

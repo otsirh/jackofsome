@@ -2114,8 +2114,9 @@ Has its own parser (`parse.ts`) instead of `JSON.parse`: it says where and why t
 exactly as they are written (`JSON.parse` rounds the long ones) and warns about repeated keys.
 
 A byte order mark at the start is no mistake: whoever writes JSON must not put one there, and whoever reads it may pass over it
-([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259#section-8.1)). Many programs do not, and refuse the file. So the JSON is
-valid, and a note says that the mark is there. What is copied or downloaded has none.
+([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259#section-8.1)). Many programs do not, and refuse the file. So the JSON
+is valid, and a note says that the mark is there. What is copied or downloaded has none. The same RFC wants all JSON in
+UTF-8. A file in an old encoding or in UTF-16 is read all the same, and a note says what it was read as.
 
 The line and the column of a mistake are the ones a person sees in the box: an emoji is one character, and a byte order
 mark at the start is none. `showInText` in `packages/kit` brings the place into view, because most browsers do not

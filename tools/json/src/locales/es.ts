@@ -14,6 +14,7 @@ const texts: Texts = {
   valid: 'JSON válido',
   duplicates: (keys: string) => `Claves repetidas en un mismo objeto: ${keys}. La mayoría de los programas solo conservan el último valor.`,
   mark: 'Al principio hay una marca de orden de bytes (BOM), que nadie ve. En JSON no debe haberla, y muchos programas rechazan un archivo que la tiene. Con “Copiar” y “Descargar” obtienes el JSON sin ella.',
+  encoding: (name: string) => `El archivo se leyó como ${name}. El JSON tiene que estar en UTF-8; si no, muchos programas muestran letras equivocadas o rechazan el archivo. Con “Descargar” obtienes un archivo en UTF-8.`,
   where: (line: number, column: number) => `Línea ${line}, columna ${column}`,
   show: 'Ver en el texto',
   ordinarySpaces: 'Reemplazar por espacios normales',

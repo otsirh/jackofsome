@@ -14,6 +14,7 @@ const texts: Texts = {
   valid: 'Gültiges JSON',
   duplicates: (keys: string) => `Mehrfach vorhandene Schlüssel in einem Objekt: ${keys}. Die meisten Programme behalten nur den letzten Wert.`,
   mark: 'Am Anfang steht eine Bytereihenfolge-Markierung (BOM), die niemand sieht. In JSON gehört sie nicht, und viele Programme lehnen eine Datei damit ab. Mit „Kopieren“ und „Herunterladen“ bekommst du das JSON ohne sie.',
+  encoding: (name: string) => `Die Datei wurde als ${name} gelesen. JSON muss in UTF-8 sein, sonst zeigen viele Programme falsche Buchstaben oder lehnen die Datei ab. Mit „Herunterladen“ bekommst du eine Datei in UTF-8.`,
   where: (line: number, column: number) => `Zeile ${line}, Spalte ${column}`,
   show: 'Im Text zeigen',
   ordinarySpaces: 'Durch normale Leerzeichen ersetzen',

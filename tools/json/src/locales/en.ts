@@ -13,6 +13,7 @@ const texts = {
   valid: 'Valid JSON',
   duplicates: (keys: string) => `Keys repeated within one object: ${keys}. Most programs keep only the last value.`,
   mark: 'At the start there is a byte order mark (BOM), which nobody can see. It does not belong in JSON, and many programs refuse a file that has one. “Copy” and “Download” give you the JSON without it.',
+  encoding: (name: string) => `This file was read as ${name}. JSON has to be in UTF-8, or many programs show wrong letters or refuse the file. “Download” gives you one in UTF-8.`,
   where: (line: number, column: number) => `Line ${line}, column ${column}`,
   show: 'Show in text',
   ordinarySpaces: 'Replace with ordinary spaces',

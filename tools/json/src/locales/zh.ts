@@ -14,6 +14,7 @@ const texts: Texts = {
   valid: 'JSON 有效',
   duplicates: (keys: string) => `同一对象中有重复的键：${keys}。大多数程序只保留最后一个值。`,
   mark: '开头有一个看不见的字节顺序标记（BOM）。JSON 中不应有它，许多程序会拒绝带有它的文件。使用“拷贝”或“下载”得到的 JSON 不含这个标记。',
+  encoding: (name: string) => `文件按 ${name} 读取。JSON 必须使用 UTF-8，否则许多程序会显示错误的文字或拒绝该文件。使用“下载”得到的是 UTF-8 文件。`,
   where: (line: number, column: number) => `第 ${line} 行，第 ${column} 列`,
   show: '在文本中显示',
   ordinarySpaces: '替换为普通空格',

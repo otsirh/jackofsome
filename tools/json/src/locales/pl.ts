@@ -15,6 +15,7 @@ const texts: Texts = {
   valid: 'Poprawny JSON',
   duplicates: (keys: string) => `Powtórzone klucze w jednym obiekcie: ${keys}. Większość programów zachowuje tylko ostatnią wartość.`,
   mark: 'Na początku jest znacznik kolejności bajtów (BOM), którego nikt nie widzi. W JSON-ie nie powinno go być i wiele programów odrzuca plik, który go ma. „Kopiuj” i „Pobierz” dają JSON bez niego.',
+  encoding: (name: string) => `Plik odczytano jako ${name}. JSON musi być w UTF-8, bo inaczej wiele programów pokaże złe litery albo odrzuci plik. „Pobierz” daje plik w UTF-8.`,
   where: (line: number, column: number) => `Wiersz ${line}, kolumna ${column}`,
   show: 'Pokaż w tekście',
   ordinarySpaces: 'Zamień na zwykłe spacje',

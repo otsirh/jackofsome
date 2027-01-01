@@ -32,9 +32,9 @@ test('what is copied and downloaded has no byte order mark, as it says', async (
     navigator.clipboard.writeText = async (text) => void document.documentElement.setAttribute('data-copied', text);
   });
   await page.getByRole('button', { name: 'One line' }).or(input(page)).first().waitFor();
-  for (const file of [marked, inUtf16]) {
+  for (const [file, note] of [[marked, mark(page)], [inUtf16, page.getByText('was read as UTF-16')]] as const) {
     await site.drop(file, input(page));
-    await expect(mark(page)).toBeVisible();
+    await expect(note).toBeVisible();
     await page.getByRole('button', { name: 'One line' }).click();
     expect(textOf(await site.download(page.getByRole('button', { name: 'Download' })))).toBe(TEXT);
     await page.getByRole('button', { name: 'Copy', exact: true }).click();
