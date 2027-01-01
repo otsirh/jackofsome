@@ -1862,6 +1862,8 @@ Limitations:
 - Of a picture that several pages draw, all that a kept page draws counts as shown, also where something else lies on top
   of it, or where a round shape or a layer that is switched off hides it.
 - What a button does goes along as it is written. If its script names a field of a deleted page, the name stays.
+- Fonts come along whole, so they keep the letters of deleted pages too, and in scans that are packed as JBIG2 and share
+  their shapes these stay as well. Only pdf-redact makes both anew.
 - Images are scaled down to 2200 pixels on the long side and placed on an A4 sheet.
 
 ### pdf-redact: redact a PDF
