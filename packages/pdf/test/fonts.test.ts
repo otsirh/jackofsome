@@ -106,6 +106,19 @@ describe('a page looks and reads as before', () => {
     expect([telling, said(doc).includes('/BaseFont /AAAAAA+Own')]).toEqual([[1], true]);
   });
 
+  test('the letters of a font to fill in a field with are drawings, and the font that they write with has only what they need', async () => {
+    const letters = inOrder([HIDDEN]);
+    const { telling, doc } = await cut(document([`BT /F1 12 Tf ${codes(HIDDEN, letters)} Tj ET`, ''], '/F1 20 0 R', {
+      ...ordered(letters), 1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [30 0 R] >> >>', 5: '<< /Type /Page /Parent 2 0 R /Contents 6 0 R /Annots [30 0 R] >>',
+      // Nobody has typed anything yet.
+      30: '<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [50 600 300 640] /F 4 /DA (/F2 12 Tf) /AP << /N 31 0 R >> >>',
+      31: stream('', `${DRAWING} /Resources << /Font << /F2 32 0 R >> >>`),
+      32: `<< /Type /Font /Subtype /Type3 /FontBBox [0 0 0 0] /FontMatrix [0.001 0 0 0.001 0 0] /FirstChar 1 /LastChar 1 /Widths [1000] /Encoding << /Type /Encoding /Differences [1 /a] >> /CharProcs << /a 33 0 R >> /Resources << /Font << /F1 20 0 R >> >> >>`,
+      33: stream(`1000 0 d0 BT /F1 1000 Tf ${codes('т', letters)} Tj ET`),
+    }));
+    expect([telling, said(doc).includes(`/Widths [ ${letters.map(advanceOf).join(' ')} ]`), said(doc).includes(`/Widths [ ${advanceOf('т')} ]`)]).toEqual([[], false, true]);
+  });
+
   test('a font that is not in the file tells nothing if it lists the widths of all its signs', async () => {
     const font = { 20: `<< /Type /Font /Subtype /TrueType /BaseFont /ArialMT /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 255 /Widths [${Array.from({ length: 224 }, (_, index) => 300 + index).join(' ')}] /FontDescriptor 21 0 R >>`, 21: descriptor('ArialMT', 32, '') };
     const { telling, doc } = await cut(form(font, { all: '/DR << /Font << /F1 20 0 R >> >>', text: '(Opit)' }));
@@ -352,6 +365,21 @@ test.each<[string, string, Objects]>([
   const doc = await PDFDocument.load(document(['', '/X Do'], `>> /XObject << ${drawings} >> /Font <<`, { ...ordered(letters), ...objects }));
   expect(await cutFonts(doc, [1])).toEqual([]);
   expect(said(doc)).toContain(`/Widths [ ${[5, 6].map((code) => advanceOf(letters[code - 1]!)).join(' ')} ]`);
+});
+
+test.each([
+  ['the font has no list of its own', ''],
+  // pdf.js does not look in the one of the page then, and other readers may.
+  ['its list does not have it', '/Resources << >>'],
+])('a letter that is a drawing writes with a font of the page, and the page with that is named: %s', async (_, resources) => {
+  const letters = inOrder([HIDDEN]);
+  const { telling, doc } = await cut(document([`BT /F1 12 Tf ${codes(HIDDEN, letters)} Tj ET`, 'BT /F2 12 Tf 50 700 Td <01> Tj ET'], '/F1 20 0 R /F2 30 0 R', {
+    ...ordered(letters),
+    30: `<< /Type /Font /Subtype /Type3 /FontBBox [0 0 0 0] /FontMatrix [0.001 0 0 0.001 0 0] /FirstChar 1 /LastChar 1 /Widths [1000] /Encoding << /Type /Encoding /Differences [1 /a] >> /CharProcs << /a 31 0 R >> ${resources} >>`,
+    31: stream(`1000 0 d0 BT /F1 1000 Tf ${codes('т', letters)} Tj ET`),
+  }));
+  expect(said(doc)).toContain(`/Widths [ ${letters.map(advanceOf).join(' ')} ]`);
+  expect(telling).toEqual([1]);
 });
 
 test('only the pages that have such a font are named, and only if a page that goes has it too', async () => {

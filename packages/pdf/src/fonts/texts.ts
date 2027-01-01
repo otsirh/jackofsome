@@ -45,9 +45,9 @@ export class Texts {
   private readonly byWords = new Map<string, Shown>();
   private readonly places = new Map<PDFRawStream, Map<number, Place>>();
   /** What was read already, with which lists and, if it asks for something that they do not have, with which ones around them. */
-  private readonly met = new Map<PDFRawStream, Set<string>>();
+  private readonly met = new Map<PDFObject, Set<string>>();
   /** What is being read: a drawing, the one in it, and so on. */
-  private readonly open = new Set<PDFRawStream>();
+  private readonly open = new Set<PDFObject>();
   /** The lists of which nobody knows what is written with them. */
   private readonly givenUp = new Set<PDFDict>();
   private readonly numbers = new Map<unknown, number>();
@@ -82,8 +82,10 @@ export class Texts {
       const called = this.nameForTyping(field);
       for (const look of allLooksOf(field)) for (const list of look instanceof PDFRawStream ? listsOn(look.dict) : []) {
         const fonts = list.lookup(FONT);
-        const font = called !== undefined && fonts instanceof PDFDict ? this.font(fonts.lookup(nameOf(called))) : undefined;
-        if (font) font.isUnsure = true;
+        const font = called !== undefined && fonts instanceof PDFDict ? fonts.lookup(nameOf(called)) : undefined;
+        if (!(font instanceof PDFDict)) continue;
+        this.drawLetters(font, [list, ...lists, ...ofForm]);
+        this.font(font)!.isUnsure = true;
       }
     }
   }
@@ -107,9 +109,6 @@ export class Texts {
       this.byWords.set(words, shown);
       this.byFont.set(dict, shown);
       shown.fonts.add(dict);
-      // The letters of some fonts are small drawings, and may have a text in them.
-      // They begin with what is set for the text that they are in, and nobody asks here what that is.
-      for (const letter of valuesOf(dict.lookup(name('CharProcs')))) if (letter instanceof PDFRawStream) this.draw(letter, listsOn(dict), [], { isSpaced: true });
     }
     return shown;
   }
@@ -125,16 +124,30 @@ export class Texts {
    * anything in it asks for that. If not, it is read only once, and all the pages may draw it.
    */
   private draw(drawing: PDFRawStream, lists: PDFDict[], around: PDFDict[], state: State): boolean {
-    const keyOf = (...more: unknown[]) => [...lists, state.font, state.isSpaced, ...more].map((thing) => this.numberOf(thing)).join();
+    return this.once(drawing, lists, around, state, () => this.read([drawing], lists, around, state));
+  }
+
+  /** The letters of some fonts are small drawings, and may have a text in them. Without a list of its own pdf.js takes the one of the page. */
+  private drawLetters(font: PDFDict, around: PDFDict[]): boolean {
+    const [lists, letters] = [listsOn(font), font.lookup(name('CharProcs'))];
+    // They begin with what is set for the text that they are in, and nobody asks here what that is.
+    const state = { isSpaced: true };
+    return letters instanceof PDFDict && this.once(font, lists, around, state, () =>
+      // All of them are read, also after the first one that looks around.
+      valuesOf(letters).map((letter) => letter instanceof PDFRawStream && this.draw(letter, lists, around, state)).some(Boolean));
+  }
+
+  private once(thing: PDFObject, lists: PDFDict[], around: PDFDict[], state: State, read: () => boolean): boolean {
+    const keyOf = (...more: unknown[]) => [...lists, state.font, state.isSpaced, ...more].map((one) => this.numberOf(one)).join();
     const [own, whole] = [keyOf(), keyOf('around', ...around)];
-    const known = this.met.get(drawing) ?? new Set();
-    this.met.set(drawing, known);
+    const known = this.met.get(thing) ?? new Set();
+    this.met.set(thing, known);
     // In a damaged file a drawing may lead to itself.
-    if (known.has(own) || this.open.has(drawing)) return false;
+    if (known.has(own) || this.open.has(thing)) return false;
     if (known.has(whole)) return true;
-    this.open.add(drawing);
-    const looksAround = this.read([drawing], lists, around, state);
-    this.open.delete(drawing);
+    this.open.add(thing);
+    const looksAround = read();
+    this.open.delete(thing);
     known.add(looksAround ? whole : own);
     return looksAround;
   }
@@ -170,6 +183,7 @@ export class Texts {
     };
     /** The font that comes next. pdf.js does not look around for it, and others do. So nobody can say which letters it is that they show. */
     const take = (font: PDFObject | undefined, isAround = false, before?: Shown): Shown | undefined => {
+      if (font instanceof PDFDict && this.drawLetters(font, [...lists, ...around])) looksAround = true;
       if (!isAround || !font) return this.font(font);
       this.giveUp(lists.concat(around)[0]!.context.obj({ Font: { Font: font } }));
       return before;

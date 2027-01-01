@@ -23,6 +23,8 @@ function leadsTo(doc: PDFDocument, looksAround: boolean): string[] {
       found.push(`${command} ${list?.get(key)}`);
       const thing = list?.lookup(key);
       if (thing instanceof PDFRawStream) read(thing, [...listsOf(thing.dict), ...lists]);
+      const letters = thing instanceof PDFDict && thing.lookup(name('CharProcs'));
+      if (letters instanceof PDFDict) for (const key of letters.keys()) read(letters.lookup(key) as PDFRawStream, [...listsOf(thing as PDFDict), ...lists]);
     }
   };
   const form = doc.catalog.lookup(name('AcroForm'));
@@ -69,6 +71,10 @@ test.each<[string, Objects, string[], string[]]>([
     5: page(6, '/Font << /R1 50 0 R /F6 51 0 R /F8 53 0 R >> /XObject << /X9 10 0 R /X7 11 0 R >>'), 6: stream('/X9 Do /R1 9 Tf'),
     10: drawing('/F6 9 Tf /R1 9 Tf /F7 9 Tf /X7 Do', '/Resources << /Font << /R1 52 0 R >> >>'), 11: drawing('/F8 9 Tf'),
   }, ['/R1 Do /R1 9 Tf'], ['<< /Font << /R1 50 0 R /R2 51 0 R /R4 53 0 R >> /XObject << /R1 10 0 R /R2 11 0 R >> >>']],
+  ['a letter is a drawing, and has a picture that only the list of the page has', {
+    5: page(6, '/Font << /F4 20 0 R /F6 50 0 R >> /XObject << /X7 60 0 R /X9 61 0 R >>'), 6: stream('/F4 9 Tf'),
+    20: '<< /Type /Font /Subtype /Type3 /CharProcs << /a 21 0 R >> >>', 21: stream('1000 0 d0 /X9 Do'),
+  }, ['/R1 9 Tf'], ['<< /Font << /R1 20 0 R >> /XObject << /R1 61 0 R >> >>']],
   ['a note has no list, and is on a page with none at first and then on others', {
     2: '<< /Type /Pages /Kids [3 0 R 5 0 R 7 0 R 9 0 R] /Count 4 /MediaBox [0 0 100 100] >>',
     5: `<< /Type /Page /Parent 2 0 R /Contents 6 0 R ${look(11, '/Subtype /Stamp')} >>`, 6: stream(''), 11: drawing('/F4 9 Tf'),
