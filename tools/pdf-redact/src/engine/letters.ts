@@ -1,6 +1,6 @@
 import { AnnotationMode, normalizeUnicode, OPS, Util, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { clipTo, overlap, rectFrom, type Point, type Rect } from '../boxes.ts';
-import { asLetters, UNREAD } from './same.ts';
+import { asLetters, GAP, UNREAD } from './same.ts';
 
 /** Where the drawing of a page has a letter: in which of the texts that are drawn one after another, and as which piece of that text. */
 export type Drawn = readonly [text: number, piece: number];
@@ -176,11 +176,94 @@ function turned(pieces: Piece[], stretches: RegExp, change = (stretch: Piece[]) 
   return [...parts, pieces.slice(done)].flat();
 }
 
+/** A part of a line with no wide gap in it: a line of a column, or one of a cell in a table. */
+interface Stretch {
+  pieces: Piece[];
+  /** Where it begins and ends along its line, and how high that line is, all in the direction it is written in. */
+  from: number;
+  to: number;
+  at: number;
+  size: number;
+  direction: string;
+}
+
+/** In font sizes, how far below a line the next one of the same column may be. That is a little more than where every other line is left empty. */
+const NEXT_LINE = 2.5;
+/** No table has as many cells side by side, and a broken page may have all it says in one place. */
+const MOST_CELLS = 1000;
+
+/**
+ * The same pieces a column after the other, or nothing if they come like that anyway. Many a statement of a bank is printed a
+ * line at a time, right across the table. If a name goes on in the next line of its cell, what stands in the other cells is
+ * between its two parts then. In a text in two columns it can be the same.
+ */
+function byColumns(pieces: Piece[]): Piece[] | undefined {
+  const stretches: Stretch[] = [];
+  let isOpen = false;
+  for (const piece of pieces) {
+    const { item, str } = piece;
+    const last = stretches.at(-1);
+    if (!item) {
+      // In a narrow column with straight edges there may be room for a letter between two words, but hardly for two.
+      if (/[\n\v]|\t\t/.test(str)) isOpen = false;
+      else if (isOpen) last!.pieces.push(piece);
+      continue;
+    }
+    const [a, b, , , x, y] = item.transform as Matrix;
+    const unit = Math.hypot(a!, b!) || 1;
+    const from = (x! * a! + y! * b!) / unit;
+    const to = from + item.width;
+    if (last && isOpen) {
+      last.pieces.push(piece);
+      last.from = Math.min(last.from, from);
+      last.to = Math.max(last.to, to);
+    } else {
+      const direction = item.dir === 'ttb' ? item.dir : [a!, b!].map((along) => (along / unit).toFixed(1)).join(' ');
+      stretches.push({ pieces: [piece], from, to, at: (y! * a! - x! * b!) / unit, size: sizeOf(item), direction });
+      isOpen = true;
+    }
+  }
+
+  // Where Chinese is written from the top down, its lines are the columns.
+  const fromTheTop = stretches.filter(({ direction }) => direction !== 'ttb').sort((one, other) => other.at - one.at);
+  const below = new Map<Stretch, Stretch>();
+  const isBelow = new Set<Stretch>();
+  for (const [index, one] of fromTheTop.entries()) {
+    let nearest: Stretch | undefined;
+    for (const other of fromTheTop.slice(index + 1, index + MOST_CELLS)) {
+      const down = (one.at - other.at) / one.size;
+      if (down > NEXT_LINE || (nearest && nearest.at - other.at > 0.5 * one.size)) break;
+      const shared = Math.min(one.to, other.to) - Math.max(one.from, other.from);
+      if (down < 0.5 || other.direction !== one.direction || shared < 0.5 * Math.min(one.to - one.from, other.to - other.from)) continue;
+      if (!nearest || other.from < nearest.from) nearest = other;
+    }
+    if (!nearest || isBelow.has(nearest)) continue;
+    below.set(one, nearest);
+    isBelow.add(nearest);
+  }
+
+  const columns = stretches.filter((stretch) => !isBelow.has(stretch)).map((top) => {
+    const column: Stretch[] = [];
+    for (let next: Stretch | undefined = top; next; next = below.get(next)) column.push(next);
+    return column;
+  });
+  if (columns.flat().every((stretch, index) => stretch === stretches[index])) return undefined;
+  // What is at the end of a column does not go on at the top of whichever comes next here.
+  return columns.flatMap((column) => [...column.flatMap(({ pieces }) => [...pieces, { str: '\n', kind: '|' }]), { str: GAP, kind: '|' }]);
+}
+
 /** The letters that pdf.js gives. Where a font does not name one, there is a character that nobody writes. */
 const named = (text: string) => asLetters(text.replace(/[\0-\x08\x0e-\x1f\x7f-\x9f]/g, UNREAD));
 
 /** Left as it was drawn: an "ﬁ" that is one letter on the page would otherwise be two. */
 const itemsOf = async (page: PDFPageProxy): Promise<Items> => (await page.getTextContent({ disableNormalization: true })).items;
+
+/** The pieces of a page line by line, as they are drawn, and once more by columns if that is another order. */
+function readingsOf(items: Items): Piece[][] {
+  const pieces = piecesOf(items);
+  const columns = byColumns(pieces);
+  return columns ? [pieces, columns] : [pieces];
+}
 
 /** What a page says, letter for letter as `lettersOf` has it. */
 export async function textOn(page: PDFPageProxy): Promise<string> {
@@ -188,7 +271,10 @@ export async function textOn(page: PDFPageProxy): Promise<string> {
   // Where the letters are takes a reading of all that the page draws. In Arabic there is no way around it: "لا" is one shape
   // in many fonts, and pdf.js turns its letters around with the rest of the line.
   const mayBeTurned = items.some((item) => 'str' in item && item.dir === 'rtl' && item.str.trim().length > 1);
-  return (mayBeTurned ? (await lettersFrom(page, items)).map(({ text }) => text) : piecesOf(items).map(({ str, item }) => (item ? named(str) : str))).join('');
+  const texts = mayBeTurned
+    ? (await lettersFrom(page, items)).map((letters) => letters.map(({ text }) => text))
+    : readingsOf(items).map((pieces) => pieces.map(({ str, item }) => (item ? named(str) : str)));
+  return texts.map((text) => text.join('')).join(`\n${GAP}`);
 }
 
 /** What draws only the text of a page. pdf.js does not give the text of what lies on it either. */
@@ -197,14 +283,15 @@ const readPlaces = async (page: PDFPageProxy) => drawnOn(page, await page.getOpe
 /**
  * The text of a page, letter by letter, in the order it is read. pdf.js puts the text together, but
  * then says only where each piece of it starts and how long it is. Where every letter goes is in the
- * operations that draw the page, and they come in the same order as the pieces.
+ * operations that draw the page, and they come in the same order as the pieces. If the page has columns
+ * that are not drawn one after another, the same letters come once more, in the order of those.
  */
-export const lettersOf = async (page: PDFPageProxy, read = () => readPlaces(page)): Promise<Letter[]> => lettersFrom(page, await itemsOf(page), read);
+export const lettersOf = async (page: PDFPageProxy, read = () => readPlaces(page)): Promise<Letter[][]> => lettersFrom(page, await itemsOf(page), read);
 
-async function lettersFrom(page: PDFPageProxy, items: Items, read = () => readPlaces(page)): Promise<Letter[]> {
-  const pieces = piecesOf(items);
+async function lettersFrom(page: PDFPageProxy, items: Items, read = () => readPlaces(page)): Promise<Letter[][]> {
+  const readings = readingsOf(items);
   // A scanned page. Its picture would be unpacked for nothing.
-  if (!pieces.some(({ item }) => item)) return [];
+  if (!readings[0]!.some(({ item }) => item)) return [[]];
 
   const places = (await read()).filter(({ note }) => note === undefined);
   const view = page.getViewport({ scale: 1 });
@@ -252,18 +339,18 @@ async function lettersFrom(page: PDFPageProxy, items: Items, read = () => readPl
     drawnIn.set(item, (dir === 'rtl' ? line.reverse() : line).flat());
   }
 
-  const letters: Letter[] = [];
-  for (const { str, item, again } of pieces) {
-    const before = letters.at(-1);
-    if (item) {
-      const own = drawnIn.get(item)!;
-      for (const copy of again!) drawnIn.get(copy)!.forEach(({ drawn }, index) => own[index]?.drawn.push(...drawn));
-      letters.push(...own);
-    } else if (before) {
-      letters.push(...Array.from(str, (text) => ({ ...before, text, drawn: [] })));
-    }
+  for (const { item, again } of readings[0]!) {
+    for (const copy of again ?? []) drawnIn.get(copy)!.forEach(({ drawn }, index) => drawnIn.get(item!)![index]?.drawn.push(...drawn));
   }
-  return letters;
+  return readings.map((pieces) => {
+    const letters: Letter[] = [];
+    for (const { str, item } of pieces) {
+      const before = letters.at(-1);
+      if (item) letters.push(...drawnIn.get(item)!);
+      else if (before) letters.push(...Array.from(str, (text) => ({ ...before, text, drawn: [] })));
+    }
+    return letters;
+  });
 }
 
 const startsAt = ({ start }: Place, matrix: Matrix) => Math.hypot(start.x - matrix[4]!, start.y - matrix[5]!) < 0.01;

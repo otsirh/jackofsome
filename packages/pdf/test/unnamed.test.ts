@@ -103,3 +103,8 @@ test.each<[what: string, codes: string, font: Font | Promise<Font>, text: string
 ])('what a font does say stays as it is read: %s', async (_, codes, font, text) => {
   expect(await read(codes, font)).toBe(text);
 });
+
+test('a hyphen that only divides a word at the end of its line is read like any other that can be seen', async () => {
+  const letters = { 45: '-', 65: 'М', 66: 'а' };
+  expect(await read('(AB-)', insideFont(10, letters, { says: '/ToUnicode 14 0 R' }).then((font) => ({ ...font, 14: table('<2D> <00AD>', '<41> <041C>', '<42> <0430>') })))).toBe('Ма-');
+});

@@ -648,7 +648,7 @@ describe('what cannot be done safely is not done', () => {
 describe('where the letters are', () => {
   /** The letters and where the middle of each is, from the left and from the top. It is 3.5 above the line. */
   const middles = async (page: PDFPageProxy) =>
-    (await lettersOf(page)).filter(({ text }) => text.trim()).map(({ text, rect }) => [
+    (await lettersOf(page))[0]!.filter(({ text }) => text.trim()).map(({ text, rect }) => [
       text, Number((rect.x + rect.width / 2).toFixed(2)), Number((rect.y + rect.height / 2).toFixed(2)),
     ]);
 
@@ -670,11 +670,22 @@ describe('where the letters are', () => {
     expect(await middles(await drawn(operators))).toEqual(expected);
   });
 
+  test('and once more by columns, if those are not drawn one after another', async () => {
+    const read = async (operators: string) =>
+      (await lettersOf(await drawn(operators))).map((letters) => letters.map(({ text }) => text).join('').replace(/\t+/g, '\t').trim());
+    const column = (left: number, lines: string) => `BT /F1 10 Tf 12 TL ${left} 300 Td ${lines} ET`;
+    expect(await read(`${column(20, '(ab) Tj T* (cd) Tj')} ${column(120, '(ef) Tj T* (gh) Tj')}`)).toEqual(['ab\ncd\nef\ngh']);
+    const across = '(ab) Tj 100 0 Td (ef) Tj -100 -12 Td (cd) Tj 100 0 Td (gh) Tj -100 -40 Td (i) Tj ET';
+    const both = ['ab\tef\ncd\tgh\ni', 'ab\ncd\n\0ef\ngh\n\0i\n\0'];
+    expect(await read(`BT /F1 10 Tf 20 300 Td ${across}`)).toEqual(both);
+    expect(await read(`BT /F1 10 Tf 0 1 -1 0 100 100 Tm ${across}`)).toEqual(both);
+  });
+
   test('and which of them the page cuts away', async () => {
     // From the left the letters begin at 20, 26, 32, 38, 44 and 50.
     const line = 'BT /F1 10 Tf 20 300 Td (abcdef) Tj ET';
     const seen = async (operators: string, more?: Fonts) =>
-      (await lettersOf(await drawn(operators, more && { more }))).map(({ text, isCutAway }) => (isCutAway ? '-' : text)).join('').trim();
+      (await lettersOf(await drawn(operators, more && { more })))[0]!.map(({ text, isCutAway }) => (isCutAway ? '-' : text)).join('').trim();
     expect(await seen(`q 32 280 12 40 re W n ${line} Q`)).toBe('--cd--');
     // Half a letter can be read, and what comes after the Q is not cut any more.
     expect(await seen(`q 35 280 40 40 re W* n ${line} Q 1 0 0 1 0 -50 cm ${line}`)).toBe('--cdef\nabcdef');
@@ -741,7 +752,7 @@ describe('where the letters are', () => {
   test('with more room for marks that are drawn on their own, or one over another', async () => {
     // A Thai letter, the same with two marks over it, a mark alone, and a letter that has only one.
     const page = await drawn('BT /F2 10 Tf 20 300 Td (abcd) Tj ET', saying('น', 'นี้', '้', 'й'));
-    expect((await lettersOf(page)).map(({ text, rect: { y, height } }) => [text, y, height])).toEqual([
+    expect((await lettersOf(page))[0]!.map(({ text, rect: { y, height } }) => [text, y, height])).toEqual([
       ['น', 90, 13], ['น', 87.5, 16], ['ี', 87.5, 16], ['้', 87.5, 16], ['้', 87.5, 16], ['й', 90, 13],
     ]);
   });
@@ -760,7 +771,7 @@ describe('where the letters are', () => {
   test('in the middle of what the page shows of them, at its edge', async () => {
     // Half of the first letter is to the left of the page, and most of the second line is above it.
     const page = await drawn('BT /F1 10 Tf -3 300 Td (ab) Tj 23 98 Td (c) Tj ET');
-    const letters = (await lettersOf(page)).filter(({ text }) => text.trim());
+    const letters = (await lettersOf(page))[0]!.filter(({ text }) => text.trim());
     expect(letters.map(({ rect }) => rect)).toEqual([
       { x: 0, y: 90, width: 4.5, height: 13 }, { x: 1.5, y: 90, width: 9, height: 13 }, { x: 18.5, y: 0, width: 9, height: 5 },
     ]);

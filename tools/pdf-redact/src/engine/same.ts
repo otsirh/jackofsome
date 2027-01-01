@@ -2,9 +2,9 @@
  * What counts as the same text. The check of the finished file, the look at its name, the button that covers the other
  * places and the list of what was found all ask here, so none of them can miss what another one sees.
  *
- * A text is the same however it is spaced and whichever case it is in. From four letters on, it is looked for inside
- * longer words too: "Петров" is in "Петрова". A shorter one is in others by chance, "Иво" in "живота" and "482" in
- * "14825", so it has to stand there as a word or a number of its own.
+ * A text is the same however it is spaced, with hyphens or without, and whichever case it is in. From four letters on, it is
+ * looked for inside longer words too: "Петров" is in "Петрова". A shorter one is in others by chance, "Иво" in "живота" and
+ * "482" in "14825", so it has to stand there as a word or a number of its own.
  */
 
 const pairs = (text: string) => new Map(Array.from(text.matchAll(/(.)(.)/gu), ([, one, other]) => [one!, other!]));
@@ -48,12 +48,18 @@ const LOOSE_MARKS = /[\u0370-\u03ff]\p{M}+|[\u0415\u0435]\u0308|[Ii]\u0307/gu;
 /** Stands for such a mark, which does not count but is a part of its word. Nothing prints it, and it is a mark itself. */
 const SILENT = '\u034f';
 const SKIPPED = /[\s\u034f]+/g;
+/**
+ * What is passed over in all that somebody has written. At the end of a line nothing tells a hyphen that belongs to a word, as in
+ * "Anna-Maria", from one that only divides it there. And a number is written with hyphens, with spaces or with nothing.
+ */
+const PASSED_OVER = /[\s\u034f-]+/g;
 
 /** What makes no difference, and what it is compared as. A text has to come out as long whether it is taken whole or a letter at a time. */
 const ALIKE: [RegExp, string][] = [
   [OPTIONAL, ''],
   [/[‘’ʼ′`]/g, "'"],
-  [/[\p{Pd}−]/gu, '-'],
+  // The last one is what programs that recognize the text of a scan take a hyphen at the end of a line for.
+  [/[\p{Pd}−¬]/gu, '-'],
   [/ß/g, 'ss'],
   [/ẞ/g, 'SS'],
   // "ț" has a comma, and many fonts have a "ţ" for it.
@@ -88,6 +94,7 @@ const FORMS = pairs('ςσıiðđ戸戶黒黑竜龍鹵卤\u06be\u0647\u06cc\u064a
 const FORM = new RegExp(`[${[...FORMS.keys()].join('')}]`, 'g');
 /** A text that was taken apart, as it is compared. It keeps its length. */
 const lower = (text: string) => text.toLowerCase().replace(FORM, (form) => FORMS.get(form)!);
+/** For the bytes of a file, where most hyphens are in front of a number. */
 export const squeeze = (text: string) => lower(apart(text)).replace(SKIPPED, '');
 
 /** Writing without spaces between the words, and Korean, which hangs its "of" and "to" on the end of a name. */
@@ -150,9 +157,9 @@ export function read(written: string): Said {
   let edges: Edges | undefined;
   return {
     text,
-    squeezed: lower(text).replace(SKIPPED, ''),
+    squeezed: lower(text).replace(PASSED_OVER, ''),
     get from() {
-      return (from ??= Array.from(text.matchAll(/[^\s\u034f]/g), ({ index }) => index));
+      return (from ??= Array.from(text.matchAll(/[^\s\u034f-]/g), ({ index }) => index));
     },
     get edges() {
       return (edges ??= edgesOf(text));
@@ -218,8 +225,27 @@ export function wholeWithin({ edges: { noStart, noEnd } }: Said, from: number, t
   return [from, to];
 }
 
+const PART = `[\\p{L}\\p{M}\\p{N}${UNREAD}]+`;
+/** What is between the parts of a word or a number that is divided at the end of a line. Portuguese and Polish write a hyphen of its own twice. */
+const DIVISION = '-[^\\S\\n]*\\n[\\s-]*';
+const [BEGUN, GOING_ON] = [new RegExp(`(?:${PART}${DIVISION})+$`, 'u'), new RegExp(`^(?:${DIVISION}${PART})+`, 'u')];
+
+/** These characters, and the rest of the word that begins in the line before them or goes on in the next one. */
+export function withDivided({ text }: Said, from: number, to: number): [from: number, to: number] {
+  const isSign = (at: number) => !/[\p{L}\p{M}\p{N}\ufffd]/u.test(text[at]!);
+  let [first, end] = [from, to];
+  while (first < end && isSign(first)) first++;
+  while (first < end && isSign(end - 1)) end--;
+  const [before, after] = [BEGUN.exec(text.slice(Math.max(0, first - AROUND), first)), GOING_ON.exec(text.slice(end, end + AROUND))];
+  return [before ? first - before[0].length : from, after ? end + after[0].length : to];
+}
+
+const JOINED_LINES = new RegExp(`${JOINED}\\p{M}*\\n${JOINED}`, 'u');
+/** Whether a name can go on in the next line and nothing says so. In writing without spaces a line ends anywhere. */
+export const mayGoOn = (line: string, next: string): boolean => JOINED_LINES.test(`${line}\n${next}`);
+
 /** Two texts are looked for as one if they have the same key. */
-export const keyOf = (text: string): string => (isShort(text) && !isSetApart(text) ? spaced(apart(text)) : squeeze(text));
+export const keyOf = (text: string): string => (isShort(text) && !isSetApart(text) ? spaced(apart(text)) : read(text).squeezed);
 
 /** Three letters or digits with a space after each, two with a wide one, or letters one under another. */
 const SET_APART = /^\S\p{M}*(?:(?: +\S\p{M}*){2,}|(?:\t+\S\p{M}*){2,}|\t{1,2}\S\p{M}*|(?:\n\p{L}\p{M}*){2,})$/u;

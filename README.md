@@ -1883,14 +1883,21 @@ takes a while, and a box may be undone meanwhile. What was under it is then cove
 it back, together with the new boxes that are missing there. If the file's name contains it as well, the new file is
 called `redacted.pdf`.
 
-What counts as the same text is decided in one place for all of them (`engine/same.ts`). Spaces and letter case make no
-difference. A text of four letters or more is also found inside longer words. A shorter one would be there by chance, so
-it has to stand as a word or a number of its own: "Иво" is not in "живота", and "482" is not in "14825", "1 482 113" or
-"482.50". But "482 482" has it twice, whatever number that is. And what a box leaves of a number is no longer that
-number: with one end of "482 113 482" covered, the 482 at the other end counts. In writing without spaces between the
-words (Chinese, Japanese, Thai) and in Korean, where endings are attached to a name, two characters are found wherever
-they stand. A single letter or digit is on nearly every page, so it is not searched for, and the tool names it among
-what the person has to look for.
+What counts as the same text is decided in one place for all of them (`engine/same.ts`). Spaces, hyphens and letter case
+make no difference. A text of four letters or more is also found inside longer words. A shorter one would be there by
+chance, so it has to stand as a word or a number of its own: "Иво" is not in "живота", and "482" is not in "14825",
+"1 482 113" or "482.50". But "482 482" has it twice, whatever number that is. And what a box leaves of a number is no
+longer that number: with one end of "482 113 482" covered, the 482 at the other end counts. In writing without spaces
+between the words (Chinese, Japanese, Thai) and in Korean, where endings are attached to a name, two characters are
+found wherever they stand. A single letter or digit is on nearly every page, so it is not searched for, and the tool
+names it among what the person has to look for.
+
+A name may go on in the next line. It is divided there, as "Александро-" and "пулос", or has a hyphen of its own, as
+"Анна-Мария" has, and nothing tells the one from the other. That is why no hyphen counts. If it is the covered text that
+is divided, it is searched for in one piece too, and then it does not matter which of the two parts the box is over. But
+the next line of a text is not always the next one in the file. Many a statement of a bank is printed a line at a time,
+right across the table, and the amounts stand between "Мария" and "Петрова". A page with such columns is read twice: by
+lines, and by columns (`byColumns` in `engine/letters.ts`).
 
 Nor does it matter which of several signs a letter is written with. People leave out the dots of "ё" and the accents of
 Greek, capitals make "SS" of "ß", and a number can be written in the digits of Arabic or Hindi. And when a font has one
@@ -2003,6 +2010,8 @@ Limitations:
 - In a heading with its capitals set slightly apart, it cannot be told where a word ends. There the check would rather
   report one place too many: "Иво" in "Ж И В О Т А". The other way round, a short name with uneven gaps in it, "И во",
   may be missed beside words that have none.
+- Each page is searched by itself. A name that begins at the end of a page and goes on at the top of the next one is not
+  found, and neither is one that goes on in the next column, if the lines of the page are drawn across both.
 - In writing without spaces nothing tells a name from the letter beside it. If a box catches one more, "王伟先" is what
   is searched for, and not "王伟".
 - Where Arabic or Hebrew is mixed with other words in one line, a text that goes over several of them may be read in

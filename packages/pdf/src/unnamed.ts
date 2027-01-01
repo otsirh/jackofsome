@@ -40,6 +40,9 @@ interface FontReader {
  * Where it says nothing of that, its numbers are mostly still those that letters have everywhere, such as 65 for A. They are
  * not if they follow one another without a gap. No text needs just the first signs of a keyboard, one as well as the other.
  *
+ * A hyphen that is there only because a word did not fit in its line can have a sign of its own. pdf.js leaves that out of the
+ * text, as if it could not be seen, and nobody could tell a part of a word from a word. So it is read as what it looks like.
+ *
  * What is drawn stays as it is. This runs in the worker, after pdf.js, and goes there as text, so it can use nothing from
  * outside. `ByNumber` is the table that pdf.js makes up for a font with two bytes for each letter that has none.
  */
@@ -96,6 +99,7 @@ export function markUnnamed({ prototype }: { prototype: FontReader }, ByNumber: 
     font._charToGlyph = function (code, isSpace) {
       const glyph = _charToGlyph.call(this, code, isSpace);
       if (!isKnown(code)) glyph.unicode = '\ufffd';
+      else if (glyph.unicode === '\u00ad') glyph.unicode = '-';
       return glyph;
     };
     return font;

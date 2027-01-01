@@ -3,7 +3,7 @@ import { lyingOn } from '@jackofsome/pdf/lying';
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { clipTo, covers, moveWithin, overlap, rectFrom, type Cover, type Rect } from '../boxes.ts';
 import { drawnOn, lettersOf, type Drawn, type Place } from './letters.ts';
-import { GAP, isLoose, isSetApart, isShort, originsIn, read, wholeAround, wholeWithin, type Said } from './same.ts';
+import { GAP, isLoose, isSetApart, isShort, mayGoOn, originsIn, read, wholeAround, wholeWithin, withDivided, type Said } from './same.ts';
 
 /** The parts of a pdf.js annotation that say something; its own types say `any`. */
 interface Annotation {
@@ -52,6 +52,8 @@ export interface Written {
   /** The same as one text, and which part each character of it comes from. */
   said: Said;
   from: number[];
+  /** The same letters by columns, if they come in another order. */
+  columns?: Written;
 }
 
 export interface PageText {
@@ -82,8 +84,11 @@ export async function textOf(page: PDFPageProxy, boxes: Cover[]): Promise<PageTe
   const lines = linesOf(written, isCovered);
   const notes = written.parts.filter((part) => part.isWhole && isCovered(part));
   const found = [...boxes.flatMap(({ says }) => says ?? []).map(tidy), ...lines.map((line) => textIn(written, line)), ...notes.flatMap(textsOf)];
+  const { columns } = written;
+  const others = [...othersOf(written, lines), ...(columns ? othersOf(columns, linesOf(columns, isCovered)) : [])];
+  const shown = [written, ...(columns ? [columns] : [])].map((reading) => shownOf(reading, boxes).join('')).join(`\n${GAP}`);
   // Once each: a field says what it holds in more than one way.
-  return { hidden: [...new Set(found)].filter(Boolean), besides: othersOf(written, lines).map(tidy), shown: shownOf(written, boxes).join(''), written };
+  return { hidden: [...new Set(found)].filter(Boolean), besides: others.map(tidy), shown, written };
 }
 
 /** The lines that these letters make up. The number of a note is no part of what it is on. */
@@ -103,10 +108,13 @@ export function linesOf({ parts }: Written, isIn: (part: Part) => boolean): Line
 export async function writtenOn(page: PDFPageProxy): Promise<Written> {
   let places: Promise<Place[]> | undefined;
   const drawn = () => (places ??= stepsOf(page).then((steps) => drawnOn(page, steps)));
-  const letters = (await lettersOf(page, drawn)).map(({ text, rect, isCutAway, drawn }) => ({ text, rect, room: rect, isNote: false, isShown: !isCutAway, drawn }));
-  const parts: Part[] = [...letters, ...await notesOf(page, drawn)];
-  const texts = parts.map(({ text }) => text);
-  return { parts, said: read(texts.join('')), from: originsIn(texts) };
+  const [letters, byColumns] = (await lettersOf(page, drawn)).map((reading) =>
+    reading.map(({ text, rect, isCutAway, drawn }): Part => ({ text, rect, room: rect, isNote: false, isShown: !isCutAway, drawn })));
+  const asWritten = (parts: Part[]): Written => {
+    const texts = parts.map(({ text }) => text);
+    return { parts, said: read(texts.join('')), from: originsIn(texts) };
+  };
+  return { ...asWritten([...letters!, ...await notesOf(page, drawn)]), ...(byColumns && { columns: asWritten(byColumns) }) };
 }
 
 const textBetween = ({ parts }: Written, from: number, to: number) => parts.slice(from, to).map(({ text }) => text).join('');
@@ -154,21 +162,32 @@ export function shownOf({ parts, said, from }: Written, boxes: Rect[]): string[]
   return shown.map((text, index) => (text === GAP && shown[index - 1] === GAP ? '' : text));
 }
 
+/** With its divided words in one piece. In front of a capital or a number, the hyphen is mostly one that the word has elsewhere too. */
+const undivided = (text: string) => text.replace(/[\p{Pd}−¬]\s*\n[\s\p{Pd}]*(.)/gu, (_, next: string) => (/[\p{Lu}\p{N}]/u.test(next) ? `-${next}` : next));
+
 /**
  * What else the covered letters may be. A box that is a little too wide catches a letter of the next word, and was meant for
  * the rest. And of three letters or less, the word or number that they are a part of is looked for too: the last digits of a
- * number are to be read wherever all of it is. Or they are one word, if a space between them may say nothing.
+ * number are to be read wherever all of it is. Or they are one word, if a space between them may say nothing. And what is
+ * divided at the end of a line here is mostly in one piece elsewhere.
  */
 function othersOf(written: Written, lines: Line[]): string[] {
   const { said, from } = written;
   const between = (start: number, stop: number) => (start < stop ? textBetween(written, from[start]!, from[stop - 1]! + 1) : '');
-  return lines.flatMap(([first, end]) => {
+  return lines.flatMap(([first, end], index) => {
     const line = textBetween(written, first, end).trimEnd();
     const [start, stop] = spanOf(written, [first, end]);
     const meant = between(...wholeWithin(said, start, stop)).trim();
     // Without the ending of a name too: "Ann's", or "Ali'nin" in Turkish. And without a sign before it that cannot be read.
     const others = [meant, meant.replace(/['’ʼ]\p{L}{1,4}$/u, ''), meant.replace(/^(?:\ufffd[\ufffd\p{M}]*\s+)+|(?:\s+\ufffd[\ufffd\p{M}]*)+$/gu, '')];
     if (isShort(line)) others.push(between(...wholeAround(said, start, stop)), ...(isLoose(said.text, start, stop) ? [line.replace(/\s+/g, '')] : []));
+    // The line with the whole of a word that is divided at either end of it. Not that word alone: it can be any word of a long text.
+    const whole = isShort(line) ? wholeAround(said, start, stop) : [start, stop] as const;
+    others.push(undivided(between(...withDivided(said, ...whole))).trim());
+    // Where no sign says that a word goes on, only two short lines are put together. In a long text it would be letters by chance.
+    const next = lines[index + 1];
+    const after = next && /^\s*\n\s*$/.test(textBetween(written, end, next[0])) ? textBetween(written, ...next).trimEnd() : '';
+    if (isShort(line) && isShort(after) && mayGoOn(line, after)) others.push(line + after);
     return others.filter((other) => other !== line).map(together);
   });
 }

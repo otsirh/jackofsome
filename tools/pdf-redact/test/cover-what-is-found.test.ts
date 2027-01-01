@@ -16,6 +16,8 @@ const n = PDFName.of;
 const [WIDTH, HEIGHT, SIZE, LEFT, TOP, LINE] = [600, 400, 10, 20, 40, 20];
 /** In the font of these pages every letter is as wide as the font is large. A space is narrower, as in print. */
 const SPACE = 3;
+/** And in a table, this is where the next cell begins. */
+const CELL = 150;
 
 // ------------------------------------------------------------------ the pages
 
@@ -35,8 +37,8 @@ function write(doc: PDFDocument, ...lines: string[]): PDFPage {
   const { context } = doc;
   const page = doc.addPage([WIDTH, HEIGHT]);
   page.node.set(n('Resources'), context.obj({ Font: { F1: anyLetter(context) } }));
-  const content = lines.map((line, index) =>
-    `BT /F1 ${SIZE} Tf ${LEFT} ${HEIGHT - TOP - index * LINE} Td <${hex(isFromTheRight(line) ? [...line].reverse().join('') : line)}> Tj ET`);
+  const content = lines.flatMap((line, index) => (isFromTheRight(line) ? [...line].reverse().join('') : line).split('\t').map((cell, at, cells) =>
+    `BT /F1 ${SIZE} Tf ${LEFT + widthOf(cells.slice(0, at).map((other) => `${other}\t`).join(''))} ${HEIGHT - TOP - index * LINE} Td <${hex(cell)}> Tj ET`));
   page.node.set(n('Contents'), context.register(context.stream(content.join('\n'))));
   return page;
 }
@@ -45,7 +47,7 @@ const annotate = (page: PDFPage, annotation: Record<string, unknown>) =>
 const field = (page: PDFPage, value: string, left: number) =>
   annotate(page, { Subtype: 'Widget', FT: 'Tx', T: PDFString.of(`field ${left}`), V: PDFString.of(value), Rect: [left, 100, left + 40, 120] });
 
-const widthOf = (text: string) => [...text].reduce((sum, letter) => sum + (letter === ' ' ? SPACE : SIZE), 0);
+const widthOf = (text: string) => [...text].reduce((sum, letter) => (letter === '\t' ? Math.ceil((sum + 1) / CELL) * CELL : sum + (letter === ' ' ? SPACE : SIZE)), 0);
 /** The box that a person puts over some letters of a line: from one on, and before another. */
 const over = (page: number, line: number, text: string, from = 0, to = text.length): Box => ({
   id: `by hand ${page} ${line} ${from}`, page, x: LEFT + widthOf(isFromTheRight(text) ? text.slice(to) : text.slice(0, from)), y: TOP + line * LINE - SIZE,
@@ -134,6 +136,28 @@ test.each<[text: string, texts: string[], rest: string]>([
   ['[王伟]王伟先生', ['王伟'], '先生'],
   ['[สมชาย] สมชาย', ['สมชาย'], ''],
   ['[Мария Петрова] с Мария\nПетрова от', ['Мария Петрова'], 'с от'],
+  // At the end of a line a word is divided, or it has a hyphen of its own there. No other sign says which.
+  ['[Анна Александропулос], Анна Александро-\nпулос.', ['Анна Александропулос'], ', .'],
+  ['[Александропулос], Александро\u2010\nпулос, Александро\u00ad\nпулос, Александро¬\nпулос.', ['Александропулос'], ', , , .'],
+  ['[Анна-Мария], Анна-\nМария, Анна-\n-Мария.', ['Анна-Мария'], ', , .'],
+  ['[12345678], 1234-\n5678 and 1234-5678.', ['12345678'], ', and .'],
+  ['[0888-123-456], 0888-\n123-456 or 0888 123 456.', ['0888-123-456'], ', or .'],
+  // Here it is the covered one that is divided, and the box may be over a part of it only.
+  ['[Анна Алек-]\n[сандропулос], Александропулос.', ['сандропулос', 'Александропулос'], ', .'],
+  ['[Алек-]\n[сандро-]\n[пулос], Александропулос.', ['Алек', 'сандро', 'пулос', 'Александропулос'], ', .'],
+  ['[Анна Ма-]\n[рия], Анна Мария, Мария.', ['Анна Ма', 'Анна Мария', 'Мария'], ', , .'],
+  ['[Ма-]\n[рия], Мария.', ['Мария'], ', .'],
+  ['Ма-\n[рия] Иванова, Мария.', ['Мария'], 'Иванова, .'],
+  ['г-жа [Ма]\u2010\nрия Иванова, Мария.', ['Мария'], 'г-жа Иванова, .'],
+  ['[Анна-]\n[Мария], Анна Мария.', ['Анна', 'Мария', 'Анна-Мария'], ', .'],
+  ['[12-]\n[34], 1234.', ['12-34'], ', .'],
+  ['г-жа [М]а-\nрия Иванова, Мария.', ['Мария'], 'г-жа Иванова, .'],
+  // In writing without spaces a line ends anywhere, and no sign says that a name goes on.
+  ['[王伟], 王\n伟先生', ['王伟'], ', 先生'],
+  ['[王]\n[伟], 王伟先生', ['王伟'], ', 先生'],
+  ['[김]\n[철수], 김철수의', ['철수', '김철수'], ', 의'],
+  // But numbers one under another are not one.
+  ['[12]\n[34], 1234.', [], ', 1234.'],
 ])('what was found beside a box, the button covers, and only that: %j', async (text, texts, rest) => {
   const { source, boxes } = await contract(text);
   const { leftovers } = await run(source, boxes);
@@ -142,8 +166,24 @@ test.each<[text: string, texts: string[], rest: string]>([
   expect(await run(source, [...boxes, ...missingFrom(boxes)])).toEqual({ leftovers: [], shown: rest });
 });
 
+// Each line goes right across the table, or across both columns of a text. Such a page is read by lines, and then by columns.
+test.each([
+  ['[Мария Петрова]\nМария\t12.05\nПетрова\t19.40', ['Мария Петрова'], '12.05 19.40', '12.05 19.40'],
+  ['[Александропулос]\nАлександро-\tедно\nпулос,\tдве', ['Александропулос'], 'едно , две', ', едно две'],
+  ['Ма-\t1\n[рия]\t2\nг-жа Мария\t3', ['Мария'], '1 2 г-жа 3', 'г-жа 1 2 3'],
+  ['[王]\t1\n[伟]\t2\n王伟先生\t3', ['王伟'], '1 2 先生 3', '先生 1 2 3'],
+])('what goes on in the next line of the same column is found, and the button covers all of it: %j', async (text, texts, byLines, byColumns) => {
+  const { source, boxes } = await contract(text);
+  const { leftovers } = await run(source, boxes);
+  expect(leftovers).toEqual(texts.map((text) => ({ text, pages: [0] })));
+  const { missingFrom } = await press(source, boxes, leftovers);
+  expect(await run(source, [...boxes, ...missingFrom(boxes)])).toEqual({ leftovers: [], shown: `${byLines} ${byColumns}` });
+});
+
 test.each([
   '[482] and 14 482 113', '[482] 14 482 113', 'No [12]/05.12.2026', '[12].05.2026', '[482]482482', '[Иво] и живота',
+  // A word of a text that is covered over several lines is not looked for by itself, whether it is divided or not.
+  '[съгласно дого-]\n[вор от днес] е договор',
 ])('what is only a part of another word or number is not the same, also beside a box: %j', async (text) => {
   const { source, boxes } = await contract(text);
   expect((await run(source, boxes)).leftovers).toEqual([]);
