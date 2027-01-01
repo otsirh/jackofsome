@@ -95,7 +95,7 @@ test('what is hidden or cropped away leaves no trace in a file made smaller for 
     // The picture is made smaller in pieces, and this is about where the first two meet.
     await site.drag(canvas(page), [7, 1016], [25, 1047], width);
     await page.getByRole('button', { name: 'Crop' }).click();
-    await canvas(page).hover({ position: { x: 3, y: 5 } });
+    await site.pointAt(canvas(page), { x: 3, y: 5 });
     await page.mouse.down();
     // The window shows only a part of it, so the page is scrolled with the button down. Firefox does not hear of a mouse far below.
     await canvas(page).evaluate((element) => element.scrollIntoView({ block: 'end', behavior: 'instant' }));

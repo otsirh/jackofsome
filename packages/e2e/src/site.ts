@@ -286,14 +286,25 @@ export class Site {
   }
 
   /**
+   * Moves the mouse to a place on something, as on the screen. It scrolls there if it has to, and makes sure that nothing lies
+   * on top. That is asked as before a click. Before a `hover()` Playwright listens to where the mouse moves, and Safari's
+   * engine makes up such a move, at the place where the mouse was, 100 ms after the page has moved under it. Then there is
+   * something on top, and what Playwright tries next never ends well if the thing is higher than the window.
+   */
+  async pointAt(area: Locator, position: { x: number; y: number }): Promise<void> {
+    await area.click({ position, trial: true });
+    const { x, y } = (await area.boundingBox())!;
+    await this.page.mouse.move(x + position.x, y + position.y);
+  }
+
+  /**
    * Presses the mouse at one place and lets it go at another. The places are as in `clickAt`. `meanwhile` is what happens
    * when it is halfway there.
    */
   async drag(area: Locator, from: Place, to: Place, width?: number, meanwhile?: () => Promise<unknown>): Promise<void> {
     await this.getThere();
-    // Each scrolls there if it has to, and makes sure that nothing lies on top.
-    await area.hover({ position: await onScreen(area, to, width) });
-    await area.hover({ position: await onScreen(area, from, width) });
+    await this.pointAt(area, await onScreen(area, to, width));
+    await this.pointAt(area, await onScreen(area, from, width));
     const { x, y } = (await area.boundingBox())!;
     const [start, end] = [await onScreen(area, from, width), await onScreen(area, to, width)];
     await this.carry([x + start.x, y + start.y], [x + end.x, y + end.y], meanwhile);
@@ -315,8 +326,8 @@ export class Site {
     const [{ letter, ...start }, end] = [await box.evaluate(startOfLine, own), await other.evaluate(startOfLine, line)];
     // Firefox drags a text only if it is taken hold of behind the middle of its first letter.
     start.x += letter;
-    await other.hover({ position: end });
-    await box.hover({ position: start });
+    await this.pointAt(other, end);
+    await this.pointAt(box, start);
     const [from, to] = [(await box.boundingBox())!, (await other.boundingBox())!];
     await this.carry([from.x + start.x, from.y + start.y], [to.x + end.x, to.y + end.y]);
   }
