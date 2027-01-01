@@ -1,5 +1,6 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFRef, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 import { Commands, joined, unpacked } from '@jackofsome/pdf/content';
+import { shownBox } from '@jackofsome/pdf/drawn';
 import { unitOnSheet } from '@jackofsome/pdf/sheet';
 
 const name = PDFName.of;
@@ -27,8 +28,8 @@ export function shownSizes(doc: PDFDocument): Map<PDFRef, Shown> {
   const walk: Walk = { shown: new Map(), left: MOST };
   for (const page of doc.getPages()) {
     try {
-      const { width, height } = page.getCropBox();
-      const unit = unitOnSheet(Math.abs(width), Math.abs(height));
+      const [left, bottom, right, top] = shownBox(page.node);
+      const unit = unitOnSheet(right - left, top - bottom);
       if (!(unit > 0 && unit < Infinity)) continue;
       const contents = page.node.Contents();
       const parts = contents instanceof PDFArray ? contents.asArray().map((part) => doc.context.lookup(part)) : [contents];

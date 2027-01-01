@@ -44,6 +44,15 @@ describe('a picture that fills a page', () => {
     expect(await left((added) => added.node.set(n('Rotate'), PDFNumber.of(90)))).toEqual([[1080, 24_000], [612, 13_600]]);
     expect(await left((added) => added.node.set(n('UserUnit'), PDFNumber.of(4)))).toEqual([[1080, 24_000], [612, 13_600]]);
   });
+
+  test('a page shows nothing beyond its sheet, whatever the file says', async () => {
+    const left = (box: number[]) => leftOf((doc) => filled(doc, A4, [1654, 2339]).node.set(n('CropBox'), doc.context.obj(box)));
+    // Much larger than the sheet, and with its corners the other way round.
+    expect(await left([-3000, -3000, 3595, 3842])).toEqual([[1654, 2339], [595, 842]]);
+    expect(await left([3595, 3842, -3000, -3000])).toEqual([[1654, 2339], [595, 842]]);
+    // Nowhere near the sheet. Then it does not count.
+    expect(await left([5000, 5000, 9000, 9000])).toEqual([[1654, 2339], [595, 842]]);
+  });
 });
 
 test('from two sheets on the width of a page counts, and a page that is hardly shorter is hardly different', () => {
