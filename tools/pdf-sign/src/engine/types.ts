@@ -33,6 +33,8 @@ interface WidgetBase {
   label: string;
   page: number;
   rect: Rect;
+  /** By how many degrees what is written in it is turned clockwise, as the page is seen: 0, 90, 180 or 270. */
+  turn: number;
   readOnly: boolean;
 }
 

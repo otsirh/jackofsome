@@ -12,7 +12,7 @@ interface PdfjsWidget {
   fieldValue: string | string[] | null;
   alternativeText: string;
   rect: number[];
-  /** By how much the file turns it on its page. */
+  /** By how much the file turns it on its page, against the clock. */
   rotation: number;
   borderStyle: { width: number; style: number };
   borderColor: ArrayLike<number> | null;
@@ -98,7 +98,8 @@ export async function readPage(
     if (across! < 1 || down! < 1) continue;
     // pdf.js draws these into the page itself, so an input on top would show them twice. Only a password is not to be seen there.
     if (data.readOnly && !isPassword && (data.fieldType === 'Tx' || data.fieldType === 'Btn')) continue;
-    const base = { id: data.id, field, label: data.alternativeText || data.fieldName, page: index, rect, readOnly: data.readOnly };
+    const turn = (viewport.rotation - data.rotation + 360) % 360;
+    const base = { id: data.id, field, label: data.alternativeText || data.fieldName, page: index, rect, turn, readOnly: data.readOnly };
     const takesOthers = data.fieldType === 'Ch' && data.combo && (data.fieldFlags & TAKES_OTHERS) !== 0 && !data.readOnly && haveOwnNames(options);
 
     if (isPassword) {

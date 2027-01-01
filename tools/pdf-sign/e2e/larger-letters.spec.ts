@@ -1,3 +1,4 @@
+import { degrees } from '@cantoo/pdf-lib';
 import { expect, pdf, test, type Box, type Page, type Place } from '@jackofsome/e2e';
 import { expectSame, linesAt, linesInFile, linesOnScreen, type Row } from './lines.ts';
 
@@ -16,11 +17,13 @@ const [WIDTH, HEIGHT] = [595, 400];
 const RENT = 'The tenant pays the rent by bank transfer on the first working day of every month, with the costs for water and the lift.';
 
 /** From the top left corner of the page, in points. */
-const FIELDS: { name: string; box: Box; value: string; lines?: boolean; right?: boolean; cells?: number }[] = [
+const FIELDS: { name: string; box: Box; value: string; lines?: boolean; right?: boolean; cells?: number; isTurned?: boolean }[] = [
   { name: 'one line', box: { x: 20, y: 10, width: 250, height: 20 }, value: 'by bank transfer' },
   { name: 'one line on the right', box: { x: 20, y: 40, width: 250, height: 20 }, value: 'by bank transfer', right: true },
   { name: 'lines', box: { x: 20, y: 70, width: 250, height: 80 }, value: RENT, lines: true },
   { name: 'cells', box: { x: 20, y: 160, width: 200, height: 20 }, value: '8068096068', cells: 10 },
+  // It is read from the bottom to the top. With nothing between its letters, they are one line on the page too.
+  { name: 'a turned line', box: { x: 20, y: 230, width: 20, height: 150 }, value: '________', isTurned: true },
 ];
 /** Low enough for the buttons that come with them to be above them. */
 const TEXTS: { name: string; at: Place; value: string; count: number }[] = [
@@ -47,13 +50,16 @@ test('what stands on the page is as large as in the file, whatever size of lette
   await site.drop(await pdf('form.pdf', [{
     size: [WIDTH, HEIGHT],
     draw: (page, { doc, font }) => {
-      for (const { name, box: { x, y, width, height }, lines, right, cells } of FIELDS) {
+      for (const { name, box: { x, y, width, height }, lines, right, cells, isTurned } of FIELDS) {
         const field = doc.getForm().createTextField(name);
         if (lines) field.enableMultiline();
         if (right) field.setAlignment(2);
         if (cells) field.setMaxLength(cells);
         if (cells) field.enableCombing();
-        field.addToPage(page, { x, y: HEIGHT - y - height, width, height, font, borderWidth: 0 });
+        const place = { x, y: HEIGHT - y - height, width, height };
+        // The library turns a field around its corner.
+        if (isTurned) Object.assign(place, { x: x + width, width: height, height: width, rotate: degrees(90) });
+        field.addToPage(page, { ...place, font, borderWidth: 0 });
         field.setFontSize(12);
       }
       const list = doc.getForm().createDropdown(LIST.name);
@@ -87,7 +93,7 @@ test('what stands on the page is as large as in the file, whatever size of lette
   };
   await leave();
   const saved = await linesInFile(looks, await site.download(download), [...PARTS, LIST]);
-  expect(saved.map(({ length }) => length)).toEqual([1, 1, 3, ...Array(10).fill(1), 1, 1, 1, 1, 1, 0, 1, 1, 0, 1]);
+  expect(saved.map(({ length }) => length)).toEqual([1, 1, 3, 1, ...Array(10).fill(1), 1, 1, 1, 1, 1, 0, 1, 1, 0, 1]);
   const expectAsSaved = async (where: string, height?: number) => {
     const seen = await linesOnScreen(page, looks, [...PARTS, LIST], WIDTH);
     expectSame(saved, seen, PARTS, where, height);

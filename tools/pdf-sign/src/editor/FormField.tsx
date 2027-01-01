@@ -41,7 +41,9 @@ const onKey = () => {
 export function FormField({ widget, value, isChanged, chosen, across, scale, onChange, onSign }: Props) {
   const t = useMessages(messages);
   const { rect, label, readOnly } = widget;
-  const style = placeOf(widget, scale);
+  // Only what has letters of its own is turned with them. What is pressed stays upright: "Sign here" is there to be read on the
+  // screen, and a tick says the same whichever way it stands.
+  const upright = placeOf({ ...widget, turn: 0 }, scale);
   // The title is the name of the field for a screen reader too. In an `aria-label` browsers look for words such as
   // "Street address" and "Card number", and offer to keep what is typed into a contract, whatever `autocomplete` says.
   const common = { className: css.formField, 'data-field': widget.id, title: label, disabled: readOnly, translate: 'no' as const };
@@ -50,7 +52,7 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
     return (
       <button
         type="button" {...common} translate={undefined} aria-label={`${t.signHere}: ${label}`} className={css.signField}
-        style={{ ...style, '--beside': `${(across - rect.x) * scale}px` } as CSSProperties} onClick={onSign}
+        style={{ ...upright, '--beside': `${(across - rect.x) * scale}px` } as CSSProperties} onClick={onSign}
       >
         <span>{t.signHere}</span>
       </button>
@@ -62,7 +64,7 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
     return (
       <input
         {...STAYS_HERE} {...common} disabled data-password value={widget.isFilled ? MASK : ''}
-        style={{ ...style, fontSize: Math.min(12, rect.height * 0.65) * scale }}
+        style={{ ...placeOf(widget, scale), fontSize: Math.min(12, sizeOf(widget).height * 0.65) * scale }}
       />
     );
   }
@@ -73,7 +75,7 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
     if (widget.options?.length) {
       const { options } = widget;
       const option = optionFor(widget, text.value);
-      const arrow = Math.min(ARROW, (rect.width * scale) / 2);
+      const arrow = Math.min(ARROW, (sizeOf(widget).width * scale) / 2);
       // If what the form keeps an option under was written, the file will show the name of that option. Undo takes both for one.
       const onBlur = ({ target }: FocusEvent) =>
         option && option.label !== text.value && target !== document.activeElement && onChange(option.label, 'insertReplacementText');
@@ -106,7 +108,7 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
       type={widget.kind}
       // Radio groups are switched by our state, not by the browser's name grouping.
       checked={on}
-      style={style}
+      style={upright}
       data-round={widget.kind === 'radio' || undefined}
       data-once={widget.kind === 'radio' || undefined}
       onChange={() => onChange(on ? '' : widget.id)}
@@ -116,13 +118,23 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
   );
 }
 
-/** Where a field is on the page. A box that is `larger`, for letters that would not be exact in another, comes out just as large. */
-function placeOf({ rect }: Widget, scale: number, larger = 1): CSSProperties {
+/** How large a field is the way it is read, which is on its side if it is turned. */
+const sizeOf = ({ rect, turn }: Widget) => (turn % 180 === 0 ? rect : { width: rect.height, height: rect.width });
+
+/**
+ * Where a field is on the page, and turned as in the file. A box that is `larger`, for letters that would not be exact in
+ * another, comes out just as large.
+ */
+function placeOf(widget: Widget, scale: number, larger = 1): CSSProperties {
+  const { rect, turn } = widget;
+  const { width, height } = sizeOf(widget);
   return {
-    left: rect.x * scale,
-    top: rect.y * scale,
-    width: rect.width * scale * larger,
-    height: rect.height * scale * larger,
+    // The corner at the top left of whoever reads it. The box is turned around that one.
+    left: (turn === 90 || turn === 180 ? rect.x + rect.width : rect.x) * scale,
+    top: (turn === 180 || turn === 270 ? rect.y + rect.height : rect.y) * scale,
+    width: width * scale * larger,
+    height: height * scale * larger,
+    ...(turn !== 0 && { rotate: `${turn}deg`, transformOrigin: '0 0' }),
     ...broughtDown(larger),
     // Its lines get thinner with it, and the styles make up for that.
     ...(larger > 1 && { '--larger': larger }),
@@ -144,7 +156,7 @@ interface ListProps extends Pick<ComponentProps<'select'>, 'className' | 'title'
 /** What there is to choose from, and what the field holds besides. A form can come with something that nobody could choose in it. */
 function List({ widget, options, chosen, multiple = false, scale, arrow, onChoose, ...common }: ListProps) {
   const lang = useLang();
-  const { fontSize, larger } = useExactLetters()((multiple ? 11 : Math.min(12, widget.rect.height * 0.65)) * scale);
+  const { fontSize, larger } = useExactLetters()((multiple ? 11 : Math.min(12, sizeOf(widget).height * 0.65)) * scale);
   const others = chosen.filter((value) => !options.some((option) => option.value === value)).map((value) => ({ value, label: value }));
   const all = [...others, ...options];
   const style = {
@@ -188,16 +200,16 @@ function CellField({ widget, text, scale }: Omit<TextProps, 'isChanged' | 'arrow
   const [isComposing, setComposing] = useState(false);
   /** How far the letters of a longer text have been moved to the left. */
   const [scrolled, setScrolled] = useState(0);
-  const { rect, maxLength: cells, align, unit } = widget;
+  const { width, height, maxLength: cells, align, unit } = widget;
   const { size, letters, before } = useMemo(() => fitCells(widget, text.value, lang), [widget, text.value, lang, fontsHere()]);
   const { fontSize, larger } = exact(size * unit * scale);
   const point = unit * scale * larger;
   const place = placeOf(widget, scale, larger);
-  const cell = (rect.width * scale * larger) / cells;
+  const cell = (width * point) / cells;
   // As in a field with one line.
-  const lineHeight = (rect.height / unit / size) * fontSize;
+  const lineHeight = (height / size) * fontSize;
   const fontFamily = documentFontFamily(text.value, lang);
-  const lower = text.value === '' ? 0 : (rect.height / unit / 2 + MIDDLE * size) * point - baselineOf(`${fontSize}px/${lineHeight}px ${fontFamily}`);
+  const lower = text.value === '' ? 0 : (height / 2 + MIDDLE * size) * point - baselineOf(`${fontSize}px/${lineHeight}px ${fontFamily}`);
   // What is in the middle stands in cells too: with an odd number of them free, there is one more on the right.
   const isUneven = align === 'center' && (cells - letters.length) % 2 === 1;
   /** The cells that are seen, and the left side of each. A file can have a text there that is as long as a book. */
@@ -210,7 +222,7 @@ function CellField({ widget, text, scale }: Omit<TextProps, 'isChanged' | 'arrow
         style={{
           ...place,
           padding: isUneven ? `0 ${cell}px 0 0` : 0,
-          fontFamily: cellFontFamily(rect.width / cells / unit / size),
+          fontFamily: cellFontFamily(width / cells / size),
           fontSize,
           // There is nothing left to add in that font. But a browser can have another one, or widths in whole pixels.
           letterSpacing: `calc(${cell}px - 1ch)`,
@@ -247,7 +259,7 @@ function TextField({ widget, text, isChanged, scale, arrow = 0 }: TextProps) {
   const lang = useLang();
   const exact = useExactLetters();
   const noteId = useId();
-  const { rect, multiline, align, unit } = widget;
+  const { rect, width, height, multiline, align, unit } = widget;
   const fit = useMemo(() => fitField(widget, text.value, lang), [widget, text.value, lang, fontsHere()]);
   // What was in the form before is not the person's to make shorter, and it keeps the drawing that it has in the file.
   const isCut = isChanged && !fit.isWhole;
@@ -255,7 +267,7 @@ function TextField({ widget, text, isChanged, scale, arrow = 0 }: TextProps) {
   const point = unit * scale * larger;
   const place = placeOf(widget, scale, larger);
   // One line fills the box, and its letters are in the middle. What enlarges the letters by themselves does the same to a line.
-  const lineHeight = ((multiline ? fit.lineHeight : rect.height / unit) / fit.size) * fontSize;
+  const lineHeight = ((multiline ? fit.lineHeight : height) / fit.size) * fontSize;
   const fontFamily = documentFontFamily(text.value, lang);
   /** How much further down the first line stands in the file than the browser puts it here, in its whole pixels. */
   const lower = text.value === '' ? 0 : (fit.top + fit.lineHeight / 2 + MIDDLE * fit.size) * point - baselineOf(`${fontSize}px/${lineHeight}px ${fontFamily}`);
@@ -279,11 +291,12 @@ function TextField({ widget, text, isChanged, scale, arrow = 0 }: TextProps) {
     'aria-describedby': isCut ? noteId : undefined,
     style: {
       ...place,
-      width: rect.width * scale * larger + beyond.left + beyond.right,
+      width: width * point + beyond.left + beyond.right,
+      // To its own left, wherever that is on the page.
+      ...(beyond.left > 0 && { transform: `translateX(${-beyond.left / larger}px) scale(${1 / larger})`, transformOrigin: '0 0' }),
       // In a box for one line that has a `height`, Chrome and Safari go by the fonts of the letters instead of `lineHeight`.
       // Those of other scripts would stand higher or lower than in the file, and what hangs below a letter would be cut off.
       ...(!multiline && { height: 'auto', minHeight: place.height, maxHeight: place.height }),
-      marginLeft: -beyond.left / larger,
       padding: `${above}px ${right + beyond.right + arrow * larger}px ${below}px ${left + beyond.left}px`,
       fontFamily,
       fontSize,

@@ -1689,6 +1689,12 @@ Some of what a browser does to a text cannot be turned off by its style, such as
 a pixel: Chromium moves the line of a field only by whole ones. Browsers also round the widths of letters, which could take
 a word to another line. So where one only just has room on its line, or only just has none, there is a little more or less
 room on the screen than in the file.
+A form can turn its fields, and a page can be turned as well. What is written in a field then reads the way both
+together say. So the box that it is typed into is turned like that too, whichever kind of field it is (`placeOf()` in
+`FormField.tsx`): what is seen is what the file will have, and the cursor, what is selected and every click go along
+with the letters, in all engines. Firefox shows its forms like that as well. An upright box would be easier to read, but
+it would have other lines and another size than the file. And where the letters run across a narrow field, it would hide
+that they have no room there.
 Preview and Safari do not show the drawing of a text, but draw it anew by the style that is stored with it in `/DA`. So
 the color has to be there in a way that they can read, and the font has to be one that they have: Arial, whose letters
 are as wide as Arimo's. How far apart the lines are is up to them alone, so here they are just as far apart. They also
@@ -1696,7 +1702,10 @@ end some lines elsewhere, going by the language of the Mac, and leave out the la
 fit. So a text has to have room in their lines as well. On one line they leave out the last word if the text comes closer
 to the edge than three points, and a name would be without its surname. The letters that a Mac has are wider than ours in
 some scripts besides, by up to a third in Ethiopic. So where a text has no room in their letters, the style asks for
-smaller ones than those in the drawing (`sizeToRedraw()`). All of this was measured on macOS 27.
+smaller ones than those in the drawing (`sizeToRedraw()`). That a field is turned they do not see: they write a text
+along the page as it was before it was turned. In a field on its side it is tiny there, or lacks its end, whatever
+program has filled it in. They show the drawing only of a field that nobody can change any more, and of lists. All of
+this was measured on macOS 27.
 A field with a cell for each letter, as for a number or a date, goes by what a person counts as one
 (`engine/letters.ts`): with its accents, also where they are stored by themselves, and in the scripts of India with
 the letters that it is joined to. By characters, "й" from a Mac would be "и" and a mark in the next cell, and the
