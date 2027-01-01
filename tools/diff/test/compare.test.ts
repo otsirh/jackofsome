@@ -83,6 +83,31 @@ test('large files stay fast, and hopeless ones give up', () => {
   expect(compare(lines.join('\n'), shuffled.join('\n'), exact, 50)).toBeNull();
 });
 
+test.each([
+  ['it is not known yet which of many lines look the same', 'normalize', 20_000, 5, 1],
+  ['it is not known yet which of the long lines belong together', 'match', 100, 2000, 100],
+  ['their words are compared', 'match', 100, 2000, 8],
+] as const)('no more lines are read once the time is up, also if %s', (_, reading, count, length, cost) => {
+  // On a busy computer each line takes a while.
+  let now = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  const strings = String.prototype as unknown as Record<string, (how: unknown) => unknown>;
+  const read = strings[reading]!;
+  vi.spyOn(strings, reading).mockImplementation(function (this: string, how) {
+    if (this.length > 20 && how !== 'NFC') now += cost;
+    return read.call(this, how);
+  });
+  const text = (word: string) => Array.from({ length: count }, (_, index) => `${index} ${'дума '.repeat(length)}${word}`).join('\n');
+  const { rows } = compare(text('старо'), text('ново'), exact)!;
+  expect(now).toBeGreaterThanOrEqual(2000);
+  expect(now).toBeLessThan(2000 + 5 * cost);
+  // It costs only detail: every line is still there, and marked.
+  for (const side of ['left', 'right'] as const) {
+    expect(rows.map((row) => row[side]).filter((line) => line !== null).map(({ number }) => number)).toEqual(Array.from({ length: count }, (_, index) => index + 1));
+  }
+  expect(rows.map(({ kind }) => kind)).not.toContain('same');
+});
+
 test('a block of very many lines is taken in whole', () => {
   const lines = Array.from({ length: 300_000 }, (_, index) => `ред ${index}`);
   const result = compare(lines.join('\n'), 'нещо съвсем друго', exact)!;

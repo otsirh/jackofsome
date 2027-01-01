@@ -1,4 +1,13 @@
-import { expect, readPdf, test, textFile } from '@jackofsome/e2e';
+import { expect, readPdf, test, textFile, type Page } from '@jackofsome/e2e';
+
+/** Milliseconds from the press for the other view, which on a phone is the one with two columns, until all is on the screen. */
+const changeView = (page: Page) =>
+  page.getByRole('button', { name: /^(Side by side|One column)$/ }).and(page.locator('[aria-pressed=false]')).evaluate(async (button: HTMLElement) => {
+    const start = performance.now();
+    button.click();
+    await new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)));
+    return Math.round(performance.now() - start);
+  });
 
 test('a huge line does not hold the page', async ({ page, site, browserName }) => {
   // The hardest for Safari is one that is read in both directions, and for Chromium one in letters that its font does not have.
@@ -8,15 +17,19 @@ test('a huge line does not hold the page', async ({ page, site, browserName }) =
   await site.open('/diff');
   await site.drop([textFile('old.txt', 'Наем'), textFile('new.txt', `Наем\n${line}`)], page.getByRole('textbox').first());
   await expect(page.getByRole('status')).toHaveText('1 added');
-  // From the press for the other view, which on a phone is the one with two columns, until all is on the screen.
-  const time = await page.getByRole('button', { name: /^(Side by side|One column)$/ }).and(page.locator('[aria-pressed=false]')).evaluate(async (button: HTMLElement) => {
-    const start = performance.now();
-    button.click();
-    await new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)));
-    return Math.round(performance.now() - start);
-  });
-  expect(time).toBeLessThan(1500);
+  expect(await changeView(page)).toBeLessThan(1500);
   await expect(page.getByRole('table')).toContainText(line);
+});
+
+test('thousands of marks in one line do not hold the page either', async ({ page, site }) => {
+  const words = Array.from({ length: 10_000 }, (_, index) => `дума${index}`);
+  await site.open('/diff');
+  // With spaces where no row can end, the hardest for Safari.
+  await site.drop([textFile('old.txt', words.join(' ')), textFile('new.txt', words.join('\u00a0'))], page.getByRole('textbox').first());
+  await expect(page.getByRole('status')).toHaveText('1 line changed');
+  await expect(page.locator('ins')).toHaveCount(9_999);
+  expect(await changeView(page)).toBeLessThan(4000);
+  await expect(page.locator('ins')).toHaveCount(9_999);
 });
 
 test('a line that is longer than a sheet of paper goes on on the next one', async ({ page, site, browserName }) => {

@@ -32,6 +32,10 @@
 .added ins, .removed del { text-decoration: none; border-radius: 3px; }
 .added ins { background: var(--added-word); }
 .removed del { background: var(--removed-word); }
+/* After every so many marks a row can end. In a line with no-break spaces, or in JSON without any, it could nowhere else, and for
+   every row Safari would look through all the marks that are left: ten thousand of them held an iPhone for a quarter of a minute.
+   A `<wbr>` does the same, but Firefox needs several times as long with it. */
+.line :is(ins, del):nth-child(250n)::after { content: '\200B'; }
 /* What nobody can see, or takes for something else, has a frame, in the line and where it says below what it is. */
 .odd, .unseen { border-radius: 2px; outline: 1px solid; }
 .unseen { padding-inline: 2px; }
@@ -56,7 +60,7 @@
 .scroller td.fold { padding: 0; background: var(--bg); }
 .fold button { width: 100%; min-height: 2.5rem; border: 0; background: none; color: var(--accent-text); font: 500 .9375rem var(--font); cursor: pointer; }
 @media (hover: hover) { .fold button:hover { text-decoration: underline; } }
-.fold button:focus-visible { outline-offset: -2px; }
+.fold button:focus-visible, .scroller tr:focus-visible { outline-offset: -2px; }
 
 @media (max-width: 47.5em) {
   .tool { padding-inline: 12px; }

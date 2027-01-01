@@ -59,18 +59,18 @@ test('on paper there is only the result, and no line sticks out', async ({ page,
     }
     // What was there only for the paper is gone again.
     await expect(last).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Show 200 more lines' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show 207 more lines' })).toBeVisible();
   }
 });
 
 test('paper says what is missing on it', async ({ page, site }) => {
   await compare(page, site, before, after);
   await page.getByRole('checkbox', { name: 'Ignore spaces' }).check();
-  await expect(page.getByRole('button', { name: 'Show 200 more lines' })).toBeVisible();
-  await expect(page.getByText('200 more lines are not printed')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Show 207 more lines' })).toBeVisible();
+  await expect(page.getByText('207 more lines are not printed')).toBeHidden();
   // Of so many lines none is missing, unless the browser does not tell the page that it prints. Here it does not.
   await page.emulateMedia({ media: 'print' });
-  await expect(page.getByText('200 more lines are not printed')).toBeVisible();
+  await expect(page.getByText('207 more lines are not printed')).toBeVisible();
   await expect(page.getByText('Ignore spaces')).toBeVisible();
   await expect(page.getByText('Ignore upper and lower case')).toBeHidden();
 });

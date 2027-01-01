@@ -300,20 +300,21 @@ function alignBlock(
 
 /** The lines that are edits of each other, in their order. */
 function pairUp(a: string[], b: string[], options: CompareOptions, time: Time): [number, number][] {
-  const rest = time.deadline - performance.now();
   // None where lines were only added or only removed.
-  if (a.length === 0 || b.length === 0 || rest <= 0) return [];
-  if (a.length * b.length <= MAX_PAIRS) return bestPairs(a, b, options);
+  if (a.length === 0 || b.length === 0 || performance.now() >= time.deadline) return [];
+  if (a.length * b.length <= MAX_PAIRS) return bestPairs(a, b, options, time);
 
   // So many cannot be compared each with all the others. But the ones that look the same are found as quickly as equal ones,
   // and a whole text can have another kind of space in it. Between them there may be few enough again.
-  const looks = (lines: string[]) => lines.map((line) => look(line, options, loose).replace(/\s+/g, ' ').trim());
+  const looks = (lines: string[]) => readAll(lines, (line) => look(line, options, loose).replace(/\s+/g, ' ').trim(), time);
   const [looksA, looksB] = [looks(a), looks(b)];
+  if (!looksA || !looksB) return [];
   const inBoth = (lines: string[], others: string[]) => {
     const known = new Set(others);
     return Array.from(lines.keys()).filter((index) => known.has(lines[index]!));
   };
   const [placesA, placesB] = [inBoth(looksA, looksB), inBoth(looksB, looksA)];
+  const rest = time.deadline - performance.now();
   const alike = inCommon(placesA.map((index) => looksA[index]!), placesB.map((index) => looksB[index]!), rest) ?? [];
   if (alike.length === 0) return [];
 
@@ -329,8 +330,18 @@ function pairUp(a: string[], b: string[], options: CompareOptions, time: Time): 
   return pairs;
 }
 
+/** What a function finds in each of the lines, or nothing if the time is up before all of them are read. */
+function readAll<Found>(lines: string[], read: (line: string) => Found, { deadline }: Time): Found[] | undefined {
+  const all: Found[] = [];
+  for (const line of lines) {
+    if (performance.now() >= deadline) return undefined;
+    all.push(read(line));
+  }
+  return all;
+}
+
 /** The in-order pairing with the highest total similarity. */
-function bestPairs(a: string[], b: string[], options: CompareOptions): [number, number][] {
+function bestPairs(a: string[], b: string[], options: CompareOptions, time: Time): [number, number][] {
   const koreanA = a.map((line) => KOREAN.test(line));
   const koreanB = b.map((line) => KOREAN.test(line));
   const compareAll = (cut?: Cut) => {
@@ -339,12 +350,14 @@ function bestPairs(a: string[], b: string[], options: CompareOptions): [number, 
       const joined = cut && options.ignoreSpaces ? line.replace(SPACED, '$1') : line;
       return wordCounts(look(joined, { ...options, ignoreSpaces: false }, loose), cut);
     };
-    return similarities(a.map(words), b.map(words));
+    const [wordsA, wordsB] = [readAll(a, words, time), readAll(b, words, time)];
+    return wordsA && wordsB && similarities(wordsA, wordsB);
   };
   // Where one of two lines is Korean, both are cut at spaces, and where neither is, into pairs of letters. Only a text in
   // several languages needs both ways.
   const spaced = koreanA.includes(true) || koreanB.includes(true) ? compareAll() : null;
   const unspaced = koreanA.includes(false) && koreanB.includes(false) ? compareAll(letterPairs) : null;
+  if (spaced === undefined || unspaced === undefined) return [];
   const width = b.length + 1;
   const score = new Float64Array((a.length + 1) * width);
   const similar = new Float64Array(a.length * b.length);
@@ -518,7 +531,12 @@ function toPieces(text: string, counts: string, cut: (text: string) => string[],
   });
 }
 
+/** A line that is marked from its start to its end. */
+const markedWhole = (line: string): Omit<Line, 'number'> =>
+  toLine(line, line === '' ? [] : [{ text: line, counts: line, key: line, look: line, changed: true }]);
+
 function compareWords(left: string, right: string, options: CompareOptions, time: Time): [Omit<Line, 'number'>, Omit<Line, 'number'>] {
+  if (performance.now() >= time.deadline) return [markedWhole(left), markedWhole(right)];
   // Both lines are cut in the same way, or nothing in them would match.
   const korean = KOREAN.test(left) || KOREAN.test(right);
   const byWords = time.dictionary > 0 && Math.max(left.length, right.length) <= LONGEST_LINE;
@@ -538,10 +556,7 @@ function compareWords(left: string, right: string, options: CompareOptions, time
   const alike = rest <= 0 ? undefined : options.ignoreCase
     ? inCommonIf(sought(wordsA), sought(wordsB), time.commonLook, rest, options, time)
     : inCommon(looks(wordsA), looks(wordsB), rest);
-  if (!alike) {
-    for (const piece of [...a, ...b]) piece.changed = true;
-    return [toLine(left, a), toLine(right, b)];
-  }
+  if (!alike) return [markedWhole(left), markedWhole(right)];
 
   // To a reader the words of such a line are the same, and only the spaces between them are not. A joiner in Persian is like a
   // narrow one, so what nobody can see has to be named here also where it belongs. Most lines have nothing of all that.
@@ -782,26 +797,33 @@ function findPieces(rows: Row[], options: CompareOptions): Comparison['inPieces'
   return lines.length > 0 ? { letter, lines } : null;
 }
 
-export type Section = { kind: 'rows'; rows: Row[] } | { kind: 'folded'; rows: Row[] };
+/** Rows that follow each other: those around a change, unchanged ones that somebody has unfolded, or folded ones. */
+export interface Section {
+  kind: 'rows' | 'unfolded' | 'folded';
+  rows: Row[];
+}
 
 const CONTEXT = 3;
 
-/** Folds long unchanged stretches, keeping a few lines around every change. */
-export function fold(rows: Row[]): Section[] {
+/** Folds long unchanged stretches, keeping a few lines around every change, and what somebody has unfolded. */
+export function fold(rows: Row[], unfolded?: ReadonlySet<Row>): Section[] {
+  const kindOf = (row: Row) => (row.kind !== 'same' ? 'rows' : unfolded?.has(row) ? 'unfolded' : 'folded');
   const sections: Section[] = [];
   let start = 0;
   while (start < rows.length) {
-    const same = rows[start]!.kind === 'same';
+    const kind = kindOf(rows[start]!);
     let end = start;
-    while (end < rows.length && (rows[end]!.kind === 'same') === same) end++;
+    while (end < rows.length && kindOf(rows[end]!) === kind) end++;
     const stretch = rows.slice(start, end);
-    const head = start === 0 ? 0 : CONTEXT;
-    const tail = end === rows.length ? 0 : CONTEXT;
-    if (!same || stretch.length <= head + tail + 2) {
+    const head = start > 0 && kindOf(rows[start - 1]!) === 'rows' ? CONTEXT : 0;
+    const tail = end < rows.length && kindOf(rows[end]!) === 'rows' ? CONTEXT : 0;
+    if (kind !== 'folded') {
+      sections.push({ kind, rows: stretch });
+    } else if (stretch.length <= head + tail + 2) {
       sections.push({ kind: 'rows', rows: stretch });
     } else {
       if (head) sections.push({ kind: 'rows', rows: stretch.slice(0, head) });
-      sections.push({ kind: 'folded', rows: stretch.slice(head, stretch.length - tail) });
+      sections.push({ kind, rows: stretch.slice(head, stretch.length - tail) });
       if (tail) sections.push({ kind: 'rows', rows: stretch.slice(stretch.length - tail) });
     }
     start = end;

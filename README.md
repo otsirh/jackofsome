@@ -2089,6 +2089,17 @@ What is typed or pasted is no file, so it has neither an encoding nor line ends 
 come along with it. Then it is its first character, the same as the mark of a file on the other side, and a difference in the
 first line if there is none. A screen reader hears of all this once, and not again with every letter that is typed.
 
+The table has the first thousand rows, and at its end a button says how many more there are and brings a thousand at a press
+(`shown.ts`). Rows that somebody unfolds do not count, so they push nothing off the page, and they stay unfolded while that
+person types: a new line moves the numbers of all below it in one text, and in the other one the rows keep theirs. All rows
+stand in one `<tbody>`. With one for each stretch between two changes, 5,000 small changes in 30,000 lines held Firefox for
+23 seconds and Safari's engine for 9, and again for a second at every letter typed (measured on 2026-12-27).
+
+The comparison has two seconds. If they are not enough to find out what the two texts have in common, the page says that they
+are too different. After that they go into detail, and the clock is looked at before every line: once the time is up, the lines
+that are left are shown as removed and added, or marked from start to end. A line can be as long as a book, so there is no
+telling how long the next few of them take.
+
 Each line is read in its own direction, whatever that of the page is. Chromium and Firefox scroll a text box only to the
 side where the lines end that are read like the page, and nobody would see the end of a long one that is read the other
 way. So a text with a line in Arabic or Hebrew wraps, and in the Arabic interface every text (`direction.ts` in the kit).
@@ -2146,6 +2157,10 @@ it on the page through `pieces()` from the kit: in text nodes of about five thou
 them. The `<wbr>` keeps Chromium from taking the nodes together again where a font has no letters of the script, such as
 Arabic or Hindi. It also lets a row end there, so a node ends only where one can end in any case: after a space, before the
 bracket of the next item, or between two Chinese characters.
+
+Marks are hard on Safari where a line has no place for a row to end, as with no-break spaces: for each row it looks through all
+the marks that are left. Ten thousand of them in one line held it for two seconds, and at the width of a phone for fifteen
+(measured on 2026-12-27). So in diff a row can end after every 250th mark (`diff.module.css`).
 
 A click in the tree moves nothing in it, or a second one would meet another row. So the line above it, with the path of
 the selected row and the buttons that copy, is there from the start and always as high (`SelectedRow.tsx`). With no row

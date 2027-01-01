@@ -2,14 +2,15 @@ import {
   awaiting, broughtByKeyboard, composed, direction, emptyBox, hasUnsavedText, keep, lookOf, pieces, Sentence, setApart, TextPane, useLang,
   useMessages, useNameOf, usePrinting, useSettled, type TextBox, type ToolProps,
 } from '@jackofsome/kit';
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { compare, fold, type Line, type Odd, type Part, type Row, type Section } from './compare.ts';
+import { memo, useDeferredValue, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
+import { compare, type Line, type Odd, type Part, type Row } from './compare.ts';
 import css from './diff.module.css';
 import { otherEnds, versionsOf } from './files.ts';
 import { messages } from './messages.ts';
 import { olderFirst } from './order.ts';
-import { MOST, roomOnPaper } from './paper.ts';
 import { places } from './places.ts';
+import { layOut, stillWanted, wantedAtFirst, withMore, type Compared, type Hidden } from './shown.ts';
 
 export { messages };
 
@@ -57,13 +58,9 @@ export default function DiffTool({ initialFiles }: ToolProps) {
     () => (ready ? compare(input.left, input.right, { ignoreCase, ignoreSpaces }) : null),
     [ready, input, ignoreCase, ignoreSpaces],
   );
-  const sections = useDeferredValue(useMemo(() => (result ? fold(result.rows) : []), [result]));
   const differs = result && result.added + result.removed + result.changed > 0;
+  const compared = useDeferredValue(useMemo(() => (differs ? { left: input.left, right: input.right, rows: result.rows } : null), [differs, input, result]));
   const ends = useMemo(() => (differs && input.areFiles ? otherEnds(input.left, input.right, result.rows) : []), [differs, input, result]);
-  /** The longer of the two texts has the longest number for a line. */
-  const last = Math.max(...(['left', 'right'] as const).map((side) => result?.rows.findLast((row) => row[side])?.[side]!.number ?? 0));
-  const printing = usePrinting();
-  const room = useMemo(() => roomOnPaper(sections, printing ? MOST : 0), [sections, printing]);
 
   let status = t.empty;
   if (ready) {
@@ -113,21 +110,7 @@ export default function DiffTool({ initialFiles }: ToolProps) {
           {ready && input.encodings && <p><Sentence>{t.encodings(setApart(input.encodings[0]), setApart(input.encodings[1]))}</Sentence></p>}
         </div>
       </div>
-      {differs && (
-        <div className={css.scroller}>
-          <table className={split ? css.split : css.unified} style={{ '--digits': String(last).length } as CSSProperties}>
-            <colgroup>
-              <col className={css.numberColumn} /><col />
-              <col className={css.numberColumn} />{split && <col />}
-            </colgroup>
-            {sections.map((section, index) => {
-              const first = section.rows[0]!;
-              const key = `${section.kind}:${first.left?.number ?? ''}:${first.right?.number ?? ''}`;
-              return <SectionRows key={key} section={section} split={split} room={room[index]!} />;
-            })}
-          </table>
-        </div>
-      )}
+      {differs && compared && <Table compared={compared} split={split} />}
     </main>
   );
 }
@@ -146,41 +129,66 @@ function given(sides: Side[], files: File[]): Side[] {
   });
 }
 
-/** Rows added to the page at a time, so huge differences do not freeze it. */
-const PAGE = 1000;
+/** Drawn anew only for another comparison, and not at every letter that is typed. */
+const Table = memo(function Table({ compared, split }: { compared: Compared; split: boolean }) {
+  const [wanted, setWanted] = useState(() => wantedAtFirst(compared));
+  if (wanted.of !== compared) setWanted(stillWanted(wanted, compared));
+  const printing = usePrinting();
+  /** The longer of the two texts has the longest number for a line. */
+  const last = Math.max(...(['left', 'right'] as const).map((side) => compared.rows.findLast((row) => row[side])?.[side]!.number ?? 0));
 
-/** `room` is how many of the rows may go on paper while the page is printed. What is folded stays folded there. */
-function SectionRows({ section, split, room }: { section: Section; split: boolean; room: number }) {
-  const t = useMessages(messages);
-  const [shown, setShown] = useState(section.kind === 'folded' ? 0 : PAGE);
-  const drawn = shown === 0 ? 0 : Math.max(shown, room);
-  const hidden = section.rows.length - drawn;
-  const lines = useRef<HTMLTableSectionElement>(null);
+  const showMore = (hidden: Hidden, button: HTMLElement) => {
+    const byKeyboard = broughtByKeyboard(button);
+    const table = button.closest('table')!;
+    const { rowIndex } = button.closest('tr')!;
+    flushSync(() => setWanted(withMore(wanted, hidden)));
+    if (!byKeyboard) return;
+    // The keyboard goes on where the new rows begin. The button is behind them now, if it is still there at all.
+    const first = table.rows[rowIndex]!;
+    first.tabIndex = -1;
+    first.focus({ preventScroll: true });
+  };
   return (
-    <tbody ref={lines} tabIndex={-1}>
-      {section.rows.slice(0, drawn).map((row) => (split ? <SplitRow key={rowKey(row)} row={row} /> : <UnifiedRow key={rowKey(row)} row={row} />))}
-      {hidden > 0 && (
-        <tr>
-          <td colSpan={split ? 4 : 3} className={css.fold}>
-            <button
-              type="button"
-              onClick={({ currentTarget }) => {
-                // With the last lines the button goes away, and the keyboard goes on where they begin.
-                if (hidden <= PAGE && broughtByKeyboard(currentTarget)) lines.current!.focus({ preventScroll: true });
-                setShown(shown + PAGE);
-              }}
-            >
-              {shown === 0 ? t.folded(hidden) : t.more(hidden)}
-            </button>
-            <span className="print-only">{shown === 0 ? t.unchanged(hidden) : t.missing(hidden)}</span>
-          </td>
-        </tr>
-      )}
-    </tbody>
+    <div className={css.scroller}>
+      <table className={split ? css.split : css.unified} style={{ '--digits': String(last).length } as CSSProperties}>
+        <colgroup>
+          <col className={css.numberColumn} /><col />
+          <col className={css.numberColumn} />{split && <col />}
+        </colgroup>
+        {/* A single one: with ten thousand of them Firefox needs half a minute to lay out the table, and Safari ten seconds. */}
+        <tbody>
+          {layOut(wanted, printing).map((row) => (
+            'rows' in row
+              ? <HiddenRows key={`${row.kind} ${rowKey(row.rows.at(-1)!)}`} hidden={row} split={split} onShow={showMore} />
+              : <ShownRow key={rowKey(row)} row={row} split={split} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+});
+
+/** A line that is added to the new text moves only the numbers there, and the rows below it stay what they are. */
+const rowKey = ({ left, right }: Row) => (left ? left.number : `+${right!.number}`);
+
+function HiddenRows({ hidden, split, onShow }: { hidden: Hidden; split: boolean; onShow: (hidden: Hidden, button: HTMLElement) => void }) {
+  const t = useMessages(messages);
+  const { kind, rows: { length } } = hidden;
+  return (
+    <tr>
+      <td colSpan={split ? 4 : 3} className={css.fold}>
+        <button type="button" onClick={({ currentTarget }) => onShow(hidden, currentTarget)}>{kind === 'folded' ? t.folded(length) : t.more(length)}</button>
+        <span className="print-only">{kind === 'folded' ? t.unchanged(length) : t.missing(length)}</span>
+      </td>
+    </tr>
   );
 }
 
-const rowKey = (row: Row) => `${row.left?.number ?? ''}:${row.right?.number ?? ''}`;
+/** After a letter that somebody types nearly all rows are the same as before, though the comparison has made them anew. */
+const ShownRow = memo(
+  ({ row, split }: { row: Row; split: boolean }) => (split ? <SplitRow row={row} /> : <UnifiedRow row={row} />),
+  (before, now) => before.split === now.split && JSON.stringify(before.row) === JSON.stringify(now.row),
+);
 
 function SplitRow({ row }: { row: Row }) {
   const changed = row.kind !== 'same';
