@@ -5,7 +5,7 @@
 .tool[data-over] { outline: 3px dashed var(--accent-text); outline-offset: -3px; }
 .toolbar { align-items: start; min-height: calc(2.5rem + 17px); }
 .field { display: grid; grid-template-columns: repeat(3, auto); align-items: center; gap: 4px 8px; }
-.field input, .field select { min-height: 2.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.field input, .field select { height: 2.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .field input { padding: 0 10px; font-variant-numeric: tabular-nums; }
 .field input[aria-invalid] { border-color: var(--danger); }
 .field select { padding: 0 6px; cursor: pointer; }

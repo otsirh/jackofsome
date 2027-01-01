@@ -43,7 +43,7 @@
 .tree button { scroll-margin-top: var(--below-toolbar, 6.875rem); }
 .row { display: flex; align-items: flex-start; border-radius: 5px; }
 @media (hover: hover) { .row:hover { background: var(--bg); } }
-.row[data-selected] { background: color-mix(in oklab, var(--accent) 18%, var(--surface)); }
+.row[data-selected] { background: var(--plain-tint, color-mix(in oklab, var(--accent) 18%, var(--surface))); }
 .toggle { flex: none; display: grid; place-items: center; width: 1.5rem; height: calc(1.3125rem + 5px); padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .toggle svg { width: .75rem; height: .75rem; transition: transform .12s; }
 .toggle[aria-expanded='true'] svg { transform: rotate(90deg); }

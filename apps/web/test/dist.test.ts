@@ -13,10 +13,12 @@ import { Script } from 'node:vm';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { create, type Font } from '@cantoo/fontkit';
 import { likeCloudflare, readConfig } from '@jackofsome/e2e/cloudflare';
+import { ageStyle, OLDEST } from '@jackofsome/e2e/old-browser';
 import { LANGS, type Localized } from '@jackofsome/kit';
 import sharp from 'sharp';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import english from '../src/locales/en.ts';
+import config from '../vite.config.ts';
 import { waiting } from '../waiting.ts';
 import { REFUSED } from './refused.ts';
 
@@ -359,4 +361,38 @@ test('the first visit brings the tools in one language, and no more than a photo
   // Nor do the letters come of a script that the site itself is in no language of, however little such a font weighs.
   const fonts = ahead('en').flatMap((file) => /(\w+)_400Regular-[\w-]+\.ttf$/.exec(file)?.[1] ?? []);
   expect(fonts.sort()).toEqual(['Arimo', 'Caveat', 'MarckScript', 'NotoSansArabic', 'NotoSansDevanagari']);
+});
+
+/** The selectors of a rule: parted at the commas that are in no brackets. */
+function selectorsOf(list: string): string[] {
+  const all = [''];
+  let depth = 0;
+  for (const letter of list) {
+    depth += letter === '(' ? 1 : letter === ')' ? -1 : 0;
+    if (letter === ',' && depth === 0) all.push('');
+    else all[all.length - 1] += letter;
+  }
+  return all;
+}
+
+test('what the oldest browsers cannot read of a style takes nothing with it that they need', () => {
+  const { chrome, firefox, safari } = OLDEST;
+  expect(config.build!.target).toEqual([`chrome${chrome}`, `edge${chrome}`, `firefox${firefox}`, `safari${safari}`, `ios${safari}`]);
+
+  const styles = globSync('**/*.css', { cwd: dist });
+  // One of each tool, and the one that they share.
+  expect(styles.length).toBe(tools.length + 1);
+  for (const file of styles) {
+    const css = readFileSync(join(dist, file), 'utf8');
+    // The build makes one rule of several that say the same. If a browser does not know one of the selectors, it leaves out all of them.
+    for (const [, list] of css.matchAll(/([^{}]+)\{/g)) {
+      if (list!.startsWith('@')) continue;
+      const areLeftOut = selectorsOf(list!).map((selector) => ageStyle(`${selector}{}`) === '');
+      expect(new Set(areLeftOut).size, `${file}: ${list}`).toBe(1);
+    }
+    // Whatever has a color that not all of them can make asks for a plain one first.
+    expect(ageStyle(css).match(/[^{;]*(?<!var\(--plain(-tint)?,)var\(--nothing\)[^;}]*/g), file).toBeNull();
+    // Firefox 115 puts what is chosen in such a list at its upper edge.
+    expect(css.match(/[^{}]*\bselect\b[^{}]*\{[^{}]*min-height[^{}]*\}/g), file).toBeNull();
+  }
 });

@@ -1,4 +1,4 @@
-import { expect, readPdf, test, textFile, type Page, type PdfPage, type Site, type TestFile } from '@jackofsome/e2e';
+import { ageBrowser, expect, readPdf, test, textFile, type Page, type PdfPage, type Site, type TestFile } from '@jackofsome/e2e';
 
 const same = (count: number) => Array.from({ length: count }, (_, index) => `Член ${index + 1}. Без промяна.`);
 const before = textFile('Договор.txt', ['Наем: 500 лв.', 'Срок: една година', ...same(40)].join('\n'));
@@ -43,27 +43,32 @@ test.describe('printed', () => {
   });
 });
 
-test('on paper there is only the result, and no line sticks out', async ({ page, site }) => {
-  const last = page.locator('td', { hasText: 'Точка 1199.' });
-  await compare(page, site, before, after);
-  await expect(page.getByRole('status')).toHaveText('1 line changed, 1200 added');
-  for (const view of ['One column', 'Side by side']) {
-    await page.getByRole('button', { name: view }).click();
-    for (const format of ['A4', 'Letter'] as const) {
-      await site.onPaper(format, async () => {
-        await expect(page.locator('header, textarea, button, select, label').filter({ visible: true })).toHaveCount(0);
-        await expect(page.getByText(after.name)).toBeVisible();
-        await expect(page.getByText('35 unchanged lines', { exact: true })).toBeVisible();
-        await expect(last).toBeVisible();
-      });
+for (const isOld of [false, true]) {
+  test(`on paper there is only the result, and no line sticks out${isOld ? ', in an old browser too' : ''}`, async ({ page, site }) => {
+    if (isOld) await ageBrowser(page);
+    const last = page.locator('td', { hasText: 'Точка 1199.' });
+    await compare(page, site, before, after);
+    await expect(page.getByRole('status')).toHaveText('1 line changed, 1200 added');
+    for (const view of ['One column', 'Side by side']) {
+      await page.getByRole('button', { name: view }).click();
+      for (const format of ['A4', 'Letter'] as const) {
+        await site.onPaper(format, async () => {
+          await expect(page.locator('header, textarea, button, select, label').filter({ visible: true })).toHaveCount(0);
+          await expect(page.getByText(after.name)).toBeVisible();
+          await expect(page.getByText('35 unchanged lines', { exact: true })).toBeVisible();
+          await expect(last).toBeVisible();
+        });
+      }
+      // What was there only for the paper is gone again.
+      await expect(last).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Show 207 more lines' })).toBeVisible();
     }
-    // What was there only for the paper is gone again.
-    await expect(last).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Show 207 more lines' })).toBeVisible();
-  }
-});
+  });
+}
 
 test('paper says what is missing on it', async ({ page, site }) => {
+  // An old browser, too, has to say which of the two is chosen, and not the other one.
+  await ageBrowser(page);
   await compare(page, site, before, after);
   await page.getByRole('checkbox', { name: 'Ignore spaces' }).check();
   await expect(page.getByRole('button', { name: 'Show 207 more lines' })).toBeVisible();

@@ -92,6 +92,12 @@ const LEARNED_SELECTORS: [part: string, selector: string, chrome: number, firefo
   [':state(', ':state(on)', 125, 126, 17.4],
 ];
 
+/** And for what a style can say, each with an example. */
+const LEARNED_VALUES: [part: string, value: string, chrome: number, firefox: number, safari: number][] = [
+  ['color-mix(', 'color-mix(in oklab, red, blue)', 111, 113, 16.2],
+  ['light-dark(', 'light-dark(red, blue)', 123, 120, 17.5],
+];
+
 export type Missing = [where: string, name: string][];
 
 const isMissing = (chrome: number, firefox: number, safari: number) => chrome > OLDEST.chrome || firefox > OLDEST.firefox || safari > OLDEST.safari;
@@ -103,15 +109,54 @@ export const MISSING: Missing = LEARNED
 export const MISSING_SELECTORS = LEARNED_SELECTORS
   .filter(([, , ...since]) => isMissing(...since))
   .map(([part, selector]) => ({ part, selector }));
+export const MISSING_VALUES = LEARNED_VALUES
+  .filter(([, , ...since]) => isMissing(...since))
+  .map(([part, value]) => ({ part, value }));
+
+/**
+ * What an old browser makes of a style, which has to be in the form that the build gives it. A rule with a selector that it does
+ * not know is left out, together with all others in the same list. Only in `:is()` and `:where()` it passes over that one alone.
+ * A value that it does not know is left out too. But if there is a `var()` in it, the browser finds out too late, and has nothing.
+ */
+export function ageStyle(css: string): string {
+  const [selectors, values] = [MISSING_SELECTORS, MISSING_VALUES].map((all) => all.map(({ part }) => part)) as [string[], string[]];
+  const hasAny = (text: string, parts: string[]) => parts.some((part) => text.includes(part));
+  return css
+    .replaceAll(/@supports\s+(not\b)?([^{]+)\{/g, (rule, not: string | undefined, asked: string) =>
+      (hasAny(asked, [...selectors, ...values]) ? `@media ${not ? 'all' : 'not all'}{` : rule))
+    .replaceAll(/([^{}]+)\{([^{}]*)\}/g, (_, list: string, declarations: string) => {
+      if (!list.startsWith('@') && hasAny(replaceCalls(list, [':is(', ':where('], ''), selectors)) return '';
+      const left = declarations.split(';').filter((one) => !hasAny(one, values) || one.includes('var('));
+      return `${list}{${left.map((one) => replaceCalls(one, values, 'var(--nothing)')).join(';')}}`;
+    });
+}
+
+/** Puts something else in the place of each of these, with all that is in its brackets. */
+function replaceCalls(text: string, names: string[], other: string): string {
+  let made = '';
+  for (let at = 0; at < text.length;) {
+    const name = names.find((name) => text.startsWith(name, at));
+    made += name ? other : text[at];
+    at += name?.length ?? 1;
+    for (let open = name ? 1 : 0; open > 0 && at < text.length; at++) open += text[at] === '(' ? 1 : text[at] === ')' ? -1 : 0;
+  }
+  return made;
+}
 
 /**
  * Makes this browser as old as the oldest ones that the site is made for, in the page and in its workers. For before the
- * page is opened. It takes functions away, and the selectors that a script may ask for: whether an old browser can read a
- * script or a style at all does not show in a new one.
+ * page is opened. It takes functions away, and what the scripts and the styles ask for, and does as they did where that was
+ * seen to matter. Whether an old browser can read a script at all does not show in a new one.
  */
 export async function ageBrowser(page: Page): Promise<void> {
   await page.addInitScript(forget, MISSING);
   await page.addInitScript(misread, MISSING_SELECTORS.map(({ part }) => part));
+  // Seen in Chrome 109: it asks before a page is left only if the event has been given a value.
+  await page.addInitScript(() => void (BeforeUnloadEvent.prototype.preventDefault = () => {}));
+  await page.route('**/*.css', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: ageStyle(await response.text()) });
+  });
   // A worker has functions of its own. The site starts every one from a script made in the page (see `guard.ts`), and this
   // one goes first in it. It has to be an import: what a script imports runs before the script itself.
   await page.route('**/old-browser.js', (route) => route.fulfill({ contentType: 'text/javascript', body: `(${forget})(${JSON.stringify(MISSING)});` }));
@@ -146,9 +191,3 @@ function misread(parts: string[]): void {
     }
   }
 }
-  // Seen in Chrome 109: it asks before a page is left only if the event has been given a value.
-  await page.addInitScript(() => void (BeforeUnloadEvent.prototype.preventDefault = () => {}));
-  await page.route('**/*.css', async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, body: ageStyle(await response.text()) });
-  });

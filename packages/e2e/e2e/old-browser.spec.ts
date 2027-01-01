@@ -24,6 +24,15 @@ test('an old browser has nothing of what came later, in the page and in its work
   expect(inWorker).toEqual([]);
 });
 
+test('an old browser goes by what the styles have for it', async ({ page, site }) => {
+  const plain = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--plain'));
+  await site.open('/');
+  expect(await plain()).toBe('');
+  await ageBrowser(page);
+  await site.open('/');
+  expect(await plain()).not.toBe('');
+});
+
 /** Runs in the page. Returns those that it can look for. */
 const readable = (selectors: string[]): string[] => selectors.filter((selector) => {
   try {

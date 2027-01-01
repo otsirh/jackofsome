@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { transformWithOxc } from 'vite';
 import { expect, test } from 'vitest';
-import { OLDEST } from '../src/oldBrowser.ts';
+import { ageStyle, OLDEST } from '../src/oldBrowser.ts';
 
 /** Whether the oldest browsers can read a script at all. If they cannot, it has to be written in another way for them. */
 async function isReadable(script: string): Promise<boolean> {
@@ -18,4 +18,22 @@ test('the worker of pdf.js, which the build does not touch, can be read by the o
   // And this is what it looks like when they cannot.
   expect(await isReadable('export const letter = /[\\p{L}--[a-z]]/v;')).toBe(false);
   expect(await isReadable('export const read = () => { using file = open(); return file.text; };')).toBe(false);
+});
+
+// `ageStyle()` does to a style what the oldest browsers do to it. There is no such browser here to hold it against.
+test('an old browser leaves out of a style what it cannot read, and goes by the rest', () => {
+  expect(ageStyle('.a,.b:has(.c){top:0}.d{top:0}')).toBe('.d{top:0}');
+  expect(ageStyle('@media print{.a:not(:has(.b)){top:0}.c{top:0}}@media print{.d{top:0}}')).toBe('@media print{.c{top:0}}@media print{.d{top:0}}');
+  // In these two it passes over the one that it does not know.
+  for (const forgiving of ['.a:is(.b,.c:has(.d)){top:0}', ':where(.a:has(.b)) .c{top:0}']) expect(ageStyle(forgiving)).toBe(forgiving);
+
+  expect(ageStyle('.a{color:red;color:light-dark(red,blue);top:0}')).toBe('.a{color:red;top:0}');
+  // With a `var()` in it, it is found out only when the value is needed. By then what came before it is forgotten.
+  expect(ageStyle('.a{color:red;color:color-mix(in oklab, var(--b), white 55%);top:0}')).toBe('.a{color:red;color:var(--nothing);top:0}');
+  expect(ageStyle('.a{background:var(--b,color-mix(in oklab, var(--c) 7%, transparent)) 0 0}')).toBe('.a{background:var(--b,var(--nothing)) 0 0}');
+
+  // A style can ask for what it needs.
+  expect(ageStyle('@supports not selector(:has(a)){.a{top:0}}')).toBe('@media all{.a{top:0}}');
+  expect(ageStyle('@supports (color:color-mix(in oklab, red, blue)){@media print{.a{top:0}}}')).toBe('@media not all{@media print{.a{top:0}}}');
+  expect(ageStyle('@supports (display:grid){.a{top:0}}')).toBe('@supports (display:grid){.a{top:0}}');
 });

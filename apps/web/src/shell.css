@@ -4,7 +4,7 @@
 .shell-lang { display: flex; align-items: center; gap: 2px; color: var(--muted); }
 @media (hover: hover) { .shell-lang:hover { color: var(--ink); } }
 .shell-lang svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
-.shell-lang select { min-height: 2.5rem; padding: 0 4px; border: 0; border-radius: var(--radius); background: none; cursor: pointer; }
+.shell-lang select { height: 2.5rem; padding: 0 4px; border: 0; border-radius: var(--radius); background: none; cursor: pointer; }
 .shell-lang option { background: var(--surface); color: var(--ink); }
 .shell-message { padding: 64px 20px; text-align: center; }
 .shell-message h1 { display: inline; font: inherit; }
@@ -23,7 +23,7 @@
 .home-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21.25rem), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .home-tools a {
   /* Re-declared so it picks up this tool's --accent. */
-  --accent-text: light-dark(var(--accent), color-mix(in oklab, var(--accent), white 55%));
+  --accent-text: light-dark(var(--accent), var(--plain, color-mix(in oklab, var(--accent), white 55%)));
   display: flex; gap: 14px; height: 100%; padding: 16px; color: inherit; text-decoration: none;
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
 }
@@ -35,7 +35,7 @@
 .home-licenses a { display: inline-block; padding: 8px 0; color: var(--muted); }
 @media (hover: hover) { .home-licenses a:hover { color: var(--ink); } }
 
-.tool { --accent-text: light-dark(var(--accent), color-mix(in oklab, var(--accent), white 55%)); flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.tool { --accent-text: light-dark(var(--accent), var(--plain, color-mix(in oklab, var(--accent), white 55%))); flex: 1; display: flex; flex-direction: column; min-height: 0; }
 
 /* A finger that goes to the right is the way back for Edge on Windows. It is also how somebody begins to move a page of a file, or a
    picture, and so it closes no file, even if nothing was changed yet. Where a tool waits for one, it does what it does elsewhere.
@@ -53,7 +53,10 @@
    that lays its parts out in a row or a grid, the sheets would be cut where they should not be. */
 @media print {
   #root, .tool { display: block; min-height: 0; }
-  .shell-header:has(~ .tool), .shell-lang, .shell-notice, .home .dropzone, .home-licenses { display: none; }
+  .shell-lang, .shell-notice, .home .dropzone, .home-licenses { display: none; }
+  .shell-header:has(~ .tool) { display: none; }
+  /* A Firefox from before version 121 cannot tell what comes after it, and leaves it out everywhere. */
+  @supports not selector(:has(a)) { .shell-header { display: none; } }
   /* On one sheet, and with the white icons still on their colours: browsers leave backgrounds out. */
   .shell-header, .home { padding: 0; }
   .home { zoom: .85; }

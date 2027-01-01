@@ -75,8 +75,8 @@
   .tool { display: block; max-width: none; padding: 0; }
   .inputs, .views, .fold button { display: none; }
   /* What was left out of the comparison is said here too. */
-  .controls :is(input, label:not(:has(:checked))) { display: none; }
-  .controls label { min-height: 0; }
+  .controls label { display: contents; }
+  .controls input, .controls input:not(:checked) + span { display: none; }
   .status { margin-block: 8px 12px; }
   .scroller { overflow: visible; border: 0; }
   /* A line that fits on one sheet is not parted between two. Safari keeps to that only if the line is a table of its own. */

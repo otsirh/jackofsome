@@ -7,7 +7,7 @@
 .tools { display: flex; flex-wrap: wrap; gap: 4px; }
 .tools :global(.btn) { flex-direction: column; gap: 2px; min-width: 4.125rem; min-height: 3.25rem; padding: 4px 6px; border-color: transparent; background: none; }
 @media (hover: hover) { .tools :global(.btn):hover { background: var(--bg); } }
-.tools :global(.btn)[aria-pressed='true'] { background: color-mix(in oklab, var(--accent) 20%, var(--surface)); border-color: var(--accent-text); }
+.tools :global(.btn)[aria-pressed='true'] { background: var(--plain-tint, color-mix(in oklab, var(--accent) 20%, var(--surface))); border-color: var(--accent-text); }
 .tools span { font-size: .8125rem; line-height: 1.2; }
 .group { display: flex; align-items: center; gap: 6px; }
 .group > :global(.btn) { min-width: 2.5rem; padding: 0 10px; }
@@ -54,7 +54,7 @@
 /* What the keyboard goes to or moves comes out from under the toolbar. */
 .shape, .handle { scroll-margin: var(--below-toolbar, 11.875rem) 20px 20px; }
 .cropping { position: absolute; outline: 2px solid #fff; box-shadow: 0 0 0 9999px rgb(0 0 0 / .55); pointer-events: none; }
-.picture:has(.cropping) { overflow: hidden; }
+.picture[data-cropping] { overflow: hidden; }
 /* It can reach to the edges of the image, and past them its focus would not be seen. */
 .cropping:focus-visible { outline: 2px solid #fff; }
 .cropping:focus-visible::before { inset: 2px; }
@@ -136,6 +136,8 @@
   :has(.picture) { display: block; height: 100%; padding: 0; }
   .picture { display: contents; }
   .picture canvas { width: auto; height: auto; max-width: 100%; max-height: 100%; margin: 0 auto; }
+  /* A Firefox from before version 121 cannot tell what the picture is in. There 100vh is that of the sheet. */
+  @supports not selector(:has(a)) { .picture canvas { max-height: 100vh; } }
 }
 
 /* Positions on the image are measured from the left in every language. */

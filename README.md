@@ -1280,9 +1280,16 @@ What holds it:
   of pdf.js calls something more, they fail. The list with the versions, and `OLDEST` itself, are in
   `packages/e2e/src/oldBrowser.ts`. So are the selectors that came later. A style with one of them is only left out, but a
   script that asks for `:has()` gets an error from Firefox 115.
+- A rule that is left out takes with it whatever stands in the same list, and the build makes one rule of several that say
+  the same. It parts them again if it is told the browsers by name: by `es2023` it understands a Firefox of 2025 where
+  styles are concerned. What an old browser has to do without can be asked with `@supports`. Chrome 109 cannot mix colors,
+  so whatever has a `color-mix()` asks for `--plain` or `--plain-tint` first. `ageBrowser()` makes of the styles what an
+  old browser makes of them, and `apps/web/test/dist.test.ts` goes through all that the build has written.
 
-So it is held against a list, written from memory on 2026-12-25, and not against the browsers themselves: none of that
-age has been tried.
+The list was written from memory on 2026-12-25. On 2027-01-02 the site was tried in Chromium 109 and Firefox 115
+themselves, as old versions of Playwright bring them: every tool, from the file to what is saved. That is how the rules
+about styles came about, and that Chrome before version 119 asks before a tab is closed only if the event has been given
+a `returnValue`.
 
 A file is called damaged only if pdf.js has said so (`packages/pdf/src/blame.ts`), and if it does not have a lock that
 nobody can open here (see [Locked PDF files](#locked-pdf-files)). Whatever else goes wrong while a PDF is opened comes

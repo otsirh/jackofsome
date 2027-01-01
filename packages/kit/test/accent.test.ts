@@ -4,7 +4,10 @@ import { accentColors } from '../src/accent.ts';
 import type { ToolManifest } from '../src/tool.ts';
 import { filesOf, read, ROOT } from './code.ts';
 
-const TOKENS = read('packages/kit/src/tokens.css');
+/** What there is only for a browser that cannot mix colors stands by itself. */
+const PLAIN = /@supports not \(color: color-mix\([^)]*\)\) \{\s*:root \{([^}]*)\}\s*\}/;
+const TOKENS = read('packages/kit/src/tokens.css').replace(PLAIN, '');
+const plain = Object.fromEntries([...PLAIN.exec(read('packages/kit/src/tokens.css'))![1]!.matchAll(/(--[\w-]+): ([^;]+);/g)].map(([, name, value]) => [name!, value!]));
 
 const tools: ToolManifest[] = await Promise.all(
   filesOf('tools/*/manifest.ts').map(async (path) => (await import(resolve(ROOT, path))).default),
@@ -49,18 +52,38 @@ function contrast(first: Light, second: Light): number {
   return (lighter! + 0.05) / (darker! + 0.05);
 }
 
+/** What custom properties there are, apart from those that every page has: in a browser that mixes colors, and in an older one. */
+type Own = Record<string, string>;
+const browsers = (accent: string): Own[] => [accentColors(accent), { ...accentColors(accent), ...plain }];
+
+/** Parted at the commas that are in no other brackets. */
+function partsOf(inside: string): string[] {
+  const parts = [''];
+  let depth = 0;
+  for (const letter of inside) {
+    if (letter === '(') depth++;
+    if (letter === ')') depth--;
+    if (letter === ',' && depth === 0) parts.push('');
+    else parts[parts.length - 1] += letter;
+  }
+  return parts.map((part) => part.trim());
+}
+
 /** What a color in the styles comes out as. It knows only what is written there, and fails at anything else. */
-function colorOf(written: string, scheme: Scheme, own: Record<string, string>): Light {
+function colorOf(written: string, scheme: Scheme, own: Own): Light {
   const text = written.trim();
   if (/^#[0-9a-f]{6}$/.test(text)) return toLight(text);
   if (text === 'white' || text === '#fff') return [1, 1, 1];
   if (text === 'black') return [0, 0, 0];
   const [, name, inside = ''] = /^([a-z-]+)\((.*)\)$/s.exec(text) ?? [];
-  // At the commas that are in no other brackets.
-  const parts = inside.match(/(?:[^,()]|\((?:[^()]|\([^()]*\))*\))+/g) ?? [];
-  if (name === 'var') return colorOf(own[inside] ?? new RegExp(`${inside}: ([^;]+);`).exec(TOKENS)![1]!, scheme, own);
+  const parts = partsOf(inside);
+  if (name === 'var') {
+    const [property, otherwise] = parts as [string, string?];
+    return colorOf(own[property] ?? new RegExp(`${property}: ([^;]+);`).exec(TOKENS)?.[1] ?? otherwise!, scheme, own);
+  }
   if (name === 'light-dark') return colorOf(parts[scheme === 'light' ? 0 : 1]!, scheme, own);
   if (name === 'color-mix' && parts[0] === 'in oklab') {
+    if ('--plain' in own) throw new Error(`An older browser has no color where ${text} is asked for`);
     const [first, second] = parts.slice(1).map((part) => /^(.*?)(?: (\d+)%)?$/.exec(part.trim())!);
     const share = first![2] ? Number(first![2]) : 100 - Number(second![2]);
     return mix(colorOf(first![1]!, scheme, own), colorOf(second![1]!, scheme, own), share / 100);
@@ -78,8 +101,8 @@ const declared = (css: string, selector: string, property: string) => (
 test('white can be read on the color of every tool, and that color on what a tool lies on', () => {
   for (const { id, accent } of tools) {
     expect(accent, id).toMatch(/^#[0-9a-f]{6}$/);
-    for (const scheme of ['light', 'dark'] as const) {
-      const color = (text: string) => colorOf(text, scheme, accentColors(accent));
+    for (const own of browsers(accent)) for (const scheme of ['light', 'dark'] as const) {
+      const color = (text: string) => colorOf(text, scheme, own);
       expect(contrast([1, 1, 1], color('var(--accent)')), id).toBeGreaterThanOrEqual(4.5);
       expect(contrast(color('var(--accent-text)'), color('var(--surface)')), `${id}, ${scheme}`).toBeGreaterThanOrEqual(4.5);
     }
@@ -94,8 +117,8 @@ test('the word on a pressed button can be read on the tint of the color of every
     // A tool may have a tint of its own.
     const styles = [TOKENS, ...filesOf(`tools/${id}/src/**/*.css`).map(read)];
     const tints = styles.flatMap((css) => declared(css, pressed, 'background')).filter((background) => background.includes('var(--accent)'));
-    for (const tint of tints) for (const scheme of ['light', 'dark'] as const) {
-      const color = (written: string) => colorOf(written, scheme, accentColors(accent));
+    for (const tint of tints) for (const own of browsers(accent)) for (const scheme of ['light', 'dark'] as const) {
+      const color = (written: string) => colorOf(written, scheme, own);
       expect(contrast(color(text!), color(tint)), `${id}, ${scheme}, ${tint}`).toBeGreaterThanOrEqual(4.5);
     }
   }
@@ -106,10 +129,11 @@ test('it can be read as well with whatever color the next tool has, and is no da
   const steps = Array.from({ length: 18 }, (_, step) => (step * 15).toString(16).padStart(2, '0'));
   const accents = steps.flatMap((red) => steps.flatMap((green) => steps.map((blue) => `#${red}${green}${blue}`)));
   const darkened = accents.filter((accent) => contrast([1, 1, 1], toLight(accent)) >= 4.5).filter((accent) => {
-    const own = accentColors(accent);
-    const [word, behind] = [colorOf(text!, 'light', own), colorOf(tint!, 'light', own)];
-    expect(contrast(word, behind), accent).toBeGreaterThanOrEqual(4.5);
-    return own['--accent-pressed'] !== accent;
+    for (const own of browsers(accent)) {
+      const [word, behind] = [colorOf(text!, 'light', own), colorOf(tint!, 'light', own)];
+      expect(contrast(word, behind), accent).toBeGreaterThanOrEqual(4.5);
+    }
+    return accentColors(accent)['--accent-pressed'] !== accent;
   });
   expect(darkened.length).toBeGreaterThan(0);
   for (const accent of darkened) {

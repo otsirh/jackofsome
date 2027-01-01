@@ -1,14 +1,18 @@
-import { expect, pdf, png, readPdf, test, type Locator, type Page, type Site, type TestFile } from '@jackofsome/e2e';
+import { ageBrowser, expect, pdf, png, readPdf, test, type Locator, type Page, type Site, type TestFile } from '@jackofsome/e2e';
 
-test('the home page is printed without what only a screen has', async ({ page, site }) => {
-  await site.open('/');
-  await site.onPaper('A4', async () => {
-    await expect(page.getByRole('link', { name: 'jackofsome', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: /^Compare texts/ })).toBeVisible();
-    await expect(page.locator('.dropzone')).toBeHidden();
-    await expect(site.languageMenu).toBeHidden();
+for (const isOld of [false, true]) {
+  test(`the home page is printed without what only a screen has${isOld ? ', in an old browser too' : ''}`, async ({ page, site }) => {
+    if (isOld) await ageBrowser(page);
+    await site.open('/');
+    await site.onPaper('A4', async () => {
+      // An old browser cannot tell whether a tool comes after it. There it has to be left out.
+      await expect(page.getByRole('link', { name: 'jackofsome', exact: true })).toBeVisible({ visible: !isOld });
+      await expect(page.getByRole('link', { name: /^Compare texts/ })).toBeVisible();
+      await expect(page.locator('.dropzone')).toBeHidden();
+      await expect(site.languageMenu).toBeHidden();
+    });
   });
-});
+}
 
 test('paper is white with dark letters, also when the system is dark', async ({ page, site }) => {
   await site.open('/diff', { scheme: 'dark' });
@@ -42,6 +46,8 @@ for (const [tool, fill] of Object.entries(LONG)) {
     await site.open(`/${tool}`);
     await fill(page, site);
     await expect.poll(() => size(page)).toBeGreaterThan(3000);
+    // Firefox brings the end of a text that was put in into sight, and may do so a little later.
+    await site.comeToRest();
     await page.evaluate(() => window.scrollTo({ top: Math.round(document.documentElement.scrollHeight * 0.6), behavior: 'instant' }));
     // A page hears of a scroll in the next frame.
     await page.waitForTimeout(200);

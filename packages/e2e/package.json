@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./cloudflare": "./src/cloudflare.ts"
+    "./cloudflare": "./src/cloudflare.ts",
+    "./old-browser": "./src/oldBrowser.ts"
   },
   "dependencies": {
     "@cantoo/fontkit": "^2.0.12",

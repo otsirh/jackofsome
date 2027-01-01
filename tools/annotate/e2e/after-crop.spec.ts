@@ -89,6 +89,22 @@ test('a mark from before a crop keeps its size, and so do the three that it can 
   expect(await heightOf(page, number(page, 3), width)).toBeCloseTo(small, 0);
 });
 
+test('around the part that is being chosen the picture gets dark, and nothing beside it', async ({ page, site, looks }) => {
+  await site.open('/annotate');
+  await site.drop(png('small.png', 240, 160, '#ffffff'));
+  await button(page, 'Crop').click();
+  await site.comeToRest();
+  const { x, y, height } = (await canvas(page).boundingBox())!;
+  const beside = () => page.screenshot({ clip: { x: x - 40, y: y - 10, width: 36, height: height + 20 } });
+  const corner = async () => (await looks.picture({ bytes: await page.screenshot({ clip: { x: x + 4, y: y + 4, width: 8, height: 8 } }) })).at(4, 4);
+  const before = await beside();
+  expect(await corner()).toBe('#ffffff');
+  await site.drag(canvas(page), [60, 40], [180, 120], 240, async () => {
+    expect(await corner()).toMatch(/^#7[2-4]7[2-4]7[2-4]$/);
+    expect((await beside()).equals(before)).toBe(true);
+  });
+});
+
 test('turning the phone changes no size, neither before a crop nor after it', async ({ page, site }) => {
   const { width: across, height: down } = page.viewportSize()!;
   await openPhoto(site);

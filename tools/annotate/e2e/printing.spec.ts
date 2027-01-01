@@ -1,4 +1,4 @@
-import { expect, png, readPdf, test, textFile, type Page } from '@jackofsome/e2e';
+import { ageBrowser, expect, png, readPdf, test, textFile, type Page } from '@jackofsome/e2e';
 
 const RED = '#e0261b';
 const EDGE = '#1f62e0';
@@ -82,22 +82,25 @@ test('after printing the work goes on, also in a browser that does not say that 
   expect(await looks.picture({ bytes }), 'the screen').toLookLike(await looks.picture(saved), { within: 0 });
 });
 
-test('on paper there is only the picture, without what the person works with', async ({ page, site }) => {
-  await site.open('/annotate');
-  await site.drop(png('large.png', 1600, 900));
-  await page.getByRole('button', { name: 'Box' }).click();
-  await site.drag(canvas(page), [100, 100], [900, 500], 1600);
-  await expect(page.getByRole('button', { name: 'Delete' })).toBeEnabled();
-  site.expectError(/console\.error/);
-  await site.drop(textFile('broken.png', 'x'), page.getByRole('main'));
-  await expect(page.getByRole('alert')).toBeVisible();
-  for (const format of ['A4', 'Letter'] as const) {
-    await site.onPaper(format, async () => {
-      const { width, height } = (await canvas(page).boundingBox())!;
-      expect(width / height).toBeCloseTo(1600 / 900, 1);
-      // Neither a word, nor a button, nor the corners of the box that is selected.
-      await expect(page.locator('body')).toHaveText('', { useInnerText: true });
-      await expect(page.locator('header, button, canvas ~ *').filter({ visible: true })).toHaveCount(0);
-    });
-  }
-});
+for (const isOld of [false, true]) {
+  test(`on paper there is only the picture, without what the person works with${isOld ? ', in an old browser too' : ''}`, async ({ page, site }) => {
+    if (isOld) await ageBrowser(page);
+    await site.open('/annotate');
+    await site.drop(png('large.png', 1600, 900));
+    await page.getByRole('button', { name: 'Box' }).click();
+    await site.drag(canvas(page), [100, 100], [900, 500], 1600);
+    await expect(page.getByRole('button', { name: 'Delete' })).toBeEnabled();
+    site.expectError(/console\.error/);
+    await site.drop(textFile('broken.png', 'x'), page.getByRole('main'));
+    await expect(page.getByRole('alert')).toBeVisible();
+    for (const format of ['A4', 'Letter'] as const) {
+      await site.onPaper(format, async () => {
+        const { width, height } = (await canvas(page).boundingBox())!;
+        expect(width / height).toBeCloseTo(1600 / 900, 1);
+        // Neither a word, nor a button, nor the corners of the box that is selected.
+        await expect(page.locator('body')).toHaveText('', { useInnerText: true });
+        await expect(page.locator('header, button, canvas ~ *').filter({ visible: true })).toHaveCount(0);
+      });
+    }
+  });
+}
