@@ -61,6 +61,7 @@ const texts: Texts = {
   closedData: 'date de tip necunoscut',
   closedFiles: 'Deschide fișierele atașate și verifică-le tu.',
   closedNext: 'Dacă pui un dreptunghi și pe aceeași pagină, chiar și unul mic într-un loc gol, și descarci din nou, pagina devine imagine și nimic din toate acestea nu ajunge în fișierul nou.',
+  fontTells: 'În fișierul nou a rămas un font care arată ce litere erau sub dreptunghiuri. De acolo cineva poate ghici ce ai acoperit:',
   searched: 'În fișierul nou a fost căutat textul care era sub dreptunghiuri. Nu mai este acolo:',
   searchedRest: 'În restul fișierului nou a fost căutat textul care era sub dreptunghiuri. Nu mai este acolo:',
   tooShort: 'O literă sau o cifră izolată apare pe aproape fiecare pagină, de aceea nu a fost căutată. Caută-le tu:',

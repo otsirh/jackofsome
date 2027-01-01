@@ -185,6 +185,28 @@ export class Commands {
     return joined([...taken.map(({ from, to }) => content.subarray(from, to)), content.subarray(this.wordFrom, this.to)]);
   }
 
+  /** Where each of the texts is written that the command takes, also those in a list: from its bracket to behind the one that ends it. */
+  get texts(): [from: number, to: number][] {
+    const { content } = this;
+    const found: [from: number, to: number][] = [];
+    for (const { from, to } of this.taken ?? [{ from: this.from, to: this.wordFrom }]) {
+      for (let at = from; at < to;) {
+        const byte = content[at]!;
+        const isNumbers = byte === 0x3c && content[at + 1] !== 0x3c;
+        if (byte === 0x28 || isNumbers) {
+          const end = isNumbers ? (content.indexOf(0x3e, at) + 1 || to) : afterText(content, at);
+          found.push([at, end]);
+          at = end;
+        } else if (byte === 0x25) {
+          while (at < to && content[at] !== 10 && content[at] !== 13) at++;
+        } else {
+          at = byte === 0x2f ? afterWord(content, at + 1) : at + 1;
+        }
+      }
+    }
+    return found;
+  }
+
   /** Whether some of what is written up to here is for no command yet, or was not for the one that it is written before. */
   get hasSpare(): boolean {
     return this.taken !== undefined || this.spare.length > 0;

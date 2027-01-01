@@ -1,0 +1,52 @@
+// Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
+import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import { decodePDFRawStream, PDFDocument, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
+import { changedPages } from '@jackofsome/pdf/changed';
+import { expect, test, vi } from 'vitest';
+import { document, PROGRAMS } from '../../../packages/pdf/test/fonts.ts';
+import { loadOriginal, redact } from '../src/engine/redact.ts';
+import { openPdf } from '../src/open.ts';
+
+vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
+
+/** The smallest valid JPEG header is enough: only its size is read here. A real picture is drawn in the browser. */
+const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 10, 0, 20, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xd9]);
+
+/** What two documents say on the first page, which becomes a picture, and what both of them say on the second one. */
+const [COVERED, STAYS] = [['Мартин Желев 0887 315 946', 'Ева Захариева-Цонева 0899 120 475'], 'Опит Езици Препоръки 2019 CV'];
+
+/** The new file, whether the page that stays looks as it did, and which pages have a font that still tells what was covered. */
+async function redacted(bytes: Uint8Array): Promise<{ made: Uint8Array; isChanged: boolean; telling: number[] }> {
+  const opened = await openPdf(new File([new Uint8Array(bytes)], 'cv.pdf', { type: 'application/pdf' }));
+  opened.close();
+  const { width, height } = opened.pages[0]!;
+  const original = await loadOriginal({ ...opened, pages: opened.refs });
+  let telling: number[] = [];
+  const made = await redact(original, new Map([[0, { width, height, parts: [{ x: 0, y: 0, width, height, bytes: JPEG }] }]]), (pages) => (telling = pages));
+  return { made, isChanged: (await changedPages(opened, made, [1])).length > 0, telling };
+}
+
+/** The letters that the fonts of a file say they have, in the order in which they say it. */
+async function spelled(file: Uint8Array): Promise<string> {
+  const { context } = await PDFDocument.load(file);
+  const streams = context.enumerateIndirectObjects().flatMap(([, object]) => (object instanceof PDFRawStream && !object.dict.has(PDFName.of('Subtype')) ? [object] : []));
+  return streams.map((stream) => Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1')).flatMap((text) => text.split(/beginbfchar|endbfchar/).filter((_, index) => index % 2 === 1))
+    .flatMap((list) => [...list.matchAll(/<[\da-f]+> <([\da-f]+)>/gi)].map(([, code]) => String.fromCodePoint(parseInt(code!, 16)))).join('');
+}
+
+test.each(Object.entries(PROGRAMS))('two documents by %s that differ only in what is covered give the same new file', async (_, write) => {
+  const [one, other] = await Promise.all(COVERED.map((covered) => redacted(write([covered, STAYS]))));
+  expect([...(await spelled(one!.made))].sort().join('')).toBe([...new Set(STAYS)].sort().join(''));
+  expect(Buffer.compare(one!.made, other!.made)).toBe(0);
+  expect([one, other].map((file) => [file!.isChanged, file!.telling])).toEqual([[false, []], [false, []]]);
+});
+
+test('where a font has to stay as it was, the page with it is named', async () => {
+  // Nobody can say how many bytes each letter has here: that is in a list of its own. But the font says how wide the letters are.
+  const { telling } = await redacted(document(['BT /F1 12 Tf 50 700 Td <4e00> Tj ET', 'BT /F1 12 Tf 50 700 Td <4e01> Tj ET'], '/F1 20 0 R', {
+    20: '<< /Type /Font /Subtype /Type0 /BaseFont /Own /Encoding /UniGB-UCS2-H /DescendantFonts [21 0 R] >>',
+    21: '<< /Type /Font /Subtype /CIDFontType0 /BaseFont /Own /CIDSystemInfo << /Registry (Adobe) /Ordering (GB1) /Supplement 2 >> /FontDescriptor 22 0 R /W [4162 [1000 990]] >>',
+    22: '<< /Type /FontDescriptor /FontName /Own /Flags 4 /FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 >>',
+  }));
+  expect(telling).toEqual([1]);
+});

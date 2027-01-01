@@ -50,9 +50,12 @@ interface Said extends Note {
 
 /**
  * What a document has to be opened with for `shownIn`: so that pdf.js tells the lines of each letter and the dots of each
- * picture. Otherwise it leaves photos to the browser, and of what that makes of them nothing can be said.
+ * picture. Otherwise it leaves photos to the browser, and of what that makes of them nothing can be said. The last one has the
+ * worker say which letters nobody knows, see `tellUnknown`.
  */
-export const TOLD_APART = { disableFontFace: true, useSystemFonts: true, isOffscreenCanvasSupported: false, isImageDecoderSupported: false };
+export const TOLD_APART = {
+  disableFontFace: true, useSystemFonts: true, isOffscreenCanvasSupported: false, isImageDecoderSupported: false, fontExtraProperties: true,
+};
 
 /**
  * Tells of the pages of a document, one after the other, what they show. It is said in short, and two pages of which the
@@ -93,11 +96,18 @@ interface Names {
   letters: Map<string, Map<string, Digest>>;
 }
 
+/** What the next letters are drawn with: their font, and whether their words are set further apart. */
+interface State {
+  font: string;
+  isSpaced: boolean;
+}
+const START: State = { font: '', isSpaced: false };
+
 /** Takes in the commands of one page. */
 class Drawing {
-  /** The font that the next letters are drawn with, and those that the page comes back to. */
-  private font = '';
-  private readonly fonts: string[] = [];
+  private now = START;
+  /** What the page comes back to. */
+  private readonly saved: State[] = [];
 
   constructor(
     private readonly page: PDFPageProxy,
@@ -129,7 +139,7 @@ class Drawing {
 
   private part(value: unknown): string {
     const digest = new Digest();
-    this.font = '';
+    this.now = START;
     this.take(value, digest);
     return `${digest}`;
   }
@@ -156,11 +166,13 @@ class Drawing {
     if (command === OPS.dependency) return;
     digest.word(command);
     if (command === OPS.showText) return this.text(args[0] as (Glyph | number)[], digest);
-    if (command === OPS.save) this.fonts.push(this.font);
-    else if (command === OPS.restore) this.font = this.fonts.pop() ?? '';
-    else if (command === OPS.setFont) this.font = args[0] as string;
+    // After a drawing the page goes on with what was set before it.
+    if (command === OPS.save || command === OPS.paintFormXObjectBegin) this.saved.push(this.now);
+    else if (command === OPS.restore || command === OPS.paintFormXObjectEnd) this.now = this.saved.pop() ?? START;
+    else if (command === OPS.setFont) this.now = { ...this.now, font: args[0] as string };
+    else if (command === OPS.setWordSpacing) this.now = { ...this.now, isSpaced: args[0] !== 0 };
     else if (command === OPS.setGState) {
-      for (const [entry, value] of args[0] as [string, unknown][]) if (entry === 'Font') [this.font] = value as [string];
+      for (const [entry, value] of args[0] as [string, unknown][]) if (entry === 'Font') this.now = { ...this.now, font: (value as [string])[0] };
     }
     // Of all that may be said about a part of a page only its layer counts, and only whether that is to be seen.
     if (command === OPS.beginMarkedContentProps) this.take(args[0] === 'OC' && this.layers.isVisible(args[1]), digest);
@@ -169,8 +181,9 @@ class Drawing {
   }
 
   private text(glyphs: (Glyph | number)[], digest: Digest): void {
-    let letters = this.names.letters.get(this.font);
-    if (!letters) this.names.letters.set(this.font, (letters = new Map()));
+    const { font, isSpaced } = this.now;
+    let letters = this.names.letters.get(font);
+    if (!letters) this.names.letters.set(font, (letters = new Map()));
     digest.word(glyphs.length);
     for (const glyph of glyphs) {
       if (typeof glyph === 'number') {
@@ -180,8 +193,9 @@ class Drawing {
       const { unicode, width, accent, vmetric } = glyph;
       digest.text(unicode);
       digest.number(width);
-      digest.word(Number(glyph.isSpace) + 2 * Number(glyph.isInFont) + 4 * Number(glyph.isRotated));
-      digest.digest(this.letter(glyph.operatorListId ?? glyph.fontChar, letters));
+      // What makes it a space is its code. That counts only where words are set further apart: any other letter can look like one.
+      digest.word(Number(glyph.isSpace && isSpaced) + 4 * Number(glyph.isRotated));
+      digest.digest(this.letter(glyph.operatorListId ?? glyph.fontChar, letters, glyph.isInFont));
       if (vmetric) this.take(vmetric, digest);
       if (accent) {
         this.take(accent.offset, digest);
@@ -191,18 +205,34 @@ class Drawing {
   }
 
   /** How a letter of the font looks. */
-  private letter(letter: string, letters: Map<string, Digest>): Digest {
-    const found = letters.get(letter);
+  private letter(letter: string, letters: Map<string, Digest>, isInFont = true): Digest {
+    const key = `${Number(isInFont)}${letter}`;
+    const found = letters.get(key);
     if (found) return found;
     const { commonObjs } = this.page;
-    const [font, lines] = [this.font, `${this.font}_path_${letter}`].map((name) => (commonObjs.has(name) ? commonObjs.get(name) : undefined));
+    const { font: name } = this.now;
+    const [font, lines] = [name, `${name}_path_${letter}`].map((name) => (commonObjs.has(name) ? commonObjs.get(name) : undefined));
     const digest = new Digest();
-    if (lines) this.take(lines.path, digest);
-    else if (isFont(font) && font.isType3Font) this.take(font.charProcOperatorList?.get(letter), digest);
-    // The font is not in the file, and what counts of it was taken in where it was set.
-    else digest.text(letter);
-    letters.set(letter, digest);
+    if (isFont(font) && font.isType3Font) {
+      const commands = font.charProcOperatorList?.get(letter);
+      if (commands) this.run(commands, digest);
+    } else if (!isFont(font) || font.missingFile) {
+      // The font is not in the file, and what counts of it was taken in where it was set.
+      digest.word(Number(isInFont));
+      digest.text(letter);
+    } else if (isInFont && lines && !isBlank(lines.path)) {
+      // Anything else there is not to be seen: a space, or a letter that the font in the file lacks.
+      this.take(lines.path, digest);
+    }
+    letters.set(key, digest);
     return digest;
+  }
+
+  /** Takes in commands that come in the middle of others. After them it goes on with what was set before. */
+  private run({ fnArray, argsArray }: Commands, digest: Digest): void {
+    const { now } = this;
+    for (let index = 0; index < fnArray.length; index++) this.command(fnArray[index]!, argsArray[index] ?? [], digest);
+    this.now = now;
   }
 
   /** Takes in anything, with all that is in it. */
@@ -219,11 +249,11 @@ class Drawing {
       digest.word(list.length);
       for (let index = 0; index < list.length; index++) this.take(list[index], digest);
     } else if ('fnArray' in value) {
-      // This may be a letter or a pattern in the middle of a page, and after it that goes on with the font it had.
-      const { font } = this;
-      const { fnArray, argsArray } = value as Commands;
-      for (let index = 0; index < fnArray.length; index++) this.command(fnArray[index]!, argsArray[index] ?? [], digest);
-      this.font = font;
+      // A pattern in the middle of a page begins with nothing set, as the page does.
+      const { now } = this;
+      this.now = START;
+      this.run(value as Commands, digest);
+      this.now = now;
     } else {
       // Something of the browser itself, such as a picture that it has unpacked, would come to the same whatever is in it.
       if (Object.getPrototypeOf(value) !== Object.prototype) throw new Error(`There is no telling what this ${value.constructor?.name} shows`);
@@ -254,14 +284,20 @@ function inAnyOrder(looks: { rect: Rect; digest: string }[]): string[] {
   }).sort();
 }
 
+/** Lines that go nowhere. Some of them are closed all the same. */
+const isBlank = (path: ArrayLike<number>) => Array.prototype.every.call(path, (step) => step === CLOSE);
+/** How pdf.js says in the lines of a letter that they go back to where they began. It does not tell others the name of it. */
+const CLOSE = 4;
+
 const isFont = (object: unknown): object is Font => typeof object === 'object' && object !== null && 'loadedName' in object;
 
 /**
- * All of a font that has to do with how it looks, but for the lines of its letters. The language of the letters is the same in a
+ * All of a font that has to do with how it looks, but for the lines of its letters. What to take in its place counts only if it
+ * is not in the file. The language of the letters is the same in a
  * new file, unless it was guessed from what the old one says of itself as a whole. Of that the new one may say less, and it is no
  * reason to make a picture of a page.
  */
 const whatCounts = ({ systemFontInfo, fallbackName, missingFile, isInvalidPDFjsFont, isType3Font, fontMatrix, black, bold, italic, remeasure, vertical }: Font) => [
   systemFontInfo && [systemFontInfo.baseFontName, systemFontInfo.src, systemFontInfo.style],
-  withoutLanguage(fallbackName), missingFile, isInvalidPDFjsFont, isType3Font, fontMatrix, black, bold, italic, remeasure, vertical,
+  missingFile && withoutLanguage(fallbackName), missingFile, isInvalidPDFjsFont, isType3Font, fontMatrix, black, bold, italic, remeasure, vertical,
 ];

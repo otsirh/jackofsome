@@ -467,13 +467,21 @@ test('the boxes that hide all of it are there at once, and only where nothing hi
 describe('the person', () => {
   const panel = async (result: Partial<Saved>, added = 0) => {
     const outcome = createElement(Outcome, {
-      result: { bytes: new Uint8Array(), pictures: 1, alsoPictures: 0, changed: 0, searched: ['482913'], tooShort: [], unread: [], exposed: [], leftovers: [], unreadOn: [], unseenOn: [], closed: [], named: false, ...result },
+      result: { bytes: new Uint8Array(), pictures: 1, alsoPictures: 0, changed: 0, searched: ['482913'], tooShort: [], unread: [], exposed: [], leftovers: [], unreadOn: [], unseenOn: [], fontTellsOn: [], closed: [], named: false, ...result },
       upToDate: added === 0, isTaken: false, onCover: () => {}, covering: null, added, onDownload: added === 0 ? () => {} : null, onShow: () => {},
     });
     const { prelude } = await prerender(createElement(LangContext, { value: 'en' }, outcome));
     return (await new Response(prelude).text()).replace(/<!--.*?-->|<svg.*?<\/svg>/g, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
   };
   const exposed = [{ text: '482913', pages: [0, 2], boxes: [] }];
+
+  test('is told on which pages a font still tells which letters were covered, and what to do about it', async () => {
+    const said = [en.fontTells, 'Page 2', 'Page 4', en.closedNext].join(' ');
+    expect(await panel({ fontTellsOn: [1, 3] })).toContain(said);
+    // Also when something was found.
+    expect(await panel({ fontTellsOn: [1, 3], exposed })).toContain(said);
+    expect(await panel({})).not.toContain(en.fontTells);
+  });
 
   test('is told what can still be seen and where, and nothing of it is called gone', async () => {
     expect(await panel({ exposed })).toBe([en.sticksOut, en.sticksOutWhy, '482913', 'Page 1', 'Page 3', en.coverAllNext, en.coverAll, en.downloadAnyway].join(' '));

@@ -52,6 +52,7 @@ const texts: Texts = {
   closedData: 'dados de tipo desconhecido',
   closedFiles: 'Abra os anexos e confira-os por conta própria.',
   closedNext: 'Se você colocar uma tarja na mesma página também, mesmo pequena e em um canto vazio, e baixar de novo, a página vira imagem e nada disso vai para o novo arquivo.',
+  fontTells: 'No novo arquivo ainda há uma fonte que revela quais letras estavam embaixo das tarjas. Com isso, alguém pode adivinhar o que você cobriu:',
   searched: 'O novo arquivo foi pesquisado em busca do texto que estava embaixo das tarjas. Ele não está mais lá:',
   searchedRest: 'O resto do novo arquivo foi pesquisado em busca do texto que estava embaixo das tarjas. Ele não está mais lá:',
   tooShort: 'Uma letra ou um algarismo isolado aparece em quase todas as páginas, por isso não foi pesquisado. Procure-os por conta própria:',

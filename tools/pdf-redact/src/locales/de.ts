@@ -52,6 +52,7 @@ const texts: Texts = {
   closedData: 'Daten unbekannter Art',
   closedFiles: 'Öffne die angehängten Dateien und sieh sie selbst durch.',
   closedNext: 'Wenn du auch auf dieselbe Seite einen Balken setzt, selbst einen kleinen an einer leeren Stelle, und die Datei erneut herunterlädst, wird die Seite zum Bild, und nichts davon kommt in die neue Datei.',
+  fontTells: 'Die neue Datei enthält noch eine Schrift, die verrät, welche Buchstaben unter den Balken standen. Daraus könnte jemand erraten, was du verdeckt hast:',
   searched: 'Die neue Datei wurde nach dem Text durchsucht, der unter den Balken stand. Er ist nicht mehr da:',
   searchedRest: 'Der Rest der neuen Datei wurde nach dem Text durchsucht, der unter den Balken stand. Dort ist er nicht mehr:',
   tooShort: 'Ein einzelner Buchstabe oder eine einzelne Ziffer steht auf fast jeder Seite, deshalb wurde nicht danach gesucht. Sieh selbst nach:',

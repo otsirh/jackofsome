@@ -36,7 +36,7 @@ export function Outcome({ result, upToDate, isTaken, way = 'download', onCover, 
   const [wasTrue, setWasTrue] = useState(upToDate);
   if (upToDate && !wasTrue) setWasTrue(true);
 
-  const { exposed, leftovers, searched, tooShort, unread, unreadOn, unseenOn, closed } = result;
+  const { exposed, leftovers, searched, tooShort, unread, unreadOn, unseenOn, closed, fontTellsOn } = result;
   // If the file is on its way and nobody has it yet, the shell may have more to say, and the page has to stay with that.
   const ref = isTaken || exposed.length + leftovers.length + unseenOn.length > 0 ? showOnce('outcome') : undefined;
   const list = (texts: string[]) => (
@@ -64,6 +64,13 @@ export function Outcome({ result, upToDate, isTaken, way = 'download', onCover, 
     <>
       {result.alsoPictures > 0 && <p>{t.alsoPictures(result.alsoPictures)}</p>}
       {result.changed > 0 && <p>{t.changed(result.changed)}</p>}
+    </>
+  );
+  const fontTells = fontTellsOn.length > 0 && (
+    <>
+      <p>{t.fontTells}</p>
+      <ul className={css.found}><li>{buttonsTo(fontTellsOn)}</li></ul>
+      <p>{t.closedNext}</p>
     </>
   );
   // Also when nothing was searched for: a picture that was covered may be in there as well.
@@ -135,6 +142,7 @@ export function Outcome({ result, upToDate, isTaken, way = 'download', onCover, 
         </div>
         {unseen}
         {also}
+        {fontTells}
         {notLookedInto}
         {byHand}
       </section>
@@ -153,6 +161,7 @@ export function Outcome({ result, upToDate, isTaken, way = 'download', onCover, 
       {unseen && <div className={css.choices}>{downloadAnyway}</div>}
       <p>{t.nowPictures(result.pictures)}</p>
       {also}
+      {fontTells}
       {notLookedInto}
       {searched.length > 0 && <><p>{unseen || closed.length > 0 ? t.searchedRest : t.searched}</p>{list(searched)}</>}
       {byHand}

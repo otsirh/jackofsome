@@ -53,6 +53,7 @@ const texts: Texts = {
   closedData: 'datos de un tipo desconocido',
   closedFiles: 'Abre los archivos adjuntos y revísalos tú.',
   closedNext: 'Si pones un recuadro también en la misma página, aunque sea pequeño y en un hueco vacío, y descargas de nuevo, la página pasa a ser imagen y nada de eso llega al archivo nuevo.',
+  fontTells: 'En el archivo nuevo queda una fuente que revela qué letras había debajo de los recuadros. Con eso, alguien podría adivinar lo que has tapado:',
   searched: 'Se buscó en el archivo nuevo el texto que había debajo de los recuadros. Ya no está:',
   searchedRest: 'En el resto del archivo nuevo se buscó el texto que había debajo de los recuadros. Ahí ya no está:',
   tooShort: 'Una letra o una cifra suelta aparece en casi todas las páginas, por eso no se buscó. Búscalas tú:',

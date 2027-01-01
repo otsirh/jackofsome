@@ -65,6 +65,7 @@ const texts: Texts = {
   closedData: 'dane nieznanego rodzaju',
   closedFiles: 'Otwórz załączniki i przejrzyj je samodzielnie.',
   closedNext: 'Jeśli umieścisz prostokąt także na tej samej stronie, choćby mały i w pustym miejscu, i pobierzesz ponownie, strona stanie się obrazem i nic z tego nie trafi do nowego pliku.',
+  fontTells: 'W nowym pliku jest jeszcze czcionka, która zdradza, jakie litery były pod prostokątami. Ktoś może na tej podstawie odgadnąć, co zakryto:',
   searched: 'W nowym pliku wyszukano tekst, który był pod prostokątami. Nie ma go:',
   searchedRest: 'W pozostałej części nowego pliku wyszukano tekst, który był pod prostokątami. Tam go nie ma:',
   tooShort: 'Pojedyncza litera lub cyfra występuje na prawie każdej stronie, dlatego nie była wyszukiwana. Te sprawdź samodzielnie:',

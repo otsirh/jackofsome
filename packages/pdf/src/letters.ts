@@ -8,7 +8,8 @@ interface Dict {
 /** What the worker of pdf.js reads fonts with. */
 interface FontReader {
   xref: { root: Dict };
-  translateFont: (given: { dict: Dict }) => Promise<Font>;
+  options: { fontExtraProperties: boolean };
+  translateFont: (given: { dict: Dict; toUnicode?: { name?: string } }) => Promise<Font>;
 }
 
 interface Font {
@@ -20,6 +21,8 @@ interface Font {
   /** The names that a browser is to look for, as CSS has them. Without any of these it is `fallbackName`. */
   systemFontInfo: { css: string } | null;
   fallbackName: string;
+  /** Which text each code stands for. */
+  toUnicode?: { get: (code: number) => string | undefined };
 }
 
 /**
@@ -71,6 +74,26 @@ export function tellLanguages({ prototype }: { prototype: FontReader }): void {
     // Another font of the file with the same name shares it.
     if (info) font.systemFontInfo = { ...info, css: mend(info.css) };
     else font.fallbackName = mend(font.fallbackName);
+    return font;
+  };
+}
+
+/**
+ * Has pdf.js say of a letter that nobody knows what it stands for, where the file does not say it. By itself it takes the code
+ * of the letter for its text. In the copy of a page the codes can be others, and it would be taken for another page.
+ *
+ * Only where a document is opened with `TOLD_APART`. This runs in the worker as well.
+ */
+export function tellUnknown({ prototype }: { prototype: FontReader }): void {
+  const { translateFont } = prototype;
+  prototype.translateFont = async function (given) {
+    const font = await translateFont.call(this, given);
+    const { toUnicode } = font;
+    if (!this.options.fontExtraProperties || !toUnicode) return font;
+    // Without any table every code stands for itself. But a file can also say by a name that it is so.
+    const isGuess = 'firstChar' in toUnicode && given.toUnicode?.name === undefined;
+    const get = toUnicode.get.bind(toUnicode);
+    toUnicode.get = (code) => (isGuess ? undefined : get(code)) || '\ufffd';
     return font;
   };
 }

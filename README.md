@@ -1903,6 +1903,19 @@ keep the old page, an earlier version of the file, or something that nothing ref
 go through the shared copying from `packages/pdf`, the same as in pdf-pages, and stay text. What programs keep in them for
 themselves does not come along: it may hold the pages with a box as well.
 
+The fonts of these pages would tell something too. Most programs put only the letters that a document uses into its
+fonts, and many number them in the order in which they come up. So the font of the second page would spell, nearly
+letter by letter, a name that is covered on the first. `cutFonts()` (`packages/pdf/src/fonts/`) makes these fonts anew,
+out of nothing but the letters that the pages without a box show, and numbers them by the order on these pages. What a
+program counted over all its letters goes as well: the six capitals before the name of a font, the checksums, the box
+around the letters. Codes that go by an encoding are the same in every document. They stay, and so do the names of the
+letters, because macOS fits small letters to the dots of a screen by both.
+
+So far this is for TrueType fonts, with one byte or two for each letter. A page without a box must not look other than
+before, so whatever is not certain stays as it is: fonts of other kinds, damaged ones, and those where nobody can tell
+what a code stands for. If a page with a box is written in such a font as well, the tool names the pages that still
+have it. A box on such a page makes it a picture.
+
 A page without a box can carry what is under one all the same. What several pages draw is in the file once: many
 websites save a page as one tall picture that moves up from page to page, and a double page is cut in two by showing
 one half of it on each. So `carriersOf` (`packages/pdf/src/copy/carriers.ts`) follows what the pages draw, however
@@ -2057,8 +2070,10 @@ Limitations:
   half a million steps to draw, is left out too. The page then has the same note, and is not made into a picture either.
 - Pages without a box carry everything that is on them: comments, files attached with a mark (except those that are
   locked, see [Locked PDF files](#locked-pdf-files)), filled-in fields, invisible text from recognition (OCR), text
-  outside the visible part of the page. A font shared with a redacted page stays: it holds the shapes of the letters
-  used, not the text.
+  outside the visible part of the page.
+- A font that the tool cannot make anew still tells which letters were under the boxes, and maybe in which order. The
+  tool names the pages that have it. It does not say what the names and the number of the fonts tell: a program that
+  divides a font with many letters into several shows by that in which of them a letter was.
 - The check searches for every line under the boxes, and separately for the long numbers and email addresses in it. It
   reads the text of the pages, the fields, the comments and the link addresses. Then it looks past them
   (`engine/unseen.ts`): at the strings in the file, such as bookmarks and the choices in a list, at what is drawn

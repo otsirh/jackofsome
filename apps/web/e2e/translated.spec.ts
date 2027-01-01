@@ -1,6 +1,6 @@
 import {
-  beInsideAnApp, beOnAPhone, expect, grain, holdFiles, jpeg, pdf, png, rawPages, rawPdf, test, textFile, TOOLS, type Person, type ShareSheet,
-  type Twins,
+  beInsideAnApp, beOnAPhone, expect, grain, holdFiles, jpeg, outsideFont, pdf, png, rawPages, rawPdf, stream, test, textFile, TOOLS,
+  type Person, type ShareSheet, type Twins,
 } from '@jackofsome/e2e';
 
 // Many people let their browser translate every page that they open. What a tool says has to go on changing then, nothing
@@ -165,7 +165,11 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
   async 'pdf-redact'(twins) {
     await twins.open('/pdf-redact');
     await twins.expectSame('Drop a PDF here');
-    await twins.both(({ site }) => site.drop([rawPdf('zebra1.pdf', rawPages(['zebra1', 'zebra1 zebra2'])), textFile('zebra2.pdf', 'zebra')]));
+    // The last page shares a font with the first one that stays as it is.
+    const letter = stream('BT /F2 24 Tf 60 600 Td <4e00> Tj ET');
+    const shared = { 3: '<< /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> /F2 30 0 R >> >>', ...outsideFont(30, { widths: '/W [4162 [990]]' }) };
+    const file = rawPdf('zebra1.pdf', { ...rawPages(['zebra1', 'zebra1 zebra2', '']), ...shared, 4: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources 3 0 R /Contents [5 0 R 9 0 R] >>', 9: letter });
+    await twins.both(({ site }) => site.drop([file, textFile('zebra2.pdf', 'zebra')]));
     await twins.expectSame('Only one file at a time can be opened here.');
     await twins.expectSame('Drag over what has to disappear.');
     await press(twins, 'Zoom in');
@@ -187,6 +191,7 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
     await twins.expectSame('The file was made without your latest changes.');
     await twins.both((person) => person.site.download(button(person, 'Download PDF')));
     await twins.expectSame('2 pages are now pictures');
+    await twins.expectSame('The new file still has a font that tells');
     await speakGerman(twins, 'Heruntergeladen');
   },
 

@@ -1,0 +1,222 @@
+import { decodePDFRawStream, PDFDocument, PDFRawStream, type PDFObject } from '@cantoo/pdf-lib';
+import { readFileSync } from 'node:fs';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { describe, expect, test, vi } from 'vitest';
+import { stream } from '../../e2e/src/samples/rawPdf.ts';
+import { letterNamed, nameIn, STANDARD_NAMES } from '../src/fonts/encodings.ts';
+import { cutFonts } from '../src/fonts/index.ts';
+import { TrueType } from '../src/fonts/truetype.ts';
+import { tellUnknown } from '../src/letters.ts';
+import { shownIn, TOLD_APART } from '../src/shown.ts';
+import { advanceOf, box, called, document, fontFile, inOrder, join, lookup, outlines, sizeOf, toUnicode, trueType, words } from './fonts.ts';
+
+vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
+// Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself, here with what the site adds to it.
+const script = `${readFileSync(`${process.cwd()}/node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs`, 'utf8')}\n(${tellUnknown})(PartialEvaluator);\n//# sourceURL=worker.js`;
+await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(script).toString('base64')}`);
+
+type Objects = Parameters<typeof document>[2];
+
+const HIDDEN = 'Мартин';
+/** A font with these letters, by the order in which they come up, as the objects from number 20 on. */
+const ordered = (letters: string[], says = '', more: Objects = {}): Objects => ({
+  20: `<< /Type /Font /Subtype /TrueType /BaseFont /AAAAAA+Own /FirstChar 1 /LastChar ${letters.length} /Widths [${letters.map(advanceOf).join(' ')}] /FontDescriptor 21 0 R /ToUnicode 23 0 R ${says} >>`,
+  21: '<< /Type /FontDescriptor /FontName /AAAAAA+Own /Flags 4 /FontBBox [0 0 900 800] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 22 0 R >>',
+  22: stream(trueType(letters, { cmap: lookup(letters.map((_, index) => index + 1)) })),
+  23: toUnicode(letters, (letter) => letters.indexOf(letter) + 1, 2),
+  ...more,
+});
+/** A text in this font, in hexadecimal. */
+const codes = (text: string, letters: string[]) => `<${Array.from(text, (letter) => (letters.indexOf(letter) + 1).toString(16).padStart(2, '0')).join('')}>`;
+
+/** What the pages of a file show, each in short, and the texts on them. */
+async function shown(bytes: Uint8Array): Promise<{ looks: (string | null)[]; texts: string[] }> {
+  const doc = await getDocument({ data: bytes.slice(), verbosity: 0, ...TOLD_APART }).promise;
+  const look = await shownIn(doc);
+  const [looks, texts]: [(string | null)[], string[]] = [[], []];
+  for (let index = 0; index < doc.numPages; index++) {
+    looks.push(await look(index));
+    const { items } = await (await doc.getPage(index + 1)).getTextContent();
+    texts.push(items.map((item) => ('str' in item ? item.str : '')).join(''));
+  }
+  await doc.loadingTask.destroy();
+  return { looks, texts };
+}
+
+/** Cuts the fonts of a document to what its second page shows, and looks at that page before and after. */
+async function cut(bytes: Uint8Array) {
+  const doc = await PDFDocument.load(bytes);
+  const telling = await cutFonts(doc, [1]);
+  const made = await doc.save();
+  const [before, after] = [await shown(bytes), await shown(made)];
+  expect(after.looks[1]).toBe(before.looks[1]);
+  return { telling, doc: await PDFDocument.load(made), text: after.texts[1], before: before.texts[1] };
+}
+/** All that the objects of a document say. Those that nothing leads to any more are still among them: no copy has been made yet. */
+const said = (doc: PDFDocument) => doc.context.enumerateIndirectObjects().map(([, object]) => String(object)).join('\n');
+
+describe('a page looks and reads as before', () => {
+  const LETTERS = inOrder([HIDDEN, 'Опит 1']);
+
+  test.each<[string, string, string?, Objects?]>([
+    // Two of its codes are for no letter of the font.
+    ['its text is written in all the ways there are', `BT /F1 12 Tf 50 700 Td 14 TL (\\007\\010\\t\\n) Tj <00 f> Tj [${codes('О', LETTERS)} -200 ${codes('пит', LETTERS)}] TJ ${codes('Опит', LETTERS)} ' 0 1 ${codes('тип', LETTERS)} " ET`],
+    ['the font is set by the state of the page', `/G gs BT 50 700 Td ${codes('Опит', LETTERS)} Tj ET`, '/ExtGState << /G << /Font [20 0 R 12] >> >>'],
+    ['a drawing goes on with the font around it', 'BT /F1 12 Tf 50 700 Td /X Do ET', '/XObject << /X 30 0 R >>', { 30: stream(`BT ${codes('тип', LETTERS)} Tj ET`, '/Type /XObject /Subtype /Form /BBox [0 0 600 800]') }],
+    ['a pattern is written in it', '/Pattern cs /P scn 0 0 300 300 re f', '/Pattern << /P 30 0 R >>', {
+      30: stream(`BT /F1 12 Tf 5 5 Td ${codes('тип', LETTERS)} Tj ET`, '/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 50 50] /XStep 50 /YStep 50 /Resources << /Font << /F1 20 0 R >> >>'),
+    }],
+  ])('%s', async (_, content, more = '', objects = {}) => {
+    const hidden = `BT /F1 12 Tf 50 700 Td ${codes(HIDDEN, LETTERS)} Tj ET`;
+    const { telling, doc, text, before } = await cut(document([hidden, content], `/F1 20 0 R >> ${more} /Own <<`, { ...ordered(LETTERS), ...objects }));
+    expect([telling, text]).toEqual([[], before]);
+    expect(said(doc)).not.toContain('/BaseFont /AAAAAA+Own');
+  });
+
+  test('a note on it has a look of its own', async () => {
+    const note = `<< /Type /Annot /Subtype /FreeText /Rect [50 600 300 640] /F 4 /Contents () /DA (/F1 12 Tf) /AP << /N 31 0 R >> >>`;
+    const file = document([`BT /F1 12 Tf 50 700 Td ${codes(HIDDEN, LETTERS)} Tj ET`, ''], '/F1 20 0 R', {
+      ...ordered(LETTERS), 5: '<< /Type /Page /Parent 2 0 R /Contents 6 0 R /Annots [30 0 R] >>', 30: note,
+      31: stream(`BT /F1 12 Tf 5 5 Td ${codes('тип', LETTERS)} Tj ET`, '/Type /XObject /Subtype /Form /BBox [0 0 250 40] /Resources << /Font << /F1 20 0 R >> >>'),
+    });
+    const { telling, doc } = await cut(file);
+    expect(telling).toEqual([]);
+    expect(said(doc)).not.toContain('/BaseFont /AAAAAA+Own');
+  });
+
+  test('words are set further apart, and that goes by the code 32', async () => {
+    const letters = [...inOrder([HIDDEN, 'Опит']), ...Array.from({ length: 23 }, (_, index) => String.fromCharCode(0x3b1 + index)), ' ', 'б'];
+    expect(letters.indexOf(' ') + 1).toBe(32);
+    const page = (spacing: number) => `BT /F1 12 Tf ${spacing} Tw 50 700 Td ${codes('Опит тип', letters)} Tj ET`;
+    const made = await Promise.all([9, 0].map((spacing) => cut(document([`BT /F1 12 Tf ${codes(HIDDEN, letters)} Tj ET`, page(spacing)], '/F1 20 0 R', ordered(letters)))));
+    expect(made.map(({ text }) => text)).toEqual(['Опит тип', 'Опит тип']);
+    // There it is the last one, and otherwise one among the others.
+    expect(made.map(({ doc }) => /\/LastChar (\d+)/.exec(said(doc))![1])).toEqual(['36', '37']);
+  });
+});
+
+describe('a font that names an encoding', () => {
+  const LETTERS = ['B', 'C', 'V'];
+  const written = async (codeOf: (letter: string) => number, more: Objects = {}, says = '') => {
+    const write = (text: string) => `BT /F1 12 Tf 50 700 Td <${Array.from(text, (letter) => codeOf(letter).toString(16)).join('')}> Tj ET`;
+    const { telling, doc, text, before } = await cut(document([write('B'), write('VC')], '/F1 20 0 R', {
+      20: `<< /Type /Font /Subtype /TrueType /BaseFont /AAAAAA+Own /Encoding /WinAnsiEncoding /FirstChar 33 /LastChar 86 /Widths [${Array.from({ length: 54 }, () => 500).join(' ')}] /FontDescriptor 21 0 R ${says} >>`,
+      21: '<< /Type /FontDescriptor /FontName /AAAAAA+Own /Flags 32 /FontBBox [0 0 900 800] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 22 0 R >>',
+      22: stream(trueType(LETTERS, { cmap: lookup(LETTERS.map(codeOf)), post: called(['B', 'C', 'V']) })), ...more,
+    }));
+    expect([telling, text]).toEqual([[], before]);
+    const inside = (stream: PDFObject | undefined) => Buffer.from(decodePDFRawStream(stream as PDFRawStream).decode()).toString('latin1');
+    const fonts = doc.context.enumerateIndirectObjects().flatMap(([, object]) => (object instanceof PDFRawStream ? [inside(object)] : [])).filter((file) => file.includes('glyf'));
+    return { text, page: inside(doc.getPage(1).node.Contents()), font: fonts.at(-1)! };
+  };
+
+  test('keeps the codes that its letters have in every document', async () => {
+    const { text, page, font } = await written((letter) => letter.charCodeAt(0));
+    expect([text, page]).toEqual(['VC', 'BT /F1 12 Tf 50 700 Td <5643> Tj ET']);
+    // macOS fits small letters to the dots of a screen by their names.
+    expect([font.includes('\x01C\x01V'), font.includes('\x01B')]).toEqual([true, false]);
+  });
+
+  test('gives its letters new codes if they are only numbers of this document', async () => {
+    const codeOf = (letter: string) => 33 + LETTERS.indexOf(letter);
+    const { text, page } = await written(codeOf, { 23: toUnicode(LETTERS, codeOf, 2) }, '/ToUnicode 23 0 R');
+    expect([text, page]).toEqual(['VC', 'BT /F1 12 Tf 50 700 Td <2122> Tj ET']);
+  });
+});
+
+test('the names of the letters stand for what pdf.js reads under them', async () => {
+  const encodings = ['StandardEncoding', 'WinAnsiEncoding', 'MacRomanEncoding'];
+  const codes = Array.from({ length: 223 }, (_, index) => 33 + index);
+  const lists = [...encodings.map((encoding) => codes.map((code) => nameIn(encoding, code))), STANDARD_NAMES.slice(1, 224)];
+  const font = (encoding: string) => `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding ${encoding} >>`;
+  const contents = lists.map((names, index) => `BT /F${index} 1 Tf 5 700 Td <${codes.filter((_, place) => names[place]).map((code) => code.toString(16)).join('')}> Tj ET`);
+  const bytes = document(contents, lists.map((_, index) => `/F${index} ${20 + index} 0 R`).join(' '), Object.fromEntries([
+    ...encodings.map((encoding, index) => [20 + index, font(`/${encoding}`)]), [23, font(`<< /Differences [33 ${STANDARD_NAMES.slice(1, 224).map((name) => `/${name}`).join(' ')}] >>`)],
+  ]));
+  const doc = await getDocument({ data: bytes, verbosity: 0 }).promise;
+  const read = await Promise.all(lists.map(async (_, index) => {
+    const { items } = await (await doc.getPage(index + 1)).getTextContent({ disableNormalization: true });
+    return items.map((item) => ('str' in item ? item.str : '')).join('');
+  }));
+  await doc.loadingTask.destroy();
+  expect(read).toEqual(lists.map((names) => names.map((name) => (name ? letterNamed(name) : '')).join('')));
+});
+
+/** Two bytes for each letter, which is its number in the font. The font has these outlines, and the page shows these of them. */
+async function numbered(glyphs: Uint8Array[], codes: number[], more = '', objects: Objects = {}) {
+  const hex = codes.map((code) => code.toString(16).padStart(4, '0')).join('');
+  return cut(document(['BT /F1 12 Tf 50 700 Td <0001> Tj ET', `BT /F1 12 Tf 50 700 Td <${hex}> Tj ET`], '/F1 20 0 R', {
+    20: '<< /Type /Font /Subtype /Type0 /BaseFont /Own /Encoding /Identity-H /DescendantFonts [21 0 R] >>',
+    21: `<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Own /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 22 0 R /W [1 3 500] ${more} >>`,
+    22: '<< /Type /FontDescriptor /FontName /Own /Flags 4 /FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 23 0 R >>',
+    23: stream(fontFile(outlines(glyphs, glyphs.map((_, index) => 500 + index)))),
+    ...objects,
+  }));
+}
+/** Puts a letter together from others, each moved a little. */
+const together = (...parts: number[]) => join(words(-1, 0, 0, 900, 900), ...parts.map((part, index) => words(index < parts.length - 1 ? 0x23 : 0x03, part, index * 10, index * 20)));
+
+describe('letters with two bytes', () => {
+  const plain = ['A', 'B', 'C', 'D', 'E'].map((letter) => box(sizeOf(letter)));
+
+  test('a letter that is put together from others brings them along', async () => {
+    const { telling, text } = await numbered([...plain, together(3, 6), together(4, 2)], [5, 5, 4]);
+    // What the file does not say stays unknown, and is not made up from the new numbers.
+    expect([telling, text]).toEqual([[], '\ufffd\ufffd\ufffd']);
+  });
+
+  test('a list says which letter of the font each number is', async () => {
+    const list = Uint8Array.from([0, 0, 0, 1, 0, 2, 0, 4]);
+    const { telling, doc } = await numbered(plain, [3, 1, 9], '/CIDToGIDMap 30 0 R', { 30: stream(list) });
+    expect(telling).toEqual([]);
+    // The last one is not in the font. It has a number behind all others.
+    expect(said(doc)).toMatch(/\/W \[ 1 \[ 500 500 1000 \] \]/);
+  });
+
+  test('it is written from top to bottom', async () => {
+    const vertical = { 20: '<< /Type /Font /Subtype /Type0 /BaseFont /Own /Encoding /Identity-V /DescendantFonts [21 0 R] >>' };
+    const { telling, doc } = await numbered(plain, [4, 2], '/DW2 [900 -700] /W2 [2 [-600 250 800]]', vertical);
+    expect(telling).toEqual([]);
+    expect(said(doc)).toMatch(/\/W2 \[ 1 \[ -700 500 900 -600 250 800 \] \]/);
+  });
+});
+
+test.each<[string, string, Objects?]>([
+  ['the font is damaged', '', { 22: stream('no font') }],
+  ['only a number in the name says which letter it is', '/Encoding << /Type /Encoding /Differences [1 /G41 /G42 /G43 /G44 /G45 /G46] >>', { 23: stream('') }],
+  ['one page has it under a name that stands for another font on a second page', '', {
+    5: '<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 25 0 R >> >> >>', 7: '<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 20 0 R >> >> >>',
+    25: ordered(['a', 'b'])[20]!,
+  }],
+])('a font stays as it was, and the page with it is named: %s', async (_, says, objects = {}) => {
+  const letters = inOrder([HIDDEN]);
+  const text = `BT /F1 12 Tf 50 700 Td ${codes('тр', letters)} Tj ET`;
+  const bytes = document([`BT /F1 12 Tf 50 700 Td ${codes(HIDDEN, letters)} Tj ET`, text, text], '/F1 20 0 R', { ...ordered(letters, says), ...objects });
+  const doc = await PDFDocument.load(bytes);
+  const before = said(doc);
+  expect(await cutFonts(doc, [1, 2])).toContain(2);
+  expect(said(doc)).toBe(before);
+});
+
+test('only the pages that have such a font are named, and only if a page that goes has it too', async () => {
+  const letters = inOrder([HIDDEN]);
+  const text = `BT /F1 12 Tf 50 700 Td ${codes('тр', letters)} Tj ET`;
+  const bytes = document([text, text, 'BT /F2 12 Tf 50 700 Td (Plain) Tj ET'], '/F1 20 0 R /F2 26 0 R', {
+    ...ordered(letters, '', { 22: stream('no font') }), 26: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  });
+  const among = async (kept: number[]) => cutFonts(await PDFDocument.load(bytes), kept);
+  expect([await among([1, 2]), await among([2]), await among([0, 1]), await among([0, 1, 2])]).toEqual([[1], [], [], []]);
+});
+
+test('what a font counts over its letters is counted anew', () => {
+  const letters = ['i', 'W', 'm'];
+  const font = new TrueType(trueType(letters));
+  const [width, height] = sizeOf('m');
+  const made = new TrueType(font.with([3]).bytes);
+  const table = (tag: string) => (made as unknown as { table(tag: string): DataView }).table(tag);
+  expect(made.boxes()[0]).toEqual([50, 0, 50 + width, height]);
+  expect([4, 6, 8].map((at) => table('maxp').getUint16(at))).toEqual([2, 4, 1]);
+  expect([10, 34].map((at) => table('hhea').getUint16(at))).toEqual([advanceOf('m'), 2]);
+  // When it was made, and when it was changed.
+  expect([20, 24, 28, 32].map((at) => table('head').getUint32(at))).toEqual([0, 0, 0, 0]);
+});

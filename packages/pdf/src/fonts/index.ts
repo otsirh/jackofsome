@@ -1,0 +1,346 @@
+import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, PDFString, type PDFContext, type PDFDocument, type PDFObject, type PDFRef } from '@cantoo/pdf-lib';
+import { breathe } from '@jackofsome/kit';
+import { lacksRoom } from '../blame.ts';
+import { unpacked } from '../content.ts';
+import type { Box } from '../copy/geometry.ts';
+import { Digest } from '../digest.ts';
+import { encodingOf, letterNamed, listed, nameIn, nameOfLetter, standardName, type Encoding } from './encodings.ts';
+import { meaningsIn, tableOf, UNKNOWN } from './meanings.ts';
+import { Texts, type Shown } from './texts.ts';
+import { TrueType } from './truetype.ts';
+
+const name = PDFName.of;
+const [BASE_FONT, DESCRIPTOR, SUBTYPE] = [name('BaseFont'), name('FontDescriptor'), name('Subtype')];
+
+/**
+ * Takes out of the fonts of these pages (zero-based) every letter that the pages do not show, and numbers the others anew.
+ *
+ * Most programs put only the letters that a document uses into its fonts, and many number them in the order in which they come
+ * up. So the font of a page that stays would tell which letters, and nearly which words, were on the ones that do not. The new
+ * numbers go by what these pages show, so that they are the same whatever was on the others, and so is everything else that the
+ * font says of its letters.
+ *
+ * What a page looks like does not change, nor what there is to read or to copy. Where that is not sure, a font stays as it is.
+ * Gives back which of the pages have such a font, if one of the other pages is written in it as well.
+ */
+export async function cutFonts(doc: PDFDocument, kept: number[]): Promise<number[]> {
+  const pages = doc.getPages().map(({ node }) => node);
+  const form = doc.catalog.lookup(name('AcroForm'));
+  const texts = new Texts(form);
+  for (const index of kept) {
+    texts.on(pages[index]!);
+    await breathe();
+  }
+  const codes = new Map<Shown, ReadonlyMap<number, number>>();
+  for (const shown of texts.fonts) {
+    try {
+      codes.set(shown, cut(doc.context, shown));
+    } catch (error) {
+      if (lacksRoom(error)) throw error;
+    }
+    await breathe();
+  }
+  texts.rewrite(codes);
+
+  const left = new Set(texts.fonts.flatMap((shown) => (codes.has(shown) ? [] : [...shown.fonts].flatMap(marksOf))));
+  if (left.size === 0) return [];
+  const others = new Texts(form);
+  for (const [index, page] of pages.entries()) if (!kept.includes(index)) others.on(page);
+  const telling = others.fonts.flatMap(({ fonts }) => [...fonts].flatMap(marksOf)).filter((mark) => left.has(mark));
+  return telling.length === 0 ? [] : kept.filter((index) => {
+    const own = new Texts(form);
+    own.on(pages[index]!);
+    return own.fonts.some(({ fonts }) => [...fonts].flatMap(marksOf).some((mark) => telling.includes(mark)));
+  });
+}
+
+/**
+ * What in a font may say which letters a document uses: its file, its table of letters, its list of widths. Two fonts that
+ * share one of them tell the same. A font that has none of it, as those that every reader has itself, tells nothing.
+ */
+function marksOf(font: PDFDict): string[] {
+  const below = font.lookup(name('DescendantFonts'));
+  const own = below instanceof PDFArray ? below.lookup(0) : undefined;
+  return [font, own, own instanceof PDFDict ? own.lookup(DESCRIPTOR) : font.lookup(DESCRIPTOR)].flatMap((dict) => (dict instanceof PDFDict ? dict.entries() : []))
+    .filter(([key]) => TELLING.includes(key)).map(([key, value]) => `${key} ${value}`);
+}
+const TELLING = ['FontFile', 'FontFile2', 'FontFile3', 'ToUnicode', 'Widths', 'W', 'CharProcs'].map(name);
+
+/** Makes a font anew with only the letters that are shown, and gives back which code each of them has now. */
+function cut(context: PDFContext, shown: Shown): ReadonlyMap<number, number> {
+  const [font] = shown.fonts as Iterable<PDFDict> as [PDFDict];
+  if (shown.isUnsure || !shown.size) throw new Error('Nobody knows here what is written in this font');
+  const made = font.lookup(SUBTYPE) === name('Type0') ? composite(context, font, shown) : simple(context, font, shown);
+  for (const dict of shown.fonts) {
+    for (const key of dict.keys()) dict.delete(key);
+    for (const [key, value] of made.font.entries()) dict.set(key, value);
+  }
+  return made.codes;
+}
+
+interface Made {
+  font: PDFDict;
+  /** The new code of each old one. */
+  codes: ReadonlyMap<number, number>;
+}
+
+// ------------------------------------------------------- fonts with one byte for each letter
+
+const SPACE = 32;
+/** The new codes, in the order in which they are given out: first those that are signs in every encoding, and the space never. */
+const BYTES = [[33, 126], [161, 255], [1, 31], [127, 160], [0, 0]].flatMap(([from, to]) => Array.from({ length: to! - from! + 1 }, (_, index) => from! + index));
+
+function simple(context: PDFContext, font: PDFDict, shown: Shown): Made {
+  const descriptor = dictIn(font, 'FontDescriptor');
+  const file = fileIn(descriptor);
+  const encoding = encodingOf(font);
+  const meanings = meaningsIn(font);
+  const widthOf = widthsIn(font, descriptor);
+
+  const program = programOf(file);
+  const flags = numberIn(descriptor.lookup(name('Flags'))) ?? 0;
+  const hasEncoding = encoding.base !== undefined || encoding.own.size > 0;
+  // In the usual encodings a letter has the same code in every document. So that tells nothing, and these codes can stay, as long
+  // as all of them go by it: some programs name an encoding and number their letters all the same.
+  const usual = encoding.base ?? ((flags & 36) === 32 ? 'StandardEncoding' : undefined);
+  const inUsual = [...shown.codes].filter((code) => !encoding.own.has(code));
+  const isUsual = usual !== undefined && inUsual.every((code) => {
+    const [called, said] = [nameIn(usual, code), meanings?.(code)];
+    return called !== undefined && (said ? said === letterNamed(called) : (flags & 4) === 0);
+  });
+  // Readers set words further apart wherever there is the code 32, and nowhere else.
+  const staying = new Set([...(isUsual ? inUsual : []), ...(shown.isSpaced && shown.codes.has(SPACE) ? [SPACE] : [])]);
+  const free = BYTES.filter((code) => !staying.has(code)).values();
+  const codes = new Map([...shown.codes].map((code) => [code, staying.has(code) ? code : free.next().value!] as const));
+  if ([...codes.values()].includes(undefined!)) throw new Error('There are more letters than codes for them');
+
+  const isSymbolic = (flags & 4) !== 0 && !((flags & 32) !== 0 && encoding.own.size > 0);
+  const find = findIn(program, encoding, isSymbolic, meanings);
+  /** Which text a code stands for, by the table of the font or else by the name of the letter. */
+  const textOf = (code: number, called: string | undefined): string | undefined => {
+    const said = meanings?.(code);
+    if (said || (meanings && !hasEncoding)) return said;
+    const letter = called === undefined ? undefined : letterNamed(called);
+    // Without either, readers take the letter that most fonts have under this code. That may be right, or only a number of this document.
+    const guess = (flags & 36) === 0 ? 'WinAnsiEncoding' : 'MacRomanEncoding';
+    const isGuess = encoding.nameOf(code) === undefined && (isSymbolic || guess === 'WinAnsiEncoding') && nameIn(guess, code) !== undefined;
+    // A font with TrueType outlines has no place for a name that nobody knows here.
+    if (!letter && (isGuess || (called !== undefined && called !== '.notdef'))) throw new Error('Nobody knows here what a letter of this font stands for');
+    return letter;
+  };
+  const letters = Array.from(codes, ([code, next]) => {
+    const { id, name } = find(code);
+    return { code: next, id, name, text: textOf(code, name) };
+  }).sort((one, other) => one.code - other.code);
+  const drawn = letters.filter((letter): letter is typeof letter & { id: number } => letter.id !== undefined);
+  const hasMissing = drawn.length < letters.length;
+
+  const title = plainName(font, descriptor);
+  const made = program.with(drawn.map(({ id }) => id), { codes: drawn.map(({ code }) => code), names: drawn.map(({ text }) => nameOfLetter(text)), hasMissing });
+  const tagged = `${tagOf(made.bytes)}+${title}`;
+  const [first, last] = [letters[0]?.code ?? SPACE, letters.at(-1)?.code ?? SPACE];
+  const widths = Array.from({ length: last - first + 1 }, () => 0);
+  for (const [code, next] of codes) widths[next - first] = widthOf(code);
+  const result = context.obj({
+    Type: 'Font', Subtype: 'TrueType', BaseFont: tagged, FirstChar: first, LastChar: last, Widths: widths,
+  });
+  result.set(DESCRIPTOR, descriptorOf(context, descriptor, { title: tagged, flags: (flags & ~32) | 4, ...made, program }));
+  if (letters.length > 0) result.set(name('ToUnicode'), tableOf(context, letters.map(({ code, text }) => [code, text || UNKNOWN] as const), 1));
+  return { font: result, codes };
+}
+
+/** What is known of the letter of a code: its number in the font file, if it has one there, and what it is called. */
+type Find = (code: number) => { id?: number; name?: string };
+
+function findIn(program: TrueType, encoding: Encoding, isSymbolic: boolean, meanings: ReturnType<typeof meaningsIn>): Find {
+  const hasEncoding = encoding.base !== undefined || encoding.own.size > 0;
+  const nameOf = (code: number) => encoding.nameOf(code) ?? (isSymbolic ? undefined : standardName(code));
+  const letterOf = (code: number) => {
+    const called = nameOf(code);
+    const letter = called === undefined ? undefined : (letterNamed(called) ?? meanings?.(code));
+    if (called !== undefined && called !== '.notdef' && letter === undefined) throw new Error(`Nobody knows here which letter ${called} is`);
+    return letter;
+  };
+  const find = program.lookUp({ isSymbolic, letterOf: hasEncoding ? letterOf : undefined });
+  return (code) => ({ id: find(code), name: nameOf(code) });
+}
+
+/** How wide each letter is, in thousandths of its size. */
+function widthsIn(font: PDFDict, descriptor: PDFDict): (code: number) => number {
+  const widths = font.lookup(name('Widths'));
+  if (!(widths instanceof PDFArray)) throw new Error('This font does not say how wide its letters are');
+  const first = numberIn(font.lookup(name('FirstChar'))) ?? 0;
+  const missing = numberIn(descriptor.lookup(name('MissingWidth'))) ?? 0;
+  return (code) => (code >= first && code < first + widths.size() ? numberIn(widths.lookup(code - first)) : undefined) ?? missing;
+}
+
+// ------------------------------------------------------ fonts with two bytes for each letter
+
+/** In these collections each letter has its number, in any document. So that tells nothing, and readers know by it which letter it is. */
+const COLLECTIONS = ['GB1', 'CNS1', 'Japan1', 'Korea1'];
+
+function composite(context: PDFContext, font: PDFDict, shown: Shown): Made {
+  const below = font.lookup(name('DescendantFonts'));
+  const own = below instanceof PDFArray ? below.lookup(0) : below;
+  if (!(own instanceof PDFDict)) throw new Error('There is no font behind this one');
+  const descriptor = dictIn(own, 'FontDescriptor');
+  const isVertical = font.lookup(name('Encoding')) === name('Identity-V');
+  const collection = dictIn(own, 'CIDSystemInfo');
+  const ordering = collection.lookup(name('Ordering'));
+  const hasNumbers = ordering instanceof PDFString && COLLECTIONS.includes(ordering.decodeText());
+  const meanings = meaningsIn(font);
+  const program = programOf(fileIn(descriptor));
+
+  const find = findByMap(own, program);
+  const used = hasNumbers ? [...shown.codes].sort((one, other) => one - other) : [...shown.codes];
+  const all = used.map((code) => ({ code, id: find(code) }));
+  const drawn = all.filter((letter): letter is typeof letter & { id: number } => letter.id !== undefined);
+  // First those that the font has, for its letters to be numbered one after the other, and then those that it lacks.
+  const codes = new Map([...drawn, ...all.filter(({ id }) => id === undefined)].map(({ code }, index) => [code, hasNumbers ? code : index + 1] as const));
+  const hasMissing = drawn.length < all.length;
+
+  const title = plainName(font, descriptor);
+  const made = program.with(drawn.map(({ id }) => id), { names: drawn.map(({ code }) => nameOfLetter(meanings?.(code))), hasMissing });
+  const tagged = `${tagOf(made.bytes)}+${title}`;
+  const widthOf = widthsByNumber(own);
+  const result = context.obj({
+    Type: 'Font', Subtype: 'CIDFontType2', BaseFont: tagged, CIDSystemInfo: collection,
+    W: byNumber(codes, (code) => [widthOf(code)]), ...(isVertical && { W2: byNumber(codes, heightsByNumber(own, widthOf)) }),
+    CIDToGIDMap: hasNumbers ? mapOf(context, drawn.map(({ code }) => code)) : 'Identity',
+  });
+  result.set(DESCRIPTOR, descriptorOf(context, descriptor, { title: tagged, flags: numberIn(descriptor.lookup(name('Flags'))) ?? 4, ...made, program }));
+  const main = context.obj({ Type: 'Font', Subtype: 'Type0', BaseFont: tagged, Encoding: isVertical ? 'Identity-V' : 'Identity-H', DescendantFonts: [context.register(result)] });
+  if (meanings || !hasNumbers) main.set(name('ToUnicode'), tableOf(context, Array.from(codes, ([code, next]) => [next, meanings?.(code) || UNKNOWN] as const), 2));
+  return { font: main, codes };
+}
+
+/** Which letter of the font file there is for each of these numbers, in this order from the first letter on. */
+function mapOf(context: PDFContext, codes: number[]): PDFRef {
+  const map = new Uint8Array((Math.max(0, ...codes) + 1) * 2);
+  for (const [index, code] of codes.entries()) map.set([(index + 1) >> 8, index + 1], code * 2);
+  return context.register(context.flateStream(map));
+}
+
+/** What belongs to each letter, as fonts list it: the first number, and then what all those have that come one after the other. */
+function byNumber(codes: ReadonlyMap<number, number>, of: (code: number) => number[]): (number | number[])[] {
+  const list: (number | number[])[] = [];
+  let next = -1;
+  for (const [code, own] of codes) {
+    if (own !== next) list.push(own, []);
+    (list.at(-1) as number[]).push(...of(code));
+    next = own + 1;
+  }
+  return list;
+}
+
+function findByMap(font: PDFDict, program: TrueType): (code: number) => number | undefined {
+  const map = font.lookup(name('CIDToGIDMap'));
+  const ids = map instanceof PDFRawStream ? unpacked(map) : undefined;
+  return (code) => {
+    const id = ids ? ids[code * 2]! * 256 + ids[code * 2 + 1]! : code;
+    // Behind the end of the list there is nothing.
+    return id < program.count ? id : undefined;
+  };
+}
+
+/** The values that a font lists for its letters: `first [a b …]`, or `first last a`. Each has so many parts. */
+function valuesByNumber(list: PDFObject | undefined, parts: number): Map<number, number[]> {
+  const found = new Map<number, number[]>();
+  const values = listed(list);
+  for (let at = 0; at + 1 < values.length;) {
+    const [first, second] = [numberIn(values[at]), values[at + 1]];
+    if (first === undefined) throw new Error('There is something else among the widths');
+    if (second instanceof PDFArray) {
+      const own = listed(second).map(numberIn);
+      for (let index = 0; index + parts <= own.length; index += parts) found.set(first + index / parts, own.slice(index, index + parts) as number[]);
+      at += 2;
+    } else {
+      const own = values.slice(at + 2, at + 2 + parts).map(numberIn);
+      for (let code = first; code <= Math.min(numberIn(second) ?? -1, 0xffff); code++) found.set(code, own as number[]);
+      at += 2 + parts;
+    }
+  }
+  return found;
+}
+
+function widthsByNumber(font: PDFDict): (code: number) => number {
+  const widths = valuesByNumber(font.lookup(name('W')), 1);
+  const missing = Math.ceil(numberIn(font.lookup(name('DW'))) ?? 1000);
+  return (code) => widths.get(code)?.[0] ?? missing;
+}
+
+/** For writing from top to bottom: how far it is to the next letter, and where in a letter the line goes through. */
+function heightsByNumber(font: PDFDict, widthOf: (code: number) => number): (code: number) => number[] {
+  const heights = valuesByNumber(font.lookup(name('W2')), 3);
+  const [top, down] = listed(font.lookup(name('DW2'))).map(numberIn);
+  return (code) => heights.get(code) ?? [down ?? -1000, widthOf(code) / 2, top ?? 880];
+}
+
+// ------------------------------------------------------------------------- what both have
+
+const numberIn = (value: PDFObject | undefined): number | undefined => (value instanceof PDFNumber ? value.asNumber() : undefined);
+
+function dictIn(dict: PDFDict, key: string): PDFDict {
+  const found = dict.lookup(name(key));
+  if (!(found instanceof PDFDict)) throw new Error(`This font has no ${key}`);
+  return found;
+}
+
+function fileIn(descriptor: PDFDict): Uint8Array {
+  const file = ['FontFile', 'FontFile2', 'FontFile3'].map((key) => descriptor.lookup(name(key))).find(Boolean);
+  return unpacked(file);
+}
+
+/** A font file, by what is in it. What the document says of its kind does not count, as in pdf.js. */
+function programOf(file: Uint8Array): TrueType {
+  const start = String.fromCharCode(...file.subarray(0, 4));
+  if (start !== '\0\x01\0\0' && start !== 'true') throw new Error('This is another kind of font');
+  return new TrueType(file);
+}
+
+/** The name of a font without the six letters that say that it is a part of one. */
+function plainName(font: PDFDict, descriptor: PDFDict): string {
+  const called = descriptor.lookup(name('FontName')) ?? font.lookup(BASE_FONT);
+  if (!(called instanceof PDFName)) throw new Error('This font has no name');
+  return called.decodeText().replace(/^[A-Z]{6}\+/, '');
+}
+
+const CONSONANTS = 'BCDFGHJKLMNPQRSTVWXZ';
+
+/**
+ * Six letters that tell this part of a font from any other. They are made from what is in it now. Some programs make theirs
+ * from the letters too, which were others before. Without a vowel there is no word in them: a name with `BOLD` in it looks bold.
+ */
+function tagOf(file: Uint8Array): string {
+  const digest = new Digest();
+  digest.bytes(file);
+  let number = parseInt(String(digest).slice(0, 12), 16);
+  return Array.from({ length: 6 }, () => {
+    const letter = CONSONANTS[number % 20]!;
+    number = Math.floor(number / 20);
+    return letter;
+  }).join('');
+}
+
+/** What a description says of the font as such, whichever of its letters are there. */
+const OF_FONT = ['FontFamily', 'FontStretch', 'FontWeight', 'ItalicAngle', 'Lang'].map(name);
+/** And what some programs count over those that are there, as Ghostscript does. */
+const MEASURES = ['Ascent', 'Descent', 'Leading', 'CapHeight', 'XHeight', 'StemV', 'StemH'].map(name);
+
+function descriptorOf(
+  context: PDFContext, old: PDFDict, { title, flags, bytes, box, program }: { title: string; flags: number; bytes: Uint8Array; box: Box; program: TrueType },
+): PDFRef {
+  const around = box.map((side, index) => (index < 2 ? Math.floor(side) : Math.ceil(side)));
+  // A box that is exactly as large as the letters are was counted over them, and then so was the rest, also what kind of letters they are.
+  const said = listed(old.lookup(name('FontBBox'))).map(numberIn);
+  const isCounted = program.boxes().some((box) => box.every((side, index) => Math.abs(side - (said[index] ?? NaN)) < 2));
+  const descriptor = context.obj({
+    Type: 'FontDescriptor', FontName: title, Flags: isCounted ? 4 : flags, FontBBox: around, FontFile2: context.register(context.flateStream(bytes, { Length1: bytes.length })),
+    ...(isCounted && { Ascent: around[3], Descent: around[1], CapHeight: around[3], StemV: 0 }),
+  });
+  for (const key of isCounted ? OF_FONT : [...OF_FONT, ...MEASURES]) {
+    const value = old.lookup(key);
+    if (value) descriptor.set(key, value);
+  }
+  return context.register(descriptor);
+}

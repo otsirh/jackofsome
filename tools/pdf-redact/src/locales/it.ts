@@ -52,6 +52,7 @@ const texts: Texts = {
   closedData: 'dati di tipo sconosciuto',
   closedFiles: 'Apri gli allegati e controllali tu.',
   closedNext: 'Se metti un riquadro anche sulla stessa pagina, pure piccolo e in un punto vuoto, e scarichi di nuovo, la pagina diventa un’immagine e nulla di tutto questo finisce nel nuovo file.',
+  fontTells: 'Nel nuovo file resta un font che rivela quali lettere c’erano sotto i riquadri. Da lì qualcuno potrebbe indovinare ciò che hai coperto:',
   searched: 'Nel nuovo file è stato cercato il testo che era sotto i riquadri. Non c’è più:',
   searchedRest: 'Nel resto del nuovo file è stato cercato il testo che era sotto i riquadri. Lì non c’è più:',
   tooShort: 'Una singola lettera o cifra compare in quasi tutte le pagine, quindi non è stata cercata. Cercale tu:',

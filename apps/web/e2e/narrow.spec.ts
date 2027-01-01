@@ -1,6 +1,6 @@
 import {
-  beInsideAnApp, beOnAPhone, brokenStencil, expect, grain, heic, HEIC_DECODER, holdFiles, jpeg, loseFiles, pdf, png, rawPages, rawPdf, stream, test,
-  textFile, TOOLS, withoutHeic, type Locator, type Page, type Site, type TestFile,
+  beInsideAnApp, beOnAPhone, brokenStencil, expect, grain, heic, HEIC_DECODER, holdFiles, jpeg, loseFiles, outsideFont, pdf, png, rawPages, rawPdf, stream,
+  test, textFile, TOOLS, withoutHeic, type Locator, type Page, type Site, type TestFile,
 } from '@jackofsome/e2e';
 import { AT_WORK, storage, WITH_LESS } from './atWork.ts';
 
@@ -301,6 +301,15 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await button(page, 'Download PDF').click();
     await expect(said(page)).toContainText('Not everything can be shown');
     await site.expectToFit('the question about a page that cannot be shown whole');
+
+    await site.open('/pdf-redact');
+    await site.drop(rawPdf('cv.pdf', {
+      ...rawPages(['', '']), 3: '<< /Font << /F1 30 0 R >> >>', ...outsideFont(30, { widths: '/W [4162 [990]]' }), 5: stream('BT /F1 24 Tf 60 740 Td <4e00> Tj ET'), 7: stream('BT /F1 24 Tf 60 740 Td <4e00> Tj ET'),
+    }));
+    await site.drag(page.getByRole('region', { name: 'Page 1' }), [50, 75], [220, 110], 595);
+    await site.download(button(page, 'Download PDF'));
+    await expect(page.getByText('The new file still has a font that tells')).toBeVisible();
+    await site.expectToFit('the pages with a font that still tells something');
   },
 
   async 'pdf-sign'(page, site) {

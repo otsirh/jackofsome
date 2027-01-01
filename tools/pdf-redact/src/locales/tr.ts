@@ -49,6 +49,7 @@ const texts: Texts = {
   closedData: 'türü bilinmeyen veri',
   closedFiles: 'Ekli dosyaları açıp kendiniz gözden geçirin.',
   closedNext: 'Aynı sayfaya da bir kutu koyup yeniden indirirseniz (boş bir yerde küçük bir kutu da olur), sayfa resme dönüşür ve bunların hiçbiri yeni dosyaya girmez.',
+  fontTells: 'Yeni dosyada hâlâ kutuların altında hangi harflerin olduğunu belli eden bir yazı tipi var. Biri buradan neyi örttüğünüzü tahmin edebilir:',
   searched: 'Yeni dosyada, kutuların altındaki metin arandı. Artık yok:',
   searchedRest: 'Yeni dosyanın geri kalanında, kutuların altındaki metin arandı. Orada artık yok:',
   tooShort: 'Tek bir harf ya da rakam neredeyse her sayfada bulunur, bu yüzden aranmadı. Bunları kendiniz arayın:',

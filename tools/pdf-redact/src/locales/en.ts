@@ -50,6 +50,7 @@ const texts = {
   closedData: 'data of an unknown kind',
   closedFiles: 'Open the attached files and look through them yourself.',
   closedNext: 'If you put a box on the same page, even a small one in an empty spot, and download again, the page becomes a picture and none of this gets into the new file.',
+  fontTells: 'The new file still has a font that tells which letters were under the boxes. From that, someone may guess what you covered:',
   searched: 'The new file was searched for the text that was under the boxes. It is not there:',
   searchedRest: 'The rest of the new file was searched for the text that was under the boxes. It is not there:',
   tooShort: 'A single letter or digit is on nearly every page, so it was not searched for. Look for these yourself:',

@@ -11,6 +11,7 @@
     "./content": "./src/content.ts",
     "./copy": "./src/copy/pages.ts",
     "./duplicate": "./src/copy/duplicate.ts",
+    "./fonts": "./src/fonts/index.ts",
     "./lost-pages": "./src/lost-pages.ts",
     "./lying": "./src/lying.ts",
     "./names": "./src/copy/names.ts",

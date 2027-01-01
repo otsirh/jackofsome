@@ -52,6 +52,7 @@ const texts: Texts = {
   closedData: 'données d’un type inconnu',
   closedFiles: 'Ouvrez les pièces jointes et vérifiez-les vous-même.',
   closedNext: 'Si vous placez aussi un rectangle sur la même page, même petit et dans un endroit vide, et téléchargez de nouveau, elle devient une image et rien de tout cela ne passe dans le nouveau fichier.',
+  fontTells: 'Il reste dans le nouveau fichier une police qui révèle quelles lettres se trouvaient sous les rectangles. Quelqu’un pourrait en déduire ce que vous avez couvert :',
   searched: 'Le texte qui se trouvait sous les rectangles a été recherché dans le nouveau fichier. Il n’y est plus :',
   searchedRest: 'Le texte qui se trouvait sous les rectangles a été recherché dans le reste du nouveau fichier. Il n’y est plus :',
   tooShort: 'Une lettre ou un chiffre isolé figure sur presque toutes les pages et n’a donc pas été recherché. Cherchez-les vous-même :',
