@@ -1,8 +1,11 @@
-import { AcroButtonFlags, AcroChoiceFlags, PDFDict, PDFName, PDFRawStream, type PDFDocument, type PDFPageLeaf, type PDFRef } from '@cantoo/pdf-lib';
+import {
+  AcroButtonFlags, AcroChoiceFlags, clip, closePath, endPath, lineTo, moveTo, PDFDict, PDFName, PDFRawStream, rectangle,
+  type PDFDocument, type PDFPageLeaf, type PDFRef,
+} from '@cantoo/pdf-lib';
 import { Commands, joined, nameOf, unpacked } from '@jackofsome/pdf/content';
 import {
   alikeAtFirst, areOver, boxIn, hides, isHidden, isIn, isPaintedOver, isPicture, isSolidMark, looksOn, markIn, notesOf, PEN,
-  spotsOf, withDrawing, type Box, type Look,
+  seenUnder, spotsOf, withDrawing, type Box, type Look, type Shape,
 } from '@jackofsome/pdf/over';
 import { entry, inherited, text } from './entries.ts';
 import { drawnStates, flagsOf, kindOf, valueIn } from './fields.ts';
@@ -71,17 +74,24 @@ export function lower(page: PDFPageLeaf, places: Box[], { isOnSeveral, isSecret 
     buttons.set(look, button);
     staying.push(...spotsOf(page, button.left));
   }
-  const down: { look: Look; isUnder: boolean }[] = [];
+  /** What goes onto the page, the topmost first. */
+  const down: Look[] = [];
   for (const look of [...looks].reverse()) {
-    const isUnder = down.some(({ look: { box } }) => areOver(box, look.box));
-    if (isUnder || (hiding.has(look) && !up.has(look))) down.push({ look, isUnder });
+    if ((hiding.has(look) && !up.has(look)) || down.some(({ box }) => areOver(box, look.box))) down.push(look);
   }
-  return {
-    isCovered: [...hiding].some((look) => up.has(look) || (buttons.has(look) && isPaintedOver(page, buttons.get(look)!.left, places, PEN)))
-      || notesOf(page).some((note) => isIn(note, places) && (showsChosenLines(note) || showsSolidMark(note, places))),
-    grounds: down.reverse().flatMap(({ look, isUnder }) => putDown(look, isUnder, isSecret(look.note), buttons.get(look)) ?? []),
-    hasPictures,
-  };
+  const isCovered = [...hiding].some((look) => up.has(look) || (buttons.has(look) && isPaintedOver(page, buttons.get(look)!.left, places, PEN)))
+    || notesOf(page).some((note) => isIn(note, places) && (showsChosenLines(note) || showsSolidMark(note, places)));
+
+  const grounds: Ground[] = [];
+  /** How that looks there. */
+  const laid: Look[] = [];
+  for (const look of down) {
+    const ground = putDown(page, look, laid.filter(({ box }) => areOver(box, look.box)), isSecret(look.note), buttons.get(look));
+    if (!ground) continue;
+    grounds.unshift(ground);
+    laid.push(withDrawing(look, look.note.context.lookup(ground.drawing) as PDFRawStream));
+  }
+  return { isCovered, grounds, hasPictures };
 }
 
 /** Whether it is a box that is ticked, or the one of several round buttons that is chosen. */
@@ -163,7 +173,9 @@ export function notesOnSeveral(doc: PDFDocument): (note: PDFDict) => boolean {
   };
 }
 
-function putDown({ note, drawing, edges, fit }: Look, isUnder: boolean, isSecret: boolean, button?: Button): Ground | undefined {
+/** Takes what goes onto the page out of a field or a note. What was `over` it is on the page by now, and what that hid must not come to light. */
+function putDown(page: PDFPageLeaf, look: Look, over: Look[], isSecret: boolean, button?: Button): Ground | undefined {
+  const { note, drawing, edges, fit } = look;
   const { context } = note;
   let ground: PDFRef | undefined;
   const put = (drawing: PDFRawStream, content?: Uint8Array) => {
@@ -181,9 +193,10 @@ function putDown({ note, drawing, edges, fit }: Look, isUnder: boolean, isSecret
     }
   } else if (drawing) {
     const kind = kindOf(note);
-    const { below, above } = parted(drawing, isUnder || (kind !== 'text' && kind !== 'choice'), isSecret);
+    const { below, above } = parted(drawing, kind !== 'text' && kind !== 'choice', isSecret);
     put(drawing, below);
-    const rest = context.register(withContent(drawing, above));
+    const isCut = above.length > 0 && over.length > 0;
+    const rest = context.register(withContent(drawing, isCut ? joined([cutTo(seenUnder(page, look, over)), above]) : above));
     const states = drawnStates(note)?.clone();
     states?.set(entry(note, 'AS') as PDFName, rest);
     setLooks(note, states ?? rest);
@@ -214,6 +227,12 @@ function withContent({ dict, contents }: PDFRawStream, content: Uint8Array): PDF
   const copy = PDFRawStream.of(dict.clone(), contents);
   repack(copy, content);
   return copy;
+}
+
+/** The commands after which nothing is seen but what is in one of these shapes. */
+function cutTo(shapes: Shape[]): Uint8Array {
+  const path = shapes.flatMap((shape) => [...shape.map(([x, y], index) => (index === 0 ? moveTo(x, y) : lineTo(x, y))), closePath()]);
+  return new TextEncoder().encode([...(path.length > 0 ? path : [rectangle(0, 0, 0, 0)]), clip(), endPath()].join(' '));
 }
 
 const WRITING: ReadonlySet<string> = new Set(['Tj', 'TJ', '\'', '"']);

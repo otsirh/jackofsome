@@ -351,6 +351,44 @@ describe('a field that something was put on', () => {
   });
 });
 
+describe('a field that lies under the edge of another one, on which something was put,', () => {
+  const ABOVE = (by: number) => `${LINE} /Rect [100 ${120 - by} 200 ${160 - by}] /DA (/F1 14 Tf 0 g) /MK << /BG [1 1 .6] >>`;
+  const BELOW = '/Subtype /Widget /FT /Tx /T (town)';
+  const typed = { name: 'Ivan' };
+  /** All that is higher up on the page than what was added. */
+  const over = (_: number, y: number) => y < 84;
+
+  test.each<[string, by: number, below: [says: string, look?: string], more?: Objects]>([
+    ['by no more than a line', 2, [BELOW, WHITE]],
+    ['with half of its letters', 20, [BELOW, WHITE]],
+    ['and is turned', 20, [BELOW, WHITE], { 20: `<< /Type /Annot /F 4 ${ABOVE(20).replace('/BG', '/R 180 /BG')} >>` }],
+    ['that has its ground from the form', 20, [`${BELOW} /MK << /BG [1] >>`], {
+      1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [20 0 R 21 0 R] /DA (/F1 0 Tf 0 g) /NeedAppearances true >> >>',
+    }],
+    ['that is another place of the same field', 40, [`${LINE} /DA (/F1 14 Tf 0 g) /MK << /BG [1] >>`, WHITE]],
+  ])('shows what it showed before, once, and nobody is told that it does not: %s', async (_, by, below, more) => {
+    const bytes = file([[ABOVE(by)], below], more);
+    const [before, after] = [await sign(bytes, [], typed), await sign(bytes, items, typed)];
+    expect(await textsIn(before)).toEqual({ page: 'Before', fields: expect.arrayContaining(['Ivan']) as string[] });
+    expect(await textsIn(after)).toEqual({ ...await textsIn(before), page: 'BeforeHere' });
+    expect(differing(await drawn(before), await drawn(after), over)).toBe(0);
+  });
+
+  test('keeps all of its letters if only the edge of the other one is over them', async () => {
+    const bytes = file([[ABOVE(20)], [BELOW, `1 g 0 0 100 18 re f ${FRAME}`]]);
+    const [alone, after] = [await sign(file([[ABOVE(20)]]), [], typed), await sign(bytes, items, typed)];
+    const letters = (_: number, y: number) => y > 62 && y < 79;
+    expect(differing(await drawn(alone), await drawn(after), letters)).toBe(0);
+  });
+
+  test('has nothing to show if all of it is hidden', async () => {
+    const hidden = `${LINE} /Rect [120 90 190 110]`;
+    const signed = await sign(file([[hidden, 'BT /F1 20 Tf 5 5 Td (Secret) Tj ET'], [SIGNATURE, WHITE]]), items);
+    expect(await textsIn(signed)).toEqual({ page: 'BeforeHere', fields: ['Secret', undefined] });
+    expect(differing(await drawn(signed), await drawn(await sign(flat(WHITE), items)))).toBe(0);
+  });
+});
+
 /** The same file after somebody has changed these buttons in another program. */
 async function put(bytes: Uint8Array, states: Record<number, string>): Promise<Uint8Array> {
   const doc = await PDFDocument.load(bytes);

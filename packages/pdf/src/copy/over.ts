@@ -1,8 +1,8 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, type PDFPageLeaf } from '@cantoo/pdf-lib';
 import { isSameStep } from './carriers.ts';
 import { boxIn, hasColor, type Drawn, type Look, type Painted, type Step } from './drawn.ts';
-import { around, overlap, SAME, type Box, type Shape } from './geometry.ts';
-import { hiding, SEAM, SLACK, solid, Stack } from './stack.ts';
+import { around, at, corners, inverse, overlap, SAME, type Box, type Shape } from './geometry.ts';
+import { hiding, openIn, SEAM, SLACK, solid, Stack } from './stack.ts';
 
 export { boxIn, isHidden, isPicture, looksOn, notesOf, withDrawing, type Look } from './drawn.ts';
 export { around, corners, meet, overlap, partIn, type Box, type Shape } from './geometry.ts';
@@ -36,6 +36,20 @@ export function isPaintedOver(page: PDFPageLeaf, { step }: Look, places: Box[], 
   } catch {
     return true;
   }
+}
+
+/** What can be seen of a drawing that lies under these other ones, in pieces and in its own measures. Under what cannot be read here, that is nothing. */
+export function seenUnder(page: PDFPageLeaf, { box, step }: Look, others: Look[]): Shape[] {
+  const stack = new Stack(page);
+  const hidden = others.flatMap((other) => {
+    try {
+      return [...hiding(stack.partsOf(other.step, box, isSeenThrough))];
+    } catch {
+      return [corners(other.box)];
+    }
+  });
+  const back = inverse((step as Drawn).matrix);
+  return back ? openIn(box, hidden).map((piece) => corners(piece).map((corner) => at(corner, back))) : [];
 }
 
 /** The same for shapes that are painted there. */
