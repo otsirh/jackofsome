@@ -23,7 +23,7 @@ const BESIDE_THE_KEY = [
 const ACTION = /^ {6}- uses: [\w-]+\/[\w-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/;
 // Only characters that can be seen. A few others end a line for YAML but not in an editor, and could hide a step in a comment.
 const COMMENT = /^ *(?:#[ -~]*)?$/;
-const LINE = /^((?: {2})*)(- )?([\w-]+):(?: (\[\w+(?:, \w+)*\]|[\w$./][ -~]*))?$/;
+const LINE = /^((?: {2})*)(- )?([\w-]+):(?: (\[[\w-]+(?:, [\w-]+)*\]|[\w$./][ -~]*))?$/;
 /**
  * What may stand in a workflow: each key after the ones that it stands under, and with `=` if it has a value. Others are
  * not known here because they need a thought first. `container` brings in code, `continue-on-error` lets a failed test
@@ -31,7 +31,7 @@ const LINE = /^((?: {2})*)(- )?([\w-]+):(?: (\[\w+(?:, \w+)*\]|[\w$./][ -~]*))?$
  */
 const KNOWN = [
   /^name=$/,
-  /^on(\.push(\.branches=)?|\.pull_request|\.workflow_dispatch)?$/,
+  /^on(\.push(\.branches=)?|\.pull_request|\.workflow_dispatch(\.inputs(\.\w+(\.(description|type|options)=)?)?)?)?$/,
   /^permissions(\.contents=)?$/,
   /^concurrency(\.group=|\.cancel-in-progress=)?$/,
   /^jobs(\.[\w-]+)?$/,
@@ -166,9 +166,13 @@ test('all tests run in every browser', () => {
     'env.PART': `\${{ matrix.part }}/${parts.length}`,
     'env.E2E_SITE': 'stored-site',
   });
-  // The two with Safari's engine run on a Mac, and no other.
-  const [, onMac = ''] = /^\$\{\{ contains\(matrix\.browser, 'windows'\) && 'windows-latest' \|\| contains\('([a-z ]+)', matrix\.browser\) && 'macos-latest' \|\| 'ubuntu-latest' \}\}$/
+  // The two with Safari's engine run on a Mac, and no other. Which Mac, a person can choose, but only from a list.
+  const [, onMac = ''] = /^\$\{\{ contains\(matrix\.browser, 'windows'\) && 'windows-latest' \|\| contains\('([a-z ]+)', matrix\.browser\) && \(inputs\.macs \|\| 'macos-latest'\) \|\| 'ubuntu-latest' \}\}$/
     .exec(workflow.settings['jobs.browsers.runs-on']!) ?? [];
+  expect(workflow.settings).toMatchObject({
+    'on.workflow_dispatch.inputs.macs.type': 'choice',
+    'on.workflow_dispatch.inputs.macs.options': '[macos-latest, macos-15-intel]',
+  });
   expect(onMac.split(' ')).toEqual(browserTests.projects!.filter(({ use }) => use?.defaultBrowserType === 'webkit').map(({ name }) => name));
 });
 
