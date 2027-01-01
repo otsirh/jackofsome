@@ -17,7 +17,7 @@ const texts: Texts = {
   other: 'ملف آخر',
   add: 'إضافة ملفات PDF',
   enterPassword: 'إدخال كلمة المرور',
-  pages: (count: number) => plural('ar', count, { zero: `${count} صفحة`, one: `${count} صفحة`, two: `${count} صفحتان`, few: `${count} صفحات`, many: `${count} صفحة`, other: `${count} صفحة` }),
+  pages: (count: number) => plural('ar', count, { zero: `${count} صفحة`, one: `${count} صفحة`, two: 'صفحتان', few: `${count} صفحات`, many: `${count} صفحة`, other: `${count} صفحة` }),
   askLimit: 'اكتب أقصى حجم مسموح به للملف.',
   askLimitEach: 'اكتب أقصى حجم مسموح به لكل ملف.',
   already: 'الملف صغير بما يكفي.',
@@ -26,7 +26,7 @@ const texts: Texts = {
   recoded: (count: number) => plural('ar', count, {
     zero: `حُفظت ${count} صورة من جديد بحجم أصغر.`,
     one: `حُفظت ${count} صورة من جديد بحجم أصغر.`,
-    two: `حُفظت ${count} صورتان من جديد بحجم أصغر.`,
+    two: 'حُفظت صورتان من جديد بحجم أصغر.',
     few: `حُفظت ${count} صور من جديد بحجم أصغر.`,
     many: `حُفظت ${count} صورة من جديد بحجم أصغر.`,
     other: `حُفظت ${count} صورة من جديد بحجم أصغر.`,
@@ -40,7 +40,7 @@ const texts: Texts = {
   broken: (count: number) => plural('ar', count, {
     zero: `${count} صورة في الملف ناقصة أو تالفة، لذلك تُركت كما هي.`,
     one: `${count} صورة في الملف ناقصة أو تالفة، لذلك تُركت كما هي.`,
-    two: `${count} صورتان في الملف ناقصتان أو تالفتان، لذلك تُركتا كما هما.`,
+    two: 'صورتان في الملف ناقصتان أو تالفتان، لذلك تُركتا كما هما.',
     few: `${count} صور في الملف ناقصة أو تالفة، لذلك تُركت كما هي.`,
     many: `${count} صورة في الملف ناقصة أو تالفة، لذلك تُركت كما هي.`,
     other: `${count} صورة في الملف ناقصة أو تالفة، لذلك تُركت كما هي.`,

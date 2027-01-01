@@ -5,15 +5,18 @@ import { filesOf, ROOT } from './code.ts';
 
 const folders = filesOf('{apps,packages,tools}/*/src/locales/en.ts').map((file) => dirname(file));
 
-/** Every text by its path. Functions are called with numbers and names that must show up in the result. */
-function flatten(value: unknown, path = ''): Map<string, string[]> {
+type Fill = (texts: (...args: unknown[]) => unknown) => string[];
+/** With numbers and names that must show up in the result. */
+const withValues: Fill = (texts) => {
+  const args = Array.from({ length: texts.length }, (_, index) => index + 2);
+  return [1, 2, 3, 5, 11, 21, 100].map((extra) => String(texts(...args.map((arg) => arg * 1000 + extra))));
+};
+
+/** Every text by its path. */
+function flatten(value: unknown, fill = withValues, path = ''): Map<string, string[]> {
   if (typeof value === 'string') return new Map([[path, [value]]]);
-  if (typeof value === 'function') {
-    const args = Array.from({ length: value.length }, (_, index) => index + 2);
-    const samples = [1, 2, 3, 5, 11, 21, 100].map((extra) => String(value(...args.map((arg) => arg * 1000 + extra))));
-    return new Map([[path, samples]]);
-  }
-  return new Map(Object.entries(value as object).flatMap(([key, child]) => [...flatten(child, `${path}/${key}`)]));
+  if (typeof value === 'function') return new Map([[path, fill(value as Parameters<Fill>[0])]]);
+  return new Map(Object.entries(value as object).flatMap(([key, child]) => [...flatten(child, fill, `${path}/${key}`)]));
 }
 const numbers = (texts: string[]) => texts.map((text) => (text.replaceAll(/[\s.,\u00a0\u202f]/g, '').match(/\d{4,}/g) ?? []).sort().join());
 
@@ -30,4 +33,11 @@ describe.each(folders)('%s', (folder) => {
       expect(numbers(texts), `${path} loses a value`).toEqual(numbers(original));
     }
   });
+});
+
+// The word has a form of its own for two of something. With the number in front of it, that would say "two two pages".
+test.each(folders)('%s: Arabic says two only once', async (folder) => {
+  const ofTwo: Fill = (texts) => [String(texts(...Array.from({ length: texts.length }, () => 2)))];
+  const texts = [...flatten((await import(resolve(ROOT, folder, 'ar.ts'))).default, ofTwo).values()].flat();
+  expect(texts.filter((text) => /(?<!\d)2 \p{L}+[اي]ن(?!\p{L})/u.test(text))).toEqual([]);
 });

@@ -24,8 +24,8 @@ const texts: Texts = {
   beginning: 'هذه بداية النص فقط. للحصول عليه كاملًا استخدم «نسخ» أو «تنزيل».',
   moreText: 'عرض المزيد',
   count: {
-    object: (n: number) => plural('ar', n, { zero: `${n} مفتاح`, one: `${n} مفتاح`, two: `${n} مفتاحان`, few: `${n} مفاتيح`, many: `${n} مفتاحًا`, other: `${n} مفتاح` }),
-    array: (n: number) => plural('ar', n, { zero: `${n} عنصر`, one: `${n} عنصر`, two: `${n} عنصران`, few: `${n} عناصر`, many: `${n} عنصرًا`, other: `${n} عنصر` }),
+    object: (n: number) => plural('ar', n, { zero: `${n} مفتاح`, one: `${n} مفتاح`, two: 'مفتاحان', few: `${n} مفاتيح`, many: `${n} مفتاحًا`, other: `${n} مفتاح` }),
+    array: (n: number) => plural('ar', n, { zero: `${n} عنصر`, one: `${n} عنصر`, two: 'عنصران', few: `${n} عناصر`, many: `${n} عنصرًا`, other: `${n} عنصر` }),
   },
   expand: 'توسيع',
   collapse: 'طي',

@@ -31,7 +31,7 @@ const texts: Texts = {
   from: (name: string, page: number) => `${name}، ص ${page}`,
   earlier: 'نقل إلى موضع سابق',
   later: 'نقل إلى موضع لاحق',
-  dragging: (count: number) => plural('ar', count, { zero: `${count} صفحة`, one: `${count} صفحة`, two: `${count} صفحتان`, few: `${count} صفحات`, many: `${count} صفحة`, other: `${count} صفحة` }),
+  dragging: (count: number) => plural('ar', count, { zero: `${count} صفحة`, one: `${count} صفحة`, two: 'صفحتان', few: `${count} صفحات`, many: `${count} صفحة`, other: `${count} صفحة` }),
   digitallySigned: 'يحمل أحد الملفات توقيعًا رقميًا. لن يكون صالحًا في الملف الجديد حتى لو ظل ظاهرًا فيه.',
   unlocked: 'لن يكون للملف المنزَّل كلمة مرور. يُرجى الانتباه لمن ترسله إليه.',
   attached: (names: string, count: number) => (count === 1
