@@ -44,39 +44,44 @@ async function goTo(sheet: Locator, share: number): Promise<void> {
   await sheet.page().waitForTimeout(200);
 }
 
+test.describe('in a large window', () => {
+  // The button for the usual size is only where there is room for it. Where a page comes to stand has nothing to do with how sharp it
+  // is. The screen of an iPhone has nine times as many dots, and a Mac without a graphics card draws those for longer than a press waits.
+  test.use({ viewport: { width: 1100, height: 800 }, deviceScaleFactor: 1 });
+
+  for (const tool of PAGES) {
+    test(`whoever makes the pages larger or smaller stays at the same place of the document: ${tool}`, async ({ page, site }) => {
+      const sheet = await open(page, site, tool);
+      await goTo(sheet, 0.3);
+      const start = await middleOf(sheet);
+      const presses = ['Zoom in', 'Zoom in', 'Zoom in', 'Zoom out', 'Zoom out', 'Zoom out', 'Zoom out', 'Zoom out', 'Zoom in', 'Zoom in'];
+      // All of them twice: Safari scrolls by whole pixels only, and what is cut off adds up.
+      for (const name of [...presses, ...presses]) {
+        await button(page, name).click();
+        await expect.poll(() => middleOf(sheet), name).toBeNear({ across: 0.5, down: 0.3 }, 0.01);
+      }
+      expect(await middleOf(sheet), 'after all of them').toBeNear(start, 0.004);
+      await button(page, 'Zoom in').click();
+      await page.getByTitle('Fit width').click();
+      await expect.poll(() => middleOf(sheet), 'Fit width').toBeNear({ across: 0.5, down: 0.3 }, 0.01);
+    });
+
+    test(`whoever has scrolled only a little stays there as well: ${tool}`, async ({ page, site }) => {
+      // The toolbar has not reached the top of the window yet, so what is seen of the pages grows with every pixel.
+      await open(page, site, tool);
+      const first = page.getByRole('region', { name: 'Page 1', exact: true });
+      await page.evaluate(() => window.scrollTo({ top: 10, behavior: 'instant' }));
+      await page.waitForTimeout(200);
+      const start = await middleOf(first);
+      for (const name of ['Zoom in', 'Zoom in', 'Zoom out', 'Zoom out']) {
+        await button(page, name).click();
+        await expect.poll(() => middleOf(first), name).toBeNear(start, 0.004);
+      }
+    });
+  }
+});
+
 for (const tool of PAGES) {
-  test(`whoever makes the pages larger or smaller stays at the same place of the document: ${tool}`, async ({ page, site }) => {
-    // The button for the usual size is only where there is room for it.
-    await page.setViewportSize({ width: 1100, height: 800 });
-    const sheet = await open(page, site, tool);
-    await goTo(sheet, 0.3);
-    const start = await middleOf(sheet);
-    const presses = ['Zoom in', 'Zoom in', 'Zoom in', 'Zoom out', 'Zoom out', 'Zoom out', 'Zoom out', 'Zoom out', 'Zoom in', 'Zoom in'];
-    // All of them twice: Safari scrolls by whole pixels only, and what is cut off adds up.
-    for (const name of [...presses, ...presses]) {
-      await button(page, name).click();
-      await expect.poll(() => middleOf(sheet), name).toBeNear({ across: 0.5, down: 0.3 }, 0.01);
-    }
-    expect(await middleOf(sheet), 'after all of them').toBeNear(start, 0.004);
-    await button(page, 'Zoom in').click();
-    await page.getByTitle('Fit width').click();
-    await expect.poll(() => middleOf(sheet), 'Fit width').toBeNear({ across: 0.5, down: 0.3 }, 0.01);
-  });
-
-  test(`whoever has scrolled only a little stays there as well: ${tool}`, async ({ page, site }) => {
-    // The toolbar has not reached the top of the window yet, so what is seen of the pages grows with every pixel.
-    await page.setViewportSize({ width: 1100, height: 800 });
-    await open(page, site, tool);
-    const first = page.getByRole('region', { name: 'Page 1', exact: true });
-    await page.evaluate(() => window.scrollTo({ top: 10, behavior: 'instant' }));
-    await page.waitForTimeout(200);
-    const start = await middleOf(first);
-    for (const name of ['Zoom in', 'Zoom in', 'Zoom out', 'Zoom out']) {
-      await button(page, name).click();
-      await expect.poll(() => middleOf(first), name).toBeNear(start, 0.004);
-    }
-  });
-
   test(`at the beginning of a document its beginning stays in sight: ${tool}`, async ({ page, site }) => {
     await open(page, site, tool);
     const first = page.getByRole('region', { name: 'Page 1', exact: true });
