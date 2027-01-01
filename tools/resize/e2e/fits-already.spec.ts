@@ -85,18 +85,30 @@ test('rows that a picture has below its edge are not handed over with it', async
   }
 });
 
-test('letters that were cut off are left behind however pale they are, and an ordinary picture is taken whatever its size', async ({ page, site, browserName }) => {
+test('letters that were cut off are left behind however pale they are, and a bar code too, and an ordinary picture is taken whatever its size', async ({ page, site, browserName }) => {
   /** The last letters go down to the last row. */
-  const pale = sharp(png('pale.png', WIDTH, HEIGHT, (x, y, ...size) => (letters(x, y + 9, ...size) === '#ffffff' ? '#ffffff' : '#e0e0e0')).bytes).removeAlpha();
-  /** How many rows go: the last line of letters, or most of it. A JPEG that goes from rough to fine cannot be read any more if a whole row of its blocks is gone. */
-  const ways: Record<string, [name: string, rows: number, pack: (picture: Sharp) => Sharp][]> = {
-    JPG: [['baseline.jpg', 13, (picture) => picture.jpeg({ quality: 75 })], ['from-rough-to-fine.jpg', 7, (picture) => picture.jpeg({ quality: 75, progressive: true })]],
-    WebP: [['lossy.webp', 13, (picture) => picture.webp({ quality: 75 })]],
+  const pale: Paint = (x, y, ...size) => (letters(x, y + 9, ...size) === '#ffffff' ? '#ffffff' : '#e0e0e0');
+  /** In place of those a bar code, in squares of 8 pixels of which nothing is seen any more once it is cut off. */
+  const bars: Paint = (x, y, ...size) => (y < HEIGHT - 10 ? pale(x, y, ...size) : y >= HEIGHT - 8 && dice(Math.floor(x / 8), 0) % 2 ? '#000000' : '#ffffff');
+  const [withLetters, withBars] = [pale, bars].map((paint) => sharp(png('cut.png', WIDTH, HEIGHT, paint).bytes).removeAlpha()) as [Sharp, Sharp];
+  const baseline = (picture: Sharp) => picture.jpeg({ quality: 75 });
+  const progressive = (picture: Sharp) => picture.jpeg({ quality: 75, progressive: true });
+  const webp = (picture: Sharp) => picture.webp({ quality: 75 });
+  /**
+   * How many rows go: the last line, or most of it. If a JPEG goes from rough to fine, and a whole row of its blocks is gone, it
+   * can only be read as long as each of them has a single color.
+   */
+  const ways: Record<string, [name: string, picture: Sharp, rows: number, pack: (picture: Sharp) => Sharp][]> = {
+    JPG: [
+      ['letters.jpg', withLetters, 13, baseline], ['letters-from-rough-to-fine.jpg', withLetters, 7, progressive],
+      ['bars.jpg', withBars, 12, baseline], ['bars-right-below.jpg', withBars, 8, baseline], ['bars-from-rough-to-fine.jpg', withBars, 12, progressive],
+    ],
+    WebP: [['letters.webp', withLetters, 13, webp], ['bars.webp', withBars, 12, webp]],
   };
   for (const format of formatsIn(browserName).filter((format) => ways[format])) {
     const files: (TestFile & { isCut: boolean })[] = [];
-    for (const [name, rows, pack] of ways[format]!) {
-      const whole = await pack(pale.clone()).toBuffer();
+    for (const [name, picture, rows, pack] of ways[format]!) {
+      const whole = await pack(picture.clone()).toBuffer();
       const cut = Buffer.from(whole);
       say[format]!(cut, HEIGHT - rows);
       files.push({ name: `whole-${name}`, bytes: new Uint8Array(whole), isCut: false }, { name: `cut-${name}`, bytes: new Uint8Array(cut), isCut: true });

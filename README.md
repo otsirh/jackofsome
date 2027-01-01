@@ -551,9 +551,11 @@ stored there, to the last bit. It never hands over the file itself, and nothing 
 - JPEG and WebP store an image in squares of 8 or 16 pixels, and a cut may leave up to 15 rows in the last ones, enough
   for a line of small print. A program that saves an image fills them up with the pixels at the edge. How a remnant
   looks does not tell it from that: however pale it is, it can be made out again. Of a JPEG it is known what is stored,
-  so `isFilledUp()` (`filledUp.ts`) finds out whether a program that fills a square up can have stored it that way. Of a
-  WebP only the pixels are known, and there the last ones have to go on to a hair. In a sheet with margins they do. In a
-  photo they hardly ever do, so it is drawn anew unless both its sides are multiples of 16.
+  so `areFilledUp()` (`filledUp.ts`) finds out whether a program that fills the squares up can have stored them that
+  way. It asks that of all squares at once that are stored together: one of which nothing is seen may hold a bar code,
+  and its rows are all the same too. Of a WebP only the pixels are known, and there the last ones have to go on to a
+  hair. In a sheet with margins they do. In a photo they hardly ever do, so it is drawn anew unless both its sides are
+  multiples of 16.
 - In a PNG the pixels that are not there at all may still have the colors of what was rubbed out. So all of them have to
   have the same color. A WebP that can be seen through is not taken out at all.
 - The result is opened and has to look like the image did, pixel by pixel. So a photo that a note turns, and one whose

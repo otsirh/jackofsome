@@ -1,6 +1,6 @@
 import { breathe, freeCanvas, readBytes } from '@jackofsome/kit';
-import { filledFrom, isFilledUp } from './filledUp.ts';
-import { bareJpeg, DATA, END, readPicture, TABLES, wholeJpeg, type Frame, type Rows } from './jpeg.ts';
+import { areFilledUp, isOverEdge } from './filledUp.ts';
+import { bareJpeg, DATA, END, readPicture, TABLES, wholeJpeg, type Component, type Frame } from './jpeg.ts';
 import { barePng, isSeenInPng } from './png.ts';
 import { HAIR } from './readback.ts';
 import { drawCanvas, readPixels, type OutputType, type Size } from './scale.ts';
@@ -81,23 +81,16 @@ const STEPS = 0xdb;
 /** What a picture needs: its frame, in the three ways that browsers read, its tables, its data, and how its colors are stored. */
 const NEEDED = [0xc0, 0xc1, 0xc2, TABLES, DATA, STEPS, 0xdd, 0xe0, 0xee];
 
-/** What is stored in a block that goes over an edge, in which steps, and from where on its pixels are the same if a program filled it up. */
-interface OverEdge {
-  values: Int32Array;
-  steps?: Uint8Array;
-  from: Rows;
-}
-
 /**
  * Follows a bare JPEG to its end, and says whether there is nothing in it but its picture: no rows beyond its height, no second
  * picture that the first one hides, and nothing beyond its edges in the last blocks. What is in inks is not certain
  * either, because every program has its own idea of those.
  */
 export async function isSeenInJpeg(bare: Bytes, signal: AbortSignal): Promise<boolean> {
-  let [isAllSeen, last] = [true, 0];
-  let frame: Frame | null = null;
+  let [isAllSeen, behind] = [true, 0];
   const steps = new Map<number, Uint8Array>();
-  const blocks = new Map<string, OverEdge>();
+  /** What is stored in the last blocks of each component, by their places. */
+  const last = new Map<Component, Map<number, Int32Array>>();
   const nothing = () => {};
   const reading = readPicture(bare, {
     segment({ marker, from, to }) {
@@ -109,24 +102,23 @@ export async function isSeenInJpeg(bare: Bytes, signal: AbortSignal): Promise<bo
         steps.set(bare[at]!, bare.subarray(at + 1, at + 65));
       }
     },
-    scan({ start, end, low, again, components }, of) {
-      frame = of;
+    scan({ start, end, low, again, components }) {
       // What is told a second time hides what was told first.
       isAllSeen &&= components.every(({ untold }) => untold.subarray(start, end + 1).every((bits) => bits === (again ? low + 1 : 255)));
     },
     block(component, at) {
-      const from = filledFrom(frame!, component, at);
-      if (!from) return;
-      const key = `${component.id} ${at}`;
-      const block = blocks.get(key) ?? { values: new Int32Array(64), steps: steps.get(component.steps), from };
-      blocks.set(key, block);
-      return block.values;
+      if (!isOverEdge(component, at)) return;
+      const blocks = last.get(component) ?? new Map<number, Int32Array>();
+      last.set(component, blocks);
+      const values = blocks.get(at) ?? new Int32Array(64);
+      blocks.set(at, values);
+      return values;
     },
     value: nothing, bit: nothing, end: nothing,
     restart: (marker, next) => void (isAllSeen &&= next === marker),
     finish(next) {
       isAllSeen &&= next > 0;
-      last = next;
+      behind = next;
     },
   });
   let read: Frame | null | undefined;
@@ -135,12 +127,16 @@ export async function isSeenInJpeg(bare: Bytes, signal: AbortSignal): Promise<bo
     await breathe();
     signal.throwIfAborted();
   }
-  if (!read || !isAllSeen || last !== END || read.components.length > 3) return false;
+  if (!read || !isAllSeen || behind !== END || read.components.length > 3) return false;
 
-  for (const { values, steps, from } of blocks.values()) {
-    if (!steps || !isFilledUp(values, steps, from)) return false;
-    await breathe();
-    signal.throwIfAborted();
+  for (const [component, blocks] of last) {
+    const list = steps.get(component.steps);
+    if (!list) return false;
+    for (const isFilledUp of areFilledUp(component, blocks, list)) {
+      if (!isFilledUp) return false;
+      await breathe();
+      signal.throwIfAborted();
+    }
   }
   return true;
 }
