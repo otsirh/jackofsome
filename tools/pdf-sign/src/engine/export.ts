@@ -116,6 +116,7 @@ async function make(
     const failing = writer.failing(written.text);
     if (failing.length > 0) throw new UnsupportedCharactersError(failing, written);
   }
+  writer.number();
   const form = await fillFields(doc, writer, input.widgets, input.changes);
   const items = await drawItems(doc, writer, input, cutShort);
   return { ...form, ...items, bytes: await save(doc) };

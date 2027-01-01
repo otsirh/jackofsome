@@ -414,6 +414,21 @@ export class TextWriter {
     return result;
   }
 
+  /**
+   * Gives the letters of all that has been laid out their numbers in the fonts, in the order of the alphabet. In the order in
+   * which they are drawn the numbers would spell the first words. Somebody may cover a name in this file some day, and its
+   * letters stay in the font for the other pages.
+   */
+  number(): void {
+    const used = new Map<LoadedFont, Map<Glyph, string>>();
+    for (const { font, glyphs } of [...this.lines.values()].flatMap(({ runs }) => runs)) {
+      const own = used.get(font) ?? new Map<Glyph, string>();
+      used.set(font, own);
+      for (const glyph of glyphs) own.set(glyph, `${String.fromCodePoint(...glyph.codePoints)} ${JSON.stringify([glyph.parts, glyph.advanceWidth])}`);
+    }
+    for (const [font, glyphs] of used) font.encode([...glyphs].sort(([, one], [, other]) => (one < other ? -1 : 1)).map(([glyph]) => glyph));
+  }
+
   /** How far the letters of a line go above it and below, for a font size of 1. */
   reach({ runs }: Line): Reach {
     const reach = { above: 0, below: 0 };

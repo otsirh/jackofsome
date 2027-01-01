@@ -1,4 +1,4 @@
-import { PDFDocument, type PDFTextField } from '@cantoo/pdf-lib';
+import { decodePDFRawStream, PDFDict, PDFDocument, PDFName, type PDFRawStream, type PDFTextField } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -275,4 +275,18 @@ describe('what cannot be written is reported as it is seen, with its place', () 
       await expect(run(await form(), {}, [placed('Не\nМожеха би')])).rejects.toMatchObject({ characters: ['Можеха би'] });
     });
   });
+});
+
+test('the font does not say in which order its letters were written', async () => {
+  const fontOf = async (name: string) => {
+    const file = await form();
+    const { pages } = await read(file);
+    const items = [placed(name), placed('Опит, Езици', 1)];
+    const made = await PDFDocument.load(await exportPdf({ bytes: file, password: null, pages, widgets: [], changes: {}, items, loadFont: async (id) => fontBytes(id), lang: 'bg' }));
+    const fonts = made.context.enumerateIndirectObjects().flatMap(([, object]) => (object instanceof PDFDict && object.has(PDFName.of('FontFile2')) ? [object.lookup(PDFName.of('FontFile2'))] : []));
+    expect(fonts).toHaveLength(1);
+    return Buffer.from(decodePDFRawStream(fonts[0] as PDFRawStream).decode());
+  };
+  // The same letters, written by two persons with other names.
+  expect((await fontOf('Мартин Желев')).equals(await fontOf('Желев Мартин'))).toBe(true);
 });
