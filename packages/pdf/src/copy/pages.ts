@@ -60,13 +60,14 @@ export class PageCopier {
       pictures.set(replaced.ref, page);
     }
     const placeFor = straightPlaces(doc, pictures);
-    const fields = new Set<PDFRef>();
+    /** The places of fields, and on which of the chosen pages each of them is. */
+    const fields = new Map<PDFRef, number>();
 
     // First everything is put in order in the source, which is thrown away
     // afterwards, so that copying does not reach for anything that must stay behind.
     const elsewhere = ownedElsewhere(doc);
     const leftOut = new Set<PDFObject>([...elsewhere.notes, ...elsewhere.others]);
-    const annotations = chosen.map((page) => keepAnnotations(doc, page.node, targets, placeFor, fields, elsewhere.others));
+    const annotations = chosen.map((page, position) => keepAnnotations(doc, page.node, targets, placeFor, (ref) => fields.set(ref, position), elsewhere.others));
     // What is kept comes along, with the fields it hangs on. In a damaged file a page or a bookmark may be where such a field
     // should be. That one stays behind, and nothing hangs on it any more.
     for (const kept of annotations.flat()) {
@@ -81,10 +82,11 @@ export class PageCopier {
       }
     }
     const roots = pruneFields(doc, fields);
+    this.forms.settle(doc, roots);
     // What no page asks for must not be reached at all. A field leads to its boxes on other pages, so all of
     // the lists are cut down before anything is copied.
     const form = doc.catalog.lookup(name('AcroForm'));
-    const used = new UsedResources(roots.length > 0 && form instanceof PDFDict ? form : undefined);
+    const used = new UsedResources(roots.size > 0 && form instanceof PDFDict ? form : undefined);
     const notes = annotations.map((refs) => refs.map((ref) => doc.context.lookup(ref, PDFDict)));
     const uses = chosen.map((page, position) => used.on(page.node, notes[position]!));
     used.cut();
@@ -126,7 +128,7 @@ export class PageCopier {
     });
 
     for (const page of [...copies, ...pictures.values()]) this.reached.set(page.ref, { page, rotation: page.getRotation().angle });
-    this.forms.add(doc, copier, roots);
+    this.forms.add(doc, copier, roots.keys());
     copyLayers(doc, copier, this.layers);
     this.languages.push(languageOf(doc));
     return copies;
@@ -192,7 +194,7 @@ const INHERITED = new Set(['MediaBox', 'CropBox'].map(name));
 // ---------------------------------------------------------------- annotations
 
 function keepAnnotations(
-  doc: PDFDocument, page: PDFPageLeaf, targets: ReadonlyMap<PDFObject, PDFRef>, placeFor: PlaceFor, fields: Set<PDFRef>, others: ReadonlySet<PDFObject>,
+  doc: PDFDocument, page: PDFPageLeaf, targets: ReadonlyMap<PDFObject, PDFRef>, placeFor: PlaceFor, addField: (ref: PDFRef) => void, others: ReadonlySet<PDFObject>,
 ): PDFRef[] {
   const kept: PDFRef[] = [];
   for (const entry of page.Annots()?.asArray() ?? []) {
@@ -220,7 +222,7 @@ function keepAnnotations(
         dict.set(name('Subtype'), name('Stamp'));
         for (const key of ['Parent', 'FT', 'T', 'V', 'Lock', 'SV', 'MK']) dict.delete(name(key));
       } else {
-        fields.add(ref);
+        addField(ref);
       }
     }
     kept.push(ref);

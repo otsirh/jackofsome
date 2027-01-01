@@ -1787,10 +1787,14 @@ page or a bookmark may be in the place of such a field, and the height of a page
 something counts as a page if it has what a page has, whatever it says of itself, and a drawing, a picture or a text
 comes along only with a page that shows it. `packages/pdf/test/left-out.test.ts` guards all this with documents made at
 random, in which everything has a word of its own: the new file must have those of the kept pages, and no others.
-Form fields can still be filled in, and internal links lead to the page's new place. If a second file has fields with
-the same names, they get a number (`FreeNames` in `copy/names.ts`, shared with pdf-sign), or other programs would take
-the two for one. A page that a file lists in several places comes out as that many pages, for each to be turned by
-itself (`copy/duplicate.ts`, shared with pdf-sign).
+Internal links lead to the page's new place. A page that a file lists in several places comes out as that many pages,
+for each to be turned by itself (`copy/duplicate.ts`, shared with pdf-sign).
+
+Form fields can still be filled in (`copy/forms.ts`). By the standard all fields of one name are one, and whoever fills
+in one of them fills in the others. So the fields of a second file that have the same names as those of the first get a
+number (`FreeNames` in `copy/names.ts`, shared with pdf-sign). Within a file they keep their names, because some
+programs write a field that is in several places as several fields. But if two of one name hold different answers, the
+file was put together from filled copies, and each copy is treated like a file of its own.
 
 A file that does not arrive lets the others go first here too (see "Dropped and pasted files"), and its pages come to
 where it was given. But there is no list with a row for it, so a message above the pages names it. Until it is here
