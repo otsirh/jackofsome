@@ -122,6 +122,8 @@ test.describe('a text that is being typed is in the file, and the person goes on
     await site.clickAt(layer(page), [120, 100], WIDTH);
     const box = page.getByRole('textbox', { name: 'Text' });
     await page.keyboard.insertText('Maria 👍');
+    // Firefox brings what is typed into view a moment later, and that must not come after the page has been moved.
+    await site.comeToRest();
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(box).not.toBeInViewport();
     expect(await press(page)).toBe(true);
