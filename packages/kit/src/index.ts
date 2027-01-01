@@ -8,6 +8,7 @@ export * from './folders.ts';
 export * from './canvas.ts';
 export * from './breakLines.ts';
 export * from './textBlock.ts';
+export * from './typed.ts';
 export * from './typingBox.ts';
 export * from './aboveKeyboard.ts';
 export * from './exactLetters.ts';

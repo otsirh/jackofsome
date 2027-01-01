@@ -1,6 +1,6 @@
 import type { ChangeEvent } from 'react';
 import { expect, test } from 'vitest';
-import { typed } from '../src/editor/typed.ts';
+import { typed } from '../src/typed.ts';
 
 test('a box is cleaned after every change, but not while a text that is dragged about in it is out of it', () => {
   const told: unknown[][] = [];

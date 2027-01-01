@@ -1,4 +1,4 @@
-import { belongsToInputMethod, historyShortcut, STAYS_HERE, typingBox, useAboveKeyboard, useExactLetters, useLang, useMessages } from '@jackofsome/kit';
+import { belongsToInputMethod, historyShortcut, STAYS_HERE, typed, typingBox, useAboveKeyboard, useExactLetters, useLang, useMessages } from '@jackofsome/kit';
 import { useEffect, useRef } from 'react';
 import { plainText } from '../engine/characters.ts';
 import { startsRight } from '../engine/scripts.ts';
@@ -9,7 +9,6 @@ import css from '../pdf-sign.module.css';
 import type { Size } from './place.ts';
 import { ItemTools } from './PlacedItem.tsx';
 import { lowerInFile } from './quirks.ts';
-import { typed } from './typed.ts';
 
 interface Props {
   draft: TextItem;

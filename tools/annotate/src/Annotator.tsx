@@ -1,9 +1,9 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
   belongsToField, belongsToInputMethod, bringIntoView, Button, DownloadButton, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut,
-  isFromRight, LINE_HEIGHT, newFileName, Notices, Outdated, shortcutLetter, STAYS_HERE, typingBox, useAboveKeyboard, useExactLetters, useHistory,
-  useKeyboard, useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid, useSamePlace, useUnsavedGuard, useUpToDate, visiblePart, type History,
-  type Way,
+  isFromRight, LINE_HEIGHT, newFileName, Notices, Outdated, plainLines, shortcutLetter, STAYS_HERE, typed, typingBox, useAboveKeyboard,
+  useExactLetters, useHistory, useKeyboard, useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid, useSamePlace, useUnsavedGuard,
+  useUpToDate, visiblePart, type History, type Way,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import css from './annotate.module.css';
@@ -622,7 +622,7 @@ function TextBox({ draft, view, scale, label, describedBy, onChange, onDone }: {
           ...own, fontFamily: FONT, lineHeight: LINE_HEIGHT, color: draft.color,
           WebkitTextStroke: `.16em ${contrast(draft.color)}`,
         }}
-        onChange={(event) => onChange(event.target.value)}
+        {...typed(plainLines, onChange)}
         onBlur={onDone}
         onKeyDown={(event) => {
           if (event.key === 'Escape' && !belongsToInputMethod(event.nativeEvent)) event.currentTarget.blur();

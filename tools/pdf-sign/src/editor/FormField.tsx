@@ -1,4 +1,4 @@
-import { broughtDown, ownPadding, STAYS_HERE, useExactLetters, useLang, useMessages } from '@jackofsome/kit';
+import { broughtDown, ownPadding, STAYS_HERE, typed, useExactLetters, useLang, useMessages } from '@jackofsome/kit';
 import { useId, useMemo, type ComponentProps, type CSSProperties } from 'react';
 import { fieldText } from '../engine/characters.ts';
 import { isOn } from '../engine/read.ts';
@@ -8,7 +8,6 @@ import { documentFontFamily, fitField, fontsHere } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import { baselineOf } from './quirks.ts';
-import { typed } from './typed.ts';
 
 interface Props {
   widget: Widget;

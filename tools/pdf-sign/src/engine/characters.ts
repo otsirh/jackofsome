@@ -1,4 +1,4 @@
-import { codeOf, UNSEEN } from '@jackofsome/kit';
+import { codeOf, plainLines, UNSEEN } from '@jackofsome/kit';
 import type { TextWidget } from './types.ts';
 
 /*
@@ -47,9 +47,7 @@ const NEEDS_STEERING = /(?![\p{sc=Latn}\p{sc=Grek}\p{sc=Cyrl}\p{sc=Hani}\p{sc=Hi
  */
 export function plainText(text: string, whole = text): string {
   const steered = NEEDS_STEERING.test(whole);
-  return text
-    .replace(/\r\n?|[\v\f\u0085\u2028\u2029]/g, '\n')
-    .replaceAll('\t', '    ')
+  return plainLines(text)
     .replace(OTHER_CODES, (code) => SAME_SIGN[code]!)
     .replace(NOT_SHOWN, (char, needed?: string) =>
       needed ?? (KEPT.test(char) || (steered && (JOINER.test(char) || DIRECTION_MARK.test(char))) ? char : ''));

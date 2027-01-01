@@ -2216,6 +2216,11 @@ says that the end is missing. A canvas breaks no lines, and does not find out by
 can be told only since version 126, so `drawText()` puts two marks around a line of Arabic or Hebrew that have the same
 effect everywhere.
 
+What is pasted into a text is cleaned at once, here and in pdf-sign (`typed()` and `plainLines()` in the kit). A tab
+becomes four spaces, whatever another program ends a line with becomes an ordinary line break, and soft hyphens go. In
+the box for typing, browsers show these in another way than on a canvas: a row copied from a table had two lines in
+Firefox while it was open, and one as soon as it was drawn.
+
 A photo is saved as a JPEG, because as a PNG it would be many times heavier, and a screenshot as a PNG, because a JPEG
 takes the edge off small letters, above all colored ones. What tells them apart is whether the file has already lost
 something to take up less room (`isLossy()` in `packages/image`). A JPEG, a HEIC and most WebP and AVIF files have, and

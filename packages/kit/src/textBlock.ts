@@ -6,6 +6,14 @@ import { FROM_RIGHT } from './direction.ts';
  * out of it here is shown on the screen and written into the file, so the two have the same lines.
  */
 
+/**
+ * A text without what a box for typing shows in another way than it is drawn. Word has a sign of its own for a new line, and
+ * only some browsers begin one there, and only in the box. A tab, as between the cells of a table, is as wide there as the
+ * browser likes, and on a canvas it is a single space. And a soft hyphen ends a line in the box alone.
+ */
+export const plainLines = (text: string): string =>
+  text.replace(/\r\n?|[\v\f\u0085\u2028\u2029]/g, '\n').replaceAll('\t', '    ').replaceAll('\u00ad', '');
+
 /** How high a line is, in letters of a size of 1. */
 export const LINE_HEIGHT = 1.2;
 

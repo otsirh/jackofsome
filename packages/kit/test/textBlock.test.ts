@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { breakLines } from '../src/breakLines.ts';
-import { fitBlock, isFromRight, LINE_HEIGHT, rememberBlocks, roomFor, steer, type TextBlock } from '../src/textBlock.ts';
+import { fitBlock, isFromRight, LINE_HEIGHT, plainLines, rememberBlocks, roomFor, steer, type TextBlock } from '../src/textBlock.ts';
 
 /** Every letter is half as wide as it is large. */
 const halves = (line: string, size: number) => (line.length * size) / 2;
@@ -10,6 +10,10 @@ const SIZES = [10, 8, 6, 5];
 const fit = (text: string, sizes = SIZES) => fitBlock(text, sizes, room, halves);
 /** So many words of four letters. With their spaces, four go on a line of 10 points. */
 const words = (count: number) => Array(count).fill('абвг').join(' ');
+
+test('a pasted text has a line feed wherever another program ends a line, spaces for its tabs, and no hyphens that are not seen', () => {
+  expect(plainLines('Name\tPrice\r\nTea\v2.50\u2028Milk\u20291.80\fHalb\u00adpension\r')).toBe('Name    Price\nTea\n2.50\nMilk\n1.80\nHalbpension\n');
+});
 
 describe('a text on a page', () => {
   test('goes on in the next line where there is no room, and ends a line where the person has', () => {
