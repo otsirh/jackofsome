@@ -140,14 +140,20 @@ describe('a form that calculates', () => {
   });
 
   test('is named if the whole document put something into its fields', async () => {
-    const opened = script('this.getField("date").value = "1.1.2027";');
+    const stops = async (says: string, ...pages: number[]) => {
+      const file = form([[1, 'name'], [2, 'date.day'], [2, 'date.month']], { says: `>> ${says} /ViewerPreferences <<` });
+      let stopped: string[] = [];
+      await put([file], pages.map((page) => [1, page]), (on) => (stopped = on));
+      return stopped;
+    };
+    const opened = script('this.getField("date.day").value = "1";');
     for (const says of [`/OpenAction ${opened}`, `/Names << /JavaScript << /Names [(a) ${opened}] >> >>`, `/AA << /WP ${opened} >>`]) {
-      const file = form([[1, 'name'], [2, 'date']], { says: `>> ${says} /ViewerPreferences <<` });
-      const stopped: string[][] = [];
-      await put([file], [[1, 1]], (pages) => stopped.push(pages));
-      await put([file], [[1, 1], [1, 2]], (pages) => stopped.push(pages));
-      expect(stopped).toEqual([['1:2']]);
+      expect([await stops(says, 1, 2), await stops(says, 1)]).toEqual([['1:2'], []]);
     }
+    expect(await stops(`/OpenAction ${script('this.getField("date").readonly = true;')}`, 1, 2)).toEqual(['1:2']);
+    // Nobody can say which ones it may be.
+    expect(await stops(`/OpenAction ${script('this.getField("da" + "te").readonly = true;')}`, 1, 2)).toEqual(['1:1', '1:2']);
+    expect(await stops(`/OpenAction ${script('app.alert("Welcome");')}`, 1, 2)).toEqual([]);
   });
 
   test('of several fields of one name goes on with those that are left', async () => {

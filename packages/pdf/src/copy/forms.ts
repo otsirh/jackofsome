@@ -266,9 +266,9 @@ export class FormMerger {
     const forms = [...new Set(formOf.values())];
     const isWhole = forms.length < 2 && [...before].every((whole) => forms[0]?.fields.has(whole));
     const groups = byGroup(before);
-    const isGone = ({ fields }: Form, written: string) =>
-      // With a number behind it, the name may stand for one of the places that a field is in.
-      (groups.get(written) ?? groups.get(written.replace(/\.\d+$/, '')) ?? []).some((whole) => !fields.has(whole));
+    /** All fields that a name stands for. With a number behind it, it may be for one of the places that a field is in. */
+    const meantBy = (written: string) => groups.get(written) ?? groups.get(written.replace(/\.\d+$/, '')) ?? [];
+    const isGone = ({ fields }: Form, written: string) => meantBy(written).some((whole) => !fields.has(whole));
 
     /** What each action is for: the pages and the forms that it is on. */
     const uses = new Map<PDFDict, { pages: Set<number>; forms: Set<Form> }>();
@@ -318,8 +318,9 @@ export class FormMerger {
       }
     }
     // Nobody does with the fields any more what the document did as a whole, such as putting in the date when it is opened.
-    for (const written of ofDocument.flatMap((script) => fieldsNamedIn(script) ?? [])) {
-      for (const { fields } of forms) for (const page of on.get(doc.context.lookup(fields.get(written)?.ref)) ?? []) stopped.add(page);
+    const reached = ofDocument.map(fieldsNamedIn);
+    for (const whole of reached.includes(undefined) ? before : [...new Set(reached.flatMap((names) => names!))].flatMap(meantBy)) {
+      for (const { fields } of forms) for (const page of on.get(doc.context.lookup(fields.get(whole)?.ref)) ?? []) stopped.add(page);
     }
     this.count += forms.length || Number(isReaching);
     return { silenced, stopped };
