@@ -128,6 +128,8 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
     await fill(twins, 'File up to', '2 kB');
     await twins.expectSame('It cannot get down to 2 kB.');
     await twins.both(({ page, site }) => site.drop(files.slice(1), page.locator('main')));
+    // The files are worked on one after the other. What the second one says moves the third one down, and a press would miss.
+    await twins.both(({ page, say }) => expect(page.getByText(say('It cannot get down to 2 kB.'))).toHaveCount(2));
     await twins.expectSame('This file is password protected');
     await press(twins, 'Enter password: zebra3.pdf');
     await twins.expectSame('Show password');
