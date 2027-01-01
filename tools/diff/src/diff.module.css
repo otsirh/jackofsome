@@ -23,6 +23,8 @@
 .split td:nth-child(3) { border-inline-start: 1px solid var(--line); }
 .scroller td.none { background: var(--bg); }
 .sign { float: inline-start; width: var(--sign); margin-inline-start: calc(-1 * var(--sign)); color: var(--muted); user-select: none; -webkit-user-select: none; }
+/* Chrome before version 118 knows only left and right, and the lines with a sign would begin further out than the others. */
+@supports not (float: inline-start) { .sign { display: inline-block; vertical-align: top; } }
 /* Each line has a direction of its own, and the sign stays where it is. `unicode-bidi: plaintext` would do that without a box,
    but Chromium needs ten times as long with it for a line of half a megabyte. A block would part the two versions of a line
    when they are copied. */

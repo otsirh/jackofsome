@@ -64,3 +64,47 @@ test('what is chosen, what has the focus and what the mouse is on can be seen in
   await sheet(2).click();
   await look(sheet(2), sheet(1), 'Download PDF');
 });
+
+for (const tool of ['pdf-redact', 'pdf-sign']) {
+  test(`all of an enlarged page can be reached in an old browser: ${tool}`, async ({ page, site }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await ageBrowser(page);
+    // In Arabic the page begins on the other side.
+    for (const lang of ['en', 'ar'] as const) {
+      await site.open(`/${tool}`, { lang });
+      await site.drop(await pdf('contract.pdf', ['Rent: 500']));
+      const sheet = page.locator('.paper').first();
+      const zoomIn = page.getByRole('button', { name: { en: 'Zoom in', ar: 'تكبير' }[lang], exact: true });
+      for (let presses = 0; presses < 3; presses++) await zoomIn.click();
+      await expect.poll(async () => (await sheet.boundingBox())!.width).toBeGreaterThan(500);
+      // How far both ends of it are from those of the box that it is scrolled in, each where that one is nearest.
+      const ends = await sheet.evaluate((sheet) => {
+        const viewer = sheet.parentElement!;
+        const end = (side: 'left' | 'right', towards: number) => {
+          viewer.scrollLeft = towards;
+          return Math.abs(sheet.getBoundingClientRect()[side] - viewer.getBoundingClientRect()[side]);
+        };
+        return { left: end('left', -9999), right: end('right', 9999) };
+      });
+      expect(ends, lang).toBeNear({ left: 16, right: 16 }, 1);
+    }
+  });
+}
+
+test('in an old browser too the lines of a comparison begin below each other', async ({ page, site }) => {
+  await ageBrowser(page);
+  for (const lang of ['en', 'ar'] as const) {
+    await site.open('/diff', { lang });
+    await page.getByRole('textbox').nth(0).fill('Rent: 500\nPaid');
+    await page.getByRole('textbox').nth(1).fill('Rent: 550\nPaid');
+    const cells = page.locator('td:has([dir=auto])');
+    await expect(cells).toContainText(['500', '550', 'Paid']);
+    // From the edge of its cell to the first letter of each line.
+    const starts = await cells.evaluateAll((cells) => cells.map((cell) => {
+      const line = document.createRange();
+      line.selectNodeContents(cell.querySelector('[dir=auto]')!);
+      return line.getBoundingClientRect().left - cell.getBoundingClientRect().left;
+    }));
+    expect(Math.max(...starts) - Math.min(...starts), `${lang}: ${starts}`).toBeLessThan(1);
+  }
+});

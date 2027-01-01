@@ -21,9 +21,10 @@
 /* The name of a field can be one long word, wider than a phone. */
 .messages { display: grid; gap: 8px; justify-items: center; padding: 12px 20px 0; background: var(--sunken); overflow-wrap: anywhere; }
 
-.viewer { flex: 1; display: flex; flex-direction: column; align-items: safe center; gap: 20px; padding: 16px 16px 80px; overflow-x: auto; background: var(--sunken); }
-/* The document is paper: it stays white, with dark text, in either theme. */
-.page { position: relative; flex: none; background: #fff; color: #000; color-scheme: light; box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
+.viewer { flex: 1; display: flex; flex-direction: column; gap: 20px; padding: 16px 16px 80px; overflow-x: auto; background: var(--sunken); }
+/* The document is paper: it stays white, with dark text, in either theme. Its margins put it in the middle. With `safe center`
+   in the box around it, Chrome before version 115 would center an enlarged page too, and nobody could scroll to its start. */
+.page { position: relative; flex: none; margin-inline: auto; background: #fff; color: #000; color-scheme: light; box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
 /* Text on it is as wide as in the file. Chrome would make brackets in Chinese narrower next to each other. */
 .page { text-spacing-trim: space-all; }
 .canvas, .layer { position: absolute; inset: 0; }

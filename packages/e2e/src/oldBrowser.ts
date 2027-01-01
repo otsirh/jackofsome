@@ -93,9 +93,10 @@ const LEARNED_SELECTORS: [part: string, selector: string, chrome: number, firefo
 ];
 
 /** And for what a style can say, each with an example. */
-const LEARNED_VALUES: [part: string, value: string, chrome: number, firefox: number, safari: number][] = [
-  ['color-mix(', 'color-mix(in oklab, red, blue)', 111, 113, 16.2],
-  ['light-dark(', 'light-dark(red, blue)', 123, 120, 17.5],
+const LEARNED_VALUES: [part: string, example: string, chrome: number, firefox: number, safari: number][] = [
+  ['color-mix(', 'color: color-mix(in oklab, red, blue)', 111, 113, 16.2],
+  ['light-dark(', 'color: light-dark(red, blue)', 123, 120, 17.5],
+  ['float:inline-', 'float: inline-start', 118, 55, 15],
 ];
 
 export type Missing = [where: string, name: string][];
@@ -111,19 +112,21 @@ export const MISSING_SELECTORS = LEARNED_SELECTORS
   .map(([part, selector]) => ({ part, selector }));
 export const MISSING_VALUES = LEARNED_VALUES
   .filter(([, , ...since]) => isMissing(...since))
-  .map(([part, value]) => ({ part, value }));
+  .map(([part, example]) => ({ part, example }));
 
 /**
  * What an old browser makes of a style, which has to be in the form that the build gives it. A rule with a selector that it does
  * not know is left out, together with all others in the same list. Only in `:is()` and `:where()` it passes over that one alone.
  * A value that it does not know is left out too. But if there is a `var()` in it, the browser finds out too late, and has nothing.
+ * And Chrome before version 115 reads `safe center`, but in a flexbox it centers all the same.
  */
 export function ageStyle(css: string): string {
   const [selectors, values] = [MISSING_SELECTORS, MISSING_VALUES].map((all) => all.map(({ part }) => part)) as [string[], string[]];
   const hasAny = (text: string, parts: string[]) => parts.some((part) => text.includes(part));
   return css
+    .replaceAll(/\bsafe (?=center|end|flex-end)/g, '')
     .replaceAll(/@supports\s+(not\b)?([^{]+)\{/g, (rule, not: string | undefined, asked: string) =>
-      (hasAny(asked, [...selectors, ...values]) ? `@media ${not ? 'all' : 'not all'}{` : rule))
+      (hasAny(asked.replaceAll(': ', ':'), [...selectors, ...values]) ? `@media ${not ? 'all' : 'not all'}{` : rule))
     .replaceAll(/([^{}]+)\{([^{}]*)\}/g, (_, list: string, declarations: string) => {
       if (!list.startsWith('@') && hasAny(replaceCalls(list, [':is(', ':where('], ''), selectors)) return '';
       const left = declarations.split(';').filter((one) => !hasAny(one, values) || one.includes('var('));

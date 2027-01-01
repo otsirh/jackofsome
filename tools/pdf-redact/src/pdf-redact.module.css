@@ -40,9 +40,10 @@
 .choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .choices:empty { display: none; }
 
-.viewer { flex: 1; display: flex; flex-direction: column; align-items: safe center; gap: 1.875rem; padding: 1.875rem 16px 80px; overflow-x: auto; background: var(--sunken); }
-/* The document is paper: it stays white, with dark text, in either theme. */
-.page { --mark: #0d8bff; position: relative; flex: none; background: #fff; color: #000; color-scheme: light; box-shadow: 0 1px 4px rgb(0 0 0 / .25); scroll-margin-top: var(--below-toolbar, 8.75rem); }
+.viewer { flex: 1; display: flex; flex-direction: column; gap: 1.875rem; padding: 1.875rem 16px 80px; overflow-x: auto; background: var(--sunken); }
+/* The document is paper: it stays white, with dark text, in either theme. Its margins put it in the middle. With `safe center`
+   in the box around it, Chrome before version 115 would center an enlarged page too, and nobody could scroll to its start. */
+.page { --mark: #0d8bff; position: relative; flex: none; margin-inline: auto; background: #fff; color: #000; color-scheme: light; box-shadow: 0 1px 4px rgb(0 0 0 / .25); scroll-margin-top: var(--below-toolbar, 8.75rem); }
 .canvas, .layer { position: absolute; inset: 0; }
 .canvas canvas { display: block; width: 100%; height: 100%; }
 /* Sits on top of the page, in the gap above it. */

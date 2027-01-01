@@ -32,8 +32,13 @@ test('an old browser leaves out of a style what it cannot read, and goes by the 
   expect(ageStyle('.a{color:red;color:color-mix(in oklab, var(--b), white 55%);top:0}')).toBe('.a{color:red;color:var(--nothing);top:0}');
   expect(ageStyle('.a{background:var(--b,color-mix(in oklab, var(--c) 7%, transparent)) 0 0}')).toBe('.a{background:var(--b,var(--nothing)) 0 0}');
 
+  expect(ageStyle('.a{float:inline-start;top:0}')).toBe('.a{top:0}');
+  // It knows the word, and does nothing by it.
+  expect(ageStyle('.a{align-items:safe center}')).toBe('.a{align-items:center}');
+
   // A style can ask for what it needs.
   expect(ageStyle('@supports not selector(:has(a)){.a{top:0}}')).toBe('@media all{.a{top:0}}');
   expect(ageStyle('@supports (color:color-mix(in oklab, red, blue)){@media print{.a{top:0}}}')).toBe('@media not all{@media print{.a{top:0}}}');
+  expect(ageStyle('@supports not (float: inline-start){.a{top:0}}')).toBe('@media all{.a{top:0}}');
   expect(ageStyle('@supports (display:grid){.a{top:0}}')).toBe('@supports (display:grid){.a{top:0}}');
 });

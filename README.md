@@ -1287,10 +1287,15 @@ What holds it:
   so whatever has a `color-mix()` asks for `--plain` or `--plain-tint` first. `ageBrowser()` makes of the styles what an
   old browser makes of them, and `apps/web/test/dist.test.ts` goes through all that the build has written.
 
-The list was written from memory on 2026-12-25. On 2027-01-02 the site was tried in Chromium 109 and Firefox 115
-themselves, as old versions of Playwright bring them: every tool, from the file to what is saved. That is how the rules
-about styles came about, and that Chrome before version 119 asks before a tab is closed only if the event has been given
-a `returnValue`.
+The list was written from memory on 2026-12-25. On 2027-01-02 it was held against Chromium 109 and Firefox 115
+themselves, as old versions of Playwright bring them, and all of it was right. The site was tried there too, every tool
+from the file to what is saved. Apart from the rules about styles this came out, and `ageBrowser()` does the same now:
+
+- Before version 119 Chrome asks before a tab is closed only if the event has been given a `returnValue`.
+- Before 118 nothing floats to `inline-start` there, and before 115 it reads `safe center` but centers all the same: what
+  is wider than its box then begins where nobody can scroll to.
+- Chrome 109 cuts a `scroll-margin` off where a box begins that scrolls by itself. That one it does not do. `keepInSight()`
+  and `leadToStart()` in the kit know of it.
 
 A file is called damaged only if pdf.js has said so (`packages/pdf/src/blame.ts`), and if it does not have a lock that
 nobody can open here (see [Locked PDF files](#locked-pdf-files)). Whatever else goes wrong while a PDF is opened comes
