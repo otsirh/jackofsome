@@ -290,11 +290,13 @@ type Seen = [from: number, to: number];
  * After that `seen` is what is left of the window. All the while the toolbar is said to be where it would be if it had
  * scrolled along with the page. When that is over, no event tells of it.
  *
+ * All this goes by the clock of the page. On a slow computer the test would be too late with it.
+ *
  * Also in between some of the text is seen.
  */
 async function turnWithKeyboard(site: Site, sheet: Locator, size: { width: number; height: number }, seen: Seen, where: string): Promise<void> {
   const page = sheet.page();
-  const goOn = await page.evaluateHandle(([from, to]) => {
+  const turned = await page.evaluateHandle(([from, to]) => {
     const view = visualViewport!;
     const toolbar = document.querySelector('[role=toolbar]')!;
     const say = (what: Record<string, () => number>) => {
@@ -303,26 +305,28 @@ async function turnWithKeyboard(site: Site, sheet: Locator, size: { width: numbe
     };
     const { width, pageLeft, pageTop } = view;
     say({ width: () => width, pageLeft: () => pageLeft, pageTop: () => pageTop, offsetTop: () => 0, height: () => 212 });
-    addEventListener('resize', () => {
+    const inBetween = new Promise<DOMRect>((done) => addEventListener('resize', () => {
       const { x, y, width, height } = toolbar.getBoundingClientRect();
       const before = scrollY;
       toolbar.getBoundingClientRect = () => new DOMRect(x, y + before - scrollY, width, height);
-    }, { once: true });
-    return () => new Promise<void>((done) => {
-      for (const name of ['width', 'pageLeft']) Reflect.deleteProperty(view, name);
-      say({ pageTop: () => scrollY + from, offsetTop: () => from, height: () => to - from });
-      setTimeout(() => {
-        Reflect.deleteProperty(toolbar, 'getBoundingClientRect');
-        done();
-      }, 100);
-    });
+      // By the next frame the page has answered whatever the browser did until then.
+      setTimeout(() => requestAnimationFrame(() => {
+        const field = document.activeElement!;
+        const typed = (field.closest('[data-draft]') ?? field).getBoundingClientRect();
+        for (const name of ['width', 'pageLeft']) Reflect.deleteProperty(view, name);
+        say({ pageTop: () => scrollY + from, offsetTop: () => from, height: () => to - from });
+        setTimeout(() => {
+          Reflect.deleteProperty(toolbar, 'getBoundingClientRect');
+          done(typed.toJSON() as DOMRect);
+        }, 100);
+      }), 400);
+    }, { once: true }));
+    return { inBetween };
   }, seen);
   await resize(sheet, size);
-  await untilTurned(site, sheet);
-  const { top, bottom } = await typedIn(page);
+  const { top, bottom } = await turned.evaluate(({ inBetween }) => inBetween);
   expect(bottom, `${where}, in between`).toBeGreaterThan(0);
   expect(top, `${where}, in between`).toBeLessThan(212);
-  await goOn.evaluate((goOn) => goOn());
   await site.comeToRest();
 }
 
