@@ -120,6 +120,10 @@ describe('the letters of a field with cells', () => {
     expect(await shown('שלום', 3)).toEqual(['ו', 'ל', 'ש']);
   });
 
+  test('stand in the middle of their cells, however thick the frame is', async () => {
+    for (const { left, right } of (await fill('0123456789', { says: '/MK << /BC [0 0 0.8] >> /BS << /W 2 /S /B >>' })).letters) expect(left).toBeCloseTo(30 - right);
+  });
+
   test('are no wider than their cells, and no smaller for it than can be read', async () => {
     const text = 'WЩЖM';
     const { letters } = await fill(text, { cells: 4, cell: 8 });

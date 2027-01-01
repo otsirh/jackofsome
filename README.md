@@ -1654,6 +1654,10 @@ can be seen, what is filled in there goes for all of them.
 A field that is filled in is drawn anew, and its frame with it. pdf-lib knows only plain frames, and leaves out one whose
 width the file does not say. `engine/frame.ts` draws them the way readers do for a field without a drawing of its own:
 dashed, underlined or shaded, and turned with the field. So the frames do not give away which fields were filled in here.
+The lines between the cells of a number or a date are another matter: the file does not describe them, and no two
+programs draw the same ones. So where a field with cells has a drawing, all of it stays but the letters
+(`withoutLetters()` in `engine/lower.ts`). Without one it gets the lines that Chrome would show: in a solid or a dashed
+frame that has a color, and in no other.
 How a text goes into its field is in `engine/text.ts`. The screen and the file both ask there, so the file has the same
 lines in the same place. A text has the size that the form asks for as long as there is room. After that its letters get
 smaller, down to 5 points: that does no harm, and half a text does. If there is no room even then, the tool says so at

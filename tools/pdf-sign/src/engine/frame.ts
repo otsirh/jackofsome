@@ -4,6 +4,7 @@ import {
   type Color, type PDFContext, type PDFObject, type PDFOperator, type PDFRef,
 } from '@cantoo/pdf-lib';
 import { colorOf, entry, inRange, number, numbers, sizeOf, text } from './entries.ts';
+import { cellsOf } from './fields.ts';
 import type { Matrix } from './types.ts';
 
 /**
@@ -20,13 +21,15 @@ export interface Frame {
   inset: number;
   /** Whether it is a circle, as around a radio button whose mark is a dot. */
   round: boolean;
-  /** Draw the background and the frame. */
+  /** Draw the background and the frame, with the lines between its cells. */
   operators: PDFOperator[];
 }
 
 /**
  * The frame that a file describes for a field, drawn as readers draw it when the field has no
  * drawing of its own. pdf-lib has only the plain style, and draws none if the width is not there.
+ * Whether there are lines between its cells, the file does not say. Chrome draws them then, but
+ * only in the two plain styles. If the field has a drawing, that one shows whether it has any.
  * Undefined for a field that has no place on its page, where no reader shows anything.
  */
 export function frameOf(widget: PDFDict, isRadio = false): Frame | undefined {
@@ -84,6 +87,11 @@ export function frameOf(widget: PDFDict, isRadio = false): Frame | undefined {
     operators.push(...(style === 'U' && !round
       ? drawLine({ start: { x: 0, y }, end: { x: width, y }, thickness, color })
       : outline(y, { borderColor: color, borderDashArray: dashes })));
+    const cells = shades || style === 'U' || entry(entry(widget, 'AP'), 'N') ? 0 : cellsOf(widget, width);
+    for (let index = 1; index < cells; index++) {
+      const x = thickness + (index * (width - 2 * thickness)) / cells;
+      operators.push(...drawLine({ start: { x, y: thickness }, end: { x, y: height - thickness }, thickness, color, dashArray: dashes }));
+    }
   }
   if (thickness > 0 && shades) {
     // The light comes from the top left: the band has one shade there, and the other one across.

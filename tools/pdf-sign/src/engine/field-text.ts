@@ -1,17 +1,19 @@
 import {
   AcroChoiceFlags, AcroTextFlags, beginMarkedContent, beginText, clip, componentsToColor, concatTransformationMatrix, endMarkedContent,
-  endPath, endText, fill, PDFDict, PDFName, popGraphicsState, pushGraphicsState, rectangle, setFillingColor, setFillingRgbColor,
-  setFontAndSize, setTextMatrix,
-  type PDFOperator, type PDFRef,
+  endPath, endText, fill, PDFDict, PDFName, PDFOperator, PDFRawStream, popGraphicsState, pushGraphicsState, rectangle, setFillingColor,
+  setFillingRgbColor, setFontAndSize, setTextMatrix,
+  type PDFRef,
 } from '@cantoo/pdf-lib';
 import { steer } from '@jackofsome/kit';
 import { Commands } from '@jackofsome/pdf/content';
 import { inCells } from './cells.ts';
 import { fieldText } from './characters.ts';
-import { colorOf, entry, inherited, number, text } from './entries.ts';
+import { colorOf, entry, inherited, number, numbers, text } from './entries.ts';
 import { cellsOf, flagsOf, kindOf, optionsOf, type FormField } from './fields.ts';
-import { draw, frameOf } from './frame.ts';
+import { draw, frameOf, placeOf, type Frame } from './frame.ts';
+import { withoutLetters } from './lower.ts';
 import { ASCENT, BASELINE, DESCENT, fieldFontSize, fitText, LINE_HEIGHT, MIDDLE, sizeInCells, sizeToRedraw } from './text.ts';
+import type { Matrix } from './types.ts';
 import type { Line, TextWriter } from './writer.ts';
 
 /** What a field shows: a line or lines of text, or all that a list has to choose from and what is chosen of it. */
@@ -73,10 +75,10 @@ export function drawValue(form: PDFDict, place: PDFDict, content: Content, write
   } else if (cells > 0) {
     // Each letter has a cell, so there is nothing that could be too long.
     const letters = inCells(content, cells, align).map(({ text, cell }) => ({ cell, line: writer.layout(text, context) }));
-    size = sizeInCells({ width, height, inset, fontSize }, cells, letters.map(({ line }) => ({ width: line.width, ...writer.reach(line) })));
-    const across = (width - 2 * inset) / cells;
+    size = sizeInCells({ height, inset, fontSize }, width / cells, letters.map(({ line }) => ({ width: line.width, ...writer.reach(line) })));
+    // As everywhere but in Chrome, the cells share out all of the field, and the frame lies on the first one and the last one.
     for (const { line, cell } of letters) {
-      lines.push({ line, left: inset + (cell + 0.5) * across - (line.width * size) / 2, baseline: height / 2 + MIDDLE * size });
+      lines.push({ line, left: ((cell + 0.5) * width) / cells - (line.width * size) / 2, baseline: height / 2 + MIDDLE * size });
     }
   } else {
     const laidOut = (line: string) => writer.layout(line, context);
@@ -109,15 +111,46 @@ export function drawValue(form: PDFDict, place: PDFDict, content: Content, write
     }),
   ]);
   const paint = setFillingColor(componentsToColor(color)!);
+  const kept = cells > 0 ? keptOf(place, box) : undefined;
+  const resources = kept?.resources ?? form.context.obj({});
+  // A letter in a cell has room there, and is not cut where it comes close to the frame.
+  const side = cells > 0 ? 0 : inset;
+  resources.set(PDFName.of('Font'), form.context.obj(Object.fromEntries(used)));
   const stream = draw(form.context, [
+    ...(kept?.operators ?? []),
     concatTransformationMatrix(...turn),
-    pushGraphicsState(), ...operators, popGraphicsState(),
-    rectangle(inset, inset, width - 2 * inset, height - 2 * inset), clip(), endPath(),
+    pushGraphicsState(), ...(kept ? [] : operators), popGraphicsState(),
+    rectangle(side, inset, width - 2 * side, height - 2 * inset), clip(), endPath(),
     beginMarkedContent('Tx'), pushGraphicsState(), ...ground, beginText(), paint, ...shown, endText(), popGraphicsState(), endMarkedContent(),
-  ], { BBox: box, Resources: { Font: Object.fromEntries(used) } });
+  ], { BBox: box, Resources: resources });
   // On one line: Preview and Safari do not show the drawing of a text, they draw it anew by this, and would not see a
   // color that has a line to itself. The text would be black on every Mac and iPhone.
   return { place, stream, style: `${paint} ${setFontAndSize(writer.base.name, redrawn ?? size)}` };
+}
+
+/**
+ * What a field shows besides its letters, and what that is drawn with. The lines between its cells are only there, and each
+ * program draws others. Undefined if there is nothing that could be kept.
+ */
+function keptOf(place: PDFDict, [, , across, up]: Frame['box']): { operators: PDFOperator[]; resources: PDFDict } | undefined {
+  const drawing = entry(entry(place, 'AP'), 'N');
+  const fit = placeOf(drawing, across, up);
+  const content = fit && drawing instanceof PDFRawStream ? withoutLetters(drawing) : undefined;
+  if (!fit || !content) return undefined;
+  const { dict } = drawing as PDFRawStream;
+  const [left, bottom, right, top] = numbers(entry(dict, 'BBox')) as [number, number, number, number];
+  const matrix = numbers(entry(dict, 'Matrix'));
+  const resources = entry(dict, 'Resources');
+  return {
+    operators: [
+      pushGraphicsState(), concatTransformationMatrix(...fit), ...(matrix.length === 6 ? [concatTransformationMatrix(...matrix as Matrix)] : []),
+      rectangle(left, bottom, right - left, top - bottom), clip(), endPath(),
+      // To the library a command is a word like any other. So all of them together can be one.
+      PDFOperator.of(Array.from(content, (byte) => String.fromCharCode(byte)).join('') as Parameters<typeof PDFOperator.of>[0]),
+      popGraphicsState(),
+    ],
+    resources: resources instanceof PDFDict ? resources.clone() : dict.context.obj({}),
+  };
 }
 
 /**

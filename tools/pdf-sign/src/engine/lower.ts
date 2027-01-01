@@ -1,5 +1,5 @@
 import { AcroButtonFlags, AcroChoiceFlags, PDFDict, PDFName, PDFRawStream, type PDFDocument, type PDFPageLeaf, type PDFRef } from '@cantoo/pdf-lib';
-import { Commands, joined, unpacked } from '@jackofsome/pdf/content';
+import { Commands, joined, nameOf, unpacked } from '@jackofsome/pdf/content';
 import {
   alikeAtFirst, areOver, boxIn, hides, isHidden, isIn, isPaintedOver, isPicture, isSolidMark, looksOn, markIn, notesOf, PEN,
   spotsOf, withDrawing, type Box, type Look,
@@ -221,6 +221,34 @@ const WRITING: ReadonlySet<string> = new Set(['Tj', 'TJ', '\'', '"']);
 const PATHS: ReadonlySet<string> = new Set(['S', 's', 'f', 'F', 'f*', 'B', 'B*', 'b', 'b*']);
 const PAINTING: ReadonlySet<string> = new Set([...PATHS, 'Do', 'sh', 'ID']);
 const NOT_PAINTED = Uint8Array.of(0x6e);
+/** The commands that are only about letters, and those that say what a part of a drawing is. */
+const ABOUT_LETTERS: ReadonlySet<string> = new Set([
+  ...WRITING, 'BT', 'ET', 'Tf', 'Td', 'TD', 'Tm', 'T*', 'Tc', 'Tw', 'Tz', 'TL', 'Ts', 'Tr', 'BMC', 'BDC', 'EMC', 'MP', 'DP',
+]);
+
+/**
+ * What a drawing shows besides its letters. Undefined if that is nothing, or if there is no telling: this one may leave its
+ * letters to another drawing.
+ */
+export function withoutLetters(drawing: PDFRawStream): Uint8Array | undefined {
+  const others = entry(entry(drawing.dict, 'Resources'), 'XObject');
+  const said: Uint8Array[] = [];
+  /** How much of it there is up to the last thing that is painted. */
+  let end = 0;
+  try {
+    const commands = new Commands(unpacked(drawing, { upToDamage: true }));
+    for (let command = commands.next(); command; command = commands.next()) {
+      if (commands.lacks || ABOUT_LETTERS.has(command)) continue;
+      const other = command === 'Do' && others instanceof PDFDict ? others.lookup(nameOf(commands.name)) : undefined;
+      if (command === 'Do' && !(other instanceof PDFRawStream && isPicture(other))) return undefined;
+      said.push(commands.said);
+      if (PAINTING.has(command)) end = said.length;
+    }
+  } catch {
+    return undefined;
+  }
+  return end > 0 ? closed(joined(said.slice(0, end))) : undefined;
+}
 
 /** The same drawing without all that is painted up to there. What comes after it finds everything as it was. */
 function without(drawing: PDFRawStream, end: number): PDFRawStream {

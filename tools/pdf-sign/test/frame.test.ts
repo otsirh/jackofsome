@@ -28,7 +28,7 @@ const LIST = '/FT /Ch /Opt [(x)]';
 const FIELDS = {
   'a line of text': '/FT /Tx',
   'several lines': '/FT /Tx /Ff 4096',
-  'a comb': '/FT /Tx /Ff 16777216 /MaxLen 2',
+  'a comb': '/FT /Tx /Ff 16777216 /MaxLen 3',
   'a dropdown': '/FT /Ch /Ff 131072 /Opt [(x)]',
   'a list': LIST,
   'a tick box': TICK_BOX,
@@ -258,6 +258,90 @@ describe('the frame of a field that is filled in', () => {
     const bytes = await changed(both, (doc) => doc.catalog.lookup(n('AcroForm'), PDFDict).set(n('NeedAppearances'), PDFBool.True));
     const result = await filled(bytes, (widget) => (widget.field === '0' ? 'x' : undefined));
     expect((await commands(result, 1)).painted).toEqual(['0 0 0.8 along 0 0.5 100 0.5, 1 wide']);
+  });
+});
+
+describe('the lines between the cells of a field', () => {
+  const COMB = '/FT /Tx /Ff 16777216 /MaxLen 4';
+  /** Those among the commands that go straight up. */
+  const upright = ({ painted }: { painted: string[] }) => painted.filter((shape) => /along (\S+) \S+ \1 /.test(shape));
+  const lines = (places: number[], from: number, to: number, look: string) => places.map((x) => `0 0 0.8 along ${x} ${from} ${x} ${to}, ${look}`);
+
+  test.each([
+    [`/MK << ${LINE} >>`, lines([25.5, 50, 74.5], 1, 19, '1 wide')],
+    [`/MK << ${LINE} >> /BS << /W 2 >>`, lines([26, 50, 74], 2, 18, '2 wide')],
+    [`/MK << ${LINE} >> /Border [0 0 2]`, lines([26, 50, 74], 2, 18, '2 wide')],
+    [`/MK << ${LINE} >> /BS << /S /D /D [3 2] >>`, lines([25.5, 50, 74.5], 1, 19, '1 wide in dashes of 3 2')],
+    // In the other styles Chrome draws none, nor in a frame that nobody can see.
+    ...['B', 'I', 'U'].map((style): [string, string[]] => [`/MK << ${LINE} ${BACK} >> /BS << /S /${style} >>`, []]),
+    [`/MK << ${BACK} >>`, []], [`/MK << ${LINE} >> /BS << /W 0 >>`, []], [`/MaxLen 1 /MK << ${LINE} >>`, []],
+  ])('are drawn as in Chrome if the field has no drawing of its own: %s', async (says, expected) => {
+    const bytes = await file(`${COMB} ${says}`);
+    for (const value of ['x', '']) expect(upright(await commands(await filled(bytes, () => value)))).toEqual(expected);
+  });
+
+  const GROUND = '1 1 0.6 rg 0 0 100 20 re f 0 0 0.8 RG 0.5 0.5 99 19 re S';
+  /** At places where nobody would draw them who had to guess. */
+  const CELLS = '1 0 0 RG 30 0 m 30 20 l 55 0 m 55 20 l 80 0 m 80 20 l S';
+  const LETTERS = '/Tx BMC q 1 1 98 18 re W n BT /Helv 12 Tf 1 0 0 rg 4 6 Td (A) Tj 25 0 Td (B) Tj ET Q EMC';
+  const BOX = '/BBox [0 0 100 20]';
+  /** Gives every field this drawing, as the program does that the form was made or filled in with. */
+  const drawn = (bytes: Uint8Array, content: string, says = BOX) => changed(bytes, (doc) => {
+    const parsed = (source: string) => PDFObjectParser.forBytes(new TextEncoder().encode(source), doc.context).parseObject() as PDFDict;
+    const Helv = doc.context.register(parsed('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'));
+    const X1 = doc.context.register(PDFRawStream.of(parsed('<< /Type /XObject /Subtype /Form /BBox [0 0 100 20] >>'), new TextEncoder().encode(CELLS)));
+    for (const widget of widgetsOf(doc)) {
+      const dict = parsed(`<< /Type /XObject /Subtype /Form ${says} >>`);
+      dict.set(n('Resources'), doc.context.obj({ Font: { Helv }, XObject: { X1 } }));
+      widget.set(n('AP'), doc.context.obj({ N: doc.context.register(PDFRawStream.of(dict, new TextEncoder().encode(content))) }));
+    }
+  });
+  /** All that is to be seen of a field, half a point apart. */
+  const seenIn = (show: Picture, [left, bottom, right, top]: Rect) => Array.from({ length: 2 * (top - bottom) }, (_, row) =>
+    Array.from({ length: 2 * (right - left) }, (_, column) => show(left + column / 2 + 0.25, bottom + row / 2 + 0.25)).join(' '));
+
+  test.each<[string, string, string, string]>([
+    ...['S', 'D', 'B', 'I', 'U'].map((style): [string, string, string, string] => [`in a frame of the style ${style}`, `/BS << /W 1 /S /${style} >>`, GROUND, BOX]),
+    ['in a larger drawing, which is moved', '', `0.5 0 0 0.5 30 40 cm ${GROUND}`, '/BBox [30 40 80 50]'],
+    ['in a field that is turned', '/Rect [10 10 30 110] /MK << /R 90 >>', GROUND, `${BOX} /Matrix [0 1 -1 0 20 0]`],
+    ['in a drawing that does not close what it opens', '', `q ${GROUND}`, BOX],
+  ])('stay as they are in the drawing of the field: %s', async (_, says, ground, box) => {
+    const field = `${COMB} /MK << ${LINE} ${BACK} >> ${says}`;
+    const rect: Rect = says.includes('/Rect') ? [10, 10, 30, 110] : rectOf(field);
+    const bytes = await file(field);
+    const [empty, plain] = await Promise.all([`${ground} ${CELLS}`, ground].map(async (content) => seenIn(await picture(await drawn(bytes, content, box)), rect)));
+    expect(empty!.join()).toContain('red');
+    // Some programs draw the lines before the letters, and some after them.
+    for (const content of [`${ground} ${LETTERS} ${CELLS}`, `${ground} ${CELLS} ${LETTERS}`]) {
+      expect(seenIn(await picture(await filled(await drawn(bytes, content, box), nothing)), rect)).toEqual(empty);
+    }
+    // One that has none gets none.
+    expect(seenIn(await picture(await filled(await drawn(bytes, `${ground} ${LETTERS}`, box), nothing)), rect)).toEqual(plain);
+  });
+
+  test('stay also when the field is filled in again, and no letter of before is left', async () => {
+    const bytes = await drawn(await file(`${COMB} /MK << ${LINE} ${BACK} >>`), `${GROUND} ${LETTERS} ${CELLS}`);
+    const empty = seenIn(await picture(await filled(bytes, nothing)), rectOf(COMB));
+    const twice = await filled(await filled(bytes, () => 'KLMN'), () => 'xyz');
+    expect((await textIn(twice)).map(({ text }) => text)).toEqual(['x', 'y', 'z']);
+    // And nothing is there twice.
+    expect((await commands(twice)).painted).toEqual((await commands(await filled(bytes))).painted);
+    expect(seenIn(await picture(await filled(twice, nothing)), rectOf(COMB))).toEqual(empty);
+  });
+
+  test('stay in a field that has to be drawn anew because another one was filled in', async () => {
+    const both = await file('/FT /Tx', `${COMB} /MK << ${LINE} >>`);
+    const bytes = await changed(both, (doc) => doc.catalog.lookup(n('AcroForm'), PDFDict).set(n('NeedAppearances'), PDFBool.True));
+    const only = (widget: Widget) => (widget.field === '0' ? 'x' : undefined);
+    expect(upright(await commands(await filled(bytes, only), 1))).toEqual(lines([25.5, 50, 74.5], 1, 19, '1 wide'));
+    expect((await commands(await filled(await drawn(bytes, CELLS), only), 1)).painted).toEqual(['1 0 0 along 30 0 80 20, 1 wide']);
+  });
+
+  test.each([
+    ['is empty', ''], ['has nothing but letters', LETTERS], ['leaves them to another drawing, which can have letters too', '/X1 Do'],
+  ])('are not made up if the drawing of the field %s', async (_, content) => {
+    const { painted } = await commands(await filled(await drawn(await file(`${COMB} /MK << ${LINE} >>`), content)));
+    expect(painted).toEqual(['0 0 0.8 along 0.5 0.5 99.5 19.5, 1 wide']);
   });
 });
 

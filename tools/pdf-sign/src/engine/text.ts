@@ -73,12 +73,10 @@ function highestIn({ height, inset }: Pick<Room, 'height' | 'inset'>, letters: R
   return Math.max(4, (height / 2 - inset) / furthest);
 }
 
-/** The size of letters that each have a cell of their own, so many in the field. None is wider than its cell, as long as it can be read. */
-export function sizeInCells(room: Omit<Room, 'multiline'>, cells: number, letters: (Reach & { width: number })[]): number {
-  const { width, height, inset, fontSize } = room;
-  const size = Math.min(highestIn(room, letters), fieldFontSize({ fontSize, multiline: false, height }));
-  const widest = Math.max(0, ...letters.map((letter) => letter.width));
-  return Math.min(size, Math.max(SMALLEST, (width - 2 * inset) / cells / widest));
+/** The size of letters that each have a cell of their own, which is so wide. None goes beyond it, as long as it can be read. */
+export function sizeInCells(room: Omit<Room, 'width' | 'multiline'>, cell: number, letters: (Reach & { width: number })[]): number {
+  const size = Math.min(highestIn(room, letters), fieldFontSize({ ...room, multiline: false }));
+  return Math.min(size, Math.max(SMALLEST, cell / Math.max(0, ...letters.map(({ width }) => width))));
 }
 
 /** How a text goes into its field. */
