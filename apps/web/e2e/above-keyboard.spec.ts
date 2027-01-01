@@ -112,6 +112,39 @@ for (const [tool, sheet] of Object.entries(SHEETS)) {
     await expect.poll(() => isAbove(page)).toBe(true);
   });
 
+  test(`it glides there in one go, although an iPhone says a height on the way that is a 64th of a pixel lower: ${tool}`, async ({ page, site }) => {
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await site.open(`/${tool}`);
+    await site.drop(await sheet());
+    await openText(page, HEIGHT - 60);
+    const seen = await page.evaluateHandle((height) => {
+      const seen = { asked: 0, hairs: 0, askedByHair: 0 };
+      const scrollTo = window.scrollTo.bind(window);
+      window.scrollTo = ((options: ScrollToOptions) => {
+        seen.asked++;
+        scrollTo(options);
+      }) as typeof window.scrollTo;
+      // It does so wherever the page stands on a third of a pixel.
+      window.addEventListener('scroll', () => {
+        const before = seen.asked;
+        for (const hair of [1 / 64, 0]) {
+          Object.defineProperty(visualViewport, 'height', { configurable: true, value: height - hair });
+          visualViewport!.dispatchEvent(new Event('resize'));
+        }
+        seen.hairs++;
+        // Each time the page would set out from a stand once more.
+        seen.askedByHair += seen.asked - before;
+      });
+      return seen;
+    }, HEIGHT - KEYBOARD);
+    await site.openKeyboard(KEYBOARD);
+    await expect.poll(() => isAbove(page)).toBe(true);
+    await site.comeToRest();
+    const { hairs, askedByHair } = await seen.jsonValue();
+    expect(hairs, 'It was on its way').toBeGreaterThan(0);
+    expect(askedByHair).toBe(0);
+  });
+
   test(`a long text that is pasted comes up to its last line, although the browser goes there as well: ${tool}`, async ({ page, site }) => {
     await page.setViewportSize({ width: WIDTH, height: HEIGHT });
     await site.open(`/${tool}`);

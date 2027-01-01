@@ -66,9 +66,10 @@ export function useAboveKeyboard(input: RefObject<HTMLTextAreaElement | null>, {
     look.current = lookOnceAtRest;
     view.addEventListener('resize', () => {
       const before = height;
-      const isLower = view.height < before && view.scale === scale;
+      // On its way an iPhone stands on thirds of a pixel, and then the height is a 64th of one lower for a moment (seen in iOS 27.3).
+      const isLower = view.height < before - 1 && view.scale === scale;
       ({ height, scale } = view);
-      // So does who has made the page larger with two fingers.
+      // Whoever has made the page larger with two fingers stays there as well.
       if (!isLower) return;
       // A keyboard may get a line of suggestions once the page is on its way already, which has further to go then.
       glideOn();
