@@ -3,6 +3,9 @@ import bidiFactory from 'bidi-js';
 /** Which way each character of a line is read, by the Unicode bidi algorithm. */
 export const bidi = bidiFactory();
 
+/** Whether a line is read from the right, which its first letter says. */
+export const isFromRight = (line: string): boolean => bidi.getEmbeddingLevels(line).paragraphs[0]?.level === 1;
+
 /** The pieces of a line in the order they are seen, from left to right: rule L2 of that algorithm. */
 export function asSeen<Piece extends { level: number }>(pieces: Piece[]): Piece[] {
   const seen = [...pieces];

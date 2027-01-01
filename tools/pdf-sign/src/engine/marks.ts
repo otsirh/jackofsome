@@ -1,4 +1,5 @@
-import { ASCENT, DESCENT, MARK_GRID, MARK_PATHS } from './text.ts';
+import { fontFile, padded, u16 } from './font-file.ts';
+import { MARK_GRID, MARK_PATHS } from './text.ts';
 
 /*
  * Check marks, crosses, boxes and arrows as characters of a text. The fonts here lack most of them, and those
@@ -64,15 +65,7 @@ function stroke(start: Point, end: Point, radius: number): Point[] {
   return [...halfRound(end, along - Math.PI / 2), ...halfRound(start, along + Math.PI / 2)];
 }
 
-// From here on, the numbers are in the order of the OpenType specification: https://learn.microsoft.com/typography/opentype/spec
-
-export const u16 = (...values: number[]) => values.flatMap((value) => [(value >> 8) & 255, value & 255]);
-const u32 = (...values: number[]) => values.flatMap((value) => u16(value / 0x10000, value));
-const letters = (text: string) => [...text].map((letter) => letter.charCodeAt(0));
-const zeros = (count: number) => Array<number>(count).fill(0);
-export const padded = (bytes: number[]) => [...bytes, ...zeros(-bytes.length & 3)];
-const sum = (bytes: number[]) => bytes.reduce((total, byte, index) => (total + byte * 256 ** (3 - (index & 3))) % 2 ** 32, 0);
-
+/** The shape of a sign in a font file. */
 function glyph(contours: Point[][]): number[] {
   const points = contours.flat();
   const xs = points.map(([x]) => Math.round(x * STEP));
@@ -89,43 +82,13 @@ function glyph(contours: Point[][]): number[] {
 /** The font, as the bytes of a TrueType file. */
 export function marksFont(): Uint8Array<ArrayBuffer> {
   const signs = SIGNS
-    .flatMap(([same, ...shape]) => [...same].map((sign) => ({ code: sign.codePointAt(0)!, glyph: glyph(outlines(...shape)) })))
+    .flatMap(([same, ...shape]) => [...same].map((sign) => ({ code: sign.codePointAt(0)!, shape: glyph(outlines(...shape)) })))
     .sort((a, b) => a.code - b.code);
-  // The first one is for characters that a font does not have. Those get another font here.
-  const glyphs = [[], ...signs.map((sign) => sign.glyph)];
-  const [ascent, descent] = [Math.round(ASCENT * EM), Math.round(-DESCENT * EM)];
-  const names = [1, 2, 4, 6];
-  let end = 0;
-
-  const tables: [name: string, bytes: number[]][] = [
-    ['OS/2', [
-      ...u16(4, WIDTH, 400, 5), ...zeros(54),
-      ...u16(64, signs[0]!.code, signs.at(-1)!.code, ascent, descent, 0, ascent, -descent), ...zeros(18),
-    ]],
-    ['cmap', [
-      ...u16(0, 1, 3, 10), ...u32(12), ...u16(12, 0), ...u32(16 + signs.length * 12, 0, signs.length),
-      ...signs.flatMap(({ code }, index) => u32(code, code, index + 1)),
-    ]],
-    ['glyf', glyphs.flat()],
-    ['head', [
-      ...u16(1, 0, 1, 0), ...u32(0, 0x5f0f3cf5), ...u16(3, EM), ...zeros(16), ...u16(0, descent, WIDTH, ascent, 0, 6, 2, 1, 0),
-    ]],
-    ['hhea', u16(1, 0, ascent, descent, 0, WIDTH, 0, 0, WIDTH, 1, 0, 0, 0, 0, 0, 0, 0, 1)],
-    ['hmtx', [...u16(WIDTH), ...glyphs.flatMap((bytes) => [bytes[2] ?? 0, bytes[3] ?? 0])]],
-    ['loca', u32(0, ...glyphs.map((bytes) => (end += bytes.length)))],
-    ['maxp', u16(1, 0, glyphs.length, 200, 20, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0)],
-    ['name', [
-      ...u16(0, names.length, 6 + names.length * 12), ...names.flatMap((name) => u16(3, 1, 0x409, name, NAME.length * 2, 0)),
-      ...u16(...letters(NAME)),
-    ]],
-    ['post', [...u32(0x30000, 0), ...u16(-100, 50), ...zeros(20)]],
-  ];
-
-  let offset = 12 + tables.length * 16;
-  const directory = tables.flatMap(([name, bytes]) => {
-    const entry = [...letters(name), ...u32(sum(bytes), offset, bytes.length)];
-    offset += padded(bytes).length;
-    return entry;
+  return fontFile({
+    name: NAME,
+    em: EM,
+    // What is missing here gets another font.
+    glyphs: [{ shape: [], width: WIDTH }, ...signs.map(({ shape }) => ({ shape, width: WIDTH }))],
+    runs: signs.map(({ code }, index) => [code, code, index + 1]),
   });
-  return Uint8Array.from([...u32(0x10000), ...u16(tables.length, 128, 3, 32), ...directory, ...tables.flatMap(([, bytes]) => padded(bytes))]);
 }

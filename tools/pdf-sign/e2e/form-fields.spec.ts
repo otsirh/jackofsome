@@ -73,10 +73,11 @@ test('a full field of cells shows every character while the cursor is still in i
   const COMB = 1 << 24;
   await site.open('/pdf-sign');
   await site.drop(rawPdf('form.pdf', {
-    1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] /DA (/Helv 12 Tf 0 g) >> >>',
+    1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 5 0 R] /DA (/Helv 12 Tf 0 g) >> >>',
     2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] /Annots [4 0 R] >>',
+    3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] /Annots [4 0 R 5 0 R] >>',
     4: `<< /Type /Annot /Subtype /Widget /F 4 /FT /Tx /Ff ${COMB} /MaxLen 10 /T (number) /Rect [50 100 250 120] >>`,
+    5: `<< /Type /Annot /Subtype /Widget /F 4 /FT /Tx /Ff ${COMB} /MaxLen 10 /T (longer) /V (80010145098001) /Rect [50 60 250 80] >>`,
   }));
   const field = page.getByRole('textbox', { name: 'number' });
   await field.click();
@@ -90,15 +91,20 @@ test('a full field of cells shows every character while the cursor is still in i
   };
   const inUse = await inside();
   await field.blur();
-  expect(inUse).toLookLike(await inside());
+  // On many screens letters have coloured edges, and Chromium leaves those out for what lies over the cursor. A letter that is gone
+  // or stands somewhere else makes more of a difference.
+  expect(inUse).toLookLike(await inside(), { within: 120 });
   expect(inUse.part({ x: 0, y: 0, width: Math.floor(inUse.width / 10), height: inUse.height }).find('#000000', 90)).not.toBeNull();
 
-  // These are too wide for the cells. There the place where the person writes has to be seen, as in any other field.
-  await field.fill('\u3042'.repeat(10));
-  await field.focus();
-  // Safari does not go to a text that a test has put there, but it follows the keys.
+  // This one came with more letters than it has cells. There the place where the person writes has to be seen, as in any other field.
+  const longer = page.getByRole('textbox', { name: 'longer' });
+  await longer.evaluate((input: HTMLInputElement) => {
+    input.focus();
+    input.setSelectionRange(14, 14);
+  });
+  // Safari does not go to a cursor that a test has put there, but it follows the keys.
   for (const key of ['ArrowLeft', 'ArrowRight']) await page.keyboard.press(key);
-  await expect.poll(() => field.evaluate((input) => input.scrollLeft)).toBeGreaterThan(10);
+  await expect.poll(() => longer.evaluate((input) => input.scrollLeft)).toBeGreaterThan(10);
 });
 
 test('a list is as large as its field, and shows what is chosen however small that is', async ({ page, site, looks }) => {

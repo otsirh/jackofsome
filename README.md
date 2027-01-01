@@ -1682,9 +1682,23 @@ fit. So a text has to have room in their lines as well. On one line they leave o
 to the edge than three points, and a name would be without its surname. The letters that a Mac has are wider than ours in
 some scripts besides, by up to a third in Ethiopic. So where a text has no room in their letters, the style asks for
 smaller ones than those in the drawing (`sizeToRedraw()`). All of this was measured on macOS 27.
-In a field with a cell for each character there is no room for the cursor behind the last one. A browser makes some, and
-the first digit of a number would go out of sight as soon as the last one is typed. The field puts it back at once. Only
-letters that are too wide for their cells still move, or the end of the text could not be seen.
+A field with a cell for each letter, as for a number or a date, goes by what a person counts as one
+(`engine/letters.ts`): with its accents, also where they are stored by themselves, and in the scripts of India with
+the letters that it is joined to. By characters, "й" from a Mac would be "и" and a mark in the next cell, and the
+signs of Hindi and Thai would stand alone. Not every browser has `Intl.Segmenter`, and it does not join what belongs
+together in all of these scripts. So as many letters go in as the form has cells, which is how Preview counts too, and
+the value is what was typed.
+The cells are filled as the line is read: one in Hebrew or Arabic begins at the right end of those that it takes, and
+a number in it keeps its own order. On which side of the field they are, the form says (`/Q`), as in Preview and in
+Chrome. Arabic letters have the shapes that they have by themselves there. Joined ones would be cut by the lines
+between the cells, and Chrome does not join them either.
+On the screen no style puts letters into cells, but for those that are all as wide as each other. So the box to write
+in has a font without shapes, in which every letter is as wide as a cell (`editor/cell-font.ts`). There the browser
+shows the cursor and what is selected. The letters lie over it as `inCells()` places them, for the file as well, and
+nothing that a browser marks in the box can hide them. Behind the last cell there is no room for the cursor. A browser
+makes some, and the first digit of a number would go out of sight as soon as the last one is typed. The field puts it
+back at once. Only a text that came with the form and is longer than its field still moves, or its end could not be
+seen.
 A list that looks as the browser likes is at least 18 pixels high in Safari, and 15 on an iPhone, whatever its style
 says. It would lie on the field under it, and in a narrow one there would be no room for what is chosen. So a list has
 no look of the browser's, and the arrow in it is ours.

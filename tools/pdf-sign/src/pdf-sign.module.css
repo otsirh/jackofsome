@@ -36,10 +36,13 @@
 .formField { padding: 0 calc(2 * var(--pixel)); background: #e6ecff; font-family: inherit; line-height: 1.2; resize: none; }
 /* As wide as in the file, where no letter is moved to a whole pixel. The language of the page says nothing about what a person writes,
    and where it has other letters, Safari would not move together those that belong close to each other. */
-input.formField, textarea.formField, .itemText, .draft textarea { text-rendering: geometricPrecision; -webkit-locale: auto; }
+input.formField, textarea.formField, .letters, .itemText, .draft textarea { text-rendering: geometricPrecision; -webkit-locale: auto; }
 @media (hover: hover) { .formField:hover, .signField:hover { outline-color: #2146c7; } }
 .formField:focus-visible, .signField:focus-visible { outline: calc(2 * var(--pixel)) solid #2146c7; outline-offset: 0; }
 .formField[aria-invalid] { outline: calc(2 * var(--pixel)) solid #a86f00; }
+/* What is seen of a field with cells: its letters, over the box that they are written into. One that is wider than its cell is still in the middle. */
+.letters { position: absolute; overflow: hidden; direction: ltr; user-select: none; -webkit-user-select: none; pointer-events: none; }
+.letters span { position: absolute; display: flex; justify-content: center; white-space: pre; }
 /* Over the fields below, for as long as the person is at this one. A click goes through to them. */
 .fieldNote { position: absolute; z-index: 4; display: none; width: min(16.25rem, 100%); margin-top: 5px; padding: 6px 8px; background: #ffd65c; font: 500 .8125rem/1.35 var(--font); pointer-events: none; }
 .formField:focus + .fieldNote { display: block; }

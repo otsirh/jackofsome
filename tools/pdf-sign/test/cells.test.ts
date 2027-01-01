@@ -1,7 +1,7 @@
 import { PDFDocument, PDFName, PDFObjectParser } from '@cantoo/pdf-lib';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
-import { inCells } from '../src/engine/cells.ts';
+import { inCells, keepInCells } from '../src/engine/cells.ts';
 import { exportPdf } from '../src/engine/export.ts';
 import { lettersIn } from '../src/engine/letters.ts';
 import { readPage } from '../src/engine/read.ts';
@@ -136,6 +136,49 @@ describe('the letters of a field with cells', () => {
   });
 });
 
+describe('what is written into a field with cells', () => {
+  /** What is in a field with three cells once this has been written where the line is. */
+  const write = (known: string, text: string) => {
+    const [before, after] = known.split('|') as [string, string];
+    return keepInCells(3, before + text + after, before.length + text.length, before + after).join('|');
+  };
+
+  test.each([
+    ['a letter that has a cell', 'Ив|', 'а', 'Ива|'],
+    ['a letter more than there are cells', 'Ива|', 'н', 'Ива|'],
+    ['a letter in the middle of a full field, where none is pushed out', 'И|ва', 'н', 'И|ва'],
+    ['a longer text, of which the first letters have cells', 'И|а', 'ванов', 'Ив|а'],
+    ['a letter in two characters', inParts('Йй|'), inParts('й'), inParts('Ййй|')],
+    ['a mark on the last letter of a full field', 'Ййи|', '\u0306', 'Ййи\u0306|'],
+    ['the sign that joins the next letter to the last one', 'नमस|', '्', 'नमस्|'],
+    ['and the letter that is joined', 'नमस्|', 'ते', 'नमस्ते|'],
+    ['a picture of several', 'аб|', '👨‍👩‍👦👍🏽', 'аб👨‍👩‍👦|'],
+  ])('is as much as there is room for: %s', (_, known, text, kept) => {
+    expect(write(known, text)).toBe(kept);
+  });
+
+  test('takes nothing away from a text that was longer than its field before', () => {
+    expect(write('Иван|ов', 'а')).toBe('Иван|ов');
+    // The third letter was selected, and two are written in its place.
+    expect(keepInCells(3, 'Ивбгнов', 4, 'Иванов')).toEqual(['Ивб', 'нов']);
+    // And here it was taken out.
+    expect(keepInCells(3, 'Ивнов', 2, 'Иванов')).toEqual(['Ив', 'нов']);
+  });
+
+  test('is cut at its end if a program has put it there, wherever it leaves the cursor', () => {
+    for (const cursor of [0, 2, 6]) expect(keepInCells(3, 'Иванов', cursor, '')).toEqual(['Ива', '']);
+  });
+
+  // In Safari it is, when a text is dragged into the field.
+  test('is cut where it came in, if the cursor is still where it was before', () => {
+    for (const cursor of [0, 1, 2]) expect(keepInCells(3, 'новИв', cursor, 'Ив')).toEqual(['н', 'Ив']);
+  });
+
+  test('is cut at its end if all that was there before is replaced', () => {
+    expect(keepInCells(3, 'новИв', 5, 'Ив')).toEqual(['нов', '']);
+  });
+});
+
 // A file can hold anything, and so can a text that somebody copies. An expression without a bound took the square of the length
 // where there was no letter, which is hours, and failed where a letter of some millions had no end.
 test.each<[string, (length: number) => string, number]>([
@@ -152,5 +195,6 @@ test.each<[string, (length: number) => string, number]>([
   expect(letters.length).toBe(Math.min(most, longest.length));
   expect(letters.join('') === (count ? longest : '')).toBe(true);
   for (const cells of [10, 1e6]) expect(inCells(text, cells, 0).length).toBe(Math.min(cells, count));
+  for (const known of ['', text]) expect(keepInCells(10, text, text.length, known).join('').length).toBe(count > 10 && !known ? 10 : text.length);
   expect(performance.now() - start).toBeLessThan(5_000);
 });

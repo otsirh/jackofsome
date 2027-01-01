@@ -1,10 +1,11 @@
 import { broughtDown, ownPadding, STAYS_HERE, typed, useExactLetters, useLang, useMessages } from '@jackofsome/kit';
-import { useId, useMemo, type ComponentProps, type CSSProperties, type FocusEvent } from 'react';
+import { useId, useMemo, useState, type ComponentProps, type CompositionEvent, type CSSProperties, type FocusEvent } from 'react';
+import { keepInCells } from '../engine/cells.ts';
 import { fieldText } from '../engine/characters.ts';
 import { isOn, optionFor } from '../engine/read.ts';
-import { fieldFontSize, MASK, MIDDLE } from '../engine/text.ts';
+import { MASK, MIDDLE } from '../engine/text.ts';
 import type { ButtonWidget, FieldValue, Option, TextWidget, Widget } from '../engine/types.ts';
-import { documentFontFamily, fitField, fontsHere } from '../fonts.ts';
+import { cellFontFamily, documentFontFamily, fitCells, fitField, fontsHere } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import { baselineOf } from './quirks.ts';
@@ -39,7 +40,6 @@ const onKey = () => {
 
 export function FormField({ widget, value, isChanged, chosen, across, scale, onChange, onSign }: Props) {
   const t = useMessages(messages);
-  const exact = useExactLetters();
   const { rect, label, readOnly } = widget;
   const style = placeOf(widget, scale);
   // The title is the name of the field for a screen reader too. In an `aria-label` browsers look for words such as
@@ -68,12 +68,8 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
   }
 
   if (widget.kind === 'text') {
-    const text = {
-      ...common,
-      value: value as string,
-      maxLength: widget.maxLength || undefined,
-      ...typed((written, whole) => fieldText(widget, written, whole), onChange),
-    };
+    const clean = (written: string, whole: string) => fieldText(widget, written, whole);
+    const text = { ...common, value: value as string, maxLength: widget.maxLength || undefined, ...typed(clean, onChange) };
     if (widget.options?.length) {
       const { options } = widget;
       const option = optionFor(widget, text.value);
@@ -93,19 +89,9 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
       );
     }
     if (!widget.comb) return <TextField widget={widget} text={text} isChanged={isChanged} scale={scale} />;
-    const { fontSize, larger } = exact(fieldFontSize(widget) * widget.unit * scale);
-    // One cell per character: a monospaced advance equal to the cell width.
-    const cell = (rect.width * scale * larger) / widget.maxLength;
-    const cells = { fontSize, fontFamily: 'monospace', letterSpacing: `calc(${cell}px - 1ch)`, paddingLeft: `calc(${cell / 2}px - .5ch)`, paddingRight: 0 };
-    return (
-      <input
-        {...STAYS_HERE} {...text} style={{ ...placeOf(widget, scale, larger), ...cells }}
-        // Behind the last cell there is no room for the cursor. A browser makes some, and the first character would be gone.
-        onScroll={({ currentTarget: field }) => {
-          if (field.scrollWidth - field.clientWidth < cell) field.scrollLeft = 0;
-        }}
-      />
-    );
+    // The browser counts characters, and a letter with its accents can be several.
+    const keep = (written: string, cursor: number, known = text.value) => keepInCells(widget.maxLength, written, cursor, known);
+    return <CellField widget={widget} text={{ ...text, maxLength: undefined, ...typed(clean, onChange, keep) }} scale={scale} />;
   }
 
   if (widget.kind === 'choice') {
@@ -189,6 +175,70 @@ interface TextProps extends Pick<Props, 'isChanged' | 'scale'> {
   text: ComponentProps<'input'> & ComponentProps<'textarea'> & { value: string };
   /** How many pixels the arrow of a list takes from it on the right. */
   arrow?: number;
+}
+
+/**
+ * A text with a cell for each letter. No style puts letters into cells, but for those that are all as wide as each other. So
+ * the browser has them in a font without shapes, where it shows the cursor and what is selected, and they are drawn over
+ * that: each in the middle of its cell, as in the file.
+ */
+function CellField({ widget, text, scale }: Omit<TextProps, 'isChanged' | 'arrow'>) {
+  const lang = useLang();
+  const exact = useExactLetters();
+  const [isComposing, setComposing] = useState(false);
+  /** How far the letters of a longer text have been moved to the left. */
+  const [scrolled, setScrolled] = useState(0);
+  const { rect, maxLength: cells, align, unit } = widget;
+  const { size, letters, before } = useMemo(() => fitCells(widget, text.value, lang), [widget, text.value, lang, fontsHere()]);
+  const { fontSize, larger } = exact(size * unit * scale);
+  const point = unit * scale * larger;
+  const place = placeOf(widget, scale, larger);
+  const cell = (rect.width * scale * larger) / cells;
+  // As in a field with one line.
+  const lineHeight = (rect.height / unit / size) * fontSize;
+  const fontFamily = documentFontFamily(text.value, lang);
+  const lower = text.value === '' ? 0 : (rect.height / unit / 2 + MIDDLE * size) * point - baselineOf(`${fontSize}px/${lineHeight}px ${fontFamily}`);
+  // What is in the middle stands in cells too: with an odd number of them free, there is one more on the right.
+  const isUneven = align === 'center' && (cells - letters.length) % 2 === 1;
+  /** The cells that are seen, and the left side of each. A file can have a text there that is as long as a book. */
+  const seen = letters.map(({ text, cell: at }) => ({ text, at, left: (at - before) * cell - scrolled }))
+    .filter(({ left }) => left > -cell && left < cells * cell);
+  return (
+    <>
+      <input
+        {...STAYS_HERE} {...text} dir="auto" data-cells={cells}
+        style={{
+          ...place,
+          padding: isUneven ? `0 ${cell}px 0 0` : 0,
+          fontFamily: cellFontFamily(rect.width / cells / unit / size),
+          fontSize,
+          // There is nothing left to add in that font. But a browser can have another one, or widths in whole pixels.
+          letterSpacing: `calc(${cell}px - 1ch)`,
+          textAlign: align,
+          // The line that an input method draws under its letters has their colour. In another font they would be seen twice.
+          WebkitTextFillColor: isComposing ? undefined : 'transparent',
+        }}
+        onCompositionStart={(event: CompositionEvent<HTMLInputElement & HTMLTextAreaElement>) => {
+          setComposing(true);
+          text.onCompositionStart?.(event);
+        }}
+        onCompositionEnd={(event: CompositionEvent<HTMLInputElement & HTMLTextAreaElement>) => {
+          setComposing(false);
+          text.onCompositionEnd?.(event);
+        }}
+        onScroll={({ currentTarget: field }) => {
+          // Behind the last cell there is no room for the cursor. A browser makes some, and the first letter would be gone.
+          if (field.scrollWidth - field.clientWidth < cell) field.scrollLeft = 0;
+          setScrolled(field.scrollLeft);
+        }}
+      />
+      {text.value !== '' && (
+        <span className={css.letters} aria-hidden translate="no" style={{ ...place, fontFamily, fontSize, lineHeight: `${lineHeight}px` }}>
+          {seen.map(({ text, at, left }) => <span key={at} style={{ left, top: lower, width: cell }}>{text}</span>)}
+        </span>
+      )}
+    </>
+  );
 }
 
 /** A text has the size, the lines and the place that it will have in the file. */

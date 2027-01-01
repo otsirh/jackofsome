@@ -25,11 +25,15 @@ import teluguUrl from '@expo-google-fonts/noto-sans-telugu/400Regular/NotoSansTe
 import thaiUrl from '@expo-google-fonts/noto-sans-thai/400Regular/NotoSansThai_400Regular.ttf?url';
 import { keepAsking, loadOnce, rememberBlocks, type TextBlock } from '@jackofsome/kit';
 import { useEffect, useReducer } from 'react';
+import { cellFont } from './editor/cell-font.ts';
 import { linesOnPage, type Size } from './editor/place.ts';
+import { inCells, type InCell } from './engine/cells.ts';
+import { isFromRight } from './engine/direction.ts';
+import { lettersIn } from './engine/letters.ts';
 import { marksFont } from './engine/marks.ts';
 import { missingFonts } from './engine/needed.ts';
 import { FONT_RANGES, fontOrder, type DrawingFontId, type FontId } from './engine/scripts.ts';
-import { fitText, type Fit, type Reach } from './engine/text.ts';
+import { fitText, sizeInCells, type Fit, type Reach } from './engine/text.ts';
 import { charactersOf } from './engine/truetype.ts';
 import type { TextItem, TextWidget } from './engine/types.ts';
 
@@ -80,6 +84,41 @@ export function fitField(widget: TextWidget, text: string, lang: string): Fit {
   return fitText(widget, text, (line) => textWidth(line, family), (line) => textReach(line, family));
 }
 
+/** How a text goes into a field that has a cell for each letter. */
+export interface CellFit {
+  size: number;
+  letters: InCell[];
+  /** So many cells of a text that is longer than its field are to the left of it, until somebody goes to them. */
+  before: number;
+}
+
+/** The same for a field with cells. The file has the letters that it has cells for, and here the others can be gone to. */
+export function fitCells({ width, height, inset, fontSize, maxLength, align }: TextWidget, text: string, lang: string): CellFit {
+  const family = documentFontFamily(text, lang);
+  const side = ['left', 'center', 'right'].indexOf(align);
+  const reaches = inCells(text, maxLength, side).map(({ text }) => ({ width: textWidth(text, family), ...textReach(text, family) }));
+  const cells = Math.max(maxLength, lettersIn(text).length);
+  return {
+    size: sizeInCells({ height, inset, fontSize }, width / maxLength, reaches),
+    letters: inCells(text, cells, side),
+    before: isFromRight(text) ? cells - maxLength : 0,
+  };
+}
+
+const cellFonts = new Set<number>();
+
+/** For CSS: a font in which every letter is so many ems wide, and nothing is to be seen. */
+export function cellFontFamily(width: number): string {
+  const thousandths = Math.round(width * 1000);
+  const name = `JackofsomeCells${thousandths}`;
+  if (!cellFonts.has(thousandths)) {
+    cellFonts.add(thousandths);
+    bring(new FontFace(name, cellFont(name, thousandths / 1000)));
+  }
+  // Where a browser takes no fonts from pages, the letters are at least all as wide as each other.
+  return `${name}, monospace`;
+}
+
 const known = rememberBlocks();
 
 /** A text in the lines that it has on a page of this size, in the fonts that are here. */
@@ -96,12 +135,14 @@ export function textBlock(item: TextItem, page: Size, lang: string): TextBlock {
  */
 const JOINERS = 'U+200C-200D';
 
-function show(id: DrawingFontId, bytes: Uint8Array<ArrayBuffer>): void {
-  const face = new FontFace(documentFamily(id), bytes, id === 'base' ? {} : { unicodeRange: `${FONT_RANGES[id]}, ${JOINERS}` });
+function bring(face: FontFace): void {
   // Some browsers are set to take no fonts from pages. The text on the screen is then in another one, and the file is right.
   face.loaded.catch(() => {});
   document.fonts.add(face);
 }
+
+const show = (id: DrawingFontId, bytes: Uint8Array<ArrayBuffer>): void =>
+  bring(new FontFace(documentFamily(id), bytes, id === 'base' ? {} : { unicodeRange: `${FONT_RANGES[id]}, ${JOINERS}` }));
 
 /**
  * A font as it goes into the PDF. From then on the screen shows text in it too. It is given to the browser for that,
