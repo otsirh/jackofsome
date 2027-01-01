@@ -4,11 +4,11 @@ import { expect, test } from 'vitest';
 import { insideFont } from '../../e2e/src/samples/insideFont.ts';
 import { outsideFont, rawPages, rawPdf, stream, type Stream } from '../../e2e/src/samples/rawPdf.ts';
 import { OPS } from '../src/pdfjs.ts';
-import { markUnnamed } from '../src/unnamed.ts';
+import { areCounted, markUnnamed } from '../src/unnamed.ts';
 
 const PDFJS = `${process.cwd()}/node_modules/pdfjs-dist/`;
 // The very file that the site has, and with the same behind it as in `worker.ts`. See `letters.test.ts`.
-const script = `${readFileSync(`${PDFJS}legacy/build/pdf.worker.min.mjs`, 'utf8')}\n(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap);\n//# sourceURL=worker.js`;
+const script = `${readFileSync(`${PDFJS}legacy/build/pdf.worker.min.mjs`, 'utf8')}\n(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, ${areCounted});\n//# sourceURL=worker.js`;
 await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(script).toString('base64')}`);
 
 type Font = Record<number, string | Stream>;

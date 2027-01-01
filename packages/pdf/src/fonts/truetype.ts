@@ -213,7 +213,7 @@ export class TrueType {
     const [platform, encoding, codes] = this.lookup(isSymbolic, letterOf !== undefined);
     const byLetter = letterOf && !isSymbolic && ((platform === 3 && encoding === 1) || (platform === 1 && encoding === 0));
     return (code) => {
-      const letter = letterOf?.(code);
+      const letter = byLetter ? letterOf(code) : undefined;
       const found = byLetter ? codes.get((platform === 1 ? codeOnMac(letter) : letter?.codePointAt(0)) ?? -1)
         : ((platform === 3 && encoding === 0 ? codes.get(OWN_SIGNS + code) : undefined) ?? codes.get(code));
       if (found !== undefined && !(platform === 0 && this.hasNames)) return found;

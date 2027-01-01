@@ -31,7 +31,7 @@ const MORE: Readonly<Record<string, string>> = {
 export const IN_TEX: Readonly<Record<string, string>> = {
   ff: 'ﬀ', ffi: 'ﬃ', ffl: 'ﬄ', Gamma: 'Γ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Upsilon: 'Υ', Phi: 'Φ', Psi: 'Ψ',
   alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', zeta: 'ζ', eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', nu: 'ν', xi: 'ξ',
-  rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
+  rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω', theta1: 'ϑ', phi1: 'ϕ', sigma1: 'ς', omega1: 'ϖ',
   arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓', element: '∈', universal: '∀', existential: '∃', similar: '∼', proportional: '∝',
   union: '∪', intersection: '∩', logicaland: '∧', logicalor: '∨', equivalence: '≡', asteriskmath: '∗',
 };
@@ -39,8 +39,8 @@ export const IN_TEX: Readonly<Record<string, string>> = {
 const LETTER_OF: ReadonlyMap<string, string> = new Map([...STANDARD_NAMES.map((name, index): [string, string] => [name, LETTERS[index]!]), ...Object.entries(MORE), ...Object.entries(IN_TEX)]);
 const NAME_OF: ReadonlyMap<string, string> = new Map(Array.from(LETTER_OF, ([name, letter]) => [letter, name]));
 
-/** Names with a number of which readers believe that it is the letter itself. In some fonts it only says how many there were before. */
-const NUMBERED = /^(?:G[\da-f]{2}|g[\da-f]{4}|c\d{2,3})$/i;
+/** Names with a number of which readers believe that it says which letter it is. In some fonts it only says how many there were before. */
+const NUMBERED = /^(?:G[\da-f]{2}|g[\da-f]{4}|c\d{2,3}|H\d{5}|SF\d{6})$/i;
 
 /** What fonts call the letter that this text is, if it is one of these. */
 export const nameOfLetter = (text: string | undefined): string | undefined => (text === undefined ? undefined : NAME_OF.get(text));
@@ -57,7 +57,10 @@ export function letterNamed(name: string): string | undefined {
  * Whether a name says something of the letter itself. Many programs number the letters, `g12`, by the order in which a document
  * uses them. The numbers in `uni0416` and `afii10024` are those of the letter, in any document.
  */
-export const isTelling = (name: string): boolean => /^(?:[A-Za-z]+(?:[._][A-Za-z_]+)*|uni(?:[\dA-F]{4})+|u[\dA-F]{4,6}|afii\d{5,6}|SF\d{6}|H\d{5})$/.test(name);
+export const isTelling = (name: string): boolean => /^(?:[A-Za-z]+(?:[._][A-Za-z_]+)*|uni(?:[\dA-F]{4})+|u[\dA-F]{4,6}|afii\d{5})$/.test(name);
+
+/** Whether a name only counts the shapes, as `g12`, `a65` and `G1F` do. `markUnnamed` tells them apart in the same way. */
+export const isNumber = (name: string): boolean => /\d|^G[\dA-F]{2}$/.test(name) && !/^(uni|u|afii)[\dA-F]{4}/.test(name);
 
 /** Where the standard encoding has the letters: from this code to that one those with the numbers from this one on. */
 const STANDARD_RUNS = [

@@ -31,6 +31,22 @@ interface FontReader {
 }
 
 /**
+ * Whether the codes that a font has letters for only count them. They follow one another then without a gap, from 1 or from 33
+ * on. No text needs just the first signs of a keyboard, one as well as the other. Goes into the worker as well, see below.
+ */
+export function areCounted(isHere: (code: number) => boolean, widthOf: (code: number) => number | undefined, isPart: boolean): boolean {
+  /** Programs pass over these, because many a reader takes them for a space or for the end of a line. */
+  const PASSED_OVER = [9, 10, 13, 32, 127, 160, 173];
+  const here = Array.from({ length: 255 }, (_, index) => index + 1).filter(isHere);
+  const [first = 255, last = 255] = [here[0], here.at(-1)];
+  const gaps = Array.from({ length: last - first }, (_, index) => first + index).filter((code) => !isHere(code) && !PASSED_OVER.includes(code));
+  // Every sign of a keyboard: that is a whole font, or what a long text needs of one.
+  const isWhole = last === 126 || (last > 126 && !isPart);
+  // The space can have a number of its own among the others. It has a width, but nothing to draw.
+  return first <= 33 && !isWhole && (gaps.length === 0 || (gaps.length === 1 && Number(widthOf(gaps[0]!)) > 0));
+}
+
+/**
  * Has pdf.js read "\ufffd" where a font in the file does not say which letter it draws. By itself it takes the number of the
  * letter for the letter. But many programs put only those letters into a font that a document needs, and number them as they
  * come, from 1 on or from 33 on: "Иван" is then read as `!"#$`. Whoever looks for what is read like that does not find it
@@ -38,17 +54,16 @@ interface FontReader {
  *
  * A font says which letters it has with a table, with their names, or by being one of a collection that every program knows.
  * Where it says nothing of that, its numbers are mostly still those that letters have everywhere, such as 65 for A. They are
- * not if they follow one another without a gap. No text needs just the first signs of a keyboard, one as well as the other.
+ * not if they only count the letters.
  *
  * A hyphen that is there only because a word did not fit in its line can have a sign of its own. pdf.js leaves that out of the
  * text, as if it could not be seen, and nobody could tell a part of a word from a word. So it is read as what it looks like.
  *
  * What is drawn stays as it is. This runs in the worker, after pdf.js, and goes there as text, so it can use nothing from
- * outside. `ByNumber` is the table that pdf.js makes up for a font with two bytes for each letter that has none.
+ * outside but what it is given: `ByNumber`, the table that pdf.js makes up for a font with two bytes for each letter that has
+ * none, and `doCount`, which is `areCounted`.
  */
-export function markUnnamed({ prototype }: { prototype: FontReader }, ByNumber: new () => unknown): void {
-  /** Programs pass over these, because many a reader takes them for a space or for the end of a line. */
-  const PASSED_OVER = [9, 10, 13, 32, 127, 160, 173];
+export function markUnnamed({ prototype }: { prototype: FontReader }, ByNumber: new () => unknown, doCount: typeof areCounted): void {
   /** `g12`, `G1F`, `a65` and `cid34` only count the shapes. In `uni0416` and `afii10024` the number is that of a letter. */
   const isWord = (name: string) => !/\d|^G[\dA-F]{2}$/.test(name) || /^(uni|u|afii)[\dA-F]{4}/.test(name);
 
@@ -76,7 +91,7 @@ export function markUnnamed({ prototype }: { prototype: FontReader }, ByNumber: 
       // A program that looks up the shape of each code can take the letters themselves for codes. Shapes that are counted have
       // the first numbers too, which are no letters.
       const areLetters = !(toUnicode instanceof ByNumber) || hasTable
-        || (cidToGidMap !== undefined && !Array.from({ length: 31 }, (_, index) => index + 1).some((code) => !PASSED_OVER.includes(code) && cidToGidMap.get(code)));
+        || (cidToGidMap !== undefined && !Array.from({ length: 31 }, (_, index) => index + 1).some((code) => ![9, 10, 13].includes(code) && cidToGidMap.get(code)));
       isKnown = (code) => areLetters && toUnicode.has(code);
     } else {
       const names = new Map<number, string>();
@@ -86,14 +101,9 @@ export function markUnnamed({ prototype }: { prototype: FontReader }, ByNumber: 
       differences.forEach(add);
       // In a TrueType font the shapes tell which codes there are, in any other one the names of the shapes.
       const isHere = (code: number) => (font.isType3Font || builtInEncoding.length > 0 ? names.has(code) : toFontChar.has(code) && Number(widths[code]) > 0);
-      const here = Array.from({ length: 255 }, (_, index) => index + 1).filter(isHere);
-      const [first = 255, last = 255] = [here[0], here.at(-1)];
-      const gaps = Array.from({ length: last - first }, (_, index) => first + index).filter((code) => !isHere(code) && !PASSED_OVER.includes(code));
-      // Every sign of a keyboard: that is a whole font, or what a long text needs of one. Six letters in front of its name mark a part.
-      const isWhole = last === 126 || (last > 126 && !/^[A-Z]{6}\+/.test(font.name));
-      // The space can have a number of its own among the others. It has a width, but nothing to draw.
-      const areCounted = first <= 33 && !isWhole && (gaps.length === 0 || (gaps.length === 1 && Number(widths[gaps[0]!]) > 0));
-      isKnown = (code) => !areCounted || (code === 32 && !isHere(code)) || (hasTable && toUnicode.has(code)) || (names.has(code) && isWord(names.get(code)!));
+      // Six letters in front of its name mark a part of a font.
+      const isCounted = doCount(isHere, (code) => widths[code], /^[A-Z]{6}\+/.test(font.name));
+      isKnown = (code) => !isCounted || (code === 32 && !isHere(code)) || (hasTable && toUnicode.has(code)) || (names.has(code) && isWord(names.get(code)!));
     }
 
     font._charToGlyph = function (code, isSpace) {

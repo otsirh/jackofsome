@@ -10,13 +10,14 @@ import { TrueType } from '../src/fonts/truetype.ts';
 import { Type1 } from '../src/fonts/type1.ts';
 import { tellUnknown } from '../src/letters.ts';
 import { shownIn, TOLD_APART } from '../src/shown.ts';
+import { areCounted, markUnnamed } from '../src/unnamed.ts';
 import { cff } from './cff.ts';
-import { advanceOf, box, called, document, fontFile, inOrder, join, lookup, outlines, sizeOf, toUnicode, trueType, words } from './fonts.ts';
+import { advanceOf, box, called, descriptor, document, fontFile, inOrder, join, lookup, outlines, sizeOf, toUnicode, trueType, words } from './fonts.ts';
 import { numbers, type1 } from './type1.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself, here with what the site adds to it.
-const script = `${readFileSync(`${process.cwd()}/node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs`, 'utf8')}\n(${tellUnknown})(PartialEvaluator);\n//# sourceURL=worker.js`;
+const script = `${readFileSync(`${process.cwd()}/node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs`, 'utf8')}\n(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, ${areCounted});\n(${tellUnknown})(PartialEvaluator);\n//# sourceURL=worker.js`;
 await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(script).toString('base64')}`);
 
 type Objects = Parameters<typeof document>[2];
@@ -33,17 +34,17 @@ const ordered = (letters: string[], says = '', more: Objects = {}): Objects => (
 /** A text in this font, in hexadecimal. */
 const codes = (text: string, letters: string[]) => `<${Array.from(text, (letter) => (letters.indexOf(letter) + 1).toString(16).padStart(2, '0')).join('')}>`;
 
-/** What the pages of a file show, each in short, and the texts on them. */
+/** What the pages of a file show, each in short as for a comparison, and the texts on them as the tools read them. */
 async function shown(bytes: Uint8Array): Promise<{ looks: (string | null)[]; texts: string[] }> {
-  const doc = await getDocument({ data: bytes.slice(), verbosity: 0, ...TOLD_APART }).promise;
-  const look = await shownIn(doc);
+  const [compared, doc] = await Promise.all([TOLD_APART, {}].map((how) => getDocument({ data: bytes.slice(), verbosity: 0, ...how }).promise));
+  const look = await shownIn(compared!);
   const [looks, texts]: [(string | null)[], string[]] = [[], []];
-  for (let index = 0; index < doc.numPages; index++) {
+  for (let index = 0; index < doc!.numPages; index++) {
     looks.push(await look(index));
-    const { items } = await (await doc.getPage(index + 1)).getTextContent();
+    const { items } = await (await doc!.getPage(index + 1)).getTextContent();
     texts.push(items.map((item) => ('str' in item ? item.str : '')).join(''));
   }
-  await doc.loadingTask.destroy();
+  await Promise.all([compared, doc].map((one) => one!.loadingTask.destroy()));
   return { looks, texts };
 }
 
@@ -146,6 +147,74 @@ test('the names of the letters stand for what pdf.js reads under them', async ()
   expect(read).toEqual(lists.map((names) => names.map((name) => (name ? letterNamed(name) : '')).join('')));
 });
 
+// The site reads "�" where a font only counts its letters (`markUnnamed`), and it has to read the same in the new font.
+describe('a font does not say all of its letters', () => {
+  interface Said {
+    flags?: number;
+    says?: string;
+    /** The code of a letter by its number among them, or else the one that it has everywhere. The space always has that. */
+    codeOf?: (index: number) => number;
+    /** What the letters are called, for a font with curves of PostScript, or for a list of names. */
+    names?: (letter: string, index: number) => string;
+    isInside?: boolean;
+    table?: string;
+  }
+  const byNumber = (index: number) => 33 + index;
+  const itself = (letter: string) => letter;
+  const byCount = (_: string, index: number) => `g${index + 1}`;
+  const swash = (letter: string) => (letter === 'C' ? 'Cswash' : letter);
+
+  const build = (hidden: string, { flags = 4, says = '', codeOf, names, isInside = true, table }: Said): Uint8Array => {
+    const letters = inOrder([hidden, 'VC']);
+    const codeFor = (letter: string) => (codeOf && letter !== ' ' ? codeOf(letters.indexOf(letter)) : letter.charCodeAt(0));
+    const write = (text: string) => `BT /F1 12 Tf 50 700 Td <${Array.from(text, (letter) => codeFor(letter).toString(16)).join('')}> Tj ET`;
+    const [all, called] = [letters.map(codeFor), letters.map(names ?? itself)];
+    const isCff = names !== undefined && isInside;
+    const list = `/Differences [${all.map((code, index) => `${code} /${called[index]}`).join(' ')}]`;
+    const widths = Array.from({ length: 256 }, (_, code) => (code === 32 ? 250 : all.includes(code) ? advanceOf(letters[all.indexOf(code)]!) : 0));
+    return document([write(hidden), write('V C')], '/F1 20 0 R', {
+      20: `<< /Type /Font /Subtype /${isCff ? 'Type1' : 'TrueType'} /BaseFont /ABCDEF+Own ${says.replace('LIST', list)} /FirstChar 0 /LastChar 255 /Widths [${widths.join(' ')}] /FontDescriptor 21 0 R ${table === undefined ? '' : '/ToUnicode 23 0 R'} >>`,
+      21: descriptor('ABCDEF+Own', flags, `/FontFile${isCff ? 3 : 2} 22 0 R`),
+      22: isCff ? stream(cff(letters, { names: called, codes: all }), '/Subtype /Type1C') : stream(trueType(letters, { cmap: lookup(all) })),
+      23: toUnicode([...letters, ' '].filter((letter) => table?.includes(letter)), codeFor, 2),
+    });
+  };
+  /** The page that stays, alone in a file. */
+  const alone = async (doc: PDFDocument) => {
+    const made = await PDFDocument.create({ updateMetadata: false });
+    for (const page of await made.copyPages(doc, [1])) made.addPage(page);
+    return made.save();
+  };
+
+  const [WIN, LIST] = ['/Encoding /WinAnsiEncoding', '/Encoding << LIST >>'];
+  const STAYS = 'the font stays as it is';
+  test.each<[string, Said, before: string, after: string]>([
+    ['TrueType: an encoding', { flags: 32, says: WIN }, 'V C', 'V C'],
+    ['TrueType: an encoding, but the codes only count the letters', { flags: 32, says: WIN, codeOf: byNumber }, '# $', STAYS],
+    ['TrueType: an encoding, but the table says something else, and lacks a letter', { flags: 32, says: WIN, codeOf: (index) => 50 + index, table: 'BeV' }, 'V 5', STAYS],
+    ['TrueType: codes that letters have everywhere', {}, 'V C', STAYS],
+    ['TrueType: codes that only count the letters', { codeOf: byNumber }, '� �', '� �'],
+    ['TrueType: the same in a font that says it has the usual letters', { flags: 32, codeOf: byNumber }, '� �', '� �'],
+    ['TrueType: an encoding and a list of names in a font that says it has signs of its own', { flags: 36, says: '/Encoding << /BaseEncoding /WinAnsiEncoding LIST >>', codeOf: byNumber, names: itself, isInside: false, table: 'BeVCx ' }, 'V C', 'V C'],
+    ['TrueType: names that only count the letters, by which they have to be looked up', { flags: 32, says: LIST, names: byCount, isInside: false, table: 'BeVCx ' }, 'V C', STAYS],
+    ['CFF: names that are words', { names: itself }, 'V C', 'V C'],
+    ['CFF: names that only count the letters, and codes that letters have everywhere', { names: byCount }, 'V C', STAYS],
+    ['CFF: the same names in a list', { says: LIST, names: byCount }, 'V C', STAYS],
+    ['CFF: names and codes that only count the letters', { names: byCount, codeOf: byNumber }, '� �', '� �'],
+    ['CFF: a name that nobody knows', { names: swash }, 'V C', STAYS],
+    ['CFF: the same name in a list', { says: LIST, names: swash }, 'V C', STAYS],
+    ['CFF: a table that lacks a letter, and a list that names it', { says: LIST, names: itself, table: 'BeVx ' }, 'V C', 'V C'],
+    // What was read before is only the number of the letter.
+    ['CFF: a table that lacks a letter, and nobody asks for its name', { names: itself, codeOf: byNumber, table: 'BeVx ' }, 'V $', 'V �'],
+    ['CFF: a table that lacks the space', { names: itself, codeOf: byNumber, table: 'BeVCx' }, 'V C', STAYS],
+  ])('%s', async (_, own, before, after) => {
+    const [one, other] = await Promise.all(['Be', 'xB'].map((hidden) => cut(build(hidden, own))));
+    const stays = after === STAYS;
+    expect([one!.before, one!.text, one!.telling]).toEqual([before, stays ? before : after, stays ? [1] : []]);
+    if (!stays) expect(await alone(other!.doc)).toEqual(await alone(one!.doc));
+  });
+});
+
 /** Two bytes for each letter, which is its number in the font. The font has these outlines, and the page shows these of them. */
 async function numbered(glyphs: Uint8Array[], codes: number[], more = '', objects: Objects = {}) {
   const hex = codes.map((code) => code.toString(16).padStart(4, '0')).join('');
@@ -175,6 +244,13 @@ describe('letters with two bytes', () => {
     expect(telling).toEqual([]);
     // The last one is not in the font. It has a number behind all others.
     expect(said(doc)).toMatch(/\/W \[ 1 \[ 500 500 1000 \] \]/);
+  });
+
+  test('without a table the codes can be the letters themselves, if the list has nothing under the first numbers', async () => {
+    const [list, codes] = [new Uint8Array(140), Array.from('DB', (letter) => letter.charCodeAt(0))];
+    for (const [index, code] of Array.from('ABCDE', (letter) => letter.charCodeAt(0)).entries()) list[code * 2 + 1] = index;
+    const { telling, text, before } = await numbered(plain, codes, '/CIDToGIDMap 30 0 R', { 30: stream(list) });
+    expect([telling, text, before]).toEqual([[1], 'DB', 'DB']);
   });
 
   test('it is written from top to bottom', async () => {
