@@ -146,3 +146,9 @@ function misread(parts: string[]): void {
     }
   }
 }
+  // Seen in Chrome 109: it asks before a page is left only if the event has been given a value.
+  await page.addInitScript(() => void (BeforeUnloadEvent.prototype.preventDefault = () => {}));
+  await page.route('**/*.css', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: ageStyle(await response.text()) });
+  });

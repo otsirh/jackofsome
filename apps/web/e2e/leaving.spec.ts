@@ -1,4 +1,4 @@
-import { expect, pdf, png, test, type Page, type Site, type TestFile } from '@jackofsome/e2e';
+import { ageBrowser, expect, pdf, png, test, type Page, type Site, type TestFile } from '@jackofsome/e2e';
 
 const WIDTH = 595;
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -94,3 +94,18 @@ for (const [tool, { file, work, download, question }] of Object.entries(TOOLS)) 
     await expectToLeave();
   });
 }
+
+test('an old browser asks as well before the tab is closed', async ({ page, site }) => {
+  const asked: string[] = [];
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.type());
+    return dialog.dismiss();
+  });
+  await ageBrowser(page);
+  const { file, work } = TOOLS.annotate!;
+  await site.open('/annotate');
+  await site.drop(file);
+  await work(page, site, 0);
+  await page.close({ runBeforeUnload: true });
+  await expect.poll(() => asked).toEqual(['beforeunload']);
+});

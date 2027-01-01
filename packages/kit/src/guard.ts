@@ -3,7 +3,11 @@ import { useBlocker } from 'react-router';
 import { holdPull } from './holdPull.ts';
 
 const unsaved = new Set<object>();
-const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+const onBeforeUnload = (event: BeforeUnloadEvent) => {
+  event.preventDefault();
+  // Chrome goes only by this one before version 119, and closes the tab without a question.
+  event.returnValue = true;
+};
 
 /**
  * Has the browser ask before the tab is closed, for as long as something of `owner` would be lost with it. It asks nothing
