@@ -18,13 +18,19 @@ export function useKeyboard(next: (last: HTMLElement) => HTMLElement | null, wor
   const lastKey = useRef('');
 
   useEffect(() => {
-    const onPointerDown = () => setOn(null);
+    /** Whether the last thing that the person did was to press Tab. Of a text box nothing else says that the keyboard has led there. */
+    let isTab = false;
+    const onPointerDown = () => {
+      isTab = false;
+      setOn(null);
+    };
     const onKeyDown = (event: KeyboardEvent) => {
+      isTab = event.key === 'Tab';
       if (!belongsToField(event)) lastKey.current = event.key;
     };
     const onFocusIn = (event: FocusEvent) => {
       const element = event.target as HTMLElement;
-      const byKeyboard = broughtByKeyboard(element);
+      const byKeyboard = isTab || broughtByKeyboard(element);
       setOn((before) => (before || byKeyboard ? element : null));
     };
     window.addEventListener('pointerdown', onPointerDown, true);
