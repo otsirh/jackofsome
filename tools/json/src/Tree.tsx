@@ -1,6 +1,6 @@
-import { pieces, useMessages, usePrinting } from '@jackofsome/kit';
+import { useMessages, usePrinting } from '@jackofsome/kit';
 import { useEffect, useState } from 'react';
-import { inOrder, TURNS } from './inOrder.tsx';
+import { inOrder, TURNS, withCodes } from './inOrder.tsx';
 import css from './json.module.css';
 import { messages } from './messages.ts';
 import { nameOf, shortNameOf } from './names.ts';
@@ -54,7 +54,7 @@ function Branch({ node, name, depth, selected, onSelect, room }: Props & { room:
           {typeof name === 'number' ? <span className={css.index} translate="no">{`${name}: `}</span> : name !== undefined && keyBefore(nameOf(name))}
           {container
             ? size(node.kind === 'object' ? '{ } ' : '[ ] ', count > 0 ? t.count[node.kind](count) : '')
-            : <span className={css[node.kind]} translate="no">{node.kind === 'string' ? pieces(`"${node.value}"`) : node.raw}</span>}
+            : <span className={css[node.kind]} translate="no">{node.kind === 'string' ? withCodes(`"${node.value}"`) : node.raw}</span>}
         </button>
       </div>
       {children.length > 0 && (

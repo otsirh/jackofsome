@@ -1,6 +1,6 @@
 import { FROM_RIGHT, pieces } from '@jackofsome/kit';
 import type { ReactElement, ReactNode } from 'react';
-import { ESCAPES } from './names.ts';
+import { codesOf, ESCAPES, HIDDEN_IN_VALUE } from './names.ts';
 
 /** Puts a part of the text on the page. `start` is where in the text it begins. */
 type Draw = (part: string, start: number) => ReactNode;
@@ -21,6 +21,20 @@ export function inOrder(text: string, draw: Draw = pieces): ReactNode {
   return apart(text, 0, TEXTS, draw, (part, start) => TURNS.test(part) && (
     // Within such a text the escapes are read from the left, or `\n` would look like `n\`.
     <bdi key={start}>{apart(part, start, ESCAPES, draw, (escapes, start) => <bdi key={start} dir="ltr">{draw(escapes, start)}</bdi>)}</bdi>
+  ));
+}
+
+/** Of so many characters in a row that nobody can see the codes are shown. Some people hide a whole letter in them. */
+const MOST_CODES = 10;
+
+/**
+ * A text out of the JSON, as people read it, and beside everything in it that nobody can see its code. The stylesheet draws
+ * the codes, so that here too whatever is selected and copied is only the text.
+ */
+export function withCodes(text: string): ReactNode {
+  if (text.search(HIDDEN_IN_VALUE) === -1) return pieces(text);
+  return apart(text, 0, HIDDEN_IN_VALUE, pieces, (part, start) => (
+    <span key={start} data-code={codesOf(part.slice(0, MOST_CODES)) + (part.length > MOST_CODES ? '…' : '')}>{part}</span>
   ));
 }
 

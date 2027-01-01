@@ -16,6 +16,7 @@ test.each([
   ['a mark that turns letters around', '\u202eabc', String.raw`"\u202eabc"`],
   ['a letter that is empty', 'a\u3164', String.raw`"a\u3164"`],
   ['a joiner that joins nothing', 'id\u200d', String.raw`"id\u200d"`],
+  ['a joiner beside another character that is hidden', 'ид\u200b\u200dид', String.raw`"ид\u200b\u200dид"`],
   ['a wide space at its end', '氏名\u3000', String.raw`"氏名\u3000"`],
   ['half of an emoji', 'a\ud83d', String.raw`"a\ud83d"`],
   ['an invisible character with a high number', 'a\u{e0041}', String.raw`"a\udb40\udc41"`],
@@ -30,7 +31,9 @@ test.each([
 test.each([
   'id', 'first name', 'مبلغ', 'סכום 2', '2026', 'say "yes"', 'C:\\temp', 'e\u0301',
   // Here the characters that cannot be seen belong to the letters beside them: Persian, Hindi, emojis, and the wide space of Japanese.
-  'می\u200cخواهم', 'क्\u200dष', '👨\u200d👩\u200d👧', '❤\ufe0f', '1\ufe0f\u20e3', '氏名\u3000漢字',
+  'می\u200cخواهم', 'क्\u200dष', '👨\u200d👩\u200d👧', '❤\ufe0f\u200d🔥', '1\ufe0f\u20e3', '氏名\u3000漢字',
+  // The flag of England, and a name with a letter that Japan writes in two ways.
+  '🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}', '葛\u{e0100}城',
 ])('a key that can be seen as it is keeps its name: %s', (key) => expect(nameOf(key)).toBe(key));
 
 test('paths can be pasted into code', () => {

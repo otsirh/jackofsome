@@ -2175,6 +2175,11 @@ of the row that was clicked (`selection.ts`).
 A key is called by its name, but one that nobody could see all of is called what JSON writes for it: `""`, `"name "`,
 `"first\nname"`, `"id\u200b"` (`names.ts`). That goes for the tree, for a path, and for whatever the page says about a key.
 
+A value is shown as it reads. If there is something in it that nobody can see, such as a space without any width in a
+number that is found nowhere, its code stands beside it in a frame (`withCodes()` in `inOrder.tsx`). The stylesheet
+draws the codes, so they are not copied with the text. A no-break space in a value gets none: French sentences are full
+of them.
+
 ### annotate: mark up an image
 
 Every mark is an object (`shapes.ts`) with coordinates in pixels of the original image. `draw.ts` draws both the

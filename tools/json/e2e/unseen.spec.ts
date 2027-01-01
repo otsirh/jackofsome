@@ -31,6 +31,21 @@ test('spaces of another kind are named and can be seen, and one press puts all o
   expect(await isAsked(page), 'with the text of the file again').toBe(false);
 });
 
+test('what nobody can see in a value has its code beside it, and is copied as it is', async ({ page, site }) => {
+  await site.open('/json');
+  const values = { vat: 'BG\u200b123', file: 'invoice\u202efdp.exe', name: 'Ivan\u00a0Ivanov', words: 'می\u200cخواهم 👨\u200d👩\u200d👧' };
+  await site.drop(textFile('data.json', JSON.stringify(values)), input(page));
+  const row = (name: string) => page.getByRole('button', { name: new RegExp(`^${name}:`) });
+  // The codes are read out with the text.
+  await expect(row('vat')).toHaveAccessibleName(String.raw`vat: "BG\u200b123"`);
+  await expect(row('file')).toHaveAccessibleName(new RegExp(String.raw`^file: "invoice.?\\u202efdp\.exe"$`, 'u'));
+  // Where everything can be seen, nothing is added.
+  await expect(page.locator('[data-code]')).toHaveCount(2);
+  await row('vat').selectText();
+  expect(await site.selectedText()).toBe(`vat: "${values.vat}"`);
+  await site.expectAccessible();
+});
+
 test('everyone can read what is there, and put it right', { tag: '@accessibility' }, async ({ page, site }) => {
   await site.open('/json');
   await input(page).fill('{\u00a0"a": 1}');

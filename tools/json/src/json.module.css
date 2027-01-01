@@ -57,6 +57,8 @@
 bdi.count { display: inline-block; }
 /* Each line of a text is read in the direction of its own letters. */
 .string { color: light-dark(#17693a, #86d9a3); unicode-bidi: plaintext; }
+/* The code of what nobody can see. In its frame nobody takes it for a part of the text, in which the same letters can stand too. */
+.string [data-code]::after { content: attr(data-code); margin-inline: 1px; padding-inline: 3px; border: 1px solid; border-radius: 3px; font-size: .75rem; direction: ltr; unicode-bidi: isolate; }
 .number { color: light-dark(#1d4fb8, #9dbdff); }
 .boolean, .null { color: light-dark(#8a2f86, #eea3e8); }
 .more { min-height: 2.25rem; padding: 0 8px; border: 0; background: none; color: var(--accent-text); font: 500 .9375rem var(--font); cursor: pointer; }
