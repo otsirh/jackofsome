@@ -1393,8 +1393,12 @@ in `wrangler.jsonc`, together with the domain.
 Every push to `main` deploys by itself (`.github/workflows/deploy.yml`). `build` makes the site and stores it. `unit` runs
 the unit tests on Linux and on Windows, and `browsers` the browser tests on what was stored, on twelve computers at once:
 two for each browser, with half of the tests. `deploy` uploads what was stored, and then checks that https://jackofsome.com
-answers with it. All of it takes less than twenty minutes. If anything fails before the upload, the site stays as it was.
+answers with it. All of it takes less than half an hour. If anything fails before the upload, the site stays as it was.
 What the browser tests saw can be downloaded from the page of that run for a while.
+
+At times GitHub has no Mac to spare (seen on 2027-01-01). A job that has waited a quarter of an hour for one in vain is
+cancelled, with the words "The job was not acquired by Runner", and nothing is uploaded. Nothing is wrong with the site
+then: "Re-run failed jobs", on the page of that run, tries only those again, and goes on to the upload.
 
 A pull request goes through all but the last, and so does any other branch that is started by hand: Actions → Deploy →
 Run workflow. This is how to try a change without touching the site. Safari's engine runs on a Mac there, Chromium on
