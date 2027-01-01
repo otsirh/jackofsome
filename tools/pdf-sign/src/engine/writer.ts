@@ -1,7 +1,7 @@
 import { PDFOperator, type PDFDocument, type PDFFont } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
-import bidiFactory from 'bidi-js';
 import { DIRECTION_MARK, plainText } from './characters.ts';
+import { asSeen, bidi } from './direction.ts';
 import { marksFont, padded, u16 } from './marks.ts';
 import { compose, fontOrder, inRange, type DrawingFontId, type FontId } from './scripts.ts';
 import { mendSyllables, type Engine } from './syllables.ts';
@@ -84,8 +84,6 @@ export interface Line {
   width: number;
   rtl: boolean;
 }
-
-const bidi = bidiFactory();
 
 /** It picks one of the forms that a font has for the character before it. By itself it is in no font. */
 const SELECTOR = /\p{VS}/u;
@@ -443,24 +441,15 @@ export class TextWriter {
       else pieces.push({ font, level, text: shown });
     }
 
-    // Put the pieces in the order they are seen: rule L2 of the Unicode bidi algorithm.
-    for (let level = Math.max(0, ...pieces.map((piece) => piece.level)); level > 0; level--) {
-      for (let start = 0; start < pieces.length; start++) {
-        let end = start;
-        while (end < pieces.length && pieces[end]!.level >= level) end++;
-        if (end > start) pieces.splice(start, end - start, ...pieces.slice(start, end).reverse());
-        start = end;
-      }
-    }
-
-    const runs = pieces.map(({ font, level, text }, index): Run => {
+    const seen = asSeen(pieces);
+    const runs = seen.map(({ font, level, text }, index): Run => {
       const run = font.shape(text, level % 2 === 1);
       // A space is as wide as the base font has it. But some programs take a text for finished where the font changes, and
       // give the words of an Arabic name back in the order they are drawn. So a space between two words of one font goes
       // into that font. But not if one of them is the sign or the letter on a number that is in another font: with the
       // next word in one piece, it would be torn off its number.
       const [before, after] = [-1, 1].map((step) => {
-        const [next, beyond] = [pieces[index + step], pieces[index + 2 * step]];
+        const [next, beyond] = [seen[index + step], seen[index + 2 * step]];
         return beyond && beyond.level > level && beyond.font !== next!.font ? undefined : next?.font;
       });
       if (!before || before !== after || before === font || !/^[ \u00a0]+$/.test(text)) return { font, ...run };

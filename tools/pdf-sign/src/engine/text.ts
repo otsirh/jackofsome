@@ -63,6 +63,24 @@ export interface Reach {
 /** What the plan for the lines of a text goes by. */
 type Room = Pick<TextWidget, 'width' | 'height' | 'inset' | 'multiline' | 'fontSize'>;
 
+/**
+ * The largest size in which letters that reach this far are whole. In some scripts signs stand on each other, or letters hang
+ * below others, and go further than ours. The field would cut them off if that were not counted.
+ */
+function highestIn({ height, inset }: Pick<Room, 'height' | 'inset'>, letters: Reach[]): number {
+  /** The furthest that a letter goes from the middle of its line, which is in the middle of the field. */
+  const furthest = Math.max(ASCENT - MIDDLE, ...letters.map(({ above, below }) => Math.max(above - MIDDLE, below + MIDDLE)));
+  return Math.max(4, (height / 2 - inset) / furthest);
+}
+
+/** The size of letters that each have a cell of their own, so many in the field. None is wider than its cell, as long as it can be read. */
+export function sizeInCells(room: Omit<Room, 'multiline'>, cells: number, letters: (Reach & { width: number })[]): number {
+  const { width, height, inset, fontSize } = room;
+  const size = Math.min(highestIn(room, letters), fieldFontSize({ fontSize, multiline: false, height }));
+  const widest = Math.max(0, ...letters.map((letter) => letter.width));
+  return Math.min(size, Math.max(SMALLEST, (width - 2 * inset) / cells / widest));
+}
+
 /** How a text goes into its field. */
 export interface Fit {
   size: number;
@@ -131,13 +149,8 @@ export function fitText(
   // Preview takes the nearest whole size, which can be larger. For one line it is told another one.
   const hasRoom = (size: number) => texts.every((text) => inLines(text, multiline ? Math.max(size, Math.round(size)) : size).isWhole);
 
-  // In some scripts signs stand on each other, or letters hang below others, and go further than ours. The field would cut
-  // them off if that were not counted. Several lines have enough empty room above them and below.
-  const { above, below } = multiline ? { above: ASCENT, below: DESCENT } : reach(text);
-  /** The furthest that a letter goes from the middle of its line, which is in the middle of the field. */
-  const furthest = Math.max(ASCENT - MIDDLE, above - MIDDLE, below + MIDDLE);
-  const highest = Math.max(4, (height / 2 - inset) / furthest);
-  let size = Math.min(highest, fieldFontSize({ fontSize, multiline, height }));
+  // Several lines have enough empty room above them and below.
+  let size = Math.min(highestIn({ height, inset }, multiline ? [] : [reach(text)]), fieldFontSize({ fontSize, multiline, height }));
   const smallest = Math.min(SMALLEST, size);
   let isWhole = hasRoom(size);
   while (!isWhole && size > smallest) {

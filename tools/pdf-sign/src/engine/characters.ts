@@ -1,4 +1,5 @@
 import { codeOf, plainLines, UNSEEN } from '@jackofsome/kit';
+import { lettersIn } from './letters.ts';
 import type { TextWidget } from './types.ts';
 
 /*
@@ -59,13 +60,9 @@ export function fieldText({ maxLength, multiline }: Pick<TextWidget, 'maxLength'
   return multiline ? plain : plain.replace(/\n+$/, '').replaceAll('\n', ' ');
 }
 
-/** The characters of a text as a person sees them. One can be several: a flag, a hand with its colour, a family. */
-const seenIn = (text: string): string[] =>
-  text.match(/\p{RI}{2}|.[\p{M}\p{Emoji_Modifier}]*(?:\u200d.[\p{M}\p{Emoji_Modifier}]*)*/gsu) ?? [];
-
-/** Those that have one of the unknown characters in them. */
+/** The letters and signs of a text that have one of the unknown characters in them. One can be several: a flag, a hand with its colour, a family. */
 export const seenWith = (unknown: string[], text: string): string[] =>
-  [...new Set(seenIn(text))].filter((seen) => unknown.some((char) => seen.includes(char)));
+  [...new Set(lettersIn(text))].filter((seen) => unknown.some((char) => seen.includes(char)));
 
 /**
  * The characters as a message can name them. In place of one without a look of its own stands its code,
@@ -79,8 +76,8 @@ export function named(characters: string[], unknownSymbol: (code: string) => str
 /** The part of a text around a character in it, on one line. In a message of another direction it keeps its own. */
 export function around(char: string, text: string): string {
   const start = text.indexOf(char);
-  const before = seenIn(text.slice(0, start));
-  const after = seenIn(text.slice(start + char.length));
+  const before = lettersIn(text.slice(0, start));
+  const after = lettersIn(text.slice(start + char.length));
   const part = [before.length > 15 ? '…' : '', ...before.slice(-15), char, ...after.slice(0, 15), after.length > 15 ? '…' : ''];
   return `\u2068${part.join('').replaceAll('\n', ' ')}\u2069`;
 }

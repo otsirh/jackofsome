@@ -6,7 +6,7 @@ import {
 import { unpacked } from '@jackofsome/pdf/content';
 import { FreeNames } from '@jackofsome/pdf/names';
 import { count, entry, inherited, numbers, sizeOf, text, upFrom } from './entries.ts';
-import { MASK } from './text.ts';
+import { isComb, MASK } from './text.ts';
 import type { Widget } from './types.ts';
 
 /** A field of the file, the way readers see it. */
@@ -196,6 +196,14 @@ export function kindOf(dict: PDFDict): FormField['kind'] {
     case PDFName.of('Btn'): return flagsOf(dict) & AcroButtonFlags.PushButton ? undefined : 'button';
     default: return undefined;
   }
+}
+
+/** So many cells a field of this width has, each for one letter. It is 0 for one that has none. */
+export function cellsOf(dict: PDFDict, width: number): number {
+  const limit = count(inherited(dict, 'MaxLen'));
+  const { Comb, Multiline, Password, FileSelect } = AcroTextFlags;
+  const isAsked = kindOf(dict) === 'text' && (flagsOf(dict) & (Comb | Multiline | Password | FileSelect)) === Comb;
+  return isComb(isAsked, limit, width) ? limit : 0;
 }
 
 /**

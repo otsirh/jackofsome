@@ -6,11 +6,12 @@ import {
 } from '@cantoo/pdf-lib';
 import { steer } from '@jackofsome/kit';
 import { Commands } from '@jackofsome/pdf/content';
+import { inCells } from './cells.ts';
 import { fieldText } from './characters.ts';
-import { colorOf, count, entry, inherited, number, text } from './entries.ts';
-import { flagsOf, kindOf, optionsOf, type FormField } from './fields.ts';
+import { colorOf, entry, inherited, number, text } from './entries.ts';
+import { cellsOf, flagsOf, kindOf, optionsOf, type FormField } from './fields.ts';
 import { draw, frameOf } from './frame.ts';
-import { ASCENT, askedSize, BASELINE, DESCENT, fieldFontSize, fitText, isComb, LINE_HEIGHT, MIDDLE, sizeToRedraw } from './text.ts';
+import { ASCENT, BASELINE, DESCENT, fieldFontSize, fitText, LINE_HEIGHT, MIDDLE, sizeInCells, sizeToRedraw } from './text.ts';
 import type { Line, TextWriter } from './writer.ts';
 
 /** What a field shows: a line or lines of text, or all that a list has to choose from and what is chosen of it. */
@@ -70,12 +71,12 @@ export function drawValue(form: PDFDict, place: PDFDict, content: Content, write
       lines.push({ line: writer.layout(option, context), left: inset + 2, baseline: top + BASELINE * size });
     }
   } else if (cells > 0) {
-    // Each character has a cell, so there is nothing that could be too long.
-    size = askedSize(fontSize, height) || Math.max(4, Math.min(fieldFontSize({ fontSize, multiline, height }), (height - 2 * inset) / (ASCENT + DESCENT)));
-    const cell = (width - 2 * inset) / cells;
-    for (const [index, character] of inCells(content, cells).entries()) {
-      const line = writer.layout(character, context);
-      lines.push({ line, left: inset + (index + 0.5) * cell - (line.width * size) / 2, baseline: height / 2 + MIDDLE * size });
+    // Each letter has a cell, so there is nothing that could be too long.
+    const letters = inCells(content, cells, align).map(({ text, cell }) => ({ cell, line: writer.layout(text, context) }));
+    size = sizeInCells({ width, height, inset, fontSize }, cells, letters.map(({ line }) => ({ width: line.width, ...writer.reach(line) })));
+    const across = (width - 2 * inset) / cells;
+    for (const { line, cell } of letters) {
+      lines.push({ line, left: inset + (cell + 0.5) * across - (line.width * size) / 2, baseline: height / 2 + MIDDLE * size });
     }
   } else {
     const laidOut = (line: string) => writer.layout(line, context);
@@ -151,13 +152,12 @@ function dictIn(dict: PDFDict, name: string): PDFDict {
 /** How a text goes into its field. What is chosen from a menu is a line like any other. */
 function layoutOf(form: PDFDict, place: PDFDict, width: number): { multiline: boolean; cells: number; align: number } {
   if (kindOf(place) !== 'text') return { multiline: false, cells: 0, align: 0 };
-  const flags = flagsOf(place);
-  const has = (flag: AcroTextFlags) => (flags & flag) !== 0;
-  const multiline = has(AcroTextFlags.Multiline);
-  const limit = count(inherited(place, 'MaxLen'));
-  const comb = has(AcroTextFlags.Comb) && !multiline && !has(AcroTextFlags.Password) && !has(AcroTextFlags.FileSelect);
   const sides = [inherited(place, 'Q'), entry(form, 'Q')].map(number);
-  return { multiline, cells: isComb(comb, limit, width) ? limit : 0, align: sides.find((side) => side === 0 || side === 1 || side === 2) ?? 0 };
+  return {
+    multiline: (flagsOf(place) & AcroTextFlags.Multiline) !== 0,
+    cells: cellsOf(place, width),
+    align: sides.find((side) => side === 0 || side === 1 || side === 2) ?? 0,
+  };
 }
 
 /** Color operators, by the number of components they take. */
@@ -178,10 +178,4 @@ function styleOf(form: PDFDict, place: PDFDict): { color: number[]; size: number
     if (components && numbers.length >= components) color = colorOf(numbers.slice(-components));
   }
   return { color, size };
-}
-
-/** The characters that a comb has cells for. The value of a file can have more of them than the form allows. */
-function inCells(text: string, cells: number): string[] {
-  let taken = 0;
-  return [...text.replace(/\s|\u0085/g, ' ')].filter((character) => (taken += character.length) <= cells);
 }
