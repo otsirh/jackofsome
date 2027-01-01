@@ -1,7 +1,9 @@
 import { PDFDocument, PDFName, PDFObjectParser } from '@cantoo/pdf-lib';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
+import { inCells } from '../src/engine/cells.ts';
 import { exportPdf } from '../src/engine/export.ts';
+import { lettersIn } from '../src/engine/letters.ts';
 import { readPage } from '../src/engine/read.ts';
 import type { Widget } from '../src/engine/types.ts';
 import { loadFont } from './font-files.ts';
@@ -132,4 +134,23 @@ describe('the letters of a field with cells', () => {
     expect((await fill('1234', { cells: 4, cell: 8 })).letters[0]!.size).toBeCloseTo(12);
     expect((await fill(text, { cells: 4, cell: 3 })).letters[0]!.size).toBeCloseTo(5);
   });
+});
+
+// A file can hold anything, and so can a text that somebody copies. An expression without a bound took the square of the length
+// where there was no letter, which is hours, and failed where a letter of some millions had no end.
+test.each<[string, (length: number) => string, number]>([
+  ['with nothing in it but joiners', (length) => '\u200d'.repeat(length), 0],
+  ['with joiners and then a letter', (length) => `${'\u200d'.repeat(length)}a`, 1],
+  ['with a letter, and marks on it', (length) => `a${'\u0301'.repeat(length)}`, 1],
+  ['with letters that are all joined', (length) => `क${'्क'.repeat(length / 2)}`, 1],
+  ['with as many letters', (length) => 'א1'.repeat(length / 2), Infinity],
+])('a text of millions of characters is put into cells in a moment, and nothing of it is lost: %s', (_, make, most) => {
+  const [longest, text] = [make(6e6), make(1e6)];
+  const count = Math.min(most, text.length);
+  const start = performance.now();
+  const letters = lettersIn(longest);
+  expect(letters.length).toBe(Math.min(most, longest.length));
+  expect(letters.join('') === (count ? longest : '')).toBe(true);
+  for (const cells of [10, 1e6]) expect(inCells(text, cells, 0).length).toBe(Math.min(cells, count));
+  expect(performance.now() - start).toBeLessThan(5_000);
 });

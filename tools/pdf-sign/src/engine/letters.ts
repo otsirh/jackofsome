@@ -30,19 +30,40 @@ export const ONE_IN_TAMIL = ['\u0b95\u0bcd\u0bb7', '\u0bb8\u0bcd\u0bb0\u0bc0', '
 /** The vowel in Thai and Lao once more, in two characters, with what can stand between them. */
 export const IN_TWO: [sign: string, between: string, letter: string][] = [['\\u0e4d', '\\u0e48-\\u0e4b', '\\u0e32'], ['\\u0ecd', '\\u0ec8-\\u0ecb', '\\u0eb2']];
 
-const LETTER = new RegExp([
-  `[${STEERING}]*(?:\\p{RI}{2}|${ONE_IN_TAMIL.join('|')}|[^${STEERING}])(?:[${ATTACHED}]`,
+/**
+ * An expression that repeats without a bound fails in a text of some millions, and one that finds nothing at the end of them
+ * starts anew at each. So a letter is gone through in pieces of no more than this. No real one has more than one piece.
+ */
+const PIECE = '{1,100}';
+/** What can stand before the first letter of a text. Before any other one it belongs to the letter that it follows. */
+const LEADING = new RegExp(`[${STEERING}]${PIECE}`, 'uy');
+const BASE = new RegExp(`\\p{RI}{2}|${ONE_IN_TAMIL.join('|')}|[^${STEERING}]`, 'uy');
+const REST = new RegExp(`(?:${[
+  `[${ATTACHED}]`,
   `(?:${JOINING.map(([signs, between]) => `(?<=[${signs}]${between})`).join('|')})[${JOINED}]`,
   ...IN_TWO.map(([sign, between, letter]) => `(?<=${sign}[${between}]?)${letter}`),
-  '(?<=\\u200d)\\p{Extended_Pictographic})*',
-].join('|'), 'gu');
+  '(?<=\\u200d)\\p{Extended_Pictographic}',
+].join('|')})${PIECE}`, 'uy');
 
-/** The letters of a text as a person counts them, or the first ones up to so many. */
+/** Where the last of these pieces ends that follow each other from here on. */
+function endOf(piece: RegExp, text: string, start: number): number {
+  let end = start;
+  for (piece.lastIndex = start; piece.test(text);) end = piece.lastIndex;
+  return end;
+}
+
+/**
+ * The letters of a text as a person counts them, or the first ones up to so many. All of the text is in one of them, but where
+ * it has none: what only steers it is no letter by itself.
+ */
 export function lettersIn(text: string, most = Infinity): string[] {
   const letters: string[] = [];
-  for (const [letter] of text.matchAll(LETTER)) {
-    if (letters.length >= most) break;
-    letters.push(letter);
+  let start = 0;
+  BASE.lastIndex = endOf(LEADING, text, start);
+  while (letters.length < most && BASE.test(text)) {
+    const end = endOf(REST, text, BASE.lastIndex);
+    letters.push(text.slice(start, end));
+    start = BASE.lastIndex = end;
   }
   return letters;
 }
