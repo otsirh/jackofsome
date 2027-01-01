@@ -45,6 +45,8 @@ export class Texts {
   private readonly places = new Map<PDFRawStream, Map<number, Place>>();
   /** What was read already, and with what around it. All the pages may draw the same. */
   private readonly met = new Map<PDFObject, Set<string>>();
+  /** What is being read: a drawing, the one in it, and so on. */
+  private readonly open = new Set<PDFRawStream>();
   private readonly numbers = new Map<unknown, number>();
 
   /** `form` is the one that the fields on the pages belong to, if there are any. */
@@ -112,9 +114,12 @@ export class Texts {
   private draw(drawing: PDFRawStream, lists: PDFDict[], around: PDFDict[], state: State): void {
     const key = [...lists, '', ...around, state.font, state.isSpaced].map((thing) => this.numberOf(thing)).join();
     const known = this.met.get(drawing) ?? new Set();
-    if (known.has(key)) return;
+    // In a damaged file a drawing may lead to itself.
+    if (known.has(key) || this.open.has(drawing)) return;
     this.met.set(drawing, known.add(key));
+    this.open.add(drawing);
     this.read([drawing], lists, around, state);
+    this.open.delete(drawing);
   }
 
   /** `around` is where some readers look for what is not in these lists. */

@@ -340,6 +340,14 @@ test.each<[string, string, Objects?]>([
   expect(said(doc)).toBe(before);
 });
 
+test('a drawing that leads to itself is read once', async () => {
+  const letters = inOrder([HIDDEN]);
+  const own = '/Type /XObject /Subtype /Form /BBox [0 0 600 800] /Resources << /Font << /F1 20 0 R >> /XObject << /X 30 0 R >> >>';
+  const doc = await PDFDocument.load(document(['', '/X Do'], '>> /XObject << /X 30 0 R >> /Font <<', { ...ordered(letters), 30: stream(`BT /F1 12 Tf ${codes('тр', letters)} Tj ET /X Do`, own) }));
+  expect(await cutFonts(doc, [1])).toEqual([]);
+  expect(said(doc)).toContain(`/Widths [ ${advanceOf('т')} ${advanceOf('р')} ]`);
+});
+
 test('only the pages that have such a font are named, and only if a page that goes has it too', async () => {
   const letters = inOrder([HIDDEN]);
   const text = `BT /F1 12 Tf 50 700 Td ${codes('тр', letters)} Tj ET`;
