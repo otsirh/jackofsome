@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { glide, glideOn } from './bringIntoView.ts';
+import { later } from './later.ts';
 import { AFTER_FINGER, fingersOn, type Pressed } from './lifted.ts';
 import { isTurning } from './samePlace.ts';
 import { lowestEnd, reachOf, roomBelow, visibleWindow } from './visiblePart.ts';
@@ -33,11 +34,11 @@ export function useAboveKeyboard(input: RefObject<HTMLTextAreaElement | null>, {
       window.addEventListener(type, act, { capture: true, passive: true, signal });
     /** What has been pressed since and is still held. A palm that rests on the glass was there before the text. */
     const down = new Map<number, Pressed>();
-    let timer: ReturnType<typeof setTimeout>;
+    let stopWaiting = () => {};
     /** Has the page looked at once more, as long as that is still to be done. */
     let again: (() => void) | undefined;
     const callOff = () => {
-      clearTimeout(timer);
+      stopWaiting();
       again = undefined;
     };
     /**
@@ -55,11 +56,12 @@ export function useAboveKeyboard(input: RefObject<HTMLTextAreaElement | null>, {
       again = () => lookOnceAtRest(before);
       // Under a finger nothing moves, and after it only once the click has come.
       if (down.size > 0) return;
-      timer = setTimeout(() => {
+      // A busy page has not been drawn by then. Asked for the same way again and again before that, Safari's engine on a Mac goes nowhere.
+      stopWaiting = later(AT_REST, () => {
         if (view.pageTop !== pageTop) lookOnceAtRest(before);
         else if (isHere(before) && raise(input.current!) && tries > 1) lookOnceAtRest(before, tries - 1);
         else again = undefined;
-      }, AT_REST);
+      });
     };
     look.current = lookOnceAtRest;
     view.addEventListener('resize', () => {
@@ -78,7 +80,7 @@ export function useAboveKeyboard(input: RefObject<HTMLTextAreaElement | null>, {
     };
     on('pointerdown', ({ pointerId, pointerType, target }) => {
       down.set(pointerId, { pointerType, target });
-      clearTimeout(timer);
+      stopWaiting();
     });
     on('pointerup', ({ pointerId }) => letGo(pointerId));
     for (const type of AFTER_FINGER) on(type, ({ target }) => fingersOn(target, down).forEach(letGo));
