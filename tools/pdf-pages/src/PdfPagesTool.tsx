@@ -31,11 +31,16 @@ const NONE: ReadonlySet<string> = new Set();
 interface Made {
   from: Contents;
   at: History<Page[]>;
+  /** The pages of it on which a form does not do by itself any more all that it did. */
+  stopped: Page[];
 }
+
+/** The numbers of some of the pages that a file was made of. */
+const numbersOf = (some: Page[], { pages }: Contents) => some.map((page) => pages.indexOf(page) + 1).join(', ');
 
 export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
-  const { pagesMissing, portfolio, wrapper, lockedFiles } = useMessages(pdfMessages);
+  const { pagesMissing, portfolio, wrapper, lockedFiles, formStopped } = useMessages(pdfMessages);
   const { late: notArrived } = useMessages(kitMessages);
   const reasons = { ...t.failures, ...useMessages(imageMessages), ...useOtherReasons() };
   const lacking = useLacking();
@@ -220,12 +225,12 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   }, [contents]);
 
   const isUpToDate = useUpToDate(contents, sameContents);
-  const handOver = (bytes: Uint8Array, { at, from }: Made, way: Way, madeFrom?: unknown) => {
+  const handOver = (bytes: Uint8Array, { at, from, stopped }: Made, way: Way, madeFrom?: unknown) => {
     const name = newFileName(sources.get(from.pages[0]!.source)!.name, '-pages.pdf');
     void downloadBytes(bytes, name, 'application/pdf', madeFrom, () => isUpToDate(from), way).then((isTaken) => {
       if (!isTaken) return;
       setSaved(at);
-      setMade({ at, from, key: crypto.randomUUID() });
+      setMade({ at, from, stopped, key: crypto.randomUUID() });
     });
   };
   /** How the file was asked for last. Whoever answers a question about it, or has it tried again, still means that. */
@@ -239,6 +244,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
     setMade(null);
     // While pictures are made, the question that this is the answer to stays: if there is none, the file can still be had.
     if (asPictures.length === 0) setStill(null);
+    const next: Made = { at: history, from: contents, stopped: [] };
     try {
       const { assemble } = await untilHere(loadEngine, signal);
       const pictures = new Map<string, Picture>();
@@ -248,11 +254,12 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         signal.throwIfAborted();
       }
       const data = new Map([...sources].map(([id, source]) => [id, source.data]));
-      handOver(await assemble(data, pages, signal, pictures, withAttached), { at: history, from: contents }, way, contents);
+      const bytes = await assemble(data, pages, signal, pictures, withAttached, (stopped) => Object.assign(next, { stopped }));
+      handOver(bytes, next, way, contents);
       setStill(null);
     } catch (error) {
       if (signal.aborted) return;
-      if (error instanceof StillThereError) return setStill({ carrying: error.pages, bytes: error.bytes, at: history, from: contents });
+      if (error instanceof StillThereError) return setStill({ ...next, carrying: error.pages, bytes: error.bytes });
       if (error instanceof ReadBackError) return setUndrawn(asPictures);
       console.error(error);
       const broken = error instanceof SourceError && sources.get(error.source);
@@ -377,11 +384,15 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         {failureList}
         {problem && <p className="error" role="alert" ref={bringIntoView}><Sentence>{problem}</Sentence></p>}
         {made && <Outdated key={made.key} isUpToDate={sameContents(contents, made.from)} />}
+        {/* Once the pages are other ones, their numbers would not be right any more. */}
+        {made && made.stopped.length > 0 && sameContents(contents, made.from) && (
+          <p className="notice" role="status" ref={showOnce(made.key)}>{formStopped(numbersOf(made.stopped, made.from))}</p>
+        )}
         {undrawn.length > 0 && <ReadBackNotice onRetry={() => void download(asked, undrawn)} />}
         {still && (
           <div className="notice" ref={bringIntoView}>
             <div role="alert">
-              <p>{t.stillThere(still.carrying.map((page) => still.from.pages.indexOf(page) + 1).join(', '))}</p>
+              <p>{t.stillThere(numbersOf(still.carrying, still.from))}</p>
               <p>{t.asPicture}</p>
             </div>
             <Button className="btn btn-primary" off={saving} onClick={() => void download(asked, still.carrying)}>{t.savePicture}</Button>

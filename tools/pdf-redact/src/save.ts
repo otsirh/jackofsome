@@ -5,7 +5,7 @@ import { isWithin, type Box } from './boxes.ts';
 import { check, named, sought, type Checked, type Leftover } from './engine/check.ts';
 import { coveredBy } from './engine/covered.ts';
 import { textOf } from './engine/hidden.ts';
-import { alsoPictures, beyondEdges, loadOriginal, redact, UnreadablePagesError, type Picture } from './engine/redact.ts';
+import { alsoPictures, beyondEdges, loadOriginal, redact, UnreadablePagesError, type Picture, type Told } from './engine/redact.ts';
 import { repeatsOn, uncovered, type Repeat } from './engine/repeats.ts';
 import { stillSeen } from './ink.ts';
 import type { OpenedPdf } from './open.ts';
@@ -21,7 +21,7 @@ export interface Exposed extends Leftover {
   boxes: Box[];
 }
 
-export interface Saved extends Checked {
+export interface Saved extends Checked, Told {
   bytes: Uint8Array;
   exposed: Exposed[];
   /** How many pages with boxes became pictures. */
@@ -38,8 +38,6 @@ export interface Saved extends Checked {
   unread: string[];
   /** Zero-based pages that stay as they are and have something on them that cannot be shown. Nobody knows to put a box on that. */
   unseenOn: number[];
-  /** Zero-based pages that stay as they are, in a font that still tells which letters were on the ones that became pictures. */
-  fontTellsOn: number[];
   /** The name of the original says it too, so the new file must not be called after it. */
   named: boolean;
 }
@@ -73,7 +71,7 @@ export async function save(
   const besides = new Set<string>();
   const shown = new Map<number, string>();
   const exposed = new Map<string, Exposed>();
-  let fontTellsOn: number[] = [];
+  let told: Told = { fontTellsOn: [], stoppedOn: [] };
   /** The new file, with these pages as pictures too. The original is of no use afterwards. */
   const make = async (original: PDFDocument, pages: number[]) => {
     const beyond = await beyondEdges(original, pdf.doc, byPage, pages);
@@ -101,7 +99,7 @@ export async function save(
       page.cleanup();
     }
     progress('checking');
-    return redact(original, pictures, (pages) => (fontTellsOn = pages), givenUp).catch(async (error: unknown) => {
+    return redact(original, pictures, (now) => (told = now), givenUp).catch(async (error: unknown) => {
       // The way out is a box on each of these pages. But if one cannot be drawn whole, that would be turned down too, and this says so.
       if (error instanceof UnreadablePagesError) for (const index of error.pages) await pictureOf(await pdf.doc.getPage(index + 1), [], []);
       throw error;
@@ -130,7 +128,7 @@ export async function save(
       const isWhole = !notWhole.has(index) && (await isReadWhole(await pdf.doc.getPage(index + 1))) && (await isReadWhole(await doc.getPage(index + 1)));
       if (!isWhole) unseenOn.push(index);
     }
-    return { ...checked, exposed: [...exposed.values()], unseenOn, fontTellsOn, bytes, pictures: byPage.size, alsoPictures: others.length, changed, ...sought([...hidden]), named: named(pdf.fileName, texts) };
+    return { ...checked, exposed: [...exposed.values()], unseenOn, ...told, bytes, pictures: byPage.size, alsoPictures: others.length, changed, ...sought([...hidden]), named: named(pdf.fileName, texts) };
   } finally {
     close();
   }

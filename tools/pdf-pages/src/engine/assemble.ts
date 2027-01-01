@@ -40,11 +40,13 @@ export interface Picture {
  * which file they are from: what it was called on somebody's computer is nowhere in it, so nobody would expect to hand it on.
  * The files that are attached to a document as a whole may tell of any page of it. So they come along only from the
  * sources in `withAttached`, and only if a page of the same one does.
+ * A form may not do by itself any more all that it did, such as adding up a total of which a part is on a page that was left
+ * out. `onStopped` is told the pages on which that is so, if there are any.
  * Once the signal is aborted, it rejects with the signal's reason as soon as pdf-lib lets go of what it is doing.
  */
 export async function assemble(
   sources: ReadonlyMap<string, SourceData>, pages: Page[], signal?: AbortSignal, pictures: ReadonlyMap<string, Picture> = new Map(),
-  withAttached: ReadonlySet<string> = new Set(),
+  withAttached: ReadonlySet<string> = new Set(), onStopped?: (pages: Page[]) => void,
 ): Promise<Uint8Array> {
   signal?.throwIfAborted();
   const result = await PDFDocument.create();
@@ -109,6 +111,8 @@ export async function assemble(
   }
 
   copier.finish();
+  const stopped = pages.filter((page) => copier.stopped.has(ready.get(page)!));
+  if (stopped.length > 0) onStopped?.(stopped);
   attach(result, attached);
   await addBookmarks(result, bookmarks.flat(), ready);
   // Photos wait for the saving to be put in. Until then nobody can see that two of them are the same.

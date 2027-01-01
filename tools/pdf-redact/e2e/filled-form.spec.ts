@@ -1,4 +1,4 @@
-import { expect, outsideFont, rawPages, rawPdf, stream, test, type Box } from '@jackofsome/e2e';
+import { expect, outsideFont, rawPages, rawPdf, stream, sumForm, test, type Box } from '@jackofsome/e2e';
 
 /**
  * What somebody has filled in: ten lines, each a name in Chinese and a red bar under it. Programs name the font anew for
@@ -55,4 +55,13 @@ test('what a program has filled in without drawing it is seen as well, and can b
   const look = await looks.pdf(saved);
   expect(look.part(tenant)).toLookLike('#000000');
   expect(look.part(landlord)).not.toLookLike('#ffffff');
+});
+
+test('whoever redacts a page with a part of a sum is told where the form does not add up any more', async ({ page, site }) => {
+  await site.open('/pdf-redact');
+  await site.drop(sumForm('budget.pdf'));
+  await site.drag(page.getByRole('region', { name: 'Page 2' }), [55, 80], [300, 120], 595);
+  await site.download(page.getByRole('button', { name: 'Download PDF', exact: true }));
+  await expect(page.getByRole('heading', { name: 'Downloaded and checked' })).toBeVisible();
+  await expect(page.getByText('On page 1 the form no longer does everything by itself')).toBeVisible();
 });

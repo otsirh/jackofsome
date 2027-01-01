@@ -467,7 +467,7 @@ test('the boxes that hide all of it are there at once, and only where nothing hi
 describe('the person', () => {
   const panel = async (result: Partial<Saved>, added = 0) => {
     const outcome = createElement(Outcome, {
-      result: { bytes: new Uint8Array(), pictures: 1, alsoPictures: 0, changed: 0, searched: ['482913'], tooShort: [], unread: [], exposed: [], leftovers: [], unreadOn: [], unseenOn: [], fontTellsOn: [], closed: [], named: false, ...result },
+      result: { bytes: new Uint8Array(), pictures: 1, alsoPictures: 0, changed: 0, searched: ['482913'], tooShort: [], unread: [], exposed: [], leftovers: [], unreadOn: [], unseenOn: [], fontTellsOn: [], stoppedOn: [], closed: [], named: false, ...result },
       upToDate: added === 0, isTaken: false, onCover: () => {}, covering: null, added, onDownload: added === 0 ? () => {} : null, onShow: () => {},
     });
     const { prelude } = await prerender(createElement(LangContext, { value: 'en' }, outcome));

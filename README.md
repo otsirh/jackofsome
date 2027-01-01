@@ -1796,6 +1796,16 @@ number (`FreeNames` in `copy/names.ts`, shared with pdf-sign). Within a file the
 programs write a field that is in several places as several fields. But if two of one name hold different answers, the
 file was put together from filled copies, and each copy is treated like a file of its own.
 
+What a form works out by itself, such as a total, goes on being worked out, in the same order. Scripts do that, and they
+reach for other fields by their names (`copy/scripts.ts`). In a form that got new names, its scripts get them too. But a
+sum leaves out without a word what it does not find, and a wrong number is worse than none. So a script stays only if
+every field that it names is there, and if it uses no function of the document's own scripts or of a deleted page,
+because those stay behind. One that puts names together on the way could find the rows of another invoice as well. It
+stays only if its form is whole and the only one. With a script that goes, no name of a deleted field is left in the
+file. A field that worked itself out can be written into from then on, and keeps its number. That one may be right, and
+nobody can tell, so after the download a message names the pages. A button that clears or sends off a whole form goes on
+doing so with its own one and no other.
+
 A file that does not arrive lets the others go first here too (see "Dropped and pasted files"), and its pages come to
 where it was given. But there is no list with a row for it, so a message above the pages names it. Until it is here
 nothing can be downloaded, because a document in which a part is missing looks like a whole one. Whoever does not want
@@ -1886,7 +1896,8 @@ Limitations:
 - An electronic signature stays only as a picture, because it is valid for the whole original file.
 - Of a picture that several pages draw, all that a kept page draws counts as shown, also where something else lies on top
   of it, or where a round shape or a layer that is switched off hides it.
-- What a button does goes along as it is written. If its script names a field of a deleted page, the name stays.
+- What a script says besides the names of fields goes along as it is written, also if it is about a deleted page. In a
+  form that is not whole any more, or not the only one, some scripts are taken out that would have gone on working.
 - Fonts come along whole, so they keep the letters of deleted pages too, and in scans that are packed as JBIG2 and share
   their shapes these stay as well. Only pdf-redact makes both anew.
 - Images are scaled down to 2200 pixels on the long side. From twice as long as wide they keep more, and from 2.75 times
@@ -2105,6 +2116,9 @@ Limitations:
 - The title, the author and the rest of the metadata, the table of contents (bookmarks), files attached without a mark on
   a page, the document's scripts and the structure for screen readers are not carried over. An electronic signature stays
   only as a picture, without the signer's certificate. A file with a password is downloaded without the password.
+- A form that used these scripts, or a field on a page that is a picture now, does not do everything by itself any more.
+  What works and what does not is as in [pdf-pages](#pdf-pages-arrange-pdf-pages), and here too the tool names the
+  pages.
 - If pages are missing in the file, the tool says so and works on those that are left. The new file is made only of pages
   that were shown, so nothing of a missing one is in it, also if parts of that are still in the original.
 - What cannot be shown on a page (see [Damaged PDF files](#damaged-pdf-files)) nobody knows to put a box on, and it

@@ -705,8 +705,17 @@ function maze(doc: PDFDocument, seed: number) {
   });
   if (above) context.assign(above.ref, context.obj({ T: PDFString.of(above.words[0]!), Kids: fields.filter((field) => field.above).map(({ ref }) => ref) }));
 
+  // A script says the names of other fields. Where these do not come along, their names must not either.
+  for (const field of fields) {
+    const names = Array.from({ length: 1 + upTo(2) }, () => one(fields)).map(({ above, words }) => `"${[...(above?.words ?? []), words[0]].join('.')}"`);
+    const script = chance(0.7) ? `AFSimple_Calculate("SUM", new Array (${names.join(', ')}));` : `event.value = getField(${names[0]} + row).value;`;
+    const JS = chance(0.5) ? PDFString.of(script.replace(/[()]/g, '\\$&')) : context.register(context.flateStream(script));
+    if (chance(0.7)) context.lookup(field.ref, PDFDict).set(n('AA'), context.obj({ [one(['C', 'F', 'Fo'])]: { S: 'JavaScript', JS } }));
+  }
+  const CO = fields.filter(() => chance(0.5)).map(({ ref }) => ref);
+
   const formList = chance(0.5) ? all : listOf(0.5, 1);
-  catalog.set(n('AcroForm'), context.obj({ DR: formList === all ? allRef : written(formList), Fields: [...(above ? [above] : []), ...fields.filter((field) => !field.above)].map(({ ref }) => ref) }));
+  catalog.set(n('AcroForm'), context.obj({ CO, DR: formList === all ? allRef : written(formList), Fields: [...(above ? [above] : []), ...fields.filter((field) => !field.above)].map(({ ref }) => ref) }));
   catalog.set(n('OCProperties'), context.obj({ OCGs: layers.map(({ ref }) => ref), D: { Name: text('the name of a set of layers'), Order: layers.map(({ ref }) => ref) } }));
   catalog.set(n('Threads'), context.obj(threads.map(({ ref }) => ref)));
   catalog.set(n('Outlines'), context.obj({ First: { Title: text('a bookmark'), Dest: [pages[somewhere()]!.page.ref, 'Fit'] } }));

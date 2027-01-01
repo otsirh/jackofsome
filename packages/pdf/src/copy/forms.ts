@@ -1,10 +1,15 @@
 import {
-  AcroButtonFlags, PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef, type PDFDocument, type PDFObject,
+  AcroButtonFlags, AcroFieldFlags, PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef, type PDFContext, type PDFDocument,
+  type PDFObject, type PDFPage,
 } from '@cantoo/pdf-lib';
 import { dropOddName } from '../odd-form.ts';
+import { actionsFrom, actionsOn } from './actions.ts';
 import type { Copier } from './copier.ts';
+import { notesOf } from './drawn.ts';
 import { inherited } from './duplicate.ts';
-import { FreeNames, textIn } from './names.ts';
+import { FreeNames, namesIn, textIn } from './names.ts';
+import { withParents } from './resources.ts';
+import { fieldsNamedIn, madeIn, renameFields, scriptOf, setScript, silence, usesAnyOf } from './scripts.ts';
 
 const name = PDFName.of;
 
@@ -12,7 +17,7 @@ const name = PDFName.of;
  * Cuts from the field tree everything without a widget on a chosen page. `widgets` are those that are on one, each with the
  * number of its page. Returns the top fields left, each with the first page that it is on.
  */
-export function pruneFields(doc: PDFDocument, widgets: ReadonlyMap<PDFRef, number>): Map<PDFRef, number> {
+function pruneFields(doc: PDFDocument, widgets: ReadonlyMap<PDFRef, number>): Map<PDFRef, number> {
   const { context } = doc;
   const roots = new Map<PDFRef, number>();
   for (const [widget, page] of widgets) {
@@ -71,7 +76,7 @@ function isRoundButton(field: PDFDict): boolean {
 }
 
 /** The fields that these lead to, each with its whole name. One that holds only others is not among them, but its name is a part of theirs. */
-function* fieldsBelow({ context }: PDFDocument, refs: Iterable<PDFObject>): Generator<[whole: string, field: PDFDict]> {
+function* fieldsBelow({ context }: PDFDocument, refs: Iterable<PDFObject>): Generator<[whole: string, field: PDFDict, ref: PDFObject]> {
   const open = Array.from(refs, (ref) => ({ ref, above: '' })).reverse();
   const met = new Set<PDFObject>();
   for (let next = open.pop(); next; next = open.pop()) {
@@ -83,12 +88,32 @@ function* fieldsBelow({ context }: PDFDocument, refs: Iterable<PDFObject>): Gene
     // What has no name of its own is a place where the field is shown.
     const parts = kids instanceof PDFArray ? kids.asArray().filter((kid) => asDict(context.lookup(kid))?.has(TITLE)) : [];
     for (const ref of parts.reverse()) open.push({ ref, above: whole });
-    if (parts.length === 0 && whole) yield [whole, field];
+    if (parts.length === 0 && whole) yield [whole, field, next.ref];
   }
 }
 
 const TITLE = name('T');
 const asDict = (object: PDFObject | undefined): PDFDict | undefined => (object instanceof PDFDict ? object : undefined);
+
+/** These names, each under itself and under every group that it is in. */
+function byGroup(names: Iterable<string>): Map<string, string[]> {
+  const groups = new Map<string, string[]>();
+  for (const whole of names) {
+    for (let end = 0; end < whole.length;) {
+      const next = whole.indexOf('.', end + 1);
+      end = next < 0 ? whole.length : next;
+      const group = whole.slice(0, end);
+      const known = groups.get(group);
+      if (known) known.push(whole);
+      else groups.set(group, [whole]);
+    }
+  }
+  return groups;
+}
+
+/** What a field does to work itself out from others. */
+const calculationOf = (field: PDFDict): PDFObject | undefined =>
+  withParents(field).map((one) => asDict(one.lookup(name('AA')))?.lookup(name('C'))).find((action) => action !== undefined);
 
 /** What is filled in, for it to be compared with something else. */
 function answerIn(field: PDFDict): string {
@@ -106,45 +131,97 @@ interface Form {
   names: Map<string, string>;
   /** The fields, by their whole names in the old file. */
   fields: Map<string, Filled>;
+  /** A list of them all in the file, once something asks for it. */
+  all?: PDFRef;
 }
 
-/** On which page a field is, and what it says there. */
+const emptyForm = (): Form => ({ names: new Map(), fields: new Map() });
+
+/** The first page that a field is on, and what it says. */
 interface Filled {
+  ref: PDFObject;
   page: number;
   answer: string;
   isButton: boolean;
 }
 
+/** What comes along of the form of a document. */
+export interface Settled {
+  /** The top fields. */
+  roots: PDFRef[];
+  /** The fields that work themselves out, in the order in which they do. */
+  order: PDFRef[];
+  /** The pages on which something does not work any more, by their places among the chosen ones. */
+  stopped: Set<number>;
+}
+
 /** Whether two fields of one name say different things. Of boxes side by side it may be that only one can be ticked. */
 const differ = (one: Filled, other: Filled): boolean => one.answer !== other.answer && !(one.isButton && one.page === other.page);
 
-/** Keeps forms fillable. Fields with the same name in two files must not become one field. */
+/**
+ * Keeps forms fillable. Fields with the same name in two files must not become one field.
+ *
+ * What a field does by a script, such as adding up others, comes along if it still can do just that. A script reaches for fields by
+ * their names. So it has to say the new ones, and all fields that it names have to be there: a sum leaves out without a word what
+ * it does not find, and a wrong number is worse than none. Nor may it use a function that only the scripts of the whole document
+ * have, because those stay behind. What fails that is taken out, and `stopped` has the page.
+ *
+ * If a script puts a name together on the way, nobody can say which fields it means. It may go through all rows of an invoice for as
+ * long as there is one more, and find those of another invoice after its own. It stays only if its form is whole and the only one.
+ */
 export class FormMerger {
+  /** Copied pages on which something does not work any more. */
+  readonly stopped = new Set<PDFPage>();
   private readonly fields: PDFRef[] = [];
+  private readonly order: PDFRef[] = [];
   private readonly names = new FreeNames();
   private readonly resources: PDFDict;
   private needAppearances = false;
+  /** How many forms there are. What reaches for fields and has none in its own file counts as one too. */
+  private count = 0;
 
   constructor(private readonly result: PDFDocument) {
     this.resources = result.context.obj({});
   }
 
-  /** Puts the fields of a document in order that are to come along, before they are copied. `roots` is what `pruneFields` gives. */
-  settle(doc: PDFDocument, roots: ReadonlyMap<PDFRef, number>): void {
+  /**
+   * Puts the fields of a document in order that are to come along, before they are copied. `widgets` are the places of fields on the
+   * chosen pages, each with the number of its page, and `notes` all that is kept on each of these.
+   */
+  settle(doc: PDFDocument, widgets: ReadonlyMap<PDFRef, number>, chosen: PDFPage[], notes: PDFDict[][]): Settled {
+    const { context } = doc;
     const settings = asDict(doc.catalog.lookup(name('AcroForm')));
-    for (const ref of roots.keys()) {
-      const field = doc.context.lookup(ref, PDFDict);
+    const listed = (key: string): PDFObject[] => {
+      const list = settings?.lookup(name(key));
+      return list instanceof PDFArray ? list.asArray() : [];
+    };
+    // Some programs forget to list a field. Readers find it on its page all the same.
+    const onPages = doc.getPages().flatMap(({ node }) => notesOf(node)).filter((note) => note.lookup(name('Subtype')) === name('Widget'));
+    const before = new Set(Array.from(fieldsBelow(doc, [...listed('Fields'), ...onPages.map((note) => withParents(note).at(-1)!)]), ([whole]) => whole));
+    const calculated = listed('CO');
+    const pages = pruneFields(doc, widgets);
+    const roots = [...pages.keys()];
+    for (const ref of roots) {
+      const field = context.lookup(ref, PDFDict);
       // Settings for the whole form move to its fields, since the other file has its own.
       for (const key of ['DA', 'Q'].map(name)) {
         const value = settings?.get(key);
         if (value && !field.has(key)) field.set(key, value);
       }
     }
-    for (const [root, form] of this.formsIn(doc, roots)) {
+
+    const order = new Set(calculated.map((ref) => context.lookup(ref)).filter((field) => field instanceof PDFDict).map((field) =>
+      withParents(field).flatMap((one) => textIn(one.lookup(TITLE)) || []).reverse().join('.')));
+    const formOf = this.formsIn(doc, pages, new Set(calculated));
+    for (const [root, form] of formOf) {
       const written = textIn(root.lookup(TITLE));
       const own = written === undefined ? undefined : this.nameIn(form, written);
       if (own !== written) root.set(TITLE, PDFHexString.fromText(own!));
     }
+    const { stopped, silenced } = this.settleActions(doc, before, formOf, chosen, notes);
+    // Of several fields of one name perhaps only one is listed, and that may stay behind.
+    const inOrder = [...new Set(formOf.values())].flatMap(({ fields }) => [...order].flatMap((whole) => fields.get(whole)?.ref ?? []));
+    return { roots, order: stillCalculated(context, inOrder.filter((ref) => ref instanceof PDFRef), silenced), stopped };
   }
 
   /**
@@ -155,27 +232,120 @@ export class FormMerger {
    * begins on every page that has a name once more. That goes for all its names: whoever filled in two copies may have the same town
    * in both by chance.
    */
-  private formsIn(doc: PDFDocument, roots: ReadonlyMap<PDFRef, number>): Map<PDFDict, Form> {
-    const all = Array.from(roots, ([ref, page]) => {
-      const fields = Array.from(fieldsBelow(doc, [ref]), ([whole, field]): [string, Filled] =>
-        [whole, { page, answer: answerIn(field), isButton: inherited(field, 'FT') === name('Btn') }]);
-      return { root: doc.context.lookup(ref, PDFDict), fields };
+  private formsIn(doc: PDFDocument, roots: ReadonlyMap<PDFRef, number>, calculated: ReadonlySet<PDFObject>): Map<PDFDict, Form> {
+    const all = Array.from(roots, ([top, page]) => {
+      const fields = Array.from(fieldsBelow(doc, [top]), ([whole, field, ref]): [string, Filled] =>
+        [whole, { ref, page, answer: answerIn(field), isButton: inherited(field, 'FT') === name('Btn') }]);
+      return { root: doc.context.lookup(top, PDFDict), fields };
     });
     const firsts = new Map(all.flatMap(({ fields }) => fields).reverse());
     const hasCopies = all.some(({ fields }) => fields.some(([whole, field]) => differ(firsts.get(whole)!, field)));
 
     const forms = new Map<PDFDict, Form>();
-    let form: Form = { names: new Map(), fields: new Map() };
+    let form = emptyForm();
     for (const { root, fields } of all) {
       const isAnother = ([whole, field]: [string, Filled]) => {
         const known = form.fields.get(whole);
         return known !== undefined && (known.page !== field.page || differ(known, field));
       };
-      if (hasCopies && fields.some(isAnother)) form = { names: new Map(), fields: new Map() };
-      for (const [whole, field] of fields) form.fields.set(whole, field);
+      if (hasCopies && fields.some(isAnother)) form = emptyForm();
+      for (const [whole, field] of fields) if (!form.fields.has(whole) || calculated.has(field.ref)) form.fields.set(whole, field);
       forms.set(root, form);
     }
     return forms;
+  }
+
+  /**
+   * Goes through all that the chosen pages do. `before` has the names of all fields that the document had. Gives the actions that
+   * do nothing any more, and the pages that they are on.
+   */
+  private settleActions(
+    doc: PDFDocument, before: ReadonlySet<string>, formOf: ReadonlyMap<PDFDict, Form>, chosen: PDFPage[], notes: PDFDict[][],
+  ): { silenced: Set<PDFDict>; stopped: Set<number> } {
+    const forms = [...new Set(formOf.values())];
+    const isWhole = forms.length < 2 && [...before].every((whole) => forms[0]?.fields.has(whole));
+    const groups = byGroup(before);
+    const isGone = ({ fields }: Form, written: string) =>
+      // With a number behind it, the name may stand for one of the places that a field is in.
+      (groups.get(written) ?? groups.get(written.replace(/\.\d+$/, '')) ?? []).some((whole) => !fields.has(whole));
+
+    /** What each action is for: the pages and the forms that it is on. */
+    const uses = new Map<PDFDict, { pages: Set<number>; forms: Set<Form> }>();
+    const kept = new Set<PDFObject | undefined>();
+    let form = forms[0] ?? emptyForm();
+    notes.forEach((onPage, page) => {
+      const lines = onPage.map(withParents);
+      // What is on a page and is no field goes with the form that is there, or else with the one before.
+      form = lines.map((line) => formOf.get(line.at(-1)!)).find(Boolean) ?? form;
+      for (const line of [[chosen[page]!.node], ...lines]) {
+        for (const owner of line) {
+          kept.add(owner);
+          for (const action of actionsOn(owner)) {
+            const use = uses.get(action) ?? { pages: new Set(), forms: new Set() };
+            uses.set(action, use);
+            use.pages.add(page);
+            use.forms.add(formOf.get(line.at(-1)!) ?? form);
+          }
+        }
+      }
+    });
+
+    let leftBehind: Set<string> | undefined;
+    let isReaching = false;
+    const silenced = new Set<PDFDict>();
+    const stopped = new Set<number>();
+    for (const [action, { pages, forms: [own, another] }] of uses) {
+      const script = scriptOf(action);
+      if (!script) {
+        this.settleList(action, own!, (written) => isGone(own!, written), kept);
+        continue;
+      }
+      const named = fieldsNamedIn(script);
+      if (named?.length !== 0) isReaching = true;
+      leftBehind ??= madeElsewhere(doc, new Set(chosen));
+      // If two forms share a script, it can say the names of only one.
+      const works = named ? !named.some((written) => another || isGone(own!, written)) : isWhole && !another;
+      if (!works || usesAnyOf(script, leftBehind)) {
+        silence(action);
+        silenced.add(action);
+        for (const page of pages) stopped.add(page);
+      } else if (named) {
+        const renamed = renameFields(script, (written) => this.nameIn(own!, written));
+        if (named.some((written) => this.nameIn(own!, written) !== written)) setScript(action, renamed);
+      }
+    }
+    this.count += forms.length || Number(isReaching);
+    return { silenced, stopped };
+  }
+
+  /** Some buttons clear fields, send them off or hide them. They say which ones, by themselves or by their names, or mean all that there are. */
+  private settleList(action: PDFDict, form: Form, isGone: (written: string) => boolean, kept: ReadonlySet<PDFObject | undefined>): void {
+    const { context } = action;
+    const kind = action.lookup(name('S'));
+    const isHiding = kind === name('Hide');
+    if (!isHiding && kind !== name('ResetForm') && kind !== name('SubmitForm')) return;
+    const key = name(isHiding ? 'T' : 'Fields');
+    const value = action.lookup(key);
+    const listed = value instanceof PDFArray ? value.asArray() : value ? [action.get(key)!] : [];
+    const left = listed.flatMap((entry) => {
+      const written = textIn(context.lookup(entry));
+      if (written === undefined) return [entry];
+      return isGone(written) ? [] : [PDFHexString.fromText(this.nameIn(form, written))];
+    });
+    if (left.some((entry) => entry instanceof PDFHexString || kept.has(context.lookup(entry)))) {
+      action.set(key, value instanceof PDFArray ? context.obj(left) : left[0]!);
+      return;
+    }
+    const flags = action.lookup(name('Flags'));
+    const bits = flags instanceof PDFNumber ? flags.asNumber() : 0;
+    // With the first bit, all but those in the list.
+    if (isHiding || (listed.length > 0 && !(bits & 1))) {
+      silence(action);
+      return;
+    }
+    // All that there are would be those of the other files too.
+    action.set(key, (form.all ??= context.register(context.obj(Array.from(form.fields.keys(), (whole) => PDFHexString.fromText(this.nameIn(form, whole)))))));
+    action.set(name('Flags'), PDFNumber.of(bits & ~1));
   }
 
   /** What a name of this form is now. Those of two forms have different ones from their first part on. */
@@ -186,11 +356,12 @@ export class FormMerger {
     return own + written.slice(first.length);
   }
 
-  /** Lists the fields once they are copied. */
-  add(doc: PDFDocument, copier: Copier, roots: Iterable<PDFRef>): void {
-    const fields = Array.from(roots, (root) => copier.copy(root) as PDFRef);
-    if (fields.length === 0) return;
-    for (const field of fields) this.fields.push(field);
+  /** Lists the fields once they are copied. `copies` are the chosen pages. */
+  add(doc: PDFDocument, copier: Copier, { roots, order, stopped }: Settled, copies: PDFPage[]): void {
+    for (const page of stopped) this.stopped.add(copies[page]!);
+    for (const root of roots) this.fields.push(copier.copy(root) as PDFRef);
+    for (const field of order) this.order.push(copier.copy(field) as PDFRef);
+    if (roots.length === 0) return;
     const settings = asDict(doc.catalog.lookup(name('AcroForm')));
     this.needAppearances ||= String(settings?.lookup(name('NeedAppearances'))) === 'true';
     const resources = asDict(settings?.lookup(name('DR')));
@@ -203,10 +374,48 @@ export class FormMerger {
     }
   }
 
-  finish(): void {
+  /** Puts the forms together. `pages` are all that were copied. */
+  finish(pages: PDFPage[]): void {
+    const silenced = new Set<PDFDict>();
+    for (const page of this.count > 1 ? pages : []) {
+      for (const action of [page.node, ...notesOf(page.node).flatMap(withParents)].flatMap((owner) => [...actionsOn(owner)])) {
+        const script = scriptOf(action);
+        if (script && !fieldsNamedIn(script)) {
+          silence(action);
+          silenced.add(action);
+        }
+        if (silenced.has(action)) this.stopped.add(page);
+      }
+    }
     if (this.fields.length === 0) return;
-    const form = this.result.context.obj({ Fields: this.fields, DR: this.resources });
-    if (this.needAppearances) form.set(name('NeedAppearances'), this.result.context.obj(true));
-    this.result.catalog.set(name('AcroForm'), this.result.context.register(form));
+    const { context } = this.result;
+    const form = context.obj({ Fields: this.fields, DR: this.resources });
+    const order = stillCalculated(context, this.order, silenced);
+    if (order.length > 0) form.set(name('CO'), context.obj(order));
+    if (this.needAppearances) form.set(name('NeedAppearances'), context.obj(true));
+    this.result.catalog.set(name('AcroForm'), context.register(form));
   }
+}
+
+/** Those of these fields that still work themselves out. Into the others somebody has to write now, and so somebody can. */
+function stillCalculated(context: PDFContext, fields: PDFRef[], silenced: ReadonlySet<PDFDict>): PDFRef[] {
+  return fields.filter((ref) => {
+    const field = context.lookup(ref, PDFDict);
+    if (!Array.from(actionsFrom([calculationOf(field)])).some((action) => silenced.has(action))) return true;
+    const flags = inherited(field, 'Ff');
+    if (flags instanceof PDFNumber) field.set(name('Ff'), PDFNumber.of(flags.asNumber() & ~AcroFieldFlags.ReadOnly));
+    return false;
+  });
+}
+
+/** The functions and the variables that come from what stays behind: the scripts of the whole document, and those of its other pages. */
+function madeElsewhere(doc: PDFDocument, chosen: ReadonlySet<PDFPage>): Set<string> {
+  const { catalog } = doc;
+  const named = asDict(catalog.lookup(name('Names')))?.lookup(name('JavaScript'));
+  const others = doc.getPages().filter((page) => !chosen.has(page)).map(({ node }) => node);
+  const actions = [
+    ...actionsFrom([catalog.lookup(name('OpenAction')), ...Array.from(namesIn(named), ([, action]) => action)]),
+    ...[catalog, ...others, ...others.flatMap(notesOf).flatMap(withParents)].flatMap((owner) => [...actionsOn(owner)]),
+  ];
+  return new Set(actions.flatMap((action) => madeIn(scriptOf(action) ?? '')));
 }

@@ -30,6 +30,14 @@ export interface Original {
   pages: PageRef[];
 }
 
+/** What there is to be known about the new file: pages (zero-based) that stay as they are, and still are not as they were. */
+export interface Told {
+  /** They are in a font that stays whole, and it may tell which letters were on the ones that became pictures. */
+  fontTellsOn: number[];
+  /** A form on them does not do by itself any more all that it did, such as adding up a total of which a part is on a page that became a picture. */
+  stoppedOn: number[];
+}
+
 /**
  * Some of the pages that were to stay as they are (zero-based) cannot be read. What such a page
  * draws is then unknown, and a page of this kind is kept with everything it could draw, which in
@@ -97,13 +105,11 @@ async function inFile(shown: PDFDocumentProxy, boxes: ReadonlyMap<number, Rect[]
  * or author, and not the earlier versions of itself that a file may still hold. The original is read,
  * never changed and saved again, because then all of that would stay. It is of no use afterwards.
  *
- * The fonts of the other pages have only the letters that these show. Where one has to stay as it was, and may tell
- * what was on the pages that are pictures, `tell` gets the pages (zero-based) that it is on. What these pages call
- * their fonts, pictures and the like is new, too. Scans that were made of the same shapes as some of those that stay
- * behind get dots of their own.
+ * The fonts of the other pages have only the letters that these show. What these pages call their fonts, pictures and the
+ * like is new, too. Scans that were made of the same shapes as some of those that stay behind get dots of their own.
  */
 export async function redact(
-  original: PDFDocument, pictures: ReadonlyMap<number, Picture>, tell: (pages: number[]) => void = () => {}, givenUp?: AbortSignal,
+  original: PDFDocument, pictures: ReadonlyMap<number, Picture>, tell: (told: Told) => void = () => {}, givenUp?: AbortSignal,
 ): Promise<Uint8Array> {
   const count = original.getPageCount();
   const result = await PDFDocument.create();
@@ -130,7 +136,7 @@ export async function redact(
   }
 
   const kept = Array.from({ length: count }, (_, index) => index).filter((index) => !redacted.has(index));
-  tell(await cutFonts(original, kept));
+  const fontTellsOn = await cutFonts(original, kept);
   await renameAll(original, kept);
   const scans = scansIn(original);
   const copier = new PageCopier(result);
@@ -140,6 +146,7 @@ export async function redact(
 
   for (let index = 0; index < count; index++) result.addPage(redacted.get(index) ?? copies[kept.indexOf(index)]!);
   copier.finish();
+  tell({ fontTellsOn, stoppedOn: kept.filter((_, position) => copier.stopped.has(copies[position]!)) });
   await rewriteScans(result, scans, givenUp);
   return result.save({ updateFieldAppearances: false });
 }

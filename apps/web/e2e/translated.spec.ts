@@ -1,5 +1,5 @@
 import {
-  beInsideAnApp, beOnAPhone, expect, grain, holdFiles, jpeg, outsideFont, pdf, png, rawPages, rawPdf, stream, test, textFile, TOOLS,
+  beInsideAnApp, beOnAPhone, expect, grain, holdFiles, jpeg, outsideFont, pdf, png, rawPages, rawPdf, stream, sumForm, test, textFile, TOOLS,
   type Person, type ShareSheet, type Twins,
 } from '@jackofsome/e2e';
 
@@ -156,6 +156,11 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
     await twins.expectSame('Selected: 1');
     await press(twins, 'Delete');
     await twins.expectSame('zebra1.pdf, p. 3');
+    await twins.both(({ page, site }) => site.drop(sumForm('zebra6.pdf', 'zebra'), page.locator('main')));
+    await twins.both(({ page, say }) => page.getByRole('button', { name: say('Page 6. ') }).click());
+    await press(twins, 'Delete');
+    await twins.both((person) => person.site.download(button(person, 'Download PDF')));
+    await twins.expectSame('On page 5 the form no longer does everything by itself');
     await twins.both(({ site }) => site.holdFile('zebra4.pdf'));
     await twins.both(({ page, site }) => site.drop([textFile('zebra5.docx', 'zebra'), textFile('zebra4.pdf', 'zebra')], page.locator('main')));
     await twins.expectSame('This is a Word file.');

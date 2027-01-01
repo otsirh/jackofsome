@@ -24,7 +24,7 @@ async function redacted(bytes: Uint8Array): Promise<{ made: Uint8Array; isChange
   const { width, height } = opened.pages[0]!;
   const original = await loadOriginal({ ...opened, pages: opened.refs });
   let telling: number[] = [];
-  const made = await redact(original, new Map([[0, { width, height, parts: [{ x: 0, y: 0, width, height, bytes: JPEG }] }]]), (pages) => (telling = pages));
+  const made = await redact(original, new Map([[0, { width, height, parts: [{ x: 0, y: 0, width, height, bytes: JPEG }] }]]), ({ fontTellsOn }) => (telling = fontTellsOn));
   return { made, isChanged: (await changedPages(opened, made, [1])).length > 0, telling };
 }
 

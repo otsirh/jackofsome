@@ -6,6 +6,8 @@ import { CanvasLimitError } from '@jackofsome/image';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { getDocument, OPS, Util, VerbosityLevel, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test, vi } from 'vitest';
+import { sumForm } from '../../../packages/e2e/src/samples/sumForm.ts';
+import { fillIn } from '../../../packages/pdf/test/fillIn.ts';
 import type { Cover, Rect } from '../src/boxes.ts';
 import { check, named } from '../src/engine/check.ts';
 import { textOf, tidy } from '../src/engine/hidden.ts';
@@ -1172,4 +1174,14 @@ describe('the check of the finished file', () => {
     complain.mockRestore();
     expect(said).toEqual([]);
   });
+});
+
+test('a form does not add up what is left of its numbers once one of them is on a page that is a picture, and its page is named', async () => {
+  const { bytes } = sumForm('budget.pdf');
+  const stopped: number[][] = [];
+  const made = async (...pages: number[]) =>
+    redact(await PDFDocument.load(bytes), new Map(pages.map((page) => [page, picture])), ({ stoppedOn }) => stopped.push(stoppedOn));
+  expect(await fillIn(await made(), [['food', '50']])).toEqual({ food: '50', heating: '600', sum: '650' });
+  expect(await fillIn(await made(1), [['food', '50']])).toEqual({ food: '50', sum: '700' });
+  expect(stopped).toEqual([[], [0]]);
 });

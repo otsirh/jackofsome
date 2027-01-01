@@ -5,7 +5,7 @@ import { actionsOn } from './actions.ts';
 import { Copier } from './copier.ts';
 import { contentsOf, isPage, isPicture, notesOf } from './drawn.ts';
 import { duplicate, inherited } from './duplicate.ts';
-import { FormMerger, pruneFields } from './forms.ts';
+import { FormMerger } from './forms.ts';
 import { placeOf, placesIn, textIn } from './names.ts';
 import { allLooksOf, UsedResources, withParents } from './resources.ts';
 import { onPicture, shownRotation, turned, viewIn } from './views.ts';
@@ -31,6 +31,11 @@ export class PageCopier {
 
   constructor(private readonly result: PDFDocument) {
     this.forms = new FormMerger(result);
+  }
+
+  /** Copied pages on which a form does not do by itself all that it did, such as adding something up. Known once all is finished. */
+  get stopped(): ReadonlySet<PDFPage> {
+    return this.forms.stopped;
   }
 
   /**
@@ -81,13 +86,12 @@ export class PageCopier {
         ref = dict.get(name('Parent'));
       }
     }
-    const roots = pruneFields(doc, fields);
-    this.forms.settle(doc, roots);
+    const notes = annotations.map((refs) => refs.map((ref) => doc.context.lookup(ref, PDFDict)));
+    const settled = this.forms.settle(doc, fields, chosen, notes);
     // What no page asks for must not be reached at all. A field leads to its boxes on other pages, so all of
     // the lists are cut down before anything is copied.
     const form = doc.catalog.lookup(name('AcroForm'));
-    const used = new UsedResources(roots.size > 0 && form instanceof PDFDict ? form : undefined);
-    const notes = annotations.map((refs) => refs.map((ref) => doc.context.lookup(ref, PDFDict)));
+    const used = new UsedResources(settled.roots.length > 0 && form instanceof PDFDict ? form : undefined);
     const uses = chosen.map((page, position) => used.on(page.node, notes[position]!));
     used.cut();
     // Whatever else leads to something that is drawn or written, it comes along only with a page that shows it.
@@ -128,7 +132,7 @@ export class PageCopier {
     });
 
     for (const page of [...copies, ...pictures.values()]) this.reached.set(page.ref, { page, rotation: page.getRotation().angle });
-    this.forms.add(doc, copier, roots.keys());
+    this.forms.add(doc, copier, settled, copies);
     copyLayers(doc, copier, this.layers);
     this.languages.push(languageOf(doc));
     return copies;
@@ -137,7 +141,7 @@ export class PageCopier {
   /** The forms and the layers of all that was copied, and its language. Once, after the last document, when every page is turned the way it stays. */
   finish(): void {
     this.followTurns();
-    this.forms.finish();
+    this.forms.finish([...this.reached.values()].map(({ page }) => page));
     addLayers(this.result, this.layers);
     addLanguage(this.result, this.languages);
   }

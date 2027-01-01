@@ -1,4 +1,5 @@
 import { Button, kitMessages, useMessages, useShowOnce, type Way } from '@jackofsome/kit';
+import { pdfMessages } from '@jackofsome/pdf';
 import { useState } from 'react';
 import type { Leftover } from './engine/check.ts';
 import { read, says } from './engine/same.ts';
@@ -31,6 +32,7 @@ interface Props {
 export function Outcome({ result, upToDate, isTaken, way = 'download', onCover, covering, added, onDownload, onShow }: Props) {
   const t = useMessages(messages);
   const { outdated } = useMessages(kitMessages);
+  const { formStopped } = useMessages(pdfMessages);
   const showOnce = useShowOnce();
   /** Somebody has seen it while it was true of the boxes. */
   const [wasTrue, setWasTrue] = useState(upToDate);
@@ -64,6 +66,7 @@ export function Outcome({ result, upToDate, isTaken, way = 'download', onCover, 
     <>
       {result.alsoPictures > 0 && <p>{t.alsoPictures(result.alsoPictures)}</p>}
       {result.changed > 0 && <p>{t.changed(result.changed)}</p>}
+      {result.stoppedOn.length > 0 && <p>{formStopped(result.stoppedOn.map((page) => page + 1).join(', '))}</p>}
     </>
   );
   const fontTells = fontTellsOn.length > 0 && (

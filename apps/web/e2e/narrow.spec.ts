@@ -1,6 +1,6 @@
 import {
   beInsideAnApp, beOnAPhone, brokenStencil, expect, grain, heic, HEIC_DECODER, holdFiles, jpeg, loseFiles, outsideFont, pdf, png, rawPages, rawPdf, stream,
-  test, textFile, TOOLS, withoutHeic, type Locator, type Page, type Site, type TestFile,
+  sumForm, test, textFile, TOOLS, withoutHeic, type Locator, type Page, type Site, type TestFile,
 } from '@jackofsome/e2e';
 import { AT_WORK, storage, WITH_LESS } from './atWork.ts';
 
@@ -259,6 +259,13 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await button(page, 'Download PDF').click();
     await expect(said(page)).toContainText('still holds a part of a deleted page');
     await site.expectToFit('the question about a page that still carries another one');
+
+    await site.open('/pdf-pages');
+    await site.drop(sumForm(`${LONG}.pdf`));
+    await button(page, 'Delete: Page 2').click();
+    await site.download(button(page, 'Download PDF'));
+    await expect(page.getByText('the form no longer does everything by itself')).toBeVisible();
+    await site.expectToFit('what is said of a form that does not add up any more');
   },
 
   async 'pdf-redact'(page, site) {
