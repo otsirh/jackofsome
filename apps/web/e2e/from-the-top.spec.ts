@@ -12,15 +12,22 @@ test('a tool begins at its top, however far down on the home page it was chosen,
   await page.clock.install();
   await site.open('/');
   const cards = page.getByRole('main').getByRole('listitem').getByRole('link');
+  // Only the press tells where the page was. If a card does not stand still yet, Playwright scrolls by itself before it presses, and
+  // in Safari's engine none does for a moment after the page was scrolled by a part of a pixel.
+  const pressed = await page.evaluateHandle(() => {
+    const pressed = { at: 0 };
+    addEventListener('pointerdown', () => (pressed.at = Math.round(scrollY)), true);
+    return pressed;
+  });
   for (const address of await cards.evaluateAll((links) => links.map((link) => link.getAttribute('href')!))) {
     // The first time the tool has to come. The second time all of it is there at once, and some of them are longer than the window.
     for (const visit of ['first', 'second']) {
       const card = page.locator(`main a[href="${address}"]`);
       await card.evaluate((link) => scrollBy({ top: link.getBoundingClientRect().top - 100, behavior: 'instant' }));
-      const chosenAt = await scrolled(page);
-      expect(chosenAt, address).toBeGreaterThan(200);
       await card.click();
       await expect(page.locator('.tool main')).toBeVisible();
+      const chosenAt = await pressed.evaluate(({ at }) => at);
+      expect(chosenAt, address).toBeGreaterThan(200);
       await expect.poll(() => scrolled(page), `${address}, ${visit} visit`).toBe(0);
       expect(await beyond(page)).toBe(0);
       await page.goBack();
