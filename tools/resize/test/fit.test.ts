@@ -82,3 +82,34 @@ test('a limit that nothing fits ends the search instead of running forever', asy
   expect(result.blob.size).toBeLessThan(750);
   expect(calls.length).toBeLessThan(20);
 });
+
+test('a limit holds even if every file starts with nearly as much', async () => {
+  // Of a long strip a tenth less is hardly any less.
+  const strip = { width: 16_000, height: 2 };
+  const long = await fitBytes(strip, true, { hard: 1000 }, encoder(true, 900).render);
+  expect(long.blob.size).toBeLessThanOrEqual(1000);
+  expect(long.size.width).toBeGreaterThan(500);
+
+  // And of a few pixels a tenth less may be as many.
+  const few = await fitBytes({ width: 4, height: 4 }, false, { hard: 1000 }, encoder(false, 998).render);
+  expect(few).toEqual({ blob: { size: 1000 }, size: { width: 3, height: 3 } });
+});
+
+test('what is in the file already is taken if it fits, and loses neither quality nor pixels', async () => {
+  const { calls, render } = encoder(true);
+  const own = (size: number) => async (most: number) => (size <= most ? ({ size } as Blob) : null);
+  // Here it takes more bytes at the lowest quality.
+  expect(await fitBytes(full, true, { hard: 39_000 }, render, own(39_000))).toEqual({ blob: { size: 39_000 }, size: full });
+  expect(await fitBytes(full, true, { soft: 30_000 }, render, own(30_000))).toEqual({ blob: { size: 30_000 }, size: full });
+  expect(await fitBytes(full, false, {}, encoder(false).render, own(90_000))).toEqual({ blob: { size: 90_000 }, size: full });
+  expect(calls).toHaveLength(2);
+});
+
+test('it is not taken if the best version takes no more bytes than that, or if it does not fit itself', async () => {
+  const { render } = encoder(true);
+  const own = (size: number) => async (most: number) => (size <= most ? ({ size } as Blob) : null);
+  expect((await fitBytes(full, true, { hard: 60_000 }, render, own(55_001))).blob.size).toBe(55_000);
+  const { blob, size } = await fitBytes(full, true, { hard: 50_000 }, render, own(50_001));
+  expect(blob.size).toBeLessThanOrEqual(50_000);
+  expect(size).toEqual(full);
+});

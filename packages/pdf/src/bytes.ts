@@ -24,19 +24,3 @@ export function lastPlaceOf(part: Uint8Array, file: Uint8Array): number {
 export const KIND = new Uint8Array(256);
 for (const byte of [0, 9, 10, 12, 13, 32]) KIND[byte] = 1;
 for (const mark of '()<>[]{}/%') KIND[mark.charCodeAt(0)] = 2;
-
-/**
- * Rows of a picture or of numbers pack better if of each byte only the distance from a guess is stored. This is what a
- * byte may be, going by the ones that are known: to the left of it, above it, and above the one to the left (PNG, 9.2).
- */
-export function guess(kind: number, left: number, above: number, corner: number): number {
-  if (kind === 0) return 0;
-  if (kind === 1) return left;
-  if (kind === 2) return above;
-  if (kind === 3) return (left + above) >> 1;
-  // Whichever of the three is the nearest to where they lead, if the rows go on as evenly as that.
-  const byLeft = Math.abs(above - corner);
-  const byAbove = Math.abs(left - corner);
-  const byCorner = Math.abs(left + above - 2 * corner);
-  return byLeft <= byAbove && byLeft <= byCorner ? left : byAbove <= byCorner ? above : corner;
-}

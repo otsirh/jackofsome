@@ -254,7 +254,7 @@ export function jpeg({ width = 70, height = 50, sampling = [[2, 2], [1, 1], [1, 
 
 // -------------------------------------------------------------------- PNG
 
-const chunk = (type: string, ...content: Part[]) => {
+export const pngChunk = (type: string, ...content: Part[]) => {
   const body = join(type, ...content);
   return join(u32(body.length - 4), body, u32(crc32(body)));
 };
@@ -263,17 +263,17 @@ const chunk = (type: string, ...content: Part[]) => {
 export function png({ size = 1000, before = [] as Uint8Array[], after = [] as Uint8Array[] } = {}): Uint8Array<ArrayBuffer> {
   const [width, height] = [40, 30];
   const packed = deflateSync(join(...Array.from({ length: height }, (_, y) => join([0], noise(width * 3, y + 1)))));
-  const parts = Array.from({ length: Math.ceil(packed.length / size) }, (_, index) => chunk('IDAT', packed.subarray(index * size, (index + 1) * size)));
-  return join([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], chunk('IHDR', u32(width), u32(height), [8, 2, 0, 0, 0]), ...before, ...parts, ...after, chunk('IEND'));
+  const parts = Array.from({ length: Math.ceil(packed.length / size) }, (_, index) => pngChunk('IDAT', packed.subarray(index * size, (index + 1) * size)));
+  return join([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], pngChunk('IHDR', u32(width), u32(height), [8, 2, 0, 0, 0]), ...before, ...parts, ...after, pngChunk('IEND'));
 }
 
 /** What a PNG that moves says in front of its picture: how many frames there will be. */
-export const pngFrames = (count: number) => chunk('acTL', u32(count), u32(0));
+export const pngFrames = (count: number) => pngChunk('acTL', u32(count), u32(0));
 /** The place and the time of a frame. In front of the picture it makes that the first one. */
-export const pngFrameHead = () => chunk('fcTL', zeros(26));
+export const pngFrameHead = () => pngChunk('fcTL', zeros(26));
 /** A second frame, for a PNG that moves. */
-export const pngFrame = () => join(pngFrameHead(), chunk('fdAT', u32(1), noise(300)));
-export const pngRemark = (text: string) => chunk('tEXt', 'Comment', [0], text);
+export const pngFrame = () => join(pngFrameHead(), pngChunk('fdAT', u32(1), noise(300)));
+export const pngRemark = (text: string) => pngChunk('tEXt', 'Comment', [0], text);
 
 // -------------------------------------------------------------------- GIF
 

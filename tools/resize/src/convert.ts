@@ -1,8 +1,8 @@
 import {
-  aboutDrawing, CanvasLimitError, drawScaled, encode, fitWithin, isAnimated, openImage, safeSize, type Lacks, type OutputType, type Size,
+  aboutDrawing, barePicture, CanvasLimitError, drawScaled, encode, fitWithin, isAnimated, openImage, safeSize, type Lacks, type OutputType, type Size,
 } from '@jackofsome/image';
 import { freeCanvas, orGivenUp, readBytes, realType } from '@jackofsome/kit';
-import { fitBytes } from './fit.ts';
+import { fitBytes, type AsItIs } from './fit.ts';
 
 export interface Settings {
   type: OutputType;
@@ -32,9 +32,9 @@ export interface Converted {
 const PREVIEW = 192;
 
 /**
- * Draws the file again as the settings ask. Drawn from scratch, the result carries
- * nothing of what the camera wrote into the original, such as the place it was taken.
- * Rejects when the file cannot be opened, and with the signal's reason soon after it is aborted.
+ * Draws the file again as the settings ask, or takes its picture out of it, if that is to stay as large as it is and would
+ * lose by being saved anew. Either way the result carries nothing of what the camera wrote into the original, such as the
+ * place it was taken. Rejects when the file cannot be opened, and with the signal's reason soon after it is aborted.
  */
 export async function convert(file: File, settings: Settings, withPreview: boolean, signal: AbortSignal): Promise<Converted> {
   const { animated, from, bitmap } = await orGivenUp(() => open(file, settings.maxSide ?? undefined, signal), signal);
@@ -45,18 +45,29 @@ export async function convert(file: File, settings: Settings, withPreview: boole
     const original = { width: bitmap.width, height: bitmap.height };
     const preview = withPreview ? await thumbnail(bitmap, original) : null;
 
+    const wanted = settings.maxSide ? fitWithin(original, settings.maxSide) : original;
+    const asItIs = async (most: number) => {
+      if (from !== type || animated || wanted.width !== original.width || wanted.height !== original.height) return null;
+      // It is opened once more for this, and there may be no room for three of its size.
+      versions.release();
+      return barePicture(file, type, bitmap, most, signal);
+    };
+
     const lossy = type !== 'image/png';
-    const fit = (size: Size) => fitBytes(size, lossy, {
-      hard: settings.maxBytes ?? undefined,
-      // Saved again in the format it came in, a picture should not come out heavier.
-      soft: lossy && from === type ? file.size : undefined,
-    }, versions.render).catch((error: unknown) => {
+    const hard = settings.maxBytes ?? Infinity;
+    // Saved again in the format it came in, a picture should not come out heavier.
+    const soft = lossy && from === type ? file.size : undefined;
+    const fit = (size: Size, asItIs?: AsItIs) => fitBytes(size, lossy, { hard, soft }, versions.render, asItIs).catch((error: unknown) => {
       if (error instanceof CanvasLimitError) return null;
       throw error;
     });
 
-    const wanted = settings.maxSide ? fitWithin(original, settings.maxSide) : original;
-    let result = await fit(wanted);
+    let result = await fit(wanted, asItIs);
+    if (!result) {
+      // What the browser has no room to draw may still be handed over as it is.
+      const blob = await asItIs(hard);
+      result = blob && { blob, size: wanted };
+    }
     let capped = false;
     // A phone's browser holds fewer pixels than its camera takes. Rather than give up, save as many as any browser holds.
     const safe = safeSize(wanted);

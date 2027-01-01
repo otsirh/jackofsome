@@ -1,7 +1,7 @@
 import { decodePDFRawStream, PDFArray, PDFBool, PDFDict, PDFName, PDFNumber, PDFRawStream, type PDFObject } from '@cantoo/pdf-lib';
 import { blankJpeg, type Span } from '@jackofsome/image/blankJpeg';
+import { guess } from '@jackofsome/image/png';
 import { breathe } from '@jackofsome/kit';
-import { guess } from '../bytes.ts';
 import type { Shape } from './geometry.ts';
 import { withoutWrapping } from './notes.ts';
 import { Seen } from './seen.ts';

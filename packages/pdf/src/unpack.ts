@@ -1,5 +1,5 @@
 import { decodePDFRawStream, PDFDict, PDFName, PDFNumber, PDFRawStream, type PDFObject } from '@cantoo/pdf-lib';
-import { guess } from './bytes.ts';
+import { guess } from '@jackofsome/image/png';
 import { AT_ONCE, firstBytes, LONG } from './content.ts';
 import { inflate } from './inflate.ts';
 import { integerIn, valueIn, waysOf, type Around } from './objects.ts';

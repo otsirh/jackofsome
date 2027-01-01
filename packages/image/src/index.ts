@@ -4,6 +4,7 @@ export { aboutDrawing, type Lacks } from './svg.ts';
 export * from './useLacking.ts';
 export { loadDecoder } from './heic.ts';
 export { isAnimated, isLossy } from './sniff.ts';
+export { barePicture } from './bare.ts';
 export * from './scale.ts';
 export * from './readback.ts';
 export * from './ReadBackNotice.tsx';

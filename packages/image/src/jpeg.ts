@@ -178,6 +178,8 @@ export interface Scan {
   low: number;
   /** Whether that is only one more bit of them, and those above it were told before. */
   again: boolean;
+  /** Whose blocks they are. */
+  components: Component[];
 }
 
 /** Is told of everything in a picture, in the same order. */
@@ -193,10 +195,10 @@ export interface Listener {
   bit: (bit: number) => void;
   /** Nothing new follows in this block. */
   end: () => void;
-  /** Behind this marker the data starts anew. */
-  restart: (marker: number) => void;
-  /** That was the last block. */
-  finish: () => void;
+  /** Behind this marker the data starts anew. `next` says what stands right behind the last block, as it does at the end. */
+  restart: (marker: number, next: number) => void;
+  /** That was the last block. `next` is the marker right behind it, or zero if the data goes on with something that no program shows. */
+  finish: (next: number) => void;
 }
 
 /**
@@ -328,7 +330,7 @@ function* readScan(
   const [start, end, bits] = frame.progressive ? [bytes[at]!, bytes[at + 1]!, bytes[at + 2]!] : [0, 63, 0];
   const again = bits >> 4 > 0;
   const low = bits & 15;
-  listener?.scan({ start, end, low, again }, frame);
+  listener?.scan({ start, end, low, again, components: parts.map(({ component }) => component) }, frame);
 
   // In a scan of its own a component has no blocks that only fill up the last units.
   const alone = parts.length === 1;
@@ -341,9 +343,9 @@ function* readScan(
       const restart = nextMarker(bytes, data.end);
       const marker = 0xd0 + ((unit / interval - 1) & 7);
       if (bytes[restart + 1] !== marker) return false;
+      listener?.restart(marker, data.next);
       data.start(restart + 2);
       for (const part of parts) part.before = 0;
-      listener?.restart(marker);
     }
     const [x, y] = [unit % units.across, Math.floor(unit / units.across)];
     if (x === 0) yield;
@@ -373,7 +375,7 @@ function* readScan(
     }
     if (data.ranOut) return false;
   }
-  listener?.finish();
+  listener?.finish(data.next);
   for (const { component } of parts) component.untold.fill(low, start, end + 1);
   return true;
 }
@@ -456,6 +458,11 @@ class Bits {
   /** Whether any bit was taken that is not in the file, or a code met that means nothing. */
   get ranOut(): boolean {
     return this.added > this.count;
+  }
+
+  /** The marker that comes next. Zero if more is left in front of it than the bits that fill up the last byte. */
+  get next(): number {
+    return this.count - this.added < 8 && this.bytes[this.at] === 0xff ? this.bytes[this.at + 1] ?? 0 : 0;
   }
 
   /** Where the bytes end that bits were taken from, or a byte or two later. */

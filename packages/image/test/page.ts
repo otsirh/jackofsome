@@ -20,7 +20,7 @@ export function pageIn(answer: Answer, room = Infinity) {
       return this;
     }
     fillRect(_x: number, y: number, _width: number, height: number) {
-      const color = [...this.fillStyle.match(/\d+/g)!.map(Number), 255];
+      const color = this.fillStyle === '#fff' ? [255, 255, 255, 255] : [...this.fillStyle.match(/\d+/g)!.map(Number), 255];
       if (this.width * this.height <= room) for (let row = y; row < y + height; row++) this.rows[row] = color;
     }
     clearRect(_x: number, y: number, _width: number, height: number) {
@@ -32,8 +32,11 @@ export function pageIn(answer: Answer, room = Infinity) {
     }
     getImageData(_x: number, top: number, width: number, height: number) {
       asked.push('getImageData');
-      const drawn = Array.from({ length: height }, (_, y) => Array.from({ length: width }, () => this.rows[top + y] ?? [0, 0, 0, 0])).flat(2);
-      return { data: Uint8ClampedArray.from(drawn, answer) };
+      const drawn = new Uint8ClampedArray(width * height * 4);
+      for (let y = 0; y < height; y++) this.rows[top + y]?.forEach((value, channel) => {
+        for (let at = y * width * 4 + channel; at < (y + 1) * width * 4; at += 4) drawn[at] = value;
+      });
+      return { data: drawn.map(answer) };
     }
     toBlob(done: (blob: Blob) => void, type: string) {
       asked.push('toBlob');

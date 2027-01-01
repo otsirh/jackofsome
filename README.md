@@ -538,6 +538,27 @@ the ratio each time the page gets another size as well. The small pages in pdf-p
 by the window. While somebody pulls at its edge, the old pictures are only stretched. Once it has kept still for 0.2
 seconds, those near the screen are drawn anew.
 
+An image that is drawn and saved anew may come out worse than it was: a browser writes a PNG with 32 bits for each pixel
+where a program had packed it with 8, and a photo that was saved roughly takes more room when it is saved finely, and
+still loses a little more. So `barePicture()` (`bare.ts`) takes the picture out of a PNG, a JPEG or a WebP as it is
+stored there, to the last bit. It never hands over the file itself, and nothing that cannot be seen:
+
+- Only the parts that the picture needs are kept, and not the notes, the small copy of the image, a color profile or
+  what stands behind the end.
+- The stored data has to be as long as the image is high, and no longer: a program that cuts an image may change only
+  the height that the file says. A PNG is unpacked for this and a JPEG followed block by block. Of a WebP only the
+  browser can tell, so it is given the same file without its last bytes, and with a row more, and has to refuse both.
+- JPEG and WebP store an image in squares of 8 or 16 pixels, and a cut may leave up to 15 rows in the last ones, enough
+  for a line of small print. A program that saves an image fills them up with the pixels at the edge, so what goes on
+  very differently is a remnant. How differently is too much depends on the quality. That was measured on 2027-01-01,
+  with text, photos and noise at qualities from 5 to 95.
+- In a PNG the pixels that are not there at all may still have the colors of what was rubbed out. So all of them have to
+  have the same color. A WebP that can be seen through is not taken out at all.
+- The result is opened and has to look like the image did, pixel by pixel. So a photo that a note turns, and one whose
+  color profile matters, do not pass either.
+
+Whatever does not pass is drawn anew.
+
 A JPEG has no transparency, and where an image has nothing, the browser writes black. So an image that can be
 see-through gets white under it before it is saved as a JPEG. Whether anything in it is see-through, `isSeeThrough()`
 tells from its pixels. The kind of file does not say: a screenshot in HEIC often has a layer for transparency and is
@@ -2300,9 +2321,10 @@ chosen there. Only the pen needs a pointer: what it has drawn can be moved and d
 Turns images into JPG, PNG or WebP and shrinks them to a given file size or to a given long side.
 When the file has to fit a limit, `fit.ts` lowers the quality first, but only until it starts to show, and only then
 the dimensions: a large image at slightly lower quality keeps more than a small one at high quality. Saved again in
-its own format, an image never comes out heavier than the original. Images are processed one at a time, because each
-takes up memory for all of its pixels. Several finished images are downloaded in one ZIP, without compression: the images
-are already compressed.
+its own format and size, an image may be lighter already than the best that the browser makes of it. Then its picture is
+taken out of its file as it is, and loses nothing (`barePicture()`, see "Images"). Images are processed one at a time,
+because each takes up memory for all of its pixels. Several finished images are downloaded in one ZIP, without
+compression: the images are already compressed.
 
 A limit can be typed together with its unit, as any of the languages writes it: "2 MB", "500 кБ", "1200 px". The list
 beside the field then shows which unit was understood. Only the units that the form itself offers count (`splitUnit()`
@@ -2316,6 +2338,9 @@ Limitations:
 - Of an animation (GIF, PNG, WebP, AVIF or HEIC), only the first frame remains, and of a drawing (SVG) that moves, only
   one moment. Its row says so.
 - Colors become sRGB. An image in Display P3 loses its most saturated colors.
+- Not every image can be taken out of its file as it is: not one that moves, that a note turns, or that has other colors
+  than sRGB, no WebP that can be seen through, and none with something in it that is not seen. Saved again in its own
+  format, such an image may come out heavier than it was, and smaller if there is a limit, even one that it was within.
 - Sizes are in thousands, not in 1024s: 1 MB is 1,000,000 bytes. This way the file also fits where the limit is counted
   the other way.
 - WebP is offered only if the browser can save it.
