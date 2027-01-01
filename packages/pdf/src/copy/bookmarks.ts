@@ -1,12 +1,11 @@
 import {
-  PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString, type PDFDocument, type PDFObject, type PDFPage, type PDFPageLeaf,
+  PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString, type PDFDocument, type PDFObject, type PDFPage,
 } from '@cantoo/pdf-lib';
 import { breathe } from '@jackofsome/kit';
 import { integerIn } from '../objects.ts';
-import { numbersIn, shownBox } from './drawn.ts';
-import { around, type Box, type Point } from './geometry.ts';
-import { placeOf, placesIn, textIn } from './names.ts';
-import { shownRotation } from './pages.ts';
+import { numbersIn } from './drawn.ts';
+import { placeOf, placesIn } from './names.ts';
+import { onPicture, shownRotation, turned, viewIn, type View } from './views.ts';
 
 const name = PDFName.of;
 
@@ -30,12 +29,6 @@ interface Place<Page> {
   /** How far the page was turned when it was seen like that. */
   rotation: number;
 }
-
-/** What of a page is to be seen: in which way, and the numbers that go with that. One that is not said is up to the reader. */
-type View = [way: string, ...numbers: (number | null)[]];
-
-/** All the ways, and how many numbers go with each of them (ISO 32000-2, table 149). */
-const WAYS = new Map([['XYZ', 3], ['Fit', 0], ['FitB', 0], ['FitH', 1], ['FitBH', 1], ['FitV', 1], ['FitBV', 1], ['FitR', 4]]);
 
 // -------------------------------------------------------------------- reading
 
@@ -149,16 +142,6 @@ function placesOf<Page>(
   };
 }
 
-function viewIn(place: PDFArray): View {
-  const way = textIn(place.lookup(1)) ?? '';
-  const numbers = Array.from({ length: WAYS.get(way) ?? 0 }, (_, index) => {
-    const number = place.lookup(2 + index);
-    return number instanceof PDFNumber ? number.asNumber() : null;
-  });
-  // Something may be wrong with that, but the page is known.
-  return WAYS.has(way) && !(way === 'FitR' && numbers.includes(null)) ? [way, ...numbers] : ['XYZ', null, null, null];
-}
-
 /** The upper left corner of a part of the structure, if it says where it is. */
 function viewOfPart(part: PDFDict): View {
   const layout = part.lookup(name('A'));
@@ -210,51 +193,6 @@ function* partsAround(part: PDFDict): Generator<PDFDict | undefined> {
     yield outer;
     outer = outer.lookup(name('P'));
   }
-}
-
-// --------------------------------------------------------- what is to be seen
-
-/** The corner that a page begins in, if it is shown turned by so much. From there one reads to the right and down. */
-const startOf = ([left, bottom, right, top]: Box, rotation: number): Point => [rotation < 180 ? left : right, rotation % 270 === 0 ? top : bottom];
-
-/** The place on the page that goes into the corner of the window, and how large all is. Nothing if the page or a part of it is to fill the window. */
-function cornerIn([way, one = null, other = null, zoom = null]: View): [x: number | null, y: number | null, zoom: number | null] | undefined {
-  if (way === 'XYZ') return [one, other, zoom];
-  if (way === 'FitH' || way === 'FitBH') return [null, one, null];
-  if (way === 'FitV' || way === 'FitBV') return [one, null, null];
-  return undefined;
-}
-
-/** The same view on a picture of the page. That is upright and begins at zero, whichever part of its sheet the page shows and however far it is turned. */
-function onPicture(view: View, page: PDFPageLeaf, picture: PDFPage): View {
-  const [box, rotation, { width, height }] = [shownBox(page), shownRotation(page), picture.getSize()];
-  const [start, end] = [startOf(box, rotation), startOf(box, (rotation + 180) % 360)];
-  /** How far a place is from where the page begins, if the whole way is as long as this on the picture. There is nothing outside of it. */
-  const far = (axis: 0 | 1, place: number | null, whole: number) => {
-    const way = (((place ?? start[axis]) - start[axis]) * whole) / (end[axis] - start[axis]);
-    return Math.min(Math.max(way, 0), whole);
-  };
-  const at = (x: number | null, y: number | null): Point =>
-    (rotation % 180 === 0 ? [far(0, x, width), height - far(1, y, height)] : [far(1, y, width), height - far(0, x, height)]);
-
-  const corner = cornerIn(view);
-  if (corner) return ['XYZ', ...at(corner[0], corner[1]), corner[2]];
-  const [way, left, bottom, right, top] = view;
-  return way === 'FitR' ? [way, ...around([at(left!, bottom!), at(right!, top!)])] : view;
-}
-
-/**
- * The same view on a page that has been turned further. What was to the right of a place or below it may be to its left now,
- * or above it, and nobody would look there. So the window begins at the nearest place from which all of that lies ahead.
- */
-function turned(view: View, page: PDFPage, before: number): View {
-  const corner = cornerIn(view);
-  const after = page.getRotation().angle;
-  if (!corner || after === before) return view;
-  const box = shownBox(page.node);
-  const [old, start] = [startOf(box, before), startOf(box, after)];
-  const at = (axis: 0 | 1) => (old[axis] === start[axis] ? corner[axis] : null) ?? start[axis];
-  return ['XYZ', at(0), at(1), corner[2]];
 }
 
 // -------------------------------------------------------------------- writing

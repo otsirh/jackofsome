@@ -1820,14 +1820,15 @@ an invoice, and there may be only one in it.
 
 The bookmarks, the list of contents that readers show beside the pages, come along as far as they lead to a kept page
 (`copy/bookmarks.ts`), with their texts, colors and places, also if that page was moved or saved as a picture. If it was
-turned, the window begins where all that came after the place still lies to the right or below. A bookmark says what is
-on its page. So the one for a deleted page is left out with all of its words, and what is under it moves up into its
-place. A heading that leads nowhere by itself stays as long as something under it does. An address, a script or another
-file is not taken along, and neither is a bookmark whose place cannot be found: a script may go to any page, and the
-place may have been on one that somebody removed earlier. The list is read as pdf.js reads it, even if it goes in
-circles or its numbers are wrong, and is written anew from nothing but what it says. The bookmarks of several files
-follow each other as the files do. No heading says which file they are from, because what that was called on somebody's
-computer is in none of the documents, and whoever gets the new one would read it there.
+turned, the window begins where all that came after the place still lies to the right or below. Links, and buttons that
+go to a page, lead to the same place as a bookmark would (`copy/views.ts`). A bookmark says what is on its page. So the
+one for a deleted page is left out with all of its words, and what is under it moves up into its place. A heading that
+leads nowhere by itself stays as long as something under it does. An address, a script or another file is not taken
+along, and neither is a bookmark whose place cannot be found: a script may go to any page, and the place may have been
+on one that somebody removed earlier. The list is read as pdf.js reads it, even if it goes in circles or its numbers are
+wrong, and is written anew from nothing but what it says. The bookmarks of several files follow each other as the files
+do. No heading says which file they are from, because what that was called on somebody's computer is in none of the
+documents, and whoever gets the new one would read it there.
 
 The new file says in which language it is, because a screen reader chooses its voice by that. If it is made of several
 files, it says as much as they agree on: with one in American and one in British English that it is in English, with one
