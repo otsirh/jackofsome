@@ -125,7 +125,10 @@ for (const [tool, file, ending] of [['pdf-compress', contract, 'pdf'], ['resize'
       await site.onPaper(sheet, async () => {
         expect(await linesOf(page.locator('.file-name').last()), sheet).toBeGreaterThan(1.5);
         // The sizes of all files together come first, where the list begins, and do not lie over the file that the page was scrolled to.
-        const [total, first, second] = [(await page.locator('.files-total').boundingBox())!, (await rows.first().boundingBox())!, (await rows.nth(1).boundingBox())!];
+        // All of them at the same moment: a row gets lower once its file is done.
+        const [total, first, second] = await page.evaluate(() => (
+          [document.querySelector('.files-total')!, ...document.querySelectorAll('.file-row')].map((element) => element.getBoundingClientRect().toJSON() as DOMRect)
+        )) as [DOMRect, DOMRect, DOMRect];
         expect(total.y + total.height, sheet).toBeLessThanOrEqual(first.y);
         expect(total.x, sheet).toBeCloseTo(first.x, 0);
         // Of the bar that they stand in on a phone neither the room nor the lines around it are left.

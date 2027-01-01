@@ -136,11 +136,16 @@ for (const [tool, sheet] of Object.entries(SHEETS)) {
     const touch = (type: string) => page.evaluate((type) => {
       document.body.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'touch', bubbles: true }));
     }, type);
+    // Where a browser glides nowhere, as on Windows without its animations, the page may have got there before the finger comes.
+    const pressedAt = await page.evaluateHandle(() => {
+      const pressedAt = { scrollY: 0 };
+      addEventListener('pointerdown', () => (pressedAt.scrollY = scrollY), true);
+      return pressedAt;
+    });
     const expectOnlyAfterIt = async (keyboard: number) => {
-      const { top } = await place(page);
       await site.openKeyboard(keyboard);
       await page.waitForTimeout(500);
-      expect((await place(page)).top).toBeCloseTo(top, 0);
+      expect(await pressedAt.evaluate((pressedAt) => scrollY - pressedAt.scrollY)).toBeCloseTo(0, 0);
       await touch('pointerup');
       await expect.poll(async () => (await place(page)).bottom).toBeLessThan(HEIGHT - keyboard - STRIP);
       await site.comeToRest();

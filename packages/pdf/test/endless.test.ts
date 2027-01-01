@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import { describe, expect, onTestFinished, test } from 'vitest';
 import { outsideFont, rawPdf, stream, type Stream } from '../../e2e/src/samples/rawPdf.ts';
@@ -58,7 +59,9 @@ async function read(draws: string, objects: Record<number, string | Stream>, scr
   });
   const other = spawn(process.execPath, ['--max-old-space-size=200', '--input-type=module', '-'], { stdio: ['pipe', 'ignore', 'ignore', 'ipc'], serialization: 'advanced' });
   onTestFinished(() => void other.kill('SIGKILL'));
-  other.stdin!.end(`${script}\nawait (${readBoth})(await import('file://${PDFJS}legacy/build/pdf.min.mjs'), '${PDFJS}');`);
+  // On Windows the folder has backslashes in it.
+  const reader = pathToFileURL(`${PDFJS}legacy/build/pdf.min.mjs`).href;
+  other.stdin!.end(`${script}\nawait (${readBoth})(await import(${JSON.stringify(reader)}), ${JSON.stringify(PDFJS)});`);
   other.send(bytes);
   return new Promise((resolve, reject) => {
     other.on('message', (answer) => resolve(answer as Read));
