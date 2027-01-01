@@ -36,13 +36,19 @@ export const IN_TEX: Readonly<Record<string, string>> = {
   union: '∪', intersection: '∩', logicaland: '∧', logicalor: '∨', equivalence: '≡', asteriskmath: '∗',
 };
 
-const LETTER_OF: ReadonlyMap<string, string> = new Map([...STANDARD_NAMES.map((name, index): [string, string] => [name, LETTERS[index]!]), ...Object.entries(MORE), ...Object.entries(IN_TEX)]);
-const NAME_OF: ReadonlyMap<string, string> = new Map(Array.from(LETTER_OF, ([name, letter]) => [letter, name]));
+const LATIN = [...STANDARD_NAMES.map((name, index): [string, string] => [name, LETTERS[index]!]), ...Object.entries(MORE), ...Object.entries(IN_TEX)];
+/** The letters of Bulgarian, Russian and their neighbours have a number for a name, from this one on, and the small ones 48 more. */
+const CYRILLIC = ([[10017, 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯҐЂЃЄЅІЇЈЉЊЋЌЎ'], [10145, 'ЏѢѲѴ']] as const).flatMap(([first, letters]) => Array.from(letters, (letter, index): [string, string][] => [
+  [`afii${first + index}`, letter], [`afii${first + index + 48}`, letter.toLowerCase()],
+]).flat());
+
+const LETTER_OF: ReadonlyMap<string, string> = new Map([...LATIN, ...CYRILLIC, ['afii61352', '№']]);
+const NAME_OF: ReadonlyMap<string, string> = new Map(LATIN.map(([name, letter]) => [letter, name]));
 
 /** Names with a number of which readers believe that it says which letter it is. In some fonts it only says how many there were before. */
 const NUMBERED = /^(?:G[\da-f]{2}|g[\da-f]{4}|c\d{2,3}|H\d{5}|SF\d{6})$/i;
 
-/** What fonts call the letter that this text is, if it is one of these. */
+/** What fonts call the letter that this text is, if it is one that the old encodings have or the fonts of TeX. */
 export const nameOfLetter = (text: string | undefined): string | undefined => (text === undefined ? undefined : NAME_OF.get(text));
 
 /** The character that the name of a letter stands for, as far as it is one of these, or says so itself. */

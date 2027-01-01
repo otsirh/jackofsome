@@ -56,15 +56,21 @@ export function outlines(glyphs: Uint8Array[], advances: number[]): Record<strin
 export const trueType = (letters: string[], more: Record<string, Uint8Array> = {}): Uint8Array =>
   fontFile({ ...outlines([box([500, 700]), ...letters.map((letter) => (letter === ' ' ? new Uint8Array() : box(sizeOf(letter))))], [600, ...letters.map(advanceOf)]), ...more });
 
+/** A list of codes with two bytes each, for the letters from number 1 on. */
+function listOf(codes: number[]): Uint8Array {
+  const rows = codes.map((code, index) => [code, index + 1] as const).sort(([one], [other]) => one - other);
+  const ends = [...rows.map(([code]) => code), 0xffff];
+  const list = words(...ends, 0, ...ends, ...rows.map(([code, id]) => id - code), 1, ...ends.map(() => 0));
+  return join(words(4, list.length + 14, 0, ends.length * 2, 0, 0, 0), list);
+}
 /** The table that says which letter a code stands for: once for the codes as they are, once for a font that has signs of its own. */
 export function lookup(codes: number[]): Uint8Array {
   const bytes = new Uint8Array(256);
   codes.forEach((code, index) => (bytes[code] = index + 1));
-  const segments = codes.map((code, index) => [0xf000 + code, index + 1] as const).sort(([one], [other]) => one - other);
-  const ends = [...segments.map(([code]) => code), 0xffff];
-  const signs = words(...ends, 0, ...ends, ...segments.map(([code, id]) => id - code), 1, ...ends.map(() => 0));
-  return join(words(0, 2, 1, 0, 0, 20, 3, 0, 0, 282), words(0, 262, 0), bytes, words(4, signs.length + 14, 0, ends.length * 2, 0, 0, 0), signs);
+  return join(words(0, 2, 1, 0, 0, 20, 3, 0, 0, 282), words(0, 262, 0), bytes, listOf(codes.map((code) => 0xf000 + code)));
 }
+/** The same by the characters themselves. */
+const characters = (letters: string[]): Uint8Array => join(words(0, 1, 3, 1, 0, 12), listOf(letters.map((letter) => letter.charCodeAt(0))));
 
 /** The table that says what the letters are called. Those without a name have that of the sign for a missing one. */
 export function called(names: (string | undefined)[]): Uint8Array {
@@ -194,4 +200,30 @@ const chrome: Program = (texts) => {
   });
 };
 
-export const PROGRAMS: Record<string, Program> = { LibreOffice: libreOffice, macOS: quartz, Word: word, cairo, Chrome: chrome };
+/** What the letters of Bulgarian and Russian are called in fonts. `А` is the first one, and `а` comes 48 later. */
+const nameOf = (letter: string): string => {
+  const index = 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'.indexOf(letter.toUpperCase());
+  return index < 0 ? nameOfLetter(letter)! : `afii${10017 + index + (letter === letter.toUpperCase() ? 0 : 48)}`;
+};
+
+/**
+ * One byte for each letter, which is its code in Windows. Others, here those of Bulgarian, take the numbers that are free, in the
+ * order in which they come up, and have a name. Nothing else says which letter is which. Of a letter that the document does not
+ * have the width is 0. Many documents of offices are like that.
+ */
+const distiller: Program = (texts) => {
+  const letters = inOrder(texts);
+  const others = letters.filter((letter) => letter >= '\x7f');
+  const codeOf = (letter: string) => (letter < '\x7f' ? letter.charCodeAt(0) : 128 + others.indexOf(letter));
+  const [first, last] = [Math.min(...letters.map(codeOf)), Math.max(...letters.map(codeOf))];
+  const all = Array.from({ length: last - first + 1 }, (_, index) => letters.find((letter) => codeOf(letter) === first + index));
+  const title = 'HJKLMN+TimesNewRomanPSMT';
+  return document(texts.map((text) => `BT /TT0 1 Tf 12 0 0 12 72 720 Tm <${Array.from(text, (letter) => hex(codeOf(letter), 2)).join('')}> Tj ET`), '/TT0 20 0 R', {
+    20: `<< /Type /Font /Subtype /TrueType /BaseFont /${title} /FirstChar ${first} /LastChar ${last} /Widths [${all.map((letter) => (letter ? advanceOf(letter) : 0)).join(' ')}] /FontDescriptor 21 0 R
+/Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [128 ${others.map((letter) => `/${nameOf(letter)}`).join(' ')}] >> >>`,
+    21: descriptor(title, 32, '/FontFile2 22 0 R'),
+    22: packed(trueType(letters, { cmap: characters(letters) })),
+  });
+};
+
+export const PROGRAMS: Record<string, Program> = { LibreOffice: libreOffice, macOS: quartz, Word: word, cairo, Chrome: chrome, Distiller: distiller };

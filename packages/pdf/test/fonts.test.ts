@@ -218,7 +218,7 @@ describe('a font does not say all of its letters', () => {
     // What was read before is only the number of the letter.
     ['CFF: a table that lacks a letter, and nobody asks for its name', { names: itself, codeOf: byNumber, table: 'BeVx ' }, 'V $', 'V �'],
     ['CFF: a table that lacks the space', { names: itself, codeOf: byNumber, table: 'BeVCx' }, 'V C', STAYS],
-    ['drawings: names that are words, of which some are known only to readers', { isDrawn: true, names: (letter) => (letter === 'C' ? 'afii10019' : letter) }, 'V В', 'V В'],
+    ['drawings: names that are words, of which some are known only to readers', { isDrawn: true, names: (letter) => (letter === 'C' ? 'afii10846' : letter) }, 'V ә', 'V ә'],
     ['drawings: names that only count the letters, and codes that letters have everywhere', { isDrawn: true, names: byCount }, 'V C', STAYS],
     ['drawings: names and codes that only count the letters', { isDrawn: true, names: byCount, codeOf: byNumber }, '� �', '� �'],
     ['drawings: a table that lacks a letter, and nobody asks for its name', { isDrawn: true, names: itself, codeOf: byNumber, table: 'BeVx ' }, 'V $', 'V �'],

@@ -171,7 +171,7 @@ function simple(context: PDFContext, font: PDFDict, shown: Shown): Made {
   for (const { code, id, name, text } of program instanceof TrueType ? [] : letters) {
     // For a name without a shape readers draw the sign for a missing letter, and for a code without a name nothing at all.
     if (id === undefined && name === undefined) continue;
-    const stays = name !== undefined && (isByName ? Boolean(text) || isTelling(name) : !taken.has(name) && (text ? nameOfLetter(text) === name : isTelling(name)));
+    const stays = name !== undefined && (isByName ? Boolean(text) || isTelling(name) : !taken.has(name) && isTelling(name) && (!text || letterNamed(name) === text));
     const own = stays ? name : `g${code}`;
     names.set(code, own);
     taken.add(own);
