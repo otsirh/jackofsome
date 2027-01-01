@@ -83,6 +83,14 @@ export function leadTo(message: HTMLElement): void {
   glide((behavior) => message.scrollIntoView({ behavior, block: message.offsetHeight > innerHeight / 2 ? 'start' : 'center', inline: 'start' }));
 }
 
+/** Shows something from its start, by its `scroll-margin` below the toolbar. Why not `scrollIntoView()`: see `keepInSight()` in keyboard.ts. */
+export function leadToStart(element: HTMLElement): void {
+  glide((behavior) => {
+    const { top } = element.getBoundingClientRect();
+    window.scrollTo({ top: window.scrollY + top - parseFloat(getComputedStyle(element).scrollMarginTop), behavior });
+  });
+}
+
 /** The messages that came while the person was at work and that they have not seen yet, the oldest first. */
 let unseen: readonly HTMLElement[] = [];
 const listeners = new Set<() => void>();

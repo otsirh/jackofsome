@@ -49,9 +49,8 @@ export function useKeyboard(next: (last: HTMLElement) => HTMLElement | null, wor
     ignoreHeldKey();
   });
 
-  // By no more than it takes. A toolbar that stays on the screen can lie over it: the `scroll-margin` in the CSS is for that.
   useEffect(() => {
-    if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (on) keepInSight(on);
   }, [on, work]);
 
   /**
@@ -74,6 +73,18 @@ export function useKeyboard(next: (last: HTMLElement) => HTMLElement | null, wor
     takeFocus,
     asksToPut,
   };
+}
+
+/**
+ * Scrolls by no more than it takes. A toolbar that stays on the screen can lie over something: the `scroll-margin` in the CSS
+ * is for that. Chrome 109 cuts it off where the box with the pages begins, which scrolls from side to side, and leaves what
+ * is near the start of the first page under the toolbar.
+ */
+function keepInSight(element: HTMLElement): void {
+  element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const { top, height } = element.getBoundingClientRect();
+  const margin = parseFloat(getComputedStyle(element).scrollMarginTop);
+  if (top < margin && margin + height < innerHeight) window.scrollTo({ top: window.scrollY + top - margin, behavior: 'instant' });
 }
 
 /**
