@@ -1,4 +1,4 @@
-import { decodePDFRawStream, PDFDict, PDFDocument, PDFName, type PDFRawStream, type PDFTextField } from '@cantoo/pdf-lib';
+import { decodePDFRawStream, PDFBool, PDFDict, PDFDocument, PDFName, type PDFRawStream, type PDFTextField } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -277,16 +277,57 @@ describe('what cannot be written is reported as it is seen, with its place', () 
   });
 });
 
-test('the font does not say in which order its letters were written', async () => {
-  const fontOf = async (name: string) => {
-    const file = await form();
-    const { pages } = await read(file);
-    const items = [placed(name), placed('Опит, Езици', 1)];
-    const made = await PDFDocument.load(await exportPdf({ bytes: file, password: null, pages, widgets: [], changes: {}, items, loadFont: async (id) => fontBytes(id), lang: 'bg' }));
-    const fonts = made.context.enumerateIndirectObjects().flatMap(([, object]) => (object instanceof PDFDict && object.has(PDFName.of('FontFile2')) ? [object.lookup(PDFName.of('FontFile2'))] : []));
-    expect(fonts).toHaveLength(1);
-    return Buffer.from(decodePDFRawStream(fonts[0] as PDFRawStream).decode());
-  };
+/** The fonts that the letters of these are in, once both are in the file. */
+async function fontsOf(file: Uint8Array, changes: FieldValues, items: Item[] = []): Promise<string[]> {
+  const { pages, widgets } = await read(file);
+  const made = await PDFDocument.load(await exportPdf({ bytes: file, password: null, pages, widgets, changes, items, loadFont: async (id) => fontBytes(id), lang: 'bg' }));
+  return made.context.enumerateIndirectObjects().flatMap(([, object]) => {
+    const font = object instanceof PDFDict ? object.lookup(PDFName.of('FontFile2')) : undefined;
+    return font ? [Buffer.from(decodePDFRawStream(font as PDFRawStream).decode()).toString('base64')] : [];
+  });
+}
+
+describe('the font does not say in which order its letters were written', () => {
   // The same letters, written by two persons with other names.
-  expect((await fontOf('Мартин Желев')).equals(await fontOf('Желев Мартин'))).toBe(true);
+  const names = ['Мартин Желев', 'Желев Мартин'];
+  const long = (letter: string) => `ب${letter.repeat(60)}`;
+  test.each<[string, string[], (name: string) => Promise<string[]>]>([
+    ['on a page', names, async (name) => fontsOf(await form(), {}, [placed(name), placed('Опит, Езици', 1)])],
+    ['in a field', names, async (name) => fontsOf(await form(), { name })],
+    // There each letter stands alone, in another shape than in a word.
+    ['in a field with a cell for each letter', ['علي', 'ليع'], async (name) => fontsOf(await form((field) => {
+      field.setMaxLength(8);
+      field.enableCombing();
+    }), { name })],
+    // Where a long word goes on in the next line, its letters get shapes that they have nowhere else.
+    ['in a field of several lines', [`${long('ع')}\n${long('ل')}`, `${long('ل')}\n${long('ع')}`],
+      async (name) => fontsOf(await form((field) => {
+        field.enableMultiline();
+        field.setFontSize(20);
+      }), { name })],
+    ['in a menu', names, async (name) => {
+      const doc = await PDFDocument.create();
+      const menu = doc.getForm().createDropdown('menu');
+      menu.addOptions(names.map((option) => option.toUpperCase()));
+      menu.addToPage(doc.addPage(), { x: 50, y: 600, width: 200, height: 20 });
+      return fontsOf(await doc.save({ updateFieldAppearances: false }), { menu: [name.toUpperCase()] });
+    }],
+    // A form can ask for all of its fields to be drawn anew.
+    ['in a field that was filled in before', names, async (name) => {
+      const doc = await PDFDocument.create();
+      const page = doc.addPage();
+      const fields = ['name', 'year'].map((id, index) => {
+        const field = doc.getForm().createTextField(id);
+        field.addToPage(page, { x: 50, y: 600 - 50 * index, width: 200, height: 20 });
+        return field;
+      });
+      fields[0]!.setText(name);
+      doc.getForm().acroForm.dict.set(PDFName.of('NeedAppearances'), PDFBool.True);
+      return fontsOf(await doc.save({ updateFieldAppearances: false }), { year: '2027' });
+    }],
+  ])('%s', async (_, [one, other], fontsWith) => {
+    const fonts = await fontsWith(one!);
+    expect(fonts.length).toBeGreaterThan(0);
+    expect(await fontsWith(other!)).toEqual(fonts);
+  });
 });

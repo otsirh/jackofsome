@@ -9,7 +9,7 @@ import type { Box } from '@jackofsome/pdf/over';
 import { load, save } from '@jackofsome/pdf/write';
 import { fieldText, plainText, seenWith } from './characters.ts';
 import { count, entry, inherited } from './entries.ts';
-import { contentFor, drawValue, nameFont, wholeText, type Drawing } from './field-text.ts';
+import { contentFor, layOut, nameFont, wholeText, type Drawing, type LaidOut } from './field-text.ts';
 import { drawnStates, findFields, flagsOf, nameApart, optionsOf, secretsIn, valueIn, widgetDict, type FormField } from './fields.ts';
 import { draw, frameOf, placeOf, toDraw } from './frame.ts';
 import { boxIn, invert, multiply, pointIn } from './geometry.ts';
@@ -116,11 +116,17 @@ async function make(
     const failing = writer.failing(written.text);
     if (failing.length > 0) throw new UnsupportedCharactersError(failing, written);
   }
-  writer.number();
-  const form = await fillFields(doc, writer, input.widgets, input.changes);
-  const items = await drawItems(doc, writer, input, cutShort);
+  const lines = new Map(input.items.map((item) => [item, linesOf(item, writer)]));
+  const fields = await layOutFields(doc, writer, input.widgets, input.changes);
+  writer.number([...lines.values(), fields.lines].flat());
+  const form = fields.fill();
+  const items = await drawItems(doc, writer, input, lines, cutShort);
   return { ...form, ...items, bytes: await save(doc) };
 }
+
+/** The lines of a text that goes onto a page. Anything else has none. */
+const linesOf = (item: Item, writer: TextWriter): Line[] =>
+  (item.kind === 'text' ? plainText(item.text).split('\n').map((line) => writer.layout(line, item.text)) : []);
 
 function writtenTexts({ widgets, changes, items }: ExportInput): WrittenText[] {
   const texts: WrittenText[] = [];
@@ -142,16 +148,22 @@ const INDICES = PDFName.of('I');
 const STYLE = PDFName.of('DA');
 const OFF = PDFName.of('Off');
 
+interface LaidOutFields {
+  /** What will be drawn in them. */
+  lines: Line[];
+  /**
+   * Fills them in. Returns the places that hold what was entered there, those that lack it, and the first thing that went wrong.
+   */
+  fill: () => Pick<Made, 'filled' | 'isFormUndrawn'> & { leftOut: Widget[]; cause?: unknown };
+}
+
 /**
- * Fills in the fields the user changed. One that cannot be written stays as it
- * was, and does not keep the others from being saved. Returns the places that hold
- * what was entered there, those that lack it, and the first thing that went wrong.
+ * Prepares the fields the user changed. One that cannot be written stays as it
+ * was, and does not keep the others from being saved.
  */
-async function fillFields(
-  doc: PDFDocument, writer: TextWriter, widgets: Widget[], changes: FieldValues,
-): Promise<Pick<Made, 'filled' | 'isFormUndrawn'> & { leftOut: Widget[]; cause?: unknown }> {
+async function layOutFields(doc: PDFDocument, writer: TextWriter, widgets: Widget[], changes: FieldValues): Promise<LaidOutFields> {
   const changed = widgets.filter((widget) => changes[widget.field] !== undefined);
-  if (changed.length === 0) return { filled: [], leftOut: [], isFormUndrawn: false };
+  if (changed.length === 0) return { lines: [], fill: () => ({ filled: [], leftOut: [], isFormUndrawn: false }) };
   const found = findFields(doc, changed);
   const { all, holders } = found;
   const form = doc.getForm().acroForm.dict;
@@ -202,38 +214,46 @@ async function fillFields(
   // No field is to blame if a font does not come, and the next time it may. So this alone still stops everything.
   await writer.prepare(texts);
 
-  const drawn = new Set<FormField>();
+  const ready = new Map<FormField, LaidOut[]>();
   for (const field of toDraw) {
-    const value = entered.get(field);
-    const isDrawn = attempt(() => {
-      if (field.kind === 'button') {
-        for (const place of field.widgets) {
-          const state = entry(place, 'AS');
-          const on = onState(place) ?? state;
-          // Any other state is not on, and has nothing to show.
-          if (state === on || state === OFF) show(place, drawState(doc, place, state));
-        }
-        return;
-      }
-      // Nothing about the field is changed before all of it is drawn.
-      const drawings = field.widgets.flatMap((place) => drawValue(form, place, contentOf(field, place), writer) ?? []);
-      for (const { place, stream } of drawings) show(place, form.context.obj({ N: stream }));
-      if (value) store(form, field, value, drawings);
-    });
-    if (!isDrawn) continue;
-    drawn.add(field);
-    if (value) filled.add(field);
+    if (field.kind === 'button') continue;
+    attempt(() => ready.set(field, field.widgets.flatMap((place) => layOut(form, place, contentOf(field, place), writer) ?? [])));
   }
-  if (entered.size > 0) nameFont(form, writer);
-  nameApart(doc, widgets, found);
-  const without = (fields: Set<FormField>, from: Widget[]) => {
-    const parts = new Set<PDFDict | undefined>([...fields].flatMap((field) => field.parts));
-    return from.filter((widget) => !parts.has(widgetDict(doc, widget)));
+  const fill = () => {
+    const drawn = new Set<FormField>();
+    for (const field of toDraw) {
+      const value = entered.get(field);
+      const isDrawn = (field.kind === 'button' || ready.has(field)) && attempt(() => {
+        if (field.kind === 'button') {
+          for (const place of field.widgets) {
+            const state = entry(place, 'AS');
+            const on = onState(place) ?? state;
+            // Any other state is not on, and has nothing to show.
+            if (state === on || state === OFF) show(place, drawState(doc, place, state));
+          }
+          return;
+        }
+        // Nothing about the field is changed before all of it is drawn.
+        const drawings = ready.get(field)!.map(({ draw }) => draw());
+        for (const { place, stream } of drawings) show(place, form.context.obj({ N: stream }));
+        if (value) store(form, field, value, drawings);
+      });
+      if (!isDrawn) continue;
+      drawn.add(field);
+      if (value) filled.add(field);
+    }
+    if (entered.size > 0) nameFont(form, writer);
+    nameApart(doc, widgets, found);
+    const without = (fields: Set<FormField>, from: Widget[]) => {
+      const parts = new Set<PDFDict | undefined>([...fields].flatMap((field) => field.parts));
+      return from.filter((widget) => !parts.has(widgetDict(doc, widget)));
+    };
+    // Readers show some fields that nothing can be written into. They still have to draw those themselves.
+    if (isNeeded && drawn.size === all.length && without(drawn, widgets).every(({ kind }) => kind === 'signature')) form.delete(flag);
+    const leftOut = without(filled, changed);
+    return { filled: changed.filter((widget) => !leftOut.includes(widget)), leftOut, cause, isFormUndrawn: form.has(flag) };
   };
-  // Readers show some fields that nothing can be written into. They still have to draw those themselves.
-  if (isNeeded && drawn.size === all.length && without(drawn, widgets).every(({ kind }) => kind === 'signature')) form.delete(flag);
-  const leftOut = without(filled, changed);
-  return { filled: changed.filter((widget) => !leftOut.includes(widget)), leftOut, cause, isFormUndrawn: form.has(flag) };
+  return { lines: [...ready.values()].flat().flatMap(({ lines }) => lines), fill };
 }
 
 function show(place: PDFDict, drawings: PDFDict | undefined): void {
@@ -361,7 +381,7 @@ function drawState({ context }: PDFDocument, target: PDFDict, state: PDFObject |
  * it lies under a field or a note.
  */
 async function drawItems(
-  doc: PDFDocument, writer: TextWriter, { pages, items, widgets }: ExportInput, cutShort: ReadonlySet<number>,
+  doc: PDFDocument, writer: TextWriter, { pages, items, widgets }: ExportInput, texts: ReadonlyMap<Item, Line[]>, cutShort: ReadonlySet<number>,
 ): Promise<Pick<Made, 'drawn' | 'places' | 'hasPictures' | 'enclosed'> & { covered: ReadonlySet<number> }> {
   separate(doc, new Set(items.map((item) => item.page)));
   const images = new Map<string, PDFImage>();
@@ -379,7 +399,6 @@ async function drawItems(
     if (settle(page.node, cutShort.has(index))) enclosed.add(index);
     const drawn: Drawn[] = [];
     all.set(index, drawn);
-    const texts = new Map(own.map((item) => [item, item.kind === 'text' ? plainText(item.text).split('\n').map((line) => writer.layout(line, item.text)) : []]));
     const toSheet = invert(info.transform);
     const taken = own.map((item) => boxIn(toSheet, roomOf(item, texts.get(item)!)));
     const lowered = lower(page.node, taken, known);

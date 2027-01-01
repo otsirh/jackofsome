@@ -39,11 +39,17 @@ export interface Drawing {
   style: string;
 }
 
+/** What a field shows in one of its places: the lines of it, and what draws them. */
+export interface LaidOut {
+  lines: Line[];
+  draw: () => Drawing;
+}
+
 /**
- * Draws what a field shows in one of its places, in the frame it has there. Undefined if that place is not on the page.
+ * Lays out what a field shows in one of its places, in the frame it has there. Undefined if that place is not on the page.
  * `form` is what all the fields have in common.
  */
-export function drawValue(form: PDFDict, place: PDFDict, content: Content, writer: TextWriter): Drawing | undefined {
+export function layOut(form: PDFDict, place: PDFDict, content: Content, writer: TextWriter): LaidOut | undefined {
   const frame = frameOf(place);
   if (!frame) return undefined;
   const { width, height, turn, box, inset, operators } = frame;
@@ -102,30 +108,35 @@ export function drawValue(form: PDFDict, place: PDFDict, content: Content, write
     }
   }
 
-  const used = new Map<string, PDFRef>();
-  const shown = lines.flatMap(({ line, left, baseline }) => [
-    setTextMatrix(1, 0, 0, 1, left, height - baseline),
-    ...writer.show(line, size, ({ name, ref }) => {
-      used.set(name, ref);
-      return `/${name}`;
-    }),
-  ]);
-  const paint = setFillingColor(componentsToColor(color)!);
-  const kept = cells > 0 ? keptOf(place, box) : undefined;
-  const resources = kept?.resources ?? form.context.obj({});
-  // A letter in a cell has room there, and is not cut where it comes close to the frame.
-  const side = cells > 0 ? 0 : inset;
-  resources.set(PDFName.of('Font'), form.context.obj(Object.fromEntries(used)));
-  const stream = draw(form.context, [
-    ...(kept?.operators ?? []),
-    concatTransformationMatrix(...turn),
-    pushGraphicsState(), ...(kept ? [] : operators), popGraphicsState(),
-    rectangle(side, inset, width - 2 * side, height - 2 * inset), clip(), endPath(),
-    beginMarkedContent('Tx'), pushGraphicsState(), ...ground, beginText(), paint, ...shown, endText(), popGraphicsState(), endMarkedContent(),
-  ], { BBox: box, Resources: resources });
-  // On one line: Preview and Safari do not show the drawing of a text, they draw it anew by this, and would not see a
-  // color that has a line to itself. The text would be black on every Mac and iPhone.
-  return { place, stream, style: `${paint} ${setFontAndSize(writer.base.name, redrawn ?? size)}` };
+  return {
+    lines: lines.map(({ line }) => line),
+    draw() {
+      const used = new Map<string, PDFRef>();
+      const shown = lines.flatMap(({ line, left, baseline }) => [
+        setTextMatrix(1, 0, 0, 1, left, height - baseline),
+        ...writer.show(line, size, ({ name, ref }) => {
+          used.set(name, ref);
+          return `/${name}`;
+        }),
+      ]);
+      const paint = setFillingColor(componentsToColor(color)!);
+      const kept = cells > 0 ? keptOf(place, box) : undefined;
+      const resources = kept?.resources ?? form.context.obj({});
+      // A letter in a cell has room there, and is not cut where it comes close to the frame.
+      const side = cells > 0 ? 0 : inset;
+      resources.set(PDFName.of('Font'), form.context.obj(Object.fromEntries(used)));
+      const stream = draw(form.context, [
+        ...(kept?.operators ?? []),
+        concatTransformationMatrix(...turn),
+        pushGraphicsState(), ...(kept ? [] : operators), popGraphicsState(),
+        rectangle(side, inset, width - 2 * side, height - 2 * inset), clip(), endPath(),
+        beginMarkedContent('Tx'), pushGraphicsState(), ...ground, beginText(), paint, ...shown, endText(), popGraphicsState(), endMarkedContent(),
+      ], { BBox: box, Resources: resources });
+      // On one line: Preview and Safari do not show the drawing of a text, they draw it anew by this, and would not see a
+      // color that has a line to itself. The text would be black on every Mac and iPhone.
+      return { place, stream, style: `${paint} ${setFontAndSize(writer.base.name, redrawn ?? size)}` };
+    },
+  };
 }
 
 /**
