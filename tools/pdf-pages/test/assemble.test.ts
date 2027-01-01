@@ -1,6 +1,6 @@
 import {
   degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFInvalidObject, PDFName, PDFNumber, PDFRawStream, PDFString, decodePDFRawStream,
-  type PDFContext, type PDFObject, type PDFPage,
+  type PDFContext, type PDFObject, type PDFRef, type PDFPage,
 } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
@@ -381,6 +381,32 @@ describe('layers', () => {
     expect(contains(all, 'KEPTLAYER')).toBe(true);
     expect(contains(all, 'SECRETLAYER')).toBe(false);
     expect(layersOf(await PDFDocument.load(result))).toEqual({ all: 1, off: 0 });
+  });
+
+  test('what is there on paper only stays so, and of several at most one is on', async () => {
+    const source = await make((doc) => {
+      const [paper, screen, other, secret] = ['paper', 'screen', 'other', 'secret'].map((title) => layer(doc, title)) as [PDFRef, PDFRef, PDFRef, PDFRef];
+      const onLayers = '/OC /L1 BDC 0 0 9 9 re f EMC /OC /L2 BDC 0 0 9 9 re f EMC /OC /L3 BDC 0 0 9 9 re f EMC';
+      drawn(doc, onLayers, doc.context.obj({ Properties: { L1: paper, L2: screen, L3: other } }));
+      drawn(doc, onLayer, doc.context.obj({ Properties: { L1: secret } }));
+      const AS = [
+        ...['View', 'Print'].map((Event) => ({ Event, OCGs: [paper, secret, screen], Category: [Event] })),
+        { Event: 'Export', OCGs: [secret], Category: ['Export'] },
+      ];
+      doc.catalog.set(n('OCProperties'), doc.context.obj({ OCGs: [paper, screen, other, secret], D: { AS, RBGroups: [[paper, other, secret], [screen, secret]] } }));
+    });
+    const doc = await PDFDocument.load(await assemble(new Map([['a', pdf(source)], ['b', pdf(source)]]), [page('a', 0), page('b', 0)]));
+    const settings = doc.catalog.lookup(n('OCProperties'), PDFDict).lookup(n('D'), PDFDict);
+    const layers = doc.catalog.lookup(n('OCProperties'), PDFDict).lookup(n('OCGs'), PDFArray).asArray();
+    /** Each layer by its name and by which of the two files it is from. */
+    const said = (list: PDFArray) => list.asArray().map((ref) => `${doc.context.lookup(ref, PDFDict).lookup(n('Name'), PDFString).decodeText()} ${layers.indexOf(ref) < 3 ? 'a' : 'b'}`);
+    const uses = settings.lookup(n('AS'), PDFArray);
+    expect(uses.asArray().map((_, index) => {
+      const use = uses.lookup(index, PDFDict);
+      return [String(use.lookup(n('Event'))), String(use.lookup(n('Category'))), ...said(use.lookup(n('OCGs'), PDFArray))];
+    })).toEqual(['a', 'b'].flatMap((file) => ['View', 'Print'].map((event) => [`/${event}`, `[ /${event} ]`, `paper ${file}`, `screen ${file}`])));
+    const choices = settings.lookup(n('RBGroups'), PDFArray);
+    expect(choices.asArray().map((_, index) => said(choices.lookup(index, PDFArray)))).toEqual([['paper a', 'other a'], ['paper b', 'other b']]);
   });
 
   test('a file with layers that no kept page is drawn on gets no list of them', async () => {

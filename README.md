@@ -1777,18 +1777,19 @@ A sample form for trying things out: `node tools/pdf-sign/test/make-sample.ts sa
 
 Merges PDF files and images (HEIC and SVG too), and moves, rotates and deletes pages. The new file is put together in
 `engine/assemble.ts` with copying of our own (`packages/pdf/src/copy/`, shared with pdf-redact). pdf-lib's own copying
-follows the links between pages, and a deleted page can stay hidden in the file. Here a reference to a page that was
-not chosen becomes empty. Many programs give one list of resources to all pages, and the same one to the drawings on
-them, to notes and to the form. Of each such list only what the kept pages draw is taken (`copy/resources.ts`),
-otherwise the pictures of the deleted pages would stay in the file. For the same reason the layers on which only deleted
-pages draw something are left out, and so are the articles that go on from page to page, and what a button on a deleted
-page stands for in its group. A field brings the fields above it along. In a damaged file anything may lead anywhere: a
-page or a bookmark may be in the place of such a field, and the height of a page may lead to the text of another one. So
-something counts as a page if it has what a page has, whatever it says of itself, and a drawing, a picture or a text
-comes along only with a page that shows it. `packages/pdf/test/left-out.test.ts` guards all this with documents made at
-random, in which everything has a word of its own: the new file must have those of the kept pages, and no others.
-Internal links lead to the page's new place. A page that a file lists in several places comes out as that many pages,
-for each to be turned by itself (`copy/duplicate.ts`, shared with pdf-sign).
+follows the links between pages, and a deleted page can stay hidden in the file. Here a reference to a page that was not
+chosen becomes empty. Many programs give one list of resources to all pages, and the same one to the drawings on them,
+to notes and to the form. Of each such list only what the kept pages draw is taken (`copy/resources.ts`), otherwise the
+pictures of the deleted pages would stay in the file. For the same reason the layers on which only deleted pages draw
+something are left out (of the others it stays known which are hidden, or only on paper), and so are the articles that
+go on from page to page, and what a button on a deleted page stands for in its group. A field brings the fields above it
+along. In a damaged file anything may lead anywhere: a page or a bookmark may be in the place of such a field, and the
+height of a page may lead to the text of another one. So something counts as a page if it has what a page has, whatever
+it says of itself, and a drawing, a picture or a text comes along only with a page that shows it.
+`packages/pdf/test/left-out.test.ts` guards all this with documents made at random, in which everything has a word of
+its own: the new file must have those of the kept pages, and no others. Internal links lead to the page's new place. A
+page that a file lists in several places comes out as that many pages, for each to be turned by itself
+(`copy/duplicate.ts`, shared with pdf-sign).
 
 Form fields can still be filled in (`copy/forms.ts`). By the standard all fields of one name are one, and whoever fills
 in one of them fills in the others. So the fields of a second file that have the same names as those of the first get a

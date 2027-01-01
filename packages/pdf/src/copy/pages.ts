@@ -22,7 +22,7 @@ const [PAGE, PAGES, CATALOG, STRUCTURE, ELEMENT] = [name('Page'), name('Pages'),
  */
 export class PageCopier {
   private readonly forms: FormMerger;
-  private readonly layers: Layers = { all: [], off: [] };
+  private readonly layers: Layers = { all: [], off: [], uses: [], choices: [] };
   private readonly languages: Language[] = [];
   /** The pages that something may lead to, and how far each was turned when the places on it were written down. */
   private readonly reached = new Map<PDFObject, { page: PDFPage; rotation: number }>();
@@ -360,6 +360,10 @@ function fixLink(link: PDFDict, targets: ReadonlyMap<PDFObject, PDFRef>, placeFo
 interface Layers {
   all: PDFObject[];
   off: PDFObject[];
+  /** When readers go by what a layer says of itself, such as that it is for paper only. */
+  uses: { Event: PDFName; Category: PDFName[]; OCGs: PDFRef[] }[];
+  /** Of the layers in each of these lists at most one is on at a time. */
+  choices: PDFRef[][];
 }
 
 /** A layer, and several together. pdf.js goes by nothing else to find out who sees what is drawn on it. */
@@ -408,10 +412,9 @@ function layersOf(objects: PDFObject[]): Set<PDFObject | undefined> {
 function copyLayers(doc: PDFDocument, copier: Copier, layers: Layers): void {
   const properties = doc.catalog.lookup(name('OCProperties'));
   if (!(properties instanceof PDFDict)) return;
-  const refs = (owner: PDFObject | undefined, key: string) => {
-    const list = owner instanceof PDFDict && owner.lookup(name(key));
-    return list instanceof PDFArray ? list.asArray().filter((item) => item instanceof PDFRef) : [];
-  };
+  const entry = (owner: PDFObject | undefined, key: string) => (owner instanceof PDFDict ? owner.lookup(name(key)) : undefined);
+  const itemsIn = (list: PDFObject | undefined) => (list instanceof PDFArray ? list.asArray() : []);
+  const refs = (owner: PDFObject | undefined, key: string) => itemsIn(entry(owner, key)).filter((item) => item instanceof PDFRef);
   const all = layersIn(doc);
   // pdf.js does without the whole list if one of them is not there, or is something else, and then shows all of the layers.
   if (!all.every((layer) => doc.context.lookup(layer) instanceof PDFDict)) return;
@@ -419,17 +422,31 @@ function copyLayers(doc: PDFDocument, copier: Copier, layers: Layers): void {
   const on = refs(settings, 'ON');
   const startsOff = settings instanceof PDFDict && settings.lookup(name('BaseState')) === name('OFF');
   const off = new Set([...(startsOff ? all.filter((layer) => !on.includes(layer)) : []), ...refs(settings, 'OFF')]);
+  const copies = new Map<PDFObject, PDFRef>();
   for (const layer of new Set(all)) {
     const copy = copier.copyOf(layer);
     if (!copy) continue;
+    copies.set(layer, copy);
     layers.all.push(copy);
     if (off.has(layer)) layers.off.push(copy);
   }
+  const copiesOf = (layers: PDFObject[]) => layers.flatMap((layer) => copies.get(layer) ?? []);
+  for (const item of itemsIn(entry(settings, 'AS'))) {
+    const use = doc.context.lookup(item);
+    const [Event, OCGs] = [entry(use, 'Event'), copiesOf(refs(use, 'OCGs'))];
+    const Category = itemsIn(entry(use, 'Category')).filter((word) => word instanceof PDFName);
+    if (Event instanceof PDFName && OCGs.length > 0) layers.uses.push({ Event, Category, OCGs });
+  }
+  for (const item of itemsIn(entry(settings, 'RBGroups'))) {
+    const choice = copiesOf(itemsIn(doc.context.lookup(item)));
+    if (choice.length > 1) layers.choices.push(choice);
+  }
 }
 
-function addLayers(result: PDFDocument, { all, off }: Layers): void {
+function addLayers(result: PDFDocument, { all, off, uses, choices }: Layers): void {
   if (all.length === 0) return;
-  result.catalog.set(name('OCProperties'), result.context.obj({ OCGs: all, D: { Order: all, OFF: off } }));
+  const settings = { Order: all, OFF: off, ...(uses.length > 0 && { AS: uses }), ...(choices.length > 0 && { RBGroups: choices }) };
+  result.catalog.set(name('OCProperties'), result.context.obj({ OCGs: all, D: settings }));
 }
 
 // ------------------------------------------------------------------- language
