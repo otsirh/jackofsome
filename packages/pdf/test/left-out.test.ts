@@ -463,6 +463,8 @@ interface Thing {
   /** What is asked for by name when it is drawn, and the list that it has for that, if it has one. */
   asks: (readonly [Kind, string])[];
   list?: List;
+  /** Whether it is a font whose letters are in the file. */
+  isInside?: boolean;
 }
 interface Field {
   ref: PDFRef;
@@ -470,6 +472,8 @@ interface Field {
   above?: Field;
   /** A list of its own, for the fonts that it may be filled in with. */
   list?: List;
+  /** What the one is called that it says it is to be filled in with. The form has it. */
+  font?: string;
 }
 interface Note {
   ref: PDFRef;
@@ -565,7 +569,7 @@ function maze(doc: PDFDocument, seed: number) {
       const letter = letters.length > 0 && chance(0.3) ? one(letters) : asking();
       letters.push(letter);
       letter.ref ??= context.register(context.flateStream(`9 0 d0\n${letter.content}`));
-      return { ...plain(own, { Type: 'Font', Subtype: 'Type3', Name: own, CharProcs: { a: letter.ref }, ...entry }), asks: letter.asks, list };
+      return { ...plain(own, { Type: 'Font', Subtype: 'Type3', Name: own, CharProcs: { a: letter.ref }, ...entry }), asks: letter.asks, list, isInside: true };
     },
     ExtGState: (depth) => {
       const [mask, font] = [chance(0.5) && form('a mask', depth + 1), chance(0.2) && thing('Font', depth + 1)];
@@ -715,6 +719,11 @@ function maze(doc: PDFDocument, seed: number) {
   const CO = fields.filter(() => chance(0.5)).map(({ ref }) => ref);
 
   const formList = chance(0.5) ? all : listOf(0.5, 1);
+  for (const field of fields) {
+    if (!formList.Font || chance(0.5)) continue;
+    field.font = one(Object.keys(formList.Font));
+    context.lookup(field.ref, PDFDict).set(n('DA'), PDFString.of(`/${field.font} 9 Tf 0 g`));
+  }
   catalog.set(n('AcroForm'), context.obj({ CO, DR: formList === all ? allRef : written(formList), Fields: [...(above ? [above] : []), ...fields.filter((field) => !field.above)].map(({ ref }) => ref) }));
   catalog.set(n('OCProperties'), context.obj({ OCGs: layers.map(({ ref }) => ref), D: { Name: text('the name of a set of layers'), Order: layers.map(({ ref }) => ref) } }));
   catalog.set(n('Threads'), context.obj(threads.map(({ ref }) => ref)));
@@ -761,7 +770,9 @@ function maze(doc: PDFDocument, seed: number) {
         }
         for (const look of looks) gather(look, hasForm ? [list, formList] : [list]);
       }
-      if (hasForm) for (const font of Object.values(formList.Font ?? {})) gather(font, [formList]);
+      // A font that is in the file is only for the fields that name it. The others come along with any field.
+      const named = notes.filter(isThere).map(({ field }) => field?.font);
+      if (hasForm) for (const [called, font] of Object.entries(formList.Font ?? {})) if (!font.isInside || named.includes(called)) gather(font, [formList]);
     }
     return words;
   };

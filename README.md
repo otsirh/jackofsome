@@ -1799,8 +1799,11 @@ file was put together from filled copies, and each copy is treated like a file o
 
 A field says by a name, such as `F1`, which font is for it, and programs give the same names to different fonts. So a
 second font of one name gets a number in the new form, and the fields of its file say that one (`copy/form-lists.ts`).
-The same font stays one. What somebody types in several fonts and sizes names them in another way, as on a website, and
-there is nothing to change in it.
+The same font stays one. One whose letters are in the file, and that only fields of deleted pages name, stays behind
+with them. Chrome would take nothing from it for another field (seen on 2027-01-02). The others come along with any
+field, because a reader may turn to them for letters that its own font lacks. What somebody types in several fonts and
+sizes names them in another way, as on a website. There is nothing to change in such a text, and with it all of them
+come along.
 
 What a form works out by itself, such as a total, goes on being worked out, in the same order. Scripts do that, and they
 reach for other fields by their names (`copy/scripts.ts`). In a form that got new names, its scripts get them too. But a
@@ -1962,9 +1965,10 @@ for each letter, and for those whose letters are small drawings (Type 3). Chrome
 that. A font that is not in the file, because everybody has it, as Arial and Times New Roman in many files of Word,
 tells the letters by its list of widths, and that is cut in the same way. A page without a box must not look other than
 before, so whatever is not certain stays as it is: fonts of other kinds, damaged ones, and those of which nobody can
-tell whether a code is a letter or only its number. So does a font that a form has for its fields, because whoever
-fills them in may need any letter of it. If a page with a box is written in such a font as well, the tool names the
-pages that still have it. A box on such a page makes it a picture.
+tell whether a code is a letter or only its number. So does a font that a field without a box is filled in with, because
+whoever does that may need any letter of it. One that only covered fields name does not come along at all. If a page
+with a box is written in such a font as well, the tool names the pages that still have it. A box on such a page makes it
+a picture.
 
 A page asks for its fonts, pictures and patterns by a name, and the names tell as well. Chrome divides a font with many
 letters into parts of 255, puts only those into the file that are needed, and calls each by the number of its object. So

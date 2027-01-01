@@ -1,5 +1,7 @@
-import { PDFArray, PDFDict, PDFInvalidObject, PDFName, PDFRawStream, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
-import { isSpace, nameOf, unpacked } from '../content.ts';
+import {
+  PDFArray, PDFDict, PDFHexString, PDFInvalidObject, PDFName, PDFRawStream, PDFString, type PDFObject, type PDFPageLeaf,
+} from '@cantoo/pdf-lib';
+import { Commands, isSpace, nameOf, unpacked } from '../content.ts';
 import { contentsOf, isPicture, masksOf, resourcesOf } from './drawn.ts';
 
 const name = PDFName.of;
@@ -43,6 +45,7 @@ export class UsedResources {
   private readonly read = new Map<PDFObject, Asked | undefined>();
   /** The lists of the form, its fields, drawings, patterns and fonts, by what each of them hangs on. */
   private readonly owned = new Map<PDFDict, List>();
+  private forAnyField?: PDFName[];
 
   /** `form` is the one that the fields on the pages belong to, if there are any. */
   constructor(private readonly form: PDFDict | undefined) {}
@@ -104,9 +107,13 @@ export class UsedResources {
       if (isPicture(look)) follow(DRAWING, look, []);
       else draw(look, this.listOn(look.dict, RESOURCES), ofForm ? [ofPage, ofForm] : [ofPage]);
     }
-    // Whoever fills in a field may need any of the fonts that the form has for it, or that it has a list of itself.
-    for (const list of [ofForm, ...notes.flatMap(withParents).map((field) => this.listOn(field, OF_FORM))]) {
+    // Whoever fills in a field may need any of the fonts that it has a list of itself, and some of those that the form has.
+    for (const list of notes.flatMap(withParents).map((field) => this.listOn(field, OF_FORM))) {
       for (const font of list?.all(FONT) ?? []) follow(FONT, font, [list!]);
+    }
+    if (ofForm) {
+      this.forAnyField ??= fontsForAnyField(ofForm.dict);
+      for (const one of [...this.forAnyField, ...notes.flatMap((note) => fontsFor(note, this.form))]) follow(FONT, ofForm.ask(FONT, one), [ofForm]);
     }
 
     for (const drawing of open) {
@@ -202,6 +209,45 @@ class List {
     }
     return isFewer ? result : undefined;
   }
+}
+
+/** Whether the file has the letters of this font itself. */
+export function isInside(font: PDFDict): boolean {
+  const below = font.lookup(name('DescendantFonts'));
+  const own = below instanceof PDFArray ? below.lookup(0) : font;
+  const descriptor = own instanceof PDFDict ? own.lookup(name('FontDescriptor')) : undefined;
+  return font.lookup(name('Subtype')) === name('Type3') || (descriptor instanceof PDFDict && FONT_FILES.some((key) => descriptor.has(key)));
+}
+export const FONT_FILES = ['FontFile', 'FontFile2', 'FontFile3'].map(name);
+
+/**
+ * What the fonts are called in the list of a form that are for any of its fields, whichever font the field names: those that are
+ * not in the file themselves. A reader may turn to them for letters that the other one lacks, and they do not tell any. One that is
+ * in the file often has only the letters of some field, and would tell them if this is on a page that stays behind. Chrome takes
+ * nothing from such a font for a field that does not name it.
+ */
+export function fontsForAnyField(list: PDFDict): PDFName[] {
+  const fonts = list.lookup(FONT);
+  return fonts instanceof PDFDict ? fonts.keys().filter((one) => {
+    const font = fonts.lookup(one);
+    return !(font instanceof PDFDict && isInside(font));
+  }) : [];
+}
+
+/**
+ * What the fonts are called that a text may be set in which somebody types into this field, or into another note with a text. They
+ * are in how it looks now, or in the list of the form.
+ */
+export function fontsFor(note: PDFDict, form: PDFDict | undefined): PDFName[] {
+  const line = note.lookup(name('Subtype')) === name('Widget') ? [...withParents(note), ...(form ? [form] : [])] : [note];
+  const style = line.map((one) => one.lookup(name('DA'))).find(Boolean);
+  const commands = new Commands(style instanceof PDFString || style instanceof PDFHexString ? style.asBytes() : new Uint8Array());
+  const names: PDFName[] = [];
+  for (let command = commands.next(); command; command = commands.next()) if (command === 'Tf') names.push(nameOf(commands.name));
+  // A text with styles in it says what its fonts are called themselves. That may be any of the list.
+  const all = line.some((one) => one.has(name('RV'))) ? line.at(-1)!.lookup(OF_FORM) : undefined;
+  const fonts = all instanceof PDFDict ? all.lookup(FONT) : undefined;
+  return fonts instanceof PDFDict ? [...names, ...fonts.keys()] : names;
 }
 
 /** A note and, if it is the place of a field on a page, that field and those that it is a part of. */

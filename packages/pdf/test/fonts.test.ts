@@ -98,7 +98,7 @@ describe('a page looks and reads as before', () => {
   });
 
   test.each([
-    ['the form has it in a list', { all: '/DR << /Font << /F1 20 0 R >> >>' }],
+    ['the field names it, and the form has it in a list', { all: '/DR << /Font << /F2 20 0 R >> >>', own: '/DA (/F2 12 Tf)' }],
     ['the field names it, and its look has it', { own: '/DA (/F1 12 Tf)' }],
     ['the form names it for all fields, and the look of one has it', { all: '/DA (0 g /F#31 0 Tf)' }],
   ])('a font to fill in a field with keeps all its letters: %s', async (_, offered) => {

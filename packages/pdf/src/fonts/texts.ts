@@ -1,7 +1,7 @@
-import { PDFArray, PDFDict, PDFHexString, PDFName, PDFRawStream, PDFString, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFRawStream, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
 import { Commands, isSpace, joined, nameOf, replaceIn, unpacked } from '../content.ts';
 import { contentsOf, isPicture, notesOf, resourcesOf } from '../copy/drawn.ts';
-import { allLooksOf, valuesOf, withParents } from '../copy/resources.ts';
+import { allLooksOf, fontsFor, fontsForAnyField, valuesOf, withParents } from '../copy/resources.ts';
 import { LISTS, type Names } from './names.ts';
 
 const name = PDFName.of;
@@ -51,9 +51,14 @@ export class Texts {
   /** The lists of which nobody knows what is written with them. */
   private readonly givenUp = new Set<PDFDict>();
   private readonly numbers = new Map<unknown, number>();
+  private readonly form?: PDFDict;
+  /** The list of the form, with only those of its fonts that may be needed for any field. */
+  private forAnyField?: PDFDict;
 
   /** `form` is the one that the fields on the pages belong to, if there are any. `names` gets what all the contents ask for by name. */
-  constructor(private readonly form: PDFObject | undefined, private readonly names?: Names) {}
+  constructor(form: PDFObject | undefined, private readonly names?: Names) {
+    if (form instanceof PDFDict) this.form = form;
+  }
 
   get fonts(): Shown[] {
     return [...new Set(this.byFont.values())];
@@ -66,7 +71,7 @@ export class Texts {
     const notes = notesOf(page);
     this.read(contentsOf(page), lists, [], { isSpaced: false });
     const fields = notes.filter((note) => note.lookup(name('Subtype')) === name('Widget'));
-    const ofForm = this.form instanceof PDFDict ? listsOn(this.form, name('DR')) : [];
+    const ofForm = this.form ? listsOn(this.form, name('DR')) : [];
     for (const note of notes) for (const look of allLooksOf(note)) {
       if (!(look instanceof PDFRawStream) || isPicture(look)) continue;
       const own = listsOn(look.dict);
@@ -75,28 +80,26 @@ export class Texts {
       this.draw(look, own, [...lists, ...ofForm], { isSpaced: false });
     }
     if (fields.length === 0) return;
-    // Whoever fills in a field may need any letter of the fonts that the form has for it, or that it has a list of itself.
-    for (const field of [this.form, ...fields.flatMap(withParents)]) for (const list of field instanceof PDFDict ? listsOn(field, name('DR')) : []) this.giveUp(list);
-    // pdf.js first looks for it in what the field looks like now.
+    // Whoever fills in a field may need any letter of the fonts that it has a list of itself, and of some that the form has.
+    for (const field of fields.flatMap(withParents)) for (const list of listsOn(field, name('DR'))) this.giveUp(list);
+    for (const list of ofForm) {
+      this.names?.keep(list);
+      this.forAnyField ??= onlyWith(list, fontsForAnyField(list));
+      this.giveUp(this.forAnyField);
+    }
+    // pdf.js first looks for the one that the field names in what it looks like now.
     for (const field of fields) {
-      const called = this.nameForTyping(field);
-      for (const look of allLooksOf(field)) for (const list of look instanceof PDFRawStream ? listsOn(look.dict) : []) {
+      const called = fontsFor(field, this.form);
+      for (const list of [...allLooksOf(field).flatMap((look) => (look instanceof PDFRawStream ? listsOn(look.dict) : [])), ...ofForm]) {
         const fonts = list.lookup(FONT);
-        const font = called !== undefined && fonts instanceof PDFDict ? fonts.lookup(nameOf(called)) : undefined;
-        if (!(font instanceof PDFDict)) continue;
-        this.drawLetters(font, [list, ...lists, ...ofForm]);
-        this.font(font)!.isUnsure = true;
+        for (const one of fonts instanceof PDFDict ? called : []) {
+          const font = (fonts as PDFDict).lookup(one);
+          if (!(font instanceof PDFDict)) continue;
+          this.drawLetters(font, [list, ...lists, ...ofForm]);
+          this.font(font)!.isUnsure = true;
+        }
       }
     }
-  }
-
-  /** What the font is called that a text is set in which somebody types into this field. */
-  private nameForTyping(field: PDFDict): string | undefined {
-    const said = [...withParents(field), this.form].map((one) => (one instanceof PDFDict ? one.lookup(name('DA')) : undefined)).find(Boolean);
-    const commands = new Commands(said instanceof PDFString || said instanceof PDFHexString ? said.asBytes() : new Uint8Array());
-    let called: string | undefined;
-    for (let command = commands.next(); command; command = commands.next()) if (command === 'Tf') called = commands.name;
-    return called;
   }
 
   /** The font that this is, if it is one. Two that say the same are one font. */
@@ -275,6 +278,14 @@ const listsOn = (dict: PDFDict, key = RESOURCES): PDFDict[] => {
   const list = dict.lookup(key);
   return list instanceof PDFDict ? [list] : [];
 };
+
+/** These resources, with no other fonts than those. */
+function onlyWith(resources: PDFDict, fonts: PDFName[]): PDFDict {
+  const all = resources.lookup(FONT);
+  const made = resources.clone();
+  if (all instanceof PDFDict) made.set(FONT, resources.context.obj(Object.fromEntries(fonts.map((one) => [one.decodeText(), all.get(one)!]))));
+  return made;
+}
 
 /** How many bytes a font has for each letter. */
 function sizeOf(font: PDFDict): 1 | 2 | undefined {

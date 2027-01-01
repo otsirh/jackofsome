@@ -3,6 +3,7 @@ import { breathe } from '@jackofsome/kit';
 import { lacksRoom } from '../blame.ts';
 import { unpacked } from '../content.ts';
 import type { Box } from '../copy/geometry.ts';
+import { FONT_FILES, isInside } from '../copy/resources.ts';
 import { Digest } from '../digest.ts';
 import { areCounted } from '../unnamed.ts';
 import { Cff } from './cff.ts';
@@ -84,14 +85,7 @@ function marksOf(font: PDFDict): string[] {
   return [font, own, own instanceof PDFDict ? own.lookup(DESCRIPTOR) : font.lookup(DESCRIPTOR)].flatMap((dict) => (dict instanceof PDFDict ? dict.entries() : []))
     .filter(([key]) => TELLING.includes(key) && !(key === WIDTHS && isWhole(font))).map(([key, value]) => `${key} ${value}`);
 }
-const FILES = ['FontFile', 'FontFile2', 'FontFile3'].map(name);
-const TELLING = [...FILES, WIDTHS, ...['ToUnicode', 'W', 'CharProcs'].map(name)];
-
-/** Whether the file has the letters of this font themselves. */
-function isInside(font: PDFDict): boolean {
-  const descriptor = font.lookup(DESCRIPTOR);
-  return font.lookup(SUBTYPE) === name('Type3') || (descriptor instanceof PDFDict && FILES.some((key) => descriptor.has(key)));
-}
+const TELLING = [...FONT_FILES, WIDTHS, ...['ToUnicode', 'W', 'CharProcs'].map(name)];
 
 /** Whether it is a font that is not in the file, with the widths of all its letters. Nobody writes with so many. */
 function isWhole(font: PDFDict): boolean {
@@ -460,7 +454,7 @@ function dictIn(dict: PDFDict, key: string): PDFDict {
 }
 
 function fileIn(descriptor: PDFDict): Uint8Array {
-  return unpacked(FILES.map((key) => descriptor.lookup(key)).find(Boolean));
+  return unpacked(FONT_FILES.map((key) => descriptor.lookup(key)).find(Boolean));
 }
 
 /** A font file, by what is in it. What the document says of its kind does not count, as in pdf.js. */

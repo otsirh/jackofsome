@@ -214,6 +214,26 @@ describe('what fields are filled in with', () => {
     expect(await fontsIn(await both(one, other))).toEqual(['/Helv#20Bold /Helvetica', '/Helv#20Bold_2 /Helvetica']);
   });
 
+  test('stays behind with the fields that it is for, if it has only their letters', async () => {
+    const inside = (base: string) => font(base, '/FontDescriptor << /Type /FontDescriptor /FontFile2 9 0 R >>');
+    const wide = '<< /Type /Font /Subtype /Type0 /BaseFont /Wide /DescendantFonts [<< /FontDescriptor << /FontFile3 9 0 R >> >>] >>';
+    const drawn = '<< /Type /Font /Subtype /Type3 /BaseFont /Drawn /CharProcs << /a 9 0 R >> >>';
+    const fields: Sketch[] = [[1, 'name', style('Own')], [1, 'town'], [2, 'heating', style('Other')], [2, 'rent', style('Wide')], [2, 'mark', style('Drawn')], [3, 'note', `${style('Own')} /RV (<p style="font-family:Other">Maria</p>)`]];
+    const file = form(fields, {
+      says: `${style('OfAll')} ${lists(['Own', inside('Own')], ['Other', inside('Other')], ['Wide', wide], ['Drawn', drawn], ['OfAll', inside('OfAll')], ['Helv', font('Helvetica')])}`,
+      objects: { 9: stream('letters') },
+    });
+    const listed = async (...pages: number[]) => {
+      const doc = await PDFDocument.load(await put([file], pages.map((page) => [1, page])));
+      return doc.catalog.lookup(PDFName.of('AcroForm'), PDFDict).lookup(PDFName.of('DR'), PDFDict).lookup(PDFName.of('Font'), PDFDict).keys().map(String).sort();
+    };
+    // A reader may turn to one that is not in the file for letters that the field's own lacks, and it tells none.
+    expect(await listed(1)).toEqual(['/Helv', '/OfAll', '/Own']);
+    expect(await listed(2)).toEqual(['/Drawn', '/Helv', '/Other', '/Wide']);
+    // A text with styles in it names fonts in another way.
+    for (const pages of [[1, 2], [3]]) expect(await listed(...pages)).toEqual(['/Drawn', '/Helv', '/OfAll', '/Other', '/Own', '/Wide']);
+  });
+
   test('is not the font of another form, where their own has none of that name', async () => {
     const [signs, none] = [form([[1, 'name', style('F1')]], { says: lists(['F1', font('ZapfDingbats')]) }), form([[1, 'name', style('F1')]])];
     expect(await fontsIn(await both(signs, none))).toEqual(['/F1 /ZapfDingbats', '/F1_2 nothing']);
