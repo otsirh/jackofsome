@@ -23,3 +23,21 @@ test('a picture of a screen is saved as a light PNG, and keeps every pixel that 
   const upper = { x: 0, y: 0, width: WIDTH, height: 400 };
   expect((await looks.picture(saved)).part(upper)).toLookLike((await looks.picture(original)).part(upper), { within: 0 });
 });
+
+test('a file that takes a while to be made says so on the button, and no second one is made meanwhile', async ({ page, site }) => {
+  // The worker hears of everything late, as if the picture were a photo of many megapixels.
+  await page.addInitScript(() => {
+    const { postMessage } = Worker.prototype;
+    Worker.prototype.postMessage = function (this: Worker, ...message: unknown[]) {
+      setTimeout(() => postMessage.apply(this, message as Parameters<typeof postMessage>), 500);
+    };
+  });
+  await site.open('/annotate');
+  await site.drop(png('screen.png', 300, 200, '#c03030'));
+  const button = page.getByRole('button', { name: 'Download' });
+  await site.download(async () => {
+    await button.click();
+    await expect(page.getByRole('button', { name: 'Preparing…' })).toBeDisabled();
+  });
+  await expect(button).toBeEnabled();
+});

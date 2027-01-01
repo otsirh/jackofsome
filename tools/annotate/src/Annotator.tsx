@@ -1,7 +1,7 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
   belongsToField, belongsToInputMethod, bringIntoView, Button, DownloadButton, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut,
-  isFromRight, LINE_HEIGHT, newFileName, Notices, Outdated, plainLines, shortcutLetter, STAYS_HERE, typed, typingBox, useAboveKeyboard,
+  isFromRight, kitMessages, LINE_HEIGHT, newFileName, Notices, Outdated, plainLines, shortcutLetter, STAYS_HERE, typed, typingBox, useAboveKeyboard,
   useExactLetters, useHistory, useKeyboard, useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid, useSamePlace, useUnsavedGuard,
   useUpToDate, visiblePart, type History, type Way,
 } from '@jackofsome/kit';
@@ -58,6 +58,7 @@ interface Props {
 
 export function Annotator({ image, over, onDirty, onClose }: Props) {
   const t = useMessages(messages);
+  const { packing } = useMessages(kitMessages).fileList;
   const { bitmap } = image;
   // The same from one render to the next: the picture is drawn again only when what it shows changes. And turning the phone must
   // not change sizes already in use.
@@ -89,6 +90,8 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   /** What the last file shows that the person has got. */
   const [made, setMade] = useState<{ scene: Scene; key: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  /** Whether the file takes so long to be made that the button has to say so. */
+  const [isSlow, setIsSlow] = useState(false);
   const [problem, setProblem] = useState<'tooLarge' | 'copyFailed' | 'downloadFailed' | null>(null);
   /** The browser had no room for the image at its full size, and what was copied or downloaded is smaller. */
   const [capped, setCapped] = useState(false);
@@ -404,6 +407,8 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     setCapped(false);
     setRefused(null);
     setMade(null);
+    // A screenshot is ready at once, and a photo of many megapixels as a PNG in some seconds.
+    const timer = setTimeout(() => setIsSlow(true), 300);
     try {
       // A photo stays a photo: as a PNG it would be many times heavier. One that is see-through comes back as a PNG all the same.
       const type = image.lossy === null ? null : image.lossy ? 'image/jpeg' : 'image/png';
@@ -419,6 +424,9 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
       if (error instanceof ReadBackError) return setRefused(way);
       console.error(error);
       setProblem(error instanceof CanvasLimitError ? 'tooLarge' : 'downloadFailed');
+    } finally {
+      clearTimeout(timer);
+      setIsSlow(false);
     }
   };
 
@@ -526,7 +534,10 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         <div className={`${css.group} ${css.finish}`}>
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.other}</button>
           <div className={css.group}>
-            <DownloadButton fileType={image.lossy ? 'image/jpeg' : 'image/png'} className="btn" title={t.download} off={false} onClick={(way) => void download(way)}>
+            <DownloadButton
+              fileType={image.lossy ? 'image/jpeg' : 'image/png'} className="btn" title={t.download} off={isSlow} busy={isSlow ? packing : null}
+              onClick={(way) => void download(way)}
+            >
               <Icon name="download" /><span>{t.download}</span>
             </DownloadButton>
             <button
