@@ -1398,9 +1398,9 @@ What the browser tests saw can be downloaded from the page of that run for a whi
 
 At times GitHub has no Mac to spare (seen on 2027-01-01). A job that has waited a quarter of an hour for one in vain is
 cancelled, with the words "The job was not acquired by Runner", and nothing is uploaded. Nothing is wrong with the site
-then: "Re-run failed jobs", on the page of that run, tries only those again, and goes on to the upload. Or start the
-workflow by hand, on `main` too, and choose `macos-15-intel` as the Macs: on that day there were enough of the older
-ones with a processor by Intel. They have the same version of Safari's engine, and are slower.
+then: "Re-run failed jobs", on the page of that run, tries only those again, and goes on to the upload. The Macs with a
+processor by Intel (`macos-15-intel`) are no way out, although there were enough of them on that day: they take three
+times as long, and some twenty tests fail there.
 
 A pull request goes through all but the last, and so does any other branch that is started by hand: Actions → Deploy →
 Run workflow. This is how to try a change without touching the site. Safari's engine runs on a Mac there, Chromium on
