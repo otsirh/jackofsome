@@ -157,6 +157,8 @@ describe('a font does not say all of its letters', () => {
     /** What the letters are called, for a font with curves of PostScript, or for a list of names. */
     names?: (letter: string, index: number) => string;
     isInside?: boolean;
+    /** The letters are drawings, under these names. */
+    isDrawn?: boolean;
     table?: string;
   }
   const byNumber = (index: number) => 33 + index;
@@ -164,19 +166,29 @@ describe('a font does not say all of its letters', () => {
   const byCount = (_: string, index: number) => `g${index + 1}`;
   const swash = (letter: string) => (letter === 'C' ? 'Cswash' : letter);
 
-  const build = (hidden: string, { flags = 4, says = '', codeOf, names, isInside = true, table }: Said): Uint8Array => {
+  const [WIN, LIST] = ['/Encoding /WinAnsiEncoding', '/Encoding << LIST >>'];
+  const build = (hidden: string, { flags = 4, says = '', codeOf, names, isInside = true, isDrawn, table }: Said): Uint8Array => {
     const letters = inOrder([hidden, 'VC']);
     const codeFor = (letter: string) => (codeOf && letter !== ' ' ? codeOf(letters.indexOf(letter)) : letter.charCodeAt(0));
     const write = (text: string) => `BT /F1 12 Tf 50 700 Td <${Array.from(text, (letter) => codeFor(letter).toString(16)).join('')}> Tj ET`;
-    const [all, called] = [letters.map(codeFor), letters.map(names ?? itself)];
+    // A letter without a drawing has no name in such a font, and the space would be one.
+    if (isDrawn) letters.push(' ');
+    const [all, called] = [letters.map(codeFor), letters.map((letter, index) => (letter === ' ' ? 'space' : (names ?? itself)(letter, index)))];
     const isCff = names !== undefined && isInside;
     const list = `/Differences [${all.map((code, index) => `${code} /${called[index]}`).join(' ')}]`;
     const widths = Array.from({ length: 256 }, (_, code) => (code === 32 ? 250 : all.includes(code) ? advanceOf(letters[all.indexOf(code)]!) : 0));
+    const meanings = toUnicode([...new Set([...letters, ' '])].filter((letter) => table?.includes(letter)), codeFor, 2);
+    // Programs that write their letters like this say nothing else of the font.
+    if (isDrawn) return document([write(hidden), write('V C')], '/F1 20 0 R', {
+      20: `<< /Type /Font /Subtype /Type3 /FontMatrix [0.001 0 0 0.001 0 0] /FontBBox [0 0 900 800] ${LIST.replace('LIST', list)} /FirstChar 0 /LastChar 255 /Widths [${widths.join(' ')}] ${table === undefined ? '' : '/ToUnicode 23 0 R'} /CharProcs << ${called.map((one, index) => `/${one} ${30 + index} 0 R`).join(' ')} >> >>`,
+      23: meanings,
+      ...Object.fromEntries(letters.map((letter, index) => [30 + index, stream(`${advanceOf(letter)} 0 d0 0 0 ${sizeOf(letter).join(' ')} re f`)])),
+    });
     return document([write(hidden), write('V C')], '/F1 20 0 R', {
       20: `<< /Type /Font /Subtype /${isCff ? 'Type1' : 'TrueType'} /BaseFont /ABCDEF+Own ${says.replace('LIST', list)} /FirstChar 0 /LastChar 255 /Widths [${widths.join(' ')}] /FontDescriptor 21 0 R ${table === undefined ? '' : '/ToUnicode 23 0 R'} >>`,
       21: descriptor('ABCDEF+Own', flags, `/FontFile${isCff ? 3 : 2} 22 0 R`),
       22: isCff ? stream(cff(letters, { names: called, codes: all }), '/Subtype /Type1C') : stream(trueType(letters, { cmap: lookup(all) })),
-      23: toUnicode([...letters, ' '].filter((letter) => table?.includes(letter)), codeFor, 2),
+      23: meanings,
     });
   };
   /** The page that stays, alone in a file. */
@@ -186,7 +198,6 @@ describe('a font does not say all of its letters', () => {
     return made.save();
   };
 
-  const [WIN, LIST] = ['/Encoding /WinAnsiEncoding', '/Encoding << LIST >>'];
   const STAYS = 'the font stays as it is';
   test.each<[string, Said, before: string, after: string]>([
     ['TrueType: an encoding', { flags: 32, says: WIN }, 'V C', 'V C'],
@@ -207,6 +218,10 @@ describe('a font does not say all of its letters', () => {
     // What was read before is only the number of the letter.
     ['CFF: a table that lacks a letter, and nobody asks for its name', { names: itself, codeOf: byNumber, table: 'BeVx ' }, 'V $', 'V �'],
     ['CFF: a table that lacks the space', { names: itself, codeOf: byNumber, table: 'BeVCx' }, 'V C', STAYS],
+    ['drawings: names that are words, of which some are known only to readers', { isDrawn: true, names: (letter) => (letter === 'C' ? 'afii10019' : letter) }, 'V В', 'V В'],
+    ['drawings: names that only count the letters, and codes that letters have everywhere', { isDrawn: true, names: byCount }, 'V C', STAYS],
+    ['drawings: names and codes that only count the letters', { isDrawn: true, names: byCount, codeOf: byNumber }, '� �', '� �'],
+    ['drawings: a table that lacks a letter, and nobody asks for its name', { isDrawn: true, names: itself, codeOf: byNumber, table: 'BeVx ' }, 'V $', 'V �'],
   ])('%s', async (_, own, before, after) => {
     const [one, other] = await Promise.all(['Be', 'xB'].map((hidden) => cut(build(hidden, own))));
     const stays = after === STAYS;

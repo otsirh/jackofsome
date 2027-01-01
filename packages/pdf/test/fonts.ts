@@ -169,4 +169,29 @@ const cairo: Program = (texts) => {
   });
 };
 
-export const PROGRAMS: Record<string, Program> = { LibreOffice: libreOffice, macOS: quartz, Word: word, cairo };
+/**
+ * Chrome takes the font of the system like this, and any other that it may not put into a file. Every letter is a drawing with a
+ * name, here by its number in that font. Some of them, as the little pictures that people write, draw something with a name too.
+ */
+const chrome: Program = (texts) => {
+  const letters = [...inOrder(texts)].sort();
+  const codeOf = (letter: string) => (letter < '\x7f' ? letter.charCodeAt(0) + 0x60 : letter.charCodeAt(0) & 0xff);
+  const nameOf = (letter: string) => `g${hex(0x300 + codeOf(letter), 3).toUpperCase()}`;
+  const all = Array.from({ length: Math.max(...letters.map(codeOf)) + 1 }, (_, code) => letters.find((letter) => codeOf(letter) === code));
+  const isPicture = (letter: string) => /\d/.test(letter);
+  const [width, height] = [0, 1].map((side) => Math.max(...letters.map((letter) => sizeOf(letter)[side]!)));
+  const draw = (letter: string) => `0 0 ${sizeOf(letter).join(' ')} re f`;
+  const start = (letter: string) => `${advanceOf(letter)} 0 0 0 ${sizeOf(letter).join(' ')} d1`;
+  return document(texts.map((text) => `1 0 0 -1 0 842 cm BT /F4 20 Tf 1 0 0 -1 40 60 Tm <${Array.from(text, (letter) => hex(codeOf(letter), 2)).join('')}> Tj ET`), '/F4 20 0 R', {
+    20: `<< /Type /Font /Subtype /Type3 /FontMatrix [0.001 0 0 0.001 0 0] /FirstChar 0 /LastChar ${all.length - 1} /FontBBox [0 0 ${width} ${height}] /CIDToGIDMap /Identity /ToUnicode 22 0 R /FontDescriptor 21 0 R
+/Widths [${all.map((letter) => (letter === undefined ? 0 : advanceOf(letter))).join(' ')}] /Encoding << /Type /Encoding /Differences [0 ${all.map((letter) => `/${letter === undefined ? 'g0' : nameOf(letter)}`).join(' ')}] >>
+/Resources << /XObject << ${letters.filter(isPicture).map((letter) => `/X${nameOf(letter)} ${200 + codeOf(letter)} 0 R`).join(' ')} >> >> /CharProcs << /g0 23 0 R ${letters.map((letter) => `/${nameOf(letter)} ${500 + codeOf(letter)} 0 R`).join(' ')} >> >>`,
+    21: '<< /Type /FontDescriptor /FontName /.SFNS-Regular /Flags 4 /ItalicAngle 0 /Ascent 950 /Descent -210 /CapHeight 700 /StemV 80 >>',
+    22: toUnicode(letters, codeOf, 2),
+    23: packed('600 0 0 0 500 700 d1 0 0 500 700 re f'),
+    ...Object.fromEntries(letters.map((letter) => [500 + codeOf(letter), packed(isPicture(letter) ? `${advanceOf(letter)} 0 d0 /X${nameOf(letter)} Do` : `${start(letter)} ${draw(letter)}`)])),
+    ...Object.fromEntries(letters.filter(isPicture).map((letter) => [200 + codeOf(letter), packed(draw(letter), `/Type /XObject /Subtype /Form /BBox [0 0 ${sizeOf(letter).join(' ')}]`)])),
+  });
+};
+
+export const PROGRAMS: Record<string, Program> = { LibreOffice: libreOffice, macOS: quartz, Word: word, cairo, Chrome: chrome };
