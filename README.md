@@ -25,8 +25,8 @@ tools/<id>/        One folder per tool. Everything that belongs to it is inside.
 
 The rules that keep it simple:
 
-1. **Tools do not know about each other.** They import only from `@jackofsome/kit`. If two tools need the same
-   code, it becomes a package in `packages/`, like `packages/pdf` and `packages/image`.
+1. **Tools do not know about each other.** They import only from `@jackofsome/kit` and the packages beside it. If two
+   tools need the same code, it goes into a package there, such as `packages/pdf` or `packages/image`.
 2. **Each tool loads only when it is opened.** The hundredth does not slow down the first. What a tool needs later,
    such as the code that writes the file and the fonts that go into it, is fetched as soon as the need is known: a
    deploy removes the old files, a train goes into a tunnel, and whoever is working at that moment must still be able
@@ -36,8 +36,8 @@ The rules that keep it simple:
    forbids connections to other origins (`apps/web/vite-plugins.ts`). A tool that really needs the network has to
    change this explicitly. A worker started directly from a file does not inherit the page's policy, so it is
    started with `underPagePolicy()` from `@jackofsome/kit`. The one of pdf.js is put together in the page for the same
-   reason (`packages/pdf/src/worker.ts`), and so is the one that makes files of pictures
-   (`packages/image/src/encodeInWorker.ts`).
+   reason (`packages/pdf/src/worker.ts`), and so are the two that make files of pictures
+   (`packages/image/src/ownWorker.ts`).
 4. **The home page hands out the work.** A dropped file goes to the tool whose `accepts` takes it. If there is more than
    one, the person chooses. Several files at once are routed by `acceptsMany`, and by `atMost` where a tool takes only
    so many. With a folder it is what is in it that counts. A name may say nothing, or something wrong, so `realType()`
@@ -118,10 +118,10 @@ ask again, for a page that has just taken hundreds of megabytes is not heard the
 to the place that a browser keeps for the files of a site, where neither another site nor the person comes across it. In
 a private window that place is only in memory, too, and has more room: 230 MB on those phones, and 10 GB on a Mac.
 Otherwise it is on the disk, in a folder of the page, which takes it away when it is left. If a phone has ended the page
-before that, the next one that is opened does so (`jackofsome:files:aside` tells it that there may be something). If
-there is no room anywhere, the page says so, and the work stays as it is. So a tool first asks for the `finishedFile()`
-of its bytes, hands that over with `downloadBlob()`, and only then says anything of a new file: "Downloaded and checked"
-must not stand there if there is none.
+before that, or a file from there was handed over less than a minute before, the next one that is opened does so
+(`jackofsome:files:aside` tells it that there may be something). If there is no room anywhere, the page says so, and the
+work stays as it is. So a tool first asks for the `finishedFile()` of its bytes, hands that over with `downloadBlob()`,
+and only then says anything of a new file: "Downloaded and checked" must not stand there if there is none.
 
 In a tool with room for one file, the last one that comes counts: nobody should have to wait until the wrong one is
 open. So the box stays on the screen while a file is being opened, and a file that is ready later than the one that came
@@ -332,10 +332,10 @@ keeps it away, for the whole site at once.
   put a line break in the place of what is marked. Only whoever has held the key down there until it repeated itself has
   seen where it led, and the next press counts at once.
 - On a button that is still there every press counts, because zooming, turning and undoing take several. If the second
-  one would only take back what the first one did, or do it once more in the same place, the button says `data-once`:
-  a page in `pdf-pages` and "Select all", "Box", "Signature", a radio button in a form, what can be folded in `json`,
-  "Swap" in `diff`, "Bring it back" below a text box. A button that opens the file picker of the browser is one of them
-  without saying so: asked twice, a browser may show the picker again once it is closed.
+  one would only take back what the first one did, or do it once more in the same place, the button says `data-once`,
+  such as a page in `pdf-pages` and "Select all", "Box", "Signature", a radio button in a form, what can be folded in
+  `json`, "Swap" in `diff`, "Bring it back" below a text box. A button that opens the file picker of the browser is one
+  of them without saying so: asked twice, a browser may show the picker again once it is closed.
 - Half a second after a press that counted, the next one does. So whoever deletes page after page in the same place gets
   on, but by no more than two in a second. Pressing once more is little against a page that is missing unnoticed.
 - The click that browsers send after something was dragged has pressed nothing, and the next one is no second press. The
@@ -1065,8 +1065,8 @@ alphabets (`Intl.DisplayNames`). For the rest there are a few short texts. What 
 its number, by which it can be looked up.
 
 A new entry in the table has to look like the other one at any size, and two letters of one language are never in it for
-each other: a change from one to the other is a change like any. `test/characters.test.ts` checks that for the languages
-of the site.
+each other: a change from one to the other is a change like any. `packages/kit/test/characters.test.ts` checks that for
+the languages of the site.
 
 ### Without a mouse
 
