@@ -34,6 +34,7 @@ export async function findBarriers(page: Page, except?: string): Promise<string[
     ...(await askAxe(page, (check) => check.options({ runOnly: { type: 'tag', values: RULES }, rules }), except)),
     ...(await page.evaluate(findNameless)),
     ...(await page.evaluate(findUnsaid)),
+    ...(await page.evaluate(findRunTogether)),
     ...(await page.evaluate(findUnseenChoices)),
     ...(await page.evaluate(findPaleFrames, except)),
   ];
@@ -90,6 +91,40 @@ function findUnsaid(): string[] {
   return [...document.querySelectorAll<HTMLElement>('.notice, .error')]
     .filter((message) => message.getClientRects().length > 0 && ((!message.closest(readOut) && !message.querySelector(readOut)) || isSilent(message)))
     .map((message) => `the message "${message.textContent.slice(0, 60)}" is not read out`);
+}
+
+/**
+ * Runs in the page. Two words of which a screen reader makes one, as in "9.6 kB214 × 130": they stand in two elements beside each
+ * other, and only a style keeps them apart. NVDA was heard to do that in Chromium also with the spans in a flex box.
+ */
+function findRunTogether(): string[] {
+  /** What begins a line of its own for a screen reader. */
+  const lineOf = (element: Element): Element => {
+    const { display, position } = getComputedStyle(element);
+    const parent = element.parentElement;
+    if (!parent || position !== 'static' || element.matches('button, a, select, label, [role]')) return element;
+    const isSpan = element.matches('span, bdi, strong, b, i') && /flex$/.test(getComputedStyle(parent).display);
+    return isSpan || /^(inline|contents)$/.test(display) ? lineOf(parent) : element;
+  };
+  const texts: { words: string; line: Element; element: Element; first: DOMRect; last: DOMRect }[] = [];
+  const range = document.createRange();
+  const walk = document.createTreeWalker(document.querySelector('main') ?? document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const element = walk.currentNode.parentElement!;
+    if (element.getClientRects().length === 0 || element.closest('[aria-hidden=true], textarea, select, .said')) continue;
+    range.selectNodeContents(walk.currentNode);
+    const places = [...range.getClientRects()];
+    if (places.length > 0) texts.push({ words: walk.currentNode.nodeValue!, line: lineOf(element), element, first: places[0]!, last: places.at(-1)! });
+  }
+  const isApart = (element: Element | null, line: Element): boolean =>
+    element !== null && element !== line && (getComputedStyle(element, '::before').content !== 'none' || isApart(element.parentElement, line));
+  return texts.flatMap(({ words, line, element, first }, index) => {
+    const before = texts[index - 1];
+    if (!before || before.line !== line || !/[\p{L}\p{N}]$/u.test(before.words) || !/^[\p{L}\p{N}]/u.test(words) || isApart(element, line)) return [];
+    // Side by side without a gap they are one word for the eyes as well, such as one of which only a part has changed.
+    if (Math.max(first.left - before.last.right, before.last.left - first.right) < 2) return [];
+    return [`"${before.words}" and "${words}" are read out as one word`];
+  });
 }
 
 /**

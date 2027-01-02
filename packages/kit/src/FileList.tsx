@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Button } from './Button.tsx';
 import { ShareButton } from './DownloadButton.tsx';
 import { FileIcon } from './FileIcon.tsx';
@@ -5,6 +6,7 @@ import type { Way } from './files.ts';
 import { useLang, useMessages } from './i18n.ts';
 import { messages } from './messages.ts';
 import { formatBytes } from './numbers.ts';
+import { say } from './said.tsx';
 import type { Elements } from './Sentence.tsx';
 
 interface Props {
@@ -65,14 +67,20 @@ const USUAL = [999e3, 99.9e6];
  *
  * It is said once, when nothing `isPending` any more. An arrow between two sizes says nothing to whoever does not see it.
  */
-export function FilesTotal({ finished }: { finished: readonly { before: number; after: number }[] }) {
+export function FilesTotal({ finished, isPending }: { finished: readonly { before: number; after: number }[]; isPending: boolean }) {
+  const { fileList: t } = useMessages(messages);
   const lang = useLang();
   const room = USUAL.map((bytes) => formatBytes(bytes, lang)).join('\n');
   const total = (which: 'before' | 'after') => formatBytes(finished.reduce((sum, file) => sum + file[which], 0), lang);
+  const words = finished.length > 0 ? t.becomes(total('before'), total('after')) : '';
+  useEffect(() => {
+    if (!isPending) say(words);
+  }, [isPending, words]);
   return (
-    <p className="files-total" role="status">
-      <span data-room={room}>{finished.length > 0 && <><span>{total('before')}</span><FileIcon name="becomes" /></>}</span>
-      <strong data-room={room}>{finished.length > 0 && total('after')}</strong>
+    <p className="files-total">
+      <span className="said">{words}</span>
+      <span data-room={room} aria-hidden>{finished.length > 0 && <><span>{total('before')}</span><FileIcon name="becomes" /></>}</span>
+      <strong data-room={room} aria-hidden>{finished.length > 0 && total('after')}</strong>
     </p>
   );
 }

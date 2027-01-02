@@ -215,6 +215,8 @@ body:has(.notice-afloat) .notice-unseen { --most: 3; }
 .file-row { display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .file-about { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .file-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+/* A space that nobody sees. Without one, a screen reader says "9.6 kB214 × 130", also of what stands apart. */
+.file-facts > * + *::before { content: ' '; }
 .file-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .file-about > .notice { margin-top: 6px; }
 .file-actions { display: flex; align-items: center; gap: 4px; }
