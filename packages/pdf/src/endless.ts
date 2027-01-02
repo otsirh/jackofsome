@@ -32,8 +32,19 @@ interface Values {
   getSampleArray(sizes: number[], outputs: number, bits: number, stream: { getBytes(): Uint8Array }): number[];
 }
 
-/** What it reads the widths of the characters of a font with, and their heights. */
-interface Widths {
+/** Something that has commands in it: a page, a drawing on it, a pattern, or a letter that is a drawing. */
+interface Reading {
+  /** The same for all that is read for one page. */
+  task: object;
+  stream: { dict?: { objId?: string } | null };
+  /** The numbers of the objects that this one is drawn in. */
+  prevRefs?: Iterable<string> | null;
+}
+
+/** What it reads commands with, the text among them, and the widths of the characters of a font, and their heights. */
+interface Evaluator {
+  getOperatorList(given: Reading): Promise<unknown>;
+  getTextContent(given: Reading): Promise<unknown>;
   extractWidths(dict: Entries, ...more: unknown[]): unknown;
 }
 
@@ -59,7 +70,7 @@ interface Rows {
  */
 function refuseEndless(
   pictures: Pictures, { prototype: mesh }: { prototype: Mesh }, values: Values,
-  { prototype: widths }: { prototype: Widths }, { prototype: rows }: { prototype: Rows },
+  { prototype: evaluator }: { prototype: Evaluator }, { prototype: rows }: { prototype: Rows },
 ): void {
   /** It counts in 32 bits. Of a longer value it keeps only the end, and that says nothing. */
   const MOST_BITS = 32;
@@ -108,8 +119,34 @@ function refuseEndless(
     return getSampleArray.call(this, sizes, outputs, bits, { getBytes: () => bytes });
   };
 
-  const { extractWidths } = widths;
-  widths.extractWidths = function (dict, ...more) {
+  // A drawing can have others in it, and is read anew each time that it is drawn. If each of them has the next one twice, a few
+  // lines have millions of them. So those are counted that are in a drawing which was there before. The same little sign in a
+  // million places is none of them: a chart can have that, and all the places are in the file.
+  const MOST_REPEATED = 100_000;
+  const tasks = new WeakMap<object, { seen: Set<string>; again: Set<string>; repeated: number; isTold?: boolean }>();
+  for (const kind of ['getOperatorList', 'getTextContent'] as const) {
+    const readAll = evaluator[kind];
+    evaluator[kind] = async function (given) {
+      const { task, stream, prevRefs } = given;
+      if (!tasks.has(task)) tasks.set(task, { seen: new Set(), again: new Set(), repeated: 0 });
+      const known = tasks.get(task)!;
+      const around = Array.from(prevRefs ?? []);
+      if (around.some((id) => known.again.has(id))) known.repeated++;
+      // From here on none is read any more, or each of a million would still be looked into. Whoever asks for one gets it with
+      // nothing in it: pdf.js does not find back to where it was after an error in there.
+      if (around.length > 0 && known.repeated > MOST_REPEATED) {
+        if (!known.isTold) console.warn(`Warning: ${kind} - ignoring XObject: No file can mean drawings in drawings without an end`);
+        known.isTold = true;
+        return undefined;
+      }
+      const id = stream.dict?.objId;
+      if (id) (known.seen.has(id) ? known.again : known.seen).add(id);
+      return readAll.call(this, given);
+    };
+  }
+
+  const { extractWidths } = evaluator;
+  evaluator.extractWidths = function (dict, ...more) {
     /** No character of a font has a higher number (ISO 32000-2, Annex C), and no width is as large. */
     const LAST = 0xffff;
     for (const key of ['W', 'W2']) {

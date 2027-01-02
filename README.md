@@ -786,12 +786,14 @@ same time. So once something has been left out, every page that is shown is read
 document that nothing else is read in. A file with nothing wrong takes no longer than before: not one of these messages
 came in 2,141 pages of the 1,750 PDF files that are on a Mac with Xcode.
 
-pdf.js takes the word of a file for how many there are of something: how many dots a picture has, how many bits each value
-of it, up to which character a width holds. One wrong number can say two billion. Then pdf.js never comes to an end, or it
-fills the memory. No page of the file is drawn any more, and nobody is told. So `endless.ts` stands behind it in its
-worker, and refuses what no file can mean, such as a picture with a side of more than a million dots. That picture is left
-out like any other that cannot be read. None of these limits goes by how long something takes: a sound scan may be very
-large, and a phone slow.
+pdf.js takes the word of a file for how many there are of something: how many dots a picture has, how many bits each
+value of it, up to which character a width holds. One wrong number can say two billion. Then pdf.js never comes to an
+end, or it fills the memory. No page of the file is drawn any more, and nobody is told. So `endless.ts` stands behind it
+in its worker, and refuses what no file can mean, such as a picture with a side of more than a million dots. That
+picture is left out like any other that cannot be read. Nor can it mean 25 drawings that each have the next one twice: a
+few lines in the file are 16 million drawings on the page then. So what is in a drawing that was there before is read no
+more than 100,000 times for a page. The same little sign in a million places does not count, for a chart can have that.
+None of these limits goes by how long something takes: a sound scan may be very large, and a phone slow.
 
 Some programs fill in the fields of a form and leave the drawing of that to whoever opens the file. Preview does it,
 pdf.js does it only if the form says so, and leaves the fields empty otherwise. So `draw()` tells it what is in them

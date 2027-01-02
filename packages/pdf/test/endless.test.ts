@@ -87,6 +87,14 @@ const TRIANGLES = '\0aba\0dbf\0cga\x01hhc\x02kkz';
 const INK = '/Odd cs 0.5 scn 10 10 50 50 re f';
 const samples = (says: string, body: string | Uint8Array = LETTERS) => stream(body, `/FunctionType 0 /Domain [0 1] /Range [0 1 0 1 0 1] ${says}`);
 
+/** A drawing on the page, or in another one. */
+const form = (draws: string, inside = '') => stream(draws, `/Type /XObject /Subtype /Form /BBox [0 0 100 100] /Resources << ${inside} >>`);
+const SIGN = form('1 1 1 1 re f');
+/** So many of them, from object 10 on, and each has the next one in it. The last one is a little sign. */
+const inEachOther = (levels: number, next: (number: number) => Stream) =>
+  Object.fromEntries(Array.from({ length: levels }, (_, index) => [10 + index, index === levels - 1 ? SIGN : next(11 + index)]));
+const drawnBy = (draws: string) => (next: number) => form(draws, `/XObject << /X ${next} 0 R >>`);
+
 const WRITING = 'BT /Odd 20 Tf 10 50 Td <76F4> Tj ET';
 
 describe('there is an end to it', () => {
@@ -112,6 +120,10 @@ describe('there is an end to it', () => {
     ['there are a billion values to reckon a colour from, says the file, and it has five hundred', INK, { 10: samples('/Size [1000000000] /BitsPerSample 8') }],
     ['there are as many because the ways to combine them are', INK, { 10: stream(LETTERS, `/FunctionType 0 /Domain [${'0 1 '.repeat(30)}] /Range [0 1 0 1 0 1] /Size [${'2 '.repeat(30)}] /BitsPerSample 8`) }],
     ['a packed picture has a hundred billion colours', PICTURE, { 10: inRows('/Predictor 2 /Columns 8 /Colors 99999999999') }],
+    // A few lines, and 16 million signs to draw, or 27 billion.
+    ['each of 25 drawings has the next one twice', '/Odd Do', inEachOther(25, drawnBy('/X Do /X Do'))],
+    ['a drawing has the next one 3,000 times, that the next one, and so on', '/Odd Do', inEachOther(4, drawnBy('/X Do '.repeat(3000)))],
+    ['each is the mask of the next, twice', '/Odd Do', inEachOther(25, (next) => form('/A gs 0 0 9 9 re f /B gs 0 0 9 9 re f', `/ExtGState << ${['A', 'B'].map((name) => `/${name} << /SMask << /S /Alpha /G ${next} 0 R >> >>`).join(' ')} >>`))],
     // pdf.js takes it for one of no length, and draws nothing of the picture.
     ['a row of a packed picture is longer than pdf.js can count', PICTURE, { 10: inRows(`/Predictor 12 /Columns ${MANY}`) }],
   ])('if %s: the page has a loss, and the next one is read', async (_, draws, objects) => {
@@ -151,6 +163,9 @@ describe('all that can be read is read as it always was', () => {
     ['a colour that is reckoned from values', INK, { 10: samples('/Size [100] /BitsPerSample 8') }],
     ['one that is, although the last of them are missing', INK, { 10: samples('/Size [1000] /BitsPerSample 16') }],
     ['one for which there are a million of them', INK, { 10: samples('/Size [1500000] /BitsPerSample 8', new Uint8Array(4_500_000).map((_, index) => index % 251)) }],
+    ['the same little sign in 120,000 places', '/Odd Do '.repeat(120_000), { 10: SIGN }],
+    ['a drawing with as many', '/Odd Do', inEachOther(2, drawnBy('/X Do '.repeat(120_000)))],
+    ['drawings in one another, and the same ones again', '/Odd Do '.repeat(50), inEachOther(6, drawnBy('/X Do /X Do'))],
     ['a font with a width for every character that there can be', WRITING, outsideFont(10, { widths: '/W [0 65535 400 30 [500 600] 32 40 700]' })],
     ['one that is written from top to bottom', WRITING, outsideFont(10, { encoding: 'UniGB-UCS2-V', widths: '/W2 [0 65535 -900 400 800 40 [-500 300 700]]' })],
   ])('%s', async (_, draws, objects) => {
