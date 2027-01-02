@@ -95,8 +95,10 @@ interface Part {
   id?: PDFString;
 }
 
-/** No document has so many elements, or places in the lists that lead back to them. What was made to have more is left without. */
+/** No document has so many elements. What was made to have more is left without. */
 const MOST = 1_000_000;
+/** Nor so many places in the lists that lead back to them. Where the numbers go on from page to page, these are mostly gaps. */
+const MOST_PLACES = 10 * MOST;
 /** How much is done between two looks at the clock. */
 const AT_ONCE = 1000;
 
@@ -153,14 +155,9 @@ export class StructureCopier {
     const shared = (list: PDFDict) => had(attributes, String(list), () => context.register(list));
 
     const tops: PDFRef[] = [];
-    let steps = 0;
-    // The list gets longer on the way, by the empty elements.
-    for (const part of parts) {
-      if (steps++ % AT_ONCE === 0) await breathe();
-      const { element, stretch, isWhole } = part;
-      const kids = withEmpty(part, (empty) => parts[parts.push(newPart(empty, stretch, part)) - 1]!);
-      if (parts.length > MOST) return;
-      countRows(part, kids);
+    for (const [index, part] of parts.entries()) {
+      if (index % AT_ONCE === 0) await breathe();
+      const { element, stretch, kids, isWhole } = part;
       if (!part.above) {
         for (const kid of kids) if (isPart(kid)) tops.push(refOf(kid));
         continue;
@@ -207,7 +204,7 @@ export class StructureCopier {
       if (part.id) dict.set(name('ID'), part.id);
       context.assign(refOf(part), dict);
     }
-    if (tops.length === 0 || [...many.values()].reduce((sum, { length }) => sum + length, 0) > MOST) return;
+    if (tops.length === 0 || [...many.values()].reduce((sum, { length }) => sum + length, 0) > MOST_PLACES) return;
 
     const numbers: PDFObject[] = [];
     const lead = (key: PDFName, from: PDFRef, to: PDFObject) => {
@@ -251,19 +248,21 @@ const isPart = (kid: Part | Content): kid is Part => 'kids' in kid;
 /** Nothing of its document is missing there, so nothing can be told that is. */
 const isAll = ({ source, pages }: Stretch): boolean => pages.size === source.pages;
 
-const newPart = (element: Element, stretch: Stretch, above?: Part): Part =>
-  ({ element, stretch, above, kids: [], holds: 0, isFull: true, isWhole: !element.isVague || isAll(stretch) });
-
 /**
  * Puts all that comes along in its order, each thing into its element, and that into the one above it. Those at the top of each
  * stretch stand for the root. Nothing if it would be too much: pages in another order may each need all the elements above them anew.
  */
 async function arrange(stretches: Stretch[]): Promise<Part[] | undefined> {
   const parts: Part[] = [];
+  const add = (element: Element, stretch: Stretch, above?: Part): Part => {
+    const part: Part = { element, stretch, above, kids: [], holds: 0, isFull: true, isWhole: !element.isVague || isAll(stretch) };
+    parts.push(part);
+    if (above && element.id !== undefined && !stretch.called.has(element)) stretch.called.set(element, part);
+    return part;
+  };
   let steps = 0;
   for (const stretch of stretches) {
-    const top = newPart(stretch.source.top!, stretch);
-    parts.push(top);
+    const top = add(stretch.source.top!, stretch);
     for (const run of stretch.runs) {
       const opened = new Map([[top.element, top]]);
       for (const content of run.flatMap(({ contents }) => contents).sort((one, other) => one.order - other.order)) {
@@ -277,12 +276,7 @@ async function arrange(stretches: Stretch[]): Promise<Part[] | undefined> {
           // It goes on where the run before has ended.
           const last = part.kids.at(-1);
           let own = last && isPart(last) && last.element === next ? last : undefined;
-          if (!own) {
-            own = newPart(next, stretch, part);
-            part.kids.push(own);
-            parts.push(own);
-            if (next.id !== undefined && !stretch.called.has(next)) stretch.called.set(next, own);
-          }
+          if (!own) part.kids.push(own = add(next, stretch, part));
           opened.set(next, own);
           part = own;
         }
@@ -299,6 +293,13 @@ async function arrange(stretches: Stretch[]): Promise<Part[] | undefined> {
     part.isWhole &&= part.isFull;
     if (above) above.holds += part.holds;
   }
+  // The list gets longer on the way, by the empty elements, which may have some in them as well.
+  for (const part of parts) {
+    if (steps++ % AT_ONCE === 0) await breathe();
+    part.kids = withEmpty(part, (empty) => add(empty, part.stretch, part));
+    if (parts.length > MOST) return undefined;
+    countRows(part);
+  }
   return parts;
 }
 
@@ -310,17 +311,17 @@ function withEmpty({ element: { empty }, kids, stretch, isFull }: Part, make: (e
   if (!empty) return kids;
   const found: (Part | Content)[] = [];
   const met = new Set<number>();
-  const add = (at: number) => {
+  const fill = (at: number) => {
     if (!met.has(at)) for (const one of empty.get(at) ?? []) if (isAll(stretch) || CELLS.has(one.kind)) found.push(make(one));
     met.add(at);
   };
   for (const [index, kid] of kids.entries()) {
     const before = kids[index - 1];
-    if (isFull || (before && placeOf(before) === placeOf(kid) - 1 && isHere(before) && isHere(kid))) add(placeOf(kid));
+    if (isFull || (before && placeOf(before) === placeOf(kid) - 1 && isHere(before) && isHere(kid))) fill(placeOf(kid));
     found.push(kid);
   }
   // Those at the end, and those in front of something of which nobody knows where it is.
-  if (isFull) for (const at of empty.keys()) add(at);
+  if (isFull) for (const at of empty.keys()) fill(at);
   return found;
 }
 
@@ -328,7 +329,7 @@ const placeOf = (kid: Part | Content): number => (isPart(kid) ? kid.element : ki
 const isHere = (kid: Part | Content): boolean => !isPart(kid) || kid.isFull;
 
 /** Tells each row of a table that goes on to other pages how many follow it here. A cell that went on to those would tell how many there were. */
-function countRows({ isFull }: Part, kids: (Part | Content)[]): void {
+function countRows({ isFull, kids }: Part): void {
   let [left, next] = [0, -1];
   for (const kid of [...kids].reverse()) {
     const isEmpty = isPart(kid) && kid.element.holds === 0;
@@ -461,18 +462,22 @@ async function sheetsOf({ doc, copier, pages }: Went, to: PDFContext): Promise<M
   }
   if (found.length === 1) return undefined;
 
-  // If two have the same, it belongs to the one that it leads back to. And if it leads back to another one, a program has mixed up
-  // the pages, or what it says of them: then what this one is about may be something that stays behind.
+  // If two have the same, it belongs to the one that it leads back to, and otherwise to the first. Where it leads back to one that does
+  // not have it, a program has mixed up that list, or the pages: then what this one is about may be something that stays behind.
   const owners = new Map<PDFObject | undefined, Map<number, Found>>();
-  for (const one of held) {
-    const { by, from, number = -1 } = one;
-    const numbered = had(owners, from, () => new Map<number, Found>());
-    const owner = met.get(one.to) ?? numbered.get(number) ?? (one.isGuessed ? undefined : by);
-    one.isOther = owner !== by || numbered.has(number);
-    if (owner !== by) by.hasMore = true;
-    if (one.isOther) continue;
-    numbered.set(number, by);
-    by.holds++;
+  for (const isSure of [true, false]) {
+    for (const one of held) {
+      const { by, from, number = -1 } = one;
+      const leads = met.get(one.to);
+      if ((leads === by) !== isSure) continue;
+      const numbered = had(owners, from, () => new Map<number, Found>());
+      const owner = numbered.get(number);
+      one.isOther = owner !== undefined || (!isSure && one.isGuessed);
+      if (!isSure && owner !== by && (one.isOther || leads)) by.hasMore = true;
+      if (one.isOther) continue;
+      numbered.set(number, by);
+      by.holds++;
+    }
   }
   // Each of them comes after the one above it.
   for (const one of [...found].reverse()) {

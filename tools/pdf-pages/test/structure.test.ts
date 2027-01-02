@@ -133,6 +133,19 @@ describe('a table that goes on to the next page', () => {
     const [second] = (await find(await from(table, 1))).pages;
     expect(second).toBe('Table[TBody[TR[TD[4]] TR[TD] TR[TD[Brush] TD[5]]]]');
   });
+
+  test('leads from a cell to its headings also if nothing is in these, and wherever they are', async () => {
+    const corner = tagged([['Table', '',
+      ['TR', '', ['TH', '/ID (corner)'], ['TH', '', [0, 'Price']]],
+      ['TR', '', ['TD', '/A << /O /Table /Headers [(corner) (end)] >>', [0, 'Soap']], ['TD', '', [0, '2']]],
+      ['TR', '', ['TH', '/ID (end)'], ['TD', '', [0, '3']]],
+    ]]);
+    const made = await elementsIn(await from(corner, 0, 1));
+    const headings = made.filter((element) => element.has(n('ID')));
+    expect(headings.map((element) => `${element.lookup(n('S'))} ${element.has(n('K'))}`)).toEqual(['/TH false', '/TH false']);
+    const said = made.map((element) => element.lookup(n('A'))).find((one) => one instanceof PDFDict);
+    expect(String(said?.lookup(n('Headers')))).toBe(`[ ${headings.map((element) => element.get(n('ID'))).join(' ')} ]`);
+  });
 });
 
 describe('a link, a note and a field', () => {
@@ -226,6 +239,11 @@ describe('an element', () => {
     expect(ids.length).toBe(1);
     const said = dicts.filter((dict) => dict.has(n('O'))).flatMap((dict) => dict.entries().filter(([key]) => key !== n('O')).map((entry) => entry.join(' ')));
     expect(said.sort()).toEqual(['/Color [ 1 0 0 ]', `/Headers [ ${ids[0]} ]`, '/Placement /Inline', '/RowSpan 2', '/Scope /Row', '/SpaceAfter 9', '/TextAlign /Center']);
+  });
+
+  test('says in which language it is, also if a program wrote a zero after that', async () => {
+    const file = tagged([['P', '/Lang (DE\\000)', [0, 'Pflege']], ['P', '/Lang (en-US\\000)', [0, 'Care']], ['P', '/Lang (en-US-Secret)', [0, 'Care']], ['P', '/Lang (Secret)', [0, 'Care']]]);
+    expect(await after(file, 0)).toBe('P{Lang: DE}[Pflege] P{Lang: en-US}[Care] P{Lang: en-US}[Care] P[Care]');
   });
 
   test('of a formula brings how it is to be read', async () => {
@@ -359,6 +377,20 @@ describe('in a damaged file', () => {
     expect(await after(mixed, 0)).toBe('Document[P{Alt: First}[One]]');
   });
 
+  test('if a page does not lead back to what says to be there, that is believed, but may be about another page', async () => {
+    // Some programs list the elements one after the other, whatever the numbers of their words are.
+    const parts: Part[] = [['P', '/Alt (First)', [0, 'One']], ['P', '/Alt (Second)', [0, 'Two']], ['P', '/Alt (Third)', [0, 'Three']], ['P', '', [1, 'Four']]];
+    const listed = (list: number[]) => tagged(parts, { objects: {
+      3: `<< /Type /StructTreeRoot /K [${parts.map((_, index) => `${FIRST + index} 0 R`).join(' ')}] /ParentTree << /Nums [0 [${list.map((index) => `${FIRST + index} 0 R`).join(' ')}]] >> >>`,
+    } });
+    for (const list of [[1, 2, 0], [3, 3, 3, 0, 1, 2]]) {
+      expect(await after(listed(list), 0, 1)).toBe('P{Alt: First}[One] P{Alt: Second}[Two] P{Alt: Third}[Three] P[Four]');
+      expect(await after(listed(list), 0)).toBe('P[One] P[Two] P[Three]');
+    }
+    // What is right in it counts.
+    expect(await after(listed([0, 2, 1]), 0)).toBe('P{Alt: First}[One] P[Two] P[Three]');
+  });
+
   test('of a page that is gone nothing is left, also if the file went on telling of it', async () => {
     const left = tagged([['Document', '/T (All)', ['P', '', [0, 'One']], ['P', '/Alt (Secret)', '<< /Type /MCR /Pg 999 0 R /MCID 0 >>']], ['Part', '/T (Secret)', '<< /Type /OBJR /Pg 999 0 R /Obj 998 0 R >>']]);
     expect(await after(left, 0, 1)).toBe('Document{T: All}[P[One]]');
@@ -403,9 +435,21 @@ describe('in a damaged file', () => {
     expect((await elementsIn(await quickly(() => from(file, 0, 0, 0)))).length).toBe(3 * (many - 4));
   });
 
+  /** Each page has one number, and the list that leads back from it a gap in front of that. */
+  const numbered = (pages: number, first: number) => tagged([['P', '']], { pages, objects: {
+    [FIRST]: element(`/K [${Array.from({ length: pages }, (_, page) => on(page, first + page)).join(' ')}]`),
+    ...Object.fromEntries(Array.from({ length: pages }, (_, page) => [2000 + page, stream(marked(first + page, `${page}`))])),
+  } });
+
+  test('the numbers may go on from page to page, and leave long gaps in the lists', { timeout: 2 * PATIENCE }, async () => {
+    const pages = Array.from({ length: 12 }, (_, page) => page);
+    expect((await find(await quickly(() => from(numbered(12, 99_000), ...pages)))).whole).toBe(`P[${pages.join(' ')}]`);
+  });
+
   test('what would fill the memory stays behind, and the pages do not', { timeout: 2 * PATIENCE }, async () => {
     const far = tagged(both, { objects: { 3: `<< /Type /StructTreeRoot /K ${document} 0 R >>`, [one]: element(`/K [${on(0, 2e9)} ${on(0, -1)} ${on(0, 0.5)}]`) } });
     expect(await find(await quickly(() => from(far, 0, 1)))).toMatchObject({ whole: 'Document[P{Alt: Second}[Two]]' });
+    expect(await elementsIn(await quickly(() => from(numbered(12, 999_000), ...Array.from({ length: 12 }, (_, page) => page))))).toEqual([]);
     // Each page needs all the elements down to the bottom anew.
     const pages = 200;
     const made = await quickly(() => from(tagged([['P', '']], { objects: deep(20_000, (index) => (index + 1 < 20_000 ? '' : on(0, 0))) }), ...Array.from({ length: pages }, () => 0)));

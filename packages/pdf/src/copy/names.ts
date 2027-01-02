@@ -31,8 +31,8 @@ export class FreeNames {
   }
 }
 
-/** `sr-Latn-RS`. Some programs write `bg_BG`. What may follow could be anything, so it is not taken. */
-const LANGUAGE = /^([a-z]{2,3})(?:[-_]([a-z]{4}))?(?:[-_]([a-z]{2}|\d{3}))?(?=$|[-_])/i;
+/** `sr-Latn-RS`. Some programs write `bg_BG`, and some a zero at the end. What may follow could be anything, so it is not taken. */
+const LANGUAGE = /^([a-z]{2,3})(?:[-_]([a-z]{4}))?(?:[-_]([a-z]{2}|\d{3}))?(?=$|[-_\0])/i;
 
 /** A language, the letters that it is written with, and where it is spoken, as far as this says so. */
 export const languageIn = (object: PDFObject | undefined): (string | undefined)[] => LANGUAGE.exec(textIn(object) ?? '')?.slice(1) ?? [];
