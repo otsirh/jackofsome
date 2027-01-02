@@ -30,6 +30,8 @@
 /* The document is paper: it stays white, with dark text, in either theme. Its margins put it in the middle. With `safe center`
    in the box around it, Chrome before version 115 would center an enlarged page too, and nobody could scroll to its start. */
 .page { position: relative; flex: none; margin-inline: auto; background: #fff; color: #000; color-scheme: light; box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
+/* From right to left Safari 18 and older ones leave no room behind an enlarged page. This lies where it has to be. */
+@media screen { [dir='rtl'] .page::after { content: ''; position: absolute; top: 0; left: -16px; width: 16px; height: 1px; } }
 /* Text on it is as wide as in the file. Chrome would make brackets in Chinese narrower next to each other. */
 .page { text-spacing-trim: space-all; }
 .canvas, .layer { position: absolute; inset: 0; }
