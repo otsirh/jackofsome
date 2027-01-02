@@ -207,6 +207,11 @@ test('pictures of any kind it does not know for safe are left alone, byte for by
     StencilByANumber: (doc) => picture(doc, flat(10_000, 46), { Width: 100, Height: 100, ColorSpace: 'DeviceGray', Filter: 'FlateDecode', ImageMask: 1 }),
     // pdf.js takes such a mask for as wide as the picture, and with a narrower one it would be another mask.
     MaskOfNoWidth: (doc) => jpeg(doc, 800, 600, 50_011, { SMask: picture(doc, noise(1300, 49), { Height: 10, ColorSpace: 'DeviceGray' }) }),
+    // A stencil has one bit to a dot, whatever it says. pdf.js believes this one, and shows other parts of the picture.
+    StencilOfTwoBits: (doc) => picture(doc, flat(30_000, 50), {
+      Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode',
+      Mask: picture(doc, noise(2500, 51), { Width: 100, Height: 100, ImageMask: true, BitsPerComponent: 2 }),
+    }),
     // Something is in the place of the soft mask that is none. pdf.js does not look at the other one then, and shows what that hides.
     NoMaskInItsPlace: (doc) => picture(doc, flat(30_000, 47), {
       Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', SMask: 1,

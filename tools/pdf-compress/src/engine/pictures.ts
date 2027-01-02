@@ -120,6 +120,8 @@ function pictureIn(stream: PDFRawStream): Omit<Picture, 'ref' | 'stream'> | null
   // A mask that does not say its size is as large as the picture to pdf.js, and with a smaller picture it would be read as another one.
   const held = [soft, hard].find((one) => one instanceof PDFStream);
   if (held && !(measures(held.dict).width > 0 && measures(held.dict).height > 0)) return null;
+  // A stencil has one bit to a dot. If it says anything else, pdf.js goes by that, and hides other places than are taken for hidden here.
+  if (held && held === hard && ![1, 0, NaN].includes(measures(held.dict).bits)) return null;
 
   let components: Components | null;
   let packed: Packed | null = null;
