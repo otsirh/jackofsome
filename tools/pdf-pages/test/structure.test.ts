@@ -177,6 +177,20 @@ describe('a link, a note and a field', () => {
     expect(await after(outside, 0, 1, 0)).toBe(`${page} H1[Prices] ${page}`);
   });
 
+  test('are found too if only they lead to their elements, and these do not name them', async () => {
+    // The first one names a link that is gone. The last one says nothing of its own, so it may also be about what is on another page.
+    const file = tagged([['Link', '/Alt (To the prices)', [0, 'prices'], '<< /Type /OBJR /Obj 999 0 R >>'], ['P', '/Alt (Note)', [0, 'Note']], ['Annot', '/Alt (Dear)'], ['P', '', [1, 'Prices']]], {
+      page: ['/Annots [60 0 R 61 0 R 62 0 R]'], numbers: `60 ${FIRST} 0 R 61 ${FIRST + 1} 0 R 62 ${FIRST + 2} 0 R`,
+      objects: {
+        60: '<< /Type /Annot /Subtype /Link /Rect [0 0 9 9] /A << /S /URI /URI (https://example.org) >> /StructParent 60 >>',
+        ...Object.fromEntries([61, 62].map((number) => [number, `<< /Type /Annot /Subtype /Text /Contents (Dear) /Rect [0 0 9 9] /StructParent ${number} >>`])),
+      },
+    });
+    expect(await after(file, 0, 1)).toBe('Link{Alt: To the prices}[<link> prices] P{Alt: Note}[<text> Note] Annot{Alt: Dear}[<text>] P[Prices]');
+    expect(await after(file, 0)).toBe('Link[<link> prices] P{Alt: Note}[<text> Note] Annot[<text>]');
+    expect(await after(file, 1)).toBe('P[Prices]');
+  });
+
   test('a link to a page that is left out is plain text, and does not say where it led', async () => {
     expect(await after(inside, 0)).toBe('Document[P[See Span[prices]] Form{Alt: Your town}[<widget>] Annot[<text>]]');
   });

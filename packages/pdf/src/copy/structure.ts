@@ -479,6 +479,17 @@ async function sheetsOf({ doc, copier, pages }: Went, to: PDFContext): Promise<M
       by.holds++;
     }
   }
+  // A note may lead to an element that does not name it, or names one that is gone. If that says nothing else of where it is, it may be
+  // about more than this note.
+  for (const [note, { sheet, copies }] of notes) {
+    const by = owners.has(note) ? undefined : met.get(backFrom(note as PDFDict, ONE));
+    if (!by || by === top) continue;
+    if (isEmpty(by)) by.hasMore = true;
+    const one: Held = { by, at: 0, order: by.order + 0.5, sheet, notes: copies };
+    held.push(one);
+    by.kids.push(one);
+    by.holds++;
+  }
   // Each of them comes after the one above it.
   for (const one of [...found].reverse()) {
     if (isEmpty(one) && one.named) {
