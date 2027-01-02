@@ -1,0 +1,46 @@
+name: Trial
+
+# Thrown away with its branch. Whether expressions that were written anew find the same as before, in every engine.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  old:
+    name: hang ${{ matrix.browser }}
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, safari]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix packages/e2e/oldest
+      - run: npm run build
+      - run: |
+          cp trial/corpus/zz-hang.spec.ts packages/e2e/e2e/
+          node trial/corpus/pairs.mjs trial/corpus/pairs.json
+          sed -i "s/testMatch: EVERY_TOOL/testMatch: \/zz-hang\//" playwright.config.ts
+          grep -c "zz-hang" playwright.config.ts
+          sed -i "s/^    \.\.\.(part ? .*/    '--reporter=list', 'packages\/e2e\/e2e\/zz-hang.spec.ts',/" packages/e2e/src/container.ts
+          grep -n "zz-hang" packages/e2e/src/container.ts
+          node packages/e2e/src/tryOldest.ts "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+          CI: '1'
+          E2E_SITE: apps/web/dist
