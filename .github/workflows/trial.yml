@@ -1,0 +1,59 @@
+name: Trial
+
+# Thrown away with its branch. The pictures that other projects keep because each of them once broke something, through "Resize" in real browsers.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pictures:
+    name: odd ${{ matrix.engine }}
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+        include:
+          - { engine: chromium, os: ubuntu-latest }
+          - { engine: firefox, os: ubuntu-latest }
+          - { engine: webkit, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps "$ENGINE"
+        env:
+          ENGINE: ${{ matrix.engine }}
+      - name: Fetch the collections
+        run: |
+          mkdir -p "$RUNNER_TEMP/corpora" && cd "$RUNNER_TEMP/corpora"
+          part() { git clone -q --depth 1 --filter=blob:none --sparse "https://github.com/$1" "$2" && git -C "$2" sparse-checkout set --no-cone "${@:3}" && du -sh "$2"; }
+          part image-rs/image image '/tests/**'
+          part image-rs/jpeg-decoder jpeg-decoder '/tests/**'
+          part image-rs/image-gif image-gif '/tests/**'
+          part pnggroup/libpng libpng '/contrib/**/*.png'
+          part webmproject/libwebp-test-data libwebp '*.webp'
+          part recurser/exif-orientation-examples orientation '*.jpg'
+          part ianare/exif-samples exif '*.jpg' '*.jpeg' '*.heic' '*.heif'
+          part drewnoakes/metadata-extractor-images cameras '*.avif' '*.bmp' '*.gif' '*.heic' '*.heif' '*.hif' '*.jpg' '*.png' '*.webp'
+          part AOMediaCodec/av1-avif avif '*.avif'
+          part strukturag/libheif libheif '*.avif' '*.heic' '*.heif'
+          part nokiatech/heif_conformance heif '*.heic'
+          part libjpeg-turbo/libjpeg-turbo turbo '/testimages/**'
+          part linebender/resvg resvg '*.svg'
+      - run: ROOT="$PWD" FOLDER="$RUNNER_TEMP/corpora" WANTED=trial/corpus/odd-pictures.txt node trial/corpus/odd-pictures.mjs
+        env:
+          ENGINE: ${{ matrix.engine }}
