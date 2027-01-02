@@ -1,4 +1,4 @@
-import { freeCanvas, showCanvas, usePixelRatio, useSettled } from '@jackofsome/kit';
+import { freeCanvas, showCanvas, usePixelRatio, useSettled, watchNear } from '@jackofsome/kit';
 import { draw, PageNote, seeThrough, type Drawing, type Shown } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
 import type { Turn } from './engine/pages.ts';
@@ -26,14 +26,13 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
       const { width } = entry!.contentRect;
       setSize((before) => (Math.abs(width - before) < 0.5 ? before : width));
     });
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry!.isIntersecting) return measuring.observe(element);
+    const stop = watchNear(element, 800, (isNear) => {
+      if (isNear) return measuring.observe(element);
       measuring.disconnect();
       setSize(0);
-    }, { rootMargin: '800px 0px' });
-    observer.observe(element);
+    });
     return () => {
-      observer.disconnect();
+      stop();
       measuring.disconnect();
     };
   }, []);

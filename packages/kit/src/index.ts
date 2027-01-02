@@ -19,6 +19,7 @@ export { Notices, Still } from './Notices.tsx';
 export * from './Outdated.tsx';
 export * from './UnseenNotice.tsx';
 export * from './visiblePart.ts';
+export * from './watchNear.ts';
 export { stayWhenPrinted, useSamePlace } from './samePlace.ts';
 export * from './takeHold.ts';
 export * from './breathe.ts';

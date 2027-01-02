@@ -1,4 +1,4 @@
-import { freeCanvas, showCanvas, usePixelRatio } from '@jackofsome/kit';
+import { freeCanvas, showCanvas, usePixelRatio, watchNear } from '@jackofsome/kit';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { draw, type Drawing } from './draw.ts';
@@ -34,11 +34,7 @@ export function PageCanvas({ doc, page, scale, fields = true, className, onShown
   }, [shown]);
 
   // Only pages close to the screen hold a bitmap, so long documents stay light.
-  useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setNear(entry!.isIntersecting), { rootMargin: '1000px 0px' });
-    observer.observe(holder.current!);
-    return () => observer.disconnect();
-  }, []);
+  useEffect(() => watchNear(holder.current!, 1000, setNear), []);
   // When the document is closed, its pages go at once, and the next document has room.
   useEffect(() => {
     const element = holder.current!;

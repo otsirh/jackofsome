@@ -561,6 +561,8 @@ worker does it (`packPng.ts`):
 What is on a canvas is drawn for one screen. When the window is dragged to a sharper one, or the browser zooms in, it is
 blurred beside a text that is not. So whoever draws for the screen goes by `usePixelRatio()` from the kit and draws anew
 when that changes: a page or a thumbnail only while it is near, and the old picture stays until the new one is finished.
+What is near is told by `watchNear()` from the kit. A browser that has much to do tells several things of one page at once,
+and of these only the last is still true.
 The pages do not ask the browser one by one. With 3000 of them open, nothing would move for three seconds then. Safari
 says nothing of its zoom when it is asked about the screen (measured in the WebKit of macOS 27.3), so the hook looks at
 the ratio each time the page gets another size as well. The small pages in pdf-pages are drawn for their boxes, which go
