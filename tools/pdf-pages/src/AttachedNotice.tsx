@@ -42,7 +42,11 @@ export function AttachedNotice({ sources, taken, onChange, off, showOnce }: Prop
       <div key={key} className={`notice ${css.attached}`} ref={showOnce(...ids)}>
         <Status id={id + key}><Sentence>{t.attached(list(names), names.length)}</Sentence></Status>
         <label>
-          <input type="checkbox" checked={taken.has(key)} disabled={off} aria-describedby={id + key} onChange={(event) => toggle(event.target.checked)} />
+          {/* Not `disabled`. From whoever presses Ctrl+S here the browser would take the focus away, and not give it back. */}
+          <input
+            type="checkbox" checked={taken.has(key)} aria-disabled={off || undefined} aria-describedby={id + key}
+            onChange={(event) => !off && toggle(event.target.checked)}
+          />
           <span>{t.include}</span>
         </label>
       </div>

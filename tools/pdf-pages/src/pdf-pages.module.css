@@ -16,6 +16,7 @@
 .attached label { display: inline-flex; align-items: center; gap: 8px; min-height: 2.5rem; cursor: pointer; }
 /* 13 pixels, as in the browsers, and more with larger letters. */
 .attached input { min-width: .8125rem; min-height: .8125rem; }
+.attached input[aria-disabled='true'] { opacity: .45; }
 
 /* A finger that rests takes a page. If it came down beside one, on its name, iPhones would select the names of all of them. */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.75rem, 1fr)); gap: 20px 16px; width: 100%; max-width: 93.75rem; margin: 0 auto; padding: 16px 20px 80px; list-style: none; user-select: none; -webkit-user-select: none; }

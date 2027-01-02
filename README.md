@@ -1101,7 +1101,8 @@ Each thing has a name for screen readers, and a description of what can be done 
 
 A browser takes the focus away from a button that is `disabled` as well: "Undo" with nothing left to undo, or "Download"
 while the file is being made. So the tools use `<Button off={…}>` from the kit instead. While the keyboard is on it, it
-keeps the focus and does nothing. `packages/kit/test/button.test.ts` finds a button that is switched off without it.
+keeps the focus and does nothing. `packages/kit/test/button.test.ts` finds a button that is switched off without it. A
+box to tick that is off for a while says `aria-disabled`, and stays as it is.
 
 Everywhere else Ctrl+S, or ⌘S on a Mac, saves what one is working on. A browser offers to save the web page with it, as
 "Sign a PDF.html", and whoever presses Enter there out of habit takes that for the signed contract. So as soon as

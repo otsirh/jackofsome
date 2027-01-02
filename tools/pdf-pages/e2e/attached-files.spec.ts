@@ -125,10 +125,33 @@ test('a file that waits to be handed over was made without what is included afte
   expect(await attachedTo(await site.download(button(page, 'Download as it is')))).toEqual({ 'prices.csv': '12;34' });
 });
 
-test('once the file is being made it is too late to choose', async ({ page, site }) => {
+/** The file is being made for as long as what makes it has not come. Returns how to let it come. */
+async function holdWork(page: Page): Promise<() => void> {
   let arrive = () => {};
   const arrived = new Promise<void>((resolve) => (arrive = resolve));
   await page.route(/\/assets\/assemble-/, (route) => arrived.then(() => route.fallback()));
+  return arrive;
+}
+
+test('whoever saves with the key while the keyboard is on the box is still there afterwards', async ({ page, site }) => {
+  const arrive = await holdWork(page);
+  await site.open('/pdf-pages');
+  await site.drop(await withFiles('invoice.pdf', 'Invoice', { 'factur-x.xml': DATA }));
+  await site.tabTo(box(page));
+  const saved = await site.download(async () => {
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(box(page)).toBeDisabled();
+    await page.keyboard.press('Space');
+    arrive();
+  });
+  expect(await attachedTo(saved)).toEqual({});
+  await expect(box(page)).toBeEnabled();
+  await expect(box(page)).toBeFocused();
+  await expect(box(page)).not.toBeChecked();
+});
+
+test('once the file is being made it is too late to choose', async ({ page, site }) => {
+  const arrive = await holdWork(page);
   await site.open('/pdf-pages');
   await site.drop(await withFiles('invoice.pdf', 'Invoice', { 'factur-x.xml': DATA }));
   await expect(box(page)).toBeEnabled();
