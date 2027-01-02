@@ -1,5 +1,6 @@
 import { CanvasLimitError } from '@jackofsome/image';
 import { LangContext } from '@jackofsome/kit';
+import { stepsOf } from '@jackofsome/pdf';
 import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
@@ -296,13 +297,11 @@ describe('what a font or a page does with its letters makes no difference', () =
     expect(await exposedBy(towns, { x: 5, y: 34, width: 70, height: 21 })).toEqual([]);
   });
 
-  test('nor does what a note says count, if the page shows something else in its place', async () => {
+  test('what a stamp shows counts like the text of the page, and what is only noted in it does not', async () => {
     const stamp = mark('/Subtype /Stamp', 'Paid in cash', `0 0 110 30 re S ${line('PAID', 25, 5)}`);
-    // Both on the letters and beside them, the box takes the note away, so that is searched for.
-    for (const box of [thin, { x: 5, y: 16, width: 15, height: 28 }]) {
-      const { saved } = await download(stamp, [box]);
-      expect(saved).toMatchObject({ exposed: [], searched: ['Paid in cash'] });
-    }
+    expect((await download(stamp, [thin])).saved).toMatchObject({ exposed: [{ text: 'PAID' }], searched: ['PAID', 'Paid in cash'] });
+    // Beside its letters too, the box takes the note away, so that is searched for.
+    expect((await download(stamp, [{ x: 5, y: 16, width: 15, height: 28 }])).saved).toMatchObject({ exposed: [], searched: ['Paid in cash'] });
   });
 
   test('and what a field outside the page is drawn with is not taken for something in sight', async () => {
@@ -445,13 +444,14 @@ test('without room for another canvas, nobody is told that all is well', async (
   await expect(stillSeen(page, picture, covered)).rejects.toThrow(CanvasLimitError);
 });
 
-test('a page with nothing but links on it is not drawn once more to be read', async () => {
+test('once a page was drawn, nothing of it is unpacked again to know what it says', async () => {
   const link = '<< /Type /Annot /Subtype /Link /Rect [5 15 115 45] /A << /S /URI /URI (https://example.com/482913) >> >>';
   const { doc } = await open(rawPdf('scan.pdf', paper('0 0 240 60 re f', { page: '/Annots [21 0 R]', more: { 21: link } })).bytes);
   const page = await doc.getPage(1);
-  const render = vi.spyOn(page, 'render');
+  await stepsOf(page);
+  const asked = vi.spyOn(page._transport.messageHandler, 'sendWithStream');
   expect((await writtenOn(page)).parts.map(({ text }) => text.trim())).toEqual(['https://example.com/482913']);
-  expect(render).not.toHaveBeenCalled();
+  expect(asked.mock.calls.map(([what]) => what)).toEqual(['GetTextContent']);
 });
 
 test('the boxes that hide all of it are there at once, and only where nothing hides it by now', async () => {

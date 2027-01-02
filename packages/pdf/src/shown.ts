@@ -5,7 +5,7 @@ import { withoutLanguage } from './letters.ts';
 import { tellValues, type Note } from './lying.ts';
 
 /** What pdf.js would draw something with: commands, and what each of them is given. */
-interface Commands {
+export interface Commands {
   fnArray: number[];
   argsArray: (unknown[] | null)[];
 }
@@ -62,9 +62,9 @@ export const TOLD_APART = {
  * same is said look the same. This goes by the commands that pdf.js draws a page with, and draws nothing: some browsers
  * falsify what is read back from a canvas. A letter counts with its lines and with what it stands for, a picture with its
  * dots, what is on a layer with whether that is to be seen, and a note also with what it says. Null for a page that
- * pdf.js cannot read, or not all of it.
+ * pdf.js cannot read, or not all of it. `look` is for whoever wants to see the commands of each page as well.
  */
-export async function shownIn(doc: PDFDocumentProxy): Promise<(index: number) => Promise<string | null>> {
+export async function shownIn(doc: PDFDocumentProxy, look?: Look): Promise<(index: number) => Promise<string | null>> {
   const layers = await doc.getOptionalContentConfig();
   const names: Names = { known: new Map(), letters: new Map() };
   let asked = 0;
@@ -82,12 +82,16 @@ export async function shownIn(doc: PDFDocumentProxy): Promise<(index: number) =>
       }).catch((error: unknown) => {
         if (lacksRoom(error)) throw error;
       });
+      if (read) await look?.(index, read.page, read.commands);
       return read ? await new Drawing(read.page, layers, names).digest(read.commands, read.notes) : null;
     } finally {
       page?.cleanup();
     }
   };
 }
+
+/** Is given each page (zero-based) with all the commands that it is drawn with. */
+export type Look = (index: number, page: PDFPageProxy, commands: Commands) => Promise<void>;
 
 /** What stands behind the names that pdf.js gives to fonts, pictures and patterns. In another file it gives them other ones. */
 interface Names {

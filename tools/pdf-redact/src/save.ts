@@ -5,6 +5,7 @@ import { isWithin, type Box } from './boxes.ts';
 import { check, named, sought, type Checked, type Leftover } from './engine/check.ts';
 import { coveredBy } from './engine/covered.ts';
 import { textOf } from './engine/hidden.ts';
+import { summaryOf, type Summary } from './engine/letters.ts';
 import { alsoPictures, beyondEdges, loadOriginal, redact, UnreadablePagesError, type Picture, type Told } from './engine/redact.ts';
 import { repeatsOn, uncovered, type Repeat } from './engine/repeats.ts';
 import { stillSeen } from './ink.ts';
@@ -109,8 +110,11 @@ export async function save(
   // The other pages have been seen as well, and are expected to stay as they were. If one of them has come out otherwise, a
   // picture of what was seen takes its place. If there can be none, this fails.
   let changed = 0;
+  const drawn = new Map<number, Summary>();
   for (;;) {
-    const otherwise = await changedPages(pdf, redacted, [...pdf.pages.keys()].filter((index) => !pictures.has(index)), givenUp);
+    const otherwise = await changedPages(pdf, redacted, [...pdf.pages.keys()].filter((index) => !pictures.has(index)), givenUp, async (index, page, steps) => {
+      drawn.set(index, await summaryOf(page, steps));
+    });
     if (otherwise.length === 0) break;
     changed += otherwise.length;
     redacted = await make(await loadOriginal(whole), otherwise);
@@ -120,7 +124,7 @@ export async function save(
   const { doc, bytes, close } = await open(redacted);
   try {
     const texts = [...hidden, ...besides];
-    const checked = await check(bytes, doc, texts, shown, open);
+    const checked = await check(bytes, doc, texts, shown, open, drawn);
     const unseenOn: number[] = [];
     for (const index of pdf.pages.keys()) {
       if (pictures.has(index)) continue;

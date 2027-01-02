@@ -1,7 +1,7 @@
 import { HALF } from '@jackofsome/kit';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { annotationTexts, tidy } from './hidden.ts';
-import { textOn } from './letters.ts';
+import { allOf, annotationTexts, tidy, writtenOn, type Annotation } from './hidden.ts';
+import { textOn, type Summary } from './letters.ts';
 import { isSought, keyOf, read, says, UNREAD } from './same.ts';
 import { outOfSight, type Closed, type Open } from './unseen.ts';
 
@@ -25,23 +25,31 @@ export interface Checked {
  * a reader would open it. Every page in `redacted` has to be a picture by now, with no text at all:
  * there it has what each of them still showed outside its boxes, which the picture shows too.
  * There and on the other pages the same words may be written once more, and then the person should know.
+ *
+ * `drawn` sums up what each of the other pages draws. pdf.js does not read all of that: not the name in a signature, nor a
+ * line that the edge of the page goes through. Where it has read less than is drawn, the drawing itself is read. That takes
+ * longer, as all the pictures of the page have to be unpacked for it.
  */
-export async function check(bytes: Uint8Array, doc: PDFDocumentProxy, hidden: string[], redacted: ReadonlyMap<number, string>, open: Open): Promise<Checked> {
+export async function check(
+  bytes: Uint8Array, doc: PDFDocumentProxy, hidden: string[], redacted: ReadonlyMap<number, string>, open: Open, drawn: ReadonlyMap<number, Summary> = new Map(),
+): Promise<Checked> {
   const terms = termsOf(hidden);
   const pages = new Map<string, number[]>();
   const unreadOn: number[] = [];
   for (let index = 0; index < doc.numPages; index++) {
     const page = await doc.getPage(index + 1);
     // In the same way as the text under the boxes was read.
-    const text = await textOn(page);
-    const annotations = (await page.getAnnotations({ intent: 'any' })) as object[];
-    page.cleanup();
+    const { text, count } = await textOn(page);
+    const annotations: Annotation[] = await page.getAnnotations({ intent: 'any' });
     let written = [text, ...annotations.flatMap(annotationTexts)].join('\n');
     const shown = redacted.get(index);
     if (shown !== undefined) {
       if (written.trim() !== '' || annotations.length > 0) throw new Error(`Page ${index + 1} was not left as a picture only`);
       written = shown;
+    } else if (drawn.has(index) && !isAllRead(drawn.get(index)!, count, annotations)) {
+      written = allOf(await writtenOn(page));
     }
+    page.cleanup();
     if (written.includes(UNREAD)) unreadOn.push(index);
     const said = read(written);
     for (const text of terms) if (says(said, text)) pages.set(text, [...(pages.get(text) ?? []), index]);
@@ -51,6 +59,10 @@ export async function check(bytes: Uint8Array, doc: PDFDocumentProxy, hidden: st
   const left = terms.filter((text) => pages.has(text) || found.has(text));
   return { leftovers: left.map((text) => ({ text, pages: pages.get(text) ?? [] })), unreadOn, closed };
 }
+
+/** Whether so many letters of a page, and what its notes say of themselves, are all that it draws. */
+const isAllRead = ({ count, notes }: Summary, read: number, annotations: Annotation[]): boolean =>
+  read >= count && [...notes].every(([id, shown]) => annotations.some((note) => note.id === id && annotationTexts(note).join('').replace(/\s+/g, '').includes(shown)));
 
 /** What is no letter and no digit, as much of it as there is in a row. */
 const BETWEEN_WORDS = new RegExp(String.raw`(?:[^\p{L}\p{N}\p{Cs}\ufffd]|${HALF})+`, 'gu');

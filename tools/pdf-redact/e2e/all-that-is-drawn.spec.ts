@@ -1,4 +1,4 @@
-import { drawnFont, expect, rawPdf, stream, test, type Look, type Page, type Site } from '@jackofsome/e2e';
+import { drawnFont, expect, rawPdf, readPdf, stream, test, type Look, type Page, type Site } from '@jackofsome/e2e';
 
 const [WIDTH, HEIGHT] = [420, 300];
 const NAME = 'Maria Petrova';
@@ -43,6 +43,20 @@ async function finish(page: Page, site: Site, other: number) {
 
 /** Some browsers hand back each colour a little off. */
 const showsRed = (look: Look) => look.farFromGray() > 32;
+
+test('the name in a signature that can be seen is searched for, and covered on the other page too', async ({ page, site, looks }) => {
+  const file = contract('', '/Annots [21 0 R]', {
+    21: `<< /Type /Annot /Subtype /Widget /FT /Sig /T (Signature1) /F 4 /Rect [30 ${HEIGHT - FOOT - 20} 290 ${HEIGHT - FOOT + 50}] /AP << /N 22 0 R >> >>`,
+    22: stream(`BT /F1 10 Tf 10 55 Td (Digitally signed by) Tj ET ${nameAt(10, 20)}`, '/Type /XObject /Subtype /Form /BBox [0 0 260 70] /Resources << /Font << /F1 5 0 R >> >>'),
+  });
+  for (const number of [1, 2]) expect(showsRed(await looks.pdf(file, { page: number }))).toBe(true);
+  await site.open('/pdf-redact');
+  await site.drop(file);
+  await cover(page, site, 1);
+  const saved = await finish(page, site, 2);
+  expect((await readPdf(saved)).pages.map(({ text }) => text)).toEqual(['', '']);
+  for (const number of [1, 2]) expect(showsRed(await looks.pdf(saved, { page: number, scale: 2 }))).toBe(false);
+});
 
 test('a name in letters that are little pictures is found, and nothing of it can be seen once it is covered', async ({ page, site, looks }) => {
   const line = `1 0 0 rg BT /F2 ${SIZE / 100} Tf 1 0 0 1 40 ${HEIGHT - FOOT} Tm (Maria) Tj 1 0 0 1 ${40 + 3.3 * SIZE} ${HEIGHT - FOOT} Tm (Petrova) Tj ET`;

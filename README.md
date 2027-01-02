@@ -2273,11 +2273,18 @@ still be seen, nearly always letters of another word that the box had caught as 
 Where exactly each letter stands is computed from the operations that draw the page (`engine/letters.ts`): pdf.js
 gives the text in pieces and says only where each one starts and how long it is. These positions tell what is under a
 box and where to put a new one. In fonts whose letters are little pictures, as TeX had them for long, the size of the
-font says nothing of how large they are, so it goes by the pictures there. pdf.js also leaves the pieces in the order
-they are drawn, and in Arabic and Hebrew that is mostly from left to right, so they are put in the order they are read.
-The button reads the page and compares the text in the same way as the check: with a gap wherever a box is, and then
-again with the new boxes on it, until nothing more turns up. So it finds everything that the check found on a page. If
-all of that is covered already, it says so.
+font says nothing of how large they are, so it goes by the pictures there.
+
+pdf.js also gives less than it draws. It leaves out a line whose foot is beyond the edge of the page, all that a pattern
+or a mask says, a drawing that it has met outside the page before, and the looks of stamps and signatures. Nobody would
+learn that the name in a signature was not searched for. So every letter that is drawn and not among the text is read
+from the drawing, in its place. Of the new file that is known for each page from the comparison with the original, which
+reads the same commands: where more letters are drawn than were read, the check reads the drawing too.
+
+It also leaves the pieces in the order they are drawn, and in Arabic and Hebrew that is
+mostly from left to right, so they are put in the order they are read. The button reads the page and compares the text
+in the same way as the check: with a gap wherever a box is, and then again with the new boxes on it, until nothing more
+turns up. So it finds everything that the check found on a page. If all of that is covered already, it says so.
 
 Limitations:
 
@@ -2380,9 +2387,8 @@ Limitations:
   a space, to keep others from copying it, is "�" as well if it has a shape.
 - For the search, a letter counts as covered when its middle is under the box. Whether something of it still shows beside
   the box is asked of the page, but only if it is text. How much of a word a box leaves on a scanned page or a photo, the
-  tool cannot tell, also where text from recognition (OCR) lies under it, nor in a stamp that is drawn with other words
-  than its text in the file has. It does not ask about a single letter that a box catches of a longer word, nor about
-  commas and dots, but it never says of those that they are gone.
+  tool cannot tell, also where text from recognition (OCR) lies under it. It does not ask about a single letter that a
+  box catches of a longer word, nor about commas and dots, but it never says of those that they are gone.
 - The button for the other places covers the text as it is shown: for "Maria Petrova" it will not find "M. Petrova".
   It leaves a margin around the letters, measured from their shapes in documents in more than thirty languages. If a
   long flourish from a handwriting font sticks out, the tool says so and covers that too. On a scanned page with

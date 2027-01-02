@@ -1,5 +1,5 @@
 import { AnnotationMode, normalizeUnicode, OPS, Util, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { clipTo, overlap, rectFrom, type Point, type Rect } from '../boxes.ts';
+import { around, clipTo, overlap, rectFrom, type Point, type Rect } from '../boxes.ts';
 import { asLetters, GAP, UNREAD } from './same.ts';
 
 /** Where the drawing of a page has a letter: in which of the texts that are drawn one after another, and as which piece of that text. */
@@ -30,17 +30,35 @@ const MARKS = /^\p{M}|\p{M}.*\p{M}/u;
 type Matrix = number[];
 const SAME: Matrix = [1, 0, 0, 1, 0, 0];
 
-/** One character of the text, where it was drawn. */
-export interface Place {
+/** One character of the text, where it is. */
+interface Spot {
   text: string;
   /** On the line, at its left end. */
   start: Point;
   rect: Rect;
   isCutAway: boolean;
-  /** Not known of a letter that is not among what was drawn. */
+  /** Not known of a letter that is not among what was drawn, or is in a pattern. */
   drawn?: Drawn;
+}
+
+/** One character where it was drawn. */
+export interface Place extends Spot {
+  /** Enough of it is on the page to be read. */
+  isOnPage: boolean;
+  line: Line;
+  /** How far it is to the next one, in font sizes. */
+  width: number;
   /** What lies on the page and has it, such as a field. */
   note?: string;
+}
+
+/** What the letters of a text have in common. */
+interface Line {
+  /** From font sizes to the page as the reader sees it. */
+  matrix: Matrix;
+  /** How high the letters are, in font sizes. */
+  height: number;
+  vertical: boolean;
 }
 
 /** A letter as pdf.js hands it over to be drawn. Its measures are in thousandths of the font size. */
@@ -138,11 +156,13 @@ interface Step {
   gap: number;
   /** The other is not on the same line, but above or below it. */
   off: boolean;
+  /** And so far that it is on another one, and not only a little higher, like the number of a note. */
+  isApart: boolean;
   isBack: boolean;
   /** The same text once more in the same place, as some programs do to make it bold. */
   isAgain: boolean;
 }
-const NO_STEP: Step = { gap: 0, off: false, isBack: false, isAgain: false };
+const NO_STEP: Step = { gap: 0, off: false, isApart: false, isBack: false, isAgain: false };
 
 function stepBetween(last: Item, next: Item): Step {
   const size = sizeOf(next);
@@ -157,6 +177,7 @@ function stepBetween(last: Item, next: Item): Step {
     // Arabic and Hebrew are drawn from either side.
     gap: isBack && (last.dir === 'rtl' || next.dir === 'rtl') ? -along - its : along - own,
     off: Math.abs(above) > 0.1,
+    isApart: Math.abs(above) > 0.5,
     isBack,
     isAgain: last.str === next.str && Math.hypot(along, above) < Math.min(0.1, own / 2),
   };
@@ -276,8 +297,8 @@ function readingsOf(items: Items): Piece[][] {
   return columns ? [pieces, columns] : [pieces];
 }
 
-/** What a page says, letter for letter as `lettersOf` has it. */
-export async function textOn(page: PDFPageProxy): Promise<string> {
+/** What a page says, letter for letter as `lettersOf` has it, and how many letters of it pdf.js has read. */
+export async function textOn(page: PDFPageProxy): Promise<{ text: string; count: number }> {
   const items = await itemsOf(page);
   // Where the letters are takes a reading of all that the page draws. In Arabic there is no way around it: "لا" is one shape
   // in many fonts, and pdf.js turns its letters around with the rest of the line.
@@ -285,7 +306,36 @@ export async function textOn(page: PDFPageProxy): Promise<string> {
   const texts = mayBeTurned
     ? (await lettersFrom(page, items)).map((letters) => letters.map(({ text }) => text).join(''))
     : readingsOf(items).map((pieces) => withUnread(pieces.map(({ str, item }) => (item ? named(str) : str)).join('')));
-  return texts.join(`\n${GAP}`);
+  return { text: texts.join(`\n${GAP}`), count: items.reduce((sum, item) => sum + ('str' in item ? countOf(item.str) : 0), 0) };
+}
+
+/** How many letters there are in a text. pdf.js drops two signs from one that has Arabic or Hebrew in it. */
+function countOf(text: string): number {
+  let count = text.length;
+  for (let at = 0; at < text.length; at++) {
+    // There can be millions of them, and nearly all are told by their number.
+    const code = text.charCodeAt(at);
+    if (code === 0x20 || code === 0x3c || code === 0x3e || (code > 0x08 && code < 0x0e) || (code >= 0xa0 && /\s/.test(text[at]!))) count--;
+  }
+  return count;
+}
+
+/** All the letters that a page draws, in short. Whoever has read fewer has not read them all. */
+export interface Summary {
+  /** How many are written on the page itself. */
+  count: number;
+  /** What the fields and notes on it show, by their names. */
+  notes: Map<string, string>;
+}
+
+export async function summaryOf(page: PDFPageProxy, steps: Steps): Promise<Summary> {
+  let count = 0;
+  const notes = new Map<string, string>();
+  for (const { text, note, isOnPage } of await drawnOn(page, steps, true)) {
+    if (note !== undefined) notes.set(note, (notes.get(note) ?? '') + text);
+    else if (isOnPage) count += countOf(text);
+  }
+  return { count, notes };
 }
 
 /** What belongs to no writing, only to a font. Adobe has given some of these a meaning: pieces of large brackets, accents, and signs such as ©. */
@@ -307,20 +357,53 @@ const readPlaces = async (page: PDFPageProxy) => drawnOn(page, await page.getOpe
  * then says only where each piece of it starts and how long it is. Where every letter goes is in the
  * operations that draw the page, and they come in the same order as the pieces. If the page has columns
  * that are not drawn one after another, the same letters come once more, in the order of those.
+ *
+ * What is drawn and can be seen is all here, also where pdf.js leaves it out of the text: a line that the edge of the page
+ * goes through, a drawing that it has met outside the page before, the letters in a pattern or in a mask.
  */
 export const lettersOf = async (page: PDFPageProxy, read = () => readPlaces(page)): Promise<Letter[][]> => lettersFrom(page, await itemsOf(page), read);
 
-async function lettersFrom(page: PDFPageProxy, items: Items, read = () => readPlaces(page)): Promise<Letter[][]> {
-  const readings = readingsOf(items);
-  // A scanned page. Its picture would be unpacked for nothing.
-  if (!readings[0]!.some(({ item }) => item)) return [[]];
+const lettersFrom = async (page: PDFPageProxy, items: Items, read = () => readPlaces(page)): Promise<Letter[][]> =>
+  lettersAt(page, (await read()).filter(({ note }) => note === undefined), items);
 
-  const places = (await read()).filter(({ note }) => note === undefined);
+/** The letters that are drawn in these places, in the order they are read. `items` is what pdf.js has read of them. */
+export function lettersAt(page: PDFPageProxy, places: Place[], items: Items = []): Letter[][] {
   const view = page.getViewport({ scale: 1 });
+  const back: Matrix = Util.inverseTransform(view.transform);
   const drawnIn = new Map<Item, Letter[]>();
+  const letterAt = (char: string, { rect, isCutAway, drawn }: Spot): Letter =>
+    ({ rect: clipTo(rect, view), isCutAway, text: named(normalizeUnicode(char)), drawn: drawn ? [drawn] : [] });
+
+  /** All the pieces in the order they are drawn, also those that pdf.js has not read. */
+  const all: Items = [];
+  let [last, isOwn, isOpen]: [Item | undefined, boolean, boolean] = [undefined, false, false];
+  const add = (item: Items[number], own: boolean) => {
+    if (!('str' in item)) return;
+    if (item.str.trim()) {
+      if (last && isOpen && (own || isOwn) && stepBetween(last, item).isApart) all.push({ ...item, str: '', hasEOL: true });
+      [last, isOwn, isOpen] = [item, own, true];
+    }
+    if (item.hasEOL) isOpen = false;
+    all.push(item);
+  };
   let next = 0;
+  /** What is drawn from here up to this place was not read. */
+  const passOver = (end: number) => {
+    while (next < end) {
+      const glyph = [places[next++]!];
+      while (next < end && places[next]!.start === glyph[0]!.start) glyph.push(places[next++]!);
+      if (!glyph[0]!.isOnPage || glyph.every(({ text }) => countOf(text) === 0)) continue;
+      const own = pieceOf(glyph, back);
+      drawnIn.set(own, glyph.map((place) => letterAt(place.text, place)));
+      add(own, true);
+    }
+  };
+
   for (const item of items) {
-    if (!('str' in item) || !item.str.trim()) continue;
+    if (!('str' in item) || !item.str.trim()) {
+      add(item, false);
+      continue;
+    }
     const { str, dir, transform, width } = item;
     // A text in Arabic or Hebrew is put in the order it is read. From its end, it is as it was drawn: from left to right.
     const chars = dir === 'rtl' ? Array.from(str).reverse() : Array.from(str);
@@ -331,10 +414,11 @@ async function lettersFrom(page: PDFPageProxy, items: Items, read = () => readPl
     // What was drawn outside the page is not in the text, so the two are matched again at every piece.
     if (visible.length > 0) while (first < places.length && !startsAt(places[first]!, matrix)) first++;
     if (visible.length > 0 && first === places.length) first = nearestWith(visible, places, next, matrix);
-    let own: Place[];
+    let own: Spot[];
     if (first < places.length) {
+      passOver(first);
       const drawn: Place[] = [];
-      for (next = first; next < places.length && drawn.length < visible.length; next++) {
+      for (; next < places.length && drawn.length < visible.length; next++) {
         // pdf.js drops these from a text that has Arabic or Hebrew in it.
         if (/[<>]/.test(places[next]!.text) && !/[<>]/.test(str)) continue;
         drawn.push(places[next]!);
@@ -345,22 +429,25 @@ async function lettersFrom(page: PDFPageProxy, items: Items, read = () => readPl
       const share = width / (Math.hypot(transform[0], transform[1]) || 1) / visible.length;
       own = visible.map((text, index) => ({ text, start: { x: index, y: 0 }, rect: roomFor(matrix, index * share, (index + 1) * share), isCutAway: false }));
     }
+    add(item, false);
 
     // The letters that are one shape stay in their order.
     const line: Letter[][] = [];
-    let last: Point | undefined;
+    let start: Point | undefined;
     for (const char of chars) {
-      const place = char.trim() ? own.shift() : undefined;
-      const at = place ? { rect: clipTo(place.rect, view), isCutAway: place.isCutAway } : line.at(-1)?.[0];
-      if (!at) continue;
-      const letter: Letter = { rect: at.rect, isCutAway: at.isCutAway, text: named(normalizeUnicode(char)), drawn: place?.drawn ? [place.drawn] : [] };
-      if (place && place.start === last) line.at(-1)!.push(letter);
+      const spot = char.trim() ? own.shift() : undefined;
+      const before = line.at(-1)?.[0];
+      if (!spot && !before) continue;
+      const letter = spot ? letterAt(char, spot) : { ...before!, text: named(normalizeUnicode(char)), drawn: [] };
+      if (spot && spot.start === start) line.at(-1)!.push(letter);
       else line.push([letter]);
-      last = place?.start;
+      start = spot?.start;
     }
     drawnIn.set(item, (dir === 'rtl' ? line.reverse() : line).flat());
   }
+  passOver(places.length);
 
+  const readings = readingsOf(all);
   for (const { item, again } of readings[0]!) {
     for (const copy of again ?? []) drawnIn.get(copy)!.forEach(({ drawn }, index) => drawnIn.get(item!)![index]?.drawn.push(...drawn));
   }
@@ -378,13 +465,25 @@ async function lettersFrom(page: PDFPageProxy, items: Items, read = () => readPl
   });
 }
 
-const startsAt = ({ start }: Place, matrix: Matrix) => Math.hypot(start.x - matrix[4]!, start.y - matrix[5]!) < 0.01;
+/** A letter that pdf.js has not read, as it gives those that it has: a piece of text, in the measures of the file. */
+function pieceOf(glyph: Place[], back: Matrix): Item {
+  const { start, width, line: { matrix: [a, b, c, d], height, vertical } } = glyph[0]!;
+  const transform: Matrix = Util.transform(back, [a!, b!, c! * height, d! * height, start.x, start.y]);
+  const str = glyph.map(({ text }) => text).join('');
+  const high = Math.hypot(transform[2]!, transform[3]!);
+  return {
+    str, transform, fontName: '', hasEOL: false, dir: vertical ? 'ttb' : /[\p{scx=Arab}\p{scx=Hebr}\p{scx=Syrc}\p{scx=Thaa}]/u.test(str) ? 'rtl' : 'ltr',
+    width: vertical ? high : Math.abs(width) * Math.hypot(transform[0]!, transform[1]!), height: vertical ? Math.abs(width) * high / height : high,
+  };
+}
+
+const startsAt = ({ start }: Spot, matrix: Matrix) => Math.hypot(start.x - matrix[4]!, start.y - matrix[5]!) < 0.01;
 
 /**
  * From which place on the letters of a piece were drawn whose line begins outside the page. pdf.js leaves out the letters
  * there, and the space between them as well, so the rest begins a little off for it. But it is on the same line, and says the same.
  */
-function nearestWith(letters: string[], places: Place[], from: number, [a, b, c, d, x, y]: Matrix): number {
+function nearestWith(letters: string[], places: Spot[], from: number, [a, b, c, d, x, y]: Matrix): number {
   let [nearest, least] = [places.length, Infinity];
   for (let index = from; index < places.length; index++) {
     const [across, down] = [places[index]!.start.x - x!, places[index]!.start.y - y!];
@@ -401,9 +500,9 @@ function nearestWith(letters: string[], places: Place[], from: number, [a, b, c,
  * of its line: a number in Arabic, or a Hebrew name in English. There the text is what was drawn, from
  * its other end.
  */
-function inOrder(chars: string[], drawn: Place[]): Place[] {
+function inOrder(chars: string[], drawn: Spot[]): Spot[] {
   if (drawn.every(({ text }, index) => text === chars[index])) return drawn;
-  const order: Place[] = [];
+  const order: Spot[] = [];
   while (order.length < drawn.length) {
     const from = order.length;
     const isTurned = (to: number) => {
@@ -494,10 +593,35 @@ function shapesOf(font: Font): Shapes | undefined {
   return own;
 }
 
+/** A pattern as pdf.js gives it: what it draws in a cell, and where the cells are. */
+type Pattern = [kind: string, color: unknown, cell: Steps, matrix: Matrix, box: Box, across: number, down: number, ...unknown[]];
+/**
+ * What is drawn in a pattern comes again in each of its cells, and there can be patterns in patterns. After so many steps and
+ * letters on one page it is enough, and all that is there counts as not read. Tiny print all over a page has a tenth of it.
+ */
+const MOST_INSIDE = 1_000_000;
+/** What fills a path, and not only draws its line. */
+const FILLS = new Set<number>([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
+
+const withText = new WeakMap<Steps, boolean>();
+/** Whether any of these steps draws letters, or fills something with a pattern that does. */
+function drawsText(steps: Steps): boolean {
+  const known = withText.get(steps);
+  if (known !== undefined) return known;
+  const does = steps.fnArray.some((operation, index) => operation === OPS.showText || (operation === OPS.setFillColorN && isPattern(steps.argsArray[index]) && drawsText(steps.argsArray[index][2])));
+  withText.set(steps, does);
+  return does;
+}
+const isPattern = (args: unknown[]): args is Pattern => args[0] === 'TilingPattern';
+
 /** What the operations of a page change as they go, as far as it matters to where a letter lands. */
 interface State {
   /** From what is being drawn to the page as the reader sees it. */
   space: Matrix;
+  /** The same for a pattern, which stays in its place whatever it fills. */
+  base: Matrix;
+  /** What paths are filled with, if that has letters in it. */
+  pattern?: Pattern;
   /** Where the next letter goes, and where its line started. */
   pen: Matrix;
   line: Matrix;
@@ -516,144 +640,262 @@ interface State {
 
 /**
  * Where these steps draw each character of a text on a page, in the order they do. A reader draws text by the same
- * rules (PDF 32000-1, 9.4).
+ * rules (PDF 32000-1, 9.4). Letters are also in the cells of a pattern, and in letters that are drawings themselves.
+ *
+ * `inShort`, a text that begins and ends on the page is one place. That is enough to count letters, and takes a fraction of the time.
  */
-export async function drawnOn(page: PDFPageProxy, { fnArray, argsArray }: Steps): Promise<Place[]> {
+export async function drawnOn(page: PDFPageProxy, steps: Steps, inShort = false): Promise<Place[]> {
   const places: Place[] = [];
-  const saved: State[] = [];
+  const view = page.getViewport({ scale: 1 });
   const atFirst: State = {
-    space: page.getViewport({ scale: 1 }).transform, pen: SAME, line: SAME,
-    size: 0, font: {}, stretch: 1, spacing: 0, wordSpacing: 0, leading: 0, rise: 0,
+    space: view.transform, base: view.transform, pen: SAME, line: SAME, size: 0, font: {}, stretch: 1, spacing: 0, wordSpacing: 0, leading: 0, rise: 0,
   };
   let now = atFirst;
   let texts = 0;
   let note: string | undefined;
 
+  const isIn = ({ x, y }: Point) => x >= 0 && y >= 0 && x <= view.width && y <= view.height;
   const startLine = (line: Matrix) => {
     now = { ...now, line, pen: line };
   };
-  const cutTo = (box: ArrayLike<number>) => {
-    const [cut, next] = [now.cut, onPage(box, now.space)];
+  const cutTo = (next: Rect) => {
+    const { cut } = now;
     now = { ...now, cut: cut ? { x: Math.max(cut.x, next.x), y: Math.max(cut.y, next.y), ...overlap(cut, next) } : next };
   };
-  let cutsToPath = false;
   const setFont = async (name: string, size: number) => {
     // A font that could not be read is only the reason why.
     const font = await new Promise<Font | string>((resolve) => page.commonObjs.get(name, resolve));
     now = { ...now, size, font: typeof font === 'string' ? {} : font };
   };
-  const draw = (glyph: Glyph | number, piece: number) => {
-    const { space, pen, size, font, stretch, spacing, wordSpacing, rise } = now;
-    const { fontMatrix, vertical = false } = font;
-    const unit = fontMatrix?.[0] ?? 0.001;
-    const onward = (far: number) => {
-      now = { ...now, pen: Util.transform(pen, vertical ? [1, 0, 0, 1, 0, far] : [1, 0, 0, 1, far * stretch, 0]) };
-    };
-    // A number among the letters of a line brings the next one that much closer.
-    if (typeof glyph === 'number') return onward(-glyph / 1000 * size);
 
-    const matrix: Matrix = Util.transform(Util.transform(space, pen), [size * stretch, 0, 0, size, 0, rise]);
-    const width = glyph.width * unit;
-    const [down, across] = (glyph.vmetric ?? [0, 0]).map((measure) => measure * unit) as [number, number];
-    const start = { x: matrix[4]!, y: matrix[5]! };
-    const shapes = shapesOf(font);
-    const ink = shapes?.ink.get(glyph.operatorListId!);
-    const height = shapes ? (shapes.above + shapes.below) / (ABOVE + BELOW) : 1;
-    const isMarked = MARKS.test(glyph.unicode.normalize('NFKD'));
-    let [left, bottom, right, top] = vertical
-      ? [-across - BESIDE, down - BESIDE, width - across + BESIDE, BESIDE]
-      : [-BESIDE * height, isMarked ? -BELOW_MARKS * height : -(shapes?.below ?? BELOW), width + BESIDE * height, isMarked ? ABOVE_MARKS * height : shapes?.above ?? ABOVE];
-    if (ink) [left, bottom, right, top] = [Math.min(left, ink[0]), Math.min(bottom, ink[1]), Math.max(right, ink[2]), Math.max(top, ink[3])];
-    const rect = onPage([left, bottom, right, top], matrix);
+  /** The same few letters come thousands of times. */
+  const known = new Map<string, { text: string; said: string[]; isMarked: boolean }>();
+  const lookUp = (unicode: string) => {
     // The text has no marks that only tell how to lay it out, and where its spaces are is not needed.
-    const said = /^\p{Cf}+$/u.test(glyph.unicode) ? '' : glyph.unicode.replace(/\s/g, '');
-    const rest = now.cut ? overlap(now.cut, rect) : rect;
-    const isCutAway = rest.width < rect.width * LEAST || rest.height < rect.height * LEAST;
-    for (const text of said) places.push({ text, start, rect, isCutAway, drawn: [texts, piece], note });
-    onward((vertical ? down : width) * size + spacing + (glyph.isSpace ? wordSpacing : 0));
+    const text = /^\p{Cf}+$/u.test(unicode) ? '' : unicode.replace(/\s/g, '');
+    const letter = { text, said: Array.from(text), isMarked: MARKS.test(unicode.normalize('NFKD')) };
+    known.set(unicode, letter);
+    return letter;
   };
 
-  for (const [index, operation] of fnArray.entries()) {
-    const args = argsArray[index];
-    switch (operation) {
-      case OPS.save:
-        saved.push(now);
-        break;
-      case OPS.paintFormXObjectBegin:
-        saved.push(now);
-        if (args[0]) now = { ...now, space: Util.transform(now.space, args[0]) };
-        if (args[1]) cutTo(args[1]);
-        break;
-      case OPS.restore:
-      case OPS.paintFormXObjectEnd:
-        now = saved.pop() ?? now;
-        break;
-      case OPS.transform:
-        now = { ...now, space: Util.transform(now.space, args) };
-        break;
-      case OPS.clip:
-      case OPS.eoClip:
-        cutsToPath = true;
-        break;
-      case OPS.constructPath:
-        // After the path comes the box around it, if there is any path.
-        if (cutsToPath && args[2]) cutTo(args[2]);
-        cutsToPath = false;
-        break;
-      case OPS.setGState:
-        for (const [key, value] of args[0]) if (key === 'Font') await setFont(value[0], value[1]);
-        break;
-      case OPS.setFont:
-        await setFont(args[0], args[1]);
-        break;
-      case OPS.setHScale:
-        now = { ...now, stretch: args[0] / 100 };
-        break;
-      case OPS.setCharSpacing:
-        now = { ...now, spacing: args[0] };
-        break;
-      case OPS.setWordSpacing:
-        now = { ...now, wordSpacing: args[0] };
-        break;
-      case OPS.setLeading:
-        now = { ...now, leading: args[0] };
-        break;
-      case OPS.setTextRise:
-        now = { ...now, rise: args[0] };
-        break;
-      case OPS.beginText:
-        startLine(SAME);
-        break;
-      case OPS.setTextMatrix:
-        startLine(args[0]);
-        break;
-      case OPS.setLeadingMoveText:
-        now = { ...now, leading: -args[1] };
-        startLine(Util.transform(now.line, [1, 0, 0, 1, args[0], args[1]]));
-        break;
-      case OPS.moveText:
-        startLine(Util.transform(now.line, [1, 0, 0, 1, args[0], args[1]]));
-        break;
-      case OPS.nextLine:
-        startLine(Util.transform(now.line, [1, 0, 0, 1, 0, -now.leading]));
-        break;
-      case OPS.showText:
-        (args[0] as (Glyph | number)[]).forEach(draw);
-        texts++;
-        break;
-      case OPS.beginAnnotation:
-        // Whatever the page has left behind, this begins anew: cut to its own edges, and then moved to where it belongs.
-        saved.length = 0;
-        now = atFirst;
-        if (args[1]) cutTo(args[1]);
-        now = { ...now, space: Util.transform(Util.transform(now.space, args[2]), args[3]) };
-        note = args[0];
-        break;
-      case OPS.endAnnotation:
-        note = undefined;
-        break;
+  /** Puts down where the letters of a text are. What is returned are those with letters in them, and where these are drawn. */
+  const show = (glyphs: (Glyph | number)[], outer: Drawn | null | undefined): [inside: Steps, space: Matrix, drawn: Drawn | null][] => {
+    const { space, pen, size, font, stretch, spacing, wordSpacing, rise, cut, pattern } = now;
+    const { fontMatrix, vertical = false, charProcOperatorList } = font;
+    const unit = fontMatrix?.[0] ?? 0.001;
+    const shapes = shapesOf(font);
+    const drawings: ReturnType<typeof show> = [];
+    const way: Matrix = Util.transform(space, pen);
+    const matrix: Matrix = Util.transform(way, [size * stretch, 0, 0, size, 0, rise]);
+    const [a, b, c, d, x, y] = matrix as [number, number, number, number, number, number];
+    const [alongX, alongY] = vertical ? [way[2]!, way[3]!] : [way[0]! * stretch, way[1]! * stretch];
+    const height = shapes ? (shapes.above + shapes.below) / (ABOVE + BELOW) : 1;
+    const line: Line = { matrix, height, vertical };
+    /** So far along the line, from the start of the text. */
+    const at = (far: number): Point => ({ x: x + far * alongX, y: y + far * alongY });
+    const moveOn = (far: number) => {
+      now = { ...now, pen: Util.transform(pen, vertical ? [1, 0, 0, 1, 0, far] : [1, 0, 0, 1, far * stretch, 0]) };
+    };
+    if (inShort && !shapes && !pattern) {
+      let [text, end] = ['', 0];
+      for (const glyph of glyphs) {
+        if (typeof glyph === 'number') {
+          end -= glyph / 1000 * size;
+          continue;
+        }
+        text += (known.get(glyph.unicode) ?? lookUp(glyph.unicode)).text;
+        end += (vertical ? glyph.vmetric?.[0] ?? 0 : glyph.width) * unit * size + spacing + (glyph.isSpace ? wordSpacing : 0);
+      }
+      const [start, stop] = [at(0), at(end)];
+      if (isIn(start) && isIn(stop)) {
+        places.push({ text, start, rect: rectFrom(start, stop), isCutAway: false, isOnPage: true, line, width: 0, note });
+        moveOn(end);
+        return [];
+      }
     }
-  }
+    /** From the start of the text to the next letter. */
+    let far = 0;
+    for (const [piece, glyph] of glyphs.entries()) {
+      // A number among the letters of a line brings the next one that much closer.
+      if (typeof glyph === 'number') {
+        far -= glyph / 1000 * size;
+        continue;
+      }
+      const width = glyph.width * unit;
+      const [down, across] = [(glyph.vmetric?.[0] ?? 0) * unit, (glyph.vmetric?.[1] ?? 0) * unit];
+      const start = at(far);
+      const { said, isMarked } = known.get(glyph.unicode) ?? lookUp(glyph.unicode);
+      const ink = shapes?.ink.get(glyph.operatorListId!);
+      const drawn = outer === undefined ? [texts, piece] as const : outer ?? undefined;
+      // A letter that says it is a space, and is none.
+      const letters = said.length === 0 && ink ? [UNREAD] : said;
+      if (letters.length > 0) {
+        let [left, bottom, right, top] = vertical
+          ? [-across - BESIDE, down - BESIDE, width - across + BESIDE, BESIDE]
+          : [-BESIDE * height, isMarked ? -BELOW_MARKS * height : -(shapes?.below ?? BELOW), width + BESIDE * height, isMarked ? ABOVE_MARKS * height : shapes?.above ?? ABOVE];
+        if (ink) [left, bottom, right, top] = [Math.min(left, ink[0]), Math.min(bottom, ink[1]), Math.max(right, ink[2]), Math.max(top, ink[3])];
+        const rect = {
+          x: start.x + Math.min(a * left, a * right) + Math.min(c * bottom, c * top), y: start.y + Math.min(b * left, b * right) + Math.min(d * bottom, d * top),
+          width: Math.abs(a * (right - left)) + Math.abs(c * (top - bottom)), height: Math.abs(b * (right - left)) + Math.abs(d * (top - bottom)),
+        };
+        const isMostlyIn = (area: Rect) => {
+          const left = overlap(area, rect);
+          return left.width >= rect.width * LEAST && left.height >= rect.height * LEAST;
+        };
+        const isOnPage = isIn(start) || isMostlyIn({ x: 0, y: 0, width: view.width, height: view.height });
+        const isCutAway = cut !== undefined && !isMostlyIn(cut);
+        for (const text of letters) places.push({ text, start, rect, isCutAway, isOnPage, line, width: vertical ? down : width, drawn, note });
+      }
+      const drawing = charProcOperatorList?.get(glyph.operatorListId!);
+      if (drawing && drawsText(drawing)) {
+        drawings.push([drawing, Util.transform([a, b, c, d, start.x, start.y], fontMatrix ?? [0.001, 0, 0, 0.001, 0, 0]), drawn ?? null]);
+      }
+      far += (vertical ? down : width) * size + spacing + (glyph.isSpace ? wordSpacing : 0);
+    }
+    moveOn(far);
+    return drawings;
+  };
+
+  let inside = 0;
+  /** Goes through what is drawn inside of something else. */
+  const goInto = async (steps: Steps, space: Matrix, outer: Drawn | null) => {
+    if (inside > MOST_INSIDE) return;
+    inside += steps.fnArray.length;
+    if (inside > MOST_INSIDE) {
+      const rect = { x: 0, y: 0, width: view.width, height: view.height };
+      places.push({ text: UNREAD, start: { x: 0, y: 0 }, rect, isCutAway: false, isOnPage: true, line: { matrix: view.transform, height: 1, vertical: false }, width: 1, note });
+      return;
+    }
+    const before = now;
+    now = { ...atFirst, space, base: space, cut: before.cut };
+    await walk(steps, outer);
+    now = before;
+  };
+  /** Every cell of a pattern that is in this part of the page. */
+  const fill = async ([, , cell, matrix, [left, bottom, right, top], across, down]: Pattern, area: Rect) => {
+    const before = now;
+    cutTo(area);
+    cutTo({ x: 0, y: 0, width: view.width, height: view.height });
+    const { x, y, width, height } = now.cut!;
+    const space: Matrix = Util.transform(now.base, matrix);
+    const seen: Box = [Infinity, Infinity, -Infinity, -Infinity];
+    if (width > 0 && height > 0) Util.axialAlignedBoundingBox([x, y, x + width, y + height], Util.inverseTransform(space), seen);
+    const [wide, high] = [Math.abs(across) || right - left, Math.abs(down) || top - bottom];
+    for (let row = Math.ceil((seen[1] - top) / high); row * high < seen[3] - bottom && inside <= MOST_INSIDE; row++) {
+      for (let column = Math.ceil((seen[0] - right) / wide); column * wide < seen[2] - left && inside <= MOST_INSIDE; column++) {
+        await goInto(cell, Util.transform(space, [1, 0, 0, 1, column * wide, row * high]), null);
+      }
+    }
+    now = before;
+  };
+
+  /** `outer` is the letter that has all of this in it, or nothing if it is in a pattern. */
+  const walk = async ({ fnArray, argsArray }: Steps, outer?: Drawn | null): Promise<void> => {
+    const saved: State[] = [];
+    let cutsToPath = false;
+    for (const [index, operation] of fnArray.entries()) {
+      const args = argsArray[index];
+      switch (operation) {
+        case OPS.save:
+          saved.push(now);
+          break;
+        case OPS.paintFormXObjectBegin:
+          saved.push(now);
+          if (args[0]) now = { ...now, space: Util.transform(now.space, args[0]) };
+          now = { ...now, base: now.space };
+          if (args[1]) cutTo(onPage(args[1], now.space));
+          break;
+        case OPS.restore:
+        case OPS.paintFormXObjectEnd:
+          now = saved.pop() ?? now;
+          break;
+        case OPS.transform:
+          now = { ...now, space: Util.transform(now.space, args) };
+          break;
+        case OPS.clip:
+        case OPS.eoClip:
+          cutsToPath = true;
+          break;
+        case OPS.constructPath:
+          // After the path comes the box around it, if there is any path.
+          if (now.pattern && args[2] && FILLS.has(args[0])) await fill(now.pattern, onPage(args[2], now.space));
+          if (cutsToPath && args[2]) cutTo(onPage(args[2], now.space));
+          cutsToPath = false;
+          break;
+        case OPS.setFillColorN:
+          now = { ...now, pattern: isPattern(args) && drawsText(args[2]) ? args : undefined };
+          break;
+        case OPS.paintImageMaskXObject:
+          if (now.pattern) await fill(now.pattern, onPage(PICTURE, now.space));
+          break;
+        case OPS.setFillRGBColor:
+        case OPS.setFillTransparent:
+          if (now.pattern) now = { ...now, pattern: undefined };
+          break;
+        case OPS.setGState:
+          for (const [key, value] of args[0]) if (key === 'Font') await setFont(value[0], value[1]);
+          break;
+        case OPS.setFont:
+          await setFont(args[0], args[1]);
+          break;
+        case OPS.setHScale:
+          now = { ...now, stretch: args[0] / 100 };
+          break;
+        case OPS.setCharSpacing:
+          now = { ...now, spacing: args[0] };
+          break;
+        case OPS.setWordSpacing:
+          now = { ...now, wordSpacing: args[0] };
+          break;
+        case OPS.setLeading:
+          now = { ...now, leading: args[0] };
+          break;
+        case OPS.setTextRise:
+          now = { ...now, rise: args[0] };
+          break;
+        case OPS.beginText:
+          startLine(SAME);
+          break;
+        case OPS.setTextMatrix:
+          startLine(args[0]);
+          break;
+        case OPS.setLeadingMoveText:
+          now = { ...now, leading: -args[1] };
+          startLine(Util.transform(now.line, [1, 0, 0, 1, args[0], args[1]]));
+          break;
+        case OPS.moveText:
+          startLine(Util.transform(now.line, [1, 0, 0, 1, args[0], args[1]]));
+          break;
+        case OPS.nextLine:
+          startLine(Util.transform(now.line, [1, 0, 0, 1, 0, -now.leading]));
+          break;
+        case OPS.showText: {
+          const first = places.length;
+          if (outer !== undefined) inside += args[0].length;
+          for (const [drawing, space, drawn] of show(args[0], outer)) await goInto(drawing, space, drawn);
+          if (outer === undefined) texts++;
+          // The letters themselves can be filled like that, too.
+          if (now.pattern && places.length > first) await fill(now.pattern, places.slice(first).map(({ rect }) => rect).reduce(around));
+          break;
+        }
+        case OPS.beginAnnotation:
+          // Whatever the page has left behind, this begins anew: cut to its own edges, and then moved to where it belongs.
+          saved.length = 0;
+          now = atFirst;
+          if (args[1]) cutTo(onPage(args[1], now.space));
+          now = { ...now, space: Util.transform(Util.transform(now.space, args[2]), args[3]) };
+          now = { ...now, base: now.space };
+          note = args[0];
+          break;
+        case OPS.endAnnotation:
+          note = undefined;
+          break;
+      }
+    }
+  };
+  await walk(steps);
+
+  if (!places.some(({ isCutAway }) => isCutAway)) return places;
   // Letters in two colours are drawn twice over, each time with another part of them cut away.
   const placeOf = ({ text, start: { x, y } }: Place) => `${text} ${Math.round(x)} ${Math.round(y)}`;
   const seen = new Set(places.filter(({ isCutAway }) => !isCutAway).map(placeOf));

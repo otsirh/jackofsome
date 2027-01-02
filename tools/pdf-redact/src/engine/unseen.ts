@@ -127,7 +127,7 @@ export async function outOfSight(bytes: Uint8Array, texts: string[], open: Open)
     try {
       for (let number = 1; number <= opened.numPages; number++) {
         const page = await opened.getPage(number);
-        look(await textOn(page), texts);
+        look((await textOn(page)).text, texts);
         page.cleanup();
       }
     } finally {

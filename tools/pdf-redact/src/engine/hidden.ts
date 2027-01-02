@@ -3,11 +3,11 @@ import { stepsOf } from '@jackofsome/pdf';
 import { lyingOn } from '@jackofsome/pdf/lying';
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { clipTo, covers, moveWithin, overlap, rectFrom, type Cover, type Rect } from '../boxes.ts';
-import { drawnOn, lettersOf, type Drawn, type Place } from './letters.ts';
+import { drawnOn, lettersAt, lettersOf, type Drawn, type Letter, type Place } from './letters.ts';
 import { GAP, isLoose, isSetApart, isShort, mayGoOn, originsIn, read, wholeAround, wholeWithin, withDivided, type Said } from './same.ts';
 
 /** The parts of a pdf.js annotation that say something; its own types say `any`. */
-interface Annotation {
+export interface Annotation {
   id?: string;
   subtype?: string;
   annotationFlags?: number;
@@ -109,14 +109,18 @@ export function linesOf({ parts }: Written, isIn: (part: Part) => boolean): Line
 export async function writtenOn(page: PDFPageProxy): Promise<Written> {
   let places: Promise<Place[]> | undefined;
   const drawn = () => (places ??= stepsOf(page).then((steps) => drawnOn(page, steps)));
-  const [letters, byColumns] = (await lettersOf(page, drawn)).map((reading) =>
-    reading.map(({ text, rect, isCutAway, drawn }): Part => ({ text, rect, room: rect, isNote: false, isShown: !isCutAway, drawn })));
+  const [letters, byColumns] = (await lettersOf(page, drawn)).map((reading) => reading.map(partOf));
   const asWritten = (parts: Part[]): Written => {
     const texts = parts.map(({ text }) => text);
     return { parts, said: read(texts.join('')), from: originsIn(texts) };
   };
   return { ...asWritten([...letters!, ...await notesOf(page, drawn)]), ...(byColumns && { columns: asWritten(byColumns) }) };
 }
+
+/** All that a page says, whether it shows it or not. */
+export const allOf = (written: Written): string => [written, written.columns ?? []].flat().map(({ parts }) => parts.map(({ text }) => text).join('')).join(`\n${GAP}`);
+
+const partOf = ({ text, rect, isCutAway, drawn }: Letter): Part => ({ text, rect, room: rect, isNote: false, isShown: !isCutAway, drawn });
 
 const textBetween = ({ parts }: Written, from: number, to: number) => parts.slice(from, to).map(({ text }) => text).join('');
 
@@ -242,6 +246,9 @@ async function notesOf(page: PDFPageProxy, drawn: () => Promise<Place[]>): Promi
     // A stamp too may be drawn with just what it says, or a line with its length.
     const [spelled, rest] = spelledBy(lines, places);
     const letters: Part[] = spelled.map(({ text, place }) => ({ ...all, isShown: true, text, letters: [place.rect], drawn: [place.drawn!] }));
+    // What it shows and does not say is read like the text of the page: the name in a signature, or all that is on a stamp.
+    const [shown = []] = letters.length > 0 ? [] : lettersAt(page, places);
+    if (shown.length > 0) letters.push({ ...partOf(shown[0]!), text: '\n', drawn: [] }, ...shown.map(partOf));
     if (rest.length === 0) return letters;
     // One under the other, as the check has them, because a name may run on from one field to the next.
     const text = rest.map((line) => `\n${line}`).join('');
