@@ -737,31 +737,35 @@ function maze(doc: PDFDocument, seed: number) {
 
   // ------------------------------------------------------------ what is right
 
-  /** The words of the pages that are kept, and of all that these ask for. Some of the others have a new page in their place. */
-  const expected = (kept: number[], replaced: number[]): Set<string> => {
+  /**
+   * The words of the pages that are kept, and of all that these ask for. Some of the others have a new page in their place. The
+   * same may be drawn inside of one thing and of another, and each of them has lists of its own. `isTogether` is for a file that
+   * was made as if all of these lists were around it wherever it is drawn: it may have more in it than any reader looks for.
+   */
+  const expected = (kept: number[], replaced: number[], isTogether: boolean): Set<string> => {
     const words = new Set<string>();
     /** The lists of all that something is drawn in, on one page. What asks for the same and has the same list is the same to a reader. */
-    let around: { asks: Thing['asks']; list?: List; lists: Set<List> }[] = [];
-    const gather = ({ word, parts, asks, list }: Thing, lists: List[]): void => {
+    let ways: { asks: Thing['asks']; list?: List; around: Set<List> }[] = [];
+    const gather = ({ word, parts, asks, list }: Thing, lists: Iterable<List>): void => {
       words.add(word);
       for (const part of parts) gather(part, lists);
-      let known = around.find((one) => one.asks === asks && one.list === list);
-      const others = lists.filter((other) => other !== list && !known?.lists.has(other));
-      if (known && others.length === 0) return;
-      if (!known) around.push(known = { asks, list, lists: new Set() });
-      for (const other of others) known.lists.add(other);
-      const all = [...known.lists];
+      const around = new Set(lists);
+      if (list) around.delete(list);
+      const known = ways.filter((one) => one.asks === asks && one.list === list).map((one) => one.around);
+      if (known.some((before) => [...around].every((one) => before.has(one)))) return;
+      if (isTogether) for (const one of known.flatMap((before) => [...before])) around.add(one);
+      ways.push({ asks, list, around });
       for (const [kind, name] of asks) {
         const found = list?.[kind]?.[name];
         // Readers do not agree on where to look for what its own list lacks, or if it has none. So it is there for all of them.
-        for (const other of found ? [found] : all.map((one) => one[kind]?.[name])) if (other) gather(other, list ? [list, ...all] : all);
+        for (const other of found ? [found] : [...around].map((one) => one[kind]?.[name])) if (other) gather(other, list ? [list, ...around] : around);
       }
     };
     const isThere = ({ leadsTo }: Note) => leadsTo === undefined || kept.includes(leadsTo) || replaced.includes(leadsTo);
     const hasForm = kept.some((index) => pages[index]!.notes.some(({ field }) => field));
     for (const index of kept) {
       const { contents, list, notes } = pages[index]!;
-      around = [];
+      ways = [];
       for (const content of contents) gather({ ...content, list }, []);
       for (const { words: own, looks, field } of notes.filter(isThere)) {
         for (const word of own) words.add(word);
@@ -790,8 +794,8 @@ promise('of a document in which everything has a word of its own, those of the k
     const bytes = await made.save({ updateFieldAppearances: false });
     const [kept, replaced] = [0, 1].map((what) => fate.flatMap((one, index) => (one === what ? [index] : []))) as [number[], number[]];
     const found = new Set(textIn(await keep(await PDFDocument.load(bytes), kept, replaced)).match(/WORD\d+D/g));
-    const right = expected(kept, replaced);
+    const [needed, allowed] = [expected(kept, replaced, false), expected(kept, replaced, true)];
     const named = (words: Iterable<string>, others: Set<string>) => [...words].filter((word) => !others.has(word)).map((word) => `${word}: ${on.get(word)}`);
-    expect({ tooMany: named(found, right), missing: named(right, found) }).toEqual({ tooMany: [], missing: [] });
+    expect({ tooMany: named(found, allowed), missing: named(needed, found) }).toEqual({ tooMany: [], missing: [] });
   },
 });
