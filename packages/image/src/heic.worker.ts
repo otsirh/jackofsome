@@ -1,6 +1,7 @@
 import factory from 'libheif-js/libheif-wasm/libheif.js';
 import { toSrgb } from './displayP3.ts';
-import { heicColorSpace } from './sniff.ts';
+import { showSignal, type Channel } from './signal.ts';
+import { heicColorSpace, heicSignal } from './sniff.ts';
 
 /** The first message is libheif's program, and every other one a file to decode. */
 export type Message = ArrayBuffer | { id: number; bytes: ArrayBuffer };
@@ -21,14 +22,13 @@ interface HeifDecoder {
 interface Libheif {
   HeifDecoder: new () => HeifDecoder;
   heif_colorspace: { heif_colorspace_RGB: unknown };
-  heif_chroma: { heif_chroma_interleaved_RGBA: unknown };
-  /** The pixels of an image, or what is wrong with it. They are in one channel, and its rows can be longer than they are wide. */
-  heif_js_decode_image2(handle: unknown, colors: unknown, order: unknown): Decoded | { code: unknown } | undefined;
+  heif_chroma: { heif_chroma_interleaved_RGBA: unknown; heif_chroma_444: unknown };
+  /**
+   * The pixels of an image, or what is wrong with it. They are in one channel, with eight bits for each color, or else red,
+   * green and blue are in a channel each, with as many bits as the file has. Rows can be longer than they are wide.
+   */
+  heif_js_decode_image2(handle: unknown, colors: unknown, order: unknown): { image: unknown; channels: Channel[] } | { code: unknown } | undefined;
   heif_image_release(image: unknown): void;
-}
-interface Decoded {
-  image: unknown;
-  channels: { data: Uint8Array; stride: number }[];
 }
 
 /** One decoder reads all files, one after another. Each new one would keep its file until the worker ends. */
@@ -48,7 +48,7 @@ class Program {
       // A file can hold several pictures, such as the frames of a burst. One of them is the main one.
       const image = images.find((candidate) => candidate.is_primary()) ?? images[0];
       if (!image) throw new Error('libheif found no image in the file');
-      return this.pixelsOf(image, heicColorSpace(bytes));
+      return this.pixelsOf(image, bytes);
     } finally {
       for (const image of images) image.free();
     }
@@ -58,21 +58,29 @@ class Program {
    * Already turned the right way up: libheif applies the rotation the file asks for. Its JavaScript layer has a `display()` for
    * this. That one begins later, by itself, and if it fails on the way nobody is told. Whoever waits for the photo would wait forever.
    */
-  private pixelsOf(image: HeifImage, colorSpace: PredefinedColorSpace): ImageData {
+  private pixelsOf(image: HeifImage, bytes: Uint8Array): ImageData {
     const { libheif } = this;
     const [width, height] = [image.get_width(), image.get_height()];
-    const decoded = libheif.heif_js_decode_image2(image.handle, libheif.heif_colorspace.heif_colorspace_RGB, libheif.heif_chroma.heif_chroma_interleaved_RGBA);
+    const signal = heicSignal(bytes);
+    const { heif_chroma_444: apart, heif_chroma_interleaved_RGBA: together } = libheif.heif_chroma;
+    const decoded = libheif.heif_js_decode_image2(image.handle, libheif.heif_colorspace.heif_colorspace_RGB, signal ? apart : together);
     if (!decoded || 'code' in decoded) throw new Error('libheif could not decode the image');
     try {
-      const [{ data, stride } = { data: new Uint8Array(), stride: 0 }] = decoded.channels;
-      const row = width * 4;
+      const { channels } = decoded;
+      const isWhole = ({ data, stride, bits_per_pixel: bits }: Channel) => stride >= width * (signal ? Math.ceil(bits / 8) : 4) && data.length >= stride * height;
       // In a damaged file the image may be there, but not how large it is.
-      if (row === 0 || stride < row || data.length < stride * height) throw new Error('libheif could not tell the size of the image');
-      const pixels = new Uint8ClampedArray(row * height);
-      for (let y = 0; y < height; y++) pixels.set(data.subarray(y * stride, y * stride + row), y * row);
-      const shown = new ImageData(pixels, width, height, { colorSpace });
+      if (width === 0 || channels.length < (signal ? 3 : 1) || !channels.every(isWhole)) throw new Error('libheif could not tell the size of the image');
+      const colorSpace = signal ? 'display-p3' : heicColorSpace(bytes);
+      const shown = new ImageData(new Uint8ClampedArray(width * height * 4), width, height, { colorSpace });
       // Firefox cannot be told what colors these are. It takes them for sRGB, and an iPhone photo would come out paler than it is.
-      if (colorSpace === 'display-p3' && shown.colorSpace !== colorSpace) toSrgb(shown.data);
+      const isTold = shown.colorSpace === colorSpace;
+      if (signal) {
+        showSignal(signal, channels, shown, isTold ? 'display-p3' : 'srgb');
+      } else {
+        const { data, stride } = channels[0]!;
+        for (let y = 0; y < height; y++) shown.data.set(data.subarray(y * stride, y * stride + width * 4), y * width * 4);
+        if (colorSpace === 'display-p3' && !isTold) toSrgb(shown.data);
+      }
       return shown;
     } finally {
       libheif.heif_image_release(decoded.image);

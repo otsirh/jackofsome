@@ -2,6 +2,7 @@ import { joinBytes, latin1, u16, u32 } from './bytes.ts';
 import { cameraNotes } from './camera.ts';
 import { displayP3 } from './displayP3.ts';
 import { aboutGainMap } from './gainMap.ts';
+import { aboutColors, hdrNumbers, toHdr, type Hdr } from './hdr.ts';
 
 /**
  * Writes a HEIC, the kind of file an iPhone keeps its photos in. The picture inside is HEVC, and this uses the least
@@ -9,29 +10,58 @@ import { aboutGainMap } from './gainMap.ts';
  */
 const BLOCK = 16;
 
-/** One value for each pixel, or for each four of them: so much of their red, green, blue and how solid they are, on top of a number. */
+/** One value for so many pixels beside and below each other: so much of their red, green, blue and how solid they are, on top of a number. */
 interface Plane {
-  side: 1 | 2;
+  across: 1 | 2;
+  down: 1 | 2;
   of: [red: number, green: number, blue: number, solid: number];
   from: number;
 }
 
+interface Picture {
+  planes: Plane[];
+  /** In each value. */
+  bits: 8 | 10;
+  /** What the values stand for, in the numbers of the video standards. */
+  colors: number[];
+}
+
+/** Those of sRGB, and how brightness and colour are told apart in a JPEG. */
+const SRGB = [1, 13, 6];
 /** How bright the pixels are, then how far they are to blue, then to red: the same as in a JPEG. */
-const COLORS: Plane[] = [
-  { side: 1, of: [0.299, 0.587, 0.114, 0], from: 0 },
-  { side: 2, of: [-0.168736, -0.331264, 0.5, 0], from: 128 },
-  { side: 2, of: [0.5, -0.418688, -0.081312, 0], from: 128 },
+const COLORS: Picture = {
+  planes: [
+    { across: 1, down: 1, of: [0.299, 0.587, 0.114, 0], from: 0 },
+    { across: 2, down: 2, of: [-0.168736, -0.331264, 0.5, 0], from: 128 },
+    { across: 2, down: 2, of: [0.5, -0.418688, -0.081312, 0], from: 128 },
+  ],
+  bits: 8,
+  colors: SRGB,
+};
+/** The same for HDR, as the cameras write it: in finer steps, and only two pixels share their colour. */
+const HDR_PLANES: Plane[] = [
+  { across: 1, down: 1, of: [0.2627, 0.678, 0.0593, 0], from: 0 },
+  { across: 2, down: 1, of: [-0.13963, -0.36037, 0.5, 0], from: 512 },
+  { across: 2, down: 1, of: [0.5, -0.459786, -0.040214, 0], from: 512 },
 ];
 /** A second picture of the same size, in shades of grey: white where the first one is solid, and black where there is nothing. */
-const LAYER: Plane[] = [{ side: 1, of: [0, 0, 0, 1], from: 0 }];
+const LAYER: Picture = { planes: [{ across: 1, down: 1, of: [0, 0, 0, 1], from: 0 }], bits: 8, colors: SRGB };
 /** Another one in shades of grey: the brighter a place is, the brighter still it may get. Black up to the middle, then up to white. */
-const MAP: Plane[] = [{ side: 1, of: [0.598, 1.174, 0.228, 0], from: -255 }];
+const MAP: Picture = { planes: [{ across: 1, down: 1, of: [0.598, 1.174, 0.228, 0], from: -255 }], bits: 8, colors: SRGB };
 
 interface Options {
   /** What the second picture is: how solid the first one is, or its gain map, in the way of Apple or in that of the standard. None without this. */
   second?: 'layer' | 'apple' | 'standard';
   displayP3: boolean;
+  hdr?: Hdr;
+  /** For HDR: how many times as bright a pixel is as its colour. */
+  times?: (pixel: number) => number;
+  /** See `HeicOptions`. */
+  says?: Saying[];
 }
+
+/** What a file can say of its colours: numbers of the video standards (primaries, curve, matrix), or that they are those of Display P3, by its profile. */
+export type Saying = number[] | 'display-p3';
 
 /** The name that a second picture has if it belongs to the first one. */
 const NAMES = { layer: 'urn:mpeg:hevc:2015:auxid:1\0', apple: 'urn:com:apple:photo:2020:aux:hdrgainmap\0' };
@@ -40,10 +70,13 @@ const NAMES = { layer: 'urn:mpeg:hevc:2015:auxid:1\0', apple: 'urn:com:apple:pho
  * From four bytes for each pixel. The last of them, how solid it is, gets into the file only as the layer.
  * Four pixels share their colour, so the sides have to be even.
  */
-export function encodeHeic(pixels: Uint8Array, width: number, height: number, { second, displayP3: isP3 }: Options): Uint8Array {
+export function encodeHeic(pixels: Uint8Array, width: number, height: number, options: Options): Uint8Array {
+  const { second, displayP3: isP3, hdr, times = () => 1 } = options;
   if (width % 2 || height % 2) throw new Error(`A HEIC of ${width} by ${height}: the sides have to be even`);
-  const planes = [COLORS, ...(second ? [second === 'layer' ? LAYER : MAP] : [])];
-  const items = planes.map((each) => ({ type: 'hvc1', content: writePicture(pixels, width, height, each) }));
+  const main: Picture = hdr ? { planes: HDR_PLANES, bits: 10, colors: hdrNumbers(hdr, isP3) } : COLORS;
+  const items = [{ type: 'hvc1', content: writePicture(hdr ? toHdr(pixels, hdr, isP3, times) : pixels, width, height, main) }];
+  const other = second === 'layer' ? LAYER : MAP;
+  if (second) items.push({ type: 'hvc1', content: writePicture(pixels, width, height, other) });
   const links = second && second !== 'standard' ? [box('auxl', u16(2), u16(1), u16(1))] : [];
   // A third item says what the map means. By the standard it puts the two pictures together. Apple has it in the camera's notes.
   if (second === 'standard') {
@@ -54,20 +87,24 @@ export function encodeHeic(pixels: Uint8Array, width: number, height: number, { 
     links.push(box('cdsc', u16(3), u16(1), u16(1)));
   }
   /** The decoder gets the settings before the picture that they are for. */
-  const settings = (planes: Plane[]) => {
-    const sets = [videoSettings(planes), sequenceSettings(width, height, planes), pictureSettings()];
-    return box('hvcC', [1, ...profile(planes), 0xf0, 0, 0xfc, 0xfc | format(planes), 0xf8, 0xf8, 0, 0, 0x0f, sets.length],
+  const settings = (picture: Picture) => {
+    const sets = [videoSettings(picture), sequenceSettings(width, height, picture), pictureSettings()];
+    const more = 0xf8 | (picture.bits - 8);
+    return box('hvcC', [1, ...profile(picture), 0xf0, 0, 0xfc, 0xfc | format(picture), more, more, 0, 0, 0x0f, sets.length],
       ...sets.flatMap((set, index) => [[0x80 | (SETTINGS + index)], u16(1), u16(set.length), set]));
   };
 
   /** What is said of the items, and which of it is said of which. Two with the same size share that. */
-  const properties = [settings(COLORS), box('ispe', VERSION, u32(width), u32(height))];
+  const properties = [settings(main), box('ispe', VERSION, u32(width), u32(height))];
   const own = [[0x81, 2]];
-  if (isP3) own[0]!.push(0x80 | properties.push(box('colr', latin1('prof'), displayP3())));
-  if (second) own.push([0x80 | properties.push(settings(planes[1]!)), 2]);
+  for (const saying of options.says ?? (hdr ? [main.colors] : isP3 ? ['display-p3'] : [])) {
+    const content = saying === 'display-p3' ? [latin1('prof'), displayP3()] : [latin1('nclx'), aboutColors(saying)];
+    own[0]!.push(0x80 | properties.push(box('colr', ...content)));
+  }
+  if (second) own.push([0x80 | properties.push(settings(other)), 2]);
   if (second && second !== 'standard') own[1]!.push(0x80 | properties.push(box('auxC', VERSION, latin1(NAMES[second]))));
   // Colours of Display P3, and light as on a screen for HDR.
-  if (second === 'standard') own.push([2, 0x80 | properties.push(box('colr', latin1('nclx'), u16(12), u16(16), u16(6), [0x80]))]);
+  if (second === 'standard') own.push([2, 0x80 | properties.push(box('colr', latin1('nclx'), aboutColors([12, 16, 6])))]);
 
   const kind = box('ftyp', latin1('heic'), u32(0), latin1(second === 'standard' ? 'mif1tmapheic' : 'mif1heic'));
   /** The items lie one after another, from where these descriptions end. */
@@ -124,34 +161,39 @@ function pack(...settings: string[]): Uint8Array {
   return Uint8Array.from(`${settings.join('')}1`.match(/.{1,8}/g)!, (byte) => parseInt(byte.padEnd(8, '0'), 2));
 }
 
-/** Whether four pixels share a colour, or there is none at all. */
-const format = (planes: Plane[]) => (planes.length > 1 ? 1 : 0);
+/** Whether there is no colour at all, four pixels share one, or two. */
+const format = ({ planes }: Picture) => (planes.length === 1 ? 0 : planes[1]!.down === 2 ? 1 : 2);
 /**
  * What a decoder has to know: one picture, not a film, and of any size that it takes. For shades of grey alone there is
- * another profile. Apple's decoder wants that one of a small layer, and refuses the whole file otherwise.
+ * another profile. Apple's decoder wants that one of a small layer, and refuses the whole file otherwise. The third one is
+ * that of cameras, for ten bits.
  */
-const profile = (planes: Plane[]) => (format(planes) ? [3, ...u32(0x70000000), 0x90, 0, 0, 0, 0, 0, 180] : [4, ...u32(0x08000000), 0xbf, 0xc8, 0, 0, 0, 0, 180]);
-const profileBits = (planes: Plane[]) => profile(planes).map((byte) => bits(byte, 8)).join('');
+const profile = (picture: Picture) => [
+  [4, ...u32(0x08000000), 0xbf, 0xc8, 0, 0, 0, 0, 180],
+  [3, ...u32(0x70000000), 0x90, 0, 0, 0, 0, 0, 180],
+  [4, ...u32(0x08000000), 0xbd, 0x28, 0, 0, 0, 0, 180],
+][format(picture)]!;
+const profileBits = (picture: Picture) => profile(picture).map((byte) => bits(byte, 8)).join('');
 /** It is shown as soon as it is there. */
 const AT_ONCE = `1${any(0)}${any(0)}${any(0)}`;
 
-const videoSettings = (planes: Plane[]) => unit(SETTINGS, pack('0000110000000001', bits(0xffff, 16), profileBits(planes), AT_ONCE, '000000', any(0), '00'));
+const videoSettings = (picture: Picture) => unit(SETTINGS, pack('0000110000000001', bits(0xffff, 16), profileBits(picture), AT_ONCE, '000000', any(0), '00'));
 
-function sequenceSettings(width: number, height: number, planes: Plane[]): Uint8Array {
+function sequenceSettings(width: number, height: number, picture: Picture): Uint8Array {
   const padded = (side: number) => Math.ceil(side / BLOCK) * BLOCK;
-  /** What hangs over the edge, counted in pixels that share a colour. */
-  const over = (side: number) => (padded(side) - side) / (format(planes) ? 2 : 1);
+  const { across, down } = picture.planes.at(-1)!;
+  const each = bits(picture.bits - 1, 4);
   return unit(SETTINGS + 1, pack(
-    '00000001', profileBits(planes), any(0),
-    // The size is in whole blocks, and what hangs over is cut away.
-    any(format(planes)), any(padded(width)), any(padded(height)), '1', any(0), any(over(width)), any(0), any(over(height)),
-    any(0), any(0), any(0), AT_ONCE,
+    '00000001', profileBits(picture), any(0),
+    // The size is in whole blocks, and what hangs over the edge is cut away. It is counted in pixels that share a colour.
+    any(format(picture)), any(padded(width)), any(padded(height)), '1', any(0), any((padded(width) - width) / across), any(0), any((padded(height) - height) / down),
+    any(picture.bits - 8), any(picture.bits - 8), any(0), AT_ONCE,
     // Blocks of 16, no larger and no smaller.
     any(1), any(0), any(0), any(2), any(0), any(0), '000',
-    // They may be stored as they are, with eight bits for each value.
-    '1', '01110111', any(1), any(0), '1', any(0), '000',
-    // The colours are those of sRGB, with all 256 steps in use.
-    '1', '00110111', bits(1, 8), bits(13, 8), bits(6, 8), '0000000', '0',
+    // They may be stored as they are, with so many bits for each value.
+    '1', each, each, any(1), any(0), '1', any(0), '000',
+    // What the colours are, with all steps in use.
+    '1', '00110111', ...picture.colors.map((number) => bits(number, 8)), '0000000', '0',
   ));
 }
 
@@ -171,7 +213,7 @@ const SPLIT = [
  * The blocks in as many units as the standard allows, each with its length in front. One would do, but in that a black
  * picture takes libheif a minute: for every 3 that it takes out from between two zeros, it moves all the rest of the unit.
  */
-function writePicture(pixels: Uint8Array, width: number, height: number, planes: Plane[]): Uint8Array {
+function writePicture(pixels: Uint8Array | Uint16Array, width: number, height: number, picture: Picture): Uint8Array {
   const across = Math.ceil(width / BLOCK);
   const all = across * Math.ceil(height / BLOCK);
   const each = Math.ceil(all / 600);
@@ -184,7 +226,7 @@ function writePicture(pixels: Uint8Array, width: number, height: number, planes:
       // Three answers in one number: there is another block, it is not split, and it is stored as it is.
       const answers = (count === 0 ? 508 : 506) - SPLIT[Math.min(count, SPLIT.length - 1)]!;
       const [left, top] = [((first + count) % across) * BLOCK, Math.floor((first + count) / across) * BLOCK];
-      parts.push(u16((answers | 1) << 7), ...planes.map((plane) => storeBlock(pixels, width, height, left, top, plane)));
+      parts.push(u16((answers | 1) << 7), ...picture.planes.map((plane) => storeBlock(pixels, width, height, left, top, plane, picture.bits)));
     }
     // There is no other block.
     return unit(PICTURE, joinBytes(...parts, [0xfe, 0x80]));
@@ -193,18 +235,22 @@ function writePicture(pixels: Uint8Array, width: number, height: number, planes:
 }
 
 /** Past the right and the bottom edge the last pixel is repeated. */
-function storeBlock(pixels: Uint8Array, width: number, height: number, left: number, top: number, { side, of, from }: Plane): number[] {
-  const values: number[] = [];
-  for (let y = 0; y < BLOCK; y += side) {
-    for (let x = 0; x < BLOCK; x += side) {
+function storeBlock(pixels: Uint8Array | Uint16Array, width: number, height: number, left: number, top: number, { across, down, of, from }: Plane, bits: number): number[] {
+  const bytes: number[] = [];
+  let [held, count] = [0, 0];
+  for (let y = 0; y < BLOCK; y += down) {
+    for (let x = 0; x < BLOCK; x += across) {
       let sum = 0;
-      for (let index = 0; index < side * side; index++) {
-        const across = Math.min(left + x + (index % side), width - 1);
-        const down = Math.min(top + y + Math.floor(index / side), height - 1);
-        for (const [channel, share] of of.entries()) sum += share * pixels[(down * width + across) * 4 + channel]!;
+      for (let index = 0; index < across * down; index++) {
+        const column = Math.min(left + x + (index % across), width - 1);
+        const row = Math.min(top + y + Math.floor(index / across), height - 1);
+        for (const [channel, share] of of.entries()) sum += share * pixels[(row * width + column) * 4 + channel]!;
       }
-      values.push(Math.max(0, Math.min(255, Math.round(from + sum / (side * side)))));
+      held = (held << bits) | Math.max(0, Math.min(2 ** bits - 1, Math.round(from + sum / (across * down))));
+      // The bits follow one another without a gap, and a block of them always fills its last byte.
+      for (count += bits; count >= 8; count -= 8) bytes.push((held >> (count - 8)) & 0xff);
+      held &= (1 << count) - 1;
     }
   }
-  return values;
+  return bytes;
 }
