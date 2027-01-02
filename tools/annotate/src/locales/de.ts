@@ -4,19 +4,19 @@ const move = 'Zum Verschieben nimm die Pfeiltasten, mit der Umschalttaste geht e
 const leave = 'Entf löscht, und Esc führt zurück zu den Werkzeugen.';
 
 const texts: Texts = {
-  dropTitle: 'Screenshot mit ⌘V oder Ctrl+V einfügen oder ein Bild hier ablegen',
+  dropTitle: 'Screenshot mit ⌘V oder Strg+V einfügen oder ein Bild hier ablegen',
   choose: 'Bild wählen',
   paste: 'Einfügen',
   local: 'Das Bild bleibt in deinem Browser. Es wird nie hochgeladen.',
   openFailed: 'Dieser Browser kann das Bild nicht öffnen. Probiere PNG oder JPG.',
-  nothingToPaste: 'Es ist kein Bild kopiert oder der Browser gibt keinen Zugriff darauf. Probiere ⌘V oder Ctrl+V.',
+  nothingToPaste: 'Es wurde kein Bild kopiert, oder der Browser gibt keinen Zugriff darauf. Probiere ⌘V oder Strg+V.',
   tools: {
     select: 'Auswählen', arrow: 'Pfeil', box: 'Rahmen', ellipse: 'Kreis', marker: 'Marker',
     pen: 'Stift', text: 'Text', step: 'Nummer', hide: 'Verdecken', crop: 'Zuschneiden',
   },
   hints: {
     select: 'Klicke etwas an, um es zu verschieben oder zu ändern.',
-    arrow: 'Ziehe in Richtung dessen, worauf du zeigen willst.',
+    arrow: 'Ziehe dorthin, wo der Pfeil hinzeigen soll.',
     box: 'Ziehe einen Rahmen um einen Teil des Bildes.',
     ellipse: 'Ziehe einen Kreis um einen Teil des Bildes.',
     marker: 'Ziehe über das, was du hervorheben willst.',
@@ -33,8 +33,8 @@ const texts: Texts = {
     tap: 'Tippe jetzt auf die Ecke gegenüber.',
   },
   target: {
-    click: 'Klicke jetzt auf das, worauf er zeigen soll. Esc bricht ab.',
-    tap: 'Tippe jetzt auf das, worauf er zeigen soll.',
+    click: 'Klicke jetzt auf das, worauf der Pfeil zeigen soll. Esc bricht ab.',
+    tap: 'Tippe jetzt auf das, worauf der Pfeil zeigen soll.',
   },
 
   keys: {
@@ -57,7 +57,7 @@ const texts: Texts = {
   cropped: 'Das Bild ist zugeschnitten.',
   colors: { red: 'Rot', yellow: 'Gelb', green: 'Grün', blue: 'Blau', black: 'Schwarz', white: 'Weiß' },
   sizes: ['Dünn', 'Mittel', 'Dick'],
-  undo: 'Widerrufen',
+  undo: 'Rückgängig',
   redo: 'Wiederholen',
   remove: 'Löschen',
   uncrop: 'Ganzes Bild wiederherstellen',

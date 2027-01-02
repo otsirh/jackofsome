@@ -32,7 +32,7 @@ const texts: Texts = {
     downloadAll: 'Alle herunterladen',
     share: 'Teilen',
     packing: 'Wird vorbereitet…',
-    packingFailed: 'Die Dateien ließen sich nicht zusammenpacken. Lade sie einzeln.',
+    packingFailed: 'Die Dateien ließen sich nicht zusammenpacken. Lade sie einzeln herunter.',
     remove: 'Entfernen',
     waiting: 'Wartet…',
     before: 'Das wurde mit den vorherigen Einstellungen erstellt.',

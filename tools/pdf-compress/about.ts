@@ -24,7 +24,7 @@ export const name: Localized<string> = {
 export const description: Localized<string> = {
   bg: 'Смали PDF до зададена граница, например до 2 MB за портал. Текстът остава текст.',
   en: 'Make a PDF fit a size limit, such as 2 MB for an upload form. Text stays text.',
-  de: 'Bring ein PDF unter eine Größengrenze, etwa 2 MB für ein Upload-Formular. Text bleibt Text.',
+  de: 'Bring ein PDF unter eine Größengrenze, etwa 2 MB für ein Upload-Formular. Text bleibt Text.',
   es: 'Haz que un PDF quepa en un límite de tamaño, como 2 MB para un formulario en línea. El texto sigue siendo texto.',
   fr: 'Faites tenir un PDF sous une taille limite, par exemple 2 Mo pour un formulaire en ligne. Le texte reste du texte.',
   it: 'Fai rientrare un PDF in un limite di dimensione, ad esempio 2 MB per un modulo online. Il testo resta testo.',

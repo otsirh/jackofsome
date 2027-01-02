@@ -52,7 +52,7 @@ test('the signature dialog opens over the page that is being signed', async ({ p
     await page.keyboard.up('Enter');
   });
   await expect(page.locator('[data-item]')).toHaveCount(1);
-  const saved = await site.download(page.getByRole('button', { name: 'PDF laden' }));
+  const saved = await site.download(page.getByRole('button', { name: 'PDF herunterladen' }));
   expect((await looks.pdf(saved, { page: 3 })).find(BLUE, 40)).not.toBeNull();
 });
 

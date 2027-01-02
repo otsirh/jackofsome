@@ -3,7 +3,7 @@ import type { Localized } from '@jackofsome/kit';
 export const name: Localized<string> = {
   bg: 'Попълни и подпиши PDF',
   en: 'Fill and sign PDF',
-  de: 'PDF ausfüllen und signieren',
+  de: 'PDF ausfüllen & unterschreiben',
   es: 'Rellenar y firmar PDF',
   fr: 'Remplir et signer un PDF',
   it: 'Compila e firma PDF',

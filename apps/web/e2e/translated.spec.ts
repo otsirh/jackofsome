@@ -262,7 +262,7 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
     await twins.both(({ page, say }) => page.getByRole('tab', { name: say('Photo') }).click());
     await twins.expectSame('Sign on white paper');
     await escape(twins);
-    await speakGerman(twins, 'PDF laden');
+    await speakGerman(twins, 'PDF herunterladen');
   },
 
   async resize(twins) {
