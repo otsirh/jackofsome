@@ -17,6 +17,17 @@ async function shown(page: Page): Promise<TestFile> {
 /** The finished file. */
 const save = (page: Page, site: Site) => site.download(page.getByRole('button', { name: 'Download' }));
 
+/** What goes to the clipboard. Only Chromium lets a test look in there, so the page keeps it. */
+async function copy(page: Page): Promise<TestFile> {
+  await page.evaluate(() => {
+    navigator.clipboard.write = async ([item]) => void Object.assign(window, { copied: await item!.getType('image/png') });
+  });
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+  const bytes = await page.evaluate(async () => new Uint8Array(await (window as unknown as { copied: Blob }).copied.arrayBuffer()));
+  return { name: 'copy.png', bytes };
+}
+
 const isSame = (one: TestFile, other: TestFile) => Buffer.from(one.bytes).equals(other.bytes);
 
 /** Every pixel has a colour of its own, which says where it is. */
@@ -65,7 +76,7 @@ async function expectNoTrace(looks: Looks, [width, height]: [number, number], us
   return whole.width * whole.height - seen.size;
 }
 
-test('what is hidden or cropped away leaves no trace, not even while a box is drawn', async ({ page, site, looks }) => {
+test('what is hidden or cropped away leaves no trace in the file or the copy, not even while a box is drawn', async ({ page, site, looks }) => {
   // Wider than the window, so on the screen it is made smaller. Not in `webkit`, which has two pixels there for one of the window's.
   const [width, height] = [1600, 340];
   const crop = { x: 41.3, y: 20.7, width: 1500.4, height: 300.2 };
@@ -101,7 +112,7 @@ test('what is hidden or cropped away leaves no trace, not even while a box is dr
     let drawing = before;
     await expect.poll(async () => isSame((drawing = await shown(page)), before)).toBe(false);
     await page.mouse.up();
-    return { drawing, drawn: await shown(page), whole: await save(page, site) };
+    return { drawing, drawn: await shown(page), copied: await copy(page), whole: await save(page, site) };
   });
   expect(covered).toBeGreaterThan(60_000);
 });

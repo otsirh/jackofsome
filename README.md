@@ -681,6 +681,9 @@ field macOS allows Latin keyboards only, so `парола` can be pasted there b
 macOS 27, on 2026-12-25: the other keyboards come back as soon as the field shows its text. Chromium, Brave and Firefox
 contain the same system calls, but there it has not been tried.
 
+What the tools make of a file that asks for a password opens without one, and each of them says so before it is
+downloaded.
+
 A file may lock its pages in one way and its texts in another, leave one of the two open, or say of a single stream how
 it is locked. pdf-lib unlocks all of it in one way, and the pages would come out blank. So for each of them it is told
 which way that is (`lock.ts`), and that goes by pdf.js too.
@@ -2446,10 +2449,11 @@ Limitations:
   notes in it. An attached text file is searched, and named all the same, because it may write its letters in a way of
   its own, as a saved mail does. A box on the same page leaves all of this out. What is known to say nothing is not
   named: the shapes of a font, color profiles, functions.
-- Text in a picture (a scanned page) is not seen, and the tool says so every time. What was noted inside a picture
-  stays, and is not seen, in two places where hardly any program notes something: in a scan that is packed as JBIG2, and
-  in a photo that is written among the drawing commands of a page. In the second one, texts of six letters or more are
-  found.
+- Text in a picture (a scanned page) is not seen, and the tool says so every time, whatever it has found. It does so for
+  a file without pictures too: letters may also be drawn as lines, and those are not seen either. What was noted inside
+  a picture stays, and is not seen, in two places where hardly any program notes something: in a scan that is packed as
+  JBIG2, and in a photo that is written among the drawing commands of a page. In the second one, texts of six letters or
+  more are found.
 - What programs write for themselves does not count: dates, versions, font names, the words of the format and, for a
   short number, the names of fields ("Text12"), code, and the sizes and dates in descriptions.
 - In a heading with its capitals set slightly apart, it cannot be told where a word ends. There the check would rather

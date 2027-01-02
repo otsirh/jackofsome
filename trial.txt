@@ -1,0 +1,6 @@
+tools/pdf-redact/e2e
+tools/pdf-sign/e2e/locked.spec.ts
+tools/annotate/e2e/hide.spec.ts
+tools/diff/e2e/too-different.spec.ts
+tools/diff/e2e/unseen.spec.ts
+tools/pdf-pages/e2e/photo-notes.spec.ts

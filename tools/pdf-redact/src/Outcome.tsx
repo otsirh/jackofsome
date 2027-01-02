@@ -99,6 +99,8 @@ export function Outcome({ result, upToDate, isTaken, way = 'download', onCover, 
       {searched.length > 0 && unreadOn.length > 0 && <p>{t.unreadOn(...numbersOf(unreadOn))}</p>}
       {tooShort.length > 0 && <><p>{t.tooShort}</p>{list(tooShort)}</>}
       {unread.length > 0 && <><p>{t.unread}</p>{list(unread)}</>}
+      {/* Said of every file. That it has no picture would not be enough: letters may also be drawn as lines, and nobody has read those. */}
+      <p>{t.blind}</p>
     </>
   );
 
@@ -168,10 +170,10 @@ export function Outcome({ result, upToDate, isTaken, way = 'download', onCover, 
       {fontTells}
       {notLookedInto}
       {searched.length > 0 && <><p>{unseen || closed.length > 0 ? t.searchedRest : t.searched}</p>{list(searched)}</>}
-      {byHand}
       {searched.length + tooShort.length + unread.length === 0 && <p>{t.nothingToSearch}</p>}
+      {byHand}
       {result.named && <p>{t.renamed}</p>}
-      <p className={css.muted}>{`${t.blind} ${t.dropped}`}</p>
+      <p className={css.muted}>{t.dropped}</p>
     </section>
   );
 }

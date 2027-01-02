@@ -38,6 +38,19 @@ test('a difference that nobody can see is shown, and it says what it is', async 
   expect(said.map(plain)).toEqual(LINES.map(([, , , name]) => `- note: ${name}`));
 });
 
+test('of more than twelve in a line twelve are named, and three dots stand for the rest', async ({ page, site }) => {
+  // Thirteen kinds of spaces, each in the place of an ordinary one.
+  const codes = [0xa0, 0x1680, ...Array.from({ length: 11 }, (_, index) => 0x2000 + index)];
+  const line = (between: number[]) => `${between.map((code, index) => `word${index}${String.fromCodePoint(code)}`).join('')}end`;
+  await site.open('/diff');
+  await page.getByRole('textbox', { name: 'Old version' }).fill(line(codes.map(() => 0x20)));
+  await page.getByRole('textbox', { name: 'New version' }).fill(line(codes));
+  const note = page.locator('td:has(ins)').getByRole('note');
+  await expect(note).toHaveText(/…$/);
+  const named = (await note.textContent())!.match(/U\+[\dA-F]+/g);
+  expect(named).toEqual(codes.slice(0, 12).map((code) => `U+${code.toString(16).toUpperCase().padStart(4, '0')}`));
+});
+
 test('everyone can read what it is', { tag: '@accessibility' }, async ({ page, site }, { project }) => {
   await site.open('/diff');
   await compareLines(page);

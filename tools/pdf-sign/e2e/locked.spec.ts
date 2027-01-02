@@ -24,6 +24,7 @@ for (const [encoding, lock] of Object.entries(PAROLA)) {
     await password.fill('парола');
     await password.press('Enter');
     await expect(paper(page)).toBeVisible();
+    await expect(page.getByText('The downloaded file will not have a password. Be careful who you send it to.')).toBeVisible();
 
     await site.clickAt(paper(page), [200, 400], 595);
     await page.keyboard.type('Signed');

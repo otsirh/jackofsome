@@ -24,6 +24,7 @@ for (const [encoding, lock] of Object.entries(PAROLA)) {
     await password.fill('парола');
     await password.press('Enter');
     await expect(paper(page)).toBeVisible();
+    await expect(page.getByText('The downloaded file will not have a password. Be careful who you send it to.')).toBeVisible();
 
     await site.drag(paper(page), [50, 75], [210, 110], 595);
     const saved = await readPdf(await site.download(page.getByRole('button', { name: 'Download PDF' })));

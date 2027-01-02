@@ -485,17 +485,17 @@ describe('the person', () => {
   });
 
   test('is told what can still be seen and where, and nothing of it is called gone', async () => {
-    expect(await panel({ exposed })).toBe([en.sticksOut, en.sticksOutWhy, '482913', 'Page 1', 'Page 3', en.coverAllNext, en.coverAll, en.downloadAnyway].join(' '));
+    expect(await panel({ exposed })).toBe([en.sticksOut, en.sticksOutWhy, '482913', 'Page 1', 'Page 3', en.coverAllNext, en.coverAll, en.downloadAnyway, en.blind].join(' '));
   });
 
   test('covers that with one button, and also what is in other places', async () => {
     const text = await panel({ exposed, leftovers: [{ text: 'Maria', pages: [1] }] });
     expect(text).toBe([
-      en.sticksOut, en.sticksOutWhy, '482913', 'Page 1', 'Page 3', en.stillThere, en.stillThereWhy, 'Maria', 'Page 2', en.coverAllNext, en.coverAll, en.downloadAnyway,
+      en.sticksOut, en.sticksOutWhy, '482913', 'Page 1', 'Page 3', en.stillThere, en.stillThereWhy, 'Maria', 'Page 2', en.coverAllNext, en.coverAll, en.downloadAnyway, en.blind,
     ].join(' '));
   });
 
   test('is asked to look at the boxes once they are there', async () => {
-    expect(await panel({ exposed }, 2)).toBe([en.sticksOut, en.sticksOutWhy, '482913', 'Page 1', 'Page 3', en.coveredThere(2)].join(' '));
+    expect(await panel({ exposed }, 2)).toBe([en.sticksOut, en.sticksOutWhy, '482913', 'Page 1', 'Page 3', en.coveredThere(2), en.blind].join(' '));
   });
 });

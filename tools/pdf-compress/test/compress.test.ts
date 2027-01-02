@@ -139,6 +139,13 @@ test('pictures of any kind it does not know for safe are left alone, byte for by
       ColorSpace: ['ICCBased', doc.context.register(doc.context.stream(noise(500, 41), { N: 3, Range: [0, 100, -128, 127, -128, 127] }))],
     }),
     Spot: (doc) => picture(doc, flat(10_000, 4), { Width: 100, Height: 100, Filter: 'FlateDecode', ColorSpace: spot }),
+    // As many samples as the four inks of a press have, but the last two are others.
+    Inks: (doc) => picture(doc, flat(40_000, 42), {
+      Width: 100, Height: 100, Filter: 'FlateDecode',
+      ColorSpace: ['DeviceN', ['Cyan', 'Magenta', 'Gold', 'Varnish'], 'DeviceCMYK', doc.context.register(doc.context.stream('{ pop pop 0 0 }', {
+        FunctionType: 4, Domain: [0, 1, 0, 1, 0, 1, 0, 1], Range: [0, 1, 0, 1, 0, 1, 0, 1],
+      }))],
+    }),
     SpotPalette: (doc) => picture(doc, flat(10_000, 15), { Width: 100, Height: 100, Filter: 'FlateDecode', ColorSpace: palette(doc.context.obj(spot), 256, 256) }),
     // Colours are missing in its palette, and readers do not agree on what to show for them.
     ShortPalette: (doc) => picture(doc, flat(10_000, 16), { Width: 100, Height: 100, Filter: 'FlateDecode', ColorSpace: palette('DeviceRGB', 256, 700) }),
