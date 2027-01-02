@@ -101,6 +101,24 @@ describe('the page goes somewhere by itself', () => {
     expect(other).toHaveBeenCalledOnce();
   });
 
+  test('and is told so once more two frames later: Chrome may have given up by then, if it was moved on the way', () => {
+    glide(led);
+    vi.advanceTimersByTime(16);
+    expect(led).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(16);
+    expect(led).toHaveBeenCalledTimes(2);
+    glideOn();
+    vi.advanceTimersByTime(1900);
+    expect(led).toHaveBeenCalledTimes(4);
+    // There is only one place to go to.
+    const other = vi.fn();
+    glide(led);
+    glide(other);
+    vi.advanceTimersByTime(1900);
+    expect(led).toHaveBeenCalledTimes(5);
+    expect(other).toHaveBeenCalledTimes(2);
+  });
+
   test.each([
     ['somebody has stopped it', () => tell('pointerdown')],
     ['somebody scrolls', () => tell('wheel')],
@@ -114,8 +132,10 @@ describe('the page goes somewhere by itself', () => {
   ])('but not if %s', (_, happens) => {
     glide(led);
     happens();
+    led.mockClear();
     glideOn();
-    expect(led).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(100);
+    expect(led).not.toHaveBeenCalled();
   });
 
   test('and there is nowhere to go on to for whoever was there at once', () => {
