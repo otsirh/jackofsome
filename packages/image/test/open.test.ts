@@ -2,6 +2,7 @@ import { LoadError } from '@jackofsome/kit';
 import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { gone } from '../../kit/test/gone.ts';
+import { heic } from '../../e2e/src/samples/pictures.ts';
 import { decodeHeic } from '../src/heic.ts';
 import { CutOffError, imageFailure, openImage } from '../src/open.ts';
 import { bmp, box, dice, END, ftyp, gif, gifFrame, gifHead, heif, jpeg, join, noise, png, pngFrame, webp, zeros, type HeifOptions, type Item } from './files.ts';
@@ -248,8 +249,9 @@ test('damage of any kind is no reason to fail in another way', async () => {
   }
 });
 
-describe('an AVIF that the browser refuses to open', () => {
+describe('what the browser shows in a page and does not open, or not as it should be', () => {
   const film = fileOf(join(ftyp('avis', 'msf1', 'miaf'), box('mdat', noise(500)), box('moov', noise(80))));
+  const bright = heic('photo.heic', 64, 48, '#808080', { hdr: 'hlg' });
   /** One that shows pictures in a page, or does not, and opens only what it shows there. Returns what happens to the address of the file. */
   function pickyBrowser(shows: boolean) {
     strictBrowser();
@@ -266,15 +268,24 @@ describe('an AVIF that the browser refuses to open', () => {
   }
   afterEach(() => void vi.restoreAllMocks());
 
-  test('opens as the page shows it', async () => {
+  test('a film in AVIF opens as the page shows it', async () => {
     const log = pickyBrowser(true);
     await expect(openImage(film)).resolves.toBe(BITMAP);
     expect(log).toEqual(['shows blob:film', 'opens blob:film', 'forgets blob:film']);
   });
 
-  test('does not open if the page cannot show it either', async () => {
+  test('it does not open if the page cannot show it either', async () => {
     const log = pickyBrowser(false);
     await expect(openImage(film)).rejects.toMatchObject({ name: 'EncodingError' });
     expect(log).toEqual(['shows blob:film', 'forgets blob:film']);
+  });
+
+  test('a photo for HDR opens as the page shows it, or else with the decoder of our own', async () => {
+    const log = pickyBrowser(true);
+    await expect(openImage(fileOf(bright.bytes))).resolves.toBe(BITMAP);
+    expect(log).toEqual(['shows blob:another', 'opens blob:another', 'forgets blob:another']);
+    pickyBrowser(false);
+    vi.mocked(decodeHeic).mockResolvedValueOnce(BITMAP as ImageBitmap);
+    await expect(openImage(fileOf(bright.bytes))).resolves.toBe(BITMAP);
   });
 });

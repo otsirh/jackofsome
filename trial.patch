@@ -1,0 +1,393 @@
+diff --git a/packages/image/src/displayP3.ts b/packages/image/src/displayP3.ts
+index b43b852..d7dbfa5 100644
+--- a/packages/image/src/displayP3.ts
++++ b/packages/image/src/displayP3.ts
+@@ -9,7 +9,8 @@ const STEP = Uint8ClampedArray.from({ length: AMOUNTS + 1 }, (_, amount) => {
+   const light = amount / AMOUNTS;
+   return 255 * (light <= 0.0031308 ? light * 12.92 : 1.055 * light ** (1 / 2.4) - 0.055);
+ });
+-const stepFor = (light: number) => STEP[Math.round(Math.min(1, Math.max(0, light)) * AMOUNTS)]!;
++/** Without the functions of `Math`, which take longer: a photo has up to a hundred million of these. */
++export const stepFor = (light: number) => STEP[light <= 0 ? 0 : light >= 1 ? AMOUNTS : (light * AMOUNTS + 0.5) | 0]!;
+ 
+ /**
+  * Turns pixels in Display P3, four bytes each, into the same colors in sRGB, as a browser does it. What is beyond the
+diff --git a/packages/image/src/heic.worker.ts b/packages/image/src/heic.worker.ts
+index 38b10bd..71407a5 100644
+--- a/packages/image/src/heic.worker.ts
++++ b/packages/image/src/heic.worker.ts
+@@ -1,6 +1,7 @@
+ import factory from 'libheif-js/libheif-wasm/libheif.js';
+ import { toSrgb } from './displayP3.ts';
+-import { heicColorSpace } from './sniff.ts';
++import { showSignal, type Channel } from './signal.ts';
++import { heicColorSpace, heicSignal } from './sniff.ts';
+ 
+ /** The first message is libheif's program, and every other one a file to decode. */
+ export type Message = ArrayBuffer | { id: number; bytes: ArrayBuffer };
+@@ -21,15 +22,14 @@ interface HeifDecoder {
+ interface Libheif {
+   HeifDecoder: new () => HeifDecoder;
+   heif_colorspace: { heif_colorspace_RGB: unknown };
+-  heif_chroma: { heif_chroma_interleaved_RGBA: unknown };
+-  /** The pixels of an image, or what is wrong with it. They are in one channel, and its rows can be longer than they are wide. */
+-  heif_js_decode_image2(handle: unknown, colors: unknown, order: unknown): Decoded | { code: unknown } | undefined;
++  heif_chroma: { heif_chroma_interleaved_RGBA: unknown; heif_chroma_444: unknown };
++  /**
++   * The pixels of an image, or what is wrong with it. They are in one channel, with eight bits for each color, or else red,
++   * green and blue are in a channel each, with as many bits as the file has. Rows can be longer than they are wide.
++   */
++  heif_js_decode_image2(handle: unknown, colors: unknown, order: unknown): { image: unknown; channels: Channel[] } | { code: unknown } | undefined;
+   heif_image_release(image: unknown): void;
+ }
+-interface Decoded {
+-  image: unknown;
+-  channels: { data: Uint8Array; stride: number }[];
+-}
+ 
+ /** One decoder reads all files, one after another. Each new one would keep its file until the worker ends. */
+ class Program {
+@@ -48,7 +48,7 @@ class Program {
+       // A file can hold several pictures, such as the frames of a burst. One of them is the main one.
+       const image = images.find((candidate) => candidate.is_primary()) ?? images[0];
+       if (!image) throw new Error('libheif found no image in the file');
+-      return this.pixelsOf(image, heicColorSpace(bytes));
++      return this.pixelsOf(image, bytes);
+     } finally {
+       for (const image of images) image.free();
+     }
+@@ -58,21 +58,29 @@ class Program {
+    * Already turned the right way up: libheif applies the rotation the file asks for. Its JavaScript layer has a `display()` for
+    * this. That one begins later, by itself, and if it fails on the way nobody is told. Whoever waits for the photo would wait forever.
+    */
+-  private pixelsOf(image: HeifImage, colorSpace: PredefinedColorSpace): ImageData {
++  private pixelsOf(image: HeifImage, bytes: Uint8Array): ImageData {
+     const { libheif } = this;
+     const [width, height] = [image.get_width(), image.get_height()];
+-    const decoded = libheif.heif_js_decode_image2(image.handle, libheif.heif_colorspace.heif_colorspace_RGB, libheif.heif_chroma.heif_chroma_interleaved_RGBA);
++    const signal = heicSignal(bytes);
++    const { heif_chroma_444: apart, heif_chroma_interleaved_RGBA: together } = libheif.heif_chroma;
++    const decoded = libheif.heif_js_decode_image2(image.handle, libheif.heif_colorspace.heif_colorspace_RGB, signal ? apart : together);
+     if (!decoded || 'code' in decoded) throw new Error('libheif could not decode the image');
+     try {
+-      const [{ data, stride } = { data: new Uint8Array(), stride: 0 }] = decoded.channels;
+-      const row = width * 4;
++      const { channels } = decoded;
++      const isWhole = ({ data, stride, bits_per_pixel: bits }: Channel) => stride >= width * (signal ? Math.ceil(bits / 8) : 4) && data.length >= stride * height;
+       // In a damaged file the image may be there, but not how large it is.
+-      if (row === 0 || stride < row || data.length < stride * height) throw new Error('libheif could not tell the size of the image');
+-      const pixels = new Uint8ClampedArray(row * height);
+-      for (let y = 0; y < height; y++) pixels.set(data.subarray(y * stride, y * stride + row), y * row);
+-      const shown = new ImageData(pixels, width, height, { colorSpace });
++      if (width === 0 || channels.length < (signal ? 3 : 1) || !channels.every(isWhole)) throw new Error('libheif could not tell the size of the image');
++      const colorSpace = signal ? 'display-p3' : heicColorSpace(bytes);
++      const shown = new ImageData(new Uint8ClampedArray(width * height * 4), width, height, { colorSpace });
+       // Firefox cannot be told what colors these are. It takes them for sRGB, and an iPhone photo would come out paler than it is.
+-      if (colorSpace === 'display-p3' && shown.colorSpace !== colorSpace) toSrgb(shown.data);
++      const isTold = shown.colorSpace === colorSpace;
++      if (signal) {
++        showSignal(signal, channels, shown, isTold ? 'display-p3' : 'srgb');
++      } else {
++        const { data, stride } = channels[0]!;
++        for (let y = 0; y < height; y++) shown.data.set(data.subarray(y * stride, y * stride + width * 4), y * width * 4);
++        if (colorSpace === 'display-p3' && !isTold) toSrgb(shown.data);
++      }
+       return shown;
+     } finally {
+       libheif.heif_image_release(decoded.image);
+diff --git a/packages/image/src/open.ts b/packages/image/src/open.ts
+index 9a572ed..6af82d7 100644
+--- a/packages/image/src/open.ts
++++ b/packages/image/src/open.ts
+@@ -29,18 +29,18 @@ export function imageFailure(error: unknown): ImageFailure | null {
+ export async function openImage(file: Blob, givenUp?: AbortSignal, longest?: number): Promise<ImageBitmap> {
+   const drawing = await openSvg(file, longest);
+   if (drawing) return drawing;
+-  const { file: whole, lacks } = await inspect(file);
++  const { file: whole, lacks, isHdr = false } = await inspect(file);
+   if (lacks === 'picture') throw new CutOffError();
+   try {
+-    return await decode(whole, givenUp);
++    return await decode(whole, isHdr, givenUp);
+   } catch (error) {
+     throw lacks && !(error instanceof LoadError) ? new CutOffError('', { cause: error }) : error;
+   }
+ }
+ 
+-async function decode(file: Blob, givenUp?: AbortSignal): Promise<ImageBitmap> {
++async function decode(file: Blob, isHdr: boolean, givenUp?: AbortSignal): Promise<ImageBitmap> {
+   try {
+-    return await createImageBitmap(file);
++    return await (isHdr ? openShown(file) : createImageBitmap(file));
+   } catch (error) {
+     // This also finds out if the file has gone away by now. The browser's error is the same as for one that is damaged.
+     const start = await readBytes(file, 64);
+@@ -53,6 +53,7 @@ async function decode(file: Blob, givenUp?: AbortSignal): Promise<ImageBitmap> {
+ /**
+  * Opens what the browser shows in a page. Firefox shows a film in AVIF that does not list `avif` among the kinds of file that
+  * it is, and refuses to open it: many a film lists only `avis`. With damaged files it is as strict here as there.
++ * Safari 18 shows a photo for HDR as it should be, and opens it much too dark (measured on iPhones with 18.5 and 18.6).
+  */
+ async function openShown(file: Blob): Promise<ImageBitmap> {
+   const image = new Image();
+diff --git a/packages/image/src/signal.ts b/packages/image/src/signal.ts
+new file mode 100644
+index 0000000..49992bf
+--- /dev/null
++++ b/packages/image/src/signal.ts
+@@ -0,0 +1,117 @@
++import { stepFor } from './displayP3.ts';
++import { isHdr, type Signal } from './sniff.ts';
++
++/** One color of a picture, as libheif has it. Values of more than eight bits take two bytes each, and rows can be longer than they are wide. */
++export interface Channel {
++  data: Uint8Array;
++  stride: number;
++  bits_per_pixel: number;
++}
++
++/** Light is counted in sheets of white paper here. In a photo for HDR, one of them sends out so many cd/m² (BT.2408). */
++const PAPER = 203;
++
++/** How much light a value from 0 to 1 stands for. That of HLG is the light that fell into the camera, as a part of the most there can be. */
++const LIGHT: Record<Signal['curve'], (value: number) => number> = {
++  srgb: (value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4),
++  bt709: (value) => (value < 0.081 ? value / 4.5 : ((value + 0.099) / 1.099) ** (1 / 0.45)),
++  pq: (value) => {
++    const power = value ** (1 / 78.84375);
++    return (10000 / PAPER) * (Math.max(0, power - 0.8359375) / (18.8515625 - 18.6875 * power)) ** (1 / 0.1593017578125);
++  },
++  hlg: (value) => (value <= 0.5 ? value ** 2 / 3 : (Math.exp((value - 0.55991073) / 0.17883277) + 0.28466892) / 12),
++};
++
++/** How bright each of the three colors is. */
++const BRIGHT: Record<Signal['primaries'], [red: number, green: number, blue: number]> = {
++  bt2020: [0.2627, 0.678, 0.0593],
++  'display-p3': [0.228975, 0.691739, 0.079287],
++  srgb: [0.212639, 0.715169, 0.072192],
++};
++
++/** How much of the red, green and blue of a file goes into the red that the browser gets, then into the green and the blue. */
++type Shares = [number, number, number, number, number, number, number, number, number];
++const SHARES: Record<'display-p3' | 'srgb', Record<Signal['primaries'], Shares>> = {
++  'display-p3': {
++    bt2020: [1.343578, -0.28218, -0.061399, -0.065297, 1.075788, -0.01049, 0.002822, -0.019598, 1.016777],
++    'display-p3': [1, 0, 0, 0, 1, 0, 0, 0, 1],
++    srgb: [0.822462, 0.177538, 0, 0.033194, 0.966806, 0, 0.017083, 0.072397, 0.91052],
++  },
++  srgb: {
++    bt2020: [1.660491, -0.587641, -0.07285, -0.12455, 1.1329, -0.008349, -0.018151, -0.100579, 1.11873],
++    'display-p3': [1.22494, -0.22494, 0, -0.042057, 1.042057, 0, -0.019638, -0.078636, 1.098274],
++    srgb: [1, 0, 0, 0, 1, 0, 0, 0, 1],
++  },
++};
++
++/** Up to so much light a photo for HDR stays as it is. Everything brighter shares the room that is left up to white. */
++const KNEE = 0.75;
++
++/**
++ * How bright something beyond the knee becomes, so that the strongest light in the photo is just white. It goes on from the
++ * knee as steeply as it came, and further up, each doubling of the light gets about as many steps as the one before.
++ */
++function shoulder(strongest: number): (light: number) => number {
++  const room = 1 - KNEE;
++  const most = (strongest - KNEE) / room;
++  // How much it bends. No formula gives that, so it is looked for between two limits.
++  let [less, more] = [0, 32];
++  for (let count = 0; count < 40; count++) {
++    const bend = (less + more) / 2;
++    if (Math.log(1 + bend * most) > bend) less = bend;
++    else more = bend;
++  }
++  return (light) => KNEE + (room * Math.log(1 + (more * (light - KNEE)) / room)) / more;
++}
++
++/**
++ * Fills a picture with what a camera wrote by such a signal, in the colors of a normal screen: those of Display P3, or of sRGB.
++ * What is beyond the strongest of them becomes one of those.
++ */
++export function showSignal({ primaries, curve }: Signal, channels: Channel[], shown: ImageData, space: keyof typeof SHARES): void {
++  const { width, height, data: pixels } = shown;
++  const [red, green, blue, solid] = channels as [Channel, Channel, Channel, Channel?];
++  const row = ({ data, stride, bits_per_pixel: bits }: Channel, y: number) =>
++    bits > 8 ? new Uint16Array(data.buffer, data.byteOffset + y * stride, width) : data.subarray(y * stride, y * stride + width);
++
++  // In tables, because a power for each of so many pixels would take longer than all the rest.
++  const values = 2 ** red.bits_per_pixel;
++  const light = Float64Array.from({ length: values }, (_, value) => LIGHT[curve](value / (values - 1)));
++  const amounts = 2 ** 14;
++  /** A screen makes the darker places of HLG darker still, and the camera counts on that (BT.2100). This is for one of 1000 cd/m². */
++  const screen = Float64Array.from({ length: amounts + 1 }, (_, amount) => (1000 / PAPER) * (amount / amounts) ** 0.2);
++  const [byRed, byGreen, byBlue] = BRIGHT[primaries];
++  const onScreen = (r: number, g: number, b: number) => (curve === 'hlg' ? screen[((byRed * r + byGreen * g + byBlue * b) * amounts + 0.5) | 0]! : 1);
++
++  const most = [red, green, blue].map((channel) => {
++    let highest = 0;
++    for (let y = 0; y < height; y++) {
++      const line = row(channel, y);
++      for (let x = 0; x < width; x++) if (line[x]! > highest) highest = line[x]!;
++    }
++    return light[highest]!;
++  }) as [number, number, number];
++  // No place is brighter than this, even where the most red is in one and the most blue in another.
++  const strongest = Math.max(...most) * onScreen(...most);
++  // Where nothing is brighter than paper, nothing has to make room.
++  const knee = isHdr(curve) && strongest > 1 ? KNEE : Infinity;
++  const bend = shoulder(strongest);
++
++  const [rr, rg, rb, gr, gg, gb, br, bg, bb] = SHARES[space][primaries];
++  for (let y = 0, at = 0; y < height; y++) {
++    const [reds, greens, blues, solids] = [row(red, y), row(green, y), row(blue, y), solid && row(solid, y)];
++    for (let x = 0; x < width; x++, at += 4) {
++      const r = light[reds[x]!]!;
++      const g = light[greens[x]!]!;
++      const b = light[blues[x]!]!;
++      let times = onScreen(r, g, b);
++      const brightest = Math.max(r, g, b) * times;
++      // All three by as much, so that no color turns into another.
++      if (brightest > knee) times *= bend(brightest) / brightest;
++      pixels[at] = stepFor(times * (rr * r + rg * g + rb * b));
++      pixels[at + 1] = stepFor(times * (gr * r + gg * g + gb * b));
++      pixels[at + 2] = stepFor(times * (br * r + bg * g + bb * b));
++      pixels[at + 3] = solids ? solids[x]! >> (solid!.bits_per_pixel - 8) : 255;
++    }
++  }
++}
+diff --git a/packages/image/src/sniff.ts b/packages/image/src/sniff.ts
+index a2b248e..fb28dc1 100644
+--- a/packages/image/src/sniff.ts
++++ b/packages/image/src/sniff.ts
+@@ -259,14 +259,93 @@ function propertiesOf(view: DataView): Box[] {
+   return properties ? [...boxes(view, properties.from, properties.to)] : [];
+ }
+ 
++/**
++ * What a HEIC says of the colours of its main picture, or else of those of the tiles that this is put together from. Any other
++ * picture in the file can have its own: in a photo from a phone, the one for bright screens often says that it is for HDR.
++ * Where the file does not tell which picture it speaks of, all of it counts.
++ */
++function colorsOf(view: DataView): Box[] {
++  let at = 0;
++  const read = (size: number) => {
++    let value = 0;
++    for (; size > 0; size--) value = value * 256 + (at < view.byteLength ? view.getUint8(at++) : 0);
++    return value;
++  };
++  /** Goes to a box. Returns its version and its flags. */
++  const open = (box: Box) => {
++    at = box.from;
++    return [read(1), read(3)] as const;
++  };
++
++  const meta = child(view, { type: '', from: 0, to: view.byteLength }, 'meta');
++  const properties = propertiesOf(view);
++  const colors = new Map<number, Box[]>();
++  const list = child(view, meta, 'iprp', 4);
++  for (const box of list ? boxes(view, list.from, list.to) : []) {
++    if (box.type !== 'ipma') continue;
++    const [version, flags] = open(box);
++    for (let left = read(4); left > 0 && at < box.to; left--) {
++      const item = read(version === 0 ? 2 : 4);
++      // Each is a place in the list of all properties, counted from 1, behind a bit that says whether one has to know it.
++      const places = Array.from({ length: read(1) }, () => (flags & 1 ? read(2) & 0x7fff : read(1) & 0x7f));
++      colors.set(item, places.flatMap((place) => properties[place - 1] ?? []).filter(isColor));
++    }
++  }
++  const main = child(view, meta, 'pitm', 4);
++  const item = main && (open(main)[0] === 0 ? read(2) : read(4));
++  const own = item === undefined ? undefined : colors.get(item);
++  if (!own) return properties.filter(isColor);
++  if (own.length > 0) return own;
++  const links = child(view, meta, 'iref', 4);
++  if (links) {
++    const size = open(links)[0] === 0 ? 2 : 4;
++    for (const { type, from } of boxes(view, at, links.to)) {
++      at = from;
++      // The number of tiles stands between the picture and the first of them.
++      const first = type === 'dimg' && read(size) === item && read(2) > 0 ? colors.get(read(size)) : undefined;
++      if (first?.length) return first;
++    }
++  }
++  // A program may have put the profile of the photo at another picture. Numbers there are those of the one for bright screens.
++  return properties.filter((box) => isColor(box) && letters(view, box.from) !== 'nclx');
++}
++
++const isColor = ({ type, from, to }: Box) => type === 'colr' && to - from >= 6;
++
++/** What the numbers in a photo stand for, where no browser can be told. */
++export interface Signal {
++  /** Whose red, green and blue they are. */
++  primaries: 'bt2020' | 'display-p3' | 'srgb';
++  /** How they tell light. By `pq` and `hlg` a camera writes what is brighter than white too, for HDR. */
++  curve: 'pq' | 'hlg' | 'bt709' | 'srgb';
++}
++
++/** The curves by the numbers that video standards give them. */
++const CURVES: Record<number, Signal['curve']> = { 1: 'bt709', 6: 'bt709', 13: 'srgb', 14: 'bt709', 15: 'bt709', 16: 'pq', 18: 'hlg' };
++
++/**
++ * What a HEIC is written in, if it is for HDR or in the far colours of BT.2020. Null for any other: see `heicColorSpace`.
++ * Cameras say it in numbers. A profile that stands beside them counts more, as it does for Apple's programs.
++ */
++export function heicSignal(bytes: Uint8Array): Signal | null {
++  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
++  const said = colorsOf(view);
++  const [numbers] = said;
++  if (!numbers || numbers.to - numbers.from < 8 || said.some(({ from }) => letters(view, from) !== 'nclx')) return null;
++  const [primaries, curve] = [view.getUint16(numbers.from + 4), CURVES[view.getUint16(numbers.from + 6)]];
++  if (isHdr(curve)) return { primaries: primaries === 1 ? 'srgb' : primaries === 12 ? 'display-p3' : 'bt2020', curve };
++  return primaries === 9 && curve ? { primaries: 'bt2020', curve } : null;
++}
++
++export const isHdr = (curve: Signal['curve'] | undefined) => curve === 'pq' || curve === 'hlg';
++
+ /**
+  * The colours a HEIC file is in. iPhone photos are in Display P3, which reaches further than
+  * sRGB: read as sRGB, as libheif hands them over, they come out duller than they are.
+  */
+ export function heicColorSpace(bytes: Uint8Array): PredefinedColorSpace {
+   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+-  for (const box of propertiesOf(view)) {
+-    if (box.type !== 'colr' || box.to - box.from < 6) continue;
++  for (const box of colorsOf(view)) {
+     const kind = letters(view, box.from);
+     // 12 is the number video standards give to the P3 primaries.
+     if (kind === 'nclx' && view.getUint16(box.from + 4) === 12) return 'display-p3';
+diff --git a/packages/image/src/whole.ts b/packages/image/src/whole.ts
+index d7a114f..390c792 100644
+--- a/packages/image/src/whole.ts
++++ b/packages/image/src/whole.ts
+@@ -1,7 +1,7 @@
+ import { readBytes } from '@jackofsome/kit';
+ import { hideGainMap } from './gainMap.ts';
+ import { contentEnd, wholeJpeg } from './jpeg.ts';
+-import { afterGifPieces, gifColors, heifLengths, letters } from './sniff.ts';
++import { afterGifPieces, gifColors, heicSignal, heifLengths, isHdr, isHeic, letters } from './sniff.ts';
+ 
+ /** What a file lacks: some of its picture, or only something after that, which some browsers ask for and others do not. */
+ type Lack = 'picture' | 'rest' | null;
+@@ -13,9 +13,9 @@ type Lack = 'picture' | 'rest' | null;
+  * Where the file does not tell, it is taken to be whole.
+  *
+  * The file that comes back is the one to give to a browser. It is the same one whenever it can be, for the browser to read
+- * from the disk. A photo with a gain map is a copy that says nothing of it.
++ * from the disk. A photo with a gain map is a copy that says nothing of it. `isHdr` is a HEIC from a camera for HDR.
+  */
+-export async function inspect(file: Blob): Promise<{ file: Blob; lacks: Lack }> {
++export async function inspect(file: Blob): Promise<{ file: Blob; lacks: Lack; isHdr?: boolean }> {
+   const bytes = await readBytes(file);
+   const view = new DataView(bytes.buffer);
+   const changed = (to: Uint8Array) => new Blob([to as Uint8Array<ArrayBuffer>], { type: file.type });
+@@ -33,7 +33,11 @@ export async function inspect(file: Blob): Promise<{ file: Blob; lacks: Lack }>
+   // Neither the pictures in these files nor their tiles ever end in more than a few zeros. So many mean that the rest was never written.
+   const written = Math.min(bytes.length, contentEnd(bytes) + 16);
+   const lengths = heifLengths(bytes, written);
+-  return { file: hideGainMap(bytes) ? changed(bytes) : file, lacks: !lengths || lengths.all <= written ? null : lengths.picture > written ? 'picture' : 'rest' };
++  return {
++    file: hideGainMap(bytes) ? changed(bytes) : file,
++    lacks: !lengths || lengths.all <= written ? null : lengths.picture > written ? 'picture' : 'rest',
++    isHdr: isHeic(bytes) && isHdr(heicSignal(bytes)?.curve),
++  };
+ }
+ 
+ /** A PNG is a row of chunks: four bytes of length, four letters of type, the content and a check sum. */

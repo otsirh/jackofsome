@@ -9,7 +9,8 @@ const STEP = Uint8ClampedArray.from({ length: AMOUNTS + 1 }, (_, amount) => {
   const light = amount / AMOUNTS;
   return 255 * (light <= 0.0031308 ? light * 12.92 : 1.055 * light ** (1 / 2.4) - 0.055);
 });
-const stepFor = (light: number) => STEP[Math.round(Math.min(1, Math.max(0, light)) * AMOUNTS)]!;
+/** Without the functions of `Math`, which take longer: a photo has up to a hundred million of these. */
+export const stepFor = (light: number) => STEP[light <= 0 ? 0 : light >= 1 ? AMOUNTS : (light * AMOUNTS + 0.5) | 0]!;
 
 /**
  * Turns pixels in Display P3, four bytes each, into the same colors in sRGB, as a browser does it. What is beyond the

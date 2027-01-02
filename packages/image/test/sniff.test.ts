@@ -1,6 +1,6 @@
 import sharp, { type Sharp } from 'sharp';
 import { describe, expect, test } from 'vitest';
-import { heicColorSpace, isAnimated, isHeic, isLossy } from '../src/sniff.ts';
+import { heicColorSpace, heicSignal, isAnimated, isHeic, isLossy } from '../src/sniff.ts';
 import {
   bmp, box, dice, film, ftyp, gif, gifFrame, heif, jpeg, join, noise, png, pngFrame, pngFrameHead, pngFrames, pngRemark, u16, u32, VERSION, webp, zeros,
 } from './files.ts';
@@ -19,7 +19,21 @@ function profile(red: number[], green: number[]): Uint8Array {
 
 const P3 = profile([0.5151, 0.2412, -0.0011], [0.292, 0.6922, 0.0419]);
 const SRGB = profile([0.4361, 0.2225, 0.0139], [0.3851, 0.7169, 0.0971]);
-const nclx = (primaries: number) => box('colr', 'nclx', u16(primaries), u16(13), u16(6), [128]);
+const nclx = (primaries: number, curve = 13) => box('colr', 'nclx', u16(primaries), u16(curve), u16(6), [128]);
+
+/** A file with several pictures and what is said of each of them. The first is the main one, and is put together from `tiles`. */
+function album(pictures: Uint8Array[][], { tiles = [] as number[], wide = false } = {}): Uint8Array {
+  const number = wide ? u32 : u16;
+  const version = [wide ? 1 : 0, 0, 0];
+  const size = box('ispe', VERSION, u32(64), u32(64));
+  const all = [size, ...pictures.flat()];
+  const said = pictures.map((own, index) => join(number(index + 1), [own.length + 1], ...[size, ...own].map((property) => (wide ? u16(0x8001 + all.indexOf(property)) : [1 + all.indexOf(property)]))));
+  return join(ftyp('heic', 'mif1', 'heic'), box(
+    'meta', VERSION, box('hdlr', VERSION, 'pict'), box('pitm', version, [0], number(1)),
+    ...(tiles.length > 0 ? [box('iref', version, [0], box('thmb', number(9), u16(1), number(1)), box('dimg', number(1), u16(tiles.length), ...tiles.map(number)))] : []),
+    box('iprp', box('ipco', ...all), box('ipma', version, [wide ? 1 : 0], u32(pictures.length), ...said)),
+  ), box('mdat', [1, 2, 3]));
+}
 
 test('photos from an iPhone are recognised by their first bytes', () => {
   expect(isHeic(ftyp('heic', 'mif1', 'MiHE', 'MiPr', 'miaf', 'MiHB', 'heic'))).toBe(true);
@@ -60,6 +74,35 @@ test('the colours are found among other properties', () => {
   expect(heicColorSpace(heic(box('hvcC', [1, 2, 3, 4, 5]), size, nclx(1), box('colr', 'prof', P3), box('irot', [1])))).toBe('display-p3');
 });
 
+test('what cameras for HDR write is recognised from the numbers', () => {
+  expect(heicSignal(heic(nclx(9, 16)))).toEqual({ primaries: 'bt2020', curve: 'pq' });
+  expect(heicSignal(heic(nclx(9, 18)))).toEqual({ primaries: 'bt2020', curve: 'hlg' });
+  expect(heicSignal(heic(nclx(12, 16)))).toEqual({ primaries: 'display-p3', curve: 'pq' });
+  // Far colours without HDR.
+  expect(heicSignal(heic(nclx(9, 14)))).toEqual({ primaries: 'bt2020', curve: 'bt709' });
+  expect(heicSignal(heic(nclx(9)))).toEqual({ primaries: 'bt2020', curve: 'srgb' });
+  // What is in sRGB or Display P3, or does not say by which curve it goes. Where there is a profile, that one counts.
+  for (const properties of [[], [nclx(1)], [nclx(12, 1)], [nclx(2, 2)], [nclx(9, 2)], [nclx(9, 16), box('colr', 'prof', P3)], [box('colr', 'rICC', SRGB), nclx(9, 18)], [box('colr', 'nclx', u16(9))]]) {
+    expect(heicSignal(heic(...properties))).toBeNull();
+  }
+});
+
+test('only what is said of the main picture counts, or of its tiles', () => {
+  const profile = box('colr', 'prof', P3);
+  for (const wide of [false, true]) {
+    // As a phone does it: the second picture is the one for bright screens.
+    for (const [own, space] of [[[nclx(1)], 'srgb'], [[], 'srgb'], [[profile], 'display-p3']] as const) {
+      const photo = album([[...own], [nclx(12, 16)]], { wide });
+      expect([heicColorSpace(photo), heicSignal(photo)]).toEqual([space, null]);
+    }
+    expect(heicSignal(album([[nclx(9, 16)], [nclx(1)]], { wide }))).toEqual({ primaries: 'bt2020', curve: 'pq' });
+    expect(heicSignal(album([[], [nclx(1)], [nclx(9, 18)], [nclx(9, 18)]], { tiles: [3, 4], wide }))).toEqual({ primaries: 'bt2020', curve: 'hlg' });
+    expect(heicColorSpace(album([[], [nclx(1)], [profile]], { tiles: [3], wide }))).toBe('display-p3');
+    // Where nothing is said of it, a profile that stands at another one is better than none.
+    expect(heicColorSpace(album([[], [nclx(1)], [profile]], { wide }))).toBe('display-p3');
+  }
+});
+
 test('a file that says nothing about its colours is taken as sRGB', () => {
   expect(heicColorSpace(heic())).toBe('srgb');
   expect(heicColorSpace(ftyp('heic'))).toBe('srgb');
@@ -69,6 +112,8 @@ test('a file that says nothing about its colours is taken as sRGB', () => {
 test('a damaged file does not stop the picture from opening', () => {
   const whole = heic(box('colr', 'prof', P3));
   for (let length = 0; length < whole.length; length += 7) expect(() => heicColorSpace(whole.subarray(0, length))).not.toThrow();
+  const photo = album([[], [nclx(9, 16)]], { tiles: [2] });
+  for (let at = 0; at < photo.length; at++) expect(() => [heicSignal(photo.subarray(0, at)), heicSignal(photo.with(at, photo[at]! ^ 0xff))]).not.toThrow();
   // A profile that points outside itself.
   const broken = join(new Uint8Array(128), u32(2), 'rXYZ', u32(9000), u32(20), 'gXYZ', u32(9000), u32(20));
   expect(heicColorSpace(heic(box('colr', 'prof', broken)))).toBe('srgb');

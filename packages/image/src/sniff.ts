@@ -260,13 +260,92 @@ function propertiesOf(view: DataView): Box[] {
 }
 
 /**
+ * What a HEIC says of the colours of its main picture, or else of those of the tiles that this is put together from. Any other
+ * picture in the file can have its own: in a photo from a phone, the one for bright screens often says that it is for HDR.
+ * Where the file does not tell which picture it speaks of, all of it counts.
+ */
+function colorsOf(view: DataView): Box[] {
+  let at = 0;
+  const read = (size: number) => {
+    let value = 0;
+    for (; size > 0; size--) value = value * 256 + (at < view.byteLength ? view.getUint8(at++) : 0);
+    return value;
+  };
+  /** Goes to a box. Returns its version and its flags. */
+  const open = (box: Box) => {
+    at = box.from;
+    return [read(1), read(3)] as const;
+  };
+
+  const meta = child(view, { type: '', from: 0, to: view.byteLength }, 'meta');
+  const properties = propertiesOf(view);
+  const colors = new Map<number, Box[]>();
+  const list = child(view, meta, 'iprp', 4);
+  for (const box of list ? boxes(view, list.from, list.to) : []) {
+    if (box.type !== 'ipma') continue;
+    const [version, flags] = open(box);
+    for (let left = read(4); left > 0 && at < box.to; left--) {
+      const item = read(version === 0 ? 2 : 4);
+      // Each is a place in the list of all properties, counted from 1, behind a bit that says whether one has to know it.
+      const places = Array.from({ length: read(1) }, () => (flags & 1 ? read(2) & 0x7fff : read(1) & 0x7f));
+      colors.set(item, places.flatMap((place) => properties[place - 1] ?? []).filter(isColor));
+    }
+  }
+  const main = child(view, meta, 'pitm', 4);
+  const item = main && (open(main)[0] === 0 ? read(2) : read(4));
+  const own = item === undefined ? undefined : colors.get(item);
+  if (!own) return properties.filter(isColor);
+  if (own.length > 0) return own;
+  const links = child(view, meta, 'iref', 4);
+  if (links) {
+    const size = open(links)[0] === 0 ? 2 : 4;
+    for (const { type, from } of boxes(view, at, links.to)) {
+      at = from;
+      // The number of tiles stands between the picture and the first of them.
+      const first = type === 'dimg' && read(size) === item && read(2) > 0 ? colors.get(read(size)) : undefined;
+      if (first?.length) return first;
+    }
+  }
+  // A program may have put the profile of the photo at another picture. Numbers there are those of the one for bright screens.
+  return properties.filter((box) => isColor(box) && letters(view, box.from) !== 'nclx');
+}
+
+const isColor = ({ type, from, to }: Box) => type === 'colr' && to - from >= 6;
+
+/** What the numbers in a photo stand for, where no browser can be told. */
+export interface Signal {
+  /** Whose red, green and blue they are. */
+  primaries: 'bt2020' | 'display-p3' | 'srgb';
+  /** How they tell light. By `pq` and `hlg` a camera writes what is brighter than white too, for HDR. */
+  curve: 'pq' | 'hlg' | 'bt709' | 'srgb';
+}
+
+/** The curves by the numbers that video standards give them. */
+const CURVES: Record<number, Signal['curve']> = { 1: 'bt709', 6: 'bt709', 13: 'srgb', 14: 'bt709', 15: 'bt709', 16: 'pq', 18: 'hlg' };
+
+/**
+ * What a HEIC is written in, if it is for HDR or in the far colours of BT.2020. Null for any other: see `heicColorSpace`.
+ * Cameras say it in numbers. A profile that stands beside them counts more, as it does for Apple's programs.
+ */
+export function heicSignal(bytes: Uint8Array): Signal | null {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const said = colorsOf(view);
+  const [numbers] = said;
+  if (!numbers || numbers.to - numbers.from < 8 || said.some(({ from }) => letters(view, from) !== 'nclx')) return null;
+  const [primaries, curve] = [view.getUint16(numbers.from + 4), CURVES[view.getUint16(numbers.from + 6)]];
+  if (isHdr(curve)) return { primaries: primaries === 1 ? 'srgb' : primaries === 12 ? 'display-p3' : 'bt2020', curve };
+  return primaries === 9 && curve ? { primaries: 'bt2020', curve } : null;
+}
+
+export const isHdr = (curve: Signal['curve'] | undefined) => curve === 'pq' || curve === 'hlg';
+
+/**
  * The colours a HEIC file is in. iPhone photos are in Display P3, which reaches further than
  * sRGB: read as sRGB, as libheif hands them over, they come out duller than they are.
  */
 export function heicColorSpace(bytes: Uint8Array): PredefinedColorSpace {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  for (const box of propertiesOf(view)) {
-    if (box.type !== 'colr' || box.to - box.from < 6) continue;
+  for (const box of colorsOf(view)) {
     const kind = letters(view, box.from);
     // 12 is the number video standards give to the P3 primaries.
     if (kind === 'nclx' && view.getUint16(box.from + 4) === 12) return 'display-p3';

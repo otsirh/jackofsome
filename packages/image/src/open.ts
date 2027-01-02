@@ -29,18 +29,18 @@ export function imageFailure(error: unknown): ImageFailure | null {
 export async function openImage(file: Blob, givenUp?: AbortSignal, longest?: number): Promise<ImageBitmap> {
   const drawing = await openSvg(file, longest);
   if (drawing) return drawing;
-  const { file: whole, lacks } = await inspect(file);
+  const { file: whole, lacks, isHdr = false } = await inspect(file);
   if (lacks === 'picture') throw new CutOffError();
   try {
-    return await decode(whole, givenUp);
+    return await decode(whole, isHdr, givenUp);
   } catch (error) {
     throw lacks && !(error instanceof LoadError) ? new CutOffError('', { cause: error }) : error;
   }
 }
 
-async function decode(file: Blob, givenUp?: AbortSignal): Promise<ImageBitmap> {
+async function decode(file: Blob, isHdr: boolean, givenUp?: AbortSignal): Promise<ImageBitmap> {
   try {
-    return await createImageBitmap(file);
+    return await (isHdr ? openShown(file) : createImageBitmap(file));
   } catch (error) {
     // This also finds out if the file has gone away by now. The browser's error is the same as for one that is damaged.
     const start = await readBytes(file, 64);
@@ -53,6 +53,7 @@ async function decode(file: Blob, givenUp?: AbortSignal): Promise<ImageBitmap> {
 /**
  * Opens what the browser shows in a page. Firefox shows a film in AVIF that does not list `avif` among the kinds of file that
  * it is, and refuses to open it: many a film lists only `avis`. With damaged files it is as strict here as there.
+ * Safari 18 shows a photo for HDR as it should be, and opens it much too dark (measured on iPhones with 18.5 and 18.6).
  */
 async function openShown(file: Blob): Promise<ImageBitmap> {
   const image = new Image();

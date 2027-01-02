@@ -1,0 +1,3 @@
+tools/resize/e2e/hdr-photos.spec.ts
+tools/resize/e2e/iphone-photos.spec.ts
+tools/resize/e2e/animations.spec.ts
