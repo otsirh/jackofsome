@@ -847,9 +847,11 @@ pdf.js takes the word of a file for how many there are of something: how many do
 value of it, up to which character a width holds. One wrong number can say two billion. Then pdf.js never comes to an
 end, or it fills the memory. No page of the file is drawn any more, and nobody is told. So `endless.ts` stands behind it
 in its worker, and refuses what no file can mean, such as a picture with a side of more than a million dots. That
-picture is left out like any other that cannot be read. Nor can it mean 25 drawings that each have the next one twice: a
-few lines in the file are 16 million drawings on the page then. So what is in a drawing that was there before is read no
-more than 100,000 times for a page. The same little sign in a million places does not count, for a chart can have that.
+picture is left out like any other that cannot be read. So is one with a side below zero: for a stencil like that,
+pdf.js gives away a piece of memory that it needs to unpack anything at all, in the next file as well. Nor can a file
+mean 25 drawings that each have the next one twice: a few lines in it are 16 million drawings on the page then. So what
+is in a drawing that was there before is read no more than 100,000 times for a page. The same little sign in a million
+places does not count, for a chart can have that.
 And the letters of two fonts can be drawings with letters of the other one in them. Each of the two would wait for the
 other, so what closes such a circle stays empty.
 None of these limits goes by how long something takes: a sound scan may be very large, and a phone slow.
@@ -1541,6 +1543,14 @@ an ordinary test of its own. What never comes to an end is named too, and then t
 The PDF tools get a document with something of everything in it (`packages/pdf/test/rich.ts`), in which one value is
 wrong. What pdf.js showed of it before, it has to show afterwards, and nothing may be left of what was taken out or
 covered. A tool may turn such a file down, but not stumble over it.
+
+What `pdf-compress` makes of images is tried apart from that (`tools/pdf-compress/test/random-pictures.test.ts`). Each
+PDF has one or two of them, in any color space, with a palette or a mask, packed in any way or as a JPEG, and in one
+file of three something about them is wrong. They go through the real codec: in Node there is a canvas that draws with
+Skia, as Chrome does (`packages/image/test/realPage.ts`). Every page has to look as before, spot by spot, and what the
+tool says of the file has to be so. Images go through `resize` in the same way (`tools/resize/test/random.test.ts`).
+Every limit has to be kept to the byte and the sides in proportion, nothing clear may turn black, and no quality may be
+given up that there is room for.
 
 `packages/kit/test/patterns.test.ts` gives every regular expression in the code thousands of the same character, or of a
 few, in a row. One like `/\s+$/` begins anew at each of them, and with fifty thousand spaces in a line it holds the page
@@ -2879,6 +2889,8 @@ quick, by a few rules:
 - So does what the file says about itself (XMP). Programs look for it without knowing PDF, and in an archive (PDF/A) it
   must not be packed.
 - An image that is packed as JPEG, CCITT, JBIG2 or JPEG 2000 stays as it is, and only what is around it goes.
+- An image with a `Decode` stays packed, even if it takes fewer bytes as it is. If that one reverses the samples, pdf.js
+  does so in the file itself unless they are packed, and the second page with the image shows the negative of it.
 - It is the browser that packs (`CompressionStream`). The result is about 5 % smaller than with the packer that comes
   with pdf-lib, and the page does not stand still meanwhile. No more than a gigabyte of one file is unpacked, and no
   more of an image than its pixels take: a few kilobytes may hold far more than that.
@@ -2921,6 +2933,10 @@ look the same as the old one only in the others, so the original stays:
 - a `Decode` that is too short, takes only a part of the range or reverses only some of the colors;
 - reversed samples of 2 or 4 bits, which macOS misreads in gray, and a palette asked in any other way than the usual;
 - samples of 4 or 16 bits that are stored as differences (the TIFF predictor);
+- an entry under its short name (`D` for `Decode`), by which pdf.js goes in any image, and `DecodeParms` in a list while
+  `Filter` is not in one, or the other way round, which pdf.js passes over. What the others do has not been tried;
+- a JPEG with the mark of JFIF in which that of Adobe, or the names of the parts, say that the colors are stored as red,
+  green and blue. A browser goes by the first and pdf.js by the second. The others have not been tried either;
 - `CalRGB` in a palette, reversed or with 2 bits. Chrome heeds the calibration there, but not in plain bytes, which are
   what a new image holds;
 - a soft mask (`SMask`) of another size than its image, unless the image is a JPEG already. macOS draws such a mask as
@@ -2966,10 +2982,12 @@ The settings are arranged as a ladder (`engine/levels.ts`). First the quality fa
 quality keeps more than a small one at high quality. The search is for the gentlest step with which the file fits. For
 each step that is tried, the images are gone through once, and the pass is cut short as soon as it is clear that the
 step is not enough. Which step comes next is computed from the last two passes: they show how much one step takes off
-with this particular file. Two or three passes are usually enough. The search stops when the file is under the limit
-and no more than a fifth below it, when it is known that the neighboring gentler step is not enough, or after five
-passes, if by then there is a file under the limit. An image is replaced only if the new one is at least a twentieth
-lighter: a step that is no coarser than the image itself gives back almost the same bytes and is not worth the loss.
+with this particular file. Two or three passes are usually enough. The search stops when the file is under the limit and
+no more than a fifth below it, when it is known that the neighboring gentler step is not enough, or after five passes,
+if by then there is a file under the limit. What room there is for the images is known from writing the file without
+them. Their palettes are not in it then, for a new image does without one. An image is replaced only if the new one is
+at least a twentieth lighter: a step that is no coarser than the image itself gives back almost the same bytes and is
+not worth the loss.
 
 The limit itself is typed and read as in [resize](#resize-scale-down-and-convert-images).
 
