@@ -1,4 +1,4 @@
-import { expect, grain, jpeg, leaveRoom, pdf, readPdf, readZip, test, textOf, type Page, type Site } from '@jackofsome/e2e';
+import { expect, grain, jpeg, leaveRoom, pdf, rawPages, rawPdf, readPdf, readZip, test, textOf, type Page, type Site } from '@jackofsome/e2e';
 import { button, isAsked } from './atWork.ts';
 
 // Chromium keeps what a page makes in a store that has little room in a private window, and says nothing when it is full
@@ -87,6 +87,26 @@ test('the notice can be closed, and goes with the tool that it is about', async 
   await site.follow('jackofsome');
   await expect(notice(page)).toHaveCount(0);
 });
+
+for (const [where, width] of [['of a wide page', 1280], ['of a narrow page', 390]] as const) {
+  test(`whoever is at the end ${where} is led to it`, async ({ page, site }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const setRoom = await leaveRoom(page, 1e7, { elsewhere: false });
+    await site.open('/pdf-sign');
+    await site.give(rawPdf('contract.pdf', rawPages(Array.from({ length: 12 }, (_, index) => `Page ${index + 1}`))));
+    await button(page, 'Check').click();
+    await site.clickAt(page.getByRole('region', { name: 'Page 12', exact: true }), [300, 300], 595);
+    await expect(page.locator('[data-item]')).toHaveCount(1);
+    await setRoom(0);
+    site.expectError(/noRoom/);
+    await button(page, 'Download PDF').click();
+    await expect(notice(page)).toBeInViewport({ ratio: 1 });
+
+    await setRoom(1e7);
+    await site.download(button(page, 'Download PDF'));
+    await expect(notice(page)).toHaveCount(0);
+  });
+}
 
 test('a PDF that has no room cannot be made smaller, and the page says why', async ({ page, site }) => {
   const setRoom = await leaveRoom(page, 5e6, { elsewhere: false });
