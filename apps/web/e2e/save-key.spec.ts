@@ -35,9 +35,9 @@ for (const [tool, work] of Object.entries(AT_WORK)) {
 
     const [isMac, hasMouse] = await page.evaluate(() => [/^Mac/.test(navigator.platform), matchMedia('(any-hover: hover)').matches]);
     await expect(button(page, name)).toHaveAttribute('aria-keyshortcuts', isMac ? 'Meta+S' : 'Control+S');
-    // Without a mouse nobody sees a title, and a screen reader would read it out all the same.
-    if (hasMouse) await expect(button(page, name)).toHaveAttribute('title', isMac ? /⌘S/ : /Ctrl\+S/);
-    else await expect(button(page, name)).not.toHaveAttribute('title', /⌘S|Ctrl\+S/);
+    // Only for whoever has a mouse, and a screen reader does not read out the same once more.
+    await expect(button(page, name).getByTitle(isMac ? /⌘S/ : /Ctrl\+S/)).toHaveCount(hasMouse ? 1 : 0);
+    await expect(button(page, name)).toHaveAccessibleDescription('');
   });
 }
 
@@ -236,7 +236,7 @@ test('pressed while the file is being made, it gives no second one', async ({ pa
   const letGo = await site.holdNextFile();
   const saved = await site.download(async () => {
     await press(page);
-    await expect(button(page, 'Preparing…')).toBeVisible();
+    await expect(page.getByText('Preparing…', { exact: true })).toBeVisible();
     expect(await press(page)).toBe(true);
     await letGo();
   });

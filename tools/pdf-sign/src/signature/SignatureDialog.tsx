@@ -2,9 +2,9 @@ import {
   CanvasLimitError, IMAGE_PICKER, imageFailure, imageMessages, ReadBackError, ReadBackNotice, useLacking, type ImageFailure,
 } from '@jackofsome/image';
 import {
-  belongsToBrowser, belongsToInputMethod, bringIntoView, bringMissingIntoView, builtIn, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake,
-  kitMessages, MissingNotice, Sentence, setApart, STAYS_HERE, useLang, useMessages, useOnePointer, usePixelRatio, useSettled, useSlow,
-  type FileFailure,
+  belongsToBrowser, belongsToInputMethod, bringIntoView, bringMissingIntoView, builtIn, Button, Dialog, FileError, filesOf, ignoreHeldKey,
+  isMistake, kitMessages, MissingNotice, Sentence, setApart, Status, STAYS_HERE, useLang, useMessages, useOnePointer, usePixelRatio, useSettled,
+  useSlow, type FileFailure,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { fontsFor, inLettersOf, loadFont, SIGNATURE_FONTS, type SignatureFont } from '../fonts.ts';
@@ -165,10 +165,10 @@ export function SignatureDialog({ onDone, onClose }: Props) {
             </label>
             <div className={css.besidePhoto}>
               {photo.taken && <p className="notice" role="alert"><Sentence>{onlyTaken(setApart(photo.taken), 1)}</Sentence></p>}
-              {lacking(photo.lacks).map((notice) => <p key={notice} className="notice" role="status"><Sentence>{notice}</Sentence></p>)}
+              {lacking(photo.lacks).map((notice) => <Status key={notice} className="notice"><Sentence>{notice}</Sentence></Status>)}
               {photo.problem === 'refused' ? <ReadBackNotice onRetry={photo.retry} />
                 : photo.problem ? <p className="error" role="alert" ref={bringIntoView}>{problems[photo.problem]}</p>
-                : photo.slow ? <p className={css.muted} role="status">{t.opening}</p>
+                : photo.slow ? <Status className={css.muted}>{t.opening}</Status>
                 : <p className={css.muted}>{t.photoHint}</p>}
               <MissingNotice inPlace />
               <label className="dialog-check">
@@ -199,12 +199,12 @@ export function SignatureDialog({ onDone, onClose }: Props) {
         <input type="checkbox" checked={remember} onChange={(event) => changeRemember(event.target.checked)} />
         <span>{t.remember}</span>
       </label>
-      {forgotten && <p className="notice" role="status">{t.signatureForgotten}</p>}
+      {forgotten && <Status className="notice">{t.signatureForgotten}</Status>}
       {notKept && <p className="notice" role="alert" ref={bringIntoView}>{t.signatureNotKept}</p>}
       {isLate && <div className="notice" ref={bringMissingIntoView}><p className="trouble" role="alert">{builtIn[lang].slow}</p></div>}
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={onClose}>{t.cancel}</button>
-        <Button className="btn btn-primary" off={!ready || waiting} busy={slow ? t.loadingFont : null} aria-live="polite" onClick={press}>{t.place}</Button>
+        <Button className="btn btn-primary" off={!ready || waiting} busy={slow ? t.loadingFont : null} onClick={press}>{t.place}</Button>
       </div>
     </Dialog>
   );
@@ -299,7 +299,7 @@ function DrawPad({ strokes, onChange, color, hint }: {
   );
 }
 
-function TypePad({ name, onName, onEnter, fonts, font, onFont, color, label }: {
+function TypePad({ name, onName, onEnter, fonts, font, onFont, color, label, nameOf }: {
   name: string;
   onName: (name: string) => void;
   /** As if the main button had been pressed. */
@@ -331,8 +331,11 @@ function TypePad({ name, onName, onEnter, fonts, font, onFont, color, label }: {
         />
       </label>
       <div className={css.typed}>
-        {fonts.map((family) => (
-          <button key={family} type="button" className="btn" aria-pressed={font === family} onClick={() => onFont(family)}>
+        {fonts.map((family, index) => (
+          <button
+            key={family} type="button" className="btn" aria-pressed={font === family} aria-label={`${nameOf(index + 1)}: ${name.trim() || label}`}
+            onClick={() => onFont(family)}
+          >
             <span style={{ fontFamily: `"${family}"`, color }} translate={name.trim() ? 'no' : undefined}>{inLettersOf(family, name.trim() || label)}</span>
           </button>
         ))}

@@ -4,6 +4,8 @@ const texts: Texts = {
   copy: '복사',
   copied: '복사됨',
   copyFailed: '실패함',
+  undone: '실행을 취소했어요.',
+  redone: '다시 실행했어요.',
   openFile: '파일 열기',
   opening: '여는 중…',
   clear: '지우기',
@@ -34,6 +36,8 @@ const texts: Texts = {
     remove: '제거',
     waiting: '대기 중…',
     before: '이것은 이전 설정으로 만든 거예요.',
+    now: '지금',
+    becomes: (before, after) => `${before}, 지금 ${after}`,
   },
   characters: {
     tab: '탭',

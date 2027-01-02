@@ -99,7 +99,7 @@ test('a name that cannot be read for want of a file of the site is not said to b
   await cover(page, site);
   await download(page).click();
   // It is not over until all of the new file has been read.
-  await expect(page.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Download PDF' }).filter({ hasText: 'Checking…' })).toBeDisabled();
   await expect(missing(page)).toBeVisible();
 
   bringBack();
@@ -118,7 +118,7 @@ test('what waited for a file of the site is not downloaded any more once the per
   await site.drop(contract([PLAIN, OUTSIDE.replace('738B4F1F', '4E2D6587')]));
   await cover(page, site);
   await download(page).click();
-  await expect(page.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Download PDF' }).filter({ hasText: 'Checking…' })).toBeDisabled();
   // The only way out of a file that phones have too.
   await page.getByRole('link', { name: 'jackofsome' }).click();
   await site.follow('Redact PDF');
@@ -143,7 +143,7 @@ test('what the finished file waits for is given up as well once the person has l
   await cover(page, site);
   await download(page).click();
   await expect(missing(page)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Download PDF' }).filter({ hasText: 'Checking…' })).toBeDisabled();
 
   await page.getByRole('link', { name: 'jackofsome' }).click();
   await site.follow('Redact PDF');

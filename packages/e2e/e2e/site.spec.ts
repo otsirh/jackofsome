@@ -172,6 +172,8 @@ test('a toolbar without a name, a message that is not read out, a choice that lo
   await page.locator('main').evaluate((main) => main.insertAdjacentHTML('beforeend', `
     <div role="toolbar"><button aria-pressed="true">Red</button><button aria-pressed="false">Blue</button></div>
     <p class="notice">The file is saved</p>
+    <p class="notice" role="status" aria-live="off">Nobody has said this</p>
+    <p style="display: flex; gap: 8px"><span>9 kB</span><span>JPG</span></p>
     <p style="background: #000"><b style="color: #fff; forced-color-adjust: none">Gone</b></p>
     <p style="position: fixed; bottom: 0">Over it</p>
   `));
@@ -180,6 +182,8 @@ test('a toolbar without a name, a message that is not read out, a choice that lo
   for (const where of ['en, light', 'en, dark', 'ar, light', 'ar, dark']) {
     expectFound(`${where}: the toolbar "RedBlue" has no name`);
     expectFound(`${where}: the message "The file is saved" is not read out`);
+    expectFound(`${where}: the message "Nobody has said this" is not read out`);
+    expectFound(`${where}: "9 kB" and "JPG" are read out as one word`);
     expectFound(`${where}: "Red" is chosen, and looks like what is not`);
   }
   if (browserName === 'webkit') return;

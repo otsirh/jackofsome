@@ -1,4 +1,7 @@
 import { useCallback, useReducer } from 'react';
+import { useMessages } from './i18n.ts';
+import { messages } from './messages.ts';
+import { say } from './said.tsx';
 
 export interface History<T> {
   past: T[];
@@ -79,8 +82,17 @@ export function useHistory<T>(initial: T) {
   const insert = useCallback((change: Change<T>) => take({ kind: 'insert', change }), []);
   const rebase = useCallback((change: Change<T>) => take({ kind: 'rebase', change }), []);
   const amend = useCallback((from: T, change: Change<T>) => take({ kind: 'amend', from, change }), []);
-  const undo = useCallback(() => take({ kind: 'undo' }), []);
-  const redo = useCallback(() => take({ kind: 'redo' }), []);
+  const { undone, redone } = useMessages(messages);
+  const [canUndo, canRedo] = [history.past.length > 0, history.future.length > 0];
+  // What is gone or back again, only the eyes can tell.
+  const undo = useCallback(() => {
+    take({ kind: 'undo' });
+    if (canUndo) say(undone);
+  }, [canUndo, undone]);
+  const redo = useCallback(() => {
+    take({ kind: 'redo' });
+    if (canRedo) say(redone);
+  }, [canRedo, redone]);
 
-  return { ...history, canUndo: history.past.length > 0, canRedo: history.future.length > 0, set, replace, insert, rebase, amend, undo, redo };
+  return { ...history, canUndo, canRedo, set, replace, insert, rebase, amend, undo, redo };
 }

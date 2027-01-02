@@ -4,6 +4,8 @@ const texts: Texts = {
   copy: 'Копіювати',
   copied: 'Скопійовано',
   copyFailed: 'Не вдалося',
+  undone: 'Скасовано.',
+  redone: 'Повторено.',
   openFile: 'Відкрити файл',
   opening: 'Відкривання…',
   clear: 'Очистити',
@@ -37,6 +39,8 @@ const texts: Texts = {
     remove: 'Прибрати',
     waiting: 'Очікує…',
     before: 'Це зроблено з попередніми налаштуваннями.',
+    now: 'тепер',
+    becomes: (before, after) => `${before}, тепер ${after}`,
   },
   characters: {
     tab: 'табуляція',

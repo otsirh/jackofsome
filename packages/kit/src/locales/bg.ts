@@ -4,6 +4,8 @@ const texts: Texts = {
   copy: 'Копирай',
   copied: 'Копирано',
   copyFailed: 'Не стана',
+  undone: 'Отменено.',
+  redone: 'Повторено.',
   openFile: 'Отвори файл',
   opening: 'Отваряне…',
   clear: 'Изчисти',
@@ -38,6 +40,8 @@ const texts: Texts = {
     remove: 'Махни',
     waiting: 'Чака…',
     before: 'Това е направено с предишните настройки.',
+    now: 'сега',
+    becomes: (before, after) => `${before}, сега ${after}`,
   },
   characters: {
     tab: 'таб',

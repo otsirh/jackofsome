@@ -71,19 +71,24 @@ async function untilAllHasCome(): Promise<void> {
 
 /** Runs in the page. What says that it holds several things together, and not what they are. axe does not ask for that. */
 function findNameless(): string[] {
-  return [...document.querySelectorAll('[role=toolbar], [role=group], [role=region], [role=tablist]')]
+  return [...document.querySelectorAll('[role=toolbar], [role=group], [role=application], [role=region], [role=tablist]')]
     .filter((element) => !element.getAttribute('aria-label') && !element.hasAttribute('aria-labelledby'))
     .map((element) => `the ${element.getAttribute('role')} "${element.textContent.slice(0, 40)}" has no name`);
 }
 
 /**
  * Runs in the page. What looks like a message, and is not read out when it comes. Who listens to the page is somewhere else on
- * it then. One that only repeats what has been read out says so with `aria-live="off"`.
+ * it then. A `role="status"` with `aria-live="off"` is silent for itself, so it must have been said in another way: `<Status>` in the kit.
  */
 function findUnsaid(): string[] {
   const readOut = '[role=alert], [role=status], [aria-live]';
-  return [...document.querySelectorAll('.notice, .error')]
-    .filter((message) => message.getClientRects().length > 0 && !message.closest(readOut) && !message.querySelector(readOut))
+  const { heard } = window as unknown as { heard: string[] };
+  const isSilent = (message: HTMLElement) => {
+    const [first] = message.innerText.trim().split(/\n+/);
+    return message.closest('[role=status][aria-live=off]') !== null && !heard.some((words) => words.includes(first!.replace(/\s+/g, ' ').trim()));
+  };
+  return [...document.querySelectorAll<HTMLElement>('.notice, .error')]
+    .filter((message) => message.getClientRects().length > 0 && ((!message.closest(readOut) && !message.querySelector(readOut)) || isSilent(message)))
     .map((message) => `the message "${message.textContent.slice(0, 60)}" is not read out`);
 }
 
@@ -171,7 +176,7 @@ function colorsOfChosen(): string {
 
 /** Runs in the page. What floats over it with no line around. In high contrast there is no shadow, and it looks like a part of what is under it. */
 function findEdgeless(): string[] {
-  return [...document.querySelectorAll('main *')]
+  return [...document.querySelectorAll('main :not([data-said])')]
     .filter((element) => {
       const { position, borderTopStyle, outlineStyle } = getComputedStyle(element);
       return position === 'fixed' && element.getClientRects().length > 0 && borderTopStyle === 'none' && outlineStyle === 'none';

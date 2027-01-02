@@ -1,8 +1,8 @@
 import {
-  belongsToField, bringIntoView, bringMissingIntoView, builtIn, Button, DownloadButton, downloadBlob, finishedFile, forgetFailures, formatPercent, hasUnsavedWork,
-  Hint, historyShortcut, ignoreHeldKey, isAtWork, isOldChrome, keepAsking, LoadError, loadOnce, MissingNotice, newFileName, Notices, Outdated, Sentence,
-  setApart, Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, usePageNumbers, useSaid, useSlow, useUnsavedGuard, useUpToDate,
-  visiblePart, type History, type Way,
+  belongsToField, bringIntoView, bringMissingIntoView, builtIn, Button, downloadBlob, DownloadButton, finishedFile, forgetFailures, formatPercent,
+  hasUnsavedWork, Hint, historyShortcut, ignoreHeldKey, isAtWork, isOldChrome, keepAsking, LoadError, loadOnce, MissingNotice, newFileName, Notices,
+  Outdated, say, Sentence, setApart, Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, usePageNumbers, useSlow,
+  useUnsavedGuard, useUpToDate, visiblePart, type History, type Way,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -19,7 +19,7 @@ import css from '../pdf-sign.module.css';
 import type { Signature } from '../signature/image.ts';
 import { SignatureDialog } from '../signature/SignatureDialog.tsx';
 import { loadSignature, watchSignature } from '../signature/store.ts';
-import { formOf, lookOf, looksOf, toTell } from './answer.ts';
+import { few, formOf, lookOf, looksOf, toTell } from './answer.ts';
 import { fillIn, isSame, type Entry, type Work } from './entry.ts';
 import { FormField } from './FormField.tsx';
 import { today } from './today.ts';
@@ -133,7 +133,6 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     items,
   );
   const onItem = Boolean(keyboard.on?.closest('[data-item]'));
-  const { say, said } = useSaid();
   const keysId = useId();
 
   // ------------------------------------------------------------------- form
@@ -571,6 +570,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const [beyondPage] = tooLong();
   const anyway = asked === 'share' ? t.shareAnyway : t.downloadAnyway;
   const hint = tool === 'select' && hasFields && items.length === 0 ? t.hints.fields : t.hints[tool];
+  const zoom = formatPercent(scale / ACTUAL_SIZE, lang);
   /** What the keyboard is on, for the hint. */
   const thing = draft && keyboard.on ? 'typing' : onItem && (placed.find(({ id }) => id === selected)?.kind === 'text' ? 'text' : 'other');
 
@@ -651,7 +651,6 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           id={keysId} on={keyboard.on} tool={tool} text={hint} button={hint === t.hints.fields ? '' : t.keys[tool === 'select' ? 'select' : 'put']}
           keys={t.keys} things={['text', 'other', 'typing']} thing={thing} next={movedBy && t.moveTo[movedBy === 'mouse' ? 'click' : 'tap']}
         />
-        {said}
       </Notices>
 
       <div

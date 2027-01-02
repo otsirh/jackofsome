@@ -11,6 +11,7 @@ import { useLineEnds } from './lineEnds.ts';
 import { messages } from './messages.ts';
 import { FileError } from './reading.ts';
 import type { Elements } from './Sentence.tsx';
+import { Status } from './said.tsx';
 import { STAYS_HERE } from './staysHere.ts';
 import { awaiting, broughtBack, changed, cleared, notOpened, opened, savedElsewhere, type TextBox } from './textBox.ts';
 import { usePageFiles } from './usePageFiles.ts';
@@ -122,7 +123,7 @@ export function TextPane({ label, placeholder, box, onChange, keepLineEnds, onPa
         onKeyDown={onKeyDown} onCopy={onCopy} onCut={onCopy}
         {...STAYS_HERE} autoCapitalize="off" autoCorrect="off"
       />
-      {slow ? <p role="status">{isLate ? t.late(1) : t.opening}</p>
+      {slow ? <Status>{isLate ? t.late(1) : t.opening}</Status>
         : failure && <p className="error" role="alert">{failure === 'notText' ? t.notText : t.fileFailures[failure]}</p>}
       <div aria-live="polite">
         {before && (

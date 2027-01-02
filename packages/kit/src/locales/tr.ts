@@ -4,6 +4,8 @@ const texts: Texts = {
   copy: 'Kopyala',
   copied: 'Kopyalandı',
   copyFailed: 'Olmadı',
+  undone: 'Geri alındı.',
+  redone: 'Yinelendi.',
   openFile: 'Dosya aç',
   opening: 'Açılıyor…',
   clear: 'Temizle',
@@ -38,6 +40,8 @@ const texts: Texts = {
     remove: 'Kaldır',
     waiting: 'Bekliyor…',
     before: 'Bu, önceki ayarlarla yapıldı.',
+    now: 'şimdi',
+    becomes: (before, after) => `${before}, şimdi ${after}`,
   },
   characters: {
     tab: 'sekme',

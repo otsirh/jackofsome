@@ -4,6 +4,7 @@ import type { CDPSession, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Lang } from '@jackofsome/kit';
 import { findBarriers, findFaded } from './accessibility.ts';
+import { pressLikeAReader } from './reader.ts';
 import { asList, fileType, forPage, toPayload, type TestFile } from './files.ts';
 import { findMisfits } from './fitting.ts';
 import type { Guard } from './guard.ts';
@@ -482,6 +483,16 @@ export class Site {
    */
   expectError(pattern: RegExp): void {
     this.guard.expect(pattern);
+  }
+
+  /** All that a screen reader has said of its own accord on this page, and not because the keyboard has come to something. */
+  heard(): Promise<string[]> {
+    return this.page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+  }
+
+  /** Has a screen reader press it. That is neither a key nor a mouse, though the browser makes it look like one. */
+  async pressAloud(button: Locator): Promise<void> {
+    await pressLikeAReader(button);
   }
 
   /**

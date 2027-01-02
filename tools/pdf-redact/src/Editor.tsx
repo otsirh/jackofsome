@@ -1,8 +1,8 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  belongsToField, bringIntoView, Button, DownloadButton, downloadBlob, finishedFile, formatPercent, hasUnsavedWork, HintPlace, historyShortcut, leadToStart, MissingNotice,
-  newFileName, Notices, untilHere, useHistory, useKeyboard, useLang, useMessages, usePageNumbers, useUnsavedGuard, useUpToDate,
-  type History, type Way,
+  belongsToField, bringIntoView, Button, DownloadButton, downloadBlob, finishedFile, formatPercent, hasUnsavedWork, HintPlace, historyShortcut,
+  leadToStart, MissingNotice, newFileName, Notices, say, Status, untilHere, useHistory, useKeyboard, useLang, useMessages, usePageNumbers,
+  useUnsavedGuard, useUpToDate, type History, type Way,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useRef, useState } from 'react';
@@ -88,6 +88,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const remove = (id: string) => {
     boxes.set((present) => present.filter((box) => box.id !== id));
     setSelected(null);
+    say(t.removed);
   };
   /** For a finger or a keyboard, which cannot drag one out as a mouse does. */
   const addInView = () => {
@@ -264,11 +265,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             onShow={(page) => leadToStart(pageElements.current[page]!)}
           />
         )}
-        {pdf.lacksPages && <p className="notice" role="status">{pdfTexts.pagesMissing}</p>}
-        {pdf.cover && <p className="notice" role="status">{pdfTexts[pdf.cover]}</p>}
-        {pdf.hasLockedFiles && <p className="notice" role="status">{pdfTexts.lockedFiles}</p>}
-        {pdf.digitallySigned && <p className="notice" role="status">{t.digitallySigned}</p>}
-        {pdf.password && <p className="notice" role="status">{t.unlocked}</p>}
+        {pdf.lacksPages && <Status className="notice">{pdfTexts.pagesMissing}</Status>}
+        {pdf.cover && <Status className="notice">{pdfTexts[pdf.cover]}</Status>}
+        {pdf.hasLockedFiles && <Status className="notice">{pdfTexts.lockedFiles}</Status>}
+        {pdf.digitallySigned && <Status className="notice">{t.digitallySigned}</Status>}
+        {pdf.password && <Status className="notice">{t.unlocked}</Status>}
         <p>{t.pictures}</p>
         <HintPlace next={waiting && (waiting === 'mouse' ? t.opposite.click : t.opposite.tap)}><p>{t.hint}</p></HintPlace>
       </Notices>

@@ -2,6 +2,8 @@ const texts = {
   copy: 'Copy',
   copied: 'Copied',
   copyFailed: 'Failed',
+  undone: 'Undone.',
+  redone: 'Redone.',
   openFile: 'Open file',
   opening: 'Opening…',
   clear: 'Clear',
@@ -35,6 +37,8 @@ const texts = {
     remove: 'Remove',
     waiting: 'Waiting…',
     before: 'This was made with the previous settings.',
+    now: 'now',
+    becomes: (before: string, after: string) => `${before}, now ${after}`,
   },
   characters: {
     tab: 'tab',

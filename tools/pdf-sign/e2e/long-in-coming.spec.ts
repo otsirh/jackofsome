@@ -22,7 +22,7 @@ for (const [part, files, text, busy] of [
     await expect(said(page)).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Download PDF' }).click();
-    await expect(page.getByRole('button', { name: busy })).toBeVisible();
+    await expect(page.getByText(busy, { exact: true })).toBeVisible();
     await page.clock.runFor(10_000);
     await expect(said(page)).toHaveText(SLOW);
 
@@ -40,7 +40,7 @@ test('whoever places a typed signature is told when its font is long in coming, 
   await page.getByRole('button', { name: 'Signature', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Your signature' });
   await dialog.getByRole('tab', { name: 'Type' }).click();
-  await dialog.getByLabel('Name').fill('Maria');
+  await dialog.getByLabel('Name', { exact: true }).fill('Maria');
   await dialog.getByRole('button', { name: 'Place signature' }).click();
   await expect(said(page)).toHaveCount(0);
   await page.clock.runFor(10_000);

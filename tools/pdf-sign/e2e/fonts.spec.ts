@@ -105,7 +105,7 @@ test('a font that takes its time is waited for, and the button says so', async (
   await write(page, site, 400, ARABIC);
   const saved = await site.download(async () => {
     await button(page, 'Download PDF').click();
-    await expect(button(page, 'Loading font…')).toBeDisabled();
+    await expect(page.getByText('Loading font…', { exact: true })).toBeDisabled();
     font.letThrough();
   });
   expect((await readPdf(saved)).pages[0]!.text).toBe(ARABIC);
@@ -117,7 +117,7 @@ test('a file that was left while a font was on its way is not saved', async ({ p
   await openForm(page, site);
   await write(page, site, 400, ARABIC);
   await button(page, 'Download PDF').click();
-  await button(page, 'Loading font…').waitFor();
+  await page.getByText('Loading font…', { exact: true }).waitFor();
   page.on('dialog', (dialog) => dialog.accept());
   await logo(page).click();
   await openForm(page, site);

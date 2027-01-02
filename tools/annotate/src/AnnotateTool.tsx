@@ -1,7 +1,7 @@
 import { aboutDrawing, IMAGE_PICKER, imageFailure, imageMessages, isAnimated, isLossy, openImage, useLacking, type ImageFailure } from '@jackofsome/image';
 import {
-  bringIntoView, Dropzone, FileError, isMistake, kitMessages, MissingNotice, Notices, readBytes, Sentence, useLate, useMessages, usePageFiles,
-  useSettled, type FileFailure, type ToolProps,
+  bringIntoView, Dropzone, FileError, isMistake, kitMessages, MissingNotice, Notices, readBytes, Sentence, Status, useLate, useMessages,
+  usePageFiles, useSettled, type FileFailure, type ToolProps,
 } from '@jackofsome/kit';
 import { useEffect, useRef, useState } from 'react';
 import css from './annotate.module.css';
@@ -87,10 +87,10 @@ export default function AnnotateTool({ initialFile }: ToolProps) {
     return (
       <>
         <Notices>
-          {slow ? <p className={css.problem} role="status">{isLate ? late(1) : openingText}</p>
+          {slow ? <Status className={css.problem}>{isLate ? late(1) : openingText}</Status>
             : problem && <p className={`error ${css.problem}`} role="alert" ref={bringIntoView}>{problems[problem]}</p>}
-          {image.animated && <p className={`notice ${css.problem}`} role="status">{ofImages.animated}</p>}
-          {lacking(aboutDrawing(image.bitmap)?.lacks).map((notice) => <p key={notice} className={`notice ${css.problem}`} role="status"><Sentence>{notice}</Sentence></p>)}
+          {image.animated && <Status className={`notice ${css.problem}`}>{ofImages.animated}</Status>}
+          {lacking(aboutDrawing(image.bitmap)?.lacks).map((notice) => <Status key={notice} className={`notice ${css.problem}`}><Sentence>{notice}</Sentence></Status>)}
         </Notices>
         <Annotator
           // A new image starts with a clean editor.

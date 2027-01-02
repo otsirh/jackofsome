@@ -4,6 +4,8 @@ const texts: Texts = {
   copy: 'कॉपी करें',
   copied: 'कॉपी हो गया',
   copyFailed: 'नहीं हुआ',
+  undone: 'पहले जैसा कर दिया गया।',
+  redone: 'फिर से कर दिया गया।',
   openFile: 'फ़ाइल खोलें',
   opening: 'खुल रहा है…',
   clear: 'साफ़ करें',
@@ -37,6 +39,8 @@ const texts: Texts = {
     remove: 'हटाएँ',
     waiting: 'प्रतीक्षा में…',
     before: 'यह पिछली सेटिंग से बनी है।',
+    now: 'अब',
+    becomes: (before, after) => `${before}, अब ${after}`,
   },
   characters: {
     tab: 'टैब',

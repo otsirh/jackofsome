@@ -6,6 +6,7 @@ const texts: Texts = {
   right: 'Versiunea nouă',
   placeholder: 'Lipește text sau trage un fișier aici',
   swap: 'Inversează',
+  swapped: 'Inversate.',
   ignoreCase: 'Ignoră majusculele și minusculele',
   ignoreSpaces: 'Ignoră spațiile',
   split: 'Alăturat',

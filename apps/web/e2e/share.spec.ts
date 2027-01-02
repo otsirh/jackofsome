@@ -338,7 +338,7 @@ test('beside it there is room for what the button that downloads says while a fi
   await AT_WORK['pdf-sign']!(page, site);
   const before = await everywhere(page, site, barWhileBusy);
   await button(page, 'Share').click();
-  await expect(button(page, 'Preparing…')).toBeVisible();
+  await expect(page.getByText('Preparing…', { exact: true })).toBeVisible();
   expect(await everywhere(page, site, barWhileBusy)).toEqual(before);
 });
 

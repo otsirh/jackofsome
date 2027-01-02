@@ -13,8 +13,6 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const shape = (page: Page, name: string) => page.getByRole('group', { name, exact: true });
 const shapes = (page: Page) => page.getByRole('group');
 const hint = (page: Page) => page.locator('main p').last();
-/** What only a screen reader says. */
-const said = (page: Page) => page.locator('main .said');
 
 /** Opens a picture the way a person does who has only a keyboard. */
 async function openPicture(page: Page, site: Site, picture = shot): Promise<void> {
@@ -205,7 +203,7 @@ test('a text is changed, and goes away with Delete or without a letter', async (
   await page.keyboard.press('Delete');
   await expect(shapes(page)).toHaveCount(0);
   await expect(button(page, 'Text')).toBeFocused();
-  await expect(said(page)).toHaveText('Deleted.');
+  await expect.poll(() => site.heard()).toContain('Deleted.');
   await page.keyboard.press('Control+z');
   await expect(shape(page, 'Here too')).toBeVisible();
 
@@ -250,7 +248,7 @@ test('the picture is cropped', async ({ page, site, looks }) => {
   await page.keyboard.press('Enter');
   await expect(frame).toHaveCount(0);
   await expect(button(page, 'Select')).toBeFocused();
-  await expect(said(page)).toHaveText('The image is cropped.');
+  await expect.poll(() => site.heard()).toContain('The image is cropped.');
 
   await site.tabTo(button(page, 'Download'));
   const look = await looks.picture(await site.download(() => page.keyboard.press('Enter')));

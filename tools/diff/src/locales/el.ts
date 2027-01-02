@@ -5,6 +5,7 @@ const texts: Texts = {
   right: 'Νέα έκδοση',
   placeholder: 'Επικόλλησε κείμενο ή σύρε εδώ ένα αρχείο',
   swap: 'Αντιμετάθεση',
+  swapped: 'Αντιμετατέθηκαν.',
   ignoreCase: 'Αγνόηση πεζών/κεφαλαίων',
   ignoreSpaces: 'Αγνόηση κενών',
   split: 'Δίπλα δίπλα',

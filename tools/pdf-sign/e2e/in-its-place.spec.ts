@@ -50,7 +50,7 @@ test('a text that is dragged while a message comes lands where it is let go', as
   await leaveNoRoom(page, site);
 
   await button(page, 'Download PDF').click();
-  await button(page, 'Loading font…').waitFor();
+  await page.getByText('Loading font…', { exact: true }).waitFor();
   const before = await place();
   await site.drag(layer(page), [130, 100], [230, 180], WIDTH, async () => {
     letThrough();
@@ -67,7 +67,7 @@ test('whoever is at another page by then is not taken back to a text that cannot
   await write(page, site, 60, 'سلام 👍');
   await button(page, 'Select').click();
   await button(page, 'Download PDF').click();
-  await button(page, 'Loading font…').waitFor();
+  await page.getByText('Loading font…', { exact: true }).waitFor();
   await site.clickAt(layer(page, 3), [300, 100], WIDTH);
   const before = (await layer(page, 3).boundingBox())!;
   letThrough();
@@ -82,7 +82,7 @@ test('a message that comes while somebody types is not under the keyboard of the
   await leaveNoRoom(page, site);
   await button(page, 'Select').click();
   await button(page, 'Download PDF').click();
-  await button(page, 'Loading font…').waitFor();
+  await page.getByText('Loading font…', { exact: true }).waitFor();
   await site.clickAt(layer(page, 3), [300, 100], WIDTH);
 
   const { height } = page.viewportSize()!;
@@ -121,7 +121,7 @@ test('a message that comes while somebody types lies neither over the text nor o
   const letThrough = await openContract(page, site);
   await write(page, site, 60, 'سلام');
   await button(page, 'Download PDF').click();
-  await button(page, 'Loading font…').waitFor();
+  await page.getByText('Loading font…', { exact: true }).waitFor();
   await site.clickAt(layer(page, 2), [120, 400], WIDTH);
   await page.keyboard.type('So');
   await site.openKeyboard(keyboard);
@@ -180,7 +180,7 @@ test('what the keyboard has come to is not hidden under a message', async ({ pag
   await leaveNoRoom(page, site);
   await button(page, 'Select').click();
   await button(page, 'Download PDF').click();
-  await button(page, 'Loading font…').waitFor();
+  await page.getByText('Loading font…', { exact: true }).waitFor();
   // Whoever goes on at the page before that comes from there to the text, and it comes into sight at the lower end of the window.
   await site.clickAt(layer(page, 2), [300, 100], WIDTH);
   letThrough();
@@ -210,7 +210,7 @@ test('of two messages one stands above the other, and neither lies over what som
   await write(page, site, 60, 'سلام');
   await leaveNoRoom(page, site);
   await button(page, 'Download PDF').click();
-  await button(page, 'Loading font…').waitFor();
+  await page.getByText('Loading font…', { exact: true }).waitFor();
   await site.clickAt(layer(page, 2), [120, 300], WIDTH);
   await page.keyboard.type('Sofia');
   letThrough();

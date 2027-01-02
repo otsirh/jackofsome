@@ -4,6 +4,8 @@ const texts: Texts = {
   copy: 'Αντιγραφή',
   copied: 'Αντιγράφηκε',
   copyFailed: 'Αποτυχία',
+  undone: 'Αναιρέθηκε.',
+  redone: 'Επαναλήφθηκε.',
   openFile: 'Άνοιγμα αρχείου',
   opening: 'Άνοιγμα…',
   clear: 'Εκκαθάριση',
@@ -38,6 +40,8 @@ const texts: Texts = {
     remove: 'Αφαίρεση',
     waiting: 'Σε αναμονή…',
     before: 'Αυτό έγινε με τις προηγούμενες ρυθμίσεις.',
+    now: 'τώρα',
+    becomes: (before, after) => `${before}, τώρα ${after}`,
   },
   characters: {
     tab: 'tab',

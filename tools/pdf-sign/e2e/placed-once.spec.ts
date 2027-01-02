@@ -38,7 +38,7 @@ test('a double click while the letters are on their way places one signature', a
 test('the button says that it waits for the letters, and a name that is changed meanwhile waits for another press', async ({ page, site }) => {
   const bringLetters = await typeName(page, site);
   await button(page, 'Place signature').click();
-  await expect(button(page, 'Loading font…')).toBeDisabled();
+  await expect(page.getByText('Loading font…', { exact: true })).toBeDisabled();
 
   await name(page).fill('Maria Petrova-Ivanova');
   await expect(button(page, 'Place signature')).toBeEnabled();

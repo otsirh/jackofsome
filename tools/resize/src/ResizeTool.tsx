@@ -4,9 +4,9 @@ import {
 } from '@jackofsome/image';
 import {
   arrivalOf, bringIntoView, downloadBlob, DownloadButton, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange,
-  inItsPlace, isFolder, isMistake, kitMessages, LateError, LeftOutContext, LoadError, MissingNotice, Notices, openFolder, Outdated, parseLimit, Sentence,
-  splitUnit, STAYS_HERE, toolStorage, unitName, UNITS, untilHere, useDownloadAll, useKeyboard, useLang, useMessages, useMissing, usePageFiles, useSettled,
-  type FileFailure, type ToolProps, type Unit,
+  inItsPlace, isFolder, isMistake, kitMessages, LateError, LeftOutContext, LoadError, MissingNotice, Notices, openFolder, Outdated, parseLimit,
+  Sentence, splitUnit, STAYS_HERE, toolStorage, unitName, UNITS, untilHere, useDownloadAll, useKeyboard, useLang, useMessages, useMissing,
+  usePageFiles, useProgress, useSettled, type FileFailure, type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { convert, type Settings } from './convert.ts';
@@ -211,6 +211,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   // The settings in the fields may not have reached the images yet.
   const contents = JSON.stringify([type, typedBytes, typedSide, items.map(({ id, result }) => [id, result?.madeFor])]);
   const { packing, failed: packingFailed, made, downloadAll } = useDownloadAll('images.zip', contents);
+  useProgress(pending && !isAwaited ? t.working : null);
 
   // ---------------------------------------------------------------- render
 
@@ -278,7 +279,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
             off={packing || typing || pending !== null || isAwaited || done.length === 0}
             onClick={(way) => void downloadAll(done.map((item) => ({ name: nameOf(item), blob: item.result!.blob })), way)}
           >
-            {items.length === 1 ? fileList.download : fileList.downloadAll}
+            <span>{items.length === 1 ? fileList.download : fileList.downloadAll}</span>
           </DownloadButton>
         </div>
       </div>
@@ -318,6 +319,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
               {result && (
                 <p className={`file-facts ${css.result}`}>
                   <FileIcon name="becomes" />
+                  <span className="said">{fileList.now}</span>
                   <strong>{formatBytes(result.blob.size, lang)}</strong>
                   {resized && <span dir="ltr">{`${result.size.width} × ${result.size.height}`}</span>}
                   <span>{FORMAT_NAMES[result.blob.type]}</span>
@@ -326,7 +328,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
                 </p>
               )}
               {failure && result && <p className={css.muted}>{fileList.before}</p>}
-              {!failure && !result && <p className={css.muted} role="status">{item.isLate ? late(1) : isInWork ? t.working : fileList.waiting}</p>}
+              {!failure && !result && <p className={css.muted}>{item.isLate ? late(1) : isInWork ? t.working : fileList.waiting}</p>}
               {result?.capped && <p className={css.muted}>{t.capped}</p>}
               {item.animated && <p className={css.muted}>{ofImages.animated}</p>}
               {lacking(item.lacks).map((notice) => <p key={notice} className={css.muted}><Sentence>{notice}</Sentence></p>)}

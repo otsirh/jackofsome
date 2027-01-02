@@ -5,6 +5,7 @@ const texts: Texts = {
   right: 'Versión nueva',
   placeholder: 'Pega texto o suelta un archivo aquí',
   swap: 'Intercambiar',
+  swapped: 'Intercambiados.',
   ignoreCase: 'Ignorar mayúsculas y minúsculas',
   ignoreSpaces: 'Ignorar espacios',
   split: 'Lado a lado',

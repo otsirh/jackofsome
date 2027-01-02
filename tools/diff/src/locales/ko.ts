@@ -5,6 +5,7 @@ const texts: Texts = {
   right: '새 버전',
   placeholder: '텍스트를 붙여넣거나 파일을 놓으세요',
   swap: '좌우 바꾸기',
+  swapped: '좌우를 바꿨어요.',
   ignoreCase: '대소문자 무시',
   ignoreSpaces: '공백 무시',
   split: '나란히 보기',

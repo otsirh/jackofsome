@@ -4,6 +4,8 @@ const texts: Texts = {
   copy: 'نسخ',
   copied: 'تم النسخ',
   copyFailed: 'لم يُنسخ',
+  undone: 'تم التراجع.',
+  redone: 'تمت الإعادة.',
   openFile: 'فتح ملف',
   opening: 'جارٍ الفتح…',
   clear: 'مسح',
@@ -36,6 +38,8 @@ const texts: Texts = {
     remove: 'إزالة',
     waiting: 'في الانتظار…',
     before: 'هذا الملف بالإعدادات السابقة.',
+    now: 'الآن',
+    becomes: (before, after) => `${before}، الآن ${after}`,
   },
   characters: {
     tab: 'مسافة جدولة',

@@ -168,11 +168,8 @@ const sources = filesOf('{apps,packages,tools}/*/src/**/*.tsx').map((file) => ({
 
 test('no text stands beside anything else, or React would lose hold of it on a page that the browser translates', () => {
   expect(sources.flatMap(({ file, code }) => torn(file, code))).toEqual([
-    // An element, handed out by `useSaid()`.
-    'tools/annotate/src/Annotator.tsx: <Notices> {said}',
     // Between two parts that are the same stands one that has changed, because `toLine()` makes one of neighbors that are alike.
     'tools/diff/src/DiffTool.tsx: <span> {line.parts.map((part, index) => (',
-    'tools/pdf-sign/src/editor/Editor.tsx: <Notices> {said}',
   ]);
 });
 

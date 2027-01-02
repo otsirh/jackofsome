@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { floatInSight } from './floatInSight.ts';
 import { onWindow } from './onWindow.ts';
+import { say } from './said.tsx';
 import type { Elements } from './Sentence.tsx';
 import { sightOfWork } from './visiblePart.ts';
 
@@ -48,6 +49,16 @@ export function Hint<Thing extends string>({ id, on, tool, text: own, twoFingers
     return <><span>{before}</span><span className="hint-line">{twoFingers}</span><span>{after}</span></>;
   };
 
+  const news = thing ? '' : onButton ? `${text} ${button}` : text;
+  const heard = useRef(news);
+  // As a whole, and not once more when the keyboard leaves the button: then the last sentence goes, and nothing has come. What the
+  // keyboard does with a thing, a screen reader says together with the thing.
+  useEffect(() => {
+    if (news === '' || heard.current.startsWith(news)) return;
+    heard.current = news;
+    say(news);
+  }, [news]);
+
   const hint = useRef<HTMLDivElement>(null);
   const [isKnown, setIsKnown] = useState(false);
   useEffect(() => {
@@ -61,12 +72,8 @@ export function Hint<Thing extends string>({ id, on, tool, text: own, twoFingers
     <>
       <HintPlace place={hint} next={next}>
         <p>
-          <span aria-live="polite">
-            {!thing && inLines(text)}
-            {onButton && <span>{` ${button}`}</span>}
-          </span>
-          {/* Not said as it changes: a screen reader says it together with the thing. */}
-          {thing && <span>{told}</span>}
+          {thing ? <span>{told}</span> : inLines(text)}
+          {onButton && <span>{` ${button}`}</span>}
         </p>
         <span>{inLines(told ? text : last)}</span>
         {things.map((name) => <span key={name} id={`${id}-${name}`} hidden>{keys[name]}</span>)}

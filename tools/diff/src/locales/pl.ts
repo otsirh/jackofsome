@@ -6,6 +6,7 @@ const texts: Texts = {
   right: 'Nowa wersja',
   placeholder: 'Wklej tekst lub upuść tu plik',
   swap: 'Zamień',
+  swapped: 'Zamieniono.',
   ignoreCase: 'Ignoruj wielkość liter',
   ignoreSpaces: 'Ignoruj spacje',
   split: 'Obok siebie',

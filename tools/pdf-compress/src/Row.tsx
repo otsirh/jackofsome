@@ -1,4 +1,4 @@
-import { downloadBlob, FileRow, isFolder, kitMessages, useMessages } from '@jackofsome/kit';
+import { downloadBlob, FileRow, isFolder, kitMessages, Status, useMessages } from '@jackofsome/kit';
 import { pdfMessages, useOtherReasons } from '@jackofsome/pdf';
 import type { Progress } from './engine/compress.ts';
 import { failureFor, isDue, isLocked, smallerName, type Item } from './files.ts';
@@ -43,21 +43,21 @@ export function Row({ number, item, limit, isNext, progress, isAlone, typing, on
       }}
       onRemove={onRemove}
     >
-      {(isAwaited || (!opened && !failure)) && <p className={css.muted} role="status">{isAwaited ? late(1) : isNext ? t.opening : fileList.waiting}</p>}
+      {(isAwaited || (!opened && !failure)) && <p className={css.muted}>{isAwaited ? late(1) : isNext ? t.opening : fileList.waiting}</p>}
       {isLocked(failure) ? (
         <div className="notice">
-          <p role="status">{pdfTexts.title}</p>
+          <Status words={`${file.name}: ${pdfTexts.title}`}>{pdfTexts.title}</Status>
           <button type="button" className="btn" data-enter-password aria-label={`${t.enterPassword}: ${file.name}`} onClick={onPassword}>{t.enterPassword}</button>
         </div>
       ) : (
         failure && <p className="error" role="alert">{reasons[failure]}</p>
       )}
-      {opened?.lacksPages && <p className="notice" role="status">{pdfTexts.pagesMissing}</p>}
-      {opened?.cover && <p className="notice" role="status">{pdfTexts[opened.cover]}</p>}
-      {opened && limit !== null && !isAwaited && <Standing item={item} limit={limit} isNext={isNext} progress={progress} />}
+      {opened?.lacksPages && <Status className="notice">{pdfTexts.pagesMissing}</Status>}
+      {opened?.cover && <Status className="notice">{pdfTexts[opened.cover]}</Status>}
+      {opened && limit !== null && !isAwaited && <Standing item={item} limit={limit} isNext={isNext} progress={progress} isAlone={false} />}
       {isEarlier && result && (
         <>
-          <Smaller size={opened!.size} blob={result.blob!} />
+          <Smaller size={opened!.size} blob={result.blob!} isAlone={false} />
           <p className={css.muted}>{fileList.before}</p>
         </>
       )}

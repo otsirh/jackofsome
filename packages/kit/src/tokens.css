@@ -50,7 +50,7 @@ svg { flex: none; }
 :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 2.5rem; padding: 4px 14px; border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--surface); font-weight: 500; line-height: 1.25; cursor: pointer;
 }
@@ -143,6 +143,8 @@ button.btn.btn-share svg { display: block; }
 .hint-afloat { animation: comes .4s; pointer-events: none; }
 /* For a screen reader alone. Out of the way, but not hidden, or it would not be read. */
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* At the end of the page it would make that longer, and the browser would hold on to it when another document comes. */
+[data-said] { position: fixed; top: 0; }
 
 .notice { padding: 10px 14px; border-radius: var(--radius); background: var(--notice); }
 .notice p { max-width: 47.5rem; }

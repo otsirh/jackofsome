@@ -2,8 +2,8 @@ import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice
 import {
   arrivalOf, belongsToBrowser, belongsToField, bringIntoView, Button, DownloadButton, downloadBlob, Dropzone, FileError, finishedFile, hasCommandKey,
   historyShortcut, inItsPlace, isFolder, keepAsking, kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, nothingPressed, Notices,
-  openFolder, Outdated, realType, Sentence, setApart, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, useNames,
-  usePageFiles, usePageNumbers, useShowOnce, useUnsavedGuard, useUpToDate, type History, type ToolProps, type Way,
+  openFolder, Outdated, realType, say, Sentence, setApart, shortcutLetter, Status, untilHere, useHistory, useKeyboard, useMessages, useMissing,
+  useNames, usePageFiles, usePageNumbers, useProgress, useShowOnce, useUnsavedGuard, useUpToDate, type History, type ToolProps, type Way,
 } from '@jackofsome/kit';
 import { loadPdfjs, PasswordDialog, pdfMessages, PrintInstead, useOtherReasons, type Reopened } from '@jackofsome/pdf';
 import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -194,14 +194,19 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const change = (apply: (present: Page[]) => Page[]) => {
     if (apply(pages) !== pages) history.set(apply);
   };
-  const rotate = (ids: ReadonlySet<string>) => change((present) => turnPages(present, ids));
+  const rotate = (ids: ReadonlySet<string>) => {
+    change((present) => turnPages(present, ids));
+    say(t.turned);
+  };
   const move = (ids: ReadonlySet<string>, before: number) => change((present) => movePages(present, ids, before));
   const remove = (ids: ReadonlySet<string>) => {
     change((present) => present.filter((page) => !ids.has(page.id)));
+    say(t.removed);
     setSelection(NONE);
   };
   const downloadButton = useRef<HTMLButtonElement>(null);
   // A question about the download goes away once it is answered, and the button in it too.
+  useProgress(saving ? t.saving : null);
   useKeyboard((gone) => inItsPlace(gone) ?? downloadButton.current);
 
   const select = (id: string, range: boolean) => {
@@ -396,7 +401,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         <div className={css.finish}>
           <DownloadButton
             fileType="application/pdf" ref={downloadButton} className={`btn btn-primary btn-steady ${css.download}`} title={t.download}
-            data-texts={`${t.download}\n${t.saving}`} onClick={(way) => void download(way)}
+            aria-label={t.download} data-texts={`${t.download}\n${t.saving}`} onClick={(way) => void download(way)}
             off={saving || (opening > 0 && !missing) || late.length > 0 || pages.length === 0}
           >
             <Icon name="download" /><span>{saving ? t.saving : t.download}</span>
@@ -412,7 +417,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         {made && <Outdated key={made.key} isUpToDate={sameContents(contents, made.from)} />}
         {/* Once the pages are other ones, their numbers would not be right any more. */}
         {made && made.stopped.length > 0 && sameContents(contents, made.from) && (
-          <p className="notice" role="status" ref={showOnce(made.key)}>{formStopped(...numbersOf(placesOf(made.stopped, made.from)))}</p>
+          <Status className="notice" ref={showOnce(made.key)}>{formStopped(...numbersOf(placesOf(made.stopped, made.from)))}</Status>
         )}
         {undrawn.length > 0 && <ReadBackNotice onRetry={() => void download(asked, undrawn)} />}
         {still && (
@@ -429,11 +434,11 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         )}
         {/* Of several files, each has a notice of its own: which one to get again is what matters. */}
         {used.map(({ id, name, ...source }) => source.kind === 'pdf' && source.lacksPages && (
-          <p key={id} className="notice" role="status" ref={showOnce(`${id} lacks pages`)}>
+          <Status key={id} className="notice" ref={showOnce(`${id} lacks pages`)}>
             <strong translate="no">{`${name}: `}</strong><span>{pagesMissing}</span>
-          </p>
+          </Status>
         ))}
-        {notices.map((notice) => <p key={notice} className="notice" role="status" ref={showOnce(notice)}><Sentence>{notice}</Sentence></p>)}
+        {notices.map((notice) => <Status key={notice} className="notice" ref={showOnce(notice)}><Sentence>{notice}</Sentence></Status>)}
         <AttachedNotice sources={used} taken={withAttached} onChange={setWithAttached} off={saving} showOnce={showOnce} />
         <p className={css.muted} role="status">{isOpening ? t.opening : pages.length === 0 ? t.empty : t.hint}</p>
       </Notices>

@@ -1,4 +1,4 @@
-import { Sentence, useMessages, useNames } from '@jackofsome/kit';
+import { Sentence, Status, useMessages, useNames } from '@jackofsome/kit';
 import { useId, useState } from 'react';
 import { messages } from './messages.ts';
 import css from './pdf-pages.module.css';
@@ -40,7 +40,7 @@ export function AttachedNotice({ sources, taken, onChange, off, showOnce }: Prop
     };
     return (
       <div key={key} className={`notice ${css.attached}`} ref={showOnce(...ids)}>
-        <p id={id + key} role="status"><Sentence>{t.attached(list(names), names.length)}</Sentence></p>
+        <Status id={id + key}><Sentence>{t.attached(list(names), names.length)}</Sentence></Status>
         <label>
           <input type="checkbox" checked={taken.has(key)} disabled={off} aria-describedby={id + key} onChange={(event) => toggle(event.target.checked)} />
           <span>{t.include}</span>

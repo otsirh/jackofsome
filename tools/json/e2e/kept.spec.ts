@@ -58,7 +58,7 @@ test('closing the tab asks about what was typed and is nowhere else, wherever on
   expect(await isAsked(page), 'on the home page').toBe(true);
   await page.goBack();
   await button(page, 'Copy').click();
-  await expect(button(page, 'Copied')).toBeVisible();
+  await expect(button(page, 'Copy')).toHaveText('Copied');
   expect(await isAsked(page), 'after it was copied').toBe(false);
   await input(page).fill('{"written": "anew"}');
   expect(await isAsked(page), 'after a change since then').toBe(true);
@@ -163,7 +163,7 @@ test('Undo and Redo write nothing of the old text into the file that took its pl
   await page.keyboard.insertText('[1, 2]');
   // A text that has been copied is not offered again, so what the keys do is up to the browser.
   await button(page, 'Copy').click();
-  await expect(button(page, 'Copied')).toBeVisible();
+  await expect(button(page, 'Copy')).toHaveText('Copied');
   await site.drop(report, input(page));
   await expect(input(page)).toHaveValue(textOf(report));
   for (const key of ['z', 'Shift+z', 'z', 'z', 'Shift+z', 'Shift+z']) {
