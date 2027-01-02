@@ -23,13 +23,14 @@ test('the page comes with the tool in it, and says "Loading…" only if that tak
   await page.goto('/json');
   await expect(page.getByRole('textbox')).toBeVisible();
 
-  const texts = await holdFiles(page, /\/assets\/en-/, 'Valid JSON');
-  await page.reload({ waitUntil: 'commit' });
+  // Another tool, because the browser has kept the texts of that one.
+  const texts = await holdFiles(page, /\/assets\/en-/, 'Old version');
+  await page.goto('/diff', { waitUntil: 'commit' });
   await expect.poll(() => texts.asked.length).toBe(1);
   await page.clock.resume();
   await expect(page.getByText('Loading…')).toBeVisible();
   texts.letGo();
-  await expect(page.getByRole('textbox')).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(2);
 });
 
 test.describe('when a file does not come that the page names for its tool', () => {
@@ -69,6 +70,5 @@ testWithWorker('what a first visit to a tool has brought is not fetched again to
   await site.open('/pdf-sign');
   await host.isKept(page);
   const twice = host.asked.filter((name, index) => name.startsWith('assets/') && host.asked.indexOf(name) !== index);
-  // Cloudflare has no room to say of the texts of the tools that they can be kept.
-  expect(twice.filter((name) => !name.startsWith('assets/en-'))).toEqual([]);
+  expect(twice).toEqual([]);
 });

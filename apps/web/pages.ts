@@ -5,6 +5,7 @@ import type { Localized } from '@jackofsome/kit';
 import sharp from 'sharp';
 import { normalizePath, type Plugin, type Rolldown } from 'vite';
 import english from './src/locales/en.ts';
+import { SAFARI } from './src/preload.ts';
 import { waiting } from './waiting.ts';
 
 const TOOLS = resolve(import.meta.dirname, '../../tools');
@@ -89,7 +90,7 @@ export function pages(): Plugin {
         const template = String(index.source);
         const fill = (head: string[], withoutScripts: string, ahead: string[] = []) => {
           // What the site itself starts with stands there already, and comes first.
-          const links = ahead.filter((file) => !template.includes(file)).map((file) => `    ${linkTo(base + file)}\n`);
+          const links = ahead.filter((file) => !template.includes(file)).flatMap((file) => linksTo(base + file)).map((link) => `    ${link}\n`);
           return template
             .replace('<title>jackofsome</title>', () => head.join('\n    '))
             .replace('  </head>', (end) => links.join('') + end)
@@ -135,11 +136,14 @@ function withImports(script: string, bundle: Rolldown.OutputBundle, found = new 
 }
 
 /**
- * Has the browser fetch a file before anything asks for it. A style sheet is not put to use here: it would hold up the first
- * script until it is here. What becomes of the files is up to `src/preload.ts`, when the site starts the tool.
+ * Has the browser fetch a file before anything asks for it: as what `src/preload.ts` will ask for when the site starts the
+ * tool, or it would come twice. Safari takes the first link to a script and leaves the second one alone, and the others do
+ * not know what the first one asks for. A style sheet is not put to use here: it would hold up the first script.
  */
-const linkTo = (address: string) =>
-  `<link ${address.endsWith('.css') ? 'rel="preload" as="style"' : 'rel="modulepreload"'} crossorigin href="${address}">`;
+function linksTo(address: string): string[] {
+  const kinds = address.endsWith('.css') ? ['rel="preload" as="style"'] : [`rel="modulepreload" media="${SAFARI}"`, 'rel="preload" as="fetch"'];
+  return kinds.map((kind) => `<link ${kind} crossorigin href="${address}">`);
+}
 
 const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 

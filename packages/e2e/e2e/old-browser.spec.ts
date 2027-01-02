@@ -1,4 +1,4 @@
-import { ageBrowser, expect, test } from '../src/index.ts';
+import { ageBrowser, expect, loseFiles, test } from '../src/index.ts';
 import { MISSING, MISSING_SELECTORS, type Missing } from '../src/oldBrowser.ts';
 
 /** Runs in the page, and in a worker. Returns what is there of these functions. */
@@ -23,6 +23,25 @@ test('an old browser has nothing of what came later, in the page and in its work
   }, `postMessage((${lookFor})(${JSON.stringify(MISSING)}))`);
   expect(inWorker).toEqual([]);
 });
+
+for (const instead of ['no answer', 'the home page'] as const) {
+  test(`an old Chrome does not ask again for a script that has not come, until the page is loaded anew: ${instead}`, async ({ page, site, browserName }) => {
+    // Chromium has words of its own for a file that has not come, and every browser for a page in place of a script.
+    if (browserName === 'chromium' || instead === 'the home page') site.expectError(/late\.js|Failed to load|MIME type/);
+    await page.route('**/late.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+    await ageBrowser(page);
+    await site.open('/');
+    const isThere = () => page.evaluate(() => import(`${location.origin}/late.js`).then(() => true, () => false));
+    const bringBack = await loseFiles(page, /\/late\.js$/, instead);
+    expect(await isThere()).toBe(false);
+    bringBack();
+    expect(await isThere()).toBe(browserName === 'webkit');
+    expect(await page.evaluate(async () => (await fetch('/late.js')).ok)).toBe(true);
+    expect(await isThere()).toBe(browserName === 'webkit');
+    await page.reload();
+    expect(await isThere()).toBe(true);
+  });
+}
 
 test('an old browser goes by what the styles have for it', async ({ page, site }) => {
   const plain = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--plain'));

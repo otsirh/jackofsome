@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 
 /** The oldest browsers that the site is made for. README names them as well, and says who still has them. */
 export const OLDEST = { chrome: 109, firefox: 115, safari: 16.4 };
@@ -153,6 +153,7 @@ function replaceCalls(text: string, names: string[], other: string): string {
  * seen to matter. Whether an old browser can read a script at all does not show in a new one.
  */
 export async function ageBrowser(page: Page): Promise<void> {
+  await giveUpOnLostScripts(page);
   await page.addInitScript(forget, MISSING);
   await page.addInitScript(misread, MISSING_SELECTORS.map(({ part }) => part));
   // Seen in Chrome 109: it asks before a page is left only if the event has been given a value.
@@ -172,6 +173,28 @@ export async function ageBrowser(page: Page): Promise<void> {
       return make.call(URL, isScript ? new Blob([first, thing], { type: thing.type }) : thing);
     };
   });
+}
+
+/**
+ * Seen in Chrome 109: a script that has not come, or something else in its place, is written down, and for as long as the page
+ * is there nobody gets that script any more. What is fetched, and not asked for as a script, comes as ever. Firefox has not
+ * been seen to do so, but takes the same way through the site. Safari takes another one, and has to ask for a script as one.
+ */
+async function giveUpOnLostScripts(page: Page): Promise<void> {
+  if (page.context().browser()?.browserType().name() === 'webkit') return;
+  const lost = new Set<string>();
+  const giveUp = (request: Request) => {
+    if (request.resourceType() === 'script') lost.add(request.url());
+  };
+  page.on('requestfailed', giveUp);
+  page.on('response', (response) => {
+    if (!response.ok() || !response.headers()['content-type']?.includes('javascript')) giveUp(response.request());
+  });
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) lost.clear();
+  });
+  await page.route('**/*.js', (route, request) =>
+    request.resourceType() === 'script' && lost.has(request.url()) ? route.abort() : route.fallback());
 }
 
 /** Runs in the page, and in its workers. */

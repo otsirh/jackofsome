@@ -1,4 +1,4 @@
-import { expect, loseFiles, outsideFont, pdf, rawPages, rawPdf, readPdf, stream, test, type Page } from '@jackofsome/e2e';
+import { ageBrowser, expect, loseFiles, outsideFont, pdf, rawPages, rawPdf, readPdf, stream, test, type Page } from '@jackofsome/e2e';
 
 const field = (bottom: number, name: string) => `<< /Type /Annot /Subtype /Widget /F 4 /Rect [60 ${bottom} 260 ${bottom + 20}] /FT /Tx /T ${name} >>`;
 /** The name of its second field is no text. To show such a form, the tool takes a part of the site that it does without otherwise. */
@@ -31,6 +31,23 @@ test('a form waits for the parts of the site that it takes to open and to save i
   bringBackSaving();
   const saved = await site.download(again(page));
   expect((await readPdf(saved)).pages[0]!.annotations).toContainEqual(expect.objectContaining({ field: 'name', value: 'Maria' }));
+});
+
+test('in an old Chrome, which gives up on every script that has not come, the work on a PDF can be saved at the next try all the same', async ({ page, site }) => {
+  // Chromium has words of its own for it as well.
+  site.expectError(/Error: failed|Failed to load resource/);
+  await ageBrowser(page);
+  await site.open('/pdf-sign');
+  const bringBack = await loseFiles(page, /\/assets\/export-/, 'no answer');
+  await site.drop(await pdf('contract.pdf', ['Contract']));
+  await site.clickAt(page.getByRole('region', { name: 'Page 1' }), [120, 300], 595);
+  await page.keyboard.type('Signed');
+  await page.keyboard.press('Escape');
+  await download(page).click();
+  await expect(missing(page)).toBeVisible();
+  bringBack();
+  const saved = await site.download(again(page));
+  expect((await readPdf(saved)).pages[0]!.items.map(({ text }) => text)).toEqual(['Contract', 'Signed']);
 });
 
 test('one message is enough when a page and the new file both wait for the connection', async ({ page, site, context }) => {

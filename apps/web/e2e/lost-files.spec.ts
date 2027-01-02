@@ -1,4 +1,4 @@
-import { expect, jpeg, loseFiles, test, type Page } from '@jackofsome/e2e';
+import { ageBrowser, expect, jpeg, loseFiles, test, testWithWorker, type Page } from '@jackofsome/e2e';
 
 const FAILED = 'Part of the site did not load. Check the connection and try again.';
 const UPDATED = 'There is a new version of the site. Reload the page to open it.';
@@ -41,16 +41,17 @@ for (const [lang, instead, says, again, placeholder] of [
   });
 }
 
+/** What the code of a tool imports. The names of texts start with their language. */
+const SHARED_CODE = /\/assets\/(?!ResizeTool-|en-).*\.js$/;
+
 for (const [part, files, ways] of [
   ['code', /\/assets\/ResizeTool-.*\.js$/, WAYS],
   // The harder one of the two: Chrome takes a page for a style sheet with nothing in it.
   ['styles', /\/assets\/ResizeTool-.*\.css$/, ['the home page']],
-  // What its code imports. The names of texts start with their language.
-  ['shared code', /\/assets\/(?!ResizeTool-|en-).*\.js$/, WAYS],
+  ['shared code', SHARED_CODE, WAYS],
 ] as const) {
   for (const instead of ways) {
-    test(`a dropped file waits for a tool without its ${part}, and opens in it at the next try: ${instead}`, async ({ page, site, browserName }) => {
-      await page.clock.install();
+    test(`a dropped file waits for a tool without its ${part}, and opens in it at the next try: ${instead}`, async ({ page, site }) => {
       await site.open('/');
       await site.drop(jpeg('photo.jpg', 40, 30));
       const letThrough = await loseFiles(page, files, instead);
@@ -60,20 +61,39 @@ for (const [part, files, ways] of [
 
       letThrough();
       await page.getByRole('button', { name: 'Try again' }).click();
-      if (browserName === 'webkit' && part === 'shared code' && instead === 'the home page') {
-        // Safari has taken the home page for the script, and does not ask again until the page is loaded anew. That costs the file.
-        const reload = page.getByRole('button', { name: 'Reload the page' });
-        await expect(reload).toBeVisible();
-        // It has come to the place of the other button, and pressed sooner, it is a double click.
-        await page.clock.runFor(600);
-        await reload.click();
-        await expect(page.locator('.dropzone')).toBeVisible();
-      } else {
-        await expect(page.getByRole('listitem')).toContainText('photo.jpg');
-      }
+      await expect(page.getByRole('listitem')).toContainText('photo.jpg');
     });
   }
 }
+
+for (const instead of WAYS) {
+  test(`the next try also helps in an old Chrome, which gives up on every script that has not come: ${instead}`, async ({ page, site }) => {
+    await ageBrowser(page);
+    await site.open('/');
+    await site.drop(jpeg('photo.jpg', 40, 30));
+    const letThrough = await loseFiles(page, SHARED_CODE, instead);
+    await page.getByRole('button', { name: 'Resize and convert images' }).click();
+    await expect(page.getByRole('alert')).toHaveText(FAILED);
+    letThrough();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('listitem')).toContainText('photo.jpg');
+  });
+}
+
+testWithWorker.describe('without a service worker', () => {
+  testWithWorker.use({ serviceWorkers: 'block' });
+  // The rule for the texts in a language also covers one that is not there, see `headers` in vite-plugins.ts.
+  testWithWorker('nobody is locked out by a text that was not there once, though the browser was told to keep that for a year', async ({ page, site, host }) => {
+    site.expectError(/Error: failed, because of|Failed to load|\/assets\//);
+    host.replace(/^assets\/en-/, 'Not found', { type: 'text/html', status: 404 });
+    await site.open('/json');
+    await expect(page.getByRole('alert')).toHaveText(FAILED);
+    host.restore();
+    await page.goto('about:blank');
+    await site.open('/json');
+    await expect(page.getByRole('textbox')).toBeVisible();
+  });
+});
 
 test('a new version of the site is opened with one press, and never by itself', async ({ page, site }) => {
   const loads = countLoads(page);

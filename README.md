@@ -1210,15 +1210,28 @@ The time that a computer sleeps does not count. A laptop that was closed, or a p
 every time limit long past, although nothing has had a chance to arrive. `afterAwake()` counts the calls of an interval
 instead: for all those that it missed, a browser makes up with a single one.
 
-In the build, `apps/web/src/preload.ts` takes the place of the code that Vite puts around every `import()`: a part of
-the site starts only when all of its files are here. Measured in the browsers themselves, on 2026-12-25: when a script
-does not come that another one imports, Safari does not ask for it again until the page is reloaded. When a page comes
-in its place, as from a hotel network or from a host that answers everything with the home page, Safari takes that for
-the script even after a reload. And what a page has asked for ahead as a style sheet it gives to every link after that,
-also if it is none. So a file that has failed once is fetched past the browser's caches. What a page names for its tool
-does not count as here for that: it may still be on its way, or be lost like any other file.
+Some browsers write down a script that did not come, and then nobody gets it until the page is reloaded, however often
+they press the button. So in the build `apps/web/src/preload.ts` takes the place of the code that Vite puts around every
+`import()`: a part of the site starts only when all of its files are here. Measured in the browsers themselves, from
+2026-12-25 to 2027-01-02:
 
-All of this is in the first script. If that one does not come, or the browser is too old for it, the page stays empty.
+- Chrome 109 writes down a lost file that was asked for as a script, be it by `import()` or by a link in the page. The
+  Chromium of today (158) asks again. What is only fetched, neither of them writes down. So a file is fetched and looked
+  at first, and `import()` then finds it in the cache of the browser.
+- Safari writes down a lost script that another one imports, also if a page has come in its place, as from a hotel
+  network or from a host that answers everything with the home page. One that is started by itself it asks for again. So
+  there each script is started by itself, after those that it imports. It is not fetched first, because in a private
+  window Safari does not find again as a script what was fetched, and everything would come twice. So a link asks for it
+  as a script.
+- What has come in place of a file Safari keeps even after a reload, and what a page has asked for ahead it gives to
+  every link after that. So in every browser a file that has failed once is fetched past the caches.
+
+The pages name the files of their tool by the same rule, each script once for Safari and once for the others, and no
+browser takes both (`linksTo()` in `apps/web/pages.ts`). That a page names a file does not mean that it is here: it may
+still be on its way, or be lost like any other. Nothing of this helps the first script and what it imports. If one of
+these does not come, only a reload brings it.
+
+If the first script does not come, or the browser is too old for it, the page stays empty.
 After ten seconds it says so by itself, in all languages one under another (`apps/web/waiting.ts`): the build puts the
 text into the style of every page.
 
@@ -1308,10 +1321,10 @@ What holds it:
   what a browser has. The worker has them at the start of its script, from a file that is fetched only where one of them
   is missing.
 - `ageBrowser()` from `@jackofsome/e2e` takes away what at least one of the oldest browsers lacks, in the page and in
-  its workers. Every PDF tool has a test in such a browser, and the other tools have one together. If the next version
-  of pdf.js calls something more, they fail. The list with the versions, and `OLDEST` itself, are in
-  `packages/e2e/src/oldBrowser.ts`. So are the selectors that came later. A style with one of them is only left out, but a
-  script that asks for `:has()` gets an error from Firefox 115.
+  its workers, and gives up on a script that did not come, as Chrome 109 does. Every PDF tool has a test in such a
+  browser, and the other tools have one together. If the next version of pdf.js calls something more, they fail. The
+  list with the versions, and `OLDEST` itself, are in `packages/e2e/src/oldBrowser.ts`. So are the selectors that came
+  later. A style with one of them is only left out, but a script that asks for `:has()` gets an error from Firefox 115.
 - A rule that is left out takes with it whatever stands in the same list, and the build makes one rule of several that say
   the same. It parts them again if it is told the browsers by name: by `es2023` it understands a Firefox of 2025 where
   styles are concerned. What an old browser has to do without can be asked with `@supports`. Chrome 109 cannot mix colors,
@@ -1568,10 +1581,11 @@ and Netlify read it themselves. On another host, the same headers are set in tha
   out, and warn in the console of every page about each name that they do not know.
 - For a year the browser opens the site only over HTTPS. This is without `includeSubDomains` and `preload`: they bind
   the whole domain and are hard to take back.
-- Files that are named after their content are kept for a year, so a second visit to a tool asks for 3 to 5 files
-  instead of 12 to 17. Each of them has a rule of its own. One for the whole folder would also cover a file that is not
-  there, and Chromium keeps that answer just as long, even through a reload. Cloudflare reads a hundred rules at most, so
-  the texts of the tools have none, and the browser asks every time whether they have changed.
+- Files that are named after their content are kept for a year, so a second visit to a tool asks for its page and for
+  none of the 12 to 17 files of the first one. Each of them has a rule of its own. One for the whole folder would also
+  cover a file that is not there, and Chromium keeps that answer just as long, even through a reload. Cloudflare reads a
+  hundred rules at most, so all texts in a language share one. Nobody is locked out by that: what has failed once, the
+  site asks for past what the browser keeps.
 
 ## Tools
 

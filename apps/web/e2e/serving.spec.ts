@@ -80,9 +80,8 @@ test('the second visit asks only for what may have changed', async ({ page, site
   await site.open('/pdf-sign');
   // What the browser had kept has cost no bytes.
   const asked = await page.evaluate(() => performance.getEntriesByType('resource').filter((file) => (file as PerformanceResourceTiming).transferSize > 0).map((file) => file.name));
-  // The manifest and the icon, for which only Edge asks here, have no names after their content, and for the texts of the
-  // tools Cloudflare has no room for a rule.
-  expect(asked.filter((address) => !/\/(manifest\.webmanifest|icon\.svg)$|\/assets\/en-[\w-]+\.js$/.test(address))).toEqual([]);
+  // The manifest and the icon, for which only Edge asks here, have no names after their content.
+  expect(asked.filter((address) => !/\/(manifest\.webmanifest|icon\.svg)$/.test(address))).toEqual([]);
 });
 
 test('the browser can show every icon of the site', async ({ page, site }) => {

@@ -97,8 +97,8 @@ const UNUSED = `
   usb window-management xr-spatial-tracking
 `.trim().split(/\s+/);
 
-/** Texts of a tool or a package, in one language. */
-const TOOL_TEXTS = /\/(packages|tools)\/[^/]+\/src\/locales\//;
+/** Texts in one language, of the shell too. */
+const TEXTS_IN = /\/src\/locales\/(\w+)\.ts$/;
 
 /**
  * Writes `_headers`: what Cloudflare and Netlify send along with every file of the site.
@@ -143,11 +143,13 @@ export function headers(): Plugin {
         // whole folder would also cover a file that is not there. Chromium keeps that answer too, through every reload,
         // and whoever comes in the middle of a deploy could not open the site until the next one. The folder of the
         // static files may have one rule: with one more file in it, it would have another name.
-        // Cloudflare reads a hundred rules and no more, so the texts of the tools go without. A browser asks for them
-        // on every visit, and hears that nothing has changed. The texts of the shell have one: every page waits for them.
-        const kept = Object.values(bundle)
-          .filter((file) => file.fileName.startsWith('assets/') && !(file.type === 'chunk' && TOOL_TEXTS.test(file.facadeModuleId ?? '')))
-          .map((file) => file.fileName);
+        // Cloudflare reads a hundred rules and no more, and there are twice as many texts. So those in one language share a
+        // rule, and it does cover one that is not there. Nobody is locked out by that: only `src/preload.ts` and the
+        // service worker ask for texts, and what has failed they ask for past all that the browser has kept.
+        const kept = new Set(Object.values(bundle).filter(({ fileName }) => fileName.startsWith('assets/')).map((file) => {
+          const language = file.type === 'chunk' && TEXTS_IN.exec(file.facadeModuleId ?? '')?.[1];
+          return language ? `assets/${language}-*` : file.fileName;
+        }));
         const rules = [
           ['/*', ...forAll],
           ...[`${TOOL_ASSETS}/*`, ...kept].map((path) => [`/${path}`, 'Cache-Control: public, max-age=31536000, immutable']),
@@ -158,8 +160,6 @@ export function headers(): Plugin {
   };
 }
 
-/** Texts in one language, of the shell too. */
-const TEXTS_IN = /\/src\/locales\/(\w+)\.ts$/;
 /** From this size on a file is fetched only when somebody needs it, unless it is a script: the fonts with thousands of characters, the HEIC decoder. */
 const HEAVY = 1_000_000;
 /** And so are the fonts for scripts that the site itself is in no language of, and those for signs. Each is small, but there are many. */
@@ -245,14 +245,39 @@ export async function workerFrom(file: 'service-worker.ts' | 'retired-service-wo
  */
 export function wholeParts(): Plugin {
   let replaced = false;
+  /** All that there are, each after those that it imports. */
+  let scripts: string[] = [];
   return {
     name: 'jackofsome-whole-parts',
     apply: 'build',
     enforce: 'pre',
+    config: () => ({
+      build: {
+        modulePreload: {
+          // Vite lists the files of a part in another order, and none if there is only one, such as the texts in a language.
+          resolveDependencies: (file, files, { hostType }) => (hostType === 'js' ? scripts.filter((one) => one === file || files.includes(one)) : files),
+          // It would have an older Safari fetch what the pages name once more.
+          polyfill: false,
+        },
+      },
+    }),
     resolveId(id) {
       if (id !== '\0vite/preload-helper.js') return null;
       replaced = true;
       return normalizePath(join(import.meta.dirname, 'src/preload.ts'));
+    },
+    // Before Vite writes the lists into the code.
+    generateBundle(_, bundle) {
+      const found = new Set<string>();
+      scripts = [];
+      const place = (name: string) => {
+        const chunk = bundle[name];
+        if (chunk?.type !== 'chunk' || found.has(name)) return;
+        found.add(name);
+        chunk.imports.forEach(place);
+        scripts.push(name);
+      };
+      Object.keys(bundle).forEach(place);
     },
     buildEnd(error) {
       if (!error && !replaced) this.error('Vite no longer asks for its preload helper by the name in wholeParts().');

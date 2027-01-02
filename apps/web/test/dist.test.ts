@@ -92,19 +92,25 @@ test.each([...pages, '/nothing'])('%s starts as every other page does', async (a
   expect(page.html).toContain('<meta http-equiv="Content-Security-Policy"');
 });
 
-/** A script and all that it imports as it starts, by what stands in the scripts themselves and not by what the build says of them. */
+/** What a script imports as it starts, by what stands in the script itself and not by what the build says of it. */
+function importsOf(script: string): string[] {
+  const code = readFileSync(join(dist, 'assets', script), 'utf8');
+  return [...code.matchAll(/\b(?:from|import)"\.\/([\w.-]+\.js)"/g)].map(([, imported]) => imported!);
+}
+
+/** A script, what it imports, what that imports, and so on. */
 function withImports(script: string, found = new Set<string>()): Set<string> {
   if (found.has(script)) return found;
   found.add(script);
-  const code = readFileSync(join(dist, 'assets', script), 'utf8');
-  for (const [, imported] of code.matchAll(/\b(?:from|import)"\.\/([\w.-]+\.js)"/g)) withImports(imported!, found);
+  for (const imported of importsOf(script)) withImports(imported, found);
   return found;
 }
 
-/** The files that a page asks for before any script has run. */
+/** The files that a page asks for before any script has run. It names a script of its tool twice: for Safari, and for the others. */
 async function namedBy(address: string): Promise<string[]> {
   const { html, script } = await read(address);
-  return [script!, ...[...html.matchAll(/<link rel="(?:modulepreload|preload|stylesheet)"[^>]* href="([^"]+)"/g)].map(([, file]) => file!)];
+  const links = html.matchAll(/<link rel="(?:modulepreload|preload|stylesheet)"[^>]* href="([^"]+)"/g);
+  return [script!, ...new Set([...links].map(([, file]) => file!))];
 }
 
 test.each([...pages, '/nothing'])('%s names all that its own tool starts with, and nothing of another one', async (address) => {
@@ -120,6 +126,27 @@ test.each([...pages, '/nothing'])('%s names all that its own tool starts with, a
   expect(named.toSorted()).toEqual([...new Set(needed)].map((file) => `/assets/${file}`).toSorted());
   // Whoever is on a slow connection should see the frame of the page first, so what the site starts with comes before the rest.
   expect(named.slice(0, 3).map((file) => basename(file))).toEqual([start, expect.stringMatching(/^rolldown-runtime-/), expect.stringMatching(/^index-.*\.css$/)]);
+});
+
+test('whatever starts later names all that it needs, and each script after those that it imports', () => {
+  const scripts = readdirSync(join(dist, 'assets')).filter((file) => file.endsWith('.js'));
+  let parts = 0;
+  for (const script of scripts) {
+    const code = readFileSync(join(dist, 'assets', script), 'utf8');
+    // The build writes the names into a list at the start of the script, and their numbers beside every `import()`.
+    const names = JSON.parse(/__vite__mapDeps=.*?\(m\.f=(\[[^\]]*\])/.exec(code)?.[1] ?? '[]') as string[];
+    for (const [, part, numbers] of code.matchAll(/\bimport\([`"']\.\/([\w.-]+\.js)[`"']\)(?:\.then\([^)]*\)+)?,(?:__vite__mapDeps\((\[[\d,]*\])\)|\[\]|void 0)/g)) {
+      const named = (JSON.parse(numbers ?? '[]') as number[]).map((number) => basename(names[number]!));
+      // Whoever asks for the part is here, and with it all that it imports itself.
+      const here = withImports(script);
+      const needed = [...withImports(part!)].filter((file) => !here.has(file));
+      expect(needed.filter((file) => !named.includes(file)), `${script} starts ${part}`).toEqual([]);
+      expect(named.filter((file, place) => file.endsWith('.js') && importsOf(file).some((other) => named.indexOf(other) > place)), `${script} starts ${part}`).toEqual([]);
+      parts++;
+    }
+  }
+  // The texts of the shell, of what all tools share and of each tool, in every language, and the tools themselves.
+  expect(parts).toBeGreaterThan(Object.keys(LANGS).length * (tools.length + 2) + tools.length);
 });
 
 test.each(['/nothing', '/nothing/here', '/pdf-sign/nothing', '/assets/none.js', '/assets/', '/tool-assets/pdf/none.wasm', '/_headers'])(
@@ -158,31 +185,22 @@ test('every answer says what a browser may do with it', async () => {
 });
 
 test('a file that is named after its content is kept for a year', async () => {
-  const text = new RegExp(`^(${Object.keys(LANGS).join('|')})-[\\w-]{8}\\.js$`);
   const files = readdirSync(join(dist, 'assets'));
-  const kept: string[] = [];
   // One after another, because the server does not take hundreds of connections at once. On a busy computer that takes
   // a while, so this test may take longer than the others.
   for (const file of files) {
     const answer = await cloudflare.fetch(`/assets/${file}`, { method: 'HEAD' });
     expect(answer.status, file).toBe(200);
-    if (answer.headers.get('Cache-Control') === YEAR) kept.push(file);
-  }
-  expect(files.filter((file) => !text.test(file) && !kept.includes(file))).toEqual([]);
-  // Cloudflare has no room for a rule for every text of every tool. The ones that every page waits for come first.
-  for (const lang of Object.keys(LANGS)) {
-    const { default: shell } = await import(`../src/locales/${lang}.ts`);
-    const ofShell = files.filter((file) => file.startsWith(`${lang}-`) && readFileSync(join(dist, 'assets', file), 'utf8').includes(shell.notFound));
-    expect(ofShell).toHaveLength(1);
-    expect(kept).toContain(ofShell[0]);
+    expect(answer.headers.get('Cache-Control'), file).toBe(YEAR);
   }
 }, 90_000);
 
 test('a file that is not there is asked for again', async () => {
   // While a new version of the site goes out, somebody may get its page and not yet its files. Chromium keeps an answer
-  // for as long as it is told, also a 404 and through a reload, so a year would lock that person out.
+  // for as long as it is told, also a 404 and through a reload, so a year would lock that person out. Only texts may have
+  // one, because the site asks past what the browser has kept of them (see `apps/web/e2e/lost-files.spec.ts`).
   const script = (await read('/')).script!;
-  for (const address of [script.replace(/-[\w-]{8}\.js$/, '-00000000.js'), '/assets/bg-00000000.js', '/tool-assets/00000000/pdf/wasm/openjpeg.wasm']) {
+  for (const address of [script.replace(/-[\w-]{8}\.js$/, '-00000000.js'), '/tool-assets/00000000/pdf/wasm/openjpeg.wasm']) {
     const answer = await ask(address);
     expect(answer.status, address).toBe(404);
     expect(answer.headers.get('Cache-Control'), address).toBe('public, max-age=0, must-revalidate');
