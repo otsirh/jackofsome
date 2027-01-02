@@ -80,9 +80,10 @@ let wasm: ArrayBuffer;
 let program: Program | null = null;
 
 /**
- * How often a photo is tried before it is given up. Safari runs libheif's program wrongly at times, until it is started anew. In the
- * engines of Safari 16.4, 17.4 and 18.5 on Linux one healthy photo in a hundred to a thousand did not open at the first try: the
- * program broke off somewhere, or found no image in the file.
+ * How often a photo is tried before it is given up. On Linux, Safari's engine runs libheif's program wrongly at times, until it is
+ * started anew. In the versions of Safari 16.4, 17.4 and 18.5 one healthy photo in a hundred to a thousand did not open there at the
+ * first try: the program broke off somewhere, or found no image in the file. On Macs, with both kinds of processors, the same
+ * engines read 31,680 photos in a row without a mistake (2027-01-02).
  */
 const TRIES = 3;
 
