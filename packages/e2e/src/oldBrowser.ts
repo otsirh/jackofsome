@@ -55,6 +55,7 @@ const LEARNED: [where: string, names: string, chrome: number, firefox: number, s
   ['URL', 'canParse', 120, 115, 17],
   ['URL', 'parse', 126, 126, 18],
   ['URLSearchParams.prototype', 'size', 113, 112, 17],
+  ['CanvasRenderingContext2D.prototype', 'getContextAttributes', 73, 117, 15],
   ['CanvasRenderingContext2D.prototype', 'reset', 99, 113, 17],
   ['OffscreenCanvasRenderingContext2D.prototype', 'reset', 99, 113, 17],
   ['TextMetrics.prototype', 'fontBoundingBoxAscent fontBoundingBoxDescent', 87, 116, 11.1],

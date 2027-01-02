@@ -19,6 +19,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@cantoo/fontkit": "^2.0.12",
+    "@mdn/browser-compat-data": "^8.1.14",
     "@playwright/test": "1.65.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

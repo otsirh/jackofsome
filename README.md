@@ -1327,6 +1327,12 @@ What holds it:
   fail. The list with the versions, and `OLDEST` itself, are in `packages/e2e/src/oldBrowser.ts`. So are the selectors
   that came later. A style with one of them is only left out, but a script that asks for `:has()` gets an error from
   Firefox 115.
+- A unit test goes through the code and the styles, and holds whatever they ask of a browser against what the oldest
+  ones have (`packages/e2e/test/tooNew.test.ts`). The compiler tells it whose every name is, and since when each browser
+  has it stands in the data of Mozilla's manual (`@mdn/browser-compat-data`), which only the test reads. What one of the
+  oldest browsers lacks may be asked for only if it is on the list there, with the reason why the site can do without.
+  On 2027-01-02 the browsers themselves were asked for 760 of these names, and the data was wrong about none. The test
+  does not see what a package asks for, such as pdf.js. That takes `ageBrowser()`.
 - A rule that is left out takes with it whatever stands in the same list, and the build makes one rule of several that say
   the same. It parts them again if it is told the browsers by name: by `es2023` it understands a Firefox of 2025 where
   styles are concerned. What an old browser has to do without can be asked with `@supports`. Chrome 109 cannot mix colors,
