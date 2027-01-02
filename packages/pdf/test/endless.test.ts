@@ -178,6 +178,12 @@ test.each([
   expect(said.filter((one) => LOST.test(one))).not.toEqual([]);
 });
 
+// As a letter it would never be drawn to its end: pdf.js goes along its edge from dot to dot, and with half a dot in a row it meets none of them again.
+test.each(['/Width 0.5 /Height 8', '/Width 8 /Height 7.5'])('a stencil with a part of a dot to a side is left out (%s)', async (says) => {
+  const { said } = await read(PICTURE, { 10: stream(`${'5a'.repeat(200)}>`, `/Type /XObject /Subtype /Image /ImageMask true ${says} /Filter /ASCIIHexDecode`) });
+  expect(said.filter((one) => LOST.test(one))).not.toEqual([]);
+});
+
 describe('all that can be read is read as it always was', () => {
   test.each<[string, string, Record<number, string | Stream>]>([
     ...[1, 2, 4, 8, 16].map((bits): [string, string, Record<number, Stream>] => [`a picture with ${bits} bits for each value`, PICTURE, { 10: picture(`/BitsPerComponent ${bits}`) }]),

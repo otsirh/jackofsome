@@ -104,7 +104,10 @@ function refuseEndless(
   const { createMask, prototype: picture } = pictures;
   pictures.createMask = function (given) {
     const { dict } = given.image;
-    measure(dict.get('W', 'Width'), dict.get('H', 'Height'));
+    const [width, height] = [dict.get('W', 'Width'), dict.get('H', 'Height')];
+    measure(width, height);
+    // If it is a letter, pdf.js goes along its edge from dot to dot, and with a part of one in a row it never gets back to where it began.
+    if (Number(width) % 1 > 0 || Number(height) % 1 > 0) refuse(`a stencil of ${width} by ${height} dots`);
     return createMask.call(this, given);
   };
   const { createImageData, getComponents } = picture;
