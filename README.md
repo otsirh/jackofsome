@@ -2324,6 +2324,29 @@ files, it says as much as they agree on: with one in American and one in British
 in Bulgarian and one in English nothing. A file that does not say it does not count. pdf-redact does the same, so only
 what can be a language is taken, and whatever else is written in its place stays behind.
 
+What a screen reader goes by comes along as well (`copy/structure.ts`): what is a heading, a list or a cell of a table,
+in which order all of it is read, and what is to be seen in a picture. A PDF has that in a tree beside its pages. The
+new file gets one tree for the pages that are in it, in their order, written anew out of those of all its files. An
+element comes along if something of it is on one of these pages. Of any other nothing is left, not even how many there
+were. A page that is there twice has elements of its own each time.
+
+What is said about all of an element would tell of a deleted page that it goes on to: the description of a picture, the
+text that is to be read in place of a paragraph, the title of a chapter, how many rows a cell takes up. So as soon as a
+part of an element is missing, it keeps only what holds for each of its parts, such as that it is a heading, and in
+which language. Somebody then hears the words that are there, and not what was written for all of them. And only what
+the standard has a name for is taken (`copy/element.ts`). Programs call things by names of their own and say in a list
+what each of them stands for. The next file may mean something else by the same name, and a name can tell a lot. So here
+each element is called what its name stands for.
+
+An element with nothing in it does not say where it was. In a table it still counts: with one cell too few, the others
+of its row are read under the wrong headings. So there it comes along, but only between things that are complete and
+were next to it. In damaged files the tree goes in circles, or two elements have the same words. Each page has a list as
+well that leads back to its elements, and that decides between them. Some programs mix up this list. Then an element
+keeps the words that it says it has, and its description comes along only if all pages of the file do. A tree that makes
+no sense stays behind, and the pages never do. The new file says that it is made for screen readers only if every page
+is from one that says so, and with a photo in it, it does not. `tools/pdf-pages/test/structure.test.ts` has trees made
+up by chance, and reads each new one a second time in the simplest way there is.
+
 A photo has more of that inside it: who took it, where and when, who is on it, and a small picture that may still show
 what was cut off since. A program that makes a PDF puts the photo in as it came from the camera, and no reader shows the
 rest. So from a JPEG and a JPEG 2000 only the picture is taken (`copy/notes.ts`), byte for byte, with what says how its
@@ -2384,8 +2407,12 @@ draw at once is saved in several pictures, as in pdf-redact.
 Limitations:
 
 - What else is about a document as a whole is not carried over: the title and the author, the thumbnails and the own
-  numbers of the pages, how a reader is to open it, the structure for screen readers, and the word that it is fit for an
-  archive (PDF/A).
+  numbers of the pages, how a reader is to open it, and the word that it is fit for an archive (PDF/A) or for everybody
+  (PDF/UA).
+- Of what screen readers go by, all that only one program can read stays behind: its own names for things, its notes
+  about them, and where one element refers to another. So does a tree with more than a million elements. A letterhead or
+  another drawing that has elements of its own is in the file once, also if its page is there twice. Then it leads back
+  to those of the first one only.
 - Files attached to a page or a picture without a mark are left out, and the tool does not name them, because no reader
   does.
 - Illustrator and other programs that keep their own copy in a file open the new one as any PDF, without that copy.
@@ -2627,9 +2654,12 @@ Limitations:
   trace of what lies next to it, even if that is under a box elsewhere.
 - The light noise that some browsers add when a canvas is read (see "Images") stays in the page's picture. Under the
   box, exact black is written.
-- The title, the author and the rest of the metadata, the table of contents (bookmarks), files attached without a mark on
-  a page, the document's scripts and the structure for screen readers are not carried over. An electronic signature stays
-  only as a picture, without the signer's certificate. A file with a password is downloaded without the password.
+- The title, the author and the rest of the metadata, the table of contents (bookmarks), files attached without a mark
+  on a page, and the document's scripts are not carried over. An electronic signature stays only as a picture, without
+  the signer's certificate. A file with a password is downloaded without the password.
+- Neither is the structure for screen readers, which [pdf-pages](#pdf-pages-arrange-pdf-pages) takes along. A page with
+  a box is a picture, in which a screen reader finds nothing, and the structure may say in words of its own what is
+  under the box. On the other pages it finds the text, but not what is a heading and what is a table.
 - A form that used these scripts, or a field on a page that is a picture now, does not do everything by itself any more.
   What works and what does not is as in [pdf-pages](#pdf-pages-arrange-pdf-pages), and here too the tool names the
   pages.
