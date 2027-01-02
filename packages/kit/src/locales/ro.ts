@@ -20,6 +20,7 @@ const texts: Texts = {
   others: (count: number) => `încă ${count}`,
   fileFailures: {
     folder: 'Acesta este un dosar. Deschide-l și trage fișierul de care ai nevoie.',
+    noRoom: 'Acest fișier este prea mare pentru acest browser. Încearcă alt browser sau un fișier mai mic.',
     nothing: 'În acest dosar nu este nimic care să poată fi deschis aici.',
     tooMany: 'Sunt prea multe fișiere în acest dosar și în dosarele din el. Trage un dosar mai mic sau doar fișierele de care ai nevoie.',
     unreadable: 'Fișierul nu a putut fi citit. Poate că a fost mutat, șters sau modificat după ce a fost ales. Alege-l din nou.',

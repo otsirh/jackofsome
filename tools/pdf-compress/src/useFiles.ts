@@ -113,4 +113,5 @@ async function smaller({ file, size, password, isRelisted }: Opened, limit: numb
 }
 
 /** All of it, because in some browsers only that shows that a part is missing. */
-const canBeRead = (file: Blob): Promise<boolean> => readBytes(file).then(() => true, (error: unknown) => !(error instanceof FileError));
+const canBeRead = (file: Blob): Promise<boolean> =>
+  readBytes(file).then(() => true, (error: unknown) => !(error instanceof FileError && error.reason === 'unreadable'));

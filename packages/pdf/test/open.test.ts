@@ -121,6 +121,25 @@ test.each([
   expect(error).toMatchObject({ reason, cause });
 });
 
+test.each([
+  ['it is a small one, and another browser may do better', 1e8, 'browser'],
+  ['it is a large one, and its size is why', 1e9, 'noRoom'],
+])('if there is no room for a file, that is what is said, and not that it is damaged: %s', async (_, length, reason) => {
+  const cause = new RangeError('Array buffer allocation failed');
+  const shown = Object.defineProperties(await make(), { length: { value: length }, slice: { value: () => { throw cause; } } });
+  expect(whyNotOpened(await openDocument(shown).catch((error: unknown) => error))).toBe(reason);
+
+  const loading = vi.spyOn(PDFDocument, 'load').mockRejectedValue(cause);
+  const error: unknown = await checkSaving(Object.defineProperty(await make(), 'length', { value: length }), null, []).catch((error: unknown) => error);
+  loading.mockRestore();
+  expect(whyNotOpened(error)).toBe(reason);
+});
+
+test('a large file that is damaged is not too large', async () => {
+  const torn = Object.defineProperty(new TextEncoder().encode('%PDF-1.7\n1 0 obj'), 'length', { value: 1e9 });
+  await expect(openDocument(torn)).rejects.toMatchObject({ reason: 'invalid' });
+});
+
 test('a file is opened for what is in it, whatever it is called', async () => {
   const { doc, bytes, close } = await openFile(new File([(await make()) as Uint8Array<ArrayBuffer>], 'contract.docx'));
   close();

@@ -1,5 +1,5 @@
 import type { PDFDocument } from '@cantoo/pdf-lib';
-import { FileError, isWordType, LoadError, PackageError, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
+import { FileError, isWordType, LoadError, orNoRoom, PackageError, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { blamesFile, lacksRoom } from './blame.ts';
 import type { PageRef } from './page-tree.ts';
@@ -91,7 +91,13 @@ export async function openFile(file: File, typed = '', givenUp?: AbortSignal): P
  * missing for it, this waits for that, and so does whatever is asked of the document later. See `untilHere`. All of this is
  * given up when the document is closed, and with the signal.
  */
-export async function openDocument(bytes: Uint8Array, typed = '', givenUp?: AbortSignal): Promise<OpenDocument> {
+export function openDocument(bytes: Uint8Array, typed = '', givenUp?: AbortSignal): Promise<OpenDocument> {
+  return open(bytes, typed, givenUp).catch((error: unknown) => {
+    throw whyNotOpened(error) === 'browser' && !givenUp?.aborted ? orNoRoom(error, bytes.length) : error;
+  });
+}
+
+async function open(bytes: Uint8Array, typed: string, givenUp?: AbortSignal): Promise<OpenDocument> {
   const untried = spellings(typed);
   let password = untried.shift()!;
   const { task, heard, lang, close, leave } = await load(bytes, password, true, givenUp);
@@ -222,7 +228,7 @@ export async function checkSaving(bytes: Uint8Array, password: string | null, pa
   return writing.load(bytes, password, { pages }).catch(async (cause: unknown) => {
     // By now this browser has read the file, so it is the file, whatever kind of error pdf-lib ends with. Except if the
     // browser has no room for it.
-    throw new OpenError(lacksRoom(cause) ? 'browser' : await faultIn(bytes, givenUp), { cause });
+    throw lacksRoom(cause) ? orNoRoom(new OpenError('browser', { cause }), bytes.length) : new OpenError(await faultIn(bytes, givenUp), { cause });
   });
 }
 

@@ -20,6 +20,7 @@ const texts: Texts = {
   others: (count: number) => `${count} dosya daha`,
   fileFailures: {
     folder: 'Bu bir klasör. Klasörü açıp ihtiyacınız olan dosyayı bırakın.',
+    noRoom: 'Bu dosya bu tarayıcı için çok büyük. Başka bir tarayıcı ya da daha küçük bir dosya deneyin.',
     nothing: 'Bu klasörde burada açılabilecek bir şey yok.',
     tooMany: 'Bu klasörde ve alt klasörlerinde çok fazla dosya var. Daha küçük bir klasör ya da yalnızca ihtiyacınız olan dosyaları bırakın.',
     unreadable: 'Dosya okunamadı. Seçildikten sonra taşınmış, silinmiş veya değiştirilmiş olabilir. Dosyayı yeniden seçin.',

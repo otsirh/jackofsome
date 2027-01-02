@@ -201,6 +201,24 @@ test('files that are not text are refused', async () => {
   await expect(readText(file([0x50, 0x4b, 0, 3]), 'en')).rejects.toBeInstanceOf(NotTextError);
 });
 
+describe('a text that is longer than one may be in a browser', () => {
+  afterEach(() => void vi.restoreAllMocks());
+
+  test.each([
+    ['Chrome gives back an empty one, and says nothing', () => ''],
+    ['Firefox throws an error', () => { throw new RangeError('allocation size overflow'); }],
+  ])('%s', async (_, decode) => {
+    vi.spyOn(TextDecoder.prototype, 'decode').mockImplementation(decode);
+    for (const bytes of [utf8('one two'), [0xff, 0xfe, 0x6f, 0, 0x6e, 0], [0xf1, 0xf2, 0xf3, 0xf4]]) {
+      await expect(readText(file(bytes), 'bg')).rejects.toMatchObject({ reason: 'noRoom' });
+    }
+  });
+
+  test('an empty file is none of those, whatever mark is in it', async () => {
+    for (const mark of [[], [0xef, 0xbb, 0xbf], [0xff, 0xfe], [0xfe, 0xff]]) expect(await readText(file(mark), 'en')).toBe('');
+  });
+});
+
 test('the type comes from an extension we know, whatever the system says', () => {
   expect(fileType(file([], 'DATA.JSON'))).toBe('application/json');
   expect(fileType(new File([], 'export.csv', { type: 'application/vnd.ms-excel' }))).toBe('text/csv');

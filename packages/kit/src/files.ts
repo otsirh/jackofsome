@@ -238,8 +238,19 @@ export class NotTextError extends Error {}
  * into: a place in the text is then the same place in the box.
  */
 export async function readText(file: File, lang: Lang, { keepLineEnds = false } = {}): Promise<string> {
-  const bytes = await readBytes(file);
-  const { text, encoding } = decode(bytes, lang);
+  const bytes = await readBytes(file).catch(async (error: unknown) => {
+    // A film of some gigabytes has no room here either, but what is wrong with it is that it is no text.
+    if (error instanceof FileError && error.reason === 'noRoom' && isNoText(await readBytes(file, 2 ** 16))) throw new NotTextError('', { cause: error });
+    throw error;
+  });
+  if (isNoText(bytes)) throw new NotTextError();
+  let decoded;
+  try {
+    decoded = decode(bytes, lang);
+  } catch (error) {
+    throw new FileError('noRoom', { cause: error });
+  }
+  const { text, encoding } = decoded;
   const hasMark = utf16Of(bytes) !== undefined || (encoding === 'UTF-8' && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf);
   const isPlain = encoding === 'UTF-8' && !hasMark && !/[^\0-\x7f]/.test(text);
   writings.set(file, { encoding, hasMark, isPlain, checksum: crc32(bytes) });
@@ -268,11 +279,19 @@ export function utf16Of([first, second]: Uint8Array): 'utf-16le' | 'utf-16be' | 
   return first === 0xfe && second === 0xff ? 'utf-16be' : undefined;
 }
 
+/** Told by all of it, or by its beginning. Only in UTF-16 are there zeros in a text. */
+const isNoText = (bytes: Uint8Array) => !utf16Of(bytes) && bytes.includes(0);
+
+/** Fails if the text would be longer than one may be: half a billion characters in Chrome, and twice as many in Firefox. */
 function decode(bytes: Uint8Array, lang: Lang): Pick<Writing, 'encoding'> & { text: string } {
-  const readAs = (encoding: string, options?: TextDecoderOptions) => ({ encoding, text: new TextDecoder(encoding, options).decode(bytes) });
+  const readAs = (encoding: string, options?: TextDecoderOptions) => {
+    const text = new TextDecoder(encoding, options).decode(bytes);
+    // Chrome gives back an empty one then, and says nothing of it. Only the mark at the beginning is no part of a text.
+    if (text === '' && bytes.length > 3) throw new RangeError('This text is too long');
+    return { encoding, text };
+  };
   const utf16 = utf16Of(bytes);
   if (utf16) return readAs(utf16.toUpperCase());
-  if (bytes.includes(0)) throw new NotTextError();
   try {
     return readAs('UTF-8', { fatal: true });
   } catch {

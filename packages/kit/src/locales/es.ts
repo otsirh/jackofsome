@@ -20,6 +20,7 @@ const texts: Texts = {
   others: (count: number) => `${count} más`,
   fileFailures: {
     folder: 'Esto es una carpeta. Ábrela y suelta el archivo que necesitas.',
+    noRoom: 'Este archivo es demasiado grande para este navegador. Prueba con otro navegador o con un archivo más pequeño.',
     nothing: 'En esta carpeta no hay nada que se pueda abrir aquí.',
     tooMany: 'Hay demasiados archivos en esta carpeta y en sus subcarpetas. Suelta una más pequeña o solo los archivos que necesitas.',
     unreadable: 'No se pudo leer el archivo. Puede que se haya movido, eliminado o cambiado después de elegirlo. Elígelo de nuevo.',

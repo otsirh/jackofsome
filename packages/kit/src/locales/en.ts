@@ -18,6 +18,7 @@ const texts = {
   others: (count: number) => `${count} more`,
   fileFailures: {
     folder: 'This is a folder. Open it and drop the file that you need.',
+    noRoom: 'This file is too large for this browser. Try another browser or a smaller file.',
     nothing: 'There is nothing in this folder that can be opened here.',
     tooMany: 'There are too many files in this folder and in the folders inside it. Drop a smaller one, or only the files that you need.',
     unreadable: 'The file could not be read. It may have been moved, deleted or changed since it was chosen. Choose it again.',

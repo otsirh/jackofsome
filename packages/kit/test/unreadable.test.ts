@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { readText, realType } from '../src/files.ts';
+import { NotTextError, readText, realType } from '../src/files.ts';
 import { PackageError, readBytes } from '../src/reading.ts';
 import { dropped } from './dropped.ts';
 import { chosen, gone } from './gone.ts';
@@ -31,12 +31,37 @@ describe('a file that cannot be read any more', () => {
   });
 });
 
+/** A file that says it is so large, and is there up to some place. `read` is what comes of asking for all of it. */
+function large(name: string, read: () => Promise<ArrayBuffer>, { upTo = 3e9, start = '' } = {}): File {
+  const slice = (from: number, to: number) => new Blob([start.slice(from, to).padEnd(Math.max(0, Math.min(to, upTo) - from), '-')]);
+  return Object.defineProperty(Object.assign(new File([], name), { arrayBuffer: read, slice }), 'size', { value: 3e9 });
+}
+
+const refused = () => Promise.reject(new DOMException('', 'NotReadableError'));
+
 describe('what else cannot be read is something else', () => {
-  test('a file that is too large for the page is still there', async () => {
+  test('a file that the page has no room for is still there', async () => {
     const refusal = new DOMException('', 'NotReadableError');
     const film = chosen('film.pdf', () => Promise.reject(refusal));
     film.slice = () => new Blob(['x']);
     await expect(readBytes(film)).rejects.toBe(refusal);
+  });
+
+  test.each([
+    ['in Chrome', refused],
+    ['in Firefox, which gives a part of it and says nothing', async () => new ArrayBuffer(1000)],
+    ['where there is no memory left', () => Promise.reject(new RangeError('Array buffer allocation failed'))],
+  ])('if it is a large one, its size is why: %s', async (_, read) => {
+    await expect(readBytes(large('film.pdf', read))).rejects.toMatchObject({ reason: 'noRoom' });
+    await expect(readText(large('log.txt', read), 'en')).rejects.toMatchObject({ reason: 'noRoom' });
+  });
+
+  test('a large one that has been cut short since it was chosen is not too large', async () => {
+    await expect(readBytes(large('film.pdf', async () => new ArrayBuffer(1000), { upTo: 2e9 }))).rejects.toMatchObject(UNREADABLE);
+  });
+
+  test('a film is no text, however large it is', async () => {
+    await expect(readText(large('film.mp4', refused, { start: '\0\0\0 ftypisom' }), 'en')).rejects.toBeInstanceOf(NotTextError);
   });
 
   test('a document that is a folder on the disk has not been moved. Its name says what it is', async () => {

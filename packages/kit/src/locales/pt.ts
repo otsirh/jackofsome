@@ -20,6 +20,7 @@ const texts: Texts = {
   others: (count: number) => `mais ${count}`,
   fileFailures: {
     folder: 'Isto é uma pasta. Abra a pasta e solte o arquivo de que você precisa.',
+    noRoom: 'Este arquivo é grande demais para este navegador. Tente com outro navegador ou com um arquivo menor.',
     nothing: 'Não há nada nesta pasta que possa ser aberto aqui.',
     tooMany: 'Há arquivos demais nesta pasta e nas subpastas. Solte uma pasta menor ou só os arquivos de que você precisa.',
     unreadable: 'Não foi possível ler o arquivo. Talvez ele tenha sido movido, excluído ou alterado depois de escolhido. Escolha o arquivo de novo.',

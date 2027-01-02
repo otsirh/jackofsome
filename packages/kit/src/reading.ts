@@ -1,5 +1,5 @@
 /** Why nothing comes of a file, whatever tool it is given to. `kitMessages` has a sentence for each. */
-export type FileFailure = 'folder' | 'nothing' | 'tooMany' | 'unreadable';
+export type FileFailure = 'folder' | 'noRoom' | 'nothing' | 'tooMany' | 'unreadable';
 
 export class FileError extends Error {
   constructor(readonly reason: FileFailure, options?: ErrorOptions) {
@@ -9,6 +9,15 @@ export class FileError extends Error {
 
 /** A document that is a folder on the disk, see `isPackage()`. Most browsers do not read it, and neither they nor the file are to blame. */
 export class PackageError extends Error {}
+
+/** Up to this size, every browser of a computer that is not short of memory has room for a file. */
+const MUCH = 200_000_000;
+
+/**
+ * What to tell of an error that has come of the work on so many bytes, and that says nothing by itself: a browser has other
+ * words for it each time. With a large file it is most likely its size. Chrome, for one, takes no file of 2 GB and more.
+ */
+export const orNoRoom = (error: unknown, size: number): unknown => (size > MUCH ? new FileError('noRoom', { cause: error }) : error);
 
 const folders = new WeakMap<Blob, FileSystemDirectoryEntry>();
 
@@ -44,21 +53,22 @@ export function filesOf(data: DataTransfer | null): File[] {
  */
 export async function readBytes(file: Blob, length = file.size): Promise<Uint8Array<ArrayBuffer>> {
   if (isFolder(file)) throw new FileError('folder');
-  const read = async (length: number) => {
+  const read = async (start: number, end: number) => {
     // The whole file is never asked for as a part. In Chrome one that is gone may have a size of 0, and then a part of it is
     // read without an error.
-    const part = length < file.size ? file.slice(0, length) : file;
+    const part = start > 0 || end < file.size ? file.slice(start, end) : file;
     const bytes = new Uint8Array(await part.arrayBuffer());
-    // Firefox gives what it still finds, and does not say that there was more.
-    if (bytes.length < length) throw new FileError('unreadable');
+    // Firefox gives what it still finds, and does not say that there was more. Of a file of 4 GB and more it gives a part too.
+    if (bytes.length < end - start) throw new FileError('unreadable');
     return bytes;
   };
+  const end = Math.min(length, file.size);
   try {
-    return await read(Math.min(length, file.size));
+    return await read(0, end);
   } catch (error) {
     if (file instanceof File && isPackage(file.name)) throw new PackageError('package', { cause: error });
-    // One that the page has no room for is still where it was.
-    const isThere = await read(1).then(() => true, () => false);
-    throw isThere ? error : new FileError('unreadable', { cause: error });
+    // One that the page has no room for is still where it was, up to its last byte.
+    const isThere = await read(Math.max(0, end - 1), Math.max(1, end)).then(() => true, () => false);
+    throw isThere ? orNoRoom(error, end) : new FileError('unreadable', { cause: error });
   }
 }

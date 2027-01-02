@@ -99,6 +99,12 @@ sentence for every reason. Such a file is not called damaged. A browser that is 
 two apart, so `openImage()` asks the file itself. What was there before stays: `pdf-compress` keeps a single file that
 it has opened, and with several, as `resize` does, the last result of each.
 
+A file may also be too large, and that too every browser says in its own way, or not at all. Chrome takes none of 2 GB
+and more, Firefox gives a part of one of 4 GB and more, and a text of more than half a billion characters comes out empty
+in Chrome. So if something goes wrong with a file of more than 200 MB, and the file is there up to its last byte, its
+size is taken for the reason (`orNoRoom()` in `reading.ts`). A smaller one may just as well have met another trouble. The
+four PDF tools have been tried with files of up to 1.9 GB.
+
 In a tool with room for one file, the last one that comes counts: nobody should have to wait until the wrong one is
 open. So the box stays on the screen while a file is being opened, and a file that is ready later than the one that came
 after it takes the place of nothing. Each tool sees to that itself, and for as long as its code is still loading, the
