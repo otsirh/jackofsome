@@ -228,3 +228,9 @@ test('a picture that was copied in two formats is one picture', async ({ page, s
   await site.paste([{ ...photo, name: 'image.jpeg' }, png('image.png', 40, 30)]);
   await expect(page.getByRole('listitem')).toHaveCount(1);
 });
+
+test('two pictures that were copied from a folder are two, whatever they are called', async ({ page, site }) => {
+  await site.open('/resize');
+  await site.paste([{ ...photo, name: 'image.jpeg' }, png('image.png', 40, 30)], { savedAt: Date.parse('2026-11-05') });
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+});

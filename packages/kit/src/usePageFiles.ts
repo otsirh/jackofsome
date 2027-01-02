@@ -101,10 +101,14 @@ function boxAt({ clientX: x, clientY: y }: DragEvent): Element | undefined {
   return boxes.find((box) => distance(box) === 0 || !isAwaiting(box)) ?? boxes[0];
 }
 
-/** One picture that was copied may come in several formats, each as a file called `image`. The first is all that is needed. */
+/**
+ * One picture that was copied may come in several formats, each as a file called `image` that the browser makes at this moment.
+ * The first is all that is needed. Files from a folder can be called that too, but they were there before.
+ */
 function pastedFiles({ clipboardData }: ClipboardEvent): File[] {
   const files = filesOf(clipboardData);
-  return files.every(({ name }) => /^image\.\w+$/.test(name)) ? files.slice(0, 1) : files;
+  const isMadeNow = ({ name, lastModified }: File) => /^image\.\w+$/.test(name) && Date.now() - lastModified < 2000;
+  return files.every(isMadeNow) ? files.slice(0, 1) : files;
 }
 
 /** The box that a file goes into when it is pasted: the one with the cursor in it, or else the first. */
