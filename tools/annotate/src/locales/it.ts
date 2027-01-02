@@ -33,8 +33,8 @@ const texts: Texts = {
     tap: 'Ora tocca l’angolo opposto.',
   },
   target: {
-    click: 'Ora fai clic su ciò che deve indicare. Esc annulla.',
-    tap: 'Ora tocca ciò che deve indicare.',
+    click: 'Ora fai clic su ciò che la freccia deve indicare. Esc annulla.',
+    tap: 'Ora tocca ciò che la freccia deve indicare.',
   },
 
   keys: {

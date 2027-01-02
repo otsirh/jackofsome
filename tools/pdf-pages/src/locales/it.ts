@@ -19,7 +19,7 @@ const texts: Texts = {
   selected: (count: number) => `Selezionate: ${count}`,
   rotate: 'Ruota',
   remove: 'Elimina',
-  keep: 'Tieni selezionate',
+  keep: 'Tieni solo le selezionate',
   undo: 'Annulla',
   redo: 'Ripristina',
   download: 'Scarica PDF',

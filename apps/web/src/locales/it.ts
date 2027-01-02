@@ -5,7 +5,7 @@ const texts: Texts = {
   lead: 'Niente da installare, nessun account, nessun pagamento. I file vengono elaborati nel tuo browser e non vengono mai caricati.',
   drop: 'Trascina qui i file',
   choose: 'Scegli file',
-  word: 'I file Word non si possono ancora aprire qui. Aprilo in Word, Pages o Google Docs, salvalo come PDF e trascinalo di nuovo.',
+  word: 'I file Word non si possono ancora aprire qui. Apri il file in Word, Pages o Google Docs, salvalo come PDF e trascinalo di nuovo.',
   office: 'Non c’è ancora uno strumento per questo tipo di file. Aprilo nel programma con cui è stato creato, salvalo come PDF e trascinalo di nuovo.',
   image: 'Non c’è ancora uno strumento per questo tipo di immagine. Aprila in un altro programma, salvala come PDF, JPG o PNG e trascinala di nuovo.',
   unsupported: 'Non c’è ancora uno strumento per questo tipo di file.',
