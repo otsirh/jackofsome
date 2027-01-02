@@ -413,10 +413,11 @@ describe('a box that hides all of a word is enough', () => {
     expect(await exposedBy(paper(line('Code 482913', 10, 24)), { x: 120, y: 30, width: 60, height: 25 })).toEqual([]);
   });
 
-  test('and one that the tool has put there needs no other', async () => {
+  test('and so does one that the tool has put there, if the font does not say how large its letters are', async () => {
     const thin = { x: X, y: 29, width: 66, height: 4 };
     expect(await exposedBy(paper(name), thin)).toEqual(['Gypsy']);
-    expect(await exposedBy(paper(name), { ...thin, says: 'Gypsy' })).toEqual([]);
+    expect(await exposedBy(paper(name), { ...thin, says: 'Gypsy' })).toEqual(['Gypsy']);
+    expect(await exposedBy(paper(name), { x: X - 3, y: 15, width: 72, height: 32, says: 'Gypsy' })).toEqual([]);
   });
 });
 

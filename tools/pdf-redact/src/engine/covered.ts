@@ -1,6 +1,6 @@
 import { covers, innerOf, type Cover, type Rect } from '../boxes.ts';
 import { isUnder, linesOf, spanOf, textIn, textsOf, type Line, type Part, type Written } from './hidden.ts';
-import { lettersIn, UNREAD, wholeWithin } from './same.ts';
+import { lettersIn, placesOf, UNREAD, wholeWithin } from './same.ts';
 
 /** A text that somebody has covered, and the letters of it that nothing may be seen of. */
 export interface Covered {
@@ -13,7 +13,8 @@ export interface Covered {
  * middle is. But a line that is drawn through a number, or a box that is a little too low, leaves enough of each letter to be
  * read. Whether something of them can still be seen only the page can tell (`ink.ts`), and these are the letters to ask about.
  *
- * The boxes that the tool has put over a text by itself go over all of it.
+ * The boxes that the tool has put over a text by itself are to go over all of it. But they are made by what the font says of
+ * its letters, and not every font says the truth. So the page is asked about these letters as well.
  */
 export function coveredBy(written: Written, boxes: Cover[]): Covered[] {
   const byHand = boxes.filter(({ says }) => says === undefined);
@@ -28,7 +29,17 @@ export function coveredBy(written: Written, boxes: Cover[]): Covered[] {
     const drawn = note.drawn!.filter((_, letter) => byHand.some((box) => covers(box, note.letters![letter]!)));
     return { text: textsOf(note).find(Boolean) ?? '', parts: [{ ...note, drawn }] };
   });
-  return [...covered, ...missed, ...notes].filter(({ text, parts }) => text && parts.some(({ drawn }) => drawn?.length));
+  return [...covered, ...missed, ...notes, ...coveredByTool(written, boxes)].filter(({ text, parts }) => text && parts.some(({ drawn }) => drawn?.length));
+}
+
+/** The places of a text that the tool has put boxes over. */
+function coveredByTool({ parts, said, from }: Written, boxes: Cover[]): Covered[] {
+  const texts = new Set(boxes.flatMap(({ says }) => says ?? []));
+  return Array.from(texts).flatMap((text) => {
+    const own = boxes.filter(({ says }) => says === text);
+    return placesOf(said, text).map(([first, end]) => ({ text, parts: parts.slice(from[first], from[end - 1]! + 1).filter(counts) }))
+      .filter(({ parts }) => parts.some(({ room }) => own.some((box) => covers(box, room))));
+  });
 }
 
 const coveredIn = (written: Written, line: Line, isMeant: (part: Part) => boolean = () => true): Covered =>

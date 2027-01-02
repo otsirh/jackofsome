@@ -14,6 +14,7 @@ export { readZip } from './readZip.ts';
 export type { CameraNotes } from './samples/camera.ts';
 export { brokenGradient, brokenPicture, brokenStencil, fax, jpeg2000, scan, shapes } from './samples/decoded.ts';
 export { displayP3 } from './samples/displayP3.ts';
+export { drawnFont } from './samples/drawnFont.ts';
 export { insideFont } from './samples/insideFont.ts';
 export type { LockOptions } from './samples/lock.ts';
 export { pdf, readFont, type Line, type PageSketch, type PdfOptions } from './samples/pdf.ts';

@@ -2257,7 +2257,9 @@ hides all of a word on the dotted line of a form would seem to leave a part of i
 pdf.js draws the covered letters on their own, and what is black in the new picture is taken away from them. On nearly
 every page nothing is left then. Otherwise that place is drawn twice more, with these letters and without them, and what
 changes is what can be seen of them. So the line under a word, the frame of a table, a photo, a stamp or the letters
-above and below never count, and neither does a letter that nobody sees, such as white on white.
+above and below never count, and neither does a letter that nobody sees, such as white on white. The boxes that the
+button puts go by what a font says of its letters, and not every font says the truth, so they are looked at in the same
+way.
 
 A box also goes over letters that it was not meant for, and those may stay in sight: a letter of the word beside it or of
 the line below, or the huge ones of a "DRAFT" behind the text. A box that only just misses the middle of a line was meant
@@ -2270,10 +2272,12 @@ still be seen, nearly always letters of another word that the box had caught as 
 
 Where exactly each letter stands is computed from the operations that draw the page (`engine/letters.ts`): pdf.js
 gives the text in pieces and says only where each one starts and how long it is. These positions tell what is under a
-box and where to put a new one. It also leaves the pieces in the order they are drawn, and in Arabic and Hebrew that is
-mostly from left to right, so they are put in the order they are read. The button reads the page and compares the text
-in the same way as the check: with a gap wherever a box is, and then again with the new boxes on it, until nothing more
-turns up. So it finds everything that the check found on a page. If all of that is covered already, it says so.
+box and where to put a new one. In fonts whose letters are little pictures, as TeX had them for long, the size of the
+font says nothing of how large they are, so it goes by the pictures there. pdf.js also leaves the pieces in the order
+they are drawn, and in Arabic and Hebrew that is mostly from left to right, so they are put in the order they are read.
+The button reads the page and compares the text in the same way as the check: with a gap wherever a box is, and then
+again with the new boxes on it, until nothing more turns up. So it finds everything that the check found on a page. If
+all of that is covered already, it says so.
 
 Limitations:
 
@@ -2380,10 +2384,10 @@ Limitations:
   than its text in the file has. It does not ask about a single letter that a box catches of a longer word, nor about
   commas and dots, but it never says of those that they are gone.
 - The button for the other places covers the text as it is shown: for "Maria Petrova" it will not find "M. Petrova".
-  It leaves a margin around the letters, measured from their shapes in documents in more than thirty languages, but a
-  long flourish from a handwriting font may stick out. On a scanned page with recognized text (OCR), the boxes land
-  where that text is, not where the letter is in the picture. So the tool says how many boxes it has placed and asks
-  for them to be looked over. Every page with such a box also becomes a picture.
+  It leaves a margin around the letters, measured from their shapes in documents in more than thirty languages. If a
+  long flourish from a handwriting font sticks out, the tool says so and covers that too. On a scanned page with
+  recognized text (OCR), the boxes land where that text is, not where the letter is in the picture. So the tool says how
+  many boxes it has placed and asks for them to be looked over. Every page with such a box also becomes a picture.
 - The width of the box hints at how long the hidden text is. And how much larger it came out than it was drawn can hint
   at a cropped picture or a repeated pattern under it.
 - A page without a box whose content cannot be read stops the work, because it is not clear what it carries. The tool

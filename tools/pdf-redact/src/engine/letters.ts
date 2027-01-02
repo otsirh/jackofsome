@@ -46,6 +46,8 @@ export interface Place {
 /** A letter as pdf.js hands it over to be drawn. Its measures are in thousandths of the font size. */
 interface Glyph {
   unicode: string;
+  /** In a font whose letters are drawings: the name of this one. */
+  operatorListId?: string;
   width: number;
   isSpace: boolean;
   /** Only in vertical writing: how far it is to the next letter, and where in the letter the line goes through. */
@@ -53,6 +55,15 @@ interface Glyph {
 }
 
 type Steps = Pick<Awaited<ReturnType<PDFPageProxy['getOperatorList']>>, 'fnArray' | 'argsArray'>;
+
+/** A font as pdf.js gives it, as far as it matters to where its letters are. */
+interface Font {
+  /** From the measures of its letters to font sizes. */
+  fontMatrix?: Matrix;
+  vertical?: boolean;
+  /** If each letter is a drawing of its own: how it is drawn, by its name. */
+  charProcOperatorList?: ReadonlyMap<string, Steps>;
+}
 type Items = Awaited<ReturnType<PDFPageProxy['getTextContent']>>['items'];
 type Item = Extract<Items[number], { str: string }>;
 
@@ -408,8 +419,7 @@ function inOrder(chars: string[], drawn: Place[]): Place[] {
 }
 
 /** The part of the page around a letter that takes up this much of its line. */
-const roomFor = (matrix: Matrix, left: number, right: number, below = BELOW, above = ABOVE): Rect =>
-  onPage([left - BESIDE, -below, right + BESIDE, above], matrix);
+const roomFor = (matrix: Matrix, left: number, right: number): Rect => onPage([left - BESIDE, -BELOW, right + BESIDE, ABOVE], matrix);
 
 /** The part of the page around a box in what is being drawn: left, bottom, right, top. */
 function onPage(box: ArrayLike<number>, matrix: Matrix): Rect {
@@ -421,6 +431,69 @@ function onPage(box: ArrayLike<number>, matrix: Matrix): Rect {
 /** With less of it left than this, nobody can read a letter: most of its room is the room to spare. */
 const LEAST = 1 / 3;
 
+/** Left, bottom, right and top, as a PDF counts. */
+type Box = [left: number, bottom: number, right: number, top: number];
+
+/** What paints a picture or a stencil. Each of them is one wide and one high, in what is being drawn. */
+const PICTURES = new Set<number>([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintSolidColorImageMask]);
+const PICTURE: Box = [0, 0, 1, 1];
+
+/** What draws the line of a path. Half of it is outside the path. */
+const STROKES = new Set<number>([OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
+
+/** The box around all that these steps paint, but for letters. */
+function inkOf({ fnArray, argsArray }: Steps, start: Matrix): Box | undefined {
+  const bounds: Box = [Infinity, Infinity, -Infinity, -Infinity];
+  const saved: Matrix[] = [];
+  let space = start;
+  let line = 1;
+  for (const [index, operation] of fnArray.entries()) {
+    const args = argsArray[index];
+    if (operation === OPS.setLineWidth) line = args[0];
+    if (operation === OPS.save || operation === OPS.paintFormXObjectBegin) saved.push(space);
+    if (operation === OPS.restore || operation === OPS.paintFormXObjectEnd) space = saved.pop() ?? space;
+    const change = operation === OPS.transform ? args : operation === OPS.paintFormXObjectBegin ? args[0] : undefined;
+    if (change) space = Util.transform(space, change);
+    // Of a small stencil pdf.js makes a path, and says with it how many dots the stencil had.
+    const isPicture = PICTURES.has(operation) || (operation === OPS.constructPath && args[0] === OPS.rawFillPath);
+    const box: ArrayLike<number> | undefined = isPicture ? PICTURE : operation === OPS.constructPath ? args[2] : undefined;
+    const beside = operation === OPS.constructPath && STROKES.has(args[0]) ? line / 2 : 0;
+    if (box) Util.axialAlignedBoundingBox([box[0]! - beside, box[1]! - beside, box[2]! + beside, box[3]! + beside], space, bounds);
+  }
+  return bounds[0] < bounds[2] || bounds[1] < bounds[3] ? bounds : undefined;
+}
+
+/** How large the letters of a font are that are drawings, in font sizes. */
+interface Shapes {
+  below: number;
+  above: number;
+  /** What each of them paints, by its name. A space paints nothing. */
+  ink: Map<string, Box>;
+}
+const measured = new WeakMap<Font, Shapes>();
+
+/**
+ * In most fonts a letter is about as large as the font size says. But where the letters are drawings, as in the fonts of little
+ * pictures that TeX uses, the size may be 0.12 and the letter a hundred times as large. So there it goes by what is drawn.
+ */
+function shapesOf(font: Font): Shapes | undefined {
+  const { charProcOperatorList: drawings, fontMatrix } = font;
+  if (!drawings) return undefined;
+  const known = measured.get(font);
+  if (known) return known;
+  const ink = new Map<string, Box>();
+  for (const [name, steps] of drawings) {
+    const box = inkOf(steps, fontMatrix ?? [0.001, 0, 0, 0.001, 0, 0]);
+    if (box) ink.set(name, box);
+  }
+  // As high as the highest of them, so that a comma has the same room on the line as the letter before it.
+  const [lowest, highest] = Array.from(ink.values()).reduce(([low, high], [, bottom, , top]) => [Math.min(low, bottom), Math.max(high, top)], [Infinity, -Infinity]);
+  const isUsual = ink.size === 0 || (lowest > -1 && highest > BELOW && highest < 2);
+  const own: Shapes = { below: isUsual ? BELOW : -lowest, above: isUsual ? ABOVE : highest, ink };
+  measured.set(font, own);
+  return own;
+}
+
 /** What the operations of a page change as they go, as far as it matters to where a letter lands. */
 interface State {
   /** From what is being drawn to the page as the reader sees it. */
@@ -429,9 +502,7 @@ interface State {
   pen: Matrix;
   line: Matrix;
   size: number;
-  /** One unit of the widths in this font. */
-  unit: number;
-  vertical: boolean;
+  font: Font;
   /** How much the letters are squeezed or stretched along the line. */
   stretch: number;
   /** Added after each letter, and after each space besides. */
@@ -452,7 +523,7 @@ export async function drawnOn(page: PDFPageProxy, { fnArray, argsArray }: Steps)
   const saved: State[] = [];
   const atFirst: State = {
     space: page.getViewport({ scale: 1 }).transform, pen: SAME, line: SAME,
-    size: 0, unit: 0, vertical: false, stretch: 1, spacing: 0, wordSpacing: 0, leading: 0, rise: 0,
+    size: 0, font: {}, stretch: 1, spacing: 0, wordSpacing: 0, leading: 0, rise: 0,
   };
   let now = atFirst;
   let texts = 0;
@@ -468,11 +539,13 @@ export async function drawnOn(page: PDFPageProxy, { fnArray, argsArray }: Steps)
   let cutsToPath = false;
   const setFont = async (name: string, size: number) => {
     // A font that could not be read is only the reason why.
-    const font = await new Promise<{ fontMatrix?: Matrix; vertical?: boolean }>((resolve) => page.commonObjs.get(name, resolve));
-    now = { ...now, size, unit: font.fontMatrix?.[0] ?? 0.001, vertical: font.vertical ?? false };
+    const font = await new Promise<Font | string>((resolve) => page.commonObjs.get(name, resolve));
+    now = { ...now, size, font: typeof font === 'string' ? {} : font };
   };
   const draw = (glyph: Glyph | number, piece: number) => {
-    const { space, pen, size, unit, vertical, stretch, spacing, wordSpacing, rise } = now;
+    const { space, pen, size, font, stretch, spacing, wordSpacing, rise } = now;
+    const { fontMatrix, vertical = false } = font;
+    const unit = fontMatrix?.[0] ?? 0.001;
     const onward = (far: number) => {
       now = { ...now, pen: Util.transform(pen, vertical ? [1, 0, 0, 1, 0, far] : [1, 0, 0, 1, far * stretch, 0]) };
     };
@@ -483,12 +556,19 @@ export async function drawnOn(page: PDFPageProxy, { fnArray, argsArray }: Steps)
     const width = glyph.width * unit;
     const [down, across] = (glyph.vmetric ?? [0, 0]).map((measure) => measure * unit) as [number, number];
     const start = { x: matrix[4]!, y: matrix[5]! };
-    const [below, above] = MARKS.test(glyph.unicode.normalize('NFKD')) ? [BELOW_MARKS, ABOVE_MARKS] : [BELOW, ABOVE];
-    const rect = vertical ? roomFor(matrix, -across, width - across, BESIDE - down, BESIDE) : roomFor(matrix, 0, width, below, above);
+    const shapes = shapesOf(font);
+    const ink = shapes?.ink.get(glyph.operatorListId!);
+    const height = shapes ? (shapes.above + shapes.below) / (ABOVE + BELOW) : 1;
+    const isMarked = MARKS.test(glyph.unicode.normalize('NFKD'));
+    let [left, bottom, right, top] = vertical
+      ? [-across - BESIDE, down - BESIDE, width - across + BESIDE, BESIDE]
+      : [-BESIDE * height, isMarked ? -BELOW_MARKS * height : -(shapes?.below ?? BELOW), width + BESIDE * height, isMarked ? ABOVE_MARKS * height : shapes?.above ?? ABOVE];
+    if (ink) [left, bottom, right, top] = [Math.min(left, ink[0]), Math.min(bottom, ink[1]), Math.max(right, ink[2]), Math.max(top, ink[3])];
+    const rect = onPage([left, bottom, right, top], matrix);
     // The text has no marks that only tell how to lay it out, and where its spaces are is not needed.
     const said = /^\p{Cf}+$/u.test(glyph.unicode) ? '' : glyph.unicode.replace(/\s/g, '');
-    const left = now.cut ? overlap(now.cut, rect) : rect;
-    const isCutAway = left.width < rect.width * LEAST || left.height < rect.height * LEAST;
+    const rest = now.cut ? overlap(now.cut, rect) : rect;
+    const isCutAway = rest.width < rect.width * LEAST || rest.height < rect.height * LEAST;
     for (const text of said) places.push({ text, start, rect, isCutAway, drawn: [texts, piece], note });
     onward((vertical ? down : width) * size + spacing + (glyph.isSpace ? wordSpacing : 0));
   };
