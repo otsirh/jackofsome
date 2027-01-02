@@ -162,8 +162,9 @@ export function markUnnamed(
       differences.forEach(add);
       const known = lettersOf(names);
       for (const [code, name] of names) {
-        // Without a table pdf.js can have something for a code and not know the name: the letter that most fonts have there.
-        if (known.has(code) || (hasTable && toUnicode.has(code))) continue;
+        // Without a table pdf.js can have something for a code and not know the name: the letter that most fonts have there. And with a
+        // table that lacks the code, it takes that for the letter, also if it does know the name.
+        if (hasTable ? toUnicode.has(code) || (known.has(code) && !meanings.has(name)) : known.has(code)) continue;
         const parts = meanings.has(name) ? [name] : name.split('.')[0]!.split('_');
         if (!parts.every(isWord)) continue;
         const letters = lettersOf(parts);
