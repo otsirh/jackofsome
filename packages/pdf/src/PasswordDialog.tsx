@@ -1,4 +1,4 @@
-import { Dialog, STAYS_HERE, useMessages } from '@jackofsome/kit';
+import { Dialog, isOldChrome, later, STAYS_HERE, useMessages } from '@jackofsome/kit';
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { messages } from './messages.ts';
 
@@ -50,6 +50,14 @@ export function PasswordDialog({ file, wrong, onPassword, onCancel }: Props) {
     field.setSelectionRange(last.shown ? field.value.length : 0, field.value.length);
   }, []);
 
+  const show = (next: boolean) => {
+    const field = input.current!;
+    const { selectionStart, selectionEnd } = field;
+    setShown(next);
+    // A moment after that, Chrome 109 forgets what was selected.
+    if (isOldChrome()) later(0, () => document.activeElement === field && field.setSelectionRange(selectionStart, selectionEnd));
+  };
+
   const open = (event: SyntheticEvent) => {
     event.preventDefault();
     const password = input.current!.value;
@@ -92,10 +100,10 @@ export function PasswordDialog({ file, wrong, onPassword, onCancel }: Props) {
           onClick={(event) => {
             if (event.target instanceof HTMLInputElement) return;
             event.preventDefault();
-            setShown(!shown);
+            show(!shown);
           }}
         >
-          <input type="checkbox" checked={shown} onChange={(event) => setShown(event.target.checked)} />
+          <input type="checkbox" checked={shown} onChange={(event) => show(event.target.checked)} />
           <span>{t.show}</span>
         </label>
         {wrong && <p className="error" role="alert">{t.wrong}</p>}
