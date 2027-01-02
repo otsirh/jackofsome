@@ -1,11 +1,11 @@
 import {
   AcroButtonFlags, AcroFieldFlags, PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef, type PDFContext, type PDFDocument,
-  type PDFObject, type PDFPage,
+  type PDFObject, type PDFPage, type PDFPageLeaf,
 } from '@cantoo/pdf-lib';
 import { dropOddName } from '../odd-form.ts';
 import { actionsFrom, actionsOn } from './actions.ts';
 import type { Copier } from './copier.ts';
-import { notesOf } from './drawn.ts';
+import { isPage, notesOf } from './drawn.ts';
 import { inherited } from './duplicate.ts';
 import { FormLists } from './form-lists.ts';
 import { FreeNames, namesIn, textIn } from './names.ts';
@@ -14,39 +14,72 @@ import { fieldsNamedIn, madeIn, renameFields, scriptOf, setScript, silence, uses
 
 const name = PDFName.of;
 
+const KIDS = name('Kids');
+
+/** The place of a field, and all the fields above it, one after the other. */
+function lineAbove({ context }: PDFDocument, place: PDFRef): Set<PDFRef> {
+  const line = new Set<PDFRef>();
+  for (let ref: PDFObject | undefined = place; ref instanceof PDFRef && !line.has(ref);) {
+    const field: PDFObject | undefined = context.lookup(ref);
+    if (!(field instanceof PDFDict)) break;
+    line.add(ref);
+    ref = field.get(name('Parent'));
+  }
+  return line;
+}
+
+/**
+ * Has each field list all that says to belong to it. Some programs forget that, or go on with the list from before. Readers that
+ * begin with the pages find such a field all the same. Those that begin with the list of the form do not.
+ */
+function completeLists(doc: PDFDocument, places: Iterable<PDFRef>): void {
+  const { context } = doc;
+  const below = new Map<PDFRef, Set<PDFRef>>();
+  for (const place of places) {
+    const line = [...lineAbove(doc, place)];
+    for (const [index, field] of line.slice(1).entries()) below.set(field, (below.get(field) ?? new Set()).add(line[index]!));
+  }
+  for (const [ref, parts] of below) {
+    const field = context.lookup(ref, PDFDict);
+    const listed = field.lookup(KIDS);
+    const known = new Set(listed instanceof PDFArray ? listed.asArray() : []);
+    const missing = [...parts].filter((part) => !known.has(part));
+    if (missing.length > 0 && !isPage(field)) field.set(KIDS, context.obj([...(listed instanceof PDFArray ? listed.asArray() : []), ...missing]));
+  }
+}
+
+/** The places of fields on a page, as far as they are objects of their own. */
+function placesOn(page: PDFPageLeaf): PDFRef[] {
+  const notes = page.lookup(name('Annots'));
+  return notes instanceof PDFArray ? notes.asArray().filter((entry) => entry instanceof PDFRef).filter((entry) => asDict(page.context.lookup(entry))?.lookup(name('Subtype')) === name('Widget')) : [];
+}
+
 /**
  * Cuts from the field tree everything without a widget on a chosen page. `widgets` are those that are on one, each with the
  * number of its page. Returns the top fields left, each with the first page that it is on.
  */
 function pruneFields(doc: PDFDocument, widgets: ReadonlyMap<PDFRef, number>): Map<PDFRef, number> {
-  const { context } = doc;
   const roots = new Map<PDFRef, number>();
+  const kept = new Set<PDFObject>();
   for (const [widget, page] of widgets) {
-    let ref = widget;
-    for (let level = 0; level < 50; level++) {
-      const field = context.lookup(ref) as PDFDict;
-      // The new form lists every field, also one that the old one left out, and nobody minded its name.
-      dropOddName(field);
-      const parent = field.get(name('Parent'));
-      if (!(parent instanceof PDFRef) || !(context.lookup(parent) instanceof PDFDict)) break;
-      ref = parent;
-    }
-    roots.set(ref, Math.min(roots.get(ref) ?? page, page));
+    const line = [...lineAbove(doc, widget)];
+    for (const ref of line) kept.add(ref);
+    const root = line.at(-1)!;
+    roots.set(root, Math.min(roots.get(root) ?? page, page));
   }
-  const seen = new Set<PDFRef>();
-  const prune = (ref: PDFRef): boolean => {
-    if (widgets.has(ref)) return true;
-    if (seen.has(ref)) return false;
-    seen.add(ref);
-    const field = context.lookup(ref);
-    const kids = field instanceof PDFDict && field.lookup(name('Kids'));
-    if (!(kids instanceof PDFArray)) return false;
-    const kept = kids.asArray().filter((kid): kid is PDFRef => kid instanceof PDFRef && prune(kid));
-    if (kept.length < kids.size()) forgetButtons(field as PDFDict, kids, new Set(kept));
-    (field as PDFDict).set(name('Kids'), context.obj(kept));
-    return kept.length > 0;
-  };
-  return new Map([...roots].filter(([ref]) => prune(ref)));
+  for (const ref of kept) {
+    const field = doc.context.lookup(ref, PDFDict);
+    // The new form lists every field, also one that the old one left out, and nobody minded its name.
+    dropOddName(field);
+    const kids = field.lookup(KIDS);
+    if (!(kids instanceof PDFArray)) continue;
+    const left = kids.asArray().filter((kid) => kept.has(kid));
+    if (left.length === kids.size()) continue;
+    forgetButtons(field, kids, new Set(left));
+    if (left.length > 0) field.set(KIDS, doc.context.obj(left));
+    else field.delete(KIDS);
+  }
+  return roots;
 }
 
 /** A group of buttons says what each of them stands for, by the place that it has among them, and which one is chosen. */
@@ -196,8 +229,8 @@ export class FormMerger {
       const list = settings?.lookup(name(key));
       return list instanceof PDFArray ? list.asArray() : [];
     };
-    // Some programs forget to list a field. Readers find it on its page all the same.
     const onPages = doc.getPages().flatMap(({ node }) => notesOf(node)).filter((note) => note.lookup(name('Subtype')) === name('Widget'));
+    completeLists(doc, new Set([...widgets.keys(), ...doc.getPages().flatMap(({ node }) => placesOn(node))]));
     const before = new Set(Array.from(fieldsBelow(doc, [...listed('Fields'), ...onPages.map((note) => withParents(note).at(-1)!)]), ([whole]) => whole));
     const calculated = listed('CO');
     const pages = pruneFields(doc, widgets);

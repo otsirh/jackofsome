@@ -1,4 +1,4 @@
-import { PDFDocument } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, type PDFObject } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
 import { unpackPdf } from '../../e2e/src/readPdf.ts';
@@ -9,6 +9,7 @@ import { load } from '../src/write.ts';
 // A page is tied to others by its comments, its fields and by what it does. None of that may bring anything along from a page that
 // is left out, and nothing of the page itself may be lost over it.
 
+const n = PDFName.of;
 type Objects = Parameters<typeof rawPdf>[1];
 
 /** Two pages. Everything on the second one is called LEFT something. `first` and `second` are what the two have besides their texts. */
@@ -30,7 +31,7 @@ async function keep(objects: Objects, indexes = [0]) {
   const notes = await Promise.all(indexes.map(async (_, index) => (await shown.getPage(index + 1)).getAnnotations()));
   await shown.loadingTask.destroy();
   const words = [...new Set(unpackPdf({ bytes }).match(/(?:KEPT|LEFT)[A-Z]+/g))].sort();
-  return { words, notes };
+  return { words, notes, form: (await PDFDocument.load(bytes)).catalog.lookupMaybe(n('AcroForm'), PDFDict) };
 }
 
 describe('nothing comes along of a comment on a page that is left out', () => {
@@ -102,6 +103,14 @@ describe('the name of a place on a page that is left out stays behind', () => {
 describe('a field', () => {
   const form = '/AcroForm << /Fields [10 0 R] /DA (/F1 9 Tf 0 g) /DR << /Font << /F1 5 0 R >> >> >>';
   const place = (more = '') => `<< /Type /Annot /Subtype /Widget /Rect [10 50 190 70] /F 4 ${more} >>`;
+  const field = (more: string) => `<< /FT /Tx /T (Name) /V (KEPTVALUE) ${more} >>`;
+  /** Of each field of the new form its name, its value, and how many places it has. */
+  const fieldsIn = (form: PDFDict | undefined) => (form?.lookupMaybe(n('Fields'), PDFArray)?.asArray() ?? []).map((ref) => {
+    const field = form!.context.lookup(ref, PDFDict);
+    const said = (key: string) => (field.lookup(n(key)) as PDFObject & { decodeText?: () => string } | undefined)?.decodeText?.();
+    return [said('T'), said('V'), field.lookupMaybe(n('Kids'), PDFArray)?.size() ?? 1];
+  });
+
   // No standard gives a field such a number. That it has one does not make a page of it.
   test.each(['', '/Count 1', '/Count 0'])('has what is filled in on both pages if its page is kept twice (%s)', async (odd) => {
     const { notes } = await keep(two('/Annots [10 0 R]', '', { 10: place(`/FT /Tx /T (Name) /V (KEPTVALUE) ${odd}`) }, form), [0, 0]);
@@ -111,5 +120,23 @@ describe('a field', () => {
   test('has its hint on both pages if its page is kept twice', async () => {
     const { notes } = await keep(two('/Annots [10 0 R]', '', { 10: place('/FT /Tx /T (f1_1) /TU (Your name)') }, form), [0, 0]);
     expect(notes.map(([note]) => note.alternativeText)).toEqual(['Your name', 'Your name']);
+  });
+
+  const LISTED: [string, string][] = [['each of its places', '/Kids [11 0 R 12 0 R]'], ['none of its places', ''], ['an empty list of them', '/Kids []'], ['another place', '/Kids [13 0 R]'], ['only one of them', '/Kids [12 0 R]']];
+  test.each(LISTED)('is in the new form if it lists %s', async (_, kids) => {
+    const objects = two('/Annots [11 0 R 12 0 R]', '/Annots [13 0 R]', { 10: field(kids), 11: place('/Parent 10 0 R'), 12: place('/Parent 10 0 R'), 13: place('/Parent 10 0 R') }, form);
+    const { form: made } = await keep(objects);
+    // By two places it is one field, and whoever fills in one of them fills in the other.
+    expect(fieldsIn(made)).toEqual([['Name', 'KEPTVALUE', 2]]);
+  });
+
+  test.each(LISTED)('is found by what adds it up if it lists %s', async (_, kids) => {
+    const adds = 'event.value = this.getField("Name").value; // KEPTSCRIPT';
+    const objects = (pages: [string, string]) => two(...pages, {
+      10: field(kids), 11: place('/Parent 10 0 R'), 12: place('/Parent 10 0 R'), 13: place('/Parent 10 0 R'), 14: place(`/FT /Tx /T (KEPTSUM) /AA << /C << /S /JavaScript /JS (${adds}) >> >>`),
+    }, form);
+    // It is on the page that is kept, and then on the other one.
+    expect((await keep(objects(['/Annots [14 0 R 11 0 R 12 0 R]', '/Annots [13 0 R]']))).words).toContain('KEPTSCRIPT');
+    expect((await keep(objects(['/Annots [14 0 R]', '/Annots [11 0 R 12 0 R 13 0 R]']))).words).not.toContain('KEPTSCRIPT');
   });
 });
