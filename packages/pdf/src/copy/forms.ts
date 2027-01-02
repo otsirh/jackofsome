@@ -127,6 +127,10 @@ function* fieldsBelow({ context }: PDFDocument, refs: Iterable<PDFObject>): Gene
 }
 
 const TITLE = name('T');
+/** In what font, size and colour something is written. */
+const STYLE = name('DA');
+/** Whether this is as good as nothing to pdf.js. It goes by what the whole form says then, and not by a field above. */
+const saysNothing = (value: PDFObject | undefined): boolean => value === undefined || ['null', 'false', '0', '()', '<>'].includes(String(value));
 const asDict = (object: PDFObject | undefined): PDFDict | undefined => (object instanceof PDFDict ? object : undefined);
 
 /** These names, each under itself and under every group that it is in. */
@@ -242,6 +246,11 @@ export class FormMerger {
         const value = settings?.get(key);
         if (value && !field.has(key)) field.set(key, value);
       }
+    }
+    const style = settings?.get(STYLE);
+    for (const place of widgets.keys()) {
+      const said = withParents(context.lookup(place, PDFDict)).find((one) => one.has(STYLE));
+      if (style && said && saysNothing(said.lookup(STYLE))) said.set(STYLE, style);
     }
 
     const order = new Set(calculated.map((ref) => context.lookup(ref)).filter((field) => field instanceof PDFDict).map((field) =>

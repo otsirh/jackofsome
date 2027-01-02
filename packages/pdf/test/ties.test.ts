@@ -122,6 +122,13 @@ describe('a field', () => {
     expect(notes.map(([note]) => note.alternativeText)).toEqual(['Your name', 'Your name']);
   });
 
+  // A number or an empty text says nothing of the letters to pdf.js. Anything else counts, whatever it is.
+  test.each([['0', 9], ['()', 9], ['null', 9], ['5', 0], ['(/F1 7 Tf)', 7]])('has letters of the same size as before if it says %s of them', async (says, size) => {
+    const objects = two('/Annots [10 0 R 11 0 R]', '', { 10: place(`/FT /Tx /T (a) /DA ${says}`), 11: place('/Parent 12 0 R'), 12: `<< /FT /Tx /T (b) /DA ${says} /Kids [11 0 R] >>` }, form);
+    const { notes: [notes] } = await keep(objects);
+    expect(notes!.map(({ defaultAppearanceData }) => defaultAppearanceData.fontSize)).toEqual([size, size]);
+  });
+
   const LISTED: [string, string][] = [['each of its places', '/Kids [11 0 R 12 0 R]'], ['none of its places', ''], ['an empty list of them', '/Kids []'], ['another place', '/Kids [13 0 R]'], ['only one of them', '/Kids [12 0 R]']];
   test.each(LISTED)('is in the new form if it lists %s', async (_, kids) => {
     const objects = two('/Annots [11 0 R 12 0 R]', '/Annots [13 0 R]', { 10: field(kids), 11: place('/Parent 10 0 R'), 12: place('/Parent 10 0 R'), 13: place('/Parent 10 0 R') }, form);
