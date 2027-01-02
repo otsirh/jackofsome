@@ -1,0 +1,65 @@
+name: Trial
+
+# Thrown away with its branch. Photos of signatures that a program makes up, before a change and after it.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  units:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc --noEmit
+      - run: npx vitest run
+        if: always()
+  photos:
+    name: photos ${{ matrix.half }}
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [0, 1]
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 12
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: |
+          export ROOT="$PWD" OUT="$RUNNER_TEMP/out" REV="$BEFORE" SEEDS=3; mkdir -p "$OUT"
+          # One for each of the four processors, and a folder of its own for what Vite keeps.
+          for n in 0 1 2 3; do mkdir -p "$RUNNER_TEMP/t$n"; PART="$((HALF * 4 + n))/8" TMPDIR="$RUNNER_TEMP/t$n" node --no-warnings trial/corpus/photos.mts > "$RUNNER_TEMP/said-$n.txt" 2>&1 & done; wait
+          cat "$RUNNER_TEMP"/said-*.txt
+          node trial/corpus/sheet.mjs; rm -f "$OUT"/*.png
+        env:
+          HALF: ${{ matrix.half }}
+          BEFORE: 4f871258f8ed60921dfbe3449dc6fdfa9085f45f
+          SAVE: '^NEW.*/(ballpoint|brush blue|marker brown)/1$'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: photos-${{ matrix.half }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: ignore
+          retention-days: 3
