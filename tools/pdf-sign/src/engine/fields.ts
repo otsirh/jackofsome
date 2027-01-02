@@ -49,8 +49,10 @@ const FORM = PDFName.of('AcroForm');
  * pdf-lib's own fields are not used. It gives up on the whole form at the
  * first entry that leads nowhere or is not what it should be, and files do
  * have those; readers skip them, and so does this.
+ *
+ * `shown` are those that are asked for, and `onScreen` all that the screen has.
  */
-export function findFields(doc: PDFDocument, shown: Widget[]): FoundFields {
+export function findFields(doc: PDFDocument, shown: Widget[], onScreen: Widget[]): FoundFields {
   if (!(doc.catalog.lookup(FORM) instanceof PDFDict)) doc.catalog.delete(FORM);
   const listed = doc.getForm().acroForm.normalizedEntries().Fields;
 
@@ -67,10 +69,16 @@ export function findFields(doc: PDFDocument, shown: Widget[]): FoundFields {
   const owners = walk(doc, [...listed.asArray(), ...widgets.map(([ref]) => ref)]);
 
   const all = [...new Set(owners.values())].filter(({ kind, widgets }) => kind && widgets.length > 0);
-  // As on the screen: one that is marked is enough for all the places of that name.
-  for (const fields of groupedBy(all, fullName).values()) {
+  // As on the screen: one that is marked is enough for all the places of that name. But the screen knows only those that are on
+  // a page. So what it shows as a text stays one, and the marks in the file count for what it does not show at all.
+  const isMarked = new Map<string, boolean>();
+  for (const widget of onScreen) {
+    const dict = widget.kind === 'password' || (widget.kind === 'text' && !widget.options) ? widgetDict(doc, widget) : undefined;
+    if (dict) isMarked.set(fullName(dict), widget.kind === 'password' || isMarked.get(fullName(dict)) === true);
+  }
+  for (const [name, fields] of groupedBy(all, fullName)) {
     const texts = fields.filter(({ kind }) => kind === 'text');
-    const isPassword = texts.some(({ widgets }) => widgets.some((widget) => flagsOf(widget) & AcroTextFlags.Password));
+    const isPassword = isMarked.get(name) ?? texts.some(({ widgets }) => widgets.some((widget) => flagsOf(widget) & AcroTextFlags.Password));
     for (const field of texts) field.isPassword = isPassword;
   }
   const sharing = groupedBy(all, namedObject);

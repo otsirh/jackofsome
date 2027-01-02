@@ -171,7 +171,7 @@ async function layOutFields(doc: PDFDocument, writer: TextWriter, { widgets, cha
   if (changed.length === 0) return { lines: [], fill: () => ({ filled: [], blank: new Set(), leftOut: [], isFormUndrawn: false }) };
   // Before pdf-lib is asked for the form.
   const kept = keepFilledIn(doc);
-  const found = findFields(doc, changed);
+  const found = findFields(doc, changed, widgets);
   const { all, holders } = found;
   const form = doc.getForm().acroForm.dict;
 
