@@ -28,7 +28,8 @@ export interface JpegOptions extends PictureOptions, CameraNotes {
   gainMap?: boolean;
 }
 
-export interface HeicOptions extends PictureOptions {
+/** How the camera was held stands elsewhere in such a file. */
+export interface HeicOptions extends PictureOptions, Omit<CameraNotes, 'orientation'> {
   /** The file says how solid each pixel is although all of them are, as many a screenshot does. Where one is not, it always says so. */
   layer?: boolean;
   /** Nonsense in place of the picture. The file itself is whole, and nothing can open it. */
@@ -110,11 +111,11 @@ function withGainMap(write: (segments: [number, Uint8Array][]) => Uint8Array, pi
 
 /** A photo as an iPhone stores it. Its sides are even. */
 export function heic(name: string, width: number, height: number, paint: Paint = '#ffffff', options: HeicOptions = {}): TestFile {
-  const { layer = false, spoiled = false, displayP3: isP3 = false, gainMap, hdr, times = () => 1, says } = options;
+  const { layer = false, spoiled = false, displayP3: isP3 = false, gainMap, hdr, times = () => 1, says, ...notes } = options;
   const pixels = paintPixels(width, height, paint);
   const isSolid = pixels.every((value, at) => at % 4 < 3 || value === 255);
   const bytes = encodeHeic(pixels, width, height, {
-    second: layer || !isSolid ? 'layer' : gainMap, displayP3: isP3, hdr, says, times: (pixel) => times(pixel % width, Math.floor(pixel / width), width, height),
+    second: layer || !isSolid ? 'layer' : gainMap, displayP3: isP3, hdr, says, notes, times: (pixel) => times(pixel % width, Math.floor(pixel / width), width, height),
   });
   // The picture is the last thing in the file.
   if (spoiled) bytes.fill(0x55, Buffer.from(bytes).indexOf('mdat') + 4);

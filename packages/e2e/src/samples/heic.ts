@@ -1,5 +1,5 @@
 import { joinBytes, latin1, u16, u32 } from './bytes.ts';
-import { cameraNotes } from './camera.ts';
+import { cameraNotes, type CameraNotes } from './camera.ts';
 import { displayP3 } from './displayP3.ts';
 import { aboutGainMap } from './gainMap.ts';
 import { aboutColors, hdrNumbers, toHdr, type Hdr } from './hdr.ts';
@@ -58,6 +58,7 @@ interface Options {
   times?: (pixel: number) => number;
   /** See `HeicOptions`. */
   says?: Saying[];
+  notes?: CameraNotes;
 }
 
 /** What a file can say of its colours: numbers of the video standards (primaries, curve, matrix), or that they are those of Display P3, by its profile. */
@@ -71,7 +72,7 @@ const NAMES = { layer: 'urn:mpeg:hevc:2015:auxid:1\0', apple: 'urn:com:apple:pho
  * Four pixels share their colour, so the sides have to be even.
  */
 export function encodeHeic(pixels: Uint8Array, width: number, height: number, options: Options): Uint8Array {
-  const { second, displayP3: isP3, hdr, times = () => 1 } = options;
+  const { second, displayP3: isP3, hdr, times = () => 1, notes } = options;
   if (width % 2 || height % 2) throw new Error(`A HEIC of ${width} by ${height}: the sides have to be even`);
   const main: Picture = hdr ? { planes: HDR_PLANES, bits: 10, colors: hdrNumbers(hdr, isP3) } : COLORS;
   const items = [{ type: 'hvc1', content: writePicture(hdr ? toHdr(pixels, hdr, isP3, times) : pixels, width, height, main) }];
@@ -82,9 +83,11 @@ export function encodeHeic(pixels: Uint8Array, width: number, height: number, op
   if (second === 'standard') {
     items.push({ type: 'tmap', content: joinBytes([0], aboutGainMap()) });
     links.push(box('dimg', u16(3), u16(2), u16(1), u16(2)));
-  } else if (second === 'apple') {
-    items.push({ type: 'Exif', content: joinBytes(u32(6), latin1('Exif\0\0'), cameraNotes({ headroom: 1 })!) });
-    links.push(box('cdsc', u16(3), u16(1), u16(1)));
+  }
+  const noted = cameraNotes(second === 'apple' ? { ...notes, headroom: 1 } : { ...notes });
+  if (noted) {
+    items.push({ type: 'Exif', content: joinBytes(u32(6), latin1('Exif\0\0'), noted) });
+    links.push(box('cdsc', u16(items.length), u16(1), u16(1)));
   }
   /** The decoder gets the settings before the picture that they are for. */
   const settings = (picture: Picture) => {
