@@ -1,0 +1,37 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Look</title><body><p>Looking</p><script>
+// What the real Safari gets of photos: drawn from an <img>, and through createImageBitmap. Every line goes to the server.
+const from = new URLSearchParams(location.search).get('from');
+let last = Promise.resolve();
+const say = (text) => (last = last.then(() => fetch(`/say?from=${from}`, { method: 'POST', body: text })));
+const canvasOf = (source, width, height) => { const canvas = Object.assign(document.createElement('canvas'), { width, height }); canvas.getContext('2d').drawImage(source, 0, 0, width, height); return canvas; };
+const dots = (source, width, height) => { const canvas = canvasOf(source, width, height); const { data } = canvas.getContext('2d').getImageData(0, 0, width, height); canvas.width = canvas.height = 0; return data; };
+const few = (source, w, h) => { const data = dots(source, w, h); return Array.from({ length: 8 }, (_, n) => { const at = (Math.floor(h * (Math.floor(n / 4) + 0.5) / 2) * w + Math.floor(w * ((n % 4) + 0.5) / 4)) * 4; return [...data.subarray(at, at + 3)].join().padEnd(12); }).join(' '); };
+const apart = (a, b) => { let [n, sum, most] = [0, 0, 0]; for (let i = 0; i < a.length; i += 4) { const by = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); sum += by; most = Math.max(most, by); if (by > 24) n++; } return `${n} of ${a.length / 4} differ by more than 24, mean ${(sum / (a.length / 4)).toFixed(2)}, most ${most}`; };
+/** The same file without what leads to its gain map. */
+const plain = (bytes) => {
+  const out = bytes.slice(), text = (at, n) => String.fromCharCode(...out.subarray(at, at + n));
+  if (out[0] === 0xff) { for (let at = 2; out[at] === 0xff && out[at + 1] !== 0xda;) { const to = at + 2 + out[at + 2] * 256 + out[at + 3]; if (out[at + 1] === 0xe2 && text(at + 4, 4) === 'MPF\0') out.fill(0, at + 4, to); at = to; } return out; }
+  for (let at = 0; at < Math.min(out.length, 300_000); at++) { if (out[at] === 0x74 && text(at, 4) === 'tmap') out[at + 3]++; if (out[at] === 0x68 && text(at, 10) === 'hdrgainmap') out[at + 9]++; }
+  return out;
+};
+(async () => {
+  await say(`${navigator.userAgent} | screen ${screen.width}x${screen.height}@${devicePixelRatio}, HDR ${matchMedia('(dynamic-range: high)').matches}, P3 ${matchMedia('(color-gamut: p3)').matches}`);
+  const names = await (await fetch('/list')).json();
+  for (const name of names) {
+    try {
+      const bytes = new Uint8Array(await (await fetch(`/file/${encodeURIComponent(name)}`)).arrayBuffer());
+      const type = /\.hei[cf]$/i.test(name) ? 'image/heic' : 'image/jpeg';
+      const image = new Image(); image.src = URL.createObjectURL(new Blob([bytes], { type })); await image.decode();
+      const [w, h] = [image.naturalWidth, image.naturalHeight]; const isLarge = w * h > 1e6;
+      const shown = dots(image, w, h);
+      await say(`== ${name} ${w}x${h} (${bytes.length} bytes)`);
+      if (!isLarge) await say(`<img>             ${few(image, w, h)}`);
+      const ways = { 'bitmap(file)': () => createImageBitmap(new Blob([bytes], { type })), 'bitmap(img)': () => createImageBitmap(image), 'bitmap(plain)': () => createImageBitmap(new Blob([plain(bytes)], { type })) };
+      for (const [way, make] of Object.entries(ways)) {
+        try { const start = performance.now(); const bitmap = await make(); const took = performance.now() - start; await say(`${way.padEnd(17)} ${isLarge ? '' : few(bitmap, w, h)} ${bitmap.width}x${bitmap.height} ${apart(shown, dots(bitmap, w, h))} (${took.toFixed(0)} ms)`); bitmap.close(); } catch (error) { await say(`${way.padEnd(17)} FAILS ${error}`); }
+      }
+    } catch (error) { await say(`== ${name} FAILS ${error}`); }
+  }
+  await say('DONE'); document.body.textContent = 'Done';
+})().catch((error) => say(`BROKE ${error}`).then(() => say('DONE')));
+</script>

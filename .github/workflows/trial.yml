@@ -1,0 +1,34 @@
+name: Trial
+
+# Thrown away with its branch. What the real Safari of Macs and iPhones makes of photos that carry a map for brighter screens.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  safari:
+    name: safari ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Fetch some photos
+        run: git clone -q --depth 1 --filter=blob:none --sparse https://github.com/ianare/exif-samples "$RUNNER_TEMP/exif" && git -C "$RUNNER_TEMP/exif" sparse-checkout set --no-cone '/heic/**'
+      - run: mkdir "$RUNNER_TEMP/own" && cp trial/corpus/*.heic trial/corpus/*.jpg "$RUNNER_TEMP/own"
+      - run: FILES="$RUNNER_TEMP/own:$RUNNER_TEMP/exif/heic" PAGE=trial/corpus/page.html node trial/corpus/safari.mjs
