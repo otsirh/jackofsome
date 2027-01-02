@@ -98,6 +98,29 @@ export function tellUnknown({ prototype }: { prototype: FontReader }): void {
   };
 }
 
+/** What the worker reads the text of a page with, and of each drawing on it. */
+interface TextReader {
+  /** A drawing comes with the state that the page around it was in. */
+  getTextContent: (given: { stateManager?: { state: { fontName: string | null } } | null }) => Promise<unknown>;
+}
+
+/**
+ * Has pdf.js read the letters in a drawing by the fonts of the drawing. While it reads a text, it keeps a font for as long as
+ * the name and the size stay the same. But a drawing has fonts of its own, and its `F1` is mostly another one than that of the
+ * page around it. Its letters were read as others then: of a name there was "Contrac fso", and whoever looked for the name did
+ * not find it. What is drawn was always right.
+ *
+ * This runs in the worker as well.
+ */
+export function lookUpFonts({ prototype }: { prototype: TextReader }): void {
+  const { getTextContent } = prototype;
+  prototype.getTextContent = function (given) {
+    // Only the name is forgotten. A drawing that asks for no font is written in the one of the page.
+    if (given.stateManager) given.stateManager.state.fontName = null;
+    return getTextContent.call(this, given);
+  };
+}
+
 /** What draws in pdf.js, as far as it is about letters. */
 export interface Writer {
   ctx: CanvasRenderingContext2D;

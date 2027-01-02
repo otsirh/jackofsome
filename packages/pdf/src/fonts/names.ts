@@ -75,13 +75,23 @@ export class Names {
     }
   }
 
-  /** Numbers all of it by what the pages ask for, and puts it into its lists in that order. What they do not ask for does not stay there. */
+  /**
+   * Numbers all of it by what the pages ask for, and puts it into its lists in that order. What they do not ask for does not stay
+   * there. Nothing is called like something in another list: pdf.js, and with it Firefox, would take the `R1` of a drawing for
+   * that of the page around it, and read a name in there as some other letters (`lookUpFonts`).
+   */
   renew(): void {
+    const taken = new Set([...this.groups.values()].flatMap(({ lists, isFixed }) => (isFixed ? [...lists].flatMap((list) => list?.keys() ?? []) : [])));
+    let last = 0;
+    const next = () => {
+      do last++; while (taken.has(name(`R${last}`)));
+      return name(`R${last}`);
+    };
     for (const [content, places] of this.places) {
       const made = [...places.values()].flatMap(({ from, to, key, list }) => {
         const { names, isFixed } = this.groupOf(list);
         if (isFixed) return [];
-        if (!names.has(key)) names.set(key, name(`R${names.size + 1}`));
+        if (!names.has(key)) names.set(key, next());
         return [{ from, to, bytes: names.get(key)!.asBytes() }];
       });
       if (made.length > 0) replaceIn(content, made);

@@ -805,6 +805,13 @@ And the letters of two fonts can be drawings with letters of the other one in th
 other, so what closes such a circle stays empty.
 None of these limits goes by how long something takes: a sound scan may be very large, and a phone slow.
 
+While it reads the text of a page, pdf.js keeps a font for as long as its name and its size stay the same. But a drawing
+on the page has fonts of its own, and its `F1` is mostly another one than that of the page around it. So its letters
+were read as others. pdf-redact did not find a name in there, or not the one that was covered there on the other pages,
+and said that it was gone. Now the fonts of a drawing are looked up anew (`lookUpFonts()` in `letters.ts`). What is
+drawn was always right. All that is put behind pdf.js like this is in `behind.ts`, and the unit tests can have it too
+(`packages/pdf/test/ownWorker.ts`).
+
 Some programs fill in the fields of a form and leave the drawing of that to whoever opens the file. Preview does it,
 pdf.js does it only if the form says so, and leaves the fields empty otherwise. So `draw()` tells it what is in them
 (`lying.ts`), and it can be seen, and in pdf-redact covered.
@@ -2183,7 +2190,9 @@ letters into parts of 255, puts only those into the file that are needed, and ca
 on the second page of a Chinese document the names would say from which part the first letter of the covered one was,
 and from how many others there were some. `renameAll()` numbers them anew, in the order in which the pages without a box
 ask for them, and puts them into their lists like that. Lists from which the same drawing takes something get the same
-names. A form and its fields refer to fonts by name themselves, so nothing in their lists is renamed.
+names. Otherwise no two things are called the same, not even in different lists: Firefox shows PDFs with pdf.js as well,
+and would take the font of a drawing for that of the page when somebody looks for a word or copies it. A form and its
+fields refer to fonts by name themselves, so nothing in their lists is renamed.
 
 Scans in black and white may share more than a list. Many programs that pack them as JBIG2 take the pages apart into
 shapes, a letter or the stroke of a pen, and write each shape once for many pages (`/JBIG2Globals`). Then a signature

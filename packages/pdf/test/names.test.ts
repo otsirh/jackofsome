@@ -53,7 +53,7 @@ test.each<[string, Objects, string[], string[]]>([
   ['they are counted as they come up, and what nobody asks for goes', {
     5: page(6, '/Font << /F4 50 0 R /F6 51 0 R /F12 52 0 R >> /ExtGState << /G3 60 0 R >> /Shading << /S7 61 0 R >>'),
     6: stream('/F12 9 Tf /G3 gs /F4 9 Tf /F12 9 Tf'),
-  }, ['/R1 9 Tf /R1 gs /R2 9 Tf /R1 9 Tf'], ['<< /Font << /R1 52 0 R /R2 50 0 R >> /ExtGState << /R1 60 0 R >> >>']],
+  }, ['/R1 9 Tf /R2 gs /R3 9 Tf /R1 9 Tf'], ['<< /Font << /R1 52 0 R /R3 50 0 R >> /ExtGState << /R2 60 0 R >> >>']],
   ['colours, marks and small pictures keep the names that they have', {
     5: page(6, '/ColorSpace << /C8 [/Pattern] >> /Properties << /M9 60 0 R >> /Pattern << /C8 61 0 R >>'),
     6: stream('/C8 cs /C8 scn /OC /M9 BDC BI /W 1 /H 1 /BPC 8 /CS /C8 ID x EI EMC'),
@@ -66,21 +66,24 @@ test.each<[string, Objects, string[], string[]]>([
     5: page(6, '/Font << /F4 50 0 R /F6 51 0 R >> /XObject << /X9 10 0 R >>'), 6: stream('/F4 9 Tf /X9 Do'),
     7: page(8, '/Font << /F6 52 0 R /F8 53 0 R >> /XObject << /X9 10 0 R >>'), 8: stream('/F8 9 Tf /X9 Do'),
     10: drawing('/F6 9 Tf'),
-  }, ['/R1 9 Tf /R1 Do', '/R3 9 Tf /R1 Do'], ['<< /Font << /R1 50 0 R /R2 51 0 R >> /XObject << /R1 10 0 R >> >>', '<< /Font << /R2 52 0 R /R3 53 0 R >> /XObject << /R1 10 0 R >> >>']],
+  }, ['/R1 9 Tf /R2 Do', '/R4 9 Tf /R5 Do'], ['<< /Font << /R1 50 0 R /R3 51 0 R >> /XObject << /R2 10 0 R >> >>', '<< /Font << /R3 52 0 R /R4 53 0 R >> /XObject << /R5 10 0 R >> >>']],
   ['a list does not have a name, and the one around it has it', {
     5: page(6, '/Font << /R1 50 0 R /F6 51 0 R /F8 53 0 R >> /XObject << /X9 10 0 R /X7 11 0 R >>'), 6: stream('/X9 Do /R1 9 Tf'),
     10: drawing('/F6 9 Tf /R1 9 Tf /F7 9 Tf /X7 Do', '/Resources << /Font << /R1 52 0 R >> >>'), 11: drawing('/F8 9 Tf'),
-  }, ['/R1 Do /R1 9 Tf'], ['<< /Font << /R1 50 0 R /R2 51 0 R /R4 53 0 R >> /XObject << /R1 10 0 R /R2 11 0 R >> >>']],
+  }, ['/R1 Do /R2 9 Tf'], ['<< /Font << /R2 50 0 R /R3 51 0 R /R6 53 0 R >> /XObject << /R1 10 0 R /R5 11 0 R >> >>']],
+  ['a drawing has a font that is called like one of the page', {
+    5: page(6, '/Font << /F4 50 0 R >> /XObject << /X9 10 0 R >>'), 6: stream('/F4 9 Tf /X9 Do'), 10: drawing('/F4 9 Tf', '/Resources << /Font << /F4 51 0 R >> >>'),
+  }, ['/R1 9 Tf /R2 Do'], ['<< /Font << /R1 50 0 R >> /XObject << /R2 10 0 R >> >>']],
   ['a letter is a drawing, and has a picture that only the list of the page has', {
     5: page(6, '/Font << /F4 20 0 R /F6 50 0 R >> /XObject << /X7 60 0 R /X9 61 0 R >>'), 6: stream('/F4 9 Tf'),
     20: '<< /Type /Font /Subtype /Type3 /CharProcs << /a 21 0 R >> >>', 21: stream('1000 0 d0 /X9 Do'),
-  }, ['/R1 9 Tf'], ['<< /Font << /R1 20 0 R >> /XObject << /R1 61 0 R >> >>']],
+  }, ['/R1 9 Tf'], ['<< /Font << /R1 20 0 R >> /XObject << /R2 61 0 R >> >>']],
   ['a note has no list, and is on a page with none at first and then on others', {
     2: '<< /Type /Pages /Kids [3 0 R 5 0 R 7 0 R 9 0 R] /Count 4 /MediaBox [0 0 100 100] >>',
     5: `<< /Type /Page /Parent 2 0 R /Contents 6 0 R ${look(11, '/Subtype /Stamp')} >>`, 6: stream(''), 11: drawing('/F4 9 Tf'),
     7: page(8, '/Font 20 0 R', look(11, '/Subtype /Stamp')), 8: stream('/F6 9 Tf'), 20: '<< /F4 50 0 R /F6 51 0 R >>',
     9: page(10, '/Font 20 0 R /XObject << /X9 12 0 R >>'), 10: stream('/X9 Do'), 12: drawing('/F4 9 Tf', '/Resources << /Font << /F8 52 0 R >> >>'),
-  }, ['', '/R1 9 Tf', '/R2 9 Tf', '/R1 9 Tf', '/R1 Do'], ['<< /Font 20 0 R >>', '<< /Font 20 0 R /XObject << /R1 12 0 R >> >>']],
+  }, ['', '/R1 9 Tf', '/R2 9 Tf', '/R1 9 Tf', '/R3 Do'], ['<< /Font 20 0 R >>', '<< /Font 20 0 R /XObject << /R3 12 0 R >> >>']],
   ['a field says what the font for it is called', {
     1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [] /DR << /Font << /Helv 50 0 R >> >> >> >>',
     5: page(6, '/Font << /F4 51 0 R >>', look(10, '/Subtype /Widget')), 6: stream('/F4 9 Tf'),
@@ -109,6 +112,16 @@ test.each<[string, Objects, string[], string[]]>([
   expect([leadsTo(doc, false), leadsTo(doc, true)]).toEqual(before);
   expect(pages.flatMap((node) => [node.Contents() as PDFRawStream, ...looksOf(node)]).map(textOf)).toEqual(contents);
   expect(pages.flatMap((node) => [node, ...looksOf(node).map(({ dict }) => dict)].flatMap(listsOf)).map(said)).toEqual(lists);
+});
+
+test('nothing is called like something else, also not in a drawing or like something that keeps its name', async () => {
+  const doc = await PDFDocument.load(rawPdf('names.pdf', {
+    ...PAGES, 5: page(6, '/Font << /F4 50 0 R /F6 51 0 R >> /XObject << /X9 10 0 R >>', look(11, '/Subtype /Widget')), 6: stream('/F4 9 Tf /F6 9 Tf /X9 Do'),
+    10: drawing('/F4 9 Tf /X9 Do', '/Resources << /Font << /F4 52 0 R >> /XObject << /X9 12 0 R >> >>'), 11: drawing('/R2 9 Tf', '/Resources << /Font << /R2 53 0 R >> >>'), 12: drawing('/F4 9 Tf', '/Resources << /Font << /F4 51 0 R >> >>'),
+  }).bytes, { updateMetadata: false });
+  await renameAll(doc, [1]);
+  const textIn = (number: number) => textOf(doc.context.lookup(PDFRef.of(number)) as PDFRawStream);
+  expect([6, 10, 12, 11].map(textIn)).toEqual(['/R1 9 Tf /R3 9 Tf /R4 Do', '/R5 9 Tf /R6 Do', '/R7 9 Tf', '/R2 9 Tf']);
 });
 
 test('fonts and pictures do not say themselves any more what they were called', async () => {

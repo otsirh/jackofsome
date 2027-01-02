@@ -1,12 +1,10 @@
 import { LoadError, loadOnce, toolAssetUrl, untilHere } from '@jackofsome/kit';
 import type { PDFDocumentLoadingTask, PDFWorker } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
-import { REFUSING } from './endless.ts';
-import { tellLanguages, tellUnknown } from './letters.ts';
+import { BEHIND } from './behind.ts';
 import { loadPdfjs } from './pdfjs.ts';
 import { wereNeeded } from './standIns.ts';
 import standInsUrl from './standIns.worker.ts?worker&url';
-import { areCounted, markUnnamed } from './unnamed.ts';
 import { listen, LOST } from './whole.ts';
 
 /** Files of the site by their address. Null is one that has to be done without. */
@@ -104,10 +102,7 @@ const start = loadOnce(async (_: void) => {
   ]);
   // The worker is what reads a stranger's file. Started from a script made in the page, it is under the page's policy.
   const before = `(${askThePage})();\n(${tellOfLosses})(${LOST});\n`;
-  // What reads the fonts and the pictures, pdf.js keeps to itself. Only the same script can reach it.
-  // The order of these does not matter: each of them changes something else of a font.
-  const after = `\n(${tellLanguages})(PartialEvaluator);\n(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, ${areCounted}, FontRendererFactory);\n(${tellUnknown})(PartialEvaluator);\n${REFUSING}`;
-  const address = URL.createObjectURL(new Blob([standIns, before, script, after], { type: 'text/javascript' }));
+  const address = URL.createObjectURL(new Blob([standIns, before, script, '\n', BEHIND], { type: 'text/javascript' }));
   return { pdfjs, address, atOnce: Object.fromEntries(colours.map((url, index) => [url, files[index]!])) };
 });
 

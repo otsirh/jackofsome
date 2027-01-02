@@ -1,7 +1,6 @@
 import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
-// Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
-import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { vi } from 'vitest';
+import '../../../packages/pdf/test/ownWorker.ts';
 import type { Box, Rect } from '../src/boxes.ts';
 import { openPdf } from '../src/open.ts';
 import { coverLeftovers, save } from '../src/save.ts';
