@@ -1,11 +1,11 @@
-import { keepAsking, useLang, useSlow, type useHistory } from '@jackofsome/kit';
+import { keepAsking, say, useLang, useSlow, type useHistory } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useReducer, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import type { Answer } from '../engine/form-scripts.ts';
 import type { OpenedPdf } from '../engine/open.ts';
 import { loadEngine, NoAnswerError, startForm, type RunningForm } from '../engine/run-form.ts';
 import type { FieldValues } from '../engine/types.ts';
-import { questionOf, withAnswer, type Form } from './answer.ts';
+import { few, newTotals, questionOf, withAnswer, type Form } from './answer.ts';
 import type { Entry, Work } from './entry.ts';
 
 const BLANK: Work = { items: [], changes: {} };
@@ -73,6 +73,10 @@ export function useScripts(
       }
       setAsked(null);
     });
+    if (![...past, present].includes(asked)) return;
+    const totals = few(newTotals(form, present, later(present)));
+    // It finishes the name first, and is silent as soon as somebody writes.
+    setTimeout(() => say(totals), NAMED);
   });
   const giveUp = (error: unknown) => {
     // What a stranger has written into a form is no mistake of ours.

@@ -1,8 +1,8 @@
 import {
-  belongsToField, bringIntoView, bringMissingIntoView, builtIn, Button, downloadBlob, DownloadButton, finishedFile, forgetFailures, formatPercent,
+  belongsToField, bringIntoView, bringMissingIntoView, builtIn, Button, DownloadButton, downloadBlob, finishedFile, forgetFailures, formatPercent,
   hasUnsavedWork, Hint, historyShortcut, ignoreHeldKey, isAtWork, isOldChrome, isPressByHand, keepAsking, LoadError, loadOnce, MissingNotice,
-  newFileName, Notices, Outdated, say, Sentence, setApart, Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, usePageNumbers,
-  useSlow, useUnsavedGuard, useUpToDate, visiblePart, type History, type Way,
+  newFileName, Notices, Outdated, Sentence, say, setApart, Status, Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages,
+  usePageNumbers, useSlow, useUnsavedGuard, useUpToDate, visiblePart, type History, type Way,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -147,7 +147,6 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const toFillIn = seen.filter(isByHand);
   const { refused, altered } = useMemo(() => toTell(form, history.present), [form, history.present]);
   const namesOf = (widgets: Widget[]) => [...new Set(widgets.map(({ label, page }) => `${setApart(label)} (${t.page(page + 1)})`))];
-  const few = (names: string[]) => (names.length > 5 ? `${names.slice(0, 5).join(', ')}…` : names.join(', '));
 
   // ------------------------------------------------------------------ items
 
@@ -641,12 +640,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             <Trouble error={trouble.error} intro={t.notSaved} caution={t.reloadLoses} onArrived={() => download(asked)} />
           </div>
         )}
-        {pdf.lacksPages && <p className="notice" role="status">{pdfTexts.pagesMissing}</p>}
-        {pdf.cover && <p className="notice" role="status">{pdfTexts[pdf.cover]}</p>}
-        {pdf.digitallySigned && <p className="notice" role="status">{t.digitallySigned}</p>}
-        {pdf.password && <p className="notice" role="status">{t.unlocked}</p>}
-        {toFillIn.length > 0 && <p className="notice" role="status"><Sentence>{scripts.isOff ? t.calculations : t.notCalculated(few(namesOf(toFillIn)))}</Sentence></p>}
-        {asksForPassword && <p className="notice" role="status">{t.asksForPassword}</p>}
+        {pdf.lacksPages && <Status className="notice">{pdfTexts.pagesMissing}</Status>}
+        {pdf.cover && <Status className="notice">{pdfTexts[pdf.cover]}</Status>}
+        {pdf.digitallySigned && <Status className="notice">{t.digitallySigned}</Status>}
+        {pdf.password && <Status className="notice">{t.unlocked}</Status>}
+        {toFillIn.length > 0 && <Status className="notice"><Sentence>{scripts.isOff ? t.calculations : t.notCalculated(few(namesOf(toFillIn)))}</Sentence></Status>}
+        {asksForPassword && <Status className="notice">{t.asksForPassword}</Status>}
         <Hint
           id={keysId} on={keyboard.on} tool={tool} text={hint} button={hint === t.hints.fields ? '' : t.keys[tool === 'select' ? 'select' : 'put']}
           keys={t.keys} things={['text', 'other', 'typing']} thing={thing} next={movedBy && t.moveTo[movedBy === 'mouse' ? 'click' : 'tap']}
