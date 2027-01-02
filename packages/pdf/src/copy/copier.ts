@@ -22,8 +22,10 @@ const NOT_SHOWN = new Set([
   'OPI', 'Ref', 'PTEX.FileName', 'PTEX.InfoDict',
   // Other pictures for the same place, for a printer to choose from. Nobody has seen what is on them.
   'Alternates',
-  // Where a button goes in the structure for screen readers or among the parts of a print run. Both are left behind, and lead to all pages.
+  // Where a button goes in the structure for screen readers or among the parts of a print run. Both lead to all pages.
   'SD', 'Dp',
+  // By these numbers the structure finds a drawing and a note. In the new document they have others, if it has a structure at all (`structure.ts`).
+  'StructParent', 'StructParents',
 ].map(name));
 
 /**

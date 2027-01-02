@@ -4,9 +4,9 @@ import {
 import { actionsOn } from './actions.ts';
 import { Copier } from './copier.ts';
 import { contentsOf, isPage, isPicture, notesOf } from './drawn.ts';
-import { duplicate, inherited } from './duplicate.ts';
+import { duplicate, inherited, originalOf } from './duplicate.ts';
 import { FormMerger, nameParents } from './forms.ts';
-import { placeOf, placesIn, textIn } from './names.ts';
+import { languageIn, placeOf, placesIn, textIn } from './names.ts';
 import { allLooksOf, UsedResources, withParents } from './resources.ts';
 import { onPicture, shownRotation, turned, viewIn } from './views.ts';
 import { keepFilledIn } from './xfa.ts';
@@ -14,6 +14,14 @@ import { keepFilledIn } from './xfa.ts';
 const name = PDFName.of;
 const TYPE = name('Type');
 const [PAGE, PAGES, CATALOG, STRUCTURE, ELEMENT] = [name('Page'), name('Pages'), name('Catalog'), name('StructTreeRoot'), name('StructElem')];
+
+/** Where the pages of a document went, for what goes through the whole of it to follow them. */
+export interface Went {
+  doc: PDFDocument;
+  copier: Copier;
+  /** Each copy of a page, and where the notes went that are on it. What was made for a second copy is under what it is like. */
+  pages: { from: PDFDict; to: PDFRef; notes: ReadonlyMap<PDFObject, PDFRef> }[];
+}
 
 /**
  * Copies chosen pages of other documents into a new one, each with what it
@@ -43,9 +51,9 @@ export class PageCopier {
    * The chosen pages of `doc`, for the caller to add in whatever order, each turned the way pdf.js shows it.
    * `doc` is taken apart on the way and is of no use afterwards.
    * `standIns` are pages already in the new document that take the place of others, each a picture of one: links to those
-   * lead to them.
+   * lead to them. `onWent` is told where everything went, before the next document is copied.
    */
-  copy(doc: PDFDocument, indexes: number[], standIns: ReadonlyMap<number, PDFPage> = new Map()): PDFPage[] {
+  copy(doc: PDFDocument, indexes: number[], standIns: ReadonlyMap<number, PDFPage> = new Map(), onWent?: (went: Went) => void): PDFPage[] {
     const { result } = this;
     const all = doc.getPages();
     nameParents(doc);
@@ -141,7 +149,12 @@ export class PageCopier {
     for (const page of [...copies, ...pictures.values()]) this.reached.set(page.ref, { page, rotation: page.getRotation().angle });
     this.forms.add(doc, copier, settled, copies);
     copyLayers(doc, copier, this.layers);
-    this.languages.push(languageOf(doc));
+    this.languages.push(languageIn(doc.catalog.lookup(name('Lang'))));
+    onWent?.({
+      doc, copier, pages: indexes.map((index, position) => ({
+        from: all[index]!.node, to: copies[position]!.ref, notes: new Map(annotations[position]!.map((ref, at) => [originalOf(notes[position]![at]!), copier.copyOf(ref)!])),
+      })),
+    });
     return copies;
   }
 
@@ -184,8 +197,9 @@ const ROTATE = name('Rotate');
  * - what is about the page and not on it: files attached to it (`AF`), a description (`Metadata`), a small picture that may
  *   be older than the page itself (`Thumb`), the website it was made from (`ID`, `PZ`), the name of the hidden page it was
  *   made from (`TemplateInstantiated`), the colours in which an editor shows its edges (`BoxColorInfo`);
- * - what goes through the whole document and leads to other pages: articles (`B`), the structure for screen readers
- *   (`StructParents`), the parts of a print run (`DPart`), the plates that one sheet is printed from (`SeparationInfo`).
+ * - what goes through the whole document and leads to other pages: articles (`B`), the parts of a print run (`DPart`), the
+ *   plates that one sheet is printed from (`SeparationInfo`), and the structure for screen readers (`StructParents`). That
+ *   one is made anew for the new document (`structure.ts`).
  */
 const TAKEN = [
   'Contents', 'Group',
@@ -482,16 +496,8 @@ function addLayers(result: PDFDocument, { all, off, uses, choices }: Layers): vo
 
 // ------------------------------------------------------------------- language
 
-/** The language, the letters that it is written with, and where it is spoken, as far as a document says so. */
-type Language = (string | undefined)[];
-
-/** `sr-Latn-RS`. Some programs write `bg_BG`. What may follow could be anything, so it is not taken. */
-const LANGUAGE = /^([a-z]{2,3})(?:[-_]([a-z]{4}))?(?:[-_]([a-z]{2}|\d{3}))?(?=$|[-_])/i;
-
-/** In which language a document says that it is. A screen reader chooses the voice by that. */
-function languageOf({ catalog }: PDFDocument): Language {
-  return LANGUAGE.exec(textIn(catalog.lookup(name('Lang'))) ?? '')?.slice(1) ?? [];
-}
+/** In which language each document says that it is. A screen reader chooses the voice by that. */
+type Language = ReturnType<typeof languageIn>;
 
 /** The new document says what all those agree on that say anything: if they are in `en-US` and in `en-GB`, that it is in English. */
 function addLanguage(result: PDFDocument, languages: Language[]): void {

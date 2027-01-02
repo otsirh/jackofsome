@@ -4,6 +4,10 @@ import { isPage } from './drawn.ts';
 const name = PDFName.of;
 const PARENT = name('Parent');
 
+/** Of a note that was made here for a second page: the one that it is like. */
+const originals = new WeakMap<PDFDict, PDFDict>();
+export const originalOf = (note: PDFDict): PDFDict => originals.get(note) ?? note;
+
 /**
  * The same page once more, for a file that lists one page in several places. The two share what is heavy,
  * the content with its fonts and pictures, and nothing that changes with what is done to one of them. The
@@ -45,6 +49,7 @@ function duplicateAnnotations(annotations: PDFArray, { doc, ref: page }: PDFPage
     const isWidget = entry instanceof PDFRef && annotation.lookup(name('Subtype')) === name('Widget');
     const field = isWidget ? fieldAbove(doc, entry, annotation) : undefined;
     const own = annotation.clone();
+    originals.set(own, annotation);
     own.delete(name('StructParent'));
     own.set(name('P'), page);
     const ref = context.register(own);

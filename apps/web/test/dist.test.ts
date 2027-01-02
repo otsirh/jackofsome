@@ -149,14 +149,23 @@ test('whatever starts later names all that it needs, and each script after those
   expect(parts).toBeGreaterThan(Object.keys(LANGS).length * (tools.length + 2) + tools.length);
 });
 
+const scriptsIn = () => readdirSync(join(dist, 'assets')).filter((file) => file.endsWith('.js'));
+const codeOf = (files: Iterable<string>) => Array.from(files, (file) => readFileSync(join(dist, 'assets', file), 'utf8')).join('\n');
+/** All the code that is there as soon as this part is. */
+const startOf = (name: string) => codeOf(withImports(scriptsIn().find((file) => file.startsWith(`${name}-`))!));
+
 test('what pdf-pages cuts fonts and scans with comes only for a file from which a page is left out', () => {
-  const scripts = readdirSync(join(dist, 'assets')).filter((file) => file.endsWith('.js'));
-  const codeOf = (files: Iterable<string>) => Array.from(files, (file) => readFileSync(join(dist, 'assets', file), 'utf8')).join('\n');
-  const startOf = (name: string) => codeOf(withImports(scripts.find((file) => file.startsWith(`${name}-`))!));
   // Something that the code for fonts says, and the code for scans, and something from pdf.js, which comes with that.
   const SAYS = ['This font says two things of a code', 'JBIG2Globals', 'paintImageXObject'];
-  for (const words of SAYS) expect(codeOf(scripts), words).toContain(words);
+  for (const words of SAYS) expect(codeOf(scriptsIn()), words).toContain(words);
   for (const part of ['PdfPagesTool', 'assemble']) for (const words of SAYS) expect(startOf(part).includes(words), `${part}: ${words}`).toBe(false);
+});
+
+test('what pdf-pages takes along for screen readers comes only once a new file is made, and with no other tool', () => {
+  // An entry of an element that no other code knows, and not pdf.js either.
+  const WORD = 'PhoneticAlphabet';
+  expect(scriptsIn().filter((file) => codeOf([file]).includes(WORD))).toEqual([expect.stringMatching(/^assemble-/)]);
+  expect(startOf('PdfPagesTool').includes(WORD)).toBe(false);
 });
 
 test.each(['/nothing', '/nothing/here', '/pdf-sign/nothing', '/assets/none.js', '/assets/', '/tool-assets/pdf/none.wasm', '/_headers'])(

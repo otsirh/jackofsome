@@ -3,9 +3,10 @@ import { untilHere } from '@jackofsome/kit';
 import type { PageRef } from '@jackofsome/pdf';
 import { attach, attachedTo, type Attached } from '@jackofsome/pdf/attached';
 import { addBookmarks, bookmarksTo, type Bookmark } from '@jackofsome/pdf/bookmarks';
-import { PageCopier } from '@jackofsome/pdf/copy';
+import { PageCopier, type Went } from '@jackofsome/pdf/copy';
 import { keepOnce } from '@jackofsome/pdf/same';
 import { leaveBehind } from '@jackofsome/pdf/shared';
+import { StructureCopier } from '@jackofsome/pdf/structure';
 import { load, pageFor, save } from '@jackofsome/pdf/write';
 import { SourceError, StillThereError, type Page } from './pages.ts';
 import { paperFor } from './photo.ts';
@@ -57,6 +58,7 @@ export async function assemble(
   signal?.throwIfAborted();
   const result = await PDFDocument.create();
   const copier = new PageCopier(result);
+  const structure = new StructureCopier(result);
   const ready = new Map<Page, PDFPage>();
   const carrying = new Set<Page>();
   const attached: Attached[] = [];
@@ -100,7 +102,10 @@ export async function assemble(
       }
       const scans = cutting?.scansIn(doc);
       const last = result.context.largestObjectNumber;
-      const copies = copier.copy(doc, indexes, pictured);
+      const went: Went[] = [];
+      const copies = copier.copy(doc, indexes, pictured, (where) => went.push(where));
+      for (const where of went) await structure.take(where);
+      signal?.throwIfAborted();
       if (cutting && scans) await cutting.rewriteScans(result, cutting.partedScans(result, scans, last), signal);
       asTheyAre.forEach((page, index) => {
         ready.set(page, copies[index]!);
@@ -132,6 +137,7 @@ export async function assemble(
   }
 
   copier.finish();
+  await structure.finish();
   const stopped = pages.filter((page) => copier.stopped.has(ready.get(page)!));
   if (stopped.length > 0) onStopped?.(stopped);
   attach(result, attached);

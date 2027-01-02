@@ -24,6 +24,7 @@
     "./shared": "./src/copy/shared.ts",
     "./sheet": "./src/sheet.ts",
     "./signatures": "./src/signatures.ts",
+    "./structure": "./src/copy/structure.ts",
     "./write": "./src/write.ts",
     "./xfa": "./src/copy/xfa.ts"
   },

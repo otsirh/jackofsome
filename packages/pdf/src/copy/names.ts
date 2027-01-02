@@ -1,4 +1,5 @@
 import { PDFArray, PDFDict, PDFHexString, PDFName, PDFString, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { integerIn } from '../objects.ts';
 
 const name = PDFName.of;
 
@@ -30,21 +31,39 @@ export class FreeNames {
   }
 }
 
+/** `sr-Latn-RS`. Some programs write `bg_BG`. What may follow could be anything, so it is not taken. */
+const LANGUAGE = /^([a-z]{2,3})(?:[-_]([a-z]{4}))?(?:[-_]([a-z]{2}|\d{3}))?(?=$|[-_])/i;
+
+/** A language, the letters that it is written with, and where it is spoken, as far as this says so. */
+export const languageIn = (object: PDFObject | undefined): (string | undefined)[] => LANGUAGE.exec(textIn(object) ?? '')?.slice(1) ?? [];
+
 /**
  * All that a tree of names leads to, in its order, each with its name. The tree may have any number of levels. In a damaged
  * file a name may be missing, and a branch may lead back to where it hangs.
  */
 export function* namesIn(tree: PDFObject | undefined): Generator<[name: string | undefined, value: PDFObject]> {
+  for (const [key, value] of pairsIn(tree, 'Names')) yield [textIn(key), value];
+}
+
+/** The same for a tree of numbers. */
+export function* numbersIn(tree: PDFObject | undefined): Generator<[number: number, value: PDFObject]> {
+  for (const [key, value] of pairsIn(tree, 'Nums')) {
+    const number = integerIn(key);
+    if (number !== undefined) yield [number, value];
+  }
+}
+
+function* pairsIn(tree: PDFObject | undefined, list: 'Names' | 'Nums'): Generator<[key: PDFObject | undefined, value: PDFObject]> {
   const open = [tree];
   const seen = new Set<PDFObject>();
   while (open.length > 0) {
     const node = open.pop();
     if (!(node instanceof PDFDict) || seen.has(node)) continue;
     seen.add(node);
-    const pairs = node.lookup(name('Names'));
+    const pairs = node.lookup(name(list));
     for (let index = 0; pairs instanceof PDFArray && index + 1 < pairs.size(); index += 2) {
       const value = pairs.lookup(index + 1);
-      if (value) yield [textIn(pairs.lookup(index)), value];
+      if (value) yield [pairs.lookup(index), value];
     }
     const kids = node.lookup(name('Kids'));
     // From the last to the first, because the one that is put in last is looked at next.
