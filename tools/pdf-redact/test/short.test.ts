@@ -636,6 +636,17 @@ describe('what the tool says it has searched for', () => {
     expect(text).toContain(`${en.tooShort} * 5 `);
   });
 
+  test('is never said without a word about pictures and scans, among what is left to do by hand', async () => {
+    const found = [{ text: 'Иво', pages: [1] }];
+    expect(await panel(['Иво'])).toContain(`${en.searched} * Иво ${en.blind} ${en.dropped} `);
+    expect(await panel(['Иво', '5'])).toContain(`${en.tooShort} * 5 ${en.blind} `);
+    expect(await panel([])).toContain(`${en.nothingToSearch} ${en.blind} `);
+    expect(await panel(['Иво'], [], [], 0, [], [1])).toContain(`${en.searchedRest} * Иво ${en.blind} `);
+    // The same text is elsewhere too, so nothing is ready. Whoever takes the file as it is gets to see no other message than this one.
+    expect(await panel(['Иво'], found)).toContain(`${en.downloadAnyway} ${en.blind} `);
+    expect(await panel(['Иво', '5'], found)).toContain(`${en.tooShort} * 5 ${en.blind} `);
+  });
+
   test('names a text of which not every letter could be read, and does not say that there was none', async () => {
     const text = await panel(['Иво', '�िया', '�ी']);
     expect(text).toContain(`${en.searched} * Иво `);

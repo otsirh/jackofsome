@@ -2463,10 +2463,11 @@ Limitations:
   notes in it. An attached text file is searched, and named all the same, because it may write its letters in a way of
   its own, as a saved mail does. A box on the same page leaves all of this out. What is known to say nothing is not
   named: the shapes of a font, color profiles, functions.
-- Text in a picture (a scanned page) is not seen, and the tool says so every time. What was noted inside a picture
-  stays, and is not seen, in two places where hardly any program notes something: in a scan that is packed as JBIG2, and
-  in a photo that is written among the drawing commands of a page. In the second one, texts of six letters or more are
-  found.
+- Text in a picture (a scanned page) is not seen, and the tool says so every time, whatever it has found. It does so for
+  a file without pictures too: letters may also be drawn as lines, and those are not seen either. What was noted inside
+  a picture stays, and is not seen, in two places where hardly any program notes something: in a scan that is packed as
+  JBIG2, and in a photo that is written among the drawing commands of a page. In the second one, texts of six letters or
+  more are found.
 - What programs write for themselves does not count: dates, versions, font names, the words of the format and, for a
   short number, the names of fields ("Text12"), code, and the sizes and dates in descriptions.
 - In a heading with its capitals set slightly apart, it cannot be told where a word ends. There the check would rather
