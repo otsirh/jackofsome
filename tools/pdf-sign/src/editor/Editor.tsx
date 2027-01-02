@@ -1,8 +1,8 @@
 import {
   belongsToField, bringIntoView, bringMissingIntoView, builtIn, Button, DownloadButton, downloadBytes, forgetFailures, formatPercent, hasUnsavedWork,
-  Hint, historyShortcut, ignoreHeldKey, isAtWork, keepAsking, LoadError, loadOnce, MissingNotice, newFileName, Notices, Outdated, Sentence, setApart,
-  Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useSlow, useUnsavedGuard, useUpToDate, visiblePart, type History,
-  type Way,
+  Hint, historyShortcut, ignoreHeldKey, isAtWork, isOldChrome, keepAsking, LoadError, loadOnce, MissingNotice, newFileName, Notices, Outdated, Sentence,
+  setApart, Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useSlow, useUnsavedGuard, useUpToDate, visiblePart,
+  type History, type Way,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -38,6 +38,8 @@ type Tool = (typeof TOOLS)[number];
 
 /** What the browser calls its own Undo and Redo. */
 const OWN_UNDO: Record<string, 'undo' | 'redo'> = { historyUndo: 'undo', historyRedo: 'redo' };
+/** Before it takes something back, today's Chrome names the box where it does so, and Chrome 109 the one where the cursor is. */
+const NAMES_WRONG_BOX = isOldChrome();
 
 const MARK_SIZE = 14;
 const SIGNATURE_WIDTH = 150;
@@ -61,6 +63,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const entry = useRef<Entry | null>(null);
   /** Whether the browser is taking something back right now. */
   const isUndoing = useRef(false);
+  /** The text on the page that somebody has typed in, and whether the browser has taken back all of that. */
+  const typedIn = useRef<{ id: string; isBack: boolean } | null>(null);
   const { dropped, toDrag } = useDragged(({ dataset }) => pdf.widgets.find(({ id }) => id === dataset.field)?.field);
   /** What Undo or Redo has led from, and what to. */
   const [turned, setTurned] = useState<[from: Work, to: Work] | null>(null);
@@ -425,7 +429,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     const isNext = isUndoing.current;
     isUndoing.current = true;
     setTimeout(() => (isUndoing.current = false));
-    if (!isAtRest(event.target)) return;
+    // With nothing of its own left in the open text, the browser goes on to the form.
+    const isOver = draft !== null && (typedIn.current?.id !== draft.id || (typedIn.current.isBack && way === 'undo'));
+    if (!isAtRest(event.target) && !(isOver && NAMES_WRONG_BOX)) return;
     event.preventDefault();
     // One press takes back one thing, and not what lies behind a text or a signature that is only being made.
     if (!isNext && !draft && !signing) turn(way);
@@ -619,6 +625,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                   onType={(text, typing) => {
                     const next = { ...draft, text };
                     setDraft(next);
+                    const before = items.find(({ id }) => id === draft.id);
+                    typedIn.current = { id: draft.id, isBack: typing === 'historyUndo' && text === (before?.kind === 'text' ? before.text : '') };
                     if (typing === 'deleteByDrag' && dropped.current?.box.dataset.field) moveOut(next);
                   }}
                   onResize={(larger) => {
