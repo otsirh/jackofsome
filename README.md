@@ -2937,6 +2937,8 @@ look the same as the old one only in the others, so the original stays:
   `Filter` is not in one, or the other way round, which pdf.js passes over. What the others do has not been tried;
 - an image with a hard mask (`Mask`) and something in the place of the soft one that is none. pdf.js looks at neither
   then, and shows what would be hidden;
+- an image whose mask does not say how large it is. To pdf.js it is as large as the image then, so with a smaller image
+  it would be another mask;
 - a JPEG with the mark of JFIF in which that of Adobe, or the names of the parts, say that the colors are stored as red,
   green and blue. A browser goes by the first and pdf.js by the second. The others have not been tried either;
 - `CalRGB` in a palette, reversed or with 2 bits. Chrome heeds the calibration there, but not in plain bytes, which are

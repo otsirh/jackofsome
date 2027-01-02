@@ -205,6 +205,8 @@ test('pictures of any kind it does not know for safe are left alone, byte for by
       Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', DecodeParms: { Predictor: 16, Colors: 3, Columns: 100 },
     }),
     StencilByANumber: (doc) => picture(doc, flat(10_000, 46), { Width: 100, Height: 100, ColorSpace: 'DeviceGray', Filter: 'FlateDecode', ImageMask: 1 }),
+    // pdf.js takes such a mask for as wide as the picture, and with a narrower one it would be another mask.
+    MaskOfNoWidth: (doc) => jpeg(doc, 800, 600, 50_011, { SMask: picture(doc, noise(1300, 49), { Height: 10, ColorSpace: 'DeviceGray' }) }),
     // Something is in the place of the soft mask that is none. pdf.js does not look at the other one then, and shows what that hides.
     NoMaskInItsPlace: (doc) => picture(doc, flat(30_000, 47), {
       Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', SMask: 1,

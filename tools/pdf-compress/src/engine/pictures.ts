@@ -114,8 +114,12 @@ function pictureIn(stream: PDFRawStream): Omit<Picture, 'ref' | 'stream'> | null
   const space = dict.lookup(name('ColorSpace'));
   const soft = dict.lookup(name('SMask'));
   const rigid = soft instanceof PDFStream && soft.dict.has(name('Matte'));
+  const hard = dict.lookup(name('Mask'));
   // With anything else in the place of the soft mask, pdf.js looks at neither of the two, and shows what the other one should hide.
-  if (soft && soft !== PDFNull && !(soft instanceof PDFStream) && dict.lookup(name('Mask')) instanceof PDFStream) return null;
+  if (soft && soft !== PDFNull && !(soft instanceof PDFStream) && hard instanceof PDFStream) return null;
+  // A mask that does not say its size is as large as the picture to pdf.js, and with a smaller picture it would be read as another one.
+  const held = [soft, hard].find((one) => one instanceof PDFStream);
+  if (held && !(measures(held.dict).width > 0 && measures(held.dict).height > 0)) return null;
 
   let components: Components | null;
   let packed: Packed | null = null;
