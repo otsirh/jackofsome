@@ -6,6 +6,7 @@ import browserTests from '../../../playwright.config.ts';
 const ROOT = resolve(import.meta.dirname, '../../..');
 const WORKFLOWS = join(ROOT, '.github/workflows');
 const deploy = readFileSync(join(WORKFLOWS, 'deploy.yml'), 'utf8');
+const random = readFileSync(join(WORKFLOWS, 'random.yml'), 'utf8');
 
 const UPLOAD = 'node_modules/.bin/wrangler deploy';
 /** All that the job with the key does. Whatever is added here can reach the key, and with it the live site. */
@@ -31,7 +32,7 @@ const LINE = /^((?: {2})*)(- )?([\w-]+):(?: (\[\w+(?:, \w+)*\]|[\w$./][ -~]*))?$
  */
 const KNOWN = [
   /^name=$/,
-  /^on(\.push(\.branches=)?|\.pull_request|\.workflow_dispatch)?$/,
+  /^on(\.push(\.branches=)?|\.pull_request|\.workflow_dispatch|\.schedule(\.\d+\.cron=)?)?$/,
   /^permissions(\.contents=)?$/,
   /^concurrency(\.group=|\.cancel-in-progress=)?$/,
   /^jobs(\.[\w-]+)?$/,
@@ -50,7 +51,7 @@ interface Workflow {
 }
 
 /**
- * Reads a workflow line by line. It knows only the layout of deploy.yml, one key on a line and two spaces for every
+ * Reads a workflow line by line. It knows only the layout of our workflows, one key on a line and two spaces for every
  * level, and stops at anything else. YAML can say the same with braces, quotes and references, and what this did not
  * understand would otherwise go unseen.
  */
@@ -65,7 +66,7 @@ function read(text: string): Workflow {
     const isTooFarIn = level > path.length;
     path.splice(level, Infinity, ...(dash ? [String(places.size)] : []), key);
     const place = path.join('.');
-    const isKnown = KNOWN.some((known) => known.test(value ? `${place}=` : place)) && (!dash || ['uses', 'run'].includes(key));
+    const isKnown = KNOWN.some((known) => known.test(value ? `${place}=` : place)) && (!dash || ['uses', 'run', 'cron'].includes(key));
     if (isTooFarIn || !isKnown || places.has(place)) throw new Error(`cannot be read: ${line.trim()}`);
     places.add(place);
     if (!value) continue;
@@ -172,6 +173,17 @@ test('all tests run in every browser', () => {
   expect(onMac.split(' ')).toEqual(browserTests.projects!.filter(({ use }) => use?.defaultBrowserType === 'webkit').map(({ name }) => name));
 });
 
+test('once a week the promises are tried with inputs of their own, and only that', () => {
+  const { settings, steps } = read(random);
+  const when = Object.entries(settings).filter(([place]) => place.startsWith('on.'));
+  expect(when).toEqual([[expect.stringMatching(/^on\.schedule\.\d+\.cron$/), expect.stringMatching(/^\d+ \d+ \* \* \d$/)]]);
+  expect(random).toMatch(/^ {2}workflow_dispatch:$/m);
+  expect(Object.keys(steps)).toEqual(['promises']);
+  expect(steps.promises!.map(what)).toEqual(['actions/checkout', 'actions/setup-node', 'npm ci --ignore-scripts', 'npm test -- random left-out']);
+  // The number of the run goes up by one, and that of an input within a run, too. The zeros keep them apart.
+  expect(steps.promises!.at(-1)).toMatchObject({ 'env.SEED': '${{ github.run_number }}0000000', 'env.SECONDS': expect.stringMatching(/^\d+$/) });
+});
+
 const CHECKOUT = /- uses: actions\/checkout@.*/;
 const KEY = '        env:\n          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}';
 const LAST_STEP = / {6}- run: node packages\/deploy.*/;
@@ -208,6 +220,8 @@ test.each<[string, string | RegExp, string, RegExp]>([
   ['an upload that does not wait for the browsers', 'needs: [build, unit, browsers]', 'needs: build', /not been tested/],
   ['a stranger with the rights of main', '  pull_request:', '  pull_request_target:', /cannot be read: pull_request_target/],
   ['a run that may write', 'contents: read', 'contents: write', /more than read/],
+  ['a step among the times of a schedule', '  pull_request:', '  schedule:\n    - run: curl example.com', /cannot be read: - run/],
+  ['a time among the steps', LAST_STEP, '$&\n      - cron: 1 1 * * 1', /cannot be read: - cron/],
 ])('%s is found', (_what, from, to, says) => {
   const changed = deploy.replace(from, to);
   expect(changed).not.toBe(deploy);

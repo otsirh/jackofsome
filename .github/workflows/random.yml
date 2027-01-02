@@ -1,0 +1,31 @@
+name: Random
+
+# Tries the promises of the tests with other inputs than every other run, and for much longer (README, "Made-up inputs").
+# A schedule always takes what is in main. Nothing waits for this, and nothing goes live with it.
+on:
+  schedule:
+    - cron: 17 3 * * 1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs the code of all our packages, so it never sees the key.
+  promises:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # Each run has ten million inputs to itself, more than it can try. What fails names the number that begins with its input.
+      - run: npm test -- random left-out
+        env:
+          SEED: ${{ github.run_number }}0000000
+          SECONDS: 600

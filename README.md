@@ -1356,6 +1356,22 @@ lets it go on without them, also if the tab is hidden in the middle.
 Chromium makes files of pictures only while a page has nothing else to do, and in a hidden tab it does not begin with
 one until a second is over. A worker need not wait, so there it makes them (see [Images](#images)).
 
+### Made-up inputs
+
+Examples check what somebody thought of. `promise()` in `packages/kit/test/promise.ts` is for the rest: a test says how
+an input is made up by chance, and what has to hold for every one. `npm test` always tries the same few hundred or
+thousand. If a promise breaks, the test cuts away all of the input that does not matter, shows the rest, and names a
+number:
+
+    SEED=70307 npm test -- tools/pdf-pages/test/random.test.ts
+
+begins with that very input. `SECONDS=60` goes on with further ones for a minute per promise. What a promise finds gets
+an ordinary test of its own. What never comes to an end is named too, and then the process is stopped.
+
+The PDF tools get a document with something of everything in it (`packages/pdf/test/rich.ts`), in which one value is
+wrong. What pdf.js showed of it before, it has to show afterwards, and nothing may be left of what was taken out or
+covered. A tool may turn such a file down, but not stumble over it.
+
 ### Browser tests
 
 `npm run e2e` builds the site and uses it the way a person does, in Chromium, in Firefox, in WebKit, which is the engine
@@ -1469,6 +1485,10 @@ the unit tests on Linux and on Windows, and `browsers` the browser tests on what
 two for each browser, with half of the tests. `deploy` uploads what was stored, and then checks that https://jackofsome.com
 answers with it. All of it takes less than half an hour. If anything fails before the upload, the site stays as it was.
 What the browser tests saw can be downloaded from the page of that run for a while.
+
+Once a week `.github/workflows/random.yml` tries the promises (see "Made-up inputs") for about half an hour, on what is
+in `main` and with inputs that no run had before. It changes nothing and has no key. If it fails, its log has the
+`SEED`.
 
 At times GitHub has no Mac to spare (seen on 2027-01-01). A job that has waited a quarter of an hour for one in vain is
 cancelled, with the words "The job was not acquired by Runner", and nothing is uploaded. Nothing is wrong with the site
