@@ -1334,6 +1334,11 @@ What holds it:
   oldest browsers lacks may be asked for only if it is on the list there, with the reason why the site can do without.
   On 2027-01-02 the browsers themselves were asked for 760 of these names, and the data was wrong about none. The test
   does not see what a package asks for, such as pdf.js. That takes `ageBrowser()`.
+- Up to version 17, a search in Safari goes on in the middle of a character that takes two places in a text, such as an
+  emoji or `𠮷`, when nothing fits all of it. There `\p{Cs}` and everything like `[^\p{L}]` find its second half, and it
+  falls apart. So a pattern with the flag `u` asks for half of a character only by `HALF` or `orHalf()` from the kit,
+  which look whether the other half is there. What fits anything else leaves halves out by name: `[^\p{L}\p{Cs}]`. A
+  unit test sees to the first of the two. Nothing but the real browser shows the second.
 - A rule that is left out takes with it whatever stands in the same list, and the build makes one rule of several that say
   the same. It parts them again if it is told the browsers by name: by `es2023` it understands a Firefox of 2025 where
   styles are concerned. What an old browser has to do without can be asked with `@supports`. Chrome 109 cannot mix colors,

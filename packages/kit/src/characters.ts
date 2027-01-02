@@ -1,3 +1,4 @@
+import { orHalf } from './half.ts';
 import { useLang, useMessages, type Lang } from './i18n.ts';
 import type { Texts } from './locales/en.ts';
 import { messages } from './messages.ts';
@@ -8,13 +9,16 @@ import { setApart } from './Sentence.tsx';
  * that look the same, and a program turns down a text that looks right.
  */
 
+const NOTHING_TO_SHOW = String.raw`\0-\x08\n-\x1f\x7f-\x9f\u2028\u2029\ufff9-\ufffc\p{DI}\p{NChar}`;
 /**
- * What has nothing to show, for the brackets of a regular expression: control characters, soft hyphens, spaces without any
- * width, marks that turn the direction, halves of characters, the place of a picture.
+ * A character that has nothing to show, for a regular expression with the flag `u`: a control character, a soft hyphen, a space
+ * without any width, a mark that turns the direction, half of a character, the place of a picture.
  */
-export const UNSEEN = String.raw`\0-\x08\n-\x1f\x7f-\x9f\u2028\u2029\ufff9-\ufffc\p{Cs}\p{DI}\p{NChar}`;
-/** What is as empty as an ordinary space, but another character. */
+export const UNSEEN = orHalf(NOTHING_TO_SHOW);
+/** What is as empty as an ordinary space, but another character. This is for the brackets of a regular expression. */
 export const BLANK = String.raw`\t\xa0\u1680\u2000-\u200a\u202f\u205f\u2800\u3000`;
+/** Either of the two, for a regular expression with the flag `u`. */
+export const BLANK_OR_UNSEEN = orHalf(BLANK + NOTHING_TO_SHOW);
 
 /**
  * Letters and signs, each with those that are taken for it. Here is what a keyboard, a word processor or a swindler puts into
@@ -47,7 +51,7 @@ const TAKEN_FOR_OTHERS = new RegExp(`[${[...LOOKS.keys()].join('')}]`, 'gu');
  * digit as well, but m² is not m2.
  */
 const FORMS = String.raw`\u2160-\u217f\u2f00-\u2fd5\ufb00-\ufbff\ufe50-\ufe6b\ufe80-\ufefc\uff01-\uffdc\uffe0-\uffe2\uffe4-\uffee`;
-const NOT_PLAIN = new RegExp(`([${BLANK}])|([${UNSEEN}])|[${FORMS}]`, 'gu');
+const NOT_PLAIN = new RegExp(`([${BLANK}])|(${UNSEEN})|[${FORMS}]`, 'gu');
 
 /** Two texts have the same look if a reader could not tell them apart. It is for comparing only: a text is shown as it is. */
 export function lookOf(text: string): string {
@@ -93,7 +97,7 @@ export function hasDouble(letter: string): boolean {
 export type Kind = 'tab' | 'noBreak' | 'space' | 'unseen' | 'wide' | 'narrow' | Alphabet | 'other';
 
 const IS_BLANK = new RegExp(`^[${BLANK}]`, 'u');
-const IS_UNSEEN = new RegExp(`^[${UNSEEN}]`, 'u');
+const IS_UNSEEN = new RegExp(`^${UNSEEN}`, 'u');
 
 /** What a character is that cannot be seen, or that could be taken for `like`. Null if it is just what it looks like. */
 export function kindOf(character: string, like: string): Kind | null {

@@ -271,7 +271,7 @@ function isSpacedLike(text: string, from: number, to: number, own: string): bool
   const outside = [/[\p{L}\p{N}\ufffd]\p{M}* *(\t*)$/u.exec(before), /^ *(\t*)[\p{L}\p{N}\ufffd]/u.exec(after)];
   if (outside.some((side) => side && side[1]!.length < inside)) return false;
   if (!/^\p{Lu}/u.test(own) || /^\p{Lu}/u.test(place)) return true;
-  return isApart && !/(?:^|[^\p{L}\p{M}\p{N}])\p{L}\p{M}*[ \n]$/u.test(before);
+  return isApart && !/(?:^|[^\p{L}\p{M}\p{N}\p{Cs}])\p{L}\p{M}*[ \n]$/u.test(before);
 }
 
 /** What ends a line, or a part of one that has nothing to do with the rest. */

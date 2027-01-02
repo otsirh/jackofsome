@@ -4,8 +4,8 @@ import { compare, type CompareOptions, type Line, type Row } from '../src/compar
 
 const exact = { ignoreCase: false, ignoreSpaces: false };
 
-const IS_UNSEEN = new RegExp(`^[${UNSEEN}]$`, 'u');
-const IS_ODD = new RegExp(`^[${UNSEEN}${BLANK}]$`, 'u');
+const IS_UNSEEN = new RegExp(`^${UNSEEN}$`, 'u');
+const IS_ODD = new RegExp(`^(?:${UNSEEN}|[${BLANK}])$`, 'u');
 /** Every character that has nothing to show or is as empty as a space, but the two that end a line. */
 const ALL = Array.from({ length: 0x110000 }, (_, code) => String.fromCodePoint(code)).filter((character) => IS_ODD.test(character) && !/[\n\r]/.test(character));
 const without = (alike: RegExp) => ALL.filter((character, index) => !alike.test(character) || index % 50 === 0);

@@ -1,3 +1,4 @@
+import { orHalf } from '@jackofsome/kit';
 import { fontFile, letters, u16, type FontParts } from '../engine/font-file.ts';
 import { ATTACHED, IN_TWO, JOINED, JOINING, ONE_IN_TAMIL } from '../engine/letters.ts';
 
@@ -46,7 +47,7 @@ const PICTURE = kindOf('\\p{Extended_Pictographic}', true);
  * The characters that it has no glyph for. With a circle there, browsers would put one under a sign without a letter. And where
  * a font knows nothing of Thai, they look among the private ones for signs in other places.
  */
-const LEFT_OUT = /[\u25cc\p{Cs}\p{Co}]/u;
+const LEFT_OUT = new RegExp(orHalf(String.raw`\u25cc\p{Co}`), 'u');
 
 let runs: FontParts['runs'] | undefined;
 

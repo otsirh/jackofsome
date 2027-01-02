@@ -98,6 +98,11 @@ test('one press touches nothing before the first of them or after the last', () 
   expect(ordinarySpaces('[1,\n\u{e0020}\n2]')).toEqual({ start: 4, end: 6, text: ' ' });
 });
 
+test('one press also finds it after millions of spaces', () => {
+  // A browser can take so many in one go, but not one by one.
+  expect(ordinarySpaces(`[1,${' '.repeat(2e7)}\u00a02]`)).toMatchObject({ text: ' ' });
+});
+
 test('one press changes nothing that is inside quotes', () => {
   const inside = '"a\u00a0b\u200b\\"\u00a0,\u00a0\\\\"';
   expect(afterPress(`{${inside}:\u00a0[${inside},\u00a0${inside}]}`)).toBe(`{${inside}: [${inside}, ${inside}]}`);

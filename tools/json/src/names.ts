@@ -1,4 +1,4 @@
-import { BLANK, FROM_RIGHT, setApart, UNSEEN } from '@jackofsome/kit';
+import { BLANK_OR_UNSEEN, FROM_RIGHT, setApart, UNSEEN } from '@jackofsome/kit';
 import { beginning } from './beginning.ts';
 
 /** A letter or a sign that is not one of ASCII, and can be seen. */
@@ -7,10 +7,10 @@ const LETTER = String.raw`[^\0-\x7f\p{Cf}]`;
  * One of these characters, unless it belongs to the letters beside it. There it is all right: what parts two letters of
  * Persian, what joins an emoji, the wide space between two words of Japanese, and what makes a black flag that of England.
  */
-const stray = (these: string): string =>
-  String.raw`[${these}](?<!${LETTER}(?:\p{M}|[\u200c\u200d\u3000](?=${LETTER}))|\ufe0f(?=\u20e3)|\u{1f3f4}[\u{e0020}-\u{e007f}]{1,8})`;
+const stray = (one: string): string =>
+  String.raw`${one}(?<!${LETTER}(?:\p{M}|[\u200c\u200d\u3000](?=${LETTER}))|\ufe0f(?=\u20e3)|\u{1f3f4}[\u{e0020}-\u{e007f}]{1,8})`;
 /** What nobody can see in a key, or would take for an ordinary space. */
-const HIDDEN = new RegExp(stray(BLANK + UNSEEN), 'gu');
+const HIDDEN = new RegExp(stray(BLANK_OR_UNSEEN), 'gu');
 /**
  * What nobody can see in a value, or several of them in a row. The end of a line can be seen there. A space that keeps two
  * words in one row is nothing odd in a whole sentence, and the sentences of some languages are full of them.

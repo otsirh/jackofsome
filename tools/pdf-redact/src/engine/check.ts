@@ -1,3 +1,4 @@
+import { HALF } from '@jackofsome/kit';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { annotationTexts, tidy } from './hidden.ts';
 import { textOn } from './letters.ts';
@@ -51,13 +52,16 @@ export async function check(bytes: Uint8Array, doc: PDFDocumentProxy, hidden: st
   return { leftovers: left.map((text) => ({ text, pages: pages.get(text) ?? [] })), unreadOn, closed };
 }
 
+/** What is no letter and no digit, as much of it as there is in a row. */
+const BETWEEN_WORDS = new RegExp(String.raw`(?:[^\p{L}\p{N}\p{Cs}\ufffd]|${HALF})+`, 'gu');
+
 /**
  * Whether the name of the file says what was under the boxes. A statement is often named after its
  * account and a contract after its person, and the name goes wherever the file goes.
  */
 export function named(fileName: string, hidden: string[]): boolean {
   // A name is written with whatever its program allows between the words, and often without the marks of its letters.
-  const plain = (text: string) => read(text).text.replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}\ufffd]+/gu, ' ').trim();
+  const plain = (text: string) => read(text).text.replace(/\p{M}/gu, '').replace(BETWEEN_WORDS, ' ').trim();
   const name = fileName.replace(/\.pdf$/i, '');
   const [asWritten, bare] = [read(name), read(plain(name))];
   // With nothing between its parts, the day of a date would be a number of its own.
@@ -85,7 +89,7 @@ function termsOf(hidden: string[]): string[] {
     add(line);
     // A long number or an address for mail says whose the document is wherever it stands, also when
     // the box took more of the line with it. A number may be written in groups.
-    for (const number of line.match(/\p{N}(?:[ .\-/]?\p{N})+/gu) ?? []) if (number.replace(/\P{N}/gu, '').length >= 6) add(number);
+    for (const number of line.match(/\p{N}(?:[ .\-/]?\p{N})+/gu) ?? []) if (number.replace(/[^\p{N}\p{Cs}]/gu, '').length >= 6) add(number);
     for (const word of line.split(' ')) if (word.includes('@')) add(tidy(word));
   }
   return [...terms.values()];

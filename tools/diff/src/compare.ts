@@ -1,4 +1,4 @@
-import { alphabetOf, BLANK, composed, hasDouble, kindOf, lookOf, UNSEEN, type Kind } from '@jackofsome/kit';
+import { alphabetOf, BLANK, BLANK_OR_UNSEEN, composed, hasDouble, kindOf, lookOf, UNSEEN, type Kind } from '@jackofsome/kit';
 import { diffArrays } from 'diff';
 
 export interface CompareOptions {
@@ -435,7 +435,7 @@ const TOKENS = new RegExp([
 ].join('|'), 'gu');
 /** Any single character. The three parts of a Korean one can be characters of their own. Nothing is written on what nobody can see. */
 const CHARACTER = new RegExp(
-  String.raw`[${UNSEEN}]|(?:(?:[\u1100-\u1112][\u1161-\u1175]|[\uAC00-\uD7A3])[\u11A8-\u11C2]?|\p{Regional_Indicator}{2}|[^])${ATTACHED}`, 'gu',
+  String.raw`${UNSEEN}|(?:(?:[\u1100-\u1112][\u1161-\u1175]|[\uAC00-\uD7A3])[\u11A8-\u11C2]?|\p{Regional_Indicator}{2}|[^])${ATTACHED}`, 'gu',
 );
 
 /**
@@ -447,15 +447,15 @@ const UNSPACED = String.raw`\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\u3006\u30FC\uFF70\u
 const RUN = new RegExp(String.raw`((?=\p{L})[${UNSPACED}][${UNSPACED}\p{M}\u200C\u200D]*)`, 'u');
 
 /** Such a letter and the spaces after it, which need not be the end of a word. Two of the Khmer ones cannot be seen, and can stand anywhere. */
-const SPACED = new RegExp(String.raw`(?![${UNSEEN}])([${UNSPACED}])[\s\u200B]+`, 'gu');
+const SPACED = new RegExp(String.raw`(?!${UNSEEN})([${UNSPACED}])[\s\u200B]+`, 'gu');
 
 /**
  * Korean has spaces, also around words written with Chinese characters. A line may have only such words in one version
  * and Korean letters in the other, so one Korean line is enough for both to be cut at spaces only. Four of the letters
  * cannot be seen, and people put them into texts in any language.
  */
-const KOREAN = new RegExp(String.raw`(?=\p{sc=Hang})[^${UNSEEN}]`, 'u');
-const UNSEEN_AT_END = new RegExp(`[${UNSEEN}]+$`, 'u');
+const KOREAN = new RegExp(String.raw`(?=\p{sc=Hang})(?!${UNSEEN})`, 'u');
+const UNSEEN_AT_END = new RegExp(`${UNSEEN}+$`, 'u');
 
 /** Divides letters that have no spaces between the words. */
 type Cut = (run: string) => string[];
@@ -719,9 +719,9 @@ function markWhole(words: Piece[], others: Piece[], isSpacing: boolean): void {
 const LATIN = /\p{sc=Latn}/u;
 const NOT_LATIN = /[\p{sc=Cyrl}\p{sc=Grek}\p{sc=Armn}]/u;
 const SPACE = new RegExp(`^[${BLANK}]`, 'u');
-const IS_UNSEEN = new RegExp(`^[${UNSEEN}]`, 'u');
+const IS_UNSEEN = new RegExp(`^${UNSEEN}`, 'u');
 /** What is empty, or has no look. */
-const ODD = new RegExp(`[${BLANK}${UNSEEN}]`, 'u');
+const ODD = new RegExp(BLANK_OR_UNSEEN, 'u');
 
 /** Letters that have the same form whatever stands beside them: those of Europe, Korea, China and Japan. */
 const APART = String.raw`\p{sc=Latn}\p{sc=Cyrl}\p{sc=Grek}\p{sc=Armn}\p{sc=Hang}\p{sc=Hani}\p{sc=Hira}\p{sc=Kana}`;
@@ -730,7 +730,7 @@ const AT_HOME = new RegExp([
   // The flag of England is a black one with letters behind it, and a figure on a key is one with a frame around it.
   String.raw`\u{1F3F4}[\u{E0020}-\u{E007F}]+`, String.raw`[\d#*]\uFE0F\u20E3`,
   // What joins two pictures into one, or the letters of Persian and Hindi, or keeps them from it.
-  String.raw`(?![${APART}${UNSEEN}])[\p{L}\p{Extended_Pictographic}\p{Regional_Indicator}](?:(?![${UNSEEN}])[\p{M}\p{Emoji_Modifier}])*\p{VS}?[\u200C\u200D]`,
+  String.raw`(?![${APART}]|${UNSEEN})[\p{L}\p{Extended_Pictographic}\p{Regional_Indicator}](?:(?!${UNSEEN})[\p{M}\p{Emoji_Modifier}])*\p{VS}?[\u200C\u200D]`,
   // What chooses one form of a picture, of a Chinese character or of a Mongolian letter.
   String.raw`[\p{Extended_Pictographic}\p{sc=Hani}\p{sc=Mong}]\p{VS}`,
 ].join('|'), 'gu');
@@ -768,10 +768,10 @@ function toLine(line: string, words: Piece[]): Omit<Line, 'number'> {
   return { parts, ...(odd.size > 0 && { odd: [...odd.values()] }) };
 }
 
-const ALL_UNSEEN = new RegExp(`^[${UNSEEN}]+$`, 'u');
+const ALL_UNSEEN = new RegExp(`^${UNSEEN}+$`, 'u');
 
 /** Letters in a row, each of them in one piece. After the first piece come accents, or the parts of a Korean letter. */
-const IN_ONE = /[^\p{M}\u1161-\u1175\u11A8-\u11C2]+(?![\p{M}\u1161-\u1175\u11A8-\u11C2])/gu;
+const IN_ONE = /[^\p{M}\p{Cs}\u1161-\u1175\u11A8-\u11C2]+(?![\p{M}\u1161-\u1175\u11A8-\u11C2])/gu;
 
 /** Finds the lines with a letter that is not marked, and yet is stored differently in the two versions. */
 function findPieces(rows: Row[], options: CompareOptions): Comparison['inPieces'] {

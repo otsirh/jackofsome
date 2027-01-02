@@ -1,4 +1,4 @@
-import { BLANK, lookOf, UNSEEN } from '@jackofsome/kit';
+import { BLANK, BLANK_OR_UNSEEN, lookOf, UNSEEN } from '@jackofsome/kit';
 
 /**
  * Our own parser instead of JSON.parse, for three reasons: it says where and
@@ -77,11 +77,11 @@ const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 const WORD = /[\p{L}\p{N}_$.+-]+/uy;
 const SPACE = /[ \t\r\n]*/y;
 /** What is taken for a space too, because it is as empty as one, or cannot be seen at all. */
-const ODD_SPACE = new RegExp(`(?![\t\r\n])[${BLANK}${UNSEEN}]`, 'uy');
+const ODD_SPACE = new RegExp(`(?![\t\r\n])${BLANK_OR_UNSEEN}`, 'uy');
 const EVERY_ODD_SPACE = new RegExp(ODD_SPACE, 'gu');
-const ANY_SPACE = new RegExp(`[ ${BLANK}${UNSEEN}]*`, 'uy');
+const ANY_SPACE = new RegExp(`(?:[ ${BLANK}]+|${UNSEEN})*`, 'uy');
 /** The rest of a word or a number that only seems to have an end here, because what stands before the rest cannot be seen. */
-const GOES_ON = new RegExp(`(?:(?![\t\r\n])[${UNSEEN}])+[\\p{L}\\p{N}_$.+-]`, 'uy');
+const GOES_ON = new RegExp(`(?:(?![\t\r\n])${UNSEEN})+[\\p{L}\\p{N}_$.+-]`, 'uy');
 const PLAIN = /[^"\\\u0000-\u001f]*/y;
 /** All up to the next space or sign, as a person sees it. No word is longer, and no number that anybody wrote by hand. */
 const STRETCH = new RegExp(`[^ \\n\\r${BLANK},:{}[\\]"，、،：｛｝［］＂]{0,100}`, 'uy');

@@ -31,7 +31,7 @@ const OTHER_CODES = new RegExp(`[${Object.keys(SAME_SIGN).join('')}]`, 'gu');
  * What a font has nothing to show for. But a selector after a Chinese character says which form of it a name is written
  * with, and a joiner before a picture makes one of several: a family.
  */
-const NOT_SHOWN = new RegExp(`(\\p{sc=Han}\\p{VS}|\\u200d\\p{Extended_Pictographic})|[${UNSEEN}]`, 'gu');
+const NOT_SHOWN = new RegExp(`(\\p{sc=Han}\\p{VS}|\\u200d\\p{Extended_Pictographic})|${UNSEEN}`, 'gu');
 /** The line break, and what stands for a missing letter in a Korean syllable. */
 const KEPT = /[\n\u115f\u1160]/;
 /** What joins letters, keeps them apart, or keeps their marks in order. */

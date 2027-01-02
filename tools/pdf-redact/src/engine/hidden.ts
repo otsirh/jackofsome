@@ -1,3 +1,4 @@
+import { HALF } from '@jackofsome/kit';
 import { stepsOf } from '@jackofsome/pdf';
 import { lyingOn } from '@jackofsome/pdf/lying';
 import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -298,10 +299,13 @@ export function spelledOut(address: string): string {
   }
 }
 
+/** What is no letter and no digit, at either end. */
+const AT_EDGES = new RegExp(String.raw`^(?:[^\p{L}\p{N}\ufffd]|\u0640)+|(?:[^\p{L}\p{M}\p{N}\p{Cs}\ufffd]|${HALF})+$`, 'gu');
+
 /**
  * Without what the edge of a box catches by chance: the spaces and punctuation at the ends, and the line that Arabic draws its
  * words out with. A mark over or after a letter is a part of it.
  */
 export function tidy(text: string): string {
-  return text.replace(/\v/g, '').replace(/\s+/g, ' ').replace(/^(?:[^\p{L}\p{N}\ufffd]|\u0640)+|[^\p{L}\p{M}\p{N}\ufffd]+$/gu, '');
+  return text.replace(/\v/g, '').replace(/\s+/g, ' ').replace(AT_EDGES, '');
 }

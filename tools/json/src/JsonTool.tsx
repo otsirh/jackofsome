@@ -1,6 +1,6 @@
 import {
-  awaiting, CopyButton, DownloadButton, downloadBytes, emptyBox, hasUnsavedText, keep, kindOf, lookOf, savedElsewhere, Sentence, setApart, showInText,
-  TextPane, useMessages, useNameOf, usePrinting, useUpToDate, writingOf,
+  awaiting, CopyButton, DownloadButton, downloadBytes, emptyBox, HALF, hasUnsavedText, keep, kindOf, lookOf, savedElsewhere, Sentence, setApart,
+  showInText, TextPane, useMessages, useNameOf, usePrinting, useUpToDate, writingOf,
   type TextBox, type ToolProps, type Way,
 } from '@jackofsome/kit';
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -202,7 +202,7 @@ function Excerpt({ source, problem: { offset, found } }: { source: string; probl
   const before = source.slice(source.lastIndexOf('\n', offset - 1) + 1, offset);
   const after = source.slice(offset + found.length).split('\n', 1)[0]!;
   // The cut can go through the middle of an emoji, and half of one is not a character.
-  const whole = (text: string) => text.replace(/\p{Surrogate}/gu, '');
+  const whole = (text: string) => text.replace(new RegExp(HALF, 'gu'), '');
   const start = (before.length > 40 ? '…' : '') + whole(before.slice(-40));
   const spot = lookOf(found).trim() ? found : ' ';
   const end = whole(after.slice(0, 40)) + (after.length > 40 ? '…' : '');

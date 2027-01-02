@@ -1,4 +1,5 @@
 import { crc32 } from './crc32.ts';
+import { orHalf } from './half.ts';
 import type { Lang } from './i18n.ts';
 import { isInsideApp } from './insideApp.ts';
 import { FileError, readBytes } from './reading.ts';
@@ -167,6 +168,8 @@ const LONGEST_NAME = 230;
  * be taken out of a ZIP. On Windows Chromium puts the same sign in front of it.
  */
 const DEVICE = /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9¹²³]) *(\.|$)/i;
+/** Direction marks, which can pass "fdp.exe" off as "exe.pdf", and what is no character, such as half an emoji. */
+const NOT_IN_NAMES = new RegExp(orHalf(String.raw`\p{Bidi_Control}\p{Noncharacter_Code_Point}`), 'gu');
 
 /**
  * The name for a finished file: that of the file it was made from, with a new ending in place of its extension, such as
@@ -178,14 +181,13 @@ export function newFileName(oldName: string, ending: string): string {
   const clean = oldName
     // Line breaks, more than anything else. The words around them stay apart.
     .replace(/[\p{Cc}\u2028\u2029]+/gu, ' ')
-    // Direction marks, which can pass "fdp.exe" off as "exe.pdf", and what is no character, such as half an emoji.
-    .replace(/[\p{Bidi_Control}\p{Cs}\p{Noncharacter_Code_Point}]/gu, '')
+    .replace(NOT_IN_NAMES, '')
     // Windows takes none of these. Chromium and Firefox put the same sign in their place.
     .replace(/[/\\:*?"<>|]/g, '_');
   // A file whose name starts with a dot is hidden from the person who looks for it.
   const seen = baseName(clean).replace(/^[\s.]*\./, '');
   const name = beginning(DEVICE.test(seen + ending) ? `_${seen}` : seen, LONGEST_NAME - bytesIn(ending));
-  const visible = /[^\s\p{Default_Ignorable_Code_Point}]/u.test(name);
+  const visible = /[^\s\p{Default_Ignorable_Code_Point}\p{Cs}]/u.test(name);
   return `${visible ? name : 'file'}${ending}`;
 }
 
@@ -193,7 +195,7 @@ export function newFileName(oldName: string, ending: string): string {
 function beginning(text: string, bytes: number): string {
   if (bytesIn(text) <= bytes) return text;
   // Firefox before version 125 has no Segmenter. An emoji may lose a part there, but no letter its accent.
-  const letters = Intl.Segmenter ? Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment) : text.match(/\P{M}\p{M}*/gu) ?? [];
+  const letters = Intl.Segmenter ? Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment) : text.match(/[^\p{M}\p{Cs}]\p{M}*/gu) ?? [];
   let kept = '';
   let room = bytes;
   for (const letter of letters) {
