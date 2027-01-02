@@ -3,8 +3,8 @@ import {
 } from '@jackofsome/image';
 import {
   belongsToBrowser, belongsToInputMethod, bringIntoView, bringMissingIntoView, builtIn, Button, Dialog, FileError, filesOf, ignoreHeldKey,
-  isMistake, kitMessages, MissingNotice, Sentence, setApart, Status, STAYS_HERE, useLang, useMessages, useOnePointer, usePixelRatio, useSettled,
-  useSlow, type FileFailure,
+  isMistake, kitMessages, MissingNotice, Sentence, setApart, Status, STAYS_HERE, useLang, useLate, useMessages, useOnePointer, usePixelRatio,
+  useSettled, useSlow, type FileFailure,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { fontsFor, inLettersOf, loadFont, SIGNATURE_FONTS, type SignatureFont } from '../fonts.ts';
@@ -33,7 +33,7 @@ interface Props {
 
 export function SignatureDialog({ onDone, onClose }: Props) {
   const t = useMessages(messages);
-  const { onlyTaken, notOpened, fileFailures } = useMessages(kitMessages);
+  const { onlyTaken, notOpened, fileFailures, late } = useMessages(kitMessages);
   const problems = { ...t, failed: t.photoFailed, ...useMessages(imageMessages), browser: notOpened, ...fileFailures };
   const lacking = useLacking();
   const lang = useLang();
@@ -168,7 +168,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
               {lacking(photo.lacks).map((notice) => <Status key={notice} className="notice"><Sentence>{notice}</Sentence></Status>)}
               {photo.problem === 'refused' ? <ReadBackNotice onRetry={photo.retry} />
                 : photo.problem ? <p className="error" role="alert" ref={bringIntoView}>{problems[photo.problem]}</p>
-                : photo.slow ? <Status className={css.muted}>{t.opening}</Status>
+                : photo.slow ? <Status className={css.muted}>{photo.isLate ? late(1) : t.opening}</Status>
                 : <p className={css.muted}>{t.photoHint}</p>}
               <MissingNotice inPlace />
               <label className="dialog-check">
@@ -358,6 +358,7 @@ function usePhoto() {
   const [opening, setOpening] = useState(false);
   // Most photos are there in a moment, and what is shown only for that long flickers.
   const slow = useSettled(opening, 400) && opening;
+  const isLate = useLate(file);
   /** What was opened last. Without it, the file would have to be there still when the background is wanted back. */
   const [photo, setPhoto] = useState<Photo | null>(null);
   /** The name of the photo, if it came together with others, which are left out. The shell's own message would be behind the dialog. */
@@ -413,5 +414,5 @@ function usePhoto() {
     // It was about the photo before, and this one may have to wait for a file of the site.
     setProblem(null);
   };
-  return { signature, problem, lacks: photo?.lacks, slow, taken, clean, setClean, choose, retry: () => setAttempt(attempt + 1) };
+  return { signature, problem, lacks: photo?.lacks, slow, isLate, taken, clean, setClean, choose, retry: () => setAttempt(attempt + 1) };
 }
