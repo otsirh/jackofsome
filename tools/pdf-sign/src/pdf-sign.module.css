@@ -61,6 +61,10 @@ input.formField[type='checkbox']:checked {
   background: #e6ecff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round'%3E%3Cpath d='M5 13l5 5L19 6'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 input.formField[type='radio']:checked { background: radial-gradient(circle, #000 42%, #e6ecff 46%); }
+/* What only a script of the form ticks. The page is drawn without it, so its frame is ours too. */
+input.formField:is([type='checkbox'], [type='radio']):disabled { outline: var(--pixel) solid #767676; cursor: default; }
+input.formField[type='checkbox']:checked:disabled { background-color: transparent; }
+input.formField[type='radio']:checked:disabled { background: radial-gradient(circle, #000 42%, transparent 46%); }
 /* With a look of its own a list is at least 18 pixels high in Safari, and 15 on an iPhone. It would cover what stands under the field.
    So the arrow is ours, and a list that is only there to be read has none. */
 select.formField:not([multiple]) { appearance: none; }

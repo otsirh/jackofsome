@@ -1,6 +1,6 @@
 import {
   beInsideAnApp, beOnAPhone, brokenStencil, expect, grain, heic, HEIC_DECODER, holdFiles, jpeg, loseFiles, outsideFont, pdf, png, rawPages, rawPdf, stream,
-  sumForm, test, textFile, TOOLS, withoutHeic, type Locator, type Page, type Site, type TestFile,
+  scriptedForm, sumForm, test, textFile, TOOLS, withoutHeic, type Locator, type Page, type Site, type TestFile,
 } from '@jackofsome/e2e';
 import { AT_WORK, storage, WITH_LESS } from './atWork.ts';
 
@@ -387,6 +387,16 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await expect(dialog.getByRole('alert')).toContainText('No signature was found in the photo.');
     await expectNotes(dialog);
     await site.expectToFit('the dialog for one from a photo');
+
+    await site.open('/pdf-sign');
+    await site.drop(scriptedForm(`${LONG}.pdf`, {
+      [`${LONG}1`]: { scripts: { V: 'event.value = "another";' } }, [`${LONG}2`]: { scripts: { V: 'event.rc = false;' } }, [`${LONG}3`]: { isLocked: true, scripts: { C: 'nothing();' } },
+    }));
+    for (const index of [0, 1]) await page.getByRole('textbox').nth(index).fill('one');
+    await button(page, 'Select').click();
+    await expect(page.getByText('The form does not accept what you entered')).toBeVisible();
+    await expect(page.getByText('The form could not calculate these fields')).toBeVisible();
+    await site.expectToFit('what is said of fields that a form changes, refuses and cannot calculate');
   },
 
   async resize(page, site) {

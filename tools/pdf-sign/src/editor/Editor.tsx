@@ -10,6 +10,7 @@ import { findBlanks, snapToBlank, type Blank } from '../engine/blanks.ts';
 import { around, named } from '../engine/characters.ts';
 import { writtenTexts } from '../engine/needed.ts';
 import { openFinished, type OpenedPdf } from '../engine/open.ts';
+import { isApart } from '../engine/read.ts';
 import { BASELINE, LINE_HEIGHT } from '../engine/text.ts';
 import type { ButtonWidget, FieldValue, Item, TextItem, Widget } from '../engine/types.ts';
 import { documentFontBytes, documentFontFamily, documentFonts, fitField, textBlock, textWidth, useDocumentFonts } from '../fonts.ts';
@@ -18,7 +19,8 @@ import css from '../pdf-sign.module.css';
 import type { Signature } from '../signature/image.ts';
 import { SignatureDialog } from '../signature/SignatureDialog.tsx';
 import { loadSignature, watchSignature } from '../signature/store.ts';
-import { fillIn, type Entry, type Work } from './entry.ts';
+import { formOf, lookOf, looksOf, toTell } from './answer.ts';
+import { fillIn, isSame, type Entry, type Work } from './entry.ts';
 import { FormField } from './FormField.tsx';
 import { today } from './today.ts';
 import { Icon, type IconName } from './Icon.tsx';
@@ -27,6 +29,7 @@ import { PlacedItem } from './PlacedItem.tsx';
 import { TextDraft } from './TextDraft.tsx';
 import { useDragged } from './useDragged.ts';
 import { useMoving } from './useMoving.ts';
+import { useScripts } from './useScripts.ts';
 
 /**
  * Writing the file takes a library that looking at it does not, so it is fetched apart. Still, it is
@@ -61,8 +64,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   const history = useHistory<Work>({ items: [], changes: {} });
   const { items, changes } = history.present;
+  const form = useMemo(() => formOf(pdf), [pdf]);
   /** What is being typed into the form. */
   const entry = useRef<Entry | null>(null);
+  /** What a file has been asked for with, until its turn comes. See `download()`. */
+  const [order, setOrder] = useState<(string | number)[] | null>(null);
+  const scripts = useScripts(pdf, form, history, entry, order !== null);
   /** Whether the browser is taking something back right now. */
   const isUndoing = useRef(false);
   /** The text on the page that somebody has typed in, and whether the browser has taken back all of that. */
@@ -129,6 +136,20 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const { say, said } = useSaid();
   const keysId = useId();
 
+  // ------------------------------------------------------------------- form
+
+  /** What nobody but the form itself fills in is drawn on the page, until it has something else in there. Totals are shown here from the start. */
+  const aside = useMemo(() => pdf.aside.filter(({ isHidden, isTotal, field }) => !isHidden && (isTotal || scripts.written.has(field))), [pdf, scripts.written]);
+  /** What the page is drawn without for that. */
+  const shownHere = useMemo(() => new Map(aside.map(({ id, kind }) => [id, kind === 'text' ? 'letters' as const : 'all' as const])), [aside]);
+  const seen = aside.length > 0 ? [...pdf.widgets, ...aside] : pdf.widgets;
+  /** Whether this is a total that the form does not work out here. Somebody has to fill it in then, whatever the form says. */
+  const isByHand = ({ isTotal, field }: Widget) => isTotal === true && (scripts.isOff || isApart(field) || (history.present.failed?.includes(field) ?? false));
+  const toFillIn = seen.filter(isByHand);
+  const { refused, altered } = useMemo(() => toTell(form, history.present), [form, history.present]);
+  const namesOf = (widgets: Widget[]) => [...new Set(widgets.map(({ label, page }) => `${setApart(label)} (${t.page(page + 1)})`))];
+  const few = (names: string[]) => (names.length > 5 ? `${names.slice(0, 5).join(', ')}…` : names.join(', '));
+
   // ------------------------------------------------------------------ items
 
   const setItems = (apply: (items: Item[]) => Item[], live = false) =>
@@ -149,13 +170,17 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const kept = draft && toKeep(draft);
   /** The history as if that text was done. The file gets it as well, however far the person has got with it. */
   const now: History<Work> = !kept ? history
-    : { ...history, past: [...history.past, history.present], present: { items: [...items.filter(({ id }) => id !== kept.id), kept], changes } };
+    : { ...history, past: [...history.past, history.present], present: { ...history.present, items: [...items.filter(({ id }) => id !== kept.id), kept] } };
   const work = now.present;
-  const isBlank = (state: Work) => Object.keys(state.changes).length === 0 && sameWork(state, { ...state, items: [] });
+  /** What the form has filled in by itself when it was opened is nobody's work. */
+  const isBlank = (state: Work) => sameWork(state, { ...state, items: [] })
+    && Object.entries(state.changes).every(([field, value]) => field in scripts.begun && isSame(value, scripts.begun[field]!));
   const dirty = hasUnsavedWork(now, saved, isBlank, sameWork);
   useUnsavedGuard(dirty, t.unsaved);
   // Until a font has come, another one stands in for it, and a text can be narrower than it will be.
-  const fontsMissing = useDocumentFonts(writtenTexts(pdf, work.items, changes), lang);
+  const looks = useMemo(() => looksOf(form, history.present), [form, history.present]);
+  const texts = () => writtenTexts({ widgets: form.places, redrawn: pdf.redrawn }, work.items, changes, looks);
+  const fontsMissing = useDocumentFonts(texts(), lang);
 
   const add = (item: Item) => {
     setItems((items) => [...items, item]);
@@ -328,16 +353,15 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   /** Those of these places in the form that have no room for all that was typed into them. */
   const overfull = (widgets: Widget[]) => widgets.filter((widget) =>
-    widget.kind === 'text' && !widget.comb && widget.field in changes && !fitField(widget, changes[widget.field] as string, lang).isWhole);
+    widget.kind === 'text' && !widget.comb && widget.field in changes && !fitField(widget, looks[widget.field] ?? changes[widget.field] as string, lang).isWhole);
   /** The texts that are too long for their page even in the smallest letters. */
   const tooLong = () => work.items.filter((item) => item.kind === 'text' && !inLines(item, pdf.pages[item.page]!).isWhole);
-  const namesOf = (widgets: Widget[]) => [...new Set(widgets.map(({ label, page }) => `${setApart(label)} (${t.page(page + 1)})`))];
 
   const isUpToDate = useUpToDate(work, sameWork);
   /** How the file was asked for last. Whoever answers a question about it, or has it tried again, still means that. */
   const [asked, setAsked] = useState<Way>('download');
   /** `known` are the fields, the texts and the pages of which the person knows it, and wants the file all the same. */
-  const download = async (way: Way, known: (string | number)[] = []) => {
+  const download = (way: Way, known: (string | number)[] = []) => {
     setAsked(way);
     setExporting('loading');
     setProblem(null);
@@ -347,15 +371,25 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     setUnseen(null);
     setMade(null);
     forgetFailures();
+    if (pdf.hasScripts) setOrder(known);
+    else void write(way, known);
+  };
+  useEffect(() => {
+    // The totals of all that is filled in have to be there first.
+    if (!order || !scripts.isSettled) return;
+    setOrder(null);
+    void write(asked, order);
+  });
+  const write = async (way: Way, known: (string | number)[]) => {
     try {
       const { exportPdf, LeftOutError, PictureError, UnsupportedCharactersError } = await loadExport();
       try {
         // Only with the fonts here are the texts as wide as they will be in the file.
-        await documentFonts(writtenTexts(pdf, work.items, changes), lang);
+        await documentFonts(texts(), lang);
         setExporting('writing');
         // A large one can take minutes, and the person may have left the file by then.
         if (!viewer.current) return;
-        const cut = [...overfull(pdf.widgets), ...tooLong()].map(({ id }) => id);
+        const cut = [...overfull(seen), ...tooLong()].map(({ id }) => id);
         const news = cut.find((id) => !known.includes(id));
         if (news) {
           setCutOff(cut);
@@ -364,7 +398,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         // A text goes into the file in the lines that it has on the screen.
         const inFile = work.items.map(place).map((item) =>
           (item.kind === 'text' ? { ...item, text: inLines(item, pdf.pages[item.page]!).lines.join('\n') } : item));
-        const { bytes, widgets, unseenOn } = await exportPdf({ ...pdf, ...work, items: inFile, loadFont: documentFontBytes, lang, open: openFinished })
+        const places = [...pdf.widgets, ...pdf.aside.filter(({ field }) => field in changes)];
+        const { bytes, widgets, unseenOn } = await exportPdf({ ...pdf, ...work, widgets: places, looks, items: inFile, loadFont: documentFontBytes, lang, open: openFinished })
           .then((bytes) => ({ bytes, widgets: [], unseenOn: [] }), (error: unknown) => {
             if (!(error instanceof LeftOutError)) throw error;
             console.error(error);
@@ -416,6 +451,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     history[way]();
     setTurned([history.present, next]);
   };
+  /** The fields that are not the same in both. What was filled in says more than the totals that came of it. */
+  const differing = (from: Work, to: Work): Widget[] => {
+    const fields = seen.filter(({ field }) => from.changes[field] !== to.changes[field]);
+    const entered = fields.filter(({ isTotal }) => !isTotal);
+    return entered.length > 0 ? entered : fields;
+  };
   // After `useKeyboard()`, which would stay with what has the focus.
   useEffect(() => {
     if (!turned) return;
@@ -424,7 +465,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     const onPage = item && place(item);
     const changed = onPage
       ? [{ ...onPage, ...sizeOf(onPage, pdf.pages[onPage.page]!, inLines) }]
-      : pdf.widgets.filter(({ field }) => from.changes[field] !== to.changes[field]).map(({ page, rect }) => ({ page, ...rect }));
+      : differing(from, to).map(({ page, rect }) => ({ page, ...rect }));
     const sight = findSight();
     const isSeen = changed.some(({ page, x, y, width, height }) => {
       const sheet = pageElements.current[page]!.getBoundingClientRect();
@@ -494,9 +535,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   // ----------------------------------------------------------------- render
 
   const buttonsById = useMemo(
-    () => new Map(pdf.widgets.flatMap((widget): [string, ButtonWidget][] =>
+    () => new Map(form.places.flatMap((widget): [string, ButtonWidget][] =>
       widget.kind === 'checkbox' || widget.kind === 'radio' ? [[widget.id, widget]] : [])),
-    [pdf],
+    [form],
   );
   const valueIn = ({ changes }: Work, { field }: Widget): FieldValue => changes[field] ?? pdf.values[field] ?? '';
   const renderField = (widget: Widget) => {
@@ -507,12 +548,15 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         key={widget.id}
         widget={widget}
         value={value}
+        look={lookOf(form, history.present, widget)}
+        readOnly={widget.readOnly && !isByHand(widget)}
+        isRefused={refused.some(({ field }) => field === widget.field)}
         isChanged={widget.field in changes}
         chosen={typeof value === 'string' ? buttonsById.get(value) : undefined}
         across={pdf.pages[widget.page]!.width}
         scale={scale}
         onChange={(value, typing, isCleaned) => {
-          const more = fillIn(history, entry.current, { widget, value, typing, drop: dropped.current }, (work) => valueIn(work, widget));
+          const more = fillIn(history, entry.current, { widget, value, typing, drop: dropped.current, hasScripts: pdf.hasScripts }, (work) => valueIn(work, widget));
           // Where the browser has nothing it could take back, Ctrl+Z is for the page.
           entry.current = isCleaned ? null : more;
         }}
@@ -522,7 +566,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   };
 
   // Shorter by now, a text may have room, and then there is nothing left to ask.
-  const stillCut = namesOf(overfull(pdf.widgets.filter(({ id }) => cutOff.includes(id))));
+  const stillCut = namesOf(overfull(seen.filter(({ id }) => cutOff.includes(id))));
   const [beyondPage] = tooLong();
   const anyway = asked === 'share' ? t.shareAnyway : t.downloadAnyway;
   const hint = tool === 'select' && hasFields && items.length === 0 ? t.hints.fields : t.hints[tool];
@@ -562,18 +606,20 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           <button type="button" className={css.link} onClick={() => (!dirty || window.confirm(t.unsaved)) && onClose()}>{t.otherFile}</button>
           <DownloadButton
             fileType="application/pdf" className="btn btn-primary" off={exporting !== null} busy={!exporting ? null : fontsMissing ? t.loadingFont : t.preparing}
-            onClick={(way) => void download(way)}
+            onClick={(way) => download(way)}
           >
             <Icon name="download" /><span>{t.download}</span>
           </DownloadButton>
         </div>
         <Still>
           {unwritten && <p className="error" role="alert"><Sentence>{unwritten}</Sentence></p>}
+          {refused.length > 0 && <p className="error" role="alert"><Sentence>{t.refused(few(namesOf(refused)))}</Sentence></p>}
+          {altered.length > 0 && <p className="notice" role="alert"><Sentence>{t.altered(few(namesOf(altered)))}</Sentence></p>}
           {(stillCut.length > 0 || beyondPage) && (
             <p className="error" role="alert">
-              {stillCut.length > 0 && <Sentence>{`${t.cutOff(stillCut.length > 5 ? `${stillCut.slice(0, 5).join(', ')}…` : stillCut.join(', '))} `}</Sentence>}
+              {stillCut.length > 0 && <Sentence>{`${t.cutOff(few(stillCut))} `}</Sentence>}
               {beyondPage && <span>{`${t.tooLong(beyondPage.page + 1)} `}</span>}
-              {cutOff.length > 0 && <button type="button" className={css.link} onClick={() => void download(asked, cutOff)}>{anyway}</button>}
+              {cutOff.length > 0 && <button type="button" className={css.link} onClick={() => download(asked, cutOff)}>{anyway}</button>}
             </p>
           )}
         </Still>
@@ -584,21 +630,21 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         {unseen && (
           <p className="error" role="alert" ref={bringIntoView}>
             <span>{`${t.unseen(...numbersOf(unseen.pages))} `}</span>
-            <button type="button" className={css.link} onClick={() => void download(asked, [...unseen.known, ...unseen.pages])}>{anyway}</button>
+            <button type="button" className={css.link} onClick={() => download(asked, [...unseen.known, ...unseen.pages])}>{anyway}</button>
           </p>
         )}
         {made && <Outdated key={made.key} isUpToDate={sameWork(work, made.work)} />}
         {isSlow && <div className="notice" ref={bringMissingIntoView}><p className="trouble" role="alert">{builtIn[lang].slow}</p></div>}
         {trouble && (
           <div key={trouble.key} className="notice" ref={bringMissingIntoView}>
-            <Trouble error={trouble.error} intro={t.notSaved} caution={t.reloadLoses} onArrived={() => void download(asked)} />
+            <Trouble error={trouble.error} intro={t.notSaved} caution={t.reloadLoses} onArrived={() => download(asked)} />
           </div>
         )}
         {pdf.lacksPages && <p className="notice" role="status">{pdfTexts.pagesMissing}</p>}
         {pdf.cover && <p className="notice" role="status">{pdfTexts[pdf.cover]}</p>}
         {pdf.digitallySigned && <p className="notice" role="status">{t.digitallySigned}</p>}
         {pdf.password && <p className="notice" role="status">{t.unlocked}</p>}
-        {pdf.hasCalculations && <p className="notice" role="status">{t.calculations}</p>}
+        {toFillIn.length > 0 && <p className="notice" role="status"><Sentence>{scripts.isOff ? t.calculations : t.notCalculated(few(namesOf(toFillIn)))}</Sentence></p>}
         {asksForPassword && <p className="notice" role="status">{t.asksForPassword}</p>}
         <Hint
           id={keysId} on={keyboard.on} tool={tool} text={hint} button={hint === t.hints.fields ? '' : t.keys[tool === 'select' ? 'select' : 'put']}
@@ -610,7 +656,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       <div
         className={css.viewer} ref={viewer}
         // Whoever leaves a field is done with it. When another window comes to the front, they are still there.
-        onBlur={(event) => event.target !== document.activeElement && !dropped.current && (entry.current = null)}
+        onBlur={(event) => {
+          if (event.target === document.activeElement || dropped.current) return;
+          entry.current = null;
+          scripts.check();
+        }}
         onPointerDownCapture={onPointerDownCapture}
         {...toDrag}
       >
@@ -625,7 +675,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           >
             {/* The form fields are real inputs on top, so the page is drawn without them. */}
             <PageCanvas
-              doc={pdf.doc} page={page} scale={scale} fields={false} className={css.canvas}
+              doc={pdf.doc} page={page} scale={scale} fields={false} without={shownHere} className={css.canvas}
               onShown={(shown) => void undrawn.current[shown === 'nothing' ? 'add' : 'delete'](page)}
             />
             <div
@@ -638,7 +688,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
               onPointerDown={(event) => event.target === event.currentTarget && event.pointerType !== 'touch' && takeHold()}
               onClick={(event) => clickPage(event, page)}
             >
-              {pdf.widgets.filter((widget) => widget.page === page).map(renderField)}
+              {seen.filter((widget) => widget.page === page).map(renderField)}
               {itemsOn(page).map((item) => (
                 <PlacedItem
                   key={item.id}

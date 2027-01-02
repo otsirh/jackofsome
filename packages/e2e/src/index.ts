@@ -20,6 +20,7 @@ export type { LockOptions } from './samples/lock.ts';
 export { pdf, readFont, type Line, type PageSketch, type PdfOptions } from './samples/pdf.ts';
 export { grain, heic, jpeg, png, quarters, type HeicOptions, type JpegOptions, type Paint, type PictureOptions } from './samples/pictures.ts';
 export { outsideFont, rawPages, rawPdf, stream, type RawOptions, type Stream } from './samples/rawPdf.ts';
+export { invoice, scriptedForm, type ScriptedField } from './samples/scriptedForm.ts';
 export { smallPrint, type SmallPrint } from './samples/smallPrint.ts';
 export { sumForm } from './samples/sumForm.ts';
 export { xfaForm } from './samples/xfaForm.ts';

@@ -347,7 +347,8 @@ async function unfilledOn(
 ): Promise<Widget[]> {
   const again: Widget[] = [];
   const values: Record<string, FieldValue> = {};
-  await readPage(page, index, again, values, [], { layers });
+  // What only scripts could fill in is in the same list here.
+  await readPage(page, index, again, values, [], { layers, aside: { widgets: again, values, hasScripts: false } });
   await findOn({ widgets: again, values }, () => readStates(bytes, null));
   const looks = new Map((await page.getAnnotations() as Look[]).map((look) => [look.id, look]));
   const isFilled = (widget: Widget): boolean => {
@@ -364,7 +365,7 @@ async function unfilledOn(
     if (widget.kind !== 'text') return [...entered].sort().join('\n') === [...held].sort().join('\n') && (entered.length === 0 || hasAppearance);
     const text = optionFor(widget, entered as string)?.label ?? fieldText(widget, entered as string);
     // What is drawn in a list pdf.js does not tell.
-    return text === held && (!/\S/.test(text) || (hasAppearance && (isFormUndrawn || Boolean(widget.options) || textContent !== undefined)));
+    return text === held && (widget.isHidden === true || !/\S/.test(text) || (hasAppearance && (isFormUndrawn || Boolean(widget.options) || textContent !== undefined)));
   };
   return filled.filter((widget) => widget.page === index && !isFilled(widget));
 }

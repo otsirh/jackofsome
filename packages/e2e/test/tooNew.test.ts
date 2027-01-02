@@ -72,7 +72,7 @@ const FINE: Fine[] = [
 
 /** What the data says nothing about. All of it is older than the oldest browsers, or comes with something that is on the list. */
 const UNKNOWN = `
-  Image NodeFilter NodeFilter.SHOW_TEXT WebAssembly SVGLength.SVG_LENGTHTYPE_NUMBER SVGLength.SVG_LENGTHTYPE_PX
+  Image NodeFilter NodeFilter.SHOW_TEXT WebAssembly WebAssembly.Memory SVGLength.SVG_LENGTHTYPE_NUMBER SVGLength.SVG_LENGTHTYPE_PX
   ArrayIterator.next RegExpStringIterator.next IteratorReturnResult.done IteratorReturnResult.value IteratorYieldResult.done IteratorYieldResult.value
   RegExpExecArray.groups RegExpExecArray.index SegmentData.index SegmentData.segment NumberFormatPart.type NumberFormatPart.value
   ReadableStreamReadDoneResult.done ReadableStreamReadDoneResult.value ReadableStreamReadValueResult.done ReadableStreamReadValueResult.value

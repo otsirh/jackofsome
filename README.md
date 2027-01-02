@@ -1976,6 +1976,28 @@ in it already. Whoever writes the name of an option has chosen that option, and 
 `engine/read.ts`). The same goes for what the form keeps it under, which may be a code of two letters. Readers show
 the name for that, and so does the field as soon as it is left. Where two options have the same name, nobody could
 tell which one is meant, so such a list stays one to choose from.
+A form can work out its totals by itself. It has scripts for that, and they come from a stranger. They run in QuickJS,
+an engine for JavaScript that pdf.js has for Firefox, in a worker of their own (`engine/form-scripts.ts`). In there they
+see nothing of the page, and of all that they ask for only one thing is done: what they put into a field. No message is
+shown, no address is opened, nothing is printed or sent, and what they put off for later never comes. If there is no
+answer after five seconds, the worker is ended, and no script gets more than 256 MB. Only for a form with scripts is any
+of this fetched, about 260 kB in all.
+As soon as a field is left, a box is ticked or something is chosen, the form is asked what comes of it, one step after
+the other (`editor/useScripts.ts`). The answer becomes a part of the step that was asked about (`amend` in
+`useHistory()`), wherever Undo has been since. So Undo takes back a number together with its totals, and whoever asks
+for the file gets it as soon as all the answers are there. What a form fills in by itself when it is opened is no step,
+and nobody is asked about it when they leave. A total that the form lets people write over stays what they have written
+until something else is filled in, and then it is the form's again.
+A field can hold one text and show another, such as `1234.5` and `1,234.50`. The file has both, the second one in its
+drawing. On the page the first is there while somebody writes in the field, and else the second (`editor/answer.ts`).
+What a person has typed stays as it was typed. A form takes a number in one way of writing only, so one that it refuses
+it is asked about again in the other ways to write the same number (`engine/numbers.ts`). What it does not take even
+then stays in the field and counts for nothing, and the page says which field that is. It also says where a script has
+put something else in the place of what was typed.
+In some things pdf.js does not do what Acrobat does and people expect. The list is at the top of
+`engine/form-scripts.ts`.
+If the engine does not arrive, or a script fails or never ends, the totals can be filled in by hand, also those that the
+form itself locks, and a message says so.
 Undo goes back through everything in the order in which it was done, on the pages and in the form (`editor/entry.ts`). A
 tick or a choice in a list is one step, without the options that the arrows went past on the way. A text is one step too,
 from its first letter until the field is left. Only when much of it is cleared at once, or one letter after the other,
@@ -2016,8 +2038,10 @@ was forgotten is not remembered again by a dialog that was open before, and that
 Limitations:
 
 - The signature is an image, not an electronic signature (such as a qualified one).
-- XFA forms do not open, automatic calculations in forms do not run, and a field for a password cannot be filled in. There
-  is a message for each.
+- XFA forms do not open, and a field for a password cannot be filled in. There is a message for each.
+- Of the scripts of a form only those run that belong to its fields or to its opening, and what they would show, hide or
+  color stays as it is. A button that is there for a script does nothing. In a later copy of a form nothing is worked out,
+  and its totals can be filled in by hand.
 - Word files do not open. They have to be saved as PDF first, and the tool says so.
 - A file with a password is downloaded without the password.
 - You can write in all the languages in the menu, and in others that use the same scripts or one of those named above. For

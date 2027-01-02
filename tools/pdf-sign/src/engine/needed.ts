@@ -9,13 +9,15 @@ import type { FieldValues, Item, Widget, WrittenField } from './types.ts';
  * holds the two together.
  */
 
-/** Every text that would be drawn into the file if it was saved now. */
-export function writtenTexts(form: { widgets: Widget[]; redrawn: WrittenField[] }, items: Item[], changes: FieldValues): string[] {
+/** Every text that would be drawn into the file if it was saved now. For `looks` see `ExportInput`. */
+export function writtenTexts(
+  form: { widgets: Widget[]; redrawn: WrittenField[] }, items: Item[], changes: FieldValues, looks: Readonly<Record<string, string>> = {},
+): string[] {
   const texts = items.flatMap((item) => (item.kind === 'text' ? [item.text] : []));
   for (const widget of form.widgets) {
     const value = changes[widget.field];
     if (value === undefined) continue;
-    if (widget.kind === 'text') texts.push(optionFor(widget, value as string)?.label ?? value as string);
+    if (widget.kind === 'text') texts.push(looks[widget.field] ?? optionFor(widget, value as string)?.label ?? value as string);
     if (widget.kind === 'choice') {
       const { list, options } = widget;
       texts.push(...(value as string[]).map((chosen) => options.find((option) => option.value === chosen)?.label ?? chosen));
@@ -23,7 +25,7 @@ export function writtenTexts(form: { widgets: Widget[]; redrawn: WrittenField[] 
     }
   }
   if (Object.keys(changes).length === 0) return texts;
-  return [...texts, ...form.redrawn.flatMap(({ field, texts }) => (changes[field] === undefined ? texts : []))];
+  return [...texts, ...form.redrawn.flatMap(({ field, texts }) => (changes[field] === undefined ? looks[field] ?? texts : []))];
 }
 
 /**

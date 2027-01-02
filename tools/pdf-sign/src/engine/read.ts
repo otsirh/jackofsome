@@ -38,7 +38,13 @@ interface PdfjsWidget {
   options?: { exportValue: string | null; displayValue: string | null }[];
   combo?: boolean;
   multiSelect?: boolean;
+  pushButton?: boolean;
+  /** Its scripts, by what they run for. */
+  actions?: Map<string, string[]> | null;
 }
+
+/** What a form can have scripts for that have to do with what is filled in. */
+const EVENTS = ['Keystroke', 'Validate', 'Format', 'Calculate', 'Action', 'Mouse Down', 'Mouse Up', 'Blur'];
 
 const RADIOS_IN_UNISON = 1 << 25;
 /** Of a list: something else can be written there as well. */
@@ -57,6 +63,15 @@ interface Known {
   apart?: ReadonlyMap<string, string>;
   /** Which layers of the file are to be seen on a screen. */
   layers?: Layers;
+  /** Takes the places that a person cannot fill in, and the scripts of the form can: nobody is to write there, or sees them. */
+  aside?: Aside;
+}
+
+export interface Aside {
+  widgets: Widget[];
+  values: Record<string, FieldValue>;
+  /** Whether any field has a script. */
+  hasScripts: boolean;
 }
 
 /** pdf.js has a name for this type, but does not hand it out. */
@@ -69,10 +84,9 @@ export async function readPage(
   widgets: Widget[],
   values: Record<string, FieldValue>,
   written: WrittenField[] = [],
-  { keys = new Map(widgets.map((widget) => [widget.field, typeOf(widget)])), passwords = new Set(), apart = new Map(), layers }: Known = {},
+  { keys = new Map(widgets.map((widget) => [widget.field, typeOf(widget)])), passwords = new Set(), apart = new Map(), layers, aside }: Known = {},
 ): Promise<PageInfo> {
   const viewport = page.getViewport({ scale: 1 });
-  const add = (widget: Widget) => widgets.push(widget);
 
   for (const data of (await page.getAnnotations()) as PdfjsWidget[]) {
     if (data.subtype !== 'Widget' || !data.fieldName) continue;
@@ -91,23 +105,27 @@ export async function readPage(
     } else if (data.fieldType === 'Ch') {
       written.push({ id, field, texts: data.combo ? shown : [options.map(({ label }) => label).join('\n')], ...(isOnlyInXfa && { isOnlyInXfa }) });
     }
-    // What nobody can see, nobody can fill in: the letters would be missing here, and lie over others in another program.
-    if (data.hidden || layers?.isVisible(data.oc) === false) continue;
+    if (aside && !data.pushButton && EVENTS.some((event) => data.actions?.has(event))) aside.hasScripts = true;
     const [left, bottom, right, top] = data.rect as [number, number, number, number];
     const [x1, y1] = viewport.convertToViewportPoint(left, bottom) as [number, number];
     const [x2, y2] = viewport.convertToViewportPoint(right, top) as [number, number];
     const rect: Rect = { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
     const [across, down] = [[rect.x, rect.width, viewport.width], [rect.y, rect.height, viewport.height]].map(seenOf);
-    if (across! < 1 || down! < 1) continue;
+    // What nobody can see, nobody can fill in: the letters would be missing here, and lie over others in another program.
+    const isHidden = data.hidden || layers?.isVisible(data.oc) === false || across! < 1 || down! < 1;
     // pdf.js draws these into the page itself, so an input on top would show them twice. Only a password is not to be seen there.
-    if (data.readOnly && !isPassword && (data.fieldType === 'Tx' || data.fieldType === 'Btn')) continue;
+    const isLocked = data.readOnly && !isPassword && (data.fieldType === 'Tx' || data.fieldType === 'Btn');
+    const isAside = isHidden || isLocked;
+    if (isAside && !aside) continue;
+    const held = isAside ? aside!.values : values;
+    const add = (widget: Widget) => (isAside ? aside!.widgets : widgets).push(isHidden ? { ...widget, isHidden } : widget);
     const turn = (viewport.rotation - data.rotation + 360) % 360;
-    const base = { id: data.id, field, label: data.alternativeText || data.fieldName, page: index, rect, turn, readOnly: data.readOnly };
+    const base = { id: data.id, field, label: data.alternativeText || data.fieldName, page: index, rect, turn, readOnly: data.readOnly, ...(data.actions?.has('Calculate') && { isTotal: true as const }) };
     const takesOthers = data.fieldType === 'Ch' && data.combo && (data.fieldFlags & TAKES_OTHERS) !== 0 && !data.readOnly && haveOwnNames(options);
 
     if (isPassword) {
       add({ ...base, kind: 'password', isFilled: Boolean(data.fieldValue) });
-      values[field] ??= '';
+      held[field] ??= '';
     } else if (data.fieldType === 'Tx' || takesOthers) {
       const [across, up] = [right - left, top - bottom];
       const [width, height] = data.rotation % 180 === 0 ? [across, up] : [up, across];
@@ -124,20 +142,21 @@ export async function readPage(
         fontSize: data.defaultAppearanceData?.fontSize ?? 0,
         align: (['left', 'center', 'right'] as const)[data.textAlignment ?? 0] ?? 'left',
         ...(takesOthers && { options }),
+        ...(data.fieldValue && data.hasAppearance && data.textContent && data.actions?.has('Format') && { look: data.textContent.join('\n') }),
       });
-      values[field] ??= takesOthers ? shown[0] ?? '' : typeof data.fieldValue === 'string' ? data.fieldValue : '';
+      held[field] ??= takesOthers ? shown[0] ?? '' : typeof data.fieldValue === 'string' ? data.fieldValue : '';
     } else if (data.checkBox || data.radioButton) {
       const onValue = (data.checkBox ? data.exportValue : data.buttonValue) ?? '';
       // A radio button that has no drawing has no value either, so it cannot be told to have the same one as another.
       const inUnison = !data.radioButton || (onValue !== '' && (data.fieldFlags & RADIOS_IN_UNISON) !== 0);
       add({ ...base, kind: data.checkBox ? 'checkbox' : 'radio', onValue, inUnison });
       const holdsValue = onValue !== '' && data.fieldValue === onValue;
-      values[field] ||= holdsValue ? data.id : '';
+      held[field] ||= holdsValue ? data.id : '';
     } else if (data.fieldType === 'Ch') {
       add({ ...base, kind: 'choice', list: !data.combo, multiple: data.multiSelect ?? false, options });
       const current = Array.isArray(data.fieldValue) ? data.fieldValue : [];
       // Some writers store the visible label instead of the option's value.
-      values[field] ??= current.map((value) => options.find((option) => option.value === value || option.label === value)?.value ?? value);
+      held[field] ??= current.map((value) => options.find((option) => option.value === value || option.label === value)?.value ?? value);
     } else if (data.fieldType === 'Sig') {
       // An empty field looks the same whichever way it is turned. So on a turned page many forms forget to say that this one is
       // not, and only what is said counts.
@@ -188,6 +207,9 @@ function keyOf({ id, fieldName, fieldType }: PdfjsWidget, keys: Map<string, stri
   keys.set(key, own);
   return key;
 }
+
+/** Whether a field shares its name with another one that had it first. The scripts of a form mean that other one. */
+export const isApart = (field: string): boolean => field.includes('\0');
 
 /**
  * Finds the radio button that is on where pdf.js does not know. It goes by a value alone, and takes
