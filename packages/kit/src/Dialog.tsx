@@ -5,12 +5,14 @@ import type { Elements } from './Sentence.tsx';
 
 interface Props {
   title: string;
+  /** For a look of its own. */
+  className?: string;
   onClose: () => void;
   children: Elements;
 }
 
 /** Native modal dialog: focus trapping and Esc come from the browser. */
-export function Dialog({ title, onClose, children }: Props) {
+export function Dialog({ title, className = '', onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   // `useEffect` would close it only when it is already out of the page, and then the browser does not give the focus back.
   useLayoutEffect(() => {
@@ -27,7 +29,7 @@ export function Dialog({ title, onClose, children }: Props) {
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={`dialog ${className}`}
       aria-label={title}
       onCancel={(event) => {
         // A field for files fires `cancel` too, when its picker is closed without a choice, and that one bubbles up to here.

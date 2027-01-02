@@ -153,11 +153,11 @@ select.formField[data-over]:focus-visible { outline-offset: calc(-2 * var(--pixe
   .toolbar:has(:global(.btn-share)) :global(.btn):not(:global(.btn-primary)) { min-width: min(2.5rem, 5.6vw); padding: 0 5px; }
   .finish:has(:global(.btn-share)) { gap: 2px; }
   /* Whoever turns the phone to have more room for signing sees the button that places the signature, too. */
-  :global(.dialog)[open]:has(.signatureBody) {
+  .signatureDialog:global(.dialog)[open] {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
     width: min(47.5rem, calc(100vw - 16px)); max-width: none; max-height: calc(100dvh - 16px); padding: 10px 16px;
   }
-  :global(.dialog):has(.signatureBody) > * { margin: 0; }
+  .signatureDialog:global(.dialog) > * { margin: 0; }
   .damaged, .signatureBody { flex-basis: 100%; }
   .signatureBody ~ :global(.dialog-check) { flex: 1 1 min-content; overflow-wrap: break-word; }
   /* What stood below the pad stands beside it, and it gets all of the height. Three buttons, one under the other, are as high as it is at least. */
@@ -172,7 +172,7 @@ select.formField[data-over]:focus-visible { outline-offset: calc(-2 * var(--pixe
 }
 @media (min-width: 35em) and (width < 41em) and (max-height: 30em) {
   /* In some languages the title would take a row of its own here, and so do the words below. It is still the name of the dialog. */
-  :global(.dialog):has(.signatureBody) h2 { display: none; }
+  .signatureDialog:global(.dialog) h2 { display: none; }
   .signatureBody { --pad: clamp(8rem, calc(100dvh - 10.5rem), 200px); }
 }
 

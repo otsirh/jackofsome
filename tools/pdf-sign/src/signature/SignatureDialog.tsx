@@ -97,7 +97,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
   }, [mode, strokes, name, font, color]);
 
   return (
-    <Dialog title={t.signatureTitle} onClose={onClose}>
+    <Dialog title={t.signatureTitle} className={css.signatureDialog} onClose={onClose}>
       {damaged && <p className={`notice ${css.damaged}`} role="alert">{t.signatureDamaged}</p>}
       <div className={css.row} role="tablist" aria-label={t.signatureTitle} onKeyDown={goAlong}>
         {MODES.map((value) => (
