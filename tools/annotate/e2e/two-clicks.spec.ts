@@ -109,7 +109,7 @@ test('what a click has begun is given up in many ways, and nothing is left of it
   for (const [name, giveUp] of Object.entries(ways)) {
     await test.step(name, async () => {
       await site.pressAt(canvas(page), [100, 100]);
-      await expect(next(page)).toHaveText(isMobile ? 'Now tap what it should point at.' : 'Now click what it should point at. Esc cancels.');
+      await expect(next(page)).toHaveText(isMobile ? 'Now tap what the arrow should point at.' : 'Now click what the arrow should point at. Esc cancels.');
       await expect(corner(page)).toHaveCount(1);
       await giveUp();
       await expectNothing(page);
@@ -212,7 +212,7 @@ test.describe('with fingers and a pen', () => {
     const hands = await site.hands(canvas(page), WIDTH);
     await hands.fingers([100, 100]);
     await hands.fingers();
-    await expect(next(page)).toHaveText('Now tap what it should point at.');
+    await expect(next(page)).toHaveText('Now tap what the arrow should point at.');
     await hands.fingers([100, 100]);
     await hands.fingers([100, 100], [200, 110]);
     await hands.fingers([80, 100], [220, 110]);

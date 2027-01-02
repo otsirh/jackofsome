@@ -58,7 +58,7 @@ test('what no tool can open is turned away with a reason', async ({ page, site }
   for (const [files, reason] of [
     [[unknown], 'There is no tool for this kind of file yet.'],
     [[unknown, photo], 'No tool can open these files together. Try them one at a time.'],
-    [[textFile('form.docx', 'PK')], 'Word files cannot be opened here yet. Open it in Word, Pages or Google Docs, save it as a PDF and drop it again.'],
+    [[textFile('form.docx', 'PK')], 'A Word file cannot be opened here yet. Open it in Word, Pages or Google Docs, save it as a PDF and drop it again.'],
   ] satisfies [TestFile[], string][]) {
     await site.drop(files);
     await expect(page.getByRole('alert')).toHaveText(reason);

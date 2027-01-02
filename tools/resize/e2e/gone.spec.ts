@@ -18,7 +18,7 @@ test('what was made of a photo stays when the photo itself is gone', async ({ pa
 
   await page.getByRole('button', { name: 'PNG', exact: true }).click();
   await expect(row.getByRole('alert')).toHaveText('The file could not be read. It may have been moved, deleted or changed since it was chosen. Choose it again.');
-  await expect(row).toContainText('This was made with the settings before.');
+  await expect(row).toContainText('This was made with the previous settings.');
   await expect(facts).toHaveText(told);
   await expect(all).toBeDisabled();
   const kept = await site.download(row.getByRole('button', { name: 'Download: photo.jpg' }));

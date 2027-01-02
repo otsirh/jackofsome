@@ -34,7 +34,7 @@ test('pages with something on them that nobody could see are named before the fi
   await download(page).click();
   // Nobody has looked at the last one.
   const warning = page.getByRole('alert').filter({ hasText: 'Not everything can be shown' });
-  await expect(warning).toContainText('On page 2, 3, 7 there is something that cannot be shown here, so you may not have seen it.');
+  await expect(warning).toContainText('On pages 2, 3, 7 there is something that cannot be shown here, so you may not have seen it.');
   await expect(warning).toContainText('The rest of the new file was searched');
   await warning.getByRole('button', { name: 'Page 7' }).click();
   await expect(paper(page, 7)).toBeInViewport();

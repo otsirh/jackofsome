@@ -209,7 +209,7 @@ test('what was made of a file stays when the file itself is gone', async ({ page
 
   await field(page).fill('9');
   await expect(row(page, 'contract.pdf').getByRole('alert')).toHaveText(GONE);
-  await expect(row(page, 'contract.pdf')).toContainText('This was made with the settings before.');
+  await expect(row(page, 'contract.pdf')).toContainText('This was made with the previous settings.');
   await expect(row(page, 'annex.pdf')).toContainText(SMALLER);
   const kept = await site.download(page.getByRole('button', { name: 'Download: contract.pdf' }));
   expect(await textsOf([kept])).toEqual(['Contract']);

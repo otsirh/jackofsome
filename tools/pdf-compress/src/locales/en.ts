@@ -19,7 +19,7 @@ const texts = {
   askLimitEach: 'Type the largest size each file may have.',
   already: 'The file is already small enough.',
   working: 'Working…',
-  progress: (attempt: number, picture: number, pictures: number) => `Try ${attempt}: picture ${picture} of ${pictures}`,
+  progress: (attempt: number, picture: number, pictures: number) => `Attempt ${attempt}: picture ${picture} of ${pictures}`,
   recoded: (count: number) => (count === 1 ? '1 picture was saved again, smaller.' : `${count} pictures were saved again, smaller.`),
   lossless: 'Nothing was lost: the file was only packed more tightly.',
   short: (limit: string) => `It cannot get down to ${limit}. This is the smallest it can be made.`,

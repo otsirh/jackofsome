@@ -49,7 +49,7 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
     await twins.expectSame('Now click the opposite corner.');
     await press(twins, 'Arrow');
     await twins.both(({ page, site }) => site.clickAt(page.locator('canvas'), [400, 200], 600));
-    await twins.expectSame('Now click what it should point at.');
+    await twins.expectSame('Now click what the arrow should point at.');
     await escape(twins);
     await speakGerman(twins, 'Ziehe');
   },
@@ -304,7 +304,7 @@ test('the home page goes on working when the browser translates it', async ({ tw
     [[textFile('zebra1.pdf', 'zebra'), textFile('zebra2.pdf', 'zebra')], 'What should we do with these 2 files?'],
     [[image, textFile('zebra.tiff', 'zebra')], 'There is no tool for this kind of image yet.'],
     [[{ name: 'zebra', bytes: Uint8Array.of(0, 1, 2) }], 'There is no tool for this kind of file yet.'],
-    [[image, textFile('zebra.docx', 'zebra')], 'Word files cannot be opened here yet.'],
+    [[image, textFile('zebra.docx', 'zebra')], 'A Word file cannot be opened here yet.'],
   ] as const) {
     await twins.both(({ site }) => site.drop([...files]));
     await twins.expectSame(says);

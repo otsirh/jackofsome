@@ -33,8 +33,8 @@ const texts = {
     tap: 'Now tap the opposite corner.',
   },
   target: {
-    click: 'Now click what it should point at. Esc cancels.',
-    tap: 'Now tap what it should point at.',
+    click: 'Now click what the arrow should point at. Esc cancels.',
+    tap: 'Now tap what the arrow should point at.',
   },
 
   keys: {

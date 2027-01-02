@@ -33,7 +33,7 @@ const texts = {
     packingFailed: 'The files could not be put together. Download them one by one.',
     remove: 'Remove',
     waiting: 'Waiting…',
-    before: 'This was made with the settings before.',
+    before: 'This was made with the previous settings.',
   },
   characters: {
     tab: 'tab',

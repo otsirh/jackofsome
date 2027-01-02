@@ -1,3 +1,6 @@
+/** Several pages come as "3, 5". */
+const areSeveral = (pages: string) => /,/.test(pages);
+
 const texts = {
   dropTitle: 'Drop a PDF here',
   choose: 'Choose a PDF',
@@ -37,7 +40,9 @@ const texts = {
 
   digitallySigned: 'This file has a digital signature. It is no longer valid in the new file.',
   unlocked: 'The downloaded file will not have a password. Be careful who you send it to.',
-  unreadable: (pages: string) => `Page ${pages} cannot be read in full, so it is not certain what it carries with it. Put a box on it as well, even a small one in an empty spot: then it becomes a picture too.`,
+  unreadable: (pages: string) => (areSeveral(pages)
+    ? `Pages ${pages} cannot be read in full, so it is not certain what they carry with them. Put a box on each of them as well, even a small one in an empty spot: then they become pictures too.`
+    : `Page ${pages} cannot be read in full, so it is not certain what it carries with it. Put a box on it as well, even a small one in an empty spot: then it becomes a picture too.`),
   undrawn: (page: number) => `The file was not saved. Page ${page} cannot be shown whole here, and something on it would have been lost. Print the document to PDF from another program and try the new file.`,
   noRoom: 'The browser ran out of memory while drawing a page. Close other tabs and try again.',
   saveFailed: 'The file could not be saved. Your boxes are still here. Try again.',
@@ -62,7 +67,7 @@ const texts = {
   tooShort: 'A single letter or digit is on nearly every page, so it was not searched for. Look for these yourself:',
   // The sign "\ufffd" is shown for a letter that cannot be read.
   unread: 'The file does not say which letter “\ufffd” is, so the search may have missed these. Look for them yourself:',
-  unreadOn: (pages: string) => `On page ${pages} the file does not say what every letter is, so the search may have missed something there. Look there yourself.`,
+  unreadOn: (pages: string) => `On ${areSeveral(pages) ? 'pages' : 'page'} ${pages} the file does not say what every letter is, so the search may have missed something there. Look there yourself.`,
   nothingToSearch: 'There was no text under the boxes to search for: the page is a scan, or the boxes cover only pictures and empty space.',
   renamed: 'The name of the file contained what you covered, so the new file has a different name.',
   blind: 'Text inside pictures and scanned pages cannot be searched. Look through those yourself.',
@@ -84,7 +89,7 @@ const texts = {
   shareAnyway: 'Share as it is',
 
   unseen: 'Not everything can be shown',
-  unseenOn: (pages: string) => `On page ${pages} there is something that cannot be shown here, so you may not have seen it. It stays in the file you download. Open the original in another program and look at that page. If something there has to disappear, print the document to PDF from that program and start again with the new file.`,
+  unseenOn: (pages: string) => `On ${areSeveral(pages) ? 'pages' : 'page'} ${pages} there is something that cannot be shown here, so you may not have seen it. It stays in the file you download. Open the original in another program and look at ${areSeveral(pages) ? 'those pages' : 'that page'}. If something there has to disappear, print the document to PDF from that program and start again with the new file.`,
 };
 
 export type Texts = typeof texts;

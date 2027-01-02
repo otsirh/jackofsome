@@ -12,10 +12,10 @@ const texts = {
   working: 'Working…',
   failures: {
     open: 'This browser cannot open this image.',
-    tooLarge: 'This image is too large for this browser. Set a shorter longest side.',
+    tooLarge: 'This image is too large for this browser. Set a lower limit for the longest side.',
   },
   capped: 'This browser has no room for an image this large, so it came out smaller.',
-  clean: 'The new files carry nothing from the camera, such as where the photo was taken.',
+  clean: 'The new files carry nothing from the camera, not even where the photo was taken.',
 };
 
 export type Texts = typeof texts;

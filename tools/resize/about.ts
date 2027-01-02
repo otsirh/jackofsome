@@ -23,7 +23,7 @@ export const name: Localized<string> = {
 
 export const description: Localized<string> = {
   bg: 'Смали снимки до зададен размер или ги превърни в JPG, PNG или WebP, включително HEIC от iPhone.',
-  en: 'Shrink photos to a size limit or turn them into JPG, PNG or WebP, including HEIC from an iPhone.',
+  en: 'Shrink photos, including HEIC from an iPhone, to a size limit or turn them into JPG, PNG or WebP.',
   de: 'Fotos bis zu einer Größengrenze verkleinern oder in JPG, PNG oder WebP umwandeln, auch HEIC vom iPhone.',
   es: 'Reduce fotos hasta un límite de tamaño o conviértelas a JPG, PNG o WebP, incluido el HEIC del iPhone.',
   fr: 'Réduisez des photos sous une taille limite ou convertissez-les en JPG, PNG ou WebP, y compris le HEIC de l’iPhone.',

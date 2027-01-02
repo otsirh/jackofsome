@@ -28,7 +28,7 @@ test('a PDF that this browser cannot save is not called damaged', async ({ page,
   await expect(page.getByRole('listitem').locator('canvas')).toBeVisible();
   await forget(page, 'Uint8Array.__proto__.prototype', 'slice');
   await page.getByRole('button', { name: 'Download PDF' }).click();
-  await expect(page.getByRole('alert')).toHaveText('contract.pdf could not be included. Remove its pages and try again.');
+  await expect(page.getByRole('alert')).toHaveText('contract.pdf could not be included. Delete its pages and try again.');
 
   await site.open('/pdf-compress', { storage: { 'jackofsome:pdf-compress:form': '{"bytes":"","unit":"kb"}' } });
   await site.drop(contract);

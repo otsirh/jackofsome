@@ -88,7 +88,7 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await expect(button(page, 'Arrow')).toHaveAttribute('aria-pressed', 'true');
     await expect(canvas).toBeVisible();
     await site.clickAt(canvas, [50, 50], 600);
-    await expect(asked(page, 'Now click what it should point at.')).toBeVisible();
+    await expect(asked(page, 'Now click what the arrow should point at.')).toBeVisible();
     await site.expectToFit('what is to be done after the beginning of an arrow');
     await button(page, 'Box').click();
     await site.clickAt(canvas, [50, 50], 600);
