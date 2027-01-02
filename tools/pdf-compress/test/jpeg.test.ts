@@ -33,6 +33,23 @@ test('anything a browser could not read as a JPEG is turned away', () => {
   expect(readJpeg(changed(3, 0xc2)), 'progressive').toEqual({ width: 64, height: 64, components: 3 });
 });
 
+test('one that says two things of its colours is turned away: a browser goes by the one, and pdf.js by the other', () => {
+  const jfif = [0xe0, ...bytes('JFIF\0'), 1, 1, 0, 0, 1, 0, 1, 0, 0];
+  const adobe = (transform: number) => [0xee, ...bytes('Adobe'), 0, 100, 0, 0, 0, 0, transform];
+  const made = (notes: number[][], names = [1, 2, 3]) => {
+    const whole = fakeJpeg(40, 30, names.length, 500, notes);
+    const frame = whole.indexOf(0xc0);
+    names.forEach((name, part) => (whole[frame + 9 + part * 3] = name));
+    return whole;
+  };
+  expect(readJpeg(made([jfif, adobe(0)]))).toBeNull();
+  expect(readJpeg(made([jfif], bytes('RGB')))).toBeNull();
+  // Each of them alone is clear, and so are two that agree. Greys and inks are not turned into anything by JFIF's.
+  const clear = [made([jfif]), made([adobe(0)]), made([adobe(1)]), made([], bytes('RGB')), made([jfif, adobe(1)]), made([jfif, adobe(1)], bytes('RGB'))];
+  for (const one of clear) expect(readJpeg(one)).toEqual({ width: 40, height: 30, components: 3 });
+  for (const names of [[1], [1, 2, 3, 4]]) expect(readJpeg(made([jfif, adobe(0)], names))).toMatchObject({ components: names.length });
+});
+
 test('the notes that travel with a picture are dropped and the picture is not', () => {
   const jfif = [0xe0, ...bytes('JFIF\0')];
   const adobe = [0xee, ...bytes('Adobe')];

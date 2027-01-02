@@ -178,6 +178,7 @@ function decodeOf(kind: string, parts: number, most = 1): Record<string, string>
 
 // ----------------------------------------------------------------- JPEGs
 
+const JFIF = Uint8Array.of(0xff, 0xe0, 0, 16, ...Buffer.from('JFIF\0'), 1, 1, 0, 0, 1, 0, 1, 0, 0);
 const ADOBE = (transform: number) => Uint8Array.of(0xff, 0xee, 0, 14, ...Buffer.from('Adobe'), 0, 100, 0, 0, 0, 0, transform);
 
 /**
@@ -201,10 +202,10 @@ async function jpegOf(samples: Uint16Array, { width, height, jpeg, turn, quality
     const piece = made.slice(from, to);
     // The frame names its parts, and so does what opens the picture data.
     if (jpeg.includes('letters') && (marker === 0xc0 || marker === 0xda)) [...'RGB'].forEach((letter, part) => (piece[marker === 0xc0 ? 10 + part * 3 : 5 + part * 2] = letter.charCodeAt(0)));
-    if (marker !== 0xe0 || jpeg.includes('both')) pieces.push(piece);
+    if (marker !== 0xe0) pieces.push(piece);
     at = to;
   }
-  if (!jpeg.includes('letters')) pieces.splice(jpeg.includes('both') ? 2 : 1, 0, ADOBE(0));
+  pieces.splice(1, 0, ...(jpeg.includes('both') ? [JFIF] : []), ...(jpeg.includes('letters') ? [] : [ADOBE(0)]));
   return new Uint8Array(Buffer.concat([...pieces, made.subarray(at)]));
 }
 
