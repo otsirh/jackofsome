@@ -74,7 +74,7 @@ describe('in a browser, a file that is to be shared', () => {
   let isUpToDate: boolean;
   beforeEach(() => void (isUpToDate = true));
   const hand = (way: 'download' | 'share', text = 'signed') =>
-    files.downloadBytes(new TextEncoder().encode(text), 'signed.pdf', 'application/pdf', text, () => isUpToDate, way);
+    files.downloadBlob(new Blob([text], { type: 'application/pdf' }), 'signed.pdf', text, () => isUpToDate, way);
   const names = () => shared.map((files) => files.map(({ name }) => name));
 
   test('goes to the sheet under its name and of its own type, and is not saved as well', async () => {

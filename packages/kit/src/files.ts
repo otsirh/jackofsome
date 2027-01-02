@@ -10,24 +10,18 @@ import { closeNoRoom, openSheet, remindOfNotice, sayNoRoom, share } from './shar
 export type Way = 'download' | 'share';
 
 /**
- * The same as `downloadBlob()`, for a file that is not a blob yet. If the browser has no room for one, nothing is handed over,
- * and the shell says so.
+ * The file of these parts, to be handed over by `downloadBlob()`. Null if the browser has no room for one. Then the shell says so,
+ * and there is nothing that could be said of a new file.
  */
-export function downloadBytes(
-  bytes: Uint8Array, fileName: string, type: string, madeFrom: unknown = bytes, isUpToDate?: () => boolean, way: Way = 'download',
-): Promise<boolean> {
-  return once(fileName, way, madeFrom, async () => {
-    closeNoRoom();
-    try {
-      return await handOver(await wholeBlob([bytes as Uint8Array<ArrayBuffer>], type), fileName, way, isUpToDate);
-    } catch (error) {
-      console.error(error);
-      // The next press tries again.
-      forget();
-      sayNoRoom();
-      return false;
-    }
-  });
+export async function finishedFile(parts: (Uint8Array | string)[], type: string): Promise<Blob | null> {
+  closeNoRoom();
+  try {
+    return await wholeBlob(parts as (Uint8Array<ArrayBuffer> | string)[], type);
+  } catch (error) {
+    console.error(error);
+    sayNoRoom();
+    return null;
+  }
 }
 
 /**

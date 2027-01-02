@@ -1,6 +1,6 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  belongsToField, bringIntoView, Button, DownloadButton, downloadBytes, formatPercent, hasUnsavedWork, HintPlace, historyShortcut, leadToStart, MissingNotice,
+  belongsToField, bringIntoView, Button, DownloadButton, downloadBlob, finishedFile, formatPercent, hasUnsavedWork, HintPlace, historyShortcut, leadToStart, MissingNotice,
   newFileName, Notices, untilHere, useHistory, useKeyboard, useLang, useMessages, usePageNumbers, useUnsavedGuard, useUpToDate,
   type History, type Way,
 } from '@jackofsome/kit';
@@ -116,9 +116,14 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   }, []);
 
   const isUpToDate = useUpToDate(boxes.present);
-  const deliver = (saved: Saved, made: History<Box[]>, way: Way) => {
+  /** Whether there is a new file. */
+  const deliver = async (saved: Saved, made: History<Box[]>, way: Way): Promise<boolean> => {
+    const { signal } = leaving.current!;
+    const file = await finishedFile([saved.bytes], 'application/pdf');
+    if (!file || signal.aborted) return false;
     const name = saved.named ? 'redacted.pdf' : newFileName(pdf.fileName, '-redacted.pdf');
-    void downloadBytes(saved.bytes, name, 'application/pdf', made.present, isUpToDate, way).then((isTaken) => isTaken && setDownloaded(made));
+    void downloadBlob(file, name, made.present, isUpToDate, way).then((isTaken) => isTaken && setDownloaded(made));
+    return true;
   };
   /** How the file was asked for last. Whoever answers a question about it, or has it tried again, still means that. */
   const [asked, setAsked] = useState<Way>('download');
@@ -136,8 +141,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         const saved = await save(pdf, current, notWhole.current, setProgress, signal);
         if (signal.aborted) return;
         // With something still to be seen beside the boxes or to be read elsewhere, or that nobody has seen, the person decides first.
-        if (saved.exposed.length + saved.leftovers.length + saved.unseenOn.length === 0) deliver(saved, boxes, way);
-        // Not before that: it speaks of the new file, and if there was no room for one, there is none.
+        const isClean = saved.exposed.length + saved.leftovers.length + saved.unseenOn.length === 0;
+        // Before the result: that speaks of the new file, and if there was no room for one, there is none.
+        if (isClean && !(await deliver(saved, boxes, way))) return;
         setResult({ ...saved, key: crypto.randomUUID(), boxes: current });
       } catch (error) {
         if (error instanceof UnreadablePagesError) setProblem(t.unreadable(...numbersOf(error.pages)));
@@ -156,10 +162,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   };
 
   /** The person has seen what was found, and wants the file as it is. */
-  const downloadAnyway = (saved: Saved) => {
+  const downloadAnyway = async (saved: Saved) => {
     setProblem(null);
     try {
-      deliver(saved, boxes, asked);
+      await deliver(saved, boxes, asked);
     } catch (error) {
       console.error(error);
       setProblem(t.saveFailed);
@@ -254,7 +260,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
             onCover={() => void coverFound(result)}
             covering={covering && t.redacting(covering.page, covering.pages)}
             added={boxes.present.filter(({ id }) => result.added?.has(id)).length}
-            onDownload={upToDate && !isTaken ? () => downloadAnyway(result) : null}
+            onDownload={upToDate && !isTaken ? () => void downloadAnyway(result) : null}
             onShow={(page) => leadToStart(pageElements.current[page]!)}
           />
         )}

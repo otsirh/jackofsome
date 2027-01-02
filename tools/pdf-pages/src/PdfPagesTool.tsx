@@ -1,6 +1,6 @@
 import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice, useLacking } from '@jackofsome/image';
 import {
-  arrivalOf, belongsToBrowser, belongsToField, bringIntoView, Button, DownloadButton, downloadBytes, Dropzone, FileError, hasCommandKey,
+  arrivalOf, belongsToBrowser, belongsToField, bringIntoView, Button, DownloadButton, downloadBlob, Dropzone, FileError, finishedFile, hasCommandKey,
   historyShortcut, inItsPlace, isFolder, keepAsking, kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, nothingPressed, Notices,
   openFolder, Outdated, realType, Sentence, setApart, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, useNames,
   usePageFiles, usePageNumbers, useShowOnce, useUnsavedGuard, useUpToDate, type History, type ToolProps, type Way,
@@ -235,13 +235,18 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   }, [contents]);
 
   const isUpToDate = useUpToDate(contents, sameContents);
-  const handOver = (bytes: Uint8Array, { at, from, stopped }: Made, way: Way, madeFrom?: unknown) => {
+  /** Whether there is a new file. */
+  const handOver = async (bytes: Uint8Array, { at, from, stopped }: Made, way: Way, signal: AbortSignal, madeFrom: unknown = bytes): Promise<boolean> => {
+    const file = await finishedFile([bytes], 'application/pdf');
+    signal.throwIfAborted();
+    if (!file) return false;
     const name = newFileName(sources.get(from.pages[0]!.source)!.name, '-pages.pdf');
-    void downloadBytes(bytes, name, 'application/pdf', madeFrom, () => isUpToDate(from), way).then((isTaken) => {
+    void downloadBlob(file, name, madeFrom, () => isUpToDate(from), way).then((isTaken) => {
       if (!isTaken) return;
       setSaved(at);
       setMade({ at, from, stopped, key: crypto.randomUUID() });
     });
+    return true;
   };
   /** How the file was asked for last. Whoever answers a question about it, or has it tried again, still means that. */
   const [asked, setAsked] = useState<Way>('download');
@@ -265,8 +270,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       }
       const data = new Map([...sources].map(([id, source]) => [id, source.data]));
       const bytes = await assemble(data, pages, signal, pictures, withAttached, (stopped) => Object.assign(next, { stopped }));
-      handOver(bytes, next, way, contents);
-      setStill(null);
+      if (await handOver(bytes, next, way, signal, contents)) setStill(null);
     } catch (error) {
       if (signal.aborted) return;
       if (error instanceof StillThereError) return setStill({ ...next, carrying: error.pages, bytes: error.bytes });
@@ -276,6 +280,18 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       setProblem(broken ? t.sourceFailed(setApart(broken.name)) : t.saveFailed);
     } finally {
       setSaving(false);
+    }
+  };
+  /** The person knows what is still in it, and wants the file as it is. */
+  const downloadAnyway = async ({ bytes, ...made }: Made & { bytes: Uint8Array }) => {
+    const { signal } = (making.current = new AbortController());
+    setProblem(null);
+    try {
+      await handOver(bytes, made, asked, signal);
+    } catch (error) {
+      if (signal.aborted) return;
+      console.error(error);
+      setProblem(t.saveFailed);
     }
   };
 
@@ -406,7 +422,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
               <p>{t.asPicture}</p>
             </div>
             <Button className="btn btn-primary" off={saving} onClick={() => void download(asked, still.carrying)}>{t.savePicture}</Button>
-            <Button className="btn" off={saving} onClick={() => handOver(still.bytes, still, asked)}>
+            <Button className="btn" off={saving} onClick={() => void downloadAnyway(still)}>
               {asked === 'share' ? t.shareAnyway : t.downloadAnyway}
             </Button>
           </div>

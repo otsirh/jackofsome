@@ -1,5 +1,5 @@
 import {
-  awaiting, CopyButton, DownloadButton, downloadBytes, emptyBox, HALF, hasUnsavedText, keep, kindOf, lookOf, savedElsewhere, Sentence, setApart,
+  awaiting, CopyButton, DownloadButton, downloadBlob, emptyBox, finishedFile, HALF, hasUnsavedText, keep, kindOf, lookOf, savedElsewhere, Sentence, setApart,
   showInText, TextPane, useMessages, useNameOf, usePrinting, useUpToDate, writingOf,
   type TextBox, type ToolProps, type Way,
 } from '@jackofsome/kit';
@@ -115,10 +115,10 @@ function Result({ node, duplicateKeys, hasMark, encoding = 'UTF-8', latest, isUp
     return now && printJson(now, indent);
   };
   // If it is no JSON any more, nothing is saved. What is wrong with it, the page says as soon as it has caught up.
-  const download = (way: Way) => {
+  const download = async (way: Way) => {
     const now = text();
-    if (now === null) return;
-    void downloadBytes(new TextEncoder().encode(now), fileName(from), 'application/json', undefined, isUpToDate, way).then((isTaken) => isTaken && onSaved());
+    const file = now && (await finishedFile([now], 'application/json'));
+    if (file) void downloadBlob(file, fileName(from), now, isUpToDate, way).then((isTaken) => isTaken && onSaved());
   };
 
   // A screen reader reads out what comes new into the result: what is wrong with the text, or that it is valid. Not so all that is

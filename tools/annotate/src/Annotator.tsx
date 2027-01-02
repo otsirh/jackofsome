@@ -1,6 +1,6 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
-  belongsToBrowser, belongsToField, belongsToInputMethod, bringIntoView, Button, DownloadButton, downloadBytes, hasCommandKey, hasUnsavedWork, Hint,
+  belongsToBrowser, belongsToField, belongsToInputMethod, bringIntoView, Button, DownloadButton, downloadBlob, hasCommandKey, hasUnsavedWork, Hint,
   historyShortcut, isFromRight, kitMessages, LINE_HEIGHT, newFileName, Notices, Outdated, plainLines, shortcutLetter, STAYS_HERE, typed, typingBox,
   useAboveKeyboard, useExactLetters, useHistory, useKeyboard, useMessages, usePixelRatio, usePrinting, useSaid, useSamePlace, useTwoClicks,
   useUnsavedGuard, useUpToDate, visiblePart, type History, type Way,
@@ -435,7 +435,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
       const type = image.lossy === null ? null : image.lossy ? 'image/jpeg' : 'image/png';
       const { blob, capped } = await renderImage(bitmap, now.present.shapes, view, type, image.size);
       const name = newFileName(image.name, `-marked.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`);
-      void downloadBytes(new Uint8Array(await blob.arrayBuffer()), name, blob.type, undefined, isUpToDate, way).then((isTaken) => {
+      void downloadBlob(blob, name, new Uint8Array(await blob.arrayBuffer()), isUpToDate, way).then((isTaken) => {
         if (!isTaken) return;
         setSaved(now);
         setMade({ scene: now.present, key: crypto.randomUUID() });

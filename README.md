@@ -117,7 +117,8 @@ neither another site nor the person comes across it. In a private window that pl
 room: 230 MB on those phones, and 10 GB on a Mac. Otherwise it is on the disk, in a folder of the page, which takes it away
 when it is left. If a phone has ended the page before that, the next one that is opened does so
 (`jackofsome:files:aside` tells it that there may be something). If there is no room anywhere, the page says so, and the work
-stays as it is.
+stays as it is. So a tool first asks for the `finishedFile()` of its bytes, hands that over with `downloadBlob()`, and only
+then says anything of a new file: "Downloaded and checked" must not stand there if there is none.
 
 In a tool with room for one file, the last one that comes counts: nobody should have to wait until the wrong one is
 open. So the box stays on the screen while a file is being opened, and a file that is ready later than the one that came
@@ -277,10 +278,10 @@ there: an arrow out of a box with Apple, and three points that belong together e
 
 ### Download pressed twice
 
-Many people press every button twice, and would get two files and wonder which one is right. So `downloadBytes()` and
-`downloadBlob()` from `@jackofsome/kit`, the only way a tool hands over a file, give the same one once: for a double
-click, for Enter pressed twice or held down, and also when the file takes a while to be made. Pressed again a few
-seconds later, it comes again.
+Many people press every button twice, and would get two files and wonder which one is right. So `downloadBlob()`
+from `@jackofsome/kit`, the only way a tool hands over a file, gives the same one once: for a double click, for Enter
+pressed twice or held down, and also when the file takes a while to be made. Pressed again a few seconds later, it comes
+again.
 
 The same file means the same name and the same bytes. What has changed is handed over however fast it is asked for, and
 a press that led to a question or a mistake, and to no file, does not count. Nor does one that shares the file, if the

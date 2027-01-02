@@ -1,5 +1,5 @@
 import {
-  belongsToField, bringIntoView, bringMissingIntoView, builtIn, Button, DownloadButton, downloadBytes, forgetFailures, formatPercent, hasUnsavedWork,
+  belongsToField, bringIntoView, bringMissingIntoView, builtIn, Button, DownloadButton, downloadBlob, finishedFile, forgetFailures, formatPercent, hasUnsavedWork,
   Hint, historyShortcut, ignoreHeldKey, isAtWork, isOldChrome, keepAsking, LoadError, loadOnce, MissingNotice, newFileName, Notices, Outdated, Sentence,
   setApart, Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, usePageNumbers, useSaid, useSlow, useUnsavedGuard, useUpToDate,
   visiblePart, type History, type Way,
@@ -408,10 +408,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         const lost = inFile.map(({ page }) => page).filter((page) => undrawn.current.has(page));
         const pages = [...new Set([...unseenOn, ...lost])].sort((one, other) => one - other);
         if (pages.some((page) => !known.includes(page))) return setUnseen({ pages, known });
+        const file = await finishedFile([bytes], 'application/pdf');
         // Writing a long one takes a while, and the person may have left it meanwhile.
-        if (!viewer.current) return;
+        if (!file || !viewer.current) return;
         const suffix = work.items.some((item) => item.kind === 'image') ? 'signed' : 'filled';
-        void downloadBytes(bytes, newFileName(pdf.fileName, `-${suffix}.pdf`), 'application/pdf', undefined, isUpToDate, way).then((isTaken) => {
+        void downloadBlob(file, newFileName(pdf.fileName, `-${suffix}.pdf`), bytes, isUpToDate, way).then((isTaken) => {
           if (!isTaken) return;
           setMade({ work, key: crypto.randomUUID() });
           if (widgets.length === 0) setSaved(now);
