@@ -1,6 +1,7 @@
 import { PDFDict, PDFDocument, PDFName, PDFPage, PDFRawStream, PDFString, type PDFContext, type PDFObject, type PDFRef } from '@cantoo/pdf-lib';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { describe, expect, test } from 'vitest';
+import { promise } from '../../kit/test/promise.ts';
 import { PageCopier } from '../src/copy/pages.ts';
 
 // Whatever hangs on the pages that are left out, no way may lead to it from those that are kept.
@@ -779,17 +780,18 @@ function maze(doc: PDFDocument, seed: number) {
   return { on, expected };
 }
 
-test('of a document in which everything has a word of its own, those of the kept pages come along, and no others', async () => {
-  for (let seed = 1; seed <= 40; seed++) {
+promise('of a document in which everything has a word of its own, those of the kept pages come along, and no others', {
+  rounds: 40,
+  // Every page is kept, left out, or left out with another one in its place.
+  make: (next) => ({ seed: next(65536), fate: Array.from({ length: 5 }, () => next(3)) }),
+  keep: async ({ seed, fate }) => {
     const made = await PDFDocument.create();
     const { on, expected } = maze(made, seed);
     const bytes = await made.save({ updateFieldAppearances: false });
-    // Every page is kept, left out, or left out with another one in its place.
-    const fate = [0, 1, 2, 3, 4].map((index) => (seed * 7 + index * 5 + (seed >> index)) % 3);
     const [kept, replaced] = [0, 1].map((what) => fate.flatMap((one, index) => (one === what ? [index] : []))) as [number[], number[]];
     const found = new Set(textIn(await keep(await PDFDocument.load(bytes), kept, replaced)).match(/WORD\d+D/g));
     const right = expected(kept, replaced);
     const named = (words: Iterable<string>, others: Set<string>) => [...words].filter((word) => !others.has(word)).map((word) => `${word}: ${on.get(word)}`);
-    expect({ seed, tooMany: named(found, right), missing: named(right, found) }).toEqual({ seed, tooMany: [], missing: [] });
-  }
+    expect({ tooMany: named(found, right), missing: named(right, found) }).toEqual({ tooMany: [], missing: [] });
+  },
 });
