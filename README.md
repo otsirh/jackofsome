@@ -1937,6 +1937,11 @@ not from what is written next to it. That a picture opens says too little: brows
 can, and pdf-lib looks at no checksum, so one wrong bit would put a garbled signature into the file without a word. A
 damaged one counts as none, and the dialog says why a new one is needed. If a signature cannot be written into the
 file all the same, the tool says which page it is on.
+Whoever takes the tick from "Remember my signature" has it deleted at that moment, and is told so. It does not wait for
+another signature, as on a shared computer a person may have come for this alone, and leave by "Cancel". The file that
+is open can still be signed with it, as with any that was not remembered. Other tabs hear of all this: a signature that
+is remembered or changed in one of them is there in the others, unless another was made for the file there, and one that
+was forgotten is not remembered again by a dialog that was open before, and that dialog says so.
 
 Limitations:
 

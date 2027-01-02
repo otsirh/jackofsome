@@ -95,6 +95,7 @@ const texts: Texts = {
   remember: '이 브라우저에 내 서명 기억하기',
   place: '서명 넣기',
   notDrawn: '브라우저가 서명을 그릴 수 없었어요. 메모리가 부족할 수 있어요. 다른 탭을 닫고 다시 시도해 주세요.',
+  signatureForgotten: '이 브라우저에 저장된 서명을 삭제했어요.',
   signatureDamaged: '이 브라우저에 저장된 서명이 손상되었어요. 새 서명을 만들어 주세요.',
   signatureNotKept: '이 브라우저에 서명을 저장할 수 없어요. 그래도 서명을 넣을 수는 있지만, 다음에는 다시 만들어야 해요.',
   signatureFailed: (page: number) => `${page}페이지에 있는 서명 때문에 파일을 저장할 수 없어요. 그 서명을 삭제하고 새로 만들어 주세요.`,

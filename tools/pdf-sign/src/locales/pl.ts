@@ -96,6 +96,7 @@ const texts: Texts = {
   remember: 'Zapamiętaj mój podpis w tej przeglądarce',
   place: 'Wstaw podpis',
   notDrawn: 'Przeglądarka nie zdołała narysować podpisu. Być może brakuje jej pamięci: zamknij inne karty i spróbuj ponownie.',
+  signatureForgotten: 'Podpis zapisany w tej przeglądarce został usunięty.',
   signatureDamaged: 'Podpis zapisany w tej przeglądarce jest uszkodzony. Utwórz nowy.',
   signatureNotKept: 'Nie udało się zapisać Twojego podpisu w tej przeglądarce. Możesz go mimo to wstawić, ale następnym razem trzeba będzie utworzyć go ponownie.',
   signatureFailed: (page: number) => `Nie udało się zapisać pliku z powodu podpisu na stronie ${page}. Usuń ten podpis i utwórz nowy.`,

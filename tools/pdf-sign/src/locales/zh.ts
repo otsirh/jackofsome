@@ -95,6 +95,7 @@ const texts: Texts = {
   remember: '在此浏览器中记住我的签名',
   place: '放置签名',
   notDrawn: '浏览器无法绘制签名。可能是内存不足：请关闭其他标签页后重试。',
+  signatureForgotten: '已删除保存在此浏览器中的签名。',
   signatureDamaged: '保存在此浏览器中的签名已损坏。请创建新签名。',
   signatureNotKept: '无法在此浏览器中保存你的签名。你仍然可以放置它，但下次需要重新创建。',
   signatureFailed: (page: number) => `由于第 ${page} 页上的签名，无法存储文件。请删除该签名并创建新签名。`,

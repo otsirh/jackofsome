@@ -95,6 +95,7 @@ const texts: Texts = {
   remember: 'Unterschrift in diesem Browser merken',
   place: 'Unterschrift einfügen',
   notDrawn: 'Der Browser konnte die Unterschrift nicht zeichnen. Vielleicht fehlt ihm Speicher: Schließe andere Tabs und versuche es erneut.',
+  signatureForgotten: 'Die in diesem Browser gespeicherte Unterschrift wurde gelöscht.',
   signatureDamaged: 'Die in diesem Browser gespeicherte Unterschrift ist beschädigt. Erstelle eine neue.',
   signatureNotKept: 'Deine Unterschrift konnte in diesem Browser nicht gespeichert werden. Du kannst sie trotzdem einfügen, musst sie beim nächsten Mal aber neu erstellen.',
   signatureFailed: (page: number) => `Wegen der Unterschrift auf Seite ${page} konnte die Datei nicht gespeichert werden. Lösche diese Unterschrift und erstelle eine neue.`,

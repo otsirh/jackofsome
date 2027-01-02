@@ -37,5 +37,12 @@ export function toolStorage(toolId: string) {
         // Nothing stored, nothing to remove.
       }
     },
+    /** Calls `act` with what is kept under this name whenever another tab has changed or removed it. Returns how to stop that. */
+    watch(name: string, act: (value: string | null) => void): () => void {
+      // Without a key, all that the site keeps was cleared at once.
+      const onStorage = (event: StorageEvent) => (event.key === null || event.key === key(name)) && act(get(name));
+      window.addEventListener('storage', onStorage);
+      return () => window.removeEventListener('storage', onStorage);
+    },
   };
 }

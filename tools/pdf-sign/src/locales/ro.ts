@@ -95,6 +95,7 @@ const texts: Texts = {
   remember: 'Reține semnătura în acest browser',
   place: 'Inserează semnătura',
   notDrawn: 'Browserul nu a putut desena semnătura. Poate că nu are destulă memorie: închide alte file și încearcă din nou.',
+  signatureForgotten: 'Semnătura salvată în acest browser a fost ștearsă.',
   signatureDamaged: 'Semnătura salvată în acest browser este deteriorată. Creează una nouă.',
   signatureNotKept: 'Semnătura ta nu a putut fi salvată în acest browser. O poți insera oricum, dar data viitoare va trebui să o creezi din nou.',
   signatureFailed: (page: number) => `Fișierul nu a putut fi salvat din cauza semnăturii de la pagina ${page}. Șterge acea semnătură și creează una nouă.`,

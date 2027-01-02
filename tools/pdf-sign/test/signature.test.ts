@@ -6,7 +6,7 @@ import '../../../packages/pdf/test/ownWorker.ts';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { exportPdf } from '../src/engine/export.ts';
 import type { ImageItem } from '../src/engine/types.ts';
-import { isRemembered, loadSignature, saveSignature } from '../src/signature/store.ts';
+import { forgetSignature, isRemembered, loadSignature, saveSignature, watchSignature } from '../src/signature/store.ts';
 
 afterEach(() => void vi.unstubAllGlobals());
 
@@ -143,8 +143,29 @@ describe('whether the browser has remembered a signature', () => {
     browser(null);
     expect(saveSignature(signature)).toBe(true);
     expect(isRemembered()).toBe(true);
-    expect(saveSignature(null)).toBe(true);
+    forgetSignature();
     expect(isRemembered()).toBe(false);
+  });
+
+  test('is told when another tab has changed that', () => {
+    const kept = browser(null);
+    const window = new EventTarget();
+    vi.stubGlobal('window', window);
+    const change = (key: string | null) => window.dispatchEvent(Object.assign(new Event('storage'), { key }));
+    const heard = vi.fn();
+    const stop = watchSignature(heard);
+    kept.set(KEY, JSON.stringify(signature));
+    change(KEY);
+    expect(heard).toHaveBeenLastCalledWith(signature);
+    change('jackofsome:shell:lang');
+    expect(heard).toHaveBeenCalledTimes(1);
+    // Whoever clears all that a site has kept names none of it.
+    kept.clear();
+    change(null);
+    expect(heard).toHaveBeenLastCalledWith(null);
+    stop();
+    change(KEY);
+    expect(heard).toHaveBeenCalledTimes(2);
   });
 
   test('is told when there is no room for it, and the one before it stays', () => {
@@ -154,14 +175,14 @@ describe('whether the browser has remembered a signature', () => {
     expect(saveSignature(signature)).toBe(false);
     expect(loadSignature()).toEqual(before);
     // Not to remember one takes no room.
-    expect(saveSignature(null)).toBe(true);
+    forgetSignature();
     expect(isRemembered()).toBe(false);
   });
 
   test('is told when it does not let the page near its storage', () => {
     blockedBrowser();
     expect(saveSignature(signature)).toBe(false);
-    expect(saveSignature(null)).toBe(true);
+    expect(forgetSignature).not.toThrow();
   });
 });
 

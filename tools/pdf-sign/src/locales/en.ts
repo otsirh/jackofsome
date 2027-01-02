@@ -94,6 +94,7 @@ const texts = {
   remember: 'Remember my signature in this browser',
   place: 'Place signature',
   notDrawn: 'The browser could not draw the signature. It may be short of memory: close other tabs and try again.',
+  signatureForgotten: 'The signature saved in this browser was deleted.',
   signatureDamaged: 'The signature saved in this browser is damaged. Make a new one.',
   signatureNotKept: 'Your signature could not be saved in this browser. You can still place it, but next time you will have to make it again.',
   signatureFailed: (page: number) => `The file could not be saved because of the signature on page ${page}. Delete that signature and make a new one.`,

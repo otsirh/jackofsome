@@ -95,6 +95,7 @@ const texts: Texts = {
   remember: 'Mémoriser ma signature dans ce navigateur',
   place: 'Placer la signature',
   notDrawn: 'Le navigateur n’a pas pu dessiner la signature. Il manque peut-être de mémoire : fermez d’autres onglets et réessayez.',
+  signatureForgotten: 'La signature enregistrée dans ce navigateur a été supprimée.',
   signatureDamaged: 'La signature enregistrée dans ce navigateur est endommagée. Créez-en une nouvelle.',
   signatureNotKept: 'Impossible d’enregistrer votre signature dans ce navigateur. Vous pouvez quand même la placer, mais il faudra la refaire la prochaine fois.',
   signatureFailed: (page: number) => `Impossible d’enregistrer le fichier à cause de la signature de la page ${page}. Supprimez cette signature et créez-en une nouvelle.`,

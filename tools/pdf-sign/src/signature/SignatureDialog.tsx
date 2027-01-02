@@ -13,7 +13,7 @@ import { fit, type View } from './fit.ts';
 import {
   openPhoto, paintStrokes, signatureFromPhoto, signatureFromStrokes, signatureFromText, type Photo, type Signature, type Stroke,
 } from './image.ts';
-import { isRemembered, loadSignature, saveSignature } from './store.ts';
+import { forgetSignature, isRemembered, loadSignature, saveSignature, watchSignature } from './store.ts';
 
 const COLORS = { blue: '#1c3296', black: '#111418' } as const;
 type Color = keyof typeof COLORS;
@@ -25,7 +25,8 @@ type NotDrawn = 'refused' | 'notDrawn';
 type Refusal = 'onlyDot' | 'unseenName' | NotDrawn;
 
 interface Props {
-  onDone: (signature: Signature) => void;
+  /** `isKept` is whether this browser remembers it from now on. */
+  onDone: (signature: Signature, isKept: boolean) => void;
   onClose: () => void;
 }
 
@@ -39,6 +40,8 @@ export function SignatureDialog({ onDone, onClose }: Props) {
   const id = useId();
   const [color, setColor] = useState<Color>('blue');
   const [remember, setRemember] = useState(isRemembered);
+  /** The one that was in the storage is gone from there, because the person took the tick away, here or in another tab. */
+  const [forgotten, setForgotten] = useState(false);
   /** There is a signature in the storage that cannot be used. Whoever expects to see it is told why it is not there. */
   const [damaged] = useState(() => isRemembered() && loadSignature() === null);
   /** The browser could not keep the signature. */
@@ -70,13 +73,31 @@ export function SignatureDialog({ onDone, onClose }: Props) {
       return refuse(whyNotDrawn(error));
     }
     if (!signature) return refuse(mode === 'draw' ? 'onlyDot' : 'unseenName');
-    if (!saveSignature(remember ? signature : null)) {
+    if (remember && !saveSignature(signature)) {
       // Pressed once more, the button places it without keeping it.
       setRemember(false);
       return setNotKept(true);
     }
-    onDone(signature);
+    // The one that was kept before would come up instead of this one the next time.
+    if (notKept && !remember) forgetSignature();
+    onDone(signature, remember);
   };
+  /**
+   * To take the tick away is to have the signature forgotten, and that does not wait for another one to be placed: whoever
+   * comes for this alone leaves by "Cancel". Without the tick nothing is deleted later on, as another tab may have kept one since.
+   */
+  const changeRemember = (wanted: boolean) => {
+    setRemember(wanted);
+    if (wanted || !isRemembered()) return;
+    forgetSignature();
+    setForgotten(true);
+  };
+  // What was forgotten in another tab is not kept again from here unless somebody asks for it.
+  useEffect(() => watchSignature((kept) => {
+    if (kept) return;
+    setRemember(false);
+    setForgotten(true);
+  }), []);
   const press = () => (mode === 'type' ? setWaiting(true) : place());
   const placeName = useEffectEvent(place);
   // Both let go at once when something changes or the dialog closes. `useEffect` may leave a gap, in which the font can still arrive.
@@ -168,9 +189,10 @@ export function SignatureDialog({ onDone, onClose }: Props) {
       </div>
 
       <label className="dialog-check">
-        <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+        <input type="checkbox" checked={remember} onChange={(event) => changeRemember(event.target.checked)} />
         <span>{t.remember}</span>
       </label>
+      {forgotten && <p className="notice" role="status">{t.signatureForgotten}</p>}
       {notKept && <p className="notice" role="alert" ref={bringIntoView}>{t.signatureNotKept}</p>}
       {isLate && <div className="notice" ref={bringMissingIntoView}><p className="trouble" role="alert">{builtIn[lang].slow}</p></div>}
       <div className="dialog-actions">

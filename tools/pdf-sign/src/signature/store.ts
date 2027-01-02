@@ -8,9 +8,15 @@ const storage = toolStorage('pdf-sign');
  * Kept only if the user asks for it, and only in this browser. Null if there is none, or none that is whole:
  * what lies in a storage can be damaged there, or be put there by something else.
  */
-export function loadSignature(): Signature | null {
+export const loadSignature = (): Signature | null => read(storage.get('signature'));
+
+/** Calls `act` with the signature that is kept now, or null, whenever another tab has changed that. Returns how to stop it. */
+export const watchSignature = (act: (signature: Signature | null) => void): (() => void) =>
+  storage.watch('signature', (kept) => act(read(kept)));
+
+function read(kept: string | null): Signature | null {
   try {
-    const { src } = JSON.parse(storage.get('signature') ?? 'null') as Signature;
+    const { src } = JSON.parse(kept ?? 'null') as Signature;
     // Not the size written next to it: the picture has its own.
     return { src, ...sizeOfPng(src) };
   } catch {
@@ -23,12 +29,10 @@ export function isRemembered(): boolean {
   return storage.get('signature') !== null;
 }
 
-/** Null is for keeping none. Returns false if the browser has no room for the signature or does not let the page keep it. */
-export function saveSignature(signature: Signature | null): boolean {
-  if (signature) return storage.set('signature', JSON.stringify(signature));
-  storage.remove('signature');
-  return true;
-}
+/** Returns false if the browser has no room for the signature or does not let the page keep it. */
+export const saveSignature = (signature: Signature): boolean => storage.set('signature', JSON.stringify(signature));
+
+export const forgetSignature = (): void => storage.remove('signature');
 
 const ADDRESS = 'data:image/png;base64,';
 /** What every PNG starts with. */

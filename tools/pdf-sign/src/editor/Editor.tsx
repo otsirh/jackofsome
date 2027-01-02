@@ -17,7 +17,7 @@ import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import type { Signature } from '../signature/image.ts';
 import { SignatureDialog } from '../signature/SignatureDialog.tsx';
-import { loadSignature } from '../signature/store.ts';
+import { loadSignature, watchSignature } from '../signature/store.ts';
 import { fillIn, type Entry, type Work } from './entry.ts';
 import { FormField } from './FormField.tsx';
 import { today } from './today.ts';
@@ -78,6 +78,16 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const [textSize, setTextSize] = useState(12);
 
   const [signature, setSignature] = useState<Signature | null>(loadSignature);
+  /** Whether it goes with what this browser remembers. One that was made for this file only does not. */
+  const isShared = useRef(true);
+  // Another tab has remembered a signature, or another one. Whoever had it forgotten there can go on with this file all the same.
+  useEffect(() => {
+    const follow = (kept: Signature | null) => kept && isShared.current && setSignature(kept);
+    const stop = watchSignature(follow);
+    // It can have done so while the file was opening here, after the first look and before this.
+    follow(loadSignature());
+    return stop;
+  }, []);
   const [signing, setSigning] = useState<{ target: SignTarget } | null>(null);
 
   /** Where the history was when the last file was asked for. */
@@ -357,7 +367,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         if (error instanceof PictureError) {
           console.error(error);
           // Or the same one would be placed again.
-          if (signature?.src === error.item.src) setSignature(null);
+          if (signature?.src === error.item.src) {
+            setSignature(null);
+            isShared.current = true;
+          }
           return setProblem(t.signatureFailed(error.item.page + 1));
         }
         if (!(error instanceof UnsupportedCharactersError)) throw error;
@@ -661,8 +674,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
       {signing && (
         <SignatureDialog
           onClose={() => setSigning(null)}
-          onDone={(image) => {
+          onDone={(image, isKept) => {
             setSignature(image);
+            isShared.current = isKept;
             placeSignature(image, signing.target);
             setSigning(null);
           }}

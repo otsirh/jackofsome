@@ -95,6 +95,7 @@ const texts: Texts = {
   remember: 'Lembrar minha assinatura neste navegador',
   place: 'Inserir assinatura',
   notDrawn: 'O navegador não conseguiu desenhar a assinatura. Talvez falte memória: feche outras abas e tente de novo.',
+  signatureForgotten: 'A assinatura salva neste navegador foi excluída.',
   signatureDamaged: 'A assinatura salva neste navegador está danificada. Crie uma nova.',
   signatureNotKept: 'Não foi possível salvar sua assinatura neste navegador. Você pode inseri-la mesmo assim, mas da próxima vez terá de criá-la de novo.',
   signatureFailed: (page: number) => `Não foi possível salvar o arquivo por causa da assinatura na página ${page}. Exclua essa assinatura e crie uma nova.`,

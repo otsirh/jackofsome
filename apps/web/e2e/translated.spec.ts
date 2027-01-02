@@ -238,7 +238,14 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
     await twins.expectSame('Your signature');
     await twins.both(({ page, say }) => page.getByRole('tab', { name: say('Type') }).click());
     await fill(twins, 'Name', 'zebra');
+    await twins.both(({ page, say }) => page.getByRole('checkbox', { name: say('Remember my signature in this browser') }).check());
     await twins.expectSame('Place signature');
+    await press(twins, 'Place signature');
+    await press(twins, 'Change signature');
+    // Both have one storage, and what one of them has forgotten is forgotten for the other one too.
+    const { page, say } = twins.translated;
+    await page.getByRole('checkbox', { name: say('Remember my signature in this browser') }).uncheck();
+    await twins.expectSame('The signature saved in this browser was deleted.');
     await twins.both(({ page, say }) => page.getByRole('tab', { name: say('Photo') }).click());
     await twins.expectSame('Sign on white paper');
     await escape(twins);

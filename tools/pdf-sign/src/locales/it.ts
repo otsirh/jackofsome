@@ -95,6 +95,7 @@ const texts: Texts = {
   remember: 'Ricorda la mia firma in questo browser',
   place: 'Inserisci firma',
   notDrawn: 'Il browser non è riuscito a disegnare la firma. Forse gli manca memoria: chiudi altre schede e riprova.',
+  signatureForgotten: 'La firma salvata in questo browser è stata eliminata.',
   signatureDamaged: 'La firma salvata in questo browser è danneggiata. Creane una nuova.',
   signatureNotKept: 'Impossibile salvare la tua firma in questo browser. Puoi inserirla lo stesso, ma la prossima volta dovrai rifarla.',
   signatureFailed: (page: number) => `Impossibile salvare il file a causa della firma a pagina ${page}. Elimina quella firma e creane una nuova.`,
