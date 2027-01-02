@@ -4,7 +4,7 @@ import '../../../packages/pdf/test/ownWorker.ts';
 import { changedPages } from '@jackofsome/pdf/changed';
 import { describe, expect, test, vi } from 'vitest';
 import { attachedInEveryWay } from '../../../packages/pdf/test/attached.ts';
-import { damaged, lacking, overlooked, repeated, turnedDown } from '../../../packages/pdf/test/damaged.ts';
+import { damaged, lacking, overlooked, repeated, turnedDown, unwritable } from '../../../packages/pdf/test/damaged.ts';
 import { versions } from '../../../packages/pdf/test/versions.ts';
 import { alsoPictures, loadOriginal, redact } from '../src/engine/redact.ts';
 import { openPdf } from '../src/open.ts';
@@ -45,7 +45,10 @@ test('it is known of an open file whether what is attached to it is still locked
   expect([locked, ordinary].map(({ hasLockedFiles }) => hasLockedFiles)).toEqual([true, false]);
 });
 
-test('a file that cannot be saved does not open, so that nobody works on it in vain', async () => {
-  expect(await texts(turnedDown)).toEqual(['First', 'Second', 'Third']);
-  await expect(open(turnedDown)).rejects.toMatchObject({ reason: 'invalid' });
+test.each([
+  ['', turnedDown, 'Second'],
+  [' with all the pages that are shown', unwritable, ''],
+])('a file that cannot be saved%s does not open, so that nobody works on it in vain', async (_, file, second) => {
+  expect(await texts(file)).toEqual(['First', second, 'Third']);
+  await expect(open(file)).rejects.toMatchObject({ reason: 'invalid' });
 });
