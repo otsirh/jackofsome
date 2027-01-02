@@ -1600,7 +1600,10 @@ in `main` and with inputs that no run had before. It changes nothing and has no 
 
 At times GitHub has no Mac to spare (seen on 2027-01-01). A job that has waited a quarter of an hour for one in vain is
 cancelled, with the words "The job was not acquired by Runner", and nothing is uploaded. Nothing is wrong with the site
-then: "Re-run failed jobs", on the page of that run, tries only those again, and goes on to the upload. The Macs with a
+then: "Re-run failed jobs", on the page of that run, tries only those again, and goes on to the upload. A run has the
+site of its own commit, so if `main` has gone on since, it is the run of the newest one that has to be tried again. An older
+one uploads nothing (`packages/deploy/src/newest.ts`), or its site would take the place of a newer one. Whoever wants to
+go back to an older site undoes the commit in `main` with another one (`git revert`). The Macs with a
 processor by Intel (`macos-15-intel`) are no way out, although there were enough of them on that day: they take three
 times as long, and some twenty tests fail there. And no job may run on a system with a number in its name: GitHub takes
 every one of them away some day, and from then on nothing would be uploaded.

@@ -171,6 +171,8 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      # A run that is started again has the site of its own commit, and may be older than what is live.
+      - run: node packages/deploy/src/newest.ts
       # Only wrangler. Without --legacy-peer-deps npm adds vitest, because a part of wrangler can work together with it.
       - run: npm ci --ignore-scripts --legacy-peer-deps --workspace @jackofsome/deploy
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

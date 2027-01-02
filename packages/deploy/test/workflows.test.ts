@@ -16,6 +16,7 @@ const UPLOAD = 'node_modules/.bin/wrangler deploy';
 const BESIDE_THE_KEY = [
   'actions/checkout',
   'actions/setup-node',
+  'node packages/deploy/src/newest.ts',
   'npm ci --ignore-scripts --legacy-peer-deps --workspace @jackofsome/deploy',
   'actions/download-artifact',
   'test -f apps/web/dist/index.html',
@@ -236,7 +237,7 @@ test.each(Object.keys(IMAGES) as Oldest[])('the container for %s runs only code 
 
 const CHECKOUT = /- uses: actions\/checkout@.*/;
 const KEY = '        env:\n          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}';
-const LAST_STEP = / {6}- run: node packages\/deploy.*/;
+const LAST_STEP = / {6}- run: node packages\/deploy\/src\/live.*/;
 
 test.each<[string, string | RegExp, string, RegExp]>([
   ['a tag in place of a commit', CHECKOUT, '- uses: actions/checkout@v7', /not named .*checkout@v7/],
