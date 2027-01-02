@@ -39,7 +39,8 @@ test.describe('pictures', () => {
     }
   });
 
-  test('a photo in Display P3 keeps its colours, as in the browsers people have', async ({ looks, page }) => {
+  test('a photo in Display P3 keeps its colours, as in the browsers people have', async ({ looks, page }, { project }) => {
+    test.skip(project.name === 'chrome109', 'It has no such colour for a page to ask for');
     // What the browser itself makes of the same colour when a page asks for it.
     const expected = await page.evaluate(() => {
       const context = new OffscreenCanvas(1, 1).getContext('2d')!;

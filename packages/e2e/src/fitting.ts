@@ -18,10 +18,19 @@ async function lookOver(spreadOut: string): Promise<string[]> {
   const CONTROLS = 'button, a, input, select, textarea';
   const root = document.documentElement;
 
+  /** Chrome 109 has other names for the two, and passes over those that it does not know. */
+  const IN_SIGHT = { visibilityProperty: true, opacityProperty: true, checkVisibilityCSS: true, checkOpacity: true };
   /** Not so what is there for a screen reader alone, cut down to one pixel. */
   const isSeen = (element: Element) =>
-    element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !element.parentElement?.closest(PAPER)
+    isVisible(element) && !element.parentElement?.closest(PAPER)
     && !(element.clientWidth === 1 && element.clientHeight === 1);
+  const isVisible = (element: Element) => {
+    if (element.checkVisibility) return element.checkVisibility(IN_SIGHT);
+    // Safari 16.4 has to be asked for one thing after the other.
+    if (element.getClientRects().length === 0 || getComputedStyle(element).visibility !== 'visible') return false;
+    for (let at: Element | null = element; at; at = at.parentElement) if (getComputedStyle(at).opacity === '0') return false;
+    return true;
+  };
   const nameOf = (element: Element) => {
     const { innerText, labels, title, ariaLabel, id } = element as HTMLInputElement;
     const text = (innerText || labels?.[0]?.innerText || ariaLabel || title || id || element.getAttribute('class') || '').trim().replace(/\s+/g, ' ');

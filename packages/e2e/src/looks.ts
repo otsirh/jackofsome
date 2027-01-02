@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import type * as Pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -71,6 +72,7 @@ export function difference(a: Uint8Array, atA: number, b: Uint8Array, atB: numbe
 }
 
 const HOME = 'http://looks.test/';
+const STAND_INS = join(import.meta.dirname, '../../pdf/src/standIns.ts');
 const TYPES: Record<string, string> = { '.mjs': 'text/javascript', '.wasm': 'application/wasm' };
 
 /**
@@ -147,6 +149,7 @@ export class Looks {
     await page.route(`${HOME}**`, (route) => {
       const { pathname } = new URL(route.request().url());
       if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Looks</title>' });
+      if (pathname === '/stand-ins.js') return standIns().then((body) => route.fulfill({ contentType: 'text/javascript', body }));
       return route.fulfill({ path: join(PDFJS_FOLDER, pathname), contentType: TYPES[extname(pathname)] ?? 'application/octet-stream' });
     });
     await page.goto(HOME);
@@ -158,11 +161,19 @@ export class Looks {
     const page = await this.newPage();
     await page.addScriptTag({
       type: 'module',
-      content: `import '/legacy/build/pdf.worker.mjs'; import * as pdfjs from '/legacy/build/pdf.mjs'; window.pdfjs = pdfjs;`,
+      // Before pdf.js an old browser needs what the site gives it there, too.
+      content: `if (!Promise.withResolvers) await import('/stand-ins.js');
+        await import('/legacy/build/pdf.worker.mjs'); window.pdfjs = await import('/legacy/build/pdf.mjs');`,
     });
     await page.waitForFunction(() => 'pdfjs' in window);
     return page;
   }
+}
+
+/** Only an old browser asks for them, so vite is loaded only then. */
+async function standIns(): Promise<string> {
+  const { transformWithOxc } = await import('vite');
+  return (await transformWithOxc(readFileSync(STAND_INS, 'utf8'), STAND_INS, { target: 'es2023' })).code;
 }
 
 const toLook = ({ width, height, pixels }: { width: number; height: number; pixels: Uint8Array }) => new Look(width, height, pixels);

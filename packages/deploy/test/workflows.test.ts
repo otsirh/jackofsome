@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import browserTests from '../../../playwright.config.ts';
+import { OLDEST } from '../../e2e/src/oldBrowser.ts';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const WORKFLOWS = join(ROOT, '.github/workflows');
@@ -113,7 +114,7 @@ function problems(text: string): string[] {
     if (String(does) !== String(BESIDE_THE_KEY)) found.push('the job with the key does not do what it should, in that order');
     if (jobSteps.some((step) => step.if)) found.push('goes on after something has failed');
     if (settings[`jobs.${job}.if`] !== "github.ref == 'refs/heads/main'") found.push('uploads not only from main');
-    if (settings[`jobs.${job}.needs`] !== '[build, unit, browsers]') found.push('uploads what has not been tested');
+    if (settings[`jobs.${job}.needs`] !== '[build, unit, browsers, oldest]') found.push('uploads what has not been tested');
   }
   return found;
 }
@@ -139,8 +140,11 @@ test('the browsers try the very files that are uploaded', () => {
   expect(workflow.steps.build!.at(-1)).toMatchObject({ id: 'site', 'with.path': 'apps/web/dist' });
   expect(workflow.settings['jobs.build.outputs.site']).toBe('${{ steps.site.outputs.artifact-id }}');
   const into = (path: string) => ({ uses: expect.any(String), 'with.artifact-ids': '${{ needs.build.outputs.site }}', 'with.path': path });
-  expect(stepOf(workflow, 'browsers', 'actions/download-artifact')).toEqual(into('stored-site'));
-  expect(stepOf(workflow, 'browsers', 'npm run e2e')).toMatchObject({ 'env.E2E_SITE': 'stored-site' });
+  for (const job of ['browsers', 'oldest']) {
+    expect(stepOf(workflow, job, 'actions/download-artifact')).toEqual(into('stored-site'));
+    const tests = workflow.steps[job]!.filter((step) => what(step).includes('npm run e2e'));
+    expect(tests.map((step) => step['env.E2E_SITE'])).toEqual(tests.map(() => 'stored-site'));
+  }
   expect(stepOf(workflow, 'deploy', 'actions/download-artifact')).toEqual(into('apps/web/dist'));
 });
 
@@ -184,6 +188,22 @@ test('once a week the promises are tried with inputs of their own, and only that
   expect(steps.promises!.at(-1)).toMatchObject({ 'env.SEED': '${{ github.run_number }}0000000', 'env.SECONDS': expect.stringMatching(/^\d+$/) });
 });
 
+test('the oldest browsers are tried as well, and only one that nobody has any more is passed over', () => {
+  const workflow = read(deploy);
+  const run = workflow.steps.oldest!.filter((step) => step.run);
+  const listed = workflow.settings['jobs.oldest.strategy.matrix.browser']!.slice(1, -1).split(', ');
+  const parts = listed.filter((browser) => browser.startsWith('chrome_'));
+  expect(listed).toEqual([...parts.map((_, index) => `chrome_${index + 1}`), ...Object.keys(OLDEST).filter((browser) => browser !== 'chrome')]);
+  const env = { 'env.BROWSER': '${{ matrix.browser }}' };
+  expect(run.slice(2)).toEqual([
+    { run: 'node packages/e2e/src/fetchOldest.ts "${BROWSER%_*}"', ...env },
+    // `fetchOldest.ts` sets these. One that is misspelled here would pass over the tests for good.
+    { run: `npm run e2e -- --project=chrome109 --shard="\${BROWSER#chrome_}/${parts.length}"`, if: 'env.OLDEST_CHROME', ...env, 'env.E2E_SITE': 'stored-site' },
+    { run: 'npm run e2e -- --project=firefox115', if: 'env.OLDEST_FIREFOX', 'env.E2E_SITE': 'stored-site' },
+    { run: 'xvfb-run -a -s "-screen 0 4000x4000x24" npm run e2e -- --project=safari16', if: 'env.OLDEST_SAFARI', 'env.E2E_SITE': 'stored-site' },
+  ]);
+});
+
 const CHECKOUT = /- uses: actions\/checkout@.*/;
 const KEY = '        env:\n          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}';
 const LAST_STEP = / {6}- run: node packages\/deploy.*/;
@@ -208,7 +228,7 @@ test.each<[string, string | RegExp, string, RegExp]>([
   ['the title of a pull request in a command', '- run: npm test', '- run: echo ${{ github.event.pull_request.title }}', /text from outside/],
   ['a second step with the key', LAST_STEP, `$&\n${KEY}`, /sees the key: node/],
   ['the key beside the tests', '- run: npm test', `$&\n${KEY}`, /sees the key: npm test/],
-  ['the key for a whole job', '    needs: [build, unit, browsers]', "$&\n    outputs:\n      key: ${{ Secrets['CLOUDFLARE_API_TOKEN'] }}", /sees the key: jobs\.deploy\.outputs/],
+  ['the key for a whole job', '    needs: [build, unit, browsers, oldest]', "$&\n    outputs:\n      key: ${{ Secrets['CLOUDFLARE_API_TOKEN'] }}", /sees the key: jobs\.deploy\.outputs/],
   ['the key for every job', /(group: ).*/, '$1${{ toJSON(secrets) }}', /sees the key: concurrency/],
   ['a test in the job with the key', LAST_STEP, '$&\n      - run: npm test', /beside the key: npm test/],
   ['every package in the job with the key', / --legacy-peer-deps --workspace @jackofsome\/deploy/, '', /beside the key: npm ci/],
@@ -216,8 +236,8 @@ test.each<[string, string | RegExp, string, RegExp]>([
   ['a package that the lock file does not name', '- run: npm test', '- run: npx cowsay', /past the lock file or with its scripts: npx cowsay/],
   ['an upload after something has failed', /( {6}- run: node_modules\/\.bin\/wrangler deploy)/, '$1\n        if: always()', /has failed/],
   ['an upload from any branch', "    if: github.ref == 'refs/heads/main'\n", '', /not only from main/],
-  ['an upload that does not wait for the tests', '    needs: [build, unit, browsers]\n', '', /not been tested/],
-  ['an upload that does not wait for the browsers', 'needs: [build, unit, browsers]', 'needs: build', /not been tested/],
+  ['an upload that does not wait for the tests', '    needs: [build, unit, browsers, oldest]\n', '', /not been tested/],
+  ['an upload that does not wait for the oldest browsers', 'needs: [build, unit, browsers, oldest]', 'needs: [build, unit, browsers]', /not been tested/],
   ['a stranger with the rights of main', '  pull_request:', '  pull_request_target:', /cannot be read: pull_request_target/],
   ['a run that may write', 'contents: read', 'contents: write', /more than read/],
   ['a step among the times of a schedule', '  pull_request:', '  schedule:\n    - run: curl example.com', /cannot be read: - run/],

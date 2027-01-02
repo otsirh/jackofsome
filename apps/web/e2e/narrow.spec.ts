@@ -452,7 +452,7 @@ test('all that the home page says, and what stands in place of a tool, fits on a
   await site.open('/no-such-tool');
   await site.expectToFit('an address that does not exist');
   for (const instead of ['no answer', 'a new version'] as const) {
-    site.expectError(/did not arrive|Failed to load resource|Missing file/);
+    site.expectError(/did not arrive|Failed to load resource|Failed to fetch|NetworkError|Missing file/);
     await loseFiles(page, /\/assets\/ResizeTool-/, instead);
     await site.open('/resize');
     await site.expectToFit(`${instead} when a tool is asked for`);

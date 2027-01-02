@@ -1,6 +1,8 @@
 import { ageBrowser, expect, loseFiles, test } from '../src/index.ts';
 import { MISSING, MISSING_SELECTORS, type Missing } from '../src/oldBrowser.ts';
 
+test.beforeEach(({}, { project }) => test.skip(project.name === 'chrome109', 'It is old already, and has nothing to take away'));
+
 /** Runs in the page, and in a worker. Returns what is there of these functions. */
 function lookFor(functions: Missing): string[] {
   const find = (path: string) => path.split('.').reduce<unknown>((place, name) => place && Reflect.get(Object(place), name), globalThis);
