@@ -1,4 +1,4 @@
-import { checkSaving, coverOf, openDocument, openFile, type Cover, type OpenDocument } from '@jackofsome/pdf';
+import { checkSaving, coverOf, openDocument, openFile, refIn, type Cover, type OpenDocument } from '@jackofsome/pdf';
 
 /** A file that is known to be a PDF this tool can work on. */
 export interface Opened {
@@ -22,7 +22,7 @@ export interface Opened {
 /** What tells a page from the others in its file. */
 interface Page {
   /** Which object of the file it is. Null: it is not an object of its own. */
-  ref: string | null;
+  ref: { num: number; gen: number } | null;
   /** Its edges, its rotation and its scale. */
   frame: number[];
 }
@@ -56,9 +56,10 @@ export async function confirmPages(bytes: Uint8Array, { shown }: Opened, givenUp
     const now = await shownIn(doc);
     const isSame = ({ ref, frame }: Page, index: number) => {
       const made = now[index]!;
-      // pdf-lib leaves every object its number, and a page that had none has got one. Of a number with many digits it
-      // writes only as many as count, and pdf.js then reads one that is not quite the same.
-      return (ref === null || ref === made.ref) && frame.every((value, at) => Math.abs(value - made.frame[at]!) < 0.01);
+      const kept = ref && refIn(bytes, ref);
+      // A page that was no object of its own has become one. Of a number with many digits pdf-lib writes only as many as
+      // count, and pdf.js then reads one that is not quite the same.
+      return (!kept || (kept.num === made.ref?.num && kept.gen === made.ref.gen)) && frame.every((value, at) => Math.abs(value - made.frame[at]!) < 0.01);
     };
     // It is handed over as it is, and not as it was mended here.
     if (isRelisted || now.length !== shown.length || !shown.every(isSame)) throw new Error('The new file has other pages');
@@ -72,7 +73,7 @@ async function shownIn(doc: OpenDocument['doc']): Promise<Page[]> {
   // One after another: asked for all of them at once, pdf.js does not find a page that is listed twice.
   for (let number = 1; number <= doc.numPages; number++) {
     const page = await doc.getPage(number).catch(() => null);
-    if (page) pages.push({ ref: page.ref && `${page.ref.num} ${page.ref.gen}`, frame: [...page.view, page.rotate, page.userUnit] });
+    if (page) pages.push({ ref: page.ref, frame: [...page.view, page.rotate, page.userUnit] });
   }
   return pages;
 }

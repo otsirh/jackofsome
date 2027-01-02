@@ -1,12 +1,17 @@
 import {
   concatTransformationMatrix, CustomFontEmbedder, PDFArray, PDFCrossRefSection, PDFCrossRefStream, PDFDict, PDFDocument, PDFHeader, PDFInvalidObject, PDFName,
-  PDFNull, PDFNumber, PDFPage, PDFPageLeaf, PDFPageTree, PDFParser, PDFRef, PDFStream, PDFWriter, waitForTick, type PDFContext, type PDFObject, type SaveOptions,
+  PDFNull, PDFNumber, PDFPage, PDFPageLeaf, PDFPageTree, PDFParser, PDFRef, PDFStream, PDFStreamWriter, PDFWriter, waitForTick, type PDFContext,
+  type PDFObject, type SaveOptions,
 } from '@cantoo/pdf-lib';
 import { asText } from './bytes.ts';
 import { keysFrom, Locked, type Keys } from './lock.ts';
+import { noteMoved } from './moved.ts';
+import { namedIn, setNumbers } from './numbers.ts';
 import { mendEntries, mendPages, type PageRef } from './page-tree.ts';
 import { Places } from './places.ts';
 import { dropVoid } from './signatures.ts';
+
+export { refIn } from './moved.ts';
 
 export interface Reading {
   /** The pages that are shown, as pdf.js gives them (`page.ref`). The document then has exactly these. */
@@ -81,14 +86,18 @@ parsers.parseDocument = async function () {
 /**
  * Writes the document out, without what nothing in it points to any more, and without what held only for the file that it came
  * in. Form fields keep the look they have: left to itself, pdf-lib draws some of them anew in a font with Latin letters only.
+ * Nearly always an object has the same number in the file. `refIn` tells which one it has.
  */
 export async function save(doc: PDFDocument, options: Omit<SaveOptions, 'updateFieldAppearances'> = {}): Promise<Uint8Array> {
   // Fonts and pictures wait until now to be put in. They go in first, or the sweep would take what only they point to.
   await doc.flush();
   dropVoid(doc);
-  sweep(doc);
-  return doc.save({ ...options, updateFieldAppearances: false });
+  named.set(doc.context, sweep(doc));
+  return doc.save({ ...options, updateFieldAppearances: false }).finally(() => named.delete(doc.context));
 }
+
+/** All that something points to, in the documents that `save` is writing. */
+const named = new WeakMap<PDFContext, ReadonlySet<PDFRef>>();
 
 /**
  * With a font goes a list of what its glyphs stand for, and by that a text is found and copied. The rules for such
@@ -175,9 +184,11 @@ PDFPageTree.prototype.insertLeafNode = function (page, index) {
  * multiple of that. Packed objects count fifty at a time, and with one other before them the page stood still until all of
  * them were packed.
  */
-const writers = PDFWriter.prototype as unknown as { objectsPerTick: number; shouldWaitForTick(count: number): boolean; serializeToBuffer(): Promise<Uint8Array> };
+const writers = PDFWriter.prototype as unknown as {
+  context: PDFContext; objectsPerTick: number; shouldWaitForTick(count: number): boolean; serializeToBuffer(): Promise<Uint8Array>;
+};
 const { serializeToBuffer } = writers;
-writers.serializeToBuffer = function () {
+writers.serializeToBuffer = async function () {
   let written = 0;
   this.shouldWaitForTick = (count) => {
     written += count;
@@ -185,22 +196,38 @@ writers.serializeToBuffer = function () {
     written = 0;
     return true;
   };
-  return serializeToBuffer.call(this);
+  const refs = named.get(this.context);
+  if (!refs) return serializeToBuffer.call(this);
+  const { moved, undo } = setNumbers(this.context, refs, this instanceof PDFStreamWriter);
+  try {
+    const file = await serializeToBuffer.call(this);
+    if (moved) noteMoved(file, moved);
+    return file;
+  } finally {
+    undo();
+  }
 };
 
-/** A reference as it is written in a file: two numbers and an R. */
-const WRITTEN = /(\d+)\s+(\d+)\s+R/g;
+/** From here on a number has to have a point, even if it is a whole one. Without it, some programs give up on all that it is in. */
+const LARGE = 2 ** 32;
+/** The standard has no larger numbers than about twice this one. */
+const LARGEST = 2 ** 127;
+
+const numberOf = PDFNumber.of;
+PDFNumber.of = (value) => {
+  if (Math.abs(value) < LARGE) return numberOf(value);
+  const number = numberOf(Math.max(-LARGEST, Math.min(value, LARGEST)));
+  if (Number.isInteger(number.asNumber())) (number as unknown as { stringValue: string }).stringValue += '.0';
+  return number;
+};
 
 /** What an object is made of, and what it points to. */
 export function partsOf(object: PDFObject | undefined): PDFObject[] {
   if (object instanceof PDFDict) return object.values();
   if (object instanceof PDFArray) return object.asArray();
   if (object instanceof PDFStream) return [object.dict];
-  if (!(object instanceof PDFInvalidObject)) return [];
   // It could not be read, so what it points to is looked for in its bytes: better an object too many than one too few.
-  const bytes = new Uint8Array(object.sizeInBytes());
-  object.copyBytesInto(bytes, 0);
-  return [...asText(bytes).matchAll(WRITTEN)].map(([, number, generation]) => PDFRef.of(Number(number), Number(generation)));
+  return object instanceof PDFInvalidObject ? namedIn(object) : [];
 }
 
 /** Every object of a document, also those that are written within another one. */
@@ -220,8 +247,9 @@ export function* everyObject({ context }: PDFDocument): Generator<PDFObject> {
  * on top of the file instead of into it. No reader shows any of that, but pdf-lib writes it out
  * again with the rest. Among it is the old list of contents of a locked file, which says that
  * the file is locked: left in, it makes pdf-lib take the new file for a locked one.
+ * Returns what is pointed to, also where nothing is.
  */
-export function sweep(doc: PDFDocument): void {
+export function sweep(doc: PDFDocument): Set<PDFRef> {
   const { context } = doc;
   const { Root, Info, Encrypt, ID } = context.trailerInfo;
   const reached = new Set<PDFRef>();
@@ -237,6 +265,7 @@ export function sweep(doc: PDFDocument): void {
     }
   }
   for (const [ref] of context.enumerateIndirectObjects()) if (!reached.has(ref)) context.delete(ref);
+  return reached;
 }
 
 /** The most units that PDF allows a side of a page. */

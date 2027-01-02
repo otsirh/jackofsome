@@ -42,8 +42,8 @@ describe('the list of contents at the end of a file', () => {
     doc.context.nextRef();
     doc.context.delete(PDFRef.of(41));
 
-    // An object that is not where the list says comes out as one that cannot be read.
-    const read = await load(await save(doc, options), null);
+    // An object that is not where the list says comes out as one that cannot be read. `save` would count these from one.
+    const read = await load(await doc.save({ ...options, updateFieldAppearances: false }), null);
     const objects = said(doc);
     expect(said(read).slice(0, objects.length)).toEqual(objects);
     // Nothing else is there but what the file is written with, and that has the numbers after all others.

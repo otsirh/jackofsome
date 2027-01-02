@@ -21,6 +21,13 @@ const SOUND: Objects = {
   9: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
 };
 
+/** The same, but all except the catalog have the numbers that they might have in the middle of a book. */
+const fromBook = ((): Objects => {
+  const there = (number: string) => (number === '1' ? number : `${156_340 + Number(number)}`);
+  return Object.fromEntries(Object.entries(SOUND).map(([number, object]) =>
+    [there(number), typeof object === 'string' ? object.replace(/\d+(?= 0 R)/g, there) : object]));
+})();
+
 const asText = (file: Uint8Array) => Buffer.from(file).toString('latin1');
 const asBytes = (file: string) => new Uint8Array(Buffer.from(file, 'latin1'));
 const HEADER = '%PDF-1.7\n';
@@ -65,7 +72,7 @@ export function packed(objects: Objects, before = HEADER, more = ''): string {
     const place = placeOf(number);
     return String.fromCharCode(1, place >> 8, place & 255, 0);
   }).join('');
-  const says = `/Type /XRef /Size 22 /Root 1 0 R /W [1 2 1] /Index [${numbers.map((number) => `${number} 1`).join(' ')}] ${previous(before)}`;
+  const says = `/Type /XRef /Size ${Math.max(21, ...numbers.map(Number)) + 1} /Root 1 0 R /W [1 2 1] /Index [${numbers.map((number) => `${number} 1`).join(' ')}] ${previous(before)}`;
   return `${file}21 0 obj\n<< ${says} ${more} /Length ${table.length} >>\nstream\n${table}\nendstream\nendobj\n${endOf(file.length)}`;
 }
 
@@ -239,6 +246,8 @@ export const damaged: Damaged[] = [
   ['it begins with something else', asBytes(`HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\n\r\n${asText(written())}`), ALL],
   ['it says wrong where its list of contents is', asBytes(asText(written()).replace(/startxref\n\d+/, 'startxref\n12')), ALL],
   ['its list of contents is packed as hardly any program does it', byDistance(packed(SOUND)), ALL],
+  ['its pages were taken out of a book, and have the numbers that they had there', asBytes(packed(fromBook)), ALL],
+  ['a page points to something that is not there, and that has the highest number there can be', written({ 4: page(7, `/Type /Page /Parent 2 0 R ${A4} /Missing 8388606 0 R`) }), ALL],
   ['it is cut off in its last line', cutBefore(asText(written()), `\n${asText(written()).lastIndexOf('xref\n0 ')}`), ALL],
   ['it is cut off in its last change', cutBefore(changed(asText(written())), 'trailer'), ALL],
   ['it is cut off in its trailer', cutBefore(asText(written()), ' >>\nstartxref'), ALL],

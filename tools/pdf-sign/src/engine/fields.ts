@@ -5,6 +5,7 @@ import {
 } from '@cantoo/pdf-lib';
 import { unpacked } from '@jackofsome/pdf/content';
 import { FreeNames } from '@jackofsome/pdf/names';
+import { refIn } from '@jackofsome/pdf/write';
 import { count, entry, inherited, numbers, sizeOf, text, upFrom } from './entries.ts';
 import { isComb, MASK } from './text.ts';
 import type { Widget } from './types.ts';
@@ -151,6 +152,14 @@ const isPage = (object: PDFObject | undefined): boolean =>
 function widgetRef(widget: Pick<Widget, 'id'>): PDFRef | undefined {
   const reference = /^(\d+)R(\d*)$/.exec(widget.id);
   return reference ? PDFRef.of(Number(reference[1]), Number(reference[2] || 0)) : undefined;
+}
+
+/** What pdf.js calls this place in a file that was written from the document. */
+export function idIn(file: Uint8Array, widget: Pick<Widget, 'id'>): string {
+  const ref = widgetRef(widget);
+  if (!ref) return widget.id;
+  const { num, gen } = refIn(file, { num: ref.objectNumber, gen: ref.generationNumber });
+  return `${num}R${gen || ''}`;
 }
 
 /** Has every place say which field it belongs to. It may leave that out where the field lists it. */

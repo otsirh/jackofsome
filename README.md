@@ -760,6 +760,14 @@ In both cases what `openDocument()` gives back are the bytes that are shown, and
 It takes pdf-lib, which is fetched only for such a file. pdf-compress reads each of several files again as it came, and
 mends it in the same way.
 
+The new file is read by other programs too, and many are stricter than pdf.js. qpdf, which much is built on that prints
+on Linux, passes over an object with a number that no file of this size could need, and with it over a pack that holds a
+hundred others. Such numbers have the pages that somebody took out of a book of ten thousand. So where most of the
+numbers up to the highest one are of nothing, `save()` counts the objects from one (`numbers.ts`). Everywhere else they
+stay as they are. Whoever looks for something in the new file by its number has to ask `refIn()` which one it has there.
+And a number without a point that is too large for such a program makes it pass over the whole object, so it gets a
+point.
+
 Every kind of damage is a small file in `packages/pdf/test/damaged.ts`, and every way to have two versions of an object
 is one in `versions.ts`. The tests of all four PDF tools open them, change them and save them. Besides, five hundred
 files are damaged at random, and each of them has to come out as pdf.js shows it, or to be turned down. So if a new

@@ -38,7 +38,7 @@ const ref = (id: number) => `${id} 0 R`;
 const stream = (content: string, dict: Dict = {}) => `${written({ ...dict, Length: `${content.length}` })}\nstream\n${content}\nendstream`;
 const drawing = (code: string) => stream(code, { Type: '/XObject', Subtype: '/Form', BBox: '[0 0 20 20]' });
 /** What fields can point to: how a box looks when it is on and when it is off, and things that are no use to anyone. The pages do not belong there either. */
-const [CATALOG, PAGES, PAGE, ON, OFF, ITSELF, STREAM, BROKEN] = [1, 2, 3, 4, 5, 6, 7, 8];
+const [CATALOG, PAGES, PAGE, ON, OFF, ITSELF, STREAM, BROKEN, NOTHING] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const SHARED = {
   [ON]: drawing('5 5 10 10 re f'), [OFF]: drawing('1 1 18 18 re S'), [ITSELF]: ref(ITSELF), [STREAM]: stream('abc'), [BROKEN]: stream('abc', { Filter: '/FlateDecode' }),
 };
@@ -190,7 +190,7 @@ async function wrongIn(pdf: OpenedPdf, changes: FieldValues): Promise<string[]> 
 describe('an odd entry', () => {
   /** Of any other kind than readers expect, or none at all, or a reference to nothing, to itself or to the field. */
   const ODD = [
-    undefined, 'null', 'true', '-1', '2.5', '9999999999', '(x)', '/X', '[]', '[null 1]', '<< >>', ref(STREAM), ref(9999), ref(ITSELF), 'SELF',
+    undefined, 'null', 'true', '-1', '2.5', '9999999999', '(x)', '/X', '[]', '[null 1]', '<< >>', ref(STREAM), ref(NOTHING), ref(ITSELF), 'SELF',
   ];
   /** What a field says of what it holds and how it looks, with entries of the right kind that make no sense all the same. */
   const KEYS: Record<string, string[]> = {
@@ -202,7 +202,7 @@ describe('an odd entry', () => {
     MaxLen: ['0', '99999'],
     Opt: ['[[(two)] [] [null null] null 5]', '[[(1) (one) (more)] [(1) (again)]]'],
     I: ['[99]', '[-1]', '[1 0]', '[(x)]'],
-    Kids: ['[SELF]', `[${ref(9999)} 5 (x)]`, `[${ref(PAGE)} ${ref(PAGES)}]`],
+    Kids: ['[SELF]', `[${ref(NOTHING)} 5 (x)]`, `[${ref(PAGE)} ${ref(PAGES)}]`],
     Rect: ['[300 720 100 700]', '[0 0 0 0]', '[100 700 300]', '[100 700 300 720 5]', '[(x) 700 300 720]'],
     AP: [], 'AP/N': [`<< /No ${ref(ON)} /Yes ${ref(OFF)} >>`], 'AP/N/Yes': [], 'AP/N/Off': [],
     MK: [], 'MK/BC': ['[300 0 0]', '[1 2]', '[1 2 3 4 5]', '[(x) 0 0]'], 'MK/BG': [], 'MK/CA': [], 'MK/R': ['45', '-90', '450'],
@@ -273,7 +273,7 @@ describe('a name that is no text', () => {
   ];
 
   test.each([
-    ['null', 'null'], ['a reference to nothing', ref(9999)], ['an array', '[200 200 0 0]'], ['a stream', ref(STREAM)],
+    ['null', 'null'], ['a reference to nothing', ref(NOTHING)], ['an array', '[200 200 0 0]'], ['a stream', ref(STREAM)],
   ])('%s: the other fields are shown and filled in, and the new file is without it', async (_, T) => {
     // In an action the same letter does not stand for a name, but for the fields to be hidden.
     const form = formOf({ ...NORMAL, A: ref(FIRST + 1) });
@@ -311,7 +311,7 @@ describe('a name that is no text', () => {
   });
 
   test('a file that cannot be read for another reason is still refused', async () => {
-    await expect(openPdf(file({ ...formOf(NORMAL), places: ['(x)'] }, (catalog) => ({ ...catalog, Pages: ref(9999) })))).rejects.toThrow('invalid');
+    await expect(openPdf(file({ ...formOf(NORMAL), places: ['(x)'] }, (catalog) => ({ ...catalog, Pages: ref(NOTHING) })))).rejects.toThrow('invalid');
   });
 });
 

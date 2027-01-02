@@ -58,19 +58,26 @@ const written = async (doc: PDFDocument) => load(await save(doc, { rewrite: true
 const ITSELF = ['Page', 'Annot', 'OCG', 'StructElem', 'Filespec'].map(n);
 /**
  * Goes through both documents side by side. Whatever the catalog of the one leads to, the same way in the other has to
- * lead to something that says the same and holds the same bytes. How many copies of it there are does not count.
+ * lead to something that says the same and holds the same bytes. How many copies of it there are does not count, and which
+ * numbers they have does not either.
  */
 function expectTheSame(before: PDFDocument, after: PDFDocument, start = ''): void {
   const met = new Set<string>();
+  const [there, back] = [new Map<PDFRef, PDFRef>(), new Map<PDFRef, PDFRef>()];
   const open: [way: string, before: PDFObject | undefined, after: PDFObject | undefined][] = [[start, before.context.trailerInfo.Root, after.context.trailerInfo.Root]];
   while (open.length > 0) {
     const [way, one, other] = open.pop()!;
     if (one instanceof PDFRef && other instanceof PDFRef) {
       if (met.has(`${one}, ${other}`)) continue;
       met.add(`${one}, ${other}`);
-      const there = before.context.lookup(one);
-      if (there instanceof PDFDict && ITSELF.includes(there.lookup(n('Type')) as PDFName)) expect(String(other), way).toBe(String(one));
-      open.push([way, there, after.context.lookup(other)]);
+      const object = before.context.lookup(one);
+      if (object instanceof PDFDict && ITSELF.includes(object.lookup(n('Type')) as PDFName)) {
+        // The same one again has to be the same one again, and another one has to be another one.
+        expect([there.get(one) ?? other, back.get(other) ?? one].map(String), way).toEqual([other, one].map(String));
+        there.set(one, other);
+        back.set(other, one);
+      }
+      open.push([way, object, after.context.lookup(other)]);
     } else if (one instanceof PDFRawStream && other instanceof PDFRawStream) {
       expect(Buffer.from(other.contents).equals(one.contents), way).toBe(true);
       open.push([way, one.dict, other.dict]);

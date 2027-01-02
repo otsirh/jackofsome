@@ -439,6 +439,27 @@ describe('forms that are not built by the book', () => {
     expect(await appearance((await run(bytes, { name: 'Иван' })).bytes)).toContain('0 0 1 rg');
   });
 
+  // If most of the numbers in a file are of nothing, the objects get other ones in the new file.
+  test('a field that has another number in the new file is not taken for the one that has its old number there', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage();
+    for (let free = 0; free < 3; free++) doc.context.nextRef();
+    const form = doc.getForm();
+    for (const name of ['name', 'agree', 'city', 'paid', 'street']) {
+      const field = ['agree', 'paid'].includes(name) ? form.createCheckBox(name) : form.createTextField(name);
+      field.addToPage(page, { x: 50, y: 700 - 30 * form.getFields().length, width: 200, height: 20 });
+    }
+    doc.catalog.set(PDFName.of('Missing'), PDFRef.of(8_388_606));
+    const bytes = await doc.save({ updateFieldAppearances: false });
+    const idsIn = async (file: Uint8Array) => (await read(file)).widgets.map(({ id }) => id);
+    const before = await idsIn(bytes);
+
+    const result = await run(bytes, { name: 'Иван', agree: before[1]!, city: 'Русе', paid: before[3]!, street: 'Дунавска' });
+    const after = await idsIn(result.bytes);
+    expect(after.filter((id, index) => before.includes(id) && before[index] !== id), 'Some have to have the number that another one had').not.toEqual([]);
+    expect(result.values).toEqual({ name: 'Иван', agree: after[1], city: 'Русе', paid: after[3], street: 'Дунавска' });
+  });
+
   // Preview and Safari do not show the drawing of a text. They draw it anew by this style, and in black if the color has a line to itself.
   test('the style of what was entered is on one line, and the one of an untouched field stays', async () => {
     const doc = await PDFDocument.create();

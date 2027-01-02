@@ -4,8 +4,9 @@ import {
 } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
+import { stream } from '../../e2e/src/samples/rawPdf.ts';
 import { load, partsOf, save } from '../src/write.ts';
-import { written as damaged } from './damaged.ts';
+import { packed, written as damaged } from './damaged.ts';
 
 const A4: [number, number] = [595, 842];
 const n = PDFName.of;
@@ -52,7 +53,7 @@ describe('what nothing in the document points to', () => {
     const made = await PDFDocument.create();
     made.addPage(A4);
     const kept = made.context.register(made.context.obj({ Marker: 'KeptByTheUnreadable' }));
-    const left = made.context.register(made.context.obj({ Marker: 'PointedToByNothing' }));
+    made.context.register(made.context.obj({ Marker: 'PointedToByNothing' }));
     const odd = made.context.register(made.context.obj({ Keeps: kept }));
     made.catalog.set(n('Odd'), odd);
     // Spoiled by hand, the way a careless program might have written it, and so that pdf.js cannot read it either.
@@ -63,12 +64,85 @@ describe('what nothing in the document points to', () => {
     const doc = await load(Buffer.from(text.replace(pointer, `${pointer} /Spoiled )`), 'latin1'), null);
     expect(doc.context.lookup(odd)).toBeInstanceOf(PDFInvalidObject);
 
-    const result = await PDFDocument.load(await save(doc));
-    expect(result.context.lookup(odd)).toBeInstanceOf(PDFInvalidObject);
-    expect(String(result.context.lookup(kept))).toContain('KeptByTheUnreadable');
-    expect(result.context.lookup(left)).toBeUndefined();
-    expect(result.getPageCount()).toBe(1);
+    const result = await save(doc, { useObjectStreams: false });
+    expect((await PDFDocument.load(result)).getPageCount()).toBe(1);
+    expect(written(result)).not.toContain('PointedToByNothing');
+    const [, number] = /\/Keeps (\d+) 0 R \/Spoiled \)/.exec(written(result))!;
+    expect(written(result)).toMatch(new RegExp(`\n${number} 0 obj\n<<\n/Marker /KeptByTheUnreadable\n`));
   });
+});
+
+// ------------------------------------------------------------- how it is counted
+
+describe('the objects of a file', () => {
+  /** A page that was taken out of a book, and has the numbers that it had there. What it says of `missing` is not in the file. */
+  const fromBook = (version = '1.7', missing = '156350 0 R') => {
+    const file = packed({
+      1: '<< /Type /Catalog /Pages 2 0 R >>', 2: '<< /Type /Pages /Kids [156340 0 R] /Count 1 >>',
+      156340: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 156342 0 R >> >> /Contents [156341 0 R] /Missing ${missing} >>`,
+      156341: stream('BT /F1 18 Tf 60 700 Td (From a book) Tj ET'), 156342: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    });
+    return Buffer.from(file.replace('%PDF-1.7', `%PDF-${version}`), 'latin1');
+  };
+  /** The numbers of everything in a file, and how many there are by its own account. */
+  async function counted(bytes: Uint8Array) {
+    const { context } = await PDFDocument.load(bytes, { updateMetadata: false });
+    return { numbers: context.enumerateIndirectObjects().map(([ref]) => `${ref}`), size: Number(/\/Size (\d+)/.exec(written(bytes))![1]) };
+  }
+  const fromOne = (count: number) => ({ numbers: Array.from({ length: count }, (_, index) => `${index + 1} 0 R`), size: count + 1 });
+  const all = (doc: PDFDocument) => [doc.context.largestObjectNumber, String(doc.context.trailerInfo.Root), ...doc.context.enumerateIndirectObjects().map(([ref, object]) => `${ref} ${object}`)];
+
+  // The newer one is packed. What the packs and the list of contents are in gets the next numbers, but never that of something missing.
+  test.each([['1.4', fromOne(5)], ['1.7', { ...fromOne(8), numbers: [1, 2, 3, 4, 5, 7, 8].map((number) => `${number} 0 R`), size: 9 }]])(
+    'are counted from one in the new file, whatever numbers they came with: version %s', async (version, expected) => {
+      const doc = await load(fromBook(version), null);
+      const result = await save(doc);
+      expect(await counted(result)).toEqual(expected);
+      expect(await texts(result)).toEqual(['From a book']);
+      expect(written(await save(await load(result, null), { useObjectStreams: false }))).toContain('/Missing 6 0 R');
+    });
+
+  test.each(['8388606 0 R', '99999999999 0 R', '156341 7 R'])('leave what is missing so, and give nothing new a number beside it: %s', async (missing) => {
+    const doc = await load(fromBook('1.7', missing), null);
+    doc.getPage(0).drawText('Added', { x: 60, y: 600, size: 18, font: await doc.embedFont(StandardFonts.Helvetica) });
+    const result = await save(doc);
+    expect(await texts(result)).toEqual(['From a bookAdded']);
+    expect((await counted(result)).size).toBeLessThan(20);
+    const [page] = (await PDFDocument.load(result)).getPages();
+    // Of something that is there, but not under this generation, nobody can read what it is, as before.
+    expect(page!.node.lookup(n('Missing')) ?? PDFInvalidObject.of(new Uint8Array())).toBeInstanceOf(PDFInvalidObject);
+  });
+
+  test('have the numbers that they came with as long as the document is open', async () => {
+    const doc = await load(fromBook(), null);
+    await save(doc);
+    const before = all(doc);
+    expect(before).toContain('156342 0 R <<\n/Type /Font\n/Subtype /Type1\n/BaseFont /Helvetica\n>>');
+    const [first, second] = [await save(doc), await save(doc)];
+    expect(all(doc)).toEqual(before);
+    expect(Buffer.compare(first, second)).toBe(0);
+    // Also if it came to nothing.
+    const { copyBytesInto } = PDFRawStream.prototype;
+    PDFRawStream.prototype.copyBytesInto = () => { throw new Error('No room'); };
+    await expect(save(doc)).rejects.toThrow('No room');
+    PDFRawStream.prototype.copyBytesInto = copyBytesInto;
+    expect(all(doc).slice(1)).toEqual(before.slice(1));
+    expect(doc.context.register(doc.context.obj({})).objectNumber).toBeGreaterThan(156350);
+  });
+
+  test.each([['1.4', fromOne(9)], ['1.7', fromOne(11)]])('that came last and are not needed any more are not counted, and neither are gaps filled: version %s', async (version, expected) => {
+    const made = Buffer.from(written(damaged({ 40: '<< /Marker /PointedToByNothing >>' })).replace('%PDF-1.7', `%PDF-${version}`), 'latin1');
+    expect(await counted(await save(await load(made, null)))).toEqual(expected);
+  });
+});
+
+test('a number that is too large for a whole one is written with a point', async () => {
+  const numbers = ['7', '-4294967295', '4294967296', '-9223372036854775808', `1${'0'.repeat(24)}`, '12345678901.5', `9${'0'.repeat(400)}`, `-9${'0'.repeat(400)}`];
+  const doc = await load(damaged({ 1: `<< /Type /Catalog /Pages 2 0 R /Large [${numbers.join(' ')}] >>` }), null);
+  const [, list] = /\/Large \[ ([^\]]*) \]/.exec(written(await save(doc, { useObjectStreams: false })))!;
+  expect(list!.split(' ')).toEqual([
+    '7', '-4294967295', '4294967296.0', '-9223372036854776000.0', `1${'0'.repeat(24)}.0`, '12345678901.5', `170141183460469240000${'0'.repeat(18)}.0`, `-170141183460469240000${'0'.repeat(18)}.0`,
+  ]);
 });
 
 // ------------------------------------------------------------------ what stays

@@ -3,6 +3,7 @@ import { areOver, around, hide, isFrameOver, meet, PEN, type Box } from '@jackof
 import { AnnotationMode, getDocument, OPS, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { fieldText } from './characters.ts';
 import { readStates } from './closer-look.ts';
+import { idIn } from './fields.ts';
 import { multiply, pointIn, type Point } from './geometry.ts';
 import { PAINTING, paintedByNotes, type List } from './painted.ts';
 import { findOn, isOn, optionFor, readPage, type Layers } from './read.ts';
@@ -351,7 +352,7 @@ async function unfilledOn(
   const looks = new Map((await page.getAnnotations() as Look[]).map((look) => [look.id, look]));
   const isFilled = (widget: Widget): boolean => {
     // If the page is in the file twice, the fields in its second place are new ones by now. They are still where they were.
-    const found = again.find(({ id }) => id === widget.id)
+    const found = again.find(({ id }) => id === idIn(bytes, widget))
       ?? again.find(({ kind, rect }) => kind === widget.kind && isNear([rect.x, rect.y], [widget.rect.x, widget.rect.y]));
     if (found?.kind !== widget.kind) return false;
     const { hasAppearance, textContent } = looks.get(found.id)!;

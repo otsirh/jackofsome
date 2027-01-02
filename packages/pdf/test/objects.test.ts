@@ -65,7 +65,7 @@ describe('a value is written the way pdf.js reads it', () => {
     ['[Word]', '[ true ]'], ['[1 >> 2]', '[ 1 true 2 ]'], ['[{ } null]', '[ true true null ]'],
     // After this word pdf.js expects the bytes of a picture, and does not read ahead.
     ['[ID 5]', '[ true null 5 ]'],
-    ['[-0 1.50 100000000000000000000]', '[ 0 1.5 100000000000000000000 ]'],
+    ['[-0 1.50 100000000000000000000]', '[ 0 1.5 100000000000000000000.0 ]'],
   ])('%s is written as %s', async (spelling, value) => {
     const doc = await load(describedAs(`/Odd ${spelling}`), null);
     const file = Buffer.from(await save(doc, { useObjectStreams: false })).toString('latin1');
