@@ -346,6 +346,7 @@ describe('in a damaged file', () => {
     ['the lists are lists of lists', { objects: { [document]: `<< /S /Document /K [[${one} 0 R] [[80 0 R]]] >>`, 80: `[${two} 0 R 80 0 R]` } }, whole],
     ['the list is an element', { objects: { [document]: `<< /S /Document /K 80 0 R >>`, 80: `<< /S /Sect /K [${one} 0 R ${two} 0 R] >>` } }, whole.replace('Document[', 'Document[Sect[') + ']'],
     ['there are numbers, names and nothing where elements should be', { objects: { [document]: `<< /Type /StructElem /S /Document /K [7 ${one} 0 R (Word) /Word null 999 0 R ${two} 0 R ${PAGE} 0 R true] >>` } }, whole],
+    ['the same words are twice in an element', { objects: { [one]: element(`/Alt (First) /K [<< /Type /MCR /Pg ${PAGE} 0 R /MCID 0 >> << /Type /MCR /Pg ${PAGE} 0 R /MCID 0 >>]`) } }, whole],
     ['an element is in two places', { objects: { [document]: `<< /Type /StructElem /S /Document /K [${one} 0 R ${one} 0 R ${two} 0 R ${one} 0 R] >>` } }, whole],
     ['some are on a page that is not there', { objects: { [two]: element(`/Alt (Second) /K [<< /Type /MCR /Pg ${PAGE + 1} 0 R /MCID 0 >> << /Type /MCR /Pg 999 0 R /MCID 0 >> << /Type /MCR /MCID 1 >>]`) } }, whole],
     ['a page is only said further up', { objects: { [document]: `<< /Type /StructElem /S /Document /Pg ${PAGE} 0 R /K [${one} 0 R ${two} 0 R] >>`, [one]: element('/Alt (First) /K 0') } }, whole],
@@ -375,6 +376,13 @@ describe('in a damaged file', () => {
     // By the list this is on the second page, and a program mixed up the pages.
     const mixed = tagged(both, { objects: { [two]: element(`/Alt (Second) /K << /Type /MCR /Pg ${PAGE} 0 R /MCID 0 >>`) } });
     expect(await after(mixed, 0)).toBe('Document[P{Alt: First}[One]]');
+    // So it is if that is only a part of what the element says it has.
+    const parts: Part[] = [['P', '', [0, 'One']], ['P', '/Alt (Second)', on(0, 0), [0, 'Two']], ['P', '', [1, 'Three']]];
+    // Or if the file has no list for the pages, and only says twice whose it is.
+    for (const file of [tagged(parts), tagged(parts, { objects: { 3: `<< /Type /StructTreeRoot /K [${parts.map((_, index) => `${FIRST + index} 0 R`).join(' ')}] >>` } })]) {
+      expect(await after(file, 0, 1)).toBe('P[One] P{Alt: Second}[Two] P[Three]');
+      expect(await after(file, 0)).toBe('P[One] P[Two]');
+    }
   });
 
   test('if a page does not lead back to what says to be there, that is believed, but may be about another page', async () => {
