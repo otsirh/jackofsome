@@ -88,6 +88,11 @@ export class Host {
     this.versions.push(await makeVersion(this.origin, this.versions.length));
   }
 
+  /** Puts a site that is served at another address in the place of this one. */
+  put(origin: string): void {
+    this.versions.push((path) => ask(origin + path));
+  }
+
   /** Answers with this in the place of the files whose names match, whatever the version. The last one that matches counts. */
   replace(files: RegExp, body: string, { type = 'text/javascript', status = 200 }: { type?: string; status?: number } = {}): void {
     this.replaced.push([files, ({ headers }) => ({ status, headers: { ...headers, 'content-type': type }, body: Buffer.from(body) })]);

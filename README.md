@@ -1750,7 +1750,10 @@ test('a page is turned', async ({ page, site }) => {
   `site.onPaper()` lays the page out as for a sheet of A4 or Letter, and makes sure that no line is cut off at its end.
 - **There is no service worker in the tests,** because what goes through one cannot be taken away from the page in every
   browser. The tests that are about it use `testWithWorker` instead of `test`. Each of them has a host of its own, which
-  can go away, fall silent or get a new version of the site (`packages/e2e/src/host.ts`).
+  can go away, fall silent or get a new version of the site (`packages/e2e/src/host.ts`). `host.deploy()` makes up the
+  next version from this one. `upgrade.spec.ts` in `apps/web/e2e` goes from the real one in `main` to this one and back,
+  and needs a build of it first: `node packages/e2e/src/buildEarlier.ts earlier-site`, and then
+  `E2E_EARLIER=earlier-site` before the command above. Without that it is left out.
 - **It waits for what a person would wait for,** and never for a while. A test that passes only sometimes is a mistake
   to be found, so nothing is tried a second time. Where the time itself counts, because the page must not stand still,
   the limit is multiplied by `site.slowness()`. That lays out a plain text and says how many times as long as usual it
@@ -1788,10 +1791,11 @@ in `wrangler.jsonc`, together with the domain.
 Every push to `main` deploys by itself (`.github/workflows/deploy.yml`). `build` makes the site and stores it. `unit`
 runs the unit tests on Linux and on Windows, and `browsers` the browser tests on what was stored, on twelve computers at
 once: two for each browser, with half of the tests. `oldest` tries the same files in the oldest browsers that the site
-is made for, on five more: three share the tests for Chrome 109 (see "Which browsers"). `deploy` uploads what was
-stored, and then checks that https://jackofsome.com answers with it. All of it takes less than half an hour. If anything
-fails before the upload, the site stays as it was. What a browser test that failed has seen can be downloaded from
-the page of that run for a while.
+is made for, on five more: three share the tests for Chrome 109 (see "Which browsers"). `upgrade` builds the site of
+before as well, and takes three browsers from that one to the new one and back: with tabs that stay open, with what the
+worker has kept, and without a connection. `deploy` uploads what was stored, and then checks that https://jackofsome.com
+answers with it. All of it takes less than half an hour. If anything fails before the upload, the site stays as it was.
+What a browser test that failed has seen can be downloaded from the page of that run for a while.
 
 Once a week `.github/workflows/random.yml` tries the promises (see "Made-up inputs") in the tests called `random` and
 `left-out` for about half an hour, on what is in `main` and with inputs that no run had before. It changes nothing and

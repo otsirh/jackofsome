@@ -485,6 +485,11 @@ export class Site {
     this.guard.expect(pattern);
   }
 
+  /** A problem that does not fail the test, whether it comes or not. It is for a page that is not the site as it is now. */
+  overlook(pattern: RegExp): void {
+    this.guard.overlook(pattern);
+  }
+
   /** All that a screen reader has said of its own accord on this page, and not because the keyboard has come to something. */
   heard(): Promise<string[]> {
     return this.page.evaluate(() => (window as unknown as { heard: string[] }).heard);

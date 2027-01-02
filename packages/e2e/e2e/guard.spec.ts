@@ -146,8 +146,11 @@ test('the guard tells what a test expects from what it does not', async ({ brows
   const page = await context.newPage();
   guard.expect(/expected/);
   guard.expect(/never comes/);
+  guard.overlook(/does not matter/);
+  guard.overlook(/nor does this, which never comes/);
   await page.evaluate(() => {
     console.error('expected');
+    console.error('does not matter');
     console.error('surprising');
   });
   expect(await guard.unexpected()).toEqual(['console.error: surprising']);

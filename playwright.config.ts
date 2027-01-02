@@ -74,9 +74,14 @@ export default defineConfig({
     ...(process.platform === 'win32' ? [{ name: 'edge', use: { ...devices['Desktop Edge'], channel: 'msedge' } }] : []),
   ],
   // For all the iPhones together there is one already.
-  webServer: process.env.E2E_ORIGIN ? undefined : {
-    command: 'node packages/e2e/src/serve.ts',
-    wait: { stdout: /Serving the site at (?<E2E_ORIGIN>http:\/\/127\.0\.0\.1:\d+)/ },
-    gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
-  },
+  webServer: process.env.E2E_ORIGIN ? undefined : [
+    serve(/Serving the site at (?<E2E_ORIGIN>http:\/\/127\.0\.0\.1:\d+)/),
+    // The one of before, for the test that goes from there to this one (`upgrade.spec.ts`).
+    ...(process.env.E2E_EARLIER ? [serve(/Serving the site at (?<E2E_EARLIER_ORIGIN>http:\/\/127\.0\.0\.1:\d+)/, { E2E_SITE: process.env.E2E_EARLIER })] : []),
+  ],
 });
+
+/** The name in the pattern is that of the variable in which the tests find the address. */
+function serve(stdout: RegExp, env?: Record<string, string>) {
+  return { command: 'node packages/e2e/src/serve.ts', env, wait: { stdout }, gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 } };
+}

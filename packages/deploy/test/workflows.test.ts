@@ -129,7 +129,7 @@ function problems(text: string): string[] {
     if (String(does) !== String(BESIDE_THE_KEY)) found.push('the job with the key does not do what it should, in that order');
     if (jobSteps.some((step) => step.if)) found.push('goes on after something has failed');
     if (settings[`jobs.${job}.if`] !== "github.ref == 'refs/heads/main'") found.push('uploads not only from main');
-    if (settings[`jobs.${job}.needs`] !== '[build, unit, browsers, oldest]') found.push('uploads what has not been tested');
+    if (settings[`jobs.${job}.needs`] !== '[build, unit, browsers, oldest, upgrade]') found.push('uploads what has not been tested');
   }
   return found;
 }
@@ -155,7 +155,7 @@ test('the browsers try the very files that are uploaded', () => {
   expect(workflow.steps.build!.at(-1)).toMatchObject({ id: 'site', 'with.path': 'apps/web/dist' });
   expect(workflow.settings['jobs.build.outputs.site']).toBe('${{ steps.site.outputs.artifact-id }}');
   const into = (path: string) => ({ uses: expect.any(String), 'with.artifact-ids': '${{ needs.build.outputs.site }}', 'with.path': path });
-  for (const [job, tests] of [['browsers', 'npm run e2e'], ['oldest', 'node packages/e2e/src/tryOldest.ts']] as const) {
+  for (const [job, tests] of [['browsers', 'npm run e2e'], ['oldest', 'node packages/e2e/src/tryOldest.ts'], ['upgrade', 'npm run e2e']] as const) {
     expect(stepOf(workflow, job, 'actions/download-artifact')).toEqual(into('stored-site'));
     expect(stepOf(workflow, job, tests)).toMatchObject({ 'env.E2E_SITE': 'stored-site' });
   }
@@ -189,6 +189,19 @@ test('all tests run in every browser', () => {
   const [, onMac = ''] = /^\$\{\{ contains\(matrix\.browser, 'windows'\) && 'windows-latest' \|\| contains\('([a-z ]+)', matrix\.browser\) && 'macos-latest' \|\| 'ubuntu-latest' \}\}$/
     .exec(workflow.settings['jobs.browsers.runs-on']!) ?? [];
   expect(onMac.split(' ')).toEqual(browserTests.projects!.filter(({ use }) => use?.defaultBrowserType === 'webkit').map(({ name }) => name));
+});
+
+test('nothing goes live before the browsers have gone to it from the site that people have now', () => {
+  const upgrade = read(deploy).steps.upgrade!;
+  expect(upgrade[0]).toMatchObject({ 'with.fetch-depth': '0' });
+  expect(upgrade).toContainEqual({ run: 'node packages/e2e/src/buildEarlier.ts earlier-site', 'env.BEFORE': '${{ github.event.before }}' });
+  expect(upgrade).toContainEqual({
+    run: 'npm run e2e -- --project=chromium --project=firefox --project=webkit apps/web/e2e/upgrade.spec.ts',
+    'env.E2E_SITE': 'stored-site', 'env.E2E_EARLIER': 'earlier-site',
+  });
+  // A test that is left out would pass without a word.
+  const spec = readFileSync(join(ROOT, 'apps/web/e2e/upgrade.spec.ts'), 'utf8');
+  expect(spec.match(/\btest\.(skip|fixme)\(.*/g)).toEqual([expect.stringMatching(/^test\.skip\(!EARLIER, /)]);
 });
 
 test.each([['promises', random], ['iPhones', iphones]])('once a week, and whenever somebody asks for it, the %s are tried', (_what, workflow) => {
@@ -295,7 +308,7 @@ test.each<[string, string | RegExp, string, RegExp]>([
   ['the title of a pull request in a command', '- run: npm test', '- run: echo ${{ github.event.pull_request.title }}', /text from outside/],
   ['a second step with the key', LAST_STEP, `$&\n${KEY}`, /sees the key: node/],
   ['the key beside the tests', '- run: npm test', `$&\n${KEY}`, /sees the key: npm test/],
-  ['the key for a whole job', '    needs: [build, unit, browsers, oldest]', "$&\n    outputs:\n      key: ${{ Secrets['CLOUDFLARE_API_TOKEN'] }}", /sees the key: jobs\.deploy\.outputs/],
+  ['the key for a whole job', '    needs: [build, unit, browsers, oldest, upgrade]', "$&\n    outputs:\n      key: ${{ Secrets['CLOUDFLARE_API_TOKEN'] }}", /sees the key: jobs\.deploy\.outputs/],
   ['the key for every job', /(group: ).*/, '$1${{ toJSON(secrets) }}', /sees the key: concurrency/],
   ['a test in the job with the key', LAST_STEP, '$&\n      - run: npm test', /beside the key: npm test/],
   ['every package in the job with the key', / --legacy-peer-deps --workspace @jackofsome\/deploy/, '', /beside the key: npm ci/],
@@ -303,8 +316,9 @@ test.each<[string, string | RegExp, string, RegExp]>([
   ['a package that the lock file does not name', '- run: npm test', '- run: npx cowsay', /past the lock file or with its scripts: npx cowsay/],
   ['an upload after something has failed', /( {6}- run: node_modules\/\.bin\/wrangler deploy)/, '$1\n        if: always()', /has failed/],
   ['an upload from any branch', "    if: github.ref == 'refs/heads/main'\n", '', /not only from main/],
-  ['an upload that does not wait for the tests', '    needs: [build, unit, browsers, oldest]\n', '', /not been tested/],
-  ['an upload that does not wait for the oldest browsers', 'needs: [build, unit, browsers, oldest]', 'needs: [build, unit, browsers]', /not been tested/],
+  ['an upload that does not wait for the tests', '    needs: [build, unit, browsers, oldest, upgrade]\n', '', /not been tested/],
+  ['an upload that does not wait for the oldest browsers', 'browsers, oldest, upgrade]', 'browsers, upgrade]', /not been tested/],
+  ['an upload that does not wait for the way from the site of before', 'oldest, upgrade]', 'oldest]', /not been tested/],
   ['a stranger with the rights of main', '  pull_request:', '  pull_request_target:', /cannot be read: pull_request_target/],
   ['a run that may write', 'contents: read', 'contents: write', /more than read/],
   ['a step among the times of a schedule', '  pull_request:', '  schedule:\n    - run: curl example.com', /cannot be read: - run/],

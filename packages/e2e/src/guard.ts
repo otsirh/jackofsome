@@ -11,6 +11,7 @@ import { listenLikeAReader } from './reader.ts';
 export class Guard {
   private readonly problems: Promise<string | null>[] = [];
   private readonly expected: RegExp[] = [];
+  private readonly overlooked: RegExp[] = [];
   private readonly downloads = new Set<Download>();
   /** What will take the place of a page, asked for and not here yet. */
   private readonly nextPages = new Map<Page, Set<Request>>();
@@ -58,6 +59,11 @@ export class Guard {
     this.expected.push(pattern);
   }
 
+  /** A problem that is not what the test is about, whether it comes or not. */
+  overlook(pattern: RegExp): void {
+    this.overlooked.push(pattern);
+  }
+
   /** The test asked for this download, so it is not one that started by itself. */
   claim(download: Download): void {
     this.downloads.delete(download);
@@ -66,7 +72,7 @@ export class Guard {
   /** What went wrong up to now and the test does not expect. */
   async unexpected(): Promise<string[]> {
     await this.catchUp();
-    return (await this.soFar()).filter((problem) => !this.expected.some((pattern) => pattern.test(problem)));
+    return (await this.soFar()).filter((problem) => ![...this.expected, ...this.overlooked].some((pattern) => pattern.test(problem)));
   }
 
   /** What the test expects and has not happened yet. */
