@@ -4,7 +4,8 @@ import { changedPages } from '@jackofsome/pdf/changed';
 import fs from 'node:fs/promises';
 import { beforeAll, expect, test, vi } from 'vitest';
 import { scan, shapes } from '../../../packages/e2e/src/samples/decoded.ts';
-import { rawPages, rawPdf, stream, type Stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
+import { stream, type Stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
+import { A, L, scanned, SIGNED } from '../../../packages/pdf/test/scans.ts';
 import { loadOriginal, redact } from '../src/engine/redact.ts';
 import { openPdf } from '../src/open.ts';
 
@@ -17,25 +18,8 @@ beforeAll(() => void vi.spyOn(fs, 'readFile').mockImplementation((file, how) =>
 /** The smallest valid JPEG header is enough: only its size is read here. A real picture is drawn in the browser. */
 const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 10, 0, 20, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xd9]);
 
-const [A, L] = [[0x18, 0x24, 0x42, 0x42, 0x7e, 0x42, 0x42, 0], [0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x7e, 0]];
-/** What one or the other person wrote by hand on the first page, in one stroke or in two. */
-const SIGNED = [
-  [[0x0c, 0x12, 0x24, 0x58, 0xb1, 0x62, 0x44, 0x38]],
-  [[0x81, 0x42, 0x3c, 0x18, 0x3c, 0x5a, 0x99, 0x66], [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80]],
-];
 /** All of it has the same dark gray. */
 const PHOTO = new Uint8Array(64 * 64).fill(0x50);
-
-/** Two scanned pages that are made of the same shapes. `more` gives other objects for the second one. */
-function scanned(signed = SIGNED[0]!, more: (taken: { shapes: Stream; scan: Stream }) => Record<number, string | Stream> = () => ({})): Uint8Array {
-  const count = 2 + signed.length;
-  const taken = { shapes: shapes(A, L, ...signed), scan: scan(22, count, [1, 0], [0]) };
-  return rawPdf('scans.pdf', {
-    ...rawPages(['', '']),
-    3: '<< /XObject << /X 20 0 R /Y 21 0 R >> >>', 5: stream('500 0 0 500 40 200 cm /X Do'), 7: stream('0 0.5 0 rg 500 0 0 500 40 200 cm /Y Do'),
-    20: scan(22, count, [0, 1], signed.map((_, index) => 2 + index)), 21: taken.scan, 22: taken.shapes, ...more(taken),
-  }).bytes;
-}
 
 /** The new file with a picture in place of the first page, and whether the others look as they did. */
 async function redacted(bytes: Uint8Array): Promise<{ made: Uint8Array; isChanged: boolean }> {

@@ -1,4 +1,5 @@
 import { degrees, PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
+import { untilHere } from '@jackofsome/kit';
 import type { PageRef } from '@jackofsome/pdf';
 import { attach, attachedTo, type Attached } from '@jackofsome/pdf/attached';
 import { addBookmarks, bookmarksTo, type Bookmark } from '@jackofsome/pdf/bookmarks';
@@ -32,10 +33,15 @@ export interface Picture {
   height: number;
 }
 
+/** This brings pdf.js along. Whoever joins photos, or leaves out nothing, can do without. */
+const loadCutting = async () => ({ ...(await import('@jackofsome/pdf/fonts')), ...(await import('@jackofsome/pdf/scans')) });
+
 /**
  * Builds a new PDF from the chosen pages, in this order. Nothing from any other page gets into it. If that cannot be
  * done, because some of them carry a part of another one, it rejects with a `StillThereError` that names them. Then
  * `pictures` may have what such a page looks like, under its id, to be put in its place.
+ * Where a page of a file is left out, the fonts of the others have only the letters that these show, and scans that were made
+ * of the same shapes as some of the left out get dots of their own. Of any other file both stay as they are.
  * The bookmarks that lead to these pages come along, those of each source after those of the one before it. No heading says
  * which file they are from: what it was called on somebody's computer is nowhere in it, so nobody would expect to hand it on.
  * The files that are attached to a document as a whole may tell of any page of it. So they come along only from the
@@ -80,7 +86,22 @@ export async function assemble(
       signal?.throwIfAborted();
       const still = new Set(await leaveBehind(doc, own.map((page) => page.index), signal));
       const asTheyAre = own.filter((page) => !ready.has(page));
-      const copies = copier.copy(doc, asTheyAre.map((page) => page.index), pictured);
+      const indexes = asTheyAre.map((page) => page.index);
+      // The file may list one page in several places. And one that is there as a picture is not gone: everybody can see what it says.
+      const all = doc.getPages();
+      const staying = new Set(own.map((page) => all[page.index]));
+      const gone = doc.getPageIndices().filter((index) => !staying.has(all[index]));
+      const cutting = gone.length > 0 ? await untilHere(loadCutting, signal) : undefined;
+      if (cutting) {
+        for (const index of await cutting.cutFonts(doc, indexes, gone)) still.add(index);
+        signal?.throwIfAborted();
+        await cutting.renameAll(doc, indexes);
+        signal?.throwIfAborted();
+      }
+      const scans = cutting?.scansIn(doc);
+      const last = result.context.largestObjectNumber;
+      const copies = copier.copy(doc, indexes, pictured);
+      if (cutting && scans) await cutting.rewriteScans(result, cutting.partedScans(result, scans, last), signal);
       asTheyAre.forEach((page, index) => {
         ready.set(page, copies[index]!);
         if (still.has(page.index)) carrying.add(page);

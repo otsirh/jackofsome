@@ -15,13 +15,14 @@ export type Scans = ReadonlyMap<string, PDFRef[]>;
 
 /**
  * The scans in a file that do not have what they are made of in themselves. Some programs take a scanned page apart into
- * shapes, a letter or the stroke of a pen, and write each of them only once for many pages.
+ * shapes, a letter or the stroke of a pen, and write each of them only once for many pages. With `last` it is only about the
+ * ones with a higher number.
  */
-export function scansIn({ context }: PDFDocument): Scans {
+export function scansIn({ context }: PDFDocument, last = 0): Scans {
   const scans = new Map<string, PDFRef[]>();
   const known = new Map<PDFRef, PDFRef[]>();
   for (const [ref, object] of context.enumerateIndirectObjects()) {
-    const place = shapesOf(object);
+    const place = ref.objectNumber > last ? shapesOf(object) : undefined;
     const shapes = place && context.lookup(place);
     if (!place || !(shapes instanceof PDFRawStream)) continue;
     let alike = known.get(place);
@@ -50,14 +51,20 @@ function shapesOf(scan: PDFObject | undefined): PDFRef | undefined {
 type Picture = { data: Uint8Array; width: number; height: number } | null | undefined;
 
 /**
- * The shapes in a new file are also those of the scans that are not in it: a name that somebody wrote by hand, and every
- * letter of a page. `before` is what there was in the file that it was made of. Where more scans were made of the same
- * shapes there, the ones in the new file are written anew, dot by dot as pdf.js shows them, and the shapes are taken out.
+ * The scans in a new file that were parted from some that are made of the same shapes. `before` is what there was in the file
+ * that they come from. If the new one has those of other files as well, they are the ones with a higher number than `last`.
  */
-export async function rewriteScans(result: PDFDocument, before: Scans, givenUp?: AbortSignal): Promise<void> {
-  const { context } = result;
-  const scans = [...scansIn(result)].flatMap(([shapes, scans]) => (scans.length === before.get(shapes)?.length ? [] : scans));
+export const partedScans = (result: PDFDocument, before: Scans, last?: number): PDFRef[] =>
+  [...scansIn(result, last)].flatMap(([shapes, scans]) => (scans.length === before.get(shapes)?.length ? [] : scans));
+
+/**
+ * The shapes in a new file are also those of the scans that are not in it: a name that somebody wrote by hand, and every
+ * letter of a page. So the scans that were parted from others are written anew, dot by dot as pdf.js shows them, and the
+ * shapes are taken out.
+ */
+export async function rewriteScans(result: PDFDocument, scans: PDFRef[], givenUp?: AbortSignal): Promise<void> {
   if (scans.length === 0) return;
+  const { context } = result;
   const { doc, close } = await openPlainly(await alone(result, scans), null, TOLD_APART, givenUp);
   try {
     for (const [index, ref] of scans.entries()) {

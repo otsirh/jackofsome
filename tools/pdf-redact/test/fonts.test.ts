@@ -1,12 +1,11 @@
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import '../../../packages/pdf/test/ownWorker.ts';
-import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName } from '@cantoo/pdf-lib';
 import { changedPages } from '@jackofsome/pdf/changed';
 import { PageCopier } from '@jackofsome/pdf/copy';
 import { expect, test, vi } from 'vitest';
-import { stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { CFF_PROGRAMS } from '../../../packages/pdf/test/cff.ts';
-import { advanceOf, descriptor, document, hex, inOrder, lookup, packed, PROGRAMS, toUnicode, trueType } from '../../../packages/pdf/test/fonts.ts';
+import { advanceOf, document, filledIn, inOrder, MORE, PROGRAMS, spelled } from '../../../packages/pdf/test/fonts.ts';
 import { TYPE1_PROGRAMS } from '../../../packages/pdf/test/type1.ts';
 import { loadOriginal, redact } from '../src/engine/redact.ts';
 import { openPdf } from '../src/open.ts';
@@ -28,14 +27,6 @@ async function redacted(bytes: Uint8Array): Promise<{ made: Uint8Array; isChange
   let telling: number[] = [];
   const made = await redact(original, new Map([[0, { width, height, parts: [{ x: 0, y: 0, width, height, bytes: JPEG }] }]]), ({ fontTellsOn }) => (telling = fontTellsOn));
   return { made, isChanged: (await changedPages(opened, made, [1])).length > 0, telling };
-}
-
-/** The letters that the fonts of a file say they have, in the order in which they say it. */
-async function spelled(file: Uint8Array): Promise<string> {
-  const { context } = await PDFDocument.load(file);
-  const streams = context.enumerateIndirectObjects().flatMap(([, object]) => (object instanceof PDFRawStream && !object.dict.has(PDFName.of('Subtype')) ? [object] : []));
-  return streams.map((stream) => Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1')).flatMap((text) => text.split(/beginbfchar|endbfchar/).filter((_, index) => index % 2 === 1))
-    .flatMap((list) => [...list.matchAll(/<[\da-f]+> <([\da-f]+)>/gi)].map(([, code]) => Buffer.from(code!, 'hex').swap16().toString('utf16le'))).join('');
 }
 
 test.each([
@@ -60,25 +51,6 @@ test('where a font has to stay as it was, the page with it is named', async () =
   }));
   expect(telling).toEqual([1]);
 });
-
-/** Letters that are in a font, and nobody has typed them yet. */
-const MORE = 'ABC';
-/** A page with a field that is filled in with this text, in a font called F1 that has only the letters of this file, and those. */
-function filledIn(text: string): Uint8Array {
-  const letters = inOrder([text, MORE]);
-  const codeOf = (letter: string) => letters.indexOf(letter) + 1;
-  const says = `BT /F1 12 Tf 5 5 Td <${Array.from(text, (letter) => hex(codeOf(letter), 2)).join('')}> Tj ET`;
-  return document([says], '/F1 20 0 R', {
-    1: '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [30 0 R] /DR << /Font << /F1 20 0 R >> >> >> >>',
-    3: '<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 20 0 R >> >> /Annots [30 0 R] >>',
-    20: `<< /Type /Font /Subtype /TrueType /BaseFont /AAAAAA+Own /FirstChar 1 /LastChar ${letters.length} /Widths [${letters.map(advanceOf).join(' ')}] /FontDescriptor 21 0 R /ToUnicode 23 0 R >>`,
-    21: descriptor('AAAAAA+Own', 4, '/FontFile2 22 0 R'),
-    22: packed(trueType(letters, { cmap: lookup(letters.map(codeOf)) })),
-    23: toUnicode(letters, codeOf, 2),
-    30: '<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V (x) /Rect [50 600 300 640] /F 4 /DA (/F1 12 Tf 0 g) /AP << /N 31 0 R >> >>',
-    31: stream(says, '/Type /XObject /Subtype /Form /BBox [0 0 250 40] /Resources << /Font << /F1 20 0 R >> >>'),
-  });
-}
 
 /** Two filled forms in one file, as pdf-pages puts them there. */
 async function together(...files: Uint8Array[]): Promise<Uint8Array> {

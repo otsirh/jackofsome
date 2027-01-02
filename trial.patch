@@ -1,0 +1,245 @@
+diff --git a/packages/pdf/src/fonts/index.ts b/packages/pdf/src/fonts/index.ts
+index ea739fb2..6569c2fc 100644
+--- a/packages/pdf/src/fonts/index.ts
++++ b/packages/pdf/src/fonts/index.ts
+@@ -27,9 +27,10 @@ const [BASE_FONT, DESCRIPTOR, ENCODING, SUBTYPE, WIDTHS] = [name('BaseFont'), na
+  * font says of its letters.
+  *
+  * What a page looks like does not change, nor what there is to read or to copy. Where that is not sure, a font stays as it is.
+- * Gives back which of the pages have such a font, if one of the other pages is written in it as well.
++ * Gives back which of the pages have such a font, if one of the pages that nobody is to know of is written in it as well. Those are
++ * `others`, or all that are not among these.
+  */
+-export async function cutFonts(doc: PDFDocument, kept: number[]): Promise<number[]> {
++export async function cutFonts(doc: PDFDocument, kept: number[], others = doc.getPageIndices().filter((index) => !kept.includes(index))): Promise<number[]> {
+   const pages = doc.getPages().map(({ node }) => node);
+   const form = doc.catalog.lookup(name('AcroForm'));
+   const texts = new Texts(form);
+@@ -49,15 +50,28 @@ export async function cutFonts(doc: PDFDocument, kept: number[]): Promise<number
+   texts.rewrite(codes);
+ 
+   const left = new Set(texts.fonts.flatMap((shown) => (codes.has(shown) ? [] : [...shown.fonts].flatMap(marksOf))));
+-  if (left.size === 0) return [];
+-  const others = new Texts(form);
+-  for (const [index, page] of pages.entries()) if (!kept.includes(index)) others.on(page);
+-  const telling = others.fonts.flatMap(({ fonts }) => [...fonts].flatMap(marksOf)).filter((mark) => left.has(mark));
+-  return telling.length === 0 ? [] : kept.filter((index) => {
++  const telling = new Set<string>();
++  const elsewhere = new Texts(form);
++  const met = new Set<PDFDict>();
++  for (const index of others) {
++    // There may be thousands of these pages, and mostly the first ones say it already.
++    if (telling.size === left.size) break;
++    elsewhere.on(pages[index]!);
++    for (const font of elsewhere.fonts.flatMap(({ fonts }) => [...fonts])) {
++      if (met.has(font)) continue;
++      met.add(font);
++      for (const mark of marksOf(font)) if (left.has(mark)) telling.add(mark);
++    }
++    await breathe();
++  }
++  const named: number[] = [];
++  for (const index of telling.size > 0 ? kept : []) {
+     const own = new Texts(form);
+     own.on(pages[index]!);
+-    return own.fonts.some(({ fonts }) => [...fonts].flatMap(marksOf).some((mark) => telling.includes(mark)));
+-  });
++    if (own.fonts.some(({ fonts }) => [...fonts].flatMap(marksOf).some((mark) => telling.has(mark)))) named.push(index);
++    await breathe();
++  }
++  return named;
+ }
+ 
+ /**
+@@ -77,21 +91,42 @@ export async function renameAll(doc: PDFDocument, kept: number[]): Promise<void>
+ /**
+  * What in a font may say which letters a document uses: its file, its table of letters, its list of widths. Two fonts that
+  * share one of them tell the same. A font that has none of it, as those that every reader has itself, tells nothing, and neither
+- * does a list of all the widths of such a font.
++ * does a list of all the widths, or a file with more letters than can be written with it.
+  */
+ function marksOf(font: PDFDict): string[] {
+   const below = font.lookup(name('DescendantFonts'));
+   const own = below instanceof PDFArray ? below.lookup(0) : undefined;
+   return [font, own, own instanceof PDFDict ? own.lookup(DESCRIPTOR) : font.lookup(DESCRIPTOR)].flatMap((dict) => (dict instanceof PDFDict ? dict.entries() : []))
+-    .filter(([key]) => TELLING.includes(key) && !(key === WIDTHS && isWhole(font))).map(([key, value]) => `${key} ${value}`);
++    .filter(([key]) => TELLING.includes(key) && !(key === WIDTHS && hasAllWidths(font)) && !(FONT_FILES.includes(key) && hasMoreThanCodes(font))).map(([key, value]) => `${key} ${value}`);
+ }
+ const TELLING = [...FONT_FILES, WIDTHS, ...['ToUnicode', 'W', 'CharProcs'].map(name)];
+ 
+-/** Whether it is a font that is not in the file, with the widths of all its letters. Nobody writes with so many. */
+-function isWhole(font: PDFDict): boolean {
++/** Nobody writes with so many letters. */
++function hasAllWidths(font: PDFDict): boolean {
+   const widths = listed(font.lookup(WIDTHS));
+-  return !isInside(font) && widths.length >= 200 && widths.every((width) => Number(numberIn(width)) > 0);
++  return widths.length >= 200 && widths.every((width) => Number(numberIn(width)) > 0);
++}
++
++/** Whether the file of a font with one byte for each letter has more of them than there are bytes. Then nobody has cut it down to those of a document. */
++function hasMoreThanCodes(font: PDFDict): boolean {
++  if (font.lookup(SUBTYPE) === name('Type0')) return false;
++  const descriptor = font.lookup(DESCRIPTOR);
++  const file = descriptor instanceof PDFDict ? FONT_FILES.map((key) => descriptor.lookup(key)).find(Boolean) : undefined;
++  if (!file) return false;
++  let hasMore = whole.get(file);
++  if (hasMore === undefined) {
++    try {
++      const program = programOf(unpacked(file));
++      hasMore = Array.from({ length: program.count }, (_, id) => id).filter((id) => !program.isEmpty(id)).length > 256;
++    } catch {
++      hasMore = false;
++    }
++    whole.set(file, hasMore);
++  }
++  return hasMore;
+ }
++/** What was found out of these files: every page may have its own list with the same font. */
++const whole = new WeakMap<PDFObject, boolean>();
+ 
+ /** Makes a font anew with only the letters that are shown, and gives back which code each of them has now. */
+ function cut(context: PDFContext, shown: Shown): ReadonlyMap<number, number> {
+@@ -157,7 +192,7 @@ function outside(context: PDFContext, font: PDFDict, shown: Shown): Made {
+   if (PART.test(nameOfFont(font, descriptor))) throw new Error('This is a part of a font, and the file does not have it');
+   const encoding = encodingOf(font);
+   const meanings = meaningsIn(font);
+-  if (isWhole(font) && !meanings) throw new Error('This font tells nothing of the letters');
++  if (hasAllWidths(font) && !meanings) throw new Error('This font tells nothing of the letters');
+   // A code that goes by an encoding is the same in every document. The names that a font gives to others may come as it needs them.
+   const codes = renumbered(shown, (code) => !encoding.own.has(code) || encoding.own.get(code) === nameIn(encoding.base ?? 'StandardEncoding', code));
+   const sorted = Array.from(codes).sort(([, one], [, other]) => one - other);
+diff --git a/packages/pdf/src/scans.ts b/packages/pdf/src/scans.ts
+index a028f6d3..aa93f172 100644
+--- a/packages/pdf/src/scans.ts
++++ b/packages/pdf/src/scans.ts
+@@ -15,13 +15,14 @@ export type Scans = ReadonlyMap<string, PDFRef[]>;
+ 
+ /**
+  * The scans in a file that do not have what they are made of in themselves. Some programs take a scanned page apart into
+- * shapes, a letter or the stroke of a pen, and write each of them only once for many pages.
++ * shapes, a letter or the stroke of a pen, and write each of them only once for many pages. With `last` it is only about the
++ * ones with a higher number.
+  */
+-export function scansIn({ context }: PDFDocument): Scans {
++export function scansIn({ context }: PDFDocument, last = 0): Scans {
+   const scans = new Map<string, PDFRef[]>();
+   const known = new Map<PDFRef, PDFRef[]>();
+   for (const [ref, object] of context.enumerateIndirectObjects()) {
+-    const place = shapesOf(object);
++    const place = ref.objectNumber > last ? shapesOf(object) : undefined;
+     const shapes = place && context.lookup(place);
+     if (!place || !(shapes instanceof PDFRawStream)) continue;
+     let alike = known.get(place);
+@@ -49,15 +50,21 @@ function shapesOf(scan: PDFObject | undefined): PDFRef | undefined {
+ /** What pdf.js makes of a scan: eight dots in a byte. None if it cannot be read, and one without dots if there is nothing in it. */
+ type Picture = { data: Uint8Array; width: number; height: number } | null | undefined;
+ 
++/**
++ * The scans in a new file that were parted from some that are made of the same shapes. `before` is what there was in the file
++ * that they come from. If the new one has those of other files as well, they are the ones with a higher number than `last`.
++ */
++export const partedScans = (result: PDFDocument, before: Scans, last?: number): PDFRef[] =>
++  [...scansIn(result, last)].flatMap(([shapes, scans]) => (scans.length === before.get(shapes)?.length ? [] : scans));
++
+ /**
+  * The shapes in a new file are also those of the scans that are not in it: a name that somebody wrote by hand, and every
+- * letter of a page. `before` is what there was in the file that it was made of. Where more scans were made of the same
+- * shapes there, the ones in the new file are written anew, dot by dot as pdf.js shows them, and the shapes are taken out.
++ * letter of a page. So the scans that were parted from others are written anew, dot by dot as pdf.js shows them, and the
++ * shapes are taken out.
+  */
+-export async function rewriteScans(result: PDFDocument, before: Scans, givenUp?: AbortSignal): Promise<void> {
+-  const { context } = result;
+-  const scans = [...scansIn(result)].flatMap(([shapes, scans]) => (scans.length === before.get(shapes)?.length ? [] : scans));
++export async function rewriteScans(result: PDFDocument, scans: PDFRef[], givenUp?: AbortSignal): Promise<void> {
+   if (scans.length === 0) return;
++  const { context } = result;
+   const { doc, close } = await openPlainly(await alone(result, scans), null, TOLD_APART, givenUp);
+   try {
+     for (const [index, ref] of scans.entries()) {
+diff --git a/tools/pdf-pages/src/engine/assemble.ts b/tools/pdf-pages/src/engine/assemble.ts
+index f3a51646..c8bf398e 100644
+--- a/tools/pdf-pages/src/engine/assemble.ts
++++ b/tools/pdf-pages/src/engine/assemble.ts
+@@ -1,4 +1,5 @@
+ import { degrees, PDFDocument, type PDFPage } from '@cantoo/pdf-lib';
++import { untilHere } from '@jackofsome/kit';
+ import type { PageRef } from '@jackofsome/pdf';
+ import { attach, attachedTo, type Attached } from '@jackofsome/pdf/attached';
+ import { addBookmarks, bookmarksTo, type Bookmark } from '@jackofsome/pdf/bookmarks';
+@@ -32,10 +33,15 @@ export interface Picture {
+   height: number;
+ }
+ 
++/** This brings pdf.js along. Whoever joins photos, or leaves out nothing, can do without. */
++const loadCutting = async () => ({ ...(await import('@jackofsome/pdf/fonts')), ...(await import('@jackofsome/pdf/scans')) });
++
+ /**
+  * Builds a new PDF from the chosen pages, in this order. Nothing from any other page gets into it. If that cannot be
+  * done, because some of them carry a part of another one, it rejects with a `StillThereError` that names them. Then
+  * `pictures` may have what such a page looks like, under its id, to be put in its place.
++ * Where a page of a file is left out, the fonts of the others have only the letters that these show, and scans that were made
++ * of the same shapes as some of the left out get dots of their own. Of any other file both stay as they are.
+  * The bookmarks that lead to these pages come along, those of each source after those of the one before it. No heading says
+  * which file they are from: what it was called on somebody's computer is nowhere in it, so nobody would expect to hand it on.
+  * The files that are attached to a document as a whole may tell of any page of it. So they come along only from the
+@@ -80,7 +86,22 @@ export async function assemble(
+       signal?.throwIfAborted();
+       const still = new Set(await leaveBehind(doc, own.map((page) => page.index), signal));
+       const asTheyAre = own.filter((page) => !ready.has(page));
+-      const copies = copier.copy(doc, asTheyAre.map((page) => page.index), pictured);
++      const indexes = asTheyAre.map((page) => page.index);
++      // The file may list one page in several places. And one that is there as a picture is not gone: everybody can see what it says.
++      const all = doc.getPages();
++      const staying = new Set(own.map((page) => all[page.index]));
++      const gone = doc.getPageIndices().filter((index) => !staying.has(all[index]));
++      const cutting = gone.length > 0 ? await untilHere(loadCutting, signal) : undefined;
++      if (cutting) {
++        for (const index of await cutting.cutFonts(doc, indexes, gone)) still.add(index);
++        signal?.throwIfAborted();
++        await cutting.renameAll(doc, indexes);
++        signal?.throwIfAborted();
++      }
++      const scans = cutting?.scansIn(doc);
++      const last = result.context.largestObjectNumber;
++      const copies = copier.copy(doc, indexes, pictured);
++      if (cutting && scans) await cutting.rewriteScans(result, cutting.partedScans(result, scans, last), signal);
+       asTheyAre.forEach((page, index) => {
+         ready.set(page, copies[index]!);
+         if (still.has(page.index)) carrying.add(page);
+diff --git a/tools/pdf-pages/src/engine/pages.ts b/tools/pdf-pages/src/engine/pages.ts
+index 107bdca8..3f55dfa8 100644
+--- a/tools/pdf-pages/src/engine/pages.ts
++++ b/tools/pdf-pages/src/engine/pages.ts
+@@ -10,8 +10,8 @@ export class SourceError extends Error {
+ }
+ 
+ /**
+- * Some of the pages carry a part of a page that is not among them, and it cannot be taken out of them. The file is here
+- * all the same, for whoever wants it as it is.
++ * Some of the pages carry a part of a page that is not among them, if only its letters in a font, and it cannot be taken
++ * out of them. The file is here all the same, for whoever wants it as it is.
+  */
+ export class StillThereError extends Error {
+   constructor(readonly pages: Page[], readonly bytes: Uint8Array) {
+diff --git a/tools/pdf-redact/src/engine/redact.ts b/tools/pdf-redact/src/engine/redact.ts
+index 057aa2ff..668a7665 100644
+--- a/tools/pdf-redact/src/engine/redact.ts
++++ b/tools/pdf-redact/src/engine/redact.ts
+@@ -4,7 +4,7 @@ import type { PageRef } from '@jackofsome/pdf';
+ import { beyondOf, carriersOf, type Box } from '@jackofsome/pdf/carriers';
+ import { PageCopier } from '@jackofsome/pdf/copy';
+ import { cutFonts, renameAll } from '@jackofsome/pdf/fonts';
+-import { rewriteScans, scansIn } from '@jackofsome/pdf/scans';
++import { partedScans, rewriteScans, scansIn } from '@jackofsome/pdf/scans';
+ import { load, pageFor } from '@jackofsome/pdf/write';
+ import { Util, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+ import { rectFrom, type Beyond, type Rect, type Size } from '../boxes.ts';
+@@ -147,6 +147,6 @@ export async function redact(
+   for (let index = 0; index < count; index++) result.addPage(redacted.get(index) ?? copies[kept.indexOf(index)]!);
+   copier.finish();
+   tell({ fontTellsOn, stoppedOn: kept.filter((_, position) => copier.stopped.has(copies[position]!)) });
+-  await rewriteScans(result, scans, givenUp);
++  await rewriteScans(result, partedScans(result, scans), givenUp);
+   return result.save({ updateFieldAppearances: false });
+ }

@@ -6,7 +6,7 @@ import { rawPages, rawPdf, stream, type Stream } from '../../../packages/e2e/src
 import { xfaForm } from '../../../packages/e2e/src/samples/xfaForm.ts';
 import { fillIn } from '../../../packages/pdf/test/fillIn.ts';
 import { assemble } from '../src/engine/assemble.ts';
-import type { Page } from '../src/engine/pages.ts';
+import type { Page, StillThereError } from '../src/engine/pages.ts';
 
 /** A field of a sample: the page that it is on, its name, and what else its dictionary says. It is for a text, unless that says otherwise. */
 type Sketch = [page: number, name: string, says?: string];
@@ -247,7 +247,8 @@ describe('what fields are filled in with', () => {
       objects: { 9: stream('letters') },
     });
     const listed = async (...pages: number[]) => {
-      const doc = await PDFDocument.load(await put([file], pages.map((page) => [1, page])));
+      // Nobody can read what is in these fonts. So they stay as they are, and the tool asks whether the file is to have them.
+      const doc = await PDFDocument.load(await put([file], pages.map((page) => [1, page])).catch(({ bytes }: StillThereError) => bytes));
       return doc.catalog.lookup(PDFName.of('AcroForm'), PDFDict).lookup(PDFName.of('DR'), PDFDict).lookup(PDFName.of('Font'), PDFDict).keys().map(String).sort();
     };
     // A reader may turn to one that is not in the file for letters that the field's own lacks, and it tells none.

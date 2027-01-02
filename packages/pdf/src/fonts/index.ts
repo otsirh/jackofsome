@@ -27,9 +27,10 @@ const [BASE_FONT, DESCRIPTOR, ENCODING, SUBTYPE, WIDTHS] = [name('BaseFont'), na
  * font says of its letters.
  *
  * What a page looks like does not change, nor what there is to read or to copy. Where that is not sure, a font stays as it is.
- * Gives back which of the pages have such a font, if one of the other pages is written in it as well.
+ * Gives back which of the pages have such a font, if one of the pages that nobody is to know of is written in it as well. Those are
+ * `others`, or all that are not among these.
  */
-export async function cutFonts(doc: PDFDocument, kept: number[]): Promise<number[]> {
+export async function cutFonts(doc: PDFDocument, kept: number[], others = doc.getPageIndices().filter((index) => !kept.includes(index))): Promise<number[]> {
   const pages = doc.getPages().map(({ node }) => node);
   const form = doc.catalog.lookup(name('AcroForm'));
   const texts = new Texts(form);
@@ -49,15 +50,28 @@ export async function cutFonts(doc: PDFDocument, kept: number[]): Promise<number
   texts.rewrite(codes);
 
   const left = new Set(texts.fonts.flatMap((shown) => (codes.has(shown) ? [] : [...shown.fonts].flatMap(marksOf))));
-  if (left.size === 0) return [];
-  const others = new Texts(form);
-  for (const [index, page] of pages.entries()) if (!kept.includes(index)) others.on(page);
-  const telling = others.fonts.flatMap(({ fonts }) => [...fonts].flatMap(marksOf)).filter((mark) => left.has(mark));
-  return telling.length === 0 ? [] : kept.filter((index) => {
+  const telling = new Set<string>();
+  const elsewhere = new Texts(form);
+  const met = new Set<PDFDict>();
+  for (const index of others) {
+    // There may be thousands of these pages, and mostly the first ones say it already.
+    if (telling.size === left.size) break;
+    elsewhere.on(pages[index]!);
+    for (const font of elsewhere.fonts.flatMap(({ fonts }) => [...fonts])) {
+      if (met.has(font)) continue;
+      met.add(font);
+      for (const mark of marksOf(font)) if (left.has(mark)) telling.add(mark);
+    }
+    await breathe();
+  }
+  const named: number[] = [];
+  for (const index of telling.size > 0 ? kept : []) {
     const own = new Texts(form);
     own.on(pages[index]!);
-    return own.fonts.some(({ fonts }) => [...fonts].flatMap(marksOf).some((mark) => telling.includes(mark)));
-  });
+    if (own.fonts.some(({ fonts }) => [...fonts].flatMap(marksOf).some((mark) => telling.has(mark)))) named.push(index);
+    await breathe();
+  }
+  return named;
 }
 
 /**
@@ -77,21 +91,42 @@ export async function renameAll(doc: PDFDocument, kept: number[]): Promise<void>
 /**
  * What in a font may say which letters a document uses: its file, its table of letters, its list of widths. Two fonts that
  * share one of them tell the same. A font that has none of it, as those that every reader has itself, tells nothing, and neither
- * does a list of all the widths of such a font.
+ * does a list of all the widths, or a file with more letters than can be written with it.
  */
 function marksOf(font: PDFDict): string[] {
   const below = font.lookup(name('DescendantFonts'));
   const own = below instanceof PDFArray ? below.lookup(0) : undefined;
   return [font, own, own instanceof PDFDict ? own.lookup(DESCRIPTOR) : font.lookup(DESCRIPTOR)].flatMap((dict) => (dict instanceof PDFDict ? dict.entries() : []))
-    .filter(([key]) => TELLING.includes(key) && !(key === WIDTHS && isWhole(font))).map(([key, value]) => `${key} ${value}`);
+    .filter(([key]) => TELLING.includes(key) && !(key === WIDTHS && hasAllWidths(font)) && !(FONT_FILES.includes(key) && hasMoreThanCodes(font))).map(([key, value]) => `${key} ${value}`);
 }
 const TELLING = [...FONT_FILES, WIDTHS, ...['ToUnicode', 'W', 'CharProcs'].map(name)];
 
-/** Whether it is a font that is not in the file, with the widths of all its letters. Nobody writes with so many. */
-function isWhole(font: PDFDict): boolean {
+/** Nobody writes with so many letters. */
+function hasAllWidths(font: PDFDict): boolean {
   const widths = listed(font.lookup(WIDTHS));
-  return !isInside(font) && widths.length >= 200 && widths.every((width) => Number(numberIn(width)) > 0);
+  return widths.length >= 200 && widths.every((width) => Number(numberIn(width)) > 0);
 }
+
+/** Whether the file of a font with one byte for each letter has more of them than there are bytes. Then nobody has cut it down to those of a document. */
+function hasMoreThanCodes(font: PDFDict): boolean {
+  if (font.lookup(SUBTYPE) === name('Type0')) return false;
+  const descriptor = font.lookup(DESCRIPTOR);
+  const file = descriptor instanceof PDFDict ? FONT_FILES.map((key) => descriptor.lookup(key)).find(Boolean) : undefined;
+  if (!file) return false;
+  let hasMore = whole.get(file);
+  if (hasMore === undefined) {
+    try {
+      const program = programOf(unpacked(file));
+      hasMore = Array.from({ length: program.count }, (_, id) => id).filter((id) => !program.isEmpty(id)).length > 256;
+    } catch {
+      hasMore = false;
+    }
+    whole.set(file, hasMore);
+  }
+  return hasMore;
+}
+/** What was found out of these files: every page may have its own list with the same font. */
+const whole = new WeakMap<PDFObject, boolean>();
 
 /** Makes a font anew with only the letters that are shown, and gives back which code each of them has now. */
 function cut(context: PDFContext, shown: Shown): ReadonlyMap<number, number> {
@@ -157,7 +192,7 @@ function outside(context: PDFContext, font: PDFDict, shown: Shown): Made {
   if (PART.test(nameOfFont(font, descriptor))) throw new Error('This is a part of a font, and the file does not have it');
   const encoding = encodingOf(font);
   const meanings = meaningsIn(font);
-  if (isWhole(font) && !meanings) throw new Error('This font tells nothing of the letters');
+  if (hasAllWidths(font) && !meanings) throw new Error('This font tells nothing of the letters');
   // A code that goes by an encoding is the same in every document. The names that a font gives to others may come as it needs them.
   const codes = renumbered(shown, (code) => !encoding.own.has(code) || encoding.own.get(code) === nameIn(encoding.base ?? 'StandardEncoding', code));
   const sorted = Array.from(codes).sort(([, one], [, other]) => one - other);
