@@ -2,7 +2,7 @@ import {
   aboutDrawing, drawScaled, encode, fitWithin, imageFailure, openImage, partsOf, ReadBackError, type Area, type ImageFailure, type Lacks, type Size,
 } from '@jackofsome/image';
 import { FileError, freeCanvas, isMistake, isWordType, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
-import { checkSaving, coverOf, openDocument, whyNotOpened, type Cover, type PageRef, type Reopened } from '@jackofsome/pdf';
+import { checkSaving, coverOf, openDocument, orTooLarge, whyNotOpened, type Cover, type PageRef, type Reopened } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Part, SourceData } from './engine/assemble.ts';
 import { LONGEST_SIDE, longestFor, pixelsFor } from './engine/photo.ts';
@@ -78,7 +78,7 @@ export async function readSource(
         };
       } catch (error) {
         close();
-        throw error;
+        throw orTooLarge(error, bytes.length);
       }
     } catch (error) {
       const reason = whyNotOpened(error);

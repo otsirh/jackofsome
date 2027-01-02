@@ -209,6 +209,26 @@ describe('a file that the page makes', () => {
     expect(aside.size).toBe(1);
   });
 
+  test('may be longer than any array that a browser takes for one', async () => {
+    const given: BlobPart[] = [];
+    // As in Chromium and in Firefox.
+    vi.stubGlobal('Blob', class {
+      /** Of an empty one nobody asks whether it is whole. */
+      readonly size = 0;
+      constructor(parts: BlobPart[]) {
+        if (parts.some((part) => part instanceof Uint8Array && part.length >= 2 ** 31)) throw new RangeError('The ArrayBuffer/ArrayBufferView size exceeds the supported range.');
+        given.push(...parts);
+      }
+    });
+    // Nothing is written to it, so it takes up next to nothing.
+    const long = new Uint8Array(2 ** 31 + 5);
+    const end = new RealBlob(['the end']);
+    await inTime(blobs.wholeBlob(['the start', long, end], 'text/plain'));
+    const [start, one, two, three, last] = given as [string, Uint8Array, Uint8Array, Uint8Array, Blob];
+    expect([start, last]).toEqual(['the start', end]);
+    expect([one, two, three].map(({ byteOffset, length }) => [byteOffset, length])).toEqual([[0, 2 ** 30], [2 ** 30, 2 ** 30], [2 ** 31, 5]]);
+  });
+
   test('may be none, when a canvas has nothing to give', async () => {
     await expect(inTime(blobs.withRoom(() => null))).resolves.toBeNull();
     expect(asked).toBe(0);

@@ -1,5 +1,5 @@
-import { withRoom } from '@jackofsome/kit';
-import { checkSaving, coverOf, openDocument, openFile, refIn, type Cover, type OpenDocument } from '@jackofsome/pdf';
+import { inShorter, withRoom } from '@jackofsome/kit';
+import { checkSaving, coverOf, openDocument, openFile, orTooLarge, refIn, type Cover, type OpenDocument } from '@jackofsome/pdf';
 
 /** A file that is known to be a PDF this tool can work on. */
 export interface Opened {
@@ -37,12 +37,14 @@ export async function check(file: File, typed: string, { keep = true, givenUp }:
   const { doc, bytes, password, isRelisted, lacksPages, close } = await openFile(file, typed, givenUp);
   try {
     const { name, type, lastModified } = file;
-    const copy = () => new File([bytes as Uint8Array<ArrayBuffer>], name, { type, lastModified });
+    const copy = () => new File(inShorter([bytes as Uint8Array<ArrayBuffer>]), name, { type, lastModified });
     // Without room for a copy the file itself has to do, as it does in a list.
     const kept = (keep && (await withRoom(copy))) || file;
     // A file that pdf-lib cannot read is spoken of when it is worked on, and not here.
     const cover = await coverOf(doc, () => checkSaving(bytes, password, undefined, givenUp).catch(() => null), givenUp);
     return { file: kept, size: file.size || bytes.length, password, pages: doc.numPages, isRelisted, lacksPages, shown: await shownIn(doc), cover };
+  } catch (error) {
+    throw orTooLarge(error, bytes.length);
   } finally {
     close();
   }

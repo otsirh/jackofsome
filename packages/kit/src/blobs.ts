@@ -63,8 +63,22 @@ async function throwAway(time: number): Promise<void> {
   await pause(time);
 }
 
+/** What a file is made of. */
+type Part = ArrayBuffer | Blob | Uint8Array<ArrayBuffer> | string;
+
+/** No browser makes a file of an array of 2 GB and more, and they all make one of several that come to as much. (Chromium 158 and Firefox 159.) */
+const LONGEST = 2 ** 30;
+
+/** The same, with long arrays in several parts. Two scanned books in one PDF can be longer than any browser takes at once. */
+export const inShorter = (parts: Part[]): Part[] => parts.flatMap((part): Part | Part[] => {
+  if (!(part instanceof ArrayBuffer || part instanceof Uint8Array) || part.byteLength <= LONGEST) return part;
+  const bytes = part instanceof ArrayBuffer ? new Uint8Array(part) : part;
+  return Array.from({ length: Math.ceil(bytes.length / LONGEST) }, (_, index) => bytes.subarray(index * LONGEST, (index + 1) * LONGEST));
+});
+
 /** A file of these parts that can be read and saved, whatever room the browser has for those that a page makes. Throws a `FileError` if there is none anywhere. */
-export async function wholeBlob(parts: (ArrayBuffer | Blob | Uint8Array<ArrayBuffer> | string)[], type: string): Promise<Blob> {
+export async function wholeBlob(all: Part[], type: string): Promise<Blob> {
+  const parts = inShorter(all);
   let cause: unknown;
   for (let round = 1; round <= 2; round++) {
     const file = await withRoom(() => new Blob(parts, { type }));
@@ -97,7 +111,7 @@ const inUse = new Set<Blob>();
  * A browser has another place for files that a site wants to keep. Here it is only for what has no room where it belongs, and
  * nothing stays there: the page takes its own away when it is left.
  */
-async function putAside(parts: (ArrayBuffer | Blob | Uint8Array<ArrayBuffer> | string)[], type: string): Promise<Blob> {
+async function putAside(parts: Part[], type: string): Promise<Blob> {
   const place = await (folder ??= makeFolder().catch((error: unknown) => {
     folder = undefined;
     throw error;

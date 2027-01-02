@@ -1,5 +1,5 @@
 import { untilHere } from '@jackofsome/kit';
-import { checkSaving, coverOf, OpenError, openFile, openPlainly, whyNotOpened, type Cover } from '@jackofsome/pdf';
+import { checkSaving, coverOf, OpenError, openFile, openPlainly, orTooLarge, whyNotOpened, type Cover } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { drawnAnew, findOn, readPage, type Aside } from './read.ts';
 import type { FieldValue, FieldValues, PageInfo, Widget, WrittenField } from './types.ts';
@@ -62,7 +62,7 @@ export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Pr
     return { fileName: file.name, bytes, password, doc, lacksPages, ...contents, digitallySigned, cover: await coverOf(doc, () => written, givenUp), close };
   } catch (error) {
     close();
-    throw new OpenError(whyNotOpened(error), { cause: error });
+    throw new OpenError(whyNotOpened(orTooLarge(error, bytes.length)), { cause: error });
   }
 }
 
