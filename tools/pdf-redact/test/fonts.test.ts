@@ -11,6 +11,8 @@ import { loadOriginal, redact } from '../src/engine/redact.ts';
 import { openPdf } from '../src/open.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
+// A new file says when it was made.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-01T12:00:00Z') });
 
 /** The smallest valid JPEG header is enough: only its size is read here. A real picture is drawn in the browser. */
 const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 10, 0, 20, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xd9]);

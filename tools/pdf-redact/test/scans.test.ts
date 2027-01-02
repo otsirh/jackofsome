@@ -10,6 +10,8 @@ import { loadOriginal, redact } from '../src/engine/redact.ts';
 import { openPdf } from '../src/open.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
+// A new file says when it was made.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-01T12:00:00Z') });
 // What decodes the scans is a file of the site.
 const { readFile } = fs;
 beforeAll(() => void vi.spyOn(fs, 'readFile').mockImplementation((file, how) =>

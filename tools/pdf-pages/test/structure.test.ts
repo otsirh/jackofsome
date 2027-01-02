@@ -1,5 +1,5 @@
 import { PDFDict, PDFDocument, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { jpeg } from '../../../packages/e2e/src/samples/pictures.ts';
 import { rawPages, rawPdf, stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { unpackPdf } from '../../../packages/e2e/src/readPdf.ts';
@@ -340,8 +340,11 @@ describe('of a page that is left out', () => {
   });
 
   test('the new file is the same whatever was on it', async () => {
-    const undated = async (many: number) => Buffer.from(await from(file(many), 0)).toString('latin1').replace(/D:\d+[^)>]*/g, 'D:');
-    expect(await undated(40)).toBe(await undated(1));
+    // Each says when it was made.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => void vi.useRealTimers());
+    const made = async (many: number) => Buffer.from(await from(file(many), 0)).toString('latin1');
+    expect(await made(40)).toBe(await made(1));
   });
 });
 
