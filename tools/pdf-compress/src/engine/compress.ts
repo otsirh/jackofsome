@@ -96,9 +96,11 @@ export async function compress(doc: PDFDocument, original: number, options: Opti
   const plain = without ?? packed;
   const leftOut = without !== null;
   const pictures = findPictures(doc);
-  const stored = pictures.reduce((sum, picture) => sum + picture.stream.contents.length, 0);
-  const rest = plain.length - stored;
-  if (plain.length <= options.limit || pictures.length === 0) return { bytes: plain.length < original ? plain : null, recoded: 0, failed: 0, broken: 0, rest, leftOut, signed };
+  if (plain.length <= options.limit || pictures.length === 0) {
+    const stored = pictures.reduce((sum, picture) => sum + picture.stream.contents.length, 0);
+    return { bytes: plain.length < original ? plain : null, recoded: 0, failed: 0, broken: 0, rest: plain.length - stored, leftOut, signed };
+  }
+  const rest = await sizeAround(doc, pictures);
   // Not waited for here, so that the files written above are let go of while the pictures are worked on.
   return search(doc, pictures, original, rest, options).then((found) => ({ ...found, leftOut, signed }));
 }
@@ -127,6 +129,19 @@ async function leaveOutPrivate(doc: PDFDocument, goal: number): Promise<Uint8Arr
   for (const [ref, object] of objects) doc.context.assign(ref, object);
   for (const { dict, value } of holders) dict.set(PRIVATE, value);
   return null;
+}
+
+/**
+ * How many bytes the file takes besides its pictures. Their palettes do not count: each goes along with the picture that has its colours from there.
+ * If there are many of them, it may be only this that leaves the pictures any room within the limit.
+ */
+async function sizeAround(doc: PDFDocument, pictures: Picture[]): Promise<number> {
+  const objects = doc.context.enumerateIndirectObjects();
+  for (const picture of pictures) doc.context.assign(picture.ref, withJpeg(doc, picture, new Uint8Array(), picture.width, picture.height));
+  const { length } = await save(doc);
+  // What only the old ones need was thrown away before the file was written.
+  for (const [ref, object] of objects) doc.context.assign(ref, object);
+  return length;
 }
 
 interface Attempt {

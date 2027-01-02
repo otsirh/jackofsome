@@ -368,6 +368,23 @@ describe('a picture that is not whole', () => {
 // ------------------------------------------------------------- the limit
 
 describe('the limit', () => {
+  test('leaves the pictures the room that their palettes took, for those go along with them', async () => {
+    const source = await make((doc) => {
+      const pictures = Object.fromEntries(Array.from({ length: 6 }, (_, index) => [`Im${index}`, picture(doc, deflateSync(noise(10_000, 50 + index)), {
+        Width: 100, Height: 100, Filter: 'FlateDecode', ColorSpace: ['Indexed', 'DeviceRGB', 255, PDFHexString.of(Buffer.from(noise(768, 60 + index)).toString('hex'))],
+      })]));
+      page(doc, A4, Object.keys(pictures).map((name) => `q 72 0 0 72 0 0 cm /${name} Do Q`).join('\n'), pictures);
+    });
+    // With these palettes, what is not a picture takes eleven thousand bytes, and without them one and a half.
+    const { recode, calls } = codec(0.05);
+    const result = await run(source, 6000, recode);
+    expect(result).toMatchObject({ recoded: 6, failed: 0, broken: 0 });
+    expect(result.size).toBeLessThanOrEqual(6000);
+    expect(result.rest).toBeLessThan(2500);
+    // They fit as they are at the mildest level, and need not get any coarser.
+    expect(new Set(calls.map(({ quality }) => quality))).toEqual(new Set([BEST]));
+  });
+
   test('a limit that the finest setting meets gets the finest setting', async () => {
     const source = await make((doc) => scan(doc, 4));
     const { recode, calls } = codec();
