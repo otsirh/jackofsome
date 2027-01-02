@@ -2,8 +2,9 @@ import {
   CanvasLimitError, IMAGE_PICKER, imageFailure, imageMessages, ReadBackError, ReadBackNotice, useLacking, type ImageFailure,
 } from '@jackofsome/image';
 import {
-  belongsToBrowser, bringIntoView, bringMissingIntoView, builtIn, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages,
-  MissingNotice, Sentence, setApart, STAYS_HERE, useLang, useMessages, useOnePointer, usePixelRatio, useSettled, useSlow, type FileFailure,
+  belongsToBrowser, belongsToInputMethod, bringIntoView, bringMissingIntoView, builtIn, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake,
+  kitMessages, MissingNotice, Sentence, setApart, STAYS_HERE, useLang, useMessages, useOnePointer, usePixelRatio, useSettled, useSlow,
+  type FileFailure,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
@@ -134,7 +135,10 @@ export function SignatureDialog({ onDone, onClose }: Props) {
       <div id={id} className={css.signatureBody} role="tabpanel" aria-labelledby={id + mode}>
         {mode === 'draw' && <DrawPad strokes={strokes} onChange={setStrokes} color={COLORS[color]} hint={t.drawHint} />}
         {mode === 'type' && (
-          <TypePad name={name} onName={setName} font={font} onFont={setFont} color={COLORS[color]} label={t.yourName} />
+          <TypePad
+            name={name} onName={setName} onEnter={() => ready && !waiting && press()} font={font} onFont={setFont}
+            color={COLORS[color]} label={t.yourName}
+          />
         )}
         {mode === 'photo' && (
           <>
@@ -292,9 +296,11 @@ function DrawPad({ strokes, onChange, color, hint }: {
   );
 }
 
-function TypePad({ name, onName, font, onFont, color, label }: {
+function TypePad({ name, onName, onEnter, font, onFont, color, label }: {
   name: string;
   onName: (name: string) => void;
+  /** As if the main button had been pressed. */
+  onEnter: () => void;
   font: string;
   onFont: (font: string) => void;
   color: string;
@@ -308,7 +314,16 @@ function TypePad({ name, onName, font, onFont, color, label }: {
     <div className={css.typePad}>
       <label className="dialog-field">
         <span>{label}</span>
-        <input {...STAYS_HERE} autoFocus value={name} maxLength={60} onChange={(event) => onName(event.target.value)} />
+        <input
+          {...STAYS_HERE} autoFocus value={name} maxLength={60} onChange={(event) => onName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || belongsToInputMethod(event.nativeEvent)) return;
+            // With the dialog gone, the focus is back on "Signature", and the rest of this press would place another one there.
+            event.preventDefault();
+            // Held down since it chose this tab, it is no answer to what is there now.
+            if (!event.repeat) onEnter();
+          }}
+        />
       </label>
       <div className={css.typed}>
         {SIGNATURE_FONTS.map((family) => (
