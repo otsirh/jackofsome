@@ -73,7 +73,7 @@ const texts: Texts = {
   unknownSymbol: (code: string) => `${code} (bilinmeyen simge)`,
   exportFailed: 'Dosya kaydedilemedi. Değişiklikleriniz hâlâ burada. Tekrar deneyin.',
   leftOut: (fields: string) => `Dosya, şu alanlara girdikleriniz olmadan oluşturuldu: ${fields}. Dosyayı göndermeden önce bu alanları başka bir programla doldurun.`,
-  unseen: (pages: string) => `Bazı programlar, sayfa ${pages} üzerine eklediklerinizi göstermeyebilir. Belgeyi başka bir programdan PDF olarak yazdırıp yeni dosyayı deneyin.`,
+  unseen: (pages: string, count: number) => `Bazı programlar, ${count > 1 ? `${pages} numaralı sayfalara` : `sayfa ${pages} üzerine`} eklediklerinizi göstermeyebilir. Belgeyi başka bir programdan PDF olarak yazdırıp yeni dosyayı deneyin.`,
   noRoom: `Bu metin alana sığmayacak kadar uzun ve sonu dosyada görünmeyecek. ${shorten}`,
   cutOff: (fields: string) => `Şu alanlardaki metin sığmayacak kadar uzun ve sonu dosyada görünmeyecek: ${fields}. ${shorten}`,
   tooLong: (page: number) => `${page}. sayfadaki metin sayfaya sığmayacak kadar uzun ve sonu dosyada olmayacak. Metni kısaltın ya da kalanını başka bir sayfaya yazın.`,

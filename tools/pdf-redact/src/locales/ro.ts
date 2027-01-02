@@ -39,7 +39,9 @@ const texts: Texts = {
 
   digitallySigned: 'Fișierul are o semnătură digitală. În fișierul nou, ea nu mai este validă.',
   unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',
-  unreadable: (pages: string) => `Pagina ${pages} nu poate fi citită în întregime, așa că nu se știe sigur ce duce cu ea. Pune un dreptunghi și pe ea, chiar și unul mic într-un loc gol: atunci devine și ea imagine.`,
+  unreadable: (pages: string, count: number) => (count > 1
+    ? `Paginile ${pages} nu pot fi citite în întregime, așa că nu se știe sigur ce duc cu ele. Pune un dreptunghi și pe fiecare dintre ele, chiar și unul mic într-un loc gol: atunci devin și ele imagini.`
+    : `Pagina ${pages} nu poate fi citită în întregime, așa că nu se știe sigur ce duce cu ea. Pune un dreptunghi și pe ea, chiar și unul mic într-un loc gol: atunci devine și ea imagine.`),
   undrawn: (page: number) => `Fișierul nu a fost salvat. Pagina ${page} nu poate fi afișată aici în întregime, iar o parte din ea s-ar fi pierdut. Tipărește documentul în PDF din alt program și încearcă fișierul nou.`,
   noRoom: 'Browserul a rămas fără memorie în timp ce desena o pagină. Închide alte file și încearcă din nou.',
   saveFailed: 'Fișierul nu a putut fi salvat. Dreptunghiurile sunt încă aici. Încearcă din nou.',
@@ -71,7 +73,7 @@ const texts: Texts = {
   searchedRest: 'În restul fișierului nou a fost căutat textul care era sub dreptunghiuri. Nu mai este acolo:',
   tooShort: 'O literă sau o cifră izolată apare pe aproape fiecare pagină, de aceea nu a fost căutată. Caută-le tu:',
   unread: 'Fișierul nu spune ce literă este „\ufffd”, așa că este posibil ca aceste texte să fi scăpat la căutare. Caută-le tu:',
-  unreadOn: (pages: string) => `La pagina ${pages}, fișierul nu spune despre fiecare literă care este, așa că este posibil ca ceva să fi scăpat la căutare. Verific-o tu.`,
+  unreadOn: (pages: string, count: number) => `La ${count > 1 ? 'paginile' : 'pagina'} ${pages}, fișierul nu spune despre fiecare literă care este, așa că este posibil ca ceva să fi scăpat la căutare. ${count > 1 ? 'Verifică-le' : 'Verific-o'} tu.`,
   nothingToSearch: 'Sub dreptunghiuri nu era text de căutat: pagina este scanată sau dreptunghiurile acoperă doar imagini și locuri goale.',
   renamed: 'Numele fișierului conținea ce ai acoperit, așa că fișierul nou are alt nume.',
   blind: 'Textul din imagini și din paginile scanate nu poate fi căutat. Verifică-le tu.',
@@ -93,7 +95,7 @@ const texts: Texts = {
   shareAnyway: 'Partajează așa cum este',
 
   unseen: 'Nu totul poate fi afișat',
-  unseenOn: (pages: string) => `La pagina ${pages} este ceva ce nu poate fi afișat aici, așa că poate nu l-ai văzut. Rămâne în fișierul pe care îl descarci. Deschide originalul cu alt program și uită-te la pagina aceea. Dacă ceva de acolo trebuie să dispară, tipărește documentul în PDF din acel program și ia-o de la capăt cu fișierul nou.`,
+  unseenOn: (pages: string, count: number) => `La ${count > 1 ? 'paginile' : 'pagina'} ${pages} este ceva ce nu poate fi afișat aici, așa că poate nu l-ai văzut. Rămâne în fișierul pe care îl descarci. Deschide originalul cu alt program și uită-te la ${count > 1 ? 'paginile acelea' : 'pagina aceea'}. Dacă ceva de acolo trebuie să dispară, tipărește documentul în PDF din acel program și ia-o de la capăt cu fișierul nou.`,
 };
 
 export default texts;

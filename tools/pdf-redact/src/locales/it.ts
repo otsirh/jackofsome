@@ -38,7 +38,9 @@ const texts: Texts = {
 
   digitallySigned: 'Questo file ha una firma digitale. Nel nuovo file non è più valida.',
   unlocked: 'Il file scaricato non avrà password. Fai attenzione a chi lo mandi.',
-  unreadable: (pages: string) => `La pagina ${pages} non si può leggere per intero, quindi non è certo che cosa porti con sé. Metti un riquadro anche lì, anche piccolo e in un punto vuoto: così diventa anch’essa un’immagine.`,
+  unreadable: (pages: string, count: number) => (count > 1
+    ? `Le pagine ${pages} non si possono leggere per intero, quindi non è certo che cosa portino con sé. Metti un riquadro anche su ciascuna di esse, magari piccolo e in un punto vuoto: così diventano anch’esse immagini.`
+    : `La pagina ${pages} non si può leggere per intero, quindi non è certo che cosa porti con sé. Metti un riquadro anche lì, anche piccolo e in un punto vuoto: così diventa anch’essa un’immagine.`),
   undrawn: (page: number) => `Il file non è stato salvato. Qui la pagina ${page} non si può mostrare per intero, e una parte sarebbe andata persa. Stampa il documento come PDF da un altro programma e prova con il nuovo file.`,
   noRoom: 'Il browser ha esaurito la memoria mentre disegnava una pagina. Chiudi altre schede e riprova.',
   saveFailed: 'Impossibile salvare il file. I tuoi riquadri sono ancora qui. Riprova.',
@@ -62,7 +64,7 @@ const texts: Texts = {
   searchedRest: 'Nel resto del nuovo file è stato cercato il testo che era sotto i riquadri. Lì non c’è più:',
   tooShort: 'Una singola lettera o cifra compare in quasi tutte le pagine, quindi non è stata cercata. Cercale tu:',
   unread: 'Il file non dice quale lettera sia “\ufffd”, quindi alla ricerca possono essere sfuggiti questi testi. Cercali tu:',
-  unreadOn: (pages: string) => `A pagina ${pages} il file non dice sempre di quale lettera si tratta, quindi alla ricerca può essere sfuggito qualcosa. Controllala tu.`,
+  unreadOn: (pages: string, count: number) => `${count > 1 ? 'Alle pagine' : 'A pagina'} ${pages} il file non dice sempre di quale lettera si tratta, quindi alla ricerca può essere sfuggito qualcosa. ${count > 1 ? 'Controllale' : 'Controllala'} tu.`,
   nothingToSearch: 'Sotto i riquadri non c’era testo da cercare: la pagina è una scansione, oppure i riquadri coprono solo immagini e punti vuoti.',
   renamed: 'Il nome del file conteneva ciò che hai coperto, quindi il nuovo file ha un altro nome.',
   blind: 'Il testo dentro le immagini e le pagine scansionate non si può cercare. Controllale tu.',
@@ -84,7 +86,7 @@ const texts: Texts = {
   shareAnyway: 'Condividi così com’è',
 
   unseen: 'Non tutto si può mostrare',
-  unseenOn: (pages: string) => `A pagina ${pages} c’è qualcosa che qui non si può mostrare, quindi forse non l’hai visto. Resta nel file che scarichi. Apri l’originale con un altro programma e guarda quella pagina. Se lì qualcosa deve sparire, stampa il documento come PDF da quel programma e ricomincia con il nuovo file.`,
+  unseenOn: (pages: string, count: number) => `${count > 1 ? 'Alle pagine' : 'A pagina'} ${pages} c’è qualcosa che qui non si può mostrare, quindi forse non l’hai visto. Resta nel file che scarichi. Apri l’originale con un altro programma e guarda ${count > 1 ? 'quelle pagine' : 'quella pagina'}. Se lì qualcosa deve sparire, stampa il documento come PDF da quel programma e ricomincia con il nuovo file.`,
 };
 
 export default texts;

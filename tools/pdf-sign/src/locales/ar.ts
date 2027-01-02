@@ -4,6 +4,9 @@ const removeBackground = 'إزالة الخلفية البيضاء';
 const move = `استخدم مفاتيح الأسهم للتحريك، ومع Shift بخطوات أكبر. ينقلك Tab إلى أزرار الحجم. يحذفه مفتاح Delete، ويعيدك Esc إلى الأدوات.`;
 const shorten = 'اختصره، أو اختر «نص» واكتب الباقي خارج الحقل.';
 
+/** The pages of a list. Two of them have a form of their own. */
+const pagesOf = (count: number) => (count > 2 ? 'الصفحات' : count === 2 ? 'الصفحتين' : 'الصفحة');
+
 const texts: Texts = {
   dropTitle: 'أفلِت ملف PDF هنا',
   choose: 'اختيار ملف PDF',
@@ -72,7 +75,7 @@ const texts: Texts = {
   unknownSymbol: (code: string) => `${code} (رمز غير معروف)`,
   exportFailed: 'تعذّر حفظ الملف. تغييراتك لا تزال هنا. يُرجى المحاولة مجددًا.',
   leftOut: (fields: string) => `أُنشئ الملف من دون ما أدخلته في هذه الحقول: ${fields}. يُرجى ملؤها ببرنامج آخر قبل إرسال الملف.`,
-  unseen: (pages: string) => `قد لا تعرض بعض البرامج ما أضفته في الصفحة ${pages}. يمكن طباعة المستند إلى PDF من برنامج آخر ثم تجربة الملف الجديد.`,
+  unseen: (pages: string, count: number) => `قد لا تعرض بعض البرامج ما أضفته في ${pagesOf(count)} ${pages}. يمكن طباعة المستند إلى PDF من برنامج آخر ثم تجربة الملف الجديد.`,
   noRoom: `هذا النص أطول مما يتسع له الحقل، ولن تظهر نهايته في الملف. ${shorten}`,
   cutOff: (fields: string) => `النص في هذه الحقول أطول مما تتسع له، ولن تظهر نهايته في الملف: ${fields}. ${shorten}`,
   tooLong: (page: number) => `النص في الصفحة ${page} أطول مما تتسع له الصفحة، ولن تكون نهايته في الملف. اختصره، أو اكتب الباقي في صفحة أخرى.`,

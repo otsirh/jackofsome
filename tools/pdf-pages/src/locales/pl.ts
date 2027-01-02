@@ -40,7 +40,7 @@ const texts: Texts = {
   include: 'Dołącz do nowego pliku',
   saveFailed: 'Nie udało się zapisać pliku. Twoje strony nadal tu są.',
   sourceFailed: (name: string) => `Nie udało się dołączyć pliku ${name}. Usuń jego strony i spróbuj ponownie.`,
-  stillThere: (pages: string) => `${/,/.test(pages) ? `Strony ${pages} nadal zawierają` : `Strona ${pages} nadal zawiera`} część usuniętej strony. Nie widać jej, ale kto dostanie plik, może ją stamtąd wydobyć.`,
+  stillThere: (pages: string, count: number) => `${count > 1 ? `Strony ${pages} nadal zawierają` : `Strona ${pages} nadal zawiera`} część usuniętej strony. Nie widać jej, ale kto dostanie plik, może ją stamtąd wydobyć.`,
   asPicture: 'Zapisana jako obraz strona wygląda tak samo i nie zawiera nic więcej. Jej tekstu nie da się już jednak zaznaczyć, a linki przestaną działać.',
   savePicture: 'Zapisz jako obraz',
   downloadAnyway: 'Pobierz bez zmian',

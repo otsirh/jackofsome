@@ -1,4 +1,4 @@
-import { Button, kitMessages, useMessages, useShowOnce, type Way } from '@jackofsome/kit';
+import { Button, kitMessages, useMessages, usePageNumbers, useShowOnce, type Way } from '@jackofsome/kit';
 import { pdfMessages } from '@jackofsome/pdf';
 import { useState } from 'react';
 import type { Leftover } from './engine/check.ts';
@@ -33,6 +33,7 @@ export function Outcome({ result, upToDate, isTaken, way = 'download', onCover, 
   const t = useMessages(messages);
   const { outdated } = useMessages(kitMessages);
   const { formStopped } = useMessages(pdfMessages);
+  const numbersOf = usePageNumbers();
   const showOnce = useShowOnce();
   /** Somebody has seen it while it was true of the boxes. */
   const [wasTrue, setWasTrue] = useState(upToDate);
@@ -57,7 +58,7 @@ export function Outcome({ result, upToDate, isTaken, way = 'download', onCover, 
   // Also when something was found: whoever covers that has still not seen this.
   const unseen = unseenOn.length > 0 && (
     <>
-      <p>{t.unseenOn(unseenOn.map((page) => page + 1).join(', '))}</p>
+      <p>{t.unseenOn(...numbersOf(unseenOn))}</p>
       <ul className={css.found}><li>{buttonsTo(unseenOn)}</li></ul>
     </>
   );
@@ -66,7 +67,7 @@ export function Outcome({ result, upToDate, isTaken, way = 'download', onCover, 
     <>
       {result.alsoPictures > 0 && <p>{t.alsoPictures(result.alsoPictures)}</p>}
       {result.changed > 0 && <p>{t.changed(result.changed)}</p>}
-      {result.stoppedOn.length > 0 && <p>{formStopped(result.stoppedOn.map((page) => page + 1).join(', '))}</p>}
+      {result.stoppedOn.length > 0 && <p>{formStopped(...numbersOf(result.stoppedOn))}</p>}
     </>
   );
   const fontTells = fontTellsOn.length > 0 && (
@@ -95,7 +96,7 @@ export function Outcome({ result, upToDate, isTaken, way = 'download', onCover, 
   // Also when something was found: the rest would seem to be gone.
   const byHand = (
     <>
-      {searched.length > 0 && unreadOn.length > 0 && <p>{t.unreadOn(unreadOn.map((page) => page + 1).join(', '))}</p>}
+      {searched.length > 0 && unreadOn.length > 0 && <p>{t.unreadOn(...numbersOf(unreadOn))}</p>}
       {tooShort.length > 0 && <><p>{t.tooShort}</p>{list(tooShort)}</>}
       {unread.length > 0 && <><p>{t.unread}</p>{list(unread)}</>}
     </>

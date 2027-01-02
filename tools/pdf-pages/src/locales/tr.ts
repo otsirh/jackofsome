@@ -39,7 +39,7 @@ const texts: Texts = {
   include: 'Yeni dosyaya ekle',
   saveFailed: 'Dosya kaydedilemedi. Sayfalarınız hâlâ burada.',
   sourceFailed: (name: string) => `“${name}” dosyası eklenemedi. Sayfalarını silip tekrar deneyin.`,
-  stillThere: (pages: string) => `Sayfa ${pages} hâlâ silinen bir sayfanın bir parçasını içeriyor. Görünmüyor, ama dosyayı alan kişi onu oradan çıkarabilir.`,
+  stillThere: (pages: string, count: number) => `${count > 1 ? `${pages} numaralı sayfalar` : `Sayfa ${pages}`} hâlâ silinen bir sayfanın bir parçasını içeriyor. Görünmüyor, ama dosyayı alan kişi onu oradan çıkarabilir.`,
   asPicture: 'Resim olarak kaydedilen sayfa aynı görünür ve başka bir şey içermez. Ancak metni artık seçilemez ve bağlantıları çalışmaz.',
   savePicture: 'Resim olarak kaydet',
   downloadAnyway: 'Olduğu gibi indir',

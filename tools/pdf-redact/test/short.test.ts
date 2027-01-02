@@ -645,10 +645,10 @@ describe('what the tool says it has searched for', () => {
   });
 
   test('is not said to be gone from pages of which not every letter could be read', async () => {
-    expect(await panel(['Иво', '5'], [], [1, 4])).toContain(`${en.searched} * Иво ${en.unreadOn('2, 5')} ${en.tooShort} * 5 `);
-    expect(await panel(['Иво'], [{ text: 'Иво', pages: [2] }], [1])).toContain(en.unreadOn('2'));
+    expect(await panel(['Иво', '5'], [], [1, 4])).toContain(`${en.searched} * Иво ${en.unreadOn('2 and 5', 2)} ${en.tooShort} * 5 `);
+    expect(await panel(['Иво'], [{ text: 'Иво', pages: [2] }], [1])).toContain(en.unreadOn('2', 1));
     // Nothing was searched for, so nothing can have been missed.
-    expect(await panel(['5'], [], [1])).not.toContain(en.unreadOn('2'));
+    expect(await panel(['5'], [], [1])).not.toContain(en.unreadOn('2', 1));
   });
 
   test('comes with a word about the other pages that became pictures, whatever was found', async () => {
@@ -674,7 +674,7 @@ describe('what the tool says it has searched for', () => {
   });
 
   test('comes after the pages on which something could not be shown, for there nobody knew to put a box', async () => {
-    const unseen = `${en.unseenOn('2, 5')} * Page 2 Page 5 `;
+    const unseen = `${en.unseenOn('2 and 5', 2)} * Page 2 Page 5 `;
     const text = await panel(['Иво'], [], [], 0, [], [1, 4]);
     expect(text).toContain(` ${en.unseen} ${unseen}${en.downloadAnyway} ${en.nowPictures(1)} ${en.searchedRest} * Иво `);
     expect(text).not.toContain(en.done);

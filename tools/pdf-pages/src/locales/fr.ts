@@ -40,7 +40,7 @@ const texts: Texts = {
   include: 'Inclure dans le nouveau fichier',
   saveFailed: 'Impossible d’enregistrer le fichier. Vos pages sont toujours là.',
   sourceFailed: (name: string) => `Impossible d’inclure ${name}. Supprimez ses pages et réessayez.`,
-  stillThere: (pages: string) => `La page ${pages} contient encore une partie d’une page supprimée. Elle ne se voit pas, mais la personne qui reçoit le fichier peut l’en extraire.`,
+  stillThere: (pages: string, count: number) => `${count > 1 ? `Les pages ${pages} contiennent` : `La page ${pages} contient`} encore une partie d’une page supprimée. Elle ne se voit pas, mais la personne qui reçoit le fichier peut l’en extraire.`,
   asPicture: 'Enregistrée sous forme d’image, la page garde le même aspect et ne contient rien d’autre. En revanche, son texte ne pourra plus être sélectionné et ses liens ne fonctionneront plus.',
   savePicture: 'Enregistrer comme image',
   downloadAnyway: 'Télécharger tel quel',

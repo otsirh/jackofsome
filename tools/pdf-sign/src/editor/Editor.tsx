@@ -1,8 +1,8 @@
 import {
   belongsToField, bringIntoView, bringMissingIntoView, builtIn, Button, DownloadButton, downloadBytes, forgetFailures, formatPercent, hasUnsavedWork,
   Hint, historyShortcut, ignoreHeldKey, isAtWork, isOldChrome, keepAsking, LoadError, loadOnce, MissingNotice, newFileName, Notices, Outdated, Sentence,
-  setApart, Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useSlow, useUnsavedGuard, useUpToDate, visiblePart,
-  type History, type Way,
+  setApart, Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, usePageNumbers, useSaid, useSlow, useUnsavedGuard, useUpToDate,
+  visiblePart, type History, type Way,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -50,6 +50,7 @@ type SignTarget = Pick<Widget, 'page' | 'rect' | 'turn'> | null;
 
 export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }) {
   const t = useMessages(messages);
+  const numbersOf = usePageNumbers();
   const pdfTexts = useMessages(pdfMessages);
   const lang = useLang();
   const [hasFields, asksForPassword] = useMemo(() => {
@@ -582,7 +583,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         {problem && <p className="error" role="alert" ref={bringIntoView}><Sentence>{problem}</Sentence></p>}
         {unseen && (
           <p className="error" role="alert" ref={bringIntoView}>
-            <span>{`${t.unseen(unseen.pages.map((page) => page + 1).join(', '))} `}</span>
+            <span>{`${t.unseen(...numbersOf(unseen.pages))} `}</span>
             <button type="button" className={css.link} onClick={() => void download(asked, [...unseen.known, ...unseen.pages])}>{anyway}</button>
           </p>
         )}

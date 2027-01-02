@@ -38,7 +38,9 @@ const texts: Texts = {
 
   digitallySigned: 'Diese Datei ist digital signiert. In der neuen Datei ist die Signatur nicht mehr gültig.',
   unlocked: 'Die heruntergeladene Datei hat kein Passwort. Pass auf, wem du sie schickst.',
-  unreadable: (pages: string) => `Seite ${pages} lässt sich nicht vollständig lesen, daher ist unklar, was sie mit sich trägt. Setze auch dort einen Balken, selbst einen kleinen an einer leeren Stelle: Dann wird auch sie zum Bild.`,
+  unreadable: (pages: string, count: number) => (count > 1
+    ? `Die Seiten ${pages} lassen sich nicht vollständig lesen, daher ist unklar, was sie mit sich tragen. Setze auch auf jede davon einen Balken, selbst einen kleinen an einer leeren Stelle: Dann werden auch sie zu Bildern.`
+    : `Seite ${pages} lässt sich nicht vollständig lesen, daher ist unklar, was sie mit sich trägt. Setze auch dort einen Balken, selbst einen kleinen an einer leeren Stelle: Dann wird auch sie zum Bild.`),
   undrawn: (page: number) => `Die Datei wurde nicht gespeichert. Seite ${page} lässt sich hier nicht vollständig anzeigen, und ein Teil davon wäre verloren gegangen. Drucke das Dokument in einem anderen Programm als PDF und probiere die neue Datei.`,
   noRoom: 'Dem Browser ist beim Zeichnen einer Seite der Speicher ausgegangen. Schließe andere Tabs und versuche es erneut.',
   saveFailed: 'Die Datei konnte nicht gespeichert werden. Deine Balken sind noch da. Versuche es erneut.',
@@ -62,7 +64,7 @@ const texts: Texts = {
   searchedRest: 'Der Rest der neuen Datei wurde nach dem Text durchsucht, der unter den Balken stand. Dort ist er nicht mehr:',
   tooShort: 'Ein einzelner Buchstabe oder eine einzelne Ziffer steht auf fast jeder Seite, deshalb wurde nicht danach gesucht. Sieh selbst nach:',
   unread: 'Die Datei verrät nicht, welcher Buchstabe „\ufffd“ ist, deshalb kann die Suche diese Texte übersehen haben. Sieh selbst nach:',
-  unreadOn: (pages: string) => `Auf Seite ${pages} verrät die Datei nicht bei jedem Buchstaben, welcher es ist, deshalb kann die Suche dort etwas übersehen haben. Sieh dort selbst nach.`,
+  unreadOn: (pages: string, count: number) => `Auf ${count > 1 ? 'den Seiten' : 'Seite'} ${pages} verrät die Datei nicht bei jedem Buchstaben, welcher es ist, deshalb kann die Suche dort etwas übersehen haben. Sieh dort selbst nach.`,
   nothingToSearch: 'Unter den Balken stand kein Text, nach dem sich suchen ließe: Die Seite ist ein Scan, oder die Balken verdecken nur Bilder und leere Stellen.',
   renamed: 'Der Dateiname enthielt das Verdeckte, deshalb hat die neue Datei einen anderen Namen.',
   blind: 'Text in Bildern und gescannten Seiten lässt sich nicht durchsuchen. Sieh diese selbst durch.',
@@ -84,7 +86,7 @@ const texts: Texts = {
   shareAnyway: 'So teilen',
 
   unseen: 'Nicht alles lässt sich anzeigen',
-  unseenOn: (pages: string) => `Auf Seite ${pages} ist etwas, das sich hier nicht anzeigen lässt, du hast es also vielleicht nicht gesehen. Es bleibt in der Datei, die du herunterlädst. Öffne das Original in einem anderen Programm und sieh dir diese Seite an. Wenn dort etwas verschwinden muss, drucke das Dokument in diesem Programm als PDF und fang mit der neuen Datei von vorn an.`,
+  unseenOn: (pages: string, count: number) => `Auf ${count > 1 ? 'den Seiten' : 'Seite'} ${pages} ist etwas, das sich hier nicht anzeigen lässt, du hast es also vielleicht nicht gesehen. Es bleibt in der Datei, die du herunterlädst. Öffne das Original in einem anderen Programm und sieh dir ${count > 1 ? 'diese Seiten' : 'diese Seite'} an. Wenn dort etwas verschwinden muss, drucke das Dokument in diesem Programm als PDF und fang mit der neuen Datei von vorn an.`,
 };
 
 export default texts;

@@ -39,7 +39,9 @@ const texts: Texts = {
 
   digitallySigned: 'Este archivo tiene una firma digital. En el archivo nuevo ya no es válida.',
   unlocked: 'El archivo descargado no tendrá contraseña. Fíjate bien a quién se lo envías.',
-  unreadable: (pages: string) => `La página ${pages} no se puede leer por completo, así que no se sabe con certeza qué lleva consigo. Ponle también un recuadro, aunque sea pequeño y en un hueco vacío: así también pasa a ser imagen.`,
+  unreadable: (pages: string, count: number) => (count > 1
+    ? `Las páginas ${pages} no se pueden leer por completo, así que no se sabe con certeza qué llevan consigo. Ponle también un recuadro a cada una, aunque sea pequeño y en un hueco vacío: así también pasan a ser imágenes.`
+    : `La página ${pages} no se puede leer por completo, así que no se sabe con certeza qué lleva consigo. Ponle también un recuadro, aunque sea pequeño y en un hueco vacío: así también pasa a ser imagen.`),
   undrawn: (page: number) => `El archivo no se guardó. La página ${page} no se puede mostrar completa aquí, y una parte de ella se habría perdido. Imprime el documento como PDF desde otro programa y prueba con el archivo nuevo.`,
   noRoom: 'El navegador se quedó sin memoria al dibujar una página. Cierra otras pestañas e inténtalo de nuevo.',
   saveFailed: 'No se pudo guardar el archivo. Tus recuadros siguen aquí. Inténtalo de nuevo.',
@@ -63,7 +65,7 @@ const texts: Texts = {
   searchedRest: 'En el resto del archivo nuevo se buscó el texto que había debajo de los recuadros. Ahí ya no está:',
   tooShort: 'Una letra o una cifra suelta aparece en casi todas las páginas, por eso no se buscó. Búscalas tú:',
   unread: 'El archivo no indica qué letra es “\ufffd”, así que la búsqueda pudo pasar por alto estos textos. Búscalos tú:',
-  unreadOn: (pages: string) => `En la página ${pages} el archivo no indica cuál es cada letra, así que la búsqueda pudo pasar algo por alto. Revísala tú.`,
+  unreadOn: (pages: string, count: number) => `En ${count > 1 ? 'las páginas' : 'la página'} ${pages} el archivo no indica cuál es cada letra, así que la búsqueda pudo pasar algo por alto. ${count > 1 ? 'Revísalas' : 'Revísala'} tú.`,
   nothingToSearch: 'Debajo de los recuadros no había texto que buscar: la página es un escaneo o los recuadros solo tapan imágenes y zonas vacías.',
   renamed: 'El nombre del archivo contenía lo que has tapado, así que el archivo nuevo tiene otro nombre.',
   blind: 'En las imágenes y las páginas escaneadas no se puede buscar texto. Revísalas tú.',
@@ -85,7 +87,7 @@ const texts: Texts = {
   shareAnyway: 'Compartir tal como está',
 
   unseen: 'No todo se puede mostrar',
-  unseenOn: (pages: string) => `En la página ${pages} hay algo que no se puede mostrar aquí, así que quizá no lo hayas visto. Sigue en el archivo que descargas. Abre el original con otro programa y mira esa página. Si algo de ella tiene que desaparecer, imprime el documento como PDF desde ese programa y empieza de nuevo con el archivo nuevo.`,
+  unseenOn: (pages: string, count: number) => `En ${count > 1 ? 'las páginas' : 'la página'} ${pages} hay algo que no se puede mostrar aquí, así que quizá no lo hayas visto. Sigue en el archivo que descargas. Abre el original con otro programa y mira ${count > 1 ? 'esas páginas' : 'esa página'}. Si algo de ${count > 1 ? 'ellas' : 'ella'} tiene que desaparecer, imprime el documento como PDF desde ese programa y empieza de nuevo con el archivo nuevo.`,
 };
 
 export default texts;
