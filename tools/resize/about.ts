@@ -34,7 +34,7 @@ export const description: Localized<string> = {
   tr: 'Fotoğrafları bir boyut sınırına kadar küçültün veya JPG, PNG ya da WebP’ye dönüştürün; iPhone’un HEIC dosyaları dahil.',
   el: 'Μίκρυνε φωτογραφίες ως ένα όριο μεγέθους ή μετάτρεψέ τες σε JPG, PNG ή WebP, ακόμη και HEIC από iPhone.',
   ru: 'Уменьшите фото, в том числе HEIC с iPhone, до нужного размера или преобразуйте в JPG, PNG или WebP.',
-  uk: 'Зменшуйте фото до потрібного розміру або перетворюйте на JPG, PNG чи WebP, зокрема HEIC з iPhone.',
+  uk: 'Зменшуйте фото, зокрема HEIC з iPhone, до потрібного розміру або перетворюйте на JPG, PNG чи WebP.',
   ar: 'تصغير الصور إلى حجم محدد أو تحويلها إلى JPG أو PNG أو WebP، ومنها صور HEIC من iPhone.',
   hi: 'फ़ोटो को तय साइज़ तक छोटा करें या JPG, PNG या WebP में बदलें, iPhone की HEIC फ़ोटो भी।',
   zh: '将照片压缩到指定大小，或转换为 JPG、PNG、WebP，也支持 iPhone 的 HEIC。',

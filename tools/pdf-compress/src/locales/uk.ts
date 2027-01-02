@@ -4,7 +4,7 @@ import { plural } from '@jackofsome/kit';
 const texts: Texts = {
   dropTitle: 'Перетягніть сюди PDF-файли',
   choose: 'Вибрати PDF',
-  local: 'Файли залишаються у браузері й нікуди не завантажуються.',
+  local: 'Файли залишаються у браузері й нікуди не надсилаються.',
   opening: 'Відкривання…',
   failures: {
     word: 'Це файл Word. Збережіть його як PDF і додайте знову.',
