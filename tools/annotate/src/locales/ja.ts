@@ -50,7 +50,7 @@ const texts: Texts = {
     frame: `${move}Tabキーで四隅に移ります。Enterキーで画像を切り抜き、Escキーで元のままにします。`,
     handle: move,
   },
-  names: { marker: 'ハイライト部分', pen: 'ペンの線', step: (n: number) => `番号 ${n}`, hide: '隠した部分', frame: '残す部分' },
+  names: { marker: 'ハイライト部分', pen: 'ペンの線', step: (n: number) => `番号${n}`, hide: '隠した部分', frame: '残す部分' },
   ends: ['始点', '先端'],
   corners: ['左上の角', '右上の角', '右下の角', '左下の角'],
   removed: '削除しました。',

@@ -5,7 +5,7 @@ const texts: Texts = {
   choose: 'ファイルを選択',
   local: 'ファイルはブラウザ内にとどまり、アップロードされることはありません。',
   opening: '開いています…',
-  goOnWithout: () => '待たずに続ける',
+  goOnWithout: () => 'このファイルなしで続ける',
   failures: {
     word: 'これはWordファイルです。PDFとして保存してから、もう一度追加してください。',
     xfa: 'このフォームはAdobe Readerでのみ開けます。そこからPDFに出力して、新しいファイルを追加してください。',
@@ -30,7 +30,7 @@ const texts: Texts = {
   from: (name: string, page: number) => `${name}、${page}ページ`,
   earlier: '前へ移動',
   later: '後ろへ移動',
-  dragging: (count: number) => `${count}ページ`,
+  dragging: (count: number) => `${count}ページ分`,
   digitallySigned: 'デジタル署名のあるファイルが含まれています。署名は、新しいファイルに表示されていても無効になります。',
   unlocked: 'ダウンロードするファイルにはパスワードがかかりません。送る相手にご注意ください。',
   attached: (names: string) => `どのページにも表示されない添付ファイルがあります：${names}。削除したページの内容が分かってしまうことがあるため、含めるように選んだ場合だけ新しいファイルに入ります。`,
