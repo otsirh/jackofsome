@@ -11,7 +11,7 @@ test('a limit is read the way it is written in German, with a point between thou
   const limit = page.getByRole('textbox', { name: 'Datei bis' });
   await limit.fill('1.234,5');
   await page.getByRole('combobox', { name: 'Datei bis' }).selectOption('kb');
-  await expect(page.getByText('1 Bild wurde neu gespeichert, kleiner.')).toBeVisible();
+  await expect(page.getByText('1 Bild wurde neu und kleiner gespeichert.')).toBeVisible();
   await expect(limit).not.toHaveAttribute('aria-invalid');
 
   const saved = await site.download(page.getByRole('button', { name: 'Herunterladen' }));
