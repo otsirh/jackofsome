@@ -284,9 +284,6 @@ function byColumns(pieces: Piece[]): Piece[] | undefined {
   return columns.flatMap((column) => [...column.flatMap(({ pieces }) => [...pieces, { str: '\n', kind: '|' }]), { str: GAP, kind: '|' }]);
 }
 
-/** The letters that pdf.js gives. Where a font does not name one, there is a character that nobody writes. */
-const named = (text: string) => asLetters(text.replace(/[\0-\x08\x0e-\x1f\x7f-\x9f]/g, UNREAD));
-
 /** Left as it was drawn: an "ﬁ" that is one letter on the page would otherwise be two. */
 const itemsOf = async (page: PDFPageProxy): Promise<Items> => (await page.getTextContent({ disableNormalization: true })).items;
 
@@ -305,7 +302,7 @@ export async function textOn(page: PDFPageProxy): Promise<{ text: string; count:
   const mayBeTurned = items.some((item) => 'str' in item && item.dir === 'rtl' && item.str.trim().length > 1);
   const texts = mayBeTurned
     ? (await lettersFrom(page, items)).map((letters) => letters.map(({ text }) => text).join(''))
-    : readingsOf(items).map((pieces) => withUnread(pieces.map(({ str, item }) => (item ? named(str) : str)).join('')));
+    : readingsOf(items).map((pieces) => withUnread(pieces.map(({ str, item }) => (item ? asLetters(str) : str)).join('')));
   return { text: texts.join(`\n${GAP}`), count: items.reduce((sum, item) => sum + ('str' in item ? countOf(item.str) : 0), 0) };
 }
 
@@ -372,7 +369,7 @@ export function lettersAt(page: PDFPageProxy, places: Place[], items: Items = []
   const back: Matrix = Util.inverseTransform(view.transform);
   const drawnIn = new Map<Item, Letter[]>();
   const letterAt = (char: string, { rect, isCutAway, drawn }: Spot): Letter =>
-    ({ rect: clipTo(rect, view), isCutAway, text: named(normalizeUnicode(char)), drawn: drawn ? [drawn] : [] });
+    ({ rect: clipTo(rect, view), isCutAway, text: asLetters(normalizeUnicode(char)), drawn: drawn ? [drawn] : [] });
 
   /** All the pieces in the order they are drawn, also those that pdf.js has not read. */
   const all: Items = [];
@@ -438,7 +435,7 @@ export function lettersAt(page: PDFPageProxy, places: Place[], items: Items = []
       const spot = char.trim() ? own.shift() : undefined;
       const before = line.at(-1)?.[0];
       if (!spot && !before) continue;
-      const letter = spot ? letterAt(char, spot) : { ...before!, text: named(normalizeUnicode(char)), drawn: [] };
+      const letter = spot ? letterAt(char, spot) : { ...before!, text: asLetters(normalizeUnicode(char)), drawn: [] };
       if (spot && spot.start === start) line.at(-1)!.push(letter);
       else line.push([letter]);
       start = spot?.start;

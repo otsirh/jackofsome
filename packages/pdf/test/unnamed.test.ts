@@ -4,7 +4,10 @@ import { expect, test } from 'vitest';
 import { insideFont } from '../../e2e/src/samples/insideFont.ts';
 import { outsideFont, rawPages, rawPdf, stream, type Stream } from '../../e2e/src/samples/rawPdf.ts';
 import { OPS } from '../src/pdfjs.ts';
+import { cff } from './cff.ts';
+import { advanceOf, descriptor, sizeOf } from './fonts.ts';
 import './ownWorker.ts';
+import { numbers, type1 } from './type1.ts';
 
 const PDFJS = `${process.cwd()}/node_modules/pdfjs-dist/`;
 
@@ -43,8 +46,8 @@ const drawn = (names: Record<number, string>): Font => {
 };
 const named = (code: number, count: number, name: (index: number) => string) => drawn(Object.fromEntries(Array.from({ length: count }, (_, index) => [code + index, name(index)])));
 /** A font with two bytes for each letter, which the file holds. */
-const wide = async (says: string, { ordering = 'Identity', encoding = 'Identity-H', more = '' } = {}): Promise<Font> => {
-  const { 11: descriptor, 12: file } = await insideFont(10, from(1, 'Мария'));
+const wide = async (says: string, { letters = 'Мария', ordering = 'Identity', encoding = 'Identity-H', more = '' } = {}): Promise<Font> => {
+  const { 11: descriptor, 12: file } = await insideFont(10, from(1, letters));
   return {
     10: `<< /Type /Font /Subtype /Type0 /BaseFont /ABCDEF+Own /Encoding /${encoding} /DescendantFonts [13 0 R] ${says} >>`,
     11: descriptor!,
@@ -68,15 +71,61 @@ test.each<[what: string, codes: string, font: Font | Promise<Font>, text: string
   ['numbers from 33 on', '<2122232425>', insideFont(10, from(33, 'Мария')), '�����'],
   // The first of these numbers were never letters anyway. Those from 33 on look like some.
   ['numbers from 1 on', all(from(1, MANY)), insideFont(10, from(1, MANY)), '�'.repeat(MANY.length)],
-  ['numbers from 1 on, and among them that of a space', '<0102030405>', insideFont(10, from(1, 'Ма ян')), '�����'],
   ['numbers from 33 on, and a space where it always is', '<212220232425>', insideFont(10, { 32: ' ', ...from(33, 'Мария') }), '�� ���'],
   ['numbers in place of names', '<2122232425>', named(33, 5, (index) => `g${index + 1}`), '�����'],
   ['numbers in place of names, as pdf.js takes them for letters', '<2122232425>', named(33, 5, (index) => `G${41 + index}`), '�����'],
-  ['two bytes and no table', '<00010024>', wide(''), '��'],
+  ['numbers in place of most names', '<2122232425>', drawn({ 33: 'g1', 34: 'swash', 35: 'g3', 36: 'A', 37: 'g5' }), '���A�'],
+  ['two bytes and no table', '<00010003>', wide(''), '��'],
   ['two bytes, no table, and a list of shapes that are counted in another font', '<00240044>', { ...(await wide('', { more: '/CIDToGIDMap 14 0 R' })), 14: shapes({ 3: 3, 0x24: 1, 0x44: 2 }) }, '��'],
-  ['a table without one of its letters', '<000100240002>', { ...(await wide('/ToUnicode 14 0 R')), 14: table('<0001> <041C>', '<0002> <0430>') }, 'М�а'],
+  ['a table without one of its letters', '<000100030002>', { ...(await wide('/ToUnicode 14 0 R')), 14: table('<0001> <041C>', '<0002> <0430>') }, 'М�а'],
+  ['a table that has the number of a letter for it', '<000100030002>', { ...(await wide('/ToUnicode 14 0 R')), 14: table('<0001> <041C>', '<0002> <0430>', '<0003> <0003>') }, 'М�а'],
 ])('a letter that a font in the file does not name is not read as another one: %s', async (_, codes, font, text) => {
   expect(await read(codes, font)).toBe(text);
+});
+
+/** A font with curves of PostScript, of whose letters the file has only these names. */
+const curved = (kind: 'cff' | 'type1', letters: string, names: string[]): Font => {
+  const all = Array.from(letters);
+  const shapes = Object.fromEntries(all.map((letter, index) => [names[index], outlineOf(letter)]));
+  const own = kind === 'cff' ? stream(cff(all, { names, codes: all.map((_, index) => index + 1) }), '/Subtype /Type1C') : undefined;
+  const { bytes, lengths } = type1(shapes, { codes: Object.fromEntries(names.map((name, index) => [name, index + 1])) });
+  return {
+    10: `<< /Type /Font /Subtype /Type1 /BaseFont /ABCDEF+Own /FirstChar 1 /LastChar ${all.length} /Widths [${all.map(advanceOf).join(' ')}] /FontDescriptor 11 0 R >>`,
+    11: descriptor('ABCDEF+Own', 4, own ? '/FontFile3 12 0 R' : '/FontFile 12 0 R'),
+    12: own ?? stream(bytes, lengths),
+  };
+};
+/** The letter as a box, or only how wide it is. */
+const outlineOf = (letter: string) => {
+  const [width, height] = sizeOf(letter);
+  const [START, ACROSS, UP, CLOSE, END] = [13, 6, 7, 9, 14];
+  return [...numbers(0, advanceOf(letter)), START, ...(letter === ' ' ? [] : [...numbers(width), ACROSS, ...numbers(height), UP, ...numbers(-width), ACROSS, CLOSE]), END];
+};
+/** A font of drawings with a name for each, and another drawing for the third one. */
+const drawnWith = (third: string): Font => ({ ...drawn({ 33: 'g1', 34: 'g2', 35: 'g3', 36: 'g4', 37: 'g5' }), 10: String(drawn({ 33: 'g1', 34: 'g2', 35: 'g3', 36: 'g4', 37: 'g5' })[10]).replace('/g3 11 0 R', '/g3 12 0 R'), 12: stream(third) });
+
+// "Иван Петров" would be another name than "Иван�Петров", and nobody would know of it.
+test.each<[what: string, codes: string, font: Font | Promise<Font>, text: string]>([
+  ['numbers from 1 on', '<0102030405>', insideFont(10, from(1, 'Ма ян')), '�� ��'],
+  ['numbers from 33 on', '<2122232425>', insideFont(10, from(33, 'Ма ян')), '�� ��'],
+  ['two bytes and no table', '<00010002000300040005>', wide('', { letters: 'Ма ян' }), '�� ��'],
+  ['a table that lacks it', '<4d410279>', { ...(await insideFont(10, { 2: ' ', 65: 'a', 77: 'M', 121: 'y' }, { says: '/ToUnicode 14 0 R' })), 14: table('<4D> <004D>', '<41> <0061>', '<79> <0079>') }, 'Ma y'],
+  ['a table that lacks it, where it has the code of a letter', '<4d417a79>', { ...(await insideFont(10, { 65: 'a', 77: 'M', 121: 'y', 122: ' ' }, { says: '/ToUnicode 14 0 R' })), 14: table('<4D> <004D>', '<41> <0061>', '<79> <0079>') }, 'Ma y'],
+  ...await Promise.all([['nothing for it', ''], ['its number', '0003'], ['a character of its own', 'F020'], ['that it is unknown', 'FFFD']].map(async ([what, sign]): Promise<[string, string, Font, string]> => (
+    [`a table that has ${what}`, '<00010002000300040005>', { ...(await wide('/ToUnicode 14 0 R', { letters: 'Ма ян' })), 14: table('<0001> <041C>', '<0002> <0430>', `<0003> <${sign}>`, '<0004> <044F>', '<0005> <043D>') }, 'Ма ян']
+  ))),
+  ['a number that the font does not have', '<000100090002>', { ...(await wide('/ToUnicode 14 0 R')), 14: table('<0001> <041C>', '<0002> <0430>') }, 'М а'],
+  ['curves in the compact form, and numbers in place of names', '<0102030405>', curved('cff', 'Ма ян', ['g1', 'g2', 'g3', 'g4', 'g5']), '�� ��'],
+  ['curves in the compact form, and no name for the space alone', '<0102030405>', curved('cff', 'Ma yn', ['M', 'a', 'g3', 'y', 'n']), 'Ma yn'],
+  ['curves of PostScript', '<0102030405>', curved('type1', 'Ma yn', ['M', 'a', 'g3', 'y', 'n']), 'Ma yn'],
+  ...['250 0 0 0 0 0 d1', '250 0 d0 q Q', ''].map((drawing): [string, string, Font, string] => [`drawings: "${drawing}"`, '<2122232425>', drawnWith(drawing), '�� ��']),
+])('what the file does not name and nobody sees is a space: %s', async (_, codes, font, text) => {
+  expect(await read(codes, font)).toBe(text);
+});
+
+// What pdf.js would make of these in the end nobody knows without drawing them.
+test.each(['250 0 d0 0 0 9 9 re f', '250 0 d0 /Im1 Do', `250 0 d0 ${' '.repeat(200)} 0 0 9 9 re f`])('and a drawing with anything else in it is none: "%s"', async (drawing) => {
+  expect(await read('<2122232425>', drawnWith(drawing))).toBe('�����');
 });
 
 test.each<[what: string, codes: string, font: Font | Promise<Font>, text: string]>([

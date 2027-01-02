@@ -18,7 +18,7 @@ interface Font extends Facts {
   missingFile: boolean;
   composite: boolean;
   isType3Font: boolean;
-  toUnicode: { has: (code: number) => boolean };
+  toUnicode: { has: (code: number) => boolean; get: (code: number) => string | undefined };
   /** Has the codes for which there is something to draw. */
   toFontChar: Map<number, unknown>;
   widths: Record<number, number | undefined>;
@@ -29,12 +29,22 @@ interface Glyph {
   /** The letter that it stands for, and the one by which the font knows its shape. */
   unicode: string;
   fontChar: string;
+  /** Without this nothing is drawn, if the file has the font. */
   isInFont: boolean;
+  /** A second shape over the first one. */
+  accent: object | null;
+  /** What the drawing of a letter is called, in a font of drawings. */
+  operatorListId?: string | number;
+}
+
+/** Where pdf.js keeps the parts of a font, each under its name. */
+interface Parts {
+  get: (name: string) => unknown;
 }
 
 interface FontReader {
   extractDataStructures: (...given: unknown[]) => Promise<Facts>;
-  translateFont: (given: unknown) => Promise<Font>;
+  translateFont: (given: { dict: Parts }) => Promise<Font>;
   /** The letters that have these names, by the same numbers. */
   _simpleFontToUnicode: (given: { composite: false; defaultEncoding: string[]; baseEncodingName: null; differences: Map<number, string> }) => Map<number, string>;
 }
@@ -61,6 +71,14 @@ export function areCounted(isHere: (code: number) => boolean, widthOf: (code: nu
 }
 
 /**
+ * Whether the drawing of a letter only says how wide it is, as that of a space does. Its first hundred characters are enough to
+ * tell: there are never so many of them then. Goes into the worker as well, see below.
+ */
+export function isOnlyRoom(commands: string): boolean {
+  return commands.length < 100 && /^(?:[\s\d.+-]*d[01])?[\sqQ]*$/.test(commands);
+}
+
+/**
  * Has pdf.js read "\ufffd" where a font in the file does not say which letter it draws. By itself it takes the number of the
  * letter for the letter. But many programs put only those letters into a font that a document needs, and number them as they
  * come, from 1 on or from 33 on: "Иван" is then read as `!"#$`. Whoever looks for what is read like that does not find it
@@ -69,6 +87,11 @@ export function areCounted(isHere: (code: number) => boolean, widthOf: (code: nu
  * A font says which letters it has with a table, with their names, or by being one of a collection that every program knows.
  * Where it says nothing of that, its numbers are mostly still those that letters have everywhere, such as 65 for A. They are
  * not if they only count the letters.
+ *
+ * Many a file says it of every letter but the space. There is nothing to see of it, so its program did not mind. But "Иван
+ * Петров" would be "Иван\ufffdПетров" then, and nobody who looks for the name would find it. So where a file does not say what
+ * something is, and there is nothing to see of it, it is read as a space. It says nothing either if it has a character there that
+ * no writing has, such as U+0003 or U+F020.
  *
  * A hyphen that is there only because a word did not fit in its line can have a sign of its own. pdf.js leaves that out of the
  * text, as if it could not be seen, and nobody could tell a part of a word from a word. So it is read as what it looks like.
@@ -81,14 +104,18 @@ export function areCounted(isHere: (code: number) => boolean, widthOf: (code: nu
  *
  * What is drawn stays as it is. This runs in the worker, after pdf.js, and goes there as text, so it can use nothing from
  * outside but what it is given: `ByNumber`, the table that pdf.js makes up for a font with two bytes for each letter that has
- * none, `doCount`, which is `areCounted`, and `shapesOf`, which reads the file of a font.
+ * none, `shapesOf`, which reads the file of a font, `doCount`, which is `areCounted`, and `isRoom`, which is `isOnlyRoom`.
  */
-export function markUnnamed({ prototype }: { prototype: FontReader }, ByNumber: new () => unknown, doCount: typeof areCounted, shapesOf: Shapes): void {
+export function markUnnamed(
+  { prototype }: { prototype: FontReader }, ByNumber: new () => unknown, shapesOf: Shapes, doCount: typeof areCounted, isRoom: typeof isOnlyRoom,
+): void {
   /** `g12`, `G1F`, `a65` and `cid34` only count the shapes. In `uni0416` and `afii10024` the number is that of a letter. */
   const isWord = (name: string) => !/\d|^G[\dA-F]{2}$/.test(name) || /^(uni|u|afii)[\dA-F]{4}/.test(name);
 
   /** What pdf.js leaves out of the text. */
   const isBlank = (letter: string) => /^[\s\p{Cf}]*$/u.test(letter);
+  /** What a file can have in place of a letter without saying anything of it. */
+  const isNothing = (letter: string) => /^[\0-\x08\x0e-\x1f\x7f-\x9f\p{Co}\p{NChar}\ufffd]*$/u.test(letter);
 
   const factsOf = new WeakMap<object, Facts>();
   const { extractDataStructures, translateFont } = prototype;
@@ -133,31 +160,53 @@ export function markUnnamed({ prototype }: { prototype: FontReader }, ByNumber: 
       const isHere = (code: number) => (font.isType3Font || builtInEncoding.length > 0 ? names.has(code) : toFontChar.has(code) && Number(widths[code]) > 0);
       // Six letters in front of its name mark a part of a font.
       const isCounted = doCount(isHere, (code) => widths[code], /^[A-Z]{6}\+/.test(font.name));
-      isKnown = (code) => !isCounted || (code === 32 && !isHere(code)) || (hasTable && toUnicode.has(code)) || (names.has(code) && isWord(names.get(code)!));
+      // A name that pdf.js does not know says nothing either, and the number would be taken for the letter.
+      const isNamed = (code: number) => names.has(code) && isWord(names.get(code)!) && (toUnicode.has(code) || variants.has(code));
+      isKnown = (code) => !isCounted || (code === 32 && !isHere(code)) || (hasTable && toUnicode.has(code)) || isNamed(code);
     }
 
     let shapes: ReturnType<Shapes['create']> | undefined;
-    const withShape = new Map<number, boolean>();
-    const hasShape = ({ fontChar, isInFont }: Glyph): boolean => {
+    const looks = new Map<string | number, boolean | undefined>();
+    /** Whether there is anything to see of a letter. Undefined where that cannot be told. */
+    const look = ({ fontChar, isInFont, accent, operatorListId = '' }: Glyph): boolean | undefined => {
       // Another font is drawn, by the letter that it has there.
       if (font.missingFile) return !isBlank(fontChar);
-      if (!isInFont || font.isType3Font) return false;
       try {
+        if (font.isType3Font) {
+          const drawing = (given.dict.get('CharProcs') as Parts).get(`${operatorListId}`) as { getString: (length: number) => string } | undefined;
+          return drawing && !isRoom(drawing.getString(100)) ? undefined : false;
+        }
+        if (!isInFont || accent) return isInFont;
         // Not by means of those that the font has for pdf.js, which would miss then what was given to us.
         shapes ??= shapesOf.create(font, true);
+        const path = shapes.getPath(fontChar);
         // The end of a shape is one number, or four with the place where it starts. They take up to 4 bytes each.
-        return (shapes.getPath(fontChar)?.byteLength ?? 0) > 16;
+        return path ? path.byteLength > 16 : undefined;
       } catch {
-        return false; // pdf.js cannot draw it either.
+        return undefined; // pdf.js cannot draw it either.
       }
     };
+    const isSeen = (glyph: Glyph): boolean | undefined => {
+      const shape = glyph.operatorListId ?? glyph.fontChar;
+      if (!looks.has(shape)) looks.set(shape, look(glyph));
+      return looks.get(shape);
+    };
 
+    /** What a letter is read as. */
+    const readingOf = (code: number, glyph: Glyph): string => {
+      const letter = variants.get(code) ?? glyph.unicode;
+      const isSaid = isKnown(code) && (variants.has(code) || Boolean(toUnicode.get(code))) && !isNothing(letter);
+      if (!isSaid && isSeen(glyph) === false) return ' ';
+      if (!isKnown(code) || (isBlank(letter) && letter !== '\u00ad' && (isSeen(glyph) ?? !isSaid))) return '\ufffd';
+      return letter === '\u00ad' ? '-' : letter.replace(/[\0-\x08\x0e-\x1f\x7f-\x9f]/g, '\ufffd');
+    };
+
+    const done = new WeakSet<Glyph>();
     font._charToGlyph = function (code, isSpace) {
       const glyph = _charToGlyph.call(this, code, isSpace);
-      if (variants.has(code)) glyph.unicode = variants.get(code)!;
-      if (isBlank(glyph.unicode) && glyph.unicode !== '\u00ad' && !withShape.has(code)) withShape.set(code, hasShape(glyph));
-      if (!isKnown(code) || withShape.get(code)) glyph.unicode = '\ufffd';
-      else if (glyph.unicode === '\u00ad') glyph.unicode = '-';
+      // pdf.js gives the same one whenever it comes up again.
+      if (!done.has(glyph)) glyph.unicode = readingOf(code, glyph);
+      done.add(glyph);
       return glyph;
     };
     return font;

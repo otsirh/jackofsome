@@ -1,10 +1,11 @@
-import { decodePDFRawStream, PDFDocument, PDFRawStream, type PDFObject } from '@cantoo/pdf-lib';
+import { decodePDFRawStream, PDFDict, PDFDocument, PDFName, PDFRawStream, type PDFObject } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test, vi } from 'vitest';
 import { stream } from '../../e2e/src/samples/rawPdf.ts';
 import { IN_TEX, letterNamed, nameIn, STANDARD_NAMES } from '../src/fonts/encodings.ts';
 import { Cff } from '../src/fonts/cff.ts';
 import { cutFonts } from '../src/fonts/index.ts';
+import { meaningsIn } from '../src/fonts/meanings.ts';
 import { TrueType } from '../src/fonts/truetype.ts';
 import { Type1 } from '../src/fonts/type1.ts';
 import { shownIn, TOLD_APART } from '../src/shown.ts';
@@ -246,18 +247,86 @@ describe('a font does not say all of its letters', () => {
     ['CFF: a name that nobody knows', { names: swash }, 'V C', STAYS],
     ['CFF: the same name in a list', { says: LIST, names: swash }, 'V C', STAYS],
     ['CFF: a table that lacks a letter, and a list that names it', { says: LIST, names: itself, table: 'BeVx ' }, 'V C', 'V C'],
-    // What was read before is only the number of the letter.
-    ['CFF: a table that lacks a letter, and nobody asks for its name', { names: itself, codeOf: byNumber, table: 'BeVx ' }, 'V $', 'V �'],
+    // Otherwise the number of the letter would be read.
+    ['CFF: a table that lacks a letter, and nobody asks for its name', { names: itself, codeOf: byNumber, table: 'BeVx ' }, 'V �', 'V �'],
     ['CFF: a table that lacks the space', { names: itself, codeOf: byNumber, table: 'BeVCx' }, 'V C', STAYS],
     ['drawings: names that are words, of which some are known only to readers', { isDrawn: true, names: (letter) => (letter === 'C' ? 'afii10846' : letter) }, 'V ә', 'V ә'],
     ['drawings: names that only count the letters, and codes that letters have everywhere', { isDrawn: true, names: byCount }, 'V C', STAYS],
     ['drawings: names and codes that only count the letters', { isDrawn: true, names: byCount, codeOf: byNumber }, '� �', '� �'],
-    ['drawings: a table that lacks a letter, and nobody asks for its name', { isDrawn: true, names: itself, codeOf: byNumber, table: 'BeVx ' }, 'V $', 'V �'],
+    ['drawings: a table that lacks a letter, and nobody asks for its name', { isDrawn: true, names: itself, codeOf: byNumber, table: 'BeVx ' }, 'V �', 'V �'],
   ])('%s', async (_, own, before, after) => {
     const [one, other] = await Promise.all(['Be', 'xB'].map((hidden) => cut(build(hidden, own))));
     const stays = after === STAYS;
     expect([one!.before, one!.text, one!.telling]).toEqual([before, stays ? before : after, stays ? [1] : []]);
     if (!stays) expect(await alone(other!.doc)).toEqual(await alone(one!.doc));
+  });
+});
+
+/** What the font for a page says itself of its letters, in the order of their codes. */
+const table = (doc: PDFDocument, page: number) => {
+  const fonts = doc.getPage(page).node.Resources()!.lookup(PDFName.of('Font'), PDFDict);
+  const meanings = meaningsIn(fonts.lookup(fonts.keys()[0]!, PDFDict));
+  return Array.from({ length: 256 }, (_, code) => meanings?.(code) ?? '').join('');
+};
+
+// Other programs than this site do not look whether there is anything to see of a letter.
+describe('a font does not say of its space that it is one', () => {
+  const [letters, widths] = [['B', ' ', 'V', 'C'], (all: string[]) => all.map(advanceOf).join(' ')];
+  const pages = (bytes: 1 | 2) => ['01', '03020401'].map((codes) => `BT /F1 12 Tf 50 700 Td <${codes.replace(/../g, (code) => code.padStart(bytes * 2, '0'))}> Tj ET`);
+  const saying = (...codes: number[]) => toUnicode(codes.map((code) => letters[code - 1]!), (letter) => letters.indexOf(letter) + 1, 2);
+  const simple = (subtype: string, file: string, more: Objects): Uint8Array => document(pages(1), '/F1 20 0 R', {
+    20: `<< /Type /Font /Subtype /${subtype} /BaseFont /ABCDEF+Own /FirstChar 1 /LastChar 4 /Widths [${widths(letters)}] /FontDescriptor 21 0 R /ToUnicode 23 0 R >>`,
+    21: descriptor('ABCDEF+Own', 4, `/${file} 22 0 R`), 23: saying(1, 3, 4), ...more,
+  });
+  const wide = (subtype: string, file: string, more: Objects): Uint8Array => document(pages(2), '/F1 20 0 R', {
+    20: '<< /Type /Font /Subtype /Type0 /BaseFont /ABCDEF+Own /Encoding /Identity-H /DescendantFonts [24 0 R] /ToUnicode 23 0 R >>',
+    24: `<< /Type /Font /Subtype /${subtype} /BaseFont /ABCDEF+Own /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 21 0 R /W [1 [${widths(letters)}]] >>`,
+    21: descriptor('ABCDEF+Own', 4, `/${file} 22 0 R`), 23: saying(1, 3, 4), ...more,
+  });
+  const names = ['B', 'g2', 'V', 'C'];
+  const shape = (letter: string) => [...numbers(0, advanceOf(letter)), 13, ...(letter === ' ' ? [] : [...numbers(...sizeOf(letter)), 5, 9]), 14];
+  const old = type1(Object.fromEntries(letters.map((letter, index) => [names[index], shape(letter)])), { codes: Object.fromEntries(names.map((name, index) => [name, index + 1])) });
+
+  test.each<[string, Uint8Array]>([
+    ['TrueType', simple('TrueType', 'FontFile2', { 22: stream(trueType(letters, { cmap: lookup([1, 2, 3, 4]) })) })],
+    ['CFF', simple('Type1', 'FontFile3', { 22: stream(cff(letters, { names, codes: [1, 2, 3, 4] }), '/Subtype /Type1C') })],
+    ['Type 1', simple('Type1', 'FontFile', { 22: stream(old.bytes, old.lengths) })],
+    ['two bytes, TrueType', wide('CIDFontType2', 'FontFile2', { 22: stream(trueType(letters)) })],
+    ['two bytes, CFF', wide('CIDFontType0', 'FontFile3', { 22: stream(cff(letters, { cids: [1, 2, 3, 4] }), '/Subtype /CIDFontType0C') })],
+  ])('the new font does: %s', async (_, bytes) => {
+    const { telling, before, text, doc } = await cut(bytes);
+    expect([telling, before, text, table(doc, 1)]).toEqual([[], 'V CB', 'V CB', 'V CB']);
+  });
+});
+
+/** Of a letter whose name nobody knows readers take the code for the letter. So its new code must not be that of another one. */
+describe('a name that nobody knows is not read as the letter of its new code', () => {
+  const MANY = Array.from({ length: 100 }, (_, index) => `uni0${(0x410 + index).toString(16).toUpperCase()}`);
+  const list = (names: Record<number, string>, more = '') => `/Encoding << ${more} /Differences [${Object.entries(names).map(([code, name]) => `${code} /${name}`).join(' ')}] >>`;
+  const widths = (codes: number[]) => `/FirstChar 0 /LastChar 255 /Widths [${Array.from({ length: 256 }, (_, code) => (codes.includes(code) ? 500 : 0)).join(' ')}]`;
+  const curved = (names: Record<number, string>, encoding: string, flags: number): Objects => ({
+    20: `<< /Type /Font /Subtype /Type1 /BaseFont /ABCDEF+Own ${encoding} ${widths(Object.keys(names).map(Number))} /FontDescriptor 21 0 R >>`,
+    21: descriptor('ABCDEF+Own', flags, '/FontFile3 22 0 R'),
+    22: stream(cff(Object.keys(names), { names: Object.values(names), codes: Object.keys(names).map(Number) }), '/Subtype /Type1C'),
+  });
+  const drawn = (names: Record<number, string>): Objects => ({
+    20: `<< /Type /Font /Subtype /Type3 /FontMatrix [0.001 0 0 0.001 0 0] /FontBBox [0 0 900 800] ${list(names)} ${widths(Object.keys(names).map(Number))} /CharProcs << ${Object.values(names).map((name) => `/${name} 30 0 R`).join(' ')} >> >>`,
+    30: stream('500 0 d0 0 0 400 400 re f'),
+  });
+
+  test.each<[what: string, font: Objects, codes: number[], text: string, name: string]>([
+    // In the fonts of TeX that is a sign for a space. Its own code would say that it is one.
+    ['the code of a space', curved({ 66: 'B', 32: 'visiblespace', 86: 'V' }, list({ 66: 'B', 32: 'visiblespace', 86: 'V' }), 4), [86, 32, 86], 'V�V', 'visiblespace'],
+    ['among drawings', drawn({ 66: 'B', 32: 'visiblespace', 86: 'V' }), [86, 32, 86], 'V�V', 'visiblespace'],
+    ['beside codes that stay', curved({ 66: 'B', 200: 'swash', 86: 'V' }, list({ 200: 'swash' }, '/BaseEncoding /WinAnsiEncoding'), 32), [86, 200, 86], 'V�V', 'swash'],
+    ['beside more letters than most codes', drawn({ 5: 'g5', ...Object.fromEntries(MANY.map((name, index) => [128 + index, name])), 66: 'B' }), [5, ...MANY.map((_, index) => 128 + index)],
+      `�${MANY.map((name) => letterNamed(name)).join('')}`, 'uni0410'],
+  ])('%s', async (_, font, codes, text, name) => {
+    const write = (all: number[]) => `BT /F1 1 Tf 50 700 Td <${Buffer.from(all).toString('hex')}> Tj ET`;
+    const made = await cut(document([write([66]), write(codes)], '/F1 20 0 R', font));
+    expect([made.telling, made.before, made.text]).toEqual([[], text, text]);
+    // A reader that knows more names than this one still finds it.
+    expect(said(made.doc)).toContain(`/${name}`);
   });
 });
 

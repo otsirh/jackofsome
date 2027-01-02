@@ -1,6 +1,6 @@
 import { REFUSING } from './endless.ts';
 import { lookUpFonts, tellLanguages, tellUnknown } from './letters.ts';
-import { areCounted, markUnnamed } from './unnamed.ts';
+import { areCounted, isOnlyRoom, markUnnamed } from './unnamed.ts';
 
 /**
  * Runs in the worker, behind pdf.js. What reads the fonts, the texts and the pictures, pdf.js keeps to itself, and only the same
@@ -8,7 +8,7 @@ import { areCounted, markUnnamed } from './unnamed.ts';
  */
 export const BEHIND = [
   `(${tellLanguages})(PartialEvaluator);`,
-  `(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, ${areCounted}, FontRendererFactory);`,
+  `(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, FontRendererFactory, ${areCounted}, ${isOnlyRoom});`,
   `(${tellUnknown})(PartialEvaluator);`,
   `(${lookUpFonts})(PartialEvaluator);`,
   REFUSING,

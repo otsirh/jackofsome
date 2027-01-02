@@ -2412,6 +2412,9 @@ Limitations:
   everywhere, and the text can be read. But some programs number them as they come, from 1 or from 33 on, and pdf.js
   would read "Иван" as `!"#$`. Such a font is known by its numbers, which follow one another without a gap, and its
   letters are "�" too (`packages/pdf/src/unnamed.ts`). If a program leaves gaps, they are taken for what they are not.
+- And some files say it for every letter but the space: there is nothing to see of it, so their program did not mind. But
+  then "Иван Петров" would be "Иван�Петров", and not be found anywhere. So what a file does not name is a space if there is
+  nothing to see of it. The fonts that are made anew say so themselves, for the programs that do not look.
 - The figures of an old style and the small capitals of some fonts have signs of their own, and are read as the figures
   and letters that they are. Any other sign that only a font knows is "�" in a word. On its own, or the same one again
   and again, it is taken for the dot before a line or a little picture, and not mentioned. A letter that the file calls

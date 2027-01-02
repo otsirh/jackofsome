@@ -201,6 +201,12 @@ export class Type1 {
     return id;
   }
 
+  /** Whether there is nothing to see of a letter. */
+  isEmpty(id: number): boolean {
+    const { box, parts } = this.drawn(id);
+    return !box && !parts;
+  }
+
   /** How large all letters are together, in thousandths, and how large they are without the one for what is not there. */
   boxes(): Box[] {
     const own = this.letters.map((_, id) => this.boxOf(this.drawn(id)));
