@@ -877,6 +877,17 @@ does not count, for a chart can have that. And the letters of two fonts can be d
 them. Each of the two would wait for the other, so what closes such a circle stays empty. None of these limits goes by
 how long something takes: a sound scan may be very large, and a phone slow.
 
+Samples that are reversed, pdf.js turns round right where they lie. If a picture is not packed, they lie in the file
+itself, so it was a negative the next time that it was drawn, on the next page or in another size. `samples.ts` gives
+pdf.js a copy of them.
+
+A picture in a PDF can be too large for any canvas, like a screenshot of a long chat, or a plan that was scanned. pdf.js
+writes many of those as a BMP and leaves it to the browser to read that in a smaller size. But Chrome reads none with a
+side of more than 32,767 dots where pdf.js tries first. When it tries elsewhere, it has taken red for blue and blue for
+red. No browser reads one that is wider than 65,535. A plan of A1, scanned in black and white with 600 dots an inch, was
+white in Safari without a word, and one of A0 was missing everywhere. So `smaller.ts` makes them smaller itself. Each dot
+is as much as all those that it stands for. At most 80 million are left, more than 200 to an inch on a sheet of A0.
+
 While it reads the text of a page, pdf.js keeps a font for as long as its name and its size stay the same. But a drawing
 on the page has fonts of its own, and its `F1` is mostly another one than that of the page around it. So its letters
 were read as others. pdf-redact did not find a name in there, or not the one that was covered there on the other pages,
