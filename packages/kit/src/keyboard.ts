@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEvent } from 'react';
+import { isPressByHand, onHand } from './atWork.ts';
 import { belongsToField, ignoreHeldKey } from './keys.ts';
 
 /**
@@ -20,10 +21,6 @@ export function useKeyboard(next: (last: HTMLElement) => HTMLElement | null, wor
   useEffect(() => {
     /** Whether the last thing that the person did was to press Tab. Of a text box nothing else says that the keyboard has led there. */
     let isTab = false;
-    const onPointerDown = () => {
-      isTab = false;
-      setOn(null);
-    };
     const onKeyDown = (event: KeyboardEvent) => {
       isTab = event.key === 'Tab';
       if (!belongsToField(event)) lastKey.current = event.key;
@@ -33,11 +30,14 @@ export function useKeyboard(next: (last: HTMLElement) => HTMLElement | null, wor
       const byKeyboard = isTab || broughtByKeyboard(element);
       setOn((before) => (before || byKeyboard ? element : null));
     };
-    window.addEventListener('pointerdown', onPointerDown, true);
+    const stop = onHand(() => {
+      isTab = false;
+      setOn(null);
+    });
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('focusin', onFocusIn);
     return () => {
-      window.removeEventListener('pointerdown', onPointerDown, true);
+      stop();
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('focusin', onFocusIn);
     };
@@ -65,8 +65,7 @@ export function useKeyboard(next: (last: HTMLElement) => HTMLElement | null, wor
    * and the space bar goes on doing nothing: it was meant to scroll the page.
    */
   const asksToPut = (event: MouseEvent<HTMLElement>, chosen: boolean): boolean => {
-    // A mouse and a finger count their clicks, and a key does not.
-    if (event.detail > 0) return false;
+    if (isPressByHand(event)) return false;
     if (chosen && on) return true;
     if (lastKey.current !== ' ') setOn(event.currentTarget);
     ignoreHeldKey();
@@ -111,5 +110,8 @@ export function inItsPlace(gone: HTMLElement): HTMLElement | null {
   const items = document.querySelectorAll('[data-number]');
   if (items.length === 0) return document.querySelector<HTMLElement>('main button');
   const buttons = [...items[Math.min(Number(item.dataset.number), items.length) - 1]!.querySelectorAll('button')];
-  return buttons.find(({ title, disabled }) => title === gone.title && !disabled) ?? buttons[0]!;
+  // Counted from the end: before those that all of them have, one may have another that asks for a password.
+  const own = [...item.querySelectorAll('button')];
+  const same = buttons.at(own.indexOf(gone as HTMLButtonElement) - own.length);
+  return same && !same.disabled ? same : buttons[0]!;
 }

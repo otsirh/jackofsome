@@ -9,6 +9,56 @@ const onNothing = (page: Page) => page.evaluate(() => document.activeElement ===
 const picture = (name: string) => png(name, 300, 200, quarters('#cc2222', '#22cc22', '#2222cc', '#cccc22'));
 const TOOLS = [['annotate', 'Box'], ['pdf-pages', 'Undo'], ['pdf-redact', 'Box'], ['pdf-sign', 'Text'], ['resize', 'PNG'], ['pdf-compress', 'Another file']] as const;
 
+for (const [tool, there] of TOOLS) {
+  test(`${tool}: a screen reader that opens a file is led on to what has come`, async ({ page, site }) => {
+    await site.open(`/${tool}`);
+    const file = /^(annotate|resize)$/.test(tool) ? await picture('photo.png') : await pdf('letter.pdf', ['First', 'Second']);
+    await site.pick(file, () => site.pressAloud(button(page, /^Choose/).first()));
+    await expect(button(page, there).or(page.getByText(there, { exact: true })).first()).toBeVisible();
+    await expect.poll(() => onNothing(page), 'The keyboard is on nothing').toBe(false);
+  });
+}
+
+test('the keyboard goes on to the next page or picture, whoever has deleted one', async ({ page, site }) => {
+  await site.open('/pdf-pages');
+  await site.drop([await pdf('letter.pdf', ['First', 'Second', 'Third'])]);
+  await site.pressAloud(button(page, 'Delete: Page 3'));
+  await expect(button(page, 'Delete: Page 2')).toBeFocused();
+  await site.pressAloud(button(page, 'Rotate: Page 1'));
+  await site.pressAloud(button(page, 'Undo'));
+  expect((await site.heard()).slice(-3)).toEqual(['Deleted.', 'Turned to the right.', 'Undone.']);
+
+  await site.open('/resize');
+  await site.drop([await picture('one.png'), await picture('two.png')]);
+  await site.pressAloud(button(page, 'Remove: two.png'));
+  await expect(button(page, 'Remove: one.png')).toBeFocused();
+});
+
+test('pressed once more, the button of a tool puts it in the middle, also for a screen reader', async ({ page, site }) => {
+  await site.open('/annotate');
+  await site.drop([await picture('photo.png')]);
+  const hint = async () => (await site.heard()).filter((words) => words.startsWith('Drag around a part of the image'));
+  await site.pressAloud(button(page, 'Box'));
+  // As a whole and in the order in which it is read.
+  await expect.poll(hint).toEqual(['Drag around a part of the image. Without a mouse, press Enter and it appears in the middle.']);
+  await site.pressAloud(button(page, 'Box'));
+  const box = page.getByRole('application', { name: 'Box' });
+  await expect(box).toBeFocused();
+  const before = (await box.boundingBox())!.x;
+  await page.keyboard.press('ArrowRight');
+  expect((await box.boundingBox())!.x).toBeGreaterThan(before);
+  // Not once more, now that the keyboard has left the button.
+  expect(await hint()).toHaveLength(1);
+});
+
+test('a screen reader that clicks on a page puts the thing there, although no mouse was pressed before', async ({ page, site }) => {
+  await site.open('/pdf-sign');
+  await site.drop(await pdf('letter.pdf', ['First']));
+  await site.pressAloud(button(page, 'Check'));
+  await site.pressAloud(page.getByRole('region', { name: 'Page 1' }).locator('[data-tool]'));
+  await expect(page.getByRole('application', { name: 'Check' })).toBeVisible();
+});
+
 test('what came of it is said once, and nothing twice', async ({ page, site }) => {
   site.expectError(/password/);
   await site.open('/pdf-redact');

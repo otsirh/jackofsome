@@ -1,8 +1,8 @@
 import {
   belongsToField, bringIntoView, bringMissingIntoView, builtIn, Button, downloadBlob, DownloadButton, finishedFile, forgetFailures, formatPercent,
-  hasUnsavedWork, Hint, historyShortcut, ignoreHeldKey, isAtWork, isOldChrome, keepAsking, LoadError, loadOnce, MissingNotice, newFileName, Notices,
-  Outdated, say, Sentence, setApart, Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, usePageNumbers, useSlow,
-  useUnsavedGuard, useUpToDate, visiblePart, type History, type Way,
+  hasUnsavedWork, Hint, historyShortcut, ignoreHeldKey, isAtWork, isOldChrome, isPressByHand, keepAsking, LoadError, loadOnce, MissingNotice,
+  newFileName, Notices, Outdated, say, Sentence, setApart, Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, usePageNumbers,
+  useSlow, useUnsavedGuard, useUpToDate, visiblePart, type History, type Way,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -242,16 +242,16 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
    * looks for something to click inside of what was touched. By a small mark it finds the bar, even if this tap has only
    * just brought it up. Whoever just misses a button has touched the page, and then that is a help.
    */
-  const isMeantForItem = ({ target, detail }: MouseEvent): boolean => {
-    const bar = (target as Element).closest(`.${css.itemTools}`);
+  const isMeantForItem = (event: MouseEvent): boolean => {
+    const bar = (event.target as Element).closest(`.${css.itemTools}`);
     const pressed = pressedOn.current as Element | null;
-    return detail > 0 && bar !== null && bar.parentElement!.contains(pressed) && !bar.contains(pressed);
+    return isPressByHand(event) && bar !== null && bar.parentElement!.contains(pressed) && !bar.contains(pressed);
   };
   const clickPage = (event: MouseEvent<HTMLDivElement>, page: number) => {
     if (event.target !== event.currentTarget) return;
     // Whoever chooses a part of a text with the mouse often lets go beside its box. Browsers send the click to what holds
     // both places, and that is the page. A screen reader clicks without a press.
-    if (event.detail > 0 && pressedOn.current !== event.target) return;
+    if (isPressByHand(event) && pressedOn.current !== event.target) return;
     if (tool === 'select') return setSelected(null);
     const box = event.currentTarget.getBoundingClientRect();
     putAt(page, (event.clientX - box.left) / scale, (event.clientY - box.top) / scale);

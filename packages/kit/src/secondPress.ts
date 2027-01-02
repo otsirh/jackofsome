@@ -1,3 +1,5 @@
+import { isPressByHand } from './atWork.ts';
+
 /**
  * For how many milliseconds a press can be the second one of a double click. Windows and macOS wait as long for it, unless
  * the person has set something else there.
@@ -75,15 +77,15 @@ function onClick(event: MouseEvent): void {
     event.preventDefault();
     event.stopPropagation();
     // The mouse has given it the focus, and now the space bar would press it instead of scrolling the page.
-    if (event.detail > 0 && on !== last.on) on?.blur();
+    if (isPressByHand(event) && on !== last.on) on?.blur();
     return;
   }
   last = null;
   if (!on) return;
-  const { detail, clientX: x, clientY: y } = event;
+  const { clientX: x, clientY: y } = event;
   // A key and a screen reader make a click too, but one that nobody counts.
   const press: Press = {
-    on, once: opensPicker || on.matches('[data-once]'), point: detail > 0 ? { x, y } : null,
+    on, once: opensPicker || on.matches('[data-once]'), point: isPressByHand(event) ? { x, y } : null,
     shown: Infinity, followed: false, ledTo: null, held: false,
   };
   last = press;
@@ -92,13 +94,14 @@ function onClick(event: MouseEvent): void {
   setTimeout(() => (press.shown = performance.now()));
 }
 
-function isSecond({ detail, timeStamp, clientX, clientY }: MouseEvent, on: Element | null, first: Press): boolean {
+function isSecond(event: MouseEvent, on: Element | null, first: Press): boolean {
+  const { detail, timeStamp, clientX, clientY } = event;
   // The clicks of a mouse are counted by the browser, at the speed that the person has set in the system. Those of a finger
   // only some browsers count, and if a mouse moves a little in between, the count starts anew.
   if (timeStamp - first.shown >= DOUBLE_CLICK && (detail < 2 || first.followed)) return false;
   if (on === first.on) return first.once;
   // Nobody makes a double click with a key and then the mouse, nor the other way round (see `onKeyDown`).
-  if (!first.point) return detail === 0 && on !== null && on === first.ledTo;
+  if (!first.point) return !isPressByHand(event) && on !== null && on === first.ledTo;
   // As long as the button is still there, so is what was beside it, and that can be meant however fast the press comes.
   const { x, y } = first.point;
   return Math.hypot(clientX - x, clientY - y) <= NEAR && !first.on.contains(document.elementFromPoint(x, y));

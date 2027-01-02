@@ -1,5 +1,5 @@
 import {
-  bringIntoView, closeNoRoom, closeNotice, CopyButton, dismissWaiting, FileIcon, isInsideApp, kitMessages, Sentence, setApart, takeWaiting,
+  bringIntoView, closeNoRoom, closeNotice, CopyButton, dismissWaiting, FileIcon, isInsideApp, kitMessages, Sentence, setApart, Status, takeWaiting,
   useMessages, useSaidOfFiles,
 } from '@jackofsome/kit';
 import { useEffect } from 'react';
@@ -27,7 +27,7 @@ export function InsideApp() {
       {isInsideApp() && !isClosed && (
         <div className="notice notice-closable shell-notice" key={times} ref={times > 0 ? bringIntoView : undefined}>
           {/* The address can be read as well: not every app lets a page copy it. */}
-          <p role="status"><span>{`${t.insideApp} `}</span><bdi dir="ltr" translate="no">{location.host + path}</bdi></p>
+          <Status><span>{`${t.insideApp} `}</span><bdi dir="ltr" translate="no">{location.host + path}</bdi></Status>
           <div>
             <CopyButton text={location.origin + path} label={t.copyAddress} />
             {closeButton(closeNotice)}

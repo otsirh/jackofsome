@@ -363,3 +363,22 @@ test('what acts as soon as it is pressed can ask whether a button has just gone 
   wait(500);
   expect(press(0)).toBe(false);
 });
+
+test('a screen reader presses as a key does, although the browser makes up a mouse for it, and keeps the focus where it was led to', async () => {
+  (await import('../src/atWork.ts')).watchHands();
+  const press = () => {
+    tell('pointerdown', { target: focused, pointerType: 'mouse', button: 0 });
+    tell('mousedown', { target: focused, detail: 0 });
+    return tell('click', { target: focused, detail: 1, clientX: WIDTH / 2, clientY: 0 });
+  };
+  focused = button();
+  expect(press()).toBe(true);
+  // The first of many bins has gone, and the next one is there now.
+  const next = button();
+  leadTo(next);
+  wait(100);
+  expect(press()).toBe(false);
+  expect(focused).toBe(next);
+  wait(500);
+  expect(press()).toBe(true);
+});

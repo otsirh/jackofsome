@@ -212,3 +212,65 @@ describe('what has to wait until all is let go', () => {
     expect(act).toHaveBeenCalledOnce();
   });
 });
+
+/** What the browsers make up when a screen reader presses a button: README, "For somebody who does not see the screen". */
+const READERS = {
+  Chromium: () => {
+    tell('pointerdown');
+    tell('mousedown', { detail: 0 });
+    tell('pointerup', { buttons: 0 });
+  },
+  Firefox: () => tell('mousedown', { detail: 1, buttons: 0 }),
+};
+const HANDS = {
+  'a mouse': () => {
+    tell('pointerdown');
+    tell('mousedown', { detail: 1 });
+    tell('pointerup', { buttons: 0 });
+  },
+  'a finger': () => {
+    tell('pointerdown', { pointerType: 'touch' });
+    tell('pointerup', { pointerType: 'touch', buttons: 0 });
+    tell('mousedown', { detail: 1 });
+  },
+};
+
+describe('a screen reader that presses something is no hand', () => {
+  beforeEach(() => void kit.onHand(act));
+
+  test.each(Object.entries(READERS))('in %s', (_, press) => {
+    press();
+    expect(act).not.toHaveBeenCalled();
+    expect(kit.isPressByHand({ detail: 1 })).toBe(false);
+  });
+
+  test.each(Object.entries(HANDS))('and %s is one, before it and after it', (_, press) => {
+    for (const reader of Object.values(READERS)) {
+      act.mockClear();
+      press();
+      expect(act).toHaveBeenCalled();
+      expect(kit.isPressByHand({ detail: 1 })).toBe(true);
+      tell('click', { detail: 1 });
+      reader();
+      expect(kit.isPressByHand({ detail: 1 })).toBe(false);
+    }
+    // A key makes a click of its own, and nobody counts that.
+    press();
+    expect(kit.isPressByHand({ detail: 0 })).toBe(false);
+  });
+
+  test('also if the page has kept the browser from telling of the mouse before that', () => {
+    tell('pointerdown');
+    tell('pointerup', { buttons: 0 });
+    tell('click', { detail: 1 });
+    READERS.Firefox();
+    expect(kit.isPressByHand({ detail: 1 })).toBe(false);
+  });
+
+  test('and who no longer asks is not told any more', () => {
+    const late = vi.fn();
+    kit.onHand(late)();
+    HANDS['a mouse']();
+    expect(late).not.toHaveBeenCalled();
+  });
+});

@@ -14,7 +14,7 @@ export * from './typed.ts';
 export * from './typingBox.ts';
 export * from './aboveKeyboard.ts';
 export * from './exactLetters.ts';
-export { isAtWork, watchHands } from './atWork.ts';
+export { isAtWork, isPressByHand, onHand, watchHands } from './atWork.ts';
 export { bringIntoView, bringMissingIntoView, glide, leadToStart, useShowOnce } from './bringIntoView.ts';
 export { Notices, Still } from './Notices.tsx';
 export * from './Outdated.tsx';

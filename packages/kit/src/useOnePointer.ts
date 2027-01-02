@@ -1,4 +1,5 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { isPressByHand } from './atWork.ts';
 import { later } from './later.ts';
 import { AFTER_FINGER, fingersOn, type Pressed } from './lifted.ts';
 import { onWindow } from './onWindow.ts';
@@ -299,7 +300,7 @@ export function endPress(): void {
   const options = { capture: true, signal: next.signal };
   window.addEventListener('mousedown', (event) => event.preventDefault(), options);
   window.addEventListener('click', (click) => {
-    if (click.detail === 0) return;
+    if (!isPressByHand(click)) return;
     click.preventDefault();
     click.stopPropagation();
   }, options);
