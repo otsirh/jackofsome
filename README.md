@@ -1738,6 +1738,9 @@ even then, the tool says so, and asks before it makes the file.
 Most printers leave four millimeters of a sheet white along its edges. So lines end before that, and a text that has no
 room where it was begun keeps clear of it as well. Whoever moves one by hand can take it up to the very edge, and it
 stays there, also with more letters or larger ones (`moved()` in `place.ts`).
+A click puts something on a page only if the press was on the page too. Whoever chooses a part of a text with the mouse
+often lets go beside its box, and then Chromium and Safari's engine send the click to the page. And whatever opens the
+next text keeps the one that is open (`openDraft()` in `Editor.tsx`).
 A signature drawn by hand stays whole on its pad when the phone is turned or the window gets narrower: what does not fit
 any more is shown smaller (`signature/fit.ts`), and what is added lands under the finger all the same. The strokes keep
 the size in which they were drawn, so the signature on the page does not depend on that. For a screen with more pixels

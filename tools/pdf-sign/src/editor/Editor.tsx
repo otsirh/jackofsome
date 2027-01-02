@@ -69,6 +69,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   /** What Undo or Redo has led from, and what to. */
   const [turned, setTurned] = useState<[from: Work, to: Work] | null>(null);
   const [draft, setDraft] = useState<TextItem | null>(null);
+  /** What the last press on a page was on. */
+  const pressedOn = useRef<EventTarget | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   /** The item in the hand, as the pointer has it by now. Nothing of that counts before it is let go. */
   const [held, setHeld] = useState<Item | null>(null);
@@ -177,6 +179,12 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     // The keyboard goes from the text box to the text, which can be moved then.
     if (kept.text && keyboard.on) setSelected(kept.id);
   };
+  /** Opens a text to type in. Not every way here takes the focus from the one that is open, so that one is kept first. */
+  const openDraft = (item: TextItem) => {
+    commitDraft();
+    setSelected(null);
+    setDraft(item);
+  };
 
   /** A part of the text that is being typed is on its way into a field. For Undo there has to be the text as it was. */
   const moveOut = (rest: TextItem) => {
@@ -190,6 +198,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   const clickPage = (event: MouseEvent<HTMLDivElement>, page: number) => {
     if (event.target !== event.currentTarget) return;
+    // Whoever chooses a part of a text with the mouse often lets go beside its box. Browsers send the click to what holds
+    // both places, and that is the page. A screen reader clicks without a press.
+    if (event.detail > 0 && pressedOn.current !== event.target) return;
     if (tool === 'select') return setSelected(null);
     const box = event.currentTarget.getBoundingClientRect();
     putAt(page, (event.clientX - box.left) / scale, (event.clientY - box.top) / scale);
@@ -214,10 +225,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     const baseline = line ? line.baseline : y + 0.3 * size;
     const item = withRoom({ id, page, kind: 'text', x: line?.x ?? x, y: baseline - BASELINE * size, size, text: '' }, pdf.pages[page]!, inLines);
     if (tool === 'date') add({ ...item, text: today(lang) });
-    else {
-      setSelected(null);
-      setDraft(item);
-    }
+    else openDraft(item);
   };
 
   /** Where a person sees the pages. Under the toolbar, as out of the window, nothing on them could be seen. */
@@ -585,6 +593,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
               className={css.layer}
               data-tool={tool}
               style={{ fontFamily: documentFontFamily('', lang), lineHeight: LINE_HEIGHT }}
+              onPointerDownCapture={(event) => void (pressedOn.current = event.target)}
               // Where text is selected, a click would be none as soon as the hand slips. A finger may be about to scroll.
               onPointerDown={(event) => event.target === event.currentTarget && event.pointerType !== 'touch' && takeHold()}
               onClick={(event) => clickPage(event, page)}
@@ -610,8 +619,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                     // As it was asked for: a text that had to be smaller gets its size back when it is shorter.
                     const asked = items.find(({ id }) => id === item.id);
                     if (asked?.kind !== 'text') return;
-                    setSelected(null);
-                    setDraft(withRoom(asked, info, inLines));
+                    openDraft(withRoom(asked, info, inLines));
                     keyboard.takeFocus();
                   }}
                 />
