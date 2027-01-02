@@ -45,19 +45,23 @@ test('eight photos at once, and room for two of them', async ({ page, site, look
   expect((await aside(page))[0]).toBeGreaterThan(5);
 });
 
-test('however often a photo is made anew, those before it do not take up its room', async ({ page, site, looks }) => {
-  // For three of twelve: the new one, the last one, and the one before that, which React keeps. All others have to go.
-  await leaveRoom(page, 120_000, { elsewhere: false });
-  await site.open('/resize', { storage: { 'jackofsome:resize:form': JSON.stringify({ side: '300' }) } });
-  await site.give(photo(0));
-  for (let side = 300; side > 288; side--) {
-    await longestSide(page).fill(String(side));
-    await expect(page.getByText(`${side} × ${Math.round((side * 2) / 3)}`)).toBeVisible();
-  }
-  const look = await looks.picture(await site.download(button(page, 'Download')));
-  expect([look.width, look.height]).toEqual([289, 193]);
-  expect(look.at(150, 20)).toBeColor(COLORS[0]!, 24);
-});
+for (const [much, pieces] of [['next to nothing', 0], ['2 GB', 128]] as const) {
+  test(`however often a photo is made anew, those before it do not take up its room, on a page that has ${much} already`, async ({ page, site, looks }) => {
+    // For three of twelve: the new one, the last one, and the one before that, which React keeps. All others have to go.
+    await leaveRoom(page, 120_000, { elsewhere: false });
+    // As much as a few large photos. Nothing is written to it, so it takes up nothing here.
+    await page.addInitScript((length) => void Object.assign(window, { held: Array.from({ length }, () => new ArrayBuffer(2 ** 24)) }), pieces);
+    await site.open('/resize', { storage: { 'jackofsome:resize:form': JSON.stringify({ side: '300' }) } });
+    await site.give(photo(0));
+    for (let side = 300; side > 288; side--) {
+      await longestSide(page).fill(String(side));
+      await expect(page.getByText(`${side} × ${Math.round((side * 2) / 3)}`)).toBeVisible();
+    }
+    const look = await looks.picture(await site.download(button(page, 'Download')));
+    expect([look.width, look.height]).toEqual([289, 193]);
+    expect(look.at(150, 20)).toBeColor(COLORS[0]!, 24);
+  });
+}
 
 test('if there is no room anywhere, the page says so, and the work is still there', async ({ page, site }) => {
   const setRoom = await leaveRoom(page, 0, { elsewhere: false });

@@ -46,18 +46,25 @@ const pause = (time: number) => new Promise<void>((resolve) => void setTimeout(r
 const LOOKS_WITHIN = 3000;
 
 /**
- * Once a page has asked for some 64 MB of memory, Chromium looks for what nobody has any more, and finds the files too. None
- * of this memory is ever written to, so it takes up nothing. In a worker nothing of this is done for the page, or the other
- * way round: see `encodeInWorker.ts` of the images.
+ * Nobody has this any more once the page asks for memory, so when it is gone, the browser has looked. It was there before, as the
+ * files were. Among what is new the browser looks by itself all the time, and among nothing else.
+ */
+let sign: object = {};
+
+/**
+ * Once a page has asked for much memory, Chromium looks for what nobody has any more, and finds the files too. None of this
+ * memory is ever written to, so it takes up nothing. How much is enough goes by what the page has already: for one with next to
+ * nothing it is 128 MB, and with photos of 600 MB four times as much. In a worker nothing of this is done for the page, or the
+ * other way round: see `encodeInWorker.ts` of the images.
  */
 async function throwAway(time: number): Promise<void> {
   let hasLooked = false;
-  // Nobody has this either, so once it is gone, the browser has looked.
-  const looked = new Promise<void>((resolve) => whenGone.register({}, resolve)).then(() => void (hasLooked = true));
-  // If a page has just taken hundreds of megabytes, nothing comes of the first time. (Chromium 158 and 159.)
-  for (let wait = 50, all = 0; !hasLooked && all < LOOKS_WITHIN; all += wait, wait *= 2) {
+  const looked = new Promise<void>((resolve) => whenGone.register(sign, resolve)).then(() => void (hasLooked = true));
+  sign = {};
+  for (let wait = 50, all = 0, many = 8; !hasLooked && all < LOOKS_WITHIN; all += wait, wait *= 2, many = Math.min(many * 2, 128)) {
     try {
-      for (let asked = 0; asked < 2 ** 27;) asked += new ArrayBuffer(2 ** 24).byteLength;
+      // All at once. One after another they would be among what is new and gone, and nothing more would come of it.
+      Array.from({ length: many }, () => new ArrayBuffer(2 ** 24));
     } catch {
       // It has looked before it says that there is none.
     }

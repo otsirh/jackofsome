@@ -37,7 +37,8 @@ function encodeHere(): void {
   const letGo = () => {
     made = 0;
     try {
-      for (let asked = 0; asked < 2 ** 27;) asked += new ArrayBuffer(2 ** 24).byteLength;
+      // All at once: one after another they would be gone before the browser looks any further than at what is new.
+      Array.from({ length: 8 }, () => new ArrayBuffer(2 ** 24));
     } catch {
       // It has looked before it says that there is none.
     }
