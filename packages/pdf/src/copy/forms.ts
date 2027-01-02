@@ -144,8 +144,11 @@ function* fieldsBelow({ context }: PDFDocument, refs: Iterable<PDFObject>): Gene
     met.add(field);
     const whole = [next.above, textIn(field.lookup(TITLE)) ?? ''].filter(Boolean).join('.');
     const kids = field.lookup(name('Kids'));
-    // What has no name of its own is a place where the field is shown.
-    const parts = kids instanceof PDFArray ? kids.asArray().filter((kid) => asDict(context.lookup(kid))?.has(TITLE)) : [];
+    // What has no name of its own is a place where the field is shown. And a damaged list may have a part of another field, or a comment.
+    const parts = (kids instanceof PDFArray ? kids.asArray() : []).filter((kid) => {
+      const part = asDict(context.lookup(kid));
+      return part?.has(TITLE) && part.lookup(PARENT) === field;
+    });
     for (const ref of parts.reverse()) open.push({ ref, above: whole });
     if (parts.length === 0 && whole) yield [whole, field, next.ref];
   }

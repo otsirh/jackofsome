@@ -137,6 +137,18 @@ describe('a field', () => {
     expect(fieldsIn(made)).toEqual([['Name', 'KEPTVALUE', 2]]);
   });
 
+  test.each([
+    ['a part of another one', place('/FT /Tx /T (KEPTPART) /Parent 12 0 R')], ['a comment that another one lists too', place().replace('Widget', 'Stamp /T (KEPTPART)')],
+  ])('is known to be left out also if it lists %s', async (_, other) => {
+    const adds = 'event.value = this.getField("Name").value; // KEPTSCRIPT';
+    const { words } = await keep(two('/Annots [11 0 R 14 0 R]', '/Annots [13 0 R]', {
+      10: field('/Kids [11 0 R]'), 13: place('/Parent 10 0 R'), 12: '<< /T (KEPTWHOLE) /Kids [11 0 R] >>', 11: other,
+      14: place(`/FT /Tx /T (KEPTSUM) /AA << /C << /S /JavaScript /JS (${adds}) >> >>`),
+    }, form.replace('[10 0 R]', '[12 0 R 10 0 R 14 0 R]')));
+    expect(words).toContain('KEPTPART');
+    expect(words).not.toContain('KEPTSCRIPT');
+  });
+
   const between = (kid: number, more = '') => `<< /Kids [${kid} 0 R] ${more} >>`;
   test.each([
     ['its place', { 10: field('/Kids [11 0 R 13 0 R]'), 11: place(), 13: place('/TU (LEFTHINT)') }],
