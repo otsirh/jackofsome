@@ -185,6 +185,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     setSelected(null);
     setDraft(item);
   };
+  /** The bin on the text that is being typed. That one is kept first as well, and is what Undo brings back. */
+  const removeDraft = () => {
+    commitDraft();
+    if (kept?.text) remove(kept.id);
+  };
 
   /** A part of the text that is being typed is on its way into a field. For Undo there has to be the text as it was. */
   const moveOut = (rest: TextItem) => {
@@ -643,10 +648,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                     setTextSize(next.size);
                   }}
                   onCommit={commitDraft}
-                  onRemove={() => {
-                    setDraft(null);
-                    if (items.some((item) => item.id === draft.id)) remove(draft.id);
-                  }}
+                  onRemove={removeDraft}
                 />
               )}
             </div>
