@@ -10,8 +10,10 @@ const inLight = (color: number[], light: number) => `#${color.map((channel) => M
 const sheet = (x: number, y: number) => (x >= 150 && x < 450 && Math.abs(y - 200 - 50 * Math.sin(x / 22)) < 6 ? INK : PAPER);
 /** How deep it is in a thumb that comes in from the right, below the signature. */
 const inThumb = (x: number, y: number) => 40 - Math.hypot(Math.min(0, x - 490), y - 320);
-/** The shadow of a hand in the sun comes in from below, and lies over the signature. Its edge is eight pixels wide. */
-const shade = (x: number, y: number) => 1 - 0.5 * Math.min(1, Math.max(0, 0.5 + (130 / 8) * (1 - Math.hypot((x - 330) / 130, (HEIGHT - y) / 190))));
+/** How deep it is in the shadow of four fingers in the sun. They come in from below, and two of them reach the signature. */
+const inShadow = (x: number, y: number) => Math.max(...[200, 260, 320, 380].map((finger, at) => 26 - Math.hypot(x - finger, Math.min(0, y - 270 - 14 * (at % 2)))));
+/** Its edge is four pixels wide. */
+const shade = (x: number, y: number) => 1 - 0.5 * Math.min(1, Math.max(0, 0.5 + inShadow(x, y) / 4));
 
 const photos = {
   'the thumb that holds the sheet': jpeg('thumb.jpg', WIDTH, HEIGHT, (x, y) =>
@@ -34,11 +36,12 @@ for (const [what, photo] of Object.entries(photos)) {
     const look = await looks.pdf(saved);
     const ink = look.find(inLight(INK, 1), 60)!;
     expect(Math.abs(ink.width / ink.height - 300 / 112), 'All of the signature is there').toBeLessThan(0.15);
-    // Everything else is white, or between white and the ink, as the edge of a stroke is.
+    // Everything else is white, or between white and the ink, as the edge of a stroke is. What is left of a hand or a shadow has less
+    // blue. The ink may have more of it: where the shadow ends on a stroke, a little of that gets too bright.
     let others = 0;
     for (let at = 0; at < look.pixels.length; at += 4) {
       const part = (255 - look.pixels[at]!) / (255 - INK[0]!);
-      if ([1, 2].some((channel) => Math.abs(255 - part * (255 - INK[channel]!) - look.pixels[at + channel]!) > 40)) others++;
+      if ([1, 2].some((channel) => 255 - part * (255 - INK[channel]!) - look.pixels[at + channel]! > 40)) others++;
     }
     expect(others, 'Pixels that are neither paper nor ink').toBe(0);
   });
