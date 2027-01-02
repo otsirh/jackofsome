@@ -1,7 +1,7 @@
 import type { Texts } from './en.ts';
 
 const move = '화살표 키로 옮기고, Shift 키를 함께 누르면 더 크게 움직여요.';
-const leave = 'Delete 키로 삭제하고, Esc 키로 도구로 돌아가요.';
+const leave = 'Delete 키를 누르면 삭제되고, Esc 키를 누르면 도구로 돌아가요.';
 
 const texts: Texts = {
   dropTitle: '⌘V 또는 Ctrl+V로 스크린샷을 붙여넣거나 여기에 이미지를 놓으세요',
@@ -43,11 +43,11 @@ const texts: Texts = {
     select: '마우스 없이 하려면 Tab 키로 항목까지 이동하세요.',
     pen: '그리려면 마우스, 손가락 또는 펜이 필요해요.',
     typing: '다 쓰면 Esc 키를 누르세요.',
-    arrow: `${move} Tab 키로 양 끝으로 갈 수 있어요. ${leave}`,
-    area: `${move} Tab 키로 모서리로 갈 수 있어요. ${leave}`,
+    arrow: `${move} Tab 키를 누르면 양 끝으로 가요. ${leave}`,
+    area: `${move} Tab 키를 누르면 모서리로 가요. ${leave}`,
     text: `Enter 키로 텍스트를 열어요. ${move} ${leave}`,
     other: `${move} ${leave}`,
-    frame: `${move} Tab 키로 모서리로 갈 수 있어요. Enter 키를 누르면 이미지를 자르고, Esc 키를 누르면 그대로 둬요.`,
+    frame: `${move} Tab 키를 누르면 모서리로 가요. Enter 키를 누르면 이미지를 자르고, Esc 키를 누르면 그대로 둬요.`,
     handle: move,
   },
   names: { marker: '형광펜 표시', pen: '펜으로 그린 선', step: (n: number) => `번호 ${n}`, hide: '가린 부분', frame: '남길 부분' },

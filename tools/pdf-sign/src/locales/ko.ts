@@ -1,7 +1,7 @@
 import type { Texts } from './en.ts';
 
 const removeBackground = '흰 배경 제거';
-const move = `화살표 키로 옮기고, Shift 키를 함께 누르면 더 크게 움직여요. Tab 키로 크기 버튼으로 갈 수 있어요. Delete 키로 삭제하고, Esc 키로 도구로 돌아가요.`;
+const move = `화살표 키로 옮기고, Shift 키를 함께 누르면 더 크게 움직여요. Tab 키를 누르면 크기 버튼으로 가요. Delete 키를 누르면 삭제되고, Esc 키를 누르면 도구로 돌아가요.`;
 const shorten = '내용을 줄이거나, “텍스트”를 선택해 나머지를 입력란 밖에 써 주세요.';
 
 const texts: Texts = {

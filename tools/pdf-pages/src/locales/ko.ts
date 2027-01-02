@@ -5,7 +5,7 @@ const texts: Texts = {
   choose: '파일 선택',
   local: '파일은 브라우저 안에만 있고 절대 업로드되지 않아요.',
   opening: '여는 중…',
-  goOnWithout: () => '기다리지 않고 계속하기',
+  goOnWithout: () => '이 파일 없이 계속하기',
   failures: {
     word: 'Word 파일이에요. PDF로 저장한 다음 다시 추가해 주세요.',
     xfa: '이 양식은 Adobe Reader에서만 열 수 있어요. 거기에서 PDF로 인쇄한 다음 새 파일을 추가해 주세요.',
@@ -30,7 +30,7 @@ const texts: Texts = {
   from: (name: string, page: number) => `${name} (${page}쪽)`,
   earlier: '앞으로 이동',
   later: '뒤로 이동',
-  dragging: (count: number) => `${count}페이지`,
+  dragging: (count: number) => `페이지 ${count}개`,
   digitallySigned: '파일 중 하나에 디지털 서명이 있어요. 새 파일에서는 서명이 보이더라도 더 이상 유효하지 않아요.',
   unlocked: '다운로드한 파일에는 암호가 없어요. 누구에게 보내는지 주의하세요.',
   attached: (names: string) => `어느 페이지에도 보이지 않는 첨부 파일이 있어요: ${names}. 삭제한 페이지의 내용이 드러날 수 있어서, 포함하기로 선택해야만 새 파일에 들어가요.`,
