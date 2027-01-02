@@ -5,7 +5,7 @@ import {
   useExactLetters, useHistory, useKeyboard, useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid, useSamePlace, useUnsavedGuard,
   useUpToDate, visiblePart, type History, type Way,
 } from '@jackofsome/kit';
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import css from './annotate.module.css';
 import type { OpenedImage } from './AnnotateTool.tsx';
 import { contrast, drawMark, drawScene, FONT, measureAgain, measureText, renderImage } from './draw.ts';
@@ -631,8 +631,8 @@ function TextBox({ draft, view, scale, label, describedBy, onChange, onDone }: {
         {...STAYS_HERE}
         style={{
           ...own, fontFamily: FONT, lineHeight: LINE_HEIGHT, color: draft.color,
-          WebkitTextStroke: `.16em ${contrast(draft.color)}`,
-        }}
+          '--outline': contrast(draft.color),
+        } as CSSProperties}
         {...typed(plainLines, onChange)}
         onBlur={onDone}
         onKeyDown={(event) => {

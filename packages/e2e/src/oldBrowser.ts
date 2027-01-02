@@ -119,13 +119,15 @@ export const MISSING_VALUES = LEARNED_VALUES
  * What an old browser makes of a style, which has to be in the form that the build gives it. A rule with a selector that it does
  * not know is left out, together with all others in the same list. Only in `:is()` and `:where()` it passes over that one alone.
  * A value that it does not know is left out too. But if there is a `var()` in it, the browser finds out too late, and has nothing.
- * And Chrome before version 115 reads `safe center`, but in a flexbox it centers all the same.
+ * And Chrome before version 115 reads `safe center`, but in a flexbox it centers all the same. Before version 123 it reads
+ * `paint-order` too, and paints the outline of a letter over the letter all the same.
  */
 export function ageStyle(css: string): string {
   const [selectors, values] = [MISSING_SELECTORS, MISSING_VALUES].map((all) => all.map(({ part }) => part)) as [string[], string[]];
   const hasAny = (text: string, parts: string[]) => parts.some((part) => text.includes(part));
   return css
     .replaceAll(/\bsafe (?=center|end|flex-end)/g, '')
+    .replaceAll(/\bpaint-order:[^;}]*;?/g, '')
     .replaceAll(/@supports\s+(not\b)?([^{]+)\{/g, (rule, not: string | undefined, asked: string) =>
       (hasAny(asked.replaceAll(': ', ':'), [...selectors, ...values]) ? `@media ${not ? 'all' : 'not all'}{` : rule))
     .replaceAll(/([^{}]+)\{([^{}]*)\}/g, (_, list: string, declarations: string) => {

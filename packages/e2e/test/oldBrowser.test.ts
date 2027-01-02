@@ -35,6 +35,7 @@ test('an old browser leaves out of a style what it cannot read, and goes by the 
   expect(ageStyle('.a{float:inline-start;top:0}')).toBe('.a{top:0}');
   // It knows the word, and does nothing by it.
   expect(ageStyle('.a{align-items:safe center}')).toBe('.a{align-items:center}');
+  expect(ageStyle('.a{color:red;paint-order:stroke;margin:0}.b{paint-order:stroke}')).toBe('.a{color:red;margin:0}.b{}');
 
   // A style can ask for what it needs.
   expect(ageStyle('@supports not selector(:has(a)){.a{top:0}}')).toBe('@media all{.a{top:0}}');

@@ -60,7 +60,16 @@
 .cropping:focus-visible::before { inset: 2px; }
 .textBox { position: absolute; outline: 2px dashed #1f62e0; outline-offset: 4px; font-weight: 600; }
 /* Its letters are as wide as on the canvas, where they are not rounded to the pixels of the screen. */
-.textBox textarea { border: 0; outline: 0; background: none; resize: none; paint-order: stroke fill; text-align: start; text-rendering: geometricPrecision; }
+.textBox textarea { border: 0; outline: 0; background: none; resize: none; -webkit-text-stroke: .16em var(--outline); paint-order: stroke fill; text-align: start; text-rendering: geometricPrecision; }
+/* Chrome before version 123, which was also the first with `light-dark()`, paints this outline over the letters, and nothing could be
+   seen of them on a picture of its color. There the outline is made of shadows, which are always behind them. */
+@supports not (color: light-dark(red, red)) {
+  .textBox textarea {
+    -webkit-text-stroke: 0;
+    text-shadow: .08em 0 var(--outline), -.08em 0 var(--outline), 0 .08em var(--outline), 0 -.08em var(--outline),
+      .057em .057em var(--outline), -.057em .057em var(--outline), .057em -.057em var(--outline), -.057em -.057em var(--outline);
+  }
+}
 
 @media (max-width: 47.5em) {
   .toolbar { padding: 6px 10px; gap: 4px; }

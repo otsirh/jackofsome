@@ -1340,6 +1340,8 @@ from the file to what is saved. Apart from the rules about styles this came out,
 - Before version 119 Chrome asks before a tab is closed only if the event has been given a `returnValue`.
 - Before 118 nothing floats to `inline-start` there, and before 115 it reads `safe center` but centers all the same: what
   is wider than its box then begins where nobody can scroll to.
+- Before 123 it reads `paint-order` as well, and paints the outline of a letter over the letter all the same. In `annotate`
+  nobody could read what they were typing.
 - Chrome 109 cuts a `scroll-margin` off where a box begins that scrolls by itself. That one it does not do. `keepInSight()`
   and `leadToStart()` in the kit know of it.
 
