@@ -124,7 +124,9 @@ test('what a field looks like is drawn as the file has it, also if nothing there
 
 /**
  * On the first page there is a stamp, red all over and with a name on it. The font is not in the file: the site has to look up
- * what its codes stand for. On both pages a program has filled in something and left the drawing to the reader.
+ * what its codes stand for. Chinese codes, but letters that the fonts of every system have: the computers on GitHub have no
+ * Chinese font, and draw nothing that could be found. On both pages a program has filled in something and left the drawing to
+ * the reader.
  */
 const stamped = (() => {
   const filled = (name: string) => `<< /Type /Annot /Subtype /Widget /F 4 /FT /Tx /T (${name}) /V (Maria) /Rect [0 0 20 20] /DA (/Helv 9 Tf 0 g) >>`;
@@ -137,7 +139,7 @@ const stamped = (() => {
     6: filled('landlord'),
     7: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     8: '<< /Type /Annot /Subtype /Stamp /F 4 /Rect [0 0 100 100] /AP << /N 9 0 R >> >>',
-    9: stream('1 0 0 rg 0 0 100 100 re f 0 g BT /F1 24 Tf 10 10 Td <738B4F1F> Tj ET', '/Type /XObject /Subtype /Form /BBox [0 0 100 100] /Resources << /Font << /F1 10 0 R >> >>'),
+    9: stream('1 0 0 rg 0 0 100 100 re f 0 g BT /F1 24 Tf 10 10 Td <004D0061007200690061> Tj ET', '/Type /XObject /Subtype /Form /BBox [0 0 100 100] /Resources << /Font << /F1 10 0 R >> >>'),
     ...outsideFont(10),
   }).bytes;
 })();
