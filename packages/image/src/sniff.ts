@@ -312,6 +312,33 @@ function colorsOf(view: DataView): Box[] {
 
 const isColor = ({ type, from, to }: Box) => type === 'colr' && to - from >= 6;
 
+/** What the numbers in a photo stand for, where no browser can be told. */
+export interface Signal {
+  /** Whose red, green and blue they are. */
+  primaries: 'bt2020' | 'display-p3' | 'srgb';
+  /** How they tell light. By `pq` and `hlg` a camera writes what is brighter than white too, for HDR. */
+  curve: 'pq' | 'hlg' | 'bt709' | 'srgb';
+}
+
+/** The curves by the numbers that video standards give them. */
+const CURVES: Record<number, Signal['curve']> = { 1: 'bt709', 6: 'bt709', 13: 'srgb', 14: 'bt709', 15: 'bt709', 16: 'pq', 18: 'hlg' };
+
+/**
+ * What a HEIC is written in, if it is for HDR or in the far colours of BT.2020. Null for any other: see `heicColorSpace`.
+ * Cameras say it in numbers. A profile that stands beside them counts more, as it does for Apple's programs.
+ */
+export function heicSignal(bytes: Uint8Array): Signal | null {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const said = colorsOf(view);
+  const [numbers] = said;
+  if (!numbers || numbers.to - numbers.from < 8 || said.some(({ from }) => letters(view, from) !== 'nclx')) return null;
+  const [primaries, curve] = [view.getUint16(numbers.from + 4), CURVES[view.getUint16(numbers.from + 6)]];
+  if (isHdr(curve)) return { primaries: primaries === 1 ? 'srgb' : primaries === 12 ? 'display-p3' : 'bt2020', curve };
+  return primaries === 9 && curve ? { primaries: 'bt2020', curve } : null;
+}
+
+export const isHdr = (curve: Signal['curve'] | undefined) => curve === 'pq' || curve === 'hlg';
+
 /**
  * The colours a HEIC file is in. iPhone photos are in Display P3, which reaches further than
  * sRGB: read as sRGB, as libheif hands them over, they come out duller than they are.
