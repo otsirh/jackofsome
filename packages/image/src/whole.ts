@@ -1,7 +1,7 @@
 import { readBytes } from '@jackofsome/kit';
 import { hideGainMap } from './gainMap.ts';
 import { contentEnd, wholeJpeg } from './jpeg.ts';
-import { afterGifPieces, gifColors, heifLengths, letters } from './sniff.ts';
+import { afterGifPieces, gifColors, heicSignal, heifLengths, isHdr, isHeic, letters } from './sniff.ts';
 
 /** What a file lacks: some of its picture, or only something after that, which some browsers ask for and others do not. */
 type Lack = 'picture' | 'rest' | null;
@@ -13,9 +13,9 @@ type Lack = 'picture' | 'rest' | null;
  * Where the file does not tell, it is taken to be whole.
  *
  * The file that comes back is the one to give to a browser. It is the same one whenever it can be, for the browser to read
- * from the disk. A photo with a gain map is a copy that says nothing of it.
+ * from the disk. A photo with a gain map is a copy that says nothing of it. `isHdr` is a HEIC from a camera for HDR.
  */
-export async function inspect(file: Blob): Promise<{ file: Blob; lacks: Lack }> {
+export async function inspect(file: Blob): Promise<{ file: Blob; lacks: Lack; isHdr?: boolean }> {
   const bytes = await readBytes(file);
   const view = new DataView(bytes.buffer);
   const changed = (to: Uint8Array) => new Blob([to as Uint8Array<ArrayBuffer>], { type: file.type });
@@ -33,7 +33,11 @@ export async function inspect(file: Blob): Promise<{ file: Blob; lacks: Lack }> 
   // Neither the pictures in these files nor their tiles ever end in more than a few zeros. So many mean that the rest was never written.
   const written = Math.min(bytes.length, contentEnd(bytes) + 16);
   const lengths = heifLengths(bytes, written);
-  return { file: hideGainMap(bytes) ? changed(bytes) : file, lacks: !lengths || lengths.all <= written ? null : lengths.picture > written ? 'picture' : 'rest' };
+  return {
+    file: hideGainMap(bytes) ? changed(bytes) : file,
+    lacks: !lengths || lengths.all <= written ? null : lengths.picture > written ? 'picture' : 'rest',
+    isHdr: isHeic(bytes) && isHdr(heicSignal(bytes)?.curve),
+  };
 }
 
 /** A PNG is a row of chunks: four bytes of length, four letters of type, the content and a check sum. */
