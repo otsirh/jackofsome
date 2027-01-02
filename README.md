@@ -496,7 +496,8 @@ Cameras by Canon, Sony and Nikon also take photos for HDR: HEIC with ten bits, i
 HLG) and far beyond white. libheif hands that over as it is, and read as sRGB it is flat and dark. So the worker turns it
 into light, and the light into the colors of a normal screen (`signal.ts`): up to three quarters of the light of white
 paper nothing changes, and everything brighter shares the steps that are left. Safari does this by itself, with about half
-the light, as all programs of Apple do.
+the light, as all programs of Apple do. Safari 18 does it only for what it shows in a page, and opens the file much too
+dark, so `openImage()` gives it such a photo by way of an `<img>`.
 Photos from phones also hold a second image, a gain map: how much brighter than white each place may get on a screen for
 HDR. Here it is never wanted. Safari knows that (measured on 2027-01-02 on iPhones with 26.2 to 27.2 and on a Mac with
 27.3), but the build of its engine that the tests run in (Playwright's WebKit 27.2) puts the map on top when a page asks
