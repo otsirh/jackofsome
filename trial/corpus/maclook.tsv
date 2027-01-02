@@ -1,0 +1,9 @@
+pdf.js/test/pdfs/perf_structure_shared_resources.pdf	redact	2	2	draw	pdfkit
+qpdf/examples/qtest/overlay-page/annotations-out.pdf	pages	6	1	draw	pdfkit
+qpdf/qpdf/qtest/qpdf/annotations-same-file.out.pdf	redact	2	2	draw	pdfkit
+pdf-lib/assets/pdfs/with_xfa_fields.pdf	redact	2	2	draw	pdfkit
+pdf.js/test/pdfs/prefilled_f1040.pdf	redact	2	2	draw	pdfkit
+pdfminer/samples/nonfree/f1040nr.pdf	redact	3	3	draw	pdfkit
+pdfbox/pdfbox/src/test/resources/input/rendering/survey.pdf	pages	6	1	draw	pdfkit
+pdfplumber/tests/pdfs/from-oss-fuzz/load/5452007745323008.pdf	pages	2	1	draw	pdfkit
+pdfplumber/tests/pdfs/federal-register-2020-17221.pdf	pages	2	1	draw	pdfkit

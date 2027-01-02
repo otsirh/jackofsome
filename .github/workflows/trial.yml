@@ -1,0 +1,40 @@
+name: Trial
+
+# Thrown away with its branch. What is inside a few public test files, before and after the engines of the PDF tools.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inspect:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: swiftc -O trial/corpus/pdfkit_page.swift -o "$RUNNER_TEMP/kit" && sw_vers
+      - name: Fetch the files
+        run: |
+          mkdir -p "$RUNNER_TEMP/corpora" && cd "$RUNNER_TEMP/corpora"; T="$GITHUB_WORKSPACE/trial/corpus"; cat "$T/maclook.tsv" | cut -f1 | sort -u > wanted.txt
+          part() { grep "^$2/" wanted.txt | sed "s#^$2##" > "wanted-$2.txt"; [ -s "wanted-$2.txt" ] || return 0; git clone -q --depth 1 --filter=blob:none --sparse "https://github.com/$1" "$2" && git -C "$2" sparse-checkout set --no-cone --stdin < "wanted-$2.txt"; }
+          part mozilla/pdf.js pdf.js; part py-pdf/sample-files pypdf; part pdfminer/pdfminer.six pdfminer; part jsvine/pdfplumber pdfplumber; part pymupdf/PyMuPDF pymupdf; part qpdf/qpdf qpdf; part apache/pdfbox pdfbox; part Hopding/pdf-lib pdf-lib
+          for name in maclook; do sed "s#^#$RUNNER_TEMP/corpora/#" "$T/$name.tsv" > "$RUNNER_TEMP/$name.tsv"; cut -f1 "$RUNNER_TEMP/$name.tsv" | awk '!seen[$0]++' > "$RUNNER_TEMP/$name.txt"; done; cat "$RUNNER_TEMP"/*.txt
+      - run: for name in maclook; do ROOT="$PWD" LIST="$RUNNER_TEMP/$name.txt" OUT="$RUNNER_TEMP/out-$name" ONLY=pages,redact CUT=600 PATIENCE=240 LIMIT=20 node trial/corpus/drive.mjs; done
+      - run: ROOT="$PWD" LIST="$RUNNER_TEMP/maclook.tsv" OUT="$RUNNER_TEMP/out-maclook" SHOTS="$RUNNER_TEMP/shots" KIT="$RUNNER_TEMP/kit" node --experimental-transform-types --no-warnings trial/corpus/cutlook.mts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: maclook
+          path: ${{ runner.temp }}/shots/
