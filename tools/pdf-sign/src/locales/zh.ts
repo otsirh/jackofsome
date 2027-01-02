@@ -11,7 +11,7 @@ const texts: Texts = {
   opening: '正在打开…',
   openErrors: {
     invalid: '无法将此文件作为 PDF 打开。它可能已损坏，或者是其他类型的文件。如果能用其他程序打开，请在其中打印为 PDF，再试试新文件。',
-    word: '这是 Word 文件。请在 Word、Pages 或 Google Docs 中打开，存为 PDF 后拖到这里。',
+    word: '这是 Word 文件。请在 Word、Pages 或 Google 文档中打开，存为 PDF 后拖到这里。',
     xfa: '这是 XFA 表单，只能用 Adobe Reader 打开。请在其中打印为 PDF，再试试新文件。',
     'no-pages': '此 PDF 中没有找到任何页面。请重新生成一份，或请发送者提供新文件。',
   },
@@ -70,7 +70,7 @@ const texts: Texts = {
   asksForPassword: '此表单中有密码字段。写进 PDF 的密码无法保密，因此在这里不能填写。',
   unsupported: (page: number, text: string, chars: string) => `第 ${page} 页的“${text}”中，以下字符无法写入 PDF：${chars}。请删除后重试。`,
   unknownSymbol: (code: string) => `${code}（未知符号）`,
-  exportFailed: '无法存储文件。你的修改仍然保留。请重试。',
+  exportFailed: '无法保存文件。你的修改仍然保留。请重试。',
   leftOut: (fields: string) => `文件中缺少你在以下字段填写的内容：${fields}。请先用其他程序填好，再发送文件。`,
   unseen: (pages: string) => `有些程序可能不会显示你在第 ${pages} 页添加的内容。请用其他程序将文档打印为 PDF，再试试新文件。`,
   noRoom: `文字太长，字段放不下，末尾部分不会显示在文件中。${shorten}`,
@@ -78,7 +78,7 @@ const texts: Texts = {
   tooLong: (page: number) => `第 ${page} 页上的文字太长，页面放不下，末尾部分不会写入文件。请缩短文字，或把其余内容写在另一页上。`,
   downloadAnyway: '仍然下载',
   shareAnyway: '仍然共享',
-  notSaved: '文件尚未存储。你的修改仍然保留。',
+  notSaved: '文件尚未保存。你的修改仍然保留。',
   reloadLoses: '重新加载后，你的修改将会丢失。',
   unsaved: '你有尚未下载的修改。要放弃吗？',
 
@@ -105,7 +105,7 @@ const texts: Texts = {
   signatureForgotten: '已删除保存在此浏览器中的签名。',
   signatureDamaged: '保存在此浏览器中的签名已损坏。请创建新签名。',
   signatureNotKept: '无法在此浏览器中保存你的签名。你仍然可以放置它，但下次需要重新创建。',
-  signatureFailed: (page: number) => `由于第 ${page} 页上的签名，无法存储文件。请删除该签名并创建新签名。`,
+  signatureFailed: (page: number) => `由于第 ${page} 页上的签名，无法保存文件。请删除该签名并创建新签名。`,
 };
 
 export default texts;
