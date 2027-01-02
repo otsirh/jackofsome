@@ -42,6 +42,9 @@
 body { margin: 0; padding-bottom: var(--beyond, 0); background: var(--bg); color: var(--ink); font: 400 1rem/1.5 var(--font); overflow-wrap: anywhere; }
 h1, h2, p { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
+/* What is pressed is the button, and not the picture or the word in it. If that gives way to another one before the button is let
+   go, as when a page has been drawn sharper, Chromium and Safari would forget the whole press. */
+button > * { pointer-events: none; }
 /* Beside words that go on in the next line, an icon stays as wide as it is. */
 svg { flex: none; }
 :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }

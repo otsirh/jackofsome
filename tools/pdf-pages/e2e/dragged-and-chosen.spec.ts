@@ -14,3 +14,19 @@ test('a page is dragged without being chosen, and chosen by the next click, howe
   await tiles.nth(0).click();
   await expect(tiles.nth(0)).toHaveAttribute('aria-pressed', 'true');
 });
+
+// Chrome and Safari forget a press if the thing that was pressed is gone by the time that the mouse is let go.
+test('a page that is pressed is chosen, also if its small picture is drawn anew meanwhile', async ({ page, site }) => {
+  await site.open('/pdf-pages');
+  await site.drop(await pdf('contract.pdf', ['First', 'Second']));
+  const tile = page.getByRole('button', { name: /^Page 2\. / });
+  const picture = (await tile.locator('canvas').elementHandle())!;
+  const { x, y } = (await tile.boundingBox())!;
+  await page.mouse.move(x + 40, y + 40);
+  await page.mouse.down();
+  // All pages get a little less room, and each small picture is made for its own.
+  await page.getByRole('list').filter({ has: tile }).evaluate((list) => { list.style.paddingInlineEnd = '4px'; });
+  await expect.poll(() => picture.evaluate((canvas) => canvas.isConnected)).toBe(false);
+  await page.mouse.up();
+  await expect(tile).toHaveAttribute('aria-pressed', 'true');
+});
