@@ -79,8 +79,28 @@ async function lookOver(spreadOut: string): Promise<string[]> {
       while (at && !/absolute|fixed|sticky/.test(getComputedStyle(at).position)) at = at.parentElement;
       return at;
     };
+    /** Whether some of it can be seen: not if it is cut down to one pixel together with what it is in. */
+    const isShown = (boxes: Iterable<DOMRect>, holder: Element) =>
+      [...boxes].some((box) => {
+        const { left, right, top, bottom } = inSight(box, holder);
+        return right - left > 2 && bottom - top > 2;
+      });
+    /** What a button has to show: a sign, or words. */
+    const saysSomething = (button: Element) => {
+      if ([...button.querySelectorAll('svg, img')].some((sign) => isSeen(sign) && isShown(sign.getClientRects(), sign.parentElement!))) return true;
+      const texts = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const holder = texts.currentNode.parentElement!;
+        const range = document.createRange();
+        range.selectNode(texts.currentNode);
+        if (isSeen(holder) && isShown(range.getClientRects(), holder)) return true;
+      }
+      return false;
+    };
     for (const element of [root, ...document.querySelectorAll('body *')]) {
       if (!isSeen(element)) continue;
+      // Where there is little room, a button leaves out its words. If its sign goes with them, nobody knows what it is for.
+      if (element.matches('button, a') && element.querySelector('svg, img') && !saysSomething(element)) found.add(`${nameOf(element)} is there, but nothing is to be seen on it`);
       const { overflowX, textOverflow } = getComputedStyle(element);
       const wide = element.scrollWidth - element.clientWidth;
       const canCut = element === root || (overflowX !== 'visible' && textOverflow !== 'ellipsis' && !element.matches(`${SCROLLED}, input, select`));

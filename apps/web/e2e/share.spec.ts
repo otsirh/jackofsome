@@ -295,6 +295,21 @@ for (const [tool, work] of Object.entries(AT_WORK)) {
   });
 }
 
+for (const [tool, work] of Object.entries(AT_WORK)) {
+  test(`there is room for the button that shares on the smallest phones: ${tool}`, async ({ page, site, browserName, isMobile }) => {
+    test.skip(!isMobile && browserName !== 'chromium', 'Only phones have it, and they have the engine of Safari or of Chrome');
+    test.slow();
+    await beOnAPhone(page, { isIphone: true });
+    await site.open(`/${tool}`, { storage });
+    await work(page, site);
+    for (const [width, height] of [[320, 568], [568, 320]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(page.getByRole('button', { name: 'Share' }).first()).toBeVisible();
+      await site.expectToFit(`${tool} at ${width} by ${height}`);
+    }
+  });
+}
+
 /** Runs in the page. How high the bar is, and the words of a busy button that are broken where nothing says that they may be. */
 function barWhileBusy(): { height: number; broken: string[] } {
   const bar = document.querySelector<HTMLElement>('.toolbar')!;

@@ -103,7 +103,9 @@
   .size { width: 1.875rem; }
   .finish:has(:global(.btn-share)) { gap: 4px; }
   .finish :global(.btn-share) + :global(.btn) svg { display: block; }
-  .finish :global(.btn-share) + :global(.btn) span { display: none; }
+  /* Only its sign is there, also while the file is being made: it is paler then. */
+  .finish :global(.btn-share) + :global(.btn) span:not(:global(.btn-states), :global(.btn-words)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .finish :global(.btn-share) + :global(.btn) :global(.btn-words) { visibility: visible !important; }
 }
 
 /* A low window: tokens.css says which. The tools and what they made keep their row, and the colors go to the side of the picture. */
@@ -125,8 +127,9 @@
   .toolbar:has(:global(.btn-share)) .group > :global(.btn) { min-width: 2.125rem; padding: 0 6px; }
   .finish:has(:global(.btn-share)) { gap: 2px; }
   .finish svg { display: block; }
-  /* Not shown, but there for a screen reader, which reads out that something was copied. */
-  .finish span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* Not shown, but there for a screen reader, which reads out that something was copied, or that the file is still being made. */
+  .finish span:not(:global(.btn-states), :global(.btn-words)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .finish :global(.btn-words) { visibility: visible !important; }
 }
 
 @media (forced-colors: active) {
