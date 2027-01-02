@@ -1470,6 +1470,18 @@ that browser is over, and nothing has to be done. Once all three are gone, take 
 `deploy` needs it, what is about it out of `packages/deploy/test/workflows.test.ts`, and out of `packages/e2e` the
 folder, `container.ts` and `tryOldest.ts`. What is left is `ageBrowser()` and the list.
 
+**The Safari of iPhones is tried once a week** (`.github/workflows/iphones.yml`), and whenever somebody asks for it:
+Actions → iPhones → Run workflow. Most people open such a site on a phone, and Playwright's WebKit is not Safari, but
+another build on another system. Xcode plays iPhones on a Mac. In every iOS that it has on GitHub's `macos-latest`, each
+tool goes once from a file to what is saved, and then into what was saved, with the rounds of the oldest browsers. On
+2027-01-02 every tool did so in iOS 18.5, 18.6, 26.0, 26.1, 26.2, 26.4 and 26.5. What only an iPhone brings comes on top
+(`packages/e2e/e2e/iphone.spec.ts`): a HEIC that says where it was taken, a photo of 48 megapixels, a signature drawn
+with a finger, a contract of 300 pages read to its end, and every tool from the right to the left.
+
+What this does not see: The finger is made up by a script, so it does not scroll the page or make it larger, and nobody
+types on the keyboard of the iPhone. Nobody answers when Safari asks whether to save a file, and nobody opens the share
+sheet. The site is tried with its connection only, and nothing is printed. And such an iPhone has the memory of the Mac.
+
 A file is called damaged only if pdf.js has said so (`packages/pdf/src/blame.ts`), and if it does not have a lock that
 nobody can open here (see [Locked PDF files](#locked-pdf-files)). Whatever else goes wrong while a PDF is opened comes
 out of `whyNotOpened()` as `browser`, and the tool says that this browser could not open the file, and what to do. The
@@ -1650,6 +1662,10 @@ run for a while.
 Once a week `.github/workflows/random.yml` tries the promises (see "Made-up inputs") for about half an hour, on what is
 in `main` and with inputs that no run had before. It changes nothing and has no key. If it fails, its log has the
 `SEED`.
+
+On another day of the week `.github/workflows/iphones.yml` takes every tool through the Safari of iPhones (see "Which
+browsers"). With three versions of iOS that takes half an hour. Nothing waits for that one either. An iOS that does not
+come up is only a warning on the page of the run.
 
 At times GitHub has no Mac to spare (seen on 2027-01-01). A job that has waited a quarter of an hour for one in vain is
 cancelled, with the words "The job was not acquired by Runner", and nothing is uploaded. Nothing is wrong with the site
