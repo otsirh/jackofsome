@@ -59,7 +59,7 @@ const texts: Texts = {
   tooShort: 'Una letra o una cifra suelta aparece en casi todas las páginas, por eso no se buscó. Búscalas tú:',
   unread: 'El archivo no indica qué letra es «\ufffd», así que la búsqueda pudo pasar por alto estos textos. Búscalos tú:',
   unreadOn: (pages: string) => `En la página ${pages} el archivo no indica cuál es cada letra, así que la búsqueda pudo pasar algo por alto. Revísala tú.`,
-  nothingToSearch: 'Debajo de los recuadros no había texto que buscar: la página es un escaneo o los recuadros solo tapan imágenes.',
+  nothingToSearch: 'Debajo de los recuadros no había texto que buscar: la página es un escaneo o los recuadros solo tapan imágenes y zonas vacías.',
   renamed: 'El nombre del archivo contenía lo que has tapado, así que el archivo nuevo tiene otro nombre.',
   blind: 'En las imágenes y las páginas escaneadas no se puede buscar texto. Revísalas tú.',
   dropped: 'El archivo nuevo no incluye el título, el autor ni los marcadores del original, ni los archivos adjuntos al documento en su conjunto. Las demás páginas conservan todo lo que se ve en ellas, incluidos los comentarios y los campos rellenados.',

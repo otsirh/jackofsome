@@ -57,7 +57,7 @@ const texts = {
   // The sign "\ufffd" is shown for a letter that cannot be read.
   unread: 'The file does not say which letter “\ufffd” is, so the search may have missed these. Look for them yourself:',
   unreadOn: (pages: string) => `On page ${pages} the file does not say what every letter is, so the search may have missed something there. Look there yourself.`,
-  nothingToSearch: 'There was no text under the boxes to search for: the page is a scan, or the boxes cover only pictures.',
+  nothingToSearch: 'There was no text under the boxes to search for: the page is a scan, or the boxes cover only pictures and empty space.',
   renamed: 'The name of the file contained what you covered, so the new file has a different name.',
   blind: 'Text inside pictures and scanned pages cannot be searched. Look through those yourself.',
   dropped: 'The new file leaves out the title, author and bookmarks of the original, and the files attached to the document as a whole. The other pages keep all that they show, comments and filled-in fields included.',

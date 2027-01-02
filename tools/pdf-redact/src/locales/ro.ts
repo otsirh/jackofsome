@@ -67,7 +67,7 @@ const texts: Texts = {
   tooShort: 'O literă sau o cifră izolată apare pe aproape fiecare pagină, de aceea nu a fost căutată. Caută-le tu:',
   unread: 'Fișierul nu spune ce literă este „\ufffd”, așa că este posibil ca aceste texte să fi scăpat la căutare. Caută-le tu:',
   unreadOn: (pages: string) => `La pagina ${pages}, fișierul nu spune despre fiecare literă care este, așa că este posibil ca ceva să fi scăpat la căutare. Verific-o tu.`,
-  nothingToSearch: 'Sub dreptunghiuri nu era text de căutat: pagina este scanată sau dreptunghiurile acoperă doar imagini.',
+  nothingToSearch: 'Sub dreptunghiuri nu era text de căutat: pagina este scanată sau dreptunghiurile acoperă doar imagini și locuri goale.',
   renamed: 'Numele fișierului conținea ce ai acoperit, așa că fișierul nou are alt nume.',
   blind: 'Textul din imagini și din paginile scanate nu poate fi căutat. Verifică-le tu.',
   dropped: 'Fișierul nou nu preia titlul, autorul și marcajele din original, nici fișierele atașate la întregul document. Celelalte pagini păstrează tot ce se vede pe ele, inclusiv comentariile și câmpurile completate.',

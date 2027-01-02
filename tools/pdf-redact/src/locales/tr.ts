@@ -55,7 +55,7 @@ const texts: Texts = {
   tooShort: 'Tek bir harf ya da rakam neredeyse her sayfada bulunur, bu yüzden aranmadı. Bunları kendiniz arayın:',
   unread: 'Dosya “\ufffd” yerinde hangi harfin olduğunu belirtmiyor, bu yüzden arama bunları atlamış olabilir. Bunları kendiniz arayın:',
   unreadOn: (pages: string) => `Dosya, sayfa ${pages} üzerindeki her karakterin hangi harf olduğunu belirtmiyor, bu yüzden arama orada bir şeyi atlamış olabilir. Orayı kendiniz gözden geçirin.`,
-  nothingToSearch: 'Kutuların altında aranacak metin yoktu: sayfa taranmış ya da kutular yalnızca resimleri örtüyor.',
+  nothingToSearch: 'Kutuların altında aranacak metin yoktu: sayfa taranmış ya da kutular yalnızca resimleri ve boş yerleri örtüyor.',
   renamed: 'Dosyanın adında örttüğünüz bilgi vardı, bu yüzden yeni dosyanın adı farklı.',
   blind: 'Resimlerin ve taranmış sayfaların içindeki metin aranamaz. Onları kendiniz gözden geçirin.',
   dropped: 'Yeni dosyada özgün dosyanın başlığı, yazarı ve yer imleri ile belgenin tamamına eklenmiş dosyalar yer almaz. Diğer sayfalar, yorumlar ve doldurulmuş alanlar dahil, üzerlerinde görünen her şeyi korur.',

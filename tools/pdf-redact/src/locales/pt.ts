@@ -58,7 +58,7 @@ const texts: Texts = {
   tooShort: 'Uma letra ou um algarismo isolado aparece em quase todas as páginas, por isso não foi pesquisado. Procure-os por conta própria:',
   unread: 'O arquivo não informa qual letra é “\ufffd”, por isso a pesquisa pode ter deixado passar estes textos. Procure-os por conta própria:',
   unreadOn: (pages: string) => `Na página ${pages}, o arquivo nem sempre informa qual é a letra, por isso a pesquisa pode ter deixado passar algo. Confira essa página por conta própria.`,
-  nothingToSearch: 'Não havia texto embaixo das tarjas para pesquisar: a página é digitalizada ou as tarjas cobrem apenas imagens.',
+  nothingToSearch: 'Não havia texto embaixo das tarjas para pesquisar: a página é digitalizada ou as tarjas cobrem apenas imagens e áreas vazias.',
   renamed: 'O nome do arquivo continha o que você cobriu, por isso o novo arquivo tem outro nome.',
   blind: 'Não dá para pesquisar texto dentro de imagens e páginas digitalizadas. Confira essas por conta própria.',
   dropped: 'O novo arquivo não leva o título, o autor nem os marcadores do original, nem os arquivos anexados ao documento como um todo. As outras páginas mantêm tudo o que mostram, inclusive comentários e campos preenchidos.',

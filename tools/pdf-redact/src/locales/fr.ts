@@ -58,7 +58,7 @@ const texts: Texts = {
   tooShort: 'Une lettre ou un chiffre isolé figure sur presque toutes les pages et n’a donc pas été recherché. Cherchez-les vous-même :',
   unread: 'Le fichier n’indique pas quelle lettre est « \ufffd », la recherche a donc pu manquer ces textes. Cherchez-les vous-même :',
   unreadOn: (pages: string) => `À la page ${pages}, le fichier n’indique pas toujours de quelle lettre il s’agit, la recherche a donc pu manquer quelque chose. Vérifiez cette page vous-même.`,
-  nothingToSearch: 'Il n’y avait pas de texte à rechercher sous les rectangles : la page est un scan, ou les rectangles ne couvrent que des images.',
+  nothingToSearch: 'Il n’y avait pas de texte à rechercher sous les rectangles : la page est un scan, ou les rectangles ne couvrent que des images et des endroits vides.',
   renamed: 'Le nom du fichier contenait ce que vous avez couvert : le nouveau fichier porte donc un autre nom.',
   blind: 'Le texte contenu dans les images et les pages scannées ne peut pas être recherché. Vérifiez-les vous-même.',
   dropped: 'Le nouveau fichier ne reprend ni le titre, ni l’auteur, ni les signets de l’original, ni les fichiers joints au document dans son ensemble. Les autres pages gardent tout ce qu’on y voit, y compris les commentaires et les champs remplis.',

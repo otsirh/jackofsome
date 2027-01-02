@@ -58,7 +58,7 @@ const texts: Texts = {
   tooShort: 'Una singola lettera o cifra compare in quasi tutte le pagine, quindi non è stata cercata. Cercale tu:',
   unread: 'Il file non dice quale lettera sia «\ufffd», quindi alla ricerca possono essere sfuggiti questi testi. Cercali tu:',
   unreadOn: (pages: string) => `A pagina ${pages} il file non dice di ogni lettera quale sia, quindi alla ricerca può essere sfuggito qualcosa. Controllala tu.`,
-  nothingToSearch: 'Sotto i riquadri non c’era testo da cercare: la pagina è una scansione, oppure i riquadri coprono solo immagini.',
+  nothingToSearch: 'Sotto i riquadri non c’era testo da cercare: la pagina è una scansione, oppure i riquadri coprono solo immagini e punti vuoti.',
   renamed: 'Il nome del file conteneva ciò che hai coperto, quindi il nuovo file ha un altro nome.',
   blind: 'Il testo dentro le immagini e le pagine scansionate non si può cercare. Controllale tu.',
   dropped: 'Il nuovo file non riporta titolo, autore e segnalibri dell’originale, né i file allegati al documento nel suo insieme. Le altre pagine conservano tutto ciò che mostrano, compresi i commenti e i campi compilati.',

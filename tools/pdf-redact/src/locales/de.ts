@@ -58,7 +58,7 @@ const texts: Texts = {
   tooShort: 'Ein einzelner Buchstabe oder eine einzelne Ziffer steht auf fast jeder Seite, deshalb wurde nicht danach gesucht. Sieh selbst nach:',
   unread: 'Die Datei verrät nicht, welcher Buchstabe „\ufffd“ ist, deshalb kann die Suche diese Texte übersehen haben. Sieh selbst nach:',
   unreadOn: (pages: string) => `Auf Seite ${pages} verrät die Datei nicht bei jedem Buchstaben, welcher es ist, deshalb kann die Suche dort etwas übersehen haben. Sieh dort selbst nach.`,
-  nothingToSearch: 'Unter den Balken stand kein Text, nach dem sich suchen ließe: Die Seite ist ein Scan, oder die Balken verdecken nur Bilder.',
+  nothingToSearch: 'Unter den Balken stand kein Text, nach dem sich suchen ließe: Die Seite ist ein Scan, oder die Balken verdecken nur Bilder und leere Stellen.',
   renamed: 'Der Dateiname enthielt das Verdeckte, deshalb hat die neue Datei einen anderen Namen.',
   blind: 'Text in Bildern und gescannten Seiten lässt sich nicht durchsuchen. Sieh diese selbst durch.',
   dropped: 'Titel, Autor und Lesezeichen des Originals sind in der neuen Datei nicht enthalten, ebenso wenig die Dateien, die an das Dokument als Ganzes angehängt waren. Die übrigen Seiten behalten alles, was auf ihnen zu sehen ist, auch Kommentare und ausgefüllte Felder.',

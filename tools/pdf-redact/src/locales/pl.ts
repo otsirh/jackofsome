@@ -71,7 +71,7 @@ const texts: Texts = {
   tooShort: 'Pojedyncza litera lub cyfra występuje na prawie każdej stronie, dlatego nie była wyszukiwana. Te sprawdź samodzielnie:',
   unread: 'Plik nie podaje, jaką literą jest „\ufffd”, dlatego wyszukiwanie mogło pominąć te teksty. Sprawdź je samodzielnie:',
   unreadOn: (pages: string) => `Na stronie ${pages} plik nie przy każdej literze podaje, jaka to litera, dlatego wyszukiwanie mogło coś pominąć. Przejrzyj ją samodzielnie.`,
-  nothingToSearch: 'Pod prostokątami nie było tekstu do wyszukania: strona jest skanem albo prostokąty zakrywają tylko obrazy.',
+  nothingToSearch: 'Pod prostokątami nie było tekstu do wyszukania: strona jest skanem albo prostokąty zakrywają tylko obrazy i puste miejsca.',
   renamed: 'Nazwa pliku zawierała to, co zakryto, dlatego nowy plik ma inną nazwę.',
   blind: 'Tekstu w obrazach i na zeskanowanych stronach nie da się wyszukać. Przejrzyj je samodzielnie.',
   dropped: 'Nowy plik nie zawiera tytułu, autora ani zakładek z oryginału, ani plików załączonych do całego dokumentu. Pozostałe strony zachowują wszystko, co na nich widać, także komentarze i wypełnione pola.',

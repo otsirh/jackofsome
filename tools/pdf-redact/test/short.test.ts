@@ -18,6 +18,7 @@ import { isSought, read, says } from '../src/engine/same.ts';
 import type { Closed } from '../src/engine/unseen.ts';
 import en from '../src/locales/en.ts';
 import { Outcome } from '../src/Outcome.tsx';
+import { download } from './download.ts';
 
 const n = PDFName.of;
 const [WIDTH, HEIGHT, SIZE, LEFT, TOP, LINE] = [500, 800, 10, 20, 40, 20];
@@ -619,6 +620,14 @@ describe('what the tool says it has searched for', () => {
     // There was a text, so it is not a scan or a picture that was covered.
     expect(text).not.toContain(en.nothingToSearch);
     expect(await panel([])).toContain(en.nothingToSearch);
+  });
+
+  test('is nothing for a box on blank paper, and that is neither a scan nor a picture', async () => {
+    const blank = await PDFDocument.create();
+    blank.addPage([300, 200]);
+    const { saved } = await download(await blank.save(), [{ page: 0, x: 40, y: 40, width: 100, height: 20 }]);
+    expect(saved).toMatchObject({ searched: [], tooShort: [], unread: [], leftovers: [] });
+    expect(await panel([])).toContain('the boxes cover only pictures and empty space');
   });
 
   test('does not leave out what is too short when something else was found', async () => {
