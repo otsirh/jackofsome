@@ -145,3 +145,15 @@ export function toTell(form: Form, work: Work): { refused: Widget[]; altered: Wi
   }
   return { refused, altered };
 }
+
+/** The totals that are shown otherwise than before, each with its name. They stand elsewhere than the person is, so only the eyes would tell. */
+export function newTotals(form: Form, before: Work, after: Work): string[] {
+  const shown = (work: Work, widget: Widget) => lookOf(form, work, widget) ?? valueIn(form, work, widget.field);
+  const totals = form.places.filter((widget) =>
+    widget.kind === 'text' && widget.isTotal && !widget.isHidden && shown(before, widget) !== shown(after, widget));
+  // One can stand in several places.
+  return [...new Set(totals.map((widget) => `${widget.label}: ${shown(after, widget) as string}`))];
+}
+
+/** The first of them in a row. Nobody takes in more at once. */
+export const few = (some: string[]): string => (some.length > 5 ? `${some.slice(0, 5).join(', ')}…` : some.join(', '));

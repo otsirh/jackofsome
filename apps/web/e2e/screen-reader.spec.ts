@@ -1,4 +1,4 @@
-import { expect, pdf, png, quarters, test } from '@jackofsome/e2e';
+import { expect, invoice, pdf, png, quarters, test } from '@jackofsome/e2e';
 import type { Page } from '@playwright/test';
 
 // What somebody hears who does not see the screen: README, "For somebody who does not see the screen". A screen reader itself
@@ -88,6 +88,21 @@ test('of several pictures it is said once how much they take now', async ({ page
   await page.getByRole('textbox').nth(1).fill('100');
   await expect.poll(async () => (await site.heard()).slice(before)).toEqual([expect.stringMatching(/^[\d.]+\s[kK]?B, now [\d.]+\s[kK]?B$/)]);
   await site.expectAccessible();
+});
+
+test('a form says its new totals, once somebody has left a field and not while they write', async ({ page, site }) => {
+  await page.clock.install();
+  await site.open('/pdf-sign');
+  await site.drop(invoice('invoice.pdf', { quantity: '2', price: '5' }));
+  const price = page.getByRole('textbox', { name: 'price', exact: true });
+  await price.fill('10');
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await price.press('Tab');
+  await expect(page.getByRole('textbox', { name: 'all', exact: true })).toHaveValue('24.00');
+  // First it has to say where the keyboard is now.
+  expect(await site.heard()).not.toContainEqual(expect.stringContaining('total'));
+  await page.clock.runFor(1000);
+  await expect.poll(() => site.heard()).toContainEqual(expect.stringMatching(/^amount: 20\.00, .*total: 20\.00, vat: 4\.00, all: 24\.00$/));
 });
 
 test('what a button has done is said, where only the eyes could tell', async ({ page, site, browserName }) => {
