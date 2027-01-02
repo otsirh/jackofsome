@@ -15,8 +15,8 @@ const texts: Texts = {
     open: 'Ce navigateur ne peut pas ouvrir cette image.',
     tooLarge: 'Cette image est trop grande pour ce navigateur. Indiquez une limite plus petite pour le grand côté.',
   },
-  capped: 'Ce navigateur n’a pas la place pour une image aussi grande : elle a donc été réduite.',
-  clean: 'Les nouveaux fichiers ne gardent rien de l’appareil photo, par exemple le lieu de la prise de vue.',
+  capped: 'Ce navigateur n’a pas la place pour une image aussi grande : elle a donc été réduite.',
+  clean: 'Les nouveaux fichiers ne gardent rien de l’appareil photo, pas même le lieu de la prise de vue.',
 };
 
 export default texts;

@@ -1,7 +1,7 @@
 import type { Texts } from './en.ts';
 
 const texts: Texts = {
-  cutOff: 'Le fichier n’est pas complet : il manque une partie de l’image. Téléchargez-le ou copiez-le à nouveau.',
+  cutOff: 'Le fichier n’est pas complet : il manque une partie de l’image. Téléchargez-le ou copiez-le à nouveau.',
   mistake: 'Ce dessin contient une erreur, les navigateurs ne peuvent donc pas l’afficher. Ouvrez-le dans le programme qui l’a créé et enregistrez-le à nouveau.',
   endless: 'Ce dessin répète ses éléments tellement de fois que le navigateur n’en finirait jamais. Enregistrez-le au format PNG dans le programme qui l’a créé.',
   blank: 'Il n’y a rien à voir dans ce dessin.',

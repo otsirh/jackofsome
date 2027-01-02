@@ -26,7 +26,7 @@ export const description: Localized<string> = {
   en: 'Browse JSON as a tree, format it, or find where it is broken.',
   de: 'JSON als Baum ansehen, formatieren oder den Fehler finden.',
   es: 'Explora JSON como árbol, dale formato o encuentra dónde está roto.',
-  fr: 'Parcourez le JSON en arborescence, formatez-le ou trouvez où il est cassé.',
+  fr: 'Parcourez le JSON en arborescence, formatez-le ou trouvez où est l’erreur.',
   it: 'Esplora il JSON ad albero, formattalo o trova dove è rotto.',
   pl: 'Przeglądaj JSON jako drzewo, formatuj go lub znajdź błąd.',
   pt: 'Navegue pelo JSON em árvore, formate ou descubra onde está o erro.',

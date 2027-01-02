@@ -33,8 +33,8 @@ const texts: Texts = {
     tap: 'Touchez maintenant le coin opposé.',
   },
   target: {
-    click: 'Cliquez maintenant sur ce qu’elle doit montrer. Échap annule.',
-    tap: 'Touchez maintenant ce qu’elle doit montrer.',
+    click: 'Cliquez maintenant sur ce que la flèche doit montrer. Échap annule.',
+    tap: 'Touchez maintenant ce que la flèche doit montrer.',
   },
 
   keys: {
@@ -68,7 +68,7 @@ const texts: Texts = {
   download: 'Télécharger',
   downloadFailed: 'Impossible d’enregistrer l’image. Vos modifications sont toujours là. Essayez de rogner une partie plus petite.',
   tooLarge: 'Cette image est trop grande pour ce navigateur. Vos modifications sont toujours là. Essayez de rogner une partie plus petite.',
-  capped: 'Ce navigateur n’a pas la place pour une image aussi grande : elle a donc été réduite.',
+  capped: 'Ce navigateur n’a pas la place pour une image aussi grande : elle a donc été réduite.',
   tooLong: 'Le texte est trop long pour l’image, et la fin manquera. Raccourcissez-le.',
   unsaved: 'Vous avez des modifications non copiées ni téléchargées. Les abandonner ?',
   canvas: 'Image annotée',
