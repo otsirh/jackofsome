@@ -46,7 +46,7 @@ function changed(before: string, more = ''): string {
 }
 
 /** Objects the way most programs of today write them: all but the streams are packed into one, and so is the list of contents. */
-function packed(objects: Objects, before = HEADER, more = ''): string {
+export function packed(objects: Objects, before = HEADER, more = ''): string {
   const inside = Object.entries(objects).filter((object): object is [string, string] => typeof object[1] === 'string');
   const streams = Object.entries(objects).filter(([, object]) => typeof object !== 'string');
   let content = '';

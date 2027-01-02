@@ -5,7 +5,9 @@ import { addBookmarks, bookmarksTo } from '../src/copy/bookmarks.ts';
 import { FreeNames } from '../src/copy/names.ts';
 import { PageCopier } from '../src/copy/pages.ts';
 import { leaveBehind } from '../src/copy/shared.ts';
+import { Reader } from '../src/objects.ts';
 import { load, save } from '../src/write.ts';
+import { packed, written } from './damaged.ts';
 
 const n = PDFName.of;
 const A4: [number, number] = [595, 842];
@@ -173,6 +175,19 @@ describe('a file with hundreds of thousands of objects', () => {
     catalog.set(n('Outlines'), context.obj({ First: chapters[0] }));
     expect(await bookmarksOfFirst(doc)).toEqual(['kept']);
   });
+});
+
+test('a pack is read once, also if the list in front of it breaks off, and not again for each object that should be in it', async () => {
+  const objects = Object.fromEntries(Array.from({ length: 200 }, (_, index) => [100 + index, `<< /Index ${index} >>`]));
+  const sound = packed(objects, Buffer.from(written()).toString('latin1'));
+  const file = new Uint8Array(Buffer.from(sound.replace(/ 299 \d+ /, (entry) => ' 299 x '.padEnd(entry.length)), 'latin1'));
+  const next = vi.spyOn(Reader.prototype, 'next');
+  const doc = await load(file, null);
+  const steps = next.mock.calls.length;
+  next.mockRestore();
+  expect(doc.getPageCount()).toBe(3);
+  // The list has two numbers for each of them.
+  expect(steps).toBeLessThan(1000);
 });
 
 test('the page gets its turn after every fifty objects that are written, however these are packed', async () => {

@@ -250,25 +250,24 @@ export class Places implements Around {
     const place = streams.get(stream as PDFRawStream);
     const { bytes, from } = place && !place.key && plain === (stream as PDFRawStream).contents ? { bytes: this.file, from: place.from } : { bytes: plain, from: 0 };
 
-    // In front is the number of each object, and where it begins.
-    const list = new Reader(this, bytes, from, from + plain.length);
-    const numbers: number[] = [];
-    const starts: number[] = [];
-    while (numbers.length < count) {
-      const [own, start] = [list.next(), list.next()];
-      if (!isInteger(own) || !isInteger(start)) throw new Unreadable('This is no number of an object in a pack');
-      // The list of contents may be wrong about where in the pack an object is. What the pack says counts.
-      const place = this.placeOf(own);
-      if (place?.at === number) place.generation = numbers.length;
-      numbers.push(own);
-      starts.push(start);
-    }
-
     const pack: Pack = { objects: [] };
     try {
       for (const [index, start] of starts.entries()) {
         const next = starts[index + 1] ?? NaN;
         if (next < start) throw new Unreadable('The objects in the pack are not in their order');
+      // In front is the number of each object, and where it begins.
+      const list = new Reader(this, bytes, from, from + plain.length);
+      const numbers: number[] = [];
+      const starts: number[] = [];
+      while (numbers.length < count) {
+        const [own, start] = [list.next(), list.next()];
+        if (!isInteger(own) || !isInteger(start)) throw new Unreadable('This is no number of an object in a pack');
+        // The list of contents may be wrong about where in the pack an object is. What the pack says counts.
+        const place = this.placeOf(own);
+        if (place?.at === number) place.generation = numbers.length;
+        numbers.push(own);
+        starts.push(start);
+      }
         // Each ends where the next one begins, even if it is not complete. The last one goes on as far as there is something.
         const object = asObject(new Reader(this, bytes, from + first + start, from + first + next || bytes.length).next());
         pack.objects.push(object);
@@ -282,6 +281,7 @@ export class Places implements Around {
     this.packs.set(number, pack);
     return pack;
   }
+    // Also if nothing in it can be read: it is opened for each object that should be there.
 
   /** The dictionary that leads to everything else in the file. */
   private findTrailer(): PDFDict {
