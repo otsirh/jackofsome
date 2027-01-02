@@ -204,6 +204,16 @@ test('pictures of any kind it does not know for safe are left alone, byte for by
     GuessedInNoKnownWay: (doc) => picture(doc, flat(30_100, 39), {
       Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', DecodeParms: { Predictor: 16, Colors: 3, Columns: 100 },
     }),
+    StencilByANumber: (doc) => picture(doc, flat(10_000, 46), { Width: 100, Height: 100, ColorSpace: 'DeviceGray', Filter: 'FlateDecode', ImageMask: 1 }),
+    // The settings are in a list and the way of packing is not, or the other way round. pdf.js passes over them then, and shows the guesses.
+    SettingsInAList: (doc) => picture(doc, flat(30_100, 43), {
+      Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', DecodeParms: [{ Predictor: 2, Colors: 3, Columns: 100 }],
+    }),
+    SettingsAlone: (doc) => picture(doc, flat(30_100, 44), {
+      Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: ['FlateDecode'], DecodeParms: { Predictor: 2, Colors: 3, Columns: 100 },
+    }),
+    // By the short name of Decode, which pdf.js goes by here as well.
+    AskedForShort: (doc) => picture(doc, flat(10_000, 45), { Width: 100, Height: 100, Filter: 'FlateDecode', ColorSpace: palette('DeviceRGB', 256, 768), D: [255, 0] }),
     InAnotherFile: (doc) => jpeg(doc, 800, 600, 50_011, { F: PDFString.of('photo.jpg') }),
     NotAJpeg: (doc) => picture(doc, noise(50_008, 11), { Width: 800, Height: 600, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }),
     Tiny: (doc) => jpeg(doc, 64, 64, 3000),
