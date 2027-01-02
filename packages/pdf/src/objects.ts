@@ -399,16 +399,24 @@ export class Reader {
     const { bytes, end } = this;
     const from = this.at + 1;
     let open = 0;
+    let goesOn = false;
     do {
       const byte = bytes[this.at++];
-      if (byte === 0x5c) this.at++;
-      else if (byte === 0x28) open++;
+      if (byte === 0x5c) {
+        const next = bytes[this.at++];
+        goesOn ||= next === 13 && bytes[this.at] === 10;
+      } else if (byte === 0x28) open++;
       else if (byte === 0x29) open--;
     } while (open > 0 && this.at < end);
-    if (open === 0) return PDFString.of(asText(bytes.subarray(from, this.at - 1)));
+    // After a backslash the end of a line means nothing. Of the two characters that it may have pdf-lib leaves out only the first.
+    const upTo = (to: number) => {
+      const text = asText(bytes.subarray(from, to));
+      return PDFString.of(goesOn ? text.replace(/\\(\r\n|[^])/g, (both, next) => (next === '\r\n' ? '' : both)) : text);
+    };
+    if (open === 0) return upTo(this.at - 1);
     this.at = end;
     this.hasOpenText = true;
-    return PDFHexString.fromBytes(PDFString.of(asText(bytes.subarray(from, end))).asBytes());
+    return PDFHexString.fromBytes(upTo(end).asBytes());
   }
 
   private hex(): PDFHexString {

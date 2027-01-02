@@ -1,4 +1,4 @@
-import { PDFDict, PDFInvalidObject, PDFRef, PDFStream } from '@cantoo/pdf-lib';
+import { PDFDict, PDFInvalidObject, PDFName, PDFRef, PDFStream, PDFString } from '@cantoo/pdf-lib';
 import { deflateSync } from 'node:zlib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
@@ -38,6 +38,15 @@ describe('a value is written the way pdf.js reads it', () => {
     const doc = await load(file, null);
     expect(doc.context.lookup(PDFRef.of(4))).toBeInstanceOf(PDFDict);
     expect(await described(await save(doc))).toEqual(read);
+  });
+
+  test.each(['\r\n', '\r', '\n'])('a text that goes on in the next line after a backslash is one line to all who ask for it, with %j between them', async (end) => {
+    const file = describedAs(`/Odd (in \\${end}one\\${end} line\\\\${end})`);
+    const read = `in one line\\${end}`;
+    expect((await described(file)).Odd).toBe(read);
+    const doc = await load(file, null);
+    expect(doc.context.lookup(PDFRef.of(4), PDFDict).lookup(PDFName.of('Odd'), PDFString).decodeText()).toBe(read);
+    expect((await described(await save(doc))).Odd).toBe(read);
   });
 
   test.each([')', '7)', '[1 2', '(open', '+-5'])('%s: pdf.js cannot read it either, and it stays as it is', async (spelling) => {
