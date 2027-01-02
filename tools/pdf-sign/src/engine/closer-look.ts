@@ -1,6 +1,6 @@
 import { PDFName, PDFStream, type PDFDict, type PDFDocument } from '@cantoo/pdf-lib';
 import { load } from '@jackofsome/pdf/write';
-import { entry, inherited } from './entries.ts';
+import { entry, inherited, text } from './entries.ts';
 import { drawnStates, mendPlaces, namedObject, widgetDict } from './fields.ts';
 import type { ButtonWidget, Widget, WrittenField } from './types.ts';
 
@@ -55,6 +55,16 @@ export function tellApart(doc: PDFDocument, places: (Widget | WrittenField)[]): 
   });
   const shared = new Set([...fields].filter(([, known]) => new Set(known.values()).size > 1).map(([name]) => name));
   return new Map(places.flatMap(({ id, field }, index) => (shared.has(field) ? [[id, firsts[index]!]] : [])));
+}
+
+/**
+ * What is to be filled in here, in the words of the form. By the standard the field says that, and not each of its places. But
+ * pdf.js looks for it only there, and goes by the name of the field, which is for programs, if a field has several of them.
+ */
+export function hintOf(doc: PDFDocument, field: Widget): string | undefined {
+  const dict = widgetDict(doc, field);
+  // What is above the field is a group of fields, and says nothing of this one.
+  return dict && [dict, namedObject(dict)].map((one) => text(entry(one, 'TU'))?.trim()).find(Boolean);
 }
 
 /** Tells whether somebody has signed in this field with a certificate. One that is no object of its own cannot be looked up, and counts as signed. */

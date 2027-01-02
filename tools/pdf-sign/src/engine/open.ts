@@ -40,6 +40,11 @@ export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Pr
       const apart = tellApart(written, places);
       if (apart.size > 0) contents = { ...contents, ...await readPages(doc, passwords, apart) };
     }
+    if (contents.widgets.length > 0) {
+      // Without this the fields are called by their names, as pdf.js does it. That is no reason not to open the file.
+      const closer = await untilHere(() => import('./closer-look.ts'), givenUp).catch(() => undefined);
+      contents.widgets = contents.widgets.map((widget) => ({ ...widget, label: closer?.hintOf(written, widget) ?? widget.label }));
+    }
     const { isSigned } = await untilHere(() => import('@jackofsome/pdf/signatures'), givenUp);
     const digitallySigned = isSigned(written);
     if (digitallySigned && contents.widgets.some(({ kind }) => kind === 'signature')) {
