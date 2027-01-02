@@ -189,7 +189,7 @@ const PUT: Record<string, (page: Page, y: number) => Promise<Locator>> = {
   async 'pdf-sign'(page, y) {
     await button(page, 'Check').click();
     await page.mouse.click(160, y);
-    return page.getByRole('group', { name: 'Check' });
+    return page.getByRole('application', { name: 'Check' });
   },
   async annotate(page, y) {
     await button(page, 'Box').click();

@@ -11,7 +11,7 @@ const contract = () => pdf('contract.pdf', ['Contract']);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Your signature' });
 const remember = (page: Page) => dialog(page).getByRole('checkbox', { name: 'Remember my signature' });
-const signatures = (page: Page) => page.getByRole('group', { name: 'Signature', exact: true });
+const signatures = (page: Page) => page.getByRole('application', { name: 'Signature', exact: true });
 const pictures = (page: Page) => signatures(page).locator('img').evaluateAll((all) => all.map((image) => image.getAttribute('src')));
 const kept = (page: Page) => page.evaluate((key) => localStorage.getItem(key), KEY);
 

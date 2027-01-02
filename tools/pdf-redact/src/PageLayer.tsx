@@ -20,6 +20,8 @@ interface Props {
   /** A corner was set with a click, by this kind of pointer, and the opposite one is awaited, on any of the pages. Null once it is not. */
   waiting: string | null;
   onWait: (by: string | null) => void;
+  /** The start of the ids of what the keyboard can do with a box and with a corner. */
+  keysId: string;
 }
 
 /** In CSS pixels: a pointer that has gone less far has not moved. */
@@ -41,7 +43,7 @@ interface Gesture {
 }
 
 /** Lies over a page: draws its boxes and turns the pointer into new ones. */
-export function PageLayer({ size, scale, boxes, selected, onSelect, onAdd, onChange, onRemove, waiting, onWait }: Props) {
+export function PageLayer({ size, scale, boxes, selected, onSelect, onAdd, onChange, onRemove, waiting, onWait, keysId }: Props) {
   const t = useMessages(messages);
   const layer = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -140,8 +142,10 @@ export function PageLayer({ size, scale, boxes, selected, onSelect, onAdd, onCha
           data-moving={box.id === preview?.id || undefined}
           style={place(box.id === preview?.id ? preview.rect : box)}
           tabIndex={0}
-          role="group"
+          // Only here a screen reader leaves the arrow keys to the page, and does not read the next letter with them.
+          role="application"
           aria-label={t.box}
+          aria-describedby={`${keysId}-box`}
           onFocus={(event) => event.target === event.currentTarget && onSelect(box.id)}
           onClick={() => onSelect(box.id)}
           // A finger on a box that is not selected scrolls the page. A tap selects the box, or sets the corner that is awaited.
@@ -154,8 +158,9 @@ export function PageLayer({ size, scale, boxes, selected, onSelect, onAdd, onCha
               type="button"
               className={css.handle}
               data-corner={corner}
-              aria-label={t.resize}
-              title={t.resize}
+              aria-label={t.corners[corner]}
+              aria-describedby={`${keysId}-corner`}
+              title={t.corners[corner]}
               onPointerDown={(event) => press(event, box, corner)}
               onKeyDown={(event) => onHandleKey(event, box, corner)}
             />

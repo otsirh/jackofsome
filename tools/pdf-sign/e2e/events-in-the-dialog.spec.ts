@@ -59,5 +59,5 @@ test('Ctrl+Z after a signature was cleared undoes nothing on the page behind the
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toBeHidden();
-  await expect(page.getByRole('group', { name: 'Check' })).toHaveCount(1);
+  await expect(page.getByRole('application', { name: 'Check' })).toHaveCount(1);
 });

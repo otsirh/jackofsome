@@ -23,7 +23,7 @@ test('a signature on a line that covers the edge of the one above takes nothing 
   const without = await site.download(button);
 
   await page.getByRole('button', { name: 'Signature', exact: true }).click();
-  const [box, paper] = [(await page.getByRole('group', { name: 'Signature' }).boundingBox())!, (await sheet.boundingBox())!];
+  const [box, paper] = [(await page.getByRole('application', { name: 'Signature' }).boundingBox())!, (await sheet.boundingBox())!];
   const scale = paper.width / WIDTH;
   // On the right half of the lower line, over its upper edge.
   await site.drag(sheet, [(box.x - paper.x + box.width / 2) / scale, (box.y - paper.y + box.height / 2) / scale], [250, 142], WIDTH);

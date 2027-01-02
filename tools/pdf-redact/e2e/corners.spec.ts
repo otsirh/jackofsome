@@ -7,7 +7,7 @@ test('a finger takes hold of the corner that it is on, also of a box as low as a
   await site.drag(page.getByRole('region', { name: 'Page 1', exact: true }), [100, 100], [180, 107]);
 
   // Pixel by pixel: how much of the screen is for each corner, and for which one the middle of the dot is that shows it.
-  const corners = await page.getByRole('group', { name: 'Box' }).evaluate((box) => {
+  const corners = await page.getByRole('application', { name: 'Box' }).evaluate((box) => {
     const { left, top, right, bottom } = box.getBoundingClientRect();
     const all = [...box.querySelectorAll('[data-corner]')];
     const places = all.map((): { x: Set<number>; y: Set<number> } => ({ x: new Set(), y: new Set() }));

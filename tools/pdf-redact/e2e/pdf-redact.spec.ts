@@ -64,7 +64,7 @@ test.describe('with a finger', () => {
   test('a box is drawn once it has rested, and before that the page scrolls', async ({ page, site }) => {
     await site.open('/pdf-redact');
     await site.drop(contract('Rent: 500'));
-    const boxes = page.getByRole('group', { name: 'Box' });
+    const boxes = page.getByRole('application', { name: 'Box' });
     await site.dragFinger(paper(page), [155, 300], [300, 100], { width: WIDTH });
     const before = await page.evaluate(() => scrollY);
     expect(before).toBeGreaterThan(50);

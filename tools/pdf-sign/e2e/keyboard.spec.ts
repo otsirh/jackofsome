@@ -17,7 +17,7 @@ const signed = {
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const paper = (page: Page, number = 1) => page.getByRole('region', { name: `Page ${number}`, exact: true });
 /** What has been put on a page, by the name that a screen reader says. */
-const item = (page: Page, name: string) => page.getByRole('group', { name, exact: true });
+const item = (page: Page, name: string) => page.getByRole('application', { name, exact: true });
 const items = (page: Page) => page.locator('[data-item]');
 const textBox = (page: Page) => page.getByRole('textbox', { name: 'Text', exact: true });
 const hint = (page: Page) => page.locator('main p').last();
@@ -163,7 +163,7 @@ test('each tool puts its thing in the middle of what is seen, as one step to und
     await expect(button(page, tool)).toHaveAttribute('aria-pressed', 'true');
     await expect(items(page)).toHaveCount(0);
     await page.keyboard.press(key);
-    const thing = paper(page, 3).getByRole('group');
+    const thing = paper(page, 3).getByRole('application');
     await expect(thing).toBeFocused();
     const box = (await thing.boundingBox())!;
     // A date starts where a click would put it.

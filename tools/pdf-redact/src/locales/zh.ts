@@ -15,7 +15,13 @@ const texts: Texts = {
 
   box: '黑块',
   remove: '删除',
-  resize: '调整大小',
+  corners: ['左上角', '右上角', '右下角', '左下角'],
+  removed: '已删除。',
+  /** What the keyboard does with a box, and with a corner of it. */
+  keys: {
+    box: '按方向键移动，同时按住 Shift 键可加大步幅。按 Tab 键可移到各个角。按 Delete 键删除，按 Esc 键返回工具。',
+    corner: '按方向键移动，同时按住 Shift 键可加大步幅。',
+  },
   undo: '撤销',
   redo: '重做',
   zoomIn: '放大',

@@ -22,7 +22,7 @@ async function write(page: Page, site: Site, y: number, text: string, number = 1
   await site.clickAt(layer(page, number), [120, y], WIDTH);
   await page.keyboard.type(text);
   await page.keyboard.press('Escape');
-  return page.getByRole('group', { name: text });
+  return page.getByRole('application', { name: text });
 }
 
 /** From now on no file can be handed over, and a message says so. */

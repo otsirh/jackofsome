@@ -8,7 +8,7 @@ const [WIDTH, HEIGHT] = [2400, 1800];
 const SENTENCE = 'The tenant pays the rent by bank transfer, with the costs for water.';
 
 const uncrop = (page: Page) => button(page, 'Bring back the whole image');
-const number = (page: Page, count: number) => page.getByRole('group', { name: `Number ${count}`, exact: true });
+const number = (page: Page, count: number) => page.getByRole('application', { name: `Number ${count}`, exact: true });
 
 async function openPhoto(site: Site): Promise<void> {
   await site.open('/annotate');

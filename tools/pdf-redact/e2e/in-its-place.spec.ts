@@ -34,7 +34,7 @@ test('a box that is drawn while the file is made stays where it was drawn, and c
     first = await site.download(letGo);
     await settle(page);
   });
-  const box = paper(page, 2).getByRole('group', { name: 'Box' });
+  const box = paper(page, 2).getByRole('application', { name: 'Box' });
   // Two points are about a pixel on a phone.
   expect(await placeOf(box, paper(page, 2))).toBeNear({ x: 55, y: 78, width: 195, height: 30 }, 2);
 

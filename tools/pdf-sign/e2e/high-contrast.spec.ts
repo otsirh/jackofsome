@@ -34,7 +34,7 @@ test('a page and what is on it are the same in high contrast', async ({ page, si
     const name = await looks.screen(page.getByRole('textbox', { name: 'name' }));
     expect(name.at(name.width - 6, name.height / 2)).toBeColor('#e6ecff');
     expect(name.find('#000000', 60)).not.toBeNull();
-    const text = await looks.screen(page.getByRole('group', { name: 'Agreed' }));
+    const text = await looks.screen(page.getByRole('application', { name: 'Agreed' }));
     expect(text.at(1, 1)).toBeColor('#ffffff');
     expect(text.find('#000000', 60)).not.toBeNull();
     /** Whether there is something black in the middle of it. There is a line around it in any case. */

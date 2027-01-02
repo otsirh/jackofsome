@@ -14,7 +14,7 @@ const contract = () => rawPdf('contract.pdf', {
 });
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const boxes = (page: Page) => page.getByRole('group', { name: 'Box' });
+const boxes = (page: Page) => page.getByRole('application', { name: 'Box' });
 
 async function press(page: Page, key: string, times = 1): Promise<void> {
   for (let time = 0; time < times; time++) await page.keyboard.press(key);
@@ -38,7 +38,7 @@ test('from a box the keyboard goes back to the button that makes one: with Esc, 
   await expect(boxes(page)).toHaveCount(2);
 
   // From one of its corners as well.
-  await site.tabTo(button(page, 'Resize').first());
+  await site.tabTo(button(page, 'Top left corner'));
   await press(page, 'Delete');
   await expect(boxes(page)).toHaveCount(1);
   await expect(button(page, 'Box')).toBeFocused();
@@ -80,7 +80,7 @@ test('a box stays over the name when somebody presses what belongs to the browse
   const place = await placeOf();
 
   // The box has the focus from being drawn. With these keys a person wants to scroll, or to go back.
-  for (const from of [boxes(page), button(page, 'Resize').last()]) {
+  for (const from of [boxes(page), button(page, 'Bottom left corner')]) {
     await from.focus();
     for (const held of ['Alt', 'Control', 'Meta']) {
       await page.keyboard.down(held);

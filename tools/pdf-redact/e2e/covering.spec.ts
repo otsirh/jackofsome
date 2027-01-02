@@ -11,7 +11,7 @@ test('a box that is undone while the other places are looked for can be redone, 
   const warning = page.getByRole('alert');
   await expect(warning).toContainText('The same text is in other places too');
 
-  const [boxes, cover, undo, redo] = [page.getByRole('group', { name: 'Box' }), button(page, 'Cover it there too'), button(page, 'Undo'), button(page, 'Redo')];
+  const [boxes, cover, undo, redo] = [page.getByRole('application', { name: 'Box' }), button(page, 'Cover it there too'), button(page, 'Undo'), button(page, 'Redo')];
   // One right after the other, so that no page has been read by then.
   await cover.evaluate((cover: HTMLElement, undo) => {
     cover.click();

@@ -110,7 +110,7 @@ test('a text that is still being typed on the page can be dragged into a field, 
   await expect(text).toHaveCount(0);
   states.push({ page: 'Maria\nSofia' }, await written(page));
   // The rest of it as well.
-  await page.getByRole('group', { name: 'Maria' }).dblclick();
+  await page.getByRole('application', { name: 'Maria' }).dblclick();
   await site.dragText(text, 'Maria', field(page, 'name').first());
   await expect(text).toHaveCount(0);
   states.push(await written(page));

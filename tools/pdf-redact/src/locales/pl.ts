@@ -16,7 +16,13 @@ const texts: Texts = {
 
   box: 'Prostokąt',
   remove: 'Usuń',
-  resize: 'Zmień rozmiar',
+  corners: ['Lewy górny róg', 'Prawy górny róg', 'Prawy dolny róg', 'Lewy dolny róg'],
+  removed: 'Usunięto.',
+  /** What the keyboard does with a box, and with a corner of it. */
+  keys: {
+    box: 'Przesuwaj klawiszami strzałek, a z klawiszem Shift większymi krokami. Klawisz Tab prowadzi do rogów. Delete usuwa, a Esc prowadzi z powrotem do narzędzi.',
+    corner: 'Przesuwaj klawiszami strzałek, a z klawiszem Shift większymi krokami.',
+  },
   undo: 'Cofnij',
   redo: 'Ponów',
   zoomIn: 'Powiększ',

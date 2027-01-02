@@ -59,7 +59,7 @@ test('so is a box that has been moved over a page', async ({ page, site }) => {
   await site.open('/pdf-redact');
   await site.drop(await pdf('contract.pdf', ['Tenant:']));
   const hands = await site.hands(page.getByRole('region', { name: 'Page 1', exact: true }), WIDTH);
-  const box = page.getByRole('group', { name: 'Box' });
+  const box = page.getByRole('application', { name: 'Box' });
   const place = async () => (await box.boundingBox())!;
   // A dot shows that the finger has rested for long enough.
   await stroke(hands, [100, 100], [300, 200], () => page.locator('[class*=draft]').waitFor({ state: 'attached' }));

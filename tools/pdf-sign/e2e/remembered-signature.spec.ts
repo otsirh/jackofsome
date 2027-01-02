@@ -7,7 +7,7 @@ const contract = () => pdf('contract.pdf', ['Contract', 'Terms', 'Prices']);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Your signature' });
 const remember = (page: Page) => dialog(page).getByRole('checkbox', { name: 'Remember my signature' });
-const signatures = (page: Page) => page.getByRole('group', { name: 'Signature', exact: true });
+const signatures = (page: Page) => page.getByRole('application', { name: 'Signature', exact: true });
 
 /** Draws a line in the dialog, and presses the button that places it. */
 async function makeSignature(page: Page, site: Site): Promise<void> {

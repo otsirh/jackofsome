@@ -46,5 +46,5 @@ test('a photo that takes its time is said to be opening, and one that does not o
   await expect(dialog.getByRole('status')).toHaveCount(0);
 
   await dialog.getByRole('button', { name: 'Place signature' }).click();
-  await expect(page.getByRole('group', { name: 'Signature', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('application', { name: 'Signature', exact: true })).toHaveCount(1);
 });

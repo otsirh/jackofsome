@@ -3,7 +3,7 @@ import { expect, pdf, png, test, type Page, type Site } from '@jackofsome/e2e';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Your signature' });
 const name = (page: Page) => dialog(page).getByRole('textbox', { name: 'Name' });
-const signatures = (page: Page) => page.getByRole('group', { name: 'Signature', exact: true });
+const signatures = (page: Page) => page.getByRole('application', { name: 'Signature', exact: true });
 
 /** Types a name into the dialog, on a connection so slow that its letters are not here yet. What this returns brings them. */
 async function typeName(page: Page, site: Site): Promise<() => Promise<void>> {

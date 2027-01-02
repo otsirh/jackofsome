@@ -9,7 +9,7 @@ test('what is covered is black in high contrast as well', async ({ page, site, l
   await page.getByRole('button', { name: 'Box', exact: true }).click();
   for (const scheme of ['light', 'dark'] as const) {
     await site.chooseScheme(scheme);
-    const box = await looks.screen(page.getByRole('group', { name: 'Box' }));
+    const box = await looks.screen(page.getByRole('application', { name: 'Box' }));
     expect(box.at(box.width / 2, box.height / 2)).toBeColor('#000000');
   }
 });

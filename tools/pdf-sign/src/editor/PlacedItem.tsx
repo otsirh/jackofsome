@@ -166,7 +166,8 @@ export function PlacedItem({
       data-from-right={fromRight || undefined}
       style={style}
       tabIndex={0}
-      role="group"
+      // Only here a screen reader leaves the arrow keys to the page, and does not read the next letter with them.
+      role="application"
       aria-label={label}
       aria-describedby={describedBy}
       onFocus={(event) => event.target === event.currentTarget && onSelect()}

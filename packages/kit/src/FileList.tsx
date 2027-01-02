@@ -62,6 +62,8 @@ const USUAL = [999e3, 99.9e6];
 /**
  * How much all the finished files of a list took before, and how much they take now. It stands in the toolbar from the
  * beginning, empty and with room for the two sizes. So nothing moves when the first file is done.
+ *
+ * It is said once, when nothing `isPending` any more. An arrow between two sizes says nothing to whoever does not see it.
  */
 export function FilesTotal({ finished }: { finished: readonly { before: number; after: number }[] }) {
   const lang = useLang();

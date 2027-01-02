@@ -21,7 +21,7 @@ async function redact(page: Page, site: Site, file: TestFile, covers: Cover[]): 
     await page.mouse.up();
     await page.keyboard.press('Escape');
   }
-  await expect(page.getByRole('group', { name: 'Box' })).toHaveCount(covers.length);
+  await expect(page.getByRole('application', { name: 'Box' })).toHaveCount(covers.length);
   return site.download(page.getByRole('button', { name: 'Download PDF' }));
 }
 

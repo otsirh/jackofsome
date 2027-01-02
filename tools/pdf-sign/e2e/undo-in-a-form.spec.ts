@@ -39,7 +39,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const paper = (page: Page, number: number) => page.getByRole('region', { name: `Page ${number}`, exact: true });
 /** A field by the name it has in the form. */
 const field = (page: Page, name: string, number = 1) => paper(page, number).getByTitle(name, { exact: true });
-const mark = (page: Page) => page.getByRole('group', { name: 'Check' });
+const mark = (page: Page) => page.getByRole('application', { name: 'Check' });
 
 /** Opens it, and waits until it can be filled in. */
 async function openForm(page: Page, site: Site): Promise<void> {

@@ -15,7 +15,13 @@ const texts: Texts = {
 
   box: 'Rectangle',
   remove: 'Supprimer',
-  resize: 'Redimensionner',
+  corners: ['Coin supérieur gauche', 'Coin supérieur droit', 'Coin inférieur droit', 'Coin inférieur gauche'],
+  removed: 'Supprimé.',
+  /** What the keyboard does with a box, and with a corner of it. */
+  keys: {
+    box: 'Pour déplacer, utilisez les flèches du clavier, avec Maj à plus grands pas. Tab mène aux coins. Suppr efface, et Échap ramène aux outils.',
+    corner: 'Pour déplacer, utilisez les flèches du clavier, avec Maj à plus grands pas.',
+  },
   undo: 'Annuler',
   redo: 'Rétablir',
   zoomIn: 'Zoom avant',
