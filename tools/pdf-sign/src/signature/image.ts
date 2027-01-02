@@ -1,5 +1,6 @@
 import { aboutDrawing, drawCanvas, fitWithin, openImage, readPixels, toPngUrl, type Lacks } from '@jackofsome/image';
 import { freeCanvas, inPage } from '@jackofsome/kit';
+import { brightness, clearSurroundings, isLitEvenly, mostCommon, paperLight, VISIBLE } from './paper.ts';
 
 /** A signature as a tightly cropped, transparent PNG. */
 export interface Signature {
@@ -11,8 +12,6 @@ export interface Signature {
 export type Stroke = { x: number; y: number }[];
 
 const OUTPUT_SCALE = 4;
-/** From here on, of 255, a pixel is solid enough to be seen. */
-const VISIBLE = 24;
 
 export function paintStrokes(context: CanvasRenderingContext2D, strokes: Stroke[], color: string): void {
   context.strokeStyle = color;
@@ -124,29 +123,51 @@ export function signatureFromPhoto(photo: ImageData, removeBackground: boolean):
 
 /** Takes the paper away from around the ink, if there is any. Of a sheet without ink nothing is left, not even the dust on it. */
 export function paperToTransparent(image: ImageData): void {
-  const { data } = image;
-  const brightness = (index: number) => data[index]! * 0.299 + data[index + 1]! * 0.587 + data[index + 2]! * 0.114;
-
-  // Paper is the most common brightness in a photo of a signature.
-  const histogram = new Uint32Array(256);
+  const { data, width } = image;
+  const shades = new Uint32Array(256);
   for (let index = 0; index < data.length; index += 4) {
-    if (data[index + 3]! > 0) histogram[Math.round(brightness(index))]!++;
+    if (data[index + 3]! > 0) shades[Math.round(brightness(data, index))]!++;
   }
-  const paper = histogram.indexOf(Math.max(...histogram));
-  if (isInkAlone(image, paper)) return;
+  const level = mostCommon(shades);
+  if (isInkAlone(image, level)) return;
 
+  // How bright each pixel is beside the paper around it, in hundredths. What a photo of a signature has most of is paper, in
+  // the light and in a shadow. In even light all of them can be compared as they are.
+  const isEven = isLitEvenly(image);
+  const lightAt = isEven ? () => 100 : paperLight(image);
+  const light = new Float32Array(data.length / 4);
+  const shares = new Float32Array(data.length / 4);
+  const common = new Uint32Array(200);
+  for (let pixel = 0; pixel < light.length; pixel++) {
+    if (data[pixel * 4 + 3] === 0) continue;
+    light[pixel] = Math.max(1, lightAt(pixel % width, Math.floor(pixel / width)));
+    shares[pixel] = (brightness(data, pixel * 4) / light[pixel]!) * 100;
+    common[Math.min(199, Math.round(shares[pixel]!))]!++;
+  }
+  const paper = isEven ? level : mostCommon(common, 5);
   // Fully clear just below the paper's brightness, fully solid at half of it.
   const clear = paper * 0.82;
   const solid = paper * 0.5;
+  for (let pixel = 0; pixel < shares.length; pixel++) {
+    data[pixel * 4 + 3]! *= Math.min(1, Math.max(0, (clear - shares[pixel]!) / Math.max(1, clear - solid)));
+  }
+  if (!isEven) clearSurroundings(image, light);
+
   let ink = 0;
-  for (let index = 0; index < data.length; index += 4) {
-    const opacity = Math.min(1, Math.max(0, (clear - brightness(index)) / Math.max(1, clear - solid)));
-    data[index + 3] = data[index + 3]! * opacity;
-    if (data[index + 3]! >= VISIBLE) ink++;
+  let best = 0;
+  for (let pixel = 0; pixel < light.length; pixel++) {
+    if (data[pixel * 4 + 3]! < VISIBLE) continue;
+    ink++;
+    best = Math.max(best, light[pixel]!);
   }
   // A few specks are no signature, and would be blown up to the size of one. The ink of a small one, on a photo of a whole
   // sheet, is still several times as much.
-  if (ink < (image.width * image.height) / 10_000) data.fill(0);
+  if (ink < (image.width * image.height) / 10_000) return void data.fill(0);
+  // In a shadow the ink is darker too. All of it gets the color that it has where there is the most light.
+  for (let pixel = 0; pixel < light.length; pixel++) {
+    if (data[pixel * 4 + 3] === 0) continue;
+    for (let channel = pixel * 4; channel < pixel * 4 + 3; channel++) data[channel] = data[channel]! * (best / light[pixel]!);
+  }
 }
 
 /**

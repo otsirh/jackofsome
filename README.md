@@ -1763,12 +1763,19 @@ A signature drawn by hand stays whole on its pad when the phone is turned or the
 any more is shown smaller (`signature/fit.ts`), and what is added lands under the finger all the same. The strokes keep
 the size in which they were drawn, so the signature on the page does not depend on that. For a screen with more pixels
 the pad is drawn anew (`usePixelRatio()` in the kit).
-From a photo of a signature, the paper is taken away (`signature/image.ts`): it is whatever brightness the photo has
-most of. A signature that comes without paper, saved by another program or lifted out of a photo on an iPhone, stays as
-it is. If no ink is left, the dialog says what helps, and that the photo can be used with its background. A few specks
-count as no ink, or the dust on an empty sheet would be blown up to the size of a signature. The photo is read only once,
-and its pixels are kept, at most 1400 a side: the background can be had back even if the file has gone since. If another
-photo is chosen and does not open, the signature from the first one stays.
+From a photo of a signature, the paper is taken away (`signature/image.ts`). In even light, one brightness is that of
+all the paper, and a stroke is what is clearly darker. But a lamp stands at one side, the phone throws a shadow, the
+sheet has been folded, or the table can be seen beside it. If a photo shows signs of that, the brightness of the paper
+is estimated for each place of it (`signature/paper.ts`), and a stroke is what is clearly darker than the paper around
+it. A stroke is narrow, with light paper beside it. A shadow is wide, and so is a table, and both go with the paper. But
+what is wide and dark, has a sharp edge and hardly touches the sides of the photo is ink, as from a brush. The grain of
+a table and the edge of the sheet are left out, and ink in a shadow gets the color that it has in the light. A trace can
+stay where a hard shadow ends in a point, and so can the edge of a sheet on a table that is about as bright as the
+sheet. A signature that comes without paper, saved by another program or lifted out of a photo on an iPhone, stays as it
+is. If no ink is left, the dialog says what helps, and that the photo can be used with its background. A few specks
+count as no ink, or the dust on an empty sheet would be blown up to the size of a signature. The photo is read only
+once, and its pixels are kept, at most 1400 a side: the background can be had back even if the file has gone since. If
+another photo is chosen and does not open, the signature from the first one stays.
 One press of "Place signature" places one signature, or it is said why there is none. A dot is not taken for one, as it
 would become a blot of three centimeters on the page. If the font for a typed name is still on its way, the button is off
 and says so, and whoever closes the dialog or changes something meanwhile has called the signature off.
