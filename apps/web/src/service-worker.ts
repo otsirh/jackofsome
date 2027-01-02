@@ -190,7 +190,7 @@ async function fetchAhead(language: string): Promise<void> {
   const { '': home, ...others } = VERSION.pages;
   for (const [name, page] of [...Object.entries(others), ['', home!] as const]) {
     const bytes = new TextEncoder().encode(page).buffer;
-    await store(PAGES, name, bytes, VERSION.headers, await checksum(bytes));
+    await store(PAGES, 'x' + name, bytes, VERSION.headers, await checksum(bytes));
   }
 }
 
