@@ -1,0 +1,9 @@
+pdf.js/test/pdfs/type3_space_gap.pdf	redact	2	2	read	pdfium
+pdf.js/test/pdfs/type3_space_gap.pdf	redact	2	2	read	poppler
+pdf.js/test/pdfs/type3_space_gap.pdf	redact	2	2	read	mupdf
+pdf.js/test/pdfs/issue18768_word_spaces.pdf	pages	6	1	read	pdfium
+pdf.js/test/pdfs/issue18768_word_spaces.pdf	pages	6	1	read	poppler
+pdf.js/test/pdfs/issue18768_word_spaces.pdf	pages	6	1	read	mupdf
+pdf.js/test/pdfs/pr4922.pdf	redact	2	2	read	pdfium
+pdf.js/test/pdfs/pr4922.pdf	redact	2	2	read	poppler
+pdf.js/test/pdfs/pr4922.pdf	redact	2	2	read	mupdf
