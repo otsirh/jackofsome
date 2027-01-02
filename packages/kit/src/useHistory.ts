@@ -8,7 +8,7 @@ export interface History<T> {
 }
 
 type Change<T> = (state: T) => T;
-export type HistoryStep<T> = { kind: 'undo' | 'redo' } | { kind: 'set' | 'replace' | 'insert' | 'rebase'; change: Change<T> };
+export type HistoryStep<T> = { kind: 'undo' | 'redo' } | { kind: 'set' | 'replace' | 'insert' | 'rebase'; change: Change<T> } | { kind: 'amend'; from: T; change: Change<T> };
 
 /** The history one step later. Apart from the hook, so that it can be tested without a page. */
 export function advance<T>(history: History<T>, step: HistoryStep<T>): History<T> {
@@ -29,6 +29,13 @@ export function advance<T>(history: History<T>, step: HistoryStep<T>): History<T
       return { past: [...past, present], present: step.change(present), future: future.map(step.change) };
     case 'rebase':
       return { past: past.map(step.change), present: step.change(present), future: future.map(step.change) };
+    case 'amend': {
+      const all = [...past, present, ...future];
+      const first = all.indexOf(step.from);
+      if (first === -1) return history;
+      const next = all.map((state, index) => (index < first ? state : step.change(state)));
+      return { past: next.slice(0, past.length), present: next[past.length]!, future: next.slice(past.length + 1) };
+    }
   }
 }
 
@@ -60,6 +67,9 @@ export function hasUnsavedWork<T>(
  * `insert` and `rebase` are for what comes in by itself, such as a file that takes a while to open. Meanwhile
  * other things may have been done and undone, so what can be redone stays, and gets it too. `insert` is a step
  * to undo. `rebase` is not: it changes what the work starts from, as if it had been so before the first step.
+ *
+ * `amend` is for what belongs to a step and takes a while to be known. It changes the state that this step led to, and all
+ * that came after it, wherever undo and redo have been since. If that state is gone by then, nothing happens.
  */
 export function useHistory<T>(initial: T) {
   const [history, take] = useReducer(advance<T>, { past: [], present: initial, future: [] });
@@ -68,8 +78,9 @@ export function useHistory<T>(initial: T) {
   const replace = useCallback((change: Change<T>) => take({ kind: 'replace', change }), []);
   const insert = useCallback((change: Change<T>) => take({ kind: 'insert', change }), []);
   const rebase = useCallback((change: Change<T>) => take({ kind: 'rebase', change }), []);
+  const amend = useCallback((from: T, change: Change<T>) => take({ kind: 'amend', from, change }), []);
   const undo = useCallback(() => take({ kind: 'undo' }), []);
   const redo = useCallback(() => take({ kind: 'redo' }), []);
 
-  return { ...history, canUndo: history.past.length > 0, canRedo: history.future.length > 0, set, replace, insert, rebase, undo, redo };
+  return { ...history, canUndo: history.past.length > 0, canRedo: history.future.length > 0, set, replace, insert, rebase, amend, undo, redo };
 }

@@ -45,6 +45,16 @@ test('what comes in later is a step, and does not take away what can be redone',
   expect(take(late, undo)).toEqual({ past: [''], present: 'x', future: ['xb', 'xyb'] });
 });
 
+test('what comes of a step later on belongs to it and to all that came after it, wherever undo has been since', () => {
+  const amend = (from: string): HistoryStep<string> => ({ kind: 'amend', from, change: (text) => `${text}!` });
+  const made = take(blank, add('set', 'a'), add('set', 'b'), add('set', 'c'));
+  expect(take(made, amend('ab'))).toEqual({ past: ['', 'a', 'ab!'], present: 'abc!', future: [] });
+  expect(take(made, undo, undo, undo, amend('ab'))).toEqual({ past: [], present: '', future: ['a', 'ab!', 'abc!'] });
+  // Somebody has taken that step back and done something else.
+  const other = take(made, undo, undo, add('set', 'x'));
+  expect(take(other, amend('ab'))).toEqual(other);
+});
+
 describe('leaving', () => {
   /**
    * Whether it is asked about, after these steps from the opening on: a letter is a change, "clear" takes everything away
