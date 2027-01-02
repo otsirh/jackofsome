@@ -98,3 +98,13 @@ describe('the name of a place on a page that is left out stays behind', () => {
     expect(words).toEqual(['KEPTTEXT', 'LEFTTEXT']);
   });
 });
+
+describe('a field', () => {
+  const form = '/AcroForm << /Fields [10 0 R] /DA (/F1 9 Tf 0 g) /DR << /Font << /F1 5 0 R >> >> >>';
+  const place = (more = '') => `<< /Type /Annot /Subtype /Widget /Rect [10 50 190 70] /F 4 ${more} >>`;
+  // No standard gives a field such a number. That it has one does not make a page of it.
+  test.each(['', '/Count 1', '/Count 0'])('has what is filled in on both pages if its page is kept twice (%s)', async (odd) => {
+    const { notes } = await keep(two('/Annots [10 0 R]', '', { 10: place(`/FT /Tx /T (Name) /V (KEPTVALUE) ${odd}`) }, form), [0, 0]);
+    expect(notes.map(([note]) => [note.fieldType, note.fieldName, note.fieldValue])).toEqual([['Tx', 'Name', 'KEPTVALUE'], ['Tx', 'Name', 'KEPTVALUE']]);
+  });
+});

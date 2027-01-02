@@ -213,7 +213,9 @@ export function isPage(dict: PDFDict): boolean {
   const has = (key: string) => dict.has(name(key));
   // Of a note this is a text.
   const contents = dict.lookup(name('Contents'));
-  if (contents instanceof PDFStream || contents instanceof PDFArray || ['MediaBox', 'Annots', 'Count'].some(has)) return true;
+  if (contents instanceof PDFStream || contents instanceof PDFArray || ['MediaBox', 'Annots'].some(has)) return true;
+  // Some programs give a field this number too. What has a kind, a name or a value is no list of pages.
+  if (has('Count') && !['Subtype', 'FT', 'T', 'V'].some(has)) return true;
   // What its letters are drawn with is the one other thing that a dictionary may have this for.
   return has('Resources') && !has('CharProcs');
 }
