@@ -116,7 +116,9 @@ function drawArrow(context: CanvasRenderingContext2D, shape: ArrowShape): void {
 function drawText(context: CanvasRenderingContext2D, shape: TextShape): void {
   const { lines, size, width } = measureText(shape);
   context.font = fontOf(size);
-  const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = context.measureText('x');
+  // Firefox tells how far the letters reach up and down only since version 116. In ours they reach this far, and without a
+  // number nothing at all would be drawn.
+  const { fontBoundingBoxAscent: up = 0.98 * size, fontBoundingBoxDescent: down = 0.22 * size } = context.measureText('x');
   // The same baseline as a line of HTML text, so nothing moves when typing ends.
   const baseline = (size * LINE_HEIGHT - up - down) / 2 + up;
   context.lineWidth = size * 0.16;
