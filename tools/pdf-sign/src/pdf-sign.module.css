@@ -68,6 +68,10 @@ select.formField[data-over]:focus-visible { outline-offset: calc(-2 * var(--pixe
 .signField { display: flex; align-items: flex-start; padding: 0; background: none; outline: 1.5px dashed #a86f00; cursor: pointer; }
 /* A corner tag, so a signature already drawn in the page stays readable. */
 .signField span { padding: 3px 6px; background: #ffd65c; font: 600 .75rem/1 var(--font); white-space: nowrap; }
+/* Where nothing can be filled in, a text or a tick goes onto the page under the field. Only the tag still says what a click on it
+   does. And nobody is to write a password next to its field: on the page everybody could read it. */
+.layer:not([data-tool='select']) :is(.formField:disabled:not([data-password]), .signField[data-locked]) { pointer-events: none; }
+.signField[data-locked] span { pointer-events: auto; }
 
 /* Placed items. One finger takes them along, and two make the page larger. */
 .item { position: absolute; cursor: move; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; }

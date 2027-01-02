@@ -49,9 +49,11 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
   const common = { className: css.formField, 'data-field': widget.id, title: label, disabled: readOnly, translate: 'no' as const };
 
   if (widget.kind === 'signature') {
+    // Also where the form lets nobody fill it in: what is placed there is a picture on the page, and the field stays as it is.
     return (
       <button
-        type="button" {...common} translate={undefined} aria-label={`${t.signHere}: ${label}`} className={css.signField}
+        type="button" className={css.signField} data-field={widget.id} data-locked={readOnly || undefined}
+        title={label} aria-label={`${t.signHere}: ${label}`}
         style={{ ...upright, '--beside': `${(across - rect.x) * scale}px` } as CSSProperties} onClick={onSign}
       >
         <span>{t.signHere}</span>
