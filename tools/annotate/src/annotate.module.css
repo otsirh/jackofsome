@@ -33,6 +33,10 @@
 
 .messages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 16px; min-height: calc(2.5rem + 16px); padding: 8px 20px; background: var(--sunken); text-align: center; }
 .messages :global(.error), .notice { flex-basis: 100%; }
+/* On a phone what is to be done next can have a line more than the hint. That one goes into the margins. */
+.messages :global(.hint-next) { margin-block: -8px; }
+/* In a wide window there is a button beside the hint then, which would move if this was wider. */
+@media (min-width: 37.5em) { .cropped :global(.hint-next) { width: 0; min-width: 100%; } }
 .notice { display: grid; justify-items: center; margin-bottom: 8px; }
 /* The box in which somebody writes next to the edge of the image reaches past it, and should not let the page scroll sideways. */
 .stage { flex: 1; padding: 0 20px 48px; overflow-x: clip; background: var(--sunken); }
@@ -51,6 +55,8 @@
 .shape:focus-visible::before { content: ''; position: absolute; inset: -8px; border: 2px solid #fff; outline: 2px solid #1f62e0; }
 .handle { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; padding: 0; border: 2px solid #fff; border-radius: 50%; background: #1f62e0; box-shadow: 0 0 0 1px rgb(0 0 0 / .4); }
 .handle:focus-visible { outline: 3px solid #1f62e0; box-shadow: 0 0 0 3px #fff; }
+/* Where a click has begun something, and nothing of it is to be seen yet. */
+.corner { position: absolute; box-sizing: content-box; margin: -6px 0 0 -6px; padding: 4px; border: 2px solid #fff; border-radius: 50%; background: #1f62e0; box-shadow: 0 0 0 1px rgb(0 0 0 / .4); pointer-events: none; }
 /* What the keyboard goes to or moves comes out from under the toolbar. */
 .shape, .handle { scroll-margin: var(--below-toolbar, 11.875rem) 20px 20px; }
 .cropping { position: absolute; outline: 2px solid #fff; box-shadow: 0 0 0 9999px rgb(0 0 0 / .55); pointer-events: none; }

@@ -26,6 +26,17 @@ const texts = {
     crop: 'Drag around the part to keep.',
   },
   twoFingers: 'Two fingers move the image.',
+
+  /** One corner was set with a click, or with a tap. Of an arrow, it is the beginning. */
+  opposite: {
+    click: 'Now click the opposite corner. Esc cancels.',
+    tap: 'Now tap the opposite corner.',
+  },
+  target: {
+    click: 'Now click what it should point at. Esc cancels.',
+    tap: 'Now tap what it should point at.',
+  },
+
   keys: {
     put: 'Without a mouse, press Enter and it appears in the middle.',
     crop: 'Without a mouse, press Enter and a frame appears in the middle.',

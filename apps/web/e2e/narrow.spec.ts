@@ -84,6 +84,16 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
 
     await site.drop([drawing, photo], page.locator('main'));
     const canvas = page.locator('canvas');
+    // The image before is there until this one is, which begins with the arrow.
+    await expect(button(page, 'Arrow')).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas).toBeVisible();
+    await site.clickAt(canvas, [50, 50], 600);
+    await expect(asked(page, 'Now click what it should point at.')).toBeVisible();
+    await site.expectToFit('what is to be done after the beginning of an arrow');
+    await button(page, 'Box').click();
+    await site.clickAt(canvas, [50, 50], 600);
+    await expect(asked(page, 'Now click the opposite corner.')).toBeVisible();
+    await site.expectToFit('what is to be done after the first corner of a box');
     await button(page, 'Crop').click();
     await site.drag(canvas, [20, 20], [580, 380], 600);
     await button(page, 'Box').click();

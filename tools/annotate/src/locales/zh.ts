@@ -27,6 +27,16 @@ const texts: Texts = {
     crop: '拖动框选要保留的部分。',
   },
   twoFingers: '用两根手指可以移动图片。',
+
+  opposite: {
+    click: '现在点按对角的位置。按 Esc 键取消。',
+    tap: '现在轻点对角的位置。',
+  },
+  target: {
+    click: '现在点按箭头要指向的位置。按 Esc 键取消。',
+    tap: '现在轻点箭头要指向的位置。',
+  },
+
   keys: {
     put: '不用鼠标时，按 Enter 键，它就会出现在中间。',
     crop: '不用鼠标时，按 Enter 键，中间会出现一个框。',

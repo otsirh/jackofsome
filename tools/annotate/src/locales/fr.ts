@@ -27,6 +27,16 @@ const texts: Texts = {
     crop: 'Faites glisser autour de la partie à garder.',
   },
   twoFingers: 'Déplacez l’image avec deux doigts.',
+
+  opposite: {
+    click: 'Cliquez maintenant sur le coin opposé. Échap annule.',
+    tap: 'Touchez maintenant le coin opposé.',
+  },
+  target: {
+    click: 'Cliquez maintenant sur ce qu’elle doit montrer. Échap annule.',
+    tap: 'Touchez maintenant ce qu’elle doit montrer.',
+  },
+
   keys: {
     put: 'Sans souris, appuyez sur Entrée et l’élément apparaît au milieu.',
     crop: 'Sans souris, appuyez sur Entrée et un cadre apparaît au milieu.',

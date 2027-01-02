@@ -27,6 +27,16 @@ const texts: Texts = {
     crop: 'Arraste em volta da parte que vai ficar.',
   },
   twoFingers: 'Com dois dedos você move a imagem.',
+
+  opposite: {
+    click: 'Agora clique no canto oposto. Esc cancela.',
+    tap: 'Agora toque no canto oposto.',
+  },
+  target: {
+    click: 'Agora clique no que ela deve apontar. Esc cancela.',
+    tap: 'Agora toque no que ela deve apontar.',
+  },
+
   keys: {
     put: 'Sem mouse, pressione Enter e o item aparece no centro.',
     crop: 'Sem mouse, pressione Enter e uma moldura aparece no centro.',

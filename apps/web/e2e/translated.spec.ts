@@ -45,6 +45,12 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
     }
     await press(twins, 'Box');
     await twins.expectSame('Drag around a part of the image.');
+    await twins.both(({ page, site }) => site.clickAt(page.locator('canvas'), [400, 200], 600));
+    await twins.expectSame('Now click the opposite corner.');
+    await press(twins, 'Arrow');
+    await twins.both(({ page, site }) => site.clickAt(page.locator('canvas'), [400, 200], 600));
+    await twins.expectSame('Now click what it should point at.');
+    await escape(twins);
     await speakGerman(twins, 'Ziehe');
   },
 

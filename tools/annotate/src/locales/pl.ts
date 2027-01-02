@@ -27,6 +27,16 @@ const texts: Texts = {
     crop: 'Przeciągnij wokół części, która ma zostać.',
   },
   twoFingers: 'Dwoma palcami przesuniesz obraz.',
+
+  opposite: {
+    click: 'Teraz kliknij przeciwległy róg. Esc anuluje.',
+    tap: 'Teraz dotknij przeciwległego rogu.',
+  },
+  target: {
+    click: 'Teraz kliknij to, na co ma wskazywać. Esc anuluje.',
+    tap: 'Teraz dotknij tego, na co ma wskazywać.',
+  },
+
   keys: {
     put: 'Bez myszy: naciśnij Enter, a pojawi się na środku.',
     crop: 'Bez myszy: naciśnij Enter, a na środku pojawi się ramka.',

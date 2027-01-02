@@ -27,6 +27,16 @@ const texts: Texts = {
     crop: 'Trage în jurul părții pe care o păstrezi.',
   },
   twoFingers: 'Cu două degete muți imaginea.',
+
+  opposite: {
+    click: 'Acum fă clic pe colțul opus. Esc anulează.',
+    tap: 'Acum atinge colțul opus.',
+  },
+  target: {
+    click: 'Acum fă clic pe ce trebuie să indice. Esc anulează.',
+    tap: 'Acum atinge ce trebuie să indice.',
+  },
+
   keys: {
     put: 'Fără mouse: apasă Enter și apare la mijloc.',
     crop: 'Fără mouse: apasă Enter și la mijloc apare un cadru.',

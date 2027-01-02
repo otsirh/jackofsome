@@ -27,6 +27,16 @@ const texts: Texts = {
     crop: 'Arrastra alrededor de la parte que quieres conservar.',
   },
   twoFingers: 'Con dos dedos mueves la imagen.',
+
+  opposite: {
+    click: 'Ahora haz clic en la esquina opuesta. Esc cancela.',
+    tap: 'Ahora toca la esquina opuesta.',
+  },
+  target: {
+    click: 'Ahora haz clic en lo que debe señalar. Esc cancela.',
+    tap: 'Ahora toca lo que debe señalar.',
+  },
+
   keys: {
     put: 'Sin mouse: presiona Enter y aparecerá en el centro.',
     crop: 'Sin mouse: presiona Enter y aparecerá un marco en el centro.',

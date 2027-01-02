@@ -2,7 +2,7 @@ import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@
 import {
   belongsToBrowser, belongsToField, belongsToInputMethod, bringIntoView, Button, DownloadButton, downloadBytes, hasCommandKey, hasUnsavedWork, Hint,
   historyShortcut, isFromRight, kitMessages, LINE_HEIGHT, newFileName, Notices, Outdated, plainLines, shortcutLetter, STAYS_HERE, typed, typingBox,
-  useAboveKeyboard, useExactLetters, useHistory, useKeyboard, useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid, useSamePlace,
+  useAboveKeyboard, useExactLetters, useHistory, useKeyboard, useMessages, usePixelRatio, usePrinting, useSaid, useSamePlace, useTwoClicks,
   useUnsavedGuard, useUpToDate, visiblePart, type History, type Way,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
@@ -84,6 +84,8 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   /** A text box can say it is done twice: on a click elsewhere, and again as it leaves the page. */
   const draftClosed = useRef(false);
   const gesture = useRef<Gesture | null>(null);
+  /** As long as one corner is set and the opposite one is awaited, or the tip of an arrow: where the first one is, and with what it was set. */
+  const [waiting, setWaiting] = useState<{ by: string; from: Point } | null>(null);
 
   /** Where the history was when the image was last asked for, to be copied or downloaded. */
   const [saved, setSaved] = useState<History<Scene>>(history);
@@ -187,12 +189,17 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     history.set((present) => ({ ...present, crop }));
     setSelectedId(null);
   };
-  /** Returns whether there was anything to crop to. */
-  const cropTo = (area: Rect): boolean => {
+  /** What a crop leaves, in whole pixels. Null if that is nothing. */
+  const cropFrom = (area: Rect): Rect | null => {
     const x = Math.round(area.x);
     const y = Math.round(area.y);
     const crop = { x, y, width: Math.round(area.x + area.width) - x, height: Math.round(area.y + area.height) - y };
-    if (crop.width * scale < 8 || crop.height * scale < 8) return false;
+    return crop.width * scale < 8 || crop.height * scale < 8 ? null : crop;
+  };
+  /** Returns whether there was anything to crop to. */
+  const cropTo = (area: Rect): boolean => {
+    const crop = cropFrom(area);
+    if (!crop) return false;
     setCrop({ ...crop, ...sizingAfterCrop(crop, available, view) });
     setTool('select');
     return true;
@@ -311,7 +318,23 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   const scrolls = Boolean(draft) || tool === 'text' || tool === 'step' || tool === 'select';
   // Fingers need a larger target than a mouse.
   const gestureOf = (press: PointerEvent) => gestureAt(position(press), (press.pointerType === 'touch' ? 18 : 8) / scale);
-  const onPointerDown = useOnePointer({
+  /** A click without a drag draws nothing. */
+  const isTooSmall = (shape: Shape): boolean => {
+    const area = bounds(shape, measureText);
+    return Math.max(area.width, area.height) * scale < 5;
+  };
+  const { press: onPointerDown } = useTwoClicks({
+    waits: () => !scrolls && tool !== 'pen' && !selected && !framed,
+    isNothing: () => {
+      const current = gesture.current!;
+      return current.kind === 'crop' ? !current.area || !cropFrom(current.area) : current.kind === 'draw' && isTooSmall(current.shape);
+    },
+    onWait: (by) => {
+      const current = gesture.current;
+      setPreview(null);
+      setCropping(null);
+      setWaiting(by && current && 'start' in current ? { by, from: current.start } : null);
+    },
     finger: (press) => {
       if (!scrolls) return 'draws';
       const { kind } = gestureOf(press);
@@ -362,9 +385,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         if (shape.kind === 'text') return openDraft(shape);
         add(shape);
       } else if (kind === 'draw') {
-        const area = bounds(shape, measureText);
-        // A click without a drag draws nothing.
-        if (Math.max(area.width, area.height) * scale < 5) return setSelectedId(null);
+        if (isTooSmall(shape)) return setSelectedId(null);
         add(shape);
         if (shape.kind === 'pen') return setSelectedId(null);
       } else if (shape !== current.from) {
@@ -436,7 +457,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   useEffect(() => {
     onKey.current = (event) => {
       // Nothing changes under a drag that is still going on.
-      if (belongsToField(event) || gesture.current) return;
+      if (belongsToField(event) || (gesture.current && !waiting)) return;
       const step = (event.shiftKey ? 10 : 1) / scale;
       const way = ARROW_KEYS[event.key];
       const held = framed ?? selected;
@@ -516,7 +537,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
           ))}
         </div>
         <div className={css.group}>
-          <Button className="btn" aria-label={t.undo} title={t.undo} off={!history.canUndo} onClick={history.undo}><Icon name="undo" /></Button>
+          <Button className="btn" aria-label={t.undo} title={t.undo} off={!history.canUndo && !waiting} onClick={() => waiting || history.undo()}><Icon name="undo" /></Button>
           <Button className="btn" aria-label={t.redo} title={t.redo} off={!history.canRedo} onClick={history.redo}><Icon name="redo" /></Button>
           <Button
             className="btn" aria-label={t.remove} title={t.remove} off={!selected && !draft}
@@ -549,7 +570,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         </div>
       </div>
 
-      <Notices className={css.messages}>
+      <Notices className={scene.crop ? `${css.messages} ${css.cropped}` : css.messages}>
         {problem && <p className="error" role="alert" ref={bringIntoView}>{t[problem]}</p>}
         {tooLong && <p className="error" role="alert" ref={bringIntoView}>{t.tooLong}</p>}
         {capped && <div className={css.notice}><p className="notice" role="status" ref={bringIntoView}>{t.capped}</p></div>}
@@ -558,6 +579,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
         <Hint
           id={keysId} on={keyboard.on} tool={tool} text={t.hints[tool]} twoFingers={isFinger && goesOn && !scrolls && t.twoFingers}
           button={t.keys[tool === 'crop' || tool === 'select' || tool === 'pen' ? tool : 'put']} keys={t.keys} things={KEYS} thing={thing}
+          next={waiting && (tool === 'arrow' ? t.target : t.opposite)[waiting.by === 'mouse' ? 'click' : 'tap']}
         />
         {said}
         {scene.crop && <button type="button" className={css.link} onClick={() => setCrop(null)}>{t.uncrop}</button>}
@@ -581,6 +603,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
               }}
             />
             {cropping && <div className={css.cropping} style={toScreen(cropping)} />}
+            {waiting && (preview ? isTooSmall(preview) : !cropping) && <div className={css.corner} style={toScreen({ ...waiting.from, width: 0, height: 0 })} />}
             {framed && (
               <ShapeElement
                 shape={framed} place={bounds(framed, measureText)} name={t.names.frame} keys="frame" selected className={css.cropping}

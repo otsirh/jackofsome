@@ -27,6 +27,16 @@ const texts: Texts = {
     crop: 'Ziehe um den Teil, den du behalten willst.',
   },
   twoFingers: 'Mit zwei Fingern verschiebst du das Bild.',
+
+  opposite: {
+    click: 'Klicke jetzt auf die Ecke gegenüber. Esc bricht ab.',
+    tap: 'Tippe jetzt auf die Ecke gegenüber.',
+  },
+  target: {
+    click: 'Klicke jetzt auf das, worauf er zeigen soll. Esc bricht ab.',
+    tap: 'Tippe jetzt auf das, worauf er zeigen soll.',
+  },
+
   keys: {
     put: 'Ohne Maus: Drücke die Eingabetaste, und es erscheint in der Mitte.',
     crop: 'Ohne Maus: Drücke die Eingabetaste, und in der Mitte erscheint ein Rahmen.',

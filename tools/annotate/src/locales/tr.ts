@@ -27,6 +27,16 @@ const texts: Texts = {
     crop: 'Kalacak bölümü çevreleyecek şekilde sürükleyin.',
   },
   twoFingers: 'Görseli iki parmağınızla kaydırabilirsiniz.',
+
+  opposite: {
+    click: 'Şimdi karşı köşeye tıklayın. Esc iptal eder.',
+    tap: 'Şimdi karşı köşeye dokunun.',
+  },
+  target: {
+    click: 'Şimdi okun göstereceği yere tıklayın. Esc iptal eder.',
+    tap: 'Şimdi okun göstereceği yere dokunun.',
+  },
+
   keys: {
     put: 'Fare kullanmadan: Enter tuşuna basın, ortada görünür.',
     crop: 'Fare kullanmadan: Enter tuşuna basın, ortada bir çerçeve görünür.',

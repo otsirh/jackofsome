@@ -27,6 +27,16 @@ const texts: Texts = {
     crop: 'Trascina intorno alla parte da tenere.',
   },
   twoFingers: 'Con due dita sposti l’immagine.',
+
+  opposite: {
+    click: 'Ora fai clic sull’angolo opposto. Esc annulla.',
+    tap: 'Ora tocca l’angolo opposto.',
+  },
+  target: {
+    click: 'Ora fai clic su ciò che deve indicare. Esc annulla.',
+    tap: 'Ora tocca ciò che deve indicare.',
+  },
+
   keys: {
     put: 'Senza mouse: premi Invio e comparirà al centro.',
     crop: 'Senza mouse: premi Invio e al centro comparirà una cornice.',
