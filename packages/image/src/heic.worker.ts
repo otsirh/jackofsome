@@ -30,9 +30,6 @@ interface Decoded {
   channels: { data: Uint8Array; stride: number }[];
 }
 
-/** The file is to blame, and not libheif. */
-class Unreadable extends Error {}
-
 /** One decoder reads all files, one after another. Each new one would keep its file until the worker ends. */
 class Program {
   private readonly libheif: Libheif;
@@ -49,7 +46,7 @@ class Program {
     try {
       // A file can hold several pictures, such as the frames of a burst. One of them is the main one.
       const image = images.find((candidate) => candidate.is_primary()) ?? images[0];
-      if (!image) throw new Unreadable('libheif found no image in the file');
+      if (!image) throw new Error('libheif found no image in the file');
       return this.pixelsOf(image, heicColorSpace(bytes));
     } finally {
       for (const image of images) image.free();
@@ -64,12 +61,12 @@ class Program {
     const { libheif } = this;
     const [width, height] = [image.get_width(), image.get_height()];
     const decoded = libheif.heif_js_decode_image2(image.handle, libheif.heif_colorspace.heif_colorspace_RGB, libheif.heif_chroma.heif_chroma_interleaved_RGBA);
-    if (!decoded || 'code' in decoded) throw new Unreadable('libheif could not decode the image');
+    if (!decoded || 'code' in decoded) throw new Error('libheif could not decode the image');
     try {
       const [{ data, stride } = { data: new Uint8Array(), stride: 0 }] = decoded.channels;
       const row = width * 4;
       // In a damaged file the image may be there, but not how large it is.
-      if (row === 0 || stride < row || data.length < stride * height) throw new Unreadable('libheif could not tell the size of the image');
+      if (row === 0 || stride < row || data.length < stride * height) throw new Error('libheif could not tell the size of the image');
       const pixels = new Uint8ClampedArray(row * height);
       for (let y = 0; y < height; y++) pixels.set(data.subarray(y * stride, y * stride + row), y * row);
       return new ImageData(pixels, width, height, { colorSpace });
@@ -82,15 +79,21 @@ class Program {
 let wasm: ArrayBuffer;
 let program: Program | null = null;
 
-/** Where libheif itself breaks, there is no telling what is left of it. It is started anew then, and has another try. */
-function read(bytes: Uint8Array, isLastTry = false): ImageData {
+/**
+ * How often a photo is tried before it is given up. Safari runs libheif's program wrongly at times, until it is started anew. In the
+ * engines of Safari 16.4, 17.4 and 18.5 on Linux one healthy photo in a hundred to a thousand did not open at the first try: the
+ * program broke off somewhere, or found no image in the file.
+ */
+const TRIES = 3;
+
+/** What is left of a program that has failed nobody knows, so the next try and the next photo get a new one. */
+function read(bytes: Uint8Array, tries = TRIES): ImageData {
   try {
     return (program ??= new Program(wasm)).read(bytes);
   } catch (error) {
-    if (error instanceof Unreadable) throw error;
     program = null;
-    if (isLastTry) throw error;
-    return read(bytes, true);
+    if (tries === 1) throw error;
+    return read(bytes, tries - 1);
   }
 }
 
