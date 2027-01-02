@@ -2,8 +2,8 @@ import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice
 import {
   arrivalOf, belongsToBrowser, belongsToField, bringIntoView, Button, DownloadButton, downloadBlob, Dropzone, FileError, finishedFile, hasCommandKey,
   historyShortcut, inItsPlace, isFolder, keepAsking, kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, nothingPressed, Notices,
-  openFolder, Outdated, realType, say, Sentence, setApart, shortcutLetter, Status, untilHere, useHistory, useKeyboard, useMessages, useMissing,
-  useNames, usePageFiles, usePageNumbers, useProgress, useShowOnce, useUnsavedGuard, useUpToDate, type History, type ToolProps, type Way,
+  openFolder, Outdated, realType, say, saysNoRoom, Sentence, setApart, shortcutLetter, Status, untilHere, useHistory, useKeyboard, useMessages,
+  useMissing, useNames, usePageFiles, usePageNumbers, useProgress, useShowOnce, useUnsavedGuard, useUpToDate, type History, type ToolProps, type Way,
 } from '@jackofsome/kit';
 import { loadPdfjs, PasswordDialog, pdfMessages, PrintInstead, useOtherReasons, type Reopened } from '@jackofsome/pdf';
 import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -281,6 +281,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       if (error instanceof StillThereError) return setStill({ ...next, carrying: error.pages, bytes: error.bytes });
       if (error instanceof ReadBackError) return setUndrawn(asPictures);
       console.error(error);
+      if (saysNoRoom(error)) return;
       const broken = error instanceof SourceError && sources.get(error.source);
       setProblem(broken ? t.sourceFailed(setApart(broken.name)) : t.saveFailed);
     } finally {

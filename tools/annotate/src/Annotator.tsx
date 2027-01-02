@@ -1,8 +1,8 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
   belongsToBrowser, belongsToField, belongsToInputMethod, bringIntoView, Button, DownloadButton, downloadBlob, hasCommandKey, hasUnsavedWork, Hint,
-  historyShortcut, isFromRight, kitMessages, LINE_HEIGHT, newFileName, Notices, Outdated, plainLines, say, shortcutLetter, Status, STAYS_HERE, typed,
-  typingBox, useAboveKeyboard, useExactLetters, useHistory, useKeyboard, useMessages, usePixelRatio, usePrinting, useSamePlace, useTwoClicks,
+  historyShortcut, isFromRight, kitMessages, LINE_HEIGHT, newFileName, Notices, Outdated, plainLines, say, saysNoRoom, shortcutLetter, Status, STAYS_HERE,
+  typed, typingBox, useAboveKeyboard, useExactLetters, useHistory, useKeyboard, useMessages, usePixelRatio, usePrinting, useSamePlace, useTwoClicks,
   useUnsavedGuard, useUpToDate, visiblePart, type History, type Way,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
@@ -444,7 +444,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
     } catch (error) {
       if (error instanceof ReadBackError) return setRefused(way);
       console.error(error);
-      setProblem(error instanceof CanvasLimitError ? 'tooLarge' : 'downloadFailed');
+      if (!saysNoRoom(error)) setProblem(error instanceof CanvasLimitError ? 'tooLarge' : 'downloadFailed');
     } finally {
       clearTimeout(timer);
       setIsSlow(false);

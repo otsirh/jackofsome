@@ -1,4 +1,4 @@
-import { expect, grain, jpeg, leaveRoom, pdf, rawPages, rawPdf, readPdf, readZip, test, textOf, type Page, type Site } from '@jackofsome/e2e';
+import { expect, grain, jpeg, leaveRoom, pdf, rawPages, rawPdf, readPdf, readZip, stream, test, textOf, type Page, type Site } from '@jackofsome/e2e';
 import { button, isAsked } from './atWork.ts';
 
 // Chromium keeps what a page makes in a store that has little room in a private window, and says nothing when it is full
@@ -81,6 +81,68 @@ test('if there is no room anywhere, the page says so, and the work is still ther
   await expect(notice(page)).toHaveCount(0);
   expect(await isAsked(page)).toBe(false);
 });
+
+/**
+ * Each of these is brought to a download for which something has to be made first: a picture, or an archive. The tools had words of
+ * their own (`over`) for what became of it, and none of them was the reason.
+ */
+const MADE_ON_THE_WAY: Record<string, { path: string; begin: (page: Page, site: Site) => Promise<void>; download: string; over: string }> = {
+  'a picture with something drawn on it': {
+    path: '/annotate', download: 'Download', over: 'The image could not be saved',
+    async begin(page, site) {
+      await site.drop(photo(0));
+      await button(page, 'Box').click();
+      await site.drag(page.locator('canvas'), [100, 100], [300, 200], 600);
+    },
+  },
+  'the picture of a page with a box on it': {
+    path: '/pdf-redact', download: 'Download PDF', over: 'The file could not be saved',
+    async begin(page, site) {
+      await site.drop(await pdf('contract.pdf', ['The rent is 500', 'Signed']));
+      await site.drag(page.getByRole('region', { name: 'Page 1' }), [40, 60], [300, 120], 595);
+      await expect(page.locator('[data-box]')).toHaveCount(1);
+    },
+  },
+  'several photos in an archive': {
+    path: '/resize', download: 'Download all', over: 'Download them one by one',
+    async begin(page, site) {
+      await site.give([photo(0), photo(1)]);
+      await longestSide(page).fill('300');
+      await expect(page.getByText('300 × 200')).toHaveCount(2);
+    },
+  },
+  'a page that is saved as a picture': {
+    path: '/pdf-pages', download: 'Save as a picture', over: 'The file could not be saved',
+    async begin(page, site) {
+      await site.drop(spread);
+      await button(page, 'Delete: Page 1').click();
+      await button(page, 'Download PDF').click();
+      await expect(button(page, 'Save as a picture')).toBeVisible();
+    },
+  },
+};
+/** A double page that a program has cut in two. Each half has all that was on it, and shows one side. */
+const half = (left: number) => `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1190 842] /CropBox [${left} 0 ${left + 595} 842] /Resources 3 0 R /Contents 5 0 R >>`;
+const spread = rawPdf('spread.pdf', {
+  ...rawPages(['', '']), 4: half(0), 5: stream('BT /F1 20 Tf 60 742 Td (Ivan) Tj 595 0 Td (Price list) Tj ET'), 6: half(595),
+});
+
+for (const [what, { path, begin, download, over }] of Object.entries(MADE_ON_THE_WAY)) {
+  test(`the page says so as well if there was no room for ${what}`, async ({ page, site }) => {
+    const setRoom = await leaveRoom(page, 1e7, { elsewhere: false });
+    await site.open(path);
+    await begin(page, site);
+    await setRoom(0);
+    site.expectError(/noRoom/);
+    await button(page, download).click();
+    await expect(notice(page)).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('main').getByText(over)).toHaveCount(0);
+
+    await setRoom(1e7);
+    await site.download(button(page, download));
+    await expect(notice(page)).toHaveCount(0);
+  });
+}
 
 test('the notice can be closed, and goes with the tool that it is about', async ({ page, site }) => {
   await leaveRoom(page, 0, { elsewhere: false });

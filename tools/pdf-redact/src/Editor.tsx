@@ -1,8 +1,8 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
   belongsToField, bringIntoView, Button, DownloadButton, downloadBlob, finishedFile, formatPercent, hasUnsavedWork, HintPlace, historyShortcut,
-  leadToStart, MissingNotice, newFileName, Notices, say, Status, untilHere, useHistory, useKeyboard, useLang, useMessages, usePageNumbers,
-  useUnsavedGuard, useUpToDate, type History, type Way,
+  leadToStart, MissingNotice, newFileName, Notices, say, saysNoRoom, Status, untilHere, useHistory, useKeyboard, useLang, useMessages,
+  usePageNumbers, useUnsavedGuard, useUpToDate, type History, type Way,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -156,7 +156,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     } catch (error) {
       if (signal.aborted) return;
       console.error(error);
-      setProblem(t.saveFailed);
+      if (!saysNoRoom(error)) setProblem(t.saveFailed);
     } finally {
       setProgress(null);
     }

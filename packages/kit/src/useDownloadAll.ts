@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { downloadBlob, shareFiles, uniqueNames, type Way } from './files.ts';
+import { downloadBlob, saysNoRoom, shareFiles, uniqueNames, type Way } from './files.ts';
 import { useUpToDate } from './shareSheet.ts';
 import { zip } from './zip.ts';
 
@@ -45,7 +45,7 @@ export function useDownloadAll(archive: string, contents: string) {
     } catch (error) {
       if (signal.aborted) return;
       console.error(error);
-      setFailed(true);
+      if (!saysNoRoom(error)) setFailed(true);
     } finally {
       setPacking(false);
     }

@@ -26,6 +26,16 @@ export async function finishedFile(parts: (Uint8Array | string)[], type: string)
 }
 
 /**
+ * Whether nothing has come of a file because the browser has no room for one, be it the file itself or a picture on the way to it.
+ * Then the shell says so, and a tool has nothing better to say.
+ */
+export function saysNoRoom(error: unknown): boolean {
+  const isFull = error instanceof FileError && error.reason === 'noRoom';
+  if (isFull) sayNoRoom();
+  return isFull;
+}
+
+/**
  * Hands a finished file over to the browser, which saves it, or to the share sheet (`way`). In the end it says whether the
  * person has got it: what is saved at once, and what is shared only after a while, or never. Until then the work is in no file.
  *
@@ -42,6 +52,7 @@ export async function finishedFile(parts: (Uint8Array | string)[], type: string)
 export function downloadBlob(
   blob: Blob, fileName: string, madeFrom: unknown = blob, isUpToDate?: () => boolean, way: Way = 'download',
 ): Promise<boolean> {
+  closeNoRoom();
   return once(fileName, way, madeFrom, () => handOver(blob, fileName, way, isUpToDate));
 }
 
