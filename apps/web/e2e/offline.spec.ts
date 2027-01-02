@@ -135,6 +135,20 @@ test('what is heavy comes when it is first needed, and stays', async ({ page, si
   await convert();
 });
 
+test('a tool that was kept opens at once on a slow computer too', async ({ page, site, host, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Nobody can make the other browsers slower');
+  await site.open('/');
+  await host.isKept(page);
+  host.disconnect();
+  await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  // What the page names is then still on its way from the worker when the site asks for it. Nine times out of ten Chromium
+  // failed to read that in one way, and the tool said that there was no connection. In another way it does not.
+  for (let visit = 0; visit < 3; visit++) {
+    await site.open('/pdf-sign');
+    await expect(page.locator('.dropzone')).toBeVisible();
+  }
+});
+
 test('on a connection that is there only by name the site opens after a few seconds', async ({ page, site, host }) => {
   await site.open('/');
   await host.isKept(page);

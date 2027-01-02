@@ -101,6 +101,12 @@ describe('in every browser but Safari', () => {
   });
 });
 
+test('nobody asks for a file as a blob, which Chromium now and then fails to make of one that is still coming from the service worker', async () => {
+  await openPage('another');
+  answer = (address) => Object.assign(theFile(address), { blob: () => Promise.reject(new TypeError('Failed to fetch')) });
+  await expect(load(async () => 'tool', ['assets/tool.js'])).resolves.toBe('tool');
+});
+
 describe('in Safari', () => {
   beforeEach(() => openPage('Safari'));
 

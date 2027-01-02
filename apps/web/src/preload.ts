@@ -75,8 +75,9 @@ async function bring(address: string): Promise<void> {
   const byItsLink = isStyle(address) || isSafari();
   if (again || !byItsLink) {
     const answer = await fetch(address, { cache: again ? 'reload' : 'default' });
-    // To its end, or it would not be kept. What is in it nobody needs here.
-    await answer.blob();
+    // To its end, or it would not be kept. What is in it nobody needs here. Not as a blob: if the page has named the file and
+    // it is still coming from the service worker, Chromium often fails to make one, on a slow computer nearly every time.
+    await answer.arrayBuffer();
     if (!answer.ok || !answer.headers.get('Content-Type')?.includes(isStyle(address) ? 'css' : 'javascript')) throw new Error(`${address} did not arrive`);
   }
   if (isStyle(address) || (byItsLink && !again)) await byLink(address);
