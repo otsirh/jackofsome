@@ -1451,8 +1451,8 @@ language (`apps/web/src/keepSite.ts`). The worker then fetches what is missing, 
 whatever the page asks for meanwhile go first. This is about 2 MB, once: the scripts and styles, the texts in this
 language, and every other file under 1 MB. After a deploy it is only what has changed. The heavy files, which are the
 fonts for Chinese, Japanese and Korean and the HEIC decoder, come when somebody first needs them, and stay from then on.
-So do the fonts for scripts that the site itself is in no language of, such as Thai, and those for signs: each is small,
-but together they would be 800 kB more for everybody.
+So do the fonts for signs, and those for scripts that the site itself is in no language of, such as Thai: each of these
+is small, but together they would be 800 kB more for everybody.
 Of the static files of a tool only those come ahead that its `package.json` names in `jackofsome.ahead`. Whoever has
 told the browser to save data gets nothing ahead, and has the site as it was before there was a worker. A page that is
 opened again appears as quickly as without one, give or take 50 ms, and in WebKit sooner (measured on 2026-12-26).
@@ -1540,10 +1540,8 @@ What holds it:
   their own: every tool once, from a file to what is saved, and then into what was saved
   (`packages/e2e/e2e/every-tool.spec.ts`).
 
-The list was written from memory on 2026-12-25. On 2027-01-02 it was held against Chromium 109 and Firefox 115
-themselves, and all of it was right. Every whole check does that again, and with Safari 16.4 too. The site was tried
-there on that day for the first time. Apart from the rules about styles this came out, and `ageBrowser()` does the same
-now:
+Every whole check holds the list against Chromium 109, Firefox 115 and Safari 16.4 themselves. When the site was first
+tried there, on 2027-01-02, this came out apart from the rules about styles, and `ageBrowser()` does the same now:
 
 - Before version 119 Chrome asks before a tab is closed only if the event has been given a `returnValue`.
 - Before 118 nothing floats to `inline-start` there, and before 115 it reads `safe center` but centers all the same:
@@ -1769,13 +1767,15 @@ test('a page is turned', async ({ page, site }) => {
   field needs a frame that stands out from what it lies on, by 3 to 1 (`--frame` in `tokens.css`). In high contrast it
   checks whether the texts can still be read, whether what is chosen looks different from what is not, and whether what
   floats over the page has a line around it. What it cannot tell, such as whether text on a picture can be read, fails
-  too, until a person has looked and the test leaves that place out with `except`. A test with nothing else in it is
-  tagged `@accessibility` and does not run in the Safari of a Mac. What it looks at does not depend on the browser, but
-  the phone has a narrow page, and in high contrast Chromium and Firefox each have colors of their own. That nothing
-  takes a drag is for `two-clicks.spec.ts` in annotate, pdf-redact and pdf-sign.
+  too, until a person has looked and the test leaves that place out with `except`, or lets through what is said of it
+  with `undecided`. A test with nothing else in it is tagged `@accessibility` and does not run in the Safari of a Mac.
+  What it looks at does not depend on the browser, but the phone has a narrow page, and in high contrast Chromium and
+  Firefox each have colors of their own. That nothing takes a drag is for `two-clicks.spec.ts` in annotate, pdf-redact
+  and pdf-sign.
 - **Narrow pages:** `site.expectToFit('what is on the screen')` names everything that sticks out, is cut off, squeezed,
-  lies on something else, or is torn from what it belongs to. In every language it looks at the page as it is, with the
-  text spread out, and with the usual size of letters twice as large, and there it also names those that do not follow.
+  lies on something else, or is torn from what it belongs to. In Chromium it looks at the page in every language, and
+  elsewhere in four: as it is, with the text spread out, and with the usual size of letters twice as large, and there it
+  also names those that do not follow.
   `apps/web/e2e/narrow.spec.ts` goes through all tools with it, and a new message belongs in there.
 - **A mistake of the site that is not mended yet** has a test of how it should be, marked `test.fail()`. Once it is
   mended, the run says that the test passes, and the mark goes.
@@ -1790,12 +1790,12 @@ runs the unit tests on Linux and on Windows, and `browsers` the browser tests on
 once: two for each browser, with half of the tests. `oldest` tries the same files in the oldest browsers that the site
 is made for, on five more: three share the tests for Chrome 109 (see "Which browsers"). `deploy` uploads what was
 stored, and then checks that https://jackofsome.com answers with it. All of it takes less than half an hour. If anything
-fails before the upload, the site stays as it was. What the browser tests saw can be downloaded from the page of that
-run for a while.
+fails before the upload, the site stays as it was. What a browser test that failed has seen can be downloaded from
+the page of that run for a while.
 
-Once a week `.github/workflows/random.yml` tries the promises (see "Made-up inputs") for about half an hour, on what is
-in `main` and with inputs that no run had before. It changes nothing and has no key. If it fails, its log has the
-`SEED`.
+Once a week `.github/workflows/random.yml` tries the promises (see "Made-up inputs") in the tests called `random` and
+`left-out` for about half an hour, on what is in `main` and with inputs that no run had before. It changes nothing and
+has no key. If it fails, its log has the `SEED`.
 
 Once a week as well, `.github/workflows/aloud.yml` has NVDA go through every tool on Windows, in Chromium and in Firefox
 (`packages/e2e/src/tryAloud.ts`). Each step names what has to be heard of it, and the log has all that was said. If a
@@ -2050,7 +2050,8 @@ if each is an object by itself, those of a name still exclude each other, until 
 field that the form marks as one for a password is switched off, and a message says why: a PDF holds what is in its
 fields for everyone to read. What the file already has in it stays there, but is shown nowhere. The field has dots in
 its place, the same number for every password, on the screen and in the file if that asks for all its fields to be drawn
-anew. The drawing that the file itself has of the field is not shown either, because the letters can be in it. One place
+anew. The drawing that the file itself has of the field is not shown either, because the letters can be in it. Nor do
+the scripts of the form get it, or one of them could put it into another field. One place
 that is marked is enough for all the places of that name. It may be on the last page, so such a form is read twice. What
 nobody can see, nobody can fill in. So there is no box for a field that the form hides, that is on a layer which is off
 on a screen, or that is outside the part of its page that readers show. What is written there would be missing in one
