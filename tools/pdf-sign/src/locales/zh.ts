@@ -57,6 +57,13 @@ const texts: Texts = {
     other: move,
   },
   removed: '已删除。',
+
+  move: '移动',
+  moveTo: {
+    click: '现在点按要移到的位置。按 Esc 键取消。',
+    tap: '现在轻点要移到的位置。',
+  },
+
   digitallySigned: '此文件已带有数字签名。修改文件会使该签名失效。',
   unlocked: '下载的文件将不带密码。发送给他人时请注意。',
   calculations: '此表单中有些字段本应自动计算。在这里需要你自己填写。',

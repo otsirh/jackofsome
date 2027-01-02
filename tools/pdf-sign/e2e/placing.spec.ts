@@ -195,7 +195,8 @@ test('a signature follows the mouse after a text was let go beside its page', as
   const text = await write(page, site, [60, 780], 'Sofia');
   const signature = await sign(page);
   const sheet = (await paper(page, 1).boundingBox())!;
-  await drag(page, text, { x: sheet.x + sheet.width + 30, y: (await middleOf(text)).y });
+  // So high up that on a phone the buttons over it do not lie on the signature.
+  await drag(page, text, { x: sheet.x + sheet.width + 30, y: (await middleOf(text)).y - 80 });
   // Safari would select what is around the page, and drag that the next time.
   expect(await site.selectedText()).toBe('');
 

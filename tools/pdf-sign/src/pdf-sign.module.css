@@ -3,7 +3,8 @@
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Editor */
-.editor { flex: 1; display: flex; flex-direction: column; }
+/* The background is behind what is said and behind the pages alike, as a line of the one can reach into the other. */
+.editor { flex: 1; display: flex; flex-direction: column; background: var(--sunken); }
 .toolbar { padding-block: 10px; }
 .group { display: flex; align-items: center; gap: 6px; }
 .finish { margin-inline-start: auto; gap: 14px; }
@@ -19,9 +20,13 @@
 .link { min-height: 2.5rem; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .zoom { width: 3.5rem; min-height: 2.5rem; padding: 0; border: 0; background: none; font-variant-numeric: tabular-nums; cursor: pointer; }
 /* The name of a field can be one long word, wider than a phone. */
-.messages { display: grid; gap: 8px; justify-items: center; padding: 12px 20px 0; background: var(--sunken); overflow-wrap: anywhere; }
+.messages { display: grid; gap: 8px; justify-items: center; padding: 12px 20px 0; overflow-wrap: anywhere; }
+/* On a phone what is to be done next can have a line more than the hint. That one goes into the room above it and below.
+   Higher by a pixel, both lines have their middle in here, and so axe can tell what is behind them. */
+.messages :global(.hint) { margin-block: -12px; padding-block: 12px; }
+.messages :global(.hint-next) { margin-block: -13px -11px; }
 
-.viewer { flex: 1; display: flex; flex-direction: column; gap: 20px; padding: 16px 16px 80px; overflow-x: auto; background: var(--sunken); }
+.viewer { flex: 1; display: flex; flex-direction: column; gap: 20px; padding: 16px 16px 80px; overflow-x: auto; }
 /* The document is paper: it stays white, with dark text, in either theme. Its margins put it in the middle. With `safe center`
    in the box around it, Chrome before version 115 would center an enlarged page too, and nobody could scroll to its start. */
 .page { position: relative; flex: none; margin-inline: auto; background: #fff; color: #000; color-scheme: light; box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
@@ -82,7 +87,8 @@ select.formField[data-over]:focus-visible { outline-offset: calc(-2 * var(--pixe
 .item > svg, .item > img { display: block; width: 100%; height: 100%; }
 .itemText { position: relative; display: block; min-width: 1ch; white-space: pre; unicode-bidi: plaintext; text-align: start; }
 .handle { position: absolute; right: -11px; bottom: -11px; width: 20px; height: 20px; border: 3px solid #fff; border-radius: 50%; background: #2146c7; box-shadow: 0 0 0 1px #2146c7; cursor: nwse-resize; touch-action: pinch-zoom; }
-.itemTools { position: absolute; left: -2px; bottom: calc(100% + 8px); display: flex; background: #14202a; border-radius: 8px; cursor: default; }
+/* With letters twice as large, a small phone has no room for all the buttons in one row. */
+.itemTools { position: absolute; left: -2px; bottom: calc(100% + 8px); display: flex; flex-wrap: wrap; width: max-content; max-width: calc(100vw - 32px); background: #14202a; border-radius: 8px; cursor: default; }
 .itemTools[data-below] { bottom: auto; top: calc(100% + 14px); }
 .itemTools button { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
 .itemTools button:focus-visible { outline-color: #fff; outline-offset: -4px; }

@@ -57,6 +57,13 @@ const texts: Texts = {
     other: move,
   },
   removed: 'Șters.',
+
+  move: 'Mută',
+  moveTo: {
+    click: 'Acum fă clic pe noul loc. Esc anulează.',
+    tap: 'Acum atinge noul loc.',
+  },
+
   digitallySigned: 'Fișierul are deja o semnătură digitală. Dacă îl modifici, semnătura devine nevalidă.',
   unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',
   calculations: 'Unele câmpuri din formular se calculează automat. Aici trebuie să le completezi manual.',

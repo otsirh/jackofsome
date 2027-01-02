@@ -26,6 +26,7 @@ import { keepOnPage, moved, resized, same, sameWork, sizeOf, withRoom, withText,
 import { PlacedItem } from './PlacedItem.tsx';
 import { TextDraft } from './TextDraft.tsx';
 import { useDragged } from './useDragged.ts';
+import { useMoving } from './useMoving.ts';
 
 /**
  * Writing the file takes a library that looking at it does not, so it is fetched apart. Still, it is
@@ -267,9 +268,13 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     // Enter that is still held down on the button would add empty lines to the text there.
     ignoreHeldKey();
   };
+  const { by: movedBy, lift, onPointerDownCapture } = useMoving({
+    chosen: items.find(({ id }) => id === selected), place, locate, sizeOn: (item, page) => sizeOf(item, pdf.pages[page]!, inLines),
+    onHold: (item) => setHeld(item && byHand(item)), onPut: (item) => change(byHand(item)), onFocus: focusOn,
+  });
   // An item let go on another page is another element there. The keyboard goes over to it, but not to what a palm has only touched.
   useEffect(() => {
-    if (!heldId) return;
+    if (!heldId || movedBy) return;
     return () => viewer.current?.querySelector<HTMLElement>(`[data-item="${heldId}"][data-selected]`)?.focus({ preventScroll: true });
   }, [heldId]);
 
@@ -533,10 +538,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           )}
         </div>
         <div className={css.group}>
-          <Button className="btn" aria-label={t.undo} title={t.undo} off={!history.canUndo} onClick={() => turn('undo')}><Icon name="undo" /></Button>
+          <Button className="btn" aria-label={t.undo} title={t.undo} off={!history.canUndo && !movedBy} onClick={() => movedBy || turn('undo')}><Icon name="undo" /></Button>
           <Button className="btn" aria-label={t.redo} title={t.redo} off={!history.canRedo} onClick={() => turn('redo')}><Icon name="redo" /></Button>
         </div>
-        <div className={css.group}>
+        <div className={css.group} data-zoom>
           <button type="button" className="btn" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomBy(1 / 1.2)}><Icon name="minus" /></button>
           <button type="button" className={css.zoom} title={t.zoomFit} onClick={zoomFit}>{formatPercent(scale / ACTUAL_SIZE, lang)}</button>
           <button type="button" className="btn" aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoomBy(1.2)}><Icon name="plus" /></button>
@@ -585,7 +590,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         {asksForPassword && <p className="notice" role="status">{t.asksForPassword}</p>}
         <Hint
           id={keysId} on={keyboard.on} tool={tool} text={hint} button={hint === t.hints.fields ? '' : t.keys[tool === 'select' ? 'select' : 'put']}
-          keys={t.keys} things={['text', 'other', 'typing']} thing={thing}
+          keys={t.keys} things={['text', 'other', 'typing']} thing={thing} next={movedBy && t.moveTo[movedBy === 'mouse' ? 'click' : 'tap']}
         />
         {said}
       </Notices>
@@ -594,6 +599,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         className={css.viewer} ref={viewer}
         // Whoever leaves a field is done with it. When another window comes to the front, they are still there.
         onBlur={(event) => event.target !== document.activeElement && !dropped.current && (entry.current = null)}
+        onPointerDownCapture={onPointerDownCapture}
         {...toDrag}
       >
         {pdf.pages.map((info, page) => (
@@ -635,6 +641,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                   onHold={(item) => setHeld(item && byHand(item))}
                   onChange={(item, live) => change(byHand(item), live)}
                   onResize={(larger) => resize(item, larger)}
+                  onMove={lift}
                   onRemove={() => remove(item.id)}
                   onEdit={() => {
                     // As it was asked for: a text that had to be smaller gets its size back when it is shorter.

@@ -1,5 +1,5 @@
 import { belongsToBrowser, broughtDown, useExactLetters, useLang, useMessages, useOnePointer } from '@jackofsome/kit';
-import { useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { useRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import { MARK_GRID, MARK_PATHS, MARK_STROKE } from '../engine/text.ts';
 import type { Item } from '../engine/types.ts';
 import { documentFontFamily, textBlock } from '../fonts.ts';
@@ -32,6 +32,8 @@ interface Props {
   /** `live` is for an arrow key that is held down: all of its steps undo as a single change. Returns whether there is one to undo. */
   onChange: (item: Item, live: boolean) => boolean;
   onResize: (larger: boolean) => void;
+  /** From here on it goes along with the pointer, until the next press puts it down. */
+  onMove: (event: MouseEvent) => void;
   onRemove: () => void;
   onEdit: () => void;
 }
@@ -49,7 +51,7 @@ interface Drag {
 const DRAG_THRESHOLD = 3;
 
 export function PlacedItem({
-  item: kept, held, describedBy, page, scale, selected, away, locate, onSelect, onHold, onChange, onResize, onRemove, onEdit,
+  item: kept, held, describedBy, page, scale, selected, away, locate, onSelect, onHold, onChange, onResize, onMove, onRemove, onEdit,
 }: Props) {
   const t = useMessages(messages);
   const lang = useLang();
@@ -158,7 +160,7 @@ export function PlacedItem({
     <div
       ref={element}
       className={css.item}
-      data-selected={inUse || undefined}
+      data-selected={(inUse && !away) || undefined}
       data-item={item.id}
       style={style}
       tabIndex={0}
@@ -172,7 +174,7 @@ export function PlacedItem({
     >
       {body}
       {inUse && (
-        <ItemTools above={item.y * scale} beside={(page.width - item.x) * scale} onResize={onResize} onRemove={onRemove} />
+        <ItemTools above={item.y * scale} beside={(page.width - item.x) * scale} onResize={onResize} onMove={onMove} onRemove={onRemove} />
       )}
       {inUse && item.kind === 'image' && (
         <span className={css.handle} title={t.resize} onPointerDown={(event) => press(event, true)} />
@@ -181,11 +183,13 @@ export function PlacedItem({
   );
 }
 
-export function ItemTools({ above, beside, onResize, onRemove }: {
+export function ItemTools({ above, beside, onResize, onMove, onRemove }: {
   /** How much of the page there is above the item, in pixels, and how much from the left side of the item to the right edge. */
   above: number;
   beside: number;
   onResize: (larger: boolean) => void;
+  /** Not for a text that is still being typed. */
+  onMove?: (event: MouseEvent) => void;
   onRemove: () => void;
 }) {
   const t = useMessages(messages);
@@ -204,6 +208,7 @@ export function ItemTools({ above, beside, onResize, onRemove }: {
     >
       <button type="button" aria-label={t.smaller} title={t.smaller} onClick={() => onResize(false)}><Icon name="minus" /></button>
       <button type="button" aria-label={t.larger} title={t.larger} onClick={() => onResize(true)}><Icon name="plus" /></button>
+      {onMove && <button type="button" data-once aria-label={t.move} title={t.move} onClick={onMove}><Icon name="move" /></button>}
       <button type="button" aria-label={t.remove} title={t.remove} onClick={onRemove}><Icon name="remove" /></button>
     </div>
   );

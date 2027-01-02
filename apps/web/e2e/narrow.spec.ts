@@ -353,6 +353,13 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await expect(said(page)).toContainText('The text on page 1 is too long to fit on it');
     await site.expectToFit('a text that is too long for its page');
     await button(page, 'Undo').click();
+    await button(page, 'Check').click();
+    await site.clickAt(page.getByRole('region', { name: 'Page 1', exact: true }), [570, 100], 595);
+    await button(page, 'Move').click();
+    await expect(asked(page, 'Now click where it should go.')).toBeVisible();
+    await site.expectToFit('what is to be done after "Move"');
+    await page.keyboard.press('Escape');
+    await button(page, 'Undo').click();
     await button(page, 'Select').click();
     const total = page.getByRole('textbox', { name: 'total' });
     await total.fill('\u{1F44D}');

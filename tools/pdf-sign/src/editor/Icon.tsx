@@ -10,6 +10,7 @@ const PATHS = {
   redo: 'M16 5l4 4-4 4M20 9H10a6 6 0 0 0 0 12h3',
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
+  move: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
   remove: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
   download: 'M12 4v11M7 11l5 5 5-5M4 20h16',
 } as const;

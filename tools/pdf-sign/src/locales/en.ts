@@ -56,6 +56,14 @@ const texts = {
     other: move,
   },
   removed: 'Deleted.',
+
+  /** A button of what was added to the page. After it, the next press says where that goes. */
+  move: 'Move',
+  moveTo: {
+    click: 'Now click where it should go. Esc cancels.',
+    tap: 'Now tap where it should go.',
+  },
+
   digitallySigned: 'This file already has a digital signature. Changing the file makes that signature invalid.',
   unlocked: 'The downloaded file will not have a password. Be careful who you send it to.',
   calculations: 'Some fields in this form are calculated automatically. Here you need to fill them in yourself.',

@@ -58,6 +58,13 @@ const texts: Texts = {
     other: move,
   },
   removed: 'Silindi.',
+
+  move: 'Taşı',
+  moveTo: {
+    click: 'Şimdi yeni yerine tıklayın. Esc iptal eder.',
+    tap: 'Şimdi yeni yerine dokunun.',
+  },
+
   digitallySigned: 'Bu dosyada zaten dijital imza var. Dosyayı değiştirmek imzayı geçersiz kılar.',
   unlocked: 'İndirilen dosyada parola olmayacak. Kime gönderdiğinize dikkat edin.',
   calculations: 'Bu formdaki bazı alanlar otomatik hesaplanır. Burada onları kendiniz doldurmalısınız.',

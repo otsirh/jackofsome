@@ -57,6 +57,13 @@ const texts: Texts = {
     other: move,
   },
   removed: 'Supprimé.',
+
+  move: 'Déplacer',
+  moveTo: {
+    click: 'Cliquez maintenant sur le nouvel emplacement. Échap annule.',
+    tap: 'Touchez maintenant le nouvel emplacement.',
+  },
+
   digitallySigned: 'Ce fichier a déjà une signature numérique. Le modifier rend cette signature non valide.',
   unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',
   calculations: 'Certains champs de ce formulaire sont calculés automatiquement. Ici, vous devez les remplir vous-même.',

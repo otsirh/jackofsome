@@ -57,6 +57,13 @@ const texts: Texts = {
     other: move,
   },
   removed: 'Eliminato.',
+
+  move: 'Sposta',
+  moveTo: {
+    click: 'Ora fai clic dove deve andare. Esc annulla.',
+    tap: 'Ora tocca dove deve andare.',
+  },
+
   digitallySigned: 'Questo file ha già una firma digitale. Se lo modifichi, la firma non è più valida.',
   unlocked: 'Il file scaricato non avrà password. Fai attenzione a chi lo mandi.',
   calculations: 'Alcuni campi di questo modulo sono calcolati automaticamente. Qui devi compilarli tu.',

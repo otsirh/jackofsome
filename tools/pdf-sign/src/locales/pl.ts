@@ -58,6 +58,13 @@ const texts: Texts = {
     other: move,
   },
   removed: 'Usunięto.',
+
+  move: 'Przesuń',
+  moveTo: {
+    click: 'Teraz kliknij nowe miejsce. Esc anuluje.',
+    tap: 'Teraz dotknij nowego miejsca.',
+  },
+
   digitallySigned: 'Ten plik ma już podpis cyfrowy. Zmiana pliku unieważni ten podpis.',
   unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',
   calculations: 'Niektóre pola tego formularza są obliczane automatycznie. Tutaj musisz wypełnić je samodzielnie.',

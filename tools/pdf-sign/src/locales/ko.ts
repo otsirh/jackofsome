@@ -57,6 +57,13 @@ const texts: Texts = {
     other: move,
   },
   removed: '삭제했어요.',
+
+  move: '이동',
+  moveTo: {
+    click: '이제 옮길 곳을 클릭하세요. Esc 키로 취소해요.',
+    tap: '이제 옮길 곳을 탭하세요.',
+  },
+
   digitallySigned: '이 파일에는 이미 디지털 서명이 있어요. 파일을 변경하면 그 서명은 무효가 돼요.',
   unlocked: '다운로드한 파일에는 암호가 없어요. 누구에게 보내는지 주의하세요.',
   calculations: '이 양식에는 자동으로 계산되는 입력란이 있어요. 여기에서는 직접 채워야 해요.',

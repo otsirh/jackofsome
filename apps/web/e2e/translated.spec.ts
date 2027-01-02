@@ -232,6 +232,11 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
     await write(twins, 'zebra7\n'.repeat(200));
     await escape(twins);
     await twins.expectSame('The text on page 1 is too long to fit on it');
+    await press(twins, 'Check');
+    await twins.both((person) => person.site.clickAt(sheet(person, 1), [450, 200], WIDTH));
+    await press(twins, 'Move');
+    await twins.expectSame('Now click where it should go.');
+    await escape(twins);
     await press(twins, 'Select');
     await fillForm(twins, 0, 'zebra8 '.repeat(40));
     await fillForm(twins, 1, 'zebra9 '.repeat(40));

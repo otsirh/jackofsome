@@ -1059,6 +1059,12 @@ pdf-redact and the pages of pdf-pages, and in pdf-sign with what is placed on a 
   script only after a while, and until then a finger seems to go wherever the page went: `twoFingers.ts` in the kit tells
   the two apart. `packages/kit/test/safariGlass.ts` does what an iPad was seen to do, so that this can be tested.
 - Escape gives up what is being drawn or dragged.
+- Not everybody can hold a button down while they move, or a finger on the glass (2.5.7 in WCAG 2.2). So where something
+  is drawn, two clicks or taps do what a drag from the one to the other does (`useTwoClicks()` in the kit). In pdf-sign
+  there is "Move" in the small bar of whatever is chosen: that goes along with the mouse then, and the next click puts
+  it down. Until the second click, the hint says what to do next. Escape, Undo, any button, two fingers, a drag and a
+  double click give it up, but not scrolling or zooming, for a box can be higher than the window. What is no press by
+  the rules above, such as the palm beside a pen, is no click either.
 - Whoever has no pen draws with a finger. Where that scrolls the page, on the pages of pdf-redact and of pdf-pages, it has
   to rest for a moment first, and then the page stays still under it. While pages are being drawn, the page hears late of
   a finger, before its own timers or after them. So whether it had rested goes by the times that the browser has noted
@@ -1585,6 +1591,7 @@ test('a page is turned', async ({ page, site }) => {
   can be read, fails too, until a person has looked and the test leaves that place out with `except`. A test with nothing
   else in it is tagged `@accessibility` and does not run in the Safari of a Mac. What it looks at does not depend on the
   browser, but the phone has a narrow page, and in high contrast Chromium and Firefox each have colors of their own.
+  That nothing takes a drag is for `two-clicks.spec.ts` in annotate, pdf-redact and pdf-sign.
 - **Narrow pages:** `site.expectToFit('what is on the screen')` names everything that sticks out, is cut off, squeezed, lies
   on something else, or is torn from what it belongs to. In every language it looks at the page as it is, with the text
   spread out, and with the usual size of letters twice as large, and there it also names those that do not follow.
