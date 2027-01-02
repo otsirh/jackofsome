@@ -2,7 +2,7 @@ import {
   PDFArray, PDFDict, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRawStream, PDFRef, type PDFContext, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { asBytes, asText, lastPlaceOf } from './bytes.ts';
-import { isForFilesOnly, Locked, lockIn } from './lock.ts';
+import { isForFilesOnly, Locked, lockIn, type KeyFor } from './lock.ts';
 import { asObject, CutOff, integerIn, isInteger, isWord, Misplaced, Reader, Unreadable, unreadable, valueIn, Word, type Around, type Key } from './objects.ts';
 import { leadsToPages, type FastStart } from './trust.ts';
 import { unpack } from './unpack.ts';
@@ -14,6 +14,7 @@ const COUNT = name('Count');
 const ENCRYPT = name('Encrypt');
 const ID = name('ID');
 const TYPE = name('Type');
+const METADATA = name('Metadata');
 const OF_THE_FILE = new Set<PDFObject | undefined>(['XRef', 'ObjStm'].map(name));
 
 /** The standard allows no more objects in a file. A higher number is a damaged one, and readers do not go along with it. */
@@ -85,11 +86,13 @@ export class Places implements Around {
   private lock?: string;
   /** The same for a new file, if the attached files are locked and nobody has a key. They come out of here as they are. */
   private kept?: PDFDict;
+  /** Where the file says something about itself, for other programs. */
+  private description?: PDFObject;
 
   /** `file` begins with its heading, if it has one. */
   constructor(
     private readonly file: Uint8Array, readonly context: PDFContext, private readonly isListWrong: boolean,
-    private readonly keyFor?: (number: number, generation: number) => Key,
+    private readonly keyFor?: KeyFor,
   ) {}
 
   /** Reads everything that counts into the context. `rest` is called after each object, and may wait. */
@@ -217,7 +220,7 @@ export class Places implements Around {
       if (Number.isNaN(value)) throw new Misplaced('Something else is there');
       return PDFNumber.of(value);
     }
-    if (this.lock) reader.key = this.keyFor?.(number, generation);
+    if (this.lock) reader.key = this.keyFor?.(number, generation, ref === this.description);
     const object = asObject(reader.next());
     if (reader.isOpenText) {
       // Nothing ends this text, and pdf.js takes the rest of the file for a part of it. All of that would be there to read in
@@ -252,9 +255,6 @@ export class Places implements Around {
 
     const pack: Pack = { objects: [] };
     try {
-      for (const [index, start] of starts.entries()) {
-        const next = starts[index + 1] ?? NaN;
-        if (next < start) throw new Unreadable('The objects in the pack are not in their order');
       // In front is the number of each object, and where it begins.
       const list = new Reader(this, bytes, from, from + plain.length);
       const numbers: number[] = [];
@@ -268,6 +268,9 @@ export class Places implements Around {
         numbers.push(own);
         starts.push(start);
       }
+      for (const [index, start] of starts.entries()) {
+        const next = starts[index + 1] ?? NaN;
+        if (next < start) throw new Unreadable('The objects in the pack are not in their order');
         // Each ends where the next one begins, even if it is not complete. The last one goes on as far as there is something.
         const object = asObject(new Reader(this, bytes, from + first + start, from + first + next || bytes.length).next());
         pack.objects.push(object);
@@ -278,10 +281,10 @@ export class Places implements Around {
       if (!(error instanceof Unreadable)) throw error;
       pack.damage = error;
     }
+    // Also if nothing in it can be read: it is opened for each object that should be there.
     this.packs.set(number, pack);
     return pack;
   }
-    // Also if nothing in it can be read: it is opened for each object that should be there.
 
   /** The dictionary that leads to everything else in the file. */
   private findTrailer(): PDFDict {
@@ -300,6 +303,7 @@ export class Places implements Around {
   private catalogOf(trailer: PDFDict): PDFDict | undefined {
     this.unlock(trailer);
     const catalog = tried(() => valueIn(trailer, this, ROOT));
+    this.description = catalog instanceof PDFDict ? catalog.get(METADATA) : undefined;
     const pages = catalog instanceof PDFDict ? tried(() => valueIn(catalog, this, PAGES)) : undefined;
     return pages instanceof PDFDict ? (catalog as PDFDict) : undefined;
   }

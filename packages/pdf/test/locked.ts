@@ -11,6 +11,8 @@ interface Lock {
   owner: Uint8Array;
   /** False when the description of the file is left open, which counts in the key. Revisions 2 and 3 cannot do that. */
   metadata?: boolean;
+  /** True when the page has a description of its own, which is locked in any case. */
+  described?: boolean;
   /** False when the file has no name of its own (`/ID`), which has to be there, and counts in the key of the older revisions. */
   named?: boolean;
   /** False when only the pages are locked, and the texts that the file says of itself are not. Revisions 2 and 3 cannot do that. */
@@ -27,6 +29,8 @@ interface Lock {
   later?: string;
   /** The way in which what the page draws is locked, if that says so itself. Revisions 2 and 3 cannot do that. */
   way?: 'StdCF' | 'Identity';
+  /** True when the title and the two passwords are in round brackets, and go on in the next line after every few letters. */
+  broken?: boolean;
 }
 
 export const TEXT = 'Locked away';
@@ -38,7 +42,7 @@ export const DESCRIPTION = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:r
  * A file of one page, locked by hand the way ISO 32000-2 describes in 7.6. pdf-lib does not write
  * revision 5, and it makes the bytes of a password itself, always in the same way.
  */
-export function locked({ revision, user, owner, metadata = true, named = true, texts = true, title, more = '', inPieces = false, short = false, later, way }: Lock): Uint8Array {
+export function locked({ revision, user, owner, metadata = true, described = false, named = true, texts = true, title, more = '', inPieces = false, short = false, later, way, broken = false }: Lock): Uint8Array {
   const id = randomBytes(named ? 16 : 0);
   const permissions = Buffer.from('c4faffff', 'hex');
   const { key, entries } = revision < 5
@@ -57,11 +61,19 @@ export function locked({ revision, user, owner, metadata = true, named = true, t
     const says = way ? `/Filter [/Crypt] /DecodeParms [<< /Name /${way} >>]` : '';
     return `<< /Length ${content.length} ${says} ${more} >>\nstream\n${content.toString('latin1')}\nendstream`;
   };
+  const inBrackets = (text: Buffer) => {
+    const inOneLine = text.toString('latin1').replace(/[\\()]/g, '\\$&').replaceAll('\r', '\\r');
+    return `(${broken ? inOneLine.replace(/(?:\\.|[^\\]){5}/gs, '$&\\\r\n') : inOneLine})`;
+  };
+  const inHex = (text: Buffer) => `<${text.toString('hex')}>`;
   const sealedTitle = title === undefined
-    ? `<${(texts ? seal(6, Buffer.from(TITLE)) : Buffer.from(TITLE)).toString('hex')}>`
-    : `(${seal(6, Buffer.from(`\ufeff${title}`, 'utf16le').swap16()).toString('latin1').replace(/[\\()]/g, '\\$&').replaceAll('\r', '\\r')})`;
-  const description = metadata || revision < 4 ? seal(7, Buffer.from(DESCRIPTION)) : Buffer.from(DESCRIPTION);
-  const pieces: string[] = [];
+    ? (broken ? inBrackets : inHex)(texts ? seal(6, Buffer.from(TITLE)) : Buffer.from(TITLE))
+    : inBrackets(seal(6, Buffer.from(`\ufeff${title}`, 'utf16le').swap16()));
+  const description = (number: number, isSealed: boolean) => {
+    const content = isSealed ? seal(number, Buffer.from(DESCRIPTION)) : Buffer.from(DESCRIPTION);
+    return `<< /Type /Metadata /Subtype /XML /Length ${content.length} >>\nstream\n${content.toString('latin1')}\nendstream`;
+  };
+  const pieces: string[] = described ? [description(9, true)] : [];
   const say = (what: string) => (inPieces ? `${8 + pieces.push(what)} 0 R` : what);
   const filter = () => {
     const way = say(`<< /CFM ${say(revision === 4 ? '/AESV2' : '/AESV3')} /AuthEvent /DocOpen /Length ${key.length} >>`);
@@ -70,15 +82,15 @@ export function locked({ revision, user, owner, metadata = true, named = true, t
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R /Metadata 7 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R ${more} >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R ${described ? '/Metadata 9 0 R' : ''} ${more} >>`,
     drawing(TEXT),
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     `<< /Title ${sealedTitle} ${more} >>`,
-    `<< /Type /Metadata /Subtype /XML /Length ${description.length} >>\nstream\n${description.toString('latin1')}\nendstream`,
+    description(7, metadata || revision < 4),
     [
       `<< /Filter ${say('/Standard')} /V ${say(String({ 2: 1, 3: 2, 4: 4, 5: 5, 6: 5 }[revision]))} /R ${say(String(revision))}`,
       `/Length ${say(String(key.length * 8))} /P ${say(String(permissions.readInt32LE()))}`,
-      ...Object.entries(entries).map(([name, value]) => `/${name} ${say(`<${value.toString('hex')}>`)}`),
+      ...Object.entries(entries).map(([name, value]) => `/${name} ${say((broken ? inBrackets : inHex)(value))}`),
       revision >= 4 ? filter() : '', metadata ? '' : `/EncryptMetadata ${say('false')}`, '>>',
     ].join(' '),
   ];

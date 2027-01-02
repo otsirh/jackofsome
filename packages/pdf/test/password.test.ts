@@ -106,6 +106,7 @@ describe.each(REVISIONS)('a file locked in revision %i', { timeout: 60_000 }, (r
     ['the file has no name of its own', { named: false }],
     ['there are words in it where values belong', { more: '/Foo Bar' }],
     ['each part of its lock is an object of its own', { inPieces: true }],
+    ['its texts go on in the next line after a backslash', { broken: true }],
     ['there is a later version of what its page draws, which its list of contents does not lead to', { later: 'Never shown' }],
     ['there is no list of contents where it should be', {}, misled],
     ['its list of contents leads astray for its page', {}, astray],
@@ -155,6 +156,15 @@ test.each([
   expect(items).toMatchObject([{ str: TEXT }]);
   expect(info).toMatchObject({ Title: TITLE });
   expect(await saved(file, password)).toEqual(whole);
+});
+
+// Only what the file says about itself is ever left open. Each page, picture or font in it can have a description too.
+test.each([4, 5, 6] as const)('a page comes with its own description, also if that of the file is the only thing in it that is not locked (revision %i)', async (revision) => {
+  for (const metadata of [true, false]) {
+    const file = odd(revision, { metadata, described: true });
+    const doc = await PDFDocument.load(await save(await load(file, '')), { updateMetadata: false });
+    for (const holder of [doc.getPage(0).node, doc.catalog]) expect(holder.lookup(PDFName.of('Metadata'), PDFStream).getContentsString()).toBe(DESCRIPTION);
+  }
 });
 
 test('a file that spells the word for its lock in another way is locked all the same', async () => {

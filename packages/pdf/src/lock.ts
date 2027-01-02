@@ -3,7 +3,6 @@ import { follow, integerIn, type Around, type Key } from './objects.ts';
 
 const name = PDFName.of;
 const TYPE = name('Type');
-const METADATA = name('Metadata');
 const EMBEDDED_FILE = name('EmbeddedFile');
 const FILTERS = name('CF');
 export const METHOD = name('CFM');
@@ -58,15 +57,18 @@ export interface Keys {
   createCipherTransform(number: number, generation: number): { decryptBytes(locked: Uint8Array): Uint8Array };
 }
 
-/** Gives the key for an object. It is the one that pdf.js has. */
-export function keysFrom(keys: Keys): (number: number, generation: number) => Key {
+/** Gives the key for an object, which may be what the file says about itself. */
+export type KeyFor = (number: number, generation: number, isDescription: boolean) => Key;
+
+/** Gives the keys that pdf.js has. */
+export function keysFrom(keys: Keys): KeyFor {
   const { algorithm, encryptionKey, encryptMetadata, strf, stmf, eff } = keys;
   // pdf.js fills a key up with zeros if it is shorter than this way of locking needs it.
   if (algorithm === 4 && encryptionKey.length < 16) {
     keys.encryptionKey = new Uint8Array(16);
     keys.encryptionKey.set(encryptionKey);
   }
-  return (number, generation) => {
+  return (number, generation, isDescription) => {
     // pdf-lib unlocks everything in the way that is meant for the texts. A file may lock its streams in another way, or
     // leave one of the two open, and its pages would come out blank. So it is told each time that this is the way.
     const unlock = (locked: Uint8Array, way: PDFName) => {
@@ -77,10 +79,9 @@ export function keysFrom(keys: Keys): (number: number, generation: number) => Ke
       text: (locked) => unlock(locked, strf),
       named: unlock,
       stream(locked, dict) {
-        const type = dict.get(TYPE);
-        // A file may leave open what it says about itself, for programs that sort files by it.
-        if (type === METADATA && algorithm >= 4 && !encryptMetadata) return locked;
-        return unlock(locked, type === EMBEDDED_FILE ? eff : stmf);
+        // A file may leave this open, for programs that sort files by it. What is said about a page or a picture is locked all the same.
+        if (isDescription && algorithm >= 4 && !encryptMetadata) return locked;
+        return unlock(locked, dict.get(TYPE) === EMBEDDED_FILE ? eff : stmf);
       },
     };
   };
