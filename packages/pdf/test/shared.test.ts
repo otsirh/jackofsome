@@ -529,6 +529,17 @@ describe('a page is named if it carries something of another one all the same', 
   });
 });
 
+test.each([['itself', 1], ['one that it is in', 3]])('a page is named, and that at once, if a drawing on it draws %s', async (_, steps) => {
+  const doc = await read((made) => {
+    // All of them have one list, as many programs do it, and each draws the next one.
+    const list = made.context.nextRef();
+    const drawings = Array.from({ length: steps }, (_, step) => stream(made, `/Form${(step + 1) % steps} Do`, { Type: 'XObject', Subtype: 'Form', BBox: WHOLE, Resources: list }));
+    made.context.assign(list, made.context.obj({ XObject: { Im: picture(made, noise(GRAY)), ...Object.fromEntries(drawings.map((drawing, step) => [`Form${step}`, drawing])) } }));
+    for (const index of [0, 1]) draw(made, `${part(index)} /Form0 Do`).node.set(PDFName.of('Resources'), list);
+  });
+  expect(await leaveBehind(doc, [0])).toEqual([0]);
+});
+
 /** A note as large as the page, or as `more` says. */
 const annotate = (doc: PDFDocument, page: PDFPage, more: Dict) =>
   page.node.addAnnot(doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Stamp', Rect: WHOLE, F: 4, ...more })));

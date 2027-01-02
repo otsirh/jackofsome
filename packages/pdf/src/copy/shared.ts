@@ -93,6 +93,8 @@ interface Found {
   met: Set<PDFRawStream>;
 }
 
+/** No program puts as many drawings into one another. */
+const DEEPEST = 200;
 /** With more on it than this, a page is no document any more, or it draws itself without end. */
 const MOST = 20_000;
 const EVERYWHERE: Box = [-1e9, -1e9, 1e9, 1e9];
@@ -195,7 +197,7 @@ class Reader {
             if (showsAll(drawn)) whole.add(object);
           }
           if ((kind === 'drawing' || kind === 'pattern') && this.wantedIn(object).some((other) => !whole.has(other))) {
-            if (this.wordsIn(object).hasOddNumber) return undefined;
+            if (this.wordsIn(object).hasOddNumber || isEndless(drawn)) return undefined;
             open!.push(inside(drawn));
           }
           if (found.drawn.length + open!.length > MOST) return undefined;
@@ -230,6 +232,13 @@ class Reader {
 
 function hasAny(streams: ReadonlySet<PDFRawStream>, wanted: Iterable<PDFRawStream>): boolean {
   for (const one of wanted) if (streams.has(one)) return true;
+  return false;
+}
+
+/** Whether it is inside itself, as in a damaged file, or too deep inside of others. Going on would take more memory with every step. */
+function isEndless({ object, within }: Drawn): boolean {
+  let depth = 0;
+  for (let around = within; around; around = around.within) if (around.object === object || ++depth > DEEPEST) return true;
   return false;
 }
 
