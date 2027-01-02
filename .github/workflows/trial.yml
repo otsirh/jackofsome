@@ -1,0 +1,25 @@
+name: Trial
+
+# Thrown away with its branch. How a JPEG ends that we call cut off.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: git clone -q --depth 1 --filter=blob:none --sparse https://github.com/drewnoakes/metadata-extractor-images "$RUNNER_TEMP/cameras" && git -C "$RUNNER_TEMP/cameras" sparse-checkout set --no-cone '/jpg/User Comment*.jpg' '/jpg/*[Ss]ony*.jpg'
+      - run: cp trial/corpus/odd-jpeg.mjs . && FOLDER="$RUNNER_TEMP/cameras" WANTED='User Comment' node odd-jpeg.mjs
