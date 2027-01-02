@@ -15,8 +15,8 @@ import type { Work } from './entry.ts';
  * has no room, keeps clear of the edge. A person can take it there.
  *
  * A text begins where the person has clicked. One in Arabic or Hebrew goes on to the left from there, and is for the left
- * side of the page what any other is for the right one. So does a number in a form in one of these languages. So all that is worked out here is about its start: how far that is
- * from the edge at its back.
+ * side of the page what any other is for the right one. So does a number on a line of a form in one of these languages. So
+ * all that is worked out here is about its start: how far that is from the edge at its back.
  */
 
 export type Size = Pick<Rect, 'width' | 'height'>;
