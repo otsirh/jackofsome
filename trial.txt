@@ -1,0 +1,6 @@
+tools/annotate/e2e/two-clicks.spec.ts
+tools/pdf-redact/e2e/unseen.spec.ts
+tools/pdf-sign/e2e/seen.spec.ts
+tools/pdf-compress/e2e/typed-numbers.spec.ts
+apps/web/e2e/narrow.spec.ts
+apps/web/e2e/share.spec.ts

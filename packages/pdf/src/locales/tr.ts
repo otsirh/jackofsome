@@ -16,7 +16,7 @@ const texts: Texts = {
   portfolio: 'Bu PDF bir portföy: İçindeki belgeler ekli dosyalardır ve bu araç yalnızca kapak sayfasıyla çalışır. İhtiyacınız olanları Adobe Reader ile kaydedip burada açın.',
   wrapper: 'Bu PDF yalnızca bir kapak sayfası. Asıl belge onun içinde ve korumalı: Yalnızca belirli kişiler veya programlar açabilir, bu araç açamaz. Sizde başka bir programda açılıyorsa ve sahibi izin veriyorsa oradan bu koruma olmadan bir kopyasını kaydedin veya PDF olarak yazdırıp yeni dosyayı burada açın.',
   lockedFiles: 'Bu PDF dosyasının ekleri parola korumalı. Yeni dosyada yer almayacaklar, ancak onları özgün dosyadan, örneğin Adobe Reader ile, hâlâ açabilirsiniz.',
-  formStopped: (pages: string) => `Sayfa ${pages} üzerindeki form artık her şeyi kendiliğinden yapmıyor, örneğin toplamı hesaplamıyor. Orada bir şeyi değiştirirseniz, ona bağlı olanları da elle düzeltin.`,
+  formStopped: (pages: string, count: number) => `${count > 1 ? `${pages} numaralı sayfalardaki` : `Sayfa ${pages} üzerindeki`} form artık her şeyi kendiliğinden yapmıyor, örneğin toplamı hesaplamıyor. Orada bir şeyi değiştirirseniz, ona bağlı olanları da elle düzeltin.`,
 };
 
 export default texts;

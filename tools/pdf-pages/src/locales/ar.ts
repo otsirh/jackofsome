@@ -1,6 +1,9 @@
 import type { Texts } from './en.ts';
 import { plural } from '@jackofsome/kit';
 
+/** The pages of a list. Two of them have a form of their own. */
+const pagesOf = (count: number) => (count > 2 ? 'الصفحات' : count === 2 ? 'الصفحتين' : 'الصفحة');
+
 const texts: Texts = {
   dropTitle: 'أفلِت ملفات PDF والصور هنا',
   choose: 'اختيار ملفات',
@@ -40,7 +43,7 @@ const texts: Texts = {
   include: 'التضمين في الملف الجديد',
   saveFailed: 'تعذّر حفظ الملف. صفحاتك لا تزال هنا.',
   sourceFailed: (name: string) => `تعذّر تضمين الملف ${name}. يُرجى حذف صفحاته والمحاولة مجددًا.`,
-  stillThere: (pages: string) => `لا تزال الصفحة ${pages} تحمل جزءًا من صفحة محذوفة. لا يظهر هذا الجزء، لكن من يحصل على الملف يمكنه استخراجه.`,
+  stillThere: (pages: string, count: number) => `لا يزال في ${pagesOf(count)} ${pages} جزء من صفحة محذوفة. لا يظهر هذا الجزء، لكن من يحصل على الملف يمكنه استخراجه.`,
   asPicture: 'إذا حُفظت الصفحة كصورة فإنها تبدو كما هي ولا تحمل شيئًا آخر. لكن لن يمكن بعد ذلك تحديد نصها، ولن تعمل روابطها.',
   savePicture: 'الحفظ كصورة',
   downloadAnyway: 'التنزيل كما هو',

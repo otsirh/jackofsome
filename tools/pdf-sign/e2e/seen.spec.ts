@@ -50,7 +50,7 @@ test('whoever writes on a page that not every program can show is told so before
   await page.getByRole('button', { name: 'Download PDF' }).click();
 
   const alert = page.getByRole('alert');
-  await expect(alert).toContainText('Some programs may not show what you added on pages 2, 3. Print the document to PDF from another program and try the new file.');
+  await expect(alert).toContainText('Some programs may not show what you added on pages 2 and 3. Print the document to PDF from another program and try the new file.');
   const saved = await site.download(alert.getByRole('button', { name: 'Download anyway' }));
   await expect(alert).toBeHidden();
   expect((await readPdf(saved)).pages.map(({ text }) => text.includes('Signed'))).toEqual([true, true, true]);

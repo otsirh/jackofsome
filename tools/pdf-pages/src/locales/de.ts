@@ -39,7 +39,7 @@ const texts: Texts = {
   include: 'In die neue Datei übernehmen',
   saveFailed: 'Die Datei konnte nicht gespeichert werden. Deine Seiten sind noch da.',
   sourceFailed: (name: string) => `${name} konnte nicht übernommen werden. Entferne die Seiten daraus und versuche es erneut.`,
-  stillThere: (pages: string) => `Seite ${pages} enthält noch einen Teil einer gelöschten Seite. Er ist nicht zu sehen, aber wer die Datei bekommt, kann ihn hervorholen.`,
+  stillThere: (pages: string, count: number) => `${count > 1 ? `Die Seiten ${pages} enthalten` : `Seite ${pages} enthält`} noch einen Teil einer gelöschten Seite. Er ist nicht zu sehen, aber wer die Datei bekommt, kann ihn hervorholen.`,
   asPicture: 'Als Bild gespeichert sieht die Seite genauso aus und enthält sonst nichts. Ihr Text lässt sich dann aber nicht mehr markieren, und ihre Links funktionieren nicht mehr.',
   savePicture: 'Als Bild speichern',
   downloadAnyway: 'So herunterladen',

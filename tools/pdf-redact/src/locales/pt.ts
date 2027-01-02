@@ -38,7 +38,9 @@ const texts: Texts = {
 
   digitallySigned: 'Este arquivo tem assinatura digital. No novo arquivo ela não é mais válida.',
   unlocked: 'O arquivo baixado não terá senha. Veja bem para quem você o envia.',
-  unreadable: (pages: string) => `A página ${pages} não pode ser lida por inteiro, então não dá para saber ao certo o que ela carrega. Coloque uma tarja nela também, mesmo pequena e em um canto vazio: assim ela também vira imagem.`,
+  unreadable: (pages: string, count: number) => (count > 1
+    ? `As páginas ${pages} não podem ser lidas por inteiro, então não dá para saber ao certo o que elas carregam. Coloque uma tarja em cada uma delas também, mesmo pequena e em um canto vazio: assim elas também viram imagens.`
+    : `A página ${pages} não pode ser lida por inteiro, então não dá para saber ao certo o que ela carrega. Coloque uma tarja nela também, mesmo pequena e em um canto vazio: assim ela também vira imagem.`),
   undrawn: (page: number) => `O arquivo não foi salvo. A página ${page} não pode ser mostrada por inteiro aqui, e parte dela se perderia. Imprima o documento em PDF por outro programa e tente com o novo arquivo.`,
   noRoom: 'O navegador ficou sem memória ao desenhar uma página. Feche outras abas e tente de novo.',
   saveFailed: 'Não foi possível salvar o arquivo. Suas tarjas continuam aqui. Tente de novo.',
@@ -62,7 +64,7 @@ const texts: Texts = {
   searchedRest: 'O resto do novo arquivo foi pesquisado em busca do texto que estava embaixo das tarjas. Ele não está mais lá:',
   tooShort: 'Uma letra ou um algarismo isolado aparece em quase todas as páginas, por isso não foi pesquisado. Procure-os por conta própria:',
   unread: 'O arquivo não informa qual letra é “\ufffd”, por isso a pesquisa pode ter deixado passar estes textos. Procure-os por conta própria:',
-  unreadOn: (pages: string) => `Na página ${pages}, o arquivo nem sempre informa qual é a letra, por isso a pesquisa pode ter deixado passar algo. Confira essa página por conta própria.`,
+  unreadOn: (pages: string, count: number) => `${count > 1 ? 'Nas páginas' : 'Na página'} ${pages}, o arquivo nem sempre informa qual é a letra, por isso a pesquisa pode ter deixado passar algo. Confira ${count > 1 ? 'essas páginas' : 'essa página'} por conta própria.`,
   nothingToSearch: 'Não havia texto embaixo das tarjas para pesquisar: a página é digitalizada ou as tarjas cobrem apenas imagens e áreas vazias.',
   renamed: 'O nome do arquivo continha o que você cobriu, por isso o novo arquivo tem outro nome.',
   blind: 'Não dá para pesquisar texto dentro de imagens e páginas digitalizadas. Confira essas por conta própria.',
@@ -84,7 +86,7 @@ const texts: Texts = {
   shareAnyway: 'Compartilhar como está',
 
   unseen: 'Nem tudo pode ser mostrado',
-  unseenOn: (pages: string) => `Na página ${pages} há algo que não pode ser mostrado aqui, por isso talvez você não tenha visto. Continua no arquivo que você baixa. Abra o original em outro programa e veja essa página. Se algo ali precisar desaparecer, imprima o documento em PDF por esse programa e recomece com o novo arquivo.`,
+  unseenOn: (pages: string, count: number) => `${count > 1 ? 'Nas páginas' : 'Na página'} ${pages} há algo que não pode ser mostrado aqui, por isso talvez você não tenha visto. Continua no arquivo que você baixa. Abra o original em outro programa e veja ${count > 1 ? 'essas páginas' : 'essa página'}. Se algo ali precisar desaparecer, imprima o documento em PDF por esse programa e recomece com o novo arquivo.`,
 };
 
 export default texts;

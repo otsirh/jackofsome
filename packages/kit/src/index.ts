@@ -62,6 +62,7 @@ export * from './usePixelRatio.ts';
 export * from './usePageFiles.ts';
 export * from './usePrinting.ts';
 export * from './useNames.ts';
+export * from './usePageNumbers.ts';
 export * from './Sentence.tsx';
 export * from './Dropzone.tsx';
 export * from './FileIcon.tsx';

@@ -1,7 +1,7 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
   belongsToField, bringIntoView, Button, DownloadButton, downloadBytes, formatPercent, hasUnsavedWork, HintPlace, historyShortcut, leadToStart, MissingNotice,
-  newFileName, Notices, untilHere, useHistory, useKeyboard, useLang, useMessages, useUnsavedGuard, useUpToDate,
+  newFileName, Notices, untilHere, useHistory, useKeyboard, useLang, useMessages, usePageNumbers, useUnsavedGuard, useUpToDate,
   type History, type Way,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
@@ -27,6 +27,7 @@ const NEW_BOX = { width: 170, height: 36 };
 export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }) {
   const lang = useLang();
   const t = useMessages(messages);
+  const numbersOf = usePageNumbers();
   const pdfTexts = useMessages(pdfMessages);
   const boxes = useHistory<Box[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -139,7 +140,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         // Not before that: it speaks of the new file, and if there was no room for one, there is none.
         setResult({ ...saved, key: crypto.randomUUID(), boxes: current });
       } catch (error) {
-        if (error instanceof UnreadablePagesError) setProblem(t.unreadable(error.pages.map((page) => page + 1).join(', ')));
+        if (error instanceof UnreadablePagesError) setProblem(t.unreadable(...numbersOf(error.pages)));
         else if (error instanceof UndrawnError) setProblem(t.undrawn(error.page));
         else if (error instanceof CanvasLimitError) setProblem(t.noRoom);
         else if (error instanceof ReadBackError) setRefused(true);

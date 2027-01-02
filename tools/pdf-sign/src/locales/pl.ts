@@ -73,7 +73,7 @@ const texts: Texts = {
   unknownSymbol: (code: string) => `${code} (nieznany symbol)`,
   exportFailed: 'Nie udało się zapisać pliku. Twoje zmiany nadal tu są. Spróbuj ponownie.',
   leftOut: (fields: string) => `Plik powstał bez tego, co wpisano w tych polach: ${fields}. Wypełnij je w innym programie, zanim wyślesz plik.`,
-  unseen: (pages: string) => `Niektóre programy mogą nie pokazać tego, co dodano na ${/,/.test(pages) ? 'stronach' : 'stronie'} ${pages}. Wydrukuj dokument do PDF z innego programu i spróbuj z nowym plikiem.`,
+  unseen: (pages: string, count: number) => `Niektóre programy mogą nie pokazać tego, co dodano na ${count > 1 ? 'stronach' : 'stronie'} ${pages}. Wydrukuj dokument do PDF z innego programu i spróbuj z nowym plikiem.`,
   noRoom: `Ten tekst jest za długi na to pole i jego końca nie będzie widać w pliku. ${shorten}`,
   cutOff: (fields: string) => `Tekst w tych polach jest za długi i jego końca nie byłoby widać w pliku: ${fields}. ${shorten}`,
   tooLong: (page: number) => `Tekst na stronie ${page} jest za długi, żeby się na niej zmieścić, i jego końca nie będzie w pliku. Skróć go albo napisz resztę na innej stronie.`,

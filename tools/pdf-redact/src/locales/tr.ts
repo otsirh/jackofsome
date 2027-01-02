@@ -39,7 +39,9 @@ const texts: Texts = {
 
   digitallySigned: 'Bu dosyada dijital imza var. Yeni dosyada imza artık geçerli değildir.',
   unlocked: 'İndirilen dosyada parola olmayacak. Kime gönderdiğinize dikkat edin.',
-  unreadable: (pages: string) => `Sayfa ${pages} tam olarak okunamıyor, bu yüzden yanında ne taşıdığı kesin değil. Ona da bir kutu koyun (boş bir yerde küçük bir kutu da olur), o zaman o da resme dönüşür.`,
+  unreadable: (pages: string, count: number) => (count > 1
+    ? `${pages} numaralı sayfalar tam olarak okunamıyor, bu yüzden yanlarında ne taşıdıkları kesin değil. Her birine bir kutu koyun (boş bir yerde küçük bir kutu da olur), o zaman onlar da resme dönüşür.`
+    : `Sayfa ${pages} tam olarak okunamıyor, bu yüzden yanında ne taşıdığı kesin değil. Ona da bir kutu koyun (boş bir yerde küçük bir kutu da olur), o zaman o da resme dönüşür.`),
   undrawn: (page: number) => `Dosya kaydedilmedi. Sayfa ${page} burada tam olarak gösterilemiyor ve bir kısmı kaybolacaktı. Belgeyi başka bir programdan PDF olarak yazdırıp yeni dosyayı deneyin.`,
   noRoom: 'Tarayıcının bir sayfayı çizerken belleği yetmedi. Diğer sekmeleri kapatıp tekrar deneyin.',
   saveFailed: 'Dosya kaydedilemedi. Kutularınız hâlâ burada. Tekrar deneyin.',
@@ -59,7 +61,7 @@ const texts: Texts = {
   searchedRest: 'Yeni dosyanın geri kalanında, kutuların altındaki metin arandı. Orada artık yok:',
   tooShort: 'Tek bir harf ya da rakam neredeyse her sayfada bulunur, bu yüzden aranmadı. Bunları kendiniz arayın:',
   unread: 'Dosya “\ufffd” yerinde hangi harfin olduğunu belirtmiyor, bu yüzden arama bunları atlamış olabilir. Bunları kendiniz arayın:',
-  unreadOn: (pages: string) => `Dosya, sayfa ${pages} üzerindeki her karakterin hangi harf olduğunu belirtmiyor, bu yüzden arama orada bir şeyi atlamış olabilir. Orayı kendiniz gözden geçirin.`,
+  unreadOn: (pages: string, count: number) => `Dosya, ${count > 1 ? `${pages} numaralı sayfalardaki` : `sayfa ${pages} üzerindeki`} her karakterin hangi harf olduğunu belirtmiyor, bu yüzden arama orada bir şeyi atlamış olabilir. ${count > 1 ? 'Oraları' : 'Orayı'} kendiniz gözden geçirin.`,
   nothingToSearch: 'Kutuların altında aranacak metin yoktu: Sayfa taranmış ya da kutular yalnızca resimleri ve boş yerleri örtüyor.',
   renamed: 'Dosyanın adında örttüğünüz bilgi vardı, bu yüzden yeni dosyanın adı farklı.',
   blind: 'Resimlerin ve taranmış sayfaların içindeki metin aranamaz. Onları kendiniz gözden geçirin.',
@@ -81,7 +83,7 @@ const texts: Texts = {
   shareAnyway: 'Olduğu gibi paylaş',
 
   unseen: 'Her şey gösterilemiyor',
-  unseenOn: (pages: string) => `Sayfa ${pages} üzerinde burada gösterilemeyen bir şey var, bu yüzden onu görmemiş olabilirsiniz. İndirdiğiniz dosyada kalır. Özgün dosyayı başka bir programda açıp o sayfaya bakın. Orada kaybolması gereken bir şey varsa belgeyi o programdan PDF olarak yazdırıp yeni dosyayla baştan başlayın.`,
+  unseenOn: (pages: string, count: number) => `${count > 1 ? `${pages} numaralı sayfalarda` : `Sayfa ${pages} üzerinde`} burada gösterilemeyen bir şey var, bu yüzden onu görmemiş olabilirsiniz. İndirdiğiniz dosyada kalır. Özgün dosyayı başka bir programda açıp ${count > 1 ? 'o sayfalara' : 'o sayfaya'} bakın. Orada kaybolması gereken bir şey varsa belgeyi o programdan PDF olarak yazdırıp yeni dosyayla baştan başlayın.`,
 };
 
 export default texts;

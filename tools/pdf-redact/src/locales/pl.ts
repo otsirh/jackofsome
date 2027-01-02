@@ -1,9 +1,6 @@
 import { plural } from '@jackofsome/kit';
 import type { Texts } from './en.ts';
 
-/** Several pages come as "3, 5". */
-const areSeveral = (pages: string) => /,/.test(pages);
-
 const texts: Texts = {
   dropTitle: 'Upuść tu plik PDF',
   choose: 'Wybierz PDF',
@@ -43,7 +40,7 @@ const texts: Texts = {
 
   digitallySigned: 'Ten plik ma podpis cyfrowy. W nowym pliku nie jest on już ważny.',
   unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',
-  unreadable: (pages: string) => (areSeveral(pages)
+  unreadable: (pages: string, count: number) => (count > 1
     ? `Stron ${pages} nie da się odczytać w całości, więc nie wiadomo na pewno, co ze sobą niosą. Umieść prostokąt także na każdej z nich, choćby mały i w pustym miejscu: wtedy też staną się obrazami.`
     : `Strony ${pages} nie da się odczytać w całości, więc nie wiadomo na pewno, co ze sobą niesie. Umieść prostokąt także na niej, choćby mały i w pustym miejscu: wtedy też stanie się obrazem.`),
   undrawn: (page: number) => `Plik nie został zapisany. Strony ${page} nie można tu pokazać w całości i część jej treści by przepadła. Wydrukuj dokument do PDF z innego programu i spróbuj z nowym plikiem.`,
@@ -80,7 +77,7 @@ const texts: Texts = {
   searchedRest: 'W pozostałej części nowego pliku szukano tekstu, który był pod prostokątami. Nie ma go tam:',
   tooShort: 'Pojedyncza litera lub cyfra występuje na prawie każdej stronie, dlatego jej nie szukano. Te sprawdź samodzielnie:',
   unread: 'Plik nie podaje, jaką literą jest „\ufffd”, dlatego wyszukiwanie mogło pominąć te teksty. Sprawdź je samodzielnie:',
-  unreadOn: (pages: string) => `Na ${areSeveral(pages) ? 'stronach' : 'stronie'} ${pages} plik nie przy każdej literze podaje, jaka to litera, dlatego wyszukiwanie mogło coś pominąć. Przejrzyj ${areSeveral(pages) ? 'je' : 'ją'} samodzielnie.`,
+  unreadOn: (pages: string, count: number) => `Na ${count > 1 ? 'stronach' : 'stronie'} ${pages} plik nie przy każdej literze podaje, jaka to litera, dlatego wyszukiwanie mogło coś pominąć. Przejrzyj ${count > 1 ? 'je' : 'ją'} samodzielnie.`,
   nothingToSearch: 'Pod prostokątami nie było tekstu do wyszukania: strona jest skanem albo prostokąty zakrywają tylko obrazy i puste miejsca.',
   renamed: 'Nazwa pliku zawierała to, co zakryto, dlatego nowy plik ma inną nazwę.',
   blind: 'Tekstu w obrazach i na zeskanowanych stronach nie da się wyszukać. Przejrzyj je samodzielnie.',
@@ -102,7 +99,7 @@ const texts: Texts = {
   shareAnyway: 'Udostępnij bez zmian',
 
   unseen: 'Nie wszystko można pokazać',
-  unseenOn: (pages: string) => `Na ${areSeveral(pages) ? 'stronach' : 'stronie'} ${pages} jest coś, czego nie można tu pokazać, więc być może nic o tym nie wiesz. Pozostaje to w pliku, który pobierasz. Otwórz oryginał w innym programie i przejrzyj ${areSeveral(pages) ? 'te strony' : 'tę stronę'}. Jeśli coś ma stamtąd zniknąć, wydrukuj dokument do PDF z tamtego programu i zacznij od nowa z nowym plikiem.`,
+  unseenOn: (pages: string, count: number) => `Na ${count > 1 ? 'stronach' : 'stronie'} ${pages} jest coś, czego nie można tu pokazać, więc być może nic o tym nie wiesz. Pozostaje to w pliku, który pobierasz. Otwórz oryginał w innym programie i przejrzyj ${count > 1 ? 'te strony' : 'tę stronę'}. Jeśli coś ma stamtąd zniknąć, wydrukuj dokument do PDF z tamtego programu i zacznij od nowa z nowym plikiem.`,
 };
 
 export default texts;

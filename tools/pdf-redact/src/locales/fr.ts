@@ -38,7 +38,9 @@ const texts: Texts = {
 
   digitallySigned: 'Ce fichier a une signature numérique. Elle n’est plus valide dans le nouveau fichier.',
   unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',
-  unreadable: (pages: string) => `La page ${pages} ne peut pas être lue entièrement : on ne sait donc pas ce qu’elle emporte avec elle. Placez-y aussi un rectangle, même petit et dans un endroit vide : elle deviendra alors une image elle aussi.`,
+  unreadable: (pages: string, count: number) => (count > 1
+    ? `Les pages ${pages} ne peuvent pas être lues entièrement : on ne sait donc pas ce qu’elles emportent avec elles. Placez aussi un rectangle sur chacune d’elles, même petit et dans un endroit vide : elles deviendront alors des images elles aussi.`
+    : `La page ${pages} ne peut pas être lue entièrement : on ne sait donc pas ce qu’elle emporte avec elle. Placez-y aussi un rectangle, même petit et dans un endroit vide : elle deviendra alors une image elle aussi.`),
   undrawn: (page: number) => `Le fichier n’a pas été enregistré. La page ${page} ne peut pas être affichée en entier ici, et une partie de son contenu aurait été perdue. Imprimez le document en PDF depuis un autre programme et essayez le nouveau fichier.`,
   noRoom: 'Le navigateur a manqué de mémoire en dessinant une page. Fermez d’autres onglets et réessayez.',
   saveFailed: 'Impossible d’enregistrer le fichier. Vos rectangles sont toujours là. Réessayez.',
@@ -62,7 +64,7 @@ const texts: Texts = {
   searchedRest: 'Le texte qui se trouvait sous les rectangles a été recherché dans le reste du nouveau fichier. Il n’y est plus :',
   tooShort: 'Une lettre ou un chiffre isolé figure sur presque toutes les pages et n’a donc pas été recherché. Cherchez-les vous-même :',
   unread: 'Le fichier n’indique pas quelle lettre est « \ufffd », la recherche a donc pu manquer ces textes. Cherchez-les vous-même :',
-  unreadOn: (pages: string) => `À la page ${pages}, le fichier n’indique pas toujours de quelle lettre il s’agit, la recherche a donc pu manquer quelque chose. Vérifiez cette page vous-même.`,
+  unreadOn: (pages: string, count: number) => `${count > 1 ? 'Aux pages' : 'À la page'} ${pages}, le fichier n’indique pas toujours de quelle lettre il s’agit, la recherche a donc pu manquer quelque chose. Vérifiez ${count > 1 ? 'ces pages' : 'cette page'} vous-même.`,
   nothingToSearch: 'Il n’y avait pas de texte à rechercher sous les rectangles : la page est un scan, ou les rectangles ne couvrent que des images et des endroits vides.',
   renamed: 'Le nom du fichier contenait ce que vous avez couvert : le nouveau fichier porte donc un autre nom.',
   blind: 'Le texte contenu dans les images et les pages scannées ne peut pas être recherché. Vérifiez-les vous-même.',
@@ -84,7 +86,7 @@ const texts: Texts = {
   shareAnyway: 'Partager tel quel',
 
   unseen: 'Tout ne peut pas être affiché',
-  unseenOn: (pages: string) => `À la page ${pages}, quelque chose ne peut pas être affiché ici, vous ne l’avez donc peut-être pas vu. Cela reste dans le fichier que vous téléchargez. Ouvrez l’original dans un autre programme et regardez cette page. Si quelque chose doit y disparaître, imprimez le document en PDF depuis ce programme et recommencez avec le nouveau fichier.`,
+  unseenOn: (pages: string, count: number) => `${count > 1 ? 'Aux pages' : 'À la page'} ${pages}, quelque chose ne peut pas être affiché ici, vous ne l’avez donc peut-être pas vu. Cela reste dans le fichier que vous téléchargez. Ouvrez l’original dans un autre programme et regardez ${count > 1 ? 'ces pages' : 'cette page'}. Si quelque chose doit y disparaître, imprimez le document en PDF depuis ce programme et recommencez avec le nouveau fichier.`,
 };
 
 export default texts;

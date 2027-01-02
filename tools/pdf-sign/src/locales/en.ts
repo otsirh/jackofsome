@@ -72,7 +72,7 @@ const texts = {
   unknownSymbol: (code: string) => `${code} (unknown symbol)`,
   exportFailed: 'The file could not be saved. Your changes are still here. Try again.',
   leftOut: (fields: string) => `The file was made without what you entered in these fields: ${fields}. Fill them in with another program before you send the file.`,
-  unseen: (pages: string) => `Some programs may not show what you added on ${/,/.test(pages) ? 'pages' : 'page'} ${pages}. Print the document to PDF from another program and try the new file.`,
+  unseen: (pages: string, count: number) => `Some programs may not show what you added on ${count > 1 ? 'pages' : 'page'} ${pages}. Print the document to PDF from another program and try the new file.`,
   noRoom: `This text is too long for the field, and its end will not be seen in the file. ${shorten}`,
   cutOff: (fields: string) => `The text in these fields is too long, and its end would not be seen in the file: ${fields}. ${shorten}`,
   tooLong: (page: number) => `The text on page ${page} is too long to fit on it, and its end will not be in the file. Make it shorter, or write the rest on another page.`,

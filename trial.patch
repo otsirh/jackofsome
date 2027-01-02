@@ -1,0 +1,15 @@
+diff --git a/tools/annotate/src/locales/bg.ts b/tools/annotate/src/locales/bg.ts
+index 4f7e0be..d8906a4 100644
+--- a/tools/annotate/src/locales/bg.ts
++++ b/tools/annotate/src/locales/bg.ts
+@@ -33,8 +33,8 @@ const texts: Texts = {
+     tap: 'Сега докосни срещуположния ъгъл.',
+   },
+   target: {
+-    click: 'Сега кликни върху това, което стрелката да посочи. С Esc се отказваш.',
+-    tap: 'Сега докосни това, което стрелката да посочи.',
++    click: 'Сега кликни там, където да сочи стрелката. С Esc се отказваш.',
++    tap: 'Сега докосни там, където да сочи стрелката.',
+   },
+ 
+   keys: {

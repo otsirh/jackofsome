@@ -3,7 +3,7 @@ import {
   arrivalOf, belongsToBrowser, belongsToField, bringIntoView, Button, DownloadButton, downloadBytes, Dropzone, FileError, hasCommandKey,
   historyShortcut, inItsPlace, isFolder, keepAsking, kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, nothingPressed, Notices,
   openFolder, Outdated, realType, Sentence, setApart, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, useNames,
-  usePageFiles, useShowOnce, useUnsavedGuard, useUpToDate, type History, type ToolProps, type Way,
+  usePageFiles, usePageNumbers, useShowOnce, useUnsavedGuard, useUpToDate, type History, type ToolProps, type Way,
 } from '@jackofsome/kit';
 import { loadPdfjs, PasswordDialog, pdfMessages, PrintInstead, useOtherReasons, type Reopened } from '@jackofsome/pdf';
 import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -42,8 +42,8 @@ interface Made {
   stopped: Page[];
 }
 
-/** The numbers of some of the pages that a file was made of. */
-const numbersOf = (some: Page[], { pages }: Contents) => some.map((page) => pages.indexOf(page) + 1).join(', ');
+/** Where some of the pages that a file was made of are in it. */
+const placesOf = (some: Page[], { pages }: Contents) => some.map((page) => pages.indexOf(page));
 
 export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
@@ -52,6 +52,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const reasons = { ...t.failures, ...useMessages(imageMessages), ...useOtherReasons() };
   const lacking = useLacking();
   const list = useNames();
+  const numbersOf = usePageNumbers();
   const history = useHistory<Page[]>([]);
   const pages = history.present;
   /** Nothing has been opened yet. */
@@ -395,13 +396,13 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
         {made && <Outdated key={made.key} isUpToDate={sameContents(contents, made.from)} />}
         {/* Once the pages are other ones, their numbers would not be right any more. */}
         {made && made.stopped.length > 0 && sameContents(contents, made.from) && (
-          <p className="notice" role="status" ref={showOnce(made.key)}>{formStopped(numbersOf(made.stopped, made.from))}</p>
+          <p className="notice" role="status" ref={showOnce(made.key)}>{formStopped(...numbersOf(placesOf(made.stopped, made.from)))}</p>
         )}
         {undrawn.length > 0 && <ReadBackNotice onRetry={() => void download(asked, undrawn)} />}
         {still && (
           <div className="notice" ref={bringIntoView}>
             <div role="alert">
-              <p>{t.stillThere(numbersOf(still.carrying, still.from))}</p>
+              <p>{t.stillThere(...numbersOf(placesOf(still.carrying, still.from)))}</p>
               <p>{t.asPicture}</p>
             </div>
             <Button className="btn btn-primary" off={saving} onClick={() => void download(asked, still.carrying)}>{t.savePicture}</Button>

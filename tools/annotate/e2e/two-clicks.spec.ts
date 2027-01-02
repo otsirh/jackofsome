@@ -189,11 +189,11 @@ test('what is to be done next is read out, and moves nothing on a narrow screen'
       const before = await places();
       await site.pressAt(canvas(page), [80, 50]);
       await expect(said).not.toBeEmpty();
-      expect(await places(), `${lang}, ${tool}`).toEqual(before);
+      expect.soft(await places(), `${lang}, ${tool}`).toEqual(before);
       // Not with a key: whoever presses one is told about the keys.
       await site.pressAt(canvas(page), [81, 51]);
       await expect(said).toHaveCount(0);
-      expect(await places(), `${lang}, ${tool}`).toEqual(before);
+      expect.soft(await places(), `${lang}, ${tool}`).toEqual(before);
     }
   }
   await site.chooseLanguage('en');
