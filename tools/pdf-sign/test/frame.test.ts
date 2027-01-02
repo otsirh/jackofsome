@@ -4,6 +4,7 @@ import {
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { describe, expect, test } from 'vitest';
 import { exportPdf } from '../src/engine/export.ts';
 import { frameOf } from '../src/engine/frame.ts';

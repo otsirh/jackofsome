@@ -2,6 +2,7 @@ import { PDFDocument, PDFName, StandardFonts } from '@cantoo/pdf-lib';
 import { advance, type HistoryStep } from '@jackofsome/kit';
 import { draw } from '@jackofsome/pdf';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { expect, test } from 'vitest';
 import type { Box } from '../src/boxes.ts';
 import { coverLeftovers } from '../src/save.ts';

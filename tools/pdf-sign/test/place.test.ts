@@ -4,6 +4,7 @@ import { pageAt } from '@jackofsome/pdf';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { describe, expect, test } from 'vitest';
 import { dragCorner, keepOnPage, linesOnPage, moved, resized, same, sameWork, sizeOf, withRoom, type InLines, type Size } from '../src/editor/place.ts';
 import { exportPdf } from '../src/engine/export.ts';

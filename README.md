@@ -809,8 +809,8 @@ While it reads the text of a page, pdf.js keeps a font for as long as its name a
 on the page has fonts of its own, and its `F1` is mostly another one than that of the page around it. So its letters
 were read as others. pdf-redact did not find a name in there, or not the one that was covered there on the other pages,
 and said that it was gone. Now the fonts of a drawing are looked up anew (`lookUpFonts()` in `letters.ts`). What is
-drawn was always right. All that is put behind pdf.js like this is in `behind.ts`, and the unit tests can have it too
-(`packages/pdf/test/ownWorker.ts`).
+drawn was always right. All that is put behind pdf.js like this is in `behind.ts`. The unit tests read PDFs with it too
+(`packages/pdf/test/ownWorker.ts`), and one that takes the plain worker of pdf.js instead fails.
 
 Some programs fill in the fields of a form and leave the drawing of that to whoever opens the file. Preview does it,
 pdf.js does it only if the form says so, and leaves the fields empty otherwise. So `draw()` tells it what is in them

@@ -1,4 +1,5 @@
 import { deflateSync } from 'node:zlib';
+import '../../pdf/test/ownWorker.ts';
 import { describe, expect, test } from 'vitest';
 import { textOf } from '../src/files.ts';
 import { readCameraNotes } from '../src/readCameraNotes.ts';

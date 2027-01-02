@@ -1,5 +1,6 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, type PDFObject } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import './ownWorker.ts';
 import { describe, expect, test } from 'vitest';
 import { unpackPdf } from '../../e2e/src/readPdf.ts';
 import { rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';

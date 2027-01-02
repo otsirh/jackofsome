@@ -1,3 +1,4 @@
+import '../../../packages/pdf/test/ownWorker.ts';
 import { expect } from 'vitest';
 import { unpackPdf } from '../../../packages/e2e/src/readPdf.ts';
 import { promise, several } from '../../../packages/kit/test/promise.ts';

@@ -3,6 +3,7 @@ import {
   type PDFContext, type PDFObject, type PDFRef, type PDFPage,
 } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { describe, expect, test } from 'vitest';
 import { rawPages, rawPdf, stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { drawnOn, shownBox } from '../../../packages/pdf/src/copy/drawn.ts';

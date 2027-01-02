@@ -1,5 +1,6 @@
 import { PDFDict, PDFDocument, PDFName, PDFObjectParser, PDFString } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { exportPdf } from '../src/engine/export.ts';
 import { readPage } from '../src/engine/read.ts';

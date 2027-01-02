@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { deflateSync } from 'node:zlib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { describe, expect, test, vi } from 'vitest';
 import { rawPdf, stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { exportPdf, LeftOutError } from '../src/engine/export.ts';

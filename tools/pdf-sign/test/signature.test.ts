@@ -2,6 +2,7 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { crc32, deflateSync } from 'node:zlib';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { exportPdf } from '../src/engine/export.ts';
 import type { ImageItem } from '../src/engine/types.ts';

@@ -5,6 +5,7 @@ import { deflateSync } from 'node:zlib';
 import { PDFDict, PDFDocument, PDFName, PDFRef, rgb, type PDFRawStream } from '@cantoo/pdf-lib';
 import { unpacked } from '@jackofsome/pdf/content';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { describe, expect, test } from 'vitest';
 import { rawPdf, stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { exportPdf, LeftOutError } from '../src/engine/export.ts';

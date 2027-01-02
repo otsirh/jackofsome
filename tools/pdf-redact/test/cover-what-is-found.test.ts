@@ -4,6 +4,7 @@
  */
 import { PDFDocument, PDFName, PDFString, type PDFContext, type PDFPage } from '@cantoo/pdf-lib';
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { expect, test } from 'vitest';
 import type { Box } from '../src/boxes.ts';
 import { check } from '../src/engine/check.ts';

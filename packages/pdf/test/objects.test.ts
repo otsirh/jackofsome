@@ -1,6 +1,7 @@
 import { PDFDict, PDFInvalidObject, PDFName, PDFRef, PDFStream, PDFString } from '@cantoo/pdf-lib';
 import { deflateSync } from 'node:zlib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import './ownWorker.ts';
 import { describe, expect, test } from 'vitest';
 import { rawPages, rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';
 import { load, save } from '../src/write.ts';

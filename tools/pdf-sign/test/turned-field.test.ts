@@ -1,5 +1,6 @@
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { expect, test } from 'vitest';
 import { rawPdf } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { exportPdf } from '../src/engine/export.ts';

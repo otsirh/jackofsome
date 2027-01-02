@@ -1,4 +1,5 @@
 import { PDFDocument, PDFRawStream, type PDFDict } from '@cantoo/pdf-lib';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { expect, test } from 'vitest';
 import { codec, jpeg, make, n, noise, page, run, texts, type Entries } from './helpers.ts';
 

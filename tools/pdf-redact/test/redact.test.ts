@@ -5,6 +5,7 @@ import {
 import { CanvasLimitError } from '@jackofsome/image';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { getDocument, OPS, Util, VerbosityLevel, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { describe, expect, test, vi } from 'vitest';
 import { sumForm } from '../../../packages/e2e/src/samples/sumForm.ts';
 import { fillIn } from '../../../packages/pdf/test/fillIn.ts';

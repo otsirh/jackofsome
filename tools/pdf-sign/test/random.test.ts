@@ -1,4 +1,5 @@
 import { Util } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { expect } from 'vitest';
 import { promise } from '../../../packages/kit/test/promise.ts';
 import { changedDots, changes, FEW, letErrorsGo, openIt, rich, show, turnedDown } from '../../../packages/pdf/test/rich.ts';

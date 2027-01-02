@@ -5,6 +5,7 @@ import {
 // @ts-expect-error The decoders come without types.
 import { JpegImage } from 'pdfjs-dist/legacy/image_decoders/pdf.image_decoders.mjs';
 import { deflateSync } from 'node:zlib';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { rawPages, rawPdf, stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { attachedInEveryWay, EVERY_WAY, listedIn } from '../../../packages/pdf/test/attached.ts';

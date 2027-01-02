@@ -1,5 +1,6 @@
 import { constants, deflateSync, inflateSync, type ZlibOptions } from 'node:zlib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import './ownWorker.ts';
 import { describe, expect, test } from 'vitest';
 import { rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';
 import { inflate } from '../src/inflate.ts';
