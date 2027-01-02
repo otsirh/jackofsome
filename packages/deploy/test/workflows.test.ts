@@ -10,6 +10,7 @@ const ROOT = resolve(import.meta.dirname, '../../..');
 const WORKFLOWS = join(ROOT, '.github/workflows');
 const deploy = readFileSync(join(WORKFLOWS, 'deploy.yml'), 'utf8');
 const random = readFileSync(join(WORKFLOWS, 'random.yml'), 'utf8');
+const aloud = readFileSync(join(WORKFLOWS, 'aloud.yml'), 'utf8');
 const iphones = readFileSync(join(WORKFLOWS, 'iphones.yml'), 'utf8');
 
 const UPLOAD = 'node_modules/.bin/wrangler deploy';
@@ -202,6 +203,22 @@ test('the promises are tried with inputs of their own, and only that', () => {
   expect(steps.promises!.map(what)).toEqual(['actions/checkout', 'actions/setup-node', 'npm ci --ignore-scripts', 'npm test -- random left-out']);
   // The number of the run goes up by one, and that of an input within a run, too. The zeros keep them apart.
   expect(steps.promises!.at(-1)).toMatchObject({ 'env.SEED': '${{ github.run_number }}0000000', 'env.SECONDS': expect.stringMatching(/^\d+$/) });
+});
+
+test('once a week a screen reader goes through the site in two browsers, with what its own lock file names', () => {
+  const { settings, steps } = read(aloud);
+  const when = Object.entries(settings).filter(([place]) => place.startsWith('on.'));
+  expect(when).toEqual([[expect.stringMatching(/^on\.schedule\.\d+\.cron$/), expect.stringMatching(/^\d+ \d+ \* \* \d$/)]]);
+  expect(aloud).toMatch(/^ {2}workflow_dispatch:$/m);
+  expect(settings).toMatchObject({ 'jobs.aloud.strategy.matrix.browser': '[chromium, firefox]', 'jobs.aloud.runs-on': 'windows-latest' });
+  expect(steps.aloud!.map(what)).toEqual([
+    'actions/checkout', 'actions/setup-node', 'npm ci --ignore-scripts', 'npm ci --ignore-scripts --prefix packages/e2e/aloud',
+    'node_modules/.bin/playwright install "$BROWSER"', 'packages/e2e/aloud/node_modules/.bin/guidepup setup --ci',
+    'cd packages/e2e/aloud && node_modules/.bin/guidepup install', 'node packages/e2e/src/tryAloud.ts "$BROWSER"',
+  ]);
+  // A version with a `^` would be another one some day, and with it another screen reader.
+  const { dependencies } = JSON.parse(readFileSync(join(ROOT, 'packages/e2e/aloud/package.json'), 'utf8')) as { dependencies: Record<string, string> };
+  for (const version of Object.values(dependencies)) expect(version).toMatch(/^\d+\.\d+\.\d+$/);
 });
 
 test('the tools are tried on iPhones, and only that', () => {

@@ -1,0 +1,44 @@
+name: Aloud
+
+# A screen reader goes through every tool, and what it says has to be right (README, "For somebody who does not see the
+# screen"). A schedule always takes what is in main. Nothing waits for this, and nothing goes live with it.
+on:
+  schedule:
+    - cron: 47 3 * * 1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs the code of all our packages, and a screen reader from elsewhere. So it never sees the key.
+  aloud:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix packages/e2e/aloud
+      - run: node_modules/.bin/playwright install "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      # Lets a program bring a window to the front, and then fetches NVDA. That one is no package, so the next step looks whether it is
+      # the one that is meant.
+      - run: packages/e2e/aloud/node_modules/.bin/guidepup setup --ci
+      - run: cd packages/e2e/aloud && node_modules/.bin/guidepup install
+      - run: node packages/e2e/src/tryAloud.ts "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
