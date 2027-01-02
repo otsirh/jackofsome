@@ -1352,6 +1352,20 @@ from the file to what is saved. Apart from the rules about styles this came out,
 - Chrome 109 cuts a `scroll-margin` off where a box begins that scrolls by itself. That one it does not do. `keepInSight()`
   and `leadToStart()` in the kit know of it.
 
+Firefox 115 lacks the most, and a person can see some of it. That is how it stays:
+
+- While a text is typed onto a page in `pdf-sign`, its lines may break elsewhere than in the file, as in a number like
+  `BG80-BNBG-9661-1020`. The browser breaks them by itself there. The finished text stands as in the file.
+- No picture gets from `annotate` into the clipboard, nor from there into the tool with the button. Each time the tool
+  says what else there is: the download, and the keys for pasting.
+- The home page is printed somewhat larger, because that browser does not know `zoom`, and may take another sheet.
+- Of what the styles ask with `:has()`, nearly all is about the button that shares, which is not there in any Firefox.
+  What is left is that a message about something out of sight is not cut to three lines while another one floats below
+  it.
+
+To see how long something takes there, a text has to be pasted. `fill()` puts it in as an input method does, which holds
+that browser up: 30,000 digits for 1.3 seconds, while 200,000 pasted ones take 0.1.
+
 A file is called damaged only if pdf.js has said so (`packages/pdf/src/blame.ts`), and if it does not have a lock that
 nobody can open here (see [Locked PDF files](#locked-pdf-files)). Whatever else goes wrong while a PDF is opened comes
 out of `whyNotOpened()` as `browser`, and the tool says that this browser could not open the file, and what to do. The
