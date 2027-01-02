@@ -1,0 +1,53 @@
+name: Trial
+
+# For a branch that is thrown away: types and unit tests of the pictures, on the code as it is and with the source of before.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: cp -r trial/corpus "$RUNNER_TEMP/corpus"
+      - name: The types of a spec that only looks
+        run: cp trial/corpus/zz-look.spec.ts tools/resize/e2e/ && node_modules/.bin/tsc --noEmit && echo "TYPES are right, with the look" && rm tools/resize/e2e/zz-look.spec.ts
+      - name: Each commit by itself
+        if: always()
+        run: |
+          git checkout -q -- . && git clean -fdq tools packages
+          for commit in d7c45e5 60d691b 922cfeb; do
+            git checkout -q $commit && echo "COMMIT $(git log -1 --format='%h %s')"
+            node_modules/.bin/tsc --noEmit && echo "TYPES are right" && npx vitest run packages/image packages/e2e || exit 1
+          done
+      - name: The first one with the source of before
+        if: always()
+        continue-on-error: true
+        run: git checkout -q d7c45e5 && git checkout -q 4450499 -- packages/image/src && echo "BEFORE at $(git log -1 --format=%h)" && npx vitest run packages/image/test/sniff.test.ts
+      - name: How much memory a large photo takes, asked for as before (rgba) and as now (planes)
+        if: always()
+        run: |
+          git reset -q --hard && git checkout -q 922cfeb
+          export R=$PWD
+          for size in "6000 4000" "8064 6048"; do
+            node "$RUNNER_TEMP/corpus/grid.mjs" $size "$RUNNER_TEMP/grid.heic"
+            for form in rgba planes; do echo "MEMORY $size $(node "$RUNNER_TEMP/corpus/cost.mjs" "$RUNNER_TEMP/grid.heic" $form | cut -c1-110 | head -1)"; done
+            node "$RUNNER_TEMP/corpus/module.mjs" "$RUNNER_TEMP/grid.heic" p3 2>/dev/null | sed "s/^/TIME $size /"
+          done
