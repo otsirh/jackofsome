@@ -7,6 +7,7 @@ import {
 import type { openPlainly } from '@jackofsome/pdf';
 import type { Box } from '@jackofsome/pdf/over';
 import { load, save } from '@jackofsome/pdf/write';
+import { keepFilledIn } from '@jackofsome/pdf/xfa';
 import { fieldText, plainText, seenWith } from './characters.ts';
 import { count, entry, inherited } from './entries.ts';
 import { contentFor, layOut, nameFont, wholeText, type Drawing, type LaidOut } from './field-text.ts';
@@ -164,6 +165,8 @@ interface LaidOutFields {
 async function layOutFields(doc: PDFDocument, writer: TextWriter, widgets: Widget[], changes: FieldValues): Promise<LaidOutFields> {
   const changed = widgets.filter((widget) => changes[widget.field] !== undefined);
   if (changed.length === 0) return { lines: [], fill: () => ({ filled: [], leftOut: [], isFormUndrawn: false }) };
+  // Before pdf-lib is asked for the form.
+  const kept = keepFilledIn(doc);
   const found = findFields(doc, changed);
   const { all, holders } = found;
   const form = doc.getForm().acroForm.dict;
@@ -204,7 +207,7 @@ async function layOutFields(doc: PDFDocument, writer: TextWriter, widgets: Widge
   // in a font without Cyrillic. Fields we did not touch then need appearances too.
   const flag = PDFName.of('NeedAppearances');
   const isNeeded = form.lookup(flag) === PDFBool.True;
-  const toDraw = isNeeded ? all : [...entered.keys()];
+  const toDraw = isNeeded ? all : all.filter((field) => entered.has(field) || (kept.has(field.dict) && field.kind !== 'button'));
   const contentOf = (field: FormField, place: PDFDict) => contentFor(field, place, entered.get(field) ?? valueIn(field, place));
 
   const texts: string[] = [];

@@ -717,8 +717,18 @@ signatures, and there is nothing left to give up.
 
 The rest of what a catalog says about its file stays, because it is still true or does no harm: which extensions of the
 standard are used (`/Extensions`), the certificates that belong to a signature (`/DSS`), what happens when the file is
-opened. A form may be written down a second time, as XFA, and Adobe Reader goes by that. When pdf-sign fills in the
-fields, pdf-lib leaves it out, or the old values would be shown there.
+opened.
+
+A form may be written down a second time, as XFA (XML Forms Architecture), and Adobe Reader goes by that. What is filled
+in should then stand in both. But a program of an office that fills in a form for somebody may write it only as XFA, and
+this part of a form does not last: in the new file of pdf-pages or pdf-redact there is none, and when pdf-sign fills in
+the fields, pdf-lib leaves it out, or the old values would be shown there. So `keepFilledIn()` writes into the fields
+what was filled in only there, before that is gone. pdf.js does show such values, but it looks for them by the last
+part of the name of a field alone. Where a form asks for the name of an employer and for another name further down, both
+by a field called "Name", and only the first is filled in, it showed that one in both. Now it is told to go by the whole
+name (`findFilledIn()`). Both read the values with the same code, `xfa.ts`, so that what is shown is what is kept. A group
+of fields may be missing among the values. Then a value counts only if there is no other one with its name: an empty
+field is better than what was meant for another one.
 
 ### Damaged PDF files
 

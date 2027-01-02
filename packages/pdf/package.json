@@ -24,7 +24,8 @@
     "./shared": "./src/copy/shared.ts",
     "./sheet": "./src/sheet.ts",
     "./signatures": "./src/signatures.ts",
-    "./write": "./src/write.ts"
+    "./write": "./src/write.ts",
+    "./xfa": "./src/copy/xfa.ts"
   },
   "jackofsome": {
     "assets": {

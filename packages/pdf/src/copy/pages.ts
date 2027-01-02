@@ -9,6 +9,7 @@ import { FormMerger, nameParents } from './forms.ts';
 import { placeOf, placesIn, textIn } from './names.ts';
 import { allLooksOf, UsedResources, withParents } from './resources.ts';
 import { onPicture, shownRotation, turned, viewIn } from './views.ts';
+import { keepFilledIn } from './xfa.ts';
 
 const name = PDFName.of;
 const TYPE = name('Type');
@@ -48,6 +49,7 @@ export class PageCopier {
     const { result } = this;
     const all = doc.getPages();
     nameParents(doc);
+    keepFilledIn(doc);
     const taken = new Set<PDFPage>();
     const chosen = indexes.map((index) => {
       const page = all[index];

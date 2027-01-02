@@ -3,6 +3,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import '../../../packages/pdf/test/ownWorker.ts';
 import { describe, expect, test } from 'vitest';
 import { rawPages, rawPdf, stream, type Stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
+import { xfaForm } from '../../../packages/e2e/src/samples/xfaForm.ts';
 import { fillIn } from '../../../packages/pdf/test/fillIn.ts';
 import { assemble } from '../src/engine/assemble.ts';
 import type { Page } from '../src/engine/pages.ts';
@@ -61,6 +62,21 @@ describe('fields of one name', () => {
   test('that hold others keep them together, also if only one of these is there twice', async () => {
     const twice = form([[1, 'person.name'], [1, 'person.town']]);
     expect(await fieldsOn(await put([form([[1, 'person.name']]), twice], [[1, 1], [2, 1]]))).toEqual([['person.name'], ['person_2.name', 'person_2.town']]);
+  });
+});
+
+describe('a form that is written down a second time, as XFA', () => {
+  const office = (name: string) => xfaForm([['form[0].#subform[0].Name[0]'], ['form[0].#subform[0].Town[0]', '/DV (Sofia)']], `<form><Name>${name}</Name><Town/></form>`);
+
+  test('keeps what was filled in only there', async () => {
+    const [name, town] = ['form[0].#subform[0].Name[0]', 'form[0].#subform[0].Town[0]'];
+    expect(await fieldsOn(await put([office('Maria')], [[1, 2], [1, 1]]))).toEqual([[], [`${name}: Maria`, town]]);
+  });
+
+  test('and is told apart from another copy of it that says something else', async () => {
+    const [, first, , second] = await fieldsOn(await put([office('Maria'), office('Ivan')], [[1, 2], [1, 1], [2, 2], [2, 1]]));
+    expect([first![0], second![0]]).toEqual(['form[0].#subform[0].Name[0]: Maria', expect.stringMatching(/^form.*: Ivan$/)]);
+    expect(second![0]!.replace('Ivan', 'Maria')).not.toBe(first![0]);
   });
 });
 

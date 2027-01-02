@@ -111,6 +111,8 @@ export interface WrittenField {
   texts: string[];
   /** Whether the file itself has the drawing of it. Known only of text fields. */
   drawn?: boolean;
+  /** It is filled in only in the other form that the file has. See `keepFilledIn()`. */
+  isOnlyInXfa?: boolean;
 }
 
 interface ItemBase {

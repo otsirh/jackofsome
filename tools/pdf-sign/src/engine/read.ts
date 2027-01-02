@@ -23,6 +23,8 @@ interface PdfjsWidget {
   /** The layer that it is on, if any. */
   oc?: unknown;
   hasAppearance: boolean;
+  /** See `findFilledIn()`. */
+  isOnlyInXfa?: boolean;
   textContent?: string[];
   multiLine?: boolean;
   maxLen?: number;
@@ -83,10 +85,11 @@ export async function readPage(
       label: displayValue ?? exportValue ?? '',
     }));
     const shown = stored.map((value) => options.find((option) => option.value === value)?.label ?? value);
+    const { id, isOnlyInXfa } = data;
     if (data.fieldType === 'Tx' && data.fieldValue && !isPassword) {
-      written.push({ id: data.id, field, texts: stored, drawn: !data.hasAppearance || data.textContent !== undefined });
+      written.push({ id, field, texts: stored, ...(isOnlyInXfa ? { isOnlyInXfa } : { drawn: !data.hasAppearance || data.textContent !== undefined }) });
     } else if (data.fieldType === 'Ch') {
-      written.push({ id: data.id, field, texts: data.combo ? shown : [options.map(({ label }) => label).join('\n')] });
+      written.push({ id, field, texts: data.combo ? shown : [options.map(({ label }) => label).join('\n')], ...(isOnlyInXfa && { isOnlyInXfa }) });
     }
     // What nobody can see, nobody can fill in: the letters would be missing here, and lie over others in another program.
     if (data.hidden || layers?.isVisible(data.oc) === false) continue;
@@ -224,7 +227,8 @@ export function isOn(button: ButtonWidget, chosen: ButtonWidget | undefined): bo
 /**
  * The fields that the export draws anew as soon as one of them is changed: all of them, if the file leaves that to
  * whoever opens it (NeedAppearances). pdf.js does not say so, but it shows. In such a file it does not look at the
- * drawings of the text fields, and in any other it tells what text is in them.
+ * drawings of the text fields, and in any other it tells what text is in them. Otherwise it is those that the file
+ * does not show as they are filled in.
  */
 export const drawnAnew = (written: WrittenField[]): WrittenField[] =>
-  written.some(({ drawn }) => drawn === false) && !written.some(({ drawn }) => drawn) ? written : [];
+  written.some(({ drawn }) => drawn === false) && !written.some(({ drawn }) => drawn) ? written : written.filter(({ isOnlyInXfa }) => isOnlyInXfa);
