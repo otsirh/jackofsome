@@ -2435,11 +2435,11 @@ Limitations:
   page depends on those before it.
 - The check searches for every line under the boxes, and separately for the long numbers and email addresses in it. It
   reads the text of the pages, the fields, the comments and the link addresses. Then it looks past them
-  (`engine/unseen.ts`): at the strings in the file, such as bookmarks and the choices in a list, at what is drawn
-  outside the visible part of a page or in a stamp, at attached text files, code and the descriptions of pictures. Texts
-  of six letters or more are also searched for in names that somebody chose, as of a stamp, an ink or a choice in a form,
-  in what is read out in place of a drawing, and in every other stream. What is found there is reported without a page,
-  and the button cannot cover it.
+  (`engine/unseen.ts`): at the strings in the file, such as the choices in a list, at what is drawn outside the visible
+  part of a page or in a stamp, at attached text files, code and the descriptions of pictures, and at what is read out
+  in place of a part of a drawing, if that has six letters or more. Texts of six letters or more are also searched for
+  in names that somebody chose, as of a stamp, an ink or a choice in a form, and in every other stream. What is found
+  there is reported without a page, and the button cannot cover it.
 - Of what it cannot look into, the check does not say that the text is not there. The tool names it, with how many there
   are and on which pages: a file attached with a mark, data that a program packed by itself, and whatever is packed or
   written in a way that is not known here. A damaged photo is such a thing too, if nobody can tell the picture from the
@@ -2518,12 +2518,13 @@ it for a part of the text, it needs no mouse, a screen reader comes by it, and i
 words are matched by their look, but what is marked goes by the characters alone, so nothing that differs can pass for
 the same. Wide letters and digits, such as １２ and ＰＤＦ, are a difference too.
 
-What nobody can see is always called by its name where two lines differ in nothing else, whatever stands beside it, and so
-is every mark with nothing else in it. Some of these characters are at home behind the one before them: the zero width
-non-joiner in many Persian words, the joiners in Hindi and in emoji, the sign that makes a heart red. In a word that is
-another one anyway they are not mentioned (`AT_HOME` in `compare.ts`), but more of them than belong there are: a text can be
-hidden in them. `test/named.test.ts` puts all kinds of such characters in all kinds of places, and
-`test/every-difference.test.ts` compares thousands of texts made up by chance: if two differ, something is seen or named.
+What nobody can see is called by its name where two lines differ in nothing else, whatever stands beside it, and so is
+every mark with nothing else in it. Of more than twelve different characters in a line twelve are named, and three dots
+stand for the rest. Some of these characters are at home behind the one before them: the zero width non-joiner in many
+Persian words, the joiners in Hindi and in emoji, the sign that makes a heart red. In a word that is another one anyway
+they are not mentioned (`AT_HOME` in `compare.ts`), but more of them than belong there are: a text can be hidden in
+them. `test/named.test.ts` puts all kinds of such characters in all kinds of places, and `test/every-difference.test.ts`
+compares thousands of texts made up by chance: if two differ, something is seen or named.
 
 A letter such as é, й or 한 can be one character or several, and a Mac, a PDF and Windows differ in that. A few, such as the
 Greek ά, Unicode simply has twice. To whoever reads it, it is the same letter, and it is not marked. A program can tell the
@@ -2646,10 +2647,10 @@ of the row that was clicked (`selection.ts`).
 A key is called by its name, but one that nobody could see all of is called what JSON writes for it: `""`, `"name "`,
 `"first\nname"`, `"id\u200b"` (`names.ts`). That goes for the tree, for a path, and for whatever the page says about a key.
 
-A value is shown as it reads. If there is something in it that nobody can see, such as a space without any width in a
-number that is found nowhere, its code stands beside it in a frame (`withCodes()` in `inOrder.tsx`). The stylesheet
-draws the codes, so they are not copied with the text. A no-break space in a value gets none: French sentences are full
-of them.
+In the tree a value is shown as it reads. If there is something in it that nobody can see, such as a space without any
+width in a number that is found nowhere, its code stands beside it in a frame (`withCodes()` in `inOrder.tsx`). The
+stylesheet draws the codes, so they are not copied with the text. A no-break space in a value gets none: French
+sentences are full of them.
 
 ### annotate: mark up an image
 
@@ -2898,7 +2899,8 @@ Limitations:
   whoever enlarges the strip to read it finds less than before.
 - An image in a note, a field, a pattern or a letter of a font keeps as many pixels as if it filled a sheet, however
   small it is there.
-- Images lose the camera's notes and their own color profile in the JPEG. The profile written in the PDF itself stays.
+- An image that is saved anew loses the camera's notes and its own color profile in the JPEG, and one that stays as it
+  is keeps them. The profile written in the PDF itself stays.
 - A file with a password is downloaded without the password. An electronic signature stays in the file, but is no longer
   valid. There is a message for both.
 - PDF/A: a PDF/A-1 file is saved without object streams, as the standard requires (pdf-lib does this itself), but
