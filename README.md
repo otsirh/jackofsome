@@ -1360,8 +1360,9 @@ from the file to what is saved. Apart from the rules about styles this came out,
   is wider than its box then begins where nobody can scroll to.
 - Before 123 it reads `paint-order` as well, and paints the outline of a letter over the letter all the same. In `annotate`
   nobody could read what they were typing.
-- Chrome 109 cuts a `scroll-margin` off where a box begins that scrolls by itself. That one it does not do. `keepInSight()`
-  and `leadToStart()` in the kit know of it.
+- Chrome 109 cuts a `scroll-margin` off where a box begins that scrolls by itself. `keepInSight()` and `leadToStart()`
+  in the kit know of it. And when it takes something back in another box than the one with the cursor, it says that it
+  does so in that one (`NAMES_WRONG_BOX` in pdf-sign). These two `ageBrowser()` does not do.
 
 Firefox 115 lacks the most, and a person can see some of it. That is how it stays:
 
