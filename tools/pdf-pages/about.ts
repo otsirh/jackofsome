@@ -32,7 +32,7 @@ export const description: Localized<string> = {
   pt: 'Junte arquivos, reordene, gire ou exclua páginas, ou transforme fotos em PDF.',
   ro: 'Unește fișiere, reordonează, rotește sau șterge pagini, ori fă un PDF din fotografii.',
   tr: 'Dosyaları birleştirin, sayfaları sıralayın, döndürün, silin veya fotoğraflardan PDF yapın.',
-  el: 'Συγχώνευσε αρχεία, αναδιάταξε, περίστρεψε ή διάγραψε σελίδες ή κάνε φωτογραφίες PDF.',
+  el: 'Συγχώνευσε αρχεία, αναδιάταξε, περίστρεψε ή διάγραψε σελίδες ή φτιάξε PDF από φωτογραφίες.',
   ru: 'Объединяйте файлы, меняйте порядок, поворачивайте и удаляйте страницы или делайте PDF из фото.',
   uk: 'Об’єднуйте файли, змінюйте порядок, повертайте й видаляйте сторінки або робіть PDF із фото.',
   ar: 'دمج الملفات وإعادة ترتيب الصفحات وتدويرها وحذفها، أو تحويل الصور إلى PDF.',
