@@ -35,8 +35,10 @@ export async function findBlanks(page: PDFPageProxy, measure: Measure): Promise<
     const unit = item.width / measure(item.str, family);
 
     for (const match of item.str.matchAll(/[._…]+/g)) {
-      const x = left + measure(item.str.slice(0, match.index), family) * unit;
+      const before = measure(item.str.slice(0, match.index), family) * unit;
       const width = measure(match[0], family) * unit;
+      // What is read from the right begins there, and a line stands to the left of its label.
+      const x = item.dir === 'rtl' ? left + item.width - before - width : left + before;
       // Dots sit on the baseline, so text is lifted clear of them. Underscores already hang below it.
       const baseline = match[0].includes('_') ? line : line - size * 0.15;
       const marks = [...match[0]].reduce((sum, mark) => sum + (mark === '…' ? 3 : 1), 0);
@@ -56,9 +58,18 @@ export async function findBlanks(page: PDFPageProxy, measure: Measure): Promise<
 /** Clicks this close to the start of a line, in points, mean "from the start". */
 const START_ZONE = 40;
 
-/** Where text should start for a click at x, y, or null if there is no line there. */
-export function snapToBlank(blanks: Blank[], x: number, y: number): Blank | null {
-  let best: Blank | null = null;
+/** A line, and where a text starts on it: at `x`, or at `right` if it is read from the right. */
+export interface Start extends Blank {
+  right?: number;
+}
+
+/**
+ * Where text should start for a click at x, y, or null if there is no line there. The start of a line is at its right end
+ * for a text that is read from there. At the left end such a text has the line to its right, and only the label of another
+ * line to its left. So there it begins like any other, and goes along the line.
+ */
+export function snapToBlank(blanks: Blank[], x: number, y: number): Start | null {
+  let best: Start | null = null;
   let distance = Infinity;
   for (const blank of blanks) {
     if (x < blank.x - 6 || x > blank.x + blank.width + 6) continue;
@@ -66,7 +77,10 @@ export function snapToBlank(blanks: Blank[], x: number, y: number): Blank | null
     const away = Math.abs(y - middle);
     if (away > blank.size * 0.9 || away >= distance) continue;
     distance = away;
-    best = { ...blank, x: x < blank.x + START_ZONE ? blank.x + Math.min(2, blank.width * 0.05) : x };
+    const end = blank.x + blank.width;
+    const inset = Math.min(2, blank.width * 0.05);
+    const isAtLeft = x < blank.x + START_ZONE;
+    best = { ...blank, x: isAtLeft ? blank.x + inset : x, right: x > end - START_ZONE ? end - inset : isAtLeft ? undefined : x };
   }
   return best;
 }

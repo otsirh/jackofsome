@@ -29,8 +29,10 @@ async function openPage(page: Page, site: Site): Promise<void> {
 
 /** Browsers put letters on whole pixels from top to bottom. On a phone, where all of the page is seen, one is nearly two points. */
 const PIXEL = 2;
-interface Written { name: string; at: Place; text: string }
-const linesOfOne = ({ name, at: [, y] }: Written, count: number): Part[] => linesAt(name, { x: 285, y, width: 309 }, count);
+interface Written { name: string; at: Place; text: string; fromRight?: boolean }
+/** A text from the right goes on to the left from the middle of the page, and the others to the right. */
+const linesOfOne = ({ name, at: [, y], fromRight }: Written, count: number): Part[] =>
+  linesAt(name, { x: fromRight ? 1 : 285, y, width: 309 }, count);
 
 /** Clicks at a place in points, and pastes a text there. */
 async function paste(page: Page, site: Site, at: Place, text: string): Promise<void> {
@@ -53,7 +55,7 @@ test('a text has the same lines while it is written, after it, and in the file',
   const written: Written[] = [
     { name: 'a clause of a contract', at: [300, 50], text: `${CLAUSE}\n${CLAUSE}` },
     { name: 'next to the edge', at: [570, 240], text: CLAUSE },
-    { name: 'Arabic, with numbers and a name', at: [300, 350], text: 'يدفع المستأجر الإيجار الشهري وقدره 1,250.00 ليفا (Sofia) بحوالة مصرفية في أول يوم عمل من كل شهر، مع تكاليف الماء والمصعد والتدفئة.' },
+    { name: 'Arabic, with numbers and a name', at: [300, 350], fromRight: true, text: 'يدفع المستأجر الإيجار الشهري وقدره 1,250.00 ليفا (Sofia) بحوالة مصرفية في أول يوم عمل من كل شهر، مع تكاليف الماء والمصعد والتدفئة.' },
     { name: 'Hindi, with signs far below the line', at: [300, 460], text: 'किरायेदार हर महीने की पहली तारीख़ को बैंक ट्रांसफ़र से 1,250.00 का किराया चुकाएगा, साथ में पानी, लिफ़्ट और हीटिंग का ख़र्च भी देगा।\nकृपा पूर्ण' },
     { name: 'Chinese', at: [300, 570], text: '承租人应于每月第一个工作日前通过银行转账支付月租金1,250.00元，并承担水费、电梯费和取暖费。（注）双方应通过协商解决一切争议。' },
   ];

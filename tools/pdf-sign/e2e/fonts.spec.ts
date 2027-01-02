@@ -175,7 +175,7 @@ test('a font that comes while a text is being moved waits until that has its pla
   await expect.poll(() => font.requests).toBe(1);
   const sheet = page.getByRole('region', { name: 'Page 1' });
   // No further: Chrome 109 scrolls to another place for it, and the mouse would leave the window.
-  const saved = await site.download(() => site.drag(sheet, [130, 300], [130, 400], WIDTH, async () => {
+  const saved = await site.download(() => site.drag(sheet, [110, 300], [110, 400], WIDTH, async () => {
     const arrived = page.waitForEvent('requestfinished');
     font.letThrough();
     await arrived;

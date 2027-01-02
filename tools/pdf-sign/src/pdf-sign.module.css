@@ -84,6 +84,8 @@ select.formField[data-over]:focus-visible { outline-offset: calc(-2 * var(--pixe
 .itemTools button:focus-visible { outline-color: #fff; outline-offset: -4px; }
 /* Never past the right edge of the page. On a phone the window ends there too, and the pages would slide from side to side. */
 .itemTools, .signField span { translate: min(0px, var(--beside) - 100%); }
+/* Of a text that grows to the left, the right side stays where it is. There they do not move away from the pointer with each "Larger". */
+[data-from-right] > .itemTools { left: auto; right: -2px; translate: max(0px, 100% - var(--beside)); }
 .draft { position: absolute; z-index: 3; outline: 1.5px solid #2146c7; outline-offset: 2px; }
 .draft textarea { border: 0; outline: 0; background: none; font: inherit; color: inherit; resize: none; text-align: start; }
 

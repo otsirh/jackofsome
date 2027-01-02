@@ -1,5 +1,6 @@
 import { fitBlock, roomFor, type MeasureLine, type TextBlock } from '@jackofsome/kit';
 import { plainText } from '../engine/characters.ts';
+import { startsRight } from '../engine/scripts.ts';
 import { SMALLEST } from '../engine/text.ts';
 import type { ImageItem, Item, Rect, TextItem } from '../engine/types.ts';
 import type { Work } from './entry.ts';
@@ -12,6 +13,10 @@ import type { Work } from './entry.ts';
  *
  * Paper has less room than that. So what the tool decides, which is where the lines of a text end and where one goes that
  * has no room, keeps clear of the edge. A person can take it there.
+ *
+ * A text begins where the person has clicked. One in Arabic or Hebrew goes on to the left from there, and is for the left
+ * side of the page what any other is for the right one. So all that is worked out here is about its start: how far that is
+ * from the edge at its back.
  */
 
 export type Size = Pick<Rect, 'width' | 'height'>;
@@ -26,8 +31,12 @@ const SMALLEST_IMAGE = 16;
 
 /** Most printers leave four millimeters of a sheet white along its edges. A small page, such as a label, has no room to lose so much. */
 const marginOf = ({ width, height }: Size) => Math.min(12, width / 20, height / 20);
-/** How wide the lines of a text can be that starts so far from the left. */
-const roomOf = (x: number, page: Size) => ({ toEdge: page.width - marginOf(page) - x, width: page.width - 2 * marginOf(page) });
+/** How wide the lines of a text can be that starts so far from the edge at its back. */
+const roomOf = (start: number, page: Size) => ({ toEdge: page.width - marginOf(page) - start, width: page.width - 2 * marginOf(page) });
+
+/** Whether a text goes on to the left from where it begins. */
+export const growsLeft = ({ text, right }: TextItem): boolean => right !== undefined && startsRight(text);
+const startOf = (item: TextItem, page: Size): number => (growsLeft(item) ? page.width - item.right! : item.x);
 
 /** Breaks a text into the lines that it has on a page. If it is too high for that, its letters get smaller, a point at a time. */
 export function linesOnPage({ text, size, room = Infinity }: TextItem, page: Size, measure: MeasureLine): TextBlock {
@@ -50,24 +59,34 @@ export function sizeOf(item: Item, page: Size, inLines: InLines): Size {
  */
 export function keepOnPage<T extends Item>(item: T, page: Size, inLines: InLines): T {
   const { width, height } = sizeOf(item, page, inLines);
-  const placed = (width: number, height: number, margin = 0) =>
-    ({ x: clamp(item.x, 0, page.width - margin - width), y: clamp(item.y, 0, page.height - margin - height) });
-  if (item.kind === 'text') return { ...item, size: inLines(item, page).size, ...placed(width, height, item.margin ?? marginOf(page)) };
+  if (item.kind === 'text') {
+    const margin = item.margin ?? marginOf(page);
+    const start = clamp(startOf(item, page), 0, page.width - margin - width);
+    const across = growsLeft(item) ? { x: page.width - start - width, right: page.width - start } : { x: start };
+    return { ...item, size: inLines(item, page).size, ...across, y: clamp(item.y, 0, page.height - margin - height) };
+  }
   const fit = Math.min(1, page.width / width, page.height / height);
   return {
     ...item,
     ...(item.kind === 'image' ? { width: width * fit, height: height * fit } : { size: item.size * fit }),
-    ...placed(width * fit, height * fit),
+    x: clamp(item.x, 0, page.width - width * fit),
+    y: clamp(item.y, 0, page.height - height * fit),
   };
 }
 
-/** An item that a person has moved, with all of it in sight. A text can be as near to the edge of the sheet then as it was taken. */
+/**
+ * An item that a person has moved, so that its left side is at `x`. All of it stays in sight. A text can be as near to the
+ * edge of the sheet then as it was taken, and begins where it does by now, also if it is read the other way round some day.
+ */
 export function moved<T extends Item>(item: T, page: Size, inLines: InLines): T {
   if (item.kind !== 'text') return item;
-  const { x, y } = keepOnPage({ ...item, margin: 0 }, page, inLines);
   const { width, height } = sizeOf(item, page, inLines);
-  const margin = Math.max(0, Math.min(page.width - x - width, page.height - y - height));
-  return { ...item, margin: margin < marginOf(page) - 0.001 ? margin : undefined };
+  const fromRight = startsRight(item.text);
+  const start = fromRight ? item.x + width : item.x;
+  const begun = { ...item, x: start, right: start };
+  const { x, y } = keepOnPage({ ...begun, margin: 0 }, page, inLines);
+  const margin = Math.max(0, Math.min(fromRight ? x : page.width - x - width, page.height - y - height));
+  return { ...begun, margin: margin < marginOf(page) - 0.001 ? margin : undefined };
 }
 
 /**
@@ -80,7 +99,16 @@ export function withRoom(item: TextItem, page: Size, inLines: InLines): TextItem
 
 const isBroken = (item: TextItem, page: Size, inLines: InLines) => inLines(item, page).next < Infinity;
 const roomAt = (item: TextItem, size: number, page: Size, inLines: InLines) =>
-  roomFor(roomOf(keepOnPage(item, page, inLines).x, page), size);
+  roomFor(roomOf(startOf(keepOnPage(item, page, inLines), page), page), size);
+
+/**
+ * A text after something was typed in it. Its first letter can turn it round. Then it goes on to the other side from where
+ * it was begun, and has the room that there is on that side.
+ */
+export function withText(item: TextItem, text: string, page: Size): TextItem {
+  const next = { ...item, text };
+  return growsLeft(next) === growsLeft(item) ? next : { ...next, room: roomFor(roomOf(startOf(next, page), page), next.size) };
+}
 
 /** After a press of "Smaller" or "Larger". Where "Larger" ends is for the page to say. */
 export function resized<T extends Item>(item: T, larger: boolean, page: Size, inLines: InLines): T {
@@ -89,7 +117,7 @@ export function resized<T extends Item>(item: T, larger: boolean, page: Size, in
   const size = clamp(Math.round(placed.size + (larger ? 1 : -1)), Math.min(SMALLEST, placed.size), LARGEST);
   if (item.kind !== 'text') return { ...placed, size };
   const room = isBroken(item, page, inLines)
-    ? roomFor(roomOf(item.x, page), size, { room: Math.min(item.room ?? Infinity, roomOf(0, page).width), size: placed.size })
+    ? roomFor(roomOf(startOf(item, page), page), size, { room: Math.min(item.room ?? Infinity, roomOf(0, page).width), size: placed.size })
     : roomAt(item, size, page, inLines);
   // It stays where it was asked to be, so in its old size it is again where it was.
   return { ...item, size, room };
@@ -109,12 +137,13 @@ function withWidth({ width, height }: ImageItem, wanted: number): Size {
 
 /**
  * Whether nothing about an item has changed. What is worked out anew can differ in the last digits. How much room a text
- * has for more cannot be seen.
+ * has for more cannot be seen, and neither where it would begin if it was read the other way round.
  */
 export function same(a: Item, b: Item): boolean {
   const other: Record<string, unknown> = { ...b };
+  const unseen = a.kind === 'text' ? ['room', growsLeft(a) ? 'x' : 'right'] : [];
   return Object.entries(a).every(([key, value]) =>
-    key === 'room' || (typeof value === 'number' ? Math.abs(value - Number(other[key])) < 0.001 : value === other[key]));
+    unseen.includes(key) || (typeof value === 'number' ? Math.abs(value - Number(other[key])) < 0.001 : value === other[key]));
 }
 
 /**

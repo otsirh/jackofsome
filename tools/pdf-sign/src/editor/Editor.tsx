@@ -22,7 +22,7 @@ import { fillIn, type Entry, type Work } from './entry.ts';
 import { FormField } from './FormField.tsx';
 import { today } from './today.ts';
 import { Icon, type IconName } from './Icon.tsx';
-import { keepOnPage, moved, resized, same, sameWork, sizeOf, withRoom, type InLines } from './place.ts';
+import { keepOnPage, moved, resized, same, sameWork, sizeOf, withRoom, withText, type InLines } from './place.ts';
 import { PlacedItem } from './PlacedItem.tsx';
 import { TextDraft } from './TextDraft.tsx';
 import { useDragged } from './useDragged.ts';
@@ -228,7 +228,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     const size = line ? Math.min(textSize, Math.max(5, Math.round(line.size))) : textSize;
     // Elsewhere the click marks the middle of the letters.
     const baseline = line ? line.baseline : y + 0.3 * size;
-    const item = withRoom({ id, page, kind: 'text', x: line?.x ?? x, y: baseline - BASELINE * size, size, text: '' }, pdf.pages[page]!, inLines);
+    const { x: left, right } = line ?? { x, right: x };
+    const item = withRoom({ id, page, kind: 'text', x: left, right, y: baseline - BASELINE * size, size, text: '' }, pdf.pages[page]!, inLines);
     if (tool === 'date') add({ ...item, text: today(lang) });
     else openDraft(item);
   };
@@ -636,7 +637,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                   page={info}
                   scale={scale}
                   onType={(text, typing) => {
-                    const next = { ...draft, text };
+                    const next = withText(draft, text, info);
                     setDraft(next);
                     const before = items.find(({ id }) => id === draft.id);
                     typedIn.current = { id: draft.id, isBack: typing === 'historyUndo' && text === (before?.kind === 'text' ? before.text : '') };

@@ -28,7 +28,7 @@ const FIELDS: { name: string; box: Box; value: string; lines?: boolean; right?: 
 /** Low enough for the buttons that come with them to be above them. */
 const TEXTS: { name: string; at: Place; value: string; count: number }[] = [
   { name: 'a text on the page', at: [310, 80], value: `${RENT} ${RENT}`, count: 5 },
-  { name: 'Arabic on the page', at: [310, 220], value: 'يدفع المستأجر الإيجار الشهري بحوالة مصرفية في أول يوم عمل من كل شهر، مع تكاليف الماء والمصعد والتدفئة.', count: 2 },
+  { name: 'Arabic on the page', at: [583, 220], value: 'يدفع المستأجر الإيجار الشهري بحوالة\nمصرفية في أول يوم عمل من كل شهر،\nمع تكاليف الماء والمصعد والتدفئة.', count: 3 },
 ];
 const PARTS = [
   ...FIELDS.filter(({ cells }) => !cells),
@@ -93,7 +93,7 @@ test('what stands on the page is as large as in the file, whatever size of lette
   };
   await leave();
   const saved = await linesInFile(looks, await site.download(download), [...PARTS, LIST]);
-  expect(saved.map(({ length }) => length)).toEqual([1, 1, 3, 1, ...Array(10).fill(1), 1, 1, 1, 1, 1, 0, 1, 1, 0, 1]);
+  expect(saved.map(({ length }) => length)).toEqual([1, 1, 3, 1, ...Array(10).fill(1), 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1]);
   const expectAsSaved = async (where: string, height?: number) => {
     const seen = await linesOnScreen(page, looks, [...PARTS, LIST], WIDTH);
     expectSame(saved, seen, PARTS, where, height);

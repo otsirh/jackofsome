@@ -1739,6 +1739,12 @@ even then, the tool says so, and asks before it makes the file.
 Most printers leave four millimeters of a sheet white along its edges. So lines end before that, and a text that has no
 room where it was begun keeps clear of it as well. Whoever moves one by hand can take it up to the very edge, and it
 stays there, also with more letters or larger ones (`moved()` in `place.ts`).
+A text in Arabic or Hebrew begins where the person has clicked, like any other, and grows to the left from there. The
+forms for it have their labels at the right, and a dotted line goes on from its label to the left, so near its right end
+a click means its start. Which way a text is read shows only with its first letter. So it knows both places, `x` and
+`right`, and that letter settles which one counts (`growsLeft()` in `place.ts`). At the left end of a printed line such
+a text goes along the line like any other, as there the label of something else may stand beside it. A number and a date
+are read from the left, and begin at the click.
 A click puts something on a page only if the press was on the page too. Whoever chooses a part of a text with the mouse
 often lets go beside its box, and then Chromium and Safari's engine send the click to the page. And whatever opens the
 next text keeps the one that is open (`openDraft()` in `Editor.tsx`). The bin on a text that is being typed can be

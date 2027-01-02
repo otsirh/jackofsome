@@ -126,8 +126,16 @@ export interface TextItem extends ItemBase {
   size: number;
   /** How wide its lines can be: one that has no room goes on in the next. Without this, they are as wide as the page lets them. */
   room?: number;
-  /** How near it may come to the right and to the lower edge of the sheet, if a person has moved it nearer than the tool would. */
+  /**
+   * How near it may come to the lower edge of the sheet and to the one where its lines end, if a person has moved it nearer
+   * than the tool would.
+   */
   margin?: number;
+  /**
+   * Where it begins as long as it is read from the right: it grows to the left from there, and `x` says nothing. Without
+   * this it begins at `x` like any other. It is known before the first letter is, which settles the direction.
+   */
+  right?: number;
 }
 
 export interface MarkItem extends ItemBase {

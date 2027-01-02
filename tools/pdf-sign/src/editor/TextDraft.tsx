@@ -6,7 +6,7 @@ import type { TextItem } from '../engine/types.ts';
 import { documentFontFamily, textBlock } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
-import type { Size } from './place.ts';
+import { growsLeft, type Size } from './place.ts';
 import { ItemTools } from './PlacedItem.tsx';
 import { lowerInFile } from './quirks.ts';
 
@@ -40,11 +40,15 @@ export function TextDraft({ draft, describedBy, page, scale, onType, onResize, o
   const { around, input: own } = typingBox(block, scale, startsRight(draft.text), exact);
   const fontFamily = documentFontFamily(draft.text, lang);
   const lower = lowerInFile(block.size * scale, exact(block.size * scale), fontFamily);
+  const fromRight = growsLeft(draft);
+  // The box is wider than a single letter, and has that room where the next ones go.
+  const left = fromRight ? draft.right! * scale - Number(around.width) : draft.x * scale;
   return (
     <div
       className={css.draft}
       data-draft={draft.id}
-      style={{ ...around, left: draft.x * scale, top: draft.y * scale, fontFamily }}
+      data-from-right={fromRight || undefined}
+      style={{ ...around, left, top: draft.y * scale, fontFamily }}
       onClick={(event) => event.stopPropagation()}
       // The buttons are a part of it: with the keyboard they are gone to from the text, which stays open. So it does when
       // another window or tab comes to the front: the person fetches something from there, and goes on where the cursor is.
@@ -67,7 +71,9 @@ export function TextDraft({ draft, describedBy, page, scale, onType, onResize, o
         {...STAYS_HERE}
         {...typed(plainText, onType)}
       />
-      <ItemTools above={draft.y * scale} beside={(page.width - draft.x) * scale} onResize={onResize} onRemove={onRemove} />
+      <ItemTools
+        above={draft.y * scale} beside={(fromRight ? draft.right! : page.width - draft.x) * scale} onResize={onResize} onRemove={onRemove}
+      />
     </div>
   );
 }
