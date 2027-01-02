@@ -22,6 +22,7 @@ const texts: Texts = {
   insideApp: 'Ta strona jest otwarta w innej aplikacji i pliki mogą się stąd nie zapisać. Otwórz ją w przeglądarce:',
   copyAddress: 'Kopiuj adres',
   ready: (name: string) => `Plik ${name} jest gotowy.`,
+  noRoom: 'Nie udało się zapisać pliku, bo przeglądarka nie ma na niego miejsca. W oknie incognito jest go mało. Zamknij pozostałe karty w tym oknie i spróbuj jeszcze raz albo otwórz stronę w zwykłym oknie.',
   licenses: 'Licencje open source',
 };
 

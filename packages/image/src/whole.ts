@@ -1,4 +1,4 @@
-import { readBytes } from '@jackofsome/kit';
+import { inParts, readBytes, wholeBlob } from '@jackofsome/kit';
 import { hideGainMap } from './gainMap.ts';
 import { contentEnd, wholeJpeg } from './jpeg.ts';
 import { afterGifPieces, gifColors, heicSignal, heifLengths, isHdr, isHeic, letters } from './sniff.ts';
@@ -18,12 +18,12 @@ type Lack = 'picture' | 'rest' | null;
 export async function inspect(file: Blob): Promise<{ file: Blob; lacks: Lack; isHdr?: boolean }> {
   const bytes = await readBytes(file);
   const view = new DataView(bytes.buffer);
-  const changed = (to: Uint8Array) => new Blob([to as Uint8Array<ArrayBuffer>], { type: file.type });
+  const changed = (to: Uint8Array) => wholeBlob([to as Uint8Array<ArrayBuffer>], file.type);
   if (bytes.length < 16) return { file, lacks: null };
   if (bytes[0] === 0xff && bytes[1] === 0xd8) {
     const whole = wholeJpeg(bytes);
     if (!whole) return { file, lacks: 'picture' };
-    return { file: hideGainMap(whole) || whole !== bytes ? changed(whole) : file, lacks: null };
+    return { file: hideGainMap(whole) || whole !== bytes ? await changed(whole) : file, lacks: null };
   }
   const start = letters(view, 0);
   if (start === '\x89PNG') return { file, lacks: await lackOfPng(bytes, view) };
@@ -34,7 +34,7 @@ export async function inspect(file: Blob): Promise<{ file: Blob; lacks: Lack; is
   const written = Math.min(bytes.length, contentEnd(bytes) + 16);
   const lengths = heifLengths(bytes, written);
   return {
-    file: hideGainMap(bytes) ? changed(bytes) : file,
+    file: hideGainMap(bytes) ? await changed(bytes) : file,
     lacks: !lengths || lengths.all <= written ? null : lengths.picture > written ? 'picture' : 'rest',
     isHdr: isHeic(bytes) && isHdr(heicSignal(bytes)?.curve),
   };
@@ -50,7 +50,7 @@ async function lackOfPng(bytes: Uint8Array<ArrayBuffer>, view: DataView): Promis
   }
   // It has no end, but its picture may be there: it is, if it can be unpacked up to the check sum that it closes with.
   if (typeof DecompressionStream === 'undefined') return 'rest';
-  const unpacking = new Blob(packed).stream().pipeThrough(new DecompressionStream('deflate')).pipeTo(new WritableStream());
+  const unpacking = inParts(...packed).pipeThrough(new DecompressionStream('deflate')).pipeTo(new WritableStream());
   return unpacking.then(() => 'rest', () => 'picture');
 }
 

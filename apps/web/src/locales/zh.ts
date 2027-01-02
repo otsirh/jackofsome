@@ -21,6 +21,7 @@ const texts: Texts = {
   insideApp: '此页面是在其他应用中打开的，文件可能无法从这里保存。请在浏览器中打开：',
   copyAddress: '拷贝地址',
   ready: (name: string) => `${name} 已准备好。`,
+  noRoom: '文件没有保存，因为浏览器没有足够的空间。无痕窗口的空间很小。请关闭其中的其他标签页后重试，或在普通窗口中打开本网站。',
   licenses: '开源许可',
 };
 

@@ -1,7 +1,7 @@
 import { decodePDFRawStream, PDFArray, PDFBool, PDFDict, PDFName, PDFNumber, PDFRawStream, type PDFObject } from '@cantoo/pdf-lib';
 import { blankJpeg, type Span } from '@jackofsome/image/blankJpeg';
 import { guess } from '@jackofsome/image/png';
-import { breathe } from '@jackofsome/kit';
+import { breathe, inParts } from '@jackofsome/kit';
 import type { Shape } from './geometry.ts';
 import { withoutWrapping } from './notes.ts';
 import { Seen } from './seen.ts';
@@ -74,19 +74,6 @@ async function blankPhoto(picture: PDFRawStream, shapes: Shape[], signal?: Abort
   dict.delete(SETTINGS);
   for (const [key, value] of photo.dict.entries()) dict.set(key, value);
   return true;
-}
-
-/** So many bytes go in at a time. What Safari gets in one piece, it also hands over in one, and a white picture is a thousand times as large as what is stored of it. */
-const PART = 16_384;
-
-function inParts(bytes: Uint8Array): ReadableStream<Uint8Array<ArrayBuffer>> {
-  let at = 0;
-  return new ReadableStream({
-    pull(out) {
-      if (at >= bytes.length) return out.close();
-      out.enqueue(bytes.slice(at, at += PART));
-    },
-  });
 }
 
 /** How the samples of a picture are written, a row after another. Each row starts with a new byte. */

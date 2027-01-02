@@ -31,8 +31,23 @@ function encodeHere(): void {
       context.transferFromImageBitmap(null);
     }
   }
+  /** How many bytes of files were made here since the memory was looked through the last time. */
+  let made = 0;
+  /** The page has a hold of its own on every file. Until this is done, the worker has one too, and the file takes up room: see `kit/blobs.ts`. */
+  const letGo = () => {
+    made = 0;
+    try {
+      for (let asked = 0; asked < 2 ** 27;) asked += new ArrayBuffer(2 ** 24).byteLength;
+    } catch {
+      // It has looked before it says that there is none.
+    }
+  };
   self.onmessage = async ({ data: { id, ...order } }: MessageEvent<Order & { id: number }>) => {
-    self.postMessage({ id, file: await encode(order).catch(() => null) } satisfies Answer & { id: number });
+    const file = await encode(order).catch(() => null);
+    self.postMessage({ id, file } satisfies Answer & { id: number });
+    made += file?.size ?? 0;
+    // Not before this is over, and has let go of the file as well.
+    if (made > 4_000_000) setTimeout(letGo);
   };
 }
 

@@ -1,4 +1,4 @@
-import { freeCanvas } from '@jackofsome/kit';
+import { freeCanvas, wholeBlob, withRoom } from '@jackofsome/kit';
 import { encodeInWorker } from './encodeInWorker.ts';
 import { assertReadsBack, HAIR } from './readback.ts';
 
@@ -170,6 +170,15 @@ const wouldWait = (type: OutputType) => type !== 'image/webp' && 'userAgentData'
  */
 export async function encode(canvas: HTMLCanvasElement, type: OutputType, quality?: number): Promise<Blob | null> {
   if (Math.max(canvas.width, canvas.height) > LONGEST[type]) return null;
+  const file = await withRoom(() => fileOf(canvas, type, quality));
+  if (file !== undefined) return file;
+  // There is no room for what the browser makes by itself. As a text it gives the same bytes, and for those there is another place.
+  assertReadsBack();
+  const response = await fetch(canvas.toDataURL(type, quality));
+  return wholeBlob([await response.arrayBuffer()], type);
+}
+
+async function fileOf(canvas: HTMLCanvasElement, type: OutputType, quality?: number): Promise<Blob | null> {
   assertReadsBack();
   if (wouldWait(type)) {
     const file = await encodeInWorker(canvas, type, quality);

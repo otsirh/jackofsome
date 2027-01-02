@@ -105,6 +105,20 @@ in Chrome. So if something goes wrong with a file of more than 200 MB, and the f
 size is taken for the reason (`orNoRoom()` in `reading.ts`). A smaller one may just as well have met another trouble. The
 four PDF tools have been tried with files of up to 1.9 GB.
 
+Nor is there always room for what a tool makes. Chromium keeps such files in a store of its own. In a private window that
+has 2 GB on a computer, and on a phone with 4 GB of memory 40 MB for all private tabs together. A file without room is made
+all the same, with its size and its type, and nobody hears that there is nothing in it. What nobody has any more goes on
+taking up room, and a full store does not make the browser look for it: the sixth photo of 12 megapixels came out empty,
+though the five before it were long gone (measured on 2027-01-02 in Chrome 113 on Android 14 and in Chrome 134 on Android
+16). So no tool makes a file with `new Blob()` or `toBlob()` by itself. `wholeBlob()` and `withRoom()` (`blobs.ts` in the
+kit) look whether all of it is there. If not, they ask for memory, upon which the browser throws away what nobody has any
+more, and make the file again. What still has no room goes to the place that a browser keeps for the files of a site, where
+neither another site nor the person comes across it. In a private window that place is only in memory, too, and has more
+room: 230 MB on those phones, and 10 GB on a Mac. Otherwise it is on the disk, in a folder of the page, which takes it away
+when it is left. If a phone has ended the page before that, the next one that is opened does so
+(`jackofsome:files:aside` tells it that there may be something). If there is no room anywhere, the page says so, and the work
+stays as it is.
+
 In a tool with room for one file, the last one that comes counts: nobody should have to wait until the wrong one is
 open. So the box stays on the screen while a file is being opened, and a file that is ready later than the one that came
 after it takes the place of nothing. Each tool sees to that itself, and for as long as its code is still loading, the
@@ -174,8 +188,8 @@ tried. Two browsers have limits of their own, whatever the size of the numbers:
 
 - Firefox takes the whole archive into memory while it saves it. On a computer with hardly any left, the download of
   4.4 GB stood still in two of four tries, and a page hears nothing of that.
-- A private window of Chromium keeps 2 GB of what a page has made. What goes beyond that is lost: the finished files
-  themselves, and with them the archive.
+- A private window of Chromium has room for 2 GB of what a page has made. What goes beyond that is put elsewhere (see
+  "Nor is there always room" above), and takes longer.
 
 For the checksums all files are read once more, one after another. The button says meanwhile that something is being
 prepared, the page goes on, and whoever leaves the tool gives the archive up.
@@ -1576,6 +1590,9 @@ test('a page is turned', async ({ page, site }) => {
   files in it, which only Chromium lets a test do. `site.giveFromDisk()` gives files that lie on the disk, and what it
   returns takes them away from there. A WebP or an AVIF is a `png()` that sharp has packed
   (`tools/annotate/e2e/photo-weight.spec.ts`).
+- **No room for what the page makes:** after `leaveRoom(page, 120_000)` Chromium behaves as its store does in a private window
+  of a phone, with room for so many bytes. It gives back a way to change that while the page is open. Every tool goes its
+  round without any room in `every-tool.spec.ts`.
 - **Files of the site get lost in the test:** with `loseFiles()` they get no answer, the home page comes in their place,
   or a new version of the site has taken them away. With `holdFiles()` they are long in coming, and after
   `page.clock.runFor(10_000)` the page has noticed. Without any connection there is `context.setOffline()`. A file of

@@ -1,9 +1,10 @@
 export * from './tool.ts';
 export * from './accent.ts';
+export { clearAside, inParts, isWhole, wholeBlob, withRoom } from './blobs.ts';
 export * from './files.ts';
 export { isInsideApp } from './insideApp.ts';
 export * from './oldChrome.ts';
-export { closeNotice, dismissWaiting, takeWaiting, useSaidOfFiles, useUpToDate } from './shareSheet.ts';
+export { closeNoRoom, closeNotice, dismissWaiting, takeWaiting, useSaidOfFiles, useUpToDate } from './shareSheet.ts';
 export * from './reading.ts';
 export * from './folders.ts';
 export * from './canvas.ts';

@@ -1,4 +1,4 @@
-import { breathe, crc32 } from '@jackofsome/kit';
+import { breathe, crc32, inParts, wholeBlob } from '@jackofsome/kit';
 import { onePiece } from './jpeg.ts';
 import type { Size } from './scale.ts';
 import { letters } from './sniff.ts';
@@ -82,7 +82,7 @@ export async function isSeenInPng(bare: Uint8Array<ArrayBuffer>): Promise<boolea
   /** The color of the pixels that are not there. */
   let unseen: number | undefined;
   const packed = all.flatMap(({ type, content }) => (type === 'IDAT' ? [content] : []));
-  const unpacked = new Blob(packed).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+  const unpacked = inParts(...packed).pipeThrough(new DecompressionStream('deflate')).getReader();
   for (;;) {
     // An error says that the packed pixels end too soon, or that something else stands behind them.
     const next = await unpacked.read().catch(() => null);
@@ -151,7 +151,7 @@ export interface Packed {
 
 /** The PNG around it, which says nothing but what the picture needs. */
 export async function framePng({ width, height }: Size, { bits, kind, list, solid, rows }: Packed): Promise<Blob> {
-  return new Blob([
+  return wholeBlob([
     Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a),
     ...await chunk('IHDR', [four(width), four(height), Uint8Array.of(bits, kind, 0, 0, 0)]),
     SRGB,
@@ -159,7 +159,7 @@ export async function framePng({ width, height }: Size, { bits, kind, list, soli
     ...(solid.length ? await chunk('tRNS', [solid]) : []),
     ...await chunk('IDAT', rows),
     ...await chunk('IEND', []),
-  ], { type: 'image/png' });
+  ], 'image/png');
 }
 
 async function chunk(type: string, content: Uint8Array<ArrayBuffer>[]): Promise<Uint8Array<ArrayBuffer>[]> {

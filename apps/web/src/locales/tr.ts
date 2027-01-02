@@ -21,6 +21,7 @@ const texts: Texts = {
   insideApp: 'Bu sayfa başka bir uygulamanın içinde açık ve dosyalar buradan kaydedilmeyebilir. Sayfayı tarayıcınızda açın:',
   copyAddress: 'Adresi kopyala',
   ready: (name: string) => `${name} hazır.`,
+  noRoom: 'Tarayıcıda yer olmadığı için dosya kaydedilemedi. Gizli pencerede yer azdır. O penceredeki diğer sekmeleri kapatıp yeniden deneyin ya da siteyi normal bir pencerede açın.',
   licenses: 'Açık kaynak lisansları',
 };
 

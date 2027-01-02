@@ -1,0 +1,179 @@
+import { breathe } from './breathe.ts';
+import { FileError } from './reading.ts';
+import { toolStorage } from './storage.ts';
+
+/*
+ * Chromium keeps the files that pages make in a store of its own. That has less room than one would think: in a private
+ * window 2 GB on a computer, and on a phone with 4 GB of memory 40 MB for all such windows together. In a usual one it may
+ * take a part of the disk as well. A file that has no room there is made all the same, with its size and its type, and
+ * nobody says a word. But nothing can be read from it, and whoever is to save it never gets it.
+ *
+ * What nobody has any more goes on taking up room until the browser looks for it, and it does not look because of a full
+ * store. On a phone the sixth photo came out empty, though the five before it were long gone. (Measured on 2027-01-02 in
+ * Chrome 113 on Android 14 and in Chrome 134 on Android 16.)
+ */
+
+/** Whether the browser has all of a file that it has just made. Only Chromium, which alone has `userAgentData`, makes some that it has nothing of. */
+export async function isWhole(file: Blob): Promise<boolean> {
+  if (!('userAgentData' in navigator) || file.size === 0) return true;
+  return file.slice(-1).arrayBuffer().then(() => true, () => false);
+}
+
+/** For so many milliseconds after it was of no use, nothing is thrown away again. All that is made meanwhile goes to the other place at once. */
+const FULL_FOR = 10_000;
+let fullUntil = 0;
+
+/**
+ * The file that `make` makes, or null if that is what it gives. If there is no room for it, what nobody has any more is
+ * thrown away, and it is made once more. Undefined if there is none even then.
+ */
+export async function withRoom<T extends Blob | null>(make: () => T | Promise<T>): Promise<T | undefined> {
+  for (const time of [100, 400, 0]) {
+    const file = await make();
+    if (!file || (await isWhole(file))) return file;
+    if (performance.now() < fullUntil) return undefined;
+    if (time > 0) await throwAway(time);
+  }
+  fullUntil = performance.now() + FULL_FOR;
+  return undefined;
+}
+
+/**
+ * Once a page has asked for some 64 MB of memory, Chromium looks for what nobody has any more, and finds the files too. None
+ * of this memory is ever written to, so it takes up nothing. In a worker nothing of this is done for the page, or the other
+ * way round: see `encodeInWorker.ts` of the images.
+ */
+async function throwAway(time: number): Promise<void> {
+  try {
+    for (let asked = 0; asked < 2 ** 27;) asked += new ArrayBuffer(2 ** 24).byteLength;
+  } catch {
+    // It has looked before it says that there is none.
+  }
+  // The store hears of it a moment later.
+  await new Promise((resolve) => setTimeout(resolve, time));
+}
+
+/** A file of these parts that can be read and saved, whatever room the browser has for those that a page makes. Throws a `FileError` if there is none anywhere. */
+export async function wholeBlob(parts: (ArrayBuffer | Blob | Uint8Array<ArrayBuffer> | string)[], type: string): Promise<Blob> {
+  const file = await withRoom(() => new Blob(parts, { type }));
+  return file ?? putAside(parts, type).catch((error: unknown) => {
+    // Then all there is to hope for is that there is something to throw away by the next time.
+    fullUntil = 0;
+    throw new FileError('noRoom', { cause: error });
+  });
+}
+
+// ------------------------------------------------------------ the other place
+
+const settings = toolStorage('files');
+/** What the locks are called by which a page shows that it is still there. */
+const LOCK = 'jackofsome:files:';
+
+/** The folder of this page among the files that a browser keeps for a site. Nobody else gets to see those. */
+let folder: Promise<FileSystemDirectoryHandle> | undefined;
+/** The files in it that nobody here has any more, in the order in which they were let go of. They stay, because the browser may not be through with saving one. */
+const left: string[] = [];
+let holders: FinalizationRegistry<string> | undefined;
+/** Until then the browser may still be reading a file that it was given to save. */
+let inUseUntil = 0;
+
+/**
+ * A browser has another place for files that a site wants to keep. Here it is only for what has no room where it belongs, and
+ * nothing stays there: the page takes its own away when it is left.
+ */
+async function putAside(parts: (ArrayBuffer | Blob | Uint8Array<ArrayBuffer> | string)[], type: string): Promise<Blob> {
+  const place = await (folder ??= makeFolder().catch((error: unknown) => {
+    folder = undefined;
+    throw error;
+  }));
+  const name = crypto.randomUUID();
+  for (;;) {
+    try {
+      const entry = await place.getFileHandle(name, { create: true });
+      const writing = await entry.createWritable();
+      try {
+        for (const part of parts) await writing.write(part);
+      } catch (error) {
+        await writing.abort();
+        throw error;
+      }
+      await writing.close();
+      const file = await entry.getFile();
+      const typed = file.slice(0, file.size, type);
+      (holders ??= new FinalizationRegistry((gone) => void left.push(gone))).register(typed, name);
+      return typed;
+    } catch (error) {
+      // There is an end to the room here too. Then those go that nobody has any more, one after another.
+      const first = left.shift();
+      await place.removeEntry(first ?? name).catch(() => {});
+      if (!first) throw error;
+    }
+  }
+}
+
+async function makeFolder(): Promise<FileSystemDirectoryHandle> {
+  const root = await navigator.storage.getDirectory();
+  const name = crypto.randomUUID();
+  // In this order: see `clearAside()`.
+  await new Promise<void>((resolve, reject) => {
+    const untilGone = () => {
+      resolve();
+      return new Promise<never>(() => {});
+    };
+    navigator.locks.request(LOCK + name, untilGone).catch(reject);
+  });
+  settings.set('aside', name);
+  const own = await root.getDirectoryHandle(name, { create: true });
+  window.addEventListener('pagehide', ({ persisted }) => {
+    // Whoever goes back to a page that the browser has kept finds all as it was. And a file that is being saved is not to end in the middle.
+    if (!persisted && performance.now() > inUseUntil) void root.removeEntry(name, { recursive: true }).catch(() => {});
+  });
+  return own;
+}
+
+/** The browser was given a file to save, and may take as long to read it. */
+export function keepAside(time: number): void {
+  inUseUntil = performance.now() + time;
+}
+
+/** Takes away what pages have left behind that were not there any more to do it, as when a phone ends the browser. */
+export async function clearAside(): Promise<void> {
+  const last = settings.get('aside');
+  if (!last) return;
+  try {
+    const root = await navigator.storage.getDirectory();
+    const names: string[] = [];
+    for await (const name of root.keys()) names.push(name);
+    // Asked for after that: a page holds its lock before it makes its folder.
+    const { held = [] } = await navigator.locks.query();
+    const inUse = held.flatMap(({ name = '' }) => (name.startsWith(LOCK) ? [name.slice(LOCK.length)] : []));
+    await Promise.all(names.filter((name) => !inUse.includes(name)).map((name) => root.removeEntry(name, { recursive: true })));
+    // Another page may have made one meanwhile.
+    if (inUse.length === 0 && settings.get('aside') === last) settings.remove('aside');
+  } catch {
+    // A browser that gives out this place no more has nothing in it either.
+  }
+}
+
+// ----------------------------------------------------------------- in pieces
+
+/**
+ * So many bytes of a stream come at a time. What Safari gets in one piece, it also hands over in one, and a white picture is a
+ * thousand times as large as what is stored of it.
+ */
+const PIECE = 16_384;
+
+/** All of these bytes as a stream, with moments for the page in between. The stream of a file would first take room in that store. */
+export function inParts(...all: Uint8Array[]): ReadableStream<Uint8Array<ArrayBuffer>> {
+  const pieces = (function* () {
+    for (const bytes of all) for (let at = 0; at < bytes.length; at += PIECE) yield bytes.slice(at, at + PIECE);
+  })();
+  return new ReadableStream({
+    async pull(out) {
+      await breathe();
+      const { value } = pieces.next();
+      if (value) out.enqueue(value);
+      else out.close();
+    },
+  });
+}

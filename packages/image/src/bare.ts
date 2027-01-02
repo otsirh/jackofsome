@@ -1,4 +1,4 @@
-import { breathe, freeCanvas, readBytes } from '@jackofsome/kit';
+import { breathe, freeCanvas, readBytes, wholeBlob } from '@jackofsome/kit';
 import { areFilledUp, isOverEdge } from './filledUp.ts';
 import { bareJpeg, DATA, END, readPicture, TABLES, wholeJpeg, type Component, type Frame } from './jpeg.ts';
 import { barePng, isSeenInPng } from './png.ts';
@@ -28,7 +28,7 @@ export async function barePicture(file: Blob, type: OutputType, shown: ImageBitm
   try {
     const bytes = bare(await readBytes(file)) as Bytes | null;
     if (!bytes || bytes.length > most) return null;
-    const picture = new Blob([bytes], { type });
+    const picture = await wholeBlob([bytes], type);
     // A note that is left out may have said that the picture is turned, or what its colors mean.
     return (await looksLike(picture, shown, signal)) && (await isSeen(bytes, signal, shown)) ? picture : null;
   } catch {
@@ -150,9 +150,11 @@ async function isSeenInWebp(bare: Bytes, _signal: AbortSignal, size: Size): Prom
   return !whole || whole.every((byte, at) => byte === bare[at]) || goesOn(whole, size);
 }
 
-async function opens(file: Bytes): Promise<boolean> {
+async function opens(bytes: Bytes): Promise<boolean> {
+  // Not below: without room for a file this is not certain, and says nothing about the picture.
+  const file = await wholeBlob([bytes], 'image/webp');
   try {
-    (await createImageBitmap(new Blob([file]))).close();
+    (await createImageBitmap(file)).close();
     return true;
   } catch {
     return false;
@@ -167,7 +169,7 @@ async function opens(file: Bytes): Promise<boolean> {
  * differ from their paper by 4 of 255 can be made out already. An even margin passes, and hardly any photo does.
  */
 async function goesOn(whole: Bytes, { width, height }: Size): Promise<boolean> {
-  const picture = await createImageBitmap(new Blob([whole]));
+  const picture = await createImageBitmap(await wholeBlob([whole], 'image/webp'));
   try {
     const [across, down] = [picture.width - width + 1, picture.height - height + 1];
     // From the last row that is seen down to the end, and from the last column to the right.

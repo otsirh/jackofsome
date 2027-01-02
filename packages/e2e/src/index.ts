@@ -5,6 +5,7 @@ export { type Hands, type Palm, PALMS } from './hands.ts';
 export { HEIC_DECODER, withoutHeic } from './heicDecoder.ts';
 export { testWithWorker, type Host } from './host.ts';
 export { beInsideAnApp, beOnAPhone, type ShareSheet } from './iphone.ts';
+export { leaveRoom } from './littleRoom.ts';
 export type { Box, Look, Looks } from './looks.ts';
 export { holdFiles, loseFiles } from './lostFiles.ts';
 export { ageBrowser } from './oldBrowser.ts';

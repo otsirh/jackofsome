@@ -1,3 +1,4 @@
+import { wholeBlob } from './blobs.ts';
 import { breathe } from './breathe.ts';
 import { crc32 } from './crc32.ts';
 import { readBytes } from './reading.ts';
@@ -111,5 +112,5 @@ export async function zip(files: { name: string; blob: Blob }[], modified = new 
     givenUp?.throwIfAborted();
   }
   const { headings, end } = frame(read, modified);
-  return new Blob([...files.flatMap(({ blob }, index) => [headings[index]!, blob]), ...end], { type: 'application/zip' });
+  return wholeBlob([...files.flatMap(({ blob }, index) => [headings[index]!, blob]), ...end], 'application/zip');
 }

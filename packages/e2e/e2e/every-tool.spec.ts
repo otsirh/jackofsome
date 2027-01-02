@@ -1,4 +1,6 @@
-import { expect, heic, jpeg, grain, pdf, png, quarters, readPdf, readZip, textFile, textOf, type Locator, type Page, type Site } from '../src/index.ts';
+import {
+  expect, grain, heic, jpeg, leaveRoom, pdf, png, quarters, readPdf, readZip, textFile, textOf, type Locator, type Page, type Site,
+} from '../src/index.ts';
 import { Host } from '../src/host.ts';
 import { findOverrated, OLDEST } from '../src/oldBrowser.ts';
 import { OLD_ENGINE, testInOldest } from '../src/oldest.ts';
@@ -181,6 +183,24 @@ for (const [size, use] of sizes) {
     });
   });
 }
+
+/**
+ * In a private window of Chrome on a phone there is room for 40 MB of all that pages make, and here for next to nothing: for the line by
+ * which a worker is begun, and for no file. What a tool makes on its way, and what it saves, has to take the other way then.
+ */
+test.describe('with no room for a file', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium' || OLD_ENGINE !== undefined || IPHONE !== undefined, 'Only Chromium makes files that have no room');
+  test.use(SIZES['on a phone']);
+
+  for (const tool of Object.keys(ROUNDS).filter((tool) => tool !== 'diff')) {
+    test(`a round through ${tool}`, async ({ page, site }) => {
+      await leaveRoom(page, 500);
+      await page.goto(`/${tool}`);
+      await page.locator('main').waitFor();
+      await ROUNDS[tool]!(page, site);
+    });
+  }
+});
 
 /** What broke in one of these browsers once, beside the rounds. */
 test.describe('once broken', () => {

@@ -1,18 +1,33 @@
+import { keepAside, wholeBlob } from './blobs.ts';
 import { crc32 } from './crc32.ts';
 import { orHalf } from './half.ts';
 import type { Lang } from './i18n.ts';
 import { isInsideApp } from './insideApp.ts';
 import { FileError, readBytes } from './reading.ts';
-import { openSheet, remindOfNotice, share } from './shareSheet.ts';
+import { closeNoRoom, openSheet, remindOfNotice, sayNoRoom, share } from './shareSheet.ts';
 
 /** Where the person wants a finished file: with the other files of the device, or in the share sheet of the system, to send it on. */
 export type Way = 'download' | 'share';
 
-/** The same as `downloadBlob()`, for a file that is not a blob yet. */
+/**
+ * The same as `downloadBlob()`, for a file that is not a blob yet. If the browser has no room for one, nothing is handed over,
+ * and the shell says so.
+ */
 export function downloadBytes(
-  bytes: Uint8Array, fileName: string, type: string, madeFrom: unknown = bytes, isUpToDate?: () => boolean, way?: Way,
+  bytes: Uint8Array, fileName: string, type: string, madeFrom: unknown = bytes, isUpToDate?: () => boolean, way: Way = 'download',
 ): Promise<boolean> {
-  return downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }), fileName, madeFrom, isUpToDate, way);
+  return once(fileName, way, madeFrom, async () => {
+    closeNoRoom();
+    try {
+      return await handOver(await wholeBlob([bytes as Uint8Array<ArrayBuffer>], type), fileName, way, isUpToDate);
+    } catch (error) {
+      console.error(error);
+      // The next press tries again.
+      forget();
+      sayNoRoom();
+      return false;
+    }
+  });
 }
 
 /**
@@ -101,6 +116,7 @@ function save(blob: Blob, fileName: string): void {
   link.click();
   // Not before: Safari reads the blob after click() returns.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  keepAside(60_000);
 }
 
 /**
