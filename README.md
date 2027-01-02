@@ -2037,6 +2037,13 @@ sent cannot be taken back. Such a page can be saved as a picture. It looks the s
 and its links are gone, so that is for the person to decide, and the file can also be had as it is. The same goes for a
 page that cannot be read, if it has any of what a deleted one draws.
 
+A kept page may also have such a picture where nobody sees it now: in a hidden note or one that is only for paper, in how
+a button looks under the pointer, pressed or in another state, in its icon, or in a letter that is a small drawing.
+Nobody could tell there what is missing, and readers do not agree on where some of it goes. So nothing is blanked, and
+the page is named as well, unless a kept page shows all of the picture to everybody. How a note itself looks in another
+state is its own: a box may be ticked on the deleted page and not on this one. And a font comes along with all of its
+letters, whichever of them a page has, also if they are little pictures, as a browser writes an emoji.
+
 An image gets a page of its own in A4, upright or on its side, and is saved as a JPEG with up to 2200 pixels on the
 long side (`engine/photo.ts`). That is 188 for each inch of the sheet: small print stays readable, and ten photos still
 fit in an email. A screenshot of a whole chat would be a strip a finger wide there, with a hundred pixels across. So an

@@ -529,6 +529,80 @@ describe('a page is named if it carries something of another one all the same', 
   });
 });
 
+/** A note as large as the page, or as `more` says. */
+const annotate = (doc: PDFDocument, page: PDFPage, more: Dict) =>
+  page.node.addAnnot(doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Stamp', Rect: WHOLE, F: 4, ...more })));
+/** A font in which one letter is this drawing. */
+const letters = (doc: PDFDocument, content: string, Resources: Dict): Dict => ({
+  Type: 'Font', Subtype: 'Type3', FontBBox: WHOLE, FontMatrix: [1, 0, 0, 1, 0, 0], FirstChar: 97, LastChar: 97, Widths: [WIDTH],
+  Encoding: { Differences: [97, 'a'] }, CharProcs: { a: stream(doc, `${WIDTH} 0 ${WHOLE.join(' ')} d1 ${content}`) }, Resources,
+});
+
+describe('a page is named if it has a part of a picture where nobody sees it now, and the page that is left out shows all of it', () => {
+  const ALL = 'q 200 0 0 300 20 20 cm /Im Do Q';
+  const cut = (index: number) => `0 0 ${WIDTH} ${HEIGHT} re W n ${part(index)}`;
+  const quiet = (doc: PDFDocument) => form(doc, text('Price list'), { Font });
+  const PLACES: [where: string, draws: (doc: PDFDocument, XObject: Dict, drawn: string) => void][] = [
+    ['in a note that is only for paper', (doc, XObject, drawn) => annotate(doc, draw(doc, ''), { F: 36, AP: { N: form(doc, drawn, { XObject }) } })],
+    ['in a hidden note', (doc, XObject, drawn) => annotate(doc, draw(doc, ''), { F: 2, AP: { N: form(doc, drawn, { XObject }) } })],
+    ['in a note, under the pointer', (doc, XObject, drawn) => annotate(doc, draw(doc, ''), { AP: { N: quiet(doc), R: form(doc, drawn, { XObject }) } })],
+    ['in a button while it is pressed', (doc, XObject, drawn) => annotate(doc, draw(doc, ''), { Subtype: 'Widget', FT: 'Btn', AP: { N: quiet(doc), D: form(doc, drawn, { XObject }) } })],
+    ['in a box that is not ticked', (doc, XObject, drawn) =>
+      annotate(doc, draw(doc, ''), { Subtype: 'Widget', FT: 'Btn', AS: 'Off', AP: { N: { Off: quiet(doc), Yes: form(doc, drawn, { XObject }) } } })],
+    ['in the icon of a button', (doc, XObject, drawn) => annotate(doc, draw(doc, ''), { Subtype: 'Widget', FT: 'Btn', AP: { N: quiet(doc) }, MK: { I: form(doc, drawn, { XObject }) } })],
+    ['in a drawing inside such a look', (doc, XObject, drawn) =>
+      annotate(doc, draw(doc, ''), { AP: { N: quiet(doc), R: form(doc, '/Inner Do', { XObject: { Inner: form(doc, drawn, { XObject }) } }) } })],
+    ['in a letter', (doc, XObject, drawn) => draw(doc, text('a'), { Font: { F1: letters(doc, drawn, { XObject }) } })],
+    ['in a letter that takes it from the list of the page', (doc, XObject, drawn) => {
+      const { Resources: _, ...font } = letters(doc, drawn, {});
+      draw(doc, text('a'), { Font: { F1: font }, XObject });
+    }],
+    ['in the pattern that a letter is painted with', (doc, XObject, drawn) => {
+      const P = stream(doc, drawn, { Type: 'Pattern', PatternType: 1, PaintType: 1, TilingType: 1, BBox: WHOLE, XStep: WIDTH, YStep: HEIGHT, Resources: { XObject } });
+      draw(doc, text('a'), { Font: { F1: letters(doc, '/Pattern cs /P scn 0 0 300 400 re f', { Pattern: { P } }) } });
+    }],
+    ['in what a letter is made see-through with', (doc, XObject, drawn) => {
+      const G = form(doc, drawn, { XObject }, { Group: { S: 'Transparency', CS: 'DeviceGray' } });
+      draw(doc, text('a'), { Font: { F1: letters(doc, '/M gs 0 0 300 400 re f', { ExtGState: { M: { SMask: { S: 'Luminosity', G } } } }) } });
+    }],
+    ['in a letter of a font that only its fields are for', (doc, XObject, drawn) => {
+      const page = draw(doc, '');
+      const DR = { Font: { Own: letters(doc, drawn, { XObject }) } };
+      annotate(doc, page, { Subtype: 'Widget', FT: 'Tx', T: PDFHexString.fromText('name'), DA: PDFHexString.fromText('/Own 9 Tf'), DR, AP: { N: quiet(doc) } });
+    }],
+  ];
+  test.each(PLACES)('%s', async (_, draws) => {
+    const doc = await read((made) => {
+      const XObject = { Im: picture(made, noise(GRAY)) };
+      draws(made, XObject, cut(0));
+      draw(made, ALL, { XObject });
+    });
+    const before = stored(doc);
+    expect(await leaveBehind(doc, [0])).toEqual([0]);
+    expect(stored(doc)).toEqual(before);
+  });
+
+  test('or if it has all of it there, and not one page that is kept shows it', async () => {
+    const doc = await read((made) => {
+      const XObject = { Im: picture(made, noise(GRAY)) };
+      annotate(made, draw(made, ''), { F: 2, AP: { N: form(made, ALL, { XObject }) } });
+      draw(made, ALL, { XObject });
+    });
+    expect(await leaveBehind(doc, [0])).toEqual([0]);
+  });
+
+  test.each(PLACES)('but if only the page that is left out has it %s, no more is left of it than the other one shows', async (_, draws) => {
+    const rows = noise(GRAY);
+    const doc = await read((made) => {
+      const XObject = { Im: picture(made, rows) };
+      draw(made, part(0), { XObject });
+      draws(made, XObject, cut(2));
+    });
+    expect(await leaveBehind(doc, [0])).toEqual([]);
+    expect(numbersOf(picturesIn(doc)[0]!, rows)).toEqual(nearest(ROWS, [0, 40]));
+  });
+});
+
 describe('nothing is touched, and no page named', () => {
   const Im = (doc: PDFDocument) => ({ XObject: { Im: picture(doc, noise(GRAY)) } });
   test.each<[what: string, build: (doc: PDFDocument) => void, kept?: number[]]>([
@@ -564,6 +638,29 @@ describe('nothing is touched, and no page named', () => {
       const all = Im(doc);
       for (const index of [0, 1]) draw(doc, part(index), all);
     }, [1, 0]],
+    ['if it has a part of it under the pointer, but shows all of it too', (doc) => {
+      const all = Im(doc);
+      for (const _ of [0, 1, 2]) annotate(doc, draw(doc, 'q 200 0 0 300 20 20 cm /Im Do Q', all), { AP: { N: form(doc, text('Price list'), { Font }), R: form(doc, part(0), all) } });
+    }],
+    ['if a box is ticked only on the page that is left out', (doc) => {
+      const all = Im(doc);
+      for (const AS of ['Off', 'Yes', 'Off']) {
+        const N = { Off: form(doc, '0 0 9 9 re s'), Yes: form(doc, '0 0 m 9 9 l s') };
+        annotate(doc, draw(doc, text('Price list'), { ...all, Font }), { Subtype: 'Widget', FT: 'Btn', AS, AP: { N, D: N } });
+      }
+    }],
+    ['if all pages have the same button, and a picture goes a little beyond its edge under the pointer', (doc) => {
+      const [N, R] = ['Next', 'Go on'].map((words) => form(doc, `${text(words)} q 302 0 0 402 -1 -1 cm /Im Do Q`, { Font, ...Im(doc) }));
+      for (let page = 0; page < 3; page++) annotate(doc, draw(doc, ''), { AP: { N: N!, R: R! } });
+    }],
+    // A browser writes them like this into a PDF. A font comes along with all its letters, whichever of them a page has.
+    ['if little pictures are the letters of a font, and one of them is only on the page that is left out', (doc) => {
+      const [smile, heart] = [Im(doc).XObject.Im, Im(doc).XObject.Im];
+      const font = letters(doc, 'q 20 0 0 20 0 0 cm /Smile Do Q', { XObject: { Smile: smile, Heart: heart } });
+      const own = { ...font, LastChar: 98, Widths: [20, 20], Encoding: { Differences: [97, 'a', 'b'] }, CharProcs: { ...(font.CharProcs as Dict), b: stream(doc, '20 0 0 0 20 20 d1 q 20 0 0 20 0 0 cm /Heart Do Q') } };
+      const F1 = doc.context.register(doc.context.obj(own));
+      for (const words of ['a', 'b', 'aa']) draw(doc, text(words), { Font: { F1 } });
+    }],
     ['if a page is left out that nothing is on', (doc) => {
       const all = Im(doc);
       for (const content of [part(0), '', part(2)]) draw(doc, content, all);

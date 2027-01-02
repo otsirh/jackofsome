@@ -196,6 +196,12 @@ function lookWith(note: PDFDict, rect: Box, drawing: PDFRawStream, view: Paramet
   return { note, box: view.box, edges, fit, drawing, step: { ...drawn, edges, matrix: times(drawn.matrix, fit) } };
 }
 
+/** What a page would show if this note on it was to be seen, and looked like this drawing. Nothing if the note has no place. */
+export function shownWith(page: PDFPageLeaf, note: PDFDict, drawing: PDFRawStream): Drawn | undefined {
+  const [start, rect] = [startOn(page), boxIn(note.lookup(name('Rect')))];
+  return rect && lookWith(note, rect, drawing, { ...start, box: overlap(start.box, rect), at: 0 }).step;
+}
+
 /** How the same field or note would look with another drawing: a box to tick has one for each of its states. */
 export const withDrawing = ({ note, step }: Look, drawing: PDFRawStream) => lookWith(note, boxIn(note.lookup(name('Rect')))!, drawing, { lists: [], ...step });
 

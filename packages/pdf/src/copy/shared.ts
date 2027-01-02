@@ -1,10 +1,12 @@
-import type { PDFDocument, PDFObject, PDFPageLeaf, PDFRawStream } from '@cantoo/pdf-lib';
+import { PDFDict, PDFName, PDFRawStream, type PDFDocument, type PDFObject, type PDFPageLeaf } from '@cantoo/pdf-lib';
 import { Commands, joined, unpacked } from '../content.ts';
 import { blank } from './blank.ts';
 import { haveSameBytes, streamsBelow } from './carriers.ts';
-import { contentsOf, drawnOn, inside, isHidden, isPicture, lookOf, notesOf, paints, resourcesOf, type Drawn } from './drawn.ts';
-import { at, corners, inverse, isEmpty, isNothing, partIn, sizeOf, without, type Shape } from './geometry.ts';
-import { allLooksOf } from './resources.ts';
+import { contentsOf, drawnOn, inside, isHidden, isPicture, lookOf, notesOf, paints, resourcesOf, shownWith, type Drawn } from './drawn.ts';
+import { at, corners, inverse, isEmpty, isNothing, partIn, SAME, sizeOf, without, type Box, type Shape } from './geometry.ts';
+import { allLooksOf, UsedResources, valuesOf, withParents } from './resources.ts';
+
+const name = PDFName.of;
 
 /**
  * Takes out of the pages to keep (zero-based) what only the other pages of the document show, before they are copied. Nothing
@@ -14,7 +16,8 @@ import { allLooksOf } from './resources.ts';
  * tall picture that moves up from page to page, and a double page is cut in two by showing one half of it on each. Whoever
  * keeps one of those pages keeps the whole picture. So what none of the kept pages shows of it is blanked.
  *
- * Not every kind of picture can be blanked, and neither can the texts and lines of a drawing or a content that pages share.
+ * Not every kind of picture can be blanked, and neither can the texts and lines of a drawing or a content that pages share. Nor
+ * is anything blanked that a kept page also has where nobody sees it now: in a hidden note, under the pointer, in a letter.
  */
 export async function leaveBehind(doc: PDFDocument, kept: number[], signal?: AbortSignal): Promise<number[]> {
   const pages = doc.getPages().map(({ node }) => node);
@@ -23,30 +26,45 @@ export async function leaveBehind(doc: PDFDocument, kept: number[], signal?: Abo
   const leaving = new Set(pages.filter((page) => !staying.has(page)));
   if (leaving.size === 0) return [];
 
-  const reader = new Reader([...staying], [...leaving]);
+  const form = doc.catalog.lookup(name('AcroForm'));
+  const reader = new Reader([...staying], [...leaving], form instanceof PDFDict ? form : undefined);
   const carrying = new Set<PDFPageLeaf>();
   for (const { stay, leave } of reader.shared) {
     signal?.throwIfAborted();
-    const places: Place[] = [];
-    let isWhole = false;
-    for (const place of reader.placesOf(stay, 'stay')) {
-      places.push(place);
-      // As with a letterhead or a logo. Then the other pages do not have to be read.
-      isWhole = place.drawn !== undefined && showsAll(place.drawn);
-      if (isWhole) break;
-    }
-    if (isWhole || places.length === 0 || !showsMore(reader.placesOf(leave, 'leave'), shapesOf(places))) continue;
+    // As with a letterhead or a logo. Then the other pages do not have to be read.
+    const [seen, isWhole] = until(reader.placesOf(stay, 'stay'), isAll);
+    if (isWhole) continue;
+    // How a note of its own looks in any state is no secret of another page: a box may be ticked there, and here not.
+    const isOwn = ({ drawn }: Place) => drawn !== undefined && !drawn.within;
+    const [unseen, isOwnLook] = until(reader.unseenOf(stay, 'stay'), (place) => isOwn(place) && isAll(place));
+    if (isOwnLook || seen.length + unseen.length === 0) continue;
+    const isMore = showsMore(reader.placesOf(leave, 'leave'), shapesOf([...seen, ...unseen.filter(isOwn)]))
+      || (!unseen.some(isAll) && showsMore(reader.unseenOf(leave, 'leave'), shapesOf([...seen, ...unseen])));
+    if (!isMore) continue;
 
     for (const object of stay) {
-      const own = places.filter(({ drawn }) => !drawn || drawn.object === object);
-      if (own.length === 0) continue;
-      const isCertain = own.every((place) => reader.isPlain(place)) && !reader.isInOtherLook(object);
-      if (isPicture(object) && isCertain && (await blank(object, [...shapesOf(own).values()], signal))) continue;
-      for (const { page } of own) carrying.add(page);
+      const here = seen.filter(({ drawn }) => !drawn || drawn.object === object);
+      const elsewhere = [...reader.unseenOf([object], 'stay')];
+      if (here.length + elsewhere.length === 0) continue;
+      const isCertain = elsewhere.length === 0 && here.every((place) => reader.isPlain(place));
+      if (isPicture(object) && isCertain && (await blank(object, [...shapesOf(here).values()], signal))) continue;
+      for (const { page } of [...here, ...elsewhere]) carrying.add(page);
     }
   }
   return kept.filter((index) => carrying.has(pages[index]!));
 }
+
+/** These places, up to the first one that is enough, and whether there is such a one. */
+function until(places: Iterable<Place>, isEnough: (place: Place) => boolean): [Place[], boolean] {
+  const met: Place[] = [];
+  for (const place of places) {
+    met.push(place);
+    if (isEnough(place)) return [met, true];
+  }
+  return [met, false];
+}
+
+const isAll = ({ drawn }: Place): boolean => drawn !== undefined && showsAll(drawn);
 
 /** The same picture, drawing or content on both sides, or several with the same bytes: a program may have saved one for every page that draws it. */
 interface Shared {
@@ -62,14 +80,23 @@ interface Place {
 
 /** The pages to keep or the ones to leave out, and where they draw what both have, as far as they have been read. */
 interface Side {
+  pages: PDFPageLeaf[];
   unread: Set<PDFPageLeaf>;
   /** Those that cannot be read. */
   broken: PDFPageLeaf[];
   places: Map<PDFRawStream, Place[]>;
 }
 
+/** What there is of it in some drawings, and all that was met on the way, whether it counts or not. */
+interface Found {
+  drawn: Drawn[];
+  met: Set<PDFRawStream>;
+}
+
 /** With more on it than this, a page is no document any more, or it draws itself without end. */
 const MOST = 20_000;
+const EVERYWHERE: Box = [-1e9, -1e9, 1e9, 1e9];
+const CHAR_PROCS = name('CharProcs');
 
 /** Finds out what the pages on both sides have, and where they draw it. */
 class Reader {
@@ -77,25 +104,28 @@ class Reader {
   /** All of that. */
   private readonly wanted: ReadonlySet<PDFRawStream>;
   private readonly sides: Record<keyof Shared, Side>;
+  private readonly used: UsedResources;
 
-  constructor(private readonly staying: PDFPageLeaf[], leaving: PDFPageLeaf[]) {
-    const streamsOf = (pages: PDFPageLeaf[]) => new Set([...new Set(pages.flatMap(this.reach))].flatMap((streams) => [...streams]));
+  /** `form` is that of the document. */
+  constructor(staying: PDFPageLeaf[], leaving: PDFPageLeaf[], private readonly form: PDFDict | undefined) {
+    this.used = new UsedResources(form);
+    const streamsOf = (pages: PDFPageLeaf[]) => new Set([...new Set(pages.flatMap((page) => [...this.reach(page), this.reachUnseen(page)]))].flatMap((streams) => [...streams]));
     this.shared = sharedBy(streamsOf(staying), streamsOf(leaving));
     this.wanted = new Set(this.shared.flatMap(({ stay, leave }) => [...stay, ...leave]));
-    const sideOf = (pages: PDFPageLeaf[]): Side => ({ unread: new Set(pages), broken: [], places: new Map() });
+    const sideOf = (pages: PDFPageLeaf[]): Side => ({ pages, unread: new Set(pages), broken: [], places: new Map() });
     this.sides = { stay: sideOf(staying), leave: sideOf(leaving) };
   }
 
   /** Where the pages on a side draw any of these. They are read one after another, and only as long as somebody asks for more. */
   * placesOf(objects: PDFRawStream[], which: keyof Shared): Generator<Place> {
     const { unread, broken, places } = this.sides[which];
-    const has = (page: PDFPageLeaf) => this.reach(page).some((streams) => objects.some((object) => streams.has(object)));
+    const has = (page: PDFPageLeaf) => this.reach(page).some((streams) => hasAny(streams, objects));
     for (const object of objects) yield* places.get(object) ?? [];
     for (const page of broken) if (has(page)) yield { page };
     for (const page of unread) {
       if (!has(page)) continue;
       unread.delete(page);
-      const found = this.read(page);
+      const found = this.read(page)?.drawn;
       if (!found) broken.push(page);
       for (const drawn of found ?? []) {
         const known = places.get(drawn.object);
@@ -106,30 +136,72 @@ class Reader {
     }
   }
 
-  /** Where a page draws anything of what both sides have. Undefined if it cannot be read, or nobody can say for sure where things are on it. */
-  private read(page: PDFPageLeaf): Drawn[] | undefined {
-    const found: Drawn[] = [];
+  /** Where the pages on a side have any of these, but not for everybody to see now. */
+  * unseenOf(objects: PDFRawStream[], which: keyof Shared): Generator<Place> {
+    for (const page of this.sides[which].pages) {
+      if (![...this.reach(page), this.reachUnseen(page)].some((streams) => hasAny(streams, objects))) continue;
+      for (const object of objects) yield* this.unseenOn(page).get(object) ?? [];
+    }
+  }
+
+  private readonly unseenOn = once((page: PDFPageLeaf) => {
+    const { objects } = this.used.on(page, notesOf(page));
+    const [seen, unseen] = [this.read(page), this.readUnseen(page, objects)];
+    const places = new Map<PDFRawStream, Place[]>();
+    const add = (object: PDFRawStream, drawn?: Drawn) => places.set(object, [...(places.get(object) ?? []), { page, drawn }]);
+    for (const drawn of unseen?.drawn ?? []) add(drawn.object, drawn);
+    // All that a page asks for comes along with it, also if nobody can say where that would be.
+    for (const object of objects) {
+      if (object instanceof PDFRawStream && this.wanted.has(object) && ![seen, unseen].some((found) => found?.met.has(object))) add(object);
+    }
+    return places;
+  });
+
+  /** The same for a page: hidden notes and those for paper, notes under the pointer, pressed or in another state, icons, and the letters that are small drawings. */
+  private readUnseen(page: PDFPageLeaf, objects: ReadonlySet<PDFObject>): Found | undefined {
+    const looks = notesOf(page).flatMap((note) => {
+      const shown = isHidden(note) ? undefined : lookOf(note);
+      return allLooksOf(note).flatMap((look) => (look instanceof PDFRawStream && look !== shown ? shownWith(page, note, look) ?? [] : []));
+    });
+    const list = resourcesOf(page);
+    const letters = [...objects].flatMap((font): Drawn[] => {
+      if (!(font instanceof PDFDict) || !font.has(CHAR_PROCS)) return [];
+      const lists = [font.lookup(name('Resources')), list].filter((one) => one instanceof PDFDict);
+      if (!lists.some((one) => hasAny(this.below(one), this.wanted))) return [];
+      // Each by itself, as if there was nothing around it: a font comes along with all its letters, whichever of them a page has.
+      return valuesOf(font.lookup(CHAR_PROCS)).filter((letter) => letter instanceof PDFRawStream)
+        .map((object) => ({ object, kind: 'drawing', matrix: SAME, box: EVERYWHERE, limits: [], how: [], lists, at: 0 }));
+    });
+    return this.find(() => (letters.some(({ object }) => this.wordsIn(object).hasOddNumber) ? undefined : [looks, ...letters.map(inside)]));
+  }
+
+  /** What a page shows of it. */
+  private readonly read = once((page: PDFPageLeaf) => this.find(() => (this.wordsOn(page).hasOddNumber ? undefined : [drawnOn(page)])));
+
+  /** Where there is anything in these drawings of what both sides have. Undefined if they cannot be read, or nobody can say for sure where things are in them. */
+  private find(begin: () => Iterable<Drawn>[] | undefined): Found | undefined {
+    const found: Found = { drawn: [], met: new Set() };
     /** What can be seen whole. That it is there once more, or a part of it, changes nothing. */
     const whole = new Set<PDFRawStream>();
     try {
-      if (this.wordsOn(page).hasOddNumber) return undefined;
-      const open = [drawnOn(page)];
-      for (const drawings of open) {
+      const open = begin();
+      for (const drawings of open ?? []) {
         for (const drawn of drawings) {
           const { object, kind } = drawn;
+          if (this.wanted.has(object)) found.met.add(object);
           // A pattern itself is some small thing again and again. Only the pictures in it count.
           if (this.wanted.has(object) && !whole.has(object) && kind !== 'pattern') {
-            found.push(drawn);
+            found.drawn.push(drawn);
             if (showsAll(drawn)) whole.add(object);
           }
           if ((kind === 'drawing' || kind === 'pattern') && this.wantedIn(object).some((other) => !whole.has(other))) {
             if (this.wordsIn(object).hasOddNumber) return undefined;
-            open.push(inside(drawn));
+            open!.push(inside(drawn));
           }
-          if (found.length + open.length > MOST) return undefined;
+          if (found.drawn.length + open!.length > MOST) return undefined;
         }
       }
-      return found;
+      return open && found;
     } catch {
       return undefined;
     }
@@ -142,22 +214,23 @@ class Reader {
     return true;
   }
 
-  /** Whether a page to keep has it in a look of a note that is not to be seen there now, but under the pointer or on paper. */
-  isInOtherLook(object: PDFRawStream): boolean {
-    this.inOtherLooks ??= new Set(this.staying.flatMap(notesOf).flatMap((note) => {
-      const shown = isHidden(note) ? undefined : lookOf(note);
-      return allLooksOf(note).flatMap((look) => (look === shown ? [] : [...this.below(look)]));
-    }));
-    return this.inOtherLooks.has(object);
-  }
-
-  private inOtherLooks?: ReadonlySet<PDFRawStream>;
   private readonly below = once((object: PDFObject | undefined): ReadonlySet<PDFRawStream> => new Set(streamsBelow(object)));
-  /** All that a page may draw: whatever is in its list, whether it asks for that or not, its own content and its notes. */
+  /** All that a page may draw as it is now: whatever is in its list, whether it asks for that or not, its own content and its notes. */
   private readonly reach = once((page: PDFPageLeaf) => [resourcesOf(page), ...contentsOf(page), ...notesOf(page).map(lookOf)].map(this.below));
+  /** And what else may be in its notes: all their looks, and the letters for its fields. */
+  private readonly reachUnseen = once((page: PDFPageLeaf): ReadonlySet<PDFRawStream> => {
+    const notes = notesOf(page);
+    const owners = notes.length > 0 ? [...notes.flatMap(allLooksOf), ...notes.flatMap(withParents), this.form] : [];
+    return new Set(owners.flatMap((owner) => [...this.below(owner)]));
+  });
   private readonly wantedIn = once((object: PDFRawStream) => [...this.below(object)].filter((other) => other !== object && this.wanted.has(other)));
   private readonly wordsOn = once((page: PDFPageLeaf) => wordsOf(joined(contentsOf(page).map((part) => unpacked(part)))));
   private readonly wordsIn = once((object: PDFRawStream) => wordsOf(unpacked(object)));
+}
+
+function hasAny(streams: ReadonlySet<PDFRawStream>, wanted: Iterable<PDFRawStream>): boolean {
+  for (const one of wanted) if (streams.has(one)) return true;
+  return false;
 }
 
 /** Finds out something about each thing that it is asked about, and once. */
