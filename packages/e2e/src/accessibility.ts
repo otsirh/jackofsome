@@ -150,8 +150,8 @@ function findPaleFrames(except: string | undefined): string[] {
     // A list always shows what is chosen, and that it is one.
     if (!frame) return field.matches('select') ? [] : [`nothing shows where the field "${name}" is`];
     const under = behind(frame.around.parentElement);
-    const [darker, lighter] = [light(under), light([...under, frame.color])].toSorted((a, b) => a - b);
-    const contrast = lighter! / darker!;
+    const lights = [light(under), light([...under, frame.color])];
+    const contrast = Math.max(...lights) / Math.min(...lights);
     return contrast >= 3 ? [] : [`the frame around "${name}" hardly stands out, by ${contrast.toFixed(2)} to 1`];
   });
 }

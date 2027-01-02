@@ -29,10 +29,10 @@ async function draw(page: Page, pad: Locator, ...places: Place[]): Promise<void>
 test('a signature stays whole when the phone is turned, and goes on under the finger', async ({ page, site, looks }) => {
   await page.setViewportSize(ON_ITS_SIDE);
   const pad = await openPad(page, site);
-  /** Where the ink is. All of it has to be on the pad, and not run into the edge. */
+  /** Where the ink is. All of it has to be on the pad, and not run into the edge. The frame around the pad is a bluish grey, and no ink. */
   const ink = async () => {
     const look = await looks.screen(pad);
-    const found = look.find(BLUE, 90)!;
+    const found = look.find(BLUE, 60)!;
     expect(Math.min(found.x, found.y, look.width - found.x - found.width, look.height - found.y - found.height)).toBeGreaterThan(0);
     return found;
   };
@@ -49,7 +49,7 @@ test('a signature stays whole when the phone is turned, and goes on under the fi
   // A line above it. On the pad as it was before, there would have been no room for it there.
   await draw(page, pad, [40, 12], [280, 12]);
   const look = await looks.screen(pad);
-  expect(look.part({ x: 0, y: 0, width: look.width, height: 24 }).find(BLUE, 90)).toBeNear({ x: 40, y: 11, width: 240, height: 2 }, 2);
+  expect(look.part({ x: 0, y: 0, width: look.width, height: 24 }).find(BLUE, 60)).toBeNear({ x: 40, y: 11, width: 240, height: 2 }, 2);
   const signed = await ink();
 
   await page.setViewportSize(ON_ITS_SIDE);
