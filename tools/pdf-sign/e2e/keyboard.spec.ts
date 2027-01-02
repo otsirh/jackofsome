@@ -63,6 +63,32 @@ async function middleOfSight(page: Page): Promise<{ x: number; y: number }> {
   return { x: viewer.x + viewer.width / 2, y: (Math.max(0, viewer.y) + Math.min(window.height, viewer.y + viewer.height)) / 2 };
 }
 
+test('what is on a page stays where it is when somebody presses what belongs to the browser', async ({ page, site }) => {
+  await openFile(page, site, await contract());
+  await put(page, site, 'Check');
+  const check = item(page, 'Check');
+  await expect(check).toBeFocused();
+  const placeIs = async () => check.evaluate((thing) => `${thing.style.left} ${thing.style.top}`);
+  const place = await placeIs();
+
+  // With these a person wants to scroll, or to go back.
+  for (const held of ['Alt', 'Control', 'Meta']) {
+    await page.keyboard.down(held);
+    for (let time = 0; time < 5; time++) await page.keyboard.down('ArrowDown');
+    await page.keyboard.up('ArrowDown');
+    expect(await placeIs(), held).toBe(place);
+    await page.keyboard.press('Backspace');
+    await page.keyboard.up(held);
+    await expect(check, held).toHaveCount(1);
+  }
+
+  // Without them the keys are for it.
+  await page.keyboard.press('ArrowDown');
+  expect(await placeIs()).not.toBe(place);
+  await page.keyboard.press('Backspace');
+  await expect(check).toHaveCount(0);
+});
+
 test('a contract is written on and signed, from opening it to saving it', async ({ page, site, looks }) => {
   await openFile(page, site, await contract());
 

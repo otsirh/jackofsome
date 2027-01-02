@@ -1,4 +1,4 @@
-import { useMessages } from '@jackofsome/kit';
+import { belongsToBrowser, useMessages } from '@jackofsome/kit';
 import { useMemo, type KeyboardEvent } from 'react';
 import css from './annotate.module.css';
 import { measureText } from './draw.ts';
@@ -88,7 +88,7 @@ export function ShapeElement({ shape, place, name, keys, selected, className = '
 
   const moveOne = (event: KeyboardEvent, index: number) => {
     const way = ARROW_KEYS[event.key];
-    if (!way || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (!way || belongsToBrowser(event)) return;
     event.preventDefault();
     // The window would move the whole shape.
     event.stopPropagation();

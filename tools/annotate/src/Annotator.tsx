@@ -1,9 +1,9 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
-  belongsToField, belongsToInputMethod, bringIntoView, Button, DownloadButton, downloadBytes, hasCommandKey, hasUnsavedWork, Hint, historyShortcut,
-  isFromRight, kitMessages, LINE_HEIGHT, newFileName, Notices, Outdated, plainLines, shortcutLetter, STAYS_HERE, typed, typingBox, useAboveKeyboard,
-  useExactLetters, useHistory, useKeyboard, useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid, useSamePlace, useUnsavedGuard,
-  useUpToDate, visiblePart, type History, type Way,
+  belongsToBrowser, belongsToField, belongsToInputMethod, bringIntoView, Button, DownloadButton, downloadBytes, hasCommandKey, hasUnsavedWork, Hint,
+  historyShortcut, isFromRight, kitMessages, LINE_HEIGHT, newFileName, Notices, Outdated, plainLines, shortcutLetter, STAYS_HERE, typed, typingBox,
+  useAboveKeyboard, useExactLetters, useHistory, useKeyboard, useMessages, useOnePointer, usePixelRatio, usePrinting, useSaid, useSamePlace,
+  useUnsavedGuard, useUpToDate, visiblePart, type History, type Way,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import css from './annotate.module.css';
@@ -443,8 +443,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
       const turn = historyShortcut(event);
       if (turn) history[turn]();
       else if (hasCommandKey(event) && shortcutLetter(event) === 'c' && !window.getSelection()?.toString()) void copy();
-      // The rest of these belong to the browser, such as Alt with an arrow for going back.
-      else if (event.metaKey || event.ctrlKey || event.altKey) return;
+      else if (belongsToBrowser(event)) return;
       else if (selected && (event.key === 'Delete' || event.key === 'Backspace')) remove(selected.id);
       else if (held && way) {
         const moved = moveWithin(held, { x: way.x * step, y: way.y * step }, view, measureText);

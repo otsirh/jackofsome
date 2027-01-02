@@ -1,4 +1,4 @@
-import { broughtDown, useExactLetters, useLang, useMessages, useOnePointer } from '@jackofsome/kit';
+import { belongsToBrowser, broughtDown, useExactLetters, useLang, useMessages, useOnePointer } from '@jackofsome/kit';
 import { useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { MARK_GRID, MARK_PATHS, MARK_STROKE } from '../engine/text.ts';
 import type { Item } from '../engine/types.ts';
@@ -96,7 +96,7 @@ export function PlacedItem({
   }, { zooms: true });
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.target !== event.currentTarget) return;
+    if (event.target !== event.currentTarget || belongsToBrowser(event)) return;
     const step = event.shiftKey ? 10 : 1;
     const moves: Record<string, Item> = {
       ArrowLeft: { ...item, x: item.x - step },

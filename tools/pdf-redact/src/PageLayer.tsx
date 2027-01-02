@@ -1,4 +1,4 @@
-import { useMessages, useOnePointer } from '@jackofsome/kit';
+import { belongsToBrowser, useMessages, useOnePointer } from '@jackofsome/kit';
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { clipTo, corners, dragCorner, moveWithin, rectFrom, type Box, type Point, type Rect, type Size } from './boxes.ts';
 import { messages } from './messages.ts';
@@ -90,6 +90,7 @@ export function PageLayer({ size, scale, boxes, selected, onSelect, onAdd, onCha
   }, { zooms: true });
 
   const onBoxKey = (event: ReactKeyboardEvent, box: Box) => {
+    if (belongsToBrowser(event)) return;
     const arrow = event.target === event.currentTarget ? ARROWS[event.key] : undefined;
     const step = event.shiftKey ? 10 : 1;
     if (arrow) onChange(box.id, moveWithin(box, arrow.x * step, arrow.y * step, size), event.repeat);
@@ -100,7 +101,7 @@ export function PageLayer({ size, scale, boxes, selected, onSelect, onAdd, onCha
 
   const onHandleKey = (event: ReactKeyboardEvent, box: Box, corner: number) => {
     const arrow = ARROWS[event.key];
-    if (!arrow) return;
+    if (!arrow || belongsToBrowser(event)) return;
     event.preventDefault();
     const step = event.shiftKey ? 10 : 1;
     const from = corners(box)[corner]!;

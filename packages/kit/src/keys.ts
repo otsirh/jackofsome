@@ -21,6 +21,15 @@ export function hasCommandKey(event: Pressed): boolean {
   return (event.ctrlKey || event.metaKey) && !event.altKey;
 }
 
+/**
+ * Whether a key is pressed together with Ctrl, Alt or ⌘. Then it is the browser's, or the system's: Alt with an arrow goes
+ * back, and ⌘ with one leads to the end of the page. Whoever takes the arrows or Delete for something on the page asks this
+ * first. Otherwise a person who wants to scroll moves the box away from what it covers. Shift is not among these.
+ */
+export function belongsToBrowser(event: Pressed): boolean {
+  return event.ctrlKey || event.metaKey || event.altKey;
+}
+
 /** What a key press asks of an undo history: Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y, with ⌘ for Ctrl on a Mac. */
 export function historyShortcut(event: Pressed): 'undo' | 'redo' | null {
   if (!hasCommandKey(event)) return null;

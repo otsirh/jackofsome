@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { belongsToField, belongsToInputMethod, hasCommandKey, historyShortcut, isSaveShortcut, shortcutLetter } from '../src/keys.ts';
+import { belongsToBrowser, belongsToField, belongsToInputMethod, hasCommandKey, historyShortcut, isSaveShortcut, shortcutLetter } from '../src/keys.ts';
 
 const press = (key: string, code: string, held: Partial<Record<'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey', boolean>> = {}) => ({
   key, code, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...held,
@@ -20,6 +20,12 @@ test('a layout without Latin letters goes by the place of the key', () => {
   expect(shortcutLetter(press('Process', 'KeyC'))).toBe('c');
   expect(shortcutLetter(press('Enter', 'Enter'))).toBe('');
   expect(shortcutLetter(press('1', 'Digit1'))).toBe('');
+});
+
+test('with Ctrl, Alt or ⌘ a key belongs to the browser, and with Shift it does not', () => {
+  for (const held of ['ctrlKey', 'altKey', 'metaKey']) expect(belongsToBrowser(press('ArrowDown', 'ArrowDown', { [held]: true })), held).toBe(true);
+  expect(belongsToBrowser(press('ArrowDown', 'ArrowDown', { shiftKey: true }))).toBe(false);
+  expect(belongsToBrowser(press('ArrowDown', 'ArrowDown'))).toBe(false);
 });
 
 test('undo and redo', () => {

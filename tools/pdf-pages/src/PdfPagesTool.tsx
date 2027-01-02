@@ -1,9 +1,9 @@
 import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice, useLacking } from '@jackofsome/image';
 import {
-  arrivalOf, belongsToField, bringIntoView, Button, DownloadButton, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace,
-  isFolder, keepAsking, kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, nothingPressed, Notices, openFolder, Outdated, realType,
-  Sentence, setApart, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, useNames, usePageFiles, useShowOnce, useUnsavedGuard,
-  useUpToDate, type History, type ToolProps, type Way,
+  arrivalOf, belongsToBrowser, belongsToField, bringIntoView, Button, DownloadButton, downloadBytes, Dropzone, FileError, hasCommandKey,
+  historyShortcut, inItsPlace, isFolder, keepAsking, kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, nothingPressed, Notices,
+  openFolder, Outdated, realType, Sentence, setApart, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, useNames,
+  usePageFiles, useShowOnce, useUnsavedGuard, useUpToDate, type History, type ToolProps, type Way,
 } from '@jackofsome/kit';
 import { loadPdfjs, PasswordDialog, pdfMessages, PrintInstead, useOtherReasons, type Reopened } from '@jackofsome/pdf';
 import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -287,7 +287,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       const turn = historyShortcut(event);
       if (turn) history[turn]();
       else if (hasCommandKey(event) && shortcutLetter(event) === 'a') setSelection(new Set(pages.map((page) => page.id)));
-      else if (event.metaKey || event.ctrlKey || event.altKey) return;
+      else if (belongsToBrowser(event)) return;
       else if (selected.length > 0 && (event.key === 'Delete' || event.key === 'Backspace')) remove(selection);
       else if (selected.length > 0 && event.key === 'Escape') setSelection(NONE);
       else return;

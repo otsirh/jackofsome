@@ -71,6 +71,36 @@ test('when what was found is covered, the keyboard goes on to the button that ma
   await expect(button(page, 'Download PDF')).toBeFocused();
 });
 
+test('a box stays over the name when somebody presses what belongs to the browser', async ({ page, site }) => {
+  await site.open('/pdf-redact');
+  await site.drop(contract());
+  await site.drag(page.getByRole('region', { name: 'Page 1', exact: true }), [55, 84], [140, 108], WIDTH);
+  await expect(boxes(page)).toBeFocused();
+  const placeOf = async () => boxes(page).evaluate((box) => [box.style.left, box.style.top, box.style.width, box.style.height].join(' '));
+  const place = await placeOf();
+
+  // The box has the focus from being drawn. With these keys a person wants to scroll, or to go back.
+  for (const from of [boxes(page), button(page, 'Resize').last()]) {
+    await from.focus();
+    for (const held of ['Alt', 'Control', 'Meta']) {
+      await page.keyboard.down(held);
+      for (let time = 0; time < 5; time++) await page.keyboard.down('ArrowDown');
+      await page.keyboard.up('ArrowDown');
+      expect(await placeOf(), held).toBe(place);
+      await page.keyboard.press('Backspace');
+      await page.keyboard.up(held);
+      await expect(boxes(page), held).toHaveCount(1);
+    }
+  }
+
+  // Without them the keys are for the box.
+  await boxes(page).focus();
+  await press(page, 'ArrowDown');
+  expect(await placeOf()).not.toBe(place);
+  await press(page, 'Backspace');
+  await expect(boxes(page)).toHaveCount(0);
+});
+
 test('a box that the arrow keys move stays in sight, and does not go under the toolbar', async ({ page, site }) => {
   await openWithBox(page, site);
   await press(page, 'Shift+ArrowDown', 60);

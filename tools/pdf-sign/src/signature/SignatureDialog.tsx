@@ -2,8 +2,8 @@ import {
   CanvasLimitError, IMAGE_PICKER, imageFailure, imageMessages, ReadBackError, ReadBackNotice, useLacking, type ImageFailure,
 } from '@jackofsome/image';
 import {
-  bringIntoView, bringMissingIntoView, builtIn, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages, MissingNotice, Sentence,
-  setApart, STAYS_HERE, useLang, useMessages, useOnePointer, usePixelRatio, useSettled, useSlow, type FileFailure,
+  belongsToBrowser, bringIntoView, bringMissingIntoView, builtIn, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages,
+  MissingNotice, Sentence, setApart, STAYS_HERE, useLang, useMessages, useOnePointer, usePixelRatio, useSettled, useSlow, type FileFailure,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
@@ -187,7 +187,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
  */
 function goAlong(event: KeyboardEvent<HTMLElement>) {
   const step = ({ ArrowLeft: -1, ArrowRight: 1 } as Record<string, number | undefined>)[event.key];
-  if (!step) return;
+  if (!step || belongsToBrowser(event)) return;
   event.preventDefault();
   const tabs = [...event.currentTarget.children] as HTMLElement[];
   const isRtl = getComputedStyle(event.currentTarget).direction === 'rtl';
