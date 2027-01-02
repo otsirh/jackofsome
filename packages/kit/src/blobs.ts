@@ -51,14 +51,18 @@ const LOOKS_WITHIN = 3000;
  * way round: see `encodeInWorker.ts` of the images.
  */
 async function throwAway(time: number): Promise<void> {
+  let hasLooked = false;
   // Nobody has this either, so once it is gone, the browser has looked.
-  const looked = new Promise<void>((resolve) => whenGone.register({}, resolve));
-  try {
-    for (let asked = 0; asked < 2 ** 27;) asked += new ArrayBuffer(2 ** 24).byteLength;
-  } catch {
-    // It has looked before it says that there is none.
+  const looked = new Promise<void>((resolve) => whenGone.register({}, resolve)).then(() => void (hasLooked = true));
+  // If a page has just taken hundreds of megabytes, nothing comes of the first time. (Chromium 158 and 159.)
+  for (let wait = 50, all = 0; !hasLooked && all < LOOKS_WITHIN; all += wait, wait *= 2) {
+    try {
+      for (let asked = 0; asked < 2 ** 27;) asked += new ArrayBuffer(2 ** 24).byteLength;
+    } catch {
+      // It has looked before it says that there is none.
+    }
+    await Promise.race([looked, pause(wait)]);
   }
-  await Promise.race([looked, pause(LOOKS_WITHIN)]);
   // The store hears of it a moment later.
   await pause(time);
 }

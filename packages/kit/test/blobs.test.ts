@@ -19,8 +19,9 @@ let wasted: number;
 /** How many milliseconds after it was asked for memory the browser has looked for what nobody has any more, and how much later the store hears of it. */
 let slowness: number;
 let lateness: number;
-/** How much memory was asked for so far. */
+/** How much memory was asked for so far, and how much of that before the browser listens. */
 let asked: number;
+let unheard: number;
 /** How many files the page has made. */
 let made: number;
 
@@ -39,13 +40,13 @@ class StoredBlob extends RealBlob {
   }
 }
 
-/** Once 64 MB are asked for, the browser looks for what nobody has any more. */
+/** Once 64 MB are asked for, the browser looks for what nobody has any more. After a page has taken much, not at once. */
 class AskedFor extends RealArrayBuffer {
   constructor(size: number) {
     // Nothing is written to it, so a small one does as well.
     super(0);
     asked += size;
-    if (asked < 2 ** 26) return;
+    if (asked < unheard + 2 ** 26) return;
     setTimeout(() => {
       const found = wasted;
       wasted = 0;
@@ -141,7 +142,7 @@ async function openPage() {
 
 beforeEach(async () => {
   vi.useFakeTimers();
-  [room, taken, wasted, slowness, lateness, asked, made] = [10, 0, 0, 20, 20, 0, 0];
+  [room, taken, wasted, slowness, lateness, asked, unheard, made] = [10, 0, 0, 20, 20, 0, 0, 0];
   forgotten.clear();
   [aside, quota, isRefused, locks, kept] = [new Map(), 1000, false, [], new Map()];
   vi.stubGlobal('Blob', StoredBlob);
@@ -201,6 +202,14 @@ describe('a file that the page makes', () => {
     [taken, wasted, slowness, lateness] = [8, 8, looksAfter, hearsAfter];
     expect(await (await make('123456')).text()).toBe('123456');
     expect([made, aside.size]).toEqual([times, 0]);
+  });
+
+  test('is made again soon, also if the browser does not listen the first time', async () => {
+    [taken, wasted, unheard] = [8, 8, 2 ** 27];
+    const start = performance.now();
+    expect(await (await make('123456')).text()).toBe('123456');
+    expect([made, aside.size]).toEqual([2, 0]);
+    expect(performance.now() - start).toBeLessThan(300);
   });
 
   test('is not waited for without end if the browser does not look', async () => {
