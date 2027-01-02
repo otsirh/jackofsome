@@ -1,0 +1,83 @@
+name: Trial
+
+# Thrown away with its branch. The PDFs that other projects keep because each of them once broke something, through the engines of the PDF tools.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  names:
+    name: names ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Fetch the collections
+        run: |
+          mkdir -p "$RUNNER_TEMP/corpora" && cd "$RUNNER_TEMP/corpora"
+          part() { git clone -q --depth 1 --filter=blob:none --sparse "https://github.com/$1" "$2" && git -C "$2" sparse-checkout set --no-cone "${@:3}" && du -sh "$2"; }
+          part mozilla/pdf.js pdf.js '/test/pdfs/*.pdf' '/test/test_manifest.json'
+          part qpdf/qpdf qpdf '/qpdf/qtest/**/*.pdf' '/examples/qtest/**/*.pdf'
+          part apache/pdfbox pdfbox '*.pdf'
+          part py-pdf/sample-files pypdf '*.pdf'
+          part pdf-association/pdf20examples pdf20 '*.pdf'
+          part pdfminer/pdfminer.six pdfminer '*.pdf'
+          part jsvine/pdfplumber pdfplumber '*.pdf'
+          part pymupdf/PyMuPDF pymupdf '*.pdf'
+          part Hopding/pdf-lib pdf-lib '*.pdf'
+          part gettalong/hexapdf hexapdf '*.pdf'
+      - run: node trial/corpus/list.mjs "$RUNNER_TEMP/corpora" "$RUNNER_TEMP/list.txt" "$PART/4"
+        env:
+          PART: ${{ matrix.part }}
+      - name: Names of letters
+        run: |
+          for from in 0 1 2 3; do (ROOT="$GITHUB_WORKSPACE" LIST="$RUNNER_TEMP/list.txt" OUT="$RUNNER_TEMP/names-$from.jsonl" FROM=$from STEP=4 timeout 1500 node --no-warnings trial/corpus/names.mts || echo "NAMES ended early: $from") & done; wait
+          cat "$RUNNER_TEMP"/names-?.jsonl > "$RUNNER_TEMP/names.jsonl"; wc -l "$RUNNER_TEMP/names.jsonl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: names-${{ matrix.part }}
+          path: ${{ runner.temp }}/names.jsonl
+  lists:
+    needs: names
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: The lists of Adobe and of TeX
+        run: |
+          mkdir -p "$RUNNER_TEMP/lists" "$RUNNER_TEMP/found" "$RUNNER_TEMP/deb"; cd "$RUNNER_TEMP/deb"; sudo apt-get update -qq; apt-get download texlive-base texlive-binaries lcdf-typetools 2>&1 | tail -2; ls -la
+          for deb in *.deb; do dpkg -x "$deb" out; done; find out -name 'glyphtounicode*.tex' -o -name '*glyphlist*.txt' | tee files.txt; while read -r f; do cp "$f" "$RUNNER_TEMP/lists/"; done < files.txt; wc -l "$RUNNER_TEMP"/lists/*
+      - uses: actions/download-artifact@v5
+        with:
+          path: ${{ runner.temp }}/found
+      - name: What they say
+        run: |
+          cat "$RUNNER_TEMP"/found/*/names.jsonl > "$RUNNER_TEMP/all.jsonl"; wc -l "$RUNNER_TEMP/all.jsonl"; cd "$RUNNER_TEMP/lists"
+          (grep -hoE '^[A-Za-z][A-Za-z0-9._]*;' ./*.txt | tr -d ';'; grep -hoE 'pdfglyphtounicode\{[^}]+\}' ./*.tex | sed -E 's/.*\{([^}]+)\}/\1/') | sort -u > ../wanted.txt; wc -l ../wanted.txt
+          ROOT="$GITHUB_WORKSPACE" KNOWN="$RUNNER_TEMP/wanted.txt" node --no-warnings "$GITHUB_WORKSPACE/trial/corpus/names.mts" > ../lacking.txt
+          python3 "$GITHUB_WORKSPACE/trial/corpus/names.py" "$RUNNER_TEMP/all.jsonl" "$RUNNER_TEMP/lists" "$RUNNER_TEMP/lacking.txt"
