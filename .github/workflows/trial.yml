@@ -1,0 +1,57 @@
+name: Trial
+
+# Thrown away with its branch. The PDFs that other projects keep because each of them once broke something, through the engines of the PDF tools.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  corpus:
+    name: corpus ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Fetch the collections
+        run: |
+          mkdir -p "$RUNNER_TEMP/corpora" && cd "$RUNNER_TEMP/corpora"
+          part() { git clone -q --depth 1 --filter=blob:none --sparse "https://github.com/$1" "$2" && git -C "$2" sparse-checkout set --no-cone "${@:3}" && du -sh "$2"; }
+          part mozilla/pdf.js pdf.js '/test/pdfs/*.pdf' '/test/test_manifest.json'
+          part qpdf/qpdf qpdf '/qpdf/qtest/**/*.pdf' '/examples/qtest/**/*.pdf'
+          part apache/pdfbox pdfbox '*.pdf'
+          part py-pdf/sample-files pypdf '*.pdf'
+          part pdf-association/pdf20examples pdf20 '*.pdf'
+          part pdfminer/pdfminer.six pdfminer '*.pdf'
+          part jsvine/pdfplumber pdfplumber '*.pdf'
+          part pymupdf/PyMuPDF pymupdf '*.pdf'
+          part Hopding/pdf-lib pdf-lib '*.pdf'
+          part gettalong/hexapdf hexapdf '*.pdf'
+      - run: node trial/corpus/list.mjs "$RUNNER_TEMP/corpora" "$RUNNER_TEMP/list.txt" "$PART/4"
+        env:
+          PART: ${{ matrix.part }}
+      - name: Read all texts with both
+        run: |
+          mkdir -p "$RUNNER_TEMP/out" && cd "$RUNNER_TEMP/out"
+          read_all() { for from in 0 1 2 3; do (ROOT="$GITHUB_WORKSPACE" LIST="$RUNNER_TEMP/list.txt" OUT="$1-$from.$2" FROM=$from STEP=4 BEHIND_AT="$GITHUB_WORKSPACE/trial/corpus/$1.js" timeout 1500 node --no-warnings "$GITHUB_WORKSPACE/trial/corpus/spaces.mts" || echo "ended early: $1 $from") & done; wait; cat "$1"-?."$2" | sort > "$1.$2"; }
+          read_all before tsv; read_all after tsv; wc -l before.tsv after.tsv
+          comm -13 before.tsv after.tsv | cut -f1,2 > wanted.tsv; wc -l wanted.tsv
+          export WANTED="$PWD/wanted.tsv"; read_all before json; read_all after json
+          python3 "$GITHUB_WORKSPACE/trial/corpus/spaces.py" "$PWD"

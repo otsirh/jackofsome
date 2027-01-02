@@ -1,0 +1,6 @@
+// The PDFs in these folders, with the passwords that pdf.js' own list of tests has for some. node list.mjs <corpora folder> <out> <part>/<parts>
+import { readdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs'; import { join } from 'node:path';
+const [folder, out, which] = process.argv.slice(2); const [part, parts] = which.split('/').map(Number); const words = new Map(); const manifest = join(folder, 'pdf.js/test/test_manifest.json');
+if (existsSync(manifest)) for (const { file, password } of JSON.parse(readFileSync(manifest, 'utf8'))) if (password) words.set(join(folder, 'pdf.js/test', file), password);
+const all = readdirSync(folder, { recursive: true }).filter((path) => /\.pdf$/i.test(path)).map((path) => join(folder, path)).filter((path) => { const { size } = statSync(path); return size > 0 && size < 40e6; }).sort(); const by = {}; for (const path of all) { const key = path.slice(folder.length + 1).split('/')[0]; by[key] = (by[key] ?? 0) + 1; }
+console.log(Object.entries(by).map(([key, many]) => `${key}: ${many}`).join(', '), `with a password: ${words.size}`); writeFileSync(out, `${all.filter((_, i) => i % parts === part - 1).map((path) => `${path}\t${words.get(path) ?? ''}`).join('\n')}\n`);
