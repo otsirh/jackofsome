@@ -68,6 +68,7 @@ test('no tool reads a canvas past the check', () => {
   // What the browser tests are written with is not a part of the site.
   const reading = filesOf('{apps,packages,tools}/*/src/**/*.{ts,tsx}', ['packages/e2e/**'])
     .filter((file) => /\.(getImageData|toBlob|toDataURL|convertToBlob)\(/.test(read(file)));
-  // The first of them is there for `encode()` alone, which makes the check before it.
-  expect(reading).toEqual(['encodeInWorker', 'readback', 'scale'].map((name) => `packages/image/src/${name}.ts`));
+  // The first of them is there for `encode()` alone, which makes the check before it. The last one asks no canvas: pdf.js calls
+  // what it has unpacked of a picture by the same name.
+  expect(reading).toEqual([...['encodeInWorker', 'readback', 'scale'].map((name) => `packages/image/src/${name}.ts`), 'packages/pdf/src/smaller.ts']);
 });
