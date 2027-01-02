@@ -55,9 +55,7 @@
 @media print {
   #root, .tool { display: block; min-height: 0; }
   .shell-lang, .shell-notice, .home .dropzone, .home-licenses { display: none; }
-  .shell-header:has(~ .tool) { display: none; }
-  /* A Firefox from before version 121 cannot tell what comes after it, and leaves it out everywhere. */
-  @supports not selector(:has(a)) { .shell-header { display: none; } }
+  .shell-header:not([data-home]) { display: none; }
   /* On one sheet, and with the white icons still on their colours: browsers leave backgrounds out. */
   .shell-header, .home { padding: 0; }
   .home { zoom: .85; }

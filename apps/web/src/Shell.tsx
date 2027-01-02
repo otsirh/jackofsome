@@ -97,7 +97,7 @@ function Page({ onChange }: { onChange: (lang: Lang) => void }) {
 
   return (
     <>
-      <Header lang={awaited?.lang ?? lang} onChoose={choose} />
+      <Header lang={awaited?.lang ?? lang} onChoose={choose} isHome={pathname === '/'} />
       <UnseenNotice />
       <Notices>
         <InsideApp />
@@ -124,10 +124,10 @@ function Page({ onChange }: { onChange: (lang: Lang) => void }) {
   );
 }
 
-function Header({ lang, onChoose }: { lang: Lang; onChoose: (lang: Lang) => void }) {
+function Header({ lang, onChoose, isHome }: { lang: Lang; onChoose: (lang: Lang) => void; isHome?: boolean }) {
   const t = builtIn[useLang()];
   return (
-    <header className="shell-header">
+    <header className="shell-header" data-home={isHome || undefined}>
       <Link to="/" className="shell-logo" translate="no">jackofsome</Link>
       <label className="shell-lang">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18" /></svg>

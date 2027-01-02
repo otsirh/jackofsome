@@ -5,12 +5,15 @@ for (const isOld of [false, true]) {
     if (isOld) await ageBrowser(page);
     await site.open('/');
     await site.onPaper('A4', async () => {
-      // An old browser cannot tell whether a tool comes after it. There it has to be left out.
-      await expect(page.getByRole('link', { name: 'jackofsome', exact: true })).toBeVisible({ visible: !isOld });
+      await expect(page.getByRole('link', { name: 'jackofsome', exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: /^Compare texts/ })).toBeVisible();
       await expect(page.locator('.dropzone')).toBeHidden();
       await expect(site.languageMenu).toBeHidden();
     });
+    // With a tool it is the work that is wanted on paper.
+    await page.getByRole('link', { name: /^Compare texts/ }).click();
+    await page.getByRole('textbox').first().waitFor();
+    await site.onPaper('A4', () => expect(page.getByRole('link', { name: 'jackofsome', exact: true })).toBeHidden());
   });
 }
 
