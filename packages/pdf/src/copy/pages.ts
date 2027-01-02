@@ -73,20 +73,22 @@ export class PageCopier {
     const elsewhere = ownedElsewhere(doc);
     const leftOut = new Set<PDFObject>([...elsewhere.notes, ...elsewhere.others]);
     const annotations = chosen.map((page, position) => keepAnnotations(doc, page.node, targets, placeFor, (ref) => fields.set(ref, position), elsewhere.others));
-    // What is kept comes along, with the fields it hangs on. In a damaged file a page or a bookmark may be where such a field
-    // should be. That one stays behind, and nothing hangs on it any more.
-    for (const kept of annotations.flat()) {
-      let ref: PDFObject | undefined = kept;
-      for (let level = 0; ref instanceof PDFRef && level < 50; level++) {
-        const dict: PDFObject | undefined = doc.context.lookup(ref);
-        if (!(dict instanceof PDFDict)) break;
-        leftOut.delete(dict);
-        const above = dict.lookup(name('Parent'));
-        if (above && elsewhere.others.has(above)) dict.delete(name('Parent'));
-        ref = dict.get(name('Parent'));
-      }
-    }
     const notes = annotations.map((refs) => refs.map((ref) => doc.context.lookup(ref, PDFDict)));
+    const kept = new Set<PDFObject | undefined>(notes.flat());
+    // What is kept comes along, and with the place of a field all the fields above it. In a damaged file a page, a bookmark or a
+    // comment may be where such a field should be. That one stays behind, and nothing hangs on it any more.
+    const along = new Set(notes.flat());
+    for (const owner of along) {
+      leftOut.delete(owner);
+      const isField = isPlace(owner) || !kept.has(owner);
+      for (const key of isField ? [WINDOW, ANSWERED] : [PARENT, WINDOW, ANSWERED]) if (!kept.has(owner.lookup(key))) owner.delete(key);
+      // To pdf.js a note of a group says what the first one of the group does. Without that one its window would not open.
+      if (!owner.has(ANSWERED)) owner.delete(name('RT'));
+      const above = isField && owner.lookup(PARENT);
+      if (!(above instanceof PDFDict)) continue;
+      if (elsewhere.others.has(above) || isOtherNote(above)) owner.delete(PARENT);
+      else along.add(above);
+    }
     const settled = this.forms.settle(doc, fields, chosen, notes);
     // What no page asks for must not be reached at all. A field leads to its boxes on other pages, so all of
     // the lists are cut down before anything is copied.
@@ -231,8 +233,24 @@ function keepAnnotations(
     }
     kept.push(ref);
   }
-  return kept;
+  // A window says what its comment says. Alone it has nothing to show, and nobody would see that there is one.
+  const notes = kept.map((ref) => doc.context.lookup(ref, PDFDict));
+  const comments = new Set<PDFObject>(notes.filter((note) => !isWindow(note)));
+  const opened = new Set(notes.map((note) => note.lookup(WINDOW)));
+  return kept.filter((_, index) => {
+    const note = notes[index]!;
+    const comment = note.lookup(PARENT);
+    return !isWindow(note) || (comment ? comments.has(comment) : opened.has(note));
+  });
 }
+
+/** The entries by which one note leads to another: a window to its comment, a comment to its window, an answer to what it answers. */
+const [PARENT, WINDOW, ANSWERED] = [name('Parent'), name('Popup'), name('IRT')];
+
+const isWindow = (note: PDFDict): boolean => note.lookup(name('Subtype')) === name('Popup');
+/** Whether this is where a field is on its page. Nothing else hangs on what is above it. */
+const isPlace = (note: PDFDict): boolean => note.lookup(name('Subtype')) === name('Widget');
+const isOtherNote = (object: PDFObject): boolean => object instanceof PDFDict && object.has(name('Subtype')) && !isPlace(object);
 
 /**
  * All that belongs to one page or to the whole document, so that no page brings it along because something on it leads

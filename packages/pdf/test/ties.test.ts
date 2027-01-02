@@ -1,0 +1,76 @@
+import { PDFDocument } from '@cantoo/pdf-lib';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { describe, expect, test } from 'vitest';
+import { unpackPdf } from '../../e2e/src/readPdf.ts';
+import { rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';
+import { PageCopier } from '../src/copy/pages.ts';
+import { load } from '../src/write.ts';
+
+// A page is tied to others by its comments, its fields and by what it does. None of that may bring anything along from a page that
+// is left out, and nothing of the page itself may be lost over it.
+
+type Objects = Parameters<typeof rawPdf>[1];
+
+/** Two pages. Everything on the second one is called LEFT something. `first` and `second` are what the two have besides their texts. */
+const two = (first: string, second: string, more: Objects = {}, catalog = ''): Objects => ({
+  1: `<< /Type /Catalog /Pages 2 0 R ${catalog} >>`, 2: '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 200 200] /Resources << /Font << /F1 5 0 R >> >> >>',
+  3: `<< /Type /Page /Parent 2 0 R /Contents 6 0 R ${first} >>`, 4: `<< /Type /Page /Parent 2 0 R /Contents 7 0 R ${second} >>`, 5: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  6: stream('BT /F1 12 Tf 10 100 Td (KEPTTEXT) Tj ET'), 7: stream('BT /F1 12 Tf 10 100 Td (LEFTTEXT) Tj ET'), ...more,
+});
+
+/** A new file with these pages of one written by hand: what pdf.js makes of it, what is in it, and all words of ours that are anywhere in it. */
+async function keep(objects: Objects, indexes = [0]) {
+  const source = await load(rawPdf('two.pdf', objects).bytes, null, { pages: [{ num: 3, gen: 0 }, { num: 4, gen: 0 }] });
+  const result = await PDFDocument.create();
+  const copier = new PageCopier(result);
+  for (const page of copier.copy(source, indexes)) result.addPage(page);
+  copier.finish();
+  const bytes = await result.save();
+  const shown = await getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
+  const notes = await Promise.all(indexes.map(async (_, index) => (await shown.getPage(index + 1)).getAnnotations()));
+  await shown.loadingTask.destroy();
+  const words = [...new Set(unpackPdf({ bytes }).match(/(?:KEPT|LEFT)[A-Z]+/g))].sort();
+  return { words, notes };
+}
+
+describe('nothing comes along of a comment on a page that is left out', () => {
+  const window = (more: string) => `<< /Type /Annot /Subtype /Popup /Rect [0 0 50 50] ${more} >>`;
+  const comment = (more = '') => `<< /Type /Annot /Subtype /Text /Rect [0 0 20 20] /Contents (LEFTNOTE) /T (LEFTAUTHOR) ${more} >>`;
+  test.each<[string, Objects]>([
+    ['when its window is on the page that is kept', two('/Annots [10 0 R]', '/Annots [11 0 R]', { 10: window('/Parent 11 0 R'), 11: comment('/Popup 10 0 R') })],
+    ['when it is on no page any more, and only its window is', two('/Annots [10 0 R]', '', { 10: window('/Parent 11 0 R'), 11: comment() })],
+    ['when a stamp says that it hangs on it', two('/Annots [10 0 R]', '/Annots [11 0 R]', { 10: '<< /Type /Annot /Subtype /Stamp /Rect [0 0 50 50] /Parent 11 0 R >>', 11: comment() })],
+    ['when a field says so', two('/Annots [10 0 R]', '/Annots [11 0 R]', { 10: '<< /Type /Annot /Subtype /Widget /FT /Tx /T (KEPTFIELD) /Rect [0 0 50 50] /Parent 11 0 R >>', 11: comment() })],
+    ['when another comment opens its window', two('/Annots [10 0 R 12 0 R]', '/Annots [11 0 R]', {
+      10: window('/Parent 11 0 R'), 11: comment('/Popup 10 0 R'), 12: '<< /Type /Annot /Subtype /Text /Rect [0 0 20 20] /Contents (KEPTNOTE) /Popup 10 0 R >>',
+    })],
+    ['when another comment opens it, and no page lists it', two('/Annots [12 0 R]', '', {
+      10: window('/Parent 11 0 R'), 11: comment('/Popup 10 0 R'), 12: '<< /Type /Annot /Subtype /Text /Rect [0 0 20 20] /Contents (KEPTNOTE) /Popup 10 0 R >>',
+    })],
+  ])('%s', async (_, objects) => {
+    const { words, notes: [notes] } = await keep(objects);
+    expect(words.filter((word) => word.startsWith('LEFT'))).toEqual([]);
+    expect(words).toContain('KEPTTEXT');
+    // Alone it has nothing to show.
+    expect(notes!.filter(({ subtype }) => subtype === 'Popup')).toEqual([]);
+  });
+});
+
+test.each([['both say so', '/Parent 11 0 R', '/Popup 10 0 R'], ['only the window does', '/Parent 11 0 R', ''], ['only the comment does', '', '/Popup 10 0 R']])(
+  'a comment keeps its window if %s', async (_, above, opens) => {
+    const { words, notes: [notes] } = await keep(two('/Annots [10 0 R 11 0 R]', '', {
+      10: `<< /Type /Annot /Subtype /Popup /Rect [0 0 50 50] ${above} >>`, 11: `<< /Type /Annot /Subtype /Text /Rect [0 0 20 20] /Contents (KEPTNOTE) /T (KEPTAUTHOR) ${opens} >>`,
+    }), [0, 0]);
+    expect(words).toEqual(['KEPTAUTHOR', 'KEPTNOTE', 'KEPTTEXT']);
+    expect(notes!.map(({ subtype }) => subtype).sort()).toEqual(['Popup', 'Text']);
+  });
+
+// To pdf.js a comment of a group says what the first one of the group says. Without that one it would not open its window at all.
+test('a comment says what it says itself once the one that it went together with is left out', async () => {
+  const { words, notes: [notes] } = await keep(two('/Annots [10 0 R 11 0 R]', '/Annots [12 0 R]', {
+    10: '<< /Type /Annot /Subtype /Popup /Rect [0 0 50 50] /Parent 11 0 R >>', 11: '<< /Type /Annot /Subtype /Text /Rect [0 0 20 20] /Contents (KEPTNOTE) /Popup 10 0 R /IRT 12 0 R /RT /Group >>',
+    12: '<< /Type /Annot /Subtype /Text /Rect [0 0 20 20] /Contents (LEFTNOTE) >>',
+  }));
+  expect(words).toEqual(['KEPTNOTE', 'KEPTTEXT']);
+  expect(notes!.map(({ subtype, contentsObj }) => [subtype, contentsObj.str]).sort()).toEqual([['Popup', 'KEPTNOTE'], ['Text', 'KEPTNOTE']]);
+});
