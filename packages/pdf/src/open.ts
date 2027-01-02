@@ -6,7 +6,7 @@ import type { PageRef } from './page-tree.ts';
 import { spellings } from './password.ts';
 import { loadPdfjs } from './pdfjs.ts';
 import { watch } from './whole.ts';
-import { folders, startWorker, type OwnWorker } from './worker.ts';
+import { folders, startWorker, type FreeWorker, type OwnWorker } from './worker.ts';
 
 export type { PageRef };
 
@@ -43,7 +43,26 @@ export interface OpenDocument {
   /** What was heard so far from the worker that reads it. `isReadWhole` goes by it. */
   heard: OwnWorker['heard'];
   close: () => void;
+  /** Closes it too, and gives back its worker, if there is one to be had, so that another document can be opened `again` in there. */
+  leave: () => Promise<FreeWorker | null>;
+  /**
+   * Opens it once more as it was, also after it was closed, for a tool that has more documents than can be open at a time.
+   * Nobody is asked for the password again, and nothing of the site that has been here is waited for. Given up with the signal.
+   * With `instead`, that one is closed first.
+   */
+  again: (givenUp?: AbortSignal, instead?: Promise<Reopened>) => Promise<Reopened>;
 }
+
+export type Reopened = Pick<OpenDocument, 'doc' | 'close' | 'leave'>;
+
+/** An open document of which more is still to be found out. `lang` is the language that the site had when its worker began. */
+type Opened = Omit<OpenDocument, 'again'> & Pick<Partial<OwnWorker>, 'lang'>;
+
+/** What it takes to open a document once more as it was. Of the one that was open nothing is in here: it is to go when it is closed. */
+type Known = Pick<Opened, 'bytes' | 'password' | 'lang'> & {
+  /** Whether one page is in several places of the list. Of such a file pdf.js finds the later ones only once it has been asked for all before them. */
+  repeats: boolean;
+};
 
 /** What any error on the way to an open file comes to. A file is called damaged only if pdf.js has said so. */
 export function whyNotOpened(error: unknown): OpenFailure {
@@ -75,7 +94,7 @@ export async function openFile(file: File, typed = '', givenUp?: AbortSignal): P
 export async function openDocument(bytes: Uint8Array, typed = '', givenUp?: AbortSignal): Promise<OpenDocument> {
   const untried = spellings(typed);
   let password = untried.shift()!;
-  const { task, heard, close } = await load(bytes, password, true, givenUp);
+  const { task, heard, lang, close, leave } = await load(bytes, password, true, givenUp);
   let letGo = close;
   // The worker keeps the file while it asks for another password, so only the password is sent again.
   task.onPassword = (answer: (password: string | Error) => void) => {
@@ -87,22 +106,16 @@ export async function openDocument(bytes: Uint8Array, typed = '', givenUp?: Abor
   try {
     const doc = await task.promise;
     if (doc.isPureXfa) throw new OpenError('xfa');
-    const original = { doc, bytes, password: (await isLocked(doc)) ? password : null, isRelisted: false, lacksPages: false, heard, close };
+    const original = { doc, bytes, password: (await isLocked(doc)) ? password : null, isRelisted: false, lacksPages: false, heard, lang, close, leave };
     const opened = (await findsPages(doc)) ? original : await withPagesListed(original, givenUp);
     letGo = opened.close;
     if (!(await hasPages(opened.doc))) throw new OpenError('no-pages');
+    const repeats = await repeatsPages(opened.doc);
     // pdf.js reads the whole form before it draws the first page with something on it, and remembers what it has read. If it
     // cannot, all such pages are lost.
     const readable = await opened.doc.getFieldObjects().then(() => opened, () => withFormMended(opened, givenUp));
-    const unwatch = watch(readable, (givenUp) => openAgain(readable, givenUp));
-    givenUp?.addEventListener('abort', unwatch);
-    return {
-      ...readable,
-      close() {
-        unwatch();
-        readable.close();
-      },
-    };
+    const known = { bytes: readable.bytes, password: readable.password, lang, repeats };
+    return { ...watched(readable, known, givenUp), again: reopener(known) };
   } catch (error) {
     letGo();
     if (error instanceof OpenError) throw error;
@@ -126,14 +139,14 @@ async function faultIn(bytes: Uint8Array, givenUp?: AbortSignal): Promise<OpenFa
 }
 
 /** The same file with a list of all pages that are in it. If none can be made, it is shown as far as pdf.js gets. */
-async function withPagesListed(opened: OpenDocument, givenUp?: AbortSignal): Promise<OpenDocument> {
+async function withPagesListed(opened: Opened, givenUp?: AbortSignal): Promise<Opened> {
   const { mendList } = await untilHere(() => import('./lost-pages.ts'), givenUp);
   const mended = await mendList(opened.bytes, opened.password).catch(() => null);
   return mended ? inPlaceOf(opened, { ...mended, isRelisted: true }, async () => {}, givenUp) : opened;
 }
 
 /** The same file with a form that pdf.js can read. If there is no mending it, the file is shown as it is, and the pages say that they cannot be. */
-async function withFormMended(opened: OpenDocument, givenUp?: AbortSignal): Promise<OpenDocument> {
+async function withFormMended(opened: Opened, givenUp?: AbortSignal): Promise<Opened> {
   const { mendForm } = await untilHere(() => import('./odd-form.ts'), givenUp);
   const bytes = await mendForm(opened.bytes, opened.password).catch(() => null);
   return bytes ? inPlaceOf(opened, { bytes }, (doc) => doc.getFieldObjects(), givenUp) : opened;
@@ -141,32 +154,62 @@ async function withFormMended(opened: OpenDocument, givenUp?: AbortSignal): Prom
 
 /** Opens what was mended, and closes what is open. That stays only if pdf.js cannot open the other one, or not do this with it. */
 async function inPlaceOf(
-  opened: OpenDocument, mended: Partial<OpenDocument> & { bytes: Uint8Array }, use: (doc: PDFDocumentProxy) => Promise<unknown>, givenUp?: AbortSignal,
-): Promise<OpenDocument> {
-  const { task, heard, close } = await load(mended.bytes, '', true, givenUp);
+  opened: Opened, mended: Partial<Opened> & { bytes: Uint8Array }, use: (doc: PDFDocumentProxy) => Promise<unknown>, givenUp?: AbortSignal,
+): Promise<Opened> {
+  const { task, heard, close, leave } = await load(mended.bytes, '', true, givenUp);
   try {
     const doc = await task.promise;
     await use(doc);
     opened.close();
-    return { ...opened, ...mended, doc, heard, close };
+    return { ...opened, ...mended, doc, heard, close, leave };
   } catch {
     close();
     return opened;
   }
 }
 
-/** Another copy of what is open. Nothing in it has to be mended, or can be. */
-async function openAgain({ bytes, password }: OpenDocument, givenUp: AbortSignal): Promise<Pick<OpenDocument, 'doc' | 'heard' | 'close'>> {
-  const { task, heard, close } = await load(bytes, password ?? '', true, givenUp);
+/** Another copy of what is open, or was. Nothing in it has to be mended, or can be. */
+async function openAgain(
+  { bytes, password, lang, repeats }: Known, givenUp?: AbortSignal, free?: FreeWorker | null,
+): Promise<Reopened & Pick<OpenDocument, 'heard'>> {
+  const { task, heard, close, leave } = await load(bytes, password ?? '', true, givenUp, { lang, free });
   try {
     const doc = await task.promise;
+    if (repeats) await findsPages(doc);
     // pdf.js reads the form together with the first page that has something on it. What it says of the form is not about that page.
     await doc.getFieldObjects().catch(() => {});
-    return { doc, heard, close };
+    return { doc, heard, close, leave };
   } catch (error) {
     close();
     throw error;
   }
+}
+
+/** Apart from `openDocument`, where what opens a document again would hold on to the one that is closed. */
+const reopener = (known: Known): OpenDocument['again'] => async (givenUp, instead) => {
+  const free = await instead?.then(({ leave }) => leave()).catch(() => null);
+  return watched(await openAgain(known, givenUp, free), known, givenUp);
+};
+
+/** Has `isReadWhole` know the pages of an open document, for as long as it is open. */
+function watched<T extends Reopened & Pick<OpenDocument, 'heard'>>(opened: T, known: Known, givenUp?: AbortSignal): T {
+  const unwatch = watch(opened, (givenUp) => openAgain(known, givenUp));
+  givenUp?.addEventListener('abort', unwatch);
+  const stop = () => {
+    givenUp?.removeEventListener('abort', unwatch);
+    unwatch();
+  };
+  return {
+    ...opened,
+    close() {
+      stop();
+      opened.close();
+    },
+    leave() {
+      stop();
+      return opened.leave();
+    },
+  };
 }
 
 /**
@@ -196,6 +239,17 @@ async function findsPages(doc: PDFDocumentProxy): Promise<boolean> {
   return true;
 }
 
+/** To be asked while the document is open: to a question about one that is closed, pdf.js never has an answer. */
+async function repeatsPages(doc: PDFDocumentProxy): Promise<boolean> {
+  const met = new Set<number>();
+  for (let number = 1; number <= doc.numPages; number++) {
+    const ref = await doc.getPage(number).then((page) => page.ref as PageRef, () => null);
+    if (ref && met.has(ref.num)) return true;
+    if (ref) met.add(ref.num);
+  }
+  return false;
+}
+
 /**
  * pdf.js looks for the pages itself only in a file that says it has two or more. Below that it takes
  * the file's word: the one page may not be there, and pages that the file does not count are not
@@ -221,7 +275,7 @@ async function isLocked(doc: PDFDocumentProxy): Promise<boolean> {
 
 /** What `openDocument` was given back is opened as it is, only for a closer look. `file` is taken, and `how` is what pdf.js is to do otherwise. */
 export async function openPlainly(file: Uint8Array, password: string | null, how: object, givenUp?: AbortSignal): Promise<Pick<OpenDocument, 'doc' | 'close'>> {
-  const { task, close } = await load(file, password ?? '', true, givenUp, how);
+  const { task, close } = await load(file, password ?? '', true, givenUp, { how });
   try {
     return { doc: await task.promise, close };
   } catch (error) {
@@ -230,22 +284,27 @@ export async function openPlainly(file: Uint8Array, password: string | null, how
   }
 }
 
+/** `before` is for a document that has been open before: what the site was in then, or what pdf.js is to do otherwise, and then `bytes` is taken. */
 async function load(
-  bytes: Uint8Array, password: string, enableXfa: boolean, givenUp?: AbortSignal, how?: object,
-): Promise<{ task: PDFDocumentLoadingTask; heard: OwnWorker['heard']; close: () => void }> {
+  bytes: Uint8Array, password: string, enableXfa: boolean, givenUp?: AbortSignal, before?: { lang?: string; free?: FreeWorker | null; how?: object },
+): Promise<Pick<Opened, 'heard' | 'lang' | 'close' | 'leave'> & { task: PDFDocumentLoadingTask }> {
   // Where there are no workers, as in the unit tests, pdf.js does all of its work right here.
-  const own = typeof Worker === 'undefined' ? null : await startWorker(how ? null : bytes, givenUp);
+  const own = typeof Worker === 'undefined' ? null : await startWorker(before ? null : bytes, givenUp, before?.lang, before?.free);
   // A worker has waited for this as well, so by now it is here.
   const { getDocument } = await loadPdfjs();
   const task = getDocument({
     ...folders(),
     worker: own?.worker,
-    data: how ? bytes : bytes.slice(), // The worker takes ownership of the buffer it is given.
+    data: before?.how ? bytes : bytes.slice(), // The worker takes ownership of the buffer it is given.
     password,
     // Without this pdf.js never says that a file is an XFA form, and draws the
     // "Please wait…" page such files carry for readers that cannot open them.
     enableXfa,
-    ...how,
+    ...before?.how,
   });
-  return { task, heard: own?.heard ?? [], close: () => void (own ? own.end(task) : task.destroy()) };
+  return {
+    task, heard: own?.heard ?? [], lang: own?.lang,
+    close: () => void (own ? own.end(task) : task.destroy()),
+    leave: async () => (own ? own.leave(task) : task.destroy().then(() => null)),
+  };
 }

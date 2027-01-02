@@ -5,11 +5,12 @@ import {
   Sentence, setApart, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, useNames, usePageFiles, useShowOnce, useUnsavedGuard,
   useUpToDate, type History, type ToolProps, type Way,
 } from '@jackofsome/kit';
-import { loadPdfjs, PasswordDialog, pdfMessages, PrintInstead, useOtherReasons } from '@jackofsome/pdf';
+import { loadPdfjs, PasswordDialog, pdfMessages, PrintInstead, useOtherReasons, type Reopened } from '@jackofsome/pdf';
 import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { AttachedNotice } from './AttachedNotice.tsx';
 import type { Picture } from './engine/assemble.ts';
 import { hasUnsaved, movePages, sameContents, SourceError, StillThereError, turnPages, type Contents, type Page } from './engine/pages.ts';
+import { FewOpen } from './fewOpen.ts';
 import { Icon } from './Icon.tsx';
 import { messages } from './messages.ts';
 import css from './pdf-pages.module.css';
@@ -26,6 +27,12 @@ const TYPES = ['application/pdf', ...IMAGE_TYPES];
 /** Writing the file takes a library that looking at pages does not, so it is fetched apart. */
 const loadEngine = () => import('./engine/assemble.ts');
 const NONE: ReadonlySet<string> = new Set();
+/**
+ * So many PDFs are open at a time. Each takes 12 to 17 MB, also one of a single page. If every page near the screen is from
+ * another file, all of them are drawn for a window of another size within 0.9 to 1.2 seconds with four, 0.6 to 0.9 with
+ * eight, and 0.4 to 0.9 with twelve (on GitHub's computers, 2027-01-02). And a handful of files stay open as they are.
+ */
+const MOST_OPEN = 8;
 
 /** What a file was made from, and where the history was then. */
 interface Made {
@@ -51,6 +58,8 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
   const blank = pages.length === 0 && !history.canUndo;
   /** Kept even when all their pages are deleted, because undo can bring those back. Each with its number among all that were given. */
   const [sources] = useState(() => new Map<string, Source & { number: number }>());
+  /** The PDFs among them, of which only a few are open. */
+  const [documents] = useState(() => new FewOpen<Reopened>(MOST_OPEN));
   const [selection, setSelection] = useState(NONE);
   /** The PDFs whose attached files are to go into the new file. */
   const [withAttached, setWithAttached] = useState(NONE);
@@ -126,7 +135,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
             resolve(password);
           };
           setQuestion({ file, wrong, answer });
-        }), signal);
+        }), documents, signal);
         if (!source) return;
         if (signal.aborted) return source.close();
         sources.set(source.id, { ...source, number });
@@ -250,7 +259,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
       const pictures = new Map<string, Picture>();
       for (const { id, source, index } of asPictures) {
         const from = sources.get(source)!;
-        if (from.kind === 'pdf') pictures.set(id, await pictureOf(from.doc, index));
+        if (from.kind === 'pdf') pictures.set(id, await from.use(({ doc }) => pictureOf(doc, index), signal));
         signal.throwIfAborted();
       }
       const data = new Map([...sources].map(([id, source]) => [id, source.data]));

@@ -1978,6 +1978,24 @@ where it was given. But there is no list with a row for it, so a message above t
 nothing can be downloaded, because a document in which a part is missing looks like a whole one. Whoever does not want
 to wait goes on without it, with the button in the message.
 
+Every PDF that is open has a worker of pdf.js, and in it a copy of the file. That takes 12 to 17 MB, also for an invoice
+of one page. Safari on an iPhone ends a page that takes much more than a gigabyte, with all the work in it, and some
+fifty files came to that. So no more than eight are open at a time (`fewOpen.ts`), however many there are. With 150
+small files Safari's engine takes 730 MB now, and took 2700 with all of them open (measured on 2027-01-02). If a page of
+another one comes near the screen, or has to be drawn for a window of another size, the one that nobody has needed for
+longest is closed for it. One that is being drawn from is never closed. So nothing is drawn twice, and a page stays in
+sight until there is a better picture of it. If all eight are at work for long, as when a page waits for a file of the
+site without a connection, the others do not wait for that.
+
+To start a worker takes longer than to read most files in it. So the worker of the file that is closed reads the next
+one, and ends after the eighth (`packages/pdf/src/worker.ts`). Chromium takes its time to clear up in there: when the
+workers went on for ever, they held 260 MB more by and by.
+
+A file opens again as it was the first time (`again` in `packages/pdf/src/open.ts`): with its password, with what was
+mended in it, and with the letters that go by the language that the site was in then. Nobody is asked for anything, and
+no connection is needed. What is in the files stays in memory for all of them, because Undo can bring back each page,
+and by then somebody may have moved the file on their disk.
+
 Files made by one program bring the same logo, letterhead and color profile, each its own. In the new file these are
 there once (`packages/pdf/src/same.ts`, shared with pdf-compress): forty invoices of 120 kB each, saved on a Mac, come to
 265 kB instead of 4.8 MB. A font that was cut down to the letters of one file is another one in the next, so each keeps

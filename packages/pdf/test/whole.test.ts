@@ -58,7 +58,7 @@ afterEach(() => {
 });
 
 /** As `openDocument` does it where there are workers. */
-async function open(bytes: Uint8Array): Promise<OpenDocument> {
+async function open(bytes: Uint8Array): Promise<Pick<OpenDocument, 'doc' | 'heard' | 'close'>> {
   const worker = PDFWorker.create({ verbosity: VerbosityLevel.INFOS });
   await worker.promise;
   const { port } = worker;
@@ -70,7 +70,7 @@ async function open(bytes: Uint8Array): Promise<OpenDocument> {
     ports.delete(port);
     void task.destroy();
   };
-  return { doc: await task.promise, bytes, password: null, isRelisted: false, lacksPages: false, heard, close };
+  return { doc: await task.promise, heard, close };
 }
 
 /** Of every page, whether pdf.js has left nothing out of it. */

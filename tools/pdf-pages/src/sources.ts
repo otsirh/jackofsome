@@ -2,10 +2,11 @@ import {
   aboutDrawing, drawScaled, encode, fitWithin, imageFailure, openImage, partsOf, ReadBackError, type Area, type ImageFailure, type Lacks, type Size,
 } from '@jackofsome/image';
 import { FileError, freeCanvas, isMistake, isWordType, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
-import { checkSaving, coverOf, openDocument, whyNotOpened, type Cover, type PageRef } from '@jackofsome/pdf';
+import { checkSaving, coverOf, openDocument, whyNotOpened, type Cover, type PageRef, type Reopened } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Part, SourceData } from './engine/assemble.ts';
 import { LONGEST_SIDE, longestFor, pixelsFor } from './engine/photo.ts';
+import type { FewOpen, Kept } from './fewOpen.ts';
 
 interface Common {
   id: string;
@@ -17,7 +18,9 @@ interface Common {
 
 export type Source = Common & (
   | {
-    kind: 'pdf'; doc: PDFDocumentProxy; digitallySigned: boolean;
+    kind: 'pdf'; digitallySigned: boolean;
+    /** Has something done with the document itself, which is not always open. */
+    use: Kept<Reopened>['use'];
     /** Some of its pages are missing, and there are no tiles for them. */
     lacksPages: boolean;
     /** Set if its page is only a cover, and what it is about is attached to it. */
@@ -41,8 +44,13 @@ export class AddError extends Error {
 /** Asks the user for a file's password. Null when they give up on the file. */
 export type AskPassword = (name: string, wrong: boolean) => Promise<string | null>;
 
-/** Null when the user cancelled the password. A file may have to wait for a part of the site, until it is given up. */
-export async function readSource(file: File, askPassword: AskPassword, givenUp: AbortSignal): Promise<Source | null> {
+/**
+ * Null when the user cancelled the password. A PDF is one of `documents` from then on. A file may have to wait for a part of
+ * the site, until it is given up.
+ */
+export async function readSource(
+  file: File, askPassword: AskPassword, documents: FewOpen<Reopened>, givenUp: AbortSignal,
+): Promise<Source | null> {
   const type = await realType(file);
   if (isWordType(type)) throw new AddError('word');
   if (type.startsWith('image/')) return readImage(file, givenUp);
@@ -52,7 +60,7 @@ export async function readSource(file: File, askPassword: AskPassword, givenUp: 
   while (true) {
     try {
       original ??= await readBytes(file);
-      const { doc, bytes, password, lacksPages, close } = await openDocument(original, typed, givenUp);
+      const { doc, bytes, password, lacksPages, close, leave, again } = await openDocument(original, typed, givenUp);
       try {
         // If one of them cannot be shown, the others can be taken from the file all the same.
         const pages = await refsOf(doc).catch(() => undefined);
@@ -60,11 +68,13 @@ export async function readSource(file: File, askPassword: AskPassword, givenUp: 
         const read = await (pages ? checked : checked.catch(() => null));
         const { attachedTo, lockedFiles } = await untilHere(() => import('@jackofsome/pdf/attached'), givenUp);
         const { isSigned } = await untilHere(() => import('@jackofsome/pdf/signatures'), givenUp);
+        const cover = await coverOf(doc, () => read, givenUp);
         return {
-          id: crypto.randomUUID(), kind: 'pdf', name: file.name, pageCount: doc.numPages, doc, close, lacksPages,
-          digitallySigned: read !== null && isSigned(read), cover: await coverOf(doc, () => read, givenUp),
+          id: crypto.randomUUID(), kind: 'pdf', name: file.name, pageCount: doc.numPages, lacksPages, cover,
+          digitallySigned: read !== null && isSigned(read),
           attached: read ? attachedTo(read).map(({ name }) => name) : [], hasLockedFiles: read !== null && lockedFiles(read).size > 0,
           data: { kind: 'pdf', bytes, password, pages },
+          ...documents.add({ doc, close, leave }, again),
         };
       } catch (error) {
         close();

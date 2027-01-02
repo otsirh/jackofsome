@@ -10,6 +10,7 @@ import { attachedInEveryWay, EVERY_WAY } from '../../../packages/pdf/test/attach
 import { damaged, lacking, overlooked, repeated, turnedDown, written } from '../../../packages/pdf/test/damaged.ts';
 import { versions } from '../../../packages/pdf/test/versions.ts';
 import { assemble, type SourceData } from '../src/engine/assemble.ts';
+import { FewOpen } from '../src/fewOpen.ts';
 import { readSource, type AskPassword } from '../src/sources.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
@@ -17,7 +18,7 @@ vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
 vi.stubGlobal('createImageBitmap', () => Promise.reject(new DOMException('The source image could not be decoded.', 'InvalidStateError')));
 
 /** Nobody gives a file up here. */
-const read = (file: File, askPassword: AskPassword) => readSource(file, askPassword, new AbortController().signal);
+const read = (file: File, askPassword: AskPassword) => readSource(file, askPassword, new FewOpen(1), new AbortController().signal);
 
 /** A file as the person adds it, with this many pages, and locked if there is a password. */
 async function file(pages: number, password?: string): Promise<File> {

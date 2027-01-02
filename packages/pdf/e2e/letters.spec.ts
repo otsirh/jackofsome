@@ -88,6 +88,27 @@ test('so it is with the small pages of pdf-pages', async ({ page, site, looks })
   expect(await lettersOf(await drawn(page.getByRole('listitem').locator('canvas'), looks), looks)).toEqual(['Japanese', 'Chinese', 'Japanese']);
 });
 
+test('so it is with a file that pdf-pages closes for others and opens again, also if the site has changed its language', async ({ page, site, looks }) => {
+  const tiles = page.getByRole('listitem');
+  const [first, last] = [tiles.first(), tiles.last()];
+  const lettersOn = async (tile: Locator, other: Locator) => {
+    await tile.scrollIntoViewIfNeeded();
+    await expect(other.locator('canvas')).toHaveCount(0);
+    return lettersOf(await drawn(tile.locator('canvas'), looks), looks);
+  };
+  await site.open('/pdf-pages', { lang: 'ja' });
+  await site.drop([contract, ...Array.from({ length: 20 }, (_, index) => rawPdf(`other-${index}.pdf`, rawPages(['', ''])))]);
+  await expect(tiles).toHaveCount(41);
+  await site.chooseLanguage('zh');
+  await site.give({ ...contract, name: 'contract-2.pdf' });
+  await expect(tiles).toHaveCount(42);
+  // What reads the one may have read the other before.
+  for (const time of ['first', 'second']) {
+    expect(await lettersOn(last, first), `The ${time} time`).toEqual(['Japanese', 'Chinese', 'Chinese']);
+    expect(await lettersOn(first, last), `The ${time} time`).toEqual(['Japanese', 'Chinese', 'Japanese']);
+  }
+});
+
 test('the picture that pdf-redact puts into the file has the letters that were on the screen', async ({ page, site, looks }) => {
   await site.open('/pdf-redact');
   await site.drop(contract);

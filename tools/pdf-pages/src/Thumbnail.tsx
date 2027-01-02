@@ -58,10 +58,11 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
       return element.replaceChildren(image);
     }
     let drawing: Drawing | null = null;
-    let stale = false;
-    void (async () => {
-      const page = await source.doc.getPage(index + 1);
-      if (stale) return;
+    const leaving = new AbortController();
+    const { signal } = leaving;
+    source.use(async ({ doc }) => {
+      const page = await doc.getPage(index + 1);
+      if (signal.aborted) return;
       const plain = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({ scale: longest / Math.max(plain.width, plain.height) });
       const canvas = document.createElement('canvas');
@@ -75,20 +76,20 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
       // The small picture is all that is needed of the page. What it took to draw it is let go.
       await drawing.drawn.finally(() => {
         page.cleanup();
-        if (stale) freeCanvas(canvas);
+        if (signal.aborted) freeCanvas(canvas);
       });
-      if (stale) return;
+      if (signal.aborted) return;
       showCanvas(element, canvas);
       const whole = await drawing.whole;
-      if (!stale) setShown(whole ? 'whole' : 'part');
-    })().catch((error: unknown) => {
-      if (stale) return;
+      if (!signal.aborted) setShown(whole ? 'whole' : 'part');
+    }, signal).catch((error: unknown) => {
+      if (signal.aborted) return;
       console.error(error);
       // If there was a picture for another screen or another size, that stays.
       setShown((before) => before ?? 'nothing');
     });
     return () => {
-      stale = true;
+      leaving.abort();
       drawing?.cancel();
     };
   }, [source, index, near, longest]);

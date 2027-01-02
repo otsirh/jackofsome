@@ -34,12 +34,12 @@ export const LOST = new RegExp(`^Warning: [A-Za-z]*(?:Error|Exception): |${WORDS
 type Heard = 'loss' | 'beginning';
 
 /** Goes on writing that down. The worker says the first itself only of what it gives up altogether, and `{ lost: true }` of the rest. */
-export function listen(port: Pick<Worker, 'addEventListener'>): Heard[] {
+export function listen(port: Pick<Worker, 'addEventListener'>, signal?: AbortSignal): Heard[] {
   const heard: Heard[] = [];
   port.addEventListener('message', ({ data }: MessageEvent<object>) => {
     if ('lost' in data || 'reason' in data) heard.push('loss');
     if ('action' in data && data.action === 'StartRenderPage') heard.push('beginning');
-  });
+  }, { signal });
   return heard;
 }
 
@@ -61,7 +61,7 @@ export async function isReadWhole(page: PDFPageProxy, annotationMode: number = A
  * several at the same time. So from then on each page that is asked about is read again, on its own, in another copy. And as
  * it says only once that it cannot read a font, for example, a copy serves up to the first page that is not whole.
  */
-export function watch({ doc, heard }: OpenDocument, reopen: (givenUp: AbortSignal) => Promise<Copy>): () => void {
+export function watch({ doc, heard }: Pick<OpenDocument, 'doc' | 'heard'>, reopen: (givenUp: AbortSignal) => Promise<Copy>): () => void {
   const answers = new Map<string, Promise<boolean>>();
   let last: Promise<unknown> = Promise.resolve();
   let fresh: Promise<Copy> | null = null;
