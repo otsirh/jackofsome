@@ -66,7 +66,11 @@ export async function describe({ doc, fileName, widgets, aside }: OpenedPdf, lan
   const [fields, order, scripts] = await Promise.all([doc.getFieldObjects(), doc.getCalculationOrderIds(), doc.getJSActions()]);
   const others = new Set([...widgets, ...aside].filter(({ field }) => isApart(field)).map(({ id }) => id));
   return {
-    fields: new Map([...(fields ?? []) as Map<string, ScriptField[]>].map(([name, places]) => [name, places.filter(({ id }) => !others.has(id))])),
+    fields: new Map([...(fields ?? []) as Map<string, ScriptField[]>].map(([name, places]) => {
+      // One place that is marked is enough for all of them, as on the page (`readPage()`). A script could put what it reads anywhere.
+      const password = places.some((place) => place.password);
+      return [name, places.filter(({ id }) => !others.has(id)).map((place) => ({ ...place, password }))];
+    })),
     order: order ?? [], scripts: scripts ?? new Map(), fileName, pageCount: doc.numPages, lang,
   };
 }

@@ -153,6 +153,15 @@ test('a script gets no dialog, no address, no later and nothing from around it',
   expect(fetched).toEqual([]);
 });
 
+test('no script learns or changes what is in a field for a password, also where only the last of its places says that it is one', async () => {
+  for (const isPassword of [true, 'last'] as const) {
+    const secret = { isPassword, value: 'hunter2', places: 2 };
+    const script = 'const secret = this.getField("secret"); event.value = "It is " + secret.value; secret.value = "mine";';
+    const { fill } = await form({ a: {}, secret, copy: total(script) });
+    expect([isPassword, fill('a', '1')]).toEqual([isPassword, { a: '1', copy: 'It is ' }]);
+  }
+});
+
 test('a box, a round button and a list take part in the totals', async () => {
   const fee = (name: string, value: string, more = '') => `getField("fee").value = ${name} === ${value} ? 10 : 0;${more}`;
   const { fill } = await form({

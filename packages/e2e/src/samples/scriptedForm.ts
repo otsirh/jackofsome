@@ -28,10 +28,14 @@ export interface ScriptedField {
   on?: string;
   /** This is a list of these. Something else can be written into it too. */
   options?: string[];
-  isPassword?: boolean;
+  /** Some programs write that into a single one of its places, and that can be the `last`. */
+  isPassword?: boolean | 'last';
   /** In how many places it stands, one beside the other. */
   places?: number;
 }
+
+/** The bit in the flags of a field that is for a password. */
+const PASSWORD = 1 << 13;
 
 const escaped = (text: string) => `(${text.replace(/[\\()]/g, '\\$&')})`;
 const script = (code: string) => `<< /S /JavaScript /JS ${escaped(code)} >>`;
@@ -56,7 +60,7 @@ export function scriptedForm(name: string, fields: Record<string, ScriptedField>
   const placed: number[] = [];
   const totals: number[] = [];
   Object.entries(fields).forEach(([title, { value, look = value, scripts = {}, isLocked, isHidden, on, options, isPassword, places = 1 }], index) => {
-    const flags = (isLocked ? 1 : 0) + (isPassword ? 1 << 13 : 0) + (options ? (1 << 17) + (1 << 18) : 0);
+    const flags = (isLocked ? 1 : 0) + (isPassword === true ? PASSWORD : 0) + (options ? (1 << 17) + (1 << 18) : 0);
     const own = [
       `/T ${escaped(title)} /FT /${on ? 'Btn' : options ? 'Ch' : 'Tx'} /Ff ${flags}`,
       !on && '/DA (/Helv 12 Tf 0 g)',
@@ -79,7 +83,7 @@ export function scriptedForm(name: string, fields: Record<string, ScriptedField>
       placed.push(field);
     } else {
       field = add('');
-      const kids = Array.from({ length: places }, (_, at) => add(`<< /Parent ${field} 0 R ${place(at)} >>`));
+      const kids = Array.from({ length: places }, (_, at) => add(`<< /Parent ${field} 0 R ${isPassword === 'last' && at === places - 1 ? `/Ff ${PASSWORD} ` : ''}${place(at)} >>`));
       objects[field] = `<< ${own} /Kids [${kids.map((kid) => `${kid} 0 R`).join(' ')}] >>`;
       placed.push(...kids);
     }
