@@ -51,6 +51,8 @@ for (const isOld of [false, true]) {
     await expect(page.getByRole('status')).toHaveText('1 line changed, 1200 added');
     for (const view of ['One column', 'Side by side']) {
       await page.getByRole('button', { name: view }).click();
+      // The sentence above the result comes first. Nobody prints before the result is there as well.
+      await expect(page.getByRole('button', { name: 'Show 207 more lines' })).toBeVisible();
       for (const format of ['A4', 'Letter'] as const) {
         await site.onPaper(format, async () => {
           await expect(page.locator('header, textarea, button, select, label').filter({ visible: true })).toHaveCount(0);

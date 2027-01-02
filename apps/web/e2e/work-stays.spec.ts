@@ -95,7 +95,7 @@ test('what is open while a language is on its way stays, even if the rest of tha
   // The texts of the home page are slow, and after them nothing comes any more.
   const slow: Route[] = [];
   await page.route('**/assets/de-*.js', (route) => void slow.push(route));
-  site.expectError(/module|Failed to load resource/);
+  site.expectError(/Error: failed, because of|Failed to load|\/assets\//);
   await site.languageMenu.selectOption('de');
   await site.follow('Organize PDF pages');
   await site.drop(contract);
