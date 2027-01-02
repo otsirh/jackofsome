@@ -46,8 +46,9 @@ export function TextDraft({ draft, describedBy, page, scale, onType, onResize, o
       data-draft={draft.id}
       style={{ ...around, left: draft.x * scale, top: draft.y * scale, fontFamily }}
       onClick={(event) => event.stopPropagation()}
-      // The buttons are a part of it: with the keyboard they are gone to from the text, which stays open.
-      onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && onCommit()}
+      // The buttons are a part of it: with the keyboard they are gone to from the text, which stays open. So it does when
+      // another window or tab comes to the front: the person fetches something from there, and goes on where the cursor is.
+      onBlur={(event) => event.target !== document.activeElement && !event.currentTarget.contains(event.relatedTarget) && onCommit()}
       onKeyDown={(event) => {
         // On the buttons as well the keys are for this text. The page would put the tool away, or undo something else.
         event.stopPropagation();

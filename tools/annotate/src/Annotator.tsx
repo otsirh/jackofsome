@@ -633,7 +633,8 @@ function TextBox({ draft, view, scale, label, describedBy, onChange, onDone }: {
           '--outline': contrast(draft.color),
         } as CSSProperties}
         {...typed(plainLines, onChange)}
-        onBlur={onDone}
+        // When another window or tab comes to the front, the person fetches something from there, and goes on where the cursor is.
+        onBlur={(event) => event.target !== document.activeElement && onDone()}
         onKeyDown={(event) => {
           if (event.key === 'Escape' && !belongsToInputMethod(event.nativeEvent)) event.currentTarget.blur();
         }}

@@ -1020,7 +1020,8 @@ not get the key either.
 Neither this key nor somebody who presses a button by voice takes the focus from the text that is being typed, as a mouse
 does. That text is in the finished file all the same, as far as it goes, and its box stays open: the next letters are for
 it. In pdf-sign and annotate `now` is the history as if the text was done. So nobody is asked about a text that is in the
-file already (see "Work that is in no file").
+file already (see "Work that is in no file"). The box stays open as well while another window or tab is in front, where
+the person may be copying a number: the page hears of a `blur` then, but `document.activeElement` is still the box.
 
 ### With a pen, a finger or a mouse
 
