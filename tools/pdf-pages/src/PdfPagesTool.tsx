@@ -1,9 +1,9 @@
 import { IMAGE_PICKER, IMAGE_TYPES, imageMessages, ReadBackError, ReadBackNotice, useLacking } from '@jackofsome/image';
 import {
   arrivalOf, belongsToField, bringIntoView, Button, DownloadButton, downloadBytes, Dropzone, FileError, hasCommandKey, historyShortcut, inItsPlace,
-  isFolder, keepAsking, kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, Notices, openFolder, Outdated, realType, Sentence, setApart,
-  shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, useNames, usePageFiles, useShowOnce, useUnsavedGuard, useUpToDate,
-  type History, type ToolProps, type Way,
+  isFolder, keepAsking, kitMessages, LateError, LeftOutContext, MissingNotice, newFileName, nothingPressed, Notices, openFolder, Outdated, realType,
+  Sentence, setApart, shortcutLetter, untilHere, useHistory, useKeyboard, useMessages, useMissing, useNames, usePageFiles, useShowOnce, useUnsavedGuard,
+  useUpToDate, type History, type ToolProps, type Way,
 } from '@jackofsome/kit';
 import { loadPdfjs, PasswordDialog, pdfMessages, PrintInstead, useOtherReasons } from '@jackofsome/pdf';
 import { useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -419,7 +419,7 @@ export default function PdfPagesTool({ initialFiles }: ToolProps) {
             selected={selection.has(page.id)} dragged={drag?.ids.has(page.id) ?? false}
             drop={drag?.over === index ? (drag.after ? 'after' : 'before') : undefined}
             onPointerDown={(event) => startDrag(event, selection.has(page.id) ? new Set(selected.map((item) => item.id)) : new Set([page.id]))}
-            onSelect={(range) => !justDragged() && select(page.id, range)}
+            onSelect={(range) => (justDragged() ? nothingPressed() : select(page.id, range))}
             onRotate={() => rotate(new Set([page.id]))}
             onRemove={() => remove(new Set([page.id]))}
             onMove={(by) => move(new Set([page.id]), by < 0 ? index - 1 : index + 2)}

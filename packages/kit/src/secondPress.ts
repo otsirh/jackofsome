@@ -53,6 +53,11 @@ export function focusLedOn(): void {
   last.shown = performance.now();
 }
 
+/** For a click that has pressed nothing, such as the one that browsers send after something was dragged. The next one is no second press. */
+export function nothingPressed(): void {
+  last = null;
+}
+
 function onClick(event: MouseEvent): void {
   const opensPicker = (event.target as HTMLInputElement).type === 'file';
   // What the page presses by itself is a part of the press before, such as the field for files behind a button.

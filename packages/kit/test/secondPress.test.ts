@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 type SecondPress = typeof import('../src/secondPress.ts');
 let focusLedOn: SecondPress['focusLedOn'];
+let nothingPressed: SecondPress['nothingPressed'];
 
 /** What is on the screen: buttons side by side, each as wide as this many pixels. */
 let screen: Record<number, unknown>;
@@ -22,7 +23,7 @@ beforeEach(async () => {
   vi.resetModules();
   const module = await import('../src/secondPress.ts');
   module.ignoreSecondPress();
-  ({ focusLedOn } = module);
+  ({ focusLedOn, nothingPressed } = module);
   return () => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
@@ -335,4 +336,14 @@ test('what the page presses by itself always counts, and is no press of its own'
   pressByItself();
   button();
   expect(click(0, 3)).toBe(false);
+});
+
+test('after a click that has pressed nothing, such as the one at the end of a drag, the next one is the first', () => {
+  button(0, true);
+  expect(click()).toBe(true);
+  nothingPressed();
+  wait(150);
+  expect(click()).toBe(true);
+  wait(150);
+  expect(click(0, 2)).toBe(false);
 });
