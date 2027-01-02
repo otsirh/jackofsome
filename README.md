@@ -847,14 +847,13 @@ pdf.js takes the word of a file for how many there are of something: how many do
 value of it, up to which character a width holds. One wrong number can say two billion. Then pdf.js never comes to an
 end, or it fills the memory. No page of the file is drawn any more, and nobody is told. So `endless.ts` stands behind it
 in its worker, and refuses what no file can mean, such as a picture with a side of more than a million dots. That
-picture is left out like any other that cannot be read. So is one with a side below zero: for a stencil like that,
-pdf.js gives away a piece of memory that it needs to unpack anything at all, in the next file as well. Nor can a file
-mean 25 drawings that each have the next one twice: a few lines in it are 16 million drawings on the page then. So what
-is in a drawing that was there before is read no more than 100,000 times for a page. The same little sign in a million
-places does not count, for a chart can have that.
-And the letters of two fonts can be drawings with letters of the other one in them. Each of the two would wait for the
-other, so what closes such a circle stays empty.
-None of these limits goes by how long something takes: a sound scan may be very large, and a phone slow.
+picture is left out like any other that cannot be read. So is one with a side or bits below zero: for a stencil or a
+JPEG like that, pdf.js gives away a piece of memory that it needs to unpack most things, in the next file as well. Nor
+can a file mean 25 drawings that each have the next one twice: a few lines in it are 16 million drawings on the page
+then. So what is in a drawing that was there before is read no more than 100,000 times for a page. The same little sign
+in a million places does not count, for a chart can have that. And the letters of two fonts can be drawings with letters
+of the other one in them. Each of the two would wait for the other, so what closes such a circle stays empty. None of
+these limits goes by how long something takes: a sound scan may be very large, and a phone slow.
 
 While it reads the text of a page, pdf.js keeps a font for as long as its name and its size stay the same. But a drawing
 on the page has fonts of its own, and its `F1` is mostly another one than that of the page around it. So its letters

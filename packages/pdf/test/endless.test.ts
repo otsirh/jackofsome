@@ -165,11 +165,14 @@ describe('there is an end to it', () => {
 });
 
 // pdf.js would give away the piece of memory that everything packed begins with, and here the next page is packed.
-test.each(['/Width 8 /Height -8', '/Width -80 /Height 8'])('a stencil with a side below nothing is left out, and what comes after it can be unpacked (%s)', async (says) => {
+test.each([
+  '/Width 8 /Height -8 /ImageMask true /Filter /ASCIIHexDecode', '/Width -80 /Height 8 /ImageMask true /Filter /ASCIIHexDecode',
+  '/Width 8 /Height 8 /BitsPerComponent -1 /ColorSpace /DeviceRGB /Filter [/ASCIIHexDecode /DCTDecode]',
+])('a picture with a side or bits below nothing is left out, and what comes after it can be unpacked (%s)', async (says) => {
   const letters = Buffer.from('BT /Sound 9 Tf 10 10 Td (Second) Tj ET').toString('hex');
   const { second, said } = await read(PICTURE, {
     7: stream(`${letters}>`, '/Filter /ASCIIHexDecode'),
-    10: stream(`${'5a'.repeat(200)}>`, `/Type /XObject /Subtype /Image /ImageMask true ${says} /Filter /ASCIIHexDecode`),
+    10: stream(`${'5a'.repeat(200)}>`, `/Type /XObject /Subtype /Image ${says}`),
   });
   expect(second).toBe('Second');
   expect(said.filter((one) => LOST.test(one))).not.toEqual([]);

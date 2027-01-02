@@ -110,6 +110,8 @@ function refuseEndless(
   const { createImageData, getComponents } = picture;
   picture.createImageData = function (...how) {
     measure(this.drawWidth, this.drawHeight);
+    // Of a JPEG with these it unpacks nothing, and gives away that same piece of memory.
+    if (this.bpc < 0) refuse(`${this.bpc} bits for a value`);
     return createImageData.apply(this, how);
   };
   picture.getComponents = function (bytes) {
