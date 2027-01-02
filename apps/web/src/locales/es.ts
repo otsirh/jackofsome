@@ -5,7 +5,7 @@ const texts: Texts = {
   lead: 'Sin instalar nada, sin cuenta y sin pagar. Los archivos se procesan en tu navegador y nunca se suben.',
   drop: 'Suelta archivos aquí',
   choose: 'Elegir archivos',
-  word: 'Los archivos de Word aún no se pueden abrir aquí. Ábrelo en Word, Pages o Google Docs, guárdalo como PDF y suéltalo de nuevo.',
+  word: 'Los archivos de Word aún no se pueden abrir aquí. Abre el archivo en Word, Pages o Google Docs, guárdalo como PDF y suéltalo de nuevo.',
   office: 'Todavía no hay una herramienta para este tipo de archivo. Ábrelo en el programa con el que se creó, guárdalo como PDF y suéltalo de nuevo.',
   image: 'Todavía no hay una herramienta para este tipo de imagen. Ábrela en otro programa, guárdala como PDF, JPG o PNG y suéltala de nuevo.',
   unsupported: 'Todavía no hay una herramienta para este tipo de archivo.',

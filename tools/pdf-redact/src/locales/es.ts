@@ -29,7 +29,7 @@ const texts: Texts = {
   page: (n: number) => `Página ${n}`,
   becomesPicture: 'Pasa a ser imagen',
 
-  hint: 'Arrastra sobre lo que debe desaparecer. En una pantalla táctil, mantén pulsado primero o toca «Recuadro» y muévelo a su sitio.',
+  hint: 'Arrastra sobre lo que debe desaparecer. En una pantalla táctil, mantén presionado primero o toca “Recuadro” y muévelo a su sitio.',
   pictures: 'Una página con recuadro se guarda como imagen: su texto ya no se puede seleccionar ni buscar. Las páginas sin recuadro se quedan como están.',
 
   opposite: {
@@ -38,8 +38,8 @@ const texts: Texts = {
   },
 
   digitallySigned: 'Este archivo tiene una firma digital. En el archivo nuevo ya no es válida.',
-  unlocked: 'El archivo descargado no tendrá contraseña. Ten cuidado a quién se lo envías.',
-  unreadable: (pages: string) => `La página ${pages} no se puede leer por completo, así que no es seguro qué lleva consigo. Ponle también un recuadro, aunque sea pequeño y en un hueco vacío: así también pasa a ser imagen.`,
+  unlocked: 'El archivo descargado no tendrá contraseña. Fíjate bien a quién se lo envías.',
+  unreadable: (pages: string) => `La página ${pages} no se puede leer por completo, así que no se sabe con certeza qué lleva consigo. Ponle también un recuadro, aunque sea pequeño y en un hueco vacío: así también pasa a ser imagen.`,
   undrawn: (page: number) => `El archivo no se guardó. La página ${page} no se puede mostrar completa aquí, y una parte de ella se habría perdido. Imprime el documento como PDF desde otro programa y prueba con el archivo nuevo.`,
   noRoom: 'El navegador se quedó sin memoria al dibujar una página. Cierra otras pestañas e inténtalo de nuevo.',
   saveFailed: 'No se pudo guardar el archivo. Tus recuadros siguen aquí. Inténtalo de nuevo.',
@@ -62,7 +62,7 @@ const texts: Texts = {
   searched: 'Se buscó en el archivo nuevo el texto que había debajo de los recuadros. Ya no está:',
   searchedRest: 'En el resto del archivo nuevo se buscó el texto que había debajo de los recuadros. Ahí ya no está:',
   tooShort: 'Una letra o una cifra suelta aparece en casi todas las páginas, por eso no se buscó. Búscalas tú:',
-  unread: 'El archivo no indica qué letra es «\ufffd», así que la búsqueda pudo pasar por alto estos textos. Búscalos tú:',
+  unread: 'El archivo no indica qué letra es “\ufffd”, así que la búsqueda pudo pasar por alto estos textos. Búscalos tú:',
   unreadOn: (pages: string) => `En la página ${pages} el archivo no indica cuál es cada letra, así que la búsqueda pudo pasar algo por alto. Revísala tú.`,
   nothingToSearch: 'Debajo de los recuadros no había texto que buscar: la página es un escaneo o los recuadros solo tapan imágenes y zonas vacías.',
   renamed: 'El nombre del archivo contenía lo que has tapado, así que el archivo nuevo tiene otro nombre.',
@@ -79,8 +79,8 @@ const texts: Texts = {
   outOfSight: 'en otra parte del archivo, por ejemplo en un sello o fuera de la parte visible de una página',
   stillThereNext: 'Tápalo también allí y descarga de nuevo.',
   coverThere: 'Tapar también allí',
-  coveredThere: (count: number) => `Recuadros añadidos: ${count}. Revisa el resultado y descarga de nuevo.`,
-  noneAdded: 'No se añadió ningún recuadro. Si algo sigue sin tapar, tápalo a mano y descarga de nuevo.',
+  coveredThere: (count: number) => `Recuadros agregados: ${count}. Revisa el resultado y descarga de nuevo.`,
+  noneAdded: 'No se agregó ningún recuadro. Si algo sigue sin tapar, tápalo a mano y descarga de nuevo.',
   downloadAnyway: 'Descargar tal como está',
   shareAnyway: 'Compartir tal como está',
 

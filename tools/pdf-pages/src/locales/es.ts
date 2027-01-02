@@ -19,7 +19,7 @@ const texts: Texts = {
   selected: (count: number) => `Seleccionadas: ${count}`,
   rotate: 'Girar',
   remove: 'Eliminar',
-  keep: 'Conservar selección',
+  keep: 'Dejar solo la selección',
   undo: 'Deshacer',
   redo: 'Rehacer',
   download: 'Descargar PDF',
@@ -32,7 +32,7 @@ const texts: Texts = {
   later: 'Mover después',
   dragging: (count: number) => (count === 1 ? '1 página' : `${count} páginas`),
   digitallySigned: 'Uno de los archivos tiene firma digital. En el archivo nuevo ya no es válida, aunque se siga viendo.',
-  unlocked: 'El archivo descargado no tendrá contraseña. Ten cuidado a quién se lo envías.',
+  unlocked: 'El archivo descargado no tendrá contraseña. Fíjate bien a quién se lo envías.',
   attached: (names: string, count: number) => (count === 1
     ? `Hay un archivo adjunto que no se ve en ninguna página: ${names}. Solo pasa al archivo nuevo si lo incluyes, porque puede revelar lo que había en una página eliminada.`
     : `Hay archivos adjuntos que no se ven en ninguna página: ${names}. Solo pasan al archivo nuevo si los incluyes, porque pueden revelar lo que había en una página eliminada.`),

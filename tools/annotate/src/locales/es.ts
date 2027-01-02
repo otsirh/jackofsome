@@ -33,8 +33,8 @@ const texts: Texts = {
     tap: 'Ahora toca la esquina opuesta.',
   },
   target: {
-    click: 'Ahora haz clic en lo que debe señalar. Esc cancela.',
-    tap: 'Ahora toca lo que debe señalar.',
+    click: 'Ahora haz clic en lo que debe señalar la flecha. Esc cancela.',
+    tap: 'Ahora toca lo que debe señalar la flecha.',
   },
 
   keys: {
