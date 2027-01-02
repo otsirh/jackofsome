@@ -64,6 +64,56 @@ test('a Hebrew text begins at the right end of the line and goes on to the left,
   expect(Math.max(...written.map(({ x, width }) => x + width))).toBeCloseTo(END - 2, 0);
 });
 
+test('on a line from the right a number ends where the line begins, and so does the date of today', async ({ page, site }) => {
+  await site.open('/pdf-sign');
+  await site.drop(await form());
+  const paper = page.getByRole('region').first();
+  const right = async (element: Locator) => (await sides(page, element))[1];
+  const box = page.locator('[data-draft]');
+  await expect(async () => {
+    // The lines of a form are found a moment after it is opened.
+    await page.keyboard.press('Escape');
+    await site.clickAt(paper, [470, 139], WIDTH);
+    expect(await right(box)).toBeCloseTo(END - 2, 0);
+  }).toPass();
+  // All of it is beside the label from the first digit on.
+  for (const digits of ['4', '8', '2913/55']) {
+    await page.keyboard.type(digits);
+    expect(await right(box)).toBeCloseTo(END - 2, 0);
+  }
+  await page.keyboard.press('Escape');
+  const item = page.locator('[data-item]');
+  await expect(item).toHaveText('482913/55');
+  expect(await right(item)).toBeCloseTo(END - 2, 0);
+  const written = (await readPdf(await site.download(page.getByRole('button', { name: 'Download PDF' })))).pages[0]!.items.find(({ text }) => text === '482913/55')!;
+  expect(written.x + written.width).toBeCloseTo(END - 2, 0);
+
+  await item.focus();
+  await page.keyboard.press('Delete');
+  await page.getByRole('button', { name: 'Date' }).click();
+  await site.clickAt(paper, [470, 139], WIDTH);
+  await expect(item).toHaveText(/\d/);
+  expect(await right(item)).toBeCloseTo(END - 2, 0);
+});
+
+test('a finished text that gets larger goes on to the left too, and its buttons stay under the pointer', async ({ page, site }) => {
+  await site.open('/pdf-sign');
+  await site.drop(await pdf('empty.pdf', ['']));
+  await site.clickAt(page.getByRole('region').first(), [400, 300], WIDTH);
+  await page.keyboard.type(NAME);
+  await page.keyboard.press('Escape');
+  const item = page.locator('[data-item]');
+  await item.focus();
+  const larger = item.getByRole('button', { name: 'Larger' });
+  const before = (await larger.boundingBox())!;
+  const [left] = await sides(page, item);
+  for (let press = 0; press < 4; press++) await larger.click();
+  const [now, end] = await sides(page, item);
+  expect(now).toBeLessThan(left - 10);
+  expect(Math.abs(end - 400)).toBeLessThan(2);
+  expect(await larger.boundingBox()).toBeNear(before, 1);
+});
+
 test('a text changes sides with its first letter, and its lines are in the same place in the file', async ({ page, site, looks }) => {
   await site.open('/pdf-sign');
   await site.drop(await pdf('empty.pdf', ['']));

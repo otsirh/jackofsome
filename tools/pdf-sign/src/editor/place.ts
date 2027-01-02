@@ -15,7 +15,7 @@ import type { Work } from './entry.ts';
  * has no room, keeps clear of the edge. A person can take it there.
  *
  * A text begins where the person has clicked. One in Arabic or Hebrew goes on to the left from there, and is for the left
- * side of the page what any other is for the right one. So all that is worked out here is about its start: how far that is
+ * side of the page what any other is for the right one. So does a number in a form in one of these languages. So all that is worked out here is about its start: how far that is
  * from the edge at its back.
  */
 
@@ -34,8 +34,9 @@ const marginOf = ({ width, height }: Size) => Math.min(12, width / 20, height / 
 /** How wide the lines of a text can be that starts so far from the edge at its back. */
 const roomOf = (start: number, page: Size) => ({ toEdge: page.width - marginOf(page) - start, width: page.width - 2 * marginOf(page) });
 
+const isFromRight = ({ text, isOnLineFromRight = false }: TextItem) => startsRight(text) || (isOnLineFromRight && !/\p{L}/u.test(text));
 /** Whether a text goes on to the left from where it begins. */
-export const growsLeft = ({ text, right }: TextItem): boolean => right !== undefined && startsRight(text);
+export const growsLeft = (item: TextItem): boolean => item.right !== undefined && isFromRight(item);
 const startOf = (item: TextItem, page: Size): number => (growsLeft(item) ? page.width - item.right! : item.x);
 
 /** Breaks a text into the lines that it has on a page. If it is too high for that, its letters get smaller, a point at a time. */
@@ -81,7 +82,7 @@ export function keepOnPage<T extends Item>(item: T, page: Size, inLines: InLines
 export function moved<T extends Item>(item: T, page: Size, inLines: InLines): T {
   if (item.kind !== 'text') return item;
   const { width, height } = sizeOf(item, page, inLines);
-  const fromRight = startsRight(item.text);
+  const fromRight = isFromRight(item);
   const start = fromRight ? item.x + width : item.x;
   const begun = { ...item, x: start, right: start };
   const { x, y } = keepOnPage({ ...begun, margin: 0 }, page, inLines);

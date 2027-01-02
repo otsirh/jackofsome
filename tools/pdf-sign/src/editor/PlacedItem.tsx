@@ -7,7 +7,7 @@ import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import { placeOf } from './FormField.tsx';
 import { Icon } from './Icon.tsx';
-import { dragCorner, type Size } from './place.ts';
+import { dragCorner, growsLeft, type Size } from './place.ts';
 import { lowerInFile } from './quirks.ts';
 
 interface Props {
@@ -116,6 +116,7 @@ export function PlacedItem({
   };
 
   const inUse = selected || held !== null;
+  const fromRight = item.kind === 'text' && growsLeft(item);
   const style: CSSProperties = { left: item.x * scale, top: item.y * scale };
   if (away) {
     style.visibility = 'hidden';
@@ -162,6 +163,7 @@ export function PlacedItem({
       className={css.item}
       data-selected={(inUse && !away) || undefined}
       data-item={item.id}
+      data-from-right={fromRight || undefined}
       style={style}
       tabIndex={0}
       role="group"
@@ -174,7 +176,9 @@ export function PlacedItem({
     >
       {body}
       {inUse && (
-        <ItemTools above={item.y * scale} beside={(page.width - item.x) * scale} onResize={onResize} onMove={onMove} onRemove={onRemove} />
+        <ItemTools
+          above={item.y * scale} beside={(fromRight ? item.right! : page.width - item.x) * scale} onResize={onResize} onMove={onMove} onRemove={onRemove}
+        />
       )}
       {inUse && item.kind === 'image' && (
         <span className={css.handle} title={t.resize} onPointerDown={(event) => press(event, true)} />

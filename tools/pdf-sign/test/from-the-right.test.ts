@@ -37,6 +37,18 @@ describe('a text that is read from the right', () => {
     for (const text of ['', '12', 'I', 'Ivan', 'Ivan ישראל']) expect(sides(type(open(485), text)), text).toEqual([485, 485 + text.length * 6]);
   });
 
+  test('and so does a number or a date on a line of a form that is read from the right', () => {
+    const start: TextItem = { ...open(485), isOnLineFromRight: true };
+    for (const text of ['', '7', '25.12.2026', '+359 888 123', HEBREW]) expect(sides(type(start, text)), text).toEqual([485 - text.length * 6, 485]);
+    for (const text of ['I', 'Ivan', '7 Ivan']) expect(sides(type(start, text)), text).toEqual([485, 485 + text.length * 6]);
+    // Also in larger letters, with more of them, and where a person has taken it.
+    const number = type(start, '482913');
+    expect(sides(resized(number, true, A4, halves))[1]).toBe(485);
+    const taken = moved({ ...place(number), x: 200 }, A4, halves);
+    expect(sides(taken)).toEqual([200, 236]);
+    expect(sides(type(taken, '48291355'))).toEqual([188, 236]);
+  });
+
   test('changes sides with its first letter, and is back as it was without it', () => {
     const words = Array(30).fill('ישראלי').join(' ');
     let item = open(400);
@@ -129,6 +141,13 @@ describe('a printed line', () => {
     expect([359, 250, 141].map((x) => starts(x))).toEqual([[359, 359], [250, 250], [141, 141]]);
   });
 
+  test('has a number go to the left from its start, and in a form in two languages only at that end', () => {
+    const from = (begins?: 'right' | 'both') => [110, 250, 395].map((x) => snapToBlank([{ ...line, begins }], x, 199)!.isFromRight);
+    expect(from()).toEqual([false, false, false]);
+    expect(from('right')).toEqual([true, true, true]);
+    expect(from('both')).toEqual([false, false, true]);
+  });
+
   test('has the text along it at the left end too, and not over the label of another line', () => {
     expect([95, 110, 139].map((x) => starts(x))).toEqual([[102, undefined], [102, undefined], [102, undefined]]);
     // A short one has both ends within reach.
@@ -151,6 +170,37 @@ describe('a printed line', () => {
       [50, 50 + width('.'.repeat(40))], [50, 50 + width('....')], [first - width('.......'), first], [50, 50 + width('.......')],
     ].map((sides) => sides.map((side) => Number(side.toFixed(1)))));
   });
+});
+
+test('a printed line is known to be from the right by the label beside it, and without one by the rest of the page', async () => {
+  const dots = '.'.repeat(20);
+  /** What is found on a page that says this, one under the other. Each line of it is made of pieces: where each begins, and what it says. */
+  const begins = async (...rows: [x: number, text: string][][]) => {
+    const doc = await PDFDocument.create();
+    doc.registerFontkit(fontkit);
+    const font = await doc.embedFont(await loadFont('base'));
+    const page = doc.addPage([600, 800]);
+    for (const [row, pieces] of rows.entries()) for (const [x, text] of pieces) page.drawText(text, { x, y: 700 - 40 * row, size: 10, font });
+    const opened = await getDocument({ data: await doc.save(), verbosity: 0 }).promise;
+    return (await findBlanks(await opened.getPage(1), (text) => font.widthOfTextAtSize(text, 10))).map(({ begins = 'left' }) => begins);
+  };
+  const width = 20 * 2.78;
+  const right: [number, string] = [205 + width, 'תאריך:'];
+  const left: [number, string] = [160, 'Date: '];
+  const line: [number, string] = [200, dots];
+  const sentence: [number, string] = [50, 'אני החתום מטה מאשר כי כל הפרטים נכונים'];
+  // In one piece, in two, and with a colon of its own.
+  expect(await begins([[200, `תאריך: ${dots}`]], [line, right], [line, [203 + width, ':'], [208 + width, 'תאריך']])).toEqual(['right', 'right', 'right']);
+  expect(await begins([[200, `Date: ${dots}`]], [left, line])).toEqual(['left', 'left']);
+  // Two lines with their labels, in one piece and in four.
+  expect(await begins([[100, `עיר ${dots} רחוב ${dots}`]], [line, right, [300, dots], [305 + width, 'עיר']])).toEqual(['right', 'right', 'right', 'right']);
+  expect(await begins([[100, `City ${dots} Street ${dots}`]], [sentence])).toEqual(['left', 'left']);
+  // A form in two languages has a label at either end.
+  expect(await begins([left, line, right])).toEqual(['both']);
+  // The next line of an address has none.
+  expect(await begins([sentence], [line])).toEqual(['right']);
+  expect(await begins([sentence], [left, line])).toEqual(['left']);
+  expect(await begins([line])).toEqual(['left']);
 });
 
 const ARABIC = 'محمد أحمد عبد الله';

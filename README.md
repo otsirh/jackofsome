@@ -1782,7 +1782,10 @@ forms for it have their labels at the right, and a dotted line goes on from its 
 a click means its start. Which way a text is read shows only with its first letter. So it knows both places, `x` and
 `right`, and that letter settles which one counts (`growsLeft()` in `place.ts`). At the left end of a printed line such
 a text goes along the line like any other, as there the label of something else may stand beside it. A number and a date
-are read from the left, and begin at the click.
+have no letters that say how they are read. On a line of such a form they end where it begins, or they would go over its
+label. That it is one shows in the label beside it, or else in the rest of the page (`begins` in `blanks.ts`). A form in
+two languages has a label at either end, and there they do so only near the right one. Anywhere else they begin at the
+click.
 A click puts something on a page only if the press was on the page too. Whoever chooses a part of a text with the mouse
 often lets go beside its box, and then Chromium and Safari's engine send the click to the page. And whatever opens the
 next text keeps the one that is open (`openDraft()` in `Editor.tsx`). The bin on a text that is being typed can be

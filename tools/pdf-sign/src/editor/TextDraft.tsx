@@ -37,10 +37,12 @@ export function TextDraft({ draft, describedBy, page, scale, onType, onResize, o
 
   const exact = useExactLetters();
   const block = textBlock(draft, page, lang);
-  const { around, input: own } = typingBox(block, scale, startsRight(draft.text), exact);
+  const fromRight = growsLeft(draft);
+  // A number that stands on a line from the right is read from the left all the same. It ends where the line begins.
+  const isNumber = fromRight && !startsRight(draft.text) && block.lines.length === 1;
+  const { around, input: own } = typingBox(block, scale, startsRight(draft.text) || isNumber, exact);
   const fontFamily = documentFontFamily(draft.text, lang);
   const lower = lowerInFile(block.size * scale, exact(block.size * scale), fontFamily);
-  const fromRight = growsLeft(draft);
   // The box is wider than a single letter, and has that room where the next ones go.
   const left = fromRight ? draft.right! * scale - Number(around.width) : draft.x * scale;
   return (
@@ -67,7 +69,7 @@ export function TextDraft({ draft, describedBy, page, scale, onType, onResize, o
         aria-label={t.text}
         aria-describedby={describedBy}
         value={draft.text}
-        style={{ ...own, top: Number(own.top) + lower }}
+        style={{ ...own, top: Number(own.top) + lower, ...(isNumber && { textAlign: 'right' }) }}
         {...STAYS_HERE}
         {...typed(plainText, onType)}
       />

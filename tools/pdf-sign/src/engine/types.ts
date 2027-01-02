@@ -138,6 +138,8 @@ export interface TextItem extends ItemBase {
    * this it begins at `x` like any other. It is known before the first letter is, which settles the direction.
    */
   right?: number;
+  /** It stands on a line of a form that is read from the right. So is a number on it then, or a date, which have no letters to say so. */
+  isOnLineFromRight?: boolean;
 }
 
 export interface MarkItem extends ItemBase {

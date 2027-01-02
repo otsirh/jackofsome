@@ -250,7 +250,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     // Elsewhere the click marks the middle of the letters.
     const baseline = line ? line.baseline : y + 0.3 * size;
     const { x: left, right } = line ?? { x, right: x };
-    const item = withRoom({ id, page, kind: 'text', x: left, right, y: baseline - BASELINE * size, size, text: '' }, pdf.pages[page]!, inLines);
+    const start = { x: left, right, ...(line?.isFromRight && { isOnLineFromRight: true }) };
+    const item = withRoom({ id, page, kind: 'text', ...start, y: baseline - BASELINE * size, size, text: '' }, pdf.pages[page]!, inLines);
     if (tool === 'date') add({ ...item, text: today(lang) });
     else openDraft(item);
   };
