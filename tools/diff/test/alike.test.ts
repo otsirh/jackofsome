@@ -126,6 +126,12 @@ test('nothing is said of pieces where only what is ignored differs', () => {
   expect(compare('CAFE\u0301', 'café', { ignoreCase: true, ignoreSpaces: false })).toMatchObject({ changed: 0, inPieces: { letter: 'é', lines: [1] } });
 });
 
+test('the letter that is named is as it stands in the text, without what nobody can see from behind a marked word', () => {
+  const { rows, inPieces } = compare('a\0aa\u00c0\u0de0aaa\u200c', 'a\0aaA\u0300 aa\u200c', exact)!;
+  expect(rows.map(({ right }) => right!.parts.map(({ text, changed }) => (changed ? '[…]' : text)).join(''))).toEqual(['a\0aaA\u0300[…]\u200c']);
+  expect(inPieces).toEqual({ letter: '\u00c0', lines: [1] });
+});
+
 test('characters that Unicode merely lets stand for each other are not called the same', () => {
   // A Greek question mark in place of a semicolon stops a program, and nobody sees why.
   expectMarks(['return x{\u037e}', '\u037e other'], ['return x[;]']);
