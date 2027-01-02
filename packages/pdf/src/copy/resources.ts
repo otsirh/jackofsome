@@ -157,7 +157,8 @@ export class UsedResources {
     return list;
   }
 
-  private askedIn(content: PDFObject): Asked | undefined {
+  /** All that a content asks for. Undefined if it cannot be read. */
+  askedIn(content: PDFObject): Asked | undefined {
     if (!this.read.has(content)) this.read.set(content, readNames(content));
     return this.read.get(content);
   }
@@ -266,7 +267,7 @@ export const allLooksOf = (note: PDFDict): (PDFObject | undefined)[] =>
 
 export const valuesOf = (object: PDFObject | undefined): (PDFObject | undefined)[] => (object instanceof PDFDict ? object.keys().map((key) => object.lookup(key)) : []);
 
-type Asked = (readonly [kind: PDFName, one: PDFName])[];
+export type Asked = (readonly [kind: PDFName, one: PDFName])[];
 
 const SLASH = 0x2f;
 /** A word ends at white space or at one of ( ) < > [ ] { } / % */

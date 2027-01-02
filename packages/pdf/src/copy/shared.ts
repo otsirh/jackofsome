@@ -4,7 +4,7 @@ import { blank } from './blank.ts';
 import { haveSameBytes, streamsBelow } from './carriers.ts';
 import { contentsOf, drawnOn, inside, isHidden, isPicture, lookOf, notesOf, paints, resourcesOf, shownWith, type Drawn } from './drawn.ts';
 import { at, corners, inverse, isEmpty, isNothing, partIn, SAME, sizeOf, without, type Box, type Shape } from './geometry.ts';
-import { allLooksOf, UsedResources, valuesOf, withParents } from './resources.ts';
+import { allLooksOf, UsedResources, valuesOf, withParents, type Asked } from './resources.ts';
 
 const name = PDFName.of;
 
@@ -87,7 +87,7 @@ interface Side {
   places: Map<PDFRawStream, Place[]>;
 }
 
-/** What there is of it in some drawings, and all that was met on the way, whether it counts or not. */
+/** What there is of it in some drawings, and all that was met on the way, whether it is of any use or not. */
 interface Found {
   drawn: Drawn[];
   met: Set<PDFRawStream>;
@@ -95,7 +95,7 @@ interface Found {
 
 /** No program puts as many drawings into one another. */
 const DEEPEST = 200;
-/** With more on it than this, a page is no document any more, or it draws itself without end. */
+/** With more on it than this, a page is no document any more. */
 const MOST = 20_000;
 const EVERYWHERE: Box = [-1e9, -1e9, 1e9, 1e9];
 const CHAR_PROCS = name('CharProcs');
@@ -152,9 +152,12 @@ class Reader {
     const places = new Map<PDFRawStream, Place[]>();
     const add = (object: PDFRawStream, drawn?: Drawn) => places.set(object, [...(places.get(object) ?? []), { page, drawn }]);
     for (const drawn of unseen?.drawn ?? []) add(drawn.object, drawn);
-    // All that a page asks for comes along with it, also if nobody can say where that would be.
+    // All that a page asks for comes along with it, also if nobody can say where that would be. If that goes for any of its looks,
+    // it goes for all that the page has: what is to be seen on it may be there once more.
+    const lists = [resourcesOf(page), this.form?.lookup(name('DR'))].filter((list) => list instanceof PDFDict);
     for (const object of objects) {
-      if (object instanceof PDFRawStream && this.wanted.has(object) && ![seen, unseen].some((found) => found?.met.has(object))) add(object);
+      if (!(object instanceof PDFRawStream) || (unseen && [seen, unseen].some((found) => found?.met.has(object)))) continue;
+      for (const one of [object, ...this.wantedIn({ object, lists })]) if (this.wanted.has(one)) add(one);
     }
     return places;
   });
@@ -166,15 +169,18 @@ class Reader {
       return allLooksOf(note).flatMap((look) => (look instanceof PDFRawStream && look !== shown ? shownWith(page, note, look) ?? [] : []));
     });
     const list = resourcesOf(page);
-    const letters = [...objects].flatMap((font): Drawn[] => {
-      if (!(font instanceof PDFDict) || !font.has(CHAR_PROCS)) return [];
-      const lists = [font.lookup(name('Resources')), list].filter((one) => one instanceof PDFDict);
-      if (!lists.some((one) => hasAny(this.below(one), this.wanted))) return [];
+    const alone = [...objects].flatMap((object): Drawn[] => {
+      if (!(object instanceof PDFDict)) return [];
+      const lists = [object.lookup(name('Resources')), list].filter((one) => one instanceof PDFDict);
       // Each by itself, as if there was nothing around it: a font comes along with all its letters, whichever of them a page has.
-      return valuesOf(font.lookup(CHAR_PROCS)).filter((letter) => letter instanceof PDFRawStream)
-        .map((object) => ({ object, kind: 'drawing', matrix: SAME, box: EVERYWHERE, limits: [], how: [], lists, at: 0 }));
+      // And what a change of colour is made see-through with counts only for some readers.
+      const drawings = [...valuesOf(object.lookup(CHAR_PROCS)), maskIn(object.lookup(name('ExtGState')))].filter((one) => one instanceof PDFRawStream);
+      if (drawings.length === 0 || ![...lists, ...drawings].some((one) => hasAny(this.below(one), this.wanted))) return [];
+      return drawings.map((object) => ({ object, kind: 'drawing', matrix: SAME, box: EVERYWHERE, limits: [], how: [], lists, at: 0 }));
     });
-    return this.find(() => (letters.some(({ object }) => this.wordsIn(object).hasOddNumber) ? undefined : [looks, ...letters.map(inside)]));
+    const found = this.find(() => (alone.some(({ object }) => this.wordsIn(object).hasOddNumber) ? undefined : [looks, ...alone.map(inside)]));
+    for (const { object } of alone) found?.met.add(object);
+    return found;
   }
 
   /** What a page shows of it. */
@@ -190,13 +196,13 @@ class Reader {
       for (const drawings of open ?? []) {
         for (const drawn of drawings) {
           const { object, kind } = drawn;
-          if (this.wanted.has(object)) found.met.add(object);
+          found.met.add(object);
           // A pattern itself is some small thing again and again. Only the pictures in it count.
           if (this.wanted.has(object) && !whole.has(object) && kind !== 'pattern') {
             found.drawn.push(drawn);
             if (showsAll(drawn)) whole.add(object);
           }
-          if ((kind === 'drawing' || kind === 'pattern') && this.wantedIn(object).some((other) => !whole.has(other))) {
+          if ((kind === 'drawing' || kind === 'pattern') && this.wantedIn(drawn).some((other) => !whole.has(other))) {
             if (this.wordsIn(object).hasOddNumber || isEndless(drawn)) return undefined;
             open!.push(inside(drawn));
           }
@@ -225,20 +231,39 @@ class Reader {
     const owners = notes.length > 0 ? [...notes.flatMap(allLooksOf), ...notes.flatMap(withParents), this.form] : [];
     return new Set(owners.flatMap((owner) => [...this.below(owner)]));
   });
-  private readonly wantedIn = once((object: PDFRawStream) => [...this.below(object)].filter((other) => other !== object && this.wanted.has(other)));
+  /** What may be in a drawing: whatever is in its own list, and from the lists around it what that one lacks of all that is asked for. */
+  private wantedIn({ object, lists }: Pick<Drawn, 'object' | 'lists'>): PDFRawStream[] {
+    const own = object.dict.lookup(name('Resources'));
+    const lacking = this.used.askedIn(object)?.filter((asked) => !entryIn(own, asked));
+    const around = lacking ? lacking.flatMap((asked) => lists.map((list) => entryIn(list, asked))) : lists;
+    return [object, ...around].flatMap(this.wantedBelow).filter((other) => other !== object);
+  }
+  private readonly wantedBelow = once((owner: PDFObject | undefined) => [...this.below(owner)].filter((other) => this.wanted.has(other)));
   private readonly wordsOn = once((page: PDFPageLeaf) => wordsOf(joined(contentsOf(page).map((part) => unpacked(part)))));
   private readonly wordsIn = once((object: PDFRawStream) => wordsOf(unpacked(object)));
 }
 
-function hasAny(streams: ReadonlySet<PDFRawStream>, wanted: Iterable<PDFRawStream>): boolean {
-  for (const one of wanted) if (streams.has(one)) return true;
-  return false;
+/** What is called like this in a list of resources. */
+function entryIn(list: PDFObject | undefined, [kind, one]: Asked[number]): PDFObject | undefined {
+  const entries = list instanceof PDFDict ? list.lookup(kind) : undefined;
+  return entries instanceof PDFDict ? entries.lookup(one) : undefined;
+}
+
+/** What a setting makes everything see-through with that is drawn in it. */
+function maskIn(setting: PDFObject | undefined): PDFObject | undefined {
+  const mask = setting instanceof PDFDict ? setting.lookup(name('SMask')) : undefined;
+  return mask instanceof PDFDict ? mask.lookup(name('G')) : undefined;
 }
 
 /** Whether it is inside itself, as in a damaged file, or too deep inside of others. Going on would take more memory with every step. */
 function isEndless({ object, within }: Drawn): boolean {
   let depth = 0;
   for (let around = within; around; around = around.within) if (around.object === object || ++depth > DEEPEST) return true;
+  return false;
+}
+
+function hasAny(streams: ReadonlySet<PDFRawStream>, wanted: Iterable<PDFRawStream>): boolean {
+  for (const one of wanted) if (streams.has(one)) return true;
   return false;
 }
 

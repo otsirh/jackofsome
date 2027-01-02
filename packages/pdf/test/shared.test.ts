@@ -280,6 +280,40 @@ describe('what only a page that is left out shows of a picture is no longer in i
     expect(picturesIn(doc).map((one) => numbersOf(one, rows))).toEqual([nearest(ROWS, [0, 40]), nearest(ROWS, [0, 119]), nearest(ROWS, [79, 119])]);
   });
 
+  // By the standard a drawing may leave out its list, and then that of the page counts. For readers it also does if only the name is missing.
+  const LISTS: [string, Dict][] = [['without a list', {}], ['whose list does not have it', { Resources: { Font } }]];
+  test.each(LISTS.flatMap(([how, more]): [string, number[][], number, Dict][] => [
+    [`the part that a page shows in a drawing ${how} stays`, [[0, 1], [2, 2]], 80, more],
+    [`the part that a page which is left out shows in a drawing ${how} goes`, [[0, 0], [0, 2]], 40, more],
+  ]))('and %s', async (_, pages, last, more) => {
+    const rows = noise(GRAY);
+    const doc = await read((made) => {
+      const Im = picture(made, rows);
+      for (const [plain, inside] of pages) {
+        draw(made, `${part(plain!)} /Form Do`, { XObject: { Im, Form: stream(made, part(inside!), { Type: 'XObject', Subtype: 'Form', BBox: WHOLE, ...more }) } });
+      }
+    });
+    expect(await leaveBehind(doc, [0])).toEqual([]);
+    expect(picturesIn(doc).map((one) => numbersOf(one, rows))).toEqual([nearest(ROWS, [0, last])]);
+  });
+
+  test.each<[string, number, [number, number]]>([
+    ['goes with a page that is left out', 0, [39, 80]], ['stays with a page that is kept', 1, [0, 119]],
+  ])('and what a note takes from the list of the form %s', async (_, kept, left) => {
+    const rows = noise(GRAY);
+    const doc = await read((made) => {
+      const Im = picture(made, rows);
+      made.catalog.set(PDFName.of('AcroForm'), made.context.obj({ Fields: [], DR: { XObject: { Form: form(made, part(0), { XObject: { Im } }) } } }));
+      // The other one only has the same list, and asks for nothing in it.
+      const looks = ['', '/Form Do'].map((content) => stream(made, content, { Type: 'XObject', Subtype: 'Form', BBox: WHOLE }));
+      for (const N of looks) {
+        draw(made, part(1), { XObject: { Im } }).node.addAnnot(made.context.register(made.context.obj({ Type: 'Annot', Subtype: 'Widget', Rect: WHOLE, AP: { N } })));
+      }
+    });
+    expect(await leaveBehind(doc, [kept])).toEqual([]);
+    expect(picturesIn(doc).map((one) => numbersOf(one, rows))).toEqual([nearest(ROWS, left)]);
+  });
+
   /** From the page to itself, turned around its middle by so many degrees, or in a mirror. */
   const turned = (degrees: number, across = 1): Matrix => {
     const [cos, sin] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
@@ -516,6 +550,21 @@ describe('a page is named if it carries something of another one all the same', 
     expect(stored(doc)).toEqual(before);
   });
 
+  // Of a look that nobody can read, nobody knows either which part of the picture it has.
+  test.each([['says a number oddly', '1 0 0 1 2-5 0 cm '], ['is inside itself', '/Own Do ']])('because what shows under the pointer %s', async (_, odd) => {
+    const doc = await read((made) => {
+      const Im = picture(made, noise(GRAY));
+      const own = made.context.nextRef();
+      made.context.assign(own, made.context.stream(odd + part(2), { Type: 'XObject', Subtype: 'Form', BBox: WHOLE, Resources: { XObject: { Im, Own: own } } }));
+      for (const index of [0, 1]) {
+        const note = made.context.obj({ Type: 'Annot', Subtype: 'Widget', Rect: WHOLE, AP: { N: form(made, ''), ...(index === 0 && { R: own }) } });
+        draw(made, part(index), { XObject: { Im } }).node.addAnnot(made.context.register(note));
+      }
+    });
+    const before = stored(doc);
+    expect(await leaveBehind(doc, [0])).toEqual([0]);
+    expect(stored(doc)).toEqual(before);
+  });
   test('because something else shows under the pointer', async () => {
     const doc = await read((made) => {
       const Im = picture(made, noise(GRAY));
@@ -538,6 +587,20 @@ test.each([['itself', 1], ['one that it is in', 3]])('a page is named, and that 
     for (const index of [0, 1]) draw(made, `${part(index)} /Form0 Do`).node.set(PDFName.of('Resources'), list);
   });
   expect(await leaveBehind(doc, [0])).toEqual([0]);
+});
+
+test('nothing is blanked that a page also has in what a change of colour is made see-through with, and the page is named', async () => {
+  const doc = await read((made) => {
+    const XObject = { Im: picture(made, noise(GRAY)) };
+    const G = form(made, 'q 200 0 0 300 20 20 cm /Im Do Q', { XObject }, { Group: { S: 'Transparency', CS: 'DeviceGray' } });
+    const Shading = { ShadingType: 2, ColorSpace: 'DeviceGray', Coords: [0, 0, WIDTH, 0], Function: { FunctionType: 2, Domain: [0, 1], N: 1 } };
+    const P = { Type: 'Pattern', PatternType: 2, Shading, ExtGState: { SMask: { S: 'Luminosity', G } } };
+    draw(made, `${part(0)} /Pattern cs /P scn 0 0 300 400 re f`, { XObject, Pattern: { P } });
+    draw(made, part(1), { XObject });
+  });
+  const before = stored(doc);
+  expect(await leaveBehind(doc, [0])).toEqual([0]);
+  expect(stored(doc)).toEqual(before);
 });
 
 /** A note as large as the page, or as `more` says. */
