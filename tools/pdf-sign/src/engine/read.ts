@@ -184,22 +184,21 @@ const TYPES: Record<Widget['kind'], string> = { text: 'Tx', password: 'Tx', chec
 /** What pdf.js calls its type. */
 const typeOf = (widget: Widget): string => (widget.kind === 'text' && widget.options ? 'Ch' : TYPES[widget.kind]);
 
-/**
- * Whether the name of each option says which one is meant, and what the file has for it as well. An empty name means an empty
- * field, and nothing else does.
- */
+/** Whether the name of each option says which one is meant. An empty name means an empty field, and nothing else does. */
 function haveOwnNames(options: Option[]): boolean {
   const named = new Map(options.map(({ label, value }) => [label, value]));
-  const kept = new Map(options.map(({ label, value }) => [value, label]));
-  return options.every(({ label, value }) => named.get(label) === value && kept.get(value) === label && (label === '') === (value === ''));
+  return options.every(({ label, value }) => named.get(label) === value && (label === '') === (value === ''));
 }
 
 /**
  * The option that is meant by what is written in a list. Somebody can also write down what the form keeps an option under, and
- * then readers show the name of that option. The screen and the file have to agree on it, so both ask here.
+ * then readers show the name of that option. Where several stand for the same, it is the name of the first. The screen and the
+ * file have to agree on it, so both ask here.
  */
-export const optionFor = ({ options = [] }: TextWidget, text: string): Option | undefined =>
-  (text === '' ? undefined : options.find(({ label }) => label === text) ?? options.find(({ value }) => value === text));
+export function optionFor({ options = [] }: TextWidget, text: string): Option | undefined {
+  const meant = text === '' ? undefined : options.find(({ label }) => label === text)?.value ?? text;
+  return options.find(({ value }) => value === meant);
+}
 
 /**
  * The option that a list holds. Some programs write down the name of it instead of what it stands for. But that can also be the

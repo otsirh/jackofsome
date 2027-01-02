@@ -2115,8 +2115,9 @@ field is one of text that has the options at hand. A list lies over it, of which
 pressed. Browsers do have a field like that (`<datalist>`), but it offers only what begins with the letters that are
 in it already. Whoever writes the name of an option has chosen that option, and the file says so (`optionFor()` in
 `engine/read.ts`). The same goes for what the form keeps it under, which may be a code of two letters. Readers show
-the name for that, and so does the field as soon as it is left. Where two options have the same name, or stand for the
-same, nobody could tell which one is meant, so such a list stays one to choose from.
+the name for that, and so does the field as soon as it is left. If several options stand for the same, it is the name of
+the first. Where two options have the same name, nobody could tell which one is meant, so such a list stays one to
+choose from.
 A form can work out its totals by itself. It has scripts for that, and they come from a stranger. They run in QuickJS,
 an engine for JavaScript that pdf.js has for Firefox, in a worker of their own (`engine/form-scripts.ts`). In there they
 see nothing of the page, and of all that they ask for only one thing is done: what they put into a field. No message is

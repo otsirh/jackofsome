@@ -8,6 +8,8 @@ import { rawPdf } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { exportPdf, UnsupportedCharactersError } from '../src/engine/export.ts';
 import { writtenTexts } from '../src/engine/needed.ts';
 import { openPdf, type OpenedPdf } from '../src/engine/open.ts';
+import { optionFor } from '../src/engine/read.ts';
+import type { TextWidget } from '../src/engine/types.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
 const font = new Uint8Array(readFileSync(createRequire(import.meta.url).resolve('@expo-google-fonts/arimo/400Regular/Arimo_400Regular.ttf')));
@@ -59,6 +61,15 @@ test.each([
   expect(await filled(form('(Burgas)'), typed)).toEqual([held, drawn]);
 });
 
+// Readers show the name of the first one, whichever was meant. The field has to do so too, as soon as it is left.
+test('of two options that stand for the same the first is meant, and one can still write something else', async () => {
+  const same = form('(Burgas)', { options: '[[(1) (Varna)] [(1) (Ruse)] [(2) (Sofia)]]' });
+  const [widget] = (await openPdf(same)).widgets;
+  expect(['Ruse', '1', 'Sofia', 'Pernik', ''].map((text) => optionFor(widget as TextWidget, text)?.label)).toEqual(['Varna', 'Varna', 'Sofia', undefined, undefined]);
+  expect(await filled(same, 'Ruse')).toEqual([['1'], 'Varna']);
+  expect(await filled(same, 'Pernik')).toEqual([['Pernik'], 'Pernik']);
+});
+
 test('a letter that no font has is not lost in it without a word, unless it is in the name of an option', async () => {
   const lost = await fill(await openPdf(form('(Burgas)')), 'Town \u{1f600}').catch((error: unknown) => error);
   expect(lost).toBeInstanceOf(UnsupportedCharactersError);
@@ -79,7 +90,6 @@ test.each([
   ['all of it is seen at once', { flags: TAKES_OTHERS }],
   // By what is written nobody could tell which one is meant.
   ['two of its options have the same name', { options: '[[(1) (Varna)] [(2) (Varna)]]' }],
-  ['two of its options stand for the same', { options: '[[(1) (Varna)] [(1) (Ruse)]]' }],
   ['one of its options has no name', { options: '[[(1) ()] [(2) (Varna)]]' }],
   ['one of its options stands for nothing', { options: '[[() (None)] [(2) (Varna)]]' }],
 ])('a list stays one to choose from, and tells what it holds, if %s', async (_, how) => {
