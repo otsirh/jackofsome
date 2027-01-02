@@ -70,7 +70,7 @@ export function findFields(doc: PDFDocument, shown: Widget[]): FoundFields {
   // As on the screen: one that is marked is enough for all the places of that name.
   for (const fields of groupedBy(all, fullName).values()) {
     const texts = fields.filter(({ kind }) => kind === 'text');
-    const isPassword = texts.some(({ parts }) => parts.some((part) => flagsOf(part) & AcroTextFlags.Password));
+    const isPassword = texts.some(({ widgets }) => widgets.some((widget) => flagsOf(widget) & AcroTextFlags.Password));
     for (const field of texts) field.isPassword = isPassword;
   }
   const sharing = groupedBy(all, namedObject);

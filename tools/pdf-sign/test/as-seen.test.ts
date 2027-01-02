@@ -68,6 +68,12 @@ describe('a text', () => {
     expect([again.values.a, ...looks.map(({ lines }) => lines.map((line) => line.text))]).toEqual(['two\nlines', ['two', 'lines'], ['two lines']]);
   });
 
+  test('is no password if none of its places says so, but only the field above them', async () => {
+    const field = { 20: '<< /FT /Tx /T (a) /Ff 8192 /V (Old) /Kids [21 0 R] >>', 21: place(10, '/Parent 20 0 R /Ff 4096', 120, 60), 22: place(100, '/FT /Tx /T (b)') };
+    const { pdf, looks } = await saved(formFile(field, { form: '/NeedAppearances true' }), { b: 'Ab' });
+    expect([pdf.values, ...looks.map(({ lines }) => lines.map((line) => line.text))]).toEqual([{ a: 'Old', b: '' }, ['Old'], ['Ab']]);
+  });
+
   test.each(['\n\nAb', '   \nAb'])('is in the file although a low field has room only for its empty first line: %j', async (words) => {
     const { again, looks: [look] } = await saved(formFile({ 20: text('/Ff 4096', 16, 8) }), { a: words });
     expect([again.values.a, look!.lines.map((line) => line.text.trim()).join('')]).toEqual([words, '']);
