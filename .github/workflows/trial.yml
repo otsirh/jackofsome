@@ -1,0 +1,61 @@
+name: Trial
+
+# For a branch that is thrown away: some browser tests on GitHub's computers, on the code as it is and, if asked for, with trial.patch taken back.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  specs:
+    name: ${{ matrix.browser }}, ${{ matrix.state }}, ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit, phone]
+        state: [after]
+        part: [1]
+    runs-on: ${{ contains(matrix.browser, 'windows') && 'windows-latest' || contains('webkit phone', matrix.browser) && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - if: matrix.state == 'after' && matrix.part == 1
+        run: node_modules/.bin/tsc --noEmit
+      - run: node_modules/.bin/playwright install --with-deps --only-shell "$BROWSER"
+        if: matrix.browser != 'edge_windows'
+        env:
+          BROWSER: ${{ contains('phone phone_linux webkit_linux', matrix.browser) && 'webkit' || matrix.browser == 'firefox_windows' && 'firefox' || matrix.browser }}
+      - if: matrix.state == 'before'
+        run: git apply -R trial.patch
+      - run: |
+          words=()
+          while IFS= read -r word; do words+=("${word%$'\r'}"); done < trial.txt
+          npm run e2e -- --project="${BROWSER%_*}" --shard="$PART" "${words[@]}"
+        env:
+          BROWSER: ${{ matrix.browser }}
+          PART: ${{ matrix.part }}/1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: ${{ matrix.browser }}-${{ matrix.state }}-${{ matrix.part }}
+          path: |
+            test-results
+            told
+          if-no-files-found: ignore
+          retention-days: 3

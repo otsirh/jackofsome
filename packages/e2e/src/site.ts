@@ -39,6 +39,7 @@ export class Site {
   /** Opens an address, such as `/resize`, waits for the tool, and makes sure that it came in the language and the colours asked for. */
   async open(address = '/', { lang, scheme = 'light', storage = {} }: OpenOptions = {}): Promise<void> {
     const saved = lang ? { ...storage, 'jackofsome:shell:lang': lang } : storage;
+    this.guard.ignoreKept(storage);
     await this.page.emulateMedia({ colorScheme: scheme });
     // Before the first line of the site runs, and only this time: what the person changes later has to last.
     const script = await this.page.addInitScript((entries) => {

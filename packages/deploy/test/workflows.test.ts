@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 import browserTests from '../../../playwright.config.ts';
 import { CHROME_PARTS, testsIn } from '../../e2e/src/container.ts';
 import { IMAGES, type Oldest } from '../../e2e/src/oldBrowser.ts';
+import { filesOf, read as readCode } from '../../kit/test/code.ts';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const WORKFLOWS = join(ROOT, '.github/workflows');
@@ -200,9 +201,25 @@ test.each([['promises', random], ['iPhones', iphones]])('once a week, and whenev
 test('the promises are tried with inputs of their own, and only that', () => {
   const { steps } = read(random);
   expect(Object.keys(steps)).toEqual(['promises']);
-  expect(steps.promises!.map(what)).toEqual(['actions/checkout', 'actions/setup-node', 'npm ci --ignore-scripts', 'npm test -- random left-out']);
+  expect(steps.promises!.map(what)).toEqual(['actions/checkout', 'actions/setup-node', 'npm ci --ignore-scripts', expect.stringMatching(/^npm test -- /)]);
   // The number of the run goes up by one, and that of an input within a run, too. The zeros keep them apart.
   expect(steps.promises!.at(-1)).toMatchObject({ 'env.SEED': '${{ github.run_number }}0000000', 'env.SECONDS': expect.stringMatching(/^\d+$/) });
+});
+
+test('no file with a promise in it is forgotten there, and there is time for all of them', () => {
+  const { settings, steps } = read(random);
+  const { run = '', 'env.SECONDS': seconds } = steps.promises!.at(-1)!;
+  const [, workers, words = ''] = /^npm test -- --maxWorkers=(\d) ([\w -]+)$/.exec(run) ?? [];
+  const promises = filesOf('{apps,packages,tools}/**/*.test.ts')
+    .map((file) => [file, readCode(file).match(/\bpromise[(<]/g)?.length ?? 0] as const).filter(([, count]) => count > 0);
+  // It takes every file that has one of the words in its path.
+  expect(promises.map(([file]) => file).filter((file) => !words.split(' ').some((word) => file.includes(word)))).toEqual([]);
+  // Each has so many seconds, and those of a file come one after another. At worst the file with the most of them begins last.
+  const counts = promises.map(([, count]) => count);
+  const most = Math.max(...counts);
+  const all = counts.reduce((sum, count) => sum + count, 0);
+  // The rest of the time is for the other tests in these files.
+  expect(((all - most) / Number(workers) + most) * Number(seconds) / 60).toBeLessThan(0.85 * Number(settings['jobs.promises.timeout-minutes']));
 });
 
 test('once a week a screen reader goes through the site in two browsers, with what its own lock file names', () => {

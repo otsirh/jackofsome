@@ -501,6 +501,21 @@ words of a sentence there as well. Chrome asks Google, if a person has chosen th
 `writingsuggestions="false"` tell them to leave a field alone. So every field that a person writes in gets all three
 from `STAYS_HERE` in the kit, and a test looks for one that does not (`packages/kit/test/not-kept.test.ts`).
 
+### What stays in the browser
+
+Of a file nothing does, neither its name nor a word of it. All that is there at the next visit is in `localStorage`:
+
+- `jackofsome:shell:lang`, the language, once somebody has chosen one
+- `jackofsome:resize:form` and `jackofsome:pdf-compress:form`, the limits as they were typed, and the kind of picture
+- `jackofsome:pdf-sign:signature`, the picture of a signature, only for whoever asks for that (see "pdf-sign")
+- `jackofsome:files:aside`, which folder a page has for finished files that have no room elsewhere (see "Dropped and
+  pasted files")
+
+Besides, the service worker keeps the files of the site itself (see "Without a connection"). At the end of every browser
+test the guard looks for anything else, also in `sessionStorage`, IndexedDB, the caches, the cookies and the private
+files of the site. What is new there belongs into this list and into `KEPT` in `packages/e2e/src/guard.ts`, with how it
+looks.
+
 ### Printing
 
 On paper there is what the person made: the comparison, the JSON, the picture with its marks. What belongs to the screen
@@ -1693,8 +1708,8 @@ test('a page is turned', async ({ page, site }) => {
 
 - **What nobody would see fails the test by itself:** an error in the console or one that nobody caught, anything the
   Content-Security-Policy had to stop, a request to another address, a worker outside the page's policy, a missing file,
-  a download that nobody asked for (`packages/e2e/src/guard.ts`). A test that means to cause one names it with
-  `site.expectError(/…/)`, and then it has to come.
+  a download that nobody asked for, or something left in the browser (`packages/e2e/src/guard.ts`). A test that means to
+  cause one names it with `site.expectError(/…/)`, and then it has to come.
 - **A test looks inside what comes out,** and not only at whether something came out: `readPdf()`, `readZip()`,
   `readCameraNotes()`, and `looks`, which gives a picture or a page of a PDF pixel by pixel as the browser shows it.
 - **Files are made in the test:** `pdf()` from a short description, `rawPdf()` object by object for a damaged or an odd
@@ -1793,9 +1808,8 @@ stored, and then checks that https://jackofsome.com answers with it. All of it t
 fails before the upload, the site stays as it was. What a browser test that failed has seen can be downloaded from
 the page of that run for a while.
 
-Once a week `.github/workflows/random.yml` tries the promises (see "Made-up inputs") in the tests called `random` and
-`left-out` for about half an hour, on what is in `main` and with inputs that no run had before. It changes nothing and
-has no key. If it fails, its log has the `SEED`.
+Once a week `.github/workflows/random.yml` tries every promise (see "Made-up inputs") for some minutes, on what is in
+`main` and with inputs that no run had before. It changes nothing and has no key. If it fails, its log has the `SEED`.
 
 Once a week as well, `.github/workflows/aloud.yml` has NVDA go through every tool on Windows, in Chromium and in Firefox
 (`packages/e2e/src/tryAloud.ts`). Each step names what has to be heard of it, and the log has all that was said. If a

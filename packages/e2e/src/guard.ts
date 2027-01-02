@@ -4,7 +4,8 @@ import { listenLikeAReader } from './reader.ts';
 /**
  * Watches what goes wrong without showing on the screen, in every page of every test: uncaught errors,
  * errors in the console, anything the Content-Security-Policy had to stop, and above all any request
- * to another address. That files never leave the browser is what the home page promises.
+ * to another address. That files never leave the browser is what the home page promises. Nor does
+ * anything of them stay in it: at the end the guard looks for what the site has kept there.
  *
  * Each problem is one line of text. A test that means to cause one says so with `site.expectError()`.
  */
@@ -12,6 +13,8 @@ export class Guard {
   private readonly problems: Promise<string | null>[] = [];
   private readonly expected: RegExp[] = [];
   private readonly downloads = new Set<Download>();
+  /** What the test has put into the browser itself, as if from an earlier visit. */
+  private readonly ownKept = new Set<string>();
   /** What will take the place of a page, asked for and not here yet. */
   private readonly nextPages = new Map<Page, Set<Request>>();
 
@@ -61,6 +64,11 @@ export class Guard {
   /** The test asked for this download, so it is not one that started by itself. */
   claim(download: Download): void {
     this.downloads.delete(download);
+  }
+
+  /** The test has put this into `localStorage`, and it may be anything. */
+  ignoreKept(entries: Record<string, string>): void {
+    for (const [name, value] of Object.entries(entries)) this.ownKept.add(`${name}: ${value}`);
   }
 
   /** What went wrong up to now and the test does not expect. */
@@ -123,12 +131,82 @@ export class Guard {
     return page !== null && (this.nextPages.get(page)?.size ?? 0) > 0;
   }
 
-  /** What has happened in a page by now is known here before the answer to a question asked afterwards. */
+  /** What has happened in a page by now is known here before the answer to a question asked afterwards. Here it is what the page has kept. */
   private async catchUp(): Promise<void> {
-    const answers = this.context.pages().flatMap((page) => [page.evaluate(() => {}), ...page.workers().map((worker) => worker.evaluate(() => {}))]);
+    const look = async (page: Page) => {
+      if (!page.url().startsWith(`${this.origin}/`)) return page.evaluate(() => {});
+      this.judge(await page.evaluate(listKept));
+    };
+    const answers = this.context.pages().flatMap((page) => [look(page), ...page.workers().map((worker) => worker.evaluate(() => {}))]);
     // A page that is closing does not answer, and a worker in the middle of its work may take long.
     await Promise.race([Promise.allSettled(answers), new Promise((resolve) => setTimeout(resolve, 2000))]);
   }
+
+  /** Says of everything that is kept whether it may be there. */
+  private judge(kept: Kept[]): void {
+    const isAside = kept.some(({ name }) => name === ASIDE);
+    for (const { place, name, value } of kept) {
+      const isKnown = place === 'localStorage' ? this.ownKept.has(`${name}: ${value}`) || looksLike(KEPT[name], value)
+        // What the worker has in there, `host.ts` compares with the build, file by file.
+        : place === 'caches' ? /^jackofsome-(files|pages-.+)$/.test(name)
+        // Finished files that the browser had no room for elsewhere, as long as their page is open.
+        : place === 'private files' && isAside && UUID.test(name);
+      if (!isKnown) this.add(`Kept in the browser: ${place}, ${name}: ${value.slice(0, 200)}`);
+    }
+  }
+}
+
+/** Where a page can leave something for the next visit, what it is called there, and what it is, if that is a text. */
+interface Kept {
+  place: 'localStorage' | 'sessionStorage' | 'cookies' | 'indexedDB' | 'caches' | 'private files';
+  name: string;
+  value: string;
+}
+
+const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/;
+/** A number and its unit, as somebody types it. Nothing of a file looks like that. */
+const LIMIT = /^[\p{Nd}\p{P}\p{Zs}]*\p{L}{0,12}\.?$/u;
+const UNIT = /^[km]b$/;
+const ASIDE = 'jackofsome:files:aside';
+/** All that the site keeps in `localStorage`, and how it looks: README, "What stays in the browser". An object is there in JSON. */
+const KEPT: Record<string, RegExp | Record<string, RegExp>> = {
+  'jackofsome:shell:lang': /^[a-z]{2}$/,
+  'jackofsome:resize:form': { type: /^image\/(jpeg|png|webp)$/, bytes: LIMIT, unit: UNIT, side: LIMIT },
+  'jackofsome:pdf-compress:form': { bytes: LIMIT, unit: UNIT },
+  'jackofsome:pdf-sign:signature': { src: /^data:image\/png;base64,[\w+/]+=*$/, width: /^[\d.]+$/, height: /^[\d.]+$/ },
+  [ASIDE]: UUID,
+};
+
+function looksLike(look: (typeof KEPT)[string] | undefined, value: string): boolean {
+  if (!look || look instanceof RegExp) return look?.test(value) ?? false;
+  try {
+    return Object.entries(JSON.parse(value) as object).every(([name, field]) => look[name]?.test(String(field)));
+  } catch {
+    return false;
+  }
+}
+
+/** Runs in the page: all that is kept there for the next visit. Where the browser does not let it look, nothing can be either. */
+async function listKept(): Promise<Kept[]> {
+  const found: Kept[] = [];
+  const look = async (place: Kept['place'], list: () => [string, string?][] | Promise<[string, string?][]>) => {
+    try {
+      for (const [name, value = ''] of await list()) found.push({ place, name, value });
+    } catch {}
+  };
+  await Promise.all([
+    look('localStorage', () => Object.entries<string>(localStorage)),
+    look('sessionStorage', () => Object.entries<string>(sessionStorage)),
+    look('cookies', () => document.cookie.split('; ').filter(Boolean).map((cookie) => [cookie])),
+    look('indexedDB', async () => (await indexedDB.databases()).map(({ name = '' }) => [name])),
+    look('caches', async () => (await caches.keys()).map((name) => [name])),
+    look('private files', async () => {
+      const names: [string][] = [];
+      for await (const name of (await navigator.storage.getDirectory()).keys()) names.push([name]);
+      return names;
+    }),
+  ]);
+  return found;
 }
 
 /**

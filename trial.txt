@@ -1,0 +1,2 @@
+packages/e2e/e2e/guard.spec.ts
+packages/e2e/e2e/site.spec.ts

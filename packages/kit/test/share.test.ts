@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { runHook } from './hook.ts';
 
 let files: typeof import('../src/files.ts');
 let sheet: typeof import('../src/shareSheet.ts');
@@ -109,6 +110,24 @@ describe('in a browser, a file that is to be shared', () => {
     await sheet.takeWaiting();
     await expect(taken).resolves.toBe(true);
     await sheet.takeWaiting();
+    expect([names().length, saved]).toEqual([3, []]);
+  });
+
+  test('goes with its tool if it waits and is out of date by then, and can still be had if it is not', async () => {
+    const shell = runHook(sheet.useSaidOfFiles, undefined);
+    for (const now of ['signed', 'signed and dated']) {
+      outcomes = ['NotAllowedError'];
+      const tool = runHook((work: string) => sheet.useUpToDate(work), 'signed' as string);
+      const taken = files.downloadBlob(new Blob(['signed']), 'signed.pdf', {}, tool.now, 'share');
+      await vi.advanceTimersByTimeAsync(0);
+      tool.again(now);
+      tool.leave();
+      await vi.advanceTimersByTimeAsync(0);
+      const isThere = now === 'signed';
+      expect(shell.now.waiting?.file.name).toBe(isThere ? 'signed.pdf' : undefined);
+      await sheet.takeWaiting();
+      await expect(taken).resolves.toBe(isThere);
+    }
     expect([names().length, saved]).toEqual([3, []]);
   });
 

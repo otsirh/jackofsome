@@ -25,7 +25,8 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       # Each run has ten million inputs to itself, more than it can try. What fails names the number that begins with its input.
-      - run: npm test -- random left-out
+      # The words pick every file with a promise in it. `workflows.test.ts` says if one is missing, or the time is too short.
+      - run: npm test -- --maxWorkers=4 random left-out smaller xfa large structure
         env:
           SEED: ${{ github.run_number }}0000000
-          SECONDS: 600
+          SECONDS: 400

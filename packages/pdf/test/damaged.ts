@@ -317,3 +317,6 @@ export const overlooked: Damaged[] = [
 
 /** pdf.js shows all three pages of it, but there is a small picture where a value belongs, and nobody can tell what is what in that. */
 export const turnedDown = written({ 9: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Foo BI /W 1 /H 1 /BPC 8 /CS /G ID x EI >>' });
+
+/** pdf.js shows an empty page in the place of the second one, where there is a font. Nobody can write such a page. */
+export const unwritable = written(list('3 0 R 9 0 R 5 0 R', 3));

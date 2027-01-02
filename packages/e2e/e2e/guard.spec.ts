@@ -1,4 +1,4 @@
-import { expect, test } from '@jackofsome/e2e';
+import { expect, png, test } from '@jackofsome/e2e';
 import { Guard } from '../src/guard.ts';
 
 /** A page with no policy of its own, where a request to another address really goes out. */
@@ -138,6 +138,52 @@ test('the guard sees what a page tries to send while it is being left', async ({
     setTimeout(() => void fetch(address).catch(() => {}), 50);
   }, `${ELSEWHERE}goodbye`);
   await expect(page).toHaveTitle('Compare texts · jackofsome');
+});
+
+test('the guard sees whatever a page leaves in the browser, wherever that is', async ({ page, site }) => {
+  await site.open('/');
+  const left = await page.evaluate(async () => {
+    localStorage.setItem('draft', 'Maria Petrova');
+    localStorage.setItem('jackofsome:json:text', '{"a":1}');
+    // The names are known, but nothing else may stand there.
+    localStorage.setItem('jackofsome:shell:lang', 'contract.pdf');
+    localStorage.setItem('jackofsome:resize:form', '{"bytes":"200","unit":"kb","name":"contract.pdf"}');
+    localStorage.setItem('jackofsome:pdf-compress:form', '{"bytes":"Maria Petrova","unit":"kb"}');
+    localStorage.setItem('jackofsome:pdf-sign:signature', '{"src":"Maria Petrova"}');
+    sessionStorage.setItem('draft', 'Maria Petrova');
+    document.cookie = 'draft=Maria';
+    // A browser may have none of the other places for a page in a test. Then nothing can be left there.
+    const wasLeft = (act: () => Promise<unknown>) => act().then(() => true, () => false);
+    return {
+      indexedDB: 'databases' in indexedDB && await wasLeft(() => new Promise((resolve, reject) => {
+        Object.assign(indexedDB.open('drafts'), { onsuccess: resolve, onerror: reject });
+      })),
+      caches: await wasLeft(() => caches.open('drafts')),
+      'private files': await wasLeft(async () => (await navigator.storage.getDirectory()).getDirectoryHandle('drafts', { create: true })),
+    };
+  });
+  for (const name of ['draft: Maria Petrova', 'jackofsome:json:text', 'jackofsome:shell:lang', 'jackofsome:resize:form', 'jackofsome:pdf-compress:form', 'jackofsome:pdf-sign:signature']) {
+    site.expectError(new RegExp(`^Kept in the browser: localStorage, ${name}`));
+  }
+  site.expectError(/^Kept in the browser: sessionStorage, draft: Maria Petrova$/);
+  site.expectError(/^Kept in the browser: cookies, draft=Maria/);
+  for (const [place, wasLeft] of Object.entries(left)) if (wasLeft) site.expectError(new RegExp(`^Kept in the browser: ${place}, drafts`));
+});
+
+test('the guard has nothing to say about what the site keeps and the README names, nor about what the test has put there', async ({ page, site }) => {
+  const src = `data:image/png;base64,${Buffer.from(png('signature.png', 20, 8, '#000000').bytes).toString('base64')}`;
+  await site.open('/resize', { lang: 'bg', storage: { 'jackofsome:pdf-sign:signature': JSON.stringify({ src, width: 20, height: 8 }), 'jackofsome:pdf-compress:form': 'damaged' } });
+  await page.getByRole('textbox').first().fill('200 КБ');
+  await site.chooseLanguage('ar');
+  const kept = await page.evaluate(() => Object.keys(localStorage).sort());
+  expect(kept).toEqual(['jackofsome:pdf-compress:form', 'jackofsome:pdf-sign:signature', 'jackofsome:resize:form', 'jackofsome:shell:lang']);
+  // What another site keeps is its own, and a page that has gone keeps nothing.
+  const elsewhere = await page.context().newPage();
+  await elsewhere.route(`${ELSEWHERE}**`, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Elsewhere</title>' }));
+  site.expectError(/^Request to another address: GET https:\/\/elsewhere\.test\/$/);
+  await elsewhere.goto(ELSEWHERE);
+  await elsewhere.evaluate(() => localStorage.setItem('draft', 'x'));
+  await (await page.context().newPage()).close();
 });
 
 test('the guard tells what a test expects from what it does not', async ({ browser, baseURL }) => {

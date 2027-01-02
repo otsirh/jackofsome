@@ -7,7 +7,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { chosen, gone } from '../../../packages/kit/test/gone.ts';
 import { attachedInEveryWay, EVERY_WAY } from '../../../packages/pdf/test/attached.ts';
-import { damaged, lacking, overlooked, repeated, turnedDown, written } from '../../../packages/pdf/test/damaged.ts';
+import { damaged, lacking, overlooked, repeated, turnedDown, unwritable, written } from '../../../packages/pdf/test/damaged.ts';
 import { versions } from '../../../packages/pdf/test/versions.ts';
 import { assemble, type SourceData } from '../src/engine/assemble.ts';
 import { FewOpen } from '../src/fewOpen.ts';
@@ -133,8 +133,8 @@ describe('a damaged file', () => {
     expect(await changedPages(source.data as Extract<SourceData, { kind: 'pdf' }>, await assembled(source, [...shown.keys()]), [...shown.keys()])).toEqual([]);
   });
 
-  test('that cannot be saved is not added, so that nobody works on it in vain', async () => {
-    await expect(add(turnedDown)).rejects.toMatchObject({ reason: 'invalid' });
+  test.each([['', turnedDown], [' with all the pages that are shown', unwritable]])('that cannot be saved%s is not added, so that nobody works on it in vain', async (_, file) => {
+    await expect(add(file)).rejects.toMatchObject({ reason: 'invalid' });
   });
 
   test('with a page missing is added all the same: the others can be taken from it', async () => {

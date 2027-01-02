@@ -196,6 +196,41 @@ async function replace(code: string): Promise<string[]> {
 }
 const GONE = ['does not wait', 'unregistered', 'deleted jackofsome-files', 'deleted jackofsome-pages-1'];
 
+test('what a page asks for goes before what is fetched ahead, for as long as anybody waits for it', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  const asked: string[] = [];
+  let arrive!: (answer: Response) => void;
+  const listeners = start(await withVersion(), {
+    self: { location, registration: { waiting: null } },
+    caches: { match: async () => undefined, open: async () => ({ keys: async () => [], put: async () => {} }) },
+    fetch: (what: string | { url: string }) => {
+      asked.push(typeof what === 'string' ? what : what.url);
+      return typeof what === 'string' ? site() : new Promise<Response>((resolve) => (arrive = resolve));
+    },
+    crypto: { subtle: { digest: async (_: string, bytes: ArrayBuffer) => digest(new Uint8Array(bytes)) } },
+    AbortSignal, btoa, Response, setTimeout, TextEncoder, Uint8Array, URL,
+  });
+  const waitUntil = () => {};
+  const [forPage, ahead] = ['https://site.test/tool-assets/tool.js', 'https://site.test/assets/a.js'];
+  const ask = () => listeners.get('fetch')!({ request: { method: 'GET', mode: 'cors', url: forPage }, respondWith: () => {}, waitUntil });
+  ask();
+  await vi.advanceTimersByTimeAsync(0);
+  listeners.get('message')!({ data: 'en', waitUntil });
+  await vi.advanceTimersByTimeAsync(2900);
+  expect(asked).toEqual([forPage]);
+  arrive(await site());
+  await vi.advanceTimersByTimeAsync(0);
+  expect(asked.slice(0, 2)).toEqual([forPage, ahead]);
+
+  // One that never comes does not hold up the rest for good.
+  asked.length = 0;
+  ask();
+  await vi.advanceTimersByTimeAsync(0);
+  listeners.get('message')!({ data: 'en', waitUntil });
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(asked.slice(0, 2)).toEqual([forPage, ahead]);
+});
+
 test('in development the worker that a build has left behind is given one that takes itself away', async () => {
   const headers = new Map<string, string>();
   let code = '';
