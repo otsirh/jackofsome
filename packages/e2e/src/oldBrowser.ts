@@ -158,6 +158,8 @@ export function findOverrated(page: Page, browser: Oldest): Promise<string[]> {
  * A value that it does not know is left out too. But if there is a `var()` in it, the browser finds out too late, and has nothing.
  * And Chrome before version 115 reads `safe center`, but in a flexbox it centers all the same. Before version 123 it reads
  * `paint-order` too, and paints the outline of a letter over the letter all the same. Safari has always gone by that.
+ * Safari 16.4 gives a box that is as wide as what is in it, and that has a place of its own, up to the whole width of the
+ * window, however far from the edges it is told to stay.
  */
 export function ageStyle(css: string, { isSafari = false } = {}): string {
   const [selectors, values] = [MISSING_SELECTORS, MISSING_VALUES].map((all) => all.map(({ part }) => part)) as [string[], string[]];
@@ -170,7 +172,9 @@ export function ageStyle(css: string, { isSafari = false } = {}): string {
     .replaceAll(/([^{}]+)\{([^{}]*)\}/g, (_, list: string, declarations: string) => {
       if (!list.startsWith('@') && hasAny(replaceCalls(list, [':is(', ':where('], ''), selectors)) return '';
       const left = declarations.split(';').filter((one) => !hasAny(one, values) || one.includes('var('));
-      return `${list}{${left.map((one) => replaceCalls(one, values, 'var(--nothing)')).join(';')}}`;
+      const isFree = isSafari && left.some((one) => /^\s*position:\s*(absolute|fixed)/.test(one));
+      const fitted = isFree ? left.map((one) => one.replace(/^(\s*)width:\s*fit-content/, '$1width:max-content').replace(/^(\s*)max-width:(.*)/, '$1max-width:min(100%,$2)')) : left;
+      return `${list}{${fitted.map((one) => replaceCalls(one, values, 'var(--nothing)')).join(';')}}`;
     });
 }
 

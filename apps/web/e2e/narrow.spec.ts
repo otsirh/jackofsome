@@ -1,6 +1,6 @@
 import {
-  beInsideAnApp, beOnAPhone, brokenStencil, expect, grain, heic, HEIC_DECODER, holdFiles, jpeg, loseFiles, outsideFont, pdf, png, rawPages, rawPdf, stream,
-  scriptedForm, sumForm, test, textFile, TOOLS, withoutHeic, type Locator, type Page, type Site, type TestFile,
+  ageBrowser, beInsideAnApp, beOnAPhone, brokenStencil, expect, grain, heic, HEIC_DECODER, holdFiles, jpeg, loseFiles, outsideFont, pdf, png,
+  rawPages, rawPdf, scriptedForm, stream, sumForm, test, textFile, TOOLS, withoutHeic, type Locator, type Page, type Site, type TestFile,
 } from '@jackofsome/e2e';
 import { AT_WORK, storage, WITH_LESS } from './atWork.ts';
 
@@ -443,22 +443,26 @@ for (const [tool, walk] of Object.entries(WALKS)) {
   test(`all of ${tool} fits on a narrow screen`, async ({ page, site }) => walk(page, site));
 }
 
-test('what floats over the work stays in the window, however long a name in it is', async ({ page, site }) => {
-  // In this language Safari counts such a name as one word, though it parts it.
-  await site.open('/pdf-pages', { lang: 'ar' });
-  await site.drop(await pdf('plan.pdf', Array(8).fill('Page')));
-  const lastPage = page.getByRole('listitem').last().getByRole('button').first();
-  await expect(lastPage).toBeVisible();
-  const letGo = await site.holdNextFile();
-  await site.drop(svg('logo', words), page.locator('main'));
-  // Whoever has gone on before the answer comes hears there what is said at the top.
-  await lastPage.click();
-  await letGo();
-  const message = page.locator('.notice-unseen');
-  await expect(message).toContainText('Vertrag_');
-  const { x, width } = (await message.boundingBox())!;
-  expect([x, width]).toEqual([16, 320 - 2 * 16]);
-});
+for (const isOld of [false, true]) {
+  test(`what floats over the work stays in the window${isOld ? ' of an old browser' : ''}, however long a name in it is`, async ({ page, site }) => {
+    // Safari 16.4 gave it the whole width of the window, and cut it off at one edge.
+    if (isOld) await ageBrowser(page);
+    // In this language Safari counts such a name as one word, though it parts it.
+    await site.open('/pdf-pages', { lang: 'ar' });
+    await site.drop(await pdf('plan.pdf', Array(8).fill('Page')));
+    const lastPage = page.getByRole('listitem').last().getByRole('button').first();
+    await expect(lastPage).toBeVisible();
+    const letGo = await site.holdNextFile();
+    await site.drop(svg('logo', words), page.locator('main'));
+    // Whoever has gone on before the answer comes hears there what is said at the top.
+    await lastPage.click();
+    await letGo();
+    const message = page.locator('.notice-unseen');
+    await expect(message).toContainText('Vertrag_');
+    const { x, width } = (await message.boundingBox())!;
+    expect([x, width]).toEqual([16, 320 - 2 * 16]);
+  });
+}
 
 test('all that the home page says, and what stands in place of a tool, fits on a narrow screen', async ({ page, site }) => {
   await page.clock.install();

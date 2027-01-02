@@ -37,6 +37,9 @@ test('an old browser leaves out of a style what it cannot read, and goes by the 
   expect(ageStyle('.a{align-items:safe center}')).toBe('.a{align-items:center}');
   expect(ageStyle('.a{color:red;paint-order:stroke;margin:0}.b{paint-order:stroke}')).toBe('.a{color:red;margin:0}.b{}');
   expect(ageStyle('.a{color:light-dark(red,blue);paint-order:stroke}', { isSafari: true })).toBe('.a{paint-order:stroke}');
+  const afloat = '.a{position:fixed;inset-inline:16px;width:fit-content;max-width:40rem}';
+  expect(ageStyle(afloat)).toBe(afloat);
+  expect(ageStyle(afloat, { isSafari: true })).toBe('.a{position:fixed;inset-inline:16px;width:max-content;max-width:min(100%,40rem)}');
 
   // A style can ask for what it needs.
   expect(ageStyle('@supports not selector(:has(a)){.a{top:0}}')).toBe('@media all{.a{top:0}}');
