@@ -2370,6 +2370,10 @@ Limitations:
   everywhere, and the text can be read. But some programs number them as they come, from 1 or from 33 on, and pdf.js
   would read "Иван" as `!"#$`. Such a font is known by its numbers, which follow one another without a gap, and its
   letters are "�" too (`packages/pdf/src/unnamed.ts`). If a program leaves gaps, they are taken for what they are not.
+- The figures of an old style and the small capitals of some fonts have signs of their own, and are read as the figures
+  and letters that they are. Any other sign that only a font knows is "�" in a word. On its own, or the same one again
+  and again, it is taken for the dot before a line or a little picture, and not mentioned. A letter that the file calls
+  a space, to keep others from copying it, is "�" as well if it has a shape.
 - For the search, a letter counts as covered when its middle is under the box. Whether something of it still shows beside
   the box is asked of the page, but only if it is text. How much of a word a box leaves on a scanned page or a photo, the
   tool cannot tell, also where text from recognition (OCR) lies under it, nor in a stamp that is drawn with other words

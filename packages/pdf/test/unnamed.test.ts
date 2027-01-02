@@ -8,7 +8,7 @@ import { areCounted, markUnnamed } from '../src/unnamed.ts';
 
 const PDFJS = `${process.cwd()}/node_modules/pdfjs-dist/`;
 // The very file that the site has, and with the same behind it as in `worker.ts`. See `letters.test.ts`.
-const script = `${readFileSync(`${PDFJS}legacy/build/pdf.worker.min.mjs`, 'utf8')}\n(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, ${areCounted});\n//# sourceURL=worker.js`;
+const script = `${readFileSync(`${PDFJS}legacy/build/pdf.worker.min.mjs`, 'utf8')}\n(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, ${areCounted}, FontRendererFactory);\n//# sourceURL=worker.js`;
 await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(script).toString('base64')}`);
 
 type Font = Record<number, string | Stream>;
@@ -94,7 +94,9 @@ test.each<[what: string, codes: string, font: Font | Promise<Font>, text: string
     11: '<< /Type /FontDescriptor /FontName /ABCDEF+Own /Flags 4 /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 900 /Descent -200 /CapHeight 700 /StemV 80 /FontFile3 12 0 R >>',
     12: stream(readFileSync(`${PDFJS}standard_fonts/FoxitSerif.pfb`), '/Subtype /Type1C'),
   }, 'Contra!'],
-  ['names that pdf.js does not know', '(AB)', drawn({ 65: 'a.swash', 66: 'b.swash' }), 'AB'],
+  ['names that nobody knows', '(AB)', drawn({ 65: 'swash', 66: 'swash.b' }), 'AB'],
+  ['a name that says which shape of a letter it is', '<010203>', drawn({ 1: 'eight.oldstyle', 2: 'p.sc', 3: 'uni0416.alt' }), '8pЖ'],
+  ['a name for letters that are written together', '<010203>', drawn({ 1: 'f_j', 2: 's_t.swash', 3: 's' }), 'fjsts'],
   ['the codes for names, as pdfTeX has them', '(Contra!)', drawn(Object.fromEntries(Array.from('!Canort', (letter) => [letter.charCodeAt(0), `a${letter.charCodeAt(0)}`]))), 'Contra!'],
   ['a table', '<2122232425>', { ...(await insideFont(10, from(33, 'Мария'), { says: '/ToUnicode 14 0 R' })), 14: table(...Array.from('Мария', (letter, index) => `<${(33 + index).toString(16)}> <0${letter.charCodeAt(0).toString(16)}>`)) }, 'Мария'],
   ['a collection of letters', '<76F47B2C>', wide('', { ordering: 'Japan1', encoding: 'UniJIS-UCS2-H' }), '直第'],
@@ -102,6 +104,18 @@ test.each<[what: string, codes: string, font: Font | Promise<Font>, text: string
   ['two bytes, and not in the file', '<76F47B2C>', outsideFont(10), '直第'],
 ])('what a font does say stays as it is read: %s', async (_, codes, font, text) => {
   expect(await read(codes, font)).toBe(text);
+});
+
+/** What a file says to keep others from copying its text. */
+const asSpaces = (sign: string) => table(...Array.from({ length: 5 }, (_, index) => `<${(33 + index).toString(16)}> <${sign}>`));
+
+test.each<[what: string, font: Font | Promise<Font>, text: string]>([
+  ['as a space', insideFont(10, from(33, 'Мария'), { says: '/ToUnicode 14 0 R' }).then((font) => ({ ...font, 14: asSpaces('0020') })), '�����'],
+  ['as something that takes no room', insideFont(10, from(33, 'Мария'), { says: '/ToUnicode 14 0 R' }).then((font) => ({ ...font, 14: asSpaces('200B') })), '�����'],
+  ['as a space, where the file does not have the font', { ...outsideFont(10), 10: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 14 0 R >>', 14: asSpaces('00A0') }, '�����'],
+  ['and a space is none of them', insideFont(10, from(33, 'Ма ия'), { says: '/ToUnicode 14 0 R' }).then((font) => ({ ...font, 14: asSpaces('0020') })), '�� ��'],
+])('a letter that can be seen is not passed over where the file says that it cannot: %s', async (_, font, text) => {
+  expect(await read('<2122232425>', font)).toBe(text);
 });
 
 test('a hyphen that only divides a word at the end of its line is read like any other that can be seen', async () => {

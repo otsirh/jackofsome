@@ -17,11 +17,25 @@ const pairs = (text: string) => new Map(Array.from(text.matchAll(/(.)(.)/gu), ([
 const SIGNS = pairs(
   '⺁厂⺂乛⺃乚⺄乙⺅亻⺉刂⺊卜⺎兀⺏尣⺐尢⺒巳⺓幺⺔彑⺕彐⺖忄⺘扌⺙攵⺛旡⺞歺⺟母⺠民⺡氵⺢氺⺣灬⺤爫⺦丬⺧牛⺨犭⺩王⺫目⺬示⺭礻⺯糹⺰纟⺱罓⺲罒⺴网⺶羊⺷羊⺸羋⺹耂⺺肀⺻聿⺼肉⺽臼' +
   '⺾艹⻁虎⻂衤⻃覀⻄西⻅见⻆角⻈讠⻉贝⻊足⻋车⻌辶⻍辶⻎辶⻏阝⻐钅⻑長⻒镸⻓长⻔门⻕阜⻖阝⻗雨⻘青⻙韦⻚页⻛风⻜飞⻝食⻟飠⻠饣⻡首⻢马⻣骨⻤鬼⻥鱼⻦鸟⻧卤⻨麦⻩黄⻪黾⻫斉⻬齐⻭歯⻮齿⻯竜⻰龙⻱龜⻲亀⻳龟' +
-  '㬵胶㬺幐㮣槩ĸк',
-).set('\uf001', 'fi').set('\uf002', 'fl');
-const SIGN = new RegExp(`[\\u2f00-\\u2fd5${[...SIGNS.keys()].join('')}]`, 'g');
+  '㬵胶㬺幐㮣槩ĸк' +
+  // Where Adobe has put the letters that its fonts have in more than one shape: raised ones, small capitals, and those that Serbian writes in another way.
+  '\uf6bej\uf6c4г\uf6c5б\uf6c6д\uf6c7п\uf6c8т\uf6dc1\uf6df¢\uf6e0¢\uf6e1,\uf6e2,\uf6e3$\uf6e4$\uf6e5-\uf6e6-\uf6e7.\uf6e8.' +
+  '\uf6e9a\uf6eab\uf6ebd\uf6ece\uf6edi\uf6eel\uf6efm\uf6f0o\uf6f1r\uf6f2s\uf6f3t\uf6f9ł\uf6faœ\uf6fdš\uf6ffž',
+).set('\uf001', 'fi').set('\uf002', 'fl').set('\uf6bf', 'LL').set('\uf6c0', 'll');
+/** Where fonts for Windows and for the Mac have the marks of Thai for tall letters and over other marks: from these signs on, each by its end. */
+const THAI = {
+  0xf700: '10 34 35 36 37 48 49 4a 4b 4c 48 49 4a 4b 4c 0d 31 4d 47 48 49 4a 4b 4c 38 39 3a',
+  0xf884: '31 34 35 36 37 47 48 48 48 49 49 49 4a 4a 4a 4b 4b 4b 4c 4c 4c 4d 0d 38 39 3a 10',
+};
+for (const [first, ends] of Object.entries(THAI)) {
+  for (const [index, end] of ends.split(' ').entries()) SIGNS.set(String.fromCharCode(Number(first) + index), String.fromCharCode(0x0e00 + parseInt(end, 16)));
+}
+/** Figures that go below the line, and small capitals, at the end of their own letters: U+F738 is an "8" and U+F770 a "p". */
+const LOWER_FIGURES = String.raw`\uf721\uf724\uf726\uf730-\uf739\uf73f\uf760-\uf77a\uf7a1\uf7a2\uf7a8\uf7af\uf7b4\uf7b8\uf7bf\uf7e0-\uf7f6\uf7f8-\uf7ff`;
+const SIGN = new RegExp(`[\\u2f00-\\u2fd5${LOWER_FIGURES}${[...SIGNS.keys()].join('')}]`, 'g');
 /** The letters that are meant, where the file has some other character for them. */
-export const asLetters = (text: string) => text.replace(SIGN, (sign) => SIGNS.get(sign) ?? sign.normalize('NFKC'));
+export const asLetters = (text: string) => text.replace(SIGN, (sign) =>
+  SIGNS.get(sign) ?? (sign >= '\uf700' ? String.fromCharCode(sign.charCodeAt(0) - 0xf700) : sign.normalize('NFKC')));
 
 /** Stands for a letter of which the file has the shape, but does not say which one it is. */
 export const UNREAD = '\ufffd';

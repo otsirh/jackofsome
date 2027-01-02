@@ -17,7 +17,7 @@ import { numbers, type1 } from './type1.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself, here with what the site adds to it.
-const script = `${readFileSync(`${process.cwd()}/node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs`, 'utf8')}\n(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, ${areCounted});\n(${tellUnknown})(PartialEvaluator);\n//# sourceURL=worker.js`;
+const script = `${readFileSync(`${process.cwd()}/node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs`, 'utf8')}\n(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, ${areCounted}, FontRendererFactory);\n(${tellUnknown})(PartialEvaluator);\n//# sourceURL=worker.js`;
 await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(script).toString('base64')}`);
 
 type Objects = Parameters<typeof document>[2];

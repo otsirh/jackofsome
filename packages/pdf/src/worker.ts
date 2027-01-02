@@ -106,7 +106,7 @@ const start = loadOnce(async (_: void) => {
   const before = `(${askThePage})();\n(${tellOfLosses})(${LOST});\n`;
   // What reads the fonts and the pictures, pdf.js keeps to itself. Only the same script can reach it.
   // The order of these does not matter: each of them changes something else of a font.
-  const after = `\n(${tellLanguages})(PartialEvaluator);\n(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, ${areCounted});\n(${tellUnknown})(PartialEvaluator);\n${REFUSING}`;
+  const after = `\n(${tellLanguages})(PartialEvaluator);\n(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, ${areCounted}, FontRendererFactory);\n(${tellUnknown})(PartialEvaluator);\n${REFUSING}`;
   const address = URL.createObjectURL(new Blob([standIns, before, script, after], { type: 'text/javascript' }));
   return { pdfjs, address, atOnce: Object.fromEntries(colours.map((url, index) => [url, files[index]!])) };
 });

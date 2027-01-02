@@ -272,10 +272,21 @@ export async function textOn(page: PDFPageProxy): Promise<string> {
   // in many fonts, and pdf.js turns its letters around with the rest of the line.
   const mayBeTurned = items.some((item) => 'str' in item && item.dir === 'rtl' && item.str.trim().length > 1);
   const texts = mayBeTurned
-    ? (await lettersFrom(page, items)).map((letters) => letters.map(({ text }) => text))
-    : readingsOf(items).map((pieces) => pieces.map(({ str, item }) => (item ? named(str) : str)));
-  return texts.map((text) => text.join('')).join(`\n${GAP}`);
+    ? (await lettersFrom(page, items)).map((letters) => letters.map(({ text }) => text).join(''))
+    : readingsOf(items).map((pieces) => withUnread(pieces.map(({ str, item }) => (item ? named(str) : str)).join('')));
+  return texts.join(`\n${GAP}`);
 }
+
+/** What belongs to no writing, only to a font. Adobe has given some of these a meaning: pieces of large brackets, accents, and signs such as ©. */
+const NO_LETTER = String.raw`(?![\uf6c9-\uf6fe\uf8e5-\uf8ff])[\p{Co}\p{NChar}]`;
+const NO_LETTERS = new RegExp(NO_LETTER, 'gu');
+/**
+ * A word with such letters in it is as unknown as one in a font that does not name its letters. But a single sign of this kind,
+ * or one again and again, is mostly the dot before a line, or a little picture.
+ */
+const withUnread = (text: string) => (/[\p{Co}\p{NChar}]/u.test(text)
+  ? text.replace(/[\p{L}\p{M}\p{N}\p{Co}\p{NChar}\ufffd]{2,}/gu, (word) => (new Set(word).size > 1 ? word.replace(NO_LETTERS, (sign) => UNREAD.repeat(sign.length)) : word))
+  : text);
 
 /** What draws only the text of a page. pdf.js does not give the text of what lies on it either. */
 const readPlaces = async (page: PDFPageProxy) => drawnOn(page, await page.getOperatorList({ annotationMode: AnnotationMode.DISABLE }));
@@ -349,7 +360,10 @@ async function lettersFrom(page: PDFPageProxy, items: Items, read = () => readPl
       if (item) letters.push(...drawnIn.get(item)!);
       else if (before) letters.push(...Array.from(str, (text) => ({ ...before, text, drawn: [] })));
     }
-    return letters;
+    const text = letters.map(({ text }) => text).join('');
+    const known = withUnread(text);
+    let from = 0;
+    return known === text ? letters : letters.map((letter) => ({ ...letter, text: known.slice(from, (from += letter.text.length)) }));
   });
 }
 
