@@ -2330,7 +2330,9 @@ well that leads back to its elements, and that decides between them. Some progra
 keeps the words that it says it has, and its description comes along only if all pages of the file do. A tree that makes
 no sense stays behind, and the pages never do. The new file says that it is made for screen readers only if every page
 is from one that says so, and with a photo in it, it does not. `tools/pdf-pages/test/structure.test.ts` has trees made
-up by chance, and reads each new one a second time in the simplest way there is.
+up by chance, and reads each new one a second time in the simplest way there is. NVDA 2026.3.2 finds the headings, the
+list and the table of a new file in the viewers of Firefox and Edge 159 as it does in the original, and in Firefox what
+is to be seen in the picture as well. In Chrome's viewer it finds none of this in any file (listened to on 2027-01-02).
 
 A photo has more of that inside it: who took it, where and when, who is on it, and a small picture that may still show
 what was cut off since. A program that makes a PDF puts the photo in as it came from the camera, and no reader shows the
