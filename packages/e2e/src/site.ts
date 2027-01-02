@@ -238,8 +238,9 @@ export class Site {
   }
 
   /**
-   * Holds back the next file that the page reads, as if it first had to come from iCloud or a network drive. What this
-   * returns lets the file go, and is done once the page has read it and has had time to draw what it made of it.
+   * Holds back the next file that the page reads, as if it first had to come from iCloud or a network drive, or the next picture
+   * that it packs, if that is first. What this returns lets it go, and is done once the page has it and has had time to draw
+   * what it made of it.
    */
   async holdNextFile(): Promise<() => Promise<void>> {
     const letGo = await this.page.evaluateHandle(holdNextRead);
@@ -583,18 +584,32 @@ function findCutOff(): string[] {
 /** Runs in the page. */
 function holdNextRead(): () => Promise<void> {
   const { arrayBuffer } = Blob.prototype;
+  const Packing = window.CompressionStream;
   let open = () => {};
   const gate = new Promise<void>((resolve) => (open = resolve));
-  const read = new Promise<void>((done) => {
-    Blob.prototype.arrayBuffer = async function () {
+  const over = new Promise<void>((done) => {
+    const onlyOnce = () => {
       Blob.prototype.arrayBuffer = arrayBuffer;
+      window.CompressionStream = Packing;
+    };
+    Blob.prototype.arrayBuffer = async function () {
+      onlyOnce();
       await gate;
       return arrayBuffer.call(this).finally(done);
+    };
+    window.CompressionStream = class extends Packing {
+      constructor(format: CompressionFormat) {
+        super(format);
+        onlyOnce();
+        // Nothing comes out before this has begun.
+        const held = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({ start: () => gate, flush: () => done() });
+        Object.defineProperty(this, 'readable', { value: this.readable.pipeThrough(held) });
+      }
     };
   });
   return async () => {
     open();
-    await read;
+    await over;
     await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
   };
 }
