@@ -44,11 +44,11 @@ export default defineConfig({
   },
   projects: [
     // On Linux, one without a window pushes the letters about more than any desktop does, and lines get other widths by that.
-    { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--font-render-hinting=slight'] } } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], ...(process.env.DEVICE ? devices[process.env.DEVICE] : {}), ...JSON.parse(process.env.CONDITIONS || '{}'),  launchOptions: { args: ['--font-render-hinting=slight'], ...(process.env.OLD_CHROME ? { executablePath: process.env.OLD_CHROME } : {}) } } },
     {
       name: 'firefox',
       use: {
-        ...devices['Desktop Firefox'],
+        ...devices['Desktop Firefox'], ...(process.env.DEVICE ? devices[process.env.DEVICE] : {}), ...JSON.parse(process.env.CONDITIONS || '{}'), 
         // Playwright turns colour management off. With what the real Firefox has, a photo in Display P3 keeps its colours.
         launchOptions: { firefoxUserPrefs: { 'gfx.color_management.mode': 2, 'gfx.color_management.rendering_intent': 0 } },
       },
