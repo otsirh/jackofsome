@@ -29,11 +29,14 @@ test('what a person chose to ignore does not count', async ({ page, site }) => {
   await expect(page.getByRole('table')).toHaveCount(0);
 });
 
-test('everyone can use it', { tag: '@accessibility' }, async ({ page, site }) => {
+test('everyone can use it', { tag: '@accessibility' }, async ({ page, site }, { project }) => {
   await site.open('/diff');
   await site.expectAccessible();
   await site.drop(before, page.getByRole('textbox', { name: 'Old version' }));
   await site.drop(after, page.getByRole('textbox', { name: 'New version' }));
   await expect(page.getByRole('table')).toBeVisible();
-  await site.expectAccessible();
+  // In Arabic, Chrome 109 gives the parts of a line boxes that axe takes for things lying on each other. Looked at on 2027-01-02:
+  // the changed word is where it should be, and nothing lies on it.
+  const undecided = project.name === 'chrome109' ? /^ar, .*\[dir="ltr"\] > span\. .* partially overlaps other elements$/ : undefined;
+  await site.expectAccessible({ undecided });
 });

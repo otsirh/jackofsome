@@ -113,6 +113,7 @@ test.describe('on an older iPhone', () => {
     expect(await takes(down)).toBe(false);
 
     await page.evaluate(() => window.scrollTo(0, 0));
+    await site.comeToRest();
     expect(await takes(down)).toBe(true);
     await box(page).fill('');
     await expect.poll(() => isHeld(page)).toBe(false);

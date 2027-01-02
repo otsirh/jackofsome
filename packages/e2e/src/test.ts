@@ -31,8 +31,8 @@ export const test = base.extend<PerTest, PerWorker>({
       const isOver = testInfo.errors.length === 0;
       expect.soft(await guard.unexpected(), 'Problems on the page that this test does not expect').toEqual([]);
       if (isOver) await expect.poll(() => guard.missing(), { message: 'Problems that this test expects, and that never came', timeout: 5000 }).toEqual([]);
-      // Nobody waits any more for what a test has held back or still fetches.
-      for (const page of context.pages()) await page.unrouteAll({ behavior: 'ignoreErrors' });
+      // Nobody waits any more for what a test has held back or still fetches. A page in `testInOldest` may not know how.
+      for (const page of context.pages()) await page.unrouteAll?.({ behavior: 'ignoreErrors' });
     },
     { auto: true, box: true },
   ],

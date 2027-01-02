@@ -1,4 +1,4 @@
-import { expect, readPdf, type Box, type Look, type Looks, type Page, type Site, type TestFile } from '@jackofsome/e2e';
+import { expect, readPdf, test, type Box, type Look, type Looks, type Page, type Site, type TestFile } from '@jackofsome/e2e';
 
 // Where the lines of a text are, on the screen and in the file.
 
@@ -63,12 +63,14 @@ export async function linesInFile(looks: Looks, file: TestFile, parts: Part[]): 
 
 /** Every line of these parts is where it was seen, give or take a point. `height` is how much its height may be off by. */
 export function expectSame(seen: Row[][], now: Row[][], parts: Part[], where: string, height = 1): void {
+  // Where a text is in the middle or on the right, Chrome 109 gives the space at the end of a line a place as well, up to 4 points.
+  const across = test.info().project.name === 'chrome109' ? 4 : 1;
   for (const [part, { name }] of parts.entries()) {
     const [before, after] = [seen[part]!, now[part]!];
     expect.soft(after.length, `Lines of “${name}” ${where}`).toBe(before.length);
     for (const side of ['top', 'bottom', 'left', 'right'] as const) {
       const apart = before.map((row, index) => Math.abs(row[side] - (after[index]?.[side] ?? NaN)));
-      expect.soft(Math.max(...apart), `How many points the ${side} of each line of “${name}” is ${where} from where it was seen: ${apart.map((points) => points.toFixed(2)).join(', ')}`).toBeLessThanOrEqual(side === 'top' || side === 'bottom' ? height : 1);
+      expect.soft(Math.max(...apart), `How many points the ${side} of each line of “${name}” is ${where} from where it was seen: ${apart.map((points) => points.toFixed(2)).join(', ')}`).toBeLessThanOrEqual(side === 'top' || side === 'bottom' ? height : across);
     }
   }
 }

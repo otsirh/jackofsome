@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import type { lightPng } from '../src/lightPng.ts';
 import { writer } from './writer.ts';
 
-test('a light PNG has the very pixels that the browser would write, whatever they are and however much of them is there', async ({ page, site }) => {
+test('a light PNG has the very pixels that the browser would write, whatever they are and however much of them is there', async ({ page, site }, { project }) => {
   await site.open('/resize');
   await page.evaluate(await writer('lightPng.ts'));
   const files = await page.evaluate(async () => {
@@ -71,7 +71,9 @@ test('a light PNG has the very pixels that the browser would write, whatever the
   for (const [name, both] of Object.entries(files)) {
     const [byBrowser, light] = both.map((file) => Buffer.from(file, 'base64')) as [Buffer, Buffer];
     const [expected, pixels] = await Promise.all([byBrowser, light].map((file) => sharp(file).ensureAlpha().raw().toBuffer())) as [Buffer, Buffer];
-    expect(pixels.equals(expected), name).toBe(true);
+    // Of the same canvas, Chrome 109 tells a script and writes into its own PNG what is one apart at most, where something shows through.
+    const isSame = pixels.equals(expected) || (project.name === 'chrome109' && pixels.every((part, at) => Math.abs(part - expected[at]!) <= 1));
+    expect(isSame, name).toBe(true);
     // Or it would have been compared with itself.
     expect(light.equals(byBrowser), name).toBe(false);
   }

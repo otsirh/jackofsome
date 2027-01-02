@@ -281,8 +281,19 @@ export class Site {
   }
 
   /** The text that is selected on the page. On Windows Firefox parts its lines with two characters. */
-  selectedText(): Promise<string> {
-    return this.page.evaluate(() => String(getSelection()).replaceAll('\r\n', '\n'));
+  async selectedText(): Promise<string> {
+    const [text, canCopy] = await this.page.evaluate(() => [String(getSelection()).replaceAll('\r\n', '\n'), isSecureContext] as const);
+    const context = this.page.context();
+    if (text === '' || !canCopy || !context.browser()?.version().startsWith('109.')) return text;
+    // Chrome 109 names what cannot be selected as well, and leaves that out only when it copies. It lets only a page with the focus read that.
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await this.page.evaluate(() => {
+      window.focus();
+      // A test may have something of its own in the place of `navigator.clipboard.writeText`.
+      return Clipboard.prototype.writeText.call(navigator.clipboard, '');
+    });
+    await this.page.keyboard.press('ControlOrMeta+c');
+    return this.page.evaluate(() => navigator.clipboard.readText());
   }
 
   /**
@@ -456,9 +467,10 @@ export class Site {
    * and in Arabic, without opening the page again. Then whether it can be read, and what is chosen seen, in the light and
    * the dark palette of high contrast. Afterwards the page is in the language and colours it was in.
    * What axe cannot decide counts too. `except` is a selector of what to leave out: a mistake of the site that has a
-   * failing test of its own, or a place where axe cannot tell, such as text on a picture, and a person has looked.
+   * failing test of its own, or a place where axe cannot tell, such as text on a picture, and a person has looked. `undecided` lets
+   * through only that axe cannot tell, and only where what it says matches.
    */
-  async expectAccessible({ except }: { except?: string } = {}): Promise<void> {
+  async expectAccessible({ except, undecided }: { except?: string; undecided?: RegExp } = {}): Promise<void> {
     const before = await this.looks();
     const barriers: string[] = [];
     for (const lang of ['en', 'ar'] as const) {
@@ -479,7 +491,8 @@ export class Site {
       await this.page.emulateMedia({ forcedColors: null });
     }
     await this.chooseScheme(before.scheme);
-    expect(barriers, 'What stands in the way of people with disabilities').toEqual([]);
+    const isLetThrough = (barrier: string) => barrier.includes(', which could not be decided,') && Boolean(undecided?.test(barrier));
+    expect(barriers.filter((barrier) => !isLetThrough(barrier)), 'What stands in the way of people with disabilities').toEqual([]);
   }
 
   /**
@@ -495,9 +508,9 @@ export class Site {
    * Checks that all of the page fits on this screen, in every language: that nothing sticks out or is cut off, that no two
    * things lie on each other, and that the page is not to be scrolled sideways. It does so once more with the text spread
    * out, and with text twice as large. Afterwards the page is in the language it was in. The test goes on if something does
-   * not fit, so that one run names everything.
+   * not fit, so that one run names everything. `except` lets through what only the browser can be blamed for.
    */
-  async expectToFit(what: string): Promise<void> {
+  async expectToFit(what: string, { except }: { except?: RegExp } = {}): Promise<void> {
     const before = await this.looks();
     const misfits: string[] = [];
     for (const lang of await this.languages()) {
@@ -505,7 +518,7 @@ export class Site {
       misfits.push(...(await findMisfits(this.page)).map((misfit) => `${lang}: ${misfit}`));
     }
     await this.chooseLanguage(before.lang);
-    expect.soft(misfits, `What does not fit on the screen: ${what}`).toEqual([]);
+    expect.soft(misfits.filter((misfit) => !except?.test(misfit)), `What does not fit on the screen: ${what}`).toEqual([]);
   }
 
   /** The scheme is told from the background that is really there, not from what the browser was asked for. */
@@ -535,11 +548,14 @@ function startOfLine(box: Element, line: number): { x: number; y: number; letter
   return { x: (left + 1) * scale, y, letter: letter * scale };
 }
 
-/** Runs in the page. What has more in it than it is wide: the page itself, or a part of it that only a screen can scroll. */
+/**
+ * Runs in the page. What has more in it than it is wide: the page itself, or a part of it that only a screen can scroll. What has no
+ * height has nothing in it to read, such as the ruler of `exactLetters.ts`.
+ */
 function findCutOff(): string[] {
   const all = document.documentElement;
   return [all, ...all.querySelectorAll('*')]
-    .filter((element) => element.scrollWidth > element.clientWidth + 1 && (element === all || getComputedStyle(element).overflowX !== 'visible'))
+    .filter((element) => element.scrollWidth > element.clientWidth + 1 && element.scrollHeight > 0 && (element === all || getComputedStyle(element).overflowX !== 'visible'))
     .map((element) => `<${element.localName}> ${element.textContent.trim().slice(0, 40)}`);
 }
 

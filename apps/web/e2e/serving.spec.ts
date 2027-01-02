@@ -44,12 +44,15 @@ test('a page that stays empty says so after ten seconds, and not before', async 
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('a page says at once what it is and what it needs', async ({ page }) => {
+  test('a page says at once what it is and what it needs', async ({ page }, { project }) => {
     await page.goto('/pdf-sign');
     await expect(page).toHaveTitle('Fill and sign PDF · jackofsome');
     await expect(page.locator('noscript p')).toHaveText(/^Fill in a form, .* The page needs JavaScript for that\.$/);
-    // Below it is the same in the other languages.
-    expect(await page.evaluate(() => getComputedStyle(document.getElementById('root')!, '::after').visibility)).toBe('visible');
+    // Below it is the same in the other languages. Chrome 109 does not tell a style that there is no JavaScript, so there it
+    // comes as if the page were waiting for its scripts.
+    const isShown = () => page.evaluate(() => getComputedStyle(document.getElementById('root')!, '::after').visibility);
+    if (project.name === 'chrome109') await expect.poll(isShown).toBe('visible');
+    else expect(await isShown()).toBe('visible');
   });
 });
 
@@ -105,7 +108,7 @@ test.describe('with nothing held back', () => {
   // Where Playwright stops the service worker, it says so in the console.
   test.use({ serviceWorkers: 'allow' });
 
-  test('the site opens without a word in the console', async ({ page, site }) => {
+  test('the site opens without a word in the console', async ({ page, site }, { project }) => {
     const said: string[] = [];
     page.on('console', (message) => said.push(message.text()));
     await site.open('/');
@@ -113,8 +116,10 @@ test.describe('with nothing held back', () => {
     await expect(page.locator('.tool main')).toBeVisible();
     // Not even a warning, such as the one for every name in our headers that the browser does not know. On Linux, Bluetooth
     // for pages is still behind a switch in Chromium. The name stays there for the systems where it is not.
-    const onLinux = "Error with Permissions-Policy header: Unrecognized feature: 'bluetooth'.";
-    expect(said.filter((text) => process.platform !== 'linux' || text !== onLinux)).toEqual([]);
+    const unknown = process.platform === 'linux' ? ['bluetooth'] : [];
+    if (project.name === 'chrome109') unknown.push('publickey-credentials-create', 'window-management');
+    const ofThose = unknown.map((name) => `Error with Permissions-Policy header: Unrecognized feature: '${name}'.`);
+    expect(said.filter((text) => !ofThose.includes(text))).toEqual([]);
   });
 });
 

@@ -144,7 +144,7 @@ test('a text has the same lines on older iPhones too, which leave three pixels e
   await expectSameLines({ page, site, looks }, fields);
 });
 
-test('letters get smaller when a text has no room, and larger again when it has', async ({ page, site }) => {
+test('letters get smaller when a text has no room, and larger again when it has', async ({ page, site }, { project }) => {
   await openForm(page, site, [
     { name: 'line', box: { x: 20, y: 20, width: 170, height: 20 }, size: 12 },
     { name: 'lines', box: { x: 20, y: 60, width: 170, height: 62 }, size: 12, lines: true },
@@ -161,7 +161,8 @@ test('letters get smaller when a text has no room, and larger again when it has'
     expect(smaller).toBeGreaterThan(5);
     // All of it is seen: nothing is left to scroll to.
     const unseen = await field(page, name).evaluate((element) => Math.max(element.scrollWidth - element.clientWidth, element.scrollHeight - element.clientHeight));
-    expect(unseen).toBeLessThanOrEqual(0);
+    // Of a box that is 283.3 wide, Chrome 109 says 284 inside and 283 outside, and scrolls nowhere.
+    expect(unseen).toBeLessThanOrEqual(project.name === 'chrome109' ? 1 : 0);
     await field(page, name).fill('To the owner');
     expect(await sizeIn(name)).toBe(12);
   }

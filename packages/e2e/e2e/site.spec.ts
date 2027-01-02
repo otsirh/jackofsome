@@ -38,8 +38,8 @@ test('a page is open as well when there is no tool, or its code does not come', 
   expect(await page.getByText('There is no such page.').isVisible()).toBe(true);
 
   await page.route('**/assets/ResizeTool-*.js', (route) => route.abort());
-  // Chromium says it in one way more than the others.
-  site.expectError(/did not arrive|Failed to load resource/);
+  // Every browser says it in its own way, and Chromium in two.
+  site.expectError(/did not arrive|Failed to load resource|Failed to fetch|NetworkError/);
   await site.open('/resize');
   expect(await page.getByRole('alert').isVisible()).toBe(true);
 });
@@ -141,7 +141,11 @@ test('an input method writes in a text box, and the page hears of its keys as fr
 
 test('text that is hard to read is found in both languages and both schemes', { tag: '@accessibility' }, async ({ page, site }) => {
   await site.open('/', { lang: 'bg' });
-  await page.locator('h1').evaluate((heading) => (heading.style.color = 'light-dark(#c8c8c8, #404040)'));
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('h1 { color: #c8c8c8 !important } @media (prefers-color-scheme: dark) { h1 { color: #404040 !important } }');
+    document.adoptedStyleSheets.push(sheet);
+  });
   const barriers = await site.expectAccessible().then(() => 'nothing', String);
   for (const where of ['en, light', 'en, dark', 'ar, light', 'ar, dark']) expect(barriers).toContain(`${where}: color-contrast at h1.`);
   // A picture behind the text: whether it can be read is for a person to say.
@@ -200,7 +204,8 @@ test.describe('a finger', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chromium lets a test move a finger');
   test.use({ hasTouch: true });
 
-  test('draws where the page keeps it for itself, and scrolls elsewhere', async ({ page, site }) => {
+  test('draws where the page keeps it for itself, and scrolls elsewhere', async ({ page, site }, { project }) => {
+    test.skip(project.name === 'chrome109', 'It does not tell a page that it has come to rest');
     await page.setContent('<div style="height: 300px; touch-action: none"></div><p style="height: 3000px">Text</p>');
     const events = await page.evaluateHandle(() => {
       const seen: string[] = [];
