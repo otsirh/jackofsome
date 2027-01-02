@@ -645,8 +645,9 @@ its address. So the canvas is read once before a tool gets the picture, and not 
 photo in a drawing is one attribute of millions of letters, which Firefox begins to read anew with every piece of the
 file that comes in. So what is long is cut into pieces that have names (`<!ENTITY>`). Ten lines with `<use>`, or with
 patterns, masks or markers in one another, can ask for more squares than there are atoms, so what repeats itself is
-counted first. What does so through a style sheet or in a drawing within the drawing is not counted, nor are the dashes
-of a line, and these may keep the browser busy.
+counted first. So are the letters that names within names stand for, before the browser reads any of it: Firefox 115
+would never come to the end. What repeats itself through a style sheet or in a drawing within the drawing is not
+counted, nor are the dashes of a line, and these may keep the browser busy.
 
 ### Locked PDF files
 

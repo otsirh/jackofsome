@@ -271,8 +271,8 @@ test('one that cannot be drawn is refused with the reason, and does not keep the
     // Three lines, each with the one before at all of its ten thousand corners.
     [textFile('lines.svg', svg([0, 1, 2, 3].map((level) => `<marker id="n${level + 1}"><path d="M0 0${'h1v1h1v1'.repeat(level ? 9000 : 0)}"
       marker-mid="url(#n${level})"/></marker>`).join('') + '<path d="M0 0h9v9h9" marker-mid="url(#n4)"/>')), REPEATS],
-    // The same with letters. Here every browser stops by itself, and some also at one long name five hundred times.
-    [textFile('names.svg', `<!DOCTYPE svg [<!ENTITY n0 "ha">${names}]>${svg('<text y="9">&n9;</text>')}`), MISTAKE],
+    // The same with letters. Firefox 115 does not stop by itself there, and some browsers do even at one long name five hundred times.
+    [textFile('names.svg', `<!DOCTYPE svg [<!ENTITY n0 "ha">${names}]>${svg('<text y="9">&n9;</text>')}`), REPEATS],
     [textFile('long-name.svg', `<!DOCTYPE svg [<!ENTITY n "${'ha '.repeat(10_000)}">]>${svg(`<text y="9">${'&n;'.repeat(500)}</text>`)}`), new RegExp(`${REPEATS.source}|${MISTAKE.source}`)],
     [textFile('mistake.svg', svg(`${halves(20)}<g><path></g>`)), MISTAKE],
     [textFile('half.svg', svg().slice(0, 100)), /^The file is not complete/],

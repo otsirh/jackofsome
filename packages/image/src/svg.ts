@@ -47,6 +47,7 @@ const WINDOW = 1100;
 export async function openSvg(file: Blob, longest = 0): Promise<ImageBitmap | null> {
   const text = await readSvg(file);
   if (text === null) return null;
+  if (lengthInFull(text) > MOST) throw new DrawingError('endless');
   const { text: short, pieces } = shorten(complete(text));
   const root = parse(short);
   // As many as there is room for in the file are no reason to refuse it, and with some more a browser still finishes soon.
@@ -113,6 +114,40 @@ function complete(text: string): string {
     const rest = tag.slice(4).replace(/\scontent\s*=\s*(?:"[^"]*"|'[^']*')/, '');
     return `<svg${lacking.map(([name, value]) => ` ${name}="${value}"`).join('')}${rest}`;
   });
+}
+
+/**
+ * How many letters a drawing has with all that its own names (`<!ENTITY>`) stand for in their places. Nine names, each of which
+ * stands for ten of the one before, make a thousand million. Most browsers stop reading there, but Firefox 115 goes on, and
+ * nothing on the page moves any more.
+ */
+function lengthInFull(text: string): number {
+  const pieces = new Map<string, string>();
+  let end = 0;
+  for (const { 0: all, 1: name, 2: piece, index } of text.matchAll(/<!ENTITY\s+([^\s%]+)\s+("[^"]*"|'[^']*')/g)) {
+    // If there are two of a name, the first one counts.
+    if (!pieces.has(name!)) pieces.set(name!, piece!);
+    end = index + all.length;
+  }
+  if (pieces.size === 0) return text.length;
+  const lengths = new Map<string, number>();
+  const inFull = (part: string, depth: number): number => {
+    let length = part.length;
+    for (const [, name] of part.matchAll(/&([^\s&;#]+);/g)) length += lengthOf(name!, depth);
+    return length;
+  };
+  const lengthOf = (name: string, depth: number): number => {
+    const known = lengths.get(name);
+    if (known !== undefined) return known;
+    // A thousand deep nobody goes but to do harm.
+    if (depth > 1000) return Infinity;
+    // That one of them stands for itself is a mistake, and every browser finds it at once.
+    lengths.set(name, 0);
+    const length = inFull(pieces.get(name) ?? '', depth + 1);
+    lengths.set(name, length);
+    return length;
+  };
+  return inFull(text.slice(end), 0);
 }
 
 /** A drawing with names in place of what is long in it, and the pieces that they stand for. */

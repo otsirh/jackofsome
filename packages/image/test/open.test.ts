@@ -189,6 +189,10 @@ test('when it refuses anything else, that is passed on', async () => {
   }
 });
 
+/** A drawing with so many short names (`<!ENTITY>`), and what each stands for. */
+const drawingWithNames = (many: number, standsFor: (before: string) => string) => Buffer.from(`<!DOCTYPE svg [<!ENTITY n0 "ha">${
+  Array.from({ length: many }, (_, level) => `<!ENTITY n${level + 1} "${standsFor(`&n${level};`)}">`).join('')}]><svg><text>&n${many};</text></svg>`);
+
 // What a browser has to read first is in `tools/resize/e2e/drawings.spec.ts`.
 test('a drawing (SVG) may be refused before its text is there', async () => {
   const refused: [Uint8Array, string][] = [
@@ -197,6 +201,9 @@ test('a drawing (SVG) may be refused before its text is there', async () => {
     [Buffer.from('<?xml version="1.0" encoding = "no-such"?><svg/>'), 'mistake'],
     // A small file that would fill all memory there is.
     [gzipSync(`<svg>${' '.repeat(2 ** 26)}</svg>`), 'endless'],
+    // So would nine names, each of which stands for ten of the one before, where the browser does not stop by itself.
+    [drawingWithNames(9, (before) => before.repeat(10)), 'endless'],
+    [drawingWithNames(5000, (before) => before), 'endless'],
   ];
   for (const [content, reason] of refused) {
     const handed = trustingBrowser();
