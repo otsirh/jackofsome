@@ -1515,6 +1515,7 @@ test('a page is turned', async ({ page, site }) => {
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
   colors, in English and in Arabic. It also asks for a heading, a main part and a name for every toolbar and row of
   tabs, and that a screen reader reads out every message. One that only repeats another says so with `aria-live="off"`.
+  Every field needs a frame that stands out from what it lies on, by 3 to 1 (`--frame` in `tokens.css`).
   In high contrast it checks whether the texts can still be read, whether what is chosen looks different from what is
   not, and whether what floats over the page has a line around it. What it cannot tell, such as whether text on a picture
   can be read, fails too, until a person has looked and the test leaves that place out with `except`. A test with nothing

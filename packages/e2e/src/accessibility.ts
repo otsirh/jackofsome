@@ -35,6 +35,7 @@ export async function findBarriers(page: Page, except?: string): Promise<string[
     ...(await page.evaluate(findNameless)),
     ...(await page.evaluate(findUnsaid)),
     ...(await page.evaluate(findUnseenChoices)),
+    ...(await page.evaluate(findPaleFrames, except)),
   ];
 }
 
@@ -109,6 +110,49 @@ function findUnseenChoices(): string[] {
     return [...document.querySelectorAll(`[${state}=true]`)]
       .filter((chosen) => others.some((other) => other.className === chosen.className && look(other) === look(chosen)))
       .map((chosen) => `"${chosen.getAttribute('aria-label') ?? chosen.textContent}" is chosen, and looks like what is not`);
+  });
+}
+
+/**
+ * Runs in the page. What one writes in or chooses from, with a frame that hardly stands out from what it lies on. Nothing else
+ * shows where an empty field is. WCAG 1.4.11 asks for 3 to 1, and axe looks only at letters.
+ */
+function findPaleFrames(except: string | undefined): string[] {
+  const brush = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  /** What is seen of these colors, one on top of the other. The browser mixes them, since a style can name them in many ways. */
+  const seen = (colors: string[]) => {
+    for (const color of ['#fff', ...colors]) {
+      brush.fillStyle = color;
+      brush.fillRect(0, 0, 1, 1);
+    }
+    return brush.getImageData(0, 0, 1, 1).data;
+  };
+  const light = (colors: string[]) => {
+    const [red, green, blue] = [...seen(colors)].map((value) => (value <= 10 ? value / 3294.6 : ((value / 255 + .055) / 1.055) ** 2.4));
+    return .2126 * red! + .7152 * green! + .0722 * blue! + .05;
+  };
+  const behind = (element: Element | null): string[] => (element ? [...behind(element.parentElement), getComputedStyle(element).backgroundColor] : []);
+  const frameOf = (element: Element | null, levels = 4): { around: Element; color: string } | undefined => {
+    if (!element || levels === 0) return undefined;
+    const style = getComputedStyle(element);
+    const isThere = (line: 'outline' | 'border-top' | 'border-bottom') => style.getPropertyValue(`${line}-style`) !== 'none' && parseFloat(style.getPropertyValue(`${line}-width`)) > 0;
+    if (isThere('outline')) return { around: element, color: style.outlineColor };
+    if (isThere('border-top') && isThere('border-bottom')) return { around: element, color: style.borderTopColor };
+    return frameOf(element.parentElement, levels - 1);
+  };
+  return [...document.querySelectorAll<HTMLInputElement>('input:not([type=hidden], [type=file], [type=range], [type=color]), textarea, select')].flatMap((field) => {
+    const { appearance, opacity } = getComputedStyle(field);
+    // The browser draws the frame around its own boxes for a check, and answers for it.
+    if (field.disabled || field.getClientRects().length === 0 || opacity === '0' || (['checkbox', 'radio'].includes(field.type) && appearance !== 'none')) return [];
+    if (except && field.closest(except)) return [];
+    const name = field.getAttribute('aria-label') ?? field.labels?.[0]?.textContent ?? field.outerHTML.slice(0, 100);
+    const frame = frameOf(field);
+    // A list always shows what is chosen, and that it is one.
+    if (!frame) return field.matches('select') ? [] : [`nothing shows where the field "${name}" is`];
+    const under = behind(frame.around.parentElement);
+    const [darker, lighter] = [light(under), light([...under, frame.color])].toSorted((a, b) => a - b);
+    const contrast = lighter! / darker!;
+    return contrast >= 3 ? [] : [`the frame around "${name}" hardly stands out, by ${contrast.toFixed(2)} to 1`];
   });
 }
 

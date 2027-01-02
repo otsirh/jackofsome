@@ -4,6 +4,8 @@
   --surface: light-dark(#ffffff, #1f2529);
   --sunken: light-dark(#d9dfe4, #0d1012);
   --line: light-dark(#c3ccd3, #38424a);
+  /* Around what one writes in or draws on. Nothing else shows where that is, so it stands out from whatever it lies on by 3 to 1. */
+  --frame: light-dark(#707d87, #768490);
   --ink: light-dark(#14202a, #e8edf0);
   --muted: light-dark(#51616e, #9dabb5);
   --danger: light-dark(#b3261e, #ff9b91);
@@ -121,7 +123,7 @@ button.btn.btn-share svg { display: block; }
 .dialog h2 { font-size: 1.25rem; margin-bottom: 14px; }
 .dialog-file { margin-bottom: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .dialog-field { display: grid; gap: 6px; font-weight: 500; }
-.dialog-field input { min-width: 0; min-height: 2.75rem; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.dialog-field input { min-width: 0; min-height: 2.75rem; padding: 0 12px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--surface); }
 .dialog-check { display: flex; align-items: center; gap: 10px; min-height: 2.5rem; cursor: pointer; }
 .dialog-check input { width: 1.125rem; min-width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--accent); }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
@@ -171,7 +173,7 @@ body:has(.notice-afloat) .notice-unseen { --most: 3; }
 .trouble { animation: trouble .5s; }
 @keyframes trouble { from { opacity: 0; } }
 
-.text-pane { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.text-pane { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--frame); border-radius: var(--radius); overflow: hidden; }
 .text-pane-over { border-color: var(--accent-text); outline: 2px solid var(--accent-text); }
 .text-pane header { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; min-height: 3rem; padding-block: 4px; padding-inline: 14px 4px; border-bottom: 1px solid var(--line); }
 /* Its words stay whole. Where there is no room for them beside the buttons, those go to the next line. */

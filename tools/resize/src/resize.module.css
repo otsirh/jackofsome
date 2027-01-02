@@ -7,7 +7,7 @@
 .options { display: flex; flex-wrap: wrap; align-items: start; gap: 8px 20px; }
 .group { display: flex; flex-wrap: wrap; gap: 6px; }
 .field { display: grid; grid-template-columns: repeat(3, auto); align-items: center; gap: 4px 8px; }
-.field input, .field select { height: 2.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.field input, .field select { height: 2.5rem; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--surface); }
 .field input { padding: 0 10px; font-variant-numeric: tabular-nums; }
 .field input::placeholder { color: var(--muted); opacity: 1; }
 .field input[aria-invalid] { border-color: var(--danger); }
