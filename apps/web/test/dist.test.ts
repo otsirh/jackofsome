@@ -299,7 +299,10 @@ test('the site says whose work it holds, and under which licenses', async () => 
   expect(needed).toEqual(expect.arrayContaining(['react', 'pdfjs-dist', 'libheif-js', '@fontsource-variable/golos-text']));
   for (const name of needed) expect(list).toContain(`\n${name} ${installed(name).version} (`);
   // The licenses that have to be there from the first word to the last.
-  for (const file of ['pdfjs-dist/LICENSE', 'pdfjs-dist/standard_fonts/LICENSE_LIBERATION', 'libheif-js/libheif-wasm/LICENSE', '@fontsource-variable/golos-text/LICENSE']) {
+  for (const file of [
+    'pdfjs-dist/LICENSE', 'pdfjs-dist/standard_fonts/LICENSE_LIBERATION', 'pdfjs-dist/wasm/LICENSE_QUICKJS', 'pdfjs-dist/wasm/LICENSE_PDFJS_QUICKJS',
+    'libheif-js/libheif-wasm/LICENSE', '@fontsource-variable/golos-text/LICENSE',
+  ]) {
     expect(list, file).toContain(readFileSync(join(ROOT, 'node_modules', file), 'utf8').trim());
   }
   // The package promises to have the first two numbers of the library in it. About libde265 it says nothing.

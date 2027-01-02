@@ -1,0 +1,3 @@
+tools/pdf-sign/e2e
+apps/web/e2e/narrow.spec.ts
+apps/web/e2e/translated.spec.ts

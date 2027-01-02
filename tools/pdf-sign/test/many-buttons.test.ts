@@ -16,7 +16,7 @@ const page = {
 const doc = {
   numPages: 1,
   getPage: async () => page,
-  getCalculationOrderIds: async () => null,
+  getJSActions: async () => null,
   getOptionalContentConfig: async () => ({ isVisible: () => true }),
 };
 vi.mock('@jackofsome/pdf', async (original) => ({

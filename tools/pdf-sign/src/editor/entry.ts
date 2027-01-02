@@ -5,6 +5,24 @@ import type { FieldValue, FieldValues, Item, Widget } from '../engine/types.ts';
 export interface Work {
   items: Item[];
   changes: FieldValues;
+  /** What a form with scripts has said of its fields. */
+  told?: Readonly<Record<string, Told>>;
+  /** The places where the last step has entered something, until the form has been asked what comes of it. */
+  due?: readonly string[];
+  /** The totals that the form could not work out. */
+  failed?: readonly string[];
+}
+
+/** What a form says of one of its fields. */
+export interface Told {
+  /** The value that this is about. Once the field has another one, this says nothing any more. */
+  value: FieldValue;
+  /** How the form writes it. */
+  look?: string;
+  /** What the person had entered there last. */
+  entered?: FieldValue;
+  /** The form does not take that. It stays all the same, and counts for nothing. */
+  isRefused?: true;
 }
 
 /**
@@ -29,7 +47,7 @@ export interface Entry {
 /** So many letters, one after the other, are more than a slip that somebody corrects. */
 const MUCH = 10;
 
-const isSame = (a: FieldValue, b: FieldValue) => JSON.stringify(a) === JSON.stringify(b);
+export const isSame = (a: FieldValue, b: FieldValue) => JSON.stringify(a) === JSON.stringify(b);
 
 /** How many letters of a text another one does not have, if the two differ in one place. */
 function missing(from: FieldValue, to: FieldValue): number {
@@ -46,21 +64,23 @@ function missing(from: FieldValue, to: FieldValue): number {
  * Takes a new value of a field into the history, and tells which entry goes on after it. `typing` is the `inputType` of the
  * event that it came with. It is left out for what is settled at once: a tick, a choice in a list, or a text that a program
  * has filled in. `drop` is there while the browser takes a text from one box of the page to another. `valueIn` says what the
- * field has in it.
+ * field has in it. If the form `hasScripts`, they have to be asked about every step.
  */
 export function fillIn(
   { present, set, replace, undo }: Pick<ReturnType<typeof useHistory<Work>>, 'present' | 'set' | 'replace' | 'undo'>,
   entry: Entry | null,
-  { widget, value, typing, drop }: { widget: Widget; value: FieldValue; typing?: string; drop?: object | null },
+  { widget, value, typing, drop, hasScripts = false }: { widget: Widget; value: FieldValue; typing?: string; drop?: object | null; hasScripts?: boolean },
   valueIn: (work: Work) => FieldValue,
 ): Entry | null {
   const was = valueIn(present);
   if (isSame(value, was)) return entry;
-  const next = { ...present, changes: { ...present.changes, [widget.field]: value } };
+  const enter = (due: string[]): Work => ({ ...present, changes: { ...present.changes, [widget.field]: value }, ...(hasScripts && { due }) });
+  const next = enter([...new Set([...present.due ?? [], widget.id])]);
   const isMore = missing(value, was) > 0;
   const begin = (from: Work): Entry => {
-    set(() => next);
-    return { widget, from, now: next, full: isMore ? next : from, shortest: Math.min(valueIn(from).length, value.length) };
+    const now = enter([widget.id]);
+    set(() => now);
+    return { widget, from, now, full: isMore ? now : from, shortest: Math.min(valueIn(from).length, value.length) };
   };
   if (typing === undefined) {
     begin(present);

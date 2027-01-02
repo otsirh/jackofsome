@@ -36,6 +36,10 @@ interface WidgetBase {
   /** By how many degrees what is written in it is turned clockwise, as the page is seen: 0, 90, 180 or 270. */
   turn: number;
   readOnly: boolean;
+  /** The form has a script that works it out. */
+  isTotal?: true;
+  /** Nobody can see it. Only among those that scripts alone can fill in. */
+  isHidden?: true;
 }
 
 export interface Option {
@@ -62,6 +66,8 @@ export interface TextWidget extends WidgetBase {
   /** 0 = automatic. */
   fontSize: number;
   align: 'left' | 'center' | 'right';
+  /** How the file shows what it holds, if the form has a script that writes it in a way of its own, such as `1,234.50` for `1234.5`. */
+  look?: string;
 }
 
 export interface ButtonWidget extends WidgetBase {

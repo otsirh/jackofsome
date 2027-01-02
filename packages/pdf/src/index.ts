@@ -10,4 +10,5 @@ export * from './viewer.ts';
 export { refIn } from './moved.ts';
 export { isReadWhole } from './whole.ts';
 export { loadPdfjs } from './pdfjs.ts';
+export { siteFile } from './worker.ts';
 export { messages as pdfMessages } from './messages.ts';

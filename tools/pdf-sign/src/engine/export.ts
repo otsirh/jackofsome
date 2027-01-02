@@ -32,6 +32,8 @@ export interface ExportInput {
   widgets: Widget[];
   /** Only the fields the user changed; the rest of the file is left alone. */
   changes: FieldValues;
+  /** What stands in a field, if the form writes what it holds in a way of its own: `1,234.50` for `1234.5`. Only of texts. */
+  looks?: Readonly<Record<string, string>>;
   items: Item[];
   /** TrueType bytes. The PDF built-in fonts have no Cyrillic, so the base font is always embedded; the others when needed. */
   loadFont: (id: FontId) => Promise<Uint8Array>;
@@ -118,7 +120,7 @@ async function make(
     if (failing.length > 0) throw new UnsupportedCharactersError(failing, written);
   }
   const lines = new Map(input.items.map((item) => [item, linesOf(item, writer)]));
-  const fields = await layOutFields(doc, writer, input.widgets, input.changes);
+  const fields = await layOutFields(doc, writer, input);
   writer.number([...lines.values(), fields.lines].flat());
   const form = fields.fill();
   const items = await drawItems(doc, writer, input, lines, cutShort);
@@ -129,15 +131,16 @@ async function make(
 const linesOf = (item: Item, writer: TextWriter): Line[] =>
   (item.kind === 'text' ? plainText(item.text).split('\n').map((line) => writer.layout(line, item.text)) : []);
 
-function writtenTexts({ widgets, changes, items }: ExportInput): WrittenText[] {
+function writtenTexts({ widgets, changes, looks = {}, items }: ExportInput): WrittenText[] {
   const texts: WrittenText[] = [];
   const add = ({ id, page }: Item | Widget, text: string) => texts.push({ id, page, text: compose(plainText(text)) });
   for (const item of items) if (item.kind === 'text') add(item, item.text);
   for (const widget of widgets) {
     const value = changes[widget.field];
     if (value === undefined) continue;
+    const look = looks[widget.field];
     // The names of what there is to choose come from the form, and nobody could change them here. They are drawn as far as can be.
-    if (widget.kind === 'text' && !optionFor(widget, value as string)) add(widget, value as string);
+    if (widget.kind === 'text' && (look !== undefined || !optionFor(widget, value as string))) add(widget, look ?? value as string);
   }
   return texts;
 }
@@ -162,7 +165,7 @@ interface LaidOutFields {
  * Prepares the fields the user changed. One that cannot be written stays as it
  * was, and does not keep the others from being saved.
  */
-async function layOutFields(doc: PDFDocument, writer: TextWriter, widgets: Widget[], changes: FieldValues): Promise<LaidOutFields> {
+async function layOutFields(doc: PDFDocument, writer: TextWriter, { widgets, changes, looks = {} }: ExportInput): Promise<LaidOutFields> {
   const changed = widgets.filter((widget) => changes[widget.field] !== undefined);
   if (changed.length === 0) return { lines: [], fill: () => ({ filled: [], leftOut: [], isFormUndrawn: false }) };
   // Before pdf-lib is asked for the form.
@@ -208,7 +211,9 @@ async function layOutFields(doc: PDFDocument, writer: TextWriter, widgets: Widge
   const flag = PDFName.of('NeedAppearances');
   const isNeeded = form.lookup(flag) === PDFBool.True;
   const toDraw = isNeeded ? all : all.filter((field) => entered.has(field) || (kept.has(field.dict) && field.kind !== 'button'));
-  const contentOf = (field: FormField, place: PDFDict) => contentFor(field, place, entered.get(field) ?? valueIn(field, place));
+  /** Also of fields that stay as they are. They may have to be drawn anew. */
+  const lookOf = new Map(Object.keys(looks).length === 0 ? [] : widgets.map((widget) => [widgetDict(doc, widget), looks[widget.field]]));
+  const contentOf = (field: FormField, place: PDFDict) => lookOf.get(place) ?? contentFor(field, place, entered.get(field) ?? valueIn(field, place));
 
   const texts: string[] = [];
   for (const field of toDraw) {

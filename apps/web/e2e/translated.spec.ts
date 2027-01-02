@@ -1,5 +1,5 @@
 import {
-  beInsideAnApp, beOnAPhone, expect, grain, holdFiles, jpeg, outsideFont, pdf, png, rawPages, rawPdf, stream, sumForm, test, textFile, TOOLS,
+  beInsideAnApp, beOnAPhone, expect, grain, holdFiles, jpeg, outsideFont, pdf, png, rawPages, rawPdf, scriptedForm, stream, sumForm, test, textFile, TOOLS,
   type Person, type ShareSheet, type Twins,
 } from '@jackofsome/e2e';
 
@@ -262,6 +262,16 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
     await twins.both(({ page, say }) => page.getByRole('tab', { name: say('Photo') }).click());
     await twins.expectSame('Sign on white paper');
     await escape(twins);
+    await twins.open('/pdf-sign');
+    await twins.both(({ site }) => site.drop(scriptedForm('zebra10.pdf', {
+      zebra11: { scripts: { V: 'event.value = "zebra12";' } }, zebra13: { scripts: { V: 'event.rc = false;' } }, zebra14: { isLocked: true, scripts: { C: 'zebra();' } },
+    })));
+    await fillForm(twins, 0, 'zebra15');
+    await fillForm(twins, 1, 'zebra16');
+    await press(twins, 'Select');
+    await twins.expectSame('The form has changed what you entered in these fields: zebra11 (Page 1).');
+    await twins.expectSame('The form does not accept what you entered in these fields: zebra13 (Page 1).');
+    await twins.expectSame('The form could not calculate these fields: zebra14 (Page 1).');
     await speakGerman(twins, 'PDF herunterladen');
   },
 

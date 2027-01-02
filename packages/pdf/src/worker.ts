@@ -67,7 +67,7 @@ function tellOfLosses(lost: RegExp): void {
 
 const tried = new Set<string>();
 /** A file of the site. It is kept: the next document needs the same ones, and the connection may be gone by then. */
-const siteFile = loadOnce(async (url: string): Promise<ArrayBuffer> => {
+export const siteFile = loadOnce(async (url: string): Promise<ArrayBuffer> => {
   // The last time something else may have come in its place, and the browser may have kept that.
   const cache = tried.has(url) ? 'reload' : 'default';
   tried.add(url);

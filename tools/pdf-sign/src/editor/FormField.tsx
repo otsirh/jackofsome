@@ -1,5 +1,6 @@
 import { broughtDown, ownPadding, STAYS_HERE, typed, useExactLetters, useLang, useMessages } from '@jackofsome/kit';
 import { useId, useMemo, useState, type ComponentProps, type CompositionEvent, type CSSProperties, type FocusEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { keepInCells } from '../engine/cells.ts';
 import { fieldText } from '../engine/characters.ts';
 import { isOn, optionFor } from '../engine/read.ts';
@@ -13,6 +14,12 @@ import { baselineOf } from './quirks.ts';
 interface Props {
   widget: Widget;
   value: FieldValue;
+  /** What stands there as long as nobody is writing in it, if the form writes the value in a way of its own. */
+  look?: string;
+  /** Nobody is to change it. */
+  readOnly: boolean;
+  /** The form does not take the value. */
+  isRefused: boolean;
   /** Whether the person has given it this value. */
   isChanged: boolean;
   /** The widget named by the value of a checkbox or radio field. */
@@ -38,9 +45,10 @@ const onKey = () => {
   setTimeout(() => (byKey = false));
 };
 
-export function FormField({ widget, value, isChanged, chosen, across, scale, onChange, onSign }: Props) {
+export function FormField({ widget, value, look, readOnly, isRefused, isChanged, chosen, across, scale, onChange, onSign }: Props) {
   const t = useMessages(messages);
-  const { rect, label, readOnly } = widget;
+  const { rect, label } = widget;
+  const [isOpen, setOpen] = useState(false);
   // Only what has letters of its own is turned with them. What is pressed stays upright: "Sign here" is there to be read on the
   // screen, and a tick says the same whichever way it stands.
   const upright = placeOf({ ...widget, turn: 0 }, scale);
@@ -73,19 +81,32 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
 
   if (widget.kind === 'text') {
     const clean = (written: string, whole: string) => fieldText(widget, written, whole);
-    const text = { ...common, value: value as string, maxLength: widget.maxLength || undefined, ...typed(clean, onChange) };
+    const shown = isOpen || look === undefined ? value as string : look;
+    const text = {
+      ...common, value: shown, maxLength: widget.maxLength || undefined, 'aria-invalid': isRefused || undefined, ...typed(clean, onChange),
+      onFocus({ target }: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) {
+        // Whoever comes here with the Tab key has all of it selected, and that goes with the text.
+        const isAllSelected = target.value !== '' && target.selectionStart === 0 && target.selectionEnd === target.value.length;
+        flushSync(() => setOpen(true));
+        if (isAllSelected && shown !== value) target.select();
+      },
+      // When another window comes to the front, the person is still there.
+      onBlur: ({ target }: FocusEvent) => target !== document.activeElement && setOpen(false),
+    };
     if (widget.options?.length) {
       const { options } = widget;
-      const option = optionFor(widget, text.value);
+      const option = optionFor(widget, value as string);
       const arrow = Math.min(ARROW, (sizeOf(widget).width * scale) / 2);
       // If what the form keeps an option under was written, the file will show the name of that option. Undo takes both for one.
-      const onBlur = ({ target }: FocusEvent) =>
-        option && option.label !== text.value && target !== document.activeElement && onChange(option.label, 'insertReplacementText');
+      const onBlur = (event: FocusEvent) => {
+        text.onBlur(event);
+        if (option && option.label !== value && event.target !== document.activeElement) onChange(option.label, 'insertReplacementText');
+      };
       return (
         <>
           <TextField widget={widget} text={{ ...text, onBlur }} isChanged={isChanged} scale={scale} arrow={arrow} />
           <List
-            {...common} widget={widget} options={options} chosen={text.value ? [option?.value ?? text.value] : []}
+            {...common} widget={widget} options={options} chosen={value ? [option?.value ?? value as string] : []}
             scale={scale} arrow={arrow}
             onChoose={([value = ''], typing) => onChange(options.find((option) => option.value === value)?.label ?? value, typing)}
           />
@@ -100,7 +121,7 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
 
   if (widget.kind === 'choice') {
     const { options, multiple } = widget;
-    return <List {...common} widget={widget} options={options} chosen={value as string[]} multiple={multiple} scale={scale} onChoose={onChange} />;
+    return <List {...common} aria-invalid={isRefused || undefined} widget={widget} options={options} chosen={value as string[]} multiple={multiple} scale={scale} onChoose={onChange} />;
   }
 
   const on = isOn(widget, chosen);
@@ -145,7 +166,7 @@ export function placeOf(box: Turned, scale: number, larger = 1): CSSProperties {
   };
 }
 
-interface ListProps extends Pick<ComponentProps<'select'>, 'className' | 'title' | 'disabled' | 'translate'> {
+interface ListProps extends Pick<ComponentProps<'select'>, 'className' | 'title' | 'disabled' | 'translate' | 'aria-invalid'> {
   widget: Widget;
   options: Option[];
   /** The values of what is chosen. */
@@ -291,7 +312,7 @@ function TextField({ widget, text, isChanged, scale, arrow = 0 }: TextProps) {
   const box = {
     ...text,
     dir: 'auto',
-    'aria-invalid': isCut || undefined,
+    'aria-invalid': isCut || text['aria-invalid'],
     'aria-describedby': isCut ? noteId : undefined,
     style: {
       ...place,
