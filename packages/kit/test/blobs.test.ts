@@ -287,15 +287,16 @@ describe('what has no room is put where a browser keeps the files of a site', ()
     expect(await there()).toEqual(['third', 'fifth', 'sixth']);
   });
 
+  setFlagsFromString('--expose-gc');
+  const look = runInNewContext('gc') as () => void;
+  /** Whether anybody has the file, once the browser has really looked. */
+  const isThere = async (file: WeakRef<Blob>) => {
+    await turn();
+    look();
+    return file.deref() !== undefined;
+  };
+
   test('but a file that the browser is still saving is not one of those: it is held on to for as long as that may take', async () => {
-    setFlagsFromString('--expose-gc');
-    const look = runInNewContext('gc') as () => void;
-    /** Whether anybody has the file, once the browser has really looked. */
-    const isThere = async (file: WeakRef<Blob>) => {
-      await turn();
-      look();
-      return file.deref() !== undefined;
-    };
     const given = (time: number) => {
       const file = new RealBlob(['signed']);
       if (time > 0) blobs.keepWhole(file, time);
@@ -305,6 +306,30 @@ describe('what has no room is put where a browser keeps the files of a site', ()
     expect([await isThere(other), await isThere(saved)]).toEqual([false, true]);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(await isThere(saved)).toBe(false);
+  });
+
+  test('nor is one that went into another file, for as long as anybody has that', async () => {
+    room = 100;
+    const pack = async () => {
+      const picture = new Blob(['picture']);
+      return { picture: new WeakRef(picture), archive: [await inTime(blobs.wholeBlob([picture, 'end'], 'application/zip'))] };
+    };
+    const { picture, archive } = await pack();
+    expect([await archive[0]!.text(), aside.size]).toEqual(['pictureend', 0]);
+    expect(await isThere(picture)).toBe(true);
+    archive.pop();
+    expect(await isThere(picture)).toBe(false);
+  });
+
+  test('nor one that has an address, for as long as it has it', async () => {
+    const give = () => {
+      const picture = new RealBlob(['picture']);
+      return { picture: new WeakRef(picture), address: blobs.addressOf(picture) };
+    };
+    const { picture, address } = give();
+    expect([address.startsWith('blob:'), await isThere(picture)]).toEqual([true, true]);
+    blobs.endAddress(address);
+    expect(await isThere(picture)).toBe(false);
   });
 
   test('if it fits nowhere, whoever asks for it hears so, and no part of it stays behind', async () => {

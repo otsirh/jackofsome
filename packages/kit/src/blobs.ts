@@ -93,7 +93,10 @@ export async function wholeBlob(all: Part[], type: string): Promise<Blob> {
   let cause: unknown;
   for (let round = 1; round <= 2; round++) {
     const file = await withRoom(() => new Blob(parts, { type }));
-    if (file) return file;
+    if (file) {
+      madeOf.set(file, parts.filter((part) => part instanceof Blob));
+      return file;
+    }
     try {
       return await putAside(parts, type);
     } catch (error) {
@@ -117,6 +120,22 @@ let folder: Promise<FileSystemDirectoryHandle> | undefined;
 const left: string[] = [];
 /** What the browser was given to save, and may still be reading. Its address holds the file, but not its place. */
 const inUse = new Set<Blob>();
+/** The files that have an address for longer, by these. */
+const addressed = new Map<string, Blob>();
+/** The files that went into another one. A browser does not copy them for that, so they have to stay in their place as long as it is there. */
+const madeOf = new WeakMap<Blob, Part[]>();
+
+/** An address for a file that was made here, and may lie in the other place. That stays its own until `endAddress()`. */
+export function addressOf(file: Blob): string {
+  const address = URL.createObjectURL(file);
+  addressed.set(address, file);
+  return address;
+}
+
+export function endAddress(address: string): void {
+  URL.revokeObjectURL(address);
+  addressed.delete(address);
+}
 
 /**
  * A browser has another place for files that a site wants to keep. Here it is only for what has no room where it belongs, and
