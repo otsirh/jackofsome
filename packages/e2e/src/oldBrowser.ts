@@ -176,9 +176,9 @@ export async function ageBrowser(page: Page): Promise<void> {
 }
 
 /**
- * Seen in Chrome 109: a script that has not come, or something else in its place, is written down, and for as long as the page
- * is there nobody gets that script any more. What is fetched, and not asked for as a script, comes as ever. Firefox has not
- * been seen to do so, but takes the same way through the site. Safari takes another one, and has to ask for a script as one.
+ * Seen in Chrome 109 and Firefox 115: a script that has not come, or something else in its place, is written down, and for as
+ * long as the page is there nobody gets that script any more. What is fetched, and not asked for as a script, comes as ever.
+ * In Safari only what another script imports is written down, and it does that by itself to this day.
  */
 async function giveUpOnLostScripts(page: Page): Promise<void> {
   if (page.context().browser()?.browserType().name() === 'webkit') return;

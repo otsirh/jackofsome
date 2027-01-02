@@ -1215,9 +1215,9 @@ they press the button. So in the build `apps/web/src/preload.ts` takes the place
 `import()`: a part of the site starts only when all of its files are here. Measured in the browsers themselves, from
 2026-12-25 to 2027-01-02:
 
-- Chrome 109 writes down a lost file that was asked for as a script, be it by `import()` or by a link in the page. The
-  Chromium of today (158) asks again. What is only fetched, neither of them writes down. So a file is fetched and looked
-  at first, and `import()` then finds it in the cache of the browser.
+- Chrome 109 and Firefox 115 write down a lost file that was asked for as a script, be it by `import()` or by a link in
+  the page. Those of today (158 and 159) ask again. What is only fetched, none of them writes down. So a file is fetched
+  and looked at first, and `import()` then finds it in the cache of the browser.
 - Safari writes down a lost script that another one imports, also if a page has come in its place, as from a hotel
   network or from a host that answers everything with the home page. One that is started by itself it asks for again. So
   there each script is started by itself, after those that it imports. It is not fetched first, because in a private
@@ -1321,10 +1321,11 @@ What holds it:
   what a browser has. The worker has them at the start of its script, from a file that is fetched only where one of them
   is missing.
 - `ageBrowser()` from `@jackofsome/e2e` takes away what at least one of the oldest browsers lacks, in the page and in
-  its workers, and gives up on a script that did not come, as Chrome 109 does. Every PDF tool has a test in such a
-  browser, and the other tools have one together. If the next version of pdf.js calls something more, they fail. The
-  list with the versions, and `OLDEST` itself, are in `packages/e2e/src/oldBrowser.ts`. So are the selectors that came
-  later. A style with one of them is only left out, but a script that asks for `:has()` gets an error from Firefox 115.
+  its workers, and gives up on a script that did not come, as Chrome 109 and Firefox 115 do. Every PDF tool has a test
+  in such a browser, and the other tools have one together. If the next version of pdf.js calls something more, they
+  fail. The list with the versions, and `OLDEST` itself, are in `packages/e2e/src/oldBrowser.ts`. So are the selectors
+  that came later. A style with one of them is only left out, but a script that asks for `:has()` gets an error from
+  Firefox 115.
 - A rule that is left out takes with it whatever stands in the same list, and the build makes one rule of several that say
   the same. It parts them again if it is told the browsers by name: by `es2023` it understands a Firefox of 2025 where
   styles are concerned. What an old browser has to do without can be asked with `@supports`. Chrome 109 cannot mix colors,

@@ -33,7 +33,7 @@ test('a form waits for the parts of the site that it takes to open and to save i
   expect((await readPdf(saved)).pages[0]!.annotations).toContainEqual(expect.objectContaining({ field: 'name', value: 'Maria' }));
 });
 
-test('in an old Chrome, which gives up on every script that has not come, the work on a PDF can be saved at the next try all the same', async ({ page, site }) => {
+test('in an old browser, which gives up on every script that has not come, the work on a PDF can be saved at the next try all the same', async ({ page, site }) => {
   // Chromium has words of its own for it as well.
   site.expectError(/Error: failed|Failed to load resource/);
   await ageBrowser(page);

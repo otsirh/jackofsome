@@ -17,9 +17,9 @@ const running = new Set<string>();
  * script comes after those that it imports.
  *
  * It stands in for the code that Vite puts around every `import()` (see `wholeParts` in vite-plugins.ts). That one asks for
- * the scripts as scripts and starts the part at once. Chrome 109 writes down every script that did not arrive, and Safari
- * does so to this day if another one imports it: then the tool does not open and the finished document cannot be saved
- * until the page is loaded again, however often the person tries.
+ * the scripts as scripts and starts the part at once. Chrome 109 and Firefox 115 write down every script that did not
+ * arrive, and Safari does so to this day if another one imports it: then the tool does not open and the finished document
+ * cannot be saved until the page is loaded again, however often the person tries.
  */
 export async function __vitePreload<T>(start: () => Promise<T>, files: string[]): Promise<T> {
   const addresses = files.map((file) => import.meta.env.BASE_URL + file);

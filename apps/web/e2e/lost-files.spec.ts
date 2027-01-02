@@ -67,7 +67,7 @@ for (const [part, files, ways] of [
 }
 
 for (const instead of WAYS) {
-  test(`the next try also helps in an old Chrome, which gives up on every script that has not come: ${instead}`, async ({ page, site }) => {
+  test(`the next try also helps in an old browser, which gives up on every script that has not come: ${instead}`, async ({ page, site }) => {
     await ageBrowser(page);
     await site.open('/');
     await site.drop(jpeg('photo.jpg', 40, 30));

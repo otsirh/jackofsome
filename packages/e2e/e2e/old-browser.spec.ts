@@ -25,7 +25,7 @@ test('an old browser has nothing of what came later, in the page and in its work
 });
 
 for (const instead of ['no answer', 'the home page'] as const) {
-  test(`an old Chrome does not ask again for a script that has not come, until the page is loaded anew: ${instead}`, async ({ page, site, browserName }) => {
+  test(`an old browser does not ask again for a script that has not come, until the page is loaded anew: ${instead}`, async ({ page, site, browserName }) => {
     // Chromium has words of its own for a file that has not come, and every browser for a page in place of a script.
     if (browserName === 'chromium' || instead === 'the home page') site.expectError(/late\.js|Failed to load|MIME type/);
     await page.route('**/late.js', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
