@@ -45,6 +45,20 @@ for (const instead of ['no answer', 'the home page'] as const) {
   });
 }
 
+test('a script that was still on its way when an old browser left the page is there for the next one', async ({ page, site }) => {
+  let comes = false;
+  await page.route('**/late.js', (route) => comes && route.fulfill({ contentType: 'text/javascript', body: '' }));
+  await ageBrowser(page);
+  await site.open('/');
+  await Promise.all([
+    page.waitForRequest('**/late.js'),
+    page.evaluate(() => void import(`${location.origin}/late.js`).catch(() => {})),
+  ]);
+  await page.reload();
+  comes = true;
+  expect(await page.evaluate(() => import(`${location.origin}/late.js`).then(() => true, () => false))).toBe(true);
+});
+
 test('an old browser goes by what the styles have for it', async ({ page, site }) => {
   const plain = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--plain'));
   await site.open('/');

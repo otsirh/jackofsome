@@ -220,7 +220,9 @@ async function giveUpOnLostScripts(page: Page): Promise<void> {
   if (isWebkit(page)) return;
   const lost = new Set<string>();
   const giveUp = (request: Request) => {
-    if (request.resourceType() === 'script') lost.add(request.url());
+    // Whoever leaves a page stops what is on its way there, and that is told only when the next page has been asked for.
+    const isStopped = request.failure()?.errorText.includes('ABORTED');
+    if (request.resourceType() === 'script' && !isStopped) lost.add(request.url());
   };
   page.on('requestfailed', giveUp);
   page.on('response', (response) => {
