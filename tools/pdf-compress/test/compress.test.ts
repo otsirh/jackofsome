@@ -317,7 +317,7 @@ describe('a picture that is not whole', () => {
   // Every reader shows what there is of it. A browser may make a black one of it, and that must not take its place.
   test.each<[string, Uint8Array, 'DCTDecode' | 'FlateDecode']>([
     ['a JPEG that was cut off', photo.subarray(0, photo.length / 2), 'DCTDecode'],
-    ['a JPEG that lacks its last bytes', photo.subarray(0, -5), 'DCTDecode'],
+    ['a JPEG that lacks its last bytes', photo.subarray(0, -200), 'DCTDecode'],
     ['a JPEG that is empty from the middle on', photo.map((byte, at) => (at < photo.length / 2 ? byte : 0)), 'DCTDecode'],
     ['too few samples', new Uint8Array(deflateSync(samples.subarray(0, samples.length / 2))), 'FlateDecode'],
     ['samples whose packing was cut off', new Uint8Array(deflateSync(samples).subarray(0, 50_000)), 'FlateDecode'],
@@ -332,8 +332,10 @@ describe('a picture that is not whole', () => {
     expect(calls.filter(({ components }) => components === 1)).toEqual([]);
   });
 
-  test('a JPEG that lacks only the marker of its end is whole, and is handed over with it', async () => {
-    const source = await withPicture(photo.subarray(0, -2), 'DCTDecode');
+  // Three bytes are a part of its last 8 by 8 pixels.
+  test.each([0, 3])('a JPEG that lacks only the marker of its end, and %i bytes before it, is whole, and is handed over with that marker', async (more) => {
+    const left = photo.subarray(0, -2 - more);
+    const source = await withPicture(left, 'DCTDecode');
     const given: Uint8Array[] = [];
     const { recode } = codec();
     const result = await run(source, 1, (pixels, ...asked) => {
@@ -342,7 +344,7 @@ describe('a picture that is not whole', () => {
     });
 
     expect(result).toMatchObject({ recoded: 2, failed: 0, broken: 0 });
-    expect(given[0]).toEqual(photo);
+    expect(given[0]).toEqual(new Uint8Array([...left, 0xff, 0xd9]));
   });
 });
 

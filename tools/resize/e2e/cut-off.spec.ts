@@ -1,4 +1,4 @@
-import { expect, heic, jpeg, png, readZip, test, type TestFile } from '@jackofsome/e2e';
+import { expect, grain, heic, jpeg, png, readZip, test, type TestFile } from '@jackofsome/e2e';
 
 const [WIDTH, HEIGHT] = [320, 256];
 const [RED, GREEN, BLUE] = ['#c03030', '#30a050', '#3050c0'];
@@ -30,5 +30,21 @@ test('half an image is said to be incomplete and leaves no file, and a whole one
     expect(look.part({ x: 0, y: 0, width: WIDTH / 2 - 2, height: HEIGHT - 10 }), file.name).toLookLike(RED);
     expect(look.part({ x: WIDTH / 2 + 2, y: 0, width: WIDTH / 2 - 2, height: HEIGHT - 10 }), file.name).toLookLike(GREEN);
     expect(look.part({ x: 0, y: HEIGHT - 6, width: WIDTH, height: 6 }), file.name).toLookLike(BLUE);
+  }
+});
+
+test('a large photo that lacks only a part of its last corner opens, as it does everywhere else', async ({ page, site, looks }) => {
+  const [width, height] = [800, 640];
+  const whole = jpeg('whole.jpg', width, height, (x, y) => grain(x >> 3, y >> 3));
+  await site.open('/resize');
+  // Some phones wrote their photos like that: the last three bytes are missing, and the two of the end.
+  await site.give([whole, { name: 'short.jpg', bytes: whole.bytes.subarray(0, -5) }]);
+  await page.getByRole('button', { name: 'PNG', exact: true }).click();
+  const saved = readZip(await site.download(page.getByRole('button', { name: 'Download all' })));
+  expect(saved.map(({ name }) => name)).toEqual(['whole.png', 'short.png']);
+  const [all, short] = [await looks.picture(saved[0]!), await looks.picture(saved[1]!)];
+  // The last block is 16 pixels wide and high, and its colors reach one pixel further.
+  for (const part of [{ x: 0, y: 0, width, height: height - 17 }, { x: 0, y: height - 17, width: width - 17, height: 17 }]) {
+    expect(short.part(part)).toLookLike(all.part(part), { within: 0 });
   }
 });

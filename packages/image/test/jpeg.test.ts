@@ -81,6 +81,28 @@ test('a larger picture is told from its halves as well, at places picked at rand
   }
 });
 
+test('a large picture is whole too if nothing is missing but a part of its last corner', () => {
+  // 1,200 units, and 900. Nobody would see it in the one, and the other is small enough to be looked at closely.
+  for (const [name, shape] of SHAPES.filter(([, { width, sampling = [[2, 2]] }]) => !width && sampling[0]![0] === 2 && sampling[0]![1] === 2)) {
+    for (const [height, isLarge] of [[480, true], [360, false]] as const) {
+      const options = { ...shape, width: 640, height, detail: shape.scans === 'progressive' ? 60 : 4 };
+      const bytes = jpeg(options);
+      // With as many bytes all is there that is in front of the last unit, and with one less it is not. Filled up with ones, the
+      // last of these bytes may have got a zero behind it.
+      const shorter = jpeg({ ...options, lacksLast: true }).subarray(0, -2);
+      const begins = shorter.length - (shorter.at(-1) === 0 ? 1 : 0);
+      expect(begins).toBeLessThan(bytes.length - 2);
+      for (let at = begins - 3; at < bytes.length - 2; at++) {
+        const file = bytes.subarray(0, at);
+        const where = `${name}, ${height} high, cut at ${at} of ${bytes.length}, and the last unit begins at ${begins}`;
+        // Behind a restart it would be grey.
+        if (isLarge && at >= begins && shape.restart !== 1) expect(wholeJpeg(file), where).toEqual(join(file, END));
+        else expect(wholeJpeg(file), where).toBeNull();
+      }
+    }
+  }
+});
+
 test('whatever comes after the end does not matter', () => {
   const second = jpeg({ seed: 2 });
   for (const scans of ['together', 'progressive'] as const) {

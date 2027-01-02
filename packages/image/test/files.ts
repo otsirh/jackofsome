@@ -60,6 +60,8 @@ export interface JpegOptions {
   toTheEnd?: boolean;
   /** Nothing but one shade, as on blank paper. */
   blank?: boolean;
+  /** The very last unit is not there. */
+  lacksLast?: boolean;
   seed?: number;
   /** Which blocks have something else in them, by the pixels that they take up. All the others are the same without this. */
   other?: (left: number, top: number, right: number, bottom: number) => boolean;
@@ -114,7 +116,7 @@ class Data {
 }
 
 /** A JPEG of noise. Every decoder opens it. */
-export function jpeg({ width = 70, height = 50, sampling = [[2, 2], [1, 1], [1, 1]], scans = 'together', restart = 0, notes = [], detail = 12, toTheEnd = false, blank = false, seed = 1, other }: JpegOptions = {}): Uint8Array<ArrayBuffer> {
+export function jpeg({ width = 70, height = 50, sampling = [[2, 2], [1, 1], [1, 1]], scans = 'together', restart = 0, notes = [], detail = 12, toTheEnd = false, blank = false, lacksLast = false, seed = 1, other }: JpegOptions = {}): Uint8Array<ArrayBuffer> {
   const [next, nextOther] = [dice(seed), dice(seed + 1)];
   const makeBlock = (next: (below: number) => number) => {
     const block = Array<number>(64).fill(0);
@@ -203,7 +205,8 @@ export function jpeg({ width = 70, height = 50, sampling = [[2, 2], [1, 1], [1, 
 
     const alone = parts.length === 1 ? parts[0]! : null;
     const { across, down } = alone ? alone.own : units;
-    for (let unit = 0; unit < across * down; unit++) {
+    const isLast = parts.at(-1) === components.at(-1) && to === 63 && low === 0;
+    for (let unit = 0; unit < across * down - (isLast && lacksLast ? 1 : 0); unit++) {
       if (restart && unit > 0 && unit % restart === 0) {
         endBlocks();
         data.close();

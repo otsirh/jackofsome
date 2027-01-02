@@ -53,6 +53,7 @@ export function contentEnd(bytes: Uint8Array): number {
 /**
  * The JPEG if its picture is all there, or null if the file ends too soon. One that lacks only the marker of its
  * end is whole, and gets that marker: there are many such files, and some browsers lose their last rows or refuse them.
+ * So is a large one that lacks nothing else but a part of its last corner, as some phones write them.
  * What is not a JPEG, or cannot be followed as one, is left for a browser to make sense of.
  */
 export function wholeJpeg(bytes: Uint8Array): Uint8Array | null {
@@ -231,9 +232,11 @@ function endOfPicture(bytes: Uint8Array): number | null {
     if (!scan) return isCutAt(bytes, at) ? null : bytes.length;
     if (!frame) return bytes.length;
     if (!isPossible(frame, bytes)) return null;
-    if (!atOnce(readScan(bytes, scan, frame, tables, interval, data))) {
+    const lacking = atOnce(readScan(bytes, scan, frame, tables, interval, data));
+    if (lacking > 0) {
       // The file is over if nothing follows but what may be the start of a marker.
-      return bytes.subarray(data.at, contentEnd(bytes)).every((byte) => byte === 0xff) ? null : bytes.length;
+      const isOver = bytes.subarray(data.at, contentEnd(bytes)).every((byte) => byte === 0xff);
+      return isOver && !(lacking === 1 && isTold(frame) && isLarge(frame)) ? null : bytes.length;
     }
     if (isTold(frame)) return data.end;
   }
@@ -241,6 +244,8 @@ function endOfPicture(bytes: Uint8Array): number | null {
 
 /** Every block takes at least a bit. */
 const isPossible = ({ units }: Frame, { length }: Uint8Array) => units.across * units.down > 0 && units.across * units.down <= length * 8;
+/** Whether nobody sees it if a unit is not as it was. It takes up 16 by 16 pixels at most. */
+const isLarge = ({ units }: Frame) => units.across * units.down >= 1000;
 /** Whether there is nothing that a further scan could tell. */
 const isTold = ({ components }: Frame) => components.every(({ untold }) => untold.every((bits) => bits === 0));
 
@@ -273,7 +278,7 @@ export function* readPicture(bytes: Uint8Array, listener?: Listener): Generator<
     }
     if (!frame || !isPossible(frame, bytes)) return null;
     if (!scan) return bytes[at + 1] === END || isTold(frame) ? frame : null;
-    if (!(yield* readScan(bytes, scan, frame, tables, interval, data, listener))) return null;
+    if ((yield* readScan(bytes, scan, frame, tables, interval, data, listener)) > 0) return null;
   }
 }
 
@@ -322,16 +327,16 @@ export function readTables(bytes: Uint8Array, at: number, to: number, tables: Ui
 const NO_CODES = new Uint16Array(1 << 16);
 const ONE: Rows = { across: 1, down: 1 };
 
-/** Follows a scan through all of its blocks. False if the data ends before they do, or is not what it should be. */
+/** Follows a scan through all of its blocks. Returns how many units were to come when the data ended, or was not what it should be. */
 function* readScan(
   bytes: Uint8Array, { from, to }: Segment, frame: Frame, tables: Uint16Array[], interval: number, data: Bits, listener?: Listener,
-): Generator<void, boolean> {
+): Generator<void, number> {
   data.start(to);
   const parts: { component: Component; first: Uint16Array; others: Uint16Array; before: number }[] = [];
   let at = from + 5;
   for (let left = bytes[from + 4]!; left > 0; left--, at += 2) {
     const component = frame.components.find(({ id }) => id === bytes[at]);
-    if (!component) return false;
+    if (!component) return Infinity;
     const { alone, all } = component;
     component.firsts ??= new Int32Array(all.across * all.down);
     if (frame.progressive) component.known ??= new Uint32Array(alone.across * alone.down * 2);
@@ -347,14 +352,16 @@ function* readScan(
   // In a scan of its own a component has no blocks that only fill up the last units.
   const alone = parts.length === 1;
   const units = alone ? parts[0]!.component.alone : frame.units;
+  const count = units.across * units.down;
   /** How many of the blocks to come have nothing more in this scan. */
   let empty = 0;
-  for (let unit = 0; unit < units.across * units.down; unit++) {
+  let lacking = 0;
+  for (let unit = 0; unit < count && lacking === 0; unit++) {
     if (interval > 0 && unit > 0 && unit % interval === 0) {
       // Here stands a marker, by which a decoder finds its way again after damage. They are numbered from 0 to 7, over and over.
       const restart = nextMarker(bytes, data.end);
       const marker = 0xd0 + ((unit / interval - 1) & 7);
-      if (bytes[restart + 1] !== marker) return false;
+      if (bytes[restart + 1] !== marker) return Infinity;
       listener?.restart(marker, data.next);
       data.start(restart + 2);
       for (const part of parts) part.before = 0;
@@ -384,11 +391,12 @@ function* readScan(
         }
       }
     }
-    if (data.ranOut) return false;
+    // What a unit lacks is taken to be like the one before. Behind a restart there is none, and it comes out grey.
+    if (data.ranOut) lacking = interval > 0 && unit % interval === 0 ? Infinity : count - unit;
   }
-  listener?.finish(data.next);
-  for (const { component } of parts) component.untold.fill(low, start, end + 1);
-  return true;
+  if (lacking === 0) listener?.finish(data.next);
+  if (lacking <= 1) for (const { component } of parts) component.untold.fill(low, start, end + 1);
+  return lacking;
 }
 
 /** A number that is written in so many bits. If the highest of them is not set, it is below zero. */

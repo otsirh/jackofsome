@@ -510,7 +510,8 @@ stops with `CutOffError` if it is not. What is missing only after the image is n
 of an animation, the second image in a HEIC, the end marker of a JPEG. That marker is put back (`jpeg.ts`), because
 without it some browsers lose the last rows and others refuse the file. For a photo that has the marker, all this takes
 no longer than reading the file. One without it is followed block by block, as a decoder does it, to tell two missing
-bytes from a missing half. Two things cannot be told: a BMP or a WebP that was filled up with zeros to its full length,
+bytes from a missing half. A large photo may also lack a part of its very last block, 16 by 16 pixels at most: some
+phones wrote them like that, and nobody sees it. Two things cannot be told: a BMP or a WebP that was filled up with zeros to its full length,
 and damage in the middle of a file that has its end.
 
 Of an animated image, only the first frame is opened. `resize` and `annotate` say so, because their file takes the place
