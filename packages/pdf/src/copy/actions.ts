@@ -3,8 +3,21 @@ import { valuesOf } from './resources.ts';
 
 const name = PDFName.of;
 
-/** All that a note, a field or a page does, when it is pressed, filled in, opened or left. */
-export const actionsOn = (owner: PDFDict): Generator<PDFDict> => actionsFrom([owner.lookup(name('A')), ...valuesOf(owner.lookup(name('AA')))]);
+/** All that a note, a field or a page does, when it is pressed, filled in, opened or left, or on the way from step to step in a presentation. */
+export const actionsOn = (owner: PDFDict): Generator<PDFDict> =>
+  actionsFrom([owner.lookup(name('A')), ...valuesOf(owner.lookup(name('AA'))), ...stepsOn(owner).flatMap((step) => [step.lookup(name('NA')), step.lookup(name('PA'))])]);
+
+/** What appears on a page one after the other. Each step leads to the next and to the one before. */
+function stepsOn(page: PDFDict): PDFDict[] {
+  const steps = new Set<PDFDict>();
+  const open = [page.lookup(name('PresSteps'))];
+  for (const step of open) {
+    if (!(step instanceof PDFDict) || steps.has(step)) continue;
+    steps.add(step);
+    open.push(step.lookup(name('Next')), step.lookup(name('Prev')));
+  }
+  return [...steps];
+}
 
 /** These actions, and all those that follow them. */
 export function* actionsFrom(open: (PDFObject | undefined)[]): Generator<PDFDict> {

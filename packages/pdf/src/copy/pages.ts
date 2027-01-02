@@ -75,11 +75,13 @@ export class PageCopier {
     const annotations = chosen.map((page, position) => keepAnnotations(doc, page.node, targets, placeFor, (ref) => fields.set(ref, position), elsewhere.others));
     const notes = annotations.map((refs) => refs.map((ref) => doc.context.lookup(ref, PDFDict)));
     const kept = new Set<PDFObject | undefined>(notes.flat());
+    for (const { node } of chosen) straighten(node, placeFor);
     // What is kept comes along, and with the place of a field all the fields above it. In a damaged file a page, a bookmark or a
     // comment may be where such a field should be. That one stays behind, and nothing hangs on it any more.
     const along = new Set(notes.flat());
     for (const owner of along) {
       leftOut.delete(owner);
+      straighten(owner, placeFor);
       const isField = isPlace(owner) || !kept.has(owner);
       for (const key of isField ? [WINDOW, ANSWERED] : [PARENT, WINDOW, ANSWERED]) if (!kept.has(owner.lookup(key))) owner.delete(key);
       // To pdf.js a note of a group says what the first one of the group does. Without that one its window would not open.
@@ -214,12 +216,6 @@ function keepAnnotations(
     const kind = dict.lookup(name('Subtype'));
 
     if (kind === name('Link') && !fixLink(dict, targets, placeFor)) continue;
-    for (const action of actionsOn(dict)) {
-      if (action.lookup(name('S')) !== name('GoTo')) continue;
-      const place = placeFor(action.lookup(PLACE));
-      if (place) action.set(PLACE, place);
-      else action.delete(PLACE);
-    }
     if (kind === name('Widget')) {
       if (inherited(dict, 'FT') === name('Sig') && inherited(dict, 'V')) {
         // A digital signature covers the whole original file, so here it can only be broken.
@@ -251,6 +247,20 @@ const isWindow = (note: PDFDict): boolean => note.lookup(name('Subtype')) === na
 /** Whether this is where a field is on its page. Nothing else hangs on what is above it. */
 const isPlace = (note: PDFDict): boolean => note.lookup(name('Subtype')) === name('Widget');
 const isOtherNote = (object: PDFObject): boolean => object instanceof PDFDict && object.has(name('Subtype')) && !isPlace(object);
+
+/**
+ * Has all that this does lead to the page itself, and not to the name of a place on it. That may tell what is on a page that is
+ * left out. So may the title of an article, and no article comes along, unless it is in another file.
+ */
+function straighten(owner: PDFDict, placeFor: PlaceFor): void {
+  for (const action of actionsOn(owner)) {
+    const kind = action.lookup(name('S'));
+    if (kind !== name('GoTo') && (kind !== name('Thread') || action.has(name('F')))) continue;
+    const place = kind === name('GoTo') ? placeFor(action.lookup(PLACE)) : undefined;
+    if (place) action.set(PLACE, place);
+    else action.delete(PLACE);
+  }
+}
 
 /**
  * All that belongs to one page or to the whole document, so that no page brings it along because something on it leads

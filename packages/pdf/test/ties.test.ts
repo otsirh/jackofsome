@@ -74,3 +74,27 @@ test('a comment says what it says itself once the one that it went together with
   expect(words).toEqual(['KEPTNOTE', 'KEPTTEXT']);
   expect(notes!.map(({ subtype, contentsObj }) => [subtype, contentsObj.str]).sort()).toEqual([['Popup', 'KEPTNOTE'], ['Text', 'KEPTNOTE']]);
 });
+
+describe('the name of a place on a page that is left out stays behind', () => {
+  const named = '/Names << /Dests << /Names [(LEFTPLACE) [4 0 R /Fit]] >> >>';
+  const go = '<< /S /GoTo /D (LEFTPLACE) >>';
+  test.each<[string, Objects]>([
+    ['if the page goes there when it is opened', two(`/AA << /O ${go} /C << /S /URI /URI (https://KEPTURI.example) >> >>`, '', {}, named)],
+    ['if it does so after something else', two(`/AA << /O << /S /URI /URI (https://KEPTURI.example) /Next [${go}] >> >>`, '', {}, named)],
+    ['if it is the title of an article', two('/AA << /O << /S /Thread /D (LEFTARTICLE) /Next << /S /URI /URI (https://KEPTURI.example) >> >> >>', '', {}, '/Threads [<< /I << /Title (LEFTARTICLE) >> >>]')],
+    ['if it is a step of a presentation', two('/PresSteps << /Type /NavNode /NA << /S /URI /URI (https://KEPTURI.example) >> /Next 10 0 R >>', '', { 10: `<< /Type /NavNode /PA ${go} /Prev 10 0 R >>` }, named)],
+    ['if it is what a field above others does', two('/Annots [10 0 R]', '', {
+      10: '<< /Type /Annot /Subtype /Widget /Rect [0 0 9 9] /Parent 11 0 R /AA << /E << /S /URI /URI (https://KEPTURI.example) >> >> >>', 11: `<< /FT /Tx /T (name) /Kids [10 0 R] /AA << /E ${go} >> >>`,
+    }, named)],
+  ])('%s', async (_, objects) => {
+    expect((await keep(objects)).words).toEqual(['KEPTTEXT', 'KEPTURI']);
+    // Kept twice, each of the two does the same.
+    expect((await keep(objects, [0, 0])).words).toEqual(['KEPTTEXT', 'KEPTURI']);
+  });
+
+  test('but what leads to a page that is kept goes on leading there', async () => {
+    const { words } = await keep(two(`/AA << /O ${go.replace('LEFT', 'KEPT')} >>`, '', {}, named.replace('LEFT', 'KEPT')), [0, 1]);
+    // It says the page itself now, and not a name that the new file does not have.
+    expect(words).toEqual(['KEPTTEXT', 'LEFTTEXT']);
+  });
+});
