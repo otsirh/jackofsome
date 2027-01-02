@@ -136,6 +136,9 @@ function dropWords(said: PDFObject | undefined): void {
 
 const refOf = (page: PageRef) => page && PDFRef.of(page.num, page.gen);
 
+/** No program nests pages that deep. pdf-lib makes one more call for every step down, and after some thousands there is no room for more. */
+const DEEPEST = 100;
+
 /**
  * The pages in a list. Null if anything in it is not as it has to be. A page or a branch may be listed in several places,
  * and names one of them as its parent.
@@ -151,7 +154,7 @@ function pagesIn(list: PDFObject | undefined, context: PDFContext): PDFRef[] | n
     // In place of the whole list a page is out of place.
     if (node instanceof PDFPageLeaf) return above.length > 0 ? [ref] : null;
     const kids = node.lookup(KIDS);
-    if (!(node instanceof PDFPageTree) || !(kids instanceof PDFArray) || above.includes(ref)) return null;
+    if (!(node instanceof PDFPageTree) || !(kids instanceof PDFArray) || above.includes(ref) || above.length > DEEPEST) return null;
     const pages: PDFRef[] = [];
     for (const kid of kids.asArray()) {
       const own = visit(kid, [...above, ref]);
@@ -172,18 +175,33 @@ interface Found {
 }
 
 /** Whatever pdf.js takes for a page: what says that it is one, and what lists nothing. All else that is listed goes into `lost`. */
-function leavesOf(entry: PDFObject | undefined, context: PDFContext, lost: (PDFObject | undefined)[] = [], above: PDFDict[] = []): Found[] {
-  const ref = entry instanceof PDFRef ? entry : null;
-  const dict = context.lookup(entry);
-  if (dict instanceof PDFDict) {
-    const kids = dict.lookup(KIDS);
-    const isLeaf = !kids || (ref && dict.lookup(TYPE) === PAGE);
-    if (isLeaf && isPage(dict)) return [{ ref, dict }];
-    // A branch may be listed in several places, but one that is in itself would have no end.
-    if (!isLeaf && kids instanceof PDFArray && !above.includes(dict)) return kids.asArray().flatMap((kid) => leavesOf(kid, context, lost, [...above, dict]));
+function leavesOf(list: PDFObject | undefined, context: PDFContext, lost: (PDFObject | undefined)[] = []): Found[] {
+  const found: Found[] = [];
+  /** The branches that the next entry is in, and what is still to come in each of them, the next one last. */
+  const line: { branch?: PDFDict; entries: (PDFObject | undefined)[] }[] = [{ entries: [list] }];
+  const above = new Set<PDFDict>();
+  for (let now = line.at(-1); now; now = line.at(-1)) {
+    if (now.entries.length === 0) {
+      if (now.branch) above.delete(now.branch);
+      line.pop();
+      continue;
+    }
+    const entry = now.entries.pop();
+    const ref = entry instanceof PDFRef ? entry : null;
+    const dict = context.lookup(entry);
+    const kids = dict instanceof PDFDict ? dict.lookup(KIDS) : undefined;
+    const isLeaf = dict instanceof PDFDict && (!kids || (ref && dict.lookup(TYPE) === PAGE));
+    if (isLeaf && isPage(dict)) {
+      found.push({ ref, dict });
+    } else if (dict instanceof PDFDict && !isLeaf && kids instanceof PDFArray && !above.has(dict)) {
+      // A branch may be listed in several places, but one that is in itself would have no end.
+      above.add(dict);
+      line.push({ branch: dict, entries: kids.asArray().reverse() });
+    } else {
+      lost.push(dict);
+    }
   }
-  lost.push(dict);
-  return [];
+  return found;
 }
 
 /** Something else may have got into the list, a font for one. Made into a page, it would be lost where it is used. */

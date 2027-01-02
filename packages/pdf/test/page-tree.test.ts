@@ -2,6 +2,7 @@ import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFPageLeaf, PDFPag
 import { isDeepStrictEqual } from 'node:util';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { rawPdf } from '../../e2e/src/samples/rawPdf.ts';
 import type { PageRef } from '../src/page-tree.ts';
 import { load, save } from '../src/write.ts';
 import { damaged, turnedDown, written } from './damaged.ts';
@@ -270,4 +271,20 @@ describe('a file is turned down', () => {
     expect(pages.map(({ text }) => text)).toEqual(['First', 'Second', 'Third']);
     await expect(load(turnedDown, null, { pages: refs })).rejects.toThrow('Nobody can tell what this is');
   });
+});
+
+// pdf.js shows such a file, and next to nothing is needed to make one.
+test.each([150, 20_000])('the pages are found in a list that is nested %i deep', async (deep) => {
+  const last = deep + 2;
+  const branches = Array.from({ length: deep }, (_, index) => index + 2).map((id) =>
+    [id, `<< /Type /Pages ${id > 2 ? `/Parent ${id - 1} 0 R` : '/MediaBox [0 0 200 300]'} /Kids [${id + 1} 0 R${id === 2 ? ` ${last + 1} 0 R` : ''}] /Count ${id === 2 ? 2 : 1} >>`]);
+  const { bytes } = rawPdf('deep.pdf', {
+    1: '<< /Type /Catalog /Pages 2 0 R >>', ...Object.fromEntries(branches) as Record<number, string>,
+    [last]: `<< /Type /Page /Parent ${last - 1} 0 R >>`, [last + 1]: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>',
+  });
+  const { pages, refs } = await look(bytes);
+  const doc = await load(bytes, null, { pages: refs, isListWrong: false });
+  expect(expectRight(doc)).toBe(2);
+  expect(doc.getPages().map((page) => page.getSize())).toEqual(pages.map(({ width, height }) => ({ width, height })));
+  expect(pages.map(({ width }) => width)).toEqual([200, 100]);
 });
