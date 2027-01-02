@@ -185,8 +185,9 @@ for (const [size, use] of sizes) {
 }
 
 /**
- * In a private window of Chrome on a phone there is room for 40 MB of all that pages make, and here for next to nothing: for the line by
- * which a worker is begun, and for no file, not even the few letters of a JSON. What a tool makes on its way, and what it saves, has to take the other way then.
+ * In a private window of Chrome on a phone there is room for 40 MB of all that pages make, and here for next to nothing: for the
+ * line by which a worker is begun, and for no file, not even the few letters of a JSON. What a tool makes on its way, and what
+ * it saves, has to take the other way then.
  */
 test.describe('with no room for a file', () => {
   test.skip(({ browserName }) => browserName !== 'chromium' || OLD_ENGINE !== undefined || IPHONE !== undefined, 'Only Chromium makes files that have no room');
