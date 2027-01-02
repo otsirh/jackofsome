@@ -1,0 +1,34 @@
+name: iPhones
+
+# Takes every tool once from a file to what is saved in the real Safari of iPhones, which no other test does (README, "Which browsers").
+# A schedule always takes what is in main. Nothing waits for this, and nothing goes live with it.
+on:
+  schedule:
+    - cron: 41 3 * * 3
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs the code of all our packages, so it never sees the key.
+  rounds:
+    # Xcode plays the iPhones, with the newest versions of iOS that GitHub has on that system.
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node packages/e2e/src/tryIphones.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: failed-tests-iphones
+          path: test-results
+          if-no-files-found: ignore

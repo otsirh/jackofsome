@@ -10,6 +10,7 @@ const ROOT = resolve(import.meta.dirname, '../../..');
 const WORKFLOWS = join(ROOT, '.github/workflows');
 const deploy = readFileSync(join(WORKFLOWS, 'deploy.yml'), 'utf8');
 const random = readFileSync(join(WORKFLOWS, 'random.yml'), 'utf8');
+const iphones = readFileSync(join(WORKFLOWS, 'iphones.yml'), 'utf8');
 
 const UPLOAD = 'node_modules/.bin/wrangler deploy';
 /** All that the job with the key does. Whatever is added here can reach the key, and with it the live site. */
@@ -189,15 +190,27 @@ test('all tests run in every browser', () => {
   expect(onMac.split(' ')).toEqual(browserTests.projects!.filter(({ use }) => use?.defaultBrowserType === 'webkit').map(({ name }) => name));
 });
 
-test('once a week the promises are tried with inputs of their own, and only that', () => {
-  const { settings, steps } = read(random);
-  const when = Object.entries(settings).filter(([place]) => place.startsWith('on.'));
+test.each([['promises', random], ['iPhones', iphones]])('once a week, and whenever somebody asks for it, the %s are tried', (_what, workflow) => {
+  const when = Object.entries(read(workflow).settings).filter(([place]) => place.startsWith('on.'));
   expect(when).toEqual([[expect.stringMatching(/^on\.schedule\.\d+\.cron$/), expect.stringMatching(/^\d+ \d+ \* \* \d$/)]]);
-  expect(random).toMatch(/^ {2}workflow_dispatch:$/m);
+  expect(workflow).toMatch(/^ {2}workflow_dispatch:$/m);
+});
+
+test('the promises are tried with inputs of their own, and only that', () => {
+  const { steps } = read(random);
   expect(Object.keys(steps)).toEqual(['promises']);
   expect(steps.promises!.map(what)).toEqual(['actions/checkout', 'actions/setup-node', 'npm ci --ignore-scripts', 'npm test -- random left-out']);
   // The number of the run goes up by one, and that of an input within a run, too. The zeros keep them apart.
   expect(steps.promises!.at(-1)).toMatchObject({ 'env.SEED': '${{ github.run_number }}0000000', 'env.SECONDS': expect.stringMatching(/^\d+$/) });
+});
+
+test('the tools are tried on iPhones, and only that', () => {
+  const { settings, steps } = read(iphones);
+  expect(Object.keys(steps)).toEqual(['rounds']);
+  // Which iPhones there are goes by the system, and GitHub renews it under this name.
+  expect(settings['jobs.rounds.runs-on']).toBe('macos-latest');
+  expect(steps.rounds!.map(what)).toEqual(['actions/checkout', 'actions/setup-node', 'npm ci --ignore-scripts', 'node packages/e2e/src/tryIphones.ts', 'actions/upload-artifact']);
+  expect(steps.rounds!.at(-1)).toMatchObject({ if: 'failure()', 'with.path': 'test-results' });
 });
 
 test('the oldest browsers are tried as well', () => {
