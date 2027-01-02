@@ -1,0 +1,55 @@
+name: Trial
+
+# Thrown away with its branch. Every tool in the Safari of iPhones with iOS 27, each version on a Mac of its own.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphones:
+    name: ${{ matrix.ios }} ${{ matrix.picked }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - ios: iOS 27.0
+            picked: ''
+          - ios: iPhone 17 with iOS 27.2
+            picked: 'annotate fits'
+          - ios: iPhone 17 with iOS 27.2
+            picked: '48 megapixels'
+          - ios: iPhone Duo
+            picked: 'fits on'
+          - ios: iPhone Duo
+            picked: '48 megapixels'
+          - ios: iPhone Duo
+            picked: 'round through annotate'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: sw_vers; sysctl hw.memsize hw.ncpu; perl -e 'alarm 120; exec @ARGV' xcrun simctl list runtimes; df -h /
+      - run: perl -e 'alarm 2900; exec @ARGV' node packages/e2e/src/tryIphones.ts "$IOS" ${PICKED:+-g "$PICKED" --repeat-each=2}
+        env:
+          IOS: ${{ matrix.ios }}
+          PICKED: ${{ matrix.picked }}
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results ${{ strategy.job-index }}
+          path: test-results
