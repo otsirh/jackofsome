@@ -1,6 +1,6 @@
 import { aboutDrawing, drawCanvas, fitWithin, openImage, readPixels, toPngUrl, type Lacks } from '@jackofsome/image';
 import { freeCanvas, inPage } from '@jackofsome/kit';
-import { brightness, clearSurroundings, isLitEvenly, mostCommon, paperLight, VISIBLE } from './paper.ts';
+import { brightness, clearSurroundings, isDarkAtSide, isLitEvenly, mostCommon, paperLight, VISIBLE } from './paper.ts';
 
 /** A signature as a tightly cropped, transparent PNG. */
 export interface Signature {
@@ -123,7 +123,7 @@ export function signatureFromPhoto(photo: ImageData, removeBackground: boolean):
 
 /** Takes the paper away from around the ink, if there is any. Of a sheet without ink nothing is left, not even the dust on it. */
 export function paperToTransparent(image: ImageData): void {
-  const { data, width } = image;
+  const { data } = image;
   const shades = new Uint32Array(256);
   for (let index = 0; index < data.length; index += 4) {
     if (data[index + 3]! > 0) shades[Math.round(brightness(data, index))]!++;
@@ -132,26 +132,26 @@ export function paperToTransparent(image: ImageData): void {
   if (isInkAlone(image, level)) return;
 
   // How bright each pixel is beside the paper around it, in hundredths. What a photo of a signature has most of is paper, in
-  // the light and in a shadow. In even light all of them can be compared as they are.
+  // the light and in a shadow. In even light all of them can be compared as they are, if there is nothing but the sheet.
   const isEven = isLitEvenly(image);
-  const lightAt = isEven ? () => 100 : paperLight(image);
-  const light = new Float32Array(data.length / 4);
+  const uneven = isEven && !isDarkAtSide(image, level) ? null : paperLight(image, isEven ? level : null);
+  const light = uneven ?? new Float32Array(data.length / 4).fill(100);
   const shares = new Float32Array(data.length / 4);
   const common = new Uint32Array(200);
   for (let pixel = 0; pixel < light.length; pixel++) {
+    if (light[pixel] === 0) data[pixel * 4 + 3] = 0;
     if (data[pixel * 4 + 3] === 0) continue;
-    light[pixel] = Math.max(1, lightAt(pixel % width, Math.floor(pixel / width)));
     shares[pixel] = (brightness(data, pixel * 4) / light[pixel]!) * 100;
     common[Math.min(199, Math.round(shares[pixel]!))]!++;
   }
-  const paper = isEven ? level : mostCommon(common, 5);
+  const paper = uneven ? mostCommon(common, 5) : level;
   // Fully clear just below the paper's brightness, fully solid at half of it.
   const clear = paper * 0.82;
   const solid = paper * 0.5;
   for (let pixel = 0; pixel < shares.length; pixel++) {
     data[pixel * 4 + 3]! *= Math.min(1, Math.max(0, (clear - shares[pixel]!) / Math.max(1, clear - solid)));
   }
-  if (!isEven) clearSurroundings(image, light);
+  if (uneven) clearSurroundings(image, light);
 
   let ink = 0;
   let best = 0;
