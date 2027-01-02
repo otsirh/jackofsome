@@ -15,6 +15,31 @@ import { fieldsNamedIn, madeIn, renameFields, scriptOf, setScript, silence, uses
 const name = PDFName.of;
 
 const KIDS = name('Kids');
+const PARENT = name('Parent');
+
+/**
+ * Has each field and each of its places say which field it belongs to, if only the list of that one says so. Some programs forget
+ * it. Without that, what the field above says for all of them would stay behind: the name, and what is filled in.
+ */
+export function nameParents(doc: PDFDocument): void {
+  const listed = (dict: PDFDict | undefined, key: PDFName) => {
+    const list = dict?.lookup(key);
+    return list instanceof PDFArray ? list.asArray().reverse() : [];
+  };
+  const open: { ref: PDFObject; above?: PDFRef }[] = listed(asDict(doc.catalog.lookup(name('AcroForm'))), name('Fields')).map((ref) => ({ ref }));
+  const met = new Set<PDFObject>();
+  // In the order of the lists, as pdf.js does: if several have it, it belongs to the first one.
+  for (let next = open.pop(); next; next = open.pop()) {
+    const { ref, above } = next;
+    const field = asDict(doc.context.lookup(ref));
+    // A damaged list may lead to the pages, or to a comment. These belong to no field.
+    if (!field || !(ref instanceof PDFRef) || met.has(ref) || isPage(field)) continue;
+    met.add(ref);
+    const kind = field.lookup(name('Subtype'));
+    if (above && !field.has(PARENT) && (!kind || kind === name('Widget'))) field.set(PARENT, above);
+    for (const kid of listed(field, KIDS)) open.push({ ref: kid, above: ref });
+  }
+}
 
 /** The place of a field, and all the fields above it, one after the other. */
 function lineAbove({ context }: PDFDocument, place: PDFRef): Set<PDFRef> {
@@ -23,7 +48,7 @@ function lineAbove({ context }: PDFDocument, place: PDFRef): Set<PDFRef> {
     const field: PDFObject | undefined = context.lookup(ref);
     if (!(field instanceof PDFDict)) break;
     line.add(ref);
-    ref = field.get(name('Parent'));
+    ref = field.get(PARENT);
   }
   return line;
 }

@@ -3,6 +3,7 @@ import { Commands, joined, unpacked } from '../content.ts';
 import { blank } from './blank.ts';
 import { haveSameBytes, streamsBelow } from './carriers.ts';
 import { contentsOf, drawnOn, inside, isHidden, isPicture, lookOf, notesOf, paints, resourcesOf, shownWith, type Drawn } from './drawn.ts';
+import { nameParents } from './forms.ts';
 import { at, corners, inverse, isEmpty, isNothing, partIn, SAME, sizeOf, without, type Box, type Shape } from './geometry.ts';
 import { allLooksOf, UsedResources, valuesOf, withParents, type Asked } from './resources.ts';
 
@@ -26,6 +27,7 @@ export async function leaveBehind(doc: PDFDocument, kept: number[], signal?: Abo
   const leaving = new Set(pages.filter((page) => !staying.has(page)));
   if (leaving.size === 0) return [];
 
+  nameParents(doc);
   const form = doc.catalog.lookup(name('AcroForm'));
   const reader = new Reader([...staying], [...leaving], form instanceof PDFDict ? form : undefined);
   const carrying = new Set<PDFPageLeaf>();

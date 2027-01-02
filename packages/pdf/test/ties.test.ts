@@ -137,6 +137,22 @@ describe('a field', () => {
     expect(fieldsIn(made)).toEqual([['Name', 'KEPTVALUE', 2]]);
   });
 
+  const between = (kid: number, more = '') => `<< /Kids [${kid} 0 R] ${more} >>`;
+  test.each([
+    ['its place', { 10: field('/Kids [11 0 R 13 0 R]'), 11: place(), 13: place('/TU (LEFTHINT)') }],
+    ['a field between the two', { 10: field('/Kids [12 0 R 14 0 R]'), 11: place('/Parent 12 0 R'), 12: between(11), 13: place('/Parent 14 0 R'), 14: between(13, '/TU (LEFTHINT)') }],
+  ])('keeps its name and its value if only its own list says that %s belongs to it', async (_, fields) => {
+    const { words, form: made } = await keep(two('/Annots [11 0 R]', '/Annots [13 0 R]', fields, form));
+    expect(fieldsIn(made)).toEqual([['Name', 'KEPTVALUE', 1]]);
+    expect(words.filter((word) => word.startsWith('LEFT'))).toEqual([]);
+  });
+
+  test('says the same as before if its place does not say that it belongs to it', async () => {
+    const { notes } = await keep(two('/Annots [11 0 R]', '', { 10: field('/Kids [11 0 R]'), 11: place() }, form), [0, 0]);
+    const same = { fieldType: 'Tx', fieldValue: 'KEPTVALUE', defaultAppearanceData: { fontSize: 9 } };
+    expect(notes.flat()).toMatchObject([{ fieldName: 'Name', ...same }, same]);
+  });
+
   test.each(LISTED)('is found by what adds it up if it lists %s', async (_, kids) => {
     const adds = 'event.value = this.getField("Name").value; // KEPTSCRIPT';
     const objects = (pages: [string, string]) => two(...pages, {

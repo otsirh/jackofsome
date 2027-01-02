@@ -5,7 +5,7 @@ import { actionsOn } from './actions.ts';
 import { Copier } from './copier.ts';
 import { contentsOf, isPage, isPicture, notesOf } from './drawn.ts';
 import { duplicate, inherited } from './duplicate.ts';
-import { FormMerger } from './forms.ts';
+import { FormMerger, nameParents } from './forms.ts';
 import { placeOf, placesIn, textIn } from './names.ts';
 import { allLooksOf, UsedResources, withParents } from './resources.ts';
 import { onPicture, shownRotation, turned, viewIn } from './views.ts';
@@ -47,6 +47,7 @@ export class PageCopier {
   copy(doc: PDFDocument, indexes: number[], standIns: ReadonlyMap<number, PDFPage> = new Map()): PDFPage[] {
     const { result } = this;
     const all = doc.getPages();
+    nameParents(doc);
     const taken = new Set<PDFPage>();
     const chosen = indexes.map((index) => {
       const page = all[index];
