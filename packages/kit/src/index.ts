@@ -1,6 +1,6 @@
 export * from './tool.ts';
 export * from './accent.ts';
-export { clearAside, inParts, inShorter, isWhole, wholeBlob, withRoom } from './blobs.ts';
+export { addressOf, clearAside, endAddress, inParts, inShorter, isWhole, wholeBlob, withRoom } from './blobs.ts';
 export * from './files.ts';
 export { isInsideApp } from './insideApp.ts';
 export * from './oldChrome.ts';

@@ -1,4 +1,4 @@
-import { LoadError, loadOnce, toolAssetUrl, untilHere, wholeBlob } from '@jackofsome/kit';
+import { addressOf, LoadError, loadOnce, toolAssetUrl, untilHere, wholeBlob } from '@jackofsome/kit';
 import type { PDFDocumentLoadingTask, PDFWorker } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { BEHIND } from './behind.ts';
@@ -102,7 +102,7 @@ const start = loadOnce(async (_: void) => {
   ]);
   // The worker is what reads a stranger's file. Started from a script made in the page, it is under the page's policy.
   const before = `(${askThePage})();\n(${tellOfLosses})(${LOST});\n`;
-  const address = URL.createObjectURL(await wholeBlob([standIns, before, script, '\n', BEHIND], 'text/javascript'));
+  const address = addressOf(await wholeBlob([standIns, before, script, '\n', BEHIND], 'text/javascript'));
   return { pdfjs, address, atOnce: Object.fromEntries(colours.map((url, index) => [url, files[index]!])) };
 });
 

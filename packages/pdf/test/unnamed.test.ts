@@ -97,6 +97,7 @@ const curved = (kind: 'cff' | 'type1', letters: string, names: string[]): Font =
 };
 /** Such a font with something else said of it. */
 const saying = (font: Font, more: string): Font => ({ ...font, 10: String(font[10]).replace('/FontDescriptor', `${more} /FontDescriptor`) });
+const withTable = (font: Font, letters: Font[number]): Font => ({ ...font, 10: String(font[10]).replace('/Type3', '/Type3 /ToUnicode 14 0 R'), 14: letters });
 /** One of which the file says that it has the letters of the usual encoding, and nothing else. */
 const withLetters = (font: Font): Font => ({ ...font, 11: String(font[11]).replace('/Flags 4', '/Flags 32') });
 /** The letter as a box, or only how wide it is. */
@@ -153,6 +154,9 @@ test.each<[what: string, codes: string, font: Font | Promise<Font>, text: string
   ['an old figure, a small capital and a piece of a bracket', '<010203>', drawn({ 1: 'oneoldstyle', 2: 'Asmall', 3: 'parenlefttp' }), '1a⎛'],
   ['a table that has the numbers of such letters', '<0102>', { ...(await insideFont(10, from(1, 'Ма'), { says: '/ToUnicode 14 0 R' })), 14: table('<01> <F731>', '<02> <F761>') }, '1a'],
   ['a table without what the font itself calls a sign', '<0102>', { ...saying(curved('cff', 'Ма', ['floorleft', 'x']), '/ToUnicode 14 0 R'), 14: table('<02> <0078>') }, '⌊x'],
+  ['a table without what the font itself calls a small letter', '<0102>', { ...saying(curved('cff', 'Ма', ['osuperior', 'x']), '/ToUnicode 14 0 R'), 14: table('<02> <0078>') }, 'ox'],
+  // pdf.js knows a number for the name, and then takes the code for the letter all the same.
+  ['a table without a small letter that has the code of another one', '(Wx)', withTable(drawn({ 87: 'osuperior', 120: 'x' }), table('<78> <0078>')), 'ox'],
   ['the codes for names, as pdfTeX has them', '(Contra!)', drawn(Object.fromEntries(Array.from('!Canort', (letter) => [letter.charCodeAt(0), `a${letter.charCodeAt(0)}`]))), 'Contra!'],
   ['a table', '<2122232425>', { ...(await insideFont(10, from(33, 'Мария'), { says: '/ToUnicode 14 0 R' })), 14: table(...Array.from('Мария', (letter, index) => `<${(33 + index).toString(16)}> <0${letter.charCodeAt(0).toString(16)}>`)) }, 'Мария'],
   ['a collection of letters', '<76F47B2C>', wide('', { ordering: 'Japan1', encoding: 'UniJIS-UCS2-H' }), '直第'],

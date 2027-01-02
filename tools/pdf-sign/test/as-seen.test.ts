@@ -82,6 +82,36 @@ describe('a text', () => {
     expect([new Set(again.widgets.map(({ field }) => field)).size, JSON.stringify([again.values, looks.slice(0, 2)])]).toEqual([3, expect.not.stringContaining('Secret')]);
   });
 
+  describe('is no password where only a place that is on no page is marked as one', () => {
+    const wordsOf = ({ lines }: { lines: { text: string }[] }) => lines.map((line) => line.text);
+    const places = (says = '') => ({ 20: `<< /FT /Tx /T (a) ${says} /Kids [21 0 R 22 0 R] >>`, 21: place(10, '/Parent 20 0 R'), 22: place(100, '/Parent 20 0 R /Ff 8192') });
+
+    test.each<[what: string, fields: Record<number, string>, onPage: number[]]>([
+      ['of the same field', places(), [21]],
+      ['of another field with its name', { 20: place(10, '/FT /Tx /T (a)'), 21: place(40, '/FT /Tx /T (a) /Ff 8192') }, [20]],
+    ])('%s', async (_, fields, onPage) => {
+      const { again, looks } = await saved(formFile(fields, { onPage }), { a: 'Ab' });
+      expect([again.widgets.map(({ kind }) => kind), again.values, looks.map(wordsOf)]).toEqual([['text'], { a: 'Ab' }, [['Ab']]]);
+    });
+
+    test('also if nobody has changed it', async () => {
+      const { pdf, looks } = await saved(formFile({ ...places('/V (Old)'), 23: place(190, '/FT /Tx /T (b)') }, { onPage: [21, 23], form: '/NeedAppearances true' }), { b: 'Ab' });
+      expect([pdf.values, looks.map(wordsOf)]).toEqual([{ a: 'Old', b: '' }, [['Old'], ['Ab']]]);
+    });
+
+    test('but it is one if the page has a place that is marked, although that is hidden', async () => {
+      const fields = { ...places('/V (Secret)'), 22: place(100, '/Parent 20 0 R /Ff 8192').replace('/F 4', '/F 2'), 23: place(190, '/FT /Tx /T (b)') };
+      const { pdf, looks } = await saved(formFile(fields, { form: '/NeedAppearances true' }), { b: 'Ab' });
+      expect(JSON.stringify([pdf.values, looks])).not.toContain('Secret');
+    });
+
+    test('and one that is nowhere on the screen stays what it says', async () => {
+      const hidden = place(10, '/FT /Tx /T (a) /V (Secret) /Ff 8192').replace('/F 4', '/F 2');
+      const { pdf, looks } = await saved(formFile({ 20: hidden, 21: place(100, '/FT /Tx /T (b)') }, { form: '/NeedAppearances true' }), { b: 'Ab' });
+      expect(JSON.stringify([pdf.values, looks])).not.toContain('Secret');
+    });
+  });
+
   test.each(['\n\nAb', '   \nAb'])('is in the file although a low field has room only for its empty first line: %j', async (words) => {
     const { again, looks: [look] } = await saved(formFile({ 20: text('/Ff 4096', 16, 8) }), { a: words });
     expect([again.values.a, look!.lines.map((line) => line.text.trim()).join('')]).toEqual([words, '']);

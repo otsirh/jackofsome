@@ -1,0 +1,41 @@
+name: Trial
+
+# For a branch that is thrown away: some unit tests on GitHub's computers, on the code as it is and, if asked for, with trial.patch taken back.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  units:
+    name: units, ${{ matrix.state }}
+    strategy:
+      fail-fast: false
+      matrix:
+        state: [after, before]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - if: matrix.state == 'after'
+        run: node_modules/.bin/tsc --noEmit
+      - if: matrix.state == 'before'
+        run: git apply -R trial.patch
+      # One of the tests reads all workflows, and this one is not meant for it.
+      - run: |
+          rm .github/workflows/trial.yml
+          mapfile -t words < trial.txt
+          node_modules/.bin/vitest run "${words[@]}"

@@ -1,0 +1,217 @@
+diff --git a/packages/kit/src/blobs.ts b/packages/kit/src/blobs.ts
+index 3a5ad98b..920e1fb5 100644
+--- a/packages/kit/src/blobs.ts
++++ b/packages/kit/src/blobs.ts
+@@ -93,7 +93,10 @@ export async function wholeBlob(all: Part[], type: string): Promise<Blob> {
+   let cause: unknown;
+   for (let round = 1; round <= 2; round++) {
+     const file = await withRoom(() => new Blob(parts, { type }));
+-    if (file) return file;
++    if (file) {
++      madeOf.set(file, parts.filter((part) => part instanceof Blob));
++      return file;
++    }
+     try {
+       return await putAside(parts, type);
+     } catch (error) {
+@@ -117,6 +120,22 @@ let folder: Promise<FileSystemDirectoryHandle> | undefined;
+ const left: string[] = [];
+ /** What the browser was given to save, and may still be reading. Its address holds the file, but not its place. */
+ const inUse = new Set<Blob>();
++/** The files that have an address for longer, by these. */
++const addressed = new Map<string, Blob>();
++/** The files that went into another one. A browser does not copy them for that, so they have to stay in their place as long as it is there. */
++const madeOf = new WeakMap<Blob, Part[]>();
++
++/** An address for a file that was made here, and may lie in the other place. That stays its own until `endAddress()`. */
++export function addressOf(file: Blob): string {
++  const address = URL.createObjectURL(file);
++  addressed.set(address, file);
++  return address;
++}
++
++export function endAddress(address: string): void {
++  URL.revokeObjectURL(address);
++  addressed.delete(address);
++}
+ 
+ /**
+  * A browser has another place for files that a site wants to keep. Here it is only for what has no room where it belongs, and
+diff --git a/packages/kit/src/index.ts b/packages/kit/src/index.ts
+index f8195845..a83b5c5a 100644
+--- a/packages/kit/src/index.ts
++++ b/packages/kit/src/index.ts
+@@ -1,6 +1,6 @@
+ export * from './tool.ts';
+ export * from './accent.ts';
+-export { clearAside, inParts, inShorter, isWhole, wholeBlob, withRoom } from './blobs.ts';
++export { addressOf, clearAside, endAddress, inParts, inShorter, isWhole, wholeBlob, withRoom } from './blobs.ts';
+ export * from './files.ts';
+ export { isInsideApp } from './insideApp.ts';
+ export * from './oldChrome.ts';
+diff --git a/packages/pdf/src/smaller.ts b/packages/pdf/src/smaller.ts
+index 0a7582ef..60f64608 100644
+--- a/packages/pdf/src/smaller.ts
++++ b/packages/pdf/src/smaller.ts
+@@ -131,7 +131,7 @@ export function makeSmaller(resizer: Resizer, pictures: { createMask(stencil: St
+     const [width, height] = [image.dict.get('W', 'Width'), image.dict.get('H', 'Height')] as [number, number];
+     if (!isOffscreenCanvasSupported || !resizer.needsToBeResized(width, height)) return createMask.call(this, stencil);
+     const data = await image.getImageData(Math.ceil(width / 8) * height);
+-    const decode = image.dict.getArray('D', 'Decode') as number[] | undefined;
+-    return resizer.createImage({ data, width, height, kind: 0, interpolate: image.dict.get('I', 'Interpolate') }, decode !== undefined && decode[0]! > 0);
++    const decode = image.dict.getArray('D', 'Decode') as number[] | null | undefined;
++    return resizer.createImage({ data, width, height, kind: 0, interpolate: image.dict.get('I', 'Interpolate') }, (decode?.[0] ?? 0) > 0);
+   };
+ }
+diff --git a/packages/pdf/src/unnamed.ts b/packages/pdf/src/unnamed.ts
+index 874d0077..5a631881 100644
+--- a/packages/pdf/src/unnamed.ts
++++ b/packages/pdf/src/unnamed.ts
+@@ -162,8 +162,9 @@ export function markUnnamed(
+       differences.forEach(add);
+       const known = lettersOf(names);
+       for (const [code, name] of names) {
+-        // Without a table pdf.js can have something for a code and not know the name: the letter that most fonts have there.
+-        if (known.has(code) || (hasTable && toUnicode.has(code))) continue;
++        // Without a table pdf.js can have something for a code and not know the name: the letter that most fonts have there. And with a
++        // table that lacks the code, it takes that for the letter, also if it does know the name.
++        if (hasTable ? toUnicode.has(code) || (known.has(code) && !meanings.has(name)) : known.has(code)) continue;
+         const parts = meanings.has(name) ? [name] : name.split('.')[0]!.split('_');
+         if (!parts.every(isWord)) continue;
+         const letters = lettersOf(parts);
+diff --git a/packages/pdf/src/worker.ts b/packages/pdf/src/worker.ts
+index 33fe831b..db1bedf2 100644
+--- a/packages/pdf/src/worker.ts
++++ b/packages/pdf/src/worker.ts
+@@ -1,4 +1,4 @@
+-import { LoadError, loadOnce, toolAssetUrl, untilHere, wholeBlob } from '@jackofsome/kit';
++import { addressOf, LoadError, loadOnce, toolAssetUrl, untilHere, wholeBlob } from '@jackofsome/kit';
+ import type { PDFDocumentLoadingTask, PDFWorker } from 'pdfjs-dist/legacy/build/pdf.mjs';
+ import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+ import { BEHIND } from './behind.ts';
+@@ -102,7 +102,7 @@ const start = loadOnce(async (_: void) => {
+   ]);
+   // The worker is what reads a stranger's file. Started from a script made in the page, it is under the page's policy.
+   const before = `(${askThePage})();\n(${tellOfLosses})(${LOST});\n`;
+-  const address = URL.createObjectURL(await wholeBlob([standIns, before, script, '\n', BEHIND], 'text/javascript'));
++  const address = addressOf(await wholeBlob([standIns, before, script, '\n', BEHIND], 'text/javascript'));
+   return { pdfjs, address, atOnce: Object.fromEntries(colours.map((url, index) => [url, files[index]!])) };
+ });
+ 
+diff --git a/tools/pdf-pages/src/sources.ts b/tools/pdf-pages/src/sources.ts
+index b7188018..1e9b945e 100644
+--- a/tools/pdf-pages/src/sources.ts
++++ b/tools/pdf-pages/src/sources.ts
+@@ -1,7 +1,7 @@
+ import {
+   aboutDrawing, drawScaled, encode, fitWithin, imageFailure, openImage, partsOf, ReadBackError, type Area, type ImageFailure, type Lacks, type Size,
+ } from '@jackofsome/image';
+-import { FileError, freeCanvas, isMistake, isWordType, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
++import { addressOf, endAddress, FileError, freeCanvas, isMistake, isWordType, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
+ import { checkSaving, coverOf, openDocument, orTooLarge, whyNotOpened, type Cover, type PageRef, type Reopened } from '@jackofsome/pdf';
+ import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+ import type { Part, SourceData } from './engine/assemble.ts';
+@@ -118,9 +118,9 @@ async function readImage(file: File, givenUp: AbortSignal): Promise<Source> {
+     for (const area of partsOf(size)) parts.push(await draw(bitmap, size, area));
+     // A long one is in several parts, or takes more memory than the small picture of a page is worth.
+     const isLong = Math.max(size.width, size.height) > LONGEST_SIDE;
+-    const url = URL.createObjectURL(isLong ? await jpegOf(drawScaled(bitmap, fitWithin(bitmap, LONGEST_SIDE), '#fff')) : parts[0]!.jpeg);
++    const url = addressOf(isLong ? await jpegOf(drawScaled(bitmap, fitWithin(bitmap, LONGEST_SIDE), '#fff')) : parts[0]!.jpeg);
+     return {
+-      id: crypto.randomUUID(), kind: 'image', name: file.name, pageCount: 1, url, lacks: aboutDrawing(bitmap)?.lacks, close: () => URL.revokeObjectURL(url),
++      id: crypto.randomUUID(), kind: 'image', name: file.name, pageCount: 1, url, lacks: aboutDrawing(bitmap)?.lacks, close: () => endAddress(url),
+       data: { kind: 'image', ...size, parts: await Promise.all(parts.map(async ({ jpeg, place }) => ({ bytes: new Uint8Array(await jpeg.arrayBuffer()), ...place }))) },
+     };
+   } catch (error) {
+diff --git a/tools/pdf-sign/src/engine/export.ts b/tools/pdf-sign/src/engine/export.ts
+index 1e59edfe..da685c9b 100644
+--- a/tools/pdf-sign/src/engine/export.ts
++++ b/tools/pdf-sign/src/engine/export.ts
+@@ -171,7 +171,7 @@ async function layOutFields(doc: PDFDocument, writer: TextWriter, { widgets, cha
+   if (changed.length === 0) return { lines: [], fill: () => ({ filled: [], blank: new Set(), leftOut: [], isFormUndrawn: false }) };
+   // Before pdf-lib is asked for the form.
+   const kept = keepFilledIn(doc);
+-  const found = findFields(doc, changed);
++  const found = findFields(doc, changed, widgets);
+   const { all, holders } = found;
+   const form = doc.getForm().acroForm.dict;
+ 
+diff --git a/tools/pdf-sign/src/engine/fields.ts b/tools/pdf-sign/src/engine/fields.ts
+index ff9ad190..a42a0343 100644
+--- a/tools/pdf-sign/src/engine/fields.ts
++++ b/tools/pdf-sign/src/engine/fields.ts
+@@ -49,8 +49,10 @@ const FORM = PDFName.of('AcroForm');
+  * pdf-lib's own fields are not used. It gives up on the whole form at the
+  * first entry that leads nowhere or is not what it should be, and files do
+  * have those; readers skip them, and so does this.
++ *
++ * `shown` are those that are asked for, and `onScreen` all that the screen has.
+  */
+-export function findFields(doc: PDFDocument, shown: Widget[]): FoundFields {
++export function findFields(doc: PDFDocument, shown: Widget[], onScreen: Widget[]): FoundFields {
+   if (!(doc.catalog.lookup(FORM) instanceof PDFDict)) doc.catalog.delete(FORM);
+   const listed = doc.getForm().acroForm.normalizedEntries().Fields;
+ 
+@@ -67,10 +69,16 @@ export function findFields(doc: PDFDocument, shown: Widget[]): FoundFields {
+   const owners = walk(doc, [...listed.asArray(), ...widgets.map(([ref]) => ref)]);
+ 
+   const all = [...new Set(owners.values())].filter(({ kind, widgets }) => kind && widgets.length > 0);
+-  // As on the screen: one that is marked is enough for all the places of that name.
+-  for (const fields of groupedBy(all, fullName).values()) {
++  // As on the screen: one that is marked is enough for all the places of that name. But the screen knows only those that are on
++  // a page. So what it shows as a text stays one, and the marks in the file count for what it does not show at all.
++  const isMarked = new Map<string, boolean>();
++  for (const widget of onScreen) {
++    const dict = widget.kind === 'password' || (widget.kind === 'text' && !widget.options) ? widgetDict(doc, widget) : undefined;
++    if (dict) isMarked.set(fullName(dict), widget.kind === 'password' || isMarked.get(fullName(dict)) === true);
++  }
++  for (const [name, fields] of groupedBy(all, fullName)) {
+     const texts = fields.filter(({ kind }) => kind === 'text');
+-    const isPassword = texts.some(({ widgets }) => widgets.some((widget) => flagsOf(widget) & AcroTextFlags.Password));
++    const isPassword = isMarked.get(name) ?? texts.some(({ widgets }) => widgets.some((widget) => flagsOf(widget) & AcroTextFlags.Password));
+     for (const field of texts) field.isPassword = isPassword;
+   }
+   const sharing = groupedBy(all, namedObject);
+diff --git a/tools/resize/src/ResizeTool.tsx b/tools/resize/src/ResizeTool.tsx
+index 593954c5..e319a42a 100644
+--- a/tools/resize/src/ResizeTool.tsx
++++ b/tools/resize/src/ResizeTool.tsx
+@@ -3,10 +3,10 @@ import {
+   type ImageFailure, type Lacks, type OutputType, type Size,
+ } from '@jackofsome/image';
+ import {
+-  arrivalOf, bringIntoView, downloadBlob, DownloadButton, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange,
+-  inItsPlace, isFolder, isMistake, kitMessages, LateError, LeftOutContext, LoadError, MissingNotice, Notices, openFolder, Outdated, parseLimit,
+-  Sentence, splitUnit, STAYS_HERE, toolStorage, unitName, UNITS, untilHere, useDownloadAll, useKeyboard, useLang, useMessages, useMissing,
+-  usePageFiles, useProgress, useSettled, type FileFailure, type ToolProps, type Unit,
++  addressOf, arrivalOf, bringIntoView, downloadBlob, DownloadButton, Dropzone, endAddress, FileError, FileIcon, FileRow, FilesTotal, fileType,
++  formatBytes, formatChange, inItsPlace, isFolder, isMistake, kitMessages, LateError, LeftOutContext, LoadError, MissingNotice, Notices,
++  openFolder, Outdated, parseLimit, Sentence, splitUnit, STAYS_HERE, toolStorage, unitName, UNITS, untilHere, useDownloadAll, useKeyboard,
++  useLang, useMessages, useMissing, usePageFiles, useProgress, useSettled, type FileFailure, type ToolProps, type Unit,
+ } from '@jackofsome/kit';
+ import { useContext, useEffect, useId, useRef, useState } from 'react';
+ import { convert, type Settings } from './convert.ts';
+@@ -127,12 +127,12 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
+   const previews = useRef(new Set<string>());
+   const forget = (address: string | null) => {
+     if (!address) return;
+-    URL.revokeObjectURL(address);
++    endAddress(address);
+     previews.current.delete(address);
+   };
+   useEffect(() => {
+     const addresses = previews.current;
+-    return () => addresses.forEach((address) => URL.revokeObjectURL(address));
++    return () => addresses.forEach(endAddress);
+   }, []);
+ 
+   const update = (id: string, part: Partial<Item>) => setItems((list) => list.map((item) => (item.id === id ? { ...item, ...part } : item)));
+@@ -180,7 +180,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
+     work.then(
+       ({ preview, result, capped, ...about }) => {
+         if (stop.signal.aborted) return;
+-        const address = preview && URL.createObjectURL(preview);
++        const address = preview && addressOf(preview);
+         if (address) previews.current.add(address);
+         const outcome = result ? { result: { ...result, capped, madeFor: key } } : { failure: 'tooLarge' as const };
+         finish({ ...about, ...outcome, ...(address && { preview: address }) });

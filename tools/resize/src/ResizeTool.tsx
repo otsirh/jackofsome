@@ -3,10 +3,10 @@ import {
   type ImageFailure, type Lacks, type OutputType, type Size,
 } from '@jackofsome/image';
 import {
-  arrivalOf, bringIntoView, downloadBlob, DownloadButton, Dropzone, FileError, FileIcon, FileRow, FilesTotal, fileType, formatBytes, formatChange,
-  inItsPlace, isFolder, isMistake, kitMessages, LateError, LeftOutContext, LoadError, MissingNotice, Notices, openFolder, Outdated, parseLimit,
-  Sentence, splitUnit, STAYS_HERE, toolStorage, unitName, UNITS, untilHere, useDownloadAll, useKeyboard, useLang, useMessages, useMissing,
-  usePageFiles, useProgress, useSettled, type FileFailure, type ToolProps, type Unit,
+  addressOf, arrivalOf, bringIntoView, downloadBlob, DownloadButton, Dropzone, endAddress, FileError, FileIcon, FileRow, FilesTotal, fileType,
+  formatBytes, formatChange, inItsPlace, isFolder, isMistake, kitMessages, LateError, LeftOutContext, LoadError, MissingNotice, Notices,
+  openFolder, Outdated, parseLimit, Sentence, splitUnit, STAYS_HERE, toolStorage, unitName, UNITS, untilHere, useDownloadAll, useKeyboard,
+  useLang, useMessages, useMissing, usePageFiles, useProgress, useSettled, type FileFailure, type ToolProps, type Unit,
 } from '@jackofsome/kit';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { convert, type Settings } from './convert.ts';
@@ -127,12 +127,12 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
   const previews = useRef(new Set<string>());
   const forget = (address: string | null) => {
     if (!address) return;
-    URL.revokeObjectURL(address);
+    endAddress(address);
     previews.current.delete(address);
   };
   useEffect(() => {
     const addresses = previews.current;
-    return () => addresses.forEach((address) => URL.revokeObjectURL(address));
+    return () => addresses.forEach(endAddress);
   }, []);
 
   const update = (id: string, part: Partial<Item>) => setItems((list) => list.map((item) => (item.id === id ? { ...item, ...part } : item)));
@@ -180,7 +180,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
     work.then(
       ({ preview, result, capped, ...about }) => {
         if (stop.signal.aborted) return;
-        const address = preview && URL.createObjectURL(preview);
+        const address = preview && addressOf(preview);
         if (address) previews.current.add(address);
         const outcome = result ? { result: { ...result, capped, madeFor: key } } : { failure: 'tooLarge' as const };
         finish({ ...about, ...outcome, ...(address && { preview: address }) });

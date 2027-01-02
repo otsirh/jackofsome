@@ -1,7 +1,7 @@
 import {
   aboutDrawing, drawScaled, encode, fitWithin, imageFailure, openImage, partsOf, ReadBackError, type Area, type ImageFailure, type Lacks, type Size,
 } from '@jackofsome/image';
-import { FileError, freeCanvas, isMistake, isWordType, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
+import { addressOf, endAddress, FileError, freeCanvas, isMistake, isWordType, readBytes, realType, untilHere, type FileFailure } from '@jackofsome/kit';
 import { checkSaving, coverOf, openDocument, orTooLarge, whyNotOpened, type Cover, type PageRef, type Reopened } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Part, SourceData } from './engine/assemble.ts';
@@ -118,9 +118,9 @@ async function readImage(file: File, givenUp: AbortSignal): Promise<Source> {
     for (const area of partsOf(size)) parts.push(await draw(bitmap, size, area));
     // A long one is in several parts, or takes more memory than the small picture of a page is worth.
     const isLong = Math.max(size.width, size.height) > LONGEST_SIDE;
-    const url = URL.createObjectURL(isLong ? await jpegOf(drawScaled(bitmap, fitWithin(bitmap, LONGEST_SIDE), '#fff')) : parts[0]!.jpeg);
+    const url = addressOf(isLong ? await jpegOf(drawScaled(bitmap, fitWithin(bitmap, LONGEST_SIDE), '#fff')) : parts[0]!.jpeg);
     return {
-      id: crypto.randomUUID(), kind: 'image', name: file.name, pageCount: 1, url, lacks: aboutDrawing(bitmap)?.lacks, close: () => URL.revokeObjectURL(url),
+      id: crypto.randomUUID(), kind: 'image', name: file.name, pageCount: 1, url, lacks: aboutDrawing(bitmap)?.lacks, close: () => endAddress(url),
       data: { kind: 'image', ...size, parts: await Promise.all(parts.map(async ({ jpeg, place }) => ({ bytes: new Uint8Array(await jpeg.arrayBuffer()), ...place }))) },
     };
   } catch (error) {

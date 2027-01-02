@@ -19,19 +19,23 @@ function inPage({ bytes, elsewhere }: { bytes: number; elsewhere: boolean }): vo
   const Real = window.Blob;
   /** The files that have no room. */
   const empty = new WeakSet<object>();
-  /** What a file is made of is there for as long as the file is. */
-  const madeOf = new WeakMap<Blob, Blob[]>();
-  const addressed = new Map<string, unknown>();
+  /**
+   * What each file takes up in the store, and with it all that it is made of. That is there for as long as the file is, or an
+   * address of it, and so is its room. But what the page had in hand of a part may be long gone by then, as in the real one.
+   */
+  const stored = new WeakMap<Blob, object[]>();
+  const addressed = new Map<string, object[]>();
   let taken = 0;
   const collected = new FinalizationRegistry<number>((size) => void (taken -= size));
 
   const keep = (file: Blob, parts: Blob[] = []) => {
-    if (madeOf.has(file)) return;
-    madeOf.set(file, parts);
+    if (stored.has(file)) return;
+    const own = {};
+    stored.set(file, [own, ...parts.flatMap((part) => stored.get(part) ?? [])]);
     const size = file.size - parts.reduce((sum, part) => sum + part.size, 0);
     if (parts.some((part) => empty.has(part)) || taken + size > all.roomForFiles) return void empty.add(file);
     taken += size;
-    collected.register(file, size);
+    collected.register(own, size);
   };
 
   // All the ways in which a page comes to a file that the browser makes for it.
@@ -72,7 +76,7 @@ function inPage({ bytes, elsewhere }: { bytes: number; elsewhere: boolean }): vo
   const { slice, stream } = Real.prototype;
   Real.prototype.slice = function (...range) {
     const part = slice.apply(this, range);
-    madeOf.set(part, [this]);
+    stored.set(part, stored.get(this) ?? []);
     if (empty.has(this)) empty.add(part);
     return part;
   };
@@ -103,7 +107,7 @@ function inPage({ bytes, elsewhere }: { bytes: number; elsewhere: boolean }): vo
     const address = createObjectURL.call(URL, file);
     // There is nothing at such an address.
     if (empty.has(file)) revokeObjectURL.call(URL, address);
-    else addressed.set(address, file);
+    else addressed.set(address, file instanceof Real ? stored.get(file) ?? [] : []);
     return address;
   };
   URL.revokeObjectURL = (address) => {
