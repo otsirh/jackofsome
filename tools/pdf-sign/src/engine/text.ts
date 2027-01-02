@@ -112,8 +112,8 @@ const kept = (spaces: string) => '\u00a0'.repeat(spaces.length);
  */
 const asInPreview = (text: string, [opening, closing]: string[]) => text
   .replace(/-(?=[\d-])|(?<=^|\s)-(?=\p{L})/gu, `-${KEPT_TOGETHER}`)
-  .replace(new RegExp(`(?<=[\\p{Ps}¿¡${opening}]) +| +(?=[\\p{Pe}!?,.:;/،؛؟。、，．！？：；${closing}])`, 'gu'), kept)
-  .replace(/(?<=(?<![\p{L}\p{N}])[«‹]) +| +(?=[»›](?![\p{L}\p{N}]))/gu, kept)
+  .replace(new RegExp(`(?<=[\\p{Ps}¿¡${opening}]) +|(?<! ) +(?=[\\p{Pe}!?,.:;/،؛؟。、，．！？：；${closing}])`, 'gu'), kept)
+  .replace(/(?<=(?<![\p{L}\p{N}])[«‹]) +|(?<! ) +(?=[»›](?![\p{L}\p{N}]))/gu, kept)
   .replace(/(?<=\p{sc=Hang})(?=\p{sc=Hang})|(?=[ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶーㇰ-ㇿｧ-ｰ])/gu, KEPT_TOGETHER)
   .replace(/(?<=\/)(?=\p{L})(?!\p{sc=Hebr})|(?<=[^\d\s]\/)(?=\d)/gu, CAN_END);
 

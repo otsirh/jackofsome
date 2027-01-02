@@ -114,8 +114,8 @@ fonts.embedUnicodeCmap = function (context) {
   });
 };
 const inBlocks = (list: string): string =>
-  list.replace(/\d+ beginbfchar\n([^]*)endbfchar\n/, (_, entries: string) =>
-    (entries.match(/(?:<.+\n){1,100}/g) ?? [])
+  list.replace(/\b\d+ beginbfchar\n([^]*)endbfchar\n/, (_, entries: string) =>
+    (entries.match(/(?:^<.+\n){1,100}/gm) ?? [])
       .map((block) => `${block.split('\n').length - 1} beginbfchar\n${block}endbfchar\n`).join(''));
 
 const [RESOURCES, ANNOTS, ...KINDS] = ['Resources', 'Annots', 'Font', 'XObject', 'ExtGState'].map(PDFName.of) as [PDFName, PDFName, ...PDFName[]];

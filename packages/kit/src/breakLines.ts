@@ -36,7 +36,7 @@ function rulesOf(isBroken: (text: string, width?: number) => boolean): { places:
   const quotes = !hasTable || isBroken('一“a') ? '' : `(?:(?!\\p{Pi})|(?<=[${WIDE}])(?=\\p{Pi}[${WIDE}]))(?<!(?<![${WIDE}])\\p{Pf})`;
   const startsWithSmallKana = isBroken('ナー');
   // Thin spaces do take room, and in Safari also the wide one of Chinese and Japanese.
-  const hanging = isBroken('一二\u3000', 2) ? /[ \t\u200b]+$/ : /[ \t\u200b\u3000]+$/;
+  const hanging = isBroken('一二\u3000', 2) ? /(?<![ \t\u200b])[ \t\u200b]+$/ : /(?<![ \t\u200b\u3000])[ \t\u200b\u3000]+$/;
 
   const spaces = SPACE + OTHER_SPACE;
   const notAfterSpace = NOT_FIRST + (startsWithSmallKana ? '' : SMALL_KANA) + spaces;

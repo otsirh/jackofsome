@@ -239,10 +239,11 @@ export function wholeWithin({ edges: { noStart, noEnd } }: Said, from: number, t
   return [from, to];
 }
 
-const PART = `[\\p{L}\\p{M}\\p{N}${UNREAD}]+`;
+const IN_PART = `[\\p{L}\\p{M}\\p{N}${UNREAD}]`;
+const PART = `${IN_PART}+`;
 /** What is between the parts of a word or a number that is divided at the end of a line. Portuguese and Polish write a hyphen of its own twice. */
 const DIVISION = '-[^\\S\\n]*\\n[\\s-]*';
-const [BEGUN, GOING_ON] = [new RegExp(`(?:${PART}${DIVISION})+$`, 'u'), new RegExp(`^(?:${DIVISION}${PART})+`, 'u')];
+const [BEGUN, GOING_ON] = [new RegExp(`(?<!${IN_PART})(?:${PART}${DIVISION})+$`, 'u'), new RegExp(`^(?:${DIVISION}${PART})+`, 'u')];
 
 /** These characters, and the rest of the word that begins in the line before them or goes on in the next one. */
 export function withDivided({ text }: Said, from: number, to: number): [from: number, to: number] {

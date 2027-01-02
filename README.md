@@ -1499,6 +1499,10 @@ The PDF tools get a document with something of everything in it (`packages/pdf/t
 wrong. What pdf.js showed of it before, it has to show afterwards, and nothing may be left of what was taken out or
 covered. A tool may turn such a file down, but not stumble over it.
 
+`packages/kit/test/patterns.test.ts` gives every regular expression in the code thousands of the same character, or of a
+few, in a row. One like `/\s+$/` begins anew at each of them, and with fifty thousand spaces in a line it holds the page
+up at every key. It has to begin where the row does: `/(?<!\s)\s+$/`.
+
 ### Browser tests
 
 `npm run e2e` builds the site and uses it the way a person does, in Chromium, in Firefox, in WebKit, which is the engine

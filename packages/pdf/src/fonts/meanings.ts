@@ -11,8 +11,8 @@ export type Meanings = (code: number) => string | undefined;
 /** So many of them may stand in one list, by the rules for these tables. */
 const IN_A_LIST = 100;
 
-/** The words of such a table: texts by their numbers, brackets, and whatever else there is. */
-const WORDS = /%[^\r\n]*|<<|>>|<([\dA-Fa-f\s]*)>|[[\]]|\((?:\\[^]|[^\\)])*\)|\/?[^\s<>[\]()/%]+|\//g;
+/** The words of such a table: texts by their numbers, brackets, and whatever else there is. The texts in round brackets are names, and short. */
+const WORDS = /%[^\r\n]*|<<|>>|<([\dA-Fa-f\s]*)>|[[\]]|\((?:\\[^]|[^\\)]){0,500}\)|\/?[^\s<>[\]()/%]+|\//g;
 
 /**
  * What a font says of this in the table that it has for it. Undefined if it has none or nothing in it, and then the names of its

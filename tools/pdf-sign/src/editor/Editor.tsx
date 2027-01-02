@@ -145,7 +145,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
    * The text that is being typed, as it will be kept. Spaces at the end of a line cannot be seen. Safari places an Arabic
    * line as if they were not there, and the file would not.
    */
-  const toKeep = (draft: TextItem): TextItem => ({ ...draft, text: draft.text.replace(/[^\S\n]+$/gm, '').trimEnd() });
+  const toKeep = (draft: TextItem): TextItem => ({ ...draft, text: draft.text.replace(/(?<![^\S\n])[^\S\n]+$/gm, '').trimEnd() });
   const kept = draft && toKeep(draft);
   /** The history as if that text was done. The file gets it as well, however far the person has got with it. */
   const now: History<Work> = !kept ? history

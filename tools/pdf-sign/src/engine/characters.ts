@@ -57,7 +57,7 @@ export function plainText(text: string, whole = text): string {
 /** The text as a field of the form can hold it. Where the form counts characters, a tab takes the place of only one. */
 export function fieldText({ maxLength, multiline }: Pick<TextWidget, 'maxLength' | 'multiline'>, text: string, whole = text): string {
   const plain = plainText(maxLength > 0 ? text.replaceAll('\t', ' ') : text, whole);
-  return multiline ? plain : plain.replace(/\n+$/, '').replaceAll('\n', ' ');
+  return multiline ? plain : plain.replace(/(?<!\n)\n+$/, '').replaceAll('\n', ' ');
 }
 
 /** The letters and signs of a text that have one of the unknown characters in them. One can be several: a flag, a hand with its colour, a family. */

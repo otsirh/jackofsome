@@ -184,14 +184,15 @@ function othersOf(written: Written, lines: Line[]): string[] {
     const [start, stop] = spanOf(written, [first, end]);
     const meant = between(...wholeWithin(said, start, stop)).trim();
     // Without the ending of a name too: "Ann's", or "Ali'nin" in Turkish. And without a sign before it that cannot be read.
-    const others = [meant, meant.replace(/['’ʼ]\p{L}{1,4}$/u, ''), meant.replace(/^(?:\ufffd[\ufffd\p{M}]*\s+)+|(?:\s+\ufffd[\ufffd\p{M}]*)+$/gu, '')];
+    const others = [meant, meant.replace(/['’ʼ]\p{L}{1,4}$/u, ''), meant.replace(/^(?:\ufffd[\ufffd\p{M}]*\s+)+|(?=\s)(?<!\s|\s\ufffd[\ufffd\p{M}]*)(?:\s+\ufffd[\ufffd\p{M}]*)+$/gu, '')];
     if (isShort(line)) others.push(between(...wholeAround(said, start, stop)), ...(isLoose(said.text, start, stop) ? [line.replace(/\s+/g, '')] : []));
     // The line with the whole of a word that is divided at either end of it. Not that word alone: it can be any word of a long text.
     const whole = isShort(line) ? wholeAround(said, start, stop) : [start, stop] as const;
     others.push(undivided(between(...withDivided(said, ...whole))).trim());
     // Where no sign says that a word goes on, only two short lines are put together. In a long text it would be letters by chance.
     const next = lines[index + 1];
-    const after = next && /^\s*\n\s*$/.test(textBetween(written, end, next[0])) ? textBetween(written, ...next).trimEnd() : '';
+    const gap = next && textBetween(written, end, next[0]);
+    const after = gap?.includes('\n') && !gap.trim() ? textBetween(written, ...next!).trimEnd() : '';
     if (isShort(line) && isShort(after) && mayGoOn(line, after)) others.push(line + after);
     return others.filter((other) => other !== line).map(together);
   });
@@ -306,8 +307,9 @@ export function spelledOut(address: string): string {
   }
 }
 
+const NOT_IN_WORD = String.raw`(?:[^\p{L}\p{M}\p{N}\p{Cs}\ufffd]|${HALF})`;
 /** What is no letter and no digit, at either end. */
-const AT_EDGES = new RegExp(String.raw`^(?:[^\p{L}\p{N}\ufffd]|\u0640)+|(?:[^\p{L}\p{M}\p{N}\p{Cs}\ufffd]|${HALF})+$`, 'gu');
+const AT_EDGES = new RegExp(String.raw`^(?:[^\p{L}\p{N}\ufffd]|\u0640)+|(?<!${NOT_IN_WORD})${NOT_IN_WORD}+$`, 'gu');
 
 /**
  * Without what the edge of a box catches by chance: the spaces and punctuation at the ends, and the line that Arabic draws its

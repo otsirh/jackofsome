@@ -455,7 +455,8 @@ const SPACED = new RegExp(String.raw`(?!${UNSEEN})([${UNSPACED}])[\s\u200B]+`, '
  * cannot be seen, and people put them into texts in any language.
  */
 const KOREAN = new RegExp(String.raw`(?=\p{sc=Hang})(?!${UNSEEN})`, 'u');
-const UNSEEN_AT_END = new RegExp(`${UNSEEN}+$`, 'u');
+/** A text as far as the last character in it that can be seen. */
+const UP_TO_SEEN = new RegExp(`^[^]*(?!${UNSEEN})[^]`, 'u');
 
 /** Divides letters that have no spaces between the words. */
 type Cut = (run: string) => string[];
@@ -794,7 +795,7 @@ function findPieces(rows: Row[], options: CompareOptions): Comparison['inPieces'
     const [ofOther = '', ofOne = ''] = [lettersOfOther[place], lettersOfOne[place]];
     // The one in several pieces, which has all its accents. What cannot be seen may come from behind a marked word, and has
     // moved up to the letter.
-    letter = composed(ofOne.length > ofOther.length ? ofOne : ofOther).replace(UNSEEN_AT_END, '');
+    letter = UP_TO_SEEN.exec(composed(ofOne.length > ofOther.length ? ofOne : ofOther))?.[0] ?? '';
   }
   return lines.length > 0 ? { letter, lines } : null;
 }

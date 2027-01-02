@@ -5,5 +5,5 @@ export function today(lang: string, now = new Date(), preferred: readonly string
   return new Intl.DateTimeFormat(tag, { day: '2-digit', month: '2-digit', year: 'numeric', numberingSystem: 'latn', calendar: 'gregory' })
     .format(now)
     .replaceAll(/[\u200e\u200f\u061c]/g, '') // Invisible marks that a PDF font cannot draw.
-    .replace(/\s*г\.$/, ''); // Bulgarian forms already have it printed.
+    .replace(/(?<!\s)\s*г\.$/, ''); // Bulgarian forms already have it printed.
 }

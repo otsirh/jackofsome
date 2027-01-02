@@ -2,7 +2,7 @@ import { PDFArray, PDFDict, PDFInvalidObject, PDFRef, PDFStream, type PDFContext
 import { asBytes, asText } from './bytes.ts';
 
 /** A reference as it is written in a file: two numbers and an R. */
-const WRITTEN = /(\d+)\s+(\d+)\s+R/g;
+const WRITTEN = /(?<!\d)(\d+)\s+(\d+)\s+R/g;
 
 const refFrom = (number: string, generation: string) => PDFRef.of(Number(number), Number(generation));
 

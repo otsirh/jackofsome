@@ -225,7 +225,7 @@ export class Places implements Around {
     if (reader.isOpenText) {
       // Nothing ends this text, and pdf.js takes the rest of the file for a part of it. All of that would be there to read in
       // a new file, also what is to be left out of it. So the text ends where its object does. The first heading is its own.
-      const [, next] = asText(this.file.subarray(at, end)).matchAll(/\d+\s+\d+\s*obj|endobj/g);
+      const [, next] = asText(this.file.subarray(at, end)).matchAll(/(?<!\d)\d+\s+\d+\s*obj|endobj/g);
       if (next) return this.plain(ref, place, at + next.index);
     }
     if (object instanceof PDFRawStream) streams.set(object, { at, ...reader.content!, key: reader.key });

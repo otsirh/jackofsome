@@ -157,3 +157,10 @@ test('the lines of a long text are found while a person types, also if it is one
   const [first] = breakLines(sentence.repeat(20_000), 80, count);
   expect(first).toBe('Съгласно чл. 5, ал. 2 от Закона за нормативните актове. Съгласно чл. 5, ал. 2 от');
 });
+
+test('a great many spaces in a row hold nobody up', () => {
+  const gap = ' '.repeat(20_000);
+  const start = performance.now();
+  expect([...breakLines(`one${gap}two`, 80, (line) => line.length)].map((line) => line.trim())).toEqual(['one', 'two']);
+  expect(performance.now() - start).toBeLessThan(1000);
+});
