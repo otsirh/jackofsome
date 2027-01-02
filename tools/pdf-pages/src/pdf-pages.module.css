@@ -80,7 +80,7 @@
   .download { padding: 0 11px; }
   .download svg { display: block; }
   /* Not shown, but there for a screen reader. */
-  .download span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .download span:not(:global(.btn-title)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (forced-colors: active) {
   .tile[data-selected] .sheet { border-color: Highlight; background: Highlight; }

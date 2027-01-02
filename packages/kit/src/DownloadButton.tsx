@@ -36,10 +36,9 @@ export function DownloadButton({ fileType, title, off, onClick, children, ...res
   return (
     <>
       <ShareButton fileType={fileType} off={off} onClick={onClick} />
-      <Button
-        {...rest} title={matchMedia('(any-hover: hover)').matches ? withKey : title} aria-keyshortcuts={spoken}
-        off={off} onClick={() => onClick('download')}
-      />
+      <Button {...rest} aria-keyshortcuts={spoken} off={off} onClick={() => onClick('download')}>
+        <span className="btn-title" title={matchMedia('(any-hover: hover)').matches ? withKey : undefined}>{children}</span>
+      </Button>
     </>
   );
 }
@@ -49,7 +48,7 @@ export function ShareButton({ fileType, name, off, onClick }: Pick<Props, 'fileT
   const { share } = useMessages(messages).fileList;
   if (!isShareable(fileType)) return null;
   return (
-    <Button className="btn btn-share" title={share} aria-label={name ? `${share}: ${name}` : share} off={off} onClick={() => onClick('share')}>
+    <Button className="btn btn-share" title={name ? `${share}: ${name}` : share} aria-label={name ? `${share}: ${name}` : share} off={off} onClick={() => onClick('share')}>
       <FileIcon name={isApple() ? 'shareOnApple' : 'shareElsewhere'} />
     </Button>
   );

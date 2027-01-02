@@ -47,12 +47,12 @@ export function FileRow({ number, name, size, preview, facts, children, download
         {download && (
           <>
             <ShareButton {...download} name={name} />
-            <Button className="btn" title={t.download} aria-label={`${t.download}: ${name}`} off={download.off} onClick={() => download.onClick('download')}>
+            <Button className="btn" title={`${t.download}: ${name}`} aria-label={`${t.download}: ${name}`} off={download.off} onClick={() => download.onClick('download')}>
               <FileIcon name="download" /><span>{t.download}</span>
             </Button>
           </>
         )}
-        <button type="button" className="file-remove" title={t.remove} aria-label={`${t.remove}: ${name}`} onClick={onRemove}><FileIcon name="remove" /></button>
+        <button type="button" className="file-remove" title={`${t.remove}: ${name}`} aria-label={`${t.remove}: ${name}`} onClick={onRemove}><FileIcon name="remove" /></button>
       </div>
     </li>
   );

@@ -61,7 +61,7 @@ export function FormField({ widget, value, look, readOnly, isRefused, isChanged,
     return (
       <button
         type="button" className={css.signField} data-field={widget.id} data-locked={readOnly || undefined}
-        title={label} aria-label={`${t.signHere}: ${label}`}
+        title={`${t.signHere}: ${label}`} aria-label={`${t.signHere}: ${label}`}
         style={{ ...upright, '--beside': `${(across - rect.x) * scale}px` } as CSSProperties} onClick={onSign}
       >
         <span>{t.signHere}</span>

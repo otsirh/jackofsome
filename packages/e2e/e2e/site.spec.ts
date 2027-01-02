@@ -193,6 +193,20 @@ test('a toolbar without a name, a message that is not read out, a choice that lo
   expect(barriers.match(/high contrast, .*: color-contrast.* at \w+/g)).toEqual(['high contrast, light: color-contrast, which could not be decided, at b']);
 });
 
+test('what no screen reader says is a problem on every page, and so is a title that is read out besides the name', async ({ page, site }) => {
+  await site.open('/');
+  const add = (html: string) => page.locator('main').evaluate((main, more) => main.insertAdjacentHTML('beforeend', more), html);
+  await add('<p id="place" role="status"></p><p role="alert">Lost</p><p role="status" aria-live="off">Said elsewhere</p><button title="Turn" aria-label="Turn"></button>');
+  await page.locator('#place').evaluate((place) => (place.textContent = 'Saved'));
+  expect(await site.heard()).toEqual(['Lost', 'Saved']);
+
+  site.expectError(/No screen reader says "Done"/);
+  await add('<p aria-live="polite">Done</p>');
+  site.expectError(/A screen reader says "Turn: Page 1", and its title "Turn" as well/);
+  await add('<button title="Turn" aria-label="Turn: Page 1"></button>');
+  expect(await site.heard()).toEqual(['Lost', 'Saved']);
+});
+
 test('what is chosen may have the colors that a person has for it, and Firefox bears that two ask for the name of something', { tag: '@accessibility' }, async ({ page, site }) => {
   await site.open('/');
   await page.locator('main').evaluate((main) => main.insertAdjacentHTML('beforeend', `

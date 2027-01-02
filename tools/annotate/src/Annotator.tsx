@@ -561,10 +561,13 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
               <Icon name="download" /><span>{t.download}</span>
             </DownloadButton>
             <button
-              type="button" className="btn btn-primary btn-steady" title={copied ? t.copied : t.copy} data-texts={`${t.copy}\n${t.copied}`}
-              aria-live="polite" onClick={() => void copy()}
+              type="button" className="btn btn-primary btn-steady" aria-label={t.copy} data-texts={`${t.copy}\n${t.copied}`}
+              onClick={() => void copy()}
             >
-              <Icon name={copied ? 'check' : 'copy'} /><span>{copied ? t.copied : t.copy}</span>
+              {/* On the button itself, NVDA reads the title out once more when the words in it change. */}
+              <span className="btn-title" title={t.copy}>
+                <Icon name={copied ? 'check' : 'copy'} /><span>{copied ? t.copied : t.copy}</span>
+              </span>
             </button>
           </div>
         </div>
