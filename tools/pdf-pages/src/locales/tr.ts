@@ -9,7 +9,7 @@ const texts: Texts = {
   failures: {
     word: 'Bu bir Word dosyası. PDF olarak kaydedip tekrar ekleyin.',
     xfa: 'Bu formu yalnızca Adobe Reader açabilir. Oradan PDF olarak yazdırıp yeni dosyayı ekleyin.',
-    'no-pages': 'Bu PDF’te hiç sayfa bulunamadı. Yeniden oluşturun ya da gönderenden yenisini isteyin.',
+    'no-pages': 'Bu PDF’de hiç sayfa bulunamadı. Yeniden oluşturun ya da gönderenden yenisini isteyin.',
     invalid: 'PDF olarak açılamıyor. Hasarlı veya farklı türde bir dosya olabilir. Başka bir programda açılıyorsa oradan PDF olarak yazdırıp yeni dosyayı ekleyin.',
     image: 'Bu tarayıcı görseli açamıyor. JPG veya PNG deneyin.',
   },

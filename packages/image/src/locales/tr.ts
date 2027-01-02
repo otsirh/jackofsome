@@ -1,7 +1,7 @@
 import type { Texts } from './en.ts';
 
 const texts: Texts = {
-  cutOff: 'Dosya tam değil: görselin bir bölümü eksik. Dosyayı yeniden indirin veya kopyalayın.',
+  cutOff: 'Dosya tam değil: Görselin bir bölümü eksik. Dosyayı yeniden indirin veya kopyalayın.',
   mistake: 'Bu çizimde bir hata var, bu yüzden tarayıcılar onu gösteremiyor. Çizimi yapıldığı programda açıp yeniden kaydedin.',
   endless: 'Bu çizim parçalarını o kadar çok kez tekrarlıyor ki tarayıcı onu hiçbir zaman bitiremez. Çizimi yapıldığı programda PNG olarak kaydedin.',
   blank: 'Bu çizimde görülecek bir şey yok.',

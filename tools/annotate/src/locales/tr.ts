@@ -23,7 +23,7 @@ const texts: Texts = {
     pen: 'Serbestçe çizin.',
     text: 'Yazmak istediğiniz yere tıklayın.',
     step: 'Sıradaki numarayı koymak için tıklayın.',
-    hide: 'Görünmemesi gereken yerin üzerinde sürükleyin. Tamamen kapatılır ve son görselden geri getirilemez.',
+    hide: 'Görünmemesi gereken yerin üzerinde sürükleyin. Tamamen kapatılır ve bitmiş görselden geri getirilemez.',
     crop: 'Kalacak bölümü çevreleyecek şekilde sürükleyin.',
   },
   twoFingers: 'Görseli iki parmağınızla kaydırabilirsiniz.',

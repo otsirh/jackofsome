@@ -16,7 +16,7 @@ const texts: Texts = {
     tooLarge: 'Bu görsel bu tarayıcı için çok büyük. Uzun kenar için daha küçük bir sınır girin.',
   },
   capped: 'Bu tarayıcıda bu kadar büyük bir görsel için yer yok, bu yüzden görsel küçültüldü.',
-  clean: 'Yeni dosyalar kameradan hiçbir bilgi taşımaz; örneğin fotoğrafın nerede çekildiğini.',
+  clean: 'Kameranın kaydettiği bilgiler, örneğin fotoğrafın nerede çekildiği, yeni dosyalarda yer almaz.',
 };
 
 export default texts;

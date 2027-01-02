@@ -12,13 +12,13 @@ const texts: Texts = {
   empty: 'Farkları görmek için iki tarafa da metin ekleyin.',
   identical: 'Metinler tamamen aynı.',
   filesDiffer: 'Metinler tamamen aynı, ama dosyalar değil.',
-  equivalent: 'Gösterilecek fark yok. Metinler yalnızca satır sonlarında veya yok saymayı seçtiğiniz şeylerde farklı.',
+  equivalent: 'Gösterilecek fark yok. Metinler yalnızca satır sonu karakterlerinde veya yok saymayı seçtiğiniz şeylerde farklı.',
   none: 'Gösterilecek fark yok.',
   inPieces: (letter: string, lines: string) => `“${letter}” gibi bazı harfler iki sürümde farklı biçimde kayıtlı (yeni sürümdeki satırlar: ${lines}). Okuyan için aynılar, ama bir program onları ayırt edebilir.`,
-  besides: 'Bunun dışında metinler yalnızca satır sonlarında veya yok saymayı seçtiğiniz şeylerde farklı.',
-  lineEnds: (lines: string) => `Satır sonları da farklı (yeni sürümdeki satırlar: ${lines}).`,
+  besides: 'Bunun dışında metinler yalnızca satır sonu karakterlerinde veya yok saymayı seçtiğiniz şeylerde farklı.',
+  lineEnds: (lines: string) => `Satır sonu karakterleri de farklı (yeni sürümdeki satırlar: ${lines}).`,
   mark: (isNew: boolean) => `Yalnızca ${isNew ? 'yeni' : 'eski'} sürüm bir bayt sırası işaretiyle (BOM) başlıyor. Bu işaret programlara dosyayı nasıl okuyacaklarını söyler ve metinde görünmez. Bazı programların ona ihtiyacı vardır, bazıları ise onun yüzünden hata verir.`,
-  encodings: (older: string, newer: string) => `Dosyaların kodlaması farklı: eski sürüm ${older}, yeni sürüm ${newer} olarak okundu. Birini diğeri sanan bir program yanlış harfler gösterir.`,
+  encodings: (older: string, newer: string) => `Dosyaların kodlaması farklı: Eski sürüm ${older}, yeni sürüm ${newer} olarak okundu. Birini diğeri sanan bir program yanlış harfler gösterir.`,
   tooDifferent: 'Metinler burada karşılaştırılamayacak kadar büyük ve farklı. Daha küçük bir bölümle deneyin.',
   summary: (changed: number, added: number, removed: number) =>
     [
