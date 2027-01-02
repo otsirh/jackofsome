@@ -65,6 +65,7 @@ function duplicateAnnotations(annotations: PDFArray, { doc, ref: page }: PDFPage
 // ---------------------------------------------------------------- form fields
 
 /** What a field says about itself, and not about how it is shown on a page. */
+const HINT = name('TU');
 const OF_FIELD = ['FT', 'Parent', 'Kids', 'T', 'TU', 'TM', 'Ff', 'V', 'DV', 'DA', 'Q', 'DS', 'RV', 'Opt', 'MaxLen', 'TI', 'I', 'Lock', 'SV'].map(name);
 
 /**
@@ -81,7 +82,8 @@ function fieldAbove(doc: PDFDocument, ref: PDFRef, widget: PDFDict): PDFDict {
   for (const key of OF_FIELD) {
     const value = widget.get(key);
     if (value) field.set(key, value);
-    widget.delete(key);
+    // By the standard the hint is in the field. But pdf.js looks for it only where the field is on a page.
+    if (key !== HINT) widget.delete(key);
   }
   // These may belong to the one or to the other. Each of the two passes over what does not concern it.
   const actions = widget.get(name('AA'));

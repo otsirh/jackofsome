@@ -107,4 +107,9 @@ describe('a field', () => {
     const { notes } = await keep(two('/Annots [10 0 R]', '', { 10: place(`/FT /Tx /T (Name) /V (KEPTVALUE) ${odd}`) }, form), [0, 0]);
     expect(notes.map(([note]) => [note.fieldType, note.fieldName, note.fieldValue])).toEqual([['Tx', 'Name', 'KEPTVALUE'], ['Tx', 'Name', 'KEPTVALUE']]);
   });
+
+  test('has its hint on both pages if its page is kept twice', async () => {
+    const { notes } = await keep(two('/Annots [10 0 R]', '', { 10: place('/FT /Tx /T (f1_1) /TU (Your name)') }, form), [0, 0]);
+    expect(notes.map(([note]) => note.alternativeText)).toEqual(['Your name', 'Your name']);
+  });
 });
