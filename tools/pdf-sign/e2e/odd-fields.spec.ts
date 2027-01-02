@@ -69,7 +69,7 @@ test('a field that cannot be written is named, and all else is in the file', asy
   await page.getByRole('textbox', { name: 'Your phone' }).fill('0888 123 456');
   const saved = await site.download(page.getByRole('button', { name: 'Download PDF' }));
 
-  await expect(page.getByRole('alert')).toContainText('without what you entered in these fields: Your phone (Page 2).');
+  await expect(page.getByRole('alert')).toContainText('without what you entered in this field: Your phone (Page 2).');
   expect(await valuesIn(saved)).toEqual([['name', 'Мария Петрова'], ['phone', 'old']]);
 });
 
@@ -85,7 +85,7 @@ test('inside another app such a file may have to wait, and what is not in it is 
   await page.getByRole('button', { name: 'Download PDF' }).click();
 
   await expect(page.getByRole('alert').filter({ hasText: 'form-filled.pdf is ready.' })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole('alert').filter({ hasText: 'The file was made without what you entered in these fields: Your phone (Page 2).' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('alert').filter({ hasText: 'The file was made without what you entered in this field: Your phone (Page 2).' })).toBeInViewport({ ratio: 1 });
 });
 
 test('a long name of such a field does not make the page wider than a phone', async ({ page, site }) => {

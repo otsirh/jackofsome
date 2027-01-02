@@ -398,7 +398,7 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     for (const index of [0, 1]) await page.getByRole('textbox').nth(index).fill('one');
     await button(page, 'Select').click();
     await expect(page.getByText('The form does not accept what you entered')).toBeVisible();
-    await expect(page.getByText('The form could not calculate these fields')).toBeVisible();
+    await expect(page.getByText('The form could not calculate this field')).toBeVisible();
     await site.expectToFit('what is said of fields that a form changes, refuses and cannot calculate');
   },
 

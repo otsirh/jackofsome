@@ -174,7 +174,7 @@ test('whoever types more than a field has room for is told, there and before the
     { name: 'remarks', box: { x: 20, y: 240, width: 120, height: 30 }, lines: true },
   ]);
   const note = page.getByText('This text is too long for the field');
-  const question = page.getByRole('alert').filter({ hasText: 'The text in these fields is too long' });
+  const question = page.getByRole('alert').filter({ hasText: 'is too long, and its end would not be seen in the file' });
   await field(page, 'remarks').fill(RENT + RENT);
   await expect(note).toBeVisible();
   await expect(field(page, 'remarks')).toHaveAccessibleDescription(/^This text is too long for the field/);
@@ -183,7 +183,7 @@ test('whoever types more than a field has room for is told, there and before the
 
   // No file yet: a download that nobody waits for would fail the test.
   await page.getByRole('button', DOWNLOAD).click();
-  await expect(question).toContainText('address (Page 1), remarks (Page 1)');
+  await expect(question).toContainText('The text in these fields is too long, and its end would not be seen in the file: address (Page 1), remarks (Page 1).');
   await expect(field(page, 'address')).toBeFocused();
   await site.expectAccessible();
 
@@ -195,7 +195,7 @@ test('whoever types more than a field has room for is told, there and before the
   await page.getByRole('button', DOWNLOAD).click();
   await expect(question).toBeVisible();
   await field(page, 'address').fill('Sofia');
-  await expect(question).not.toContainText('address');
+  await expect(question).toContainText('The text in this field is too long, and its end would not be seen in the file: remarks (Page 1).');
   await field(page, 'remarks').fill('None');
   await expect(note).toHaveCount(0);
   await expect(question).toBeHidden();

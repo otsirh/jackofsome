@@ -272,9 +272,9 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
     await fillForm(twins, 0, 'zebra15');
     await fillForm(twins, 1, 'zebra16');
     await press(twins, 'Select');
-    await twins.expectSame('The form has changed what you entered in these fields: zebra11 (Page 1).');
-    await twins.expectSame('The form does not accept what you entered in these fields: zebra13 (Page 1).');
-    await twins.expectSame('The form could not calculate these fields: zebra14 (Page 1).');
+    await twins.expectSame('The form has changed what you entered in this field: zebra11 (Page 1).');
+    await twins.expectSame('The form does not accept what you entered in this field: zebra13 (Page 1).');
+    await twins.expectSame('The form could not calculate this field: zebra14 (Page 1).');
     await speakGerman(twins, 'PDF herunterladen');
   },
 

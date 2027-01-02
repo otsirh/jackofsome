@@ -60,7 +60,7 @@ test('a text that the form does not take stays as it is, and the page says so', 
   await site.drop(invoice('invoice.pdf', { quantity: '2', price: '10' }));
   await field(page, 'price').fill('ten');
   await page.keyboard.press('Tab');
-  const refused = page.getByRole('alert').filter({ hasText: 'The form does not accept what you entered in these fields: price (Page 1).' });
+  const refused = page.getByRole('alert').filter({ hasText: 'The form does not accept what you entered in this field: price (Page 1).' });
   await expect(refused).toBeVisible();
   await expect(field(page, 'price')).toHaveAttribute('aria-invalid', 'true');
   await shows(page, { price: 'ten', amount: '0.00' });

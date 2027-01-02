@@ -6,6 +6,8 @@ const shorten = 'اختصره، أو اختر «نص» واكتب الباقي �
 
 /** The pages of a list. Two of them have a form of their own. */
 const pagesOf = (count: number) => (count > 2 ? 'الصفحات' : count === 2 ? 'الصفحتين' : 'الصفحة');
+/** The same for fields. */
+const fieldsOf = (count: number) => (count > 2 ? 'هذه الحقول' : count === 2 ? 'هذين الحقلين' : 'هذا الحقل');
 
 const texts: Texts = {
   dropTitle: 'أفلِت ملف PDF هنا',
@@ -70,17 +72,17 @@ const texts: Texts = {
   digitallySigned: 'يحمل هذا الملف توقيعًا رقميًا بالفعل. تغيير الملف يجعل ذلك التوقيع غير صالح.',
   unlocked: 'لن يكون للملف المنزَّل كلمة مرور. يُرجى الانتباه لمن ترسله إليه.',
   calculations: 'تُحسب بعض حقول هذا النموذج تلقائيًا. أما هنا فيجب ملؤها يدويًا.',
-  notCalculated: (fields: string) => `تعذّر على النموذج حساب هذه الحقول: ${fields}. يُرجى ملؤها يدويًا.`,
-  refused: (fields: string) => `لا يقبل النموذج ما أدخلته في هذه الحقول: ${fields}. يبقى كما كتبته، لكنه لا يدخل في الحساب.`,
-  altered: (fields: string) => `غيّر النموذج ما أدخلته في هذه الحقول: ${fields}. يُرجى التأكد من أنه لا يزال صحيحًا.`,
+  notCalculated: (fields: string, count: number) => `تعذّر على النموذج حساب ${fieldsOf(count)}: ${fields}. يُرجى ${count > 2 ? 'ملؤها' : count === 2 ? 'ملؤهما' : 'ملؤه'} يدويًا.`,
+  refused: (fields: string, count: number) => `لا يقبل النموذج ما أدخلته في ${fieldsOf(count)}: ${fields}. يبقى كما كتبته، لكنه لا يدخل في الحساب.`,
+  altered: (fields: string, count: number) => `غيّر النموذج ما أدخلته في ${fieldsOf(count)}: ${fields}. يُرجى التأكد من أنه لا يزال صحيحًا.`,
   asksForPassword: 'يطلب هذا النموذج كلمة مرور. لن تبقى سرّية داخل ملف PDF، ولذلك لا يمكن ملء حقلها هنا.',
   unsupported: (page: number, text: string, chars: string) => `الأحرف التالية في الصفحة ${page}، ضمن «${text}»، لا يمكن كتابتها في ملف PDF: ${chars}. يُرجى حذفها والمحاولة مجددًا.`,
   unknownSymbol: (code: string) => `${code} (رمز غير معروف)`,
   exportFailed: 'تعذّر حفظ الملف. تغييراتك لا تزال هنا. يُرجى المحاولة مجددًا.',
-  leftOut: (fields: string) => `أُنشئ الملف من دون ما أدخلته في هذه الحقول: ${fields}. يُرجى ملؤها ببرنامج آخر قبل إرسال الملف.`,
+  leftOut: (fields: string, count: number) => `أُنشئ الملف من دون ما أدخلته في ${fieldsOf(count)}: ${fields}. يُرجى ${count > 2 ? 'ملؤها' : count === 2 ? 'ملؤهما' : 'ملؤه'} ببرنامج آخر قبل إرسال الملف.`,
   unseen: (pages: string, count: number) => `قد لا تعرض بعض البرامج ما أضفته في ${pagesOf(count)} ${pages}. يمكن طباعة المستند إلى PDF من برنامج آخر ثم تجربة الملف الجديد.`,
   noRoom: `هذا النص أطول مما يتسع له الحقل، ولن تظهر نهايته في الملف. ${shorten}`,
-  cutOff: (fields: string) => `النص في هذه الحقول أطول مما تتسع له، ولن تظهر نهايته في الملف: ${fields}. ${shorten}`,
+  cutOff: (fields: string, count: number) => `النص في ${fieldsOf(count)} أطول مما ${count > 2 ? 'تتسع' : count === 2 ? 'يتسعان' : 'يتسع'} له، ولن تظهر نهايته في الملف: ${fields}. ${shorten}`,
   tooLong: (page: number) => `النص في الصفحة ${page} أطول مما تتسع له الصفحة، ولن تكون نهايته في الملف. اختصره، أو اكتب الباقي في صفحة أخرى.`,
   downloadAnyway: 'التنزيل على أي حال',
   shareAnyway: 'المشاركة على أي حال',

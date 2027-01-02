@@ -157,3 +157,5 @@ export function newTotals(form: Form, before: Work, after: Work): string[] {
 
 /** The first of them in a row. Nobody takes in more at once. */
 export const few = (some: string[]): string => (some.length > 5 ? `${some.slice(0, 5).join(', ')}…` : some.join(', '));
+/** The same for a sentence that says something else of one than of several. */
+export const counted = (some: string[]): [some: string, count: number] => [few(some), some.length];

@@ -19,7 +19,7 @@ import css from '../pdf-sign.module.css';
 import type { Signature } from '../signature/image.ts';
 import { SignatureDialog } from '../signature/SignatureDialog.tsx';
 import { loadSignature, watchSignature } from '../signature/store.ts';
-import { few, formOf, lookOf, looksOf, toTell } from './answer.ts';
+import { counted, formOf, lookOf, looksOf, toTell } from './answer.ts';
 import { fillIn, isSame, type Entry, type Work } from './entry.ts';
 import { FormField } from './FormField.tsx';
 import { today } from './today.ts';
@@ -415,7 +415,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           setMade({ work, key: crypto.randomUUID() });
           if (widgets.length === 0) setSaved(now);
         });
-        if (widgets.length > 0) setProblem(t.leftOut(namesOf(widgets).join(', ')));
+        const names = namesOf(widgets);
+        if (names.length > 0) setProblem(t.leftOut(names.join(', '), names.length));
       } catch (error) {
         if (error instanceof PictureError) {
           console.error(error);
@@ -613,11 +614,11 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         </div>
         <Still>
           {unwritten && <p className="error" role="alert"><Sentence>{unwritten}</Sentence></p>}
-          {refused.length > 0 && <p className="error" role="alert"><Sentence>{t.refused(few(namesOf(refused)))}</Sentence></p>}
-          {altered.length > 0 && <p className="notice" role="alert"><Sentence>{t.altered(few(namesOf(altered)))}</Sentence></p>}
+          {refused.length > 0 && <p className="error" role="alert"><Sentence>{t.refused(...counted(namesOf(refused)))}</Sentence></p>}
+          {altered.length > 0 && <p className="notice" role="alert"><Sentence>{t.altered(...counted(namesOf(altered)))}</Sentence></p>}
           {(stillCut.length > 0 || beyondPage) && (
             <p className="error" role="alert">
-              {stillCut.length > 0 && <Sentence>{`${t.cutOff(few(stillCut))} `}</Sentence>}
+              {stillCut.length > 0 && <Sentence>{`${t.cutOff(...counted(stillCut))} `}</Sentence>}
               {beyondPage && <span>{`${t.tooLong(beyondPage.page + 1)} `}</span>}
               {cutOff.length > 0 && <button type="button" className={css.link} onClick={() => download(asked, cutOff)}>{anyway}</button>}
             </p>
@@ -644,7 +645,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         {pdf.cover && <Status className="notice">{pdfTexts[pdf.cover]}</Status>}
         {pdf.digitallySigned && <Status className="notice">{t.digitallySigned}</Status>}
         {pdf.password && <Status className="notice">{t.unlocked}</Status>}
-        {toFillIn.length > 0 && <Status className="notice"><Sentence>{scripts.isOff ? t.calculations : t.notCalculated(few(namesOf(toFillIn)))}</Sentence></Status>}
+        {toFillIn.length > 0 && <Status className="notice"><Sentence>{scripts.isOff ? t.calculations : t.notCalculated(...counted(namesOf(toFillIn)))}</Sentence></Status>}
         {asksForPassword && <Status className="notice">{t.asksForPassword}</Status>}
         <Hint
           id={keysId} on={keyboard.on} tool={tool} text={hint} button={hint === t.hints.fields ? '' : t.keys[tool === 'select' ? 'select' : 'put']}
