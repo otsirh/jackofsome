@@ -1,0 +1,38 @@
+name: Trial
+
+# Thrown away with its branch. Archives over 4 GB and with more than 65,535 files, made by the site's own writer and opened by what Windows brings with it.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  archives:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8; $OutputEncoding = [Text.Encoding]::UTF8
+          Get-PSDrive -PSProvider FileSystem | ForEach-Object { "$($_.Name) $([int]($_.Free / 1GB)) GB free" }; (Get-CimInstance Win32_OperatingSystem).Caption
+          $place = (Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 20GB } | Sort-Object Free -Descending | Select-Object -First 1); $env:OUT = "$($place.Root)archives"; New-Item -ItemType Directory $env:OUT | Out-Null; $env:ROOT = (Get-Location).Path
+          node --experimental-transform-types --no-warnings trial/corpus/make.mts
+          pwsh -NoProfile -File trial/corpus/open.ps1
