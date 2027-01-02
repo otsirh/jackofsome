@@ -1040,8 +1040,9 @@ All three use `useKeyboard()` for this, from `packages/kit/src/keyboard.ts`, and
 for their lists:
 
 - A person is using the keyboard from the moment when it moves the focus, as the browser itself decides for
-  `:focus-visible`, until a mouse or a finger is pressed. Only then does the hint over the page (`Hint.tsx`) tell about
-  the keys, and only then may the page move the focus. So for a mouse nothing is different. Whoever has just clicked a
+  `:focus-visible`, until a mouse or a finger is pressed. A screen reader that presses a button is neither, whatever the
+  browser says (see the next section). Only then does the hint over the page (`Hint.tsx`) tell about the keys, and only
+  then may the page move the focus. So for a mouse nothing is different. Whoever has just clicked a
   tool and presses the space bar to scroll does not find a new arrow in the picture.
 - When what has the focus goes away (deleted, undone, or a text that is done), a browser leaves the focus on nothing: no
   frame shows where one is, and Enter does nothing. Here it goes to the thing in the hand, or else to the tool. In a list
@@ -1070,7 +1071,7 @@ one place (`saveWithKey()` in the kit), and it presses that very button. So what
 button that is off does nothing, a second press in a row gives no second file, and a question stays a question. What is
 just being drawn or moved goes into the file as soon as it is let go. In an open dialog the key does nothing.
 
-All that a tool does for it is to have a `<DownloadButton>` where it would have a `<Button>`. That one says in its title
+All that a tool does for it is to have a `<DownloadButton>` where it would have a `<Button>`. That one shows to a mouse
 which key it is, and tells screen readers in `aria-keyshortcuts`, by which the rule finds it. The browser keeps the key
 where nothing is open, in `diff`, which has nothing to save, and with Shift. If something is open that no file can be made
 of, such as a JSON text with a mistake in it, there is no such button. Then `data-no-file` says so, and the browser does
@@ -1081,6 +1082,61 @@ does. That text is in the finished file all the same, as far as it goes, and its
 it. In pdf-sign and annotate `now` is the history as if the text was done. So nobody is asked about a text that is in the
 file already (see "Work that is in no file"). The box stays open as well while another window or tab is in front, where
 the person may be copying a number: the page hears of a `blur` then, but `document.activeElement` is still the box.
+
+### For somebody who does not see the screen
+
+A screen reader says what the keyboard comes to, and what a page tells it to say. How far that goes stands in no
+specification: it was listened to on 2027-01-02, with NVDA 2026.3.2 on Windows, in Chromium 158 and Firefox 159.
+
+**Its press is not a key.** NVDA reads a page with keys that the page never hears of, Enter and the space bar among
+them. It asks the browser to press the button, and the browser makes up a mouse for that:
+
+| | `pointerdown` | `mousedown` | `click` |
+|---|---|---|---|
+| Chromium, a screen reader | `pointerType: 'mouse'` | `detail: 0` | `detail: 1` |
+| Firefox, a screen reader | none | `detail: 1` | `detail: 1` |
+| both, a mouse | `pointerType: 'mouse'` | `detail: 1` | `detail: 1` |
+| both, a key | none | none | `detail: 0` |
+
+Whoever goes by the `click` alone takes it for a mouse, leaves the focus on what has just gone, and the person is
+nowhere. So nothing asks for `detail` or listens to `pointerdown` to find out who is there: `isPressByHand()` and `onHand()`
+in `packages/kit/src/atWork.ts` know.
+
+**It says only what comes into a place that it knows.** A message that is put on the page together with its
+`role="status"` or `aria-live` is not said at all, and one that was hidden and is shown is not either. Only a
+`role="alert"` is, also each time its words change, and that is for what went wrong. So there is one place for all that
+is said, from the start and on every page, in `apps/web/index.html`. While a dialog is open nothing outside of it is
+there for a screen reader, so `Dialog.tsx` has one too. From `@jackofsome/kit`:
+
+- `say(words)` is for what only the eyes can tell: "Undone.", "Turned to the right." It is one word or two, and comes
+  with every press, also with the second one of the same kind.
+- `<Status>` is for every message that is no alert. It is said as it comes, and again if it says something else by then.
+  `words` is for where the eyes get a sign, such as the arrow between two sizes: "9.6 kB, now 5 kB".
+- `sayPanel()` says a whole panel once, and not from the beginning whenever something in it changes.
+- `useProgress()` speaks of work that takes longer than a second, and then every ten seconds. `<Button busy={…}>` uses
+  it.
+
+A button keeps its name, also while it is busy or has just copied something. If the name changes, or is in an
+`aria-live`, it is heard twice, three times or never, depending on the browser. Of a list of files only the whole is
+said, once, when the last one is done (`FilesTotal`). What is said while the keyboard moves on is heard before the name
+of the place that it comes to. Where the name matters more, the message waits for a moment, as the new totals of a form
+do (`NAMED` in `useScripts.ts`).
+
+**The arrow keys** are for reading, and get to the page only from a `role="application"`. That is what everything is
+that they move: a mark, a box, a signature. It is read out as its name and what can be done with it, and its corners and
+buttons only when Tab leads to them. So each corner says which one it is.
+
+**A `title`** is read after the name, unless the two are the same to the letter. So they are. Only a `DownloadButton`
+has more to say to a mouse, the key, and that title is on something inside of it, where no screen reader finds it. So is
+the title of a button whose words change, because Chromium has it read again with every change.
+
+**Words in two elements** become one word, "9.6 kB214 × 130", if only a style keeps them apart. In `tokens.css`
+`.file-facts` puts a space between them that nobody sees.
+
+Most of this is a rule for every page that any browser test opens (`packages/e2e/src/reader.ts`): a message that comes
+together with its place fails the test, and so does a title that says something else than the name. With `site.heard()`
+a test asks what has been said, and with `site.pressAloud()` it presses a button as a screen reader has it pressed, in
+either browser. `site.expectAccessible()` finds words that run together, and messages that were never said.
 
 ### With a pen, a finger or a mouse
 
@@ -1650,7 +1706,7 @@ test('a page is turned', async ({ page, site }) => {
   then `page.clock.runFor(600)`.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
   colors, in English and in Arabic. It also asks for a heading, a main part and a name for every toolbar and row of
-  tabs, and that a screen reader reads out every message. One that only repeats another says so with `aria-live="off"`.
+  tabs, and that a screen reader has read out every message (see "For somebody who does not see the screen").
   Every field needs a frame that stands out from what it lies on, by 3 to 1 (`--frame` in `tokens.css`).
   In high contrast it checks whether the texts can still be read, whether what is chosen looks different from what is
   not, and whether what floats over the page has a line around it. What it cannot tell, such as whether text on a picture
@@ -1681,6 +1737,12 @@ run for a while.
 Once a week `.github/workflows/random.yml` tries the promises (see "Made-up inputs") for about half an hour, on what is
 in `main` and with inputs that no run had before. It changes nothing and has no key. If it fails, its log has the
 `SEED`.
+
+Once a week as well, `.github/workflows/aloud.yml` has NVDA go through every tool on Windows, in Chromium and in Firefox
+(`packages/e2e/src/tryAloud.ts`). Each step names what has to be heard of it, and the log has all that was said. If a
+step is not as it should be, the tool is gone through once more, because a word is lost now and then between three
+programs. What NVDA needs has a folder and a lock file of its own, `packages/e2e/aloud`. NVDA itself is no package: the
+script knows the checksum of the version that it was written with, and stops at any other.
 
 On another day of the week `.github/workflows/iphones.yml` takes every tool through the Safari of iPhones (see "Which
 browsers"). With three versions of iOS that takes half an hour. Nothing waits for that one either. An iOS that does not
@@ -2033,7 +2095,8 @@ drawing. On the page the first is there while somebody writes in the field, and 
 What a person has typed stays as it was typed. A form takes a number in one way of writing only, so one that it refuses
 it is asked about again in the other ways to write the same number (`engine/numbers.ts`). What it does not take even
 then stays in the field and counts for nothing, and the page says which field that is. It also says where a script has
-put something else in the place of what was typed.
+put something else in the place of what was typed. A screen reader hears of every new total (`newTotals()`), after the
+name of the field that somebody has gone on to: a total stands elsewhere, and only the eyes would tell.
 In some things pdf.js does not do what Acrobat does and people expect. The list is at the top of
 `engine/form-scripts.ts`.
 If the engine does not arrive, or a script fails or never ends, the totals can be filled in by hand, also those that the
