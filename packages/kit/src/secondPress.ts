@@ -2,12 +2,12 @@
  * For how many milliseconds a press can be the second one of a double click. Windows and macOS wait as long for it, unless
  * the person has set something else there.
  */
-const DOUBLE_CLICK = 500;
+export const DOUBLE_CLICK = 500;
 /**
  * How far from the first one it can be, in pixels. A finger, or a hand that shakes, does not meet the same spot twice. Yet
  * the next button can be meant, and the small ones that stand side by side are 40 pixels apart.
  */
-const NEAR = 30;
+export const NEAR = 30;
 
 interface Press {
   on: Element;
@@ -45,6 +45,9 @@ export function ignoreSecondPress(): void {
   window.addEventListener('click', onClick, true);
   window.addEventListener('keydown', onKeyDown, true);
 }
+
+/** For what acts as soon as it is pressed: whether that is a second press in the place of a button that has just gone. */
+export const isSecondPress = (press: PointerEvent): boolean => last !== null && isSecond(press, null, last);
 
 /** For when a press has made the page take the focus somewhere else. Pressed again, a key would do there what nobody has seen yet. */
 export function focusLedOn(): void {

@@ -136,6 +136,9 @@ button.btn.btn-share svg { display: block; }
 .hint > * { grid-area: 1 / 1; }
 .hint > span { visibility: hidden; }
 .hint-line { display: inline-block; }
+/* What is to be done next, in the place of the hint: Hint.tsx. */
+.hint-next { color: var(--ink); }
+.hint[data-next] > :not(.hint-next) { opacity: 0; }
 /* It lies over the work, and whatever is pressed there goes to that. */
 .hint-afloat { animation: comes .4s; pointer-events: none; }
 /* For a screen reader alone. Out of the way, but not hidden, or it would not be read. */

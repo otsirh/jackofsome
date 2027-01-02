@@ -11,7 +11,7 @@ const PEN_AT_HAND = 2000;
  * A finger that has gone this far, in pixels, is drawing, and what was to be a tap is none any more. Before that, a second
  * one beside it means that the two move the page.
  */
-const DRAWING = 10;
+export const DRAWING = 10;
 /** And so it does within this time, in milliseconds, whatever the first one has drawn by then. Nobody puts two down at once. */
 const TOGETHER = 300;
 /** Where a finger scrolls the page, it has to rest for so long before it begins anything, in milliseconds. */
@@ -28,7 +28,7 @@ const POINTERS = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as
 /** When a finger leaves the glass, also one that the browser has taken from the page to scroll it. */
 const LEAVES = ['touchend', 'touchcancel'] as const;
 
-interface Options {
+export interface Options {
   /** Two fingers move the page there and make it larger, also once the first one draws. `touch-action` has to let them. */
   zooms?: boolean;
 }
@@ -58,12 +58,13 @@ const NEVER: Scrolling = { last: -Infinity, times: 0, stood: true };
 const GLIDES = 3;
 
 /** All that takes along what is under a pointer when it scrolls. What lies beside it does not, as a text box that somebody types in. */
-const areasUnder = (press: Heard): EventTarget[] =>
+export const areasUnder = (press: Heard): EventTarget[] =>
   // Chromium moves a page that has been made larger only under the glass, and the window hears nothing of that.
   [...press.composedPath(), window.visualViewport!];
 
 /** Knows what else was going on when something is pressed. */
 export function watchGlass() {
+  let kind = 'mouse';
   let pen = -Infinity;
   /** The fingers on the glass, wherever on the page, and when the first of them came down. */
   const fingers = new Map<number, Pressed>();
@@ -76,6 +77,7 @@ export function watchGlass() {
     /** Also of a pen that is still in the air, that has its button pressed or that is turned around to erase. Those draw nothing. */
     hear(event: Heard): void {
       const { type, pointerType, pointerId, target, timeStamp } = event;
+      kind = pointerType;
       if (pointerType === 'pen') pen = timeStamp;
       if (pointerType !== 'touch') return;
       if (type === 'pointerup') fingers.delete(pointerId);
@@ -99,6 +101,8 @@ export function watchGlass() {
       // The first of them belongs to the frame that this comes with. In the next one it would be heard of again before that.
       requestAnimationFrame(() => requestAnimationFrame(() => (now.stood = true)));
     },
+    /** What the person points with. Not every browser says that of a click. */
+    lastType: (): string => kind,
     /** That goes by the time and not by whether the pen has left: the page is not always told, and a finger must never be shut out for good. */
     isPenAtHand: ({ timeStamp }: Heard): boolean => timeStamp - pen < PEN_AT_HAND,
     /** Whether it is the only one of its kind that is down, whatever the browser says. The page has to have heard of the press already. */
@@ -251,7 +255,7 @@ export function onePointer(glass: ReturnType<typeof watchGlass>, { zooms = false
 }
 
 /** The same for all that can be drawn on. */
-const glass = watchGlass();
+export const glass = watchGlass();
 
 /**
  * Whether the browser sets off to glide as soon as a finger is lifted in motion, also where it lets nothing scroll. Chromium
@@ -272,7 +276,7 @@ function seenOfPage(): string {
   return [scale, pageLeft, pageTop].join();
 }
 
-interface Line<What extends unknown[]> {
+export interface Line<What extends unknown[]> {
   /** Whether a finger scrolls the page there, so that it has to rest for a moment before it begins this. */
   rests?: (...what: What) => boolean;
   /** Or, if there is more to tell apart, what a finger does there. Without any of the two it draws. */
@@ -283,10 +287,23 @@ interface Line<What extends unknown[]> {
   move: (event: PointerEvent) => void;
   /** The pointer has let go. */
   end: (event: PointerEvent) => void;
-  /** It was the palm, a finger that moves the page, or it was given up with Escape. Nothing may be left of what it has begun. */
-  drop: () => void;
+  /** It was the palm, a finger that moves the page, or it was given up with Escape: then there is no event. Nothing may be left of what it has begun. */
+  drop: (event?: PointerEvent) => void;
   /** A finger was let go before it has rested, in the same place. */
-  tap?: () => void;
+  tap?: (event: PointerEvent, ...what: What) => void;
+}
+
+/** The pointer is still down, and nothing may come of its release: that is a click on whatever lies there. Nor does it take the focus there. */
+export function endPress(): void {
+  const next = new AbortController();
+  const options = { capture: true, signal: next.signal };
+  window.addEventListener('mousedown', (event) => event.preventDefault(), options);
+  window.addEventListener('click', (click) => {
+    if (click.detail === 0) return;
+    click.preventDefault();
+    click.stopPropagation();
+  }, options);
+  window.addEventListener('pointerdown', () => next.abort(), options);
 }
 
 /**
@@ -296,6 +313,8 @@ interface Line<What extends unknown[]> {
  */
 export function useOnePointer<What extends unknown[] = []>({ rests, finger, begin, ...steps }: Line<What>, options?: Options) {
   const [pointers] = useState(() => onePointer(glass, options));
+  /** What was pressed, for a finger that is let go before it has begun anything. */
+  const pressed = useRef<What>(undefined);
   /** What a finger that has to rest begins when it has, and the way to stop waiting for that. */
   const waiting = useRef<() => void>(undefined);
   const stopWaiting = useRef<() => void>(undefined);
@@ -315,7 +334,8 @@ export function useOnePointer<What extends unknown[] = []>({ rests, finger, begi
     for (const step of pointers.hear(event)) {
       // It was let go somewhere else. Firefox would still send the next click here, wherever it is made.
       if (step === 'end' && event.type !== 'pointerup') (event.target as Element).releasePointerCapture(event.pointerId);
-      steps[step]?.(event);
+      if (step === 'tap') steps.tap?.(event, ...pressed.current!);
+      else steps[step](event);
     }
     if (!pointers.isHolding()) stopListening();
   });
@@ -326,11 +346,7 @@ export function useOnePointer<What extends unknown[] = []>({ rests, finger, begi
     event.preventDefault();
     event.stopPropagation();
     steps.drop();
-    // The pointer is still down, and nothing may come of its release either. That is a click on whatever lies there.
-    const next = new AbortController();
-    const options = { capture: true, signal: next.signal };
-    window.addEventListener('click', (click) => click.detail > 0 && click.stopPropagation(), options);
-    window.addEventListener('pointerdown', () => next.abort(), options);
+    endPress();
   });
   // `useEffect` may stop listening only a moment after the canvas has gone.
   useLayoutEffect(() => {
@@ -356,9 +372,10 @@ export function useOnePointer<What extends unknown[] = []>({ rests, finger, begi
     };
   }, []);
 
-  return ({ nativeEvent: event, currentTarget: canvas }: ReactPointerEvent, ...what: What) => {
+  return ({ nativeEvent: event, currentTarget: canvas }: Pick<ReactPointerEvent, 'nativeEvent' | 'currentTarget'>, ...what: What) => {
     const does = finger ? finger(event, ...what) : !rests ? 'draws' : rests(...what) ? 'rests' : 'holds';
     if (!pointers.takes(event, does)) return;
+    pressed.current = what;
     // From the next press on, it is known before the canvas hears of it whether something has to be dropped for it.
     listening.current = [...POINTERS.map((type) => onWindow(type, hear)), onWindow('keydown', giveUp)];
     // The touch that belongs to this press comes after it, so this is in time for all its moves. If something listened

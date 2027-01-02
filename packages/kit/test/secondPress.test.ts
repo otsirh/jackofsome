@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 type SecondPress = typeof import('../src/secondPress.ts');
 let focusLedOn: SecondPress['focusLedOn'];
 let nothingPressed: SecondPress['nothingPressed'];
+let isSecondPress: SecondPress['isSecondPress'];
 
 /** What is on the screen: buttons side by side, each as wide as this many pixels. */
 let screen: Record<number, unknown>;
@@ -23,7 +24,7 @@ beforeEach(async () => {
   vi.resetModules();
   const module = await import('../src/secondPress.ts');
   module.ignoreSecondPress();
-  ({ focusLedOn, nothingPressed } = module);
+  ({ focusLedOn, nothingPressed, isSecondPress } = module);
   return () => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
@@ -346,4 +347,19 @@ test('after a click that has pressed nothing, such as the one at the end of a dr
   expect(click()).toBe(true);
   wait(150);
   expect(click(0, 2)).toBe(false);
+});
+
+test('what acts as soon as it is pressed can ask whether a button has just gone from there', () => {
+  const press = (place: number) => isSecondPress({ detail: 0, timeStamp: performance.now(), clientX: (place + 0.5) * WIDTH, clientY: 0 } as PointerEvent);
+  expect(press(0)).toBe(false);
+  button(0);
+  click(0);
+  wait(100);
+  // The button is still there, and then something beside it is meant.
+  expect(press(0)).toBe(false);
+  screen = {};
+  expect(press(0)).toBe(true);
+  expect(press(2)).toBe(false);
+  wait(500);
+  expect(press(0)).toBe(false);
 });

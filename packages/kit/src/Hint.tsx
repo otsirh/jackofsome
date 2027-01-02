@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { floatInSight } from './floatInSight.ts';
+import { onWindow } from './onWindow.ts';
+import type { Elements } from './Sentence.tsx';
 import { sightOfWork } from './visiblePart.ts';
 
 /** For so long the hint about two fingers floats at the bottom of the window, in milliseconds. */
@@ -23,6 +25,8 @@ interface Props<Thing extends string> {
   things: readonly Thing[];
   /** The kind that the keyboard is on. */
   thing: Thing | false | null | undefined;
+  /** See `HintPlace`. */
+  next?: string | null;
 }
 
 /**
@@ -31,7 +35,7 @@ interface Props<Thing extends string> {
  * The press of a mouse ends that, and changes the text. With more lines or fewer, the page would move away under the mouse,
  * and the button would be let go over something else. So the text that is not shown keeps its room.
  */
-export function Hint<Thing extends string>({ id, on, tool, text: own, twoFingers, button, keys, things, thing }: Props<Thing>) {
+export function Hint<Thing extends string>({ id, on, tool, text: own, twoFingers, button, keys, things, thing, next }: Props<Thing>) {
   const text = twoFingers ? `${own} ${twoFingers}` : own;
   const onButton = !thing && button !== '' && on?.dataset.tool === tool;
   const told = thing ? keys[thing] : onButton ? `${text} ${button}` : '';
@@ -55,7 +59,7 @@ export function Hint<Thing extends string>({ id, on, tool, text: own, twoFingers
 
   return (
     <>
-      <div className="hint" ref={hint}>
+      <HintPlace place={hint} next={next}>
         <p>
           <span aria-live="polite">
             {!thing && inLines(text)}
@@ -66,24 +70,65 @@ export function Hint<Thing extends string>({ id, on, tool, text: own, twoFingers
         </p>
         <span>{inLines(told ? text : last)}</span>
         {things.map((name) => <span key={name} id={`${id}-${name}`} hidden>{keys[name]}</span>)}
-      </div>
+      </HintPlace>
       {twoFingers && !isKnown && <Afloat key={tool} text={twoFingers} hint={hint} />}
     </>
   );
 }
 
+interface PlaceProps {
+  place?: RefObject<HTMLDivElement | null>;
+  /** As long as something waits for the next press, what to do now. See `useTwoClicks`. */
+  next?: string | null | undefined;
+  children: Elements;
+}
+
+/**
+ * Where a hint stands. What is to be done next stands there instead of it, and the hint keeps its room: this comes and goes
+ * with a click, and nothing on the page may move for it.
+ */
+export function HintPlace({ place, next, children }: PlaceProps) {
+  const own = useRef<HTMLDivElement>(null);
+  const hint = place ?? own;
+  const [isUnseen, setIsUnseen] = useState(false);
+  // From one corner to the other somebody may have to scroll, and then the hint is out of sight.
+  useLayoutEffect(() => {
+    if (!next) return;
+    const look = () => setIsUnseen(isAboveSight(hint.current!));
+    look();
+    return onWindow('scroll', look);
+  }, [next, hint]);
+  return (
+    <>
+      <div className="hint" data-next={next ? true : undefined} ref={hint}>
+        {children}
+        {/* A screen reader says what comes into a place that it knows already. */}
+        <div className="hint-next" aria-live="polite" role={next ? 'status' : undefined}>{next}</div>
+      </div>
+      {next && isUnseen && <Floating text={next} />}
+    </>
+  );
+}
+
+const isAboveSight = (hint: HTMLElement): boolean => {
+  const { top, bottom } = hint.getBoundingClientRect();
+  return (top + bottom) / 2 <= sightOfWork().top;
+};
+
+/** At the bottom of the window, for whoever does not see the hint. A screen reader has read the hint itself. */
+const Floating = ({ text }: { text: string }) => <div className="notice notice-afloat hint-afloat" aria-hidden ref={floatInSight}><p>{text}</p></div>;
+
 /**
  * Whoever has scrolled down and chooses a tool there does not see the hint: the toolbar goes along with them, and the hint
- * stays above the work. So for a while this floats at the bottom of the window. A screen reader has read the hint itself.
+ * stays above the work. So this floats there for a while.
  */
 function Afloat({ text, hint }: { text: string; hint: RefObject<HTMLElement | null> }) {
   const [isShown, setIsShown] = useState(false);
   useEffect(() => {
-    const { top, bottom } = hint.current!.getBoundingClientRect();
-    if ((top + bottom) / 2 > sightOfWork().top) return;
+    if (!isAboveSight(hint.current!)) return;
     setIsShown(true);
     const gone = setTimeout(() => setIsShown(false), AFLOAT);
     return () => clearTimeout(gone);
   }, [hint]);
-  return isShown && <div className="notice notice-afloat hint-afloat" aria-hidden ref={floatInSight}><p>{text}</p></div>;
+  return isShown && <Floating text={text} />;
 }
