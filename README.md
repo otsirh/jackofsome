@@ -2412,7 +2412,8 @@ Limitations:
 - Of what screen readers go by, all that only one program can read stays behind: its own names for things, its notes
   about them, and where one element refers to another. So does a tree with more than a million elements. A letterhead or
   another drawing that has elements of its own is in the file once, also if its page is there twice. Then it leads back
-  to those of the first one only.
+  to those of the first one only. A cell of a table that reaches over several rows is missing in those that are there,
+  if it began on a page that is not.
 - Files attached to a page or a picture without a mark are left out, and the tool does not name them, because no reader
   does.
 - Illustrator and other programs that keep their own copy in a file open the new one as any PDF, without that copy.
