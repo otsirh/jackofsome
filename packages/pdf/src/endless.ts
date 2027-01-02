@@ -94,8 +94,11 @@ function refuseEndless(
   const refuse = (what: string): never => {
     throw new Error(`No file can mean ${what}`);
   };
+  // For a stencil with a side below zero, pdf.js gives away the one empty piece of memory that everything packed begins with. No packed
+  // stream could be read after that, not even one of another file.
+  const isSide = (side: unknown) => !(Number(side) > LONGEST_SIDE || Number(side) < 0);
   const measure = (width: unknown, height: unknown) => {
-    if (Number(width) > LONGEST_SIDE || Number(height) > LONGEST_SIDE) refuse(`a picture of ${width} by ${height} dots`);
+    if (!isSide(width) || !isSide(height)) refuse(`a picture of ${width} by ${height} dots`);
   };
 
   const { createMask, prototype: picture } = pictures;
