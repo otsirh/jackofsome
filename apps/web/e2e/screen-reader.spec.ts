@@ -78,6 +78,18 @@ test('what came of it is said once, and nothing twice', async ({ page, site }) =
   expect(heard.join(' ')).toContain('1 page is now a picture');
 });
 
+test('of several pictures it is said once how much they take now', async ({ page, site }) => {
+  await site.open('/resize');
+  await site.drop([await picture('one.png'), await picture('two.png'), await picture('three.png')]);
+  await button(page, 'JPG').click();
+  await expect(button(page, 'Download all')).toBeEnabled();
+  await expect.poll(async () => (await site.heard()).filter((words) => /, now /.test(words)).length).toBeGreaterThan(0);
+  const before = (await site.heard()).length;
+  await page.getByRole('textbox').nth(1).fill('100');
+  await expect.poll(async () => (await site.heard()).slice(before)).toEqual([expect.stringMatching(/^[\d.]+\s[kK]?B, now [\d.]+\s[kK]?B$/)]);
+  await site.expectAccessible();
+});
+
 test('what a button has done is said, where only the eyes could tell', async ({ page, site, browserName }) => {
   test.skip(browserName !== 'chromium', 'The others let no test read what was copied');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);

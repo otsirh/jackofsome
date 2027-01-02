@@ -13,7 +13,7 @@ test('what was made of a photo stays when the photo itself is gone', async ({ pa
   // How large the photo was, how large the result is, and how much that saves.
   const facts = row.locator('p').filter({ hasText: ' × ' });
   const told = await facts.allTextContents();
-  const total = await page.getByRole('status').textContent();
+  const total = await page.locator('.files-total').textContent();
   await takeAway();
 
   await page.getByRole('button', { name: 'PNG', exact: true }).click();
@@ -28,6 +28,6 @@ test('what was made of a photo stays when the photo itself is gone', async ({ pa
   // Whoever goes back to those settings has all of it as it was.
   await page.getByRole('button', { name: 'JPG', exact: true }).click();
   await expect(row.getByRole('alert')).toHaveCount(0);
-  await expect(page.getByRole('status')).toHaveText(total!);
+  await expect(page.locator('.files-total')).toHaveText(total!);
   await expect(all).toBeEnabled();
 });

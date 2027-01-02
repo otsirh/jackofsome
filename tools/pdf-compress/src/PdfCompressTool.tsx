@@ -138,7 +138,7 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
           )}
         </div>
         <div className={css.finish}>
-          {listed && <FilesTotal finished={allNew.length > 0 ? ready : []} />}
+          {listed && <FilesTotal finished={allNew.length > 0 ? ready : []} isPending={typing || next !== null} />}
           {listed ? (
             <button ref={addButton} type="button" className="btn files-add" title={t.add} aria-label={t.add} onClick={() => input.current!.click()}>
               <FileIcon name="add" /><span>{t.add}</span>
@@ -160,7 +160,7 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
         <>
           <section className={css.card}>
             <p className={css.name} title={only.file.name} translate="no"><bdi>{only.file.name}</bdi></p>
-            <p className={css.facts}>
+            <p className="file-facts">
               <span>{formatBytes(only.opened!.size, lang)}</span>
               <span>{t.pages(only.opened!.pages)}</span>
             </p>

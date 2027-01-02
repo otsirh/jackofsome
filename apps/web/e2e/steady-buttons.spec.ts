@@ -105,7 +105,7 @@ test('a list of images stays where it is when the first one is done, and while a
   await site.drop([png('one.png', 60, 40), png('two.png', 60, 40)]);
   const list = page.getByRole('list');
   const before = await tops(page, site, list);
-  const total = page.locator('.toolbar').getByRole('status');
+  const total = page.locator('.files-total');
   await finishFirst();
   await expect(total).toHaveText(/^\S+ kB, now \S+ kB/);
   await expect(button(page, 'Download all')).toBeEnabled();
@@ -129,7 +129,7 @@ test('a list of PDFs stays where it is when the first one is smaller, and while 
   const list = page.getByRole('list');
   await expect(page.getByText('The file is already small enough.')).toHaveCount(2);
   const before = await tops(page, site, list);
-  const total = page.locator('.toolbar').getByRole('status');
+  const total = page.locator('.files-total');
   await page.getByRole('textbox', { name: 'File up to' }).fill('10');
   await expect(total).toHaveText(/^\S+ kB, now \S+ kB/);
   await expect(button(page, 'Download all')).toBeEnabled();

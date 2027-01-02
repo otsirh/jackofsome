@@ -270,7 +270,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
           </div>
         </div>
         <div className={css.finish}>
-          <FilesTotal finished={done.map(({ file, result }) => ({ before: file.size, after: result!.blob.size }))} />
+          <FilesTotal finished={done.map(({ file, result }) => ({ before: file.size, after: result!.blob.size }))} isPending={typing || pending !== null || isAwaited} />
           <button type="button" className="btn files-add" title={t.add} aria-label={t.add} onClick={() => input.current!.click()}>
             <FileIcon name="add" /><span>{t.add}</span>
           </button>

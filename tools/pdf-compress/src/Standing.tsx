@@ -75,6 +75,8 @@ export function Smaller({ size, blob, isAlone }: { size: number; blob: Blob; isA
       <span dir="ltr" className={css.shrank}>{formatChange(blob.size / size - 1, lang)}</span>
     </>
   );
+  const facts = `file-facts ${css.result}`;
+  return isAlone ? <Status className={facts} words={t.becomes(formatBytes(size, lang), formatBytes(blob.size, lang))}>{how}</Status> : <p className={facts}>{how}</p>;
 }
 
 /** What to know of the new file before it goes anywhere. */
