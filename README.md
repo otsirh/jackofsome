@@ -498,6 +498,11 @@ separate worker, under the page's policy (rule 3), and is downloaded (about 1.5 
 iPhone photos are in Display P3, and `sniff.ts` recognizes that from the file itself. Otherwise the colors come out paler.
 Firefox cannot be told what colors the pixels are in that a page hands over, so there the worker turns them into sRGB
 (`displayP3.ts`).
+Cameras by Canon, Sony and Nikon also take photos for HDR: HEIC with ten bits, in which light goes by another curve (PQ or
+HLG) and far beyond white. libheif hands that over as it is, and read as sRGB it is flat and dark. So the worker turns it
+into light, and the light into the colors of a normal screen (`signal.ts`): up to three quarters of the light of white
+paper nothing changes, and everything brighter shares the steps that are left. Safari does this by itself, with about half
+the light, as all programs of Apple do.
 Photos from phones also hold a second image, a gain map: how much brighter than white each place may get on a screen for
 HDR. Here it is never wanted. Safari knows that (measured on 2027-01-02 on iPhones with 26.2 to 27.2 and on a Mac with
 27.3), but the build of its engine that the tests run in (Playwright's WebKit 27.2) puts the map on top when a page asks
@@ -1550,10 +1555,11 @@ test('a page is turned', async ({ page, site }) => {
   `readCameraNotes()`, and `looks`, which gives a picture or a page of a PDF pixel by pixel as the browser shows it.
 - **Files are made in the test:** `pdf()` from a short description, `rawPdf()` object by object for a damaged or an odd
   one, with `rawPages()` for what is ordinary in it, also locked with a password in the old ways, `png()` and `jpeg()`
-  of any size, turn, colors and camera notes, `heic()` with transparency or without. After `withoutHeic()`, no browser
-  reads the last one by itself. `site.dropFolder()` drops a real folder with such files in it, which only Chromium lets
-  a test do. `site.giveFromDisk()` gives files that lie on the disk, and what it returns takes them away from there. A
-  WebP or an AVIF is a `png()` that sharp has packed (`tools/annotate/e2e/photo-weight.spec.ts`).
+  of any size, turn, colors and camera notes, `heic()` with transparency or without, and as cameras write it for HDR.
+  After `withoutHeic()`, no browser reads the last one by itself. `site.dropFolder()` drops a real folder with such
+  files in it, which only Chromium lets a test do. `site.giveFromDisk()` gives files that lie on the disk, and what it
+  returns takes them away from there. A WebP or an AVIF is a `png()` that sharp has packed
+  (`tools/annotate/e2e/photo-weight.spec.ts`).
 - **Files of the site get lost in the test:** with `loseFiles()` they get no answer, the home page comes in their place,
   or a new version of the site has taken them away. With `holdFiles()` they are long in coming, and after
   `page.clock.runFor(10_000)` the page has noticed. Without any connection there is `context.setOffline()`. A file of

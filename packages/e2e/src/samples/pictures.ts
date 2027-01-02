@@ -4,7 +4,8 @@ import { cameraNotes, type CameraNotes } from './camera.ts';
 import { joinBytes, latin1, u16, u32 } from './bytes.ts';
 import { displayP3 } from './displayP3.ts';
 import { aboutGainMap } from './gainMap.ts';
-import { encodeHeic } from './heic.ts';
+import type { Hdr } from './hdr.ts';
+import { encodeHeic, type Saying } from './heic.ts';
 import { encodeJpeg } from './jpeg.ts';
 
 /**
@@ -34,6 +35,12 @@ export interface HeicOptions extends PictureOptions {
   spoiled?: boolean;
   /** The same second picture as in a JPEG, in the way that iPhones have kept it since 2020, or in that of the standard, which they added later. */
   gainMap?: 'apple' | 'standard';
+  /** A single picture for HDR, as cameras take them: ten bits, and light that goes far beyond white, in the way of Canon (PQ) or of Sony and Nikon (HLG). */
+  hdr?: Hdr;
+  /** How many times as bright as its colour each place of it is. White may be up to 4.9 times as bright: HLG has no more. */
+  times?: (x: number, y: number, width: number, height: number) => number;
+  /** What the file says of its colours, where that is not simply what they are: nothing, something else, or the same thing in two ways. */
+  says?: Saying[];
 }
 
 export function png(name: string, width: number, height: number, paint: Paint = '#ffffff', { displayP3: isP3 = false }: PictureOptions = {}): TestFile {
@@ -103,10 +110,12 @@ function withGainMap(write: (segments: [number, Uint8Array][]) => Uint8Array, pi
 
 /** A photo as an iPhone stores it. Its sides are even. */
 export function heic(name: string, width: number, height: number, paint: Paint = '#ffffff', options: HeicOptions = {}): TestFile {
-  const { layer = false, spoiled = false, displayP3: isP3 = false, gainMap } = options;
+  const { layer = false, spoiled = false, displayP3: isP3 = false, gainMap, hdr, times = () => 1, says } = options;
   const pixels = paintPixels(width, height, paint);
   const isSolid = pixels.every((value, at) => at % 4 < 3 || value === 255);
-  const bytes = encodeHeic(pixels, width, height, { second: layer || !isSolid ? 'layer' : gainMap, displayP3: isP3 });
+  const bytes = encodeHeic(pixels, width, height, {
+    second: layer || !isSolid ? 'layer' : gainMap, displayP3: isP3, hdr, says, times: (pixel) => times(pixel % width, Math.floor(pixel / width), width, height),
+  });
   // The picture is the last thing in the file.
   if (spoiled) bytes.fill(0x55, Buffer.from(bytes).indexOf('mdat') + 4);
   return { name, bytes };
