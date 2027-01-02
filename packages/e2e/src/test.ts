@@ -50,12 +50,12 @@ export const test = base.extend<PerTest, PerWorker>({
     },
     { auto: true, box: true },
   ],
-  site: async ({ page, guard }, use) => use(new Site(page, guard)),
+  site: async ({ page, guard, isMobile }, use) => use(new Site(page, guard, isMobile)),
   twins: async ({ context, page, site, guard, browserName, isMobile }, use) => {
     const other = await context.newPage();
     // Chrome for the iPhone has the engine of Safari, and translates as it does everywhere.
     const translator = browserName === 'firefox' ? 'Firefox' : browserName === 'webkit' && !isMobile ? 'Safari' : 'Chrome';
-    await use(new Twins({ page, site }, { page: other, site: new Site(other, guard) }, translator));
+    await use(new Twins({ page, site }, { page: other, site: new Site(other, guard, isMobile) }, translator));
   },
   looks: [
     async ({ browser }, use) => {

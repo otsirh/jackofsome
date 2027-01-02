@@ -1,4 +1,4 @@
-import { belongsToBrowser, useMessages, useOnePointer } from '@jackofsome/kit';
+import { belongsToBrowser, useMessages, useTwoClicks } from '@jackofsome/kit';
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { clipTo, corners, dragCorner, moveWithin, rectFrom, type Box, type Point, type Rect, type Size } from './boxes.ts';
 import { messages } from './messages.ts';
@@ -17,6 +17,9 @@ interface Props {
   /** `live` is for an arrow key that is held down: all of its steps undo as a single change. */
   onChange: (id: string, rect: Rect, live: boolean) => void;
   onRemove: (id: string) => void;
+  /** A corner was set with a click, by this kind of pointer, and the opposite one is awaited, on any of the pages. Null once it is not. */
+  waiting: string | null;
+  onWait: (by: string | null) => void;
 }
 
 /** In CSS pixels: a pointer that has gone less far has not moved. */
@@ -38,7 +41,7 @@ interface Gesture {
 }
 
 /** Lies over a page: draws its boxes and turns the pointer into new ones. */
-export function PageLayer({ size, scale, boxes, selected, onSelect, onAdd, onChange, onRemove }: Props) {
+export function PageLayer({ size, scale, boxes, selected, onSelect, onAdd, onChange, onRemove, waiting, onWait }: Props) {
   const t = useMessages(messages);
   const layer = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -59,8 +62,15 @@ export function PageLayer({ size, scale, boxes, selected, onSelect, onAdd, onCha
   };
   const isTooSmall = ({ width, height }: Rect) => width * scale < SMALLEST || height * scale < SMALLEST;
 
-  const press = useOnePointer<[box?: Box, corner?: number]>({
-    rests: (box) => !box,
+  const { press } = useTwoClicks<[box?: Box, corner?: number]>({
+    rests: (box) => !box || box.id !== selected,
+    waits: (box) => !box && selected === null,
+    isNothing: () => !gesture.current?.rect || isTooSmall(gesture.current.rect),
+    onWait(by) {
+      // The dot says for every pointer where the box starts, until it goes along with the mouse.
+      if (by) show({ ...gesture.current!.from, width: 0, height: 0 });
+      onWait(by);
+    },
     begin: (event, box, corner) => {
       const from = at(event);
       gesture.current = { from, box, corner };
@@ -134,8 +144,8 @@ export function PageLayer({ size, scale, boxes, selected, onSelect, onAdd, onCha
           aria-label={t.box}
           onFocus={(event) => event.target === event.currentTarget && onSelect(box.id)}
           onClick={() => onSelect(box.id)}
-          // A finger on a box that is not selected scrolls the page. A tap selects the box.
-          onPointerDown={(event) => (event.pointerType !== 'touch' || box.id === selected) && press(event, box)}
+          // A finger on a box that is not selected scrolls the page. A tap selects the box, or sets the corner that is awaited.
+          onPointerDown={(event) => (event.pointerType !== 'touch' || box.id === selected || waiting !== null) && press(event, box)}
           onKeyDown={(event) => onBoxKey(event, box)}
         >
           {box.id === selected && corners(box).map((_, corner) => (

@@ -31,6 +31,11 @@ const texts: Texts = {
   hint: 'Trascina su ciò che deve sparire. Su uno schermo touch tieni prima premuto, oppure tocca «Riquadro» e spostalo al suo posto.',
   pictures: 'Una pagina con un riquadro viene salvata come immagine: il suo testo non si può più selezionare né cercare. Le pagine senza riquadro restano come sono.',
 
+  opposite: {
+    click: 'Ora fai clic sull’angolo opposto. Esc annulla.',
+    tap: 'Ora tocca l’angolo opposto.',
+  },
+
   digitallySigned: 'Questo file ha una firma digitale. Nel nuovo file non è più valida.',
   unlocked: 'Il file scaricato non avrà password. Fai attenzione a chi lo mandi.',
   unreadable: (pages: string) => `La pagina ${pages} non si può leggere per intero, quindi non è certo che cosa porti con sé. Metti un riquadro anche lì, anche piccolo e in un punto vuoto: così diventa un’immagine anche lei.`,

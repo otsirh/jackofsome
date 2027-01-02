@@ -29,6 +29,12 @@ const texts = {
   hint: 'Drag over what has to disappear. On a touch screen press and hold first, or tap “Box” and move it into place.',
   pictures: 'A page with a box is saved as a picture: its text can no longer be selected or searched. Pages without a box stay as they are.',
 
+  /** One corner of a box was set with a click, or with a tap. */
+  opposite: {
+    click: 'Now click the opposite corner. Esc cancels.',
+    tap: 'Now tap the opposite corner.',
+  },
+
   digitallySigned: 'This file has a digital signature. It is no longer valid in the new file.',
   unlocked: 'The downloaded file will not have a password. Be careful who you send it to.',
   unreadable: (pages: string) => `Page ${pages} cannot be read in full, so it is not certain what it carries with it. Put a box on it as well, even a small one in an empty spot: then it becomes a picture too.`,

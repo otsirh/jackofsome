@@ -18,8 +18,7 @@
 .link { min-height: 2.5rem; padding: 0 4px; border: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .zoom { width: 3.5rem; min-height: 2.5rem; padding: 0; border: 0; background: none; font-variant-numeric: tabular-nums; cursor: pointer; }
 .messages { display: grid; gap: 8px; justify-items: center; padding: 12px 20px 0; background: var(--sunken); }
-.messages > p { max-width: 47.5rem; text-align: center; }
-.hint { color: var(--muted); }
+.messages > :is(p, :global(.hint)) { max-width: 47.5rem; text-align: center; }
 
 /* What the look through the finished file found */
 .outcome { display: grid; gap: 8px; width: 100%; max-width: 47.5rem; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }

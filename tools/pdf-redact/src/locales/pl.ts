@@ -33,6 +33,11 @@ const texts: Texts = {
   hint: 'Przeciągnij po tym, co ma zniknąć. Na ekranie dotykowym najpierw przytrzymaj palec albo dotknij „Prostokąt” i przesuń go na miejsce.',
   pictures: 'Strona z prostokątem jest zapisywana jako obraz: jej tekstu nie da się już zaznaczyć ani przeszukać. Strony bez prostokąta zostają bez zmian.',
 
+  opposite: {
+    click: 'Teraz kliknij przeciwległy róg. Esc anuluje.',
+    tap: 'Teraz dotknij przeciwległego rogu.',
+  },
+
   digitallySigned: 'Ten plik ma podpis cyfrowy. W nowym pliku nie jest on już ważny.',
   unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',
   unreadable: (pages: string) => `Strony ${pages} nie da się odczytać w całości, więc nie wiadomo na pewno, co ze sobą niesie. Umieść prostokąt także na niej, choćby mały i w pustym miejscu: wtedy też stanie się obrazem.`,

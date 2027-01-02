@@ -181,7 +181,9 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
     await twins.expectSame('Drag over what has to disappear.');
     await press(twins, 'Zoom in');
     await twins.expectSame('%');
-    await twins.both((person) => person.site.drag(sheet(person, 1), [50, 75], [400, 110], WIDTH));
+    await twins.both((person) => person.site.clickAt(sheet(person, 1), [50, 75], WIDTH));
+    await twins.expectSame('Now click the opposite corner.');
+    await twins.both((person) => person.site.clickAt(sheet(person, 1), [400, 110], WIDTH));
     await twins.expectSame('Becomes a picture');
     await press(twins, 'Download PDF');
     await twins.expectSame('The same text is in other places too');

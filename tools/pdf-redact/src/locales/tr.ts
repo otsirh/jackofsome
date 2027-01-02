@@ -32,6 +32,11 @@ const texts: Texts = {
   hint: 'Kaybolması gerekenin üzerinde sürükleyin. Dokunmatik ekranda önce basılı tutun veya “Kutu”ya dokunup yerine taşıyın.',
   pictures: 'Kutu konan sayfa resim olarak kaydedilir: metni artık seçilemez ve aranamaz. Kutu olmayan sayfalar olduğu gibi kalır.',
 
+  opposite: {
+    click: 'Şimdi karşı köşeye tıklayın. Esc iptal eder.',
+    tap: 'Şimdi karşı köşeye dokunun.',
+  },
+
   digitallySigned: 'Bu dosyada dijital imza var. Yeni dosyada imza artık geçerli değildir.',
   unlocked: 'İndirilen dosyada parola olmayacak. Kime gönderdiğinize dikkat edin.',
   unreadable: (pages: string) => `Sayfa ${pages} tam olarak okunamıyor, bu yüzden yanında ne taşıdığı kesin değil. Ona da bir kutu koyun; boş bir yerde küçük bir kutu da olur: o zaman o da resme dönüşür.`,

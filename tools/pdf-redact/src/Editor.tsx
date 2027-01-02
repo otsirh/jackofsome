@@ -1,6 +1,6 @@
 import { ReadBackError, ReadBackNotice } from '@jackofsome/image';
 import {
-  belongsToField, bringIntoView, Button, DownloadButton, downloadBytes, formatPercent, hasUnsavedWork, historyShortcut, leadToStart, MissingNotice,
+  belongsToField, bringIntoView, Button, DownloadButton, downloadBytes, formatPercent, hasUnsavedWork, HintPlace, historyShortcut, leadToStart, MissingNotice,
   newFileName, Notices, untilHere, useHistory, useKeyboard, useLang, useMessages, useUnsavedGuard, useUpToDate,
   type History, type Way,
 } from '@jackofsome/kit';
@@ -31,6 +31,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
   const boxes = useHistory<Box[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const chosen = boxes.present.find((box) => box.id === selected);
+  /** With what the first corner of a box was set, as long as the opposite one is awaited. */
+  const [waiting, setWaiting] = useState<string | null>(null);
 
   const [progress, setProgress] = useState<Progress | null>(null);
   const [covering, setCovering] = useState<PageOf | null>(null);
@@ -219,10 +221,10 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           <Button className="btn" aria-label={t.remove} title={t.remove} off={!chosen} onClick={() => chosen && remove(chosen.id)}><Icon name="remove" /></Button>
         </div>
         <div className={css.group}>
-          <Button className="btn" aria-label={t.undo} title={t.undo} off={!boxes.canUndo} onClick={boxes.undo}><Icon name="undo" /></Button>
+          <Button className="btn" aria-label={t.undo} title={t.undo} off={!boxes.canUndo && !waiting} onClick={() => waiting || boxes.undo()}><Icon name="undo" /></Button>
           <Button className="btn" aria-label={t.redo} title={t.redo} off={!boxes.canRedo} onClick={boxes.redo}><Icon name="redo" /></Button>
         </div>
-        <div className={css.group}>
+        <div className={css.group} data-zoom>
           <button type="button" className="btn" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomBy(1 / 1.2)}><Icon name="minus" /></button>
           <button type="button" className={css.zoom} title={t.zoomFit} onClick={zoomFit}>{formatPercent(scale / ACTUAL_SIZE, lang)}</button>
           <button type="button" className="btn" aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoomBy(1.2)}><Icon name="plus" /></button>
@@ -261,7 +263,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         {pdf.digitallySigned && <p className="notice" role="status">{t.digitallySigned}</p>}
         {pdf.password && <p className="notice" role="status">{t.unlocked}</p>}
         <p>{t.pictures}</p>
-        <p className={css.hint}>{t.hint}</p>
+        <HintPlace next={waiting && (waiting === 'mouse' ? t.opposite.click : t.opposite.tap)}><p>{t.hint}</p></HintPlace>
       </Notices>
 
       <div className={css.viewer} ref={viewer}>
@@ -288,11 +290,13 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                 size={size}
                 scale={scale}
                 boxes={own}
-                selected={selected}
+                selected={chosen?.id ?? null}
                 onSelect={setSelected}
                 onAdd={(rect) => add(page, rect)}
                 onChange={change}
                 onRemove={remove}
+                waiting={waiting}
+                onWait={setWaiting}
               />
             </div>
           );

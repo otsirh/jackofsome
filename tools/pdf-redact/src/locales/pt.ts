@@ -31,6 +31,11 @@ const texts: Texts = {
   hint: 'Arraste sobre o que precisa sumir. Em tela sensível ao toque, primeiro toque e segure, ou toque em “Tarja” e leve-a até o lugar.',
   pictures: 'Uma página com tarja é salva como imagem: o texto dela não pode mais ser selecionado nem pesquisado. As páginas sem tarja ficam como estão.',
 
+  opposite: {
+    click: 'Agora clique no canto oposto. Esc cancela.',
+    tap: 'Agora toque no canto oposto.',
+  },
+
   digitallySigned: 'Este arquivo tem assinatura digital. No novo arquivo ela não é mais válida.',
   unlocked: 'O arquivo baixado não terá senha. Cuidado para quem você envia.',
   unreadable: (pages: string) => `A página ${pages} não pode ser lida por inteiro, então não dá para saber ao certo o que ela carrega. Coloque uma tarja nela também, mesmo pequena e em um canto vazio: assim ela também vira imagem.`,

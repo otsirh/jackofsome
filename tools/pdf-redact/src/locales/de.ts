@@ -31,6 +31,11 @@ const texts: Texts = {
   hint: 'Ziehe über das, was verschwinden soll. Auf einem Touchscreen erst gedrückt halten oder auf „Balken“ tippen und ihn an die richtige Stelle schieben.',
   pictures: 'Eine Seite mit Balken wird als Bild gespeichert: Ihr Text lässt sich nicht mehr markieren oder durchsuchen. Seiten ohne Balken bleiben, wie sie sind.',
 
+  opposite: {
+    click: 'Klicke jetzt auf die Ecke gegenüber. Esc bricht ab.',
+    tap: 'Tippe jetzt auf die Ecke gegenüber.',
+  },
+
   digitallySigned: 'Diese Datei ist digital signiert. In der neuen Datei ist die Signatur nicht mehr gültig.',
   unlocked: 'Die heruntergeladene Datei hat kein Passwort. Pass auf, wem du sie schickst.',
   unreadable: (pages: string) => `Seite ${pages} lässt sich nicht vollständig lesen, daher ist unklar, was sie mit sich trägt. Setze auch dort einen Balken, selbst einen kleinen an einer leeren Stelle: Dann wird auch sie zum Bild.`,

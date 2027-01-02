@@ -46,6 +46,8 @@ const spread = rawPdf('spread.pdf', { ...rawPages(['Left', 'Right']), 4: half(0)
 const LATE = 'The file has not arrived yet.';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const said = (page: Page) => page.getByRole('alert');
+/** What is to be done next, after a click that has begun something. */
+const asked = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text });
 
 /** What there is to say about the drawing. */
 async function expectNotes(place: Page | Locator): Promise<void> {
@@ -278,7 +280,10 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
 
     await site.drop(contract);
     await unlock(page);
-    await site.drag(page.getByRole('region', { name: 'Page 1' }), [50, 75], [220, 110], 595);
+    await site.clickAt(page.getByRole('region', { name: 'Page 1' }), [50, 75], 595);
+    await expect(asked(page, 'Now click the opposite corner.')).toBeVisible();
+    await site.expectToFit('what is to be done after the first corner of a box');
+    await site.clickAt(page.getByRole('region', { name: 'Page 1' }), [220, 110], 595);
     await button(page, 'Download PDF').click();
     await expect(said(page)).toContainText('The same text is in other places too');
     await site.expectToFit('the warning that a text is in other places too');

@@ -31,6 +31,11 @@ const texts: Texts = {
   hint: 'Faites glisser sur ce qui doit disparaître. Sur un écran tactile, appuyez d’abord longuement, ou touchez « Rectangle » puis déplacez-le au bon endroit.',
   pictures: 'Une page avec un rectangle est enregistrée sous forme d’image : son texte ne peut plus être sélectionné ni recherché. Les pages sans rectangle restent telles quelles.',
 
+  opposite: {
+    click: 'Cliquez maintenant sur le coin opposé. Échap annule.',
+    tap: 'Touchez maintenant le coin opposé.',
+  },
+
   digitallySigned: 'Ce fichier a une signature numérique. Elle n’est plus valide dans le nouveau fichier.',
   unlocked: 'Le fichier téléchargé n’aura pas de mot de passe. Faites attention à qui vous l’envoyez.',
   unreadable: (pages: string) => `La page ${pages} ne peut pas être lue entièrement : on ne sait donc pas ce qu’elle emporte avec elle. Placez-y aussi un rectangle, même petit et dans un endroit vide : elle deviendra alors une image elle aussi.`,

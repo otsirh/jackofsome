@@ -33,7 +33,7 @@ export class Site {
   /** What gives the page another screen, only as long as this is there. */
   private screen: CDPSession | undefined;
 
-  constructor(private readonly page: Page, private readonly guard: Guard) {}
+  constructor(private readonly page: Page, private readonly guard: Guard, private readonly isPhone = false) {}
 
   /** Opens an address, such as `/resize`, waits for the tool, and makes sure that it came in the language and the colours asked for. */
   async open(address = '/', { lang, scheme = 'light', storage = {} }: OpenOptions = {}): Promise<void> {
@@ -274,6 +274,13 @@ export class Site {
   async clickAt(area: Locator, place: Place, width?: number): Promise<void> {
     await this.getThere();
     await area.click({ position: await onScreen(area, place, width) });
+  }
+
+  /** Presses a place once, as `clickAt` does, and on a phone with a finger: a tap. */
+  async pressAt(area: Locator, place: Place, width?: number): Promise<void> {
+    if (!this.isPhone) return this.clickAt(area, place, width);
+    await this.getThere();
+    await area.tap({ position: await onScreen(area, place, width) });
   }
 
   /**

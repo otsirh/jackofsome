@@ -32,6 +32,11 @@ const texts: Texts = {
   hint: 'Trage peste ce trebuie să dispară. Pe un ecran tactil, ține mai întâi apăsat sau atinge „Dreptunghi” și mută-l la locul lui.',
   pictures: 'O pagină cu dreptunghi este salvată ca imagine: textul ei nu mai poate fi selectat sau căutat. Paginile fără dreptunghi rămân așa cum sunt.',
 
+  opposite: {
+    click: 'Acum fă clic pe colțul opus. Esc anulează.',
+    tap: 'Acum atinge colțul opus.',
+  },
+
   digitallySigned: 'Fișierul are o semnătură digitală. În fișierul nou, ea nu mai este validă.',
   unlocked: 'Fișierul descărcat nu va avea parolă. Ai grijă cui îl trimiți.',
   unreadable: (pages: string) => `Pagina ${pages} nu poate fi citită în întregime, așa că nu se știe sigur ce duce cu ea. Pune un dreptunghi și pe ea, chiar și unul mic într-un loc gol: atunci devine și ea imagine.`,

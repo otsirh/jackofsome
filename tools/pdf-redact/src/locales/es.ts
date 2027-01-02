@@ -32,6 +32,11 @@ const texts: Texts = {
   hint: 'Arrastra sobre lo que debe desaparecer. En una pantalla táctil, mantén pulsado primero o toca «Recuadro» y muévelo a su sitio.',
   pictures: 'Una página con recuadro se guarda como imagen: su texto ya no se puede seleccionar ni buscar. Las páginas sin recuadro se quedan como están.',
 
+  opposite: {
+    click: 'Ahora haz clic en la esquina opuesta. Esc cancela.',
+    tap: 'Ahora toca la esquina opuesta.',
+  },
+
   digitallySigned: 'Este archivo tiene una firma digital. En el archivo nuevo ya no es válida.',
   unlocked: 'El archivo descargado no tendrá contraseña. Ten cuidado a quién se lo envías.',
   unreadable: (pages: string) => `La página ${pages} no se puede leer por completo, así que no es seguro qué lleva consigo. Ponle también un recuadro, aunque sea pequeño y en un hueco vacío: así también pasa a ser imagen.`,
