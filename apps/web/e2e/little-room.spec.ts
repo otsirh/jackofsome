@@ -18,8 +18,13 @@ const aside = (page: Page) => page.evaluate(async () => {
   const counts: number[] = [];
   for await (const folder of (await navigator.storage.getDirectory()).values()) {
     let count = 0;
-    for await (const _ of (folder as FileSystemDirectoryHandle).keys()) count++;
-    counts.push(count);
+    try {
+      for await (const _ of (folder as FileSystemDirectoryHandle).keys()) count++;
+      counts.push(count);
+    } catch (error) {
+      // It was taken away while it was looked at.
+      if ((error as Error).name !== 'NotFoundError') throw error;
+    }
   }
   return counts;
 });
@@ -41,8 +46,8 @@ test('eight photos at once, and room for two of them', async ({ page, site, look
 });
 
 test('however often a photo is made anew, those before it do not take up its room', async ({ page, site, looks }) => {
-  // For six of twelve. Nothing helps here but to throw away what nobody has any more.
-  await leaveRoom(page, 160_000, { elsewhere: false });
+  // For three of twelve: the new one, the last one, and the one before that, which React keeps. All others have to go.
+  await leaveRoom(page, 120_000, { elsewhere: false });
   await site.open('/resize', { storage: { 'jackofsome:resize:form': JSON.stringify({ side: '300' }) } });
   await site.give(photo(0));
   for (let side = 300; side > 288; side--) {
