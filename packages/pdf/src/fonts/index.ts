@@ -285,7 +285,7 @@ function simple(context: PDFContext, font: PDFDict, shown: Shown): Made {
     // Readers take the code itself for the letter then. That may be right, or only a number of this document.
     throw new Error('Nobody knows here what a letter of this font stands for');
   };
-  // In a font of drawings readers ask for the names only as long as it has no table. So it gets none if it had none.
+  /** Whether the names of a font of drawings are asked for. Readers do not do so once it has a table. */
   const isByName = isDrawn && !meanings;
   const all = new Map(Array.from(shown.codes, (code) => {
     const found = find(code);
@@ -335,7 +335,9 @@ function simple(context: PDFContext, font: PDFDict, shown: Shown): Made {
   }
   const table = letters.map(({ code, id, name, text, width, isAsked }) => [code, text || (isAsked && names.get(code) === name ? '' : unsaid(program, id, width))] as const)
     .filter(([, text]) => text);
-  if (table.length > 0 && !isByName) result.set(name('ToUnicode'), tableOf(context, table, 1));
+  // Chrome never asks for the names of drawings, and takes the codes for the letters. These are new ones, so there is a table also
+  // where there was none. Others do not ask for them either then, and may know a name that nobody knows here.
+  if (table.length > 0 && (!isByName || letters.every(({ text }) => text))) result.set(name('ToUnicode'), tableOf(context, table, 1));
   return { font: result, codes };
 }
 

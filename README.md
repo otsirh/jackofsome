@@ -2427,7 +2427,8 @@ letters, because macOS fits small letters to the dots of a screen by both.
 
 This is for fonts with the outlines of TrueType or with the curves of PostScript (CFF and Type 1), with one byte or two
 for each letter, and for those whose letters are small drawings (Type 3). Chrome writes the font of the system like
-that. A font that is not in the file, because everybody has it, as Arial and Times New Roman in many files of Word,
+that. As a reader it never asks what such a drawing is called, and takes the codes for the letters. So the new font also
+says in a table which letters it has, if it is known of all of them. A font that is not in the file, because everybody has it, as Arial and Times New Roman in many files of Word,
 tells the letters by its list of widths, and that is cut in the same way. A page without a box must not look other than
 before, so whatever is not certain stays as it is: fonts of other kinds, damaged ones, and those of which nobody can
 tell whether a code is a letter or only its number. So does a font that a field without a box is filled in with, because

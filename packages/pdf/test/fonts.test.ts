@@ -299,6 +299,25 @@ describe('a font does not say of its space that it is one', () => {
   });
 });
 
+// Chrome never asks for the names of drawings. Without a table it takes the codes for the letters, and those of the new font are others.
+describe('a font of drawings says in a table which letters it has', () => {
+  const drawn = (third: string): Objects => ({
+    20: `<< /Type /Font /Subtype /Type3 /FontMatrix [0.001 0 0 0.001 0 0] /FontBBox [0 0 900 800] /Encoding << /Differences [32 /space 65 /A /B /${third}] >>
+/FirstChar 0 /LastChar 67 /Widths [${Array.from({ length: 68 }, () => 500).join(' ')}] /CharProcs << /space 30 0 R /A 31 0 R /B 31 0 R /${third} 31 0 R >> >>`,
+    30: stream('500 0 d0'), 31: stream('500 0 d0 0 0 400 400 re f'),
+  });
+  const pages = ['(A)', '(BC B)'].map((text) => `BT /F1 12 Tf 50 700 Td ${text} Tj ET`);
+
+  test.each<[string, string, text: string, table: string]>([
+    ['if all of their names are known', 'C', 'BC B', 'BC '],
+    // Other readers do not ask for the names either then.
+    ['but not if readers may know more of them', 'afii10846', 'Bә B', ''],
+  ])('%s', async (_, third, text, says) => {
+    const { telling, before, text: after, doc } = await cut(document(pages, '/F1 20 0 R', drawn(third)));
+    expect([telling, before, after, table(doc, 1)]).toEqual([[], text, text, says]);
+  });
+});
+
 /** Of a letter whose name nobody knows readers take the code for the letter. So its new code must not be that of another one. */
 describe('a name that nobody knows is not read as the letter of its new code', () => {
   const MANY = Array.from({ length: 100 }, (_, index) => `uni0${(0x410 + index).toString(16).toUpperCase()}`);
