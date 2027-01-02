@@ -25,6 +25,24 @@ test('a small page is as sharp as the screen, however large the window makes it,
   expect(await photo!.evaluate((image) => image.isConnected)).toBe(true);
 });
 
+test('a page is not drawn anew because one before it was moved, deleted or brought back', async ({ page, site }) => {
+  // Here three of these browsers make some of the columns wider than the others, by a 64th of a pixel.
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await site.open('/pdf-pages');
+  await site.drop(rawPdf('manual.pdf', rawPages(Array.from({ length: 12 }, (_, index) => `Page ${index + 1}`))));
+  const pictures = page.getByRole('listitem').locator('canvas');
+  await expect(pictures).toHaveCount(12);
+  await pictures.evaluateAll((all) => all.forEach((canvas) => canvas.setAttribute('data-first', '')));
+  const first = page.locator('canvas[data-first]');
+  for (const [name, left] of [['Move later: Page 1', 12], ['Delete: Page 2', 11], ['Undo', 11], ['Undo', 11]] as const) {
+    await page.getByRole('button', { name, exact: true }).click();
+    // What is to be drawn in another size waits for 200 ms, until the window keeps still.
+    await page.waitForTimeout(600);
+    await expect(first, `after "${name}"`).toHaveCount(left);
+  }
+  await expect(pictures).toHaveCount(12);
+});
+
 test('of many pages only those near the screen are kept as pictures, also when the window gets another size', async ({ page, site }) => {
   await site.open('/pdf-pages');
   await site.drop(rawPdf('manual.pdf', rawPages(Array.from({ length: 60 }, (_, index) => `Page ${index + 1}`))));

@@ -20,8 +20,12 @@ export function Thumbnail({ source, index, turn }: { source: Source; index: numb
   const [shown, setShown] = useState<Shown | null>(null);
   useEffect(() => {
     const element = holder.current!;
-    // Of thousands of pages, only the few that are near are measured each time that the window gets another size.
-    const measuring = new ResizeObserver(([entry]) => setSize(entry!.contentRect.width));
+    // Of thousands of pages, only the few that are near are measured each time that the window gets another size. Some columns are
+    // wider than others by a hair, and when a page before this one goes, this one is not drawn anew for that.
+    const measuring = new ResizeObserver(([entry]) => {
+      const { width } = entry!.contentRect;
+      setSize((before) => (Math.abs(width - before) < 0.5 ? before : width));
+    });
     const observer = new IntersectionObserver(([entry]) => {
       if (entry!.isIntersecting) return measuring.observe(element);
       measuring.disconnect();
