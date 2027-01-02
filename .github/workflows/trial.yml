@@ -1,0 +1,93 @@
+name: Trial
+
+# For a branch that is thrown away. The jobs are those of deploy.yml, word for word.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      site: ${{ steps.site.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      # On Linux only esbuild and workerd have an install script. Both work without it: their programs come as packages.
+      - run: npm ci --ignore-scripts
+      # Did the registry sign these packages? The run also stops when npm or sigstore does not answer. A check that lets
+      # everything through when it cannot ask is none, and waiting does no harm: the site stays as it was.
+      - run: npm audit signatures
+      - run: npm run build
+      # Once it is stored, nobody can change it any more. The browsers try the site as it comes back from there, and the last
+      # job uploads the same one. All of them ask for it by its number.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: site
+        with:
+          name: site
+          path: apps/web/dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  oldest:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome_1, chrome_2, chrome_3, chrome_4, firefox, safari]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix packages/e2e/oldest
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.site }}
+          path: stored-site
+      # Says in OLDEST_CHROME, or whichever it is, where the browser is. If nobody has it any more, it gives a warning instead, and
+      # what follows is passed over: that is no reason to keep a mended site from going live.
+      - run: node packages/e2e/src/fetchOldest.ts "${BROWSER%_*}"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - run: npm run e2e -- --project=chrome109 --shard="${BROWSER#chrome_}/4"
+        if: env.OLDEST_CHROME
+        env:
+          BROWSER: ${{ matrix.browser }}
+          E2E_SITE: stored-site
+      - run: npm run e2e -- --project=firefox115
+        if: env.OLDEST_FIREFOX
+        env:
+          E2E_SITE: stored-site
+      # With a window on a screen that is not there. Without a window it writes no JPEG. The mouse of such a screen rests in its middle.
+      # The screen is so large that this is outside the window, or the page would hear of that mouse, too, now and then.
+      - run: xvfb-run -a -s "-screen 0 4000x4000x24" npm run e2e -- --project=safari16
+        if: env.OLDEST_SAFARI
+        env:
+          E2E_SITE: stored-site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: failed-tests-oldest-${{ matrix.browser }}
+          path: test-results
+          if-no-files-found: ignore

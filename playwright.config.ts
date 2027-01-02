@@ -44,7 +44,7 @@ export default defineConfig({
   },
   projects: [
     // On Linux, one without a window pushes the letters about more than any desktop does, and lines get other widths by that.
-    { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--font-render-hinting=slight'] } } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--font-render-hinting=slight'], ...(process.env.OLD_CHROME ? { executablePath: process.env.OLD_CHROME } : {}) } } },
     {
       name: 'firefox',
       use: {
