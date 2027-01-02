@@ -603,6 +603,10 @@ no tool reads directly. Measured in the browsers themselves, on 2026-12-25:
 - Light noise, up to 3 steps out of 255, is let through: it cannot be seen in a photo. Brave shifts colors by 1, and
   Safari's engine with the private window protection by up to 3. Firefox 162 changes nothing in strict or in private
   mode. Its older noise, turned on deliberately, shifts by up to 3.
+- A PNG from `lightPng()` has the same noise as the browser's own, to the last bit, in Safari's engine, and in Firefox
+  where nothing can be seen through. Brave shifts some 250 numbers each time that it is asked for pixels. So there it is
+  some 250 for each megapixel, and not for the whole picture (measured on 2027-01-02). That also makes new colors, and
+  a screenshot that has nearly 256 of them without the noise may then have too many for a list.
 - Firefox with `privacy.resistFingerprinting` returns random pixels until the person allows the reading. Tor Browser
   ships with this setting too, but it has not been tried there. The functions then stop with `ReadBackError`, and the
   tool shows `ReadBackNotice`: what to allow, and a "Try again" button. Firefox asks the person itself, but only if
