@@ -293,7 +293,7 @@ async function arrange(stretches: Stretch[]): Promise<Part[] | undefined> {
     }
   }
   // Each of them comes after the one above it.
-  for (const part of parts.toReversed()) {
+  for (const part of [...parts].reverse()) {
     const { element, above } = part;
     part.isFull = part.holds === element.holds && (!element.hasMore || isAll(part.stretch));
     part.isWhole &&= part.isFull;
@@ -330,7 +330,7 @@ const isHere = (kid: Part | Content): boolean => !isPart(kid) || kid.isFull;
 /** Tells each row of a table that goes on to other pages how many follow it here. A cell that went on to those would tell how many there were. */
 function countRows({ isFull }: Part, kids: (Part | Content)[]): void {
   let [left, next] = [0, -1];
-  for (const kid of kids.toReversed()) {
+  for (const kid of [...kids].reverse()) {
     const isEmpty = isPart(kid) && kid.element.holds === 0;
     if (!isEmpty && placeOf(kid) !== next - 1) left = 0;
     if (!isEmpty) next = placeOf(kid);
@@ -475,7 +475,7 @@ async function sheetsOf({ doc, copier, pages }: Went, to: PDFContext): Promise<M
     by.holds++;
   }
   // Each of them comes after the one above it.
-  for (const one of found.toReversed()) {
+  for (const one of [...found].reverse()) {
     if (isEmpty(one) && one.named) {
       const sheet = sheets.get(one.named);
       if (sheet) held.push({ by: one, at: 0, order: one.order, sheet });

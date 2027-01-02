@@ -134,13 +134,13 @@ export class Describer {
     });
     // Where two of them say the same thing, some readers go by the first and others by the last. So only the one that counts says it.
     const met = new Map<PDFObject | undefined, Set<PDFName>>();
-    return lists.toReversed().map((list) => {
+    return lists.reverse().map((list) => {
       const owner = list.all.get(OWNER);
       const taken = met.get(owner);
       const left = taken ? this.without(list, taken) : list;
       met.set(owner, new Set([...(taken ?? []), ...saidIn(left)]));
       return left;
-    }).toReversed();
+    }).reverse();
   }
 
   private without({ some, all, rows, heads }: Attributes, keys: ReadonlySet<PDFName>): Attributes {
