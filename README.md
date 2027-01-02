@@ -2935,6 +2935,8 @@ look the same as the old one only in the others, so the original stays:
 - samples of 4 or 16 bits that are stored as differences (the TIFF predictor);
 - an entry under its short name (`D` for `Decode`), by which pdf.js goes in any image, and `DecodeParms` in a list while
   `Filter` is not in one, or the other way round, which pdf.js passes over. What the others do has not been tried;
+- an image with a hard mask (`Mask`) and something in the place of the soft one that is none. pdf.js looks at neither
+  then, and shows what would be hidden;
 - a JPEG with the mark of JFIF in which that of Adobe, or the names of the parts, say that the colors are stored as red,
   green and blue. A browser goes by the first and pdf.js by the second. The others have not been tried either;
 - `CalRGB` in a palette, reversed or with 2 bits. Chrome heeds the calibration there, but not in plain bytes, which are

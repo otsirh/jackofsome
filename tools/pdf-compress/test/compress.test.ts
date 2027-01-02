@@ -205,6 +205,11 @@ test('pictures of any kind it does not know for safe are left alone, byte for by
       Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', DecodeParms: { Predictor: 16, Colors: 3, Columns: 100 },
     }),
     StencilByANumber: (doc) => picture(doc, flat(10_000, 46), { Width: 100, Height: 100, ColorSpace: 'DeviceGray', Filter: 'FlateDecode', ImageMask: 1 }),
+    // Something is in the place of the soft mask that is none. pdf.js does not look at the other one then, and shows what that hides.
+    NoMaskInItsPlace: (doc) => picture(doc, flat(30_000, 47), {
+      Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', SMask: 1,
+      Mask: picture(doc, noise(1300, 48), { Width: 100, Height: 100, ImageMask: true }),
+    }),
     // The settings are in a list and the way of packing is not, or the other way round. pdf.js passes over them then, and shows the guesses.
     SettingsInAList: (doc) => picture(doc, flat(30_100, 43), {
       Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', DecodeParms: [{ Predictor: 2, Colors: 3, Columns: 100 }],
