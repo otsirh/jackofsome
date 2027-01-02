@@ -126,9 +126,11 @@ test('a message that goes away does not take the pages with it', async ({ page, 
     await settle(page);
     await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), scrolled);
     const { x, y } = (await paper(page).boundingBox())!;
-    await page.mouse.move(x + 60, y + 40);
+    // Of the page there is only the top in the window. Safari scrolls after a mouse that goes below that with its button down.
+    const left = x + 60 + 3 * scrolled;
+    await page.mouse.move(left, y + 40);
     await page.mouse.down();
-    await page.mouse.move(x + 160, y + 60 + scrolled, { steps: 5 });
+    await page.mouse.move(left + 100, y + 10, { steps: 5 });
     await page.mouse.up();
     await expect(ready(page)).toHaveCount(0);
     expect(await paper(page).boundingBox(), `${scrolled} pixels from the top`).toBeNear({ x, y });
