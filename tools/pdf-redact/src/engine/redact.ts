@@ -4,7 +4,7 @@ import type { PageRef } from '@jackofsome/pdf';
 import { beyondOf, carriersOf, type Box } from '@jackofsome/pdf/carriers';
 import { PageCopier } from '@jackofsome/pdf/copy';
 import { cutFonts, renameAll } from '@jackofsome/pdf/fonts';
-import { rewriteScans, scansIn } from '@jackofsome/pdf/scans';
+import { partedScans, rewriteScans, scansIn } from '@jackofsome/pdf/scans';
 import { load, pageFor } from '@jackofsome/pdf/write';
 import { Util, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { rectFrom, type Beyond, type Rect, type Size } from '../boxes.ts';
@@ -147,6 +147,6 @@ export async function redact(
   for (let index = 0; index < count; index++) result.addPage(redacted.get(index) ?? copies[kept.indexOf(index)]!);
   copier.finish();
   tell({ fontTellsOn, stoppedOn: kept.filter((_, position) => copier.stopped.has(copies[position]!)) });
-  await rewriteScans(result, scans, givenUp);
+  await rewriteScans(result, partedScans(result, scans), givenUp);
   return result.save({ updateFieldAppearances: false });
 }

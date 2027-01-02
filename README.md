@@ -2242,8 +2242,22 @@ A kept page may also have such a picture where nobody sees it now: in a hidden n
 a button looks under the pointer, pressed or in another state, in its icon, or in a letter that is a small drawing.
 Nobody could tell there what is missing, and readers do not agree on where some of it goes. So nothing is blanked, and
 the page is named as well, unless a kept page shows all of the picture to everybody. How a note itself looks in another
-state is its own: a box may be ticked on the deleted page and not on this one. And a font comes along with all of its
-letters, whichever of them a page has, also if they are little pictures, as a browser writes an emoji.
+state is its own: a box may be ticked on the deleted page and not on this one. And letters that are little pictures, as
+a browser writes an emoji, go with their font.
+
+The fonts of the kept pages would tell of the deleted ones too: which letters were on them and, by the numbers that many
+programs give these, in which order they came up. That is often enough for a name. So would scans that are packed as
+JBIG2 and share their shapes. Both are made anew as in [pdf-redact](#pdf-redact-redact-a-pdf), with `cutFonts()`,
+`renameAll()` and `rewriteScans()`. That goes for each file by itself, and only if a page of it is left out. One whose
+pages are all there, moved, turned or joined with others, has nothing to hide. So its fonts and scans stay as they are,
+to the byte: here nothing compares the pages afterwards, and what is not touched cannot go wrong. Each download reads
+the file anew, so a page that comes back with Undo has all of its letters. With one page left out, 300 full pages with
+40 fonts take 0.9 seconds instead of 0.13 (measured in Node on 2027-01-02).
+
+A font stays whole where nobody can say for sure what is written in it, and always if a field is filled in with it. If a
+deleted page was written in it as well, the tool names the pages that have it and asks, as it does about a picture. It
+does not ask if the font has more letters than can be written with it, as one may have that a form brings along: then
+nobody has cut it down to those of a document, and it tells nothing.
 
 An image gets a page of its own in A4, upright or on its side, and is saved as a JPEG with up to 2200 pixels on the
 long side (`engine/photo.ts`). That is 188 for each inch of the sheet: small print stays readable, and ten photos still
@@ -2265,8 +2279,8 @@ Limitations:
   of it, or where a round shape or a layer that is switched off hides it.
 - What a script says besides the names of fields goes along as it is written, also if it is about a deleted page. In a
   form that is not whole any more, or not the only one, some scripts are taken out that would have gone on working.
-- Fonts come along whole, so they keep the letters of deleted pages too, and in scans that are packed as JBIG2 and share
-  their shapes these stay as well. Only pdf-redact makes both anew.
+- A font that has to stay whole keeps the letters of deleted pages, for whoever takes the file as it is. And scans that
+  lost the shapes that they shared take more room, up to 105 KB for a page of text.
 - Images are scaled down to 2200 pixels on the long side. From twice as long as wide they keep more, and from 2.75 times
   up to 1600 on the short side. All of them are saved anew, also one that was a JPEG already.
 
@@ -2324,8 +2338,9 @@ tells the letters by its list of widths, and that is cut in the same way. A page
 before, so whatever is not certain stays as it is: fonts of other kinds, damaged ones, and those of which nobody can
 tell whether a code is a letter or only its number. So does a font that a field without a box is filled in with, because
 whoever does that may need any letter of it. One that only covered fields name does not come along at all. If a page
-with a box is written in such a font as well, the tool names the pages that still have it. A box on such a page makes it
-a picture.
+with a box is written in such a font as well, the tool names the pages that still have it, unless the font has more
+letters than can be written with it: then it was never cut down to those of a document. A box on such a page makes it a
+picture.
 
 A page asks for its fonts, pictures and patterns by a name, and the names tell as well. Chrome divides a font with many
 letters into parts of 255, puts only those into the file that are needed, and calls each by the number of its object. So
