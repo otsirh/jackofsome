@@ -1756,6 +1756,9 @@ A click puts something on a page only if the press was on the page too. Whoever 
 often lets go beside its box, and then Chromium and Safari's engine send the click to the page. And whatever opens the
 next text keeps the one that is open (`openDraft()` in `Editor.tsx`). The bin on a text that is being typed can be
 undone like any other: one step brings back what was on the screen.
+A form can turn a field (`/MK /R`), and then a signature in it is turned as well, as the texts of such fields are. On a
+page that is itself turned many forms do not say how their field for a signature stands, as nobody sees it while it is
+empty. There it stays upright.
 A signature drawn by hand stays whole on its pad when the phone is turned or the window gets narrower: what does not fit
 any more is shown smaller (`signature/fit.ts`), and what is added lands under the finger all the same. The strokes keep
 the size in which they were drawn, so the signature on the page does not depend on that. For a screen with more pixels

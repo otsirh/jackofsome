@@ -1,6 +1,6 @@
 import {
-  AcroButtonFlags, AcroTextFlags, beginText, concatTransformationMatrix, drawCheckMark, drawEllipse, drawObject, endText, LineCapStyle,
-  moveText, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber, PDFStream, PDFString, popGraphicsState, pushGraphicsState, rgb,
+  AcroButtonFlags, AcroTextFlags, beginText, concatTransformationMatrix, degrees, drawCheckMark, drawEllipse, drawObject, endText,
+  LineCapStyle, moveText, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber, PDFStream, PDFString, popGraphicsState, pushGraphicsState, rgb,
   setFillingRgbColor,
   type PDFDocument, type PDFFont, type PDFImage, type PDFObject, type PDFRawStream,
 } from '@cantoo/pdf-lib';
@@ -465,13 +465,22 @@ async function drawItems(
       } else {
         let image = images.get(item.src);
         if (!image) images.set(item.src, (image = await embed(doc, item)));
-        page.drawImage(image, { x: item.x, y: top - item.height, width: item.width, height: item.height });
-        drawn.push({ what: 'picture', size: image.width * image.height, from: [item.x, item.y], to: [item.x + item.width, item.y + item.height] });
+        const turn = item.turn ?? 0;
+        const [from, to, lowerLeft] = [cornerOf(item, 0, 0), cornerOf(item, 1, 1), cornerOf(item, 0, 1)];
+        const [width, height] = turn % 180 === 0 ? [item.width, item.height] : [item.height, item.width];
+        page.drawImage(image, { x: lowerLeft[0], y: info.height - lowerLeft[1], width, height, ...(turn && { rotate: degrees(-turn) }) });
+        drawn.push({ what: 'picture', size: image.width * image.height, from, to });
       }
     }
     page.pushOperators(popGraphicsState());
   }
   return { drawn: all, places, hasPictures, enclosed, covered };
+}
+
+/** Where a place in a picture is seen on the page: so much of its width along it, and so much of its height down. */
+function cornerOf({ x, y, width, height, turn = 0 }: ImageItem, along: number, down: number): [x: number, y: number] {
+  const [across, below] = { 0: [along, down], 90: [1 - down, along], 180: [1 - along, 1 - down], 270: [down, 1 - along] }[turn]!;
+  return [x + across! * width, y + below! * height];
 }
 
 const widest = (lines: Line[]) => Math.max(...lines.map(({ width }) => width));

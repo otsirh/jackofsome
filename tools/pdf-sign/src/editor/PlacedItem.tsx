@@ -5,6 +5,7 @@ import type { Item } from '../engine/types.ts';
 import { documentFontFamily, textBlock } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
+import { placeOf } from './FormField.tsx';
 import { Icon } from './Icon.tsx';
 import { dragCorner, type Size } from './place.ts';
 import { lowerInFile } from './quirks.ts';
@@ -149,7 +150,8 @@ export function PlacedItem({
     label = t.signatureItem;
     style.width = item.width * scale;
     style.height = item.height * scale;
-    body = <img src={item.src} alt="" draggable={false} />;
+    const turned = item.turn && placeOf({ rect: { ...item, x: 0, y: 0 }, turn: item.turn }, scale);
+    body = <img src={item.src} alt="" draggable={false} style={turned ? { position: 'absolute', ...turned } : undefined} />;
   }
 
   return (

@@ -148,8 +148,11 @@ export interface ImageItem extends ItemBase {
   kind: 'image';
   /** PNG data URL. */
   src: string;
+  /** What it takes up on the page, which is on its side if it is turned by a quarter. */
   width: number;
   height: number;
+  /** By how many degrees it is turned clockwise, as the page is seen: 90, 180 or 270. Without this it is upright. */
+  turn?: number;
 }
 
 /** Something the user placed on a page, as opposed to a field of the form. */

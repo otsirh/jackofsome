@@ -136,7 +136,9 @@ export async function readPage(
       // Some writers store the visible label instead of the option's value.
       values[field] ??= current.map((value) => options.find((option) => option.value === value || option.label === value)?.value ?? value);
     } else if (data.fieldType === 'Sig') {
-      add({ ...base, kind: 'signature' });
+      // An empty field looks the same whichever way it is turned. So on a turned page many forms forget to say that this one is
+      // not, and only what is said counts.
+      add({ ...base, kind: 'signature', turn: data.rotation === 0 ? 0 : turn });
     }
   }
 

@@ -120,16 +120,18 @@ export function FormField({ widget, value, isChanged, chosen, across, scale, onC
   );
 }
 
+type Turned = Pick<Widget, 'rect' | 'turn'>;
+
 /** How large a field is the way it is read, which is on its side if it is turned. */
-const sizeOf = ({ rect, turn }: Widget) => (turn % 180 === 0 ? rect : { width: rect.height, height: rect.width });
+const sizeOf = ({ rect, turn }: Turned) => (turn % 180 === 0 ? rect : { width: rect.height, height: rect.width });
 
 /**
  * Where a field is on the page, and turned as in the file. A box that is `larger`, for letters that would not be exact in
  * another, comes out just as large.
  */
-function placeOf(widget: Widget, scale: number, larger = 1): CSSProperties {
-  const { rect, turn } = widget;
-  const { width, height } = sizeOf(widget);
+export function placeOf(box: Turned, scale: number, larger = 1): CSSProperties {
+  const { rect, turn } = box;
+  const { width, height } = sizeOf(box);
   return {
     // The corner at the top left of whoever reads it. The box is turned around that one.
     left: (turn === 90 || turn === 180 ? rect.x + rect.width : rect.x) * scale,

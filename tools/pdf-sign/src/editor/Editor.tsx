@@ -11,7 +11,7 @@ import { around, named } from '../engine/characters.ts';
 import { writtenTexts } from '../engine/needed.ts';
 import { openFinished, type OpenedPdf } from '../engine/open.ts';
 import { BASELINE, LINE_HEIGHT } from '../engine/text.ts';
-import type { ButtonWidget, FieldValue, Item, Rect, TextItem, Widget } from '../engine/types.ts';
+import type { ButtonWidget, FieldValue, Item, TextItem, Widget } from '../engine/types.ts';
 import { documentFontBytes, documentFontFamily, documentFonts, fitField, textBlock, textWidth, useDocumentFonts } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
@@ -45,7 +45,7 @@ const MARK_SIZE = 14;
 const SIGNATURE_WIDTH = 150;
 
 /** Where a signature should go: into a signature field, or wherever the user is looking. */
-type SignTarget = { page: number; rect: Rect } | null;
+type SignTarget = Pick<Widget, 'page' | 'rect' | 'turn'> | null;
 
 export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }) {
   const t = useMessages(messages);
@@ -279,11 +279,13 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     const ratio = image.height / image.width;
     const id = crypto.randomUUID();
     if (target) {
-      const { rect, page } = target;
-      const width = Math.min(rect.width, rect.height / ratio);
-      const height = width * ratio;
+      const { rect, page, turn } = target;
+      // On its side it is as high as it was wide.
+      const slope = turn % 180 === 0 ? ratio : 1 / ratio;
+      const width = Math.min(rect.width, rect.height / slope);
+      const height = width * slope;
       add({
-        id, page, kind: 'image', src: image.src, width, height,
+        id, page, kind: 'image', src: image.src, width, height, ...(turn && { turn }),
         x: rect.x + (rect.width - width) / 2, y: rect.y + (rect.height - height) / 2,
       });
     } else {
@@ -497,7 +499,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           // Where the browser has nothing it could take back, Ctrl+Z is for the page.
           entry.current = isCleaned ? null : more;
         }}
-        onSign={() => sign({ page: widget.page, rect: widget.rect })}
+        onSign={() => sign(widget)}
       />
     );
   };
