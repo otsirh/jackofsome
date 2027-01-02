@@ -29,11 +29,11 @@ const texts: Texts = {
   noPath: (key: string) => `Esta linha não tem caminho, porque a chave ${key} se repete mais abaixo.`,
   problems: {
     empty: () => '',
-    'unexpected-end': () => 'O texto acaba antes do fim do JSON. Falta um colchete, uma chave ou um valor.',
+    'unexpected-end': () => 'O texto acaba antes do fim do JSON. Falta fechar um colchete ou uma chave, ou falta um valor.',
     unexpected: (found: string) => `“${found}” não pode estar aqui.`,
     'trailing-comma': () => 'Há uma vírgula sobrando depois do último item.',
     'missing-comma': () => 'Falta uma vírgula antes deste ponto.',
-    'missing-colon': () => 'Falta dois-pontos entre a chave e o valor.',
+    'missing-colon': () => 'Faltam os dois-pontos entre a chave e o valor.',
     'single-quotes': (found: string) => `A aspa ${found} não funciona em JSON. Use aspas duplas retas: "`,
     'unquoted-key': () => 'A chave precisa estar entre aspas duplas.',
     comment: () => 'JSON não pode ter comentários.',

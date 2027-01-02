@@ -29,7 +29,7 @@ export const description: Localized<string> = {
   fr: 'Faites tenir un PDF sous une taille limite, par exemple 2 Mo pour un formulaire en ligne. Le texte reste du texte.',
   it: 'Fai rientrare un PDF in un limite di dimensione, ad esempio 2 MB per un modulo online. Il testo resta testo.',
   pl: 'Zmieść PDF w limicie rozmiaru, np. 2 MB dla formularza online. Tekst pozostaje tekstem.',
-  pt: 'Faça um PDF caber em um limite de tamanho, como 2 MB para um formulário online. O texto continua sendo texto.',
+  pt: 'Faça um PDF caber em um limite de tamanho, como 2 MB para um formulário online. O texto continua sendo texto.',
   ro: 'Fă un PDF să încapă într-o limită de mărime, de exemplu 2 MB pentru un formular online. Textul rămâne text.',
   tr: 'PDF’i bir boyut sınırına sığdırın, örneğin çevrimiçi bir form için 2 MB. Metin, metin olarak kalır.',
   el: 'Κάνε ένα PDF να χωρά σε όριο μεγέθους, π.χ. 2 MB για μια ηλεκτρονική φόρμα. Το κείμενο μένει κείμενο.',

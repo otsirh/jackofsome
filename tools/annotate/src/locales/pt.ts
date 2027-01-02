@@ -33,8 +33,8 @@ const texts: Texts = {
     tap: 'Agora toque no canto oposto.',
   },
   target: {
-    click: 'Agora clique no que ela deve apontar. Esc cancela.',
-    tap: 'Agora toque no que ela deve apontar.',
+    click: 'Agora clique no que a seta deve apontar. Esc cancela.',
+    tap: 'Agora toque no que a seta deve apontar.',
   },
 
   keys: {

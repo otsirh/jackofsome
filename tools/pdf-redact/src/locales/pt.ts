@@ -37,7 +37,7 @@ const texts: Texts = {
   },
 
   digitallySigned: 'Este arquivo tem assinatura digital. No novo arquivo ela não é mais válida.',
-  unlocked: 'O arquivo baixado não terá senha. Cuidado para quem você envia.',
+  unlocked: 'O arquivo baixado não terá senha. Veja bem para quem você o envia.',
   unreadable: (pages: string) => `A página ${pages} não pode ser lida por inteiro, então não dá para saber ao certo o que ela carrega. Coloque uma tarja nela também, mesmo pequena e em um canto vazio: assim ela também vira imagem.`,
   undrawn: (page: number) => `O arquivo não foi salvo. A página ${page} não pode ser mostrada por inteiro aqui, e parte dela se perderia. Imprima o documento em PDF por outro programa e tente com o novo arquivo.`,
   noRoom: 'O navegador ficou sem memória ao desenhar uma página. Feche outras abas e tente de novo.',

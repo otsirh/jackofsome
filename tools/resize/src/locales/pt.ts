@@ -16,7 +16,7 @@ const texts: Texts = {
     tooLarge: 'Esta imagem é grande demais para este navegador. Defina um limite menor para o lado maior.',
   },
   capped: 'Este navegador não tem espaço para uma imagem tão grande, por isso ela saiu menor.',
-  clean: 'Os novos arquivos não levam nada da câmera, como o local onde a foto foi tirada.',
+  clean: 'Os novos arquivos não levam nenhum dado da câmera, nem o local onde a foto foi tirada.',
 };
 
 export default texts;
