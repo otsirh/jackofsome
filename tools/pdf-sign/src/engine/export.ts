@@ -218,7 +218,10 @@ async function layOutFields(doc: PDFDocument, writer: TextWriter, { widgets, cha
   const toDraw = isNeeded ? all : all.filter((field) => entered.has(field) || (kept.has(field.dict) && field.kind !== 'button'));
   /** Also of fields that stay as they are. They may have to be drawn anew. */
   const lookOf = new Map(Object.keys(looks).length === 0 ? [] : widgets.map((widget) => [widgetDict(doc, widget), looks[widget.field]]));
-  const contentOf = (field: FormField, place: PDFDict) => lookOf.get(place) ?? contentFor(field, place, entered.get(field) ?? valueIn(field, place), typed.has(field));
+  /** Lists that take other texts too, also where nobody has written one. */
+  const open = new Set(widgets.flatMap((widget) => (widget.kind === 'text' && widget.options ? widgetDict(doc, widget) ?? [] : [])));
+  const contentOf = (field: FormField, place: PDFDict) =>
+    lookOf.get(place) ?? contentFor(field, place, entered.get(field) ?? valueIn(field, place), typed.has(field) || open.has(place));
 
   const texts: string[] = [];
   for (const field of toDraw) {

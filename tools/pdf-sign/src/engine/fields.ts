@@ -1,6 +1,6 @@
 import {
-  AcroButtonFlags, AcroTextFlags, PDFArray, PDFDict, PDFHexString, PDFInvalidObject, PDFName, PDFPageLeaf, PDFPageTree, PDFRawStream,
-  PDFRef,
+  AcroButtonFlags, AcroTextFlags, PDFArray, PDFDict, PDFHexString, PDFInvalidObject, PDFName, PDFNumber, PDFPageLeaf, PDFPageTree,
+  PDFRawStream, PDFRef,
   type PDFDocument, type PDFObject,
 } from '@cantoo/pdf-lib';
 import { Commands, unpacked } from '@jackofsome/pdf/content';
@@ -111,6 +111,8 @@ export function nameApart(doc: PDFDocument, shown: Widget[], { all, holders, nam
   const given = new Map<string | PDFDict, string>();
   const met = new Set<PDFDict>();
   const renamed = new Set<PDFDict>();
+  const secrets = groupedBy(all.filter(({ isPassword }) => isPassword), fullName);
+  const split = new Set<string>();
   for (const place of [...keys.keys(), ...all.flatMap(({ widgets }) => widgets)]) {
     const object = place && namedObject(place);
     if (!object || met.has(object)) continue;
@@ -126,6 +128,14 @@ export function nameApart(doc: PDFDocument, shown: Widget[], { all, holders, nam
     // The object itself has only the last part of the name, and the number goes to its end.
     object.set(NAME, PDFHexString.fromText(`${text(object.lookup(NAME)) ?? ''}${own.slice(name.length)}`));
     renamed.add(object);
+    split.add(name);
+  }
+  // One that is for a password was enough for all of its name. Now that each has its own, each has to say so.
+  for (const { dict, widgets } of [...split].flatMap((name) => secrets.get(name) ?? [])) {
+    for (const part of [dict, ...widgets]) {
+      const flags = flagsOf(part);
+      if (!(flags & AcroTextFlags.Password)) part.set(PDFName.of('Ff'), PDFNumber.of(flags | AcroTextFlags.Password));
+    }
   }
   // Scripts go by names too. One of the second copy would add up the numbers of the first, so it is not to run any more.
   const order = entry(doc.catalog.lookup(FORM), 'CO');

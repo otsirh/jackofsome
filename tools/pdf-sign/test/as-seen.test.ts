@@ -74,6 +74,14 @@ describe('a text', () => {
     expect([pdf.values, ...looks.map(({ lines }) => lines.map((line) => line.text))]).toEqual([{ a: 'Old', b: '' }, ['Old'], ['Ab']]);
   });
 
+  test('stays a password where one of its name was enough to say so, and now has to have a name of its own', async () => {
+    const fields = { 20: place(10, '/FT /Tx /T (a) /Ff 8192'), 21: place(40, '/FT /Tx /T (a) /V (Secret)'), 22: place(70, '/FT /Ch /T (a) /Opt [(Ab)]') };
+    const { pdf, again, looks } = await saved(formFile(fields), ({ widgets }) => ({ [widgets[2]!.field]: ['Ab'] }));
+    const passwords = ['password', 'password', 'choice'];
+    expect([pdf, again].map(({ widgets }) => widgets.map(({ kind }) => kind))).toEqual([passwords, passwords]);
+    expect([new Set(again.widgets.map(({ field }) => field)).size, JSON.stringify([again.values, looks.slice(0, 2)])]).toEqual([3, expect.not.stringContaining('Secret')]);
+  });
+
   test.each(['\n\nAb', '   \nAb'])('is in the file although a low field has room only for its empty first line: %j', async (words) => {
     const { again, looks: [look] } = await saved(formFile({ 20: text('/Ff 4096', 16, 8) }), { a: words });
     expect([again.values.a, look!.lines.map((line) => line.text.trim()).join('')]).toEqual([words, '']);
@@ -149,6 +157,9 @@ describe('a list', () => {
     expect([pdf.widgets.map(({ kind }) => kind), pdf.values]).toEqual([['text', 'text'], { a: 'Ruse' }]);
     expect(looks.map(rows)).toEqual([['Varna'], ['Varna']]);
     expect((await saved(formFile(field), { a: '' })).looks.map(rows)).toEqual([[], []]);
+    // And where nobody has written anything into it, but the file leaves it to readers to draw all fields.
+    const beside = { ...field, 22: place(100, '/Parent 20 0 R /Ff 0', 120, 60), 23: place(190, '/FT /Tx /T (b)') };
+    expect((await saved(formFile(beside, { form: '/NeedAppearances true' }), { b: 'Ab' })).looks.map(rows)).toEqual([['Ruse'], ['Ruse'], ['Ab']]);
   });
 });
 
