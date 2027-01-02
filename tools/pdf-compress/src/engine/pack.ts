@@ -60,6 +60,8 @@ async function tightest(stream: PDFRawStream, room: Room, signal?: AbortSignal):
   let best = stream;
   try {
     for await (const { contents, steps } of formsOf(stream.contents, stepsOf(stream.dict), room, signal)) {
+      // pdf.js turns the samples of a picture that is not packed round in the file itself, if its Decode says so, and once more each time it shows it.
+      if (steps.length === 0 && stream.dict.has(name('Decode'))) continue;
       const made = PDFRawStream.of(withSteps(stream.dict, steps), contents);
       if (made.sizeInBytes() < best.sizeInBytes()) best = made;
     }
