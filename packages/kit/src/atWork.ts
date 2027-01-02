@@ -19,6 +19,11 @@ const CLICK_COMES = 100;
 let goneOn = false;
 /** The mouse, the pens and the fingers that are down. */
 const down = new Map<number, Pressed>();
+/** A `pointerdown` has come, and the `mousedown` after it not yet. */
+let isPressed = false;
+/** The last press was made up by the browser, because a screen reader has asked it to press something. */
+let isMadeUp = false;
+const hands = new Set<() => void>();
 let isHeld = false;
 let release: ReturnType<typeof setTimeout>;
 const listeners = new Set<() => void>();
@@ -49,6 +54,15 @@ const allOf = (type: string): number[] => [...down.keys()].filter((pointer) => d
 /** Whether the person has gone on working since they last asked for something. Then they are not to be taken away from there. */
 export const isAtWork = (): boolean => goneOn;
 
+/** Whether this click comes from a mouse, a pen or a finger, and not from a key or a screen reader. */
+export const isPressByHand = ({ detail }: Pick<MouseEvent, 'detail'>): boolean => detail > 0 && !isMadeUp;
+
+/** Does this whenever a mouse, a pen or a finger is pressed, until it is called off. Not when a screen reader presses a button. */
+export function onHand(act: () => void): () => void {
+  hands.add(act);
+  return () => void hands.delete(act);
+}
+
 /** Whether somebody holds on to something with the mouse, a pen or a finger. Until it is let go, nothing may move under it. */
 export const useHeld = (): boolean => useSyncExternalStore(listen, () => isHeld);
 
@@ -73,6 +87,21 @@ export function watchHands(): void {
     for (const type of types) window.addEventListener(type, act, { capture: true, passive: true });
   };
 
+  // For a screen reader that presses a button, the browser makes up what a mouse would do. Measured with NVDA on 2027-01-02:
+  // Chromium 158 even says of that `pointerdown` that it is from a mouse, but no click is counted in the `mousedown` after it.
+  // Firefox 159 makes up no `pointerdown` at all.
+  on(['pointerdown'], ({ pointerType }) => {
+    isPressed = true;
+    isMadeUp = false;
+    if (pointerType !== 'mouse') for (const act of [...hands]) act();
+  });
+  on(['mousedown'], ({ detail }) => {
+    isMadeUp = !isPressed || detail === 0;
+    isPressed = false;
+    if (!isMadeUp) for (const act of [...hands]) act();
+  });
+  // The page may have kept the `mousedown` back, and a finger that scrolls brings none.
+  on(['pointercancel', 'click'], () => (isPressed = false));
   on(['pointerdown'], ({ target, button, isPrimary, pointerId, pointerType }) => {
     // The first of its kind: what was down before has left, and the page was not told, because what it was on has gone.
     if (isPrimary) letGo(...allOf(pointerType));

@@ -1,4 +1,4 @@
-import { broughtByKeyboard, ignoreHeldKey } from '@jackofsome/kit';
+import { broughtByKeyboard, ignoreHeldKey, onHand } from '@jackofsome/kit';
 
 /** What the Tab key can stop at, unless it is hidden. */
 const STOPS = ':is(a[href], button, input, select, textarea, [tabindex]):not(:disabled)';
@@ -49,14 +49,13 @@ export function keepKeyboard() {
     place.collapse(true);
     address = location.pathname;
   };
-  const onPointerDown = () => (on = null);
 
   changes.observe(document.body, { childList: true, subtree: true });
   window.addEventListener('focusin', onFocusIn);
-  window.addEventListener('pointerdown', onPointerDown, true);
+  const stop = onHand(() => (on = null));
   return () => {
     changes.disconnect();
     window.removeEventListener('focusin', onFocusIn);
-    window.removeEventListener('pointerdown', onPointerDown, true);
+    stop();
   };
 }
