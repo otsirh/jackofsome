@@ -1,0 +1,7 @@
+qpdf/qpdf/qtest/qpdf/gen1.pdf	same	raw	1
+qpdf/qpdf/qtest/qpdf/bad26.pdf	same	raw	1
+qpdf/qpdf/qtest/qpdf/dangling-bad-xref.pdf	same	raw	1
+qpdf/qpdf/qtest/qpdf/gen1.pdf	pages	raw	1
+pdf.js/test/pdfs/issue12963.pdf	pages	form	1
+pdf.js/test/pdfs/issue12963.pdf	pages	form	2
+pdf.js/test/pdfs/issue12963.pdf	redact	form	2
