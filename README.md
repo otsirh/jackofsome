@@ -1588,6 +1588,11 @@ test('a page is turned', async ({ page, site }) => {
   time, which has no `expect(locator)` and no `site.open()`. Tests made with `testInOldest` do without
   (`packages/e2e/src/oldest.ts`), and `every-tool.spec.ts` is made so. It runs in today's Chromium and Firefox as well:
   whoever changes a tool sees there whether it is still right.
+- **In the Safari of an iPhone,** on a Mac with Xcode: `node packages/e2e/src/tryIphones.ts 26.5 -g "through resize"`,
+  with any part of the name of an iOS, or without one for all that are there. No program can drive that browser from
+  outside. So a script that the host puts into every page asks what to do next, does it, and tells what came of it
+  (`iphoneInPage.ts`). To a test that is a page with as much of Playwright's as these tests ask for (`iphonePage.ts`),
+  and those made with `testOnIphone` do with that.
 - **Inside another app:** after `beInsideAnApp(page)` a page has the name of a view in an app, and a share sheet of the
   test's own. `sheet.next('too late')` says what becomes of the next file there, and `sheet.files()` is what was shared.
   A link to a file fails the test, because in some apps the file would take the place of the page.

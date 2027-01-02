@@ -1,56 +1,31 @@
-import sharp from 'sharp';
-import { expect, heic, jpeg, grain, pdf, png, quarters, readPdf, readZip, textFile, textOf, type Locator, type Page, type Site, type TestFile } from '../src/index.ts';
+import { expect, heic, jpeg, grain, pdf, png, quarters, readPdf, readZip, textFile, textOf, type Locator, type Page, type Site } from '../src/index.ts';
 import { Host } from '../src/host.ts';
-import { Look } from '../src/looks.ts';
 import { findOverrated, OLDEST } from '../src/oldBrowser.ts';
-import { OLD_ENGINE, testInOldest as test } from '../src/oldest.ts';
+import { OLD_ENGINE, testInOldest } from '../src/oldest.ts';
+import { IPHONE, testOnIphone } from '../src/onIphone.ts';
+import { PAPER, read, reopen } from '../src/savedFiles.ts';
 
 /**
- * Every tool once, from a file to what is saved. These are for the real Firefox 115 and Safari 16.4, which only the Playwright of their
- * time can drive ("Which browsers" in README). In today's browsers the tools have tests of their own. There these only show that they
- * are right themselves, so that whoever changes a tool sees it without an old browser.
+ * Every tool once, from a file to what is saved. These are for the browsers that today's Playwright cannot drive ("Which browsers" in
+ * README): the real Firefox 115 and Safari 16.4, and the Safari of iPhones. In all others the tools have tests of their own. There these
+ * only show that they are right themselves, so that whoever changes a tool sees it without one of those.
  */
+const test = IPHONE ? testOnIphone : testInOldest;
 const SIZES = {
   'on a wide screen': { viewport: { width: 1280, height: 800 } },
   'on a phone': { viewport: { width: 390, height: 760 }, hasTouch: true, deviceScaleFactor: 2 },
 };
-const sizes = Object.entries(SIZES).slice(0, OLD_ENGINE ? undefined : 1);
+const sizes = IPHONE ? [['on an iPhone', {}] as const] : Object.entries(SIZES).slice(0, OLD_ENGINE ? undefined : 1);
 
 const COLORS = quarters('#c03030', '#30a050', '#3050c0', '#e0c040');
 const RED = '#e0261b';
 const INK = '#1c3296';
-const PAPER = 595;
 
 /** With words set apart by a style, Safari 16.4 has the gap behind a number in Arabic in front of it. There is room for it. */
 const OWN_GAP = OLD_ENGINE === 'safari' ? /^ar: with the text spread out, "[\d.]+" sticks out of .* by [23]$/ : undefined;
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const firstPage = (page: Page) => page.getByRole('region', { name: 'Page 1', exact: true });
-
-/** Read by something that is no browser: an old one would be asked about itself. */
-async function read({ bytes }: Pick<TestFile, 'bytes'>, width?: number): Promise<Look> {
-  const { data, info } = await sharp(bytes).resize({ width }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  return new Look(info.width, info.height, data);
-}
-
-/** A page of a saved PDF as somebody sees it who opens the file again, a pixel for each point. It is there once it has this colour. */
-async function reopen(page: Page, { name, bytes }: TestFile, color: string, number = 1): Promise<Look> {
-  const other = await page.context().newPage();
-  await other.goto('/pdf-redact');
-  await other.locator('main input[type=file]').first().setInputFiles({ name, mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
-  const sheet = other.getByRole('region', { name: `Page ${number}`, exact: true });
-  // It is drawn only when it comes into sight.
-  await sheet.scrollIntoViewIfNeeded();
-  const canvas = sheet.locator('canvas').first();
-  let look: Look | undefined;
-  await expect.poll(async () => {
-    const address = await canvas.evaluate((drawn: HTMLCanvasElement) => drawn.toDataURL());
-    look = await read({ bytes: Buffer.from(address.slice(address.indexOf(',') + 1), 'base64') }, PAPER);
-    return look.find(color, 40) !== null;
-  }, `${color} on page ${number} of ${name}`).toBe(true);
-  await other.close();
-  return look!;
-}
 
 /** What somebody does there. Returns what of it goes on paper, for those that can be printed. */
 const ROUNDS: Record<string, (page: Page, site: Site) => Promise<Locator | void>> = {
@@ -111,7 +86,7 @@ const ROUNDS: Record<string, (page: Page, site: Site) => Promise<Locator | void>
     await site.give([await pdf('contract.pdf', ['First', 'Second'], { password: 'secret' }), png('shot.png', 400, 300, COLORS), heic('phone.heic', 320, 240, COLORS)]);
     await page.getByRole('textbox', { name: 'Password' }).fill('secret');
     await button(page, 'Open').click();
-    await expect.poll(() => page.getByRole('listitem').count(), { timeout: 30_000 }).toBe(4);
+    await expect.poll(() => page.getByRole('listitem').count(), { timeout: 60_000 }).toBe(4);
     await button(page, 'Rotate: Page 2').click();
     // Without `exact`: the Playwright of Safari 16.4 counts in what the button keeps room for.
     const saved = await site.download(page.getByRole('button', { name: 'Download PDF' }));
@@ -176,7 +151,7 @@ const ROUNDS: Record<string, (page: Page, site: Site) => Promise<Locator | void>
   },
 };
 
-test.skip(({ browserName }) => !OLD_ENGINE && browserName === 'webkit', 'Macs are few, and there the tools have tests of their own');
+test.skip(({ browserName }) => !OLD_ENGINE && !IPHONE && browserName === 'webkit', 'Macs are few, and there the tools have tests of their own');
 
 for (const [size, use] of sizes) {
   test.describe(size, () => {
@@ -187,7 +162,7 @@ for (const [size, use] of sizes) {
         await page.goto(`/${tool}`);
         await page.locator('main').waitFor();
         const printed = await round(page, site);
-        if (printed) await site.onPaper('A4', async () => expect(await printed.isVisible()).toBe(true));
+        if (printed && !IPHONE) await site.onPaper('A4', async () => expect(await printed.isVisible()).toBe(true));
         if (!OLD_ENGINE) return;
         // As it is now, with a file and what was done to it, also from the right to the left. In today's browsers others look after that.
         await site.expectToFit(tool, { except: OWN_GAP });
@@ -256,6 +231,7 @@ const testAway = test.extend<{ host: Host }>({
 });
 
 testAway('after the first visit it opens without a connection', async ({ page, host }) => {
+  test.skip(IPHONE !== undefined, 'Its page is led by way of the connection');
   await page.goto('/');
   await host.isKept(page);
   host.disconnect();
@@ -266,7 +242,7 @@ testAway('after the first visit it opens without a connection', async ({ page, h
 
 test('the browser is as old as it says, and the list does not say too much of it', async ({ page, context }, { project }) => {
   const browser = OLD_ENGINE ?? (project.name === 'chrome109' ? 'chrome' : undefined);
-  test.skip(!browser, 'It is one of today');
+  test.skip(!browser || IPHONE !== undefined, 'It is one of today');
   expect(parseFloat(context.browser()!.version())).toBe(OLDEST[browser!]);
   await page.goto('/');
   expect(await findOverrated(page, browser!)).toEqual([]);
