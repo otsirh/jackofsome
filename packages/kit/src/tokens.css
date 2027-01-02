@@ -148,7 +148,7 @@ button.btn.btn-share svg { display: block; }
 .notice-closable .file-remove { flex: none; margin-inline-start: auto; }
 /* What is said for as long as it lasts, wherever the person is in a long document: floatInSight.ts keeps it where it is seen. Not beside another message about a file of the site that is missing: that one says more, and one is enough. */
 .notice-afloat, .notice-unseen { position: fixed; z-index: 20; inset-inline: 16px; bottom: 16px; width: fit-content; max-width: 47.5rem; margin-inline: auto; transform-origin: 50% 100%; box-shadow: 0 4px 16px rgb(0 0 0 / .35); }
-body:has(.notice:not(.notice-afloat) > .trouble) .notice-afloat { display: none; }
+body[data-missing] .notice-afloat { display: none; }
 /* The message itself is at the top of the page, and this is what it begins with. In the first moment a press still goes to what lies under it: nobody can mean what they have not seen yet. */
 .notice-unseen { animation: comes .4s; }
 /* With letters twice as large, the longest message would be higher than the window of a small phone. And while somebody types there may be room for `--lines` only: floatInSight.ts. */

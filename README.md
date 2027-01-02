@@ -1242,7 +1242,7 @@ nobody. So its worker is made to ask the page, which answers when it has the fil
 Whatever needs the document then waits: opening it, drawing a page, the check of pdf-redact. Meanwhile the page says
 that it cannot be shown whole yet. Only saving in pdf-sign does not wait but starts anew when all is here, since what is
 written meanwhile belongs in the file too. It has a message of its own, and `MissingNotice` makes room for it, as for
-any other that `Trouble` shows.
+any other that has `bringMissingIntoView` for its `ref`.
 
 What a document will need is fetched as soon as it is opened, so that the work can be finished without a connection: the
 worker, which pdf-redact starts anew for its check, what converts colors, the signs, and the decoders for the kinds of

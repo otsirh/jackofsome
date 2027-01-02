@@ -1,4 +1,4 @@
-import { bringIntoView } from './bringIntoView.ts';
+import { bringMissingIntoView } from './bringIntoView.ts';
 import { floatInSight } from './floatInSight.ts';
 import { useMessages } from './i18n.ts';
 import { messages } from './messages.ts';
@@ -14,7 +14,7 @@ export function MissingNotice({ inPlace = false }: { inPlace?: boolean }) {
   const t = useMessages(messages);
   const missing = useMissing();
   return missing && (
-    <div className={inPlace ? 'notice' : 'notice notice-afloat'} ref={inPlace ? bringIntoView : floatInSight}>
+    <div className={inPlace ? 'notice' : 'notice notice-afloat'} ref={inPlace ? bringMissingIntoView : floatInSight}>
       <Trouble key={missing.reason} error={missing} caution={t.saveFirst} onArrived={() => {}} />
     </div>
   );

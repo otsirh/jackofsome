@@ -2,8 +2,8 @@ import {
   CanvasLimitError, IMAGE_PICKER, imageFailure, imageMessages, ReadBackError, ReadBackNotice, useLacking, type ImageFailure,
 } from '@jackofsome/image';
 import {
-  bringIntoView, builtIn, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages, MissingNotice, Sentence, setApart, STAYS_HERE,
-  useLang, useMessages, useOnePointer, usePixelRatio, useSettled, useSlow, type FileFailure,
+  bringIntoView, bringMissingIntoView, builtIn, Button, Dialog, FileError, filesOf, ignoreHeldKey, isMistake, kitMessages, MissingNotice, Sentence,
+  setApart, STAYS_HERE, useLang, useMessages, useOnePointer, usePixelRatio, useSettled, useSlow, type FileFailure,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
@@ -172,7 +172,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
         <span>{t.remember}</span>
       </label>
       {notKept && <p className="notice" role="alert" ref={bringIntoView}>{t.signatureNotKept}</p>}
-      {isLate && <div className="notice" ref={bringIntoView}><p className="trouble" role="alert">{builtIn[lang].slow}</p></div>}
+      {isLate && <div className="notice" ref={bringMissingIntoView}><p className="trouble" role="alert">{builtIn[lang].slow}</p></div>}
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={onClose}>{t.cancel}</button>
         <Button className="btn btn-primary" off={!ready || waiting} busy={slow ? t.loadingFont : null} aria-live="polite" onClick={press}>{t.place}</Button>

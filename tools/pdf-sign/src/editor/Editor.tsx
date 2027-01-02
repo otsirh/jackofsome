@@ -1,7 +1,8 @@
 import {
-  belongsToField, bringIntoView, builtIn, Button, DownloadButton, downloadBytes, forgetFailures, formatPercent, hasUnsavedWork, Hint, historyShortcut,
-  ignoreHeldKey, isAtWork, keepAsking, LoadError, loadOnce, MissingNotice, newFileName, Notices, Outdated, Sentence, setApart, Still, takeHold,
-  Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useSlow, useUnsavedGuard, useUpToDate, visiblePart, type History, type Way,
+  belongsToField, bringIntoView, bringMissingIntoView, builtIn, Button, DownloadButton, downloadBytes, forgetFailures, formatPercent, hasUnsavedWork,
+  Hint, historyShortcut, ignoreHeldKey, isAtWork, keepAsking, LoadError, loadOnce, MissingNotice, newFileName, Notices, Outdated, Sentence, setApart,
+  Still, takeHold, Trouble, useHistory, useKeyboard, useLang, useMessages, useSaid, useSlow, useUnsavedGuard, useUpToDate, visiblePart, type History,
+  type Way,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pageAt, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -535,9 +536,9 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
           </p>
         )}
         {made && <Outdated key={made.key} isUpToDate={sameWork(work, made.work)} />}
-        {isSlow && <div className="notice" ref={bringIntoView}><p className="trouble" role="alert">{builtIn[lang].slow}</p></div>}
+        {isSlow && <div className="notice" ref={bringMissingIntoView}><p className="trouble" role="alert">{builtIn[lang].slow}</p></div>}
         {trouble && (
-          <div key={trouble.key} className="notice" ref={bringIntoView}>
+          <div key={trouble.key} className="notice" ref={bringMissingIntoView}>
             <Trouble error={trouble.error} intro={t.notSaved} caution={t.reloadLoses} onArrived={() => void download(asked)} />
           </div>
         )}

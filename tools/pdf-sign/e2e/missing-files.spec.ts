@@ -13,6 +13,17 @@ const download = (page: Page) => page.getByRole('button', { name: 'Download PDF'
 const again = (page: Page) => page.getByRole('button', { name: 'Try again' });
 const missing = (page: Page) => page.getByRole('alert').filter({ hasText: 'Part of the site did not load. Check the connection and try again.' });
 
+/** Returns what brings the connection back. */
+async function disconnect(page: Page, where: string): Promise<() => Promise<void>> {
+  if (where === 'in an old one') {
+    // Without a connection Firefox would not ask for the file with which `ageBrowser()` makes the worker old either.
+    const bringBack = await loseFiles(page, /\/((assets|tool-assets)\/.*)?$/, 'no answer');
+    return async () => bringBack();
+  }
+  await page.context().setOffline(true);
+  return () => page.context().setOffline(false);
+}
+
 test('a form waits for the parts of the site that it takes to open and to save it, and is not called damaged', async ({ page, site }) => {
   // Chromium has words of its own for it as well.
   site.expectError(/Error: failed|Failed to load resource/);
@@ -50,35 +61,38 @@ test('in an old browser, which gives up on every script that has not come, the w
   expect((await readPdf(saved)).pages[0]!.items.map(({ text }) => text)).toEqual(['Contract', 'Signed']);
 });
 
-test('one message is enough when a page and the new file both wait for the connection', async ({ page, site, context }) => {
-  // Chromium and Safari have words of their own for it as well.
-  site.expectError(/Error: offline|Failed to load resource/);
-  const sheet = page.getByRole('region', { name: 'Page 1' });
-  await site.open('/pdf-sign');
-  // Whatever it takes to open a file is here from then on.
-  await site.drop(await pdf('first.pdf', ['First']));
-  await expect(sheet).toBeVisible();
-  await page.getByRole('link', { name: 'jackofsome' }).click();
-  await context.setOffline(true);
-  await site.drop(rawPdf('letter.pdf', {
-    ...rawPages(['']),
-    3: '<< /Font << /F1 6 0 R >> >>',
-    5: stream('BT /F1 30 Tf 60 742 Td <738B4F1F> Tj ET'),
-    ...outsideFont(6),
-  }));
-  await page.getByRole('button', { name: 'Fill and sign PDF', exact: true }).click();
-  const message = page.getByRole('alert');
-  const reason = 'There is no connection. We will try again as soon as it is back.';
-  await expect(message).toHaveText(reason);
+for (const where of ['in a browser of today', 'in an old one']) {
+  test(`one message is enough when a page and the new file both wait for the connection: ${where}`, async ({ page, site }) => {
+    // Chromium and Safari have words of their own for it as well.
+    site.expectError(/Error: offline|Failed to load resource/);
+    const sheet = page.getByRole('region', { name: 'Page 1' });
+    if (where === 'in an old one') await ageBrowser(page);
+    await site.open('/pdf-sign');
+    // Whatever it takes to open a file is here from then on.
+    await site.drop(await pdf('first.pdf', ['First']));
+    await expect(sheet).toBeVisible();
+    await page.getByRole('link', { name: 'jackofsome' }).click();
+    const connect = await disconnect(page, where);
+    await site.drop(rawPdf('letter.pdf', {
+      ...rawPages(['']),
+      3: '<< /Font << /F1 6 0 R >> >>',
+      5: stream('BT /F1 30 Tf 60 742 Td <738B4F1F> Tj ET'),
+      ...outsideFont(6),
+    }));
+    await page.getByRole('button', { name: 'Fill and sign PDF', exact: true }).click();
+    const message = page.getByRole('alert');
+    const reason = 'There is no connection. We will try again as soon as it is back.';
+    await expect(message).toHaveText(reason);
 
-  // In a font that is not here either.
-  await site.clickAt(sheet.locator('[data-tool]'), [120, 300], 595);
-  await page.keyboard.type('سلام');
-  await download(page).click();
-  await expect(message).toHaveText(`The file has not been saved yet. Your changes are still here. ${reason}`);
+    // In a font that is not here either.
+    await site.clickAt(sheet.locator('[data-tool]'), [120, 300], 595);
+    await page.keyboard.type('سلام');
+    await download(page).click();
+    await expect(message).toHaveText(`The file has not been saved yet. Your changes are still here. ${reason}`);
 
-  const saved = await site.download(() => context.setOffline(false));
-  expect(saved.name).toBe('letter-filled.pdf');
-  await expect(sheet).not.toContainText('This page cannot be shown whole yet.');
-  await expect(message).toBeHidden();
-});
+    const saved = await site.download(connect);
+    expect(saved.name).toBe('letter-filled.pdf');
+    await expect(sheet).not.toContainText('This page cannot be shown whole yet.');
+    await expect(message).toBeHidden();
+  });
+}

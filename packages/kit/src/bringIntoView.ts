@@ -62,6 +62,22 @@ export function bringIntoView(message: HTMLElement | null): void {
   if (message) queueMicrotask(() => whenLetGo(() => (isAtWork() && !message.closest('dialog') ? keepForLater(message) : leadTo(message))));
 }
 
+/** How many messages of the following kind are on the page. */
+let missing = 0;
+
+/**
+ * The same for a message that a file of the site is missing or long in coming, if it has a place of its own on the page. As
+ * long as it is there, the one that floats over the page is not shown (tokens.css): that one says less, and one is enough.
+ * The styles could find that out by themselves with `:has()`, but Firefox 115 does not know it, and showed both.
+ */
+export function bringMissingIntoView(message: HTMLElement | null): (() => void) | undefined {
+  if (!message) return;
+  bringIntoView(message);
+  const count = (more: number) => void document.body.toggleAttribute('data-missing', (missing += more) > 0);
+  count(1);
+  return () => count(-1);
+}
+
 /**
  * The same for a message that undo can bring back. That is no reason to take anybody away from where they are, so only the
  * first one about each of these things counts.

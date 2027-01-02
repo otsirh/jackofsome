@@ -1,6 +1,6 @@
 import {
-  accentColors, bringIntoView, builtIn, Dropzone, isLang, kitMessages, LangContext, LANGS, LeftOutContext, loadLanguage, loadOnce,
-  Notices, Sentence, setApart, TakenContext, toolStorage, Trouble, UnseenNotice, useLang, useMessages, useNames, usePageFiles, useSettled,
+  accentColors, bringIntoView, bringMissingIntoView, builtIn, Dropzone, isLang, kitMessages, LangContext, LANGS, LeftOutContext, loadLanguage,
+  loadOnce, Notices, Sentence, setApart, TakenContext, toolStorage, Trouble, UnseenNotice, useLang, useMessages, useNames, usePageFiles, useSettled,
   useSlow, type Lang, type ToolManifest,
 } from '@jackofsome/kit';
 import {
@@ -102,7 +102,7 @@ function Page({ onChange }: { onChange: (lang: Lang) => void }) {
       <Notices>
         <InsideApp />
         {awaited && (slow || awaited.error !== undefined) && (
-          <div className="notice shell-notice" ref={bringIntoView}>
+          <div className="notice shell-notice" ref={bringMissingIntoView}>
             {slow ? <p className="trouble" role="alert">{`${t.notYet} ${builtIn[lang].slow}`}</p> : (
               <Trouble
                 key={awaited.lang} error={awaited.error} intro={t.notYet} caution={t.saveFirst} onArrived={() => arrived(awaited.lang)}
