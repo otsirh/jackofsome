@@ -1,3 +1,4 @@
+import '../../../packages/pdf/test/ownWorker.ts';
 import { expect, test } from 'vitest';
 import { codec, jpeg, make, n, noise, run, shownOn, texts } from './helpers.ts';
 

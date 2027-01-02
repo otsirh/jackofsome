@@ -3,6 +3,7 @@ import {
   type PDFObject, type SaveOptions,
 } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import './ownWorker.ts';
 import { describe, expect, test } from 'vitest';
 import { stream } from '../../e2e/src/samples/rawPdf.ts';
 import { load, partsOf, save } from '../src/write.ts';

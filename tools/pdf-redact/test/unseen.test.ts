@@ -7,6 +7,7 @@ import {
 } from '@cantoo/pdf-lib';
 import { deflateSync } from 'node:zlib';
 import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { describe, expect, test } from 'vitest';
 import { check } from '../src/engine/check.ts';
 import { loadOriginal, redact, type Picture } from '../src/engine/redact.ts';

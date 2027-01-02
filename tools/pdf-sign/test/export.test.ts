@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { getDocument, Util } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { attachedInEveryWay, EVERY_WAY, listedIn } from '../../../packages/pdf/test/attached.ts';
 import { exportPdf, UnsupportedCharactersError, type ExportInput } from '../src/engine/export.ts';

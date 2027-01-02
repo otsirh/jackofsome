@@ -1,3 +1,4 @@
+import '../../../packages/pdf/test/ownWorker.ts';
 import { expect, test } from 'vitest';
 import { readPdf, unpackPdf } from '../../../packages/e2e/src/readPdf.ts';
 import { jpeg } from '../../../packages/e2e/src/samples/pictures.ts';

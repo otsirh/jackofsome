@@ -114,17 +114,27 @@ interface Made {
 // ------------------------------------------------------- fonts with one byte for each letter
 
 const SPACE = 32;
+const bytes = (...runs: [from: number, to: number][]) => runs.flatMap(([from, to]) => Array.from({ length: to - from + 1 }, (_, index) => from + index));
 /** The new codes, in the order in which they are given out: first those that are signs in every encoding, and the space never. */
-const BYTES = [[33, 126], [161, 255], [1, 31], [127, 160], [0, 0]].flatMap(([from, to]) => Array.from({ length: to! - from! + 1 }, (_, index) => from! + index));
+const BYTES = bytes([33, 126], [161, 255], [1, 31], [127, 160], [0, 0]);
+/** And those that are no letter for anybody who takes them for one. */
+const NO_LETTERS = bytes([1, 8], [14, 31], [128, 159]);
 
-/** New codes for the letters that are shown, in the order in which they come up, but for those that stay. */
-function renumbered(shown: Shown, stays: (code: number) => boolean): Map<number, number> {
+/**
+ * New codes for the letters that are shown, in the order in which they come up, but for those that stay. A reader may have
+ * nothing but the code to go by. Where that `isGuessed`, it is one that can be taken for no letter.
+ */
+function renumbered(shown: Shown, stays: (code: number) => boolean, isGuessed: (code: number) => boolean = () => false): Map<number, number> {
   // Readers set words further apart wherever there is the code 32, and nowhere else.
   const staying = new Set([...shown.codes].filter((code) => stays(code) || (shown.isSpaced && code === SPACE)));
-  const free = BYTES.filter((code) => !staying.has(code)).values();
-  const codes = new Map([...shown.codes].map((code) => [code, staying.has(code) ? code : free.next().value!] as const));
-  if ([...codes.values()].includes(undefined!)) throw new Error('There are more letters than codes for them');
-  return codes;
+  const taken = new Set(staying);
+  const next = (code: number) => {
+    const free = [...(isGuessed(code) ? NO_LETTERS : []), ...BYTES].find((one) => !taken.has(one));
+    if (free === undefined) throw new Error('There are more letters than codes for them');
+    taken.add(free);
+    return free;
+  };
+  return new Map([...shown.codes].map((code) => [code, staying.has(code) ? code : next(code)] as const));
 }
 
 /** How wide the letters with these codes are, as a font lists it. What is between them has no width. */
@@ -214,7 +224,6 @@ function simple(context: PDFContext, font: PDFDict, shown: Shown): Made {
   const isOther = (code: number) => usual !== undefined && Boolean(meanings?.(code)) && meanings!(code) !== letterNamed(nameIn(usual, code) ?? '');
   const isTrue = !isCounted && !inUsual.some(isOther);
   const isUsual = usual !== undefined && inUsual.every((code) => nameIn(usual, code) !== undefined && !isOther(code) && (meanings?.(code) || (isTrue && (flags & 4) === 0)));
-  const codes = renumbered(shown, (code) => isUsual && inUsual.includes(code));
 
   /**
    * With a table, readers ask for the name of a letter only where the font has an encoding, and only for those that stand in it. In
@@ -241,16 +250,26 @@ function simple(context: PDFContext, font: PDFDict, shown: Shown): Made {
     // Readers take the code itself for the letter then. That may be right, or only a number of this document.
     throw new Error('Nobody knows here what a letter of this font stands for');
   };
-  const letters = Array.from(codes, ([code, next]) => {
+  // In a font of drawings readers ask for the names only as long as it has no table. So it gets none if it had none.
+  const isByName = isDrawn && !meanings;
+  const all = new Map(Array.from(shown.codes, (code) => {
     const found = find(code);
-    return { code: next, ...found, text: textOf(code, found), isAsked: found.name !== undefined && (!meanings || outerName(code) !== undefined) };
+    return [code, { ...found, text: textOf(code, found) }] as const;
+  }));
+  // If nobody knows the name of such a letter, its code is all that there is.
+  const isGuessed = (code: number) => {
+    const { name, text } = all.get(code)!;
+    return text === undefined && (isByName || (name !== undefined && isTelling(name)));
+  };
+  const codes = renumbered(shown, (code) => isUsual && inUsual.includes(code), isGuessed);
+  const letters = Array.from(codes, ([code, next]) => {
+    const letter = all.get(code)!;
+    return { ...letter, code: next, width: widthOf(code), isAsked: letter.name !== undefined && (!meanings || outerName(code) !== undefined) };
   }).sort((one, other) => one.code - other.code);
   const drawn = letters.filter((letter): letter is typeof letter & { id: number } => letter.id !== undefined);
 
   /** The names that the new font has for its letters. */
   const names = new Map<number, string>();
-  // In a font of drawings readers ask for the names only as long as it has no table. So it gets none if it had none.
-  const isByName = isDrawn && !meanings;
   // A name that says what the letter is stays. Any other may say how many there were before it in the document.
   const taken = new Set<string>();
   for (const { code, id, name, text } of program instanceof TrueType ? [] : letters) {
@@ -268,21 +287,25 @@ function simple(context: PDFContext, font: PDFDict, shown: Shown): Made {
     ...(names.size > 0 && { Encoding: { Type: 'Encoding', Differences: differencesOf(names) } }),
   });
   const title = nameOfFont(font, descriptor).replace(PART, '');
-  const all = { codes: drawn.map(({ code }) => code), hasMissing: drawn.length < letters.length };
+  const own = { codes: drawn.map(({ code }) => code), hasMissing: drawn.length < letters.length };
   if (program instanceof Type3) {
     for (const [key, value] of program.with(named, context).entries()) result.set(key, value);
     if (title) result.set(DESCRIPTOR, context.register(saying(OF_FONT, descriptor, context.obj({ Type: 'FontDescriptor', FontName: title, Flags: flags }))));
   } else {
-    const made = program instanceof TrueType ? program.with(drawn.map(({ id }) => id), { ...all, names: drawn.map(({ text }) => nameOfLetter(text)) }) : program.with(named, { ...all, title });
+    const made = program instanceof TrueType ? program.with(drawn.map(({ id }) => id), { ...own, names: drawn.map(({ text }) => nameOfLetter(text)) }) : program.with(named, { ...own, title });
     const tagged = withTag(title, made.bytes);
     result.set(SUBTYPE, name(program instanceof TrueType ? 'TrueType' : 'Type1'));
     result.set(BASE_FONT, name(tagged));
     result.set(DESCRIPTOR, descriptorOf(context, descriptor, { title: tagged, flags: (flags & ~32) | 4, ...made, program, isComposite: false }));
   }
-  const table = letters.map(({ code, name, text, isAsked }) => [code, text || (isAsked && names.get(code) === name ? '' : UNKNOWN)] as const).filter(([, text]) => text);
+  const table = letters.map(({ code, id, name, text, width, isAsked }) => [code, text || (isAsked && names.get(code) === name ? '' : unsaid(program, id, width))] as const)
+    .filter(([, text]) => text);
   if (table.length > 0 && !isByName) result.set(name('ToUnicode'), tableOf(context, table, 1));
   return { font: result, codes };
 }
+
+/** What to say of a letter of which the file says nothing. If there is nothing to see where it is, that is a space: see `markUnnamed`. */
+const unsaid = (program: TrueType | Cff | Type1 | Type3, id: number | undefined, width: number) => (id !== undefined && width > 0 && program.isEmpty(id) ? ' ' : UNKNOWN);
 
 /** What is known of the letter of a code: its number in the font file, if it has one there, and what it is called. */
 type Find = (code: number) => { id?: number; name?: string };
@@ -371,7 +394,9 @@ function composite(context: PDFContext, font: PDFDict, shown: Shown): Made {
   if (program instanceof TrueType) result.set(name('CIDToGIDMap'), hasNumbers ? mapOf(context, drawn.map(({ code }) => code)) : name('Identity'));
   result.set(DESCRIPTOR, descriptorOf(context, descriptor, { title: tagged, flags: numberIn(descriptor.lookup(name('Flags'))) ?? 4, ...made, program, isComposite: true }));
   const main = context.obj({ Type: 'Font', Subtype: 'Type0', BaseFont: tagged, Encoding: isVertical ? 'Identity-V' : 'Identity-H', DescendantFonts: [context.register(result)] });
-  if (meanings || !hasNumbers) main.set(name('ToUnicode'), tableOf(context, Array.from(codes, ([code, next]) => [next, meanings?.(code) || UNKNOWN] as const), 2));
+  if (meanings || !hasNumbers) {
+    main.set(name('ToUnicode'), tableOf(context, all.map(({ code, id }) => [codes.get(code)!, meanings?.(code) || unsaid(program, id, widthOf(code))] as const), 2));
+  }
   return { font: main, codes };
 }
 

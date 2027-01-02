@@ -1,5 +1,6 @@
 import { decodePDFRawStream, PDFDict, PDFDocument, PDFRawStream, PDFString } from '@cantoo/pdf-lib';
 import { deflateSync, inflateSync } from 'node:zlib';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { expect, test } from 'vitest';
 import { rawPages, rawPdf, stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { load } from '../src/engine/compress.ts';

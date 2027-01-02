@@ -1,5 +1,6 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef } from '@cantoo/pdf-lib';
 import { deflateSync } from 'node:zlib';
+import './ownWorker.ts';
 import { describe, expect, test } from 'vitest';
 import { rawPages, rawPdf, stream, type RawOptions, type Stream } from '../../e2e/src/samples/rawPdf.ts';
 import { attach, attachedTo } from '../src/copy/attached.ts';

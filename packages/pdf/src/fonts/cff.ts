@@ -165,6 +165,12 @@ export class Cff {
     return { ...outline, width };
   }
 
+  /** Whether there is nothing to see of a letter. */
+  isEmpty(id: number): boolean {
+    const { box, parts } = this.outline(id);
+    return !box && !parts;
+  }
+
   /** How large all letters are together, in thousandths, and how large they are without the one for what is not there. */
   boxes(): Box[] {
     const own = this.letters.map((_, id) => this.outline(id).box);

@@ -88,7 +88,7 @@ export class TrueType {
     return [own, own.slice(1)].map((boxes) => around(boxes).map((side) => (side * 1000) / this.units) as unknown as Box);
   }
 
-  /** Whether there is anything to see of a letter. */
+  /** Whether there is nothing to see of a letter. */
   isEmpty(id: number): boolean {
     return this.glyph(id).bytes.length === 0;
   }

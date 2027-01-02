@@ -1,6 +1,7 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFPageLeaf, PDFPageTree, PDFRef, StandardFonts, type PDFPage } from '@cantoo/pdf-lib';
 import { isDeepStrictEqual } from 'node:util';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import './ownWorker.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { rawPdf } from '../../e2e/src/samples/rawPdf.ts';
 import type { PageRef } from '../src/page-tree.ts';

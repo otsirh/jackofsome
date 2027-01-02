@@ -809,8 +809,8 @@ While it reads the text of a page, pdf.js keeps a font for as long as its name a
 on the page has fonts of its own, and its `F1` is mostly another one than that of the page around it. So its letters
 were read as others. pdf-redact did not find a name in there, or not the one that was covered there on the other pages,
 and said that it was gone. Now the fonts of a drawing are looked up anew (`lookUpFonts()` in `letters.ts`). What is
-drawn was always right. All that is put behind pdf.js like this is in `behind.ts`, and the unit tests can have it too
-(`packages/pdf/test/ownWorker.ts`).
+drawn was always right. All that is put behind pdf.js like this is in `behind.ts`. The unit tests read PDFs with it too
+(`packages/pdf/test/ownWorker.ts`), and one that takes the plain worker of pdf.js instead fails.
 
 Some programs fill in the fields of a form and leave the drawing of that to whoever opens the file. Preview does it,
 pdf.js does it only if the form says so, and leaves the fields empty otherwise. So `draw()` tells it what is in them
@@ -2412,6 +2412,9 @@ Limitations:
   everywhere, and the text can be read. But some programs number them as they come, from 1 or from 33 on, and pdf.js
   would read "Иван" as `!"#$`. Such a font is known by its numbers, which follow one another without a gap, and its
   letters are "�" too (`packages/pdf/src/unnamed.ts`). If a program leaves gaps, they are taken for what they are not.
+- And some files say it for every letter but the space: there is nothing to see of it, so their program did not mind. But
+  then "Иван Петров" would be "Иван�Петров", and not be found anywhere. So what a file does not name is a space if there is
+  nothing to see of it. The fonts that are made anew say so themselves, for the programs that do not look.
 - The figures of an old style and the small capitals of some fonts have signs of their own, and are read as the figures
   and letters that they are. Any other sign that only a font knows is "�" in a word. On its own, or the same one again
   and again, it is taken for the dot before a line or a little picture, and not mentioned. A letter that the file calls

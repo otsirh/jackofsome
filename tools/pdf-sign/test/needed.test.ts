@@ -1,6 +1,7 @@
 import { PDFBool, PDFDocument, PDFHexString, PDFName, PDFNumber, type PDFFont, type PDFForm, type PDFPage } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { describe, expect, test } from 'vitest';
 import { plainText } from '../src/engine/characters.ts';
 import { exportPdf } from '../src/engine/export.ts';

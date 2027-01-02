@@ -1,6 +1,7 @@
 import { degrees, PDFDocument } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { describe, expect, test } from 'vitest';
 import { keepOnPage, linesOnPage, moved, resized, same, sizeOf, withRoom, withText, type InLines, type Size } from '../src/editor/place.ts';
 import { findBlanks, snapToBlank } from '../src/engine/blanks.ts';

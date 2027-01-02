@@ -1,21 +1,11 @@
-import { readFileSync } from 'node:fs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, expect, test, vi } from 'vitest';
 import { outsideFont, rawPages, rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';
 import { changedPages } from '../src/changed.ts';
 import { draw } from '../src/draw.ts';
-import { tellLanguages } from '../src/letters.ts';
+import { tell } from './ownWorker.ts';
 
 const PDFJS = `${process.cwd()}/node_modules/pdfjs-dist/`;
-
-/** Has the worker hear what the page says. */
-let tell: (message: { data: { lang: string } }) => void = () => {};
-vi.stubGlobal('addEventListener', (_: string, hear: typeof tell) => (tell = hear));
-// Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself. Here it is the very
-// file that the site has, and with the same behind it as in `worker.ts`: nothing outside of it can reach what that needs.
-// The last line is the name that an error in it has. It would have all of the script otherwise.
-const script = `${readFileSync(`${PDFJS}legacy/build/pdf.worker.min.mjs`, 'utf8')}\n(${tellLanguages})(PartialEvaluator);\n//# sourceURL=worker.js`;
-await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(script).toString('base64')}`);
 
 afterEach(() => void vi.restoreAllMocks());
 
@@ -34,7 +24,7 @@ async function written(content: string, {
   font = ANY, other = JAPANESE, catalog = '', damage = ['', ''], site = 'en', useSystemFonts = true, objects = {} as Record<number, string>,
   note = ({ lang }: CanvasRenderingContext2D) => lang as string,
 } = {}): Promise<string[]> {
-  tell({ data: { lang: site } });
+  tell({ lang: site });
   const Resources = '/Resources << /Font << /F1 10 0 R /F2 20 0 R >> /Pattern << /P 5 0 R >> /XObject << /Group 6 0 R >> >>';
   const { bytes } = rawPdf('letters.pdf', {
     1: `<< /Type /Catalog /Pages 2 0 R ${catalog} >>`,

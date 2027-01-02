@@ -5,6 +5,7 @@
 import { PDFDocument, PDFName, PDFRawStream, PDFString, type PDFContext, type PDFPage } from '@cantoo/pdf-lib';
 import { LangContext } from '@jackofsome/kit';
 import { getDocument, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { createElement } from 'react';
 import { prerender } from 'react-dom/static';
 import { describe, expect, test } from 'vitest';

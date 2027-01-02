@@ -1,5 +1,6 @@
 import { PDFDict, PDFDocument, PDFName, PDFNumber, type PDFObject } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { describe, expect, test } from 'vitest';
 import { readPdf, unpackPdf, type PdfBookmark } from '../../../packages/e2e/src/readPdf.ts';
 import { jpeg } from '../../../packages/e2e/src/samples/pictures.ts';

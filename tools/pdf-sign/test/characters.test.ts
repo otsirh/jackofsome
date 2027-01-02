@@ -1,6 +1,7 @@
 import { decodePDFRawStream, PDFBool, PDFDict, PDFDocument, PDFName, type PDFRawStream, type PDFTextField } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { linesOnPage } from '../src/editor/place.ts';
 import { around, named, plainText, seenWith } from '../src/engine/characters.ts';

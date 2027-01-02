@@ -4,6 +4,7 @@ import {
 } from '@cantoo/pdf-lib';
 import { deflateSync } from 'node:zlib';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import './ownWorker.ts';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { duplicate } from '../src/copy/duplicate.ts';
 import { PageCopier } from '../src/copy/pages.ts';
