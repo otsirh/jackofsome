@@ -1,8 +1,13 @@
-import { PDFDict, PDFDocument, PDFName, PDFPage, PDFRawStream, PDFString, type PDFContext, type PDFObject, type PDFRef } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFPage, PDFRawStream, PDFString, type PDFContext, type PDFObject, type PDFRef } from '@cantoo/pdf-lib';
+import { isDeepStrictEqual } from 'node:util';
 import { deflateSync, inflateSync } from 'node:zlib';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test } from 'vitest';
 import { promise } from '../../kit/test/promise.ts';
+import { attach, attachedTo } from '../src/copy/attached.ts';
 import { PageCopier } from '../src/copy/pages.ts';
+import { leaveBehind } from '../src/copy/shared.ts';
+import { load } from '../src/write.ts';
 
 // Whatever hangs on the pages that are left out, no way may lead to it from those that are kept.
 
@@ -10,11 +15,10 @@ const n = PDFName.of;
 type Dict = Extract<NonNullable<Parameters<PDFContext['stream']>[1]>, Record<string, unknown>>;
 
 /** A new file with only these pages of the document, saved and read again. */
-async function keep(doc: PDFDocument, kept: number[], replaced: number[] = []): Promise<PDFDocument> {
+async function keep(doc: PDFDocument, kept: number[]): Promise<PDFDocument> {
   const result = await PDFDocument.create();
   const copier = new PageCopier(result);
-  const standIns = new Map(replaced.map((index) => [index, PDFPage.create(result)]));
-  for (const page of [...copier.copy(doc, kept, standIns), ...standIns.values()]) result.addPage(page);
+  for (const page of copier.copy(doc, kept)) result.addPage(page);
   copier.finish();
   return PDFDocument.load(await result.save());
 }
@@ -23,6 +27,8 @@ async function keep(doc: PDFDocument, kept: number[], replaced: number[] = []): 
 function textIn({ context }: PDFDocument): string {
   return context.enumerateIndirectObjects().flatMap(([, object]) => {
     if (!(object instanceof PDFRawStream)) return [String(object)];
+    const columns = object.dict.lookupMaybe(n('DecodeParms'), PDFDict)?.lookup(n('Columns'), PDFNumber).asNumber();
+    if (columns) return [String(object.dict), inRows(inflateSync(object.contents), columns)];
     const found = [String(object.dict)];
     for (let bytes: Uint8Array | undefined = object.contents; bytes; bytes = inflated(bytes)) found.push(Buffer.from(bytes).toString('latin1'));
     return found;
@@ -34,6 +40,22 @@ function inflated(bytes: Uint8Array): Uint8Array | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** A picture of which only a part was kept is stored as PNG does it: each row as how it differs from what is before and above. */
+function inRows(bytes: Uint8Array, columns: number): string {
+  let [all, above] = ['', new Uint8Array(columns + 1)];
+  for (let start = 0; start < bytes.length; start += columns + 1) {
+    const row = new Uint8Array(columns + 1);
+    for (let at = 1; at <= columns; at++) {
+      const guess = [0, row[at - 1]!, above[at]!, (row[at - 1]! + above[at]!) >> 1][bytes[start]!];
+      if (guess === undefined) throw new Error('This way to store a row is not known here');
+      row[at] = bytes[start + at]! + guess;
+    }
+    all += Buffer.from(row.subarray(1)).toString('latin1');
+    above = row;
+  }
+  return all;
 }
 
 describe('what is only on a page that is left out stays behind', () => {
@@ -444,8 +466,9 @@ describe('what is only on a page that is left out stays behind', () => {
 const COMMANDS = {
   XObject: (name: string) => `/${name} Do`,
   Font: (name: string) => `BT /${name} 9 Tf ET`,
-  ExtGState: (name: string) => `/${name} gs`,
-  Pattern: (name: string) => `/Pattern cs /${name} scn`,
+  // What only says how to paint is not to be seen before something is painted.
+  ExtGState: (name: string) => `/${name} gs 0 0 9 9 re f`,
+  Pattern: (name: string) => `/Pattern cs /${name} scn 0 0 9 9 re f`,
   Shading: (name: string) => `/${name} sh`,
   Properties: (name: string) => `/Span /${name} BDC EMC`,
 };
@@ -455,6 +478,20 @@ const KINDS = Object.keys(COMMANDS) as Kind[];
 const NAMES = ['A', 'B', 'C', 'D'];
 
 type List = { [kind in Kind]?: Record<string, Thing> };
+/** A picture with a word in each of its rows. Where a part of it is drawn, the other rows are cut off, and still in the file. */
+interface Tall {
+  ref: PDFRef;
+  rows: string[];
+}
+const ROWS = 12;
+/** All that is drawn here is as large as this, so that nothing but the part itself cuts anything off. */
+const SIDE = 9;
+/** The rows from one up to another. */
+interface Part {
+  of: Tall;
+  from: number;
+  to: number;
+}
 /** Something that has a word of its own in it, such as WORD12D. */
 interface Thing {
   word: string;
@@ -464,29 +501,46 @@ interface Thing {
   /** What is asked for by name when it is drawn, and the list that it has for that, if it has one. */
   asks: (readonly [Kind, string])[];
   list?: List;
+  shows?: Part[];
   /** Whether it is a font whose letters are in the file. */
   isInside?: boolean;
 }
 interface Field {
   ref: PDFRef;
+  name: string;
   words: string[];
   above?: Field;
   /** A list of its own, for the fonts that it may be filled in with. */
   list?: List;
   /** What the one is called that it says it is to be filled in with. The form has it. */
   font?: string;
+  /** Of several buttons, the one that is chosen. */
+  chosen?: Note;
 }
 interface Note {
   ref: PDFRef;
+  /** Undefined if it is on no page any more, and something still leads to it. */
+  page?: number;
   words: string[];
   looks: Thing[];
   field?: Field;
   /** It comes along only with this page, or with another one in its place. */
   leadsTo?: number;
+  /** How far down on that page. No two places are as far down, so this says which one is meant. */
+  top?: number;
+  /** This is the window of that one. It comes along only if both are on one page: alone it has nothing to show. */
+  comment?: Note;
+  /** Whose words it says: its own, or those of its comment, if it knows that one. */
+  speaker?: Note;
+  /** The first note of its group. To a reader, this one says the same. */
+  first?: Note;
 }
 
-/** A document of pages that share what they can in every way there is, and what should come along with some of them. */
-function maze(doc: PDFDocument, seed: number) {
+/**
+ * A document of pages that share what they can in every way there is, and what should come along with some of them. `on` gets to
+ * know what each word is on. Several documents may have one in common, and then no word is in two of them.
+ */
+function maze(doc: PDFDocument, seed: number, on: Map<string, string>) {
   const { context, catalog } = doc;
   const next = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 32;
   const chance = (share: number) => next() < share;
@@ -495,8 +549,6 @@ function maze(doc: PDFDocument, seed: number) {
   const several = <T>(most: number, make: (index: number) => T): T[] => Array.from({ length: upTo(most) }, (_, index) => make(index));
   const put = (page: PDFPage, entries: Dict) => context.obj(entries).entries().forEach(([key, value]) => page.node.set(key, value));
 
-  /** What each word is on. */
-  const on = new Map<string, string>();
   const word = (what: string) => {
     const own = `WORD${on.size}D`;
     on.set(own, what);
@@ -518,6 +570,10 @@ function maze(doc: PDFDocument, seed: number) {
   const allRef = context.nextRef();
   const made = Object.fromEntries(KINDS.map((kind) => [kind, []])) as unknown as Record<Kind, Thing[]>;
   const layers: Thing[] = [];
+  const talls = several(2, (): Tall => {
+    const rows = Array.from({ length: ROWS }, (_, row) => word(`row ${row + 1} of a tall picture`));
+    return { rows, ref: context.register(context.flateStream(rows.map((own) => own.padEnd(10)).join(''), { Type: 'XObject', Subtype: 'Image', Width: 10, Height: ROWS, ColorSpace: 'DeviceGray', BitsPerComponent: 8 })) };
+  });
   const thing = (kind: Kind, depth: number): Thing => {
     if (made[kind].length > 0 && chance(0.4)) return one(made[kind]);
     const added = make[kind](depth);
@@ -527,8 +583,9 @@ function maze(doc: PDFDocument, seed: number) {
   const listOf = (share: number, depth: number): List => Object.fromEntries(KINDS.filter(() => chance(share)).map((kind) => [
     kind, Object.fromEntries(NAMES.filter(() => chance(share)).map((name) => [name, thing(kind, depth)])),
   ]));
-  const written = (list: List) => context.obj(Object.fromEntries(Object.entries(list).map(([kind, entries]) => [
-    kind, Object.fromEntries(Object.entries(entries).map(([name, { ref }]) => [name, ref])),
+  /** The tall pictures are in each of them, whether anything asks for them or not. */
+  const written = (list: List) => context.obj(Object.fromEntries(Object.entries({ XObject: {}, ...list }).map(([kind, entries]) => [
+    kind, Object.fromEntries([...Object.entries(entries).map(([name, { ref }]) => [name, ref]), ...(kind === 'XObject' ? talls.map(({ ref }, at) => [`T${at}`, ref]) : [])]),
   ])));
   /** The list of the whole file, one that is made for this, or none. */
   const listed = (depth: number): { list?: List; entry: Dict } => {
@@ -538,19 +595,26 @@ function maze(doc: PDFDocument, seed: number) {
     }
     return chance(0.5) ? { list: all, entry: { Resources: allRef } } : { entry: {} };
   };
-  const asking = (): { asks: Thing['asks']; content: string; ref?: PDFRef } => {
+  /** `share` is how often it has a part of a tall picture. */
+  const asking = (share = 0.15): { asks: Thing['asks']; shows: Part[]; content: string; ref?: PDFRef } => {
     const asks = several(3, () => [one(KINDS), one(NAMES)] as const);
-    return { asks, content: asks.map(([kind, name]) => COMMANDS[kind](name)).join('\n') };
+    const shows = talls.filter(() => chance(share)).map((of): Part => {
+      const [from, to] = one([[0, 4], [2, 7], [5, 9], [8, ROWS], [0, ROWS]] as const);
+      return { of, from, to };
+    });
+    const high = SIDE / ROWS;
+    const parts = shows.map(({ of, from, to }) => `q 0 ${SIDE - to * high + 0.1} ${SIDE} ${(to - from) * high - 0.2} re W n ${SIDE} 0 0 ${SIDE} 0 0 cm /T${talls.indexOf(of)} Do Q`);
+    return { asks, shows, content: [...parts, ...asks.map(([kind, name]) => COMMANDS[kind](name))].join('\n') };
   };
   const letters: ReturnType<typeof asking>[] = [];
   const drawing = (what: string, depth: number, entries: Dict): Thing => {
-    const { asks, content } = asking();
+    const { asks, shows, content } = asking();
     const { list, entry } = listed(depth);
     const own = word(what);
     // If this is no layer but a text to be read out, it says nothing here: that is for a part of what is drawn, which asks for it by name.
     const layer = chance(0.1) ? thing('Properties', depth) : undefined;
     const ref = context.register(context.flateStream(`% ${own}\n${content}`, { ...entries, ...entry, ...(layer && { OC: layer.ref }), ...hung() }));
-    return { word: own, ref, asks, list, parts: layer && layers.includes(layer) ? [layer] : [] };
+    return { word: own, ref, asks, shows, list, parts: layer && layers.includes(layer) ? [layer] : [] };
   };
   const form = (what: string, depth: number) => drawing(what, depth, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 9, 9] });
   const plain = (own: string, entries: Dict, parts: Thing[] = []): Thing => ({ word: own, ref: context.register(context.obj({ ...entries, ...hung() })), asks: [], parts });
@@ -570,7 +634,7 @@ function maze(doc: PDFDocument, seed: number) {
       const letter = letters.length > 0 && chance(0.3) ? one(letters) : asking();
       letters.push(letter);
       letter.ref ??= context.register(context.flateStream(`9 0 d0\n${letter.content}`));
-      return { ...plain(own, { Type: 'Font', Subtype: 'Type3', Name: own, CharProcs: { a: letter.ref }, ...entry }), asks: letter.asks, list, isInside: true };
+      return { ...plain(own, { Type: 'Font', Subtype: 'Type3', Name: own, CharProcs: { a: letter.ref }, ...entry }), asks: letter.asks, shows: letter.shows, list, isInside: true };
     },
     ExtGState: (depth) => {
       const [mask, font] = [chance(0.5) && form('a mask', depth + 1), chance(0.2) && thing('Font', depth + 1)];
@@ -589,7 +653,8 @@ function maze(doc: PDFDocument, seed: number) {
     Properties: () => {
       const isLayer = chance(0.6);
       const own = word(isLayer ? 'the name of a layer' : 'what is said instead');
-      const added = plain(own, isLayer ? { Type: 'OCG', Name: PDFString.of(own) } : { ActualText: PDFString.of(own) });
+      // Many programs give their layers the same names.
+      const added = plain(own, isLayer ? { Type: 'OCG', Name: PDFString.of(chance(0.3) ? 'Layer 1' : own), Usage: { CreatorInfo: { Creator: PDFString.of(own), Subtype: 'Artwork' } } } : { ActualText: PDFString.of(own) });
       if (isLayer) layers.push(added);
       return added;
     },
@@ -604,32 +669,50 @@ function maze(doc: PDFDocument, seed: number) {
     const page = doc.addPage([300, 400]);
     const parts = Array.from({ length: 1 + upTo(2) }, (): Thing => {
       if (contents.length > 0 && chance(0.2)) return one(contents);
-      const { asks, content } = asking();
+      const { asks, shows, content } = asking(0.4);
       const own = word(`page ${index + 1}`);
-      contents.push({ word: own, ref: context.register(context.flateStream(`% ${own}\n${content}`)), asks, parts: [] });
+      contents.push({ word: own, ref: context.register(context.flateStream(`% ${own}\n${content}`)), asks, shows, parts: [] });
       return contents.at(-1)!;
     });
-    const list = chance(0.3) ? listOf(0.5, 1) : all;
+    const own = chance(0.3) ? listOf(0.5, 1) : undefined;
     put(page, {
       Contents: parts.map(({ ref }) => ref), ...hung(),
       ...(chance(0.2) && { Thumb: packed('a small picture of a page') }), ...(chance(0.2) && { Vendor_Data: packed('an entry that nobody knows') }),
     });
-    // Some have no list, and then it is the one above them that counts.
+    // Some have no list, and then it is the one above them that counts. That one also has what is of a kind that their own list lacks.
     page.node.delete(n('Resources'));
-    if (list !== all || chance(0.5)) page.node.set(n('Resources'), list === all ? allRef : written(list));
-    return { page, contents: parts, list, notes: [] as Note[] };
+    if (own || chance(0.5)) page.node.set(n('Resources'), own ? written(own) : allRef);
+    return { page, contents: parts, list: own ? { ...all, XObject: {}, ...own } : all, notes: [] as Note[] };
   });
   catalog.Pages().set(n('Resources'), allRef);
 
   const somewhere = () => upTo(pages.length - 1);
-  const addNote = (index: number, entries: Dict, { words = [], looks = [], ...more }: Partial<Note> = {}): Note => {
-    const own = word(`a note on page ${index + 1}`);
+  /** Places that have a name, which may tell what is there. Every file has one that is called the same. */
+  const places = Array.from({ length: 2 + upTo(2) }, (_, at) => {
+    const [own, page] = [word('the name of a place'), somewhere()];
+    // No two are as far down, and all of them are on the page.
+    const top = Number(own.slice(4, -1)) / 10;
+    return { name: at === 0 ? 'here' : own, page, top, goal: [pages[page]!.page.ref, 'XYZ', 0, top, 0] };
+  });
+  const toPlace = (): Dict => ({ S: 'GoTo', D: PDFString.of(one(places).name) });
+  for (const { page } of pages) {
+    if (chance(0.3)) put(page, { AA: { [one(['O', 'C'])]: toPlace() } });
+    // A page may show what is on it one after the other.
+    if (chance(0.2)) put(page, { PresSteps: { Type: 'NavNode', NA: toPlace(), Next: { Type: 'NavNode', PA: toPlace() } } });
+  }
+
+  const addNote = (page: number | undefined, entries: Dict, { words = [], looks = [], ...more }: Partial<Note> = {}): Note => {
+    const own = word(page === undefined ? 'a note that was removed' : `a note on page ${page + 1}`);
     const shown = entries.AP ? [] : several(3, () => form('the look of a note', 1));
     const AP = Object.fromEntries(shown.map(({ ref }, at) => [['N', 'R', 'D'][at]!, ref]));
-    const ref = context.register(context.obj({ Type: 'Annot', Rect: [0, 0, 9, 9], Contents: PDFString.of(own), AP, ...hung(), ...entries }));
-    const note = { ref, words: [own, ...words], looks: [...shown, ...looks], ...more };
-    pages[index]!.page.node.addAnnot(ref);
-    pages[index]!.notes.push(note);
+    const hints = entries.Subtype === 'Widget' && chance(0.3) ? [word('the hint of a field')] : [];
+    const ref = context.register(context.obj({
+      Type: 'Annot', Rect: [0, 0, SIDE, SIDE], Contents: PDFString.of(own), AP, ...(hints[0] && { TU: PDFString.of(hints[0]) }), ...hung(),
+      // Most are for everybody to see, some are hidden, and some are only for paper.
+      F: one([4, 4, 4, 2, 36]), ...entries,
+    }));
+    const note = { ref, page, words: [own, ...hints, ...words], looks: [...shown, ...looks], ...more };
+    if (page !== undefined) pages[page]!.notes.push(note);
     return note;
   };
   const allNotes = () => pages.flatMap(({ notes }) => notes);
@@ -639,39 +722,83 @@ function maze(doc: PDFDocument, seed: number) {
     addNote(somewhere(), { Subtype: 'Redact', RO: cover.ref }, { looks: [cover] });
   });
   several(4, () => {
-    const leadsTo = somewhere();
-    const Dest = [pages[leadsTo]!.page.ref, 'Fit'];
-    addNote(somewhere(), { Subtype: 'Link', ...(chance(0.5) ? { Dest } : { A: { S: 'GoTo', D: Dest } }) }, { leadsTo });
+    const { name, page: leadsTo, top, goal } = one(places);
+    const to = chance(0.5) ? PDFString.of(name) : goal;
+    addNote(somewhere(), { Subtype: 'Link', ...(chance(0.5) ? { Dest: to } : { A: { S: 'GoTo', D: to } }) }, { leadsTo, top });
   });
-  // An answer to a note, which may be on another page, or on none any more.
-  const removed = context.register(context.obj({ Type: 'Annot', Subtype: 'Text', Rect: [0, 0, 9, 9], Contents: text('a note that was removed') }));
-  several(3, () => addNote(somewhere(), { Subtype: 'Text', IRT: one([removed, ...allNotes().map(({ ref }) => ref)]) }));
+  // An answer to a note, or one of a group with another comment. That may be on another page, or on none any more.
+  const comments: Note[] = [];
+  several(6, () => {
+    const [first, answered, author] = [chance(0.3) ? one(comments) : undefined, chance(0.3) ? one([...comments, ...allNotes()]) : undefined, word('the author of a comment')];
+    const to = first ?? answered;
+    comments.push(addNote(chance(0.85) ? somewhere() : undefined, {
+      Subtype: one(['Text', 'Stamp']), T: PDFString.of(author), ...(to && { IRT: to.ref }), ...(first && { RT: 'Group' }),
+    }, { words: [author], first }));
+  });
+  // The window of a comment may be anywhere too, and one of the two may not know of the other.
+  for (const comment of comments) {
+    if (chance(0.3)) continue;
+    const isKnownTo = one(['both', 'both', 'the window', 'the comment']);
+    const window = addNote(one([comment.page, comment.page, somewhere(), undefined]), { Subtype: 'Popup', AP: {}, ...(isKnownTo !== 'the comment' && { Parent: comment.ref }) }, { comment, speaker: isKnownTo !== 'the comment' ? comment : undefined });
+    if (isKnownTo !== 'the window') context.lookup(comment.ref, PDFDict).set(n('Popup'), window.ref);
+  }
 
   // --------------------------------------------------------------------- form
 
   const fields: Field[] = [];
-  const above = chance(0.5) ? { ref: context.nextRef(), words: [word('the first half of a name')] } : undefined;
-  const newField = (words: string[]): Field => ({ ref: context.nextRef(), words, above: above && chance(0.5) ? above : undefined, list: chance(0.3) ? all : undefined });
-  const entriesOf = ({ above, list }: Field): Dict => ({ ...(above && { Parent: above.ref }), ...(list && { DR: allRef }) });
-  const addField = (entries: Dict, words: string[], notes: (field: Field) => Note[]): void => {
-    const field = newField(words);
-    context.assign(field.ref, context.obj({ ...entriesOf(field), ...hung(), ...entries, Kids: notes(field).map(({ ref }) => ref) }));
+  /** Each of these only once in a file, but other files have them too. */
+  const usual = ['Name', 'Amount', 'Town'];
+  const named = (what: string, words: string[] = []): { name: string; words: string[] } => {
+    if (usual.length > 0 && chance(0.3)) return { name: usual.pop()!, words };
+    const name = word(what);
+    return { name, words: [name, ...words] };
+  };
+  const above: Field | undefined = chance(0.5) ? { ref: context.nextRef(), ...named('the first half of a name') } : undefined;
+  /** Some programs list only a part of what is under a field, something else, or nothing. */
+  const isAboveOdd = chance(0.2);
+  const newField = (what: string, words: string[] = []): Field => ({ ref: context.nextRef(), ...named(what, words), above: above && chance(0.5) ? above : undefined, list: chance(0.3) ? all : undefined });
+  const entriesOf = ({ name, above, list }: Field): Dict => ({
+    // Some programs also give a field the number that says how many pages a list has.
+    T: PDFString.of(name), ...(above && { Parent: above.ref }), ...(list && { DR: allRef }), ...(chance(0.2) && { Count: upTo(2) }),
+  });
+  /** What is listed under a field. Something else is there only if that says itself where it belongs. */
+  const listing = (refs: PDFRef[], isOdd: boolean): Dict => {
+    const others = allNotes().flatMap(({ ref, field }) => (!field || context.lookup(ref, PDFDict).has(n('Parent')) ? ref : []));
+    return isOdd ? one<Dict>([{}, { Kids: [] }, { Kids: others.length > 0 ? [one(others)] : [] }, { Kids: refs.slice(1) }]) : { Kids: refs };
+  };
+  /** A place says which field it belongs to. Some programs forget that, and then only the list of the field says it. */
+  const placeOf = ({ ref, above }: Field, isOdd: boolean): Dict => ({ Subtype: 'Widget', ...((isOdd || (above && isAboveOdd) || chance(0.8)) && { Parent: ref }) });
+  const addField = (field: Field, entries: Dict, notes: Note[], isOdd: boolean): void => {
+    const hint = chance(0.4) ? word('the hint of a field') : undefined;
+    if (hint) field.words.push(hint);
+    context.assign(field.ref, context.obj({ ...entriesOf(field), ...(hint && { TU: PDFString.of(hint) }), ...hung(), ...entries, ...listing(notes.map(({ ref }) => ref), isOdd) }));
+    fields.push(field);
+  };
+  /** With only one place, the two are mostly written as one. */
+  const addPlaced = (field: Field, entries: Dict, more: Partial<Note> = {}): void => {
+    field.ref = addNote(somewhere(), { ...entriesOf(field), Subtype: 'Widget', ...entries }, { ...more, field }).ref;
     fields.push(field);
   };
   several(4, () => {
-    const [name, value] = [word('the name of a field'), word('what is filled in')];
-    addField({ FT: 'Tx', T: PDFString.of(name), V: PDFString.of(value) }, [name, value], (field) =>
-      Array.from({ length: 1 + upTo(2) }, () => addNote(somewhere(), { Subtype: 'Widget', Parent: field.ref }, { field })));
+    const value = word('what is filled in');
+    const field = newField('the name of a field', [value]);
+    const entries = { FT: 'Tx', V: PDFString.of(value) };
+    const isOdd = chance(0.3);
+    if (chance(0.4)) addPlaced(field, entries);
+    else addField(field, entries, Array.from({ length: 1 + upTo(2) }, () => addNote(somewhere(), placeOf(field, isOdd), { field })), isOdd);
   });
-  // Buttons of which one is chosen. Each has a name for that, and what it stands for is in the list of the group.
+  // Buttons of which one is chosen. Each has a name for that, and what it stands for is in the list of the group, in the same order.
   several(2, () => {
-    const name = word('the name of a group');
-    const buttons = Array.from({ length: 2 + upTo(2) }, () => ({ state: word('a button that is chosen'), stands: word('what a button stands for') }));
-    addField({ FT: 'Btn', Ff: 1 << 15, T: PDFString.of(name), V: one(buttons).state, DV: one(buttons).state, Opt: buttons.map(({ stands }) => PDFString.of(stands)) }, [name], (field) =>
-      buttons.map(({ state, stands }) => {
-        const looks = [form('a button', 1), form('a button that is not chosen', 1)];
-        return addNote(somewhere(), { Subtype: 'Widget', Parent: field.ref, AS: 'Off', AP: { N: { [state]: looks[0]!.ref, Off: looks[1]!.ref } } }, { field, words: [state, stands], looks });
-      }));
+    const [field, isOdd] = [newField('the name of a group'), chance(0.3)];
+    const buttons = Array.from({ length: 2 + upTo(2) }, () => ({ state: word('a button that is chosen'), stands: isOdd ? undefined : word('what a button stands for') }));
+    const notes = buttons.map(({ state, stands }) => {
+      const looks = [form('a button', 1), form('a button that is not chosen', 1)];
+      return addNote(somewhere(), { ...placeOf(field, isOdd), AS: 'Off', AP: { N: { [state]: looks[0]!.ref, Off: looks[1]!.ref } } }, { field, words: [state, ...(stands ? [stands] : [])], looks });
+    });
+    const chosen = upTo(buttons.length - 1);
+    field.chosen = notes[chosen];
+    const Opt = buttons.flatMap(({ stands }) => (stands ? [PDFString.of(stands)] : []));
+    addField(field, { FT: 'Btn', Ff: 1 << 15, V: buttons[chosen]!.state, DV: one(buttons).state, ...(!isOdd && { Opt }) }, notes, isOdd);
   });
 
   // ----------------------------------------------------------------- actions
@@ -693,26 +820,22 @@ function maze(doc: PDFDocument, seed: number) {
     () => ({ S: 'ResetForm', Fields: fields.map(({ ref }) => ref) }),
     () => ({ S: 'Hide', T: allNotes().map(({ ref }) => ref) }),
     () => ({ S: 'GoTo', D: [pages[somewhere()]!.page.ref, 'Fit'], SD: [element, 'Fit'] }),
+    toPlace,
     () => ({ S: 'GoToDp', Dp: run }),
     () => (threads.length > 0 ? { S: 'Thread', ...(chance(0.5) ? { D: one(threads).ref } : { B: one(one(threads).beads) }) } : {}),
     () => ({ S: 'SetOCGState', State: ['Toggle', ...layers.map(({ ref }) => ref)] }),
   ])();
   several(4, () => {
-    const [name, address] = [word('the name of a button'), word('an address')];
-    const icon = form('the icon of a button', 1);
-    const field = newField([name]);
-    const note = addNote(somewhere(), {
-      ...entriesOf(field), Subtype: 'Widget', FT: 'Btn', Ff: 1 << 16, T: PDFString.of(name), MK: { I: icon.ref },
-      A: { ...action(), Next: [action(), { S: 'URI', URI: PDFString.of(address) }] },
-    }, { field, words: [address], looks: [icon] });
-    field.ref = note.ref;
-    fields.push(field);
+    const [address, icon] = [word('an address'), form('the icon of a button', 1)];
+    addPlaced(newField('the name of a button'), {
+      FT: 'Btn', Ff: 1 << 16, MK: { I: icon.ref }, A: { ...action(), Next: [action(), { S: 'URI', URI: PDFString.of(address) }] },
+    }, { words: [address], looks: [icon] });
   });
-  if (above) context.assign(above.ref, context.obj({ T: PDFString.of(above.words[0]!), Kids: fields.filter((field) => field.above).map(({ ref }) => ref) }));
+  if (above) context.assign(above.ref, context.obj({ T: PDFString.of(above.name), ...listing(fields.filter((field) => field.above).map(({ ref }) => ref), isAboveOdd) }));
 
   // A script says the names of other fields. Where these do not come along, their names must not either.
   for (const field of fields) {
-    const names = Array.from({ length: 1 + upTo(2) }, () => one(fields)).map(({ above, words }) => `"${[...(above?.words ?? []), words[0]].join('.')}"`);
+    const names = Array.from({ length: 1 + upTo(2) }, () => one(fields)).map(({ above, name }) => `"${[...(above ? [above.name] : []), name].join('.')}"`);
     const script = chance(0.7) ? `AFSimple_Calculate("SUM", new Array (${names.join(', ')}));` : `event.value = getField(${names[0]} + row).value;`;
     const JS = chance(0.5) ? PDFString.of(script.replace(/[()]/g, '\\$&')) : context.register(context.flateStream(script));
     if (chance(0.7)) context.lookup(field.ref, PDFDict).set(n('AA'), context.obj({ [one(['C', 'F', 'Fo'])]: { S: 'JavaScript', JS } }));
@@ -720,49 +843,74 @@ function maze(doc: PDFDocument, seed: number) {
   const CO = fields.filter(() => chance(0.5)).map(({ ref }) => ref);
 
   const formList = chance(0.5) ? all : listOf(0.5, 1);
+  const fonts = Object.keys(formList.Font ?? {});
+  // What the whole form says of its letters. It goes for the fields that say nothing of theirs, or something that is no text.
+  const usualFont = fonts.length > 0 && chance(0.7) ? one(fonts) : undefined;
   for (const field of fields) {
-    if (!formList.Font || chance(0.5)) continue;
-    field.font = one(Object.keys(formList.Font));
-    context.lookup(field.ref, PDFDict).set(n('DA'), PDFString.of(`/${field.font} 9 Tf 0 g`));
+    const own = fonts.length > 0 && chance(0.5) ? one(fonts) : undefined;
+    field.font = own ?? usualFont;
+    if (own) context.lookup(field.ref, PDFDict).set(n('DA'), PDFString.of(`/${own} 9 Tf 0 g`));
+    else if (chance(0.3)) context.lookup(field.ref, PDFDict).set(n('DA'), one([PDFNumber.of(0), PDFString.of('')]));
   }
-  catalog.set(n('AcroForm'), context.obj({ CO, DR: formList === all ? allRef : written(formList), Fields: [...(above ? [above] : []), ...fields.filter((field) => !field.above)].map(({ ref }) => ref) }));
+  catalog.set(n('AcroForm'), context.obj({
+    CO, DR: formList === all ? allRef : written(formList), ...(usualFont && { DA: PDFString.of(`/${usualFont} ${5 + upTo(3)} Tf 0 g`) }),
+    Fields: [...(above ? [above] : []), ...fields.filter((field) => !field.above)].map(({ ref }) => ref),
+  }));
   catalog.set(n('OCProperties'), context.obj({ OCGs: layers.map(({ ref }) => ref), D: { Name: text('the name of a set of layers'), Order: layers.map(({ ref }) => ref) } }));
   catalog.set(n('Threads'), context.obj(threads.map(({ ref }) => ref)));
   catalog.set(n('Outlines'), context.obj({ First: { Title: text('a bookmark'), Dest: [pages[somewhere()]!.page.ref, 'Fit'] } }));
   catalog.set(n('StructTreeRoot'), context.obj({ Type: 'StructTreeRoot', K: [element] }));
+  const attached = [word('a file that is attached'), word('the name of a file')] as const;
   catalog.set(n('Names'), context.obj({
-    EmbeddedFiles: { Names: [text('the name of a file'), { Type: 'Filespec', EF: { F: packed('a file') } }] },
-    Dests: { Names: [text('the name of a place'), [pages[somewhere()]!.page.ref, 'Fit']] },
+    EmbeddedFiles: { Names: [PDFString.of('data.xml'), { Type: 'Filespec', F: PDFString.of('data.xml'), EF: { F: context.register(context.flateStream(deflateSync(attached[0]))) } },
+      PDFString.of(attached[1]), { Type: 'Filespec', EF: { F: context.register(context.flateStream(deflateSync(`${attached[1]} again`))) } }] },
+    Dests: { Names: places.flatMap(({ name, goal }) => [PDFString.of(name), goal]) },
   }));
+  // Not one by one: pdf-lib gives the page a list of fonts on the way, and that one would count, though there is nothing in it.
+  for (const { page, notes } of pages) if (notes.length > 0) put(page, { Annots: notes.map(({ ref }) => ref) });
+  // Nobody says how deep the list of pages may be nested, and readers find the pages all the same.
+  if (chance(0.03)) {
+    const [root, line] = [catalog.Pages(), Array.from({ length: 6000 }, () => context.nextRef())];
+    const listed = root.Kids();
+    line.forEach((ref, at) => context.assign(ref, context.obj({ Type: 'Pages', Count: pages.length, Parent: line[at - 1] ?? catalog.get(n('Pages'))!, Kids: at === line.length - 1 ? listed : [line[at + 1]!] })));
+    for (const { page } of pages) page.node.set(n('Parent'), line.at(-1)!);
+    root.set(n('Kids'), context.obj([line[0]!]));
+  }
 
   // ------------------------------------------------------------ what is right
 
+  const hasField = (index: number) => pages[index]!.notes.some(({ field }) => field);
   /**
    * The words of the pages that are kept, and of all that these ask for. Some of the others have a new page in their place. The
    * same may be drawn inside of one thing and of another, and each of them has lists of its own. `isTogether` is for a file that
    * was made as if all of these lists were around it wherever it is drawn: it may have more in it than any reader looks for.
+   * Of the tall pictures it says which rows there are to be seen, now or ever, and which of them no reader misses.
    */
-  const expected = (kept: number[], replaced: number[], isTogether: boolean): Set<string> => {
+  const expected = (
+    kept: number[], replaced: number[], isTogether: boolean, hasForm = kept.some(hasField),
+  ): { words: Set<string>; rows: Map<Tall, Set<number>>; sure: Map<Tall, Set<number>> } => {
     const words = new Set<string>();
+    const [rows, sure] = [new Map<Tall, Set<number>>(), new Map<Tall, Set<number>>()];
     /** The lists of all that something is drawn in, on one page. What asks for the same and has the same list is the same to a reader. */
-    let ways: { asks: Thing['asks']; list?: List; around: Set<List> }[] = [];
-    const gather = ({ word, parts, asks, list }: Thing, lists: Iterable<List>): void => {
+    let ways: { asks: Thing['asks']; list?: List; around: Set<List>; isSure: boolean }[] = [];
+    const gather = ({ word, parts, asks, list, shows = [] }: Thing, lists: Iterable<List>, isSure = true): void => {
       words.add(word);
-      for (const part of parts) gather(part, lists);
+      for (const { of, from, to } of shows) for (const all of isSure ? [rows, sure] : [rows]) for (let row = from; row < to; row++) all.set(of, (all.get(of) ?? new Set()).add(row));
+      for (const part of parts) gather(part, lists, isSure);
       const around = new Set(lists);
       if (list) around.delete(list);
-      const known = ways.filter((one) => one.asks === asks && one.list === list).map((one) => one.around);
-      if (known.some((before) => [...around].every((one) => before.has(one)))) return;
-      if (isTogether) for (const one of known.flatMap((before) => [...before])) around.add(one);
-      ways.push({ asks, list, around });
+      const known = ways.filter((one) => one.asks === asks && one.list === list);
+      if (known.some((before) => (before.isSure || !isSure) && [...around].every((one) => before.around.has(one)))) return;
+      if (isTogether) for (const one of known.flatMap((before) => [...before.around])) around.add(one);
+      ways.push({ asks, list, around, isSure });
       for (const [kind, name] of asks) {
         const found = list?.[kind]?.[name];
         // Readers do not agree on where to look for what its own list lacks, or if it has none. So it is there for all of them.
-        for (const other of found ? [found] : [...around].map((one) => one[kind]?.[name])) if (other) gather(other, list ? [list, ...around] : around);
+        const others = found ? [found] : [...new Set([...around].flatMap((one) => one[kind]?.[name] ?? []))];
+        for (const other of others) gather(other, list ? [list, ...around] : around, isSure && (other === found || (!list && others.length === 1)));
       }
     };
-    const isThere = ({ leadsTo }: Note) => leadsTo === undefined || kept.includes(leadsTo) || replaced.includes(leadsTo);
-    const hasForm = kept.some((index) => pages[index]!.notes.some(({ field }) => field));
+    const isThere = comesAlong(kept, replaced);
     for (const index of kept) {
       const { contents, list, notes } = pages[index]!;
       ways = [];
@@ -779,23 +927,148 @@ function maze(doc: PDFDocument, seed: number) {
       const named = notes.filter(isThere).map(({ field }) => field?.font);
       if (hasForm) for (const [called, font] of Object.entries(formList.Font ?? {})) if (!font.isInside || named.includes(called)) gather(font, [formList]);
     }
-    return words;
+    return { words, rows, sure };
   };
-  return { on, expected };
+  const comesAlong = (kept: number[], replaced: number[]) => ({ leadsTo, comment, page }: Note): boolean =>
+    (leadsTo === undefined || kept.includes(leadsTo) || replaced.includes(leadsTo)) && (!comment || comment.page === page);
+  return { expected, comesAlong, pages, talls, attached };
 }
 
-promise('of a document in which everything has a word of its own, those of the kept pages come along, and no others', {
+/** What a person gets to know of a note through pdf.js, if it is there for them to see. */
+interface Told {
+  kind: string;
+  says?: string;
+  by?: string;
+  type?: string;
+  value?: unknown;
+  hint?: string;
+  /** Of the letters that something is filled in with. */
+  size?: number;
+  /** How far down the place is that it leads to. */
+  top?: number;
+  /** The same number for the places of one field. */
+  field?: number;
+}
+type PdfjsNote = { id: string; subtype: string; contentsObj?: { str: string }; titleObj?: { str: string }; dest?: unknown } & {
+  fieldType?: string; fieldName?: string; fieldValue?: unknown; alternativeText?: string; defaultAppearanceData?: { fontSize: number };
+};
+async function notesOn(bytes: Uint8Array, indexes: Iterable<number>): Promise<PdfjsNote[][]> {
+  const doc = await getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
+  const notes: PdfjsNote[][] = [];
+  for (const index of indexes) notes.push(await (await doc.getPage(index + 1)).getAnnotations({ intent: 'any' }) as PdfjsNote[]);
+  await doc.loadingTask.destroy();
+  return notes;
+}
+const toldOf = ({ subtype, contentsObj, titleObj, fieldType, fieldValue, alternativeText, defaultAppearanceData, dest }: PdfjsNote, field?: number): Told => ({
+  // What a field is called may get a number, if several files have one of that name.
+  kind: subtype, says: contentsObj?.str, by: fieldType ? undefined : titleObj?.str, type: fieldType, value: fieldValue, hint: alternativeText, field,
+  size: defaultAppearanceData?.fontSize, top: subtype === 'Link' && Array.isArray(dest) ? Math.round(dest[3] * 10) / 10 : undefined,
+});
+/** Numbers whatever it is asked about, each thing in the order in which it came up. */
+const numbering = () => {
+  const met = new Map<unknown, number>();
+  return (one: unknown): number => met.set(one, met.get(one) ?? met.size).get(one)!;
+};
+
+/** The places of fields to which no list of the form leads. Whoever begins with that one does not know of them. */
+function unlistedIn(doc: PDFDocument): string[] {
+  const listed = new Set<PDFObject | undefined>();
+  const open = [doc.catalog.lookupMaybe(n('AcroForm'), PDFDict)?.lookup(n('Fields'))];
+  for (const list of open) {
+    for (const field of list instanceof PDFArray ? list.asArray().map((ref) => doc.context.lookup(ref)) : []) {
+      if (field instanceof PDFDict && !listed.has(field)) open.push(field.lookup(n('Kids')));
+      listed.add(field);
+    }
+  }
+  const notes = doc.getPages().flatMap(({ node }) => node.Annots()?.asArray() ?? []).map((ref) => doc.context.lookup(ref, PDFDict));
+  return notes.filter((note) => note.lookup(n('Subtype')) === n('Widget') && !listed.has(note)).map(String);
+}
+
+/** The library pauses after every few objects for a page to stay alive. Here nobody waits for that. */
+const AT_ONCE = { objectsPerTick: Infinity };
+
+promise('of documents in which everything has a word of its own, joined or not, those of the kept pages come along and say the same, and no others do', {
   rounds: 40,
-  // Every page is kept, left out, or left out with another one in its place.
-  make: (next) => ({ seed: next(65536), fate: Array.from({ length: 5 }, () => next(3)) }),
-  keep: async ({ seed, fate }) => {
-    const made = await PDFDocument.create();
-    const { on, expected } = maze(made, seed);
-    const bytes = await made.save({ updateFieldAppearances: false });
-    const [kept, replaced] = [0, 1].map((what) => fate.flatMap((one, index) => (one === what ? [index] : []))) as [number[], number[]];
-    const found = new Set(textIn(await keep(await PDFDocument.load(bytes), kept, replaced)).match(/WORD\d+D/g));
-    const [needed, allowed] = [expected(kept, replaced, false), expected(kept, replaced, true)];
-    const named = (words: Iterable<string>, others: Set<string>) => [...words].filter((word) => !others.has(word)).map((word) => `${word}: ${on.get(word)}`);
-    expect({ tooMany: named(found, allowed), missing: named(needed, found) }).toEqual({ tooMany: [], missing: [] });
+  // Up to three files. Each of their pages is kept, left out, left out with another one in its place, or kept twice.
+  make: (next) => Array.from({ length: 1 + Math.max(0, next(4) - 1) }, () => ({ seed: next(65536), isAttached: next(2) === 1, fate: Array.from({ length: 5 }, () => next(4)) })),
+  keep: async (files) => {
+    const on = new Map<string, string>();
+    const [needed, allowed] = [new Set<string>(), new Set<string>()];
+    const need = (words: Iterable<string>) => [...words].forEach((word) => needed.add(word));
+    const allow = (words: Iterable<string>) => [...words].forEach((word) => allowed.add(word));
+    const before: Told[][] = [];
+    const [fieldNumber, nameNumber] = [numbering(), numbering()];
+
+    const result = await PDFDocument.create();
+    const copier = new PageCopier(result);
+    const [attachments, added, later]: [Parameters<typeof attach>[1], PDFPage[], PDFPage[]] = [[], [], []];
+    for (const { seed, isAttached, fate } of files) {
+      const made = await PDFDocument.create();
+      const { expected, comesAlong, pages, talls, attached } = maze(made, seed, on);
+      const bytes = await made.save({ updateFieldAppearances: false, addDefaultPage: false, ...AT_ONCE });
+      const kept = fate.flatMap((one, index) => (one === 0 ? [index] : one === 3 ? [index, index] : []));
+      const [out, replaced] = [1, 2].map((what) => fate.flatMap((one, index) => (one === what ? [index] : []))) as [number[], number[]];
+      const chosen = [...kept, ...replaced];
+
+      // As the tools do it.
+      const doc = await load(bytes, null, { pages: pages.map(({ page: { ref } }) => ({ num: ref.objectNumber, gen: 0 })) });
+      if (isAttached && chosen.length > 0) {
+        attachments.push(...attachedTo(doc));
+        need(attached);
+        allow(attached);
+      }
+      const named = await leaveBehind(doc, chosen);
+      const standIns = new Map(replaced.map((index) => [index, PDFPage.create(result)]));
+      for (const page of standIns.values()) page.setSize(300, 400);
+      added.push(...copier.copy(doc, kept, standIns));
+      later.push(...standIns.values());
+
+      const [needs, may] = [expected(kept, replaced, false), expected(kept, replaced, true)];
+      need(needs.words);
+      allow(may.words);
+      const everywhere = [...pages.keys()];
+      const [stay, leave] = [expected(chosen, everywhere, true).rows, expected(out, everywhere, false).rows];
+      for (const tall of talls) {
+        if (!may.rows.has(tall)) continue;
+        need([...needs.sure.get(tall) ?? []].map((row) => tall.rows[row]!));
+        const isNamed = named.some((index) => kept.includes(index) && expected([index], everywhere, true, true).rows.has(tall));
+        // One row more on each side stays, because readers mix those at an edge with the next ones.
+        const isSecret = (row: number) => leave.get(tall)?.has(row) && ![row - 1, row, row + 1].some((near) => stay.get(tall)?.has(near));
+        allow(tall.rows.filter((_, row) => isNamed || !isSecret(row)));
+      }
+
+      const there = comesAlong(kept, replaced);
+      const isKept = (note: Note) => note.page !== undefined && kept.includes(note.page) && there(note);
+      for (const [at, told] of (await notesOn(bytes, kept)).entries()) {
+        const notes = new Map(pages[kept[at]!]!.notes.filter(there).map((note) => [`${note.ref.objectNumber}R`, note]));
+        before.push(told.filter(({ id }) => notes.has(id)).map((one) => {
+          const note = notes.get(one.id)!;
+          const { first, words: [own, author] } = note.speaker ?? note;
+          return {
+            ...toldOf(one, note.field && fieldNumber(note.field)), top: note.top,
+            // Without the first one of its group it speaks for itself.
+            ...(first && !isKept(first) && { says: own, by: author }),
+            // What a button that is gone stands for is nobody's answer any more.
+            ...(note.field?.chosen && !isKept(note.field.chosen) && { value: 'Off' }),
+          };
+        }));
+      }
+    }
+    for (const page of [...added, ...later]) result.addPage(page);
+    copier.finish();
+    attach(result, attachments);
+    const saved = await result.save(AT_ONCE);
+
+    const doc = await PDFDocument.load(saved, { parseSpeed: Infinity });
+    const found = new Set(textIn(doc).match(/WORD\d+D/g));
+    const after = (await notesOn(saved, before.keys())).map((notes) => notes.map((one) => toldOf(one, one.fieldType ? nameNumber(one.fieldName) : undefined)));
+    const changed = before.flatMap((notes, page) => {
+      const now = after[page]!;
+      if (now.length !== notes.length) return [`notes on page ${page + 1}: ${notes.map(({ kind }) => kind)} => ${now.map(({ kind }) => kind)}`];
+      return notes.flatMap((was, at) => (Object.keys(was) as (keyof Told)[]).filter((key) => !isDeepStrictEqual(was[key], now[at]![key]))
+        .map((key) => `${key} of a ${was.kind} on page ${page + 1}: ${JSON.stringify(was[key])} => ${JSON.stringify(now[at]![key])}`));
+    });
+    const told = (words: Iterable<string>, others: Set<string>) => [...words].filter((word) => !others.has(word)).map((word) => `${word}: ${on.get(word)}`);
+    expect({ tooMany: told(found, allowed), missing: told(needed, found), changed, unlisted: unlistedIn(doc) }).toEqual({ tooMany: [], missing: [], changed: [], unlisted: [] });
   },
 });
