@@ -33,8 +33,8 @@ const texts: Texts = {
     tap: 'Acum atinge colțul opus.',
   },
   target: {
-    click: 'Acum fă clic pe ce trebuie să indice. Esc anulează.',
-    tap: 'Acum atinge ce trebuie să indice.',
+    click: 'Acum fă clic pe ce trebuie să indice săgeata. Esc anulează.',
+    tap: 'Acum atinge ce trebuie să indice săgeata.',
   },
 
   keys: {

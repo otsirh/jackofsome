@@ -12,7 +12,7 @@ const texts: Texts = {
   unread: 'Ceva de pe această pagină nu poate fi afișat aici. Rămâne în fișier.',
   unshown: 'Această pagină nu poate fi afișată aici. Conținutul ei rămâne în fișier.',
   pagesMissing: 'Acest PDF nu este complet: lipsesc unele pagini. Fișierul nou va avea doar paginile rămase. Dacă ai nevoie de cele care lipsesc, descarcă PDF-ul din nou sau cere să ți se trimită altul.',
-  print: 'Pentru a imprima, descarcă PDF-ul și imprimă acel fișier.',
+  print: 'Ca să tipărești, descarcă PDF-ul și tipărește acel fișier.',
   portfolio: 'Acest PDF este un portofoliu: documentele din el sunt fișiere atașate, iar acest instrument lucrează doar cu coperta. Salvează-le pe cele de care ai nevoie cu Adobe Reader și deschide-le aici.',
   wrapper: 'Acest PDF este doar o copertă. Documentul propriu-zis se află în el și este protejat: îl pot deschide doar anumite persoane sau programe, nu și acest instrument. Dacă la tine se deschide cu alt program și proprietarul permite acest lucru, salvează de acolo o copie fără această protecție sau tipărește-l în PDF și deschide fișierul nou aici.',
   lockedFiles: 'Fișierele atașate la acest PDF sunt protejate cu parolă. Nu se vor regăsi în fișierul nou, dar le poți deschide în continuare din original, de exemplu cu Adobe Reader.',

@@ -20,7 +20,7 @@ const texts: Texts = {
   show: 'Arată în text',
   ordinarySpaces: 'Înlocuiește cu spații obișnuite',
   more: (count: number) => `Arată încă ${count}`,
-  missing: (count: number) => `Neimprimate: încă ${count}`,
+  missing: (count: number) => `Netipărite: încă ${count}`,
   beginning: 'Acesta este doar începutul textului. Cu „Copiază” sau „Descarcă” îl obții în întregime.',
   moreText: 'Arată mai mult',
   count: {
@@ -37,7 +37,7 @@ const texts: Texts = {
     unexpected: (found: string) => `„${found}” nu poate fi aici.`,
     'trailing-comma': () => 'Există o virgulă în plus după ultimul element.',
     'missing-comma': () => 'Lipsește o virgulă înaintea acestui loc.',
-    'missing-colon': () => 'Lipsesc două puncte între cheie și valoare.',
+    'missing-colon': () => 'Lipsește semnul două puncte între cheie și valoare.',
     'single-quotes': (found: string) => `Ghilimeaua ${found} nu merge în JSON. E nevoie de ghilimele duble drepte: "`,
     'unquoted-key': () => 'Cheia trebuie pusă între ghilimele duble.',
     comment: () => 'JSON nu poate conține comentarii.',

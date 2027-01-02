@@ -16,7 +16,7 @@ const texts: Texts = {
     tooLarge: 'Această imagine este prea mare pentru acest browser. Alege o limită mai mică pentru latura lungă.',
   },
   capped: 'Acest browser nu are loc pentru o imagine atât de mare, așa că a ieșit mai mică.',
-  clean: 'Fișierele noi nu păstrează nimic de la cameră, de exemplu locul unde a fost făcută fotografia.',
+  clean: 'Fișierele noi nu păstrează nimic de la cameră, nici măcar locul unde a fost făcută fotografia.',
 };
 
 export default texts;

@@ -32,8 +32,8 @@ const texts: Texts = {
   short: (limit: string) => `Nu se poate ajunge la ${limit}. Mai mic de atât nu se poate.`,
   cannot: 'Acest fișier nu poate fi micșorat.',
   rest: (size: string) => `${size} din fișier sunt text, fonturi, desene și imagini de tipuri care rămân neschimbate.`,
-  floor: 'Imaginile sunt cât de mici le face acest instrument. Și mai mici, iar scrisul mărunt din ele nu s-ar mai putea citi.',
-  gaveUp: 'Unele imagini nu au putut fi salvate din nou: poate browserul nu are destulă memorie. Încearcă în alt browser sau pe un calculator.',
+  floor: 'Acest instrument nu face imaginile mai mici de atât: altfel, scrisul mărunt din ele nu s-ar mai putea citi.',
+  gaveUp: 'Unele imagini nu au putut fi salvate din nou: poate browserul nu are destulă memorie. Încearcă în alt browser sau pe un computer.',
   broken: (count: number) => plural('ro', count, {
     one: `${count} imagine din fișier este incompletă sau deteriorată, așa că a rămas neschimbată.`,
     few: `${count} imagini din fișier sunt incomplete sau deteriorate, așa că au rămas neschimbate.`,
