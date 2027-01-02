@@ -79,7 +79,7 @@ export async function assemble(
       pictured.set(page.index, made);
     }
     try {
-      const doc = await load(source.bytes, source.password, { pages: source.pages });
+      const doc = await load(source.bytes, source.password, { pages: source.pages, givenUp: signal });
       signal?.throwIfAborted();
       if (withAttached.has(id)) attached.push(...attachedTo(doc));
       // If a page was chosen twice, a bookmark leads to the first of them, so that one is put in last.

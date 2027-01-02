@@ -28,15 +28,15 @@ function dropOddNames(doc: PDFDocument): boolean {
  * or a note, and does not even draw it. That happens if the name of a field is no text, or if a field is not where the file
  * says. What this gives back has none of these names, and every object in its place.
  */
-export async function loadMended(bytes: Uint8Array, password: string | null): Promise<PDFDocument> {
-  const doc = await load(bytes, password);
+export async function loadMended(bytes: Uint8Array, password: string | null, givenUp?: AbortSignal): Promise<PDFDocument> {
+  const doc = await load(bytes, password, { givenUp });
   if (dropOddNames(doc)) return doc;
   // The list of contents leads astray. If that kept it from a page, pdf.js would look through the file. For a field it does not.
-  const found = await load(bytes, password, { isListWrong: true }).catch(() => null);
+  const found = await load(bytes, password, { isListWrong: true, givenUp }).catch(() => null);
   return found && dropOddNames(found) ? found : doc;
 }
 
 /** A copy of such a file. It takes a library that opening a file can do without, so this is fetched only if a file needs it. */
-export async function mendForm(bytes: Uint8Array, password: string | null): Promise<Uint8Array> {
-  return save(await loadMended(bytes, password));
+export async function mendForm(bytes: Uint8Array, password: string | null, givenUp?: AbortSignal): Promise<Uint8Array> {
+  return save(await loadMended(bytes, password, givenUp));
 }

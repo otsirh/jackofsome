@@ -1,3 +1,5 @@
+import { lacksRoom } from './blame.ts';
+import { mendBrotli, unpackForPage } from './brotli.ts';
 import { REFUSING } from './endless.ts';
 import { lookUpFonts, tellFontsApart, tellLanguages, tellUnknown } from './letters.ts';
 import { NAMED } from './named.ts';
@@ -12,6 +14,8 @@ import { filledIn, findFilledIn, valuesAmong } from './xfa.ts';
  * it would never come to an end with.
  */
 export const BEHIND = [
+  `(${mendBrotli})(BrotliStream, PredictorStream, NullStream, Stream, Parser, Page);`,
+  `(${unpackForPage})(pdfjsWorker, Parser, Stream, Dict, ${lacksRoom}, globalThis);`,
   `(${tellLanguages})(PartialEvaluator);`,
   `(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, FontRendererFactory, ${areCounted}, ${isOnlyRoom}, ${JSON.stringify([...NAMED])});`,
   `(${tellUnknown})(PartialEvaluator);`,

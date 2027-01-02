@@ -150,14 +150,14 @@ async function faultIn(bytes: Uint8Array, givenUp?: AbortSignal): Promise<OpenFa
 /** The same file with a list of all pages that are in it. If none can be made, it is shown as far as pdf.js gets. */
 async function withPagesListed(opened: Opened, givenUp?: AbortSignal): Promise<Opened> {
   const { mendList } = await untilHere(() => import('./lost-pages.ts'), givenUp);
-  const mended = await mendList(opened.bytes, opened.password).catch(() => null);
+  const mended = await mendList(opened.bytes, opened.password, givenUp).catch(() => null);
   return mended ? inPlaceOf(opened, { ...mended, isRelisted: true }, async () => {}, givenUp) : opened;
 }
 
 /** The same file with a form that pdf.js can read. If there is no mending it, the file is shown as it is, and the pages say that they cannot be. */
 async function withFormMended(opened: Opened, givenUp?: AbortSignal): Promise<Opened> {
   const { mendForm } = await untilHere(() => import('./odd-form.ts'), givenUp);
-  const bytes = await mendForm(opened.bytes, opened.password).catch(() => null);
+  const bytes = await mendForm(opened.bytes, opened.password, givenUp).catch(() => null);
   return bytes ? inPlaceOf(opened, { bytes }, (doc) => doc.getFieldObjects(), givenUp) : opened;
 }
 
@@ -224,11 +224,11 @@ function watched<T extends Reopened & Pick<OpenDocument, 'heard'>>(opened: T, kn
 /**
  * Fails if the file cannot be saved. pdf.js, which shows it, forgives more than pdf-lib, which writes it, and that has
  * to come out before anybody works on the file, not after. `pages` are the ones that are shown, if all of them can be.
- * Gives back what pdf-lib has read.
+ * Gives back what pdf-lib has read, for a look at it and not to be saved.
  */
 export async function checkSaving(bytes: Uint8Array, password: string | null, pages?: PageRef[], givenUp?: AbortSignal): Promise<PDFDocument> {
   const writing = await untilHere(() => import('./write.ts'), givenUp);
-  return writing.load(bytes, password, { pages }).catch(async (cause: unknown) => {
+  return writing.load(bytes, password, { pages, givenUp, leavesPictures: true }).catch(async (cause: unknown) => {
     // By now this browser has read the file, so it is the file, whatever kind of error pdf-lib ends with. Except if the
     // browser has no room for it.
     throw lacksRoom(cause) ? orNoRoom(new OpenError('browser', { cause }), bytes.length) : new OpenError(await faultIn(bytes, givenUp), { cause });

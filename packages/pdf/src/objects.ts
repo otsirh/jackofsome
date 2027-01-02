@@ -93,8 +93,11 @@ const CRYPT = name('Crypt');
 /** The name for what is not locked. */
 export const IDENTITY = name('Identity');
 
-/** In which ways a stream is packed, one on top of the other, and what each of them needs to know. */
-export function waysOf(dict: PDFDict, around: Around): [way: PDFName, parms: PDFObject | undefined][] {
+/** One of the ways in which a stream is packed, and what it needs to know. */
+export type Way = [way: PDFName, parms: PDFObject | undefined];
+
+/** In which ways a stream is packed, one on top of the other. */
+export function waysOf(dict: PDFDict, around: Around): Way[] {
   const ways = valueIn(dict, around, F, FILTER);
   const parms = valueIn(dict, around, DP, PARMS);
   if (ways instanceof PDFName) return [[ways, parms]];
@@ -132,6 +135,19 @@ const bare = new WeakMap<PDFRawStream, () => Uint8Array>();
  * an attached file would get longer, and out of a locked document by a byte that nobody has written.
  */
 export const fileIn = (stream: PDFRawStream): Uint8Array => bare.get(stream)?.() ?? stream.contents;
+
+/** Puts something else into a stream, and says in which ways that is packed. */
+export function refill(stream: PDFRawStream, contents: Uint8Array, ways: Way[]): void {
+  const { dict } = stream;
+  const say = (key: PDFName, values: (PDFObject | undefined)[]) => {
+    if (!values.some((value) => value && value !== PDFNull)) dict.delete(key);
+    else dict.set(key, values.length === 1 ? values[0]! : dict.context.obj(values.map((value) => value ?? PDFNull)));
+  };
+  say(FILTER, ways.map(([way]) => way));
+  say(PARMS, ways.map(([, parms]) => parms));
+  stream.updateContents(contents);
+  bare.delete(stream);
+}
 
 /** Unlocks what is in one object. A stream may say itself in which way it is locked, and `named` goes by that. */
 export interface Key {

@@ -7,10 +7,15 @@ import { integerIn, valueIn, waysOf, type Around } from './objects.ts';
 const name = PDFName.of;
 const EARLY_CHANGE = name('EarlyChange');
 
-/** The ways to pack bytes. */
+/** A way to pack bytes that is not undone here, but in the worker of pdf.js. */
+export const BROTLI = name('BrotliDecode');
+/** All the others. */
 const WAYS = [...LONG.values()];
-/** The ways to pack pictures, and one that hardly any program knows yet. */
-const NOT_HERE = ['DCT', 'DCTDecode', 'JPX', 'JPXDecode', 'CCF', 'CCITTFaxDecode', 'JBIG2Decode', 'BrotliDecode'];
+/** The ways to pack pictures. */
+const FOR_PICTURES = ['DCT', 'DCTDecode', 'JPX', 'JPXDecode', 'CCF', 'CCITTFaxDecode', 'JBIG2Decode'];
+
+/** Whether a stream is packed with Brotli, be it under something else. */
+export const isInBrotli = (dict: PDFDict, around: Around): boolean => waysOf(dict, around).some(([way]) => way === BROTLI);
 
 /**
  * What is in a stream that belongs to the file and not to a page: a packed list of contents, or a pack of objects. Of a
@@ -21,7 +26,7 @@ export function unpack({ dict, contents }: PDFRawStream, around: Around): Uint8A
     const Filter = LONG.get(written) ?? written;
     const way = Filter.decodeText();
     if (way === 'FlateDecode') return withoutGuesses(inflate(packed), parms, around);
-    if (NOT_HERE.includes(way)) throw new Error('Nothing but a picture is packed like this');
+    if (FOR_PICTURES.includes(way)) throw new Error('Nothing but a picture is packed like this');
     // Of a word that means nothing pdf.js takes what is there as it is.
     if (!WAYS.includes(Filter)) return packed;
     const early = parms instanceof PDFDict ? integerIn(valueIn(parms, around, EARLY_CHANGE)) : undefined;

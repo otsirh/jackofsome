@@ -1,30 +1,39 @@
 import {
   concatTransformationMatrix, CustomFontEmbedder, PDFArray, PDFCrossRefSection, PDFCrossRefStream, PDFDict, PDFDocument, PDFHeader, PDFInvalidObject, PDFName,
   PDFNull, PDFNumber, PDFPage, PDFPageLeaf, PDFPageTree, PDFParser, PDFRef, PDFStream, PDFStreamWriter, PDFWriter, waitForTick, type PDFContext,
-  type PDFObject, type SaveOptions,
+  type PDFObject, type PDFRawStream, type SaveOptions,
 } from '@cantoo/pdf-lib';
 import { asText } from './bytes.ts';
 import { keysFrom, Locked, type Keys } from './lock.ts';
 import { noteMoved } from './moved.ts';
 import { namedIn, setNumbers } from './numbers.ts';
 import { mendEntries, mendPages, type PageRef } from './page-tree.ts';
-import { Places } from './places.ts';
+import { InBrotli, Places } from './places.ts';
+import { repacker, type Repack } from './repack.ts';
 import { dropVoid } from './signatures.ts';
 
 export { refIn } from './moved.ts';
 
+/** How a file is read. */
 export interface Reading {
-  /** The pages that are shown, as pdf.js gives them (`page.ref`). The document then has exactly these. */
-  pages?: PageRef[];
   /** Whether its list of contents is known to lead astray, so that the file is to be looked through instead. */
   isListWrong?: boolean;
+  /** A file may have to go through a worker first, which takes its time. With this signal that is given up. */
+  givenUp?: AbortSignal;
+  /** Whether nobody is going to save the document. Then there may be pictures in it in a way that only pdf.js can unpack. */
+  leavesPictures?: boolean;
+}
+
+interface ReadingPages extends Reading {
+  /** The pages that are shown, as pdf.js gives them (`page.ref`). The document then has exactly these. */
+  pages?: PageRef[];
 }
 
 /** Where a file begins. Something else may stand before its heading, and pdf.js counts all places from there on. */
 export const headingIn = (bytes: Uint8Array): number => Math.max(0, asText(bytes.subarray(0, 1024)).indexOf('%PDF-'));
 
-/** The files that are to be read as pdf.js reads them, and whether the list of contents of each is wrong. */
-const files = new WeakMap<Uint8Array, boolean>();
+/** The files that are to be read as pdf.js reads them, whether the list of contents of each is wrong, and what gets Brotli out of it. */
+const files = new WeakMap<Uint8Array, { isListWrong: boolean; repack: Repack }>();
 
 /**
  * Opens a file with pdf-lib, to change it and write it again. The password is the one that `openDocument` gives back,
@@ -32,17 +41,18 @@ const files = new WeakMap<Uint8Array, boolean>();
  * another way, or gives up on it. So here it is only given what `Places` has found, and that goes by pdf.js.
  * If only the attached files are locked, they still are in what this gives back (see `lockedFiles`), and so is the lock.
  */
-export async function load(bytes: Uint8Array, password: string | null, { pages, isListWrong }: Reading = {}): Promise<PDFDocument> {
-  const doc = await loadAsItIs(bytes, password, isListWrong);
+export async function load(bytes: Uint8Array, password: string | null, { pages, ...how }: ReadingPages = {}): Promise<PDFDocument> {
+  const doc = await loadAsItIs(bytes, password, how);
   mendPages(doc, pages);
   mendEntries(doc);
   return doc;
 }
 
 /** The same, but with nothing done yet about what is wrong with its pages. */
-export async function loadAsItIs(bytes: Uint8Array, password: string | null, isListWrong = false): Promise<PDFDocument> {
+export async function loadAsItIs(bytes: Uint8Array, password: string | null, { isListWrong = false, givenUp, leavesPictures }: Reading = {}): Promise<PDFDocument> {
   const file = bytes.subarray(headingIn(bytes));
-  files.set(file, isListWrong);
+  const { repack, end } = repacker({ givenUp, leavesPictures });
+  files.set(file, { isListWrong, repack });
   const read = async (key?: string) => {
     const doc = await PDFDocument.load(file, { ignoreEncryption: true, updateMetadata: false, password: key });
     const { Root, Encrypt } = doc.context.trailerInfo;
@@ -50,13 +60,12 @@ export async function loadAsItIs(bytes: Uint8Array, password: string | null, isL
     if (!Root) throw new Locked(doc.context.lookup(Encrypt, PDFDict), PDFNull);
     return doc;
   };
-  const doc = await read(password ?? undefined).catch(async (error: unknown) => {
+  return read(password ?? undefined).catch(async (error: unknown) => {
     // To pdf.js a file with only its attached files locked opens without a password. That is not to say that the empty one is right.
     const open = password === '' ? await read().catch(() => null) : null;
     if (!open) throw error;
     return open;
-  });
-  return doc;
+  }).finally(end);
 }
 
 /**
@@ -70,17 +79,27 @@ const parsers = PDFParser.prototype as unknown as {
 const { parseDocument } = parsers;
 parsers.parseDocument = async function () {
   const { bytes: { bytes: file }, context, cryptoFactory: keys } = this;
-  const isListWrong = files.get(file);
-  if (isListWrong === undefined) return parseDocument.call(this);
+  const how = files.get(file);
+  if (!how) return parseDocument.call(this);
   const [, major, minor] = /^%PDF-(\d+)\.(\d+)/.exec(asText(file.subarray(0, 32))) ?? [];
   if (major && minor) context.header = PDFHeader.forVersion(Number(major), Number(minor));
-  try {
-    await new Places(file, context, isListWrong, keys && keysFrom(keys)).takeAll(() => (this.shouldWaitForTick() ? waitForTick() : undefined));
-  } catch (error) {
-    if (!(error instanceof Locked)) throw error;
-    context.trailerInfo = { Encrypt: error.lock, ID: context.obj([error.id]) };
+  const keyFor = keys && keysFrom(keys);
+  const anew = new Map<number, PDFRawStream>();
+  for (;;) {
+    const places = new Places(file, context, how.isListWrong, keyFor, anew);
+    try {
+      await places.takeAll(() => (this.shouldWaitForTick() ? waitForTick() : undefined), how.repack);
+      return context;
+    } catch (error) {
+      if (error instanceof Locked) {
+        context.trailerInfo = { Encrypt: error.lock, ID: context.obj([error.id]) };
+        return context;
+      }
+      if (!(error instanceof InBrotli)) throw error;
+      await how.repack([...error.streams.values()], places, true);
+      for (const [key, stream] of error.streams) anew.set(key, stream);
+    }
   }
-  return context;
 };
 
 /**

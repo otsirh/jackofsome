@@ -61,8 +61,8 @@ export interface Outcome {
  * does whether the pages have to be listed anew. That gives a copy in which this is done, with
  * a form that pdf.js can read, but one of many files is read again as it came.
  */
-export const load = async (bytes: Uint8Array, password: string | null = null, isRelisted = false): Promise<PDFDocument> =>
-  loadMended(isRelisted ? (await mendList(bytes, password)).bytes : bytes, password);
+export const load = async (bytes: Uint8Array, password: string | null = null, isRelisted = false, signal?: AbortSignal): Promise<PDFDocument> =>
+  loadMended(isRelisted ? (await mendList(bytes, password, signal)).bytes : bytes, password, signal);
 
 /** Written whole and anew. */
 const save = (doc: PDFDocument) => write(doc, { rewrite: true });

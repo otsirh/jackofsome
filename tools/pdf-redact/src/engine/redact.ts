@@ -50,8 +50,8 @@ export class UnreadablePagesError extends Error {
 }
 
 /** Reads the original, for `alsoPictures` and then for `redact`. */
-export async function loadOriginal({ bytes, password, pages }: Original): Promise<PDFDocument> {
-  const doc = await load(bytes, password, { pages });
+export async function loadOriginal({ bytes, password, pages }: Original, givenUp?: AbortSignal): Promise<PDFDocument> {
+  const doc = await load(bytes, password, { pages, givenUp });
   // Two readers may not find the same pages in a damaged file. If this one saw others, or in another
   // order, a picture would take the place of the wrong page, and the right one would stay as it is.
   const same = doc.getPageCount() === pages.length && doc.getPages().every(({ ref }, index) => {

@@ -9,6 +9,7 @@ import { rawPdf, stream, type Stream } from '../../e2e/src/samples/rawPdf.ts';
 import { lyingOn, tellValues } from '../src/lying.ts';
 import type { OpenDocument } from '../src/open.ts';
 import { isReadWhole, listen, LOST, watch, WORDS } from '../src/whole.ts';
+import { inBrotli } from './inBrotli.ts';
 
 const FLATE = '/Filter /FlateDecode';
 const IMAGE = '/Type /XObject /Subtype /Image /Width 8 /Height 8';
@@ -20,6 +21,8 @@ const packed = (text: string, says = '') => stream(new Uint8Array(deflateSync(te
 /** The first two bytes say how it is packed. */
 const spoiled = (text: string, says = '') => ({ dictionary: `${says} ${FLATE}`, body: packed(text).body.fill(0, 0, 1) });
 const half = ({ dictionary, body }: Stream) => ({ dictionary, body: body.subarray(0, body.length >> 1) });
+/** Of Brotli pdf.js shows all or nothing. */
+const halfBrotli = (body: string | Uint8Array, says = '') => half(inBrotli(stream(body, says)));
 const lines = Array.from({ length: 50 }, (_, line) => `BT /Sound 9 Tf 10 ${line * 4} Td (Line ${line ** 3}) Tj ET\n`).join('');
 
 type Objects = Record<number, string | Stream>;
@@ -91,6 +94,8 @@ async function whole(bytes: Uint8Array): Promise<boolean[]> {
 test.each<[string, string | Stream, Objects?, string?]>([
   ['what it draws, whose first byte is wrong', spoiled(lines)],
   ['what it draws, cut in half', half(packed(lines))],
+  ['what it draws, which is in Brotli, and cut in half', halfBrotli(lines)],
+  ['a part of what it draws, which is in Brotli, and cut in half', FILL, { 10: halfBrotli(FILL) }, '/Contents [21 0 R 10 0 R]'],
   ['what it draws, packed in a way that nobody knows', stream(FILL, '/Filter /Strange')],
   ['what it draws, packed, and nothing says so', stream(packed(lines).body)],
   ['a command without all of its numbers', `5 5 re f ${FILL}`],
@@ -103,6 +108,12 @@ test.each<[string, string | Stream, Objects?, string?]>([
   ['colours that run into one another in a way that nobody knows', '/Odd sh', { 10: '<< /ShadingType 99 /ColorSpace /DeviceGray >>' }],
   ['a colour for a press that cannot be reckoned', `/Odd cs 1 scn ${FILL}`, { 10: '[/Separation /Ink /DeviceGray 5]' }],
   ['a drawing in it whose first byte is wrong', '/Odd Do', { 10: spoiled(FILL, DRAWING) }],
+  ['a drawing in it, in Brotli, and cut in half', '/Odd Do', { 10: halfBrotli(FILL, DRAWING) }],
+  ['a picture in Brotli, cut in half', '/Odd Do', { 10: halfBrotli(new Uint8Array(64).map((_, at) => at * at), GRAY) }],
+  ['a picture in Brotli, cut in half, the rows of which were changed', '/Odd Do', { 10: halfBrotli(new Uint8Array(72).map((_, at) => at * at), `${GRAY} /DecodeParms << /Predictor 15 /Columns 8 >>`) }],
+  ['a picture in Brotli, the rows of which were changed in a way that nobody knows', '/Odd Do', { 10: inBrotli(stream(new Uint8Array(64), `${GRAY} /DecodeParms << /Predictor 7 >>`)) }],
+  ['a stencil in Brotli, cut in half', '/Odd Do', { 10: halfBrotli('stencils', `${IMAGE} /ImageMask true`) }],
+  ['what is to be seen of a picture, in Brotli, and cut in half', '/Odd Do', { 10: stream(new Uint8Array(64), `${GRAY} /SMask 11 0 R`), 11: halfBrotli(new Uint8Array(64).map((_, at) => at * at), GRAY) }],
   ['a drawing in it that contains itself', '/Odd Do', { 10: stream(`${FILL} /Odd Do`, `${DRAWING} /Resources << /XObject << /Odd 10 0 R >> >>`) }],
   ['a photo', '/Odd Do', { 10: stream(new Uint8Array(64).fill(9), `${GRAY} /Filter /DCTDecode`) }],
   ['a scan', '/Odd Do', { 10: stream(new Uint8Array(64).fill(9), `${GRAY} /Filter /JPXDecode`) }],
@@ -114,6 +125,7 @@ test.each<[string, string | Stream, Objects?, string?]>([
   ['a font that is not there', WRITE, { 10: '<< /Type /Font /Subtype /Type0 /BaseFont /Any /Encoding /Identity-H >>' }],
   ['the right letters, because the file of the font cannot be read and another one stands in for it', WRITE, { ...withFile('TrueType', 'FontFile2'), 12: ')' }],
   ['a font whose file is none', WRITE, { ...withFile('TrueType', 'FontFile2'), 12: stream('nonsense'.repeat(20)) }],
+  ['a font whose file is in Brotli, and cut in half', WRITE, { ...withFile('TrueType', 'FontFile2'), 12: halfBrotli('nonsense'.repeat(20)) }],
   ['a font of an older kind whose file is none', WRITE, { ...withFile('Type1', 'FontFile'), 12: stream('%!PS-AdobeFont nonsense'.repeat(20), '/Length1 20 /Length2 20 /Length3 0') }],
   ['a letter that is a drawing, and is not there', WRITE, { 10: drawnLetters('/a 11 0 R /b 44 0 R'), 11: stream(`50 0 d0 ${FILL}`) }],
   ['a letter that is a drawing, and has a wrong first byte', WRITE, { 10: drawnLetters('/a 11 0 R /b 12 0 R'), 11: stream(`50 0 d0 ${FILL}`), 12: spoiled(`50 0 d0 ${FILL}`) }],

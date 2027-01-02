@@ -64,7 +64,7 @@ export async function save(
 
   progress({ page: 1, pages: byPage.size });
   const whole = { bytes: pdf.bytes, password: pdf.password, pages: pdf.refs };
-  const original = await loadOriginal(whole);
+  const original = await loadOriginal(whole, givenUp);
   const others = await alsoPictures(original, pdf.doc, byPage);
 
   const pictures = new Map<number, Picture>();
@@ -117,7 +117,7 @@ export async function save(
     });
     if (otherwise.length === 0) break;
     changed += otherwise.length;
-    redacted = await make(await loadOriginal(whole), otherwise);
+    redacted = await make(await loadOriginal(whole, givenUp), otherwise);
   }
   // Opened the way anyone who gets the file will open it.
   const open = (file: Uint8Array) => openDocument(file, '', givenUp);

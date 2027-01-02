@@ -2,8 +2,9 @@
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterAll, beforeAll } from 'vitest';
 import { PDFJS_FOLDER } from '../../e2e/src/readPdf.ts';
-import { rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';
+import { rawPdf, stream, type Stream } from '../../e2e/src/samples/rawPdf.ts';
 import { any, several, type Next } from '../../kit/test/promise.ts';
+import { inBrotli } from './inBrotli.ts';
 
 /** What only one of the three pages has to say: in its text, in a field, in a note, on a stamp, in a bookmark. */
 export const OWN = [['ALPHAONE', 'FIELDONE', 'TOWNONE'], ['BETATWO', 'NOTETWO', 'TITLETWO'], ['GAMMATHREE', 'STAMPTHREE']];
@@ -110,7 +111,8 @@ function addLines(pieces: Record<number, Piece>): void {
   for (const [index, piece] of [7, 18, 9].entries()) pieces[piece]!.draws += ` q ${LINE.x} ${200 - LINE.y - LINE.height} ${LINE.width} ${LINE.height} re W n 1 0 0 1 ${LINE.x} ${136 + 20 * index} cm /Lines Do Q`;
 }
 
-export function rich(wrong: Change[], hasLines = false): Uint8Array {
+/** All its objects, and nothing is packed. */
+export function richObjects(wrong: Change[] = [], hasLines = false): Record<number, string | Stream> {
   const pieces = structuredClone(PIECES);
   for (const { piece, isDrawn, at, is } of wrong) {
     const text = (isDrawn ? pieces[piece]!.draws : pieces[piece]!.says)!;
@@ -119,7 +121,15 @@ export function rich(wrong: Change[], hasLines = false): Uint8Array {
     pieces[piece]![isDrawn ? 'draws' : 'says'] = text.slice(0, place.index) + is + text.slice(place.index + place[0].length);
   }
   if (hasLines) addLines(pieces);
-  return rawPdf('', Object.fromEntries(Object.entries(pieces).map(([number, { says, draws }]) => [number, draws === undefined ? `<< ${says} >>` : stream(draws, says)]))).bytes;
+  return Object.fromEntries(Object.entries(pieces).map(([number, { says, draws }]) => [number, draws === undefined ? `<< ${says} >>` : stream(draws, says)]));
+}
+
+/** Of these no other tool could make anything if they stayed in Brotli: a part of what a page draws, a picture, a drawing, a mask. */
+const IN_BROTLI = new Set([8, 12, 13, 19]);
+
+export function rich(wrong: Change[], hasLines = false): Uint8Array {
+  const objects = Object.entries(richObjects(wrong, hasLines));
+  return rawPdf('', Object.fromEntries(objects.map(([number, object]) => [number, typeof object !== 'string' && IN_BROTLI.has(Number(number)) ? inBrotli(object) : object]))).bytes;
 }
 
 // ------------------------------------------------------- what is seen of it

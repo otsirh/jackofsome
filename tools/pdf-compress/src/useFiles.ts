@@ -110,7 +110,7 @@ export function useFiles(initialFiles: File[], limit: number | null) {
 async function smaller({ file, size, password, isRelisted }: Opened, limit: number, signal: AbortSignal, onProgress: (progress: Progress) => void): Promise<Outcome> {
   const { compress, load } = await untilHere(loadEngine, signal);
   await arrivalOf(file, signal);
-  const doc = await load(await orGivenUp(() => readBytes(file), signal), password, isRelisted);
+  const doc = await load(await orGivenUp(() => readBytes(file), signal), password, isRelisted, signal);
   return compress(doc, size, { limit, recode, signal, onProgress });
 }
 

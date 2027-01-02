@@ -126,6 +126,12 @@ export function decodersFor(bytes: Uint8Array): Set<string> {
   return needed;
 }
 
+/** A worker in which pdf.js runs, for something else than to read a document. Whoever asks for it ends it. */
+export async function workerOfPdfjs(givenUp?: AbortSignal): Promise<Worker> {
+  const { address } = await untilHere(() => start(), givenUp);
+  return new Worker(address, { type: 'module' });
+}
+
 /** A worker in which pdf.js runs, and reads nothing. */
 export interface FreeWorker {
   port: Worker;

@@ -1,0 +1,2 @@
+packages/pdf/e2e/brotli.spec.ts
+--repeat-each=5

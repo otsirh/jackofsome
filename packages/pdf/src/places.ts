@@ -4,8 +4,9 @@ import {
 import { asBytes, asText, lastPlaceOf } from './bytes.ts';
 import { isForFilesOnly, Locked, lockIn, type KeyFor } from './lock.ts';
 import { asObject, CutOff, integerIn, isInteger, isWord, Misplaced, Reader, Unreadable, unreadable, valueIn, Word, type Around, type Key } from './objects.ts';
+import type { Repack } from './repack.ts';
 import { leadsToPages, type FastStart } from './trust.ts';
-import { unpack } from './unpack.ts';
+import { isInBrotli, unpack } from './unpack.ts';
 
 const name = PDFName.of;
 const ROOT = name('Root');
@@ -15,6 +16,7 @@ const ENCRYPT = name('Encrypt');
 const ID = name('ID');
 const TYPE = name('Type');
 const METADATA = name('Metadata');
+const EMBEDDED_FILE = name('EmbeddedFile');
 const OF_THE_FILE = new Set<PDFObject | undefined>(['XRef', 'ObjStm'].map(name));
 
 /** The standard allows no more objects in a file. A higher number is a damaged one, and readers do not go along with it. */
@@ -49,8 +51,18 @@ interface Pack {
   damage?: Unreadable;
 }
 
+/**
+ * Lists of contents, or packs, that are packed with Brotli. That can only be undone elsewhere, and nothing here waits. So
+ * whoever reads the file has them packed anew, and then begins again, with the streams that came of them.
+ */
+export class InBrotli extends Error {
+  constructor(readonly streams: ReadonlyMap<number, PDFRawStream>) {
+    super('A list of contents or a pack has to be packed anew');
+  }
+}
+
 /** What this gives, or nothing where the file cannot be read. */
-function tried<Result>(read: () => Result): Result | undefined {
+export function tried<Result>(read: () => Result): Result | undefined {
   try {
     return read();
   } catch (error) {
@@ -88,20 +100,23 @@ export class Places implements Around {
   private kept?: PDFDict;
   /** Where the file says something about itself, for other programs. */
   private description?: PDFObject;
+  /** What has to be packed anew before this can go on. */
+  private readonly waiting = new Map<number, PDFRawStream>();
 
-  /** `file` begins with its heading, if it has one. */
+  /** `file` begins with its heading, if it has one. `anew`: what was `InBrotli` before, and has been packed anew, if it could be. */
   constructor(
     private readonly file: Uint8Array, readonly context: PDFContext, private readonly isListWrong: boolean,
-    private readonly keyFor?: KeyFor,
+    private readonly keyFor?: KeyFor, private readonly anew: ReadonlyMap<number, PDFRawStream> = new Map(),
   ) {}
 
-  /** Reads everything that counts into the context. `rest` is called after each object, and may wait. */
-  async takeAll(rest: () => Promise<void> | undefined): Promise<void> {
+  /** Reads everything that counts into the context. `rest` is called after each object, and may wait. Nothing stays in Brotli. */
+  async takeAll(rest: () => Promise<void> | undefined, repack: Repack): Promise<void> {
     const { context, places, taken } = this;
     const trailer = this.findTrailer();
     const known = new Set(taken.keys());
     // Before that was known, references to older generations were read as they are written.
     if (this.takesOlder) this.forget();
+    const inBrotli: PDFRawStream[] = [];
     for (const [number, place] of places) {
       if (number < 1 || !this.placeOf(number)) continue;
       const ref = PDFRef.of(number, place.isPacked ? 0 : place.generation);
@@ -109,9 +124,13 @@ export class Places implements Around {
       // pdf-lib leaves out of a new file whatever says that it is a list of contents or a pack. Nothing asks for those of
       // this file any more, and what a page draws is neither, whatever it says.
       if (object instanceof PDFRawStream && OF_THE_FILE.has(tried(() => valueIn(object.dict, this, TYPE)))) object.dict.delete(TYPE);
+      // Of an attached file that is still locked nobody can change a byte.
+      const isLocked = this.kept && object instanceof PDFRawStream && object.dict.get(TYPE) === EMBEDDED_FILE;
+      if (object instanceof PDFRawStream && !isLocked && tried(() => isInBrotli(object.dict, this))) inBrotli.push(object);
       context.assign(ref, object);
       await rest();
     }
+    await repack(inBrotli, this);
     // An object that was taken out is there again if the list still leads to its place in a pack.
     for (const [number, object] of taken) if (!this.placeOf(number)) context.assign(PDFRef.of(number), object);
 
@@ -210,6 +229,8 @@ export class Places implements Around {
     const { objectNumber: number, generationNumber: asked } = ref;
     const { at, generation } = place;
     if (generation !== asked && !(this.takesOlder && generation < asked)) throw new Misplaced('It is there in another generation');
+    const anew = this.anew.get(this.keyOf(at));
+    if (anew) return anew;
     const reader = new Reader(this, this.file, at, end);
     const heading = [reader.next(), reader.next(), reader.next()] as const;
     const word = heading[2] instanceof Word ? heading[2].text : '';
@@ -233,6 +254,35 @@ export class Places implements Around {
     return object;
   }
 
+  /** By this a stream is known that has to be packed anew: its place, below zero once that is unlocked. Before, something else was in it. */
+  private keyOf(at: number): number {
+    return this.lock === undefined ? at : -at;
+  }
+
+  /** Whether this list or pack has to wait until it is packed anew. What could not be is damaged, and then to pdf.js there is nothing in it. */
+  private hasToWait(stream: PDFRawStream, at: number): boolean {
+    if (!isInBrotli(stream.dict, this)) return false;
+    const key = this.keyOf(at);
+    if (this.anew.has(key)) throw new Unreadable('This is packed with Brotli, and damaged');
+    this.waiting.set(key, stream);
+    return true;
+  }
+
+  /** The lists lead to one another, and each says where the next one is without being unpacked. So they can go together. */
+  private waitForLists(): void {
+    if (this.waiting.size > 0) throw new InBrotli(this.waiting);
+  }
+
+  /** One pack has to wait, and so the others go with it. */
+  private waitForPacks(): never {
+    for (const number of new Set(Array.from(this.places.values(), ({ isPacked, at }) => (isPacked ? at : 0)))) {
+      const place = this.placeOf(number);
+      const pack = place && !place.isPacked && tried(() => this.look(PDFRef.of(number)));
+      if (pack instanceof PDFRawStream) tried(() => this.hasToWait(pack, place!.at));
+    }
+    throw new InBrotli(this.waiting);
+  }
+
   private packed(place: Place): PDFObject {
     const { objects, damage } = this.packs.get(place.at) ?? this.openPack(place.at);
     if (damage) throw damage;
@@ -248,6 +298,8 @@ export class Places implements Around {
     const first = dict && integerIn(valueIn(dict, this, name('First')));
     const count = dict && integerIn(valueIn(dict, this, name('N')));
     if (first === undefined || count === undefined || count < 0) throw new Unreadable('This is no pack');
+    const { isPacked, at } = this.placeOf(number)!;
+    if (!isPacked && this.hasToWait(stream as PDFRawStream, at)) this.waitForPacks();
     const plain = unpack(stream as PDFRawStream, this);
     // If it is not really packed, the last object may go on in the file after the end of the stream.
     const place = streams.get(stream as PDFRawStream);
@@ -291,6 +343,7 @@ export class Places implements Around {
     const fast = tried(() => this.fastStart());
     this.lists = [this.lastList(fast)];
     const trailer = this.readLists();
+    this.waitForLists();
     const catalog = trailer && this.catalogOf(trailer);
     if (trailer && catalog && !this.isListWrong && leadsToPages(catalog, this, fast)) return trailer;
     this.lists = [this.lastList(fast)];
@@ -387,9 +440,9 @@ export class Places implements Around {
         this.lists.push(packed);
       }
     } else {
-      const stream = isInteger(first) && isInteger(reader.next()) && isWord(reader.next(), 'obj') && reader.next();
+      const stream = this.anew.get(this.keyOf(at)) ?? (isInteger(first) && isInteger(reader.next()) && isWord(reader.next(), 'obj') && reader.next());
       if (!(stream instanceof PDFRawStream)) throw new Unreadable('There is no list of contents here');
-      this.readPackedList(stream);
+      if (!this.hasToWait(stream, at)) this.readPackedList(stream);
       dict = stream.dict;
       this.newest ??= dict;
     }
@@ -513,6 +566,7 @@ export class Places implements Around {
       this.lists.push(list);
       this.readLists();
     }
+    this.waitForLists();
     return this.chooseTrailer(trailers);
   }
 

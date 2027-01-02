@@ -30,7 +30,7 @@ export async function changedPages(original: Readable, made: Uint8Array, pages: 
 
 /** What each of these pages shows, with swatches in place of the large pictures or with the pictures themselves. */
 async function shownOn({ bytes, password }: Readable, pages: number[], areSwatches: boolean, givenUp?: AbortSignal, look?: Look): Promise<Map<number, string | null>> {
-  const { doc, close } = await openPlainly(areSwatches ? withSwatches(bytes, await load(bytes, password)) : bytes.slice(), password, TOLD_APART, givenUp);
+  const { doc, close } = await openPlainly(areSwatches ? withSwatches(bytes, await load(bytes, password, { givenUp })) : bytes.slice(), password, TOLD_APART, givenUp);
   try {
     const shownOnPage = await shownIn(doc, look);
     const shown = new Map<number, string | null>();

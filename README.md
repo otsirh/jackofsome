@@ -810,6 +810,14 @@ pdf.js does it, also where a step is odd:
   in full.
 - `unpack.ts` and `inflate.ts` unpack the lists and the packs. If one of them is damaged, pdf.js goes on with what
   comes before the damage, to the byte.
+- `repack.ts` takes Brotli out of the file. PDF has had this way to pack a stream since 2026 (`/BrotliDecode`), and
+  hardly any program can read it yet, pdf-lib and the older ones of our browsers among them. But pdf.js has in its
+  worker all that it takes. So one more worker is started, only for a file that turns out to need it, and packs these
+  streams with Flate instead (`unpackForPage()` in `brotli.ts`): first the lists and the packs, which lead to all the
+  rest, and then everything else. What comes after that does not have to know of it, and whoever gets the new file can
+  open it. Only what pdf.js itself cannot unpack stays as it is: a stream that is damaged, or that takes a dictionary of
+  its own or a larger window than pdf.js has. So does one with more than 256 MB in it, and an attached file that is
+  still locked. To pack a page that was scanned in color takes about a second, so `checkSaving()` leaves pictures out.
 - `page-tree.ts` is told which objects of the file the shown pages are (`page.ref` in pdf.js). If the list of pages has
   a mistake in it, the document gets a new list with exactly these. One with nothing wrong in it is never changed. What
   a page takes from above in pdf.js, but would not in pdf-lib, it then says itself. What it has of the wrong kind, such
@@ -884,6 +892,14 @@ how long something takes: a sound scan may be very large, and a phone slow.
 Samples that are reversed, pdf.js turns round right where they lie. If a picture is not packed, they lie in the file
 itself, so it was a negative the next time that it was drawn, on the next page or in another size. `samples.ts` gives
 pdf.js a copy of them.
+
+Before a stream is packed, its rows may be changed so that they pack better: of each byte only the distance from the one
+above it is stored, for example. With Brotli pdf.js does not undo that. A picture came out as noise, and a file whose
+list of contents is packed like this did not open. So `mendBrotli()` in `brotli.ts` undoes it. The next version of
+pdf.js will do so itself, and then this does nothing any more. It also leaves out the end of a line that some programs
+count as a part of the stream. With Flate that does no harm, but with Brotli nothing was left of the stream. And a page
+with damaged contents counts as an empty one, as it does with Flate. Otherwise pdf.js would not say what is written on
+it, and then it could not be covered in pdf-redact either.
 
 A picture in a PDF can be too large for any canvas, like a screenshot of a long chat, or a plan that was scanned. pdf.js
 writes many of those as a BMP and leaves it to the browser to read that in a smaller size. But Chrome reads none with a
@@ -1638,8 +1654,8 @@ begins with that very input. `SECONDS=60` goes on with further ones for a minute
 an ordinary test of its own. What never comes to an end is named too, and then the process is stopped.
 
 The PDF tools get a document with something of everything in it (`packages/pdf/test/rich.ts`), in which one value is
-wrong. What pdf.js showed of it before, it has to show afterwards, and nothing may be left of what was taken out or
-covered. A tool may turn such a file down, but not stumble over it.
+wrong. Some of its streams are packed with Brotli. What pdf.js showed of it before, it has to show afterwards, and
+nothing may be left of what was taken out or covered. A tool may turn such a file down, but not stumble over it.
 
 What `pdf-compress` makes of images is tried apart from that (`tools/pdf-compress/test/random-pictures.test.ts`). Each
 PDF has one or two of them, in any color space, with a palette or a mask, packed in any way or as a JPEG, and in one
@@ -3041,6 +3057,8 @@ and quick, by a few rules:
   would gain about 1 %, so it is not even unpacked.
 - A stream that is damaged or breaks off stays byte for byte, because each reader makes something else of it. So does
   one that is packed in a way that is not known here, and one whose content is in another file.
+- What is packed with Brotli is packed with Flate before all of this (see [damaged PDF files](#damaged-pdf-files)), and
+  that takes more bytes. If the file does not get smaller because of it, the tool says so, as of any other.
 - So does what the file says about itself (XMP). Programs look for it without knowing PDF, and in an archive (PDF/A) it
   must not be packed.
 - An image that is packed as JPEG, CCITT, JBIG2 or JPEG 2000 stays as it is, and only what is around it goes.
