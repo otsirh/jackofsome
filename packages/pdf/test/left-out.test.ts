@@ -1,4 +1,5 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFPage, PDFRawStream, PDFString, type PDFContext, type PDFObject, type PDFRef } from '@cantoo/pdf-lib';
+import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -7,7 +8,12 @@ import { promise } from '../../kit/test/promise.ts';
 import { attach, attachedTo } from '../src/copy/attached.ts';
 import { PageCopier } from '../src/copy/pages.ts';
 import { leaveBehind } from '../src/copy/shared.ts';
+import { REFUSING } from '../src/endless.ts';
 import { load } from '../src/write.ts';
+
+// In some of the files that are made up here two fonts are written in each other, and pdf.js itself would wait for them for ever.
+const script = `${readFileSync(`${process.cwd()}/node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs`, 'utf8')}\n${REFUSING}\n//# sourceURL=worker`;
+await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(script).toString('base64')}`);
 
 // Whatever hangs on the pages that are left out, no way may lead to it from those that are kept.
 

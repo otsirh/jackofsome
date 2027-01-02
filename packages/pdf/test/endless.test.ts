@@ -97,6 +97,21 @@ const drawnBy = (draws: string) => (next: number) => form(draws, `/XObject << /X
 
 const WRITING = 'BT /Odd 20 Tf 10 50 Td <76F4> Tj ET';
 
+/** A font of two letters, each of which is a drawing. Object 20 is written in the font Odd, and object 21 is a plain box. */
+const drawnFont = (inside: string) =>
+  `<< /Type /Font /Subtype /Type3 /FontMatrix [0.001 0 0 0.001 0 0] /FontBBox [0 0 1000 1000] /FirstChar 97 /LastChar 98 /Widths [800 800] ${inside}
+    /Encoding << /Differences [97 /a /b] >> /CharProcs << /a 20 0 R /b 21 0 R >> >>`;
+const LETTERS_DRAWN = { 20: stream('800 0 d0 BT /Odd 300 Tf (b) Tj ET'), 21: stream('800 0 d0 0 0 500 700 re f') };
+/** Two stamps on the page, one in each of the fonts 30 and 31. What lies on a page is read all at the same time, and so are these. */
+const inTwoStamps = (one: string, other: string) => ({
+  ...LETTERS_DRAWN, 30: drawnFont(one), 31: drawnFont(other), 4: '<< /Type /Page /Parent 2 0 R /Contents 6 0 R /Annots [40 0 R 41 0 R] >>',
+  ...Object.fromEntries([0, 1].flatMap((which) => [
+    [40 + which, `<< /Type /Annot /Subtype /Stamp /Rect [0 0 90 90] /AP << /N ${50 + which} 0 R >> >>`],
+    [50 + which, form('BT /Odd 20 Tf 10 50 Td (ab) Tj ET', `/Font << /Odd ${30 + which} 0 R >>`)],
+  ])),
+});
+const withOdd = (number: number) => `/Resources << /Font << /Odd ${number} 0 R >> >>`;
+
 describe('there is an end to it', () => {
   test.each<[string, string, Record<number, string | Stream>]>([
     ['a picture has two billion bits for each value', PICTURE, { 10: picture(`/BitsPerComponent ${MANY}`) }],
@@ -124,6 +139,10 @@ describe('there is an end to it', () => {
     ['each of 25 drawings has the next one twice', '/Odd Do', inEachOther(25, drawnBy('/X Do /X Do'))],
     ['a drawing has the next one 3,000 times, that the next one, and so on', '/Odd Do', inEachOther(4, drawnBy('/X Do '.repeat(3000)))],
     ['each is the mask of the next, twice', '/Odd Do', inEachOther(25, (next) => form('/A gs 0 0 9 9 re f /B gs 0 0 9 9 re f', `/ExtGState << ${['A', 'B'].map((name) => `/${name} << /SMask << /S /Alpha /G ${next} 0 R >> >>`).join(' ')} >>`))],
+    // pdf.js knows a font that is written in itself, and leaves out what is. But not if it begins with two of them at the same time.
+    ['two fonts are written in each other', '', inTwoStamps(withOdd(31), withOdd(30))],
+    ['a font is written in itself', 'BT /Odd 20 Tf 10 50 Td (ab) Tj ET', { ...LETTERS_DRAWN, 10: drawnFont(withOdd(10)) }],
+    ['one is that has no number of its own', 'BT /Odd 20 Tf 10 50 Td (ab) Tj ET', { ...LETTERS_DRAWN, 3: `<< /Font << /Sound 8 0 R /Odd ${drawnFont('')} >> >>` }],
     // pdf.js takes it for one of no length, and draws nothing of the picture.
     ['a row of a packed picture is longer than pdf.js can count', PICTURE, { 10: inRows(`/Predictor 12 /Columns ${MANY}`) }],
   ])('if %s: the page has a loss, and the next one is read', async (_, draws, objects) => {
@@ -166,6 +185,7 @@ describe('all that can be read is read as it always was', () => {
     ['the same little sign in 120,000 places', '/Odd Do '.repeat(120_000), { 10: SIGN }],
     ['a drawing with as many', '/Odd Do', inEachOther(2, drawnBy('/X Do '.repeat(120_000)))],
     ['drawings in one another, and the same ones again', '/Odd Do '.repeat(50), inEachOther(6, drawnBy('/X Do /X Do'))],
+    ['two fonts, and the letters of one have some of the other in them', '', inTwoStamps(withOdd(31), '/Resources << /Font << /Odd 8 0 R >> >>')],
     ['a font with a width for every character that there can be', WRITING, outsideFont(10, { widths: '/W [0 65535 400 30 [500 600] 32 40 700]' })],
     ['one that is written from top to bottom', WRITING, outsideFont(10, { encoding: 'UniGB-UCS2-V', widths: '/W2 [0 65535 -900 400 800 40 [-500 300 700]]' })],
   ])('%s', async (_, draws, objects) => {

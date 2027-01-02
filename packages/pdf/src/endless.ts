@@ -43,9 +43,23 @@ interface Reading {
 
 /** What it reads commands with, the text among them, and the widths of the characters of a font, and their heights. */
 interface Evaluator {
+  xref: { fetchIfRef(object: unknown): unknown };
   getOperatorList(given: Reading): Promise<unknown>;
   getTextContent(given: Reading): Promise<unknown>;
   extractWidths(dict: Entries, ...more: unknown[]): unknown;
+  /** Takes the font by its name, or the font itself. */
+  loadFont(name: string, font: unknown, resources: { get(key: 'Font'): { getRaw(name: string): unknown } | undefined }, ...more: unknown[]): Promise<unknown>;
+  clone(options: object): Evaluator;
+}
+
+/** A font that it has read. If each letter of it is a drawing, `loadType3Data` reads these, with a copy of the evaluator. */
+interface LoadedFont {
+  dict: object;
+  loadType3Data(evaluator: Evaluator, ...more: unknown[]): Promise<void>;
+}
+interface LoadedFonts {
+  prototype: LoadedFont;
+  new(given: { loadedName: string; font: unknown; dict: object }): LoadedFont;
 }
 
 /** What it unpacks something with that is kept in rows, each as what is different from the one before. */
@@ -71,6 +85,7 @@ interface Rows {
 function refuseEndless(
   pictures: Pictures, { prototype: mesh }: { prototype: Mesh }, values: Values,
   { prototype: evaluator }: { prototype: Evaluator }, { prototype: rows }: { prototype: Rows },
+  Loaded: LoadedFonts, NoFont: new (why: string) => unknown,
 ): void {
   /** It counts in 32 bits. Of a longer value it keeps only the end, and that says nothing. */
   const MOST_BITS = 32;
@@ -145,6 +160,50 @@ function refuseEndless(
     };
   }
 
+  // The letters of a font can be drawings, and these can have letters of other fonts in them. pdf.js waits for those fonts first. It
+  // sees if that goes round in a circle from one font, but not if it has begun with two of them at the same time, as with two notes
+  // on a page, or if the font has no number of its own. Then each waits for the other. So whatever would close a circle gets a
+  // font without letters. That is what pdf.js gives as well where it sees it.
+  /** The font whose letters an evaluator reads. */
+  const inLetters = new WeakMap<Evaluator, object>();
+  /** The fonts that have letters of these others in theirs. There is no circle among them. */
+  const needed = new WeakMap<object, Set<object>>();
+  const needs = (one: object, other: object): boolean => {
+    const all = new Set([one]);
+    // It goes on with those that come in meanwhile.
+    for (const font of all) for (const next of needed.get(font) ?? []) all.add(next);
+    return all.has(other);
+  };
+  const { loadType3Data } = Loaded.prototype;
+  Loaded.prototype.loadType3Data = function (around, ...more) {
+    const clone = (options: object) => {
+      const own = around.clone(options);
+      inLetters.set(own, this.dict);
+      return own;
+    };
+    return loadType3Data.call(this, Object.create(around, { clone: { value: clone } }) as Evaluator, ...more);
+  };
+  const { loadFont } = evaluator;
+  evaluator.loadFont = async function (name, given, resources, ...more) {
+    const font = inLetters.get(this);
+    let wanted: unknown;
+    try {
+      wanted = font && this.xref.fetchIfRef(given ?? resources.get('Font')?.getRaw(name));
+    } catch {
+      // Of what it cannot find, pdf.js says so itself.
+    }
+    if (font && wanted instanceof Object) {
+      if (!needed.has(font)) needed.set(font, new Set());
+      const known = needed.get(font)!;
+      if (!known.has(wanted) && needs(wanted, font)) {
+        console.warn(`Warning: loadFont - ignoring font "${name}": No file can mean a font that is written in itself`);
+        return new Loaded({ loadedName: 'g_font_error', font: new NoFont(`Font "${name}" is not available.`), dict: wanted });
+      }
+      known.add(wanted);
+    }
+    return loadFont.call(this, name, given, resources, ...more);
+  };
+
   const { extractWidths } = evaluator;
   evaluator.extractWidths = function (dict, ...more) {
     /** No character of a font has a higher number (ISO 32000-2, Annex C), and no width is as large. */
@@ -168,4 +227,4 @@ function refuseEndless(
 }
 
 /** Only the script of pdf.js itself can reach these. If a new version calls them something else, `endless.test.ts` fails. */
-export const REFUSING = `(${refuseEndless})(PDFImage, MeshStreamReader, PDFFunction, PartialEvaluator, PredictorStream);\n`;
+export const REFUSING = `(${refuseEndless})(PDFImage, MeshStreamReader, PDFFunction, PartialEvaluator, PredictorStream, TranslatedFont, ErrorFont);\n`;

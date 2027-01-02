@@ -793,6 +793,8 @@ in its worker, and refuses what no file can mean, such as a picture with a side 
 picture is left out like any other that cannot be read. Nor can it mean 25 drawings that each have the next one twice: a
 few lines in the file are 16 million drawings on the page then. So what is in a drawing that was there before is read no
 more than 100,000 times for a page. The same little sign in a million places does not count, for a chart can have that.
+And the letters of two fonts can be drawings with letters of the other one in them. Each of the two would wait for the
+other, so what closes such a circle stays empty.
 None of these limits goes by how long something takes: a sound scan may be very large, and a phone slow.
 
 Some programs fill in the fields of a form and leave the drawing of that to whoever opens the file. Preview does it,
