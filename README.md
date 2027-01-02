@@ -693,6 +693,9 @@ field macOS allows Latin keyboards only, so `парола` can be pasted there b
 macOS 27, on 2026-12-25: the other keyboards come back as soon as the field shows its text. Chromium, Brave and Firefox
 contain the same system calls, but there it has not been tried.
 
+What the tools make of a file that asks for a password opens without one, and each of them says so before it is
+downloaded.
+
 A file may lock its pages in one way and its texts in another, leave one of the two open, or say of a single stream how
 it is locked. pdf-lib unlocks all of it in one way, and the pages would come out blank. So for each of them it is told
 which way that is (`lock.ts`), and that goes by pdf.js too.

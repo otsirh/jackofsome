@@ -113,6 +113,12 @@ describe('the check of the finished file', () => {
     expect(await checked(['Žižek'], field((V) => ({ V }), Uint8Array.of(0x99, 0x69, 0x9e, 0x65, 0x6b)))).toEqual({ found: ['Žižek'], closed: [] });
   });
 
+  test('reads what is read out in place of a drawing, also for a short name', async () => {
+    const readOut = (text: string) => ({ doc, node }: PDFPage) => node.set(n('Contents'), stream(doc, bytes(`/Span << /ActualText <${hex(text)}> >> BDC 0 0 9 9 re f EMC`)));
+    expect((await checked(['Иво', '482'], readOut('by Иво, clerk'), readOut('Flat 482, Varna'))).found).toEqual(['Иво', '482']);
+    expect((await checked(['Иво', '482'], readOut('за живота, 14825'))).found).toEqual([]);
+  });
+
   test('reads what programs write for themselves, also for a short name', async () => {
     const own = (text: string, writing: BufferEncoding = 'utf8') => (page: PDFPage) => odd(page, page.doc.context.flateStream(Buffer.from(text, writing)));
     expect(await checked(['Иво', '482'], own('{"by": "Иво", "width": 482}'))).toEqual({ found: ['Иво'], closed: [] });

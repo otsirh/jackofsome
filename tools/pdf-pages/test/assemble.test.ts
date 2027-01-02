@@ -540,6 +540,26 @@ test('a photo that was added twice is in the new file once, on both of its pages
   expect((await PDFDocument.load(same)).getPages().map((added) => added.getRotation().angle)).toEqual([0, 90]);
 });
 
+test('no file brings along its title, its author or what else it says about itself', async () => {
+  const about = (title: string, author: string) => make((doc) => {
+    withText(doc, 'Page');
+    doc.setTitle(title);
+    doc.setAuthor(author);
+    // Most programs say it twice: in the list of the file, and in a description in XML (XMP).
+    const description = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><dc:title>About ${title}</dc:title><dc:creator>By ${author}</dc:creator></x:xmpmeta>`;
+    doc.catalog.set(n('Metadata'), doc.context.register(doc.context.stream(description, { Type: 'Metadata', Subtype: 'XML' })));
+  });
+  const files = [await about('Dismissal', 'Petrova'), await about('Salaries', 'Ivanov')] as const;
+  const words = ['Dismissal', 'Petrova', 'Salaries', 'Ivanov', 'xmpmeta'];
+  const before = (await Promise.all(files.map(everything))).join('\n');
+  for (const word of words) expect(contains(before, word), word).toBe(true);
+
+  const result = await assemble(new Map([['a', pdf(files[0])], ['b', pdf(files[1])]]), [page('a', 0), page('b', 0)]);
+  expect(await texts(result)).toEqual(['Page', 'Page']);
+  const after = await everything(result);
+  for (const word of words) expect(contains(after, word), word).toBe(false);
+});
+
 describe('files that are attached to a document as a whole', () => {
   const withFiles = async (page: string, files: Record<string, string>) => pdf(await make(async (doc) => {
     withText(doc, page);
