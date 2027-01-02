@@ -12,6 +12,16 @@ test('only a picture that moves is said to come out still', async ({ page, site 
   await expect(told).toHaveText([/moving\.gif/, /moving\.png/, /moving\.webp/, /moving\.avif/]);
 });
 
+test('a film in AVIF opens, whatever else it says it is', async ({ page, site, looks }) => {
+  // Firefox opens only one that lists `avif`, and shows the others all the same.
+  await site.open('/resize');
+  await site.drop({ name: 'film.avif', type: 'image/avif', bytes: avif(2, ['avis', 'msf1', 'miaf']) });
+  await page.getByRole('button', { name: 'PNG', exact: true }).click();
+  const saved = await looks.picture(await site.download(page.getByRole('button', { name: 'Download', exact: true })));
+  expect([saved.width, saved.height]).toEqual([16, 16]);
+  expect(saved.at(8, 8)).toBeColor('#e61919', 6);
+});
+
 // Films that all the browsers play: a red frame, and half a second later a blue one.
 // With the red one alone they are a still picture, stored as a film all the same.
 
@@ -59,7 +69,7 @@ function webp(frames: number): Uint8Array {
 }
 
 /** 16 by 16 pixels, as macOS packs them. The first frame is there as a picture too, which is how such files are made, and Firefox asks for it. */
-function avif(count: number): Uint8Array {
+function avif(count: number, kinds = ['avis', 'avif', 'msf1', 'mif1', 'miaf']): Uint8Array {
   const frames = ['12000a0d000000019ff9fff0204040d08032111001d800d34d342000a98e987d7e7a23c8', '12000a0d000000019ff9fff0204040d08032111001d800d34d342000a98e66ce7295e734']
     .slice(0, count).map((data) => Buffer.from(data, 'hex'));
   const box = (type: string, ...content: Part[]) => {
@@ -86,7 +96,7 @@ function avif(count: number): Uint8Array {
       )),
     )),
   );
-  const kind = box('ftyp', 'avis', version, 'avis', 'avif', 'msf1', 'mif1', 'miaf');
+  const kind = box('ftyp', 'avis', version, ...kinds);
   const start = kind.length + picture(0).length + film(0).length + 8;
   return join(kind, picture(start), film(start), box('mdat', ...frames));
 }

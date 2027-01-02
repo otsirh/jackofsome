@@ -1,6 +1,6 @@
 import { LoadError, readBytes } from '@jackofsome/kit';
 import { decodeHeic } from './heic.ts';
-import { isHeic } from './sniff.ts';
+import { isAvif, isHeic } from './sniff.ts';
 import { DrawingError, openSvg } from './svg.ts';
 import { inspect } from './whole.ts';
 
@@ -43,7 +43,25 @@ async function decode(file: Blob, givenUp?: AbortSignal): Promise<ImageBitmap> {
     return await createImageBitmap(file);
   } catch (error) {
     // This also finds out if the file has gone away by now. The browser's error is the same as for one that is damaged.
-    if (!isHeic(await readBytes(file, 64))) throw error;
-    return decodeHeic(file, givenUp);
+    const start = await readBytes(file, 64);
+    if (isHeic(start)) return decodeHeic(file, givenUp);
+    if (isAvif(start)) return openShown(file);
+    throw error;
+  }
+}
+
+/**
+ * Opens what the browser shows in a page. Firefox shows a film in AVIF that does not list `avif` among the kinds of file that
+ * it is, and refuses to open it: many a film lists only `avis`. With damaged files it is as strict here as there.
+ */
+async function openShown(file: Blob): Promise<ImageBitmap> {
+  const image = new Image();
+  const address = URL.createObjectURL(file);
+  try {
+    image.src = address;
+    await image.decode();
+    return await createImageBitmap(image);
+  } finally {
+    URL.revokeObjectURL(address);
   }
 }

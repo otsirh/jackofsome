@@ -63,6 +63,8 @@ export function isHeic(head: Uint8Array): boolean {
   return has(HEVC_BRANDS) || (has(ANY_BRANDS) && !has(AVIF_BRANDS));
 }
 
+export const isAvif = (head: Uint8Array) => brandsOf(head).some((brand) => AVIF_BRANDS.includes(brand));
+
 /** The names by which a layer says that it holds how see-through the picture is, in HEIC and in AVIF. */
 const SEE_THROUGH = ['urn:mpeg:hevc:2015:auxid:1\0', 'urn:mpeg:mpegB:cicp:systems:auxiliary:alpha\0'];
 

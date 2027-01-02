@@ -247,3 +247,34 @@ test('damage of any kind is no reason to fail in another way', async () => {
     }
   }
 });
+
+describe('an AVIF that the browser refuses to open', () => {
+  const film = fileOf(join(ftyp('avis', 'msf1', 'miaf'), box('mdat', noise(500)), box('moov', noise(80))));
+  /** One that shows pictures in a page, or does not, and opens only what it shows there. Returns what happens to the address of the file. */
+  function pickyBrowser(shows: boolean) {
+    strictBrowser();
+    const refuse = createImageBitmap;
+    const log: string[] = [];
+    vi.stubGlobal('Image', class {
+      src = '';
+      decode = () => (log.push(`shows ${this.src}`), shows ? Promise.resolve() : Promise.reject(new DOMException('', 'EncodingError')));
+    });
+    vi.stubGlobal('createImageBitmap', (source: Blob | { src: string }) => ('src' in source ? (log.push(`opens ${source.src}`), Promise.resolve(BITMAP)) : refuse(source)));
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((file) => (file === film ? 'blob:film' : 'blob:another'));
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation((address) => void log.push(`forgets ${address}`));
+    return log;
+  }
+  afterEach(() => void vi.restoreAllMocks());
+
+  test('opens as the page shows it', async () => {
+    const log = pickyBrowser(true);
+    await expect(openImage(film)).resolves.toBe(BITMAP);
+    expect(log).toEqual(['shows blob:film', 'opens blob:film', 'forgets blob:film']);
+  });
+
+  test('does not open if the page cannot show it either', async () => {
+    const log = pickyBrowser(false);
+    await expect(openImage(film)).rejects.toMatchObject({ name: 'EncodingError' });
+    expect(log).toEqual(['shows blob:film', 'forgets blob:film']);
+  });
+});
