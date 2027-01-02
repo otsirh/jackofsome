@@ -544,6 +544,8 @@ export class Site {
    * not fit, so that one run names everything. `except` lets through what only the browser can be blamed for.
    */
   async expectToFit(what: string, { except }: { except?: RegExp } = {}): Promise<void> {
+    // What goes by the size of the window has its own only once the browser has drawn the page in the new one.
+    await this.comeToRest();
     const before = await this.looks();
     const misfits: string[] = [];
     for (const lang of await this.languages()) {
