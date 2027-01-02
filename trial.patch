@@ -1,0 +1,34 @@
+diff --git a/packages/kit/src/usePageFiles.ts b/packages/kit/src/usePageFiles.ts
+index 2c14e0a..9fe3e93 100644
+--- a/packages/kit/src/usePageFiles.ts
++++ b/packages/kit/src/usePageFiles.ts
+@@ -101,10 +101,14 @@ function boxAt({ clientX: x, clientY: y }: DragEvent): Element | undefined {
+   return boxes.find((box) => distance(box) === 0 || !isAwaiting(box)) ?? boxes[0];
+ }
+ 
+-/** One picture that was copied may come in several formats, each as a file called `image`. The first is all that is needed. */
++/**
++ * One picture that was copied may come in several formats, each as a file called `image` that the browser makes at this moment.
++ * The first is all that is needed. Files from a folder can be called that too, but they were there before.
++ */
+ function pastedFiles({ clipboardData }: ClipboardEvent): File[] {
+   const files = filesOf(clipboardData);
+-  return files.every(({ name }) => /^image\.\w+$/.test(name)) ? files.slice(0, 1) : files;
++  const isMadeNow = ({ name, lastModified }: File) => /^image\.\w+$/.test(name) && Date.now() - lastModified < 2000;
++  return files.every(isMadeNow) ? files.slice(0, 1) : files;
+ }
+ 
+ /** The box that a file goes into when it is pasted: the one with the cursor in it, or else the first. */
+diff --git a/tools/resize/src/ResizeTool.tsx b/tools/resize/src/ResizeTool.tsx
+index 3e1d4f9..86f15ca 100644
+--- a/tools/resize/src/ResizeTool.tsx
++++ b/tools/resize/src/ResizeTool.tsx
+@@ -302,7 +302,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
+           return (
+             <FileRow
+               key={item.id} number={index + 1} name={item.file.name} size={isFolder(item.file) ? null : item.file.size}
+-              preview={<span className={css.preview}>{item.preview && <img src={item.preview} alt="" />}</span>}
++              preview={<span className={css.preview}>{item.preview && <img src={item.preview} alt="" draggable={false} />}</span>}
+               facts={
+                 <>
+                   {item.original && <span dir="ltr">{`${item.original.width} × ${item.original.height}`}</span>}

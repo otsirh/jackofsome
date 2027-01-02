@@ -222,10 +222,13 @@ export class Site {
   /**
    * Pastes a file, as after taking a screenshot. `text` is what some programs put beside it: Word copies a
    * paragraph together with a picture of it. The page may not be listening yet, so this goes on until it
-   * takes the file. With `ignored` it is pasted once, and the page has to leave it alone.
+   * takes the file. With `ignored` it is pasted once, and the page has to leave it alone. A picture that was copied is a file
+   * that the browser makes at this moment. `savedAt` is for files that somebody copied from a folder.
    */
-  async paste(files: TestFile | TestFile[], { text, target, ignored = false }: { text?: string; target?: Locator; ignored?: boolean } = {}): Promise<void> {
-    const content = { text, files: asList(files).map((file) => ({ name: file.name, type: fileType(file), bytes: forPage(file) })) };
+  async paste(
+    files: TestFile | TestFile[], { text, target, ignored = false, savedAt }: { text?: string; target?: Locator; ignored?: boolean; savedAt?: number } = {},
+  ): Promise<void> {
+    const content = { text, savedAt, files: asList(files).map((file) => ({ name: file.name, type: fileType(file), bytes: forPage(file) })) };
     const paste = async () => {
       const place = target ? await target.elementHandle() : await this.page.evaluateHandle(() => document.activeElement ?? document.body);
       return this.page.evaluate(pasteInto, { place, content });
@@ -678,13 +681,16 @@ const looksIn = (lang: Lang, scheme: Scheme): PageLooks => ({ lang, dir: lang ==
 
 interface Pasted {
   text: string | undefined;
+  savedAt: number | undefined;
   files: { name: string; type: string; bytes: Uint8Array }[];
 }
 
 /** Runs in the page. Returns whether something there took what was pasted. */
 function pasteInto({ place, content }: { place: Element | null; content: Pasted }): boolean {
   const clipboardData = new DataTransfer();
-  for (const { name, type, bytes } of content.files) clipboardData.items.add(new File([bytes as Uint8Array<ArrayBuffer>], name, { type }));
+  for (const { name, type, bytes } of content.files) {
+    clipboardData.items.add(new File([bytes as Uint8Array<ArrayBuffer>], name, { type, lastModified: content.savedAt ?? Date.now() }));
+  }
   if (content.text !== undefined) clipboardData.setData('text/plain', content.text);
   const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true });
   // Firefox leaves out the files if they are handed over the usual way.

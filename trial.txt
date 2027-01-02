@@ -1,0 +1,15 @@
+apps/web/e2e/anywhere.spec.ts
+tools/pdf-pages/e2e/attached-files.spec.ts
+tools/pdf-compress/e2e/several.spec.ts
+tools/diff/e2e/two-files.spec.ts
+tools/diff/e2e/edited-line-ends.spec.ts
+tools/diff/e2e/boxes.spec.ts
+tools/annotate/e2e/heic-offline.spec.ts
+tools/annotate/e2e/another-image.spec.ts
+tools/json/e2e/file-name.spec.ts
+tools/json/e2e/kept.spec.ts
+tools/json/e2e/anywhere.spec.ts
+packages/pdf/e2e/last-file.spec.ts
+packages/pdf/e2e/pasted-password.spec.ts
+packages/e2e/e2e/site.spec.ts
+tools/resize/e2e/resize.spec.ts

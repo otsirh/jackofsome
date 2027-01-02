@@ -35,6 +35,21 @@ test('a heavy photo comes out under the size asked for', async ({ page, site, lo
   expect(width / height).toBeCloseTo(4 / 3, 1);
 });
 
+// A browser makes a file of the picture that it drags, and the page takes every file that is dropped on it.
+test('a hand that slips on the small picture of a photo does not drag it along', async ({ page, site }) => {
+  await site.open('/resize');
+  await site.drop(photo);
+  const picture = page.getByRole('listitem').locator('img');
+  await expect(picture).toBeVisible();
+  await page.evaluate(() => document.addEventListener('dragstart', () => (document.body.dataset.dragged = '')));
+  const { x, y } = (await picture.boundingBox())!;
+  await page.mouse.move(x + 10, y + 10);
+  await page.mouse.down();
+  await page.mouse.move(x + 120, y + 20, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.locator('body')).not.toHaveAttribute('data-dragged');
+});
+
 test('several images become PNG and come in one archive', async ({ page, site, looks }) => {
   await site.open('/');
   await site.drop([photo, png('екран.png', 300, 200, COLORS)]);

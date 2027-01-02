@@ -302,7 +302,7 @@ export default function ResizeTool({ initialFiles }: ToolProps) {
           return (
             <FileRow
               key={item.id} number={index + 1} name={item.file.name} size={isFolder(item.file) ? null : item.file.size}
-              preview={<span className={css.preview}>{item.preview && <img src={item.preview} alt="" />}</span>}
+              preview={<span className={css.preview}>{item.preview && <img src={item.preview} alt="" draggable={false} />}</span>}
               facts={
                 <>
                   {item.original && <span dir="ltr">{`${item.original.width} × ${item.original.height}`}</span>}
