@@ -22,7 +22,7 @@ test('a text has its color in an old browser while it is typed, and an outline a
   await openPaper(page, site);
   await paste(page, site, [60, 60], 'Sofia');
   // The outline is as white as the paper.
-  await draft(page).evaluate((box) => { box.style.backgroundColor = '#0000ff'; });
+  await draft(page).evaluate((box) => { box.style.backgroundColor = '#00ff00'; });
   const look = await looks.picture({ bytes: await draft(page).screenshot() });
   const [letters, outline] = [look.find(RED, 60), look.find('#ffffff', 60)];
   expect(letters, 'The letters').not.toBeNull();
@@ -31,4 +31,6 @@ test('a text has its color in an old browser while it is typed, and an outline a
   expect(outline!.y).toBeLessThan(letters!.y);
   expect(outline!.x + outline!.width).toBeGreaterThan(letters!.x + letters!.width);
   expect(outline!.y + outline!.height).toBeGreaterThan(letters!.y + letters!.height);
+  // Nor is there anything else around them, such as the color of the frame around the box.
+  expect(look.find('#1f62e0', 60)).toBeNull();
 });

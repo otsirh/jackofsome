@@ -151,14 +151,14 @@ export function findOverrated(page: Page, browser: Oldest): Promise<string[]> {
  * not know is left out, together with all others in the same list. Only in `:is()` and `:where()` it passes over that one alone.
  * A value that it does not know is left out too. But if there is a `var()` in it, the browser finds out too late, and has nothing.
  * And Chrome before version 115 reads `safe center`, but in a flexbox it centers all the same. Before version 123 it reads
- * `paint-order` too, and paints the outline of a letter over the letter all the same.
+ * `paint-order` too, and paints the outline of a letter over the letter all the same. Safari has always gone by that.
  */
-export function ageStyle(css: string): string {
+export function ageStyle(css: string, { isSafari = false } = {}): string {
   const [selectors, values] = [MISSING_SELECTORS, MISSING_VALUES].map((all) => all.map(({ part }) => part)) as [string[], string[]];
   const hasAny = (text: string, parts: string[]) => parts.some((part) => text.includes(part));
   return css
     .replaceAll(/\bsafe (?=center|end|flex-end)/g, '')
-    .replaceAll(/\bpaint-order:[^;}]*;?/g, '')
+    .replaceAll(/\bpaint-order:[^;}]*;?/g, (order) => (isSafari ? order : ''))
     .replaceAll(/@supports\s+(not\b)?([^{]+)\{/g, (rule, not: string | undefined, asked: string) =>
       (hasAny(asked.replaceAll(': ', ':'), [...selectors, ...values]) ? `@media ${not ? 'all' : 'not all'}{` : rule))
     .replaceAll(/([^{}]+)\{([^{}]*)\}/g, (_, list: string, declarations: string) => {
@@ -186,6 +186,7 @@ function replaceCalls(text: string, names: string[], other: string): string {
  * seen to matter. Whether an old browser can read a script at all does not show in a new one.
  */
 export async function ageBrowser(page: Page): Promise<void> {
+  const isSafari = isWebkit(page);
   await giveUpOnLostScripts(page);
   await page.addInitScript(forget, MISSING);
   await page.addInitScript(misread, MISSING_SELECTORS.map(({ part }) => part));
@@ -193,7 +194,7 @@ export async function ageBrowser(page: Page): Promise<void> {
   await page.addInitScript(() => void (BeforeUnloadEvent.prototype.preventDefault = () => {}));
   await page.route('**/*.css', async (route) => {
     const response = await route.fetch();
-    await route.fulfill({ response, body: ageStyle(await response.text()) });
+    await route.fulfill({ response, body: ageStyle(await response.text(), { isSafari }) });
   });
   // A worker has functions of its own. The site starts every one from a script made in the page (see `guard.ts`), and this
   // one goes first in it. It has to be an import: what a script imports runs before the script itself.
@@ -208,13 +209,15 @@ export async function ageBrowser(page: Page): Promise<void> {
   });
 }
 
+const isWebkit = (page: Page) => page.context().browser()?.browserType().name() === 'webkit';
+
 /**
  * Seen in Chrome 109 and Firefox 115: a script that has not come, or something else in its place, is written down, and for as
  * long as the page is there nobody gets that script any more. What is fetched, and not asked for as a script, comes as ever.
  * In Safari only what another script imports is written down, and it does that by itself to this day.
  */
 async function giveUpOnLostScripts(page: Page): Promise<void> {
-  if (page.context().browser()?.browserType().name() === 'webkit') return;
+  if (isWebkit(page)) return;
   const lost = new Set<string>();
   const giveUp = (request: Request) => {
     if (request.resourceType() === 'script') lost.add(request.url());

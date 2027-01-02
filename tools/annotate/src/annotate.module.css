@@ -62,10 +62,11 @@
 /* Its letters are as wide as on the canvas, where they are not rounded to the pixels of the screen. */
 .textBox textarea { border: 0; outline: 0; background: none; resize: none; -webkit-text-stroke: .16em var(--outline); paint-order: stroke fill; text-align: start; text-rendering: geometricPrecision; }
 /* Chrome before version 123, which was also the first with `light-dark()`, paints this outline over the letters, and nothing could be
-   seen of them on a picture of its color. There the outline is made of shadows, which are always behind them. */
+   seen of them on a picture of its color. There the outline is made of shadows, which are always behind them. Safari, told to begin
+   with an outline that is not there, leaves out the shadows, or paints around the letters what it has painted last. */
 @supports not (color: light-dark(red, red)) {
   .textBox textarea {
-    -webkit-text-stroke: 0;
+    -webkit-text-stroke: 0; paint-order: normal;
     text-shadow: .08em 0 var(--outline), -.08em 0 var(--outline), 0 .08em var(--outline), 0 -.08em var(--outline),
       .057em .057em var(--outline), -.057em .057em var(--outline), .057em -.057em var(--outline), -.057em -.057em var(--outline);
   }
