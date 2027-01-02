@@ -1,0 +1,70 @@
+name: Trial
+
+# Thrown away with its branch. The pictures that other projects keep because each of them once broke something, through "Resize" in real browsers.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pictures:
+    name: ${{ matrix.engine }} ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+        engine: [chromium, firefox, webkit]
+        include:
+          - { engine: chromium, os: ubuntu-latest }
+          - { engine: firefox, os: ubuntu-latest }
+          - { engine: webkit, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps "$ENGINE"
+        env:
+          ENGINE: ${{ matrix.engine }}
+      - name: Fetch the collections
+        run: |
+          mkdir -p "$RUNNER_TEMP/corpora" && cd "$RUNNER_TEMP/corpora"
+          part() { git clone -q --depth 1 --filter=blob:none --sparse "https://github.com/$1" "$2" && git -C "$2" sparse-checkout set --no-cone "${@:3}" && du -sh "$2"; }
+          part image-rs/image image '/tests/**'
+          part image-rs/jpeg-decoder jpeg-decoder '/tests/**'
+          part image-rs/image-gif image-gif '/tests/**'
+          part pnggroup/libpng libpng '/contrib/**/*.png'
+          part webmproject/libwebp-test-data libwebp '*.webp'
+          part recurser/exif-orientation-examples orientation '*.jpg'
+          part ianare/exif-samples exif '*.jpg' '*.jpeg' '*.heic' '*.heif'
+          part drewnoakes/metadata-extractor-images cameras '*.avif' '*.bmp' '*.gif' '*.heic' '*.heif' '*.hif' '*.jpg' '*.png' '*.webp'
+          part AOMediaCodec/av1-avif avif '*.avif'
+          part strukturag/libheif libheif '*.avif' '*.heic' '*.heif'
+          part nokiatech/heif_conformance heif '*.heic'
+          part libjpeg-turbo/libjpeg-turbo turbo '/testimages/**'
+          part linebender/resvg resvg '*.svg'
+      - run: |
+          find "$RUNNER_TEMP/corpora" -type f \( -iname '*.png' -o -iname '*.apng' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.gif' -o -iname '*.webp' -o -iname '*.avif' -o -iname '*.bmp' -o -iname '*.svg' -o -iname '*.heic' -o -iname '*.heif' -o -iname '*.hif' \) -size -60M | sort | awk "NR % 2 == $PART - 1" > "$RUNNER_TEMP/list.txt"
+          wc -l "$RUNNER_TEMP/list.txt"; sed -E 's#.*/corpora/([^/]+)/.*\.([a-zA-Z]+)$#\1 \2#' "$RUNNER_TEMP/list.txt" | sort | uniq -c
+        env:
+          PART: ${{ matrix.part }}
+      - run: ROOT="$PWD" LIST="$RUNNER_TEMP/list.txt" OUT="$RUNNER_TEMP/out" LIMIT=75 node trial/corpus/pictures.mjs
+        env:
+          ENGINE: ${{ matrix.engine }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures-${{ matrix.engine }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/out/
+          retention-days: 5
