@@ -4,6 +4,7 @@ import { FileIcon } from './FileIcon.tsx';
 import type { Way } from './files.ts';
 import { useMessages } from './i18n.ts';
 import { messages } from './messages.ts';
+import type { Elements } from './Sentence.tsx';
 import { isShareable } from './shareSheet.ts';
 
 const isApple = () => /^(Mac|iP)/.test(navigator.platform);
@@ -14,7 +15,8 @@ const isApple = () => /^(Mac|iP)/.test(navigator.platform);
  */
 const keyNames = () => (isApple() ? (['\u200e⌘S', 'Meta+S'] as const) : (['Ctrl+S', 'Control+S'] as const));
 
-interface Props extends Omit<ComponentProps<typeof Button>, 'onClick'> {
+interface Props extends Omit<ComponentProps<typeof Button>, 'onClick' | 'children'> {
+  children: Elements;
   /** What comes of it, such as `application/pdf`. A phone does not share every type. */
   fileType: string;
   /** Makes the file and hands it over: `downloadBlob()` takes the way along. */
@@ -23,12 +25,12 @@ interface Props extends Omit<ComponentProps<typeof Button>, 'onClick'> {
 
 /**
  * The button of a tool for its finished file. Ctrl+S, or ⌘S on a Mac, presses it too: `saveWithKey()` finds it by
- * `aria-keyshortcuts`. Its title says so as well, but only where there is a mouse. Nobody else sees a title, and a phone
- * would read out a key that it does not have.
+ * `aria-keyshortcuts`. Its title says so as well, but only where there is a mouse. It is not on the button itself: a screen
+ * reader would read out the name once more after that, and the key twice.
  *
  * On a phone a second button beside it opens the share sheet. Only the way that the file takes in the end tells the two apart.
  */
-export function DownloadButton({ fileType, title, off, onClick, ...rest }: Props) {
+export function DownloadButton({ fileType, title, off, onClick, children, ...rest }: Props) {
   const [key, spoken] = keyNames();
   const withKey = title ? `${title} (${key})` : key;
   return (

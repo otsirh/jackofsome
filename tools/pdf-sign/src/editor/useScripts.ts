@@ -9,6 +9,8 @@ import { questionOf, withAnswer, type Form } from './answer.ts';
 import type { Entry, Work } from './entry.ts';
 
 const BLANK: Work = { items: [], changes: {} };
+/** So long after somebody has left a field, in milliseconds, a screen reader has begun with the name of the next one. The form is faster. */
+const NAMED = 500;
 
 /** The history and the entry that goes on have to mean the same state by the same object. */
 function remember(change: (work: Work) => Work): (work: Work) => Work {
@@ -62,9 +64,10 @@ export function useScripts(
   });
   const hear = useEffectEvent((asked: Work, answer: Answer) => {
     const later = remember((work) => withAnswer(form, work, asked, answer));
+    const { past, present, future } = history;
     flushSync(() => {
       // Somebody may have taken the step back and done something else.
-      if ([...history.past, history.present, ...history.future].includes(asked)) {
+      if ([...past, present, ...future].includes(asked)) {
         take(later, asked);
         history.amend(asked, later);
       }

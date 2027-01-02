@@ -1,6 +1,6 @@
-import { Button, kitMessages, useMessages, usePageNumbers, useShowOnce, type Way } from '@jackofsome/kit';
+import { Button, kitMessages, later, sayPanel, Status, useMessages, usePageNumbers, useShowOnce, type Way } from '@jackofsome/kit';
 import { pdfMessages } from '@jackofsome/pdf';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Leftover } from './engine/check.ts';
 import { read, says } from './engine/same.ts';
 import { Icon } from './Icon.tsx';
@@ -42,6 +42,17 @@ export function Outcome({ result, upToDate, isTaken, way = 'download', onCover, 
   const { exposed, leftovers, searched, tooShort, unread, unreadOn, unseenOn, closed, fontTellsOn } = result;
   // If the file is on its way and nobody has it yet, the shell may have more to say, and the page has to stay with that.
   const ref = isTaken || exposed.length + leftovers.length + unseenOn.length > 0 ? showOnce('outcome') : undefined;
+  const panel = useRef<HTMLElement>(null);
+  const isSaid = useRef(false);
+  const isClean = upToDate && exposed.length + leftovers.length + unseenOn.length === 0;
+  // Only a moment later the heading knows whether the person has got the file. What changes in there after that is not worth all of it again.
+  useEffect(() => {
+    if (!isClean || isSaid.current) return;
+    return later(100, () => {
+      isSaid.current = true;
+      sayPanel(panel.current);
+    });
+  }, [isClean]);
   const list = (texts: string[]) => (
     <ul className={css.sought}>
       {texts.map((text) => <li key={text} className={css.words} dir="auto" translate="no">{text}</li>)}
@@ -157,9 +168,15 @@ export function Outcome({ result, upToDate, isTaken, way = 'download', onCover, 
 
   // "Checked" is only true of the boxes it was said of. Whoever has changed them before that could take it for true of the new ones.
   // Of a file that nobody has yet, the shell says it.
-  if (!upToDate) return isTaken && !wasTrue && <p ref={ref} className="notice" role="status">{outdated}</p>;
+  if (!upToDate) return isTaken && !wasTrue && <Status ref={ref} className="notice">{outdated}</Status>;
   return (
-    <section ref={ref} className={css.outcome} data-kind={unseen ? 'warning' : 'done'} role={unseen ? 'alert' : 'status'}>
+    <section
+      ref={(element) => {
+        panel.current = element;
+        ref?.(element);
+      }}
+      className={css.outcome} data-kind={unseen ? 'warning' : 'done'} role={unseen ? 'alert' : 'status'} aria-live={unseen ? undefined : 'off'}
+    >
       <h2>
         <Icon name={unseen ? 'warning' : 'done'} /><span>{unseen ? t.unseen : isTaken && way === 'download' ? t.done : t.checked}</span>
       </h2>

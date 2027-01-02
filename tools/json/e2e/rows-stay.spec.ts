@@ -74,8 +74,8 @@ test('the button that says "Copied" for two seconds moves nothing with that', as
   await letCopy(page);
   const [before, box] = [await places(page), await button(page, 'Copy').boundingBox()];
   await button(page, 'Copy').click();
-  await expect(button(page, 'Copied')).toBeVisible();
-  expect(await button(page, 'Copied').boundingBox()).toEqual(box);
+  await expect(button(page, 'Copy')).toHaveText('Copied');
+  expect(await button(page, 'Copy').boundingBox()).toEqual(box);
   expect(await places(page)).toEqual(before);
 });
 
@@ -88,10 +88,9 @@ test('a button says "Copied" only of the row it was pressed for', async ({ page,
   // The two seconds do not pass any more.
   await page.clock.pauseAt(Date.now() + 60_000);
   await button(page, 'Copy value').click();
-  await expect(button(page, 'Copied')).toBeVisible();
+  await expect(button(page, 'Copy value')).toHaveText('Copied');
   await button(page, 'year: 2026').click();
-  await expect(button(page, 'Copy value')).toBeVisible();
-  await expect(button(page, 'Copied')).toHaveCount(0);
+  await expect(button(page, 'Copy value')).toHaveText('Copy value');
 });
 
 test('the line above the tree does not lie over the row that the keyboard goes back to', async ({ page, site }) => {

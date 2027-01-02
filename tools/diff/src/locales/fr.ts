@@ -6,6 +6,7 @@ const texts: Texts = {
   right: 'Nouvelle version',
   placeholder: 'Collez du texte ou déposez un fichier ici',
   swap: 'Inverser',
+  swapped: 'Inversés.',
   ignoreCase: 'Ignorer majuscules et minuscules',
   ignoreSpaces: 'Ignorer les espaces',
   split: 'Côte à côte',

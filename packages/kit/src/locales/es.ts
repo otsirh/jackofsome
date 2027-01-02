@@ -4,6 +4,8 @@ const texts: Texts = {
   copy: 'Copiar',
   copied: 'Copiado',
   copyFailed: 'Falló',
+  undone: 'Deshecho.',
+  redone: 'Rehecho.',
   openFile: 'Abrir archivo',
   opening: 'Abriendo…',
   clear: 'Borrar',
@@ -38,6 +40,8 @@ const texts: Texts = {
     remove: 'Quitar',
     waiting: 'En espera…',
     before: 'Esto se hizo con los ajustes anteriores.',
+    now: 'ahora',
+    becomes: (before, after) => `${before}, ahora ${after}`,
   },
   characters: {
     tab: 'tabulación',

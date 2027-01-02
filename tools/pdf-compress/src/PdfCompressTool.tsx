@@ -1,8 +1,8 @@
 import { ReadBackNotice } from '@jackofsome/image';
 import {
   bringIntoView, DownloadButton, Dropzone, FileIcon, FilesTotal, formatBytes, inItsPlace, keepAsking, kitMessages, MissingNotice, Notices, Outdated,
-  parseLimit, splitUnit, STAYS_HERE, toolStorage, unitName, UNITS, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles, useSettled,
-  type ToolProps, type Unit, type Way,
+  parseLimit, splitUnit, Status, STAYS_HERE, toolStorage, unitName, UNITS, useDownloadAll, useKeyboard, useLang, useMessages, usePageFiles,
+  useProgress, useSettled, type ToolProps, type Unit, type Way,
 } from '@jackofsome/kit';
 import { loadPdfjs, PasswordDialog, pdfMessages, useOtherReasons } from '@jackofsome/pdf';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -87,6 +87,7 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
   // A file that turns out to be gone changes nothing here. The archive goes without it, and its row says so.
   const contents = JSON.stringify([typed, items.map(({ id, opened, made }) => [id, opened !== null, made?.limit])]);
   const { packing, failed: packingFailed, made, downloadAll } = useDownloadAll('documents.zip', contents);
+  useProgress(next && limit !== null ? (progress ? t.progress(progress.attempt, progress.picture, progress.pictures) : t.working) : null);
   const download = (way: Way) => downloadAll(allNew.length === ready.length ? ready : stillThere(ready), way);
 
   // ----------------------------------------------------------------- render
@@ -150,7 +151,7 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
             off={packing || typing || allNew.length === 0 || next !== null}
             onClick={(way) => void download(way)}
           >
-            {items.length > 1 ? fileList.downloadAll : fileList.download}
+            <span>{items.length > 1 ? fileList.downloadAll : fileList.download}</span>
           </DownloadButton>
         </div>
       </div>
@@ -164,11 +165,11 @@ export default function PdfCompressTool({ initialFiles }: ToolProps) {
               <span>{t.pages(only.opened!.pages)}</span>
             </p>
             {limit === null ? <p className={css.muted}>{t.askLimit}</p>
-              : refused || <Standing item={only} limit={limit} isNext={only === next} progress={progress} />}
+              : refused || <Standing item={only} limit={limit} isNext={only === next} progress={progress} isAlone />}
           </section>
           <div className={css.messages}>
-            {only.opened!.lacksPages && <p className="notice" role="status">{pdfTexts.pagesMissing}</p>}
-            {only.opened!.cover && <p className="notice" role="status">{pdfTexts[only.opened!.cover]}</p>}
+            {only.opened!.lacksPages && <Status className="notice">{pdfTexts.pagesMissing}</Status>}
+            {only.opened!.cover && <Status className="notice">{pdfTexts[only.opened!.cover]}</Status>}
             {only.made && only.made.limit === limit && <Cautions made={only.made} opened={only.opened!} />}
             <p className={css.muted}>{t.kept}</p>
           </div>

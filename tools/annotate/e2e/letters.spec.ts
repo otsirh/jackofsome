@@ -53,7 +53,7 @@ test('the file and the copy have the letters that are on the screen, in every la
     navigator.clipboard.write = async ([item]) => void Object.assign(window, { copied: await item!.getType('image/png') });
   });
   await page.getByRole('button', { name: bg.copy, exact: true }).click();
-  await expect(page.getByRole('button', { name: bg.copied, exact: true })).toBeVisible();
+  await expect(page.getByText(bg.copied, { exact: true })).toBeVisible();
   const copied = await page.evaluate(async () => new Uint8Array(await (window as unknown as { copied: Blob }).copied.arrayBuffer()));
   expect(await looks.picture({ bytes: copied }), 'The copy').toLookLike(screens.ja!, { within: 0 });
 });

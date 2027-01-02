@@ -1,4 +1,5 @@
 import type { BrowserContext, ConsoleMessage, Download, Page, Request } from '@playwright/test';
+import { listenLikeAReader } from './reader.ts';
 
 /**
  * Watches what goes wrong without showing on the screen, in every page of every test: uncaught errors,
@@ -48,6 +49,7 @@ export class Guard {
     context.on('download', (download) => guard.downloads.add(download));
     context.on('page', (page) => guard.watchPage(page));
     await context.addInitScript(reportViolations);
+    await context.addInitScript(listenLikeAReader);
     return guard;
   }
 

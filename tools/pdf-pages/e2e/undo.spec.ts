@@ -142,7 +142,7 @@ test('whoever leaves while the file is being made gets no file, and nothing goes
 
   const goOn = await page.evaluateHandle(holdNextPause);
   await button(page, 'Download PDF').click();
-  await expect(button(page, 'Saving…')).toBeVisible();
+  await expect(button(page, 'Download PDF')).toHaveText('Saving…');
   await page.getByRole('link', { name: 'jackofsome' }).click();
   // The address is another one before the page is: until then the tool is still there, and so is whoever waits for the file.
   const back = page.getByRole('link', { name: 'Organize PDF pages' });

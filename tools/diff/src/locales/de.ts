@@ -5,6 +5,7 @@ const texts: Texts = {
   right: 'Neue Version',
   placeholder: 'Text einfügen oder Datei hier ablegen',
   swap: 'Tauschen',
+  swapped: 'Getauscht.',
   ignoreCase: 'Groß- und Kleinschreibung ignorieren',
   ignoreSpaces: 'Leerzeichen ignorieren',
   split: 'Nebeneinander',

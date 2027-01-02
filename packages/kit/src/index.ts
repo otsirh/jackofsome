@@ -54,7 +54,7 @@ export * from './staysHere.ts';
 export * from './Button.tsx';
 export * from './DownloadButton.tsx';
 export * from './Hint.tsx';
-export * from './useSaid.tsx';
+export { say, sayPanel, Status, useProgress } from './said.tsx';
 export * from './useHistory.ts';
 export * from './useSettled.ts';
 export { useOnePointer } from './useOnePointer.ts';

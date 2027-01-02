@@ -4,6 +4,8 @@ const texts: Texts = {
   copy: '拷贝',
   copied: '已拷贝',
   copyFailed: '未拷贝',
+  undone: '已撤销。',
+  redone: '已重做。',
   openFile: '打开文件',
   opening: '正在打开…',
   clear: '清除',
@@ -37,6 +39,8 @@ const texts: Texts = {
     remove: '移除',
     waiting: '等待中…',
     before: '这是用之前的设置生成的。',
+    now: '现在',
+    becomes: (before, after) => `${before}，现在 ${after}`,
   },
   characters: {
     tab: '制表符',

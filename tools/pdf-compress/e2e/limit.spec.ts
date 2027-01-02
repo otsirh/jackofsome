@@ -26,7 +26,7 @@ test('the limit can be typed with its unit, and the list shows which one was und
 
   await unit.selectOption('mb');
   await expect(size).toHaveValue('200');
-  await expect(page.getByRole('status')).toHaveText('The file is already small enough.');
+  await expect(page.getByText('The file is already small enough.')).toBeVisible();
 });
 
 test('a limit that cannot be read is said in words, and the file made for another one is not handed over', async ({ page, site }) => {

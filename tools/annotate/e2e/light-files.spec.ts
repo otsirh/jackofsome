@@ -37,7 +37,8 @@ test('a file that takes a while to be made says so on the button, and no second 
   const button = page.getByRole('button', { name: 'Download' });
   await site.download(async () => {
     await button.click();
-    await expect(page.getByRole('button', { name: 'Preparing…' })).toBeDisabled();
+    await expect(button).toContainText('Preparing…');
+    await expect(button).toBeDisabled();
   });
   await expect(button).toBeEnabled();
 });

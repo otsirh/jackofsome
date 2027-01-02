@@ -1,8 +1,8 @@
 import { CanvasLimitError, ReadBackError, ReadBackNotice, sizeThatFits } from '@jackofsome/image';
 import {
   belongsToBrowser, belongsToField, belongsToInputMethod, bringIntoView, Button, DownloadButton, downloadBlob, hasCommandKey, hasUnsavedWork, Hint,
-  historyShortcut, isFromRight, kitMessages, LINE_HEIGHT, newFileName, Notices, Outdated, plainLines, shortcutLetter, STAYS_HERE, typed, typingBox,
-  useAboveKeyboard, useExactLetters, useHistory, useKeyboard, useMessages, usePixelRatio, usePrinting, useSaid, useSamePlace, useTwoClicks,
+  historyShortcut, isFromRight, kitMessages, LINE_HEIGHT, newFileName, Notices, Outdated, plainLines, say, shortcutLetter, Status, STAYS_HERE, typed,
+  typingBox, useAboveKeyboard, useExactLetters, useHistory, useKeyboard, useMessages, usePixelRatio, usePrinting, useSamePlace, useTwoClicks,
   useUnsavedGuard, useUpToDate, visiblePart, type History, type Way,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
@@ -139,7 +139,6 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
   useSamePlace({ viewer: frame, sheets: () => [canvas.current], selected: atHand, size: String(available) });
   const onShape = Boolean(keyboard.on?.closest('[data-shape]'));
   const keysId = useId();
-  const { say, said } = useSaid();
 
   // ----------------------------------------------------------------- drawing
 
@@ -413,6 +412,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
       setCapped((await result).capped);
       setSaved(now);
       setCopied(true);
+      say(t.copied);
       setTimeout(() => setCopied(false), 2000);
     } catch (error) {
       // The clipboard does not say why it was left without a picture. The picture does.
@@ -573,7 +573,7 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
       <Notices className={scene.crop ? `${css.messages} ${css.cropped}` : css.messages}>
         {problem && <p className="error" role="alert" ref={bringIntoView}>{t[problem]}</p>}
         {tooLong && <p className="error" role="alert" ref={bringIntoView}>{t.tooLong}</p>}
-        {capped && <div className={css.notice}><p className="notice" role="status" ref={bringIntoView}>{t.capped}</p></div>}
+        {capped && <div className={css.notice}><Status className="notice" ref={bringIntoView}>{t.capped}</Status></div>}
         {made && <Outdated key={made.key} className={css.notice} isUpToDate={isSame(now.present, made.scene)} />}
         {refused && <div className={css.notice}><ReadBackNotice onRetry={() => void (refused === 'copy' ? copy() : download(refused))} /></div>}
         <Hint
@@ -581,7 +581,6 @@ export function Annotator({ image, over, onDirty, onClose }: Props) {
           button={t.keys[tool === 'crop' || tool === 'select' || tool === 'pen' ? tool : 'put']} keys={t.keys} things={KEYS} thing={thing}
           next={waiting && (tool === 'arrow' ? t.target : t.opposite)[waiting.by === 'mouse' ? 'click' : 'tap']}
         />
-        {said}
         {scene.crop && <button type="button" className={css.link} onClick={() => setCrop(null)}>{t.uncrop}</button>}
       </Notices>
 

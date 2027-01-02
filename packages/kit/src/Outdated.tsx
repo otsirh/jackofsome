@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { bringIntoView } from './bringIntoView.ts';
 import { useMessages } from './i18n.ts';
 import { messages } from './messages.ts';
+import { Status } from './said.tsx';
 
 /**
  * Says that a file was made without something that had been done by the time it came. What is done after that is not in it
@@ -16,6 +17,6 @@ export function Outdated({ isUpToDate, className }: { isUpToDate: boolean; class
   // Undo leads back to what is in the file.
   if (lacksSome && isUpToDate) setLacksSome(false);
   if (!lacksSome) return null;
-  const notice = <p className="notice" role="status" ref={bringIntoView}>{outdated}</p>;
+  const notice = <Status className="notice" ref={bringIntoView}>{outdated}</Status>;
   return className ? <div className={className}>{notice}</div> : notice;
 }

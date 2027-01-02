@@ -30,7 +30,7 @@ test('a text that is still being typed is in the copy, however the button was pr
   });
   await paste(page, site, [40, 60], 'Sofia');
   await button(page, 'Copy').dispatchEvent('click');
-  await expect(button(page, 'Copied')).toBeVisible();
+  await expect(button(page, 'Copy')).toHaveText('Copied');
   const bytes = await page.evaluate(async () => new Uint8Array(await (window as unknown as { copied: Blob }).copied.arrayBuffer()));
   const copy = await looks.picture({ bytes });
   expect(copy.width).toBe(WIDTH);

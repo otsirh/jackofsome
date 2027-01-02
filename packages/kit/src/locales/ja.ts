@@ -4,6 +4,8 @@ const texts: Texts = {
   copy: 'コピー',
   copied: 'コピーしました',
   copyFailed: '失敗しました',
+  undone: '取り消しました。',
+  redone: 'やり直しました。',
   openFile: 'ファイルを開く',
   opening: '開いています…',
   clear: '消去',
@@ -35,6 +37,8 @@ const texts: Texts = {
     remove: '削除',
     waiting: '待機中…',
     before: 'これは前の設定で作成したものです。',
+    now: '現在',
+    becomes: (before, after) => `${before}、現在 ${after}`,
   },
   characters: {
     tab: 'タブ',

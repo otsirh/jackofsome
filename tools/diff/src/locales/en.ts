@@ -4,6 +4,7 @@ const texts = {
   right: 'New version',
   placeholder: 'Paste text or drop a file here',
   swap: 'Swap',
+  swapped: 'Swapped.',
   ignoreCase: 'Ignore upper and lower case',
   ignoreSpaces: 'Ignore spaces',
   split: 'Side by side',

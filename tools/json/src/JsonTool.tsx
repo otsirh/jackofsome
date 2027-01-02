@@ -185,7 +185,7 @@ function Result({ node, duplicateKeys, hasMark, encoding = 'UTF-8', latest, isUp
         </div>
         <div className={css.group}>
           <CopyButton text={text} onCopied={onSaved} />
-          <DownloadButton fileType="application/json" className="btn" off={false} onClick={(way) => void download(way)}>{t.download}</DownloadButton>
+          <DownloadButton fileType="application/json" className="btn" off={false} onClick={(way) => void download(way)}><span>{t.download}</span></DownloadButton>
         </div>
       </div>
       {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}><Sentence>{t.duplicates(inList(duplicateKeys))}</Sentence></p>}

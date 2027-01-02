@@ -5,6 +5,7 @@ const texts: Texts = {
   right: '新版本',
   placeholder: '在此粘贴文本或拖入文件',
   swap: '交换',
+  swapped: '已交换。',
   ignoreCase: '忽略大小写',
   ignoreSpaces: '忽略空格',
   split: '并排',

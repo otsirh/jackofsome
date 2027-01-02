@@ -5,6 +5,7 @@ const texts: Texts = {
   right: 'Yeni sürüm',
   placeholder: 'Metin yapıştırın veya buraya dosya bırakın',
   swap: 'Yer değiştir',
+  swapped: 'Yerleri değiştirildi.',
   ignoreCase: 'Büyük/küçük harfi yok say',
   ignoreSpaces: 'Boşlukları yok say',
   split: 'Yan yana',

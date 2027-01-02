@@ -4,6 +4,8 @@ const texts: Texts = {
   copy: 'Copiază',
   copied: 'Copiat',
   copyFailed: 'N-a mers',
+  undone: 'Anulat.',
+  redone: 'Refăcut.',
   openFile: 'Deschide fișier',
   opening: 'Se deschide…',
   clear: 'Golește',
@@ -38,6 +40,8 @@ const texts: Texts = {
     remove: 'Elimină',
     waiting: 'Așteaptă…',
     before: 'Acest fișier a fost făcut cu setările dinainte.',
+    now: 'acum',
+    becomes: (before, after) => `${before}, acum ${after}`,
   },
   characters: {
     tab: 'tab',

@@ -8,7 +8,7 @@ test('an archive that is being made when its tool is left does not come later', 
   // From here on nothing but the archive reads the images.
   const letGo = await site.holdNextFile();
   await button('Download all').click();
-  await expect(button('Preparing…')).toBeVisible();
+  await expect(page.getByText('Preparing…', { exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'jackofsome' }).click();
   await expect(page.getByRole('link', { name: 'Resize and convert images' })).toBeVisible();

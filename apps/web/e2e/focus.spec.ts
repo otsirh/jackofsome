@@ -38,9 +38,10 @@ test.describe('"Download" keeps the focus while the file is being made, and when
     await site.tabTo(button(page, name));
     await site.download(async () => {
       await page.keyboard.press('Enter');
-      await expectOff(button(page, busy));
+      await expect(button(page, name)).toContainText(busy);
+      await expectOff(button(page, name));
       // The person looks into another window meanwhile. For the page this is as if the focus went somewhere else.
-      await button(page, busy).dispatchEvent('focusout');
+      await button(page, name).dispatchEvent('focusout');
       await letGo();
     });
     await expect(button(page, name)).toBeEnabled();
@@ -147,7 +148,7 @@ test('after a click the space bar scrolls, and does not press the button once mo
   await site.drop(await pdf('long.pdf', Array.from({ length: 40 }, (_, index) => `No. ${index}`)));
   await site.download(async () => {
     await button(page, 'Download PDF').click();
-    await expect(button(page, 'Saving…')).toBeDisabled();
+    await expect(page.getByText('Saving…', { exact: true })).toBeDisabled();
     letGo();
   });
   await expect(button(page, 'Download PDF')).toBeEnabled();

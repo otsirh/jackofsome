@@ -102,7 +102,7 @@ test('whoever writes on while a font is coming keeps the cursor when the message
   await site.drop(await form());
   await page.getByRole('textbox', { name: 'име' }).fill('سلام 👍');
   await page.getByRole('button', { name: 'Download PDF' }).click();
-  await page.getByRole('button', { name: 'Loading font…' }).waitFor();
+  await page.getByText('Loading font…', { exact: true }).waitFor();
   const phone = page.getByRole('textbox', { name: 'телефон' });
   await phone.click();
   await page.keyboard.type('0888');

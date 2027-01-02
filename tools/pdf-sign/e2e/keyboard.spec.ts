@@ -21,8 +21,6 @@ const item = (page: Page, name: string) => page.getByRole('group', { name, exact
 const items = (page: Page) => page.locator('[data-item]');
 const textBox = (page: Page) => page.getByRole('textbox', { name: 'Text', exact: true });
 const hint = (page: Page) => page.locator('main p').last();
-/** What only a screen reader says. */
-const said = (page: Page) => page.locator('main .said');
 
 /** Opens a file the way a person does who has only a keyboard. */
 async function openFile(page: Page, site: Site, file: TestFile, storage = {}): Promise<void> {
@@ -119,7 +117,7 @@ test('a contract is written on and signed, from opening it to saving it', async 
   await page.keyboard.press('Delete');
   await expect(item(page, 'Cross')).toHaveCount(0);
   await expect(button(page, 'Cross')).toBeFocused();
-  await expect(said(page)).toHaveText('Deleted.');
+  await expect.poll(() => site.heard()).toContain('Deleted.');
 
   await site.tabTo(button(page, 'Signature'));
   await page.keyboard.press('Enter');

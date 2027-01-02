@@ -16,8 +16,7 @@
 .card, .messages { width: calc(100% - 40px); max-width: 45rem; margin-inline: auto; }
 .card { display: grid; gap: 4px; margin-top: 20px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.facts { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.result { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; font-variant-numeric: tabular-nums; }
+.result { color: var(--ink); }
 .card .result { margin-top: 6px; font-size: 1.375rem; }
 .result strong { font-weight: 600; }
 .result svg { color: var(--muted); }

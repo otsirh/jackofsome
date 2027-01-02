@@ -5,6 +5,7 @@ const texts: Texts = {
   right: '新バージョン',
   placeholder: 'テキストを貼り付けるか、ファイルをドロップ',
   swap: '入れ替え',
+  swapped: '入れ替えました。',
   ignoreCase: '大文字と小文字を区別しない',
   ignoreSpaces: '空白を無視',
   split: '左右に並べる',

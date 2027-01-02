@@ -1,4 +1,5 @@
 import { useState, type ComponentProps } from 'react';
+import { useProgress } from './said.tsx';
 
 interface Props extends Omit<ComponentProps<'button'>, 'disabled' | 'onFocus' | 'onBlur'> {
   /** There is nothing to press it for at the moment, or it is still busy with what it was pressed for. */
@@ -22,6 +23,7 @@ interface Props extends Omit<ComponentProps<'button'>, 'disabled' | 'onFocus' | 
 export function Button({ off, busy, onClick, children, ...rest }: Props) {
   const [hasKeyboard, setHasKeyboard] = useState(false);
   const stays = off && hasKeyboard;
+  useProgress(busy);
   return (
     <button
       type="button" {...rest} disabled={off && !stays} aria-disabled={stays || undefined}
@@ -32,8 +34,9 @@ export function Button({ off, busy, onClick, children, ...rest }: Props) {
     >
       {busy === undefined ? children : (
         <span className="btn-states">
-          <span className="btn-words" style={{ visibility: busy === null ? 'visible' : 'hidden' }}>{children}</span>
-          {busy !== null && <span className="btn-busy">{busy}</span>}
+          {/* It is still the name of the button. Of a new one with every page a screen reader would speak without end, or never. */}
+          <span className="btn-words" style={{ opacity: busy === null ? undefined : 0 }}>{children}</span>
+          {busy !== null && <span className="btn-busy" aria-hidden>{busy}</span>}
         </span>
       )}
     </button>

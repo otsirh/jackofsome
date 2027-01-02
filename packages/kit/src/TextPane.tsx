@@ -12,6 +12,7 @@ import { afterChange, inBox, opened as asOpened, useLineEnds } from './lineEnds.
 import { messages } from './messages.ts';
 import { formatBytes } from './numbers.ts';
 import { FileError } from './reading.ts';
+import { Status } from './said.tsx';
 import { Sentence, setApart, type Elements } from './Sentence.tsx';
 import { STAYS_HERE } from './staysHere.ts';
 import { awaiting, broughtBack, changed, cleared, isLarge, notOpened, opened, pasted, savedElsewhere, type TextBox } from './textBox.ts';
@@ -148,7 +149,7 @@ export function TextPane({ label, placeholder, box, onChange, keepLineEnds, onPa
         onKeyDown={onKeyDown} onCopy={onCopy} onCut={onCopy} onPaste={onPaste} onDrop={onDrop}
         {...STAYS_HERE} autoCapitalize="off" autoCorrect="off"
       />
-      {slow ? <p role="status">{isLate ? t.late(1) : t.opening}</p>
+      {slow ? <Status>{isLate ? t.late(1) : t.opening}</Status>
         : failure && <p className="error" role="alert">{failure === 'notText' ? t.notText : t.fileFailures[failure]}</p>}
       <div aria-live="polite">
         {part && (

@@ -6,6 +6,7 @@ const texts: Texts = {
   right: 'النسخة الجديدة',
   placeholder: 'الصق نصًا أو أفلِت ملفًا هنا',
   swap: 'تبديل',
+  swapped: 'تم التبديل.',
   ignoreCase: 'تجاهل حالة الأحرف',
   ignoreSpaces: 'تجاهل المسافات',
   split: 'جنبًا إلى جنب',

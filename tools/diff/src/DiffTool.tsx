@@ -1,5 +1,5 @@
 import {
-  awaiting, breathe, broughtByKeyboard, composed, direction, emptyBox, hasUnsavedText, isFromRight, keep, kitMessages, lookOf, pieces,
+  awaiting, breathe, broughtByKeyboard, composed, direction, emptyBox, hasUnsavedText, isFromRight, keep, kitMessages, lookOf, pieces, say,
   Sentence, setApart, TextPane,
   useLang, useMessages, useNameOf, usePrinting, useSettled, type TextBox, type ToolProps,
 } from '@jackofsome/kit';
@@ -88,7 +88,15 @@ export default function DiffTool({ initialFiles }: ToolProps) {
         <p key={id} className="print-only"><strong>{`${index === 0 ? t.left : t.right} `}</strong><bdi translate="no">{from.name}</bdi></p>
       ))}
       <div className={css.controls}>
-        <button type="button" className="btn" data-once onClick={() => setSides(([one, other]) => [other!, one!])}>{t.swap}</button>
+        <button
+          type="button" className="btn" data-once
+          onClick={() => {
+            setSides(([one, other]) => [other!, one!]);
+            say(t.swapped);
+          }}
+        >
+          {t.swap}
+        </button>
         <label><input type="checkbox" checked={ignoreSpaces} onChange={(event) => choose({ ignoreSpaces: event.target.checked })} /><span>{t.ignoreSpaces}</span></label>
         <label><input type="checkbox" checked={ignoreCase} onChange={(event) => choose({ ignoreCase: event.target.checked })} /><span>{t.ignoreCase}</span></label>
         <div className={css.views}>

@@ -381,7 +381,7 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await expect(dialog.getByRole('alert')).toContainText('A dot is too small for a signature.');
     await site.expectToFit('the dialog for a signature that is drawn');
     await dialog.getByRole('tab', { name: 'Type' }).click();
-    await dialog.getByLabel('Name').fill(LONG);
+    await dialog.getByLabel('Name', { exact: true }).fill(LONG);
     await dialog.getByRole('checkbox', { name: 'Remember my signature' }).uncheck();
     await expect(dialog.getByRole('status')).toHaveText('The signature saved in this browser was deleted.');
     await site.expectToFit('the dialog for one that is typed, after another was forgotten');

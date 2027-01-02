@@ -65,7 +65,7 @@ test('an image stays where it is while the button says that it was copied', asyn
   // The button would say it for two seconds. With the clock stopped, it goes on doing so.
   await page.clock.pauseAt('2100-01-01');
   await button(page, 'Copy').click();
-  await expect(button(page, 'Copied')).toBeVisible();
+  await expect(button(page, 'Copy')).toHaveText('Copied');
   expect(await tops(page, site, page.locator('canvas'))).toEqual(before);
 });
 
@@ -78,7 +78,7 @@ test('the pages stay where they are while the button says that they are being sa
   const before = await tops(page, site, first);
   await site.download(async () => {
     await button(page, 'Download PDF').click();
-    await expect(button(page, 'Saving…')).toBeVisible();
+    await expect(page.getByText('Saving…', { exact: true })).toBeVisible();
     expect(await tops(page, site, first)).toEqual(before);
     letGo();
   });
@@ -107,14 +107,14 @@ test('a list of images stays where it is when the first one is done, and while a
   const before = await tops(page, site, list);
   const total = page.locator('.toolbar').getByRole('status');
   await finishFirst();
-  await expect(total).toHaveText(/^\S+ kB\S+ kB$/);
+  await expect(total).toHaveText(/^\S+ kB, now \S+ kB/);
   await expect(button(page, 'Download all')).toBeEnabled();
   expect(await tops(page, site, list)).toEqual(before);
 
   const pack = await site.holdNextFile();
   await site.download(async () => {
     await button(page, 'Download all').click();
-    await expect(button(page, 'Preparing…')).toBeVisible();
+    await expect(page.getByText('Preparing…', { exact: true })).toBeVisible();
     expect(await tops(page, site, list)).toEqual(before);
     await pack();
   });
@@ -131,14 +131,14 @@ test('a list of PDFs stays where it is when the first one is smaller, and while 
   const before = await tops(page, site, list);
   const total = page.locator('.toolbar').getByRole('status');
   await page.getByRole('textbox', { name: 'File up to' }).fill('10');
-  await expect(total).toHaveText(/^\S+ kB\S+ kB$/);
+  await expect(total).toHaveText(/^\S+ kB, now \S+ kB/);
   await expect(button(page, 'Download all')).toBeEnabled();
   expect(await tops(page, site, list)).toEqual(before);
 
   const pack = await site.holdNextFile();
   await site.download(async () => {
     await button(page, 'Download all').click();
-    await expect(button(page, 'Preparing…')).toBeVisible();
+    await expect(page.getByText('Preparing…', { exact: true })).toBeVisible();
     expect(await tops(page, site, list)).toEqual(before);
     await pack();
   });
@@ -159,10 +159,10 @@ test('a form stays where it is while the button says what it waits for', async (
   const before = await tops(page, site, paper);
   await site.download(async () => {
     await button(page, 'Download PDF').click();
-    await expect(button(page, 'Loading font…')).toBeVisible();
+    await expect(page.getByText('Loading font…', { exact: true })).toBeVisible();
     expect(await tops(page, site, paper)).toEqual(before);
     bringFont();
-    await expect(button(page, 'Preparing…')).toBeVisible();
+    await expect(page.getByText('Preparing…', { exact: true })).toBeVisible();
     expect(await tops(page, site, paper)).toEqual(before);
     letGo();
   });
@@ -179,7 +179,7 @@ test('a page with a box stays where it is while the button counts the pages', as
   const letGo = await site.holdNextFile();
   await site.download(async () => {
     await button(page, 'Download PDF').click();
-    await expect(button(page, 'Page 1 of 1…')).toBeVisible();
+    await expect(page.getByText('Page 1 of 1…', { exact: true })).toBeVisible();
     expect(await tops(page, site, paper)).toEqual(before);
     await letGo();
   });

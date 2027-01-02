@@ -40,6 +40,7 @@ export function Dialog({ title, className = '', onClose, children }: Props) {
     >
       <h2>{title}</h2>
       {children}
+      <div className="said" aria-live="polite" data-said />
     </dialog>
   );
 }
