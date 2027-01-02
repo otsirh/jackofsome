@@ -93,6 +93,7 @@ const texts: Texts = {
   onlyDot: '一个点太小，不能作为签名。请先写下签名，再放置。',
   clear: '清除',
   yourName: '姓名',
+  handwriting: (number) => `笔迹 ${number}`,
   unseenName: '这个姓名中没有可见的字符。请重新输入。',
   choosePhoto: '选择你的签名照片',
   photoHint: '在白纸上签名，然后近距离拍照。',

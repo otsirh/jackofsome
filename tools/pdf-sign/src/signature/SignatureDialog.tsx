@@ -140,7 +140,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
         {mode === 'type' && (
           <TypePad
             name={name} onName={setName} onEnter={() => ready && !waiting && press()} fonts={fonts} font={font} onFont={setFont}
-            color={COLORS[color]} label={t.yourName}
+            color={COLORS[color]} label={t.yourName} nameOf={t.handwriting}
           />
         )}
         {mode === 'photo' && (
@@ -310,6 +310,8 @@ function TypePad({ name, onName, onEnter, fonts, font, onFont, color, label, nam
   onFont: (font: SignatureFont) => void;
   color: string;
   label: string;
+  /** What tells one handwriting from the others for whoever does not see them. */
+  nameOf: (number: number) => string;
 }) {
   useEffect(() => {
     for (const family of SIGNATURE_FONTS) void loadFont(family);

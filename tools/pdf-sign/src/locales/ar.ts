@@ -96,6 +96,7 @@ const texts: Texts = {
   onlyDot: 'النقطة أصغر من أن تكون توقيعًا. ارسم توقيعك ثم ضعه.',
   clear: 'مسح',
   yourName: 'الاسم',
+  handwriting: (number) => `خط اليد ${number}`,
   unseenName: 'لا يظهر شيء من هذا الاسم. اكتبه مجددًا.',
   choosePhoto: 'اختيار صورة لتوقيعك',
   photoHint: 'وقّع على ورقة بيضاء والتقط لها صورة قريبة.',

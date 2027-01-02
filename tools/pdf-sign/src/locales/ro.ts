@@ -93,6 +93,7 @@ const texts: Texts = {
   onlyDot: 'Un punct este prea mic pentru o semnătură. Desenează-ți semnătura, apoi inserează-o.',
   clear: 'Golește',
   yourName: 'Nume',
+  handwriting: (number) => `Scris de mână ${number}`,
   unseenName: 'Din acest nume nu se vede nimic. Scrie-l din nou.',
   choosePhoto: 'Alege o fotografie a semnăturii',
   photoHint: 'Semnează pe o foaie albă și fotografiaz-o de aproape.',

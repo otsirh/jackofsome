@@ -93,6 +93,7 @@ const texts: Texts = {
   onlyDot: '点は署名には小さすぎます。署名を書いてから配置してください。',
   clear: '消去',
   yourName: '名前',
+  handwriting: (number) => `筆跡 ${number}`,
   unseenName: 'この名前には見える文字がありません。もう一度入力してください。',
   choosePhoto: '署名の写真を選択',
   photoHint: '白い紙に署名して、近くから撮影してください。',
