@@ -11,6 +11,7 @@ const texts: Texts = {
   clear: 'Effacer',
   earlier: 'Votre texte précédent n’est pas perdu.',
   bringBack: 'Le récupérer',
+  onlyPart: (file: string) => `Ce texte est trop volumineux pour être modifié ici${file && ` (${file})`}. Le champ n’en montre qu’une partie, mais tout le reste de la page utilise le texte entier.`,
   show: 'Voir',
   close: 'Fermer',
   notText: 'Ce n’est pas un fichier texte.',

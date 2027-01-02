@@ -19,8 +19,9 @@ let wasted: number;
 /** How many milliseconds after it was asked for memory the browser has looked for what nobody has any more, and how much later the store hears of it. */
 let slowness: number;
 let lateness: number;
-/** How much memory was asked for so far. */
+/** How much memory was asked for so far, and how much of that before the browser listens. */
 let asked: number;
+let unheard: number;
 /** How many files the page has made. */
 let made: number;
 
@@ -39,13 +40,13 @@ class StoredBlob extends RealBlob {
   }
 }
 
-/** Once 64 MB are asked for, the browser looks for what nobody has any more. */
+/** Once 64 MB are asked for, the browser looks for what nobody has any more. After a page has taken much, not at once. */
 class AskedFor extends RealArrayBuffer {
   constructor(size: number) {
     // Nothing is written to it, so a small one does as well.
     super(0);
     asked += size;
-    if (asked < 2 ** 26) return;
+    if (asked < unheard + 2 ** 26) return;
     setTimeout(() => {
       const found = wasted;
       wasted = 0;
@@ -141,7 +142,7 @@ async function openPage() {
 
 beforeEach(async () => {
   vi.useFakeTimers();
-  [room, taken, wasted, slowness, lateness, asked, made] = [10, 0, 0, 20, 20, 0, 0];
+  [room, taken, wasted, slowness, lateness, asked, unheard, made] = [10, 0, 0, 20, 20, 0, 0, 0];
   forgotten.clear();
   [aside, quota, isRefused, locks, kept] = [new Map(), 1000, false, [], new Map()];
   vi.stubGlobal('Blob', StoredBlob);
@@ -203,10 +204,38 @@ describe('a file that the page makes', () => {
     expect([made, aside.size]).toEqual([times, 0]);
   });
 
+  test('is made again soon, also if the browser does not listen the first time', async () => {
+    [taken, wasted, unheard] = [8, 8, 2 ** 27];
+    const start = performance.now();
+    expect(await (await make('123456')).text()).toBe('123456');
+    expect([made, aside.size]).toEqual([2, 0]);
+    expect(performance.now() - start).toBeLessThan(300);
+  });
+
   test('is not waited for without end if the browser does not look', async () => {
     slowness = 1e9;
     expect(await (await make('more than there is room for')).text()).toBe('more than there is room for');
     expect(aside.size).toBe(1);
+  });
+
+  test('may be longer than any array that a browser takes for one', async () => {
+    const given: BlobPart[] = [];
+    // As in Chromium and in Firefox.
+    vi.stubGlobal('Blob', class {
+      /** Of an empty one nobody asks whether it is whole. */
+      readonly size = 0;
+      constructor(parts: BlobPart[]) {
+        if (parts.some((part) => part instanceof Uint8Array && part.length >= 2 ** 31)) throw new RangeError('The ArrayBuffer/ArrayBufferView size exceeds the supported range.');
+        given.push(...parts);
+      }
+    });
+    // Nothing is written to it, so it takes up next to nothing.
+    const long = new Uint8Array(2 ** 31 + 5);
+    const end = new RealBlob(['the end']);
+    await inTime(blobs.wholeBlob(['the start', long, end], 'text/plain'));
+    const [start, one, two, three, last] = given as [string, Uint8Array, Uint8Array, Uint8Array, Blob];
+    expect([start, last]).toEqual(['the start', end]);
+    expect([one, two, three].map(({ byteOffset, length }) => [byteOffset, length])).toEqual([[0, 2 ** 30], [2 ** 30, 2 ** 30], [2 ** 31, 5]]);
   });
 
   test('may be none, when a canvas has nothing to give', async () => {

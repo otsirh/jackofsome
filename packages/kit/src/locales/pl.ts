@@ -11,6 +11,7 @@ const texts: Texts = {
   clear: 'Wyczyść',
   earlier: 'Twój poprzedni tekst nie przepadł.',
   bringBack: 'Przywróć go',
+  onlyPart: (file: string) => `Ten tekst jest za duży, żeby go tu edytować${file && ` (${file})`}. Pole pokazuje tylko jego część, ale cała reszta strony korzysta z całego tekstu.`,
   show: 'Pokaż',
   close: 'Zamknij',
   notText: 'To nie jest plik tekstowy.',

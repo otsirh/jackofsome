@@ -149,6 +149,16 @@ test('whatever starts later names all that it needs, and each script after those
   expect(parts).toBeGreaterThan(Object.keys(LANGS).length * (tools.length + 2) + tools.length);
 });
 
+test('what pdf-pages cuts fonts and scans with comes only for a file from which a page is left out', () => {
+  const scripts = readdirSync(join(dist, 'assets')).filter((file) => file.endsWith('.js'));
+  const codeOf = (files: Iterable<string>) => Array.from(files, (file) => readFileSync(join(dist, 'assets', file), 'utf8')).join('\n');
+  const startOf = (name: string) => codeOf(withImports(scripts.find((file) => file.startsWith(`${name}-`))!));
+  // Something that the code for fonts says, and the code for scans, and something from pdf.js, which comes with that.
+  const SAYS = ['This font says two things of a code', 'JBIG2Globals', 'paintImageXObject'];
+  for (const words of SAYS) expect(codeOf(scripts), words).toContain(words);
+  for (const part of ['PdfPagesTool', 'assemble']) for (const words of SAYS) expect(startOf(part).includes(words), `${part}: ${words}`).toBe(false);
+});
+
 test.each(['/nothing', '/nothing/here', '/pdf-sign/nothing', '/assets/none.js', '/assets/', '/tool-assets/pdf/none.wasm', '/_headers'])(
   '%s does not exist, and the answer says so',
   async (address) => {

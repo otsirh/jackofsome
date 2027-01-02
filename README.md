@@ -113,7 +113,7 @@ though the five before it were long gone (measured on 2027-01-02 in Chrome 113 o
 16). So no tool makes a file with `new Blob()` or `toBlob()` by itself. `wholeBlob()` and `withRoom()` (`blobs.ts` in the
 kit) look whether all of it is there. If not, they ask for memory, upon which the browser throws away what nobody has any
 more, and make the file again. That it has looked they know from something that nobody had from the start, and that is gone
-by then: after 20 milliseconds, or after seconds on a busy computer. What still has no room goes to the place that a browser keeps for the files of a site, where
+by then: after 20 milliseconds, or after seconds on a busy computer. Until it has looked they ask again, for a page that has just taken hundreds of megabytes is not heard the first time. What still has no room goes to the place that a browser keeps for the files of a site, where
 neither another site nor the person comes across it. In a private window that place is only in memory, too, and has more
 room: 230 MB on those phones, and 10 GB on a Mac. Otherwise it is on the disk, in a folder of the page, which takes it away
 when it is left. If a phone has ended the page before that, the next one that is opened does so
@@ -160,6 +160,27 @@ The browser tests have a stand-in for a browser that does this. With the site re
 There is no `share_target`, with which a phone would offer the site for sharing a file as well: the browser sends such a
 file to the address of the site, only a service worker can keep it from leaving, and if the browser has let go of that
 one, the file goes to the server.
+
+### Large texts
+
+A log or an export can have hundreds of megabytes, and a text box lays out every line of it, anew at each letter typed.
+With 100 MB that took Chromium 12 seconds and Firefox 13, and Chromium needed 7 GB of memory for it. If all of it was
+one line, as programs write JSON, the tab was gone, and Safari's engine took 42 seconds for half as much (measured in
+January 2027). So a box takes no more than 3 million characters, and no line of more than a million, which are the
+harder ones for Safari. On a phone it is half of that, which nobody has measured on a real one (`isLarge()` in
+`textBox.ts`).
+
+Of a larger text the box shows a part of 100,000 characters and cannot be written in, and a sentence below it says so.
+Everything else goes by the whole text: the comparison, the tree, "Formatted", "Copy" and "Download". A large text that
+is pasted does not get into the box either. It comes like a file, and what somebody had typed there can be brought
+back. Nothing changes for other texts, and one that grows while somebody types stays as it is.
+
+Reading a file, parsing and comparing have the page's turn in between (`breathe()`), and the page says "Opening…"
+meanwhile. With 100 MB it stands still for less than half a second at a time, and with 500 MB for less than two seconds
+(measured on 2027-01-02 in Chromium, Firefox and Safari's engine on Linux). Only a single line is compared in one go:
+two JSONs of 100 MB, each on one line, hold `diff` for up to 1.3 seconds, or 2.3 if case does not count, and with 500
+MB it is five times as much. What a browser has no room for at all, such as more than half a billion characters in
+Chrome, is refused with a sentence.
 
 ### Names of finished files
 
@@ -847,12 +868,14 @@ pdf.js takes the word of a file for how many there are of something: how many do
 value of it, up to which character a width holds. One wrong number can say two billion. Then pdf.js never comes to an
 end, or it fills the memory. No page of the file is drawn any more, and nobody is told. So `endless.ts` stands behind it
 in its worker, and refuses what no file can mean, such as a picture with a side of more than a million dots. That
-picture is left out like any other that cannot be read. Nor can it mean 25 drawings that each have the next one twice: a
-few lines in the file are 16 million drawings on the page then. So what is in a drawing that was there before is read no
-more than 100,000 times for a page. The same little sign in a million places does not count, for a chart can have that.
-And the letters of two fonts can be drawings with letters of the other one in them. Each of the two would wait for the
-other, so what closes such a circle stays empty.
-None of these limits goes by how long something takes: a sound scan may be very large, and a phone slow.
+picture is left out like any other that cannot be read. So is one with a side or bits below zero: for a stencil or a
+JPEG like that, pdf.js gives away a piece of memory that it needs to unpack most things, in the next file as well. A
+letter can be a stencil too, and with half a dot to a side it would never be drawn to its end. Nor can a file mean 25
+drawings that each have the next one twice: a few lines in it are 16 million drawings on the page then. So what is in a
+drawing that was there before is read no more than 100,000 times for a page. The same little sign in a million places
+does not count, for a chart can have that. And the letters of two fonts can be drawings with letters of the other one in
+them. Each of the two would wait for the other, so what closes such a circle stays empty. None of these limits goes by
+how long something takes: a sound scan may be very large, and a phone slow.
 
 While it reads the text of a page, pdf.js keeps a font for as long as its name and its size stay the same. But a drawing
 on the page has fonts of its own, and its `F1` is mostly another one than that of the page around it. So its letters
@@ -1598,6 +1621,14 @@ The PDF tools get a document with something of everything in it (`packages/pdf/t
 wrong. What pdf.js showed of it before, it has to show afterwards, and nothing may be left of what was taken out or
 covered. A tool may turn such a file down, but not stumble over it.
 
+What `pdf-compress` makes of images is tried apart from that (`tools/pdf-compress/test/random-pictures.test.ts`). Each
+PDF has one or two of them, in any color space, with a palette or a mask, packed in any way or as a JPEG, and in one
+file of three something about them is wrong. They go through the real codec: in Node there is a canvas that draws with
+Skia, as Chrome does (`packages/image/test/realPage.ts`). Every page has to look as before, spot by spot, and what the
+tool says of the file has to be so. Images go through `resize` in the same way (`tools/resize/test/random.test.ts`).
+Every limit has to be kept to the byte and the sides in proportion, nothing clear may turn black, and no quality may be
+given up that there is room for.
+
 `packages/kit/test/patterns.test.ts` gives every regular expression in the code thousands of the same character, or of a
 few, in a row. One like `/\s+$/` begins anew at each of them, and with fifty thousand spaces in a line it holds the page
 up at every key. It has to begin where the row does: `/(?<!\s)\s+$/`.
@@ -2305,8 +2336,22 @@ A kept page may also have such a picture where nobody sees it now: in a hidden n
 a button looks under the pointer, pressed or in another state, in its icon, or in a letter that is a small drawing.
 Nobody could tell there what is missing, and readers do not agree on where some of it goes. So nothing is blanked, and
 the page is named as well, unless a kept page shows all of the picture to everybody. How a note itself looks in another
-state is its own: a box may be ticked on the deleted page and not on this one. And a font comes along with all of its
-letters, whichever of them a page has, also if they are little pictures, as a browser writes an emoji.
+state is its own: a box may be ticked on the deleted page and not on this one. And letters that are little pictures, as
+a browser writes an emoji, go with their font.
+
+The fonts of the kept pages would tell of the deleted ones too: which letters were on them and, by the numbers that many
+programs give these, in which order they came up. That is often enough for a name. So would scans that are packed as
+JBIG2 and share their shapes. Both are made anew as in [pdf-redact](#pdf-redact-redact-a-pdf), with `cutFonts()`,
+`renameAll()` and `rewriteScans()`. That goes for each file by itself, and only if a page of it is left out. One whose
+pages are all there, moved, turned or joined with others, has nothing to hide. So its fonts and scans stay as they are,
+to the byte: here nothing compares the pages afterwards, and what is not touched cannot go wrong. Each download reads
+the file anew, so a page that comes back with Undo has all of its letters. With one page left out, 300 full pages with
+40 fonts take 0.9 seconds instead of 0.13 (measured in Node on 2027-01-02).
+
+A font stays whole where nobody can say for sure what is written in it, and always if a field is filled in with it. If a
+deleted page was written in it as well, the tool names the pages that have it and asks, as it does about a picture. It
+does not ask if the font has more letters than can be written with it, as one may have that a form brings along: then
+nobody has cut it down to those of a document, and it tells nothing.
 
 An image gets a page of its own in A4, upright or on its side, and is saved as a JPEG with up to 2200 pixels on the
 long side (`engine/photo.ts`). That is 188 for each inch of the sheet: small print stays readable, and ten photos still
@@ -2328,8 +2373,8 @@ Limitations:
   of it, or where a round shape or a layer that is switched off hides it.
 - What a script says besides the names of fields goes along as it is written, also if it is about a deleted page. In a
   form that is not whole any more, or not the only one, some scripts are taken out that would have gone on working.
-- Fonts come along whole, so they keep the letters of deleted pages too, and in scans that are packed as JBIG2 and share
-  their shapes these stay as well. Only pdf-redact makes both anew.
+- A font that has to stay whole keeps the letters of deleted pages, for whoever takes the file as it is. And scans that
+  lost the shapes that they shared take more room, up to 105 KB for a page of text.
 - Images are scaled down to 2200 pixels on the long side. From twice as long as wide they keep more, and from 2.75 times
   up to 1600 on the short side. All of them are saved anew, also one that was a JPEG already.
 
@@ -2387,8 +2432,9 @@ tells the letters by its list of widths, and that is cut in the same way. A page
 before, so whatever is not certain stays as it is: fonts of other kinds, damaged ones, and those of which nobody can
 tell whether a code is a letter or only its number. So does a font that a field without a box is filled in with, because
 whoever does that may need any letter of it. One that only covered fields name does not come along at all. If a page
-with a box is written in such a font as well, the tool names the pages that still have it. A box on such a page makes it
-a picture.
+with a box is written in such a font as well, the tool names the pages that still have it, unless the font has more
+letters than can be written with it: then it was never cut down to those of a document. A box on such a page makes it a
+picture.
 
 A page asks for its fonts, pictures and patterns by a name, and the names tell as well. Chrome divides a font with many
 letters into parts of 255, puts only those into the file that are needed, and calls each by the number of its object. So
@@ -2719,6 +2765,18 @@ are too different. After that they go into detail, and the clock is looked at be
 that are left are shown as removed and added, or marked from start to end. A line can be as long as a book, so there is no
 telling how long the next few of them take.
 
+Two texts with more than 6 million characters together are compared in steps (`compareLarge()`). What is the same in
+both to the last character is passed over without a look at its lines. Around a difference a thousand lines are
+compared like those of any other text, or four times as many, and so on, until ten in a row are the same again. With
+one changed line in 100 MB, that takes one to two seconds, together with reading the second file. The two seconds are
+then for each such place, and after twenty for all of them the page says that the texts are too different.
+`test/large.test.ts` compares the outcome with that of `compare()`.
+
+A JSON as a program writes it is a single line, and with an object for each word in hundreds of megabytes the tab would close.
+So of two lines with more than 6 million characters together only what is between the first difference and the last one is
+compared by words (`compareMiddle()`). And of each line in a large text the table shows no more than about 10,000 characters:
+what has changed, and a little of what is beside it, with "…" for the rest.
+
 Each line is read in its own direction, whatever that of the page is. Chromium and Firefox scroll a text box only to the
 side where the lines end that are read like the page, and nobody would see the end of a long one that is read the other
 way. So a text with a line in Arabic or Hebrew wraps, and in the Arabic interface every text (`direction.ts` in the kit).
@@ -2727,6 +2785,17 @@ way. So a text with a line in Arabic or Hebrew wraps, and in the Arabic interfac
 
 Has its own parser (`parse.ts`) instead of `JSON.parse`: it says where and why the text is broken, keeps numbers
 exactly as they are written (`JSON.parse` rounds the long ones) and warns about repeated keys.
+
+It goes through a text once, and keeps only what it finds wrong and where long objects and arrays end. What is in one
+of them is looked up in the text when somebody unfolds it (`JsonGroup`). With a string and an object of its own for
+every value a text took ten times its size in memory. Now it takes none, and a file of 500 MB is open after 5 or 6
+seconds in Safari's engine, 8 in Chromium and 10 to 17 in Firefox (measured on 2027-01-02). The keys of an object are
+remembered by their places, in an array of plain numbers. If a browser has no room for a larger one, it says so and the
+page can tell, but when its memory for strings and objects is full, it closes the tab. `test/random.test.ts` compares
+what is found in this way with what `JSON.parse` makes of the same text.
+
+A document or a photo can be kept as text in a JSON. So a row of the tree shows no more than 250,000 characters of a
+value, and 10,000 in a large text. "Copy value" gives all of it.
 
 A byte order mark at the start is no mistake: whoever writes JSON must not put one there, and whoever reads it may pass over it
 ([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259#section-8.1)). Many programs do not, and refuse the file. So the JSON
@@ -2927,6 +2996,8 @@ quick, by a few rules:
 - So does what the file says about itself (XMP). Programs look for it without knowing PDF, and in an archive (PDF/A) it
   must not be packed.
 - An image that is packed as JPEG, CCITT, JBIG2 or JPEG 2000 stays as it is, and only what is around it goes.
+- An image with a `Decode` stays packed, even if it takes fewer bytes as it is. If that one reverses the samples, pdf.js
+  does so in the file itself unless they are packed, and the second page with the image shows the negative of it.
 - It is the browser that packs (`CompressionStream`). The result is about 5 % smaller than with the packer that comes
   with pdf-lib, and the page does not stand still meanwhile. No more than a gigabyte of one file is unpacked, and no
   more of an image than its pixels take: a few kilobytes may hold far more than that.
@@ -2969,6 +3040,15 @@ look the same as the old one only in the others, so the original stays:
 - a `Decode` that is too short, takes only a part of the range or reverses only some of the colors;
 - reversed samples of 2 or 4 bits, which macOS misreads in gray, and a palette asked in any other way than the usual;
 - samples of 4 or 16 bits that are stored as differences (the TIFF predictor);
+- an entry under its short name (`D` for `Decode`), by which pdf.js goes in any image, and `DecodeParms` in a list while
+  `Filter` is not in one, or the other way round, which pdf.js passes over. What the others do has not been tried;
+- an image with a hard mask (`Mask`) and something in the place of the soft one that is none. pdf.js looks at neither
+  then, and shows what would be hidden;
+- an image whose mask does not say how large it is. To pdf.js it is as large as the image then, so with a smaller image
+  it would be another mask. And one with a hard mask that says it has more than one bit to a dot, for pdf.js believes
+  that;
+- a JPEG with the mark of JFIF in which that of Adobe, or the names of the parts, say that the colors are stored as red,
+  green and blue. A browser goes by the first and pdf.js by the second. The others have not been tried either;
 - `CalRGB` in a palette, reversed or with 2 bits. Chrome heeds the calibration there, but not in plain bytes, which are
   what a new image holds;
 - a soft mask (`SMask`) of another size than its image, unless the image is a JPEG already. macOS draws such a mask as
@@ -3014,10 +3094,12 @@ The settings are arranged as a ladder (`engine/levels.ts`). First the quality fa
 quality keeps more than a small one at high quality. The search is for the gentlest step with which the file fits. For
 each step that is tried, the images are gone through once, and the pass is cut short as soon as it is clear that the
 step is not enough. Which step comes next is computed from the last two passes: they show how much one step takes off
-with this particular file. Two or three passes are usually enough. The search stops when the file is under the limit
-and no more than a fifth below it, when it is known that the neighboring gentler step is not enough, or after five
-passes, if by then there is a file under the limit. An image is replaced only if the new one is at least a twentieth
-lighter: a step that is no coarser than the image itself gives back almost the same bytes and is not worth the loss.
+with this particular file. Two or three passes are usually enough. The search stops when the file is under the limit and
+no more than a fifth below it, when it is known that the neighboring gentler step is not enough, or after five passes,
+if by then there is a file under the limit. What room there is for the images is known from writing the file without
+them. Their palettes are not in it then, for a new image does without one. An image is replaced only if the new one is
+at least a twentieth lighter: a step that is no coarser than the image itself gives back almost the same bytes and is
+not worth the loss.
 
 The limit itself is typed and read as in [resize](#resize-scale-down-and-convert-images).
 

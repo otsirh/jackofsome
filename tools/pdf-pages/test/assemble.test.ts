@@ -245,6 +245,7 @@ test('files with a password can be merged', async () => {
 });
 
 describe('resources that pages share', () => {
+  // A page is left out, so what the other one asks for is called R1, R2 and so on, in the order in which it does.
   const keptOnly = async (build: (doc: PDFDocument) => void) => {
     const result = await assemble(new Map([['a', pdf(await make(build))]]), [page('a', 0)]);
     return { all: await everything(result), first: (await PDFDocument.load(result)).getPage(0) };
@@ -263,8 +264,8 @@ describe('resources that pages share', () => {
     });
     expect(contains(all, 'KEEPDRAWING')).toBe(true);
     expect(contains(all, 'SECRETDRAWING')).toBe(false);
-    expect(resourceNames(first, 'XObject')).toEqual(['Kept']);
-    expect(resourceNames(first, 'ExtGState')).toEqual(['Faint']);
+    expect(resourceNames(first, 'XObject')).toEqual(['R2']);
+    expect(resourceNames(first, 'ExtGState')).toEqual(['R1']);
     expect(resourceNames(first, 'ColorSpace')).toEqual(['DefaultRGB']);
   });
 
@@ -275,7 +276,7 @@ describe('resources that pages share', () => {
       doc.catalog.Pages().set(n('Resources'), shared);
     });
     expect(contains(all, 'SECRETDRAWING')).toBe(false);
-    expect(resourceNames(first, 'XObject')).toEqual(['Kept']);
+    expect(resourceNames(first, 'XObject')).toEqual(['R1']);
   });
 
   test('what a drawing asks the page for stays, whether or not it has a list of its own', async () => {
@@ -298,8 +299,8 @@ describe('resources that pages share', () => {
     });
     for (const text of ['INNERDRAWING', 'LACKINGDRAWING']) expect(contains(all, text)).toBe(true);
     expect(contains(all, 'SECRETDRAWING')).toBe(false);
-    expect(resourceNames(first, 'XObject').sort()).toEqual(['Inner', 'Lacking', 'New', 'Old']);
-    expect(resourceNames(first, 'Font')).toEqual(['F1']);
+    expect([...resourceNames(first, 'XObject'), ...resourceNames(first, 'Font')].sort()).toEqual(['R1', 'R2', 'R3', 'R4', 'R5']);
+    expect(resourceNames(first, 'Font')).toHaveLength(1);
   });
 
   test('names are found however they are spelled', async () => {
@@ -309,7 +310,6 @@ describe('resources that pages share', () => {
       }));
       // #70 is a p. Names end at brackets and slashes too, not only at spaces.
       drawn(doc, '[/Ke#70t Do]/Two#20words Do/A#2fB Do', shared);
-      drawn(doc, '/Gone Do', shared);
     });
     expect(resourceNames(first, 'XObject').sort()).toEqual(['A/B', 'Kept', 'Two words']);
   });

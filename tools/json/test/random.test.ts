@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { any, promise, several, type Next } from '../../../packages/kit/test/promise.ts';
-import { ordinarySpaces, parseJson, printJson } from '../src/parse.ts';
+import { JsonGroup, ordinarySpaces, parseJson, printJson, type JsonNode } from '../src/parse.ts';
 
 const SPACES = ['', '', '', ' ', '\n', '\t', '\r\n', '\r', '  '];
 const WORDS = ['null', 'true', 'false', '0', '-0', '1.0', '1e2', '1E+400', '-0.5e-10', '12345678901234567890', '1e-400'];
@@ -68,6 +68,40 @@ promise('a text is read as the browser reads it, and comes out as it was written
     const formatted = printJson(read.node, '  ');
     const again = parseJson(formatted);
     expect(again.ok && [printJson(again.node, '  '), printJson(again.node, '')]).toEqual([formatted, short]);
+  },
+});
+
+/** The same as the browser would make of it. */
+function valueOf(node: JsonNode): unknown {
+  if (!(node instanceof JsonGroup)) return node.kind === 'string' ? node.value : JSON.parse(node.raw);
+  // A few first, and then all of them, as in the tree.
+  const children = [...node.first(1), ...node.first(Infinity).slice(1)];
+  expect(children.length).toBe(node.count);
+  const names = children.map(({ name }) => name);
+  expect(names.map((_, index) => node.isRepeated(index))).toEqual(names.map((name, index) => names.includes(name, index + 1)));
+  if (node.kind === 'array') return children.map(({ value }) => valueOf(value));
+  return Object.fromEntries(children.map(({ name, value }) => [name, valueOf(value)]));
+}
+
+const KEYS = ['a', '\\u0061', 'b', '', '\\n', 'длинный ключ', '{\\"'];
+
+promise('what is in an object or an array is found where it stands', {
+  rounds: 2000,
+  make: (next) => {
+    const value = (depth: number): string[] => {
+      if (depth > 3 || next(3) === 0) return valid(next, 4);
+      if (next(2) === 0) return ['[', ...several(next, 5, (index) => [...(index > 0 ? [','] : []), ...value(depth + 1)]).flat(), ']'];
+      return ['{', ...several(next, 5, (index) => [...(index > 0 ? [','] : []), `"${any(next, KEYS)}"`, ':', ...value(depth + 1)]).flat(), '}'];
+    };
+    return value(0).flatMap((part) => [any(next, SPACES), part]).join('') + any(next, SPACES);
+  },
+  keep: (text) => {
+    // However short an object or an array has to be for nobody to take a note of it.
+    for (const long of [0, 7, 30, 10_000]) {
+      const read = parseJson(text, long);
+      if (!read.ok) throw new Error(JSON.stringify(read.problem));
+      expect(valueOf(read.node)).toEqual(JSON.parse(text));
+    }
   },
 });
 

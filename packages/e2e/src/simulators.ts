@@ -27,6 +27,13 @@ export async function findIos(): Promise<Ios[]> {
   return runtimes.filter(({ name, isAvailable }) => isAvailable && name.startsWith('iOS'));
 }
 
+/** The newest plain iPhone that this iOS is for. The one that folds has an iOS of its own, which is for no other. */
+export function iphoneFor({ supportedDeviceTypes }: Pick<Ios, 'supportedDeviceTypes'>): { identifier: string; name: string } {
+  const numberOf = (name: string) => Number(/^iPhone (\d+)$/.exec(name)?.[1] ?? 0);
+  // One Xcode begins with the oldest, and another with the newest.
+  return supportedDeviceTypes.filter(({ name }) => name.startsWith('iPhone')).toSorted((one, other) => numberOf(other.name) - numberOf(one.name))[0]!;
+}
+
 /** An iPhone that Xcode plays on a Mac, with the Safari of its iOS. */
 export class Simulator {
   // Node runs this file as it is, and does not know a field that only the constructor names.
@@ -37,9 +44,8 @@ export class Simulator {
   }
 
   /** A new one, turned on, whose Safari has opened a page. That takes minutes, and throws if nothing comes of it. */
-  static async start({ identifier, supportedDeviceTypes }: Ios): Promise<Simulator> {
-    const type = supportedDeviceTypes.findLast(({ name }) => /^iPhone \d+$/.test(name)) ?? supportedDeviceTypes.find(({ name }) => name.startsWith('iPhone'))!;
-    const iphone = new Simulator(await simctl(['create', 'jackofsome', type.identifier, identifier]));
+  static async start(ios: Ios): Promise<Simulator> {
+    const iphone = new Simulator(await simctl(['create', 'jackofsome', iphoneFor(ios).identifier, ios.identifier]));
     const late = AbortSignal.timeout(PATIENCE * MINUTE);
     try {
       await simctl(['boot', iphone.id], late);
@@ -76,7 +82,14 @@ export class Simulator {
   }
 
   async picture(path: string): Promise<void> {
-    await simctl(['io', this.id, 'screenshot', path]);
+    try {
+      await simctl(['io', this.id, 'screenshot', path]);
+    } catch (error) {
+      // The iPhone that folds has two screens, and one of them is dark. It names them, and wants to be told which one.
+      const screens = [...String(error).matchAll(/--display=(\d+)/g)].map(([, screen]) => screen!);
+      if (screens.length === 0) throw error;
+      for (const screen of screens) await simctl(['io', this.id, 'screenshot', `--display=${screen}`, path.replace(/(?=\.\w+$)/, `-${screen}`)]);
+    }
   }
 
   async end(): Promise<void> {

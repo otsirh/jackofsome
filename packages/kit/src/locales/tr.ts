@@ -11,6 +11,7 @@ const texts: Texts = {
   clear: 'Temizle',
   earlier: 'Önceki metniniz kaybolmadı.',
   bringBack: 'Geri getir',
+  onlyPart: (file: string) => `Bu metin burada düzenlenemeyecek kadar büyük${file && ` (${file})`}. Kutu metnin yalnızca bir bölümünü gösterir, ama sayfadaki diğer her şey metnin tamamını kullanır.`,
   show: 'Göster',
   close: 'Kapat',
   notText: 'Bu bir metin dosyası değil.',

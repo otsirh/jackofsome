@@ -3,8 +3,9 @@ import { FileError, LoadError } from '@jackofsome/kit';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
 import './ownWorker.ts';
 import { expect, test, vi } from 'vitest';
+import { filesOf, read } from '../../kit/test/code.ts';
 import { gone } from '../../kit/test/gone.ts';
-import { checkSaving, openDocument, openFile, openPlainly, whyNotOpened } from '../src/open.ts';
+import { checkSaving, openDocument, OpenError, openFile, openPlainly, orTooLarge, whyNotOpened } from '../src/open.ts';
 import { load, save } from '../src/write.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
@@ -133,6 +134,18 @@ test.each([
   const error: unknown = await checkSaving(Object.defineProperty(await make(), 'length', { value: length }), null, []).catch((error: unknown) => error);
   loading.mockRestore();
   expect(whyNotOpened(error)).toBe(reason);
+});
+
+test('what fails once a large file is open is about its size too, if nothing else is known', () => {
+  // As Firefox says it of a copy of 2.4 GB. It had opened the file, and the page advised to update the browser.
+  const error = new TypeError("File constructor: ArrayBufferView branch can't be an ArrayBuffer or an ArrayBufferView larger than 2 GB");
+  expect([1e6, 2.4e9].map((size) => whyNotOpened(orTooLarge(error, size)))).toEqual(['browser', 'noRoom']);
+  const known = [new OpenError('xfa'), new LoadError('offline', async () => {})];
+  expect(known.map((error) => orTooLarge(error, 2.4e9))).toEqual(known);
+
+  const opening = filesOf('tools/*/src/**/*.ts').filter((path) => /\bopen(File|Document)\(.*(typed|original)/.test(read(path)));
+  expect(opening).toHaveLength(4);
+  expect(opening.filter((path) => !read(path).includes('orTooLarge(error, bytes.length)'))).toEqual([]);
 });
 
 test('a large file that is damaged is not too large', async () => {

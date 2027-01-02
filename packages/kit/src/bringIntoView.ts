@@ -32,14 +32,22 @@ export function glide(go: Go): void {
     letGo();
     clearTimeout(arrives);
   });
-  again = go;
-  go('smooth');
+  setOff(again = go);
 }
 const arrive = () => way!.abort();
 
+/**
+ * While a page is gliding, Chrome can be told to move it at once and then to glide on, and it stops after a few pixels. It
+ * makes no difference whether the next glide goes elsewhere. Two frames later it does as it is told. (Chrome 158 and 159.)
+ */
+function setOff(go: Go): void {
+  go('smooth');
+  requestAnimationFrame(() => requestAnimationFrame(() => go === again && !isTurning() && go('smooth')));
+}
+
 /** For whoever has just moved the page by what has changed on it. That has ended its way, and it goes on from there. */
 export function glideOn(): void {
-  if (!isTurning()) again?.('smooth');
+  if (again && !isTurning()) setOff(again);
 }
 
 /**

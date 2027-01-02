@@ -1,4 +1,4 @@
-import type { JsonNode } from './parse.ts';
+import { JsonGroup, type JsonNode } from './parse.ts';
 
 /** The most rows of a tree that go on paper, apart from what the screen shows: some hundreds of sheets. With many more, a browser would seem to hang. */
 export const MOST = 10_000;
@@ -12,8 +12,7 @@ export const isOpenAtFirst = (depth: number) => depth < 2;
 const states = new WeakMap<JsonNode, boolean>();
 export const noteOpen = (node: JsonNode, open: boolean) => void states.set(node, open);
 
-const childAt = (node: JsonNode, index: number) =>
-  node.kind === 'object' ? node.entries[index]?.value : node.kind === 'array' ? node.items[index] : undefined;
+const childAt = (node: JsonNode, index: number) => (node instanceof JsonGroup ? node.first(index + 1)[index]?.value : undefined);
 
 /**
  * Shares the rows that a value may take out among its children, from the first on, until none are left. Each gets as many as it

@@ -10,8 +10,8 @@ export class SourceError extends Error {
 }
 
 /**
- * Some of the pages carry a part of a page that is not among them, and it cannot be taken out of them. The file is here
- * all the same, for whoever wants it as it is.
+ * Some of the pages carry a part of a page that is not among them, if only its letters in a font, and it cannot be taken
+ * out of them. The file is here all the same, for whoever wants it as it is.
  */
 export class StillThereError extends Error {
   constructor(readonly pages: Page[], readonly bytes: Uint8Array) {

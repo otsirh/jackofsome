@@ -195,22 +195,31 @@ test('JSON that waits is the text in the box, written as it is shown', async ({ 
   expect(textOf(files[1]!)).toBe('{\n  "a": 1\n}');
 });
 
-test('where a page cannot share, the notice comes back when a file is asked for, and the work counts as not saved', async ({ page, site }) => {
-  await beInsideAnApp(page, 'Android');
-  await page.setViewportSize(PHONE);
-  await site.open('/pdf-redact');
-  await notice(page).getByRole('button', { name: 'Close' }).click();
-  await site.drop(contract);
-  await site.drag(paper(page), [40, 700], [200, 740], 595);
-  await expect(notice(page)).toBeHidden();
-  await button(page, 'Download PDF').click();
-  await expect(page.getByRole('heading', { name: 'Checked', exact: true })).toBeVisible();
-  await settle(page);
-  await expect(notice(page)).toBeInViewport({ ratio: 1 });
-  const question = page.waitForEvent('dialog');
-  await page.getByRole('link', { name: 'jackofsome' }).click({ noWaitAfter: true });
-  await (await question).dismiss();
-});
+for (const isLate of [false, true]) {
+  test(`where a page cannot share, the notice comes back when a file is asked for${isLate ? ', also if the tool answers a moment later' : ''}, and the work counts as not saved`, async ({ page, site }) => {
+    await beInsideAnApp(page, 'Android');
+    await page.setViewportSize(PHONE);
+    await site.open('/pdf-redact');
+    await notice(page).getByRole('button', { name: 'Close' }).click();
+    await site.drop(contract);
+    await site.drag(paper(page), [40, 700], [200, 740], 595);
+    await expect(notice(page)).toBeHidden();
+    // By then the page is on its way to the notice. What a tool says is drawn when a message arrives that React sends itself.
+    if (isLate) await page.evaluate(() => {
+      const { postMessage } = MessagePort.prototype;
+      MessagePort.prototype.postMessage = function (...given: [unknown]) {
+        setTimeout(() => postMessage.apply(this, given), 120);
+      };
+    });
+    await button(page, 'Download PDF').click();
+    await expect(page.getByRole('heading', { name: 'Checked', exact: true })).toBeVisible();
+    await settle(page);
+    await expect(notice(page)).toBeInViewport({ ratio: 1 });
+    const question = page.waitForEvent('dialog');
+    await page.getByRole('link', { name: 'jackofsome' }).click({ noWaitAfter: true });
+    await (await question).dismiss();
+  });
+}
 
 test('what is said inside another app can be read and reached by everybody', { tag: '@accessibility' }, async ({ page, site }) => {
   const sheet = await beInsideAnApp(page);

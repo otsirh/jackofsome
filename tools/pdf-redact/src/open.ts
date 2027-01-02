@@ -1,5 +1,5 @@
 import { untilHere } from '@jackofsome/kit';
-import { checkSaving, coverOf, OpenError, openFile, whyNotOpened, type Cover, type PageRef } from '@jackofsome/pdf';
+import { checkSaving, coverOf, OpenError, openFile, orTooLarge, whyNotOpened, type Cover, type PageRef } from '@jackofsome/pdf';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { Size } from './boxes.ts';
 
@@ -48,6 +48,6 @@ export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Pr
     };
   } catch (error) {
     close();
-    throw new OpenError(whyNotOpened(error), { cause: error });
+    throw new OpenError(whyNotOpened(orTooLarge(error, bytes.length)), { cause: error });
   }
 }

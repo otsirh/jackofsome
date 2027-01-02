@@ -164,6 +164,26 @@ describe('there is an end to it', () => {
   });
 });
 
+// pdf.js would give away the piece of memory that everything packed begins with, and here the next page is packed.
+test.each([
+  '/Width 8 /Height -8 /ImageMask true /Filter /ASCIIHexDecode', '/Width -80 /Height 8 /ImageMask true /Filter /ASCIIHexDecode',
+  '/Width 8 /Height 8 /BitsPerComponent -1 /ColorSpace /DeviceRGB /Filter [/ASCIIHexDecode /DCTDecode]',
+])('a picture with a side or bits below nothing is left out, and what comes after it can be unpacked (%s)', async (says) => {
+  const letters = Buffer.from('BT /Sound 9 Tf 10 10 Td (Second) Tj ET').toString('hex');
+  const { second, said } = await read(PICTURE, {
+    7: stream(`${letters}>`, '/Filter /ASCIIHexDecode'),
+    10: stream(`${'5a'.repeat(200)}>`, `/Type /XObject /Subtype /Image ${says}`),
+  });
+  expect(second).toBe('Second');
+  expect(said.filter((one) => LOST.test(one))).not.toEqual([]);
+});
+
+// As a letter it would never be drawn to its end: pdf.js goes along its edge from dot to dot, and with half a dot in a row it meets none of them again.
+test.each(['/Width 0.5 /Height 8', '/Width 8 /Height 7.5'])('a stencil with a part of a dot to a side is left out (%s)', async (says) => {
+  const { said } = await read(PICTURE, { 10: stream(`${'5a'.repeat(200)}>`, `/Type /XObject /Subtype /Image /ImageMask true ${says} /Filter /ASCIIHexDecode`) });
+  expect(said.filter((one) => LOST.test(one))).not.toEqual([]);
+});
+
 describe('all that can be read is read as it always was', () => {
   test.each<[string, string, Record<number, string | Stream>]>([
     ...[1, 2, 4, 8, 16].map((bits): [string, string, Record<number, Stream>] => [`a picture with ${bits} bits for each value`, PICTURE, { 10: picture(`/BitsPerComponent ${bits}`) }]),

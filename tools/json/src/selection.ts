@@ -1,5 +1,5 @@
 import { childPath } from './names.ts';
-import type { JsonNode } from './parse.ts';
+import { JsonGroup, type JsonNode } from './parse.ts';
 
 /** The row of the tree that somebody has clicked. */
 export interface Selection {
@@ -18,15 +18,11 @@ export function select(root: JsonNode, way: number[]): Selection {
   let path = '';
   let repeated: string | undefined;
   for (const index of way) {
-    if (node.kind === 'object') {
-      const { key, value } = node.entries[index]!;
-      if (node.entries.findLastIndex((entry) => entry.key === key) !== index) repeated ??= key;
-      path = childPath(path, key);
-      node = value;
-    } else if (node.kind === 'array') {
-      path = childPath(path, index);
-      node = node.items[index]!;
-    }
+    if (!(node instanceof JsonGroup)) break;
+    const { name, value } = node.first(index + 1)[index]!;
+    if (node.isRepeated(index)) repeated ??= String(name);
+    path = childPath(path, name);
+    node = value;
   }
   return { node, place: way.join(), path: repeated === undefined ? path : null, repeated };
 }

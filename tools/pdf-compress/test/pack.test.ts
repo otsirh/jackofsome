@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 import { rawPages, rawPdf, stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { load } from '../src/engine/compress.ts';
 import { pack } from '../src/engine/pack.ts';
-import { ascii85, codec, fakeJpeg, hex, jpeg, lzwInFull, make, n, noise, page, run, runs, texts, type Entries } from './helpers.ts';
+import { ascii85, codec, fakeJpeg, hex, jpeg, lzwInFull, make, n, noise, page, picture, run, runs, texts, type Entries } from './helpers.ts';
 
 const A4: [number, number] = [595, 842];
 const text = (value: string) => new TextEncoder().encode(value);
@@ -138,6 +138,20 @@ test('around a picture only the letters go, and the picture itself and its setti
   expect([says(await held(file, 'Twice'), 'Filter'), says(await held(file, 'Twice'), 'DecodeParms')])
     .toEqual(['[ /FlateDecode /DCTDecode ]', '[ null <<\n/ColorTransform 1\n>> ]']);
   expect((await held(file, 'Bare')).contents).toEqual(photo);
+});
+
+test('a picture whose samples are turned round stays packed: otherwise pdf.js turns them once more each time that it shows it', async () => {
+  const doc = await PDFDocument.create();
+  const samples = noise(300);
+  const ref = picture(doc, hex(samples), { Width: 30, Height: 10, ColorSpace: 'DeviceGray', Filter: 'ASCIIHexDecode', Decode: [1, 0] });
+  const plain = picture(doc, hex(samples), { Width: 30, Height: 10, ColorSpace: 'DeviceGray', Filter: 'ASCIIHexDecode' });
+  page(doc, [100, 100], '/Im0 Do /Im1 Do', { Im0: ref, Im1: plain });
+  await pack(doc);
+  const [turned, asItIs] = [ref, plain].map((one) => doc.context.lookup(one) as PDFRawStream) as [PDFRawStream, PDFRawStream];
+  expect(says(turned, 'Filter')).toBe('/FlateDecode');
+  expect(new Uint8Array(inflateSync(turned.contents))).toEqual(samples);
+  // Noise takes the fewest bytes as it is.
+  expect(asItIs.dict.has(n('Filter'))).toBe(false);
 });
 
 test('a limit that packing alone meets costs no picture anything', async () => {

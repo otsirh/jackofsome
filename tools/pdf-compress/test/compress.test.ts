@@ -204,6 +204,28 @@ test('pictures of any kind it does not know for safe are left alone, byte for by
     GuessedInNoKnownWay: (doc) => picture(doc, flat(30_100, 39), {
       Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', DecodeParms: { Predictor: 16, Colors: 3, Columns: 100 },
     }),
+    StencilByANumber: (doc) => picture(doc, flat(10_000, 46), { Width: 100, Height: 100, ColorSpace: 'DeviceGray', Filter: 'FlateDecode', ImageMask: 1 }),
+    // pdf.js takes such a mask for as wide as the picture, and with a narrower one it would be another mask.
+    MaskOfNoWidth: (doc) => jpeg(doc, 800, 600, 50_011, { SMask: picture(doc, noise(1300, 49), { Height: 10, ColorSpace: 'DeviceGray' }) }),
+    // A stencil has one bit to a dot, whatever it says. pdf.js believes this one, and shows other parts of the picture.
+    StencilOfTwoBits: (doc) => picture(doc, flat(30_000, 50), {
+      Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode',
+      Mask: picture(doc, noise(2500, 51), { Width: 100, Height: 100, ImageMask: true, BitsPerComponent: 2 }),
+    }),
+    // Something is in the place of the soft mask that is none. pdf.js does not look at the other one then, and shows what that hides.
+    NoMaskInItsPlace: (doc) => picture(doc, flat(30_000, 47), {
+      Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', SMask: 1,
+      Mask: picture(doc, noise(1300, 48), { Width: 100, Height: 100, ImageMask: true }),
+    }),
+    // The settings are in a list and the way of packing is not, or the other way round. pdf.js passes over them then, and shows the guesses.
+    SettingsInAList: (doc) => picture(doc, flat(30_100, 43), {
+      Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: 'FlateDecode', DecodeParms: [{ Predictor: 2, Colors: 3, Columns: 100 }],
+    }),
+    SettingsAlone: (doc) => picture(doc, flat(30_100, 44), {
+      Width: 100, Height: 100, ColorSpace: 'DeviceRGB', Filter: ['FlateDecode'], DecodeParms: { Predictor: 2, Colors: 3, Columns: 100 },
+    }),
+    // By the short name of Decode, which pdf.js goes by here as well.
+    AskedForShort: (doc) => picture(doc, flat(10_000, 45), { Width: 100, Height: 100, Filter: 'FlateDecode', ColorSpace: palette('DeviceRGB', 256, 768), D: [255, 0] }),
     InAnotherFile: (doc) => jpeg(doc, 800, 600, 50_011, { F: PDFString.of('photo.jpg') }),
     NotAJpeg: (doc) => picture(doc, noise(50_008, 11), { Width: 800, Height: 600, ColorSpace: 'DeviceRGB', Filter: 'DCTDecode' }),
     Tiny: (doc) => jpeg(doc, 64, 64, 3000),
@@ -358,6 +380,23 @@ describe('a picture that is not whole', () => {
 // ------------------------------------------------------------- the limit
 
 describe('the limit', () => {
+  test('leaves the pictures the room that their palettes took, for those go along with them', async () => {
+    const source = await make((doc) => {
+      const pictures = Object.fromEntries(Array.from({ length: 6 }, (_, index) => [`Im${index}`, picture(doc, deflateSync(noise(10_000, 50 + index)), {
+        Width: 100, Height: 100, Filter: 'FlateDecode', ColorSpace: ['Indexed', 'DeviceRGB', 255, PDFHexString.of(Buffer.from(noise(768, 60 + index)).toString('hex'))],
+      })]));
+      page(doc, A4, Object.keys(pictures).map((name) => `q 72 0 0 72 0 0 cm /${name} Do Q`).join('\n'), pictures);
+    });
+    // With these palettes, what is not a picture takes eleven thousand bytes, and without them one and a half.
+    const { recode, calls } = codec(0.05);
+    const result = await run(source, 6000, recode);
+    expect(result).toMatchObject({ recoded: 6, failed: 0, broken: 0 });
+    expect(result.size).toBeLessThanOrEqual(6000);
+    expect(result.rest).toBeLessThan(2500);
+    // They fit as they are at the mildest level, and need not get any coarser.
+    expect(new Set(calls.map(({ quality }) => quality))).toEqual(new Set([BEST]));
+  });
+
   test('a limit that the finest setting meets gets the finest setting', async () => {
     const source = await make((doc) => scan(doc, 4));
     const { recode, calls } = codec();

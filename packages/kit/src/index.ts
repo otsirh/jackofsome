@@ -1,6 +1,6 @@
 export * from './tool.ts';
 export * from './accent.ts';
-export { clearAside, inParts, isWhole, wholeBlob, withRoom } from './blobs.ts';
+export { clearAside, inParts, inShorter, isWhole, wholeBlob, withRoom } from './blobs.ts';
 export * from './files.ts';
 export { isInsideApp } from './insideApp.ts';
 export * from './oldChrome.ts';
@@ -69,7 +69,7 @@ export * from './Dropzone.tsx';
 export * from './FileIcon.tsx';
 export * from './FileList.tsx';
 export * from './Dialog.tsx';
-export { awaiting, emptyBox, hasUnsavedText, savedElsewhere, type TextBox } from './textBox.ts';
+export { awaiting, emptyBox, hasUnsavedText, isLarge, rewritten, savedElsewhere, showing, type TextBox } from './textBox.ts';
 export * from './TextPane.tsx';
 export * from './showInText.ts';
 export * from './pieces.tsx';

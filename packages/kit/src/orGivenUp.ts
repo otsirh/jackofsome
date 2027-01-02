@@ -11,10 +11,15 @@ const LETTING_GO = 3;
 export async function orGivenUp<T>(work: () => Promise<T>, signal: AbortSignal): Promise<T> {
   // It may have been given up while it waited for its turn.
   signal.throwIfAborted();
+  let callOff = () => {};
   const tooLong = new Promise<never>((_, reject) => {
-    signal.addEventListener('abort', () => afterAwake(LETTING_GO, () => reject(signal.reason as Error)), { once: true });
+    const wait = () => void (callOff = afterAwake(LETTING_GO, () => reject(signal.reason as Error)));
+    signal.addEventListener('abort', wait, { once: true });
+    callOff = () => signal.removeEventListener('abort', wait);
   });
-  const result = await Promise.race([work(), tooLong]);
+  // A tool gives up all that it has begun, also what was done long ago. Waiting for that would be of no use, and it would
+  // hold on to everything that was in the tool's list when it gave up: the reason remembers where it was made.
+  const result = await Promise.race([work(), tooLong]).finally(() => callOff());
   signal.throwIfAborted();
   return result;
 }

@@ -89,7 +89,8 @@ class Place extends Component<Props & { held: boolean }, object, Beginning> {
       // For what is above the work and for nothing else: whoever was at the end of a long page would see an empty one.
       const most = beyond + now.onPage - was.onPage;
       lengthenPage(Math.min(most, more - (scrollHeight - clientHeight - window.scrollY)));
-      window.scrollBy({ top: more, behavior: 'instant' });
+      // Mostly the browser has made up for it by itself, and a page that is on its way somewhere would stop for nothing.
+      if (more !== 0) window.scrollBy({ top: more, behavior: 'instant' });
     }
     // Beyond its top the page cannot be scrolled. What is lacking there stays empty, until something else is said.
     const lacking = was.onScreen - this.beginning().onScreen;

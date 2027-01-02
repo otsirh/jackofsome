@@ -9,6 +9,7 @@ const texts = {
   clear: 'Clear',
   earlier: 'Your earlier text is not lost.',
   bringBack: 'Bring it back',
+  onlyPart: (file: string) => `This text is too large to edit here${file && ` (${file})`}. The box shows only a part of it, but everything else on this page uses all of it.`,
   show: 'Show',
   close: 'Close',
   notText: 'This is not a text file.',

@@ -94,19 +94,27 @@ function refuseEndless(
   const refuse = (what: string): never => {
     throw new Error(`No file can mean ${what}`);
   };
+  // For a stencil with a side below zero, pdf.js gives away the one empty piece of memory that everything packed begins with. No packed
+  // stream could be read after that, not even one of another file.
+  const isSide = (side: unknown) => !(Number(side) > LONGEST_SIDE || Number(side) < 0);
   const measure = (width: unknown, height: unknown) => {
-    if (Number(width) > LONGEST_SIDE || Number(height) > LONGEST_SIDE) refuse(`a picture of ${width} by ${height} dots`);
+    if (!isSide(width) || !isSide(height)) refuse(`a picture of ${width} by ${height} dots`);
   };
 
   const { createMask, prototype: picture } = pictures;
   pictures.createMask = function (given) {
     const { dict } = given.image;
-    measure(dict.get('W', 'Width'), dict.get('H', 'Height'));
+    const [width, height] = [dict.get('W', 'Width'), dict.get('H', 'Height')];
+    measure(width, height);
+    // If it is a letter, pdf.js goes along its edge from dot to dot, and with a part of one in a row it never gets back to where it began.
+    if (Number(width) % 1 > 0 || Number(height) % 1 > 0) refuse(`a stencil of ${width} by ${height} dots`);
     return createMask.call(this, given);
   };
   const { createImageData, getComponents } = picture;
   picture.createImageData = function (...how) {
     measure(this.drawWidth, this.drawHeight);
+    // Of a JPEG with these it unpacks nothing, and gives away that same piece of memory.
+    if (this.bpc < 0) refuse(`${this.bpc} bits for a value`);
     return createImageData.apply(this, how);
   };
   picture.getComponents = function (bytes) {

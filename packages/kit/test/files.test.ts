@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { crc32 } from '../src/crc32.ts';
 import { fileType, isWordType, newFileName, NotTextError, readText, realType, uniqueNames, writingOf } from '../src/files.ts';
 
 const file = (bytes: number[], name = 'a.txt') => new File([new Uint8Array(bytes)], name);
@@ -441,4 +442,13 @@ describe('what a file really is', () => {
     expect(whole).not.toHaveBeenCalled();
     expect(part.mock.calls).toEqual([[0, 4096]]);
   });
+});
+
+test('a large file is read like any other', async () => {
+  const line = 'Ред от дневника\r\n';
+  const large = new File([line.repeat(900_000)], 'a.log');
+  expect(large.size).toBeGreaterThan(20_000_000);
+  expect(await readText(large, 'bg')).toBe(line.repeat(900_000).replaceAll('\r', ''));
+  expect(writingOf(large)).toEqual({ encoding: 'UTF-8', hasMark: false, isPlain: false, checksum: crc32(new Uint8Array(await large.arrayBuffer())) });
+  expect(await readText(large, 'bg', { keepLineEnds: true })).toBe(line.repeat(900_000));
 });

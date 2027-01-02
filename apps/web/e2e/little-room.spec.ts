@@ -1,4 +1,4 @@
-import { expect, grain, jpeg, leaveRoom, pdf, readPdf, readZip, test, textOf, type Page, type Site } from '@jackofsome/e2e';
+import { expect, grain, jpeg, leaveRoom, pdf, rawPages, rawPdf, readPdf, readZip, test, textOf, type Page, type Site } from '@jackofsome/e2e';
 import { button, isAsked } from './atWork.ts';
 
 // Chromium keeps what a page makes in a store that has little room in a private window, and says nothing when it is full
@@ -18,8 +18,13 @@ const aside = (page: Page) => page.evaluate(async () => {
   const counts: number[] = [];
   for await (const folder of (await navigator.storage.getDirectory()).values()) {
     let count = 0;
-    for await (const _ of (folder as FileSystemDirectoryHandle).keys()) count++;
-    counts.push(count);
+    try {
+      for await (const _ of (folder as FileSystemDirectoryHandle).keys()) count++;
+      counts.push(count);
+    } catch (error) {
+      // It was taken away while it was looked at.
+      if ((error as Error).name !== 'NotFoundError') throw error;
+    }
   }
   return counts;
 });
@@ -41,8 +46,8 @@ test('eight photos at once, and room for two of them', async ({ page, site, look
 });
 
 test('however often a photo is made anew, those before it do not take up its room', async ({ page, site, looks }) => {
-  // For six of twelve. Nothing helps here but to throw away what nobody has any more.
-  await leaveRoom(page, 160_000, { elsewhere: false });
+  // For three of twelve: the new one, the last one, and the one before that, which React keeps. All others have to go.
+  await leaveRoom(page, 120_000, { elsewhere: false });
   await site.open('/resize', { storage: { 'jackofsome:resize:form': JSON.stringify({ side: '300' }) } });
   await site.give(photo(0));
   for (let side = 300; side > 288; side--) {
@@ -87,6 +92,26 @@ test('the notice can be closed, and goes with the tool that it is about', async 
   await site.follow('jackofsome');
   await expect(notice(page)).toHaveCount(0);
 });
+
+for (const [where, width] of [['of a wide page', 1280], ['of a narrow page', 390]] as const) {
+  test(`whoever is at the end ${where} is led to it`, async ({ page, site }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const setRoom = await leaveRoom(page, 1e7, { elsewhere: false });
+    await site.open('/pdf-sign');
+    await site.give(rawPdf('contract.pdf', rawPages(Array.from({ length: 12 }, (_, index) => `Page ${index + 1}`))));
+    await button(page, 'Check').click();
+    await site.clickAt(page.getByRole('region', { name: 'Page 12', exact: true }), [300, 300], 595);
+    await expect(page.locator('[data-item]')).toHaveCount(1);
+    await setRoom(0);
+    site.expectError(/noRoom/);
+    await button(page, 'Download PDF').click();
+    await expect(notice(page)).toBeInViewport({ ratio: 1 });
+
+    await setRoom(1e7);
+    await site.download(button(page, 'Download PDF'));
+    await expect(notice(page)).toHaveCount(0);
+  });
+}
 
 test('a PDF that has no room cannot be made smaller, and the page says why', async ({ page, site }) => {
   const setRoom = await leaveRoom(page, 5e6, { elsewhere: false });

@@ -11,6 +11,7 @@ const texts: Texts = {
   clear: '清除',
   earlier: '之前的文本没有丢失。',
   bringBack: '恢复',
+  onlyPart: (file: string) => `这段文本太大，无法在这里编辑${file && `（${file}）`}。文本框只显示其中一部分，但本页的其他功能都使用全文。`,
   show: '查看',
   close: '关闭',
   notText: '这不是文本文件。',

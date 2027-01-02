@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { parseJson, parseLater, printJson, type JsonNode } from '../src/parse.ts';
+import { JsonGroup, parseJson, parseLater, printed, printJson, type JsonNode } from '../src/parse.ts';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -50,11 +50,17 @@ test('only as much is written out as is asked for', () => {
     const text = printJson(whole, indent);
     for (let most = 0; most <= text.length + 1; most++) expect(printJson(whole, indent, most)).toBe(text.slice(0, most));
   }
-  // What comes later is not even looked at, or a large text would take as long as before.
-  const later = { get kind(): 'null' { throw new Error('Nobody has asked for this'); }, raw: '' };
-  const long = node(`[[[${'1,'.repeat(1000)}1]]]`) as JsonNode & { kind: 'array' };
-  long.items.push(later);
-  expect(printJson(long, '', 1000)).toBe(`[[[${'1,'.repeat(1000)}`.slice(0, 1000));
+  expect(printJson(node(`[[[${'1,'.repeat(1000)}1]]]`), '', 1000)).toBe(`[[[${'1,'.repeat(1000)}`.slice(0, 1000));
+});
+
+test('a large text is written out piece by piece, and nobody waits for the last one who wants only the first', () => {
+  const source = `{"photo":"${'😀'.repeat(200_000)}","list":[${'1, '.repeat(500_000)}1]}`;
+  const pieces = Array.from(printed(node(source), ''));
+  expect(pieces.join('')).toBe(source.replaceAll(' ', ''));
+  expect(pieces.length).toBeGreaterThan(9);
+  // Each is made into bytes by itself, and half of an emoji would be lost.
+  expect(pieces.map((piece) => new TextDecoder().decode(new TextEncoder().encode(piece))).join('')).toBe(pieces.join(''));
+  expect(printed(node(`[${'1,'.repeat(5_000_000)}1]`), '  ').next().value!.length).toBeLessThan(200_000);
 });
 
 test.each([
@@ -170,6 +176,56 @@ test('a text can wait to be parsed until somebody asks what is in it, and is par
 
 test('repeated keys are noticed', () => {
   expect(parseJson('{"a":1,"b":{"a":2},"a":3}')).toMatchObject({ ok: true, duplicateKeys: ['a'] });
+  // The same key can be written in several ways, and an object that has ended has nothing to do with the next one.
+  expect(parseJson(String.raw`{"ab":1,"\u0061b":2}`)).toMatchObject({ duplicateKeys: ['ab'] });
+  expect(parseJson(String.raw`{"\u0061b":1,"c":{"\u0061\u0062":2},"ab":3}`)).toMatchObject({ duplicateKeys: ['ab'] });
+  expect(parseJson(`[${'{"id":1,"name":"a"},'.repeat(10_000)}{"id":1}]`)).toMatchObject({ duplicateKeys: [] });
+});
+
+test('one key that comes again is found among a hundred thousand, and only its rows are told from the others', () => {
+  const entries = Array.from({ length: 100_000 }, (_, index) => `"key ${index}":{"key 7":${index}}`);
+  const root = (text: string) => parseJson(text) as { node: JsonGroup; duplicateKeys: string[] };
+  expect(root(`{${entries.join()}}`).duplicateKeys).toEqual([]);
+  const { node: again, duplicateKeys } = root(`{${[...entries, '"key 70000":1'].join()}}`);
+  expect(duplicateKeys).toEqual(['key 70000']);
+  expect([69_999, 70_000, 70_001, 100_000].map((index) => again.isRepeated(index))).toEqual([false, true, false, false]);
+});
+
+test('a large text takes no memory for what nobody looks at', () => {
+  const { node: list } = parseJson(`[${'{"a":[1,2]},'.repeat(100_000)}null]`) as { node: JsonGroup };
+  expect(list.count).toBe(100_001);
+  expect(Object.values(list).flat().length).toBeLessThan(10);
+  expect(list.first(3).map(({ name }) => name)).toEqual([0, 1, 2]);
+  // A row of the tree is known by its node.
+  expect(list.first(5)[2]!.value).toBe(list.first(3)[2]!.value);
+});
+
+test('a large text is read bit by bit, as long as somebody wants to know', async () => {
+  const source = `[${'"some text",'.repeat(300_000)}tru]`;
+  const later = parseLater(source);
+  expect(later.isRead()).toBe(false);
+  await later.read(() => false);
+  expect(later.isRead()).toBe(false);
+  let turns = 0;
+  await later.read(() => ++turns > 0);
+  expect(turns).toBeGreaterThan(2);
+  expect(later.isRead()).toBe(true);
+  expect(later.parsed()).toEqual(parseJson(source));
+  expect(parseLater('[1]').isRead()).toBe(true);
+  // Whoever presses a button meanwhile gets an answer at once.
+  const pressed = parseLater(source);
+  void pressed.read(() => true);
+  expect(pressed.parsed()).toEqual(parseJson(source));
+});
+
+test('a browser without room for all the keys says so', () => {
+  const Numbers = Int32Array;
+  vi.stubGlobal('Int32Array', function (length: number) {
+    if (length > 1000) throw new RangeError('Array buffer allocation failed');
+    return new Numbers(length);
+  });
+  const entries = Array.from({ length: 1000 }, (_, index) => `"${index}":1`);
+  expect(parseJson(`{${entries.join()}}`)).toMatchObject({ ok: false, problem: { code: 'no-room' } });
 });
 
 test('extreme nesting is refused instead of crashing', () => {

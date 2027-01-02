@@ -114,6 +114,14 @@ function pictureIn(stream: PDFRawStream): Omit<Picture, 'ref' | 'stream'> | null
   const space = dict.lookup(name('ColorSpace'));
   const soft = dict.lookup(name('SMask'));
   const rigid = soft instanceof PDFStream && soft.dict.has(name('Matte'));
+  const hard = dict.lookup(name('Mask'));
+  // With anything else in the place of the soft mask, pdf.js looks at neither of the two, and shows what the other one should hide.
+  if (soft && soft !== PDFNull && !(soft instanceof PDFStream) && hard instanceof PDFStream) return null;
+  // A mask that does not say its size is as large as the picture to pdf.js, and with a smaller picture it would be read as another one.
+  const held = [soft, hard].find((one) => one instanceof PDFStream);
+  if (held && !(measures(held.dict).width > 0 && measures(held.dict).height > 0)) return null;
+  // A stencil has one bit to a dot. If it says anything else, pdf.js goes by that, and hides other places than are taken for hidden here.
+  if (held && held === hard && ![1, 0, NaN].includes(measures(held.dict).bits)) return null;
 
   let components: Components | null;
   let packed: Packed | null = null;
@@ -145,8 +153,8 @@ function pictureIn(stream: PDFRawStream): Omit<Picture, 'ref' | 'stream'> | null
   return { width, height, components, packed, mask: maskOf(dict), rigid };
 }
 
-/** Whether it holds no colours, but the places at which one is painted. */
-const isStencil = (dict: PDFDict) => String(dict.lookup(name('ImageMask'))) === 'true';
+/** Whether it holds no colours, but the places at which one is painted. pdf.js takes a number there for a yes as well. */
+const isStencil = (dict: PDFDict) => !['undefined', 'null', 'false'].includes(String(dict.lookup(name('ImageMask'))));
 
 function measures(dict: PDFDict): { width: number; height: number; bits: number } {
   const [width, height, bits] = ['Width', 'Height', 'BitsPerComponent'].map((key) => {
@@ -158,15 +166,20 @@ function measures(dict: PDFDict): { width: number; height: number; bits: number 
 
 /** How a stream is packed, with the settings for what is unpacked last. Null for ways that are not read here. */
 function packingOf(dict: PDFDict): { isJpeg: boolean; parms: PDFDict | undefined } | null {
-  // What it holds is in another file then, and what is here does not count.
-  if (dict.has(name('F'))) return null;
-  const filters = listed(dict.lookup(name('Filter')));
-  const settings = listed(dict.lookup(name('DecodeParms'))).map((value) => (value === PDFNull ? undefined : value));
+  // With F what it holds is in another file, and what is here does not count. All of these are short names as well, which are meant for the
+  // pictures among the commands of a page. pdf.js goes by them in any picture, and not every reader has to.
+  if (['F', 'DP', 'W', 'H', 'BPC', 'CS', 'D', 'IM'].some((key) => dict.has(name(key)))) return null;
+  const [filter, parmsOf] = ['Filter', 'DecodeParms'].map((key) => dict.lookup(name(key)));
+  const filters = listed(filter);
+  const settings = listed(parmsOf).map((value) => (value === PDFNull ? undefined : value));
   if (settings.some((value) => value !== undefined && !(value instanceof PDFDict))) return null;
   const parms = settings[filters.length - 1] as PDFDict | undefined;
   const isJpeg = filters.at(-1) === name('DCTDecode');
   // The file may say how the JPEG's colours are stored, where a browser would only guess.
   if (isJpeg && parms?.has(name('ColorTransform'))) return null;
+  // The settings are in a list if the filters are, and stand alone otherwise. pdf.js passes over any others, and a picture that was
+  // read by them here would come out as another one.
+  if (!isJpeg && settings.some(Boolean) && parmsOf instanceof PDFArray !== filter instanceof PDFArray) return null;
   // The guesses of rows are undone at the very end only.
   if (settings.slice(0, filters.length - 1).some((value) => value instanceof PDFDict && value.has(name('Predictor')))) return null;
   return filters.slice(0, isJpeg ? -1 : undefined).every((filter) => LOSSLESS.includes(filter!)) ? { isJpeg, parms } : null;

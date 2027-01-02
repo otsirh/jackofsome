@@ -74,6 +74,9 @@ export function whyNotOpened(error: unknown): OpenFailure {
   return blamesFile(error) ? 'invalid' : 'browser';
 }
 
+/** The same error, unless nothing but the browser is to blame for it, and the file has so many bytes that it must be about those. */
+export const orTooLarge = (error: unknown, size: number): unknown => (whyNotOpened(error) === 'browser' ? orNoRoom(error, size) : error);
+
 /** Opens the file that a person has chosen, and goes by what is in it: a PDF may be called .docx, and a Word file .pdf. */
 export async function openFile(file: File, typed = '', givenUp?: AbortSignal): Promise<OpenDocument> {
   const bytes = await readBytes(file);
@@ -93,7 +96,7 @@ export async function openFile(file: File, typed = '', givenUp?: AbortSignal): P
  */
 export function openDocument(bytes: Uint8Array, typed = '', givenUp?: AbortSignal): Promise<OpenDocument> {
   return open(bytes, typed, givenUp).catch((error: unknown) => {
-    throw whyNotOpened(error) === 'browser' && !givenUp?.aborted ? orNoRoom(error, bytes.length) : error;
+    throw givenUp?.aborted ? error : orTooLarge(error, bytes.length);
   });
 }
 

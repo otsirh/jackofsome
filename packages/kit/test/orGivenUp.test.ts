@@ -31,6 +31,20 @@ test('as soon as it is done, and has let go of its memory, the next one goes on'
   await expect(work).rejects.toBe(stop.signal.reason);
 });
 
+test('nothing waits for work that is over, for that would hold on to all that the tool had in its list', async () => {
+  let finish = () => {};
+  const given = orGivenUp(() => new Promise<void>((resolve) => (finish = resolve)), stop.signal);
+  const [done, failed] = [orGivenUp(async () => {}, stop.signal), orGivenUp(() => Promise.reject(new Error('damaged')), stop.signal)];
+  await done;
+  await expect(failed).rejects.toThrow('damaged');
+  // A tool gives up all that it has begun, also what was done long ago.
+  stop.abort();
+  expect(vi.getTimerCount()).toBe(1);
+  finish();
+  await expect(given).rejects.toBe(stop.signal.reason);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 test('what was given up while it waited for its turn does not begin', async () => {
   const work = vi.fn();
   stop.abort();
