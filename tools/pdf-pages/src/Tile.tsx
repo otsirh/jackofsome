@@ -27,7 +27,7 @@ export function Tile({ page, source, number, last, selected, dragged, drop, onPo
   const t = useMessages(messages);
   const originOf = (name: string) => (source.pageCount > 1 ? t.from(name, page.index + 1) : name);
   const origin = originOf(source.name);
-  const action = (label: string) => ({ type: 'button' as const, title: label, 'aria-label': `${label}: ${t.page(number)}` });
+  const action = (label: string) => ({ type: 'button' as const, title: `${label}: ${t.page(number)}`, 'aria-label': `${label}: ${t.page(number)}` });
   return (
     <li className={css.tile} data-number={number} data-selected={selected || undefined} data-dragged={dragged || undefined} data-drop={drop}>
       <button

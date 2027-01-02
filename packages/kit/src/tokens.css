@@ -81,6 +81,9 @@ button.btn.btn-share svg { display: block; }
 .btn-states { flex: 1; display: grid; }
 .btn-states > * { grid-area: 1 / 1; }
 .btn-words { display: flex; align-items: center; justify-content: center; gap: 8px; }
+/* A title that no screen reader reads out. It lies behind the words, and is there for the mouse wherever it rests on the button. */
+.btn-title { display: contents; }
+.btn-title::before { content: ''; position: absolute; inset: 0; z-index: -1; }
 .btn-busy { align-self: center; margin: -4px -8px; contain: inline-size; font-size: .875rem; line-height: 1.15; text-wrap: balance; }
 /* The same for what is no button, such as a number that grows: the longest that it may have to say. */
 [data-room]::after { content: attr(data-room); display: block; height: 0; overflow: hidden; visibility: hidden; white-space: pre; }

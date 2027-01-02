@@ -236,7 +236,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         </div>
         <div className={css.group} data-zoom>
           <button type="button" className="btn" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoomBy(1 / 1.2)}><Icon name="minus" /></button>
-          <button type="button" className={css.zoom} title={t.zoomFit} onClick={zoomFit}>{formatPercent(scale / ACTUAL_SIZE, lang)}</button>
+          <button type="button" className={css.zoom} title={`${t.zoomFit}: ${zoom}`} aria-label={`${t.zoomFit}: ${zoom}`} onClick={zoomFit}>{zoom}</button>
           <button type="button" className="btn" aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoomBy(1.2)}><Icon name="plus" /></button>
         </div>
         <div className={`${css.group} ${css.finish}`}>
