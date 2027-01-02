@@ -187,10 +187,36 @@ export function useDocumentFonts(texts: string[], lang: string): boolean {
   return missing.length > 0;
 }
 
-export const SIGNATURE_FONTS = ['Jackofsome Marck Script', 'Jackofsome Caveat'] as const;
+const [MARCK, CAVEAT] = ['Jackofsome Marck Script', 'Jackofsome Caveat'] as const;
+export const SIGNATURE_FONTS = [MARCK, CAVEAT] as const;
+export type SignatureFont = (typeof SIGNATURE_FONTS)[number];
 
-const signatureUrls: Record<string, string> = { [SIGNATURE_FONTS[0]]: marckUrl, [SIGNATURE_FONTS[1]]: caveatUrl };
+const signatureUrls: Record<string, string> = { [MARCK]: marckUrl, [CAVEAT]: caveatUrl };
 const loading = new Map<string, Promise<unknown>>();
+
+/** What can be written in them, as far as names have it. A test holds this against the fonts, and the second has all that the first has. */
+const WRITES: Record<SignatureFont, RegExp> = {
+  [MARCK]: /^[ -#%-*,-;?-\]_a-{}¡«·»¿-ÖØ-öø-ıĳ-ŉŌ-žȘșЁ-ЌЎ-яё-ќўџҐґẀ-ẅỲỳ–—‘’“-„…]*$/,
+  [CAVEAT]: /^[ -#%-*,-;?-\]_a-{}¡«·»¿-ÖØ-öø-žƏəʼȘ-țЀ-џҐґҒғҖ-ҥҨ-ӿẀ-ẅẸẹẼẽỊ-ọỤụỲỳỸỹ–—‘’“-„…]*$/,
+};
+/**
+ * Letters that a font has only in another place, or in another form. Marck Script has the Romanian t with a comma below where
+ * the one with a cedilla belongs. The large ß is so young that documents have long had the small one among capitals.
+ */
+const ELSEWHERE: Record<SignatureFont, Record<string, string>> = {
+  [MARCK]: { Ț: 'Ţ', ț: 'ţ', ʼ: '’', Ĳ: 'IJ', ẞ: 'ß', ʻ: '‘' },
+  [CAVEAT]: { ẞ: 'ß', ʻ: '‘' },
+};
+
+/** A name in the letters that this font has for it. One that lacks a letter would get that from another typeface. */
+export const inLettersOf = (font: SignatureFont, name: string): string =>
+  name.normalize().replace(/[ȚțʼĲẞʻ]/g, (letter) => ELSEWHERE[font][letter] ?? letter);
+
+/** The fonts that have every letter of this name, or all of them if none has: then the device has to help out in each. */
+export function fontsFor(name: string): readonly SignatureFont[] {
+  const able = SIGNATURE_FONTS.filter((font) => WRITES[font].test(inLettersOf(font, name)));
+  return able.length > 0 ? able : SIGNATURE_FONTS;
+}
 
 export function loadFont(family: string): Promise<unknown> {
   let promise = loading.get(family);

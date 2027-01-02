@@ -1959,8 +1959,11 @@ Limitations:
 - You can write in all the languages in the menu, and in others that use the same scripts or one of those named above. For
   a character that the fonts do not have (an emoji, or a letter of Odia, Burmese or Tibetan), the tool says which one it
   is, and shows the text that it is in. It would do the same for a word that cannot be laid out, but none is known.
-- A typed signature is a picture of what the browser draws. The two fonts for it have Latin and Cyrillic letters. All others
-  come from the fonts of the device, so they look as they do on the button, but not the same on every device.
+- A typed signature is a picture of what the browser draws. The two fonts for it have the Latin and Cyrillic letters of
+  the languages in the menu, and the second one also the Bulgarian ѝ and those of Azerbaijani, Kazakh, Kyrgyz, Tatar,
+  Mongolian and Sami. A name that only this one can write is offered in it alone. All other letters, and many of
+  Vietnamese, come from the fonts of the device, so they look as they do on the button, but not the same on every
+  device.
 - Chinese, Japanese and Korean characters that share a code are drawn according to the rest of the text, and after
   that according to the site's language.
 - A line of Arabic or Hebrew that also has Latin letters, a number with spaces or hyphens in it, or signs such as a

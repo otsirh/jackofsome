@@ -7,7 +7,7 @@ import {
   type FileFailure,
 } from '@jackofsome/kit';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { loadFont, SIGNATURE_FONTS } from '../fonts.ts';
+import { fontsFor, inLettersOf, loadFont, SIGNATURE_FONTS, type SignatureFont } from '../fonts.ts';
 import { messages } from '../messages.ts';
 import css from '../pdf-sign.module.css';
 import { fit, type View } from './fit.ts';
@@ -49,7 +49,10 @@ export function SignatureDialog({ onDone, onClose }: Props) {
   const [notKept, setNotKept] = useState(false);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [name, setName] = useState('');
-  const [font, setFont] = useState<string>(SIGNATURE_FONTS[0]);
+  const [chosenFont, setFont] = useState<SignatureFont>(SIGNATURE_FONTS[0]);
+  // Rather the whole name in the other font than a letter of a third one in the middle of it.
+  const fonts = fontsFor(name);
+  const font = fonts.includes(chosenFont) ? chosenFont : fonts[0]!;
   const photo = usePhoto();
   /** Why nothing came of what was drawn or typed. Every press gets an answer of its own, so each has a key. */
   const [problem, setProblem] = useState<{ reason: Refusal; key: string } | null>(null);
@@ -69,7 +72,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
     let signature = photo.signature;
     try {
       if (mode === 'draw') signature = signatureFromStrokes(strokes, COLORS[color]);
-      if (mode === 'type') signature = signatureFromText(name, font, COLORS[color]);
+      if (mode === 'type') signature = signatureFromText(inLettersOf(font, name), font, COLORS[color]);
     } catch (error) {
       return refuse(whyNotDrawn(error));
     }
@@ -136,7 +139,7 @@ export function SignatureDialog({ onDone, onClose }: Props) {
         {mode === 'draw' && <DrawPad strokes={strokes} onChange={setStrokes} color={COLORS[color]} hint={t.drawHint} />}
         {mode === 'type' && (
           <TypePad
-            name={name} onName={setName} onEnter={() => ready && !waiting && press()} font={font} onFont={setFont}
+            name={name} onName={setName} onEnter={() => ready && !waiting && press()} fonts={fonts} font={font} onFont={setFont}
             color={COLORS[color]} label={t.yourName}
           />
         )}
@@ -296,13 +299,15 @@ function DrawPad({ strokes, onChange, color, hint }: {
   );
 }
 
-function TypePad({ name, onName, onEnter, font, onFont, color, label }: {
+function TypePad({ name, onName, onEnter, fonts, font, onFont, color, label }: {
   name: string;
   onName: (name: string) => void;
   /** As if the main button had been pressed. */
   onEnter: () => void;
-  font: string;
-  onFont: (font: string) => void;
+  /** The ones to choose from for this name. */
+  fonts: readonly SignatureFont[];
+  font: SignatureFont;
+  onFont: (font: SignatureFont) => void;
   color: string;
   label: string;
 }) {
@@ -326,9 +331,9 @@ function TypePad({ name, onName, onEnter, font, onFont, color, label }: {
         />
       </label>
       <div className={css.typed}>
-        {SIGNATURE_FONTS.map((family) => (
+        {fonts.map((family) => (
           <button key={family} type="button" className="btn" aria-pressed={font === family} onClick={() => onFont(family)}>
-            <span style={{ fontFamily: `"${family}"`, color }} translate={name.trim() ? 'no' : undefined}>{name.trim() || label}</span>
+            <span style={{ fontFamily: `"${family}"`, color }} translate={name.trim() ? 'no' : undefined}>{inLettersOf(family, name.trim() || label)}</span>
           </button>
         ))}
       </div>
