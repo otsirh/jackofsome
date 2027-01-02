@@ -1,9 +1,11 @@
 import {
-  awaiting, CopyButton, DownloadButton, downloadBlob, emptyBox, finishedFile, HALF, hasUnsavedText, keep, kindOf, lookOf, savedElsewhere, Sentence, setApart,
-  showInText, TextPane, useMessages, useNameOf, usePrinting, useUpToDate, writingOf,
+  awaiting, breathe, CopyButton, DownloadButton, downloadBlob, emptyBox, finishedFile, HALF, hasUnsavedText, keep, kindOf, kitMessages,
+  lookOf, rewritten, savedElsewhere, Sentence, setApart, showing, showInText, TextPane, useMessages, useNameOf, usePrinting, useUpToDate,
+  writingOf,
   type TextBox, type ToolProps, type Way,
 } from '@jackofsome/kit';
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { beginning } from './beginning.ts';
 import { fileName } from './fileName.ts';
 import { inOrder } from './inOrder.tsx';
@@ -11,7 +13,7 @@ import css from './json.module.css';
 import { messages } from './messages.ts';
 import { inList } from './names.ts';
 import { MOST_TEXT } from './paper.ts';
-import { ordinarySpaces, parseLater, printJson, type JsonNode, type Problem } from './parse.ts';
+import { ordinarySpaces, parseLater, printed, printJson, type JsonNode, type Later, type Problem } from './parse.ts';
 import { replaceInText } from './replaceInText.ts';
 import { SelectedRow } from './SelectedRow.tsx';
 import { select, type Selection } from './selection.ts';
@@ -25,6 +27,7 @@ const useKept = keep({ box: emptyBox, view: 'tree' as View }, ({ box }) => hasUn
 
 export default function JsonTool({ initialFile }: ToolProps) {
   const t = useMessages(messages);
+  const kit = useMessages(kitMessages);
   const [{ box, view }, change] = useKept();
   const source = box.text;
   const input = useRef<HTMLTextAreaElement>(null);
@@ -37,7 +40,7 @@ export default function JsonTool({ initialFile }: ToolProps) {
   // buttons beside it can be pressed. What they do goes by `latest`, the text in the box.
   const latest = useMemo(() => parseLater(source), [source]);
   const settled = useDeferredValue(latest);
-  const result = settled.parsed();
+  const result = useIsRead(settled) ? settled.parsed() : null;
   const latestNode = () => {
     const now = latest.parsed();
     return now.ok ? now.node : null;
@@ -49,18 +52,27 @@ export default function JsonTool({ initialFile }: ToolProps) {
   const isUpToDate = useUpToDate({ source, view }, (one, other) => one.source === other.source && (one.view === 'minified') === (other.view === 'minified'));
   const showProblem = () => {
     const now = latest.parsed();
-    if (!now.ok) showInText(input.current!, now.problem.offset, now.problem.found.length);
+    if (now.ok) return;
+    const { offset, found } = now.problem;
+    // Of a large text the box has another part, as a rule.
+    if (box.part) flushSync(() => setBox((box) => showing(box, offset)));
+    showInText(input.current!, offset - (showing(box, offset).part?.start ?? 0), found.length);
   };
   const makeOrdinary = () => {
     const spaces = ordinarySpaces(latest.source);
-    if (spaces) replaceInText(input.current!, spaces);
+    if (!spaces) return;
+    const { start, end, text } = spaces;
+    if (box.part) setBox((box) => (box.text === source ? rewritten(box, source.slice(0, start) + text + source.slice(end)) : box));
+    else replaceInText(input.current!, spaces);
   };
 
   return (
     <main className={css.tool}>
       <TextPane label={t.input} placeholder={t.placeholder} box={box} onChange={setBox} inputRef={input} />
       <section className={css.result} aria-live="polite">
-        {result.ok ? (
+        {!result ? (
+          <p className={css.empty}>{kit.opening}</p>
+        ) : result.ok ? (
           <Result
             node={result.node} duplicateKeys={result.duplicateKeys} hasMark={hasMark} encoding={writing?.encoding} latest={latestNode} isUpToDate={isUpToDate}
             from={box.from} view={view}
@@ -71,17 +83,36 @@ export default function JsonTool({ initialFile }: ToolProps) {
         ) : (
           <div className={css.problem} data-no-file>
             <p className="error"><Said problem={result.problem} /></p>
-            <p>{t.where(result.problem.line, result.problem.column)}</p>
-            <Excerpt source={settled.source} problem={result.problem} />
-            <div className={css.group}>
-              {result.problem.code === 'odd-space' && <button type="button" className="btn" onClick={makeOrdinary}>{t.ordinarySpaces}</button>}
-              <button type="button" className="btn" onClick={showProblem}>{t.show}</button>
-            </div>
+            {result.problem.code !== 'no-room' && (
+              <>
+                <p>{t.where(result.problem.line, result.problem.column)}</p>
+                <Excerpt source={settled.source} problem={result.problem} />
+                <div className={css.group}>
+                  {result.problem.code === 'odd-space' && <button type="button" className="btn" onClick={makeOrdinary}>{t.ordinarySpaces}</button>}
+                  <button type="button" className="btn" onClick={showProblem}>{t.show}</button>
+                </div>
+              </>
+            )}
           </div>
         )}
       </section>
     </main>
   );
+}
+
+/** Whether a text has been read, so that it takes no time to ask what is in it. A large one is read meanwhile, and the page goes on. */
+function useIsRead(text: Later): boolean {
+  // Only so that the page is drawn again. The text itself would stay in memory after "Clear" as well.
+  const [, setTimes] = useState(0);
+  useEffect(() => {
+    if (text.isRead()) return;
+    let isWanted = true;
+    void text.read(() => isWanted).then(() => isWanted && setTimes((times) => times + 1));
+    return () => {
+      isWanted = false;
+    };
+  }, [text]);
+  return text.isRead();
 }
 
 interface ResultProps {
@@ -103,6 +134,17 @@ interface ResultProps {
   onSaved: () => void;
 }
 
+/**
+ * What a large file is known by, so that whoever presses twice gets it once: the same object for as long as the file would be the
+ * same. The second press comes while the first file is still being made.
+ */
+function knownBy(node: JsonNode, indent: string): object {
+  const ways = known.get(node) ?? {};
+  known.set(node, ways);
+  return (ways[indent] ??= {});
+}
+const known = new WeakMap<JsonNode, Record<string, object>>();
+
 function Result({ node, duplicateKeys, hasMark, encoding = 'UTF-8', latest, isUpToDate, from, view, onView, onSaved }: ResultProps) {
   const t = useMessages(messages);
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -116,9 +158,19 @@ function Result({ node, duplicateKeys, hasMark, encoding = 'UTF-8', latest, isUp
   };
   // If it is no JSON any more, nothing is saved. What is wrong with it, the page says as soon as it has caught up.
   const download = async (way: Way) => {
-    const now = text();
-    const file = now && (await finishedFile([now], 'application/json'));
-    if (file) void downloadBlob(file, fileName(from), now, isUpToDate, way).then((isTaken) => isTaken && onSaved());
+    const now = latest();
+    if (!now) return;
+    const parts: Uint8Array[] = [];
+    let madeFrom: unknown;
+    for (const piece of printed(now, indent)) {
+      // The first one at once. Whoever downloads a small text notices nothing of all this.
+      if (parts.length > 0) await breathe();
+      parts.push(new TextEncoder().encode(piece));
+      // All of a large text would stay in memory for a minute.
+      madeFrom = parts.length === 1 ? piece : knownBy(now, indent);
+    }
+    const file = await finishedFile(parts, 'application/json');
+    if (file) void downloadBlob(file, fileName(from), madeFrom, isUpToDate, way).then((isTaken) => isTaken && onSaved());
   };
 
   // A screen reader reads out what comes new into the result: what is wrong with the text, or that it is valid. Not so all that is
@@ -133,7 +185,7 @@ function Result({ node, duplicateKeys, hasMark, encoding = 'UTF-8', latest, isUp
         </div>
         <div className={css.group}>
           <CopyButton text={text} onCopied={onSaved} />
-          <DownloadButton fileType="application/json" className="btn" off={false} onClick={download}>{t.download}</DownloadButton>
+          <DownloadButton fileType="application/json" className="btn" off={false} onClick={(way) => void download(way)}>{t.download}</DownloadButton>
         </div>
       </div>
       {duplicateKeys.length > 0 && <p className={`notice ${css.notice}`}><Sentence>{t.duplicates(inList(duplicateKeys))}</Sentence></p>}
@@ -185,11 +237,13 @@ function TextView({ node, indent }: { node: JsonNode; indent: string }) {
 /** What is wrong. A character that cannot be seen, or that only looks right, is called by its name. */
 function Said({ problem: { code, found, needed = '' } }: { problem: Problem }) {
   const t = useMessages(messages);
+  const kit = useMessages(kitMessages);
   const nameOf = useNameOf();
   const name = () => nameOf(found, kindOf(found, needed) ?? 'other');
   const said = () => {
     switch (code) {
       case 'odd-space': case 'unseen': return t.problems[code](name());
+      case 'no-room': return kit.fileFailures.noRoom;
       case 'look-alike': return t.problems[code](setApart(found), setApart(needed), name());
       default: return t.problems[code](setApart(found));
     }

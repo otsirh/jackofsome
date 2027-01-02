@@ -1,20 +1,23 @@
-import { BLANK, BLANK_OR_UNSEEN, lookOf, UNSEEN } from '@jackofsome/kit';
+import { BLANK, BLANK_OR_UNSEEN, breathe, lookOf, UNSEEN } from '@jackofsome/kit';
 
 /**
  * Our own parser instead of JSON.parse, for three reasons: it says where and
  * why a text is broken, it keeps numbers exactly as written (JSON.parse turns
  * 12345678901234567890 into 12345678901234567000), and it notices repeated keys.
+ *
+ * It goes through a text once and notes only what it has found wrong. What is in an object or an array is looked up in the text
+ * when somebody wants to see it. With a string and an object of its own for every value, a text of 100 MB took more memory than
+ * a tab gets, and a browser closes such a tab without a word.
  */
 export type JsonNode =
-  | { kind: 'object'; entries: JsonEntry[] }
-  | { kind: 'array'; items: JsonNode[] }
+  | JsonGroup
   /** `raw` is the source text, quotes included. */
   | { kind: 'string'; raw: string; value: string }
   | { kind: 'number' | 'boolean' | 'null'; raw: string };
 
-export interface JsonEntry {
-  key: string;
-  raw: string;
+/** What is in an object, where its name is a key, or in an array, where it is a number. */
+export interface JsonChild {
+  name: string | number;
   value: JsonNode;
 }
 
@@ -39,7 +42,9 @@ export type ProblemCode =
   /** The same inside a word or a number, where a space would be wrong too. */
   | 'unseen'
   /** What is there only looks like what is needed. */
-  | 'look-alike';
+  | 'look-alike'
+  /** The browser has no memory left for it. */
+  | 'no-room';
 
 export interface Problem {
   code: ProblemCode;
@@ -75,31 +80,194 @@ class ParseFailure extends Error {
 const MAX_DEPTH = 1000;
 const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 const WORD = /[\p{L}\p{N}_$.+-]+/uy;
-const SPACE = /[ \t\r\n]*/y;
 /** What is taken for a space too, because it is as empty as one, or cannot be seen at all. */
 const ODD_SPACE = new RegExp(`(?![\t\r\n])${BLANK_OR_UNSEEN}`, 'uy');
 const EVERY_ODD_SPACE = new RegExp(ODD_SPACE, 'gu');
 const ANY_SPACE = new RegExp(`(?:[ ${BLANK}]+|${UNSEEN})*`, 'uy');
 /** The rest of a word or a number that only seems to have an end here, because what stands before the rest cannot be seen. */
 const GOES_ON = new RegExp(`(?:(?![\t\r\n])${UNSEEN})+[\\p{L}\\p{N}_$.+-]`, 'uy');
-const PLAIN = /[^"\\\u0000-\u001f]*/y;
 /** All up to the next space or sign, as a person sees it. No word is longer, and no number that anybody wrote by hand. */
 const STRETCH = new RegExp(`[^ \\n\\r${BLANK},:{}[\\]"，、،：｛｝［］＂]{0,100}`, 'uy');
 const WORD_OR_NUMBER = new RegExp(`^(?:true|false|null|${NUMBER.source})$`);
-const ESCAPES: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
+/** What can come after a backslash, apart from a letter by its number. */
+const ESCAPES = '"\\/bfnrt';
 
-export function parseJson(source: string): ParseResult {
+/*
+ * These signs by their numbers. A text has millions of characters, and as numbers they are compared many times faster. The
+ * bracket that closes an object or an array comes two after the one that opens it.
+ */
+const QUOTE = 0x22;
+const COMMA = 0x2c;
+const COLON = 0x3a;
+const BACKSLASH = 0x5c;
+const ARRAY = 0x5b;
+const OBJECT = 0x7b;
+
+const isSpace = (code: number) => code === 0x20 || code === 0x0a || code === 0x0d || code === 0x09;
+/** Whether a word or a number ends before it. After the end of the text there is no number, and that is not even the same as itself. */
+const endsWord = (code: number) => isSpace(code) || code === COMMA || code === ARRAY + 2 || code === OBJECT + 2 || code !== code;
+const isHex = (code: number) => (code >= 0x30 && code <= 0x39) || ((code | 0x20) >= 0x61 && (code | 0x20) <= 0x66);
+
+function afterSpace(text: string, at: number): number {
+  while (isSpace(text.charCodeAt(at))) at++;
+  return at;
+}
+
+function afterWord(text: string, at: number): number {
+  while (!endsWord(text.charCodeAt(at))) at++;
+  return at;
+}
+
+/** Where a text in quotes ends. This and all that follows is for a text that has been found to be right. */
+function afterQuotes(text: string, start: number): number {
+  for (let at = start + 1; ; at++) {
+    const code = text.charCodeAt(at);
+    if (code === QUOTE) return at + 1;
+    if (code === BACKSLASH) at++;
+  }
+}
+
+/** What a text in quotes says. */
+const inQuotes = (raw: string): string => (raw.includes('\\') ? (JSON.parse(raw) as string) : raw.slice(1, -1));
+
+/** Where a value ends, and how many others are in it. */
+interface Extent {
+  end: number;
+  count: number;
+}
+
+/** A text that is right, and what has been noted of it on the way. */
+interface Source {
+  text: string;
+  /** The extents of long objects and arrays, by where they begin. Nobody has to go through these again to see what comes after them. */
+  long: ReadonlyMap<number, Extent>;
+  hasRepeatedKeys: boolean;
+}
+
+function extentAt({ text, long }: Source, start: number): Extent {
+  const first = text.charCodeAt(start);
+  if (first === QUOTE) return { end: afterQuotes(text, start), count: 0 };
+  if (first !== OBJECT && first !== ARRAY) return { end: afterWord(text, start), count: 0 };
+  const known = long.get(start);
+  if (known) return known;
+  let at = afterSpace(text, start + 1);
+  let count = text.charCodeAt(at) === first + 2 ? 0 : 1;
+  for (let depth = 1; ; at++) {
+    const code = text.charCodeAt(at);
+    if (code === QUOTE) at = afterQuotes(text, at) - 1;
+    else if (code === COMMA) count += Number(depth === 1);
+    else if (code === OBJECT || code === ARRAY) {
+      const known = long.get(at);
+      if (known) at = known.end - 1;
+      else depth++;
+    } else if ((code === OBJECT + 2 || code === ARRAY + 2) && --depth === 0) return { end: at + 1, count };
+  }
+}
+
+function nodeAt(source: Source, start: number, { end, count }: Extent): JsonNode {
+  const code = source.text.charCodeAt(start);
+  if (code === OBJECT || code === ARRAY) return new JsonGroup(source, start, count);
+  const raw = source.text.slice(start, end);
+  if (code === QUOTE) return { kind: 'string', raw, value: inQuotes(raw) };
+  return { kind: raw === 'null' ? 'null' : raw === 'true' || raw === 'false' ? 'boolean' : 'number', raw };
+}
+
+/** An object or an array. */
+export class JsonGroup {
+  readonly kind: 'object' | 'array';
+  /** How many others are in it. */
+  readonly count: number;
+  readonly source: Source;
+  readonly start: number;
+  /** Those that have been asked for. They stay the same ones, and a row of the tree is known by its own. */
+  private readonly children: JsonChild[] = [];
+  /** Where the one after them begins. */
+  private next: number;
+
+  constructor(source: Source, start: number, count: number) {
+    this.kind = source.text.charCodeAt(start) === OBJECT ? 'object' : 'array';
+    this.source = source;
+    this.start = start;
+    this.count = count;
+    this.next = start + 1;
+  }
+
+  /** As many as are asked for, from the first on, or all if there are not so many. */
+  first(most: number): JsonChild[] {
+    const { children, source } = this;
+    while (children.length < Math.min(most, this.count)) {
+      const { name, nameEnd, value, extent, next } = this.placesAt(this.next);
+      children.push({
+        name: this.kind === 'object' ? inQuotes(source.text.slice(name, nameEnd)) : children.length, value: nodeAt(source, value, extent),
+      });
+      this.next = next;
+    }
+    return children.slice(0, most);
+  }
+
+  /** Whether the key of this one comes again further down. */
+  isRepeated(index: number): boolean {
+    if (this.kind === 'array' || !this.source.hasRepeatedKeys) return false;
+    const key = this.first(index + 1)[index]!.name;
+    // Not with `first()`: all of a large object would have no room as nodes.
+    for (let at = this.start + 1, place = 0; place < this.count; place++) {
+      const { name, nameEnd, next } = this.placesAt(at);
+      if (place > index && inQuotes(this.source.text.slice(name, nameEnd)) === key) return true;
+      at = next;
+    }
+    return false;
+  }
+
+  /** Where the parts of one are: its key, if it has one, its value, and the one after it. */
+  private placesAt(start: number) {
+    const { text } = this.source;
+    const name = afterSpace(text, start);
+    const nameEnd = this.kind === 'object' ? afterQuotes(text, name) : name;
+    const value = this.kind === 'object' ? afterSpace(text, afterSpace(text, nameEnd) + 1) : name;
+    const extent = extentAt(this.source, value);
+    return { name, nameEnd, value, extent, next: afterSpace(text, extent.end) + 1 };
+  }
+}
+
+/** Nothing that is shorter takes anybody long to go through. */
+const LONG = 10_000;
+
+/** `long` is only for tests: how long an object or an array is that is noted. */
+export function parseJson(source: string, long = LONG): ParseResult {
+  return readOn(new Parser(source, false, long), Infinity)!;
+}
+
+/** Reads so many characters more. Undefined if that was not all of the text, and there is nothing wrong so far. */
+function readOn(parser: Parser, much: number): ParseResult | undefined {
+  const { source } = parser;
   try {
-    return { ok: true, ...new Parser(source).run() };
+    const success = parser.read(much);
+    return success && { ok: true, ...success };
   } catch (error) {
+    // The browser says that it has no room for another array, or that a Map cannot have more in it.
+    if (error instanceof RangeError) return { ok: false, problem: { code: 'no-room', offset: 0, line: 1, column: 1, found: '' } };
     if (!(error instanceof ParseFailure)) throw error;
     const { code, offset, needed } = error;
-    const lines = source.slice(0, offset).split(/\r\n?|\n/);
+    // In a function of its own, because a loop inside a `catch` takes Safari thirty times as long.
+    const { line, start } = lineAt(source, offset);
     // A byte order mark at the start of the text cannot be seen.
-    const before = count(lines.at(-1)!.replace(/^\ufeff/, ''));
+    const before = count(source.slice(start, offset).replace(/^\ufeff/, ''));
     const [found = ''] = characters(source.slice(offset, offset + 100));
-    return { ok: false, problem: { code, offset, line: lines.length, column: before + 1, found, ...(needed && { needed }) } };
+    return { ok: false, problem: { code, offset, line, column: before + 1, found, ...(needed && { needed }) } };
   }
+}
+
+/** In which line a place is, and where that begins. */
+function lineAt(source: string, place: number): { line: number; start: number } {
+  const before = source.slice(0, place);
+  const end = /\r\n?|\n/g;
+  let line = 1;
+  let start = 0;
+  while (end.test(before)) {
+    line++;
+    start = end.lastIndex;
+  }
+  return { line, start };
 }
 
 /**
@@ -108,9 +276,9 @@ export function parseJson(source: string): ParseResult {
  * quotes, and there every character has to stay as it is.
  */
 export function ordinarySpaces(source: string): { start: number; end: number; text: string } | null {
-  const parser = new Parser(source, ANY_SPACE);
+  const parser = new Parser(source, true);
   try {
-    parser.run();
+    parser.read(Infinity);
   } catch (error) {
     if (!(error instanceof ParseFailure)) throw error;
   }
@@ -125,10 +293,31 @@ export function ordinarySpaces(source: string): { start: number; end: number; te
   return { start, end, text };
 }
 
-/** A text that is parsed when somebody first asks what is in it, and only once. */
-export function parseLater(source: string): { source: string; parsed: () => ParseResult } {
+/** So many characters are read at a time. Every browser is through with them before anybody notices. */
+const SOME = 1_000_000;
+
+/** A text that is read when somebody first asks what is in it, and only once. */
+export interface Later {
+  source: string;
+  parsed: () => ParseResult;
+  /** Whether that is known already, or takes no time to find out. */
+  isRead: () => boolean;
+  /** Reads a large text bit by bit, while the page goes on, for as long as somebody wants to know. */
+  read: (isWanted: () => boolean) => Promise<void>;
+}
+
+export function parseLater(source: string): Later {
+  let parser: Parser | undefined;
   let result: ParseResult | undefined;
-  return { source, parsed: () => (result ??= parseJson(source)) };
+  const go = (much: number) => (result ??= readOn((parser ??= new Parser(source)), much));
+  return {
+    source,
+    parsed: () => go(Infinity)!,
+    isRead: () => result !== undefined || source.length <= SOME,
+    read: async (isWanted) => {
+      while (isWanted() && !go(SOME)) await breathe();
+    },
+  };
 }
 
 /**
@@ -142,8 +331,12 @@ const LETTERS =
 function count(text: string): number {
   // Only the first and the last of such letters can join something: what is before them, or what comes after.
   const rest = text.replace(LETTERS, (letters) => letters[0]! + letters.at(-1)!);
-  return text.length - rest.length + characters(rest).length;
+  // So far to the side nobody counts them, and with each in a string of its own there might be no memory left.
+  const found = rest.length > MOST_IN_PIECES ? rest.replace(/[\udc00-\udfff]/g, '').length : characters(rest).length;
+  return text.length - rest.length + found;
 }
+
+const MOST_IN_PIECES = 1_000_000;
 
 /** An emoji or a letter with its accent is one character, as it is for the cursor in a text box. */
 export function characters(text: string): string[] {
@@ -152,80 +345,105 @@ export function characters(text: string): string[] {
   return Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment);
 }
 
+/** An object or an array that has not ended yet. */
+interface Open {
+  start: number;
+  count: number;
+  /** How much of it is in others that have been noted as long ones. */
+  noted: number;
+}
+
 class Parser {
+  readonly source: string;
   private position = 0;
-  private duplicates = new Set<string>();
-  private readonly source: string;
-  private readonly spaces: RegExp;
+  /** Where the value begins that is all of the text. */
+  private root = -1;
+  private isOver = false;
+  private readonly open: Open[] = [];
+  private readonly long = new Map<number, Extent>();
+  /** What is not longer than this is not noted. */
+  private readonly longest: number;
+  private readonly keys: Keys;
+  private readonly repeated = new Set<string>();
+  private readonly takesAnySpace: boolean;
   /** Where there are others than JSON has: each time from the first of them to the last. Read by its rules, a text has none. */
   readonly oddSpaces: { offset: number; found: string }[] = [];
 
-  constructor(source: string, spaces = SPACE) {
+  constructor(source: string, takesAnySpace = false, long = LONG) {
     this.source = source;
-    this.spaces = spaces;
+    this.takesAnySpace = takesAnySpace;
+    this.longest = long;
+    this.keys = new Keys(source, this.open);
   }
 
-  run(): ParseSuccess {
-    if (this.source.startsWith('\ufeff')) this.position = 1;
+  /** Reads so many characters more, or a few more than that. Undefined if that was not all. */
+  read(much: number): ParseSuccess | undefined {
+    const { source } = this;
+    const until = this.position + much;
+    if (this.root === -1) {
+      if (source.startsWith('\ufeff')) this.position = 1;
+      this.space();
+      if (this.position === source.length) this.fail('empty');
+      this.root = this.position;
+    }
+    while (!this.isOver) {
+      if (this.position >= until) return undefined;
+      this.value();
+    }
+    const known: Source = { text: source, long: this.long, hasRepeatedKeys: this.repeated.size > 0 };
+    return { node: nodeAt(known, this.root, extentAt(known, this.root)), duplicateKeys: [...this.repeated] };
+  }
+
+  /** Reads one value, and all that ends with it, up to where the next one begins. */
+  private value(): void {
+    const { open, source, position: start } = this;
+    if (open.length > MAX_DEPTH) this.fail('too-deep');
+    const code = source.charCodeAt(start);
+    if (code === OBJECT || code === ARRAY) {
+      open.push({ start, count: 0, noted: 0 });
+      this.position++;
+      this.space();
+      if (!this.take(code === OBJECT ? '}' : ']')) return this.child();
+      this.close();
+    } else if (code === QUOTE) this.string();
+    else this.word();
+    for (let around = open.at(-1); around; around = open.at(-1)) {
+      if (this.separator(source.charCodeAt(around.start) === OBJECT ? '}' : ']')) return this.child();
+      this.close();
+    }
     this.space();
-    if (this.position === this.source.length) this.fail('empty');
-    const node = this.value(0);
-    this.space();
-    if (this.position < this.source.length) {
+    if (this.position < source.length) {
       this.notSeen();
       this.fail('extra-content');
     }
-    return { node, duplicateKeys: [...this.duplicates] };
+    this.isOver = true;
   }
 
-  private value(depth: number): JsonNode {
-    if (depth > MAX_DEPTH) this.fail('too-deep');
-    const char = this.source[this.position];
-    if (char === '{') return this.object(depth);
-    if (char === '[') return this.array(depth);
-    if (char === '"') return { kind: 'string', ...this.string() };
-    if (char !== undefined && /[-\d]/.test(char)) return this.number();
+  /** What stands before a value in an object or an array. In an object that is its key. */
+  private child(): void {
+    const around = this.open.at(-1)!;
+    around.count++;
+    if (this.source.charCodeAt(around.start) === ARRAY) return;
     const start = this.position;
-    const word = this.match(WORD);
-    if (!this.match(GOES_ON)) {
-      if (word === 'true' || word === 'false') return { kind: 'boolean', raw: word };
-      if (word === 'null') return { kind: 'null', raw: word };
-    }
-    this.position = start;
-    this.notSeen();
-    this.lookAlike(start);
-    this.position = start;
-    this.unexpected('{[');
+    if (this.source[start] !== '"') this.notAKey();
+    this.string();
+    if (this.keys.has(around.start, start, this.position)) this.repeated.add(inQuotes(this.source.slice(start, this.position)));
+    this.space();
+    if (!this.take(':')) this.unexpected(':', 'missing-colon');
+    this.space();
   }
 
-  private object(depth: number): JsonNode {
-    const entries: JsonEntry[] = [];
-    const seen = new Set<string>();
-    this.position++;
-    this.space();
-    if (this.take('}')) return { kind: 'object', entries };
-    for (;;) {
-      if (this.source[this.position] !== '"') this.notAKey();
-      const { raw, value: key } = this.string();
-      if (seen.has(key)) this.duplicates.add(key);
-      seen.add(key);
-      this.space();
-      if (!this.take(':')) this.unexpected(':', 'missing-colon');
-      this.space();
-      entries.push({ key, raw, value: this.value(depth + 1) });
-      if (!this.separator('}')) return { kind: 'object', entries };
-    }
-  }
-
-  private array(depth: number): JsonNode {
-    const items: JsonNode[] = [];
-    this.position++;
-    this.space();
-    if (this.take(']')) return { kind: 'array', items };
-    for (;;) {
-      items.push(this.value(depth + 1));
-      if (!this.separator(']')) return { kind: 'array', items };
-    }
+  /**
+   * The end of an object or an array. It is noted if going through it again would take long, and that is only as long as what is
+   * in it that has not been noted itself. So there is never more than one note for every `LONG` characters, however deep they lie.
+   */
+  private close(): void {
+    const { start, count, noted } = this.open.pop()!;
+    const length = this.position - start;
+    const isLong = length - noted > this.longest;
+    if (isLong) this.long.set(start, { end: this.position, count });
+    const around = this.open.at(-1);
+    if (around) around.noted += isLong ? length : noted;
   }
 
   /** True if another element follows, false if the container was closed. */
@@ -242,33 +460,47 @@ class Parser {
     return true;
   }
 
-  private string(): { raw: string; value: string } {
-    const start = this.position++;
-    let value = '';
-    for (;;) {
-      value += this.match(PLAIN);
-      const char = this.source[this.position];
-      if (char === '"') {
-        this.position++;
-        return { raw: this.source.slice(start, this.position), value };
+  private string(): void {
+    const { source, position: start } = this;
+    let at = start + 1;
+    for (let code = source.charCodeAt(at); code !== QUOTE; code = source.charCodeAt(++at)) {
+      // That is also so after the end of the text, where there is no number.
+      if (!(code >= 0x20)) {
+        if (at >= source.length || code === 0x0a || code === 0x0d) this.fail('unclosed-string', start);
+        this.fail('control-character', at);
       }
-      if (char === undefined || char === '\n' || char === '\r') this.fail('unclosed-string', start);
-      if (char !== '\\') this.fail('control-character');
-      const escape = this.source[this.position + 1] ?? '';
-      if (escape === 'u') {
-        const code = this.source.slice(this.position + 2, this.position + 6);
-        if (!/^[\da-fA-F]{4}$/.test(code)) this.fail('bad-escape');
-        value += String.fromCharCode(parseInt(code, 16));
-        this.position += 6;
+      if (code !== BACKSLASH) continue;
+      if (source[at + 1] === 'u') {
+        for (let digit = at + 2; digit < at + 6; digit++) if (!isHex(source.charCodeAt(digit))) this.fail('bad-escape', at);
+        at += 5;
       } else {
-        if (!(escape in ESCAPES)) this.fail('bad-escape');
-        value += ESCAPES[escape];
-        this.position += 2;
+        if (!ESCAPES.includes(source[at + 1] ?? ' ')) this.fail('bad-escape', at);
+        at++;
       }
     }
+    this.position = at + 1;
   }
 
-  private number(): JsonNode {
+  /** A number, or one of the three words. */
+  private word(): void {
+    const { source, position: start } = this;
+    const end = afterWord(source, start);
+    if (WORD_OR_NUMBER.test(source.slice(start, end))) {
+      this.position = end;
+      return;
+    }
+    // Something is wrong with it, or with what comes right after it.
+    if (/[-\d]/.test(source[start] ?? '')) return this.number();
+    const word = this.match(WORD);
+    if (!this.match(GOES_ON) && /^(?:true|false|null)$/.test(word)) return;
+    this.position = start;
+    this.notSeen();
+    this.lookAlike(start);
+    this.position = start;
+    this.unexpected('{[');
+  }
+
+  private number(): void {
     const start = this.position;
     const raw = this.match(NUMBER);
     const end = this.position;
@@ -278,7 +510,6 @@ class Parser {
       this.fail('bad-number', start);
     }
     this.position = end;
-    return { kind: 'number', raw };
   }
 
   private notAKey(): never {
@@ -328,9 +559,12 @@ class Parser {
   }
 
   private space(): void {
+    if (!this.takesAnySpace) {
+      this.position = afterSpace(this.source, this.position);
+      return;
+    }
     const start = this.position;
-    const spaces = this.match(this.spaces);
-    const odd = this.spaces === SPACE ? null : /[^ \t\r\n](?:.*[^ \t\r\n])?/s.exec(spaces);
+    const odd = /[^ \t\r\n](?:.*[^ \t\r\n])?/s.exec(this.match(ANY_SPACE));
     if (odd) this.oddSpaces.push({ offset: start + odd.index, found: odd[0] });
   }
 
@@ -347,35 +581,155 @@ class Parser {
 }
 
 /**
- * `indent` is the text for one level; empty means everything on one line. To write out a large text takes about as long as to
- * read it, so whoever needs only its beginning says how many characters they want at `most`.
+ * The keys of the objects that have not ended yet, to notice one that comes again. They are known by their places in the text, in a
+ * table of plain numbers. As strings in a Set, those of a large object would fill the memory of the tab, and then the browser
+ * closes it. That there is no room for an array it only says.
  */
-export function printJson(node: JsonNode, indent: string, most = Infinity): string {
-  const out: string[] = [];
-  const colon = indent ? ': ' : ':';
-  const write = (current: JsonNode, level: number): void => {
-    if (current.kind !== 'object' && current.kind !== 'array') {
-      out.push(current.raw);
-      return;
-    }
-    const [open, close] = current.kind === 'object' ? '{}' : '[]';
-    const children = current.kind === 'object' ? current.entries : current.items;
-    out.push(open!);
-    // Each piece has at least one character, so there is enough after `most` of them.
-    for (let index = 0; index < children.length && out.length <= most; index++) {
-      const child = children[index]!;
-      if (index > 0) out.push(',');
-      if (indent) out.push('\n', indent.repeat(level + 1));
-      if ('raw' in child && 'value' in child && 'key' in child) {
-        out.push(child.raw, colon);
-        write(child.value, level + 1);
-      } else {
-        write(child as JsonNode, level + 1);
+class Keys {
+  private readonly source: string;
+  private readonly open: readonly Open[];
+  /** Two numbers for each key: where its object begins, and where it stands itself. No key is at 0, so that is a free place. */
+  private table = new Int32Array(512);
+  private used = 0;
+
+  constructor(source: string, open: readonly Open[]) {
+    this.source = source;
+    this.open = open;
+  }
+
+  /** Whether the object has the key from `start` to `end` already. If not, it has it from now on. */
+  has(object: number, start: number, end: number): boolean {
+    if (this.used * 8 >= this.table.length * 3) this.makeRoom();
+    const { table } = this;
+    for (let at = this.placeOf(object, start, end); ; at = (at + 2) & (table.length - 1)) {
+      if (table[at + 1] === 0) {
+        table[at] = object;
+        table[at + 1] = start;
+        this.used++;
+        return false;
       }
+      if (table[at] === object && this.areSame(table[at + 1]!, start)) return true;
     }
-    if (indent && children.length > 0) out.push('\n', indent.repeat(level));
-    out.push(close!);
+  }
+
+  /** Where to begin to look for it. All that are written in another way and are the same begin at the same place. */
+  private placeOf(object: number, start: number, end: number): number {
+    const { source } = this;
+    let sum = SEED ^ object;
+    for (let at = start + 1; at < end - 1; at++) {
+      const code = source.charCodeAt(at);
+      if (code === BACKSLASH) {
+        const key = inQuotes(source.slice(start, end));
+        sum = SEED ^ object;
+        for (let at = 0; at < key.length; at++) sum = Math.imul(sum ^ key.charCodeAt(at), 0x01000193);
+        break;
+      }
+      sum = Math.imul(sum ^ code, 0x01000193);
+    }
+    return ((sum ^ (sum >>> 15)) * 2) & (this.table.length - 1);
+  }
+
+  private areSame(one: number, other: number): boolean {
+    const { source } = this;
+    for (let at = 1; ; at++) {
+      const code = source.charCodeAt(one + at);
+      const beside = source.charCodeAt(other + at);
+      if (code === BACKSLASH || beside === BACKSLASH) break;
+      if (code !== beside) return false;
+      if (code === QUOTE) return true;
+    }
+    const [key, its] = [one, other].map((start) => inQuotes(source.slice(start, afterQuotes(source, start))));
+    return key === its;
+  }
+
+  /** Nobody asks any more for the keys of an object that has ended. If there are still too many, they get twice as much room. */
+  private makeRoom(): void {
+    const before = this.table;
+    const open = new Set(this.open.map(({ start }) => start));
+    let left = 0;
+    for (let at = 0; at < before.length; at += 2) if (before[at + 1] !== 0 && open.has(before[at]!)) left++;
+    this.table = new Int32Array(left * 4 > before.length ? before.length * 2 : before.length);
+    this.used = left;
+    for (let at = 0; at < before.length; at += 2) {
+      const [object, start] = [before[at]!, before[at + 1]!];
+      if (start === 0 || !open.has(object)) continue;
+      let to = this.placeOf(object, start, afterQuotes(this.source, start));
+      while (this.table[to + 1] !== 0) to = (to + 2) & (this.table.length - 1);
+      this.table[to] = object;
+      this.table[to + 1] = start;
+    }
+  }
+}
+
+/** Another one on every visit. Nobody can write a file whose keys all begin at the same place, which would take hours to read. */
+const SEED = Math.trunc(Math.random() * 2 ** 32) | 0;
+
+/** About so many characters are written out at a time. */
+const PIECE = 100_000;
+
+/**
+ * Writes out a value, piece by piece as somebody asks for more: all of a large text in one is more than some browsers take.
+ * `indent` is the text for one level; empty means everything on one line.
+ */
+export function* printed(node: JsonNode, indent: string): Generator<string, void> {
+  if (!(node instanceof JsonGroup)) {
+    yield node.raw;
+    return;
+  }
+  const { text } = node.source;
+  const rows: string[] = [];
+  /** What begins another row, if there is more than one. */
+  const nextRow = (level: number) => (rows[level] ??= indent && `\n${indent.repeat(level)}`);
+  let out: string[] = [];
+  let length = 0;
+  let level = 0;
+  // What is right as it is, is taken in one piece. It begins here.
+  let from = node.start;
+  const take = (to: number, more = '') => {
+    if (to > from) out.push(text.slice(from, to));
+    if (more) out.push(more);
+    length += to - from + more.length;
+    from = to;
   };
-  write(node, 0);
-  return out.join('').slice(0, most);
+  for (let at = from; ; at++) {
+    const code = text.charCodeAt(at);
+    if (code === QUOTE) at = afterQuotes(text, at) - 1;
+    else if (isSpace(code)) {
+      take(at);
+      from = afterSpace(text, at);
+      at = from - 1;
+    } else if (code === OBJECT || code === ARRAY) {
+      const next = afterSpace(text, at + 1);
+      const isEmpty = text.charCodeAt(next) === code + 2;
+      if (!isEmpty) level++;
+      if (next > at + 1 || (indent && !isEmpty)) {
+        take(at + 1, isEmpty ? '' : nextRow(level));
+        from = next;
+      }
+      at = isEmpty ? next : next - 1;
+    } else if (code === OBJECT + 2 || code === ARRAY + 2) {
+      level--;
+      if (indent) take(at, nextRow(level));
+    } else if (indent && code === COMMA) take(at + 1, nextRow(level));
+    else if (indent && code === COLON) take(at + 1, ' ');
+    if (level === 0 || length + at - from >= PIECE) {
+      take(at + 1);
+      yield out.join('');
+      if (level === 0) return;
+      out = [];
+      length = 0;
+    }
+  }
+}
+
+/** All of it in one, or its beginning: whoever needs only that says how many characters they want at `most`. */
+export function printJson(node: JsonNode, indent: string, most = Infinity): string {
+  const pieces: string[] = [];
+  let length = 0;
+  for (const piece of printed(node, indent)) {
+    pieces.push(piece);
+    length += piece.length;
+    if (length >= most) break;
+  }
+  return pieces.join('').slice(0, most);
 }

@@ -2711,6 +2711,17 @@ way. So a text with a line in Arabic or Hebrew wraps, and in the Arabic interfac
 Has its own parser (`parse.ts`) instead of `JSON.parse`: it says where and why the text is broken, keeps numbers
 exactly as they are written (`JSON.parse` rounds the long ones) and warns about repeated keys.
 
+It goes through a text once, and keeps only what it finds wrong and where long objects and arrays end. What is in one
+of them is looked up in the text when somebody unfolds it (`JsonGroup`). With a string and an object of its own for
+every value a text took ten times its size in memory. Now it takes none, and a file of 500 MB is open after 5 or 6
+seconds in Safari's engine, 8 in Chromium and 10 to 17 in Firefox (measured on 2027-01-02). The keys of an object are
+remembered by their places, in an array of plain numbers. If a browser has no room for a larger one, it says so and the
+page can tell, but when its memory for strings and objects is full, it closes the tab. `test/random.test.ts` compares
+what is found in this way with what `JSON.parse` makes of the same text.
+
+A document or a photo can be kept as text in a JSON. So a row of the tree shows no more than 250,000 characters of a
+value, and 10,000 in a large text. "Copy value" gives all of it.
+
 A byte order mark at the start is no mistake: whoever writes JSON must not put one there, and whoever reads it may pass over it
 ([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259#section-8.1)). Many programs do not, and refuse the file. So the JSON
 is valid, and a note says that the mark is there. What is copied or downloaded has none. The same RFC wants all JSON in

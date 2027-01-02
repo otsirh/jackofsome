@@ -189,6 +189,9 @@ const WALKS: Record<string, (page: Page, site: Site) => Promise<void>> = {
     await button(page, 'Clear').click();
     await expect(page.getByText('Your earlier text is not lost.')).toBeVisible();
     await site.expectToFit('a text that can be brought back');
+    await site.drop(textFile(`${LONG}.json`, `[${'1, '.repeat(400_000)}1]`), page.locator('.text-pane'));
+    await expect(page.getByText('This text is too large to edit here')).toBeVisible();
+    await site.expectToFit('a large text, of which the box has a part');
     await site.holdFile('late.json');
     await site.drop(textFile('late.json', '{}'), page.locator('.text-pane'));
     await expect(page.getByText('Opening…')).toBeVisible();

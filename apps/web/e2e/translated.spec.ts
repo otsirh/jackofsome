@@ -112,6 +112,9 @@ const WALKS: Record<string, (twins: Twins) => Promise<void>> = {
     }
     await twins.both((person) => person.site.drop({ name: 'zebra.json', bytes: Buffer.from('\ufeff{"zebra1": 1}', 'utf16le') }, textbox(person, 'JSON')));
     await twins.expectSame('This file was read as');
+    await twins.both((person) => person.site.drop(textFile('zebra.json', `[${'"zebra1", '.repeat(150_000)}1]`), textbox(person, 'JSON')));
+    await twins.expectSame('This text is too large to edit here');
+    await press(twins, 'Clear');
     await fill(twins, 'JSON', '{"zebra1": [1]}');
     await press(twins, 'Formatted');
     await fill(twins, 'JSON', '{"zebra1": [2, 3]}');

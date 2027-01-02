@@ -14,6 +14,10 @@ interface Props {
   onSaved: () => void;
 }
 
+/** Of a longer path only the end is shown. A key can be as long as a whole document. */
+const MOST = 10_000;
+const endOf = (path: string) => (path.length > MOST ? `…${path.slice(-MOST).replace(/^[\udc00-\udfff]/, '')}` : path);
+
 /**
  * The line above the tree: the path of the selected row or why it has none, and what can be copied of it. With none selected,
  * it says what a click on a row is for.
@@ -34,7 +38,7 @@ export function SelectedRow({ selection, isCurrent, onSaved }: Props) {
         {/* A new one for every row, so that a long path is seen from its end again. The buttons stay, and are not read out again with it. */}
         <div key={selection?.place} className={repeated === undefined ? css.path : `${css.path} ${css.noPath}`} tabIndex={0}>
           {repeated !== undefined ? <p><Sentence>{t.noPath(inSentence(repeated))}</Sentence></p>
-            : selection?.path ? <code translate="no">{inOrder(selection.path)}</code>
+            : selection?.path ? <code translate="no">{inOrder(endOf(selection.path))}</code>
             : <span>{selection && t.root}</span>}
         </div>
         <div className={css.group}>

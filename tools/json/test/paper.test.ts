@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { noteOpen, shareOut } from '../src/paper.ts';
-import { parseJson, type JsonNode } from '../src/parse.ts';
+import { JsonGroup, parseJson, type JsonNode } from '../src/parse.ts';
 
 function parse(value: unknown): JsonNode {
   const result = parseJson(JSON.stringify(value));
@@ -23,15 +23,16 @@ test('a row on paper is for the value itself, and the rest is shared out among w
 
 test('what somebody opened takes its rows on paper, and what they closed takes one', () => {
   const list = parse([point, point]);
-  if (list.kind !== 'array' || list.items[0]!.kind !== 'object') throw new Error('Not what was written');
-  noteOpen(list.items[0]!.entries[1]!.value, true);
-  noteOpen(list.items[1]!, false);
+  const [one, other] = (list as JsonGroup).first(2).map(({ value }) => value as JsonGroup);
+  noteOpen(one!.first(2)[1]!.value, true);
+  noteOpen(other!, false);
   expect(shareOut(list, 0, 100)).toEqual([4, 1]);
 });
 
 test('no more of a very long list is looked at than fits', () => {
   const list = parse(Array.from({ length: 100 }, () => [1, 2, 3]));
-  if (list.kind !== 'array') throw new Error('Not what was written');
-  Object.defineProperty(list.items, 5, { get: () => { throw new Error('Nobody needs this one'); } });
+  const first = vi.spyOn(JsonGroup.prototype, 'first');
   expect(shareOut(list, 0, 20)).toEqual([4, 4, 4, 4, 3]);
+  expect(Math.max(...first.mock.calls.map(([most]) => most))).toBe(5);
+  first.mockRestore();
 });
