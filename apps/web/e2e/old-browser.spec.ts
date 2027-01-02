@@ -97,12 +97,12 @@ test('in an old browser too the lines of a comparison begin below each other', a
     await site.open('/diff', { lang });
     await page.getByRole('textbox').nth(0).fill('Rent: 500\nPaid');
     await page.getByRole('textbox').nth(1).fill('Rent: 550\nPaid');
-    const cells = page.locator('td:has([dir=auto])');
+    const cells = page.locator('td:has(> [dir])');
     await expect(cells).toContainText(['500', '550', 'Paid']);
     // From the edge of its cell to the first letter of each line.
     const starts = await cells.evaluateAll((cells) => cells.map((cell) => {
       const line = document.createRange();
-      line.selectNodeContents(cell.querySelector('[dir=auto]')!);
+      line.selectNodeContents(cell.querySelector(':scope > [dir]')!);
       return line.getBoundingClientRect().left - cell.getBoundingClientRect().left;
     }));
     expect(Math.max(...starts) - Math.min(...starts), `${lang}: ${starts}`).toBeLessThan(1);

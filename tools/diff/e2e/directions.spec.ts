@@ -40,6 +40,22 @@ test('every line is read in its own direction and stays clear of the signs', asy
   }
 });
 
+test('a line goes by its first letter, and no browser has to look for that', async ({ page, site }) => {
+  await site.open('/diff', { lang: 'ar' });
+  const lines = { 'Rent: 500': 'ltr', 'الإيجار: 500': 'rtl', '(1) שלום, Rent': 'rtl', '٥٠٠': 'ltr', '1,500': 'ltr' };
+  const text = Object.keys(lines).join('\n');
+  await page.getByRole('textbox').first().fill(text);
+  // The name of this space is shown below its line, in Arabic.
+  await page.getByRole('textbox').last().fill(`${text}\u00a0`);
+  const directions = (what: 'attribute' | 'style') => page.getByRole('table').evaluate((table, what) => Object.fromEntries(Array.from(
+    table.querySelectorAll('td > [dir]'),
+    (line) => [line.firstElementChild!.textContent, what === 'style' ? getComputedStyle(line).direction : line.getAttribute('dir')],
+  )), what);
+  await expect.poll(() => directions('style')).toEqual({ ...lines, '1,500\u00a0': 'ltr' });
+  // Left to find it out, Firefox 115 is held up for seconds by a line with thousands of changes.
+  expect(await directions('attribute')).toEqual({ ...lines, '1,500\u00a0': 'ltr' });
+});
+
 test('the two versions of a line are a tab apart when they are copied by hand', async ({ page, site }) => {
   await site.open('/diff');
   await page.getByRole('textbox').first().fill('Rent: 500\nPaid');

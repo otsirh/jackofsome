@@ -1,6 +1,6 @@
 import {
-  awaiting, broughtByKeyboard, composed, direction, emptyBox, hasUnsavedText, keep, lookOf, pieces, Sentence, setApart, TextPane, useLang,
-  useMessages, useNameOf, usePrinting, useSettled, type TextBox, type ToolProps,
+  awaiting, broughtByKeyboard, composed, direction, emptyBox, hasUnsavedText, isFromRight, keep, lookOf, pieces, Sentence, setApart, TextPane,
+  useLang, useMessages, useNameOf, usePrinting, useSettled, type TextBox, type ToolProps,
 } from '@jackofsome/kit';
 import { memo, useDeferredValue, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
@@ -228,7 +228,8 @@ function Code({ line, side }: { line: Line | null; side: 'added' | 'removed' | n
       <span className={css.sign} role={side ? 'img' : undefined} aria-label={side ? t.kinds[side] : undefined}>
         {side === 'removed' ? '−' : side === 'added' ? '+' : ''}
       </span>
-      <span className={css.line} dir="auto">
+      {/* With `auto` Firefox 115 goes through the rest of the line for each of its parts: ten thousand of them held the page for 24 seconds. */}
+      <span className={css.line} dir={isFromRight(line.parts.map(({ text }) => text).join('')) ? 'rtl' : 'ltr'}>
         <span translate="no">
           {line.parts.map((part, index) => (
             part.changed ? (
