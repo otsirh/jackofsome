@@ -43,17 +43,29 @@ export default defineConfig({
   },
   projects: [
     // On Linux, one without a window pushes the letters about more than any desktop does, and lines get other widths by that.
-    { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--font-render-hinting=slight'] } } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], ...(process.env.DEVICE ? devices[process.env.DEVICE] : {}), ...JSON.parse(process.env.CONDITIONS || '{}'),  ...(process.env.DEVICE ? devices[process.env.DEVICE] : {}), ...JSON.parse(process.env.CONDITIONS || '{}'),  launchOptions: { args: ['--font-render-hinting=slight'], ...(process.env.OLD_CHROME ? { executablePath: process.env.OLD_CHROME } : {}) } } },
     {
       name: 'firefox',
       use: {
-        ...devices['Desktop Firefox'],
+        ...devices['Desktop Firefox'], ...(process.env.DEVICE ? devices[process.env.DEVICE] : {}), ...JSON.parse(process.env.CONDITIONS || '{}'),  ...(process.env.DEVICE ? devices[process.env.DEVICE] : {}), ...JSON.parse(process.env.CONDITIONS || '{}'), 
         // Playwright turns colour management off. With what the real Firefox has, a photo in Display P3 keeps its colours.
         launchOptions: { firefoxUserPrefs: { 'gfx.color_management.mode': 2, 'gfx.color_management.rendering_intent': 0 } },
       },
     },
     { name: 'webkit', grepInvert: SAME_IN_SAFARI, use: devices['Desktop Safari'] },
     { name: 'phone', use: { ...devices['iPhone 14'], viewport: { width: 390, height: 844 } } },
+    // The one that comes with Windows. Nothing is installed for it, and other computers have none.
+    ...(process.platform === 'win32' ? [{ name: 'edge', use: { ...devices['Desktop Edge'], channel: 'msedge' } }] : []),
+  ],
+  webServer: {
+    command: 'node packages/e2e/src/serve.ts',
+    wait: { stdout: /Serving the site at (?<E2E_ORIGIN>http:\/\/127\.0\.0\.1:\d+)/ },
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
+  },
+});
+speak only with the Playwright of their time, and these tests know how (`oldest.ts` in packages/e2e).
+    ...(process.env.OLDEST_FIREFOX ? [{ name: 'firefox115', testMatch: EVERY_TOOL }] : []),
+    ...(process.env.OLDEST_SAFARI ? [{ name: 'safari16', testMatch: EVERY_TOOL }] : []),
     // The one that comes with Windows. Nothing is installed for it, and other computers have none.
     ...(process.platform === 'win32' ? [{ name: 'edge', use: { ...devices['Desktop Edge'], channel: 'msedge' } }] : []),
   ],
