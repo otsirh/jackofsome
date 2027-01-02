@@ -1,4 +1,5 @@
 import factory from 'libheif-js/libheif-wasm/libheif.js';
+import { toSrgb } from './displayP3.ts';
 import { heicColorSpace } from './sniff.ts';
 
 /** The first message is libheif's program, and every other one a file to decode. */
@@ -69,7 +70,10 @@ class Program {
       if (row === 0 || stride < row || data.length < stride * height) throw new Error('libheif could not tell the size of the image');
       const pixels = new Uint8ClampedArray(row * height);
       for (let y = 0; y < height; y++) pixels.set(data.subarray(y * stride, y * stride + row), y * row);
-      return new ImageData(pixels, width, height, { colorSpace });
+      const shown = new ImageData(pixels, width, height, { colorSpace });
+      // Firefox cannot be told what colors these are. It takes them for sRGB, and an iPhone photo would come out paler than it is.
+      if (colorSpace === 'display-p3' && shown.colorSpace !== colorSpace) toSrgb(shown.data);
+      return shown;
     } finally {
       libheif.heif_image_release(decoded.image);
     }

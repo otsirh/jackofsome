@@ -490,6 +490,13 @@ The tools open images with `openImage()` from `packages/image`. Whatever the bro
 Only Safari reads HEIC from an iPhone, so the others get a decoder: libheif, compiled to WebAssembly. It runs in a
 separate worker, under the page's policy (rule 3), and is downloaded (about 1.5 MB) only when such a file shows up.
 iPhone photos are in Display P3, and `sniff.ts` recognizes that from the file itself. Otherwise the colors come out paler.
+Firefox cannot be told what colors the pixels are in that a page hands over, so there the worker turns them into sRGB
+(`displayP3.ts`).
+Photos from phones also hold a second image, a gain map: how much brighter than white each place may get on a screen for
+HDR. Here it is never wanted. Safari knows that (measured on 2027-01-02 on iPhones with 26.2 to 27.2 and on a Mac with
+27.3), but the build of its engine that the tests run in (Playwright's WebKit 27.2) puts the map on top when a page asks
+for the pixels: bright places burn out, and the colors come out pale. No later Safari shall do that here, so `openImage()`
+gives the browser a copy of such a file in which nothing leads to the map (`gainMap.ts`).
 A decoder that does not come says nothing about the photo, which then waits for it (see "When a file of the site does
 not arrive"). For that `openImage()` takes a signal, which says when the photo is not wanted any more. `resize` does the
 other images first, so it gives none, gets a `LoadError`, also when the decoder is not here after a second, and waits for

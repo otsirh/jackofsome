@@ -1,4 +1,5 @@
 import { readBytes } from '@jackofsome/kit';
+import { hideGainMap } from './gainMap.ts';
 import { contentEnd, wholeJpeg } from './jpeg.ts';
 import { afterGifPieces, gifColors, heifLengths, letters } from './sniff.ts';
 
@@ -10,16 +11,19 @@ type Lack = 'picture' | 'rest' | null;
  * Browsers cannot be asked: one refuses such a file, another shows white or black where the picture is
  * missing, and in Safari all of it may come out black. A JPEG that lacks nothing but its end gets that.
  * Where the file does not tell, it is taken to be whole.
+ *
+ * The file that comes back is the one to give to a browser. It is the same one whenever it can be, for the browser to read
+ * from the disk. A photo with a gain map is a copy that says nothing of it.
  */
 export async function inspect(file: Blob): Promise<{ file: Blob; lacks: Lack }> {
   const bytes = await readBytes(file);
   const view = new DataView(bytes.buffer);
+  const changed = (to: Uint8Array) => new Blob([to as Uint8Array<ArrayBuffer>], { type: file.type });
   if (bytes.length < 16) return { file, lacks: null };
   if (bytes[0] === 0xff && bytes[1] === 0xd8) {
     const whole = wholeJpeg(bytes);
     if (!whole) return { file, lacks: 'picture' };
-    // As it came whenever it can be, for the browser to read from the disk.
-    return { file: whole === bytes ? file : new Blob([whole as Uint8Array<ArrayBuffer>], { type: file.type }), lacks: null };
+    return { file: hideGainMap(whole) || whole !== bytes ? changed(whole) : file, lacks: null };
   }
   const start = letters(view, 0);
   if (start === '\x89PNG') return { file, lacks: await lackOfPng(bytes, view) };
@@ -29,7 +33,7 @@ export async function inspect(file: Blob): Promise<{ file: Blob; lacks: Lack }> 
   // Neither the pictures in these files nor their tiles ever end in more than a few zeros. So many mean that the rest was never written.
   const written = Math.min(bytes.length, contentEnd(bytes) + 16);
   const lengths = heifLengths(bytes, written);
-  return { file, lacks: !lengths || lengths.all <= written ? null : lengths.picture > written ? 'picture' : 'rest' };
+  return { file: hideGainMap(bytes) ? changed(bytes) : file, lacks: !lengths || lengths.all <= written ? null : lengths.picture > written ? 'picture' : 'rest' };
 }
 
 /** A PNG is a row of chunks: four bytes of length, four letters of type, the content and a check sum. */

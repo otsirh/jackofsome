@@ -12,7 +12,7 @@ interface Box {
 
 export const letters = (view: DataView, at: number) => String.fromCharCode(view.getUint8(at), view.getUint8(at + 1), view.getUint8(at + 2), view.getUint8(at + 3));
 
-function* boxes(view: DataView, from: number, to: number): Generator<Box> {
+export function* boxes(view: DataView, from: number, to: number): Generator<Box> {
   for (let at = from; at + 8 <= to;) {
     let size = view.getUint32(at);
     let header = 8;
@@ -29,7 +29,7 @@ function* boxes(view: DataView, from: number, to: number): Generator<Box> {
 }
 
 /** `skip` is for boxes that start with a version number before their children. */
-function child(view: DataView, parent: Box | undefined, type: string, skip = 0): Box | undefined {
+export function child(view: DataView, parent: Box | undefined, type: string, skip = 0): Box | undefined {
   if (!parent) return undefined;
   for (const box of boxes(view, parent.from + skip, parent.to)) if (box.type === type) return box;
   return undefined;

@@ -1,8 +1,9 @@
 import { crc32, deflateSync } from 'node:zlib';
 import type { TestFile } from '../files.ts';
 import { cameraNotes, type CameraNotes } from './camera.ts';
-import { joinBytes, latin1, u32 } from './bytes.ts';
+import { joinBytes, latin1, u16, u32 } from './bytes.ts';
 import { displayP3 } from './displayP3.ts';
+import { aboutGainMap } from './gainMap.ts';
 import { encodeHeic } from './heic.ts';
 import { encodeJpeg } from './jpeg.ts';
 
@@ -22,13 +23,17 @@ export interface JpegOptions extends PictureOptions, CameraNotes {
   quality?: number;
   /** One channel of grey instead of three of colour. The colours painted have to be grey. */
   gray?: boolean;
+  /** A second picture tells how much brighter each place may get on a screen for HDR, as in photos from a phone: the brighter it is, the more. */
+  gainMap?: boolean;
 }
 
-export interface HeicOptions {
+export interface HeicOptions extends PictureOptions {
   /** The file says how solid each pixel is although all of them are, as many a screenshot does. Where one is not, it always says so. */
   layer?: boolean;
   /** Nonsense in place of the picture. The file itself is whole, and nothing can open it. */
   spoiled?: boolean;
+  /** The same second picture as in a JPEG, in the way that iPhones have kept it since 2020, or in that of the standard, which they added later. */
+  gainMap?: 'apple' | 'standard';
 }
 
 export function png(name: string, width: number, height: number, paint: Paint = '#ffffff', { displayP3: isP3 = false }: PictureOptions = {}): TestFile {
@@ -58,7 +63,7 @@ export function png(name: string, width: number, height: number, paint: Paint = 
  * whatever the orientation.
  */
 export function jpeg(name: string, width: number, height: number, paint: Paint = '#ffffff', options: JpegOptions = {}): TestFile {
-  const { quality = 0.9, gray = false, displayP3: isP3 = false, orientation = 1 } = options;
+  const { quality = 0.9, gray = false, displayP3: isP3 = false, orientation = 1, gainMap = false } = options;
   const [storedWidth, storedHeight] = orientation > 4 ? [height, width] : [width, height];
   const stored = turn(paintPixels(width, height, paint), width, height, orientation);
   const segments: [marker: number, content: Uint8Array][] = [];
@@ -66,14 +71,42 @@ export function jpeg(name: string, width: number, height: number, paint: Paint =
   if (notes) segments.push([0xe1, joinBytes(latin1('Exif\0\0'), notes)]);
   // The profile fits in one piece of one.
   if (isP3) segments.push([0xe2, joinBytes(latin1('ICC_PROFILE\0'), [1, 1], displayP3())]);
-  return { name, bytes: encodeJpeg(stored, storedWidth, storedHeight, { quality, gray, segments }) };
+  const write = (more: typeof segments) => encodeJpeg(stored, storedWidth, storedHeight, { quality, gray, segments: [...segments, ...more] });
+  return { name, bytes: gainMap ? withGainMap(write, stored, storedWidth, storedHeight) : write([]) };
+}
+
+/** What stands in front of anything that is said of a gain map. */
+const ABOUT_MAP = latin1('urn:iso:std:iso:ts:21496:-1\0');
+
+/**
+ * Two photos, one behind the other in one file. The first one has a list of both, which says where the second one starts
+ * (MPF). Every program that does not know the list shows the first one and is none the wiser.
+ */
+function withGainMap(write: (segments: [number, Uint8Array][]) => Uint8Array, pixels: Uint8Array, width: number, height: number): Uint8Array {
+  const map = encodeJpeg(pixels.map((_, at) => {
+    const [red, green, blue] = pixels.subarray(at - (at % 4));
+    return Math.max(0, 2 * (0.299 * red! + 0.587 * green! + 0.114 * blue!) - 255);
+  }), width, height, { quality: 0.9, gray: true, segments: [[0xe2, joinBytes(ABOUT_MAP, aboutGainMap())]] });
+  const list = (length: number, start: number) => joinBytes(
+    latin1('MPF\0MM\0*'), u32(8), u16(3),
+    // The version of the list, how many pictures there are, and sixteen bytes about each of them, which follow.
+    u16(0xb000), u16(7), u32(4), latin1('0100'), u16(0xb001), u16(4), u32(1), u32(2), u16(0xb002), u16(7), u32(32), u32(50), u32(0),
+    // What kind it is, how long and where. The first one is the main picture, and where that is needs no telling.
+    u32(0x00030000), u32(length), u32(0), u32(0), u32(0), u32(map.length), u32(start), u32(0),
+  );
+  const both = (length: number, start: number) => write([[0xe2, list(length, start)], [0xe2, joinBytes(ABOUT_MAP, u16(0), u16(0))]]);
+  const { length } = both(0, 0);
+  // Places are counted from behind the name of the list.
+  const from = Buffer.from(both(0, 0)).indexOf('MPF\0') + 4;
+  return joinBytes(both(length, length - from), map);
 }
 
 /** A photo as an iPhone stores it. Its sides are even. */
-export function heic(name: string, width: number, height: number, paint: Paint = '#ffffff', { layer = false, spoiled = false }: HeicOptions = {}): TestFile {
+export function heic(name: string, width: number, height: number, paint: Paint = '#ffffff', options: HeicOptions = {}): TestFile {
+  const { layer = false, spoiled = false, displayP3: isP3 = false, gainMap } = options;
   const pixels = paintPixels(width, height, paint);
   const isSolid = pixels.every((value, at) => at % 4 < 3 || value === 255);
-  const bytes = encodeHeic(pixels, width, height, layer || !isSolid);
+  const bytes = encodeHeic(pixels, width, height, { second: layer || !isSolid ? 'layer' : gainMap, displayP3: isP3 });
   // The picture is the last thing in the file.
   if (spoiled) bytes.fill(0x55, Buffer.from(bytes).indexOf('mdat') + 4);
   return { name, bytes };

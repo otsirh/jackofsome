@@ -142,7 +142,6 @@ describe('a file whose picture is whole is opened, whatever else is missing or s
     ['a BMP packed in a way that hardly anyone uses', bmp({ width: 100, packing: 1 }).subarray(0, 500)],
     ['a WebP without its last two bytes', webp(['VP8 ', noise(1000)]).subarray(0, -2)],
     ['a HEIC cut off in the small copy', tiled([small]).subarray(0, -100)],
-    ['a HEIC cut off in the layer for bright screens', tiled([bright], { layers: ['urn:com:apple:photo:2020:aux:hdrgainmap'] }).subarray(0, -100)],
     ['a HEIC cut off in its second picture', tiled([piece(5), piece(6), { id: 8, data: noise(8), inside: true, refers: [{ how: 'dimg', to: [5, 6] }] }]).subarray(0, -500)],
     ['a HEIC whose picture is said to go on to the end of the file', heif(HEIC, 1, [{ ...piece(1), toTheEnd: true }])],
     ['a film', film],
@@ -150,6 +149,16 @@ describe('a file whose picture is whole is opened, whatever else is missing or s
     ['a JPEG with half of a short film after it', join(jpeg(), film.subarray(0, 300))],
     ...KINDS.map(([name, bytes]): [string, Uint8Array] => [`${name} with zeros after it`, join(bytes, zeros(5000))]),
   ])('%s', (name, bytes) => expectOpened(bytes, name));
+
+  test('a HEIC cut off in the layer for bright screens, of which a browser hears nothing anyway', async () => {
+    const handed = trustingBrowser();
+    const name = 'urn:com:apple:photo:2020:aux:hdrgainmap';
+    const file = fileOf(tiled([bright], { layers: [name] }).subarray(0, -100));
+    await expect(openImage(file)).resolves.toBe(BITMAP);
+    expect(handed).toHaveLength(1);
+    expect([file, handed[0]!].map(({ size }) => size)).toEqual([file.size, file.size]);
+    expect(await Promise.all([file, handed[0]!].map(async (one) => (await one.text()).includes(name)))).toEqual([true, false]);
+  });
 });
 
 test('a JPEG that lacks only the marker of its end gets it, since without it some browsers lose the last rows or refuse', async () => {

@@ -1,4 +1,7 @@
 import { joinBytes, latin1, u16, u32 } from './bytes.ts';
+import { cameraNotes } from './camera.ts';
+import { displayP3 } from './displayP3.ts';
+import { aboutGainMap } from './gainMap.ts';
 
 /**
  * Writes a HEIC, the kind of file an iPhone keeps its photos in. The picture inside is HEVC, and this uses the least
@@ -21,14 +24,35 @@ const COLORS: Plane[] = [
 ];
 /** A second picture of the same size, in shades of grey: white where the first one is solid, and black where there is nothing. */
 const LAYER: Plane[] = [{ side: 1, of: [0, 0, 0, 1], from: 0 }];
+/** Another one in shades of grey: the brighter a place is, the brighter still it may get. Black up to the middle, then up to white. */
+const MAP: Plane[] = [{ side: 1, of: [0.598, 1.174, 0.228, 0], from: -255 }];
+
+interface Options {
+  /** What the second picture is: how solid the first one is, or its gain map, in the way of Apple or in that of the standard. None without this. */
+  second?: 'layer' | 'apple' | 'standard';
+  displayP3: boolean;
+}
+
+/** The name that a second picture has if it belongs to the first one. */
+const NAMES = { layer: 'urn:mpeg:hevc:2015:auxid:1\0', apple: 'urn:com:apple:photo:2020:aux:hdrgainmap\0' };
 
 /**
- * From four bytes for each pixel. The last of them, how solid it is, gets into the file only `withLayer`.
+ * From four bytes for each pixel. The last of them, how solid it is, gets into the file only as the layer.
  * Four pixels share their colour, so the sides have to be even.
  */
-export function encodeHeic(pixels: Uint8Array, width: number, height: number, withLayer: boolean): Uint8Array {
+export function encodeHeic(pixels: Uint8Array, width: number, height: number, { second, displayP3: isP3 }: Options): Uint8Array {
   if (width % 2 || height % 2) throw new Error(`A HEIC of ${width} by ${height}: the sides have to be even`);
-  const pictures = (withLayer ? [COLORS, LAYER] : [COLORS]).map((planes) => writePicture(pixels, width, height, planes));
+  const planes = [COLORS, ...(second ? [second === 'layer' ? LAYER : MAP] : [])];
+  const items = planes.map((each) => ({ type: 'hvc1', content: writePicture(pixels, width, height, each) }));
+  const links = second && second !== 'standard' ? [box('auxl', u16(2), u16(1), u16(1))] : [];
+  // A third item says what the map means. By the standard it puts the two pictures together. Apple has it in the camera's notes.
+  if (second === 'standard') {
+    items.push({ type: 'tmap', content: joinBytes([0], aboutGainMap()) });
+    links.push(box('dimg', u16(3), u16(2), u16(1), u16(2)));
+  } else if (second === 'apple') {
+    items.push({ type: 'Exif', content: joinBytes(u32(6), latin1('Exif\0\0'), cameraNotes({ headroom: 1 })!) });
+    links.push(box('cdsc', u16(3), u16(1), u16(1)));
+  }
   /** The decoder gets the settings before the picture that they are for. */
   const settings = (planes: Plane[]) => {
     const sets = [videoSettings(planes), sequenceSettings(width, height, planes), pictureSettings()];
@@ -36,21 +60,30 @@ export function encodeHeic(pixels: Uint8Array, width: number, height: number, wi
       ...sets.flatMap((set, index) => [[0x80 | (SETTINGS + index)], u16(1), u16(set.length), set]));
   };
 
-  const kind = box('ftyp', latin1('heic'), u32(0), latin1('mif1heic'));
-  /** The pictures lie one after another, from where these descriptions end. */
+  /** What is said of the items, and which of it is said of which. Two with the same size share that. */
+  const properties = [settings(COLORS), box('ispe', VERSION, u32(width), u32(height))];
+  const own = [[0x81, 2]];
+  if (isP3) own[0]!.push(0x80 | properties.push(box('colr', latin1('prof'), displayP3())));
+  if (second) own.push([0x80 | properties.push(settings(planes[1]!)), 2]);
+  if (second && second !== 'standard') own[1]!.push(0x80 | properties.push(box('auxC', VERSION, latin1(NAMES[second]))));
+  // Colours of Display P3, and light as on a screen for HDR.
+  if (second === 'standard') own.push([2, 0x80 | properties.push(box('colr', latin1('nclx'), u16(12), u16(16), u16(6), [0x80]))]);
+
+  const kind = box('ftyp', latin1('heic'), u32(0), latin1(second === 'standard' ? 'mif1tmapheic' : 'mif1heic'));
+  /** The items lie one after another, from where these descriptions end. */
   const descriptions = (start: number) => box('meta', VERSION,
     box('hdlr', VERSION, u32(0), latin1('pict'), new Uint8Array(13)),
     box('pitm', VERSION, u16(1)),
-    // Only the first one is to be shown, and the second one belongs to it.
-    box('iinf', VERSION, u16(pictures.length), ...pictures.map((_, index) => box('infe', [2, 0, 0, index], u16(index + 1), u16(0), latin1('hvc1\0')))),
-    ...(withLayer ? [box('iref', VERSION, box('auxl', u16(2), u16(1), u16(1)))] : []),
-    box('iprp',
-      box('ipco', settings(COLORS), box('ispe', VERSION, u32(width), u32(height)), ...(withLayer ? [settings(LAYER), box('auxC', VERSION, latin1('urn:mpeg:hevc:2015:auxid:1\0'))] : [])),
-      box('ipma', VERSION, u32(pictures.length), u16(1), [2, 0x81, 2], ...(withLayer ? [u16(2), [3, 0x83, 2, 0x84]] : []))),
-    box('iloc', VERSION, [0x44, 0], u16(pictures.length), ...pictures.flatMap((picture, index) =>
-      [u16(index + 1), u16(0), u16(1), u32(start + (index ? pictures[0]!.length : 0)), u32(picture.length)])),
+    // The second one is not to be shown by itself.
+    box('iinf', VERSION, u16(items.length), ...items.map(({ type }, index) => box('infe', [2, 0, 0, index === 1 ? 1 : 0], u16(index + 1), u16(0), latin1(`${type}\0`)))),
+    ...(links.length > 0 ? [box('iref', VERSION, ...links)] : []),
+    box('iprp', box('ipco', ...properties), box('ipma', VERSION, u32(own.length), ...own.flatMap((list, index) => [u16(index + 1), [list.length, ...list]]))),
+    // Whoever knows the third item shows that, and everybody else the first one.
+    ...(second === 'standard' ? [box('grpl', box('altr', VERSION, u32(4), u32(2), u32(3), u32(1)))] : []),
+    box('iloc', VERSION, [0x44, 0], u16(items.length), ...items.flatMap(({ content }, index) =>
+      [u16(index + 1), u16(0), u16(1), u32(start + items.slice(0, index).reduce((sum, before) => sum + before.content.length, 0)), u32(content.length)])),
   );
-  return joinBytes(kind, descriptions(kind.length + descriptions(0).length + 8), box('mdat', ...pictures));
+  return joinBytes(kind, descriptions(kind.length + descriptions(0).length + 8), box('mdat', ...items.map(({ content }) => content)));
 }
 
 const VERSION = u32(0);
@@ -170,7 +203,7 @@ function storeBlock(pixels: Uint8Array, width: number, height: number, left: num
         const down = Math.min(top + y + Math.floor(index / side), height - 1);
         for (const [channel, share] of of.entries()) sum += share * pixels[(down * width + across) * 4 + channel]!;
       }
-      values.push(Math.min(255, Math.round(from + sum / (side * side))));
+      values.push(Math.max(0, Math.min(255, Math.round(from + sum / (side * side)))));
     }
   }
   return values;

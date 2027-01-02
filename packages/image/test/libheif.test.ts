@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { heic } from '../../e2e/src/samples/pictures.ts';
 import type { Reply } from '../src/heic.worker.ts';
 
@@ -13,14 +13,15 @@ vi.mock('libheif-js/libheif-wasm/libheif.js', async (original) => {
   return { default: (options: object) => (libheif = start(options)) };
 });
 
-interface Picture { width: number; height: number; pixels: Uint8ClampedArray }
+interface Picture { width: number; height: number; data: Uint8ClampedArray; colorSpace?: string }
 let read: (bytes: Uint8Array) => Promise<Picture | string>;
 
 beforeEach(async () => {
   const answers = new Map<number, (reply: Reply) => void>();
   const worker = { onmessage: null as ((event: { data: unknown }) => void) | null, postMessage: (reply: Reply | null) => reply && answers.get(reply.id)!(reply) };
   vi.stubGlobal('self', worker);
-  vi.stubGlobal('ImageData', class { constructor(readonly pixels: Uint8ClampedArray, readonly width: number, readonly height: number) {} });
+  // As in Firefox, which does not ask for a color space.
+  vi.stubGlobal('ImageData', class { constructor(readonly data: Uint8ClampedArray, readonly width: number, readonly height: number) {} });
   vi.stubGlobal('createImageBitmap', async (picture: Picture) => picture);
   vi.spyOn(console, 'log').mockReturnValue();
   vi.resetModules();
@@ -41,13 +42,37 @@ const photo = (width: number, height: number) => heic('photo.heic', width, heigh
 
 test('every pixel of a photo has its place, also where libheif leaves room at the end of each row', async () => {
   for (const width of [318, 320]) {
-    const { width: across, height, pixels } = (await read(photo(width, 240))) as Picture;
-    expect([across, height, pixels.length]).toEqual([width, 240, width * 240 * 4]);
-    const at = (x: number, y: number) => [...pixels.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)];
+    const { width: across, height, data } = (await read(photo(width, 240))) as Picture;
+    expect([across, height, data.length]).toEqual([width, 240, width * 240 * 4]);
+    const at = (x: number, y: number) => [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)];
     for (const [[x, y], color] of [[[2, 200], [0xc0, 0x30, 0x30]], [[width - 2, 2], [0x30, 0xa0, 0x50]], [[width - 2, 238], [0x30, 0x50, 0xc0]]] as const) {
       for (const [index, value] of color.entries()) expect(Math.abs(at(x, y)[index]! - value), `${x}, ${y}`).toBeLessThan(6);
     }
   }
+});
+
+describe('a photo in Display P3, as every iPhone takes them', () => {
+  const file = heic('photo.heic', 64, 48, '#f0961e', { displayP3: true }).bytes;
+  const middle = ({ data }: Picture) => [...data.subarray(64 * 24 * 4, 64 * 24 * 4 + 4)];
+  const expectColor = (picture: Picture, color: number[]) => color.forEach((value, index) => expect(Math.abs(middle(picture)[index]! - value), `${middle(picture)}`).toBeLessThan(6));
+
+  test('a browser that knows these colors is told so', async () => {
+    vi.stubGlobal('ImageData', class {
+      readonly colorSpace: string;
+      constructor(readonly data: Uint8ClampedArray, readonly width: number, readonly height: number, { colorSpace }: ImageDataSettings) {
+        this.colorSpace = colorSpace!;
+      }
+    });
+    const picture = (await read(file)) as Picture;
+    expect(picture.colorSpace).toBe('display-p3');
+    expectColor(picture, [240, 150, 30, 255]);
+  });
+
+  test('one that does not gets the same colors in sRGB', async () => expectColor((await read(file)) as Picture, [255, 145, 0, 255]));
+
+  test('what is in sRGB stays as it is', async () => {
+    expectColor((await read(heic('photo.heic', 64, 48, '#f0961e').bytes)) as Picture, [240, 150, 30, 255]);
+  });
 });
 
 test('a photo in which a single byte is wrong is answered for, and the next one is read', async () => {

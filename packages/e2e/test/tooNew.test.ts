@@ -19,6 +19,7 @@ const FINE: Fine[] = [
   ['Intl.Segmenter, Segmenter.segment', 'kit/breakLines.ts kit/files.ts diff/compare.ts json/parse.ts', 'Each has another way to take a text apart.'],
   ['Navigator.canShare, Navigator.share', 'kit/files.ts kit/shareSheet.ts', 'Without it there is no button for it.'],
   ['CanvasRenderingContext2D.getContextAttributes', 'image/encodeInWorker.ts image/lightPng.ts', 'Only Chromium comes to the first, and the second asks.'],
+  ['ImageData: colorSpace, ImageData.colorSpace', 'image/heic.worker.ts', 'Firefox has none to this day. Without it the colors are turned into sRGB.'],
   ['CanvasRenderingContext2D.lang', 'pdf/letters.ts', 'Without it a font is found by its name.'],
   ['PointerEvent.getCoalescedEvents', 'pdf-sign/signature/SignatureDialog.tsx', 'Without it a stroke has the points that came by themselves.'],
   ['TextMetrics.fontBoundingBoxAscent, TextMetrics.fontBoundingBoxDescent', 'annotate/draw.ts', 'The numbers of our own font stand beside it.'],
@@ -44,7 +45,6 @@ const FINE: Fine[] = [
   // A wish. Without it all is the same, only slower or less handsome.
   ['HTMLCanvasElement.getContext: willReadFrequently', 'image/readback.ts pdf/draw.ts pdf-redact/render.ts', 'It says what the canvas is for, and changes nothing that is on it.'],
   ['CanvasRenderingContext2D.imageSmoothingQuality', 'image/scale.ts annotate/cover.ts', 'Firefox makes a picture smaller in its one way.'],
-  ['ImageData: colorSpace', 'image/heic.worker.ts', 'Firefox takes the colors of every picture for sRGB.'],
   ['fetch: priority', 'web/service-worker.ts', 'The files come all the same.'],
   ['<input autoCapitalize>, <input autoCorrect>', 'pdf/PasswordDialog.tsx', 'Keyboards on screens are asked not to help, and that is for phones.'],
   ['<textarea autoCapitalize>, <textarea autoCorrect>', 'kit/TextPane.tsx', 'The same.'],
