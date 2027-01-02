@@ -215,6 +215,19 @@ describe('an element', () => {
     expect(unpackPdf({ bytes: made })).not.toMatch(/Word\b|Rate|UserProperties/);
   });
 
+  test('says each thing once, and its own word counts for more than that of a class, and the last class for more than the first', async () => {
+    // Some readers go by the first that they find, and others by the last.
+    const [layout, table] = ['<< /O /Layout /Placement /Inline /Color [1 0 0] >>', '<< /O /Table /RowSpan 2 /Headers [(one)] >>'];
+    const file = tagged([['Table', '', ['TR', '', ['TH', '/ID (one)', [0, 'Name']], ['TH', '/ID (two)', [0, 'Price']]], ['TR', '', ['TD', `/C [/near /far] /A [${layout} ${table}]`, [0, 'Soap']]], ['TR', '', ['TD', '', [0, '2']]]]], {
+      pages: 1, root: `/ClassMap << /near << /O /Layout /Placement /Block /TextAlign /Center /SpaceAfter 3 >> /far [<< /O /Layout /SpaceAfter 9 >> << /O /Table /RowSpan 7 /Headers [(two)] /Scope /Row >>] >>`,
+    });
+    const dicts = [...everyObject(await PDFDocument.load(await from(file, 0)))].filter((object) => object instanceof PDFDict);
+    const ids = dicts.filter((dict) => dict.has(n('S'))).flatMap((dict) => dict.get(n('ID')) ?? []);
+    expect(ids.length).toBe(1);
+    const said = dicts.filter((dict) => dict.has(n('O'))).flatMap((dict) => dict.entries().filter(([key]) => key !== n('O')).map((entry) => entry.join(' ')));
+    expect(said.sort()).toEqual(['/Color [ 1 0 0 ]', `/Headers [ ${ids[0]} ]`, '/Placement /Inline', '/RowSpan 2', '/Scope /Row', '/SpaceAfter 9', '/TextAlign /Center']);
+  });
+
   test('of a formula brings how it is to be read', async () => {
     const math = '<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>';
     const file = tagged([['Formula', '/AF 81 0 R', [0, 'x']], ['Formula', '/AF 82 0 R', [1, 'y']]], { objects: {

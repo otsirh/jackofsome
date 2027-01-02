@@ -66,7 +66,9 @@ const ATTRIBUTES = new Map(Object.entries({
   MSFT_Office: ['', 'MSFT_MathML'],
 }).map(([owner, lists]) => [name(owner), lists.map((list) => names(list))]));
 
-const [KIND, SPACE, LIST, OWNER, FORMULA, NON_STRUCT, TABLE] = names('S NS NS O Formula NonStruct Table') as [PDFName, PDFName, PDFName, PDFName, PDFName, PDFName, PDFName];
+const [KIND, SPACE, LIST, OWNER, FORMULA, NON_STRUCT, TABLE] = [name('S'), name('NS'), name('NS'), name('O'), name('Formula'), name('NonStruct'), name('Table')];
+/** How many rows a cell takes up, and which cells are its heading. */
+export const [ROWS, HEADS] = [name('RowSpan'), name('Headers')];
 
 /** No element has as many attributes or files, and no attribute as many numbers. In a file made for it each of very many elements could lead to one endless list. */
 const FEW = 100;
@@ -124,12 +126,30 @@ export class Describer {
   /** Those of its classes, and after them its own, which count for more. */
   private attributesOf(element: PDFDict): Attributes[] {
     const classes = listOf(element.lookup(name('C'))).flatMap((one) => (one instanceof PDFName ? listOf(this.classes?.lookup(one)) : []));
-    return [...classes.slice(0, FEW), ...listOf(element.lookup(name('A')))].flatMap((list) => {
+    const lists = [...classes.slice(0, FEW), ...listOf(element.lookup(name('A')))].flatMap((list) => {
       const dict = list instanceof PDFRawStream ? list.dict : list;
       if (!(dict instanceof PDFDict)) return [];
       if (!this.read.has(dict)) this.read.set(dict, this.readAttributes(dict));
       return this.read.get(dict) ?? [];
     });
+    // Where two of them say the same thing, some readers go by the first and others by the last. So only the one that counts says it.
+    const met = new Map<PDFObject | undefined, Set<PDFName>>();
+    return lists.toReversed().map((list) => {
+      const owner = list.all.get(OWNER);
+      const taken = met.get(owner);
+      const left = taken ? this.without(list, taken) : list;
+      met.set(owner, new Set([...(taken ?? []), ...saidIn(left)]));
+      return left;
+    }).toReversed();
+  }
+
+  private without({ some, all, rows, heads }: Attributes, keys: ReadonlySet<PDFName>): Attributes {
+    const rest = (dict: PDFDict) => {
+      const own = dict.clone(this.to);
+      for (const key of keys) own.delete(key);
+      return own;
+    };
+    return { some: rest(some), all: rest(all), ...(!keys.has(ROWS) && { rows }), ...(!keys.has(HEADS) && { heads }) };
   }
 
   private readAttributes(dict: PDFDict): Attributes | undefined {
@@ -146,8 +166,8 @@ export class Describer {
       if (value) found.all.set(key, value);
     }
     if (owner === TABLE) {
-      found.rows = integerIn(dict.lookup(name('RowSpan')));
-      found.heads = listOf(dict.lookup(name('Headers'))).flatMap((id) => shortTextIn(id) ?? []);
+      found.rows = integerIn(dict.lookup(ROWS));
+      found.heads = listOf(dict.lookup(HEADS)).flatMap((id) => shortTextIn(id) ?? []);
     }
     return found;
   }
@@ -185,6 +205,10 @@ export class Describer {
 }
 
 const MATH_FILE = name('application/mathml+xml');
+
+/** What a list of attributes says something of. */
+const saidIn = ({ all, rows, heads = [] }: Attributes): PDFName[] =>
+  [...all.keys().filter((key) => key !== OWNER), ...(rows === undefined ? [] : [ROWS]), ...(heads.length > 0 ? [HEADS] : [])];
 
 /** A kind, and the list that it is from, if that is one that readers know, and this is not in the first one as well. */
 function inSpace(kind: PDFName, space?: PDFObject): Pick<Said, 'kind' | 'space' | 'isKnown'> {

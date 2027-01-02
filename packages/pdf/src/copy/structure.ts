@@ -1,7 +1,7 @@
 import { PDFArray, PDFBool, PDFDict, PDFName, PDFNull, PDFNumber, PDFRawStream, PDFRef, PDFString, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 import { breathe } from '@jackofsome/kit';
 import { integerIn } from '../objects.ts';
-import { Describer, isTold, type Said } from './element.ts';
+import { Describer, HEADS, isTold, ROWS, type Said } from './element.ts';
 import { languageIn, numbersIn } from './names.ts';
 import type { Went } from './pages.ts';
 
@@ -192,9 +192,9 @@ export class StructureCopier {
         const list = (isWhole ? all : some).clone(context);
         // Where there is no row there is nothing that it can be held against.
         const rowsLeft = isAll(stretch) ? Infinity : part.above!.rowsLeft;
-        if (rows !== undefined && rowsLeft !== undefined) list.set(name('RowSpan'), PDFNumber.of(Math.min(rows, rowsLeft)));
+        if (rows !== undefined && rowsLeft !== undefined) list.set(ROWS, PDFNumber.of(Math.min(rows, rowsLeft)));
         const cells = heads.flatMap((id) => stretch.called.get(stretch.source.ids.get(id)!) ?? []);
-        if (cells.length > 0) list.set(name('Headers'), context.obj(cells.map(idOf)));
+        if (cells.length > 0) list.set(HEADS, context.obj(cells.map(idOf)));
         return list.keys().length > 1 ? [shared(list)] : [];
       });
       if (said.length > 0) dict.set(name('A'), said.length === 1 ? said[0]! : context.obj(said));
