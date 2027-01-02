@@ -649,6 +649,12 @@ counted first. So are the letters that names within names stand for, before the 
 would never come to the end. What repeats itself through a style sheet or in a drawing within the drawing is not
 counted, nor are the dashes of a line, and these may keep the browser busy.
 
+Safari 16.4 to 18.2 says that a drawing is loaded while the pictures in it are still on their way, and 18.5 does not.
+What is put into another drawing is such a picture. Drawn at once, about half of the drawings came out empty and were
+refused, and in 16.4 fewer. But pictures come in the order in which they were asked for. So after the drawing `svg.ts`
+loads another one with a dot in it, and waits until the dot can be seen (`allIsThere()`). There that takes up to 0.2
+seconds (measured on 2027-01-02). In the other browsers the dot is there at once.
+
 ### Locked PDF files
 
 A PDF is locked with bytes, and programs differ in how they make them of a password that is not plain ASCII: of

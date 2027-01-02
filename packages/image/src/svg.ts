@@ -373,6 +373,7 @@ async function draw(root: Element, pieces: string[], { own, picture }: Sizes): P
     const image = file.size > MOST_IN_ANOTHER ? inner : await load(toFile(shorten(
       `<svg xmlns="${SVG}" ${size(picture)} viewBox="0 0 ${own.width} ${own.height}" preserveAspectRatio="none">`
       + `<image ${size(own)} preserveAspectRatio="none" href="${inner.src}"/></svg>`)));
+    await allIsThere();
     return drawCanvas(picture, (context) => context.drawImage(image, 0, 0, picture.width, picture.height));
   } finally {
     // It has them only for as long as this one is there.
@@ -401,6 +402,40 @@ async function load(file: Blob): Promise<HTMLImageElement> {
     return from(address).finally(() => URL.revokeObjectURL(address));
   });
   return image;
+}
+
+/** So many drawings are around the dot, one in another: more than around the photos in anybody's drawing. */
+const AROUND_THE_DOT = 4;
+/** No browser took nearly as long until the dot could be seen. One that never shows it is not waited for. */
+const LONGEST_WAIT = 5000;
+let dots = 0;
+
+/**
+ * Waits until all that is in a drawing can be seen, once the drawing itself is loaded.
+ *
+ * Safari 16.4 to 18.2 says that a drawing is loaded while the pictures in it are still on their way, and those in these have
+ * not even set out. 18.5 does not. Drawn at once, every other drawing came out empty. But pictures come in the order in which
+ * they were asked for. So a dot is asked for after them, with more drawings around it, and once that can be seen, so can all
+ * the rest. It takes up to 0.2 seconds (measured on 2027-01-02). In other browsers the dot is there at once.
+ */
+async function allIsThere(): Promise<void> {
+  // With a number: a dot that the browser has seen before would be there before its turn.
+  let dot = `<rect id="dot${dots++}" width="1" height="1"/>`;
+  for (let at = 0; at < AROUND_THE_DOT; at++) {
+    const address = `data:image/svg+xml;base64,${btoa(`<svg xmlns="${SVG}" width="1" height="1">${dot}</svg>`)}`;
+    dot = `<image width="1" height="1" href="${address}"/>`;
+  }
+  const image = await load(new Blob([`<svg xmlns="${SVG}" width="1" height="1">${dot}</svg>`], { type: 'image/svg+xml' }));
+  const canvas = drawCanvas({ width: 1, height: 1 }, () => {}, { willReadFrequently: true });
+  try {
+    for (const end = performance.now() + LONGEST_WAIT; performance.now() < end;) {
+      canvas.getContext('2d')!.drawImage(image, 0, 0);
+      if (!showsNothing(canvas)) return;
+      await new Promise((resolve) => setTimeout(resolve, 4));
+    }
+  } finally {
+    freeCanvas(canvas);
+  }
 }
 
 function toAddress(file: Blob): Promise<string> {
