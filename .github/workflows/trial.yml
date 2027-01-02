@@ -1,0 +1,49 @@
+name: Trial
+
+# Thrown away with its branch. Files of some gigabytes in every tool.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  giants:
+    name: giants ${{ matrix.browser }} ${{ matrix.only }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: firefox, only: huge.pdf, system: ubuntu-latest, patience: 240 }
+          - { browser: webkit, only: huge, system: macos-latest, patience: 90 }
+          - { browser: webkit, only: 'large.(txt|json)|hollow', system: macos-latest, patience: 90 }
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - run: |
+          tail -f /dev/null | node packages/e2e/src/serve.ts > "$RUNNER_TEMP/serve.log" 2>&1 &
+          for _ in $(seq 1 180); do grep -qa "Serving the site at" "$RUNNER_TEMP/serve.log" && break; sleep 1; done; grep -qa "Serving the site at" "$RUNNER_TEMP/serve.log" || { cat "$RUNNER_TEMP/serve.log"; exit 1; }
+          export BASE=$(sed -nE 's/.*Serving the site at (http:[^ ]*[0-9]).*/\1/p' "$RUNNER_TEMP/serve.log" | head -1)
+          echo "$BASE"; df -h / | tail -1; free -g 2>/dev/null | head -2 || true
+          cp trial/corpus/giants3.mjs packages/e2e/giants.mjs
+          node packages/e2e/giants.mjs & own=$!; (sleep 2900; kill $own) & wait $own || true
+        env:
+          ENGINE: ${{ matrix.browser }}
+          ONLY: ${{ matrix.only }}
+          PATIENCE: ${{ matrix.patience }}
