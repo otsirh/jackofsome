@@ -22,6 +22,7 @@ const texts: Texts = {
   insideApp: 'Cette page est ouverte dans une autre application, où l’enregistrement des fichiers risque de ne pas fonctionner. Ouvrez-la dans votre navigateur :',
   copyAddress: 'Copier l’adresse',
   ready: (name: string) => `${name} est prêt.`,
+  noRoom: 'Le fichier n’a pas pu être enregistré, faute de place dans le navigateur. Une fenêtre de navigation privée en a peu. Fermez ses autres onglets et réessayez, ou ouvrez le site dans une fenêtre normale.',
   licenses: 'Licences open source',
 };
 

@@ -1,7 +1,7 @@
 import { decodePDFRawStream, PDFArray, PDFBool, PDFDict, PDFName, PDFNumber, PDFRawStream, type PDFObject } from '@cantoo/pdf-lib';
 import { blankJpeg, type Span } from '@jackofsome/image/blankJpeg';
 import { guess } from '@jackofsome/image/png';
-import { breathe } from '@jackofsome/kit';
+import { breathe, inParts } from '@jackofsome/kit';
 import type { Shape } from './geometry.ts';
 import { withoutWrapping } from './notes.ts';
 import { Seen } from './seen.ts';
@@ -30,9 +30,9 @@ export async function blank(picture: PDFRawStream, shapes: Shape[], signal?: Abo
   if (!layout) return false;
   const ways = [
     // A picture as high as ten pages takes 100 MB and more. The browser unpacks it part by part, and there is never more of it than that.
-    ...(filters.length === 1 && filters[0] === FLATE ? [() => inParts(contents).pipeThrough(new DecompressionStream('deflate'))] : []),
+    ...(filters.length === 1 && filters[0] === FLATE ? [() => inParts([contents]).pipeThrough(new DecompressionStream('deflate'))] : []),
     // There are other ways to pack, and the browser turns down what no reader minds, such as a line break after the end.
-    () => inParts(decodePDFRawStream(picture).decode()),
+    () => inParts([decodePDFRawStream(picture).decode()]),
   ];
   for (const unpacked of ways) {
     try {
@@ -74,19 +74,6 @@ async function blankPhoto(picture: PDFRawStream, shapes: Shape[], signal?: Abort
   dict.delete(SETTINGS);
   for (const [key, value] of photo.dict.entries()) dict.set(key, value);
   return true;
-}
-
-/** So many bytes go in at a time. What Safari gets in one piece, it also hands over in one, and a white picture is a thousand times as large as what is stored of it. */
-const PART = 16_384;
-
-function inParts(bytes: Uint8Array): ReadableStream<Uint8Array<ArrayBuffer>> {
-  let at = 0;
-  return new ReadableStream({
-    pull(out) {
-      if (at >= bytes.length) return out.close();
-      out.enqueue(bytes.slice(at, at += PART));
-    },
-  });
 }
 
 /** How the samples of a picture are written, a row after another. Each row starts with a new byte. */

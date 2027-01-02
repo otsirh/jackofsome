@@ -20,6 +20,7 @@ const FINE: Fine[] = [
   ['Navigator.canShare, Navigator.share', 'kit/files.ts kit/shareSheet.ts', 'Without it there is no button for it.'],
   ['CanvasRenderingContext2D.getContextAttributes', 'image/encodeInWorker.ts image/lightPng.ts', 'Only Chromium comes to the first, and the second asks.'],
   ['ImageData: colorSpace, ImageData.colorSpace', 'image/heic.worker.ts', 'Firefox has none to this day. Without it the colors are turned into sRGB.'],
+  ['FileSystemFileHandle.createWritable, FileSystemWritableFileStream.write', 'kit/blobs.ts', 'Only Chromium makes files that have no room, and comes to it.'],
   ['CanvasRenderingContext2D.lang', 'pdf/letters.ts', 'Without it a font is found by its name.'],
   ['PointerEvent.getCoalescedEvents', 'pdf-sign/signature/SignatureDialog.tsx', 'Without it a stroke has the points that came by themselves.'],
   ['TextMetrics.fontBoundingBoxAscent, TextMetrics.fontBoundingBoxDescent', 'annotate/draw.ts', 'The numbers of our own font stand beside it.'],
@@ -76,7 +77,7 @@ const UNKNOWN = `
   ArrayIterator.next RegExpStringIterator.next IteratorReturnResult.done IteratorReturnResult.value IteratorYieldResult.done IteratorYieldResult.value
   RegExpExecArray.groups RegExpExecArray.index SegmentData.index SegmentData.segment NumberFormatPart.type NumberFormatPart.value
   ReadableStreamReadDoneResult.done ReadableStreamReadDoneResult.value ReadableStreamReadValueResult.done ReadableStreamReadValueResult.value
-  CanvasRenderingContext2DSettings.alpha CanvasRenderingContext2DSettings.colorSpace
+  CanvasRenderingContext2DSettings.alpha CanvasRenderingContext2DSettings.colorSpace LockInfo.name LockManagerSnapshot.held
   -webkit-box-orient -webkit-print-color-adjust -webkit-text-size-adjust -webkit-user-select
 `.trim().split(/\s+/);
 

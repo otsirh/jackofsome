@@ -135,6 +135,21 @@ test('noise that nobody sees does not matter, as in Brave', async () => {
   expect(await writerOf(encode(drawing().canvas, 'image/png'))).toBe('worker');
 });
 
+test('a file that the browser had no room for comes by way of an address instead, if the canvas can be written at all', async () => {
+  // It says how large it is, and nothing can be read from it (`blobs.ts` in the kit).
+  makeFile = async (rows, type) => Object.assign(fileOf(rows, type), { slice: () => ({ arrayBuffer: () => Promise.reject(new DOMException('', 'NotReadableError')) }) });
+  const { canvas } = drawing();
+  const address = vi.fn((type: string) => `data:${type};base64,${btoa('the same bytes')}`);
+  const file = await encode(Object.assign(canvas, { toDataURL: address }), 'image/jpeg', 0.8);
+  expect([file!.type, await file!.text()]).toEqual(['image/jpeg', 'the same bytes']);
+  expect(address).toHaveBeenCalledExactlyOnceWith('image/jpeg', 0.8);
+  // What a canvas says that is too large, or in a browser that does not know the kind of file.
+  for (const nothing of ['data:,', `data:image/png;base64,${btoa('another kind')}`]) {
+    address.mockReturnValue(nothing);
+    await expect(encode(canvas, 'image/jpeg', 0.8)).resolves.toBeNull();
+  }
+});
+
 const refuse = (name: string) => () => {
   throw new DOMException('No', name);
 };

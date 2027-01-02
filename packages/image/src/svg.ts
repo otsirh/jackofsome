@@ -1,4 +1,4 @@
-import { freeCanvas, isSvg, readBytes, utf16Of } from '@jackofsome/kit';
+import { freeCanvas, isSvg, readBytes, utf16Of, wholeBlob } from '@jackofsome/kit';
 import { HAIR, ReadBackError } from './readback.ts';
 import { drawCanvas, fitWithin, isBlank, readPixels, safeSize, type Size } from './scale.ts';
 import { fontsAskedIn } from './svgFonts.ts';
@@ -266,14 +266,14 @@ async function lackingFonts(root: Element): Promise<string[]> {
   const { width, height } = LINE;
   const lines = [[], ...lists].flatMap((names) => OTHERS.map((other) => [...names.map((name) => `'${name}'`), other].join()));
   const plain = (text: string) => text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`);
-  const image = await load(new Blob([
+  const image = await load(await wholeBlob([
     `<svg xmlns="${SVG}" width="${width}" height="${height * lines.length}"><style>${plain(own.rules)}</style>`,
     ...own.parts.map((part) => new XMLSerializer().serializeToString(part)),
     // Each in a drawing of its own, out of which nothing of it can hang down into the next one.
     ...lines.map((fonts, at) => `<svg y="${at * height}" width="${width}" height="${height}">`
       + `<text x="9" y="20" font-size="12" font-family="${plain(fonts)}">${plain(letters)}</text></svg>`),
     '</svg>',
-  ], { type: 'image/svg+xml' }));
+  ], 'image/svg+xml'));
   const canvas = drawCanvas({ width, height: height * lines.length }, (context) => context.drawImage(image, 0, 0));
   try {
     const { data } = readPixels(canvas.getContext('2d')!);
@@ -366,11 +366,11 @@ const MOST_IN_ANOTHER = 2 ** 24;
  */
 async function draw(root: Element, pieces: string[], { own, picture }: Sizes): Promise<HTMLCanvasElement> {
   const size = ({ width, height }: Size) => `width="${width}" height="${height}"`;
-  const file = toFile({ text: new XMLSerializer().serializeToString(root), pieces });
+  const file = await toFile({ text: new XMLSerializer().serializeToString(root), pieces });
   // By itself first: Firefox does not wait for the photos in a drawing in a drawing. But it shows those that it has already.
   const inner = await load(file);
   try {
-    const image = file.size > MOST_IN_ANOTHER ? inner : await load(toFile(shorten(
+    const image = file.size > MOST_IN_ANOTHER ? inner : await load(await toFile(shorten(
       `<svg xmlns="${SVG}" ${size(picture)} viewBox="0 0 ${own.width} ${own.height}" preserveAspectRatio="none">`
       + `<image ${size(own)} preserveAspectRatio="none" href="${inner.src}"/></svg>`)));
     await allIsThere();
@@ -382,9 +382,9 @@ async function draw(root: Element, pieces: string[], { own, picture }: Sizes): P
 }
 
 /** With all in its place again that `shorten()` has taken out. */
-function toFile({ text, pieces }: Short): Blob {
+function toFile({ text, pieces }: Short): Promise<Blob> {
   const names = pieces.map((piece, at) => `<!ENTITY jackofsome${at} "${piece}">`);
-  return new Blob(['<!DOCTYPE svg [', ...names, ']>', text.replace(/&amp;(jackofsome\d+;)/g, '&$1')], { type: 'image/svg+xml' });
+  return wholeBlob(['<!DOCTYPE svg [', ...names, ']>', text.replace(/&amp;(jackofsome\d+;)/g, '&$1')], 'image/svg+xml');
 }
 
 async function load(file: Blob): Promise<HTMLImageElement> {

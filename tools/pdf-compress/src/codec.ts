@@ -1,5 +1,5 @@
 import { CanvasLimitError, drawCanvas, drawScaled, encode, ReadBackError, readPixels, safeSize, type Size } from '@jackofsome/image';
-import { breathe, freeCanvas } from '@jackofsome/kit';
+import { breathe, freeCanvas, isWhole, wholeBlob } from '@jackofsome/kit';
 import type { Recode } from './engine/compress.ts';
 import { encodeJpeg } from './engine/encode.ts';
 import type { Pixels } from './engine/pictures.ts';
@@ -39,7 +39,13 @@ export const recode: Recode = async (pixels, size, quality, least) => {
 /** A JPEG on a canvas of this size. Null if the browser makes something else of it than the file describes: a picture of another size, or a turned one. */
 async function draw({ bytes, width, height }: Pixels, size: Size, least: Size): Promise<HTMLCanvasElement | null> {
   // The samples are the file's own, in whatever colours it means by them. The browser is not to read them as any colours of its own.
-  const bitmap = await createImageBitmap(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }), { colorSpaceConversion: 'none' });
+  const open = (file: Blob) => createImageBitmap(file, { colorSpaceConversion: 'none' });
+  const file = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' });
+  const bitmap = await open(file).catch(async (error: unknown) => {
+    // Only now, because there may be thousands of pictures in a file, and hardly ever no room for one.
+    if (await isWhole(file)) throw error;
+    return open(await wholeBlob([bytes as Uint8Array<ArrayBuffer>], file.type));
+  });
   try {
     return bitmap.width === width && bitmap.height === height ? asLargeAs(size, least, (fitting) => drawScaled(bitmap, fitting)) : null;
   } finally {

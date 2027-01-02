@@ -26,6 +26,7 @@ const texts: Texts = {
   insideApp: 'Pagina este deschisă în altă aplicație și s-ar putea ca fișierele să nu se salveze de aici. Deschide-o în browser:',
   copyAddress: 'Copiază adresa',
   ready: (name: string) => `${name} este gata.`,
+  noRoom: 'Fișierul nu a putut fi salvat, pentru că browserul nu are loc pentru el. Într-o fereastră incognito este puțin loc. Închide celelalte file din ea și încearcă din nou sau deschide site-ul într-o fereastră obișnuită.',
   licenses: 'Licențe open source',
 };
 

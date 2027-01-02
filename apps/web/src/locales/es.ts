@@ -22,6 +22,7 @@ const texts: Texts = {
   insideApp: 'Esta página está abierta dentro de otra aplicación, y puede que desde aquí no se guarden los archivos. Ábrela en tu navegador:',
   copyAddress: 'Copiar dirección',
   ready: (name: string) => `${name} está listo.`,
+  noRoom: 'No se pudo guardar el archivo, porque el navegador no tiene espacio para él. En una ventana de incógnito hay poco. Cierra las otras pestañas de esa ventana y prueba de nuevo, o abre el sitio en una ventana normal.',
   licenses: 'Licencias de código abierto',
 };
 

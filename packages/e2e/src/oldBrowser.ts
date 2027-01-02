@@ -73,6 +73,8 @@ const LEARNED: [where: string, names: string, chrome: number, firefox: number, s
   ['TextMetrics.prototype', 'fontBoundingBoxAscent fontBoundingBoxDescent', 87, 116, 11.1],
   ['CanvasRenderingContext2D.prototype', 'lang', 140, 145, 26.2],
   ['OffscreenCanvasRenderingContext2D.prototype', 'lang', 140, 145, 26.2],
+  ['FileSystemFileHandle.prototype', 'createWritable', 86, 111, 26],
+  ['FileSystemWritableFileStream.prototype', 'write', 86, 111, 26],
   ['globalThis', 'ImageDecoder', 94, 133, 27],
   ['globalThis', 'VideoFrame', 94, 130, 16.4],
 

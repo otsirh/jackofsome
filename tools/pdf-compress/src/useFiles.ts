@@ -1,5 +1,7 @@
 import { ReadBackError } from '@jackofsome/image';
-import { arrivalOf, FileError, isFolder, LateError, LeftOutContext, openFolder, orGivenUp, readBytes, untilHere } from '@jackofsome/kit';
+import {
+  arrivalOf, FileError, isFolder, LateError, LeftOutContext, openFolder, orGivenUp, readBytes, untilHere, wholeBlob,
+} from '@jackofsome/kit';
 import { whyNotOpened } from '@jackofsome/pdf';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { recode } from './codec.ts';
@@ -49,8 +51,8 @@ export function useFiles(initialFiles: File[], limit: number | null) {
       const { bytes, ...outcome } = await smaller(opened, limit, signal, (progress) => signal.aborted || setBegun({ id, limit, progress }));
       // By now the document is let go of, which leaves the room to open the new one.
       if (bytes) await confirmPages(bytes, opened, signal);
+      const blob = bytes && (await wholeBlob([bytes as Uint8Array<ArrayBuffer>], 'application/pdf'));
       signal.throwIfAborted();
-      const blob = bytes && new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' });
       change(id, { made: { ...outcome, limit, blob }, failed: null });
     } catch (error) {
       if (signal.aborted) return;

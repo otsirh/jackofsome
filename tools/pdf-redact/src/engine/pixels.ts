@@ -1,4 +1,5 @@
 import { CanvasLimitError, HAIR, type Area } from '@jackofsome/image';
+import { inParts } from '@jackofsome/kit';
 
 export const isEmpty = ({ left, top, right, bottom }: Area) => left >= right || top >= bottom;
 
@@ -114,7 +115,7 @@ export async function packed(data: Uint8ClampedArray, limit = Infinity): Promise
     pixels[to + 1] = data[from + 1]!;
     pixels[to + 2] = data[from + 2]!;
   }
-  const reader = new Blob([pixels]).stream().pipeThrough(new CompressionStream('deflate')).getReader();
+  const reader = inParts([pixels]).pipeThrough(new CompressionStream('deflate')).getReader();
   const parts: Uint8Array<ArrayBuffer>[] = [];
   let size = 0;
   for (let part = await reader.read(); !part.done; part = await reader.read()) {
@@ -127,5 +128,11 @@ export async function packed(data: Uint8ClampedArray, limit = Infinity): Promise
       return null;
     }
   }
-  return { bytes: new Uint8Array(await new Blob(parts).arrayBuffer()), gray };
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) {
+    bytes.set(part, at);
+    at += part.length;
+  }
+  return { bytes, gray };
 }

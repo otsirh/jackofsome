@@ -27,7 +27,7 @@ async function start(): Promise<Worker> {
   // do that while its script is still on the way can crash Safari, together with the page.
   const program = await fetchProgram(cache);
   // The worker fetches its script by itself, and takes what the browser has kept.
-  if (cache === 'reload') await fetch(workerUrl, { cache }).then((response) => response.blob());
+  if (cache === 'reload') await fetch(workerUrl, { cache }).then((response) => response.arrayBuffer());
   // The worker is what reads a stranger's file, so the page's policy has to hold there too.
   const created = new Worker(underPagePolicy(workerUrl), { type: 'module' });
   try {

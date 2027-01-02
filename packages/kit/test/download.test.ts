@@ -2,6 +2,9 @@ import { resolveObjectURL } from 'node:buffer';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { filesOf, read } from './code.ts';
 
+// There is no screen here, only what it would show.
+vi.mock('react', async (original) => ({ ...(await original<object>()), useSyncExternalStore: (_: unknown, now: () => unknown) => now() }));
+
 type Files = typeof import('../src/files.ts');
 let downloadBlob: Files['downloadBlob'];
 let downloadBytes: Files['downloadBytes'];
@@ -46,7 +49,10 @@ const enter = (act: () => void, repeat = false) => {
 };
 
 /** What a tool does that has its file ready. Every time it is written out anew. */
-const save = (text = 'a', name = 'data.json') => downloadBytes(new TextEncoder().encode(text), name, 'application/json');
+const save = (text = 'a', name = 'data.json') => {
+  const bytes = new TextEncoder().encode(text);
+  return downloadBlob(new Blob([bytes], { type: 'application/json' }), name, bytes);
+};
 const texts = () => Promise.all(saved.map(({ blob }) => blob.text()));
 
 describe('a button pressed twice in a row gives one file', () => {
@@ -166,19 +172,21 @@ test('two pictures are two files, also when nothing but the button tells them ap
   expect(saved).toHaveLength(2);
 });
 
-test('a file that has the time in it is known by what it was made from', () => {
+test('a file that has the time in it is known by what it was made from', async () => {
   let now = 0;
   const work = ['page 1'];
   const make = (madeFrom: string[]) => downloadBytes(new TextEncoder().encode(`${madeFrom} at ${now++}`), 'pages.pdf', 'application/pdf', madeFrom);
   click(() => make(work));
   click(() => make(work), 2);
+  await vi.advanceTimersByTimeAsync(0);
   expect(saved).toHaveLength(1);
   click(() => make([...work, 'page 2']), 3);
+  await vi.advanceTimersByTimeAsync(0);
   expect(saved).toHaveLength(2);
 });
 
 test('a PDF has no type on an iPhone, which would show it in place of the page', async () => {
-  const make = (name: string, type: string) => click(() => downloadBytes(new TextEncoder().encode(name), name, type));
+  const make = (name: string, type: string) => click(() => downloadBlob(new Blob([name], { type }), name));
   const types = () => saved.splice(0).map(({ blob }) => blob.type);
   const both = () => {
     wait(5000);
@@ -333,14 +341,38 @@ test('a press that led to no file does not count', () => {
   expect(saved).toHaveLength(1);
 });
 
-test('a file that the browser had no room for is not taken for handed over', () => {
-  const noRoom = vi.spyOn(URL, 'createObjectURL').mockImplementationOnce(() => {
+describe('a file that the browser had no room for is not taken for handed over', () => {
+  const outOfMemory = () => {
     throw new RangeError('Out of memory');
+  };
+
+  test('so the next press is not one too many', () => {
+    const noRoom = vi.spyOn(URL, 'createObjectURL').mockImplementationOnce(outOfMemory);
+    click(() => expect(save).toThrow('Out of memory'));
+    click(save, 2);
+    expect(saved).toHaveLength(1);
+    noRoom.mockRestore();
   });
-  click(() => expect(save).toThrow('Out of memory'));
-  click(save, 2);
-  expect(saved).toHaveLength(1);
-  noRoom.mockRestore();
+
+  test('and the page says so, until the next one', async () => {
+    const reported = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { useSaidOfFiles } = await import('../src/shareSheet.ts');
+    const noRoom = vi.spyOn(URL, 'createObjectURL').mockImplementationOnce(outOfMemory).mockImplementationOnce(outOfMemory);
+    const make = () => downloadBytes(new TextEncoder().encode('a'), 'a.pdf', 'application/pdf');
+    await expect(make()).resolves.toBe(false);
+    const first = useSaidOfFiles().noRoom;
+    expect(first).toEqual(expect.any(String));
+    // It is said anew, not only left standing there.
+    await expect(make()).resolves.toBe(false);
+    expect(useSaidOfFiles().noRoom).not.toBe(first);
+    expect(reported).toHaveBeenCalledTimes(2);
+
+    await expect(make()).resolves.toBe(true);
+    expect(useSaidOfFiles().noRoom).toBeNull();
+    expect(saved).toHaveLength(1);
+    noRoom.mockRestore();
+    reported.mockRestore();
+  });
 });
 
 test('a finished file is let go of after a minute, and until then the browser can read it', () => {

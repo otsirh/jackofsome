@@ -20,6 +20,7 @@ const texts = {
   insideApp: 'This page is open inside another app, where saving files may not work. Open it in your browser:',
   copyAddress: 'Copy address',
   ready: (name: string) => `${name} is ready.`,
+  noRoom: 'The file could not be saved, because the browser has no room for it. There is little in a private (incognito) window. Close its other tabs and try again, or open the site in a usual window.',
   licenses: 'Open-source licenses',
 };
 

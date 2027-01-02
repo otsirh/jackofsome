@@ -22,6 +22,7 @@ const texts: Texts = {
   insideApp: 'Diese Seite ist in einer anderen App geöffnet, und dort lassen sich Dateien womöglich nicht speichern. Öffne die Seite in deinem Browser:',
   copyAddress: 'Adresse kopieren',
   ready: (name: string) => `${name} ist fertig.`,
+  noRoom: 'Die Datei ließ sich nicht speichern, weil der Browser keinen Platz für sie hat. In einem Inkognito-Fenster gibt es davon wenig. Schließe die anderen Tabs darin und probiere es noch einmal, oder öffne die Seite in einem normalen Fenster.',
   licenses: 'Open-Source-Lizenzen',
 };
 

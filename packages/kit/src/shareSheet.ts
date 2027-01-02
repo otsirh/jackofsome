@@ -20,9 +20,11 @@ interface Said {
   times: number;
   /** A file that is finished, and that the browser has not let through. */
   waiting: Waiting | null;
+  /** Set if the file that was asked for last is nowhere, because the browser had no room for it. Every time it is a new message. */
+  noRoom: string | null;
 }
 
-let said: Said = { isClosed: false, times: 0, waiting: null };
+let said: Said = { isClosed: false, times: 0, waiting: null, noRoom: null };
 const listeners = new Set<() => void>();
 const tellListeners = () => listeners.forEach((listener) => listener());
 
@@ -42,6 +44,8 @@ export const useSaidOfFiles = () => ({
 
 export const closeNotice = () => say({ isClosed: true });
 export const remindOfNotice = () => say({ isClosed: false, times: said.times + 1 });
+export const sayNoRoom = () => say({ noRoom: crypto.randomUUID() });
+export const closeNoRoom = () => void (said.noRoom && say({ noRoom: null }));
 
 /**
  * Whether there is a button that shares a file of this type, beside the one that saves it. That is so on a phone or a tablet
