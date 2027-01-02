@@ -116,11 +116,12 @@ test.describe('nothing stays behind in the other place', () => {
   };
 
   test('once the page is left', async ({ page, site }) => {
+    await page.clock.install();
     await put(page, site);
     const { count } = await look(page);
     expect(await count()).toBe(1);
     // Not within the minute in which the browser may still be saving.
-    await page.evaluate(() => void (performance.now = () => 1e9));
+    await page.clock.runFor(61_000);
     await page.goto('about:blank');
     await expect.poll(count).toBe(0);
   });

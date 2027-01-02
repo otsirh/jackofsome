@@ -38,29 +38,46 @@ export async function withRoom<T extends Blob | null>(make: () => T | Promise<T>
   return undefined;
 }
 
+/** What is to be done once the browser has found that nobody has a thing any more. */
+const whenGone = new FinalizationRegistry<() => void>((then) => then());
+const pause = (time: number) => new Promise<void>((resolve) => void setTimeout(resolve, time));
+
+/** It looks within some 20 milliseconds, and on a slow or busy computer it can take a hundred times as long. */
+const LOOKS_WITHIN = 3000;
+
 /**
  * Once a page has asked for some 64 MB of memory, Chromium looks for what nobody has any more, and finds the files too. None
  * of this memory is ever written to, so it takes up nothing. In a worker nothing of this is done for the page, or the other
  * way round: see `encodeInWorker.ts` of the images.
  */
 async function throwAway(time: number): Promise<void> {
+  // Nobody has this either, so once it is gone, the browser has looked.
+  const looked = new Promise<void>((resolve) => whenGone.register({}, resolve));
   try {
     for (let asked = 0; asked < 2 ** 27;) asked += new ArrayBuffer(2 ** 24).byteLength;
   } catch {
     // It has looked before it says that there is none.
   }
+  await Promise.race([looked, pause(LOOKS_WITHIN)]);
   // The store hears of it a moment later.
-  await new Promise((resolve) => setTimeout(resolve, time));
+  await pause(time);
 }
 
 /** A file of these parts that can be read and saved, whatever room the browser has for those that a page makes. Throws a `FileError` if there is none anywhere. */
 export async function wholeBlob(parts: (ArrayBuffer | Blob | Uint8Array<ArrayBuffer> | string)[], type: string): Promise<Blob> {
-  const file = await withRoom(() => new Blob(parts, { type }));
-  return file ?? putAside(parts, type).catch((error: unknown) => {
-    // Then all there is to hope for is that there is something to throw away by the next time.
-    fullUntil = 0;
-    throw new FileError('noRoom', { cause: error });
-  });
+  let cause: unknown;
+  for (let round = 1; round <= 2; round++) {
+    const file = await withRoom(() => new Blob(parts, { type }));
+    if (file) return file;
+    try {
+      return await putAside(parts, type);
+    } catch (error) {
+      cause = error;
+      // Then all there is to hope for is that there is something to throw away.
+      fullUntil = 0;
+    }
+  }
+  throw new FileError('noRoom', { cause });
 }
 
 // ------------------------------------------------------------ the other place
@@ -71,11 +88,10 @@ const LOCK = 'jackofsome:files:';
 
 /** The folder of this page among the files that a browser keeps for a site. Nobody else gets to see those. */
 let folder: Promise<FileSystemDirectoryHandle> | undefined;
-/** The files in it that nobody here has any more, in the order in which they were let go of. They stay, because the browser may not be through with saving one. */
+/** The files in it that nobody here has any more, in the order in which they were let go of. */
 const left: string[] = [];
-let holders: FinalizationRegistry<string> | undefined;
-/** Until then the browser may still be reading a file that it was given to save. */
-let inUseUntil = 0;
+/** What the browser was given to save, and may still be reading. Its address holds the file, but not its place. */
+const inUse = new Set<Blob>();
 
 /**
  * A browser has another place for files that a site wants to keep. Here it is only for what has no room where it belongs, and
@@ -100,7 +116,7 @@ async function putAside(parts: (ArrayBuffer | Blob | Uint8Array<ArrayBuffer> | s
       await writing.close();
       const file = await entry.getFile();
       const typed = file.slice(0, file.size, type);
-      (holders ??= new FinalizationRegistry((gone) => void left.push(gone))).register(typed, name);
+      whenGone.register(typed, () => void left.push(name));
       return typed;
     } catch (error) {
       // There is an end to the room here too. Then those go that nobody has any more, one after another.
@@ -126,14 +142,15 @@ async function makeFolder(): Promise<FileSystemDirectoryHandle> {
   const own = await root.getDirectoryHandle(name, { create: true });
   window.addEventListener('pagehide', ({ persisted }) => {
     // Whoever goes back to a page that the browser has kept finds all as it was. And a file that is being saved is not to end in the middle.
-    if (!persisted && performance.now() > inUseUntil) void root.removeEntry(name, { recursive: true }).catch(() => {});
+    if (!persisted && inUse.size === 0) void root.removeEntry(name, { recursive: true }).catch(() => {});
   });
   return own;
 }
 
-/** The browser was given a file to save, and may take as long to read it. */
-export function keepAside(time: number): void {
-  inUseUntil = performance.now() + time;
+/** The browser was given this file to save, and may take as long to read it. On a phone it asks the person first. */
+export function keepWhole(file: Blob, time: number): void {
+  inUse.add(file);
+  setTimeout(() => inUse.delete(file), time);
 }
 
 /** Takes away what pages have left behind that were not there any more to do it, as when a phone ends the browser. */

@@ -1,3 +1,6 @@
+import { setImmediate as turn } from 'node:timers/promises';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { filesOf, read } from './code.ts';
 
@@ -13,8 +16,9 @@ let room: number;
 let taken: number;
 /** So many of these are of files that nobody has any more. */
 let wasted: number;
-/** How many milliseconds after it was asked for memory the store lets go of those. */
+/** How many milliseconds after it was asked for memory the browser has looked for what nobody has any more, and how much later the store hears of it. */
 let slowness: number;
+let lateness: number;
 /** How much memory was asked for so far. */
 let asked: number;
 /** How many files the page has made. */
@@ -42,9 +46,12 @@ class AskedFor extends RealArrayBuffer {
     super(0);
     asked += size;
     if (asked < 2 ** 26) return;
-    const found = wasted;
-    wasted = 0;
-    setTimeout(() => void (taken -= found), slowness);
+    setTimeout(() => {
+      const found = wasted;
+      wasted = 0;
+      setTimeout(() => void (taken -= found), lateness);
+      tellOfAll();
+    }, slowness);
   }
   override get byteLength() {
     return 2 ** 24;
@@ -104,15 +111,25 @@ const root = {
   },
 };
 
-/** Says of files that nobody has them any more. */
-let forgotten: (file: Blob) => void;
+/** The files that nobody has any more, and that the browser has still to find. */
+const forgotten = new Set<Blob>();
+/** The browser has looked: those are gone, and with them all that was never more than a sign of it. */
+let tellOfAll: () => void;
 class Registry {
-  private readonly names = new Map<unknown, string>();
-  constructor(tell: (name: string) => void) {
-    forgotten = (file) => tell(this.names.get(file)!);
+  private readonly all = new Map<unknown, () => void>();
+  constructor(tell: (then: () => void) => void) {
+    tellOfAll = () => {
+      const gone = [...forgotten, ...[...this.all.keys()].filter((what) => !(what instanceof RealBlob))];
+      forgotten.clear();
+      for (const what of gone) {
+        const then = this.all.get(what);
+        this.all.delete(what);
+        if (then) tell(then);
+      }
+    };
   }
-  register(file: unknown, name: string) {
-    this.names.set(file, name);
+  register(what: unknown, then: () => void) {
+    this.all.set(what, then);
   }
 }
 
@@ -124,7 +141,8 @@ async function openPage() {
 
 beforeEach(async () => {
   vi.useFakeTimers();
-  [room, taken, wasted, slowness, asked, made] = [10, 0, 0, 50, 0, 0];
+  [room, taken, wasted, slowness, lateness, asked, made] = [10, 0, 0, 20, 20, 0, 0];
+  forgotten.clear();
   [aside, quota, isRefused, locks, kept] = [new Map(), 1000, false, [], new Map()];
   vi.stubGlobal('Blob', StoredBlob);
   vi.stubGlobal('ArrayBuffer', AskedFor);
@@ -156,11 +174,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Lets the time pass that the page waits for meanwhile. */
+/** Lets the time pass that the page waits for meanwhile, and no more than that. */
 async function inTime<T>(work: Promise<T>): Promise<T> {
+  let isOver = false;
+  const end = () => void (isOver = true);
   // What goes wrong is for whoever looks at the work.
-  work.catch(() => {});
-  await vi.advanceTimersByTimeAsync(2000);
+  work.then(end, end);
+  for (let time = 0; time < 20_000 && !isOver; time += 10) await vi.advanceTimersByTimeAsync(10);
   return work;
 }
 const make = (text: string) => inTime(blobs.wholeBlob([text], 'text/plain'));
@@ -173,10 +193,20 @@ describe('a file that the page makes', () => {
     expect([await file.text(), file.type, made, asked]).toEqual(['123456', 'text/plain', 1, 0]);
   });
 
-  test.each([50, 300])('is made again once the browser has thrown away what nobody has any more, which takes %i ms', async (time) => {
-    [taken, wasted, slowness] = [8, 8, time];
+  test.each([
+    ['within some 20 ms', 20, 20, 2],
+    ['after a while, on a slow computer', 2500, 20, 2],
+    ['soon, and the store hears of it late', 20, 300, 3],
+  ])('is made again once the browser has thrown away what nobody has any more: %s', async (_, looksAfter, hearsAfter, times) => {
+    [taken, wasted, slowness, lateness] = [8, 8, looksAfter, hearsAfter];
     expect(await (await make('123456')).text()).toBe('123456');
-    expect([made, aside.size]).toEqual([time < 100 ? 2 : 3, 0]);
+    expect([made, aside.size]).toEqual([times, 0]);
+  });
+
+  test('is not waited for without end if the browser does not look', async () => {
+    slowness = 1e9;
+    expect(await (await make('more than there is room for')).text()).toBe('more than there is room for');
+    expect(aside.size).toBe(1);
   });
 
   test('may be none, when a canvas has nothing to give', async () => {
@@ -221,13 +251,31 @@ describe('what has no room is put where a browser keeps the files of a site', ()
     const files = [];
     const there = async () => (await inFolders())[0]!.map((text) => text.split(' ')[0]);
     for (const name of ['first', 'second', 'third', 'fourth']) files.push(await make(`${name} of them`.padEnd(20)));
-    for (const at of [1, 0, 3]) forgotten(files[at]!);
-    // That alone takes none of them away: the browser may still be saving it.
-    expect(await there()).toEqual(['first', 'second', 'third', 'fourth']);
+    for (const at of [1, 0, 3]) forgotten.add(files[at]!);
     await make('fifth of them');
     expect(await there()).toEqual(['first', 'third', 'fourth', 'fifth']);
     await make('sixth of them, and as long as two');
     expect(await there()).toEqual(['third', 'fifth', 'sixth']);
+  });
+
+  test('but a file that the browser is still saving is not one of those: it is held on to for as long as that may take', async () => {
+    setFlagsFromString('--expose-gc');
+    const look = runInNewContext('gc') as () => void;
+    /** Whether anybody has the file, once the browser has really looked. */
+    const isThere = async (file: WeakRef<Blob>) => {
+      await turn();
+      look();
+      return file.deref() !== undefined;
+    };
+    const given = (time: number) => {
+      const file = new RealBlob(['signed']);
+      if (time > 0) blobs.keepWhole(file, time);
+      return new WeakRef(file);
+    };
+    const [other, saved] = [given(0), given(60_000)];
+    expect([await isThere(other), await isThere(saved)]).toEqual([false, true]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await isThere(saved)).toBe(false);
   });
 
   test('if it fits nowhere, whoever asks for it hears so, and no part of it stays behind', async () => {
@@ -264,7 +312,7 @@ describe('nothing stays there', () => {
     await make('more than there is room for');
     await leave(true);
     expect(aside.size).toBe(1);
-    blobs.keepAside(60_000);
+    blobs.keepWhole(new Blob(['saved']), 60_000);
     await vi.advanceTimersByTimeAsync(59_000);
     await leave();
     expect(aside.size).toBe(1);

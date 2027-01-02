@@ -112,7 +112,8 @@ taking up room, and a full store does not make the browser look for it: the sixt
 though the five before it were long gone (measured on 2027-01-02 in Chrome 113 on Android 14 and in Chrome 134 on Android
 16). So no tool makes a file with `new Blob()` or `toBlob()` by itself. `wholeBlob()` and `withRoom()` (`blobs.ts` in the
 kit) look whether all of it is there. If not, they ask for memory, upon which the browser throws away what nobody has any
-more, and make the file again. What still has no room goes to the place that a browser keeps for the files of a site, where
+more, and make the file again. That it has looked they know from something that nobody had from the start, and that is gone
+by then: after 20 milliseconds, or after seconds on a busy computer. What still has no room goes to the place that a browser keeps for the files of a site, where
 neither another site nor the person comes across it. In a private window that place is only in memory, too, and has more
 room: 230 MB on those phones, and 10 GB on a Mac. Otherwise it is on the disk, in a folder of the page, which takes it away
 when it is left. If a phone has ended the page before that, the next one that is opened does so

@@ -1,4 +1,4 @@
-import { keepAside, wholeBlob } from './blobs.ts';
+import { keepWhole, wholeBlob } from './blobs.ts';
 import { crc32 } from './crc32.ts';
 import { orHalf } from './half.ts';
 import type { Lang } from './i18n.ts';
@@ -110,7 +110,7 @@ function save(blob: Blob, fileName: string): void {
   link.click();
   // Not before: Safari reads the blob after click() returns.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  keepAside(60_000);
+  keepWhole(blob, 60_000);
 }
 
 /**
