@@ -26,12 +26,18 @@ async function tops(page: Page, site: Site, thing: Locator, widths = [...PHONES,
 
 /** Runs in the page. */
 function tooLong(buttons: Element[]): (string | null)[] {
-  return buttons.filter((button) => button.textContent).filter((button) => {
-    const words = new Range();
-    words.selectNodeContents(button);
-    const [inner, outer] = [words.getBoundingClientRect(), button.getBoundingClientRect()];
-    // The unseen margin of a letter may be over the edge.
-    return inner.left < outer.left - 1 || inner.right > outer.right + 1 || inner.top < outer.top - 1 || inner.bottom > outer.bottom + 1;
+  // What is there for a screen reader alone is cut down to one pixel.
+  const isSeen = ({ clientWidth, clientHeight }: Element) => clientWidth !== 1 || clientHeight !== 1;
+  return buttons.filter((button) => {
+    const outer = button.getBoundingClientRect();
+    const words = [button, ...button.querySelectorAll('*')].filter(isSeen).flatMap(({ childNodes }) => [...childNodes]).filter((node) => node instanceof Text);
+    return words.some((text) => {
+      const range = new Range();
+      range.selectNode(text);
+      // The unseen margin of a letter may be over the edge.
+      return [...range.getClientRects()].some((inner) =>
+        inner.left < outer.left - 1 || inner.right > outer.right + 1 || inner.top < outer.top - 1 || inner.bottom > outer.bottom + 1);
+    });
   }).map((button) => button.textContent);
 }
 
