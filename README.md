@@ -1542,11 +1542,11 @@ The PDF tools get a document with something of everything in it (`packages/pdf/t
 wrong. What pdf.js showed of it before, it has to show afterwards, and nothing may be left of what was taken out or
 covered. A tool may turn such a file down, but not stumble over it.
 
-For the fields of `pdf-sign` whole forms are made up (`tools/pdf-sign/test/random-fields.test.ts`), with much in them that
-only odd programs write. What is filled in has to be in the file for pdf.js and for pdf-lib, in all places of the field,
-and has to look there as it did on the screen: the same letters in the same lines, as large, as far from the edge and in
-the same color. All other fields have to look as before, dot by dot. And who fills in the saved file once more has to get
-the same as from the original.
+For the fields of `pdf-sign` whole forms are made up (`tools/pdf-sign/test/random-fields.test.ts`), with much in them
+that only odd programs write. What is filled in has to be in the file for pdf.js and for pdf-lib, in all places of the
+field, and has to look there as it did on the screen: the same letters in the same lines, as large, as far from the edge
+and in the same color. All other fields have to look as before, dot by dot. And who fills in the saved file once more
+has to get the same as from the original.
 
 `packages/kit/test/patterns.test.ts` gives every regular expression in the code thousands of the same character, or of a
 few, in a row. One like `/\s+$/` begins anew at each of them, and with fifty thousand spaces in a line it holds the page
@@ -1990,9 +1990,9 @@ end some lines elsewhere, going by the language of the Mac, and leave out the la
 fit. So a text has to have room in their lines as well. On one line they leave out the last word if the text comes closer
 to the edge than three points, and a name would be without its surname. The letters that a Mac has are wider than ours in
 some scripts besides, by up to a third in Ethiopic. So where a text has no room in their letters, the style asks for
-smaller ones than those in the drawing (`sizeToRedraw()`). The size that the form had asked for is kept next to that style
-(`ASKED` in `engine/fields.ts`). Otherwise whoever fills in the saved file again would begin with the small letters, also
-for a short text. That a field is turned they do not see: they write a text
+smaller ones than those in the drawing (`sizeToRedraw()`). The size that the form had asked for is kept next to that
+style (`ASKED` in `engine/fields.ts`). Otherwise whoever fills in the saved file again would begin with the small
+letters, also for a short text. That a field is turned they do not see: they write a text
 along the page as it was before it was turned. In a field on its side it is tiny there, or lacks its end, whatever
 program has filled it in. They show the drawing only of a field that nobody can change any more, and of lists. All of
 this was measured on macOS 27.
@@ -2066,12 +2066,12 @@ Where a form lets nobody fill in a field, a text or a tick still goes onto the p
 what is placed there is a picture on the page and changes nothing in the field. Only next to a field for a password a
 click does nothing: on the page, everybody could read what is written there.
 An odd entry in a field, such as a word where a number belongs, spoils nothing but itself. `engine/entries.ts` reads
-what a form says as readers do: an entry of the wrong kind is as good as none. A text that is not written as it should be
-says what pdf.js makes of it, since that is what the person has seen on the screen. Only a color that goes up to 255 is taken
-by that scale, because cut off at 1, as readers do it, most colors turn almost white. A field that cannot be written all
-the same stays as it was, everything else is saved, and the tool says which field it is and on which page.
-Of radio buttons that stand for the same, or have the same name in the file, pdf.js cannot tell which one is on. Then `engine/closer-look.ts` looks into
-the file with pdf-lib while it is opened. That is fetched only for a file with something that pdf.js cannot tell.
+what a form says as readers do: an entry of the wrong kind is as good as none. A text that is not written as it should
+be says what pdf.js makes of it, since that is what the person has seen on the screen. Only a color that goes up to 255
+is taken by that scale, because cut off at 1, as readers do it, most colors turn almost white. A field that cannot be
+written all the same stays as it was, everything else is saved, and the tool says which field it is and on which page.
+Of radio buttons that stand for the same, or have one name in the file, pdf.js cannot tell which one is on. Then
+`engine/closer-look.ts` looks into the file with pdf-lib while it is opened. That is fetched only for a file with fields.
 A signature that the person asks to be remembered stays in this browser only (`signature/store.ts`). It is used again
 only if it is exactly as it was written, which the checksums in the PNG tell, and its size is taken from the picture,
 not from what is written next to it. That a picture opens says too little: browsers show a damaged one as well as they
