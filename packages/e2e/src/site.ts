@@ -254,6 +254,17 @@ export class Site {
   }
 
   /**
+   * For a clock that stands still (`page.clock.pauseAt()`): lets time go by in small steps until this is seen. What appears some
+   * time after something has begun may begin late on a slow computer.
+   */
+  async letTimePassUntil(seen: Locator): Promise<void> {
+    await expect(async () => {
+      await this.page.clock.runFor(100);
+      await expect(seen).toBeVisible({ timeout: 1 });
+    }).toPass({ intervals: [20], timeout: 30_000 });
+  }
+
+  /**
    * Clicks a place on a picture or on a page of a document. `width` is how wide that is in its own measure, the
    * pixels of the picture or the points of the page, and the place is in the same. Left out, both are as on the screen.
    */

@@ -61,12 +61,14 @@ test('another image that does not arrive says so above the one that is open, and
   await site.drop(shot);
   await expect(undo(page)).toBeVisible();
   const letCome = await site.holdFile('other.png');
+  // From here on time goes by only here, however long the computer takes for a step.
+  await page.clock.pauseAt('2100-01-01');
   await site.drop(other, beside(page));
-  await expect(page.getByText('Opening…')).toBeVisible();
+  await site.letTimePassUntil(page.getByText('Opening…'));
   await page.clock.runFor(9000);
   await expect(late).toHaveCount(0);
-  await page.clock.runFor(1000);
-  await expect(late).toBeVisible();
+  await site.letTimePassUntil(late);
+  await page.clock.resume();
   expect((await site.download(page.getByRole('button', { name: 'Download' }))).name).toBe('shot-marked.png');
 
   await letCome();

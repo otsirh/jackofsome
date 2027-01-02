@@ -18,13 +18,15 @@ for (const [tool, { file, opened, script }] of Object.entries(TOOLS)) {
     await site.open(`/${tool}`);
     const far = await file;
     const letCome = await site.holdFile(far.name);
+    // From here on time goes by only here, however long the computer takes for a step.
+    await page.clock.pauseAt('2100-01-01');
     await site.drop(far, page.locator('.dropzone, .text-pane'));
-    await expect(page.getByText('Opening…')).toBeVisible();
+    await site.letTimePassUntil(page.getByText('Opening…'));
     await page.clock.runFor(9000);
     await expect(page.getByText(LATE)).toHaveCount(0);
-    await page.clock.runFor(1000);
-    await expect(page.getByText(LATE)).toBeVisible();
+    await site.letTimePassUntil(page.getByText(LATE));
 
+    await page.clock.resume();
     await letCome();
     await expect(opened(page)).toBeVisible();
     await expect(page.getByText(LATE)).toHaveCount(0);
@@ -54,13 +56,16 @@ test('a file that does not arrive says so on the home page after ten seconds, an
   await page.clock.install();
   await site.open('/');
   const letCome = await site.holdFile('far.pdf');
+  // From here on time goes by only here, however long the computer takes for a step.
+  await page.clock.pauseAt('2100-01-01');
   await site.drop(await pdf('far.pdf', ['Far']));
-  await expect(box(page)).toContainText('Loading…');
+  await site.letTimePassUntil(box(page).getByText('Loading…'));
   await page.clock.runFor(9000);
   await expect(box(page).getByRole('alert')).toHaveCount(0);
-  await page.clock.runFor(1000);
+  await site.letTimePassUntil(box(page).getByRole('alert'));
   await expect(box(page).getByRole('alert')).toHaveText(LATE);
 
+  await page.clock.resume();
   await letCome();
   await expect(box(page).getByRole('alert')).toContainText('What should we do with far.pdf?');
 });

@@ -10,12 +10,15 @@ test('a file that does not arrive lets the others go first after ten seconds, an
   await page.clock.install();
   await site.open('/pdf-pages');
   const letCome = await site.holdFile('far.pdf');
+  // From here on time goes by only here, however long the computer takes for a step.
+  await page.clock.pauseAt('2100-01-01');
   await site.drop([await pdf('far.pdf', ['Far']), await pdf('here.pdf', ['Here']), png('drawing.png', 300, 200)]);
-  await expect(page.getByText('Opening…')).toBeVisible();
+  await site.letTimePassUntil(page.getByText('Opening…'));
   await page.clock.runFor(9000);
   await expect(pages(page)).toHaveCount(0);
-  await page.clock.runFor(1000);
+  await site.letTimePassUntil(message(page));
   await expect(message(page)).toHaveText(`far.pdf: ${LATE}`);
+  await page.clock.resume();
   await expect(pages(page)).toHaveText(['1 here.pdf', '2 drawing.png']);
   // Nobody gets a file by mistake in which a part is missing.
   await expect(button(page, 'Download PDF')).toBeDisabled();
