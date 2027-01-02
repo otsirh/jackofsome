@@ -1,0 +1,5 @@
+// node board.cjs <out.png> <width of each> <height of each> <per row> <png…>: several pictures on one sheet.
+const { createRequire } = require('node:module'); const sharp = createRequire(process.cwd() + '/package.json')('sharp'); const { basename } = require('node:path');
+const [out, w, h, per, ...files] = process.argv.slice(2); const [W, H, P] = [Number(w), Number(h), Number(per)];
+(async () => { const all = []; for (const [i, file] of files.entries()) { const left = (i % P) * (W + 12), top = Math.floor(i / P) * (H + 30); const input = await sharp(file).resize({ width: W, height: H, fit: 'inside', withoutEnlargement: false }).png().toBuffer(); all.push({ input, left, top: top + 20 }); const label = basename(file, '.png').slice(0, 60).replace(/[<&]/g, ''); all.push({ input: Buffer.from(`<svg width="${W}" height="18"><text x="2" y="13" font-size="12" font-family="Helvetica">${label}</text></svg>`), left, top }); }
+  await sharp({ create: { width: P * (W + 12), height: Math.ceil(files.length / P) * (H + 30), channels: 3, background: '#ffffff' } }).composite(all).png().toFile(out); })();

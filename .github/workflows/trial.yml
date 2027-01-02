@@ -1,0 +1,61 @@
+name: Trial
+
+# Thrown away with its branch. Random clicks, drags, keys and files in every tool.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gallery:
+    name: gallery ${{ matrix.browser }} ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { lang: bg, engine: chromium, variants: 'desktop-light phone-dark' }
+          - { lang: ar, engine: firefox, variants: 'desktop-dark phone-light' }
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps "$ENGINE" && sudo apt-get install -y -q fonts-noto-core > /dev/null
+        env:
+          ENGINE: ${{ matrix.engine }}
+      - run: |
+          tail -f /dev/null | node packages/e2e/src/serve.ts > "$RUNNER_TEMP/serve.log" 2>&1 &
+          for _ in $(seq 1 180); do grep -qa "Serving the site at" "$RUNNER_TEMP/serve.log" && break; sleep 1; done; cat "$RUNNER_TEMP/serve.log"
+          export BASE=$(sed -nE 's/.*Serving the site at (http:[^ ]*[0-9]).*/\1/p' "$RUNNER_TEMP/serve.log" | head -1)
+          export ROOT=$PWD LAB=$PWD/trial/corpus OUTDIR=$PWD/pictures
+          mkdir -p trial/corpus/samples boards && cp trial/corpus/*.pdf trial/corpus/*.png trial/corpus/*.jpg trial/corpus/samples/
+          node trial/corpus/gallery2.mjs
+          ls pictures
+          for variant in $VARIANTS; do
+            case $variant in desktop*) size="900 600 2" ;; *) size="390 760 5" ;; esac
+            set -- $size
+            node trial/corpus/board.cjs "boards/$SITE_LANG-$variant.png" "$1" "$2" "$3" pictures/$ENGINE-$variant-*.png
+          done
+        env:
+          ENGINE: ${{ matrix.engine }}
+          SITE_LANG: ${{ matrix.lang }}
+          VARIANTS: ${{ matrix.variants }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: gallery-${{ matrix.lang }}
+          path: boards/*.png
+          if-no-files-found: warn
+          retention-days: 2
