@@ -167,6 +167,29 @@ test('a double click on "Move" is a single one', async ({ page, site, isMobile }
   expect(await middleOf(page)).toBeNear({ x: 150, y: 220 }, 1);
 });
 
+test('a tap on a small mark presses none of the buttons beside it, and one that just misses a button does', async ({ page, site, isMobile }) => {
+  test.skip(!isMobile, 'Only the engine of Safari looks for what is near a finger');
+  // The mark is 7 pixels large on a phone, and the buttons come up 8 pixels above it, here to both of its sides.
+  await openMarked(page, site, [480, 300]);
+  await button(page, 'Select').click();
+  await site.pressAt(paper(page), [150, 500], WIDTH);
+  await expect(button(page, 'Move')).toHaveCount(0);
+  const { x, y, width, height } = (await item(page).boundingBox())!;
+  // The first one chooses it, and the second one finds the buttons there already.
+  for (const _ of [1, 2]) {
+    await page.clock.runFor(600);
+    await page.touchscreen.tap(x + width / 2, y + height / 2);
+    await expect(button(page, 'Move')).toBeVisible();
+    // What has to be done next would be said only after a moment.
+    await page.clock.runFor(600);
+    await expect(next(page)).toHaveCount(0);
+    expect(await item(page).boundingBox()).toEqual({ x, y, width, height });
+  }
+  const move = (await button(page, 'Move').boundingBox())!;
+  await page.touchscreen.tap(move.x + 30, move.y + move.height + 3);
+  await expect(next(page)).toBeVisible();
+});
+
 test('the small bar has room on a narrow screen, and what is to be done next moves nothing there', async ({ page, site, isMobile }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await openMarked(page, site, [580, 120]);

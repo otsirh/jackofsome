@@ -212,6 +212,16 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
     entry.current = { from, now, full: from, shortest: 0, drop: dropped.current };
   };
 
+  /**
+   * Whether a click in the small bar of an item comes from a press on the item itself. Near a finger, the engine of Safari
+   * looks for something to click inside of what was touched. By a small mark it finds the bar, even if this tap has only
+   * just brought it up. Whoever just misses a button has touched the page, and then that is a help.
+   */
+  const isMeantForItem = ({ target, detail }: MouseEvent): boolean => {
+    const bar = (target as Element).closest(`.${css.itemTools}`);
+    const pressed = pressedOn.current as Element | null;
+    return detail > 0 && bar !== null && bar.parentElement!.contains(pressed) && !bar.contains(pressed);
+  };
   const clickPage = (event: MouseEvent<HTMLDivElement>, page: number) => {
     if (event.target !== event.currentTarget) return;
     // Whoever chooses a part of a text with the mouse often lets go beside its box. Browsers send the click to what holds
@@ -621,6 +631,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
               data-tool={tool}
               style={{ fontFamily: documentFontFamily('', lang), lineHeight: LINE_HEIGHT }}
               onPointerDownCapture={(event) => void (pressedOn.current = event.target)}
+              onClickCapture={(event) => isMeantForItem(event) && event.stopPropagation()}
               // Where text is selected, a click would be none as soon as the hand slips. A finger may be about to scroll.
               onPointerDown={(event) => event.target === event.currentTarget && event.pointerType !== 'touch' && takeHold()}
               onClick={(event) => clickPage(event, page)}
