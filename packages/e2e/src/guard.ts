@@ -131,9 +131,10 @@ export class Guard {
 
 /**
  * What Firefox says of a font that was still on its way when the page was left. The number is NS_BINDING_ABORTED: it has
- * called off the font by itself. For a font that is lost there are other numbers.
+ * called off the font by itself. For a font that is lost there are other numbers. The other one is an error of the script
+ * that Playwright has in every worker, when the worker ends before it.
  */
-const CALLED_OFF = /^\[JavaScript Error: "downloadable font: download failed .* status=2152398850 /;
+const CALLED_OFF = /^\[JavaScript Error: "(downloadable font: download failed .* status=2152398850 |NS_BINDING_ABORTED: " \{file: "chrome:\/\/juggler\/)/;
 
 /** Runs in the page, and in its workers. */
 function reportViolations(): void {

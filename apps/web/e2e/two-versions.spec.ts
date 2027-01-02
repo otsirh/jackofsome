@@ -47,12 +47,17 @@ test('after deploys every open page goes on with its own version, and only a new
   await expect(headline(later[1]!)).toHaveText('Drop a file, get it done (2)');
   expect(loads).toBe(0);
 
-  // Once nobody has them open, the older versions make room, and the last one stays as it is.
+  // Once nobody has them open, the older versions make room, and the last one stays as it is. A page counts as open until the
+  // browser is done with closing it. Who is back sooner than that has them make room at the visit after this one.
   expect(await host.findOlder(page)).not.toEqual([]);
-  for (const open of [page, ...later]) await open.close();
-  const visit = await context.newPage();
-  await visit.goto('/');
-  await expect.poll(() => host.findOlder(visit)).toEqual([]);
+  let visit = page;
+  for (const open of later) await open.close();
+  await expect(async () => {
+    await visit.close();
+    visit = await context.newPage();
+    await visit.goto('/');
+    await expect.poll(() => host.findOlder(visit), { timeout: 5000 }).toEqual([]);
+  }).toPass();
   await host.isKept(visit);
   await expect(headline(visit)).toHaveText('Drop a file, get it done (2)');
 });

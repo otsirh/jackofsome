@@ -1,4 +1,4 @@
-import { expect, png, test, type Box, type Looks, type Page, type Site, type TestFile } from '@jackofsome/e2e';
+import { expect, png, test, type Box, type Look, type Looks, type Page, type Site, type TestFile } from '@jackofsome/e2e';
 
 // Nothing that comes out may depend on what is hidden or cropped away, not even by one shade in one pixel: with a PIN
 // under a box, someone could try them all until the picture comes out the same. So each test does the same to two
@@ -23,15 +23,37 @@ const isSame = (one: TestFile, other: TestFile) => Buffer.from(one.bytes).equals
 const place = (x: number, y: number, width: number) => `#${(y * width + x).toString(16).padStart(6, '0')}`;
 
 /**
+ * Where the pixels were that are still to be seen in `look`, a part of a picture `wide` pixels wide. Firefox on Windows gives
+ * back some colours one apart, on some computers and always the same ones, and then a pixel would count as another one.
+ */
+function placesIn({ width, pixels }: Look, wide: number): Set<number> {
+  const places = new Set<number>();
+  const moved = new Map<number, number>();
+  const each = (use: (at: number, place: number) => void) => {
+    for (let index = 0; index < pixels.length / 4; index++) use(index * 4, Math.floor(index / width) * wide + (index % width));
+  };
+  // How far the part has moved is the same for all of it, so most of its pixels agree on that.
+  each((at, place) => {
+    const by = pixels[at]! * 65536 + pixels[at + 1]! * 256 + pixels[at + 2]! - place;
+    moved.set(by, (moved.get(by) ?? 0) + 1);
+  });
+  const by = [...moved].reduce((most, other) => (other[1] > most[1] ? other : most))[0];
+  each((at, place) => {
+    const own = place + by;
+    if ([own >> 16, (own >> 8) & 255, own & 255].every((part, index) => Math.abs(pixels[at + index]! - part) <= 1)) places.add(own);
+  });
+  return places;
+}
+
+/**
  * Does the same to two pictures, and what comes out has to be the same to the last byte. `whole` is what comes out at its
  * full size: every pixel of the first picture that is still in there says so itself, and where the others were, the second
  * picture is empty. Returns how many pixels of `whole` are covered: if none were, this would find nothing either.
  */
 async function expectNoTrace(looks: Looks, [width, height]: [number, number], use: (picture: TestFile) => Promise<{ whole: TestFile; [name: string]: TestFile }>): Promise<number> {
   const first = await use(png('picture.png', width, height, place));
-  const seen = new Set<number>();
-  const { pixels } = await looks.picture(first.whole);
-  for (let at = 0; at < pixels.length; at += 4) seen.add(pixels[at]! * 65536 + pixels[at + 1]! * 256 + pixels[at + 2]!);
+  const whole = await looks.picture(first.whole);
+  const seen = placesIn(whole, width);
 
   const second = await use(png('picture.png', width, height, (x, y) => (seen.has(y * width + x) ? place(x, y, width) : '#00000000')));
   for (const [name, expected] of Object.entries(first)) {
@@ -40,7 +62,7 @@ async function expectNoTrace(looks: Looks, [width, height]: [number, number], us
     if (!isSame(received, expected)) expect.soft(await looks.picture(received), name).toLookLike(await looks.picture(expected), { within: 0 });
     expect.soft(isSame(received, expected), `${name}: the same to the last byte`).toBe(true);
   }
-  return pixels.length / 4 - seen.size;
+  return whole.width * whole.height - seen.size;
 }
 
 test('what is hidden or cropped away leaves no trace, not even while a box is drawn', async ({ page, site, looks }) => {
