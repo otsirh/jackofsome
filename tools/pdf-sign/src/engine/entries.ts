@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFString, type PDFObject } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, pdfDocEncodingDecode, PDFHexString, PDFName, PDFNumber, PDFString, type PDFObject } from '@cantoo/pdf-lib';
 
 /*
  * A file can have anything anywhere: a word where a number belongs, or a link that leads nowhere.
@@ -42,13 +42,34 @@ export function numbers(list: PDFObject | undefined): number[] {
   return list.asArray().flatMap((_, index) => number(list.lookup(index)) ?? []);
 }
 
+/** The ways to write a text that say so in their first bytes. */
+const ENCODINGS: [name: string, ...mark: number[]][] = [['utf-16be', 0xfe, 0xff], ['utf-16le', 0xff, 0xfe], ['utf-8', 0xef, 0xbb, 0xbf]];
+/** The letters of all others, which have a byte for each. Three bytes stand for nothing, and are left as they are. */
+const LETTERS = Array.from({ length: 256 }, (_, byte) => pdfDocEncodingDecode(Uint8Array.of(byte)).replace('\ufffd', String.fromCharCode(byte)));
+/** In which language the next words are. It stands between two escapes, in the middle of a text, and is not for the eye. */
+const LANGUAGE = /\x1b[^\x1b]*(?:\x1b|$)/g;
+
+/**
+ * What a text says. The screen has it from pdf.js, and the file has to have the same. So it is read here as it is there, also
+ * where it is not written as it should be.
+ */
 export function text(value: PDFObject | undefined): string | undefined {
-  if (!(value instanceof PDFString || value instanceof PDFHexString)) return undefined;
-  const bytes = value.asBytes();
-  // The newest way to write text in a PDF, which pdf-lib does not know yet.
-  const isUtf8 = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
-  return isUtf8 ? new TextDecoder().decode(bytes) : value.decodeText();
+  return value instanceof PDFString || value instanceof PDFHexString ? decoded(value.asBytes()).replace(LANGUAGE, '') : undefined;
 }
+
+function decoded(bytes: Uint8Array): string {
+  const [encoding] = ENCODINGS.find(([, ...mark]) => mark.every((byte, index) => bytes[index] === byte)) ?? [];
+  const whole = encoding?.startsWith('utf-16') ? bytes.subarray(0, bytes.length - (bytes.length % 2)) : bytes;
+  try {
+    if (encoding) return new TextDecoder(encoding, { fatal: true }).decode(whole);
+  } catch {
+    // It only begins like one of these.
+  }
+  return Array.from(whole, (byte) => LETTERS[byte]).join('');
+}
+
+/** What a field holds, or an option of a list. Some programs write a name there in place of a text. */
+export const worded = (value: PDFObject | undefined): string | undefined => (value instanceof PDFName ? value.decodeText() : text(value));
 
 /**
  * A color with every component from 0 to 1. Whoever writes a form by hand may count light up to 255

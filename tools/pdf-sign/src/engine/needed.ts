@@ -1,5 +1,5 @@
 import { plainText } from './characters.ts';
-import { optionFor } from './read.ts';
+import { heldOption, optionFor, rowsIn } from './read.ts';
 import { compose, fontOrder, inRange, SIGN, type FontId } from './scripts.ts';
 import type { FieldValues, Item, Widget, WrittenField } from './types.ts';
 
@@ -20,8 +20,8 @@ export function writtenTexts(
     if (widget.kind === 'text') texts.push(looks[widget.field] ?? optionFor(widget, value as string)?.label ?? value as string);
     if (widget.kind === 'choice') {
       const { list, options } = widget;
-      texts.push(...(value as string[]).map((chosen) => options.find((option) => option.value === chosen)?.label ?? chosen));
-      if (list) texts.push(options.map((option) => option.label).join('\n'));
+      const chosen = value as string[];
+      texts.push(...(list ? [rowsIn(options, chosen)] : chosen.map((one) => heldOption(options, one)?.label ?? one)));
     }
   }
   if (Object.keys(changes).length === 0) return texts;

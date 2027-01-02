@@ -1,19 +1,23 @@
-import { PDFName, PDFStream, type PDFDict, type PDFDocument } from '@cantoo/pdf-lib';
-import { load } from '@jackofsome/pdf/write';
+import { PDFBool, PDFDict, PDFName, PDFRawStream, PDFStream, type PDFDocument } from '@cantoo/pdf-lib';
 import { entry, inherited, text } from './entries.ts';
-import { drawnStates, mendPlaces, namedObject, widgetDict } from './fields.ts';
+import { drawnStates, mendPlaces, namedObject, styleOf, valueIn, widgetDict } from './fields.ts';
 import type { ButtonWidget, Widget, WrittenField } from './types.ts';
+
+const OFF = PDFName.of('Off');
 
 /**
  * Tells whether a button is on, by which of its drawings the file shows. pdf.js goes by the value alone, so this looks into
  * the file with pdf-lib. That is a library which opening a file can do without, and it is fetched only if a file needs it.
  */
-export async function readStates(bytes: Uint8Array, password: string | null): Promise<(button: Widget) => boolean> {
-  const doc = await load(bytes, password);
+export function readStates(doc: PDFDocument): (button: Widget) => boolean {
+  // Such a file leaves it to readers to draw what its fields hold.
+  const isUndrawn = entry(entry(doc.catalog, 'AcroForm'), 'NeedAppearances') === PDFBool.True;
   return (button) => {
     const dict = widgetDict(doc, button);
     const state = entry(dict, 'AS');
-    return dict !== undefined && state instanceof PDFName && state !== PDFName.of('Off') && drawnStates(dict)?.lookup(state) instanceof PDFStream;
+    if (!dict || !(state instanceof PDFName) || state === OFF) return false;
+    const drawn = drawnStates(dict);
+    return drawn?.lookup(state) instanceof PDFStream || (isUndrawn && (drawn?.has(state) || !drawn?.keys().some((name) => name !== OFF)));
   };
 }
 
@@ -65,6 +69,26 @@ export function hintOf(doc: PDFDocument, field: Widget): string | undefined {
   const dict = widgetDict(doc, field);
   // What is above the field is a group of fields, and says nothing of this one.
   return dict && [dict, namedObject(dict)].map((one) => text(entry(one, 'TU'))?.trim()).find(Boolean);
+}
+
+/** The size that the form asks for in this field. pdf.js knows only the one that somebody was given who had too much to write for it. */
+export function sizeAsked(doc: PDFDocument, field: Widget): number | undefined {
+  const [dict, form] = [widgetDict(doc, field), entry(doc.catalog, 'AcroForm')];
+  return dict && form instanceof PDFDict ? styleOf(form, dict).size : undefined;
+}
+
+/**
+ * What a field of text holds if that is so long that it was stored like a drawing. pdf.js takes such a field for an empty one,
+ * and it stays one if that text cannot be unpacked.
+ */
+export function longTextIn(doc: PDFDocument, field: Widget): string | undefined {
+  const dict = field.kind === 'text' && !field.options ? widgetDict(doc, field) : undefined;
+  if (!dict || !(inherited(dict, 'V') instanceof PDFRawStream)) return undefined;
+  try {
+    return valueIn({ kind: 'text', isPassword: false }, dict)[0];
+  } catch {
+    return undefined;
+  }
 }
 
 /** Tells whether somebody has signed in this field with a certificate. One that is no object of its own cannot be looked up, and counts as signed. */

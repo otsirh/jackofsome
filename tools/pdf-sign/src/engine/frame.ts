@@ -39,7 +39,8 @@ export function frameOf(widget: PDFDict, isRadio = false): Frame | undefined {
   const look = entry(widget, 'MK');
   const background = components(entry(look, 'BG'));
   const line = components(entry(look, 'BC'));
-  const angle = number(entry(look, 'R')) ?? 0;
+  // That is where a field says how it is turned. Where it has none of this, pdf.js goes by what a note says in its place.
+  const angle = number(look instanceof PDFDict ? entry(look, 'R') : entry(widget, 'Rotate')) ?? 0;
   const mark = text(entry(look, 'CA')) || 'l';
   const round = isRadio && mark.startsWith('l');
 
@@ -57,7 +58,8 @@ export function frameOf(widget: PDFDict, isRadio = false): Frame | undefined {
   let dashes: number[] | undefined;
   const said = entry(widget, 'BS');
   const older = entry(widget, 'Border');
-  if (said instanceof PDFDict) {
+  // One of another kind counts as said too, as it does in pdf.js.
+  if (widget.has(PDFName.of('BS'))) {
     const name = entry(said, 'S');
     if (name instanceof PDFName) style = name.decodeText();
     thickness = number(entry(said, 'W')) ?? 1;
@@ -71,7 +73,10 @@ export function frameOf(widget: PDFDict, isRadio = false): Frame | undefined {
   const bands = shades ? 2 : 1;
   const middle = Math.min(width, height) / 2;
   // Readers take 1 instead of a width that would leave nothing of the field.
-  thickness = thickness * bands >= middle ? 1 : Math.max(0, thickness);
+  if (thickness * bands >= middle) thickness = 1;
+  // pdf.js does not tell a frame of no width from one that does not say any. So if it has a color, the screen leaves room for it.
+  const inset = Math.max(0, thickness || (line ? 1 : 0)) * bands;
+  thickness = Math.max(0, thickness);
 
   const outline = (inset: number, paint: { color?: Color; borderColor?: Color; borderDashArray?: number[] }) => {
     const how = { color: undefined, borderColor: undefined, borderWidth: thickness, ...paint };
@@ -104,7 +109,7 @@ export function frameOf(widget: PDFDict, isRadio = false): Frame | undefined {
       );
     }
   }
-  return { width, height, turn, box: [0, 0, across, up], inset: thickness * bands, round, operators };
+  return { width, height, turn, box: [0, 0, across, up], inset, round, operators };
 }
 
 /** A new drawing in the file. It can be read like those that came with it: what is under a signature has to be found there. */

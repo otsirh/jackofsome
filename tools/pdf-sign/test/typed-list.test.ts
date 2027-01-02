@@ -79,6 +79,7 @@ test.each([
   ['all of it is seen at once', { flags: TAKES_OTHERS }],
   // By what is written nobody could tell which one is meant.
   ['two of its options have the same name', { options: '[[(1) (Varna)] [(2) (Varna)]]' }],
+  ['two of its options stand for the same', { options: '[[(1) (Varna)] [(1) (Ruse)]]' }],
   ['one of its options has no name', { options: '[[(1) ()] [(2) (Varna)]]' }],
   ['one of its options stands for nothing', { options: '[[() (None)] [(2) (Varna)]]' }],
 ])('a list stays one to choose from, and tells what it holds, if %s', async (_, how) => {
