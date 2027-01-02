@@ -75,12 +75,15 @@ const LEARNED: [where: string, names: string, chrome: number, firefox: number, s
   ['Document', 'parseHTMLUnsafe', 126, 128, 17.4],
   ['Document.prototype', 'caretPositionFromPoint', 128, 20, 26.2],
   ['Document.prototype', 'startViewTransition', 111, 144, 18],
+  ['Element.prototype', 'ariaExpanded ariaHasPopup ariaHidden ariaLabel ariaMultiSelectable ariaOrientation ariaSelected role', 103, 119, 12.1],
+  ['Element.prototype', 'ariaControlsElements', 135, 136, 16.4],
   ['Element.prototype', 'checkVisibility', 105, 106, 17.4],
   ['Element.prototype', 'currentCSSZoom', 128, 126, 27],
   ['Element.prototype', 'getHTML', 125, 128, 18.2],
   ['Element.prototype', 'setHTMLUnsafe', 124, 123, 17.4],
   ['HTMLDialogElement.prototype', 'requestClose', 134, 139, 18.4],
   ['HTMLElement.prototype', 'hidePopover popover showPopover togglePopover', 114, 125, 17],
+  ['Navigator.prototype', 'gpu', 144, 141, 26],
   ['PointerEvent.prototype', 'getCoalescedEvents', 58, 59, 27],
 ];
 

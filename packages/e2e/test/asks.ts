@@ -50,7 +50,8 @@ const withDashes = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${lett
 
 /**
  * All that these files ask of a browser. The compiler knows whose everything is: what its own libraries declare belongs to the
- * browser or to the language. Our own types say nothing of it. What they only ask for, as `'lang' in context`, is not among it.
+ * browser or to the language. What the code only looks for, as with `'lang' in context`, is not among it. And options are seen
+ * only where they stand in the call itself.
  */
 export function asksOf(files: string[]): Ask[] {
   const root = ROOT.replaceAll(sep, '/');
@@ -156,8 +157,7 @@ function remembered<Answer>(answer: (type: Type) => Answer): (type: Type) => Ans
 /** All that a style asks of a browser. */
 export function asksOfStyle(file: string, css = read(file)): Ask[] {
   const asks: Ask[] = [];
-  // Whatever can have a brace or a semicolon in it goes, and every line stays where it is.
-  // `:global` is for the build.
+  // Whatever can have a brace or a semicolon in it goes, and so does `:global`, which is for the build. Every line stays where it is.
   const plain = css.replace(/\/\*[^]*?\*\/|"[^"\n]*"|'[^'\n]*'|url\([^)]*\)|:global\b/g, (left) => left.replace(/[^\n]/g, ' '));
   for (const { 1: text, 2: end, index } of plain.matchAll(/([^{};]+)([{};])/g)) {
     const at = `${file}:${plain.slice(0, index + text!.search(/\S|$/)).split('\n').length}`;
