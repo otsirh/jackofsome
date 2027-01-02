@@ -39,10 +39,13 @@ const arrive = () => way!.abort();
 /**
  * While a page is gliding, Chrome can be told to move it at once and then to glide on, and it stops after a few pixels. It
  * makes no difference whether the next glide goes elsewhere. Two frames later it does as it is told. (Chrome 158 and 159.)
+ *
+ * Nobody else is told twice, and only Chromium has `userAgentData`. Safari does not get there if it hears the same again
+ * before it has drawn anything, and with 90 milliseconds of work for every frame it never had by then.
  */
 function setOff(go: Go): void {
   go('smooth');
-  requestAnimationFrame(() => requestAnimationFrame(() => go === again && !isTurning() && go('smooth')));
+  if ('userAgentData' in navigator) requestAnimationFrame(() => requestAnimationFrame(() => go === again && !isTurning() && go('smooth')));
 }
 
 /** For whoever has just moved the page by what has changed on it. That has ended its way, and it goes on from there. */

@@ -102,6 +102,7 @@ describe('the page goes somewhere by itself', () => {
   });
 
   test('and is told so once more two frames later: Chrome may have given up by then, if it was moved on the way', () => {
+    vi.stubGlobal('navigator', { userAgentData: {} });
     glide(led);
     vi.advanceTimersByTime(16);
     expect(led).toHaveBeenCalledOnce();
@@ -117,6 +118,15 @@ describe('the page goes somewhere by itself', () => {
     vi.advanceTimersByTime(1900);
     expect(led).toHaveBeenCalledTimes(5);
     expect(other).toHaveBeenCalledTimes(2);
+  });
+
+  test('but not in Safari, which would not get there then if it has a lot to do', () => {
+    glide(led);
+    vi.advanceTimersByTime(1900);
+    expect(led).toHaveBeenCalledOnce();
+    glideOn();
+    vi.advanceTimersByTime(90);
+    expect(led).toHaveBeenCalledTimes(2);
   });
 
   test.each([

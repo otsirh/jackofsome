@@ -95,19 +95,19 @@ for (const [tool, sheet] of Object.entries(SHEETS)) {
     expect((await place(page)).bottom, 'and no further than it has to be').toBeGreaterThan(HEIGHT - KEYBOARD - STRIP - 10);
   });
 
-  test(`it comes above the keyboard on a slow phone too, where the page has a lot to do for every frame: ${tool}`, async ({ page, site }) => {
+  for (const work of [90, 150]) test(`it comes above the keyboard on a slow phone too, where the page has to work for ${work} ms for every frame: ${tool}`, async ({ page, site }) => {
     await page.setViewportSize({ width: WIDTH, height: HEIGHT });
     await site.open(`/${tool}`);
     await site.drop(await sheet());
     await openText(page, HEIGHT - 60);
-    await page.evaluate(() => {
+    await page.evaluate((ms) => {
       const work = () => {
-        const end = performance.now() + 150;
+        const end = performance.now() + ms;
         while (performance.now() < end);
         requestAnimationFrame(work);
       };
       work();
-    });
+    }, work);
     await site.openKeyboard(KEYBOARD);
     await expect.poll(() => isAbove(page)).toBe(true);
   });
