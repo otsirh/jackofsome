@@ -109,6 +109,25 @@ test('an address that does not exist says so, and leads to the start', async ({ 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Drop a file, get it done');
 });
 
+// Some of the older browsers have the same dark blue for links on a dark page, where nobody can read it.
+test('no link is left in the colour that the browser has for links', async ({ page, site }) => {
+  site.expectError(/^Missing file: http:.*\/no-such-tool$/);
+  for (const [address, known] of [['/', 'Licenses'], ['/no-such-tool', 'Back to start']] as const) {
+    await site.open(address);
+    await expect(page.getByRole('link', { name: known })).toBeVisible();
+    const left = await page.evaluate(() => {
+      const plain = document.createElement('a');
+      plain.href = '/';
+      plain.style.color = 'revert';
+      document.body.append(plain);
+      const itsOwn = getComputedStyle(plain).color;
+      plain.remove();
+      return [...document.links].filter((link) => getComputedStyle(link).color === itsOwn).map((link) => link.textContent);
+    });
+    expect(left, address).toEqual([]);
+  }
+});
+
 test('everyone can use it', { tag: '@accessibility' }, async ({ page, site }) => {
   await site.open('/');
   await site.expectAccessible();
