@@ -113,9 +113,9 @@ export function parseLimit(text: string, lang: Lang, whole = false): number | nu
   return parseNumber(text, lang, whole) ?? 'unreadable';
 }
 
-/** How much heavier or lighter the new file is, for example −74%. */
+/** How much heavier or lighter the new file is, for example −74%. At −100% there would be no file, so what is nearly that is −99%. */
 export const formatChange = (part: number, lang: Lang): string =>
-  new Intl.NumberFormat(lang, { style: 'percent', signDisplay: 'exceptZero', numberingSystem: 'latn' }).format(part);
+  new Intl.NumberFormat(lang, { style: 'percent', signDisplay: 'exceptZero', numberingSystem: 'latn' }).format(Math.max(part, -0.99));
 
 /** A part of something in hundredths. Some languages put a space before the sign, and Turkish puts the sign first. */
 export const formatPercent = (part: number, lang: Lang): string =>

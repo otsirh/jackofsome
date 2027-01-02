@@ -53,6 +53,8 @@ test('the change is a signed share of the original', () => {
   expect(formatChange(-0.31, 'en')).toBe('-31%');
   expect(formatChange(1.47, 'en')).toBe('+147%');
   expect(formatChange(0, 'en')).toBe('0%');
+  // A photo of 9 MB that has become one of 36 kB. It is not gone.
+  expect(formatChange(-0.996, 'en')).toBe('-99%');
 });
 
 test('a part of something is in hundredths, with the sign where the language puts it', () => {
