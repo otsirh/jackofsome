@@ -52,34 +52,226 @@ export interface Comparison {
  * the page. Time that runs out later costs only detail: the lines that changed
  * are still found, but no longer matched up or compared word by word.
  */
-export function compare(left: string, right: string, options: CompareOptions, timeout = 2000): Comparison | null {
-  const time: Time = {
-    deadline: performance.now() + timeout, dictionary: segmenter ? timeout / 4 : 0, known: new Map(),
-    commonLook: remembered((look) => loose(look).replace(/\p{M}/gu, '')), areSameWords: remembered(areSameWords),
-  };
-  const a = splitLines(left);
-  const b = splitLines(right);
+export function compare(left: string, right: string, options: CompareOptions, timeout = TIMEOUT): Comparison | null {
+  const time = timeFor(timeout);
+  const [a, b] = [splitLines(left), splitLines(right)];
+  const same = linesInCommon(a, b, options, time, timeout);
+  if (!same) return null;
+  const rows: Row[] = [];
+  addRows(rows, a, b, same, 0, 0, options, time);
+  return summary(rows, rows, options);
+}
+
+/** Milliseconds. */
+const TIMEOUT = 2000;
+
+const timeFor = (timeout: number): Time => ({
+  deadline: performance.now() + timeout, dictionary: segmenter ? timeout / 4 : 0, known: new Map(),
+  commonLook: remembered((look) => loose(look).replace(/\p{M}/gu, '')), areSameWords: remembered(areSameWords),
+});
+
+/** The places of the lines that are in both texts. Nothing if the time runs out. */
+function linesInCommon(a: string[], b: string[], options: CompareOptions, time: Time, timeout: number): [number, number][] | undefined {
   const keys = (lines: string[]) => lines.map((line) => normalize(line, options));
   const sought = (lines: string[]) => keys(lines).map((key, index): Sought => ({ key, counts: lines[index]! }));
-  const same = options.ignoreCase
+  return options.ignoreCase
     ? inCommonIf(sought(a), sought(b), remembered(loose), timeout, options, time)
     : inCommon(keys(a), keys(b), timeout);
-  if (!same) return null;
+}
 
-  // Rows are added one at a time throughout: a block can have more lines than a call takes arguments.
-  const rows: Row[] = [];
+/** Rows are added one at a time throughout: a block can have more lines than a call takes arguments. */
+function addRows(
+  rows: Row[], a: string[], b: string[], same: [number, number][], startA: number, startB: number, options: CompareOptions, time: Time,
+): void {
   let i = 0;
   let j = 0;
   for (const [sameA, sameB] of [...same, [a.length, b.length] as const]) {
-    if (sameA > i || sameB > j) alignBlock(rows, a.slice(i, sameA), b.slice(j, sameB), i, j, options, time);
-    if (sameA < a.length) rows.push({ kind: 'same', left: plain(a[sameA]!, sameA), right: plain(b[sameB]!, sameB) });
+    if (sameA > i || sameB > j) alignBlock(rows, a.slice(i, sameA), b.slice(j, sameB), startA + i, startB + j, options, time);
+    if (sameA < a.length) rows.push({ kind: 'same', left: plain(a[sameA]!, startA + sameA), right: plain(b[sameB]!, startB + sameB) });
     i = sameA + 1;
     j = sameB + 1;
   }
+}
 
+/** `looked` are the rows in which something can be stored in another way though it looks the same. */
+function summary(rows: Row[], looked: Row[], options: CompareOptions): Comparison {
   const counts = { same: 0, changed: 0, added: 0, removed: 0 };
   for (const row of rows) counts[row.kind]++;
-  return { rows, added: counts.added, removed: counts.removed, changed: counts.changed, inPieces: findPieces(rows, options) };
+  return { rows, added: counts.added, removed: counts.removed, changed: counts.changed, inPieces: findPieces(looked, options) };
+}
+
+/** Characters in both texts together. With less than this all of it takes a moment, and with more a browser would seem to hang. */
+export const LARGE = 6_000_000;
+/** So many lines are looked at around a difference, and more if the texts do not come together again in them. */
+const AROUND = 1000;
+/** They have come together again where so many lines in a row are the same. */
+const TOGETHER = 10;
+/** Milliseconds for two large texts. Meanwhile the page goes on, but nobody waits for ever. */
+const PATIENCE = 20_000;
+/** With more rows there may be no memory left, and then the browser closes the tab. */
+const MOST_ROWS = 10_000_000;
+
+/**
+ * The same for two large texts, in steps between which the page can have its turn. Most of such texts is the same in both, and
+ * that is passed over without a look at its lines. Only around a difference the lines are compared like those of other texts.
+ */
+export function* compareLarge(left: string, right: string, options: CompareOptions): Generator<undefined, Comparison | null> {
+  const began = performance.now();
+  const rows: Row[] = [];
+  const looked: Row[] = [];
+  /** Where the rest begins in each text, and how many lines are before it. */
+  let [atLeft, atRight, lineLeft, lineRight] = [0, 0, 0, 0];
+  for (;;) {
+    const end = atLeft + linesAlike(left, atLeft, right, atRight);
+    for (const start of lineStarts(left, atLeft, end)) {
+      rows.push(new SameRow(left, start, ++lineLeft, ++lineRight));
+      if (rows.length > MOST_ROWS) return null;
+      if (rows.length % AT_ONCE === 0) yield;
+    }
+    atRight += end - atLeft;
+    atLeft = end;
+    if (atLeft === left.length && atRight === right.length) {
+      for (const row of looked) {
+        if (row.left) row.left = shortened(row.left);
+        if (row.right) row.right = shortened(row.right);
+      }
+      return summary(rows, looked, options);
+    }
+
+    for (let most = AROUND; ; most *= 4) {
+      yield;
+      const spent = performance.now() - began;
+      if (spent > PATIENCE) return null;
+      const time = timeFor(spent > PATIENCE / 2 ? 0 : TIMEOUT);
+      const [endLeft, endRight] = [afterLines(left, atLeft, most), afterLines(right, atRight, most)];
+      const isRest = endLeft === left.length && endRight === right.length;
+      let [a, b] = [splitLines(left.slice(atLeft, endLeft)), splitLines(right.slice(atRight, endRight))];
+      let same = linesInCommon(a, b, options, time, TIMEOUT);
+      if (!same) return null;
+      if (!isRest) {
+        same = same.slice(0, reliable(same));
+        if (same.length === 0) continue;
+        const [lastA, lastB] = same.at(-1)!;
+        [a, b] = [a.slice(0, lastA + 1), b.slice(0, lastB + 1)];
+      }
+      const from = rows.length;
+      addRows(rows, a, b, same, lineLeft, lineRight, options, time);
+      for (let index = from; index < rows.length; index++) looked.push(rows[index]!);
+      if (rows.length > MOST_ROWS) return null;
+      [atLeft, atRight] = isRest ? [endLeft, endRight] : [afterLines(left, atLeft, a.length), afterLines(right, atRight, b.length)];
+      lineLeft += a.length;
+      lineRight += b.length;
+      break;
+    }
+  }
+}
+
+/** Rows that are made in a row, before the page has its turn. */
+const AT_ONCE = 100_000;
+
+/**
+ * A line that is the same in both texts to the last character. There can be millions of them, and somebody sees a few. So it
+ * knows only where it stands, and it is taken out of the text when it is asked for.
+ */
+class SameRow implements Row {
+  private readonly text: string;
+  private readonly start: number;
+  private readonly inLeft: number;
+  private readonly inRight: number;
+
+  constructor(text: string, start: number, inLeft: number, inRight: number) {
+    this.text = text;
+    this.start = start;
+    this.inLeft = inLeft;
+    this.inRight = inRight;
+  }
+  get kind() {
+    return 'same' as const;
+  }
+  get left(): Line {
+    return shortened(plain(this.line, this.inLeft - 1));
+  }
+  get right(): Line {
+    return shortened(plain(this.line, this.inRight - 1));
+  }
+  /** Two rows are compared by what they are written out as, and all of the text is not part of this one. */
+  toJSON(): Row {
+    return { kind: this.kind, left: this.left, right: this.right };
+  }
+  private get line(): string {
+    LINE_END.lastIndex = this.start;
+    return this.text.slice(this.start, LINE_END.exec(this.text)?.index);
+  }
+}
+
+const LINE_END = /\r\n?|\n/g;
+
+/** Of a line in a large text no more is shown than about this, because there can be hundreds of such lines beside each other. */
+const MOST_IN_ROW = 10_000;
+/** So much is shown of what is the same on each side of a change, and of a change ten times as much at each end. */
+const BESIDE = 200;
+
+/** A line with "…" for what is left out of it, if it is long. Every change is still there, for as long as there is room. */
+function shortened(line: Line): Line {
+  if (line.parts.reduce((length, { text }) => length + text.length, 0) <= MOST_IN_ROW) return line;
+  const last = line.parts.length - 1;
+  const parts: Part[] = [];
+  let room = MOST_IN_ROW;
+  for (const [index, part] of line.parts.entries()) {
+    // What is the same is of interest only beside a change. Where nothing has changed, that is the beginning of the line.
+    const [head, tail] = part.changed ? [10 * BESIDE, 10 * BESIDE] : last === 0 ? [room, 0] : [index === 0 ? 0 : BESIDE, index === last ? 0 : BESIDE];
+    const { length } = part.text;
+    // Half of an emoji is no character.
+    const text = length <= head + tail ? part.text
+      : `${part.text.slice(0, head).replace(/[\ud800-\udbff]$/, '')}…${part.text.slice(length - tail).replace(/^[\udc00-\udfff]/, '')}`;
+    parts.push({ ...part, text });
+    room -= text.length;
+    if (room <= 0) {
+      if (index < last) parts.push({ text: '…', changed: false });
+      break;
+    }
+  }
+  return { ...line, parts };
+}
+
+/** Where the next so many lines end, or the text. */
+function afterLines(text: string, start: number, count: number): number {
+  LINE_END.lastIndex = start;
+  for (let line = 0; line < count; line++) if (!LINE_END.exec(text)) return text.length;
+  return LINE_END.lastIndex;
+}
+
+/** Where the lines begin from one place to another. Like `splitLines()`, it finds none after the last line end. */
+function* lineStarts(text: string, start: number, end: number): Generator<number> {
+  while (start < end) {
+    yield start;
+    start = afterLines(text, start, 1);
+  }
+}
+
+/** How many characters are the same from two places on, in whole lines. */
+function linesAlike(one: string, i: number, other: string, j: number): number {
+  const most = Math.min(one.length - i, other.length - j);
+  const areSame = (from: number, to: number) => one.slice(i + from, i + to) === other.slice(j + from, j + to);
+  let same = 0;
+  // Twice as many each time, from a power of two on: the next difference can be in the next line, or behind hundreds of megabytes.
+  let step = 1024;
+  while (same < most && areSame(same, Math.min(same + step, most))) {
+    same = Math.min(same + step, most);
+    step *= 2;
+  }
+  if (same === most && one.length - i === other.length - j) return same;
+  for (; step >= 1; step = Math.floor(step / 2)) if (same + step <= most && areSame(same, same + step)) same += step;
+  return Math.max(0, one.slice(i, i + same).lastIndexOf('\n') + 1);
+}
+
+/** How many of these pairs stay, whatever comes after them: up to the last place where the texts have been together for a while. */
+function reliable(same: [number, number][]): number {
+  for (let end = same.length; end >= TOGETHER; end--) {
+    const [[fromA, fromB], [toA, toB]] = [same[end - TOGETHER]!, same[end - 1]!];
+    if (toA - fromA === TOGETHER - 1 && toB - fromB === TOGETHER - 1) return end;
+  }
+  return 0;
 }
 
 /** What a comparison may still spend, and what it has worked out already. */
@@ -136,10 +328,14 @@ function look(text: string, options: CompareOptions, capitals = (text: string) =
  * of ß are SS, those of i and ı are İ and I in Turkish, and in Greek the accents go.
  */
 function areSame(one: string[], other: string[], options: CompareOptions, { areSameWords }: Time): boolean {
+  const [all, others] = [one.join(''), other.join('')];
+  // Neither have all the words of two huge lines. So there a capital is like its small letter, and nothing else is looked at.
+  if (all.length + others.length > LARGE) return normalize(all, options) === normalize(others, options);
   const cut = (pieces: string[]): string[] =>
     pieces.map((text) => normalize(settleAccents(text), { ...options, ignoreCase: false })).join('').match(/[\p{L}\p{M}]+|[^\p{L}\p{M}]+/gu) ?? [];
-  const [words, others] = [cut(one), cut(other)];
-  return words.length === others.length && words.every((word, place) => word === others[place] || areSameWords(`${word}\n${others[place]}`));
+  const [words, otherWords] = [cut(one), cut(other)];
+  return words.length === otherWords.length
+    && words.every((word, place) => word === otherWords[place] || areSameWords(`${word}\n${otherWords[place]}`));
 }
 
 /** The same for two words with a line break between them. It takes both to tell: SS is like ß and like ss, but ss is not like ß. */
@@ -300,6 +496,8 @@ function alignBlock(
 
 /** The lines that are edits of each other, in their order. */
 function pairUp(a: string[], b: string[], options: CompareOptions, time: Time): [number, number][] {
+  // Two huge lines by themselves are two versions of one file, as a rule. To find out whether they are would take all the time.
+  if (a.length === 1 && b.length === 1 && a[0]!.length + b[0]!.length > LARGE) return [[0, 0]];
   // None where lines were only added or only removed.
   if (a.length === 0 || b.length === 0 || performance.now() >= time.deadline) return [];
   if (a.length * b.length <= MAX_PAIRS) return bestPairs(a, b, options, time);
@@ -342,15 +540,17 @@ function readAll<Found>(lines: string[], read: (line: string) => Found, { deadli
 
 /** The in-order pairing with the highest total similarity. */
 function bestPairs(a: string[], b: string[], options: CompareOptions, time: Time): [number, number][] {
-  const koreanA = a.map((line) => KOREAN.test(line));
-  const koreanB = b.map((line) => KOREAN.test(line));
+  // All the words of a huge line have no room in memory. Its beginning tells as much.
+  const [partsA, partsB] = [a, b].map((lines) => lines.map((line) => (line.length > LARGE ? line.slice(0, 100_000) : line))) as [string[], string[]];
+  const koreanA = partsA.map((line) => KOREAN.test(line));
+  const koreanB = partsB.map((line) => KOREAN.test(line));
   const compareAll = (cut?: Cut) => {
     const words = (line: string) => {
       // The other spaces are needed here, to tell the words apart.
       const joined = cut && options.ignoreSpaces ? line.replace(SPACED, '$1') : line;
       return wordCounts(look(joined, { ...options, ignoreSpaces: false }, loose), cut);
     };
-    const [wordsA, wordsB] = [readAll(a, words, time), readAll(b, words, time)];
+    const [wordsA, wordsB] = [readAll(partsA, words, time), readAll(partsB, words, time)];
     return wordsA && wordsB && similarities(wordsA, wordsB);
   };
   // Where one of two lines is Korean, both are cut at spaces, and where neither is, into pairs of letters. Only a text in
@@ -538,6 +738,7 @@ const markedWhole = (line: string): Omit<Line, 'number'> =>
   toLine(line, line === '' ? [] : [{ text: line, counts: line, key: line, look: line, changed: true }]);
 
 function compareWords(left: string, right: string, options: CompareOptions, time: Time): [Omit<Line, 'number'>, Omit<Line, 'number'>] {
+  if (left.length + right.length > LARGE) return compareMiddle(left, right, options, time);
   if (performance.now() >= time.deadline) return [markedWhole(left), markedWhole(right)];
   // Both lines are cut in the same way, or nothing in them would match.
   const korean = KOREAN.test(left) || KOREAN.test(right);
@@ -572,6 +773,33 @@ function compareWords(left: string, right: string, options: CompareOptions, time
     j = alikeB + 1;
   }
   return [toLine(left, a), toLine(right, b)];
+}
+
+/**
+ * Of two huge lines, such as two JSONs as a program writes them, only what is between the first difference and the last one is
+ * compared by words: an object for each word of hundreds of megabytes would close the tab. If that is huge too, all of it is marked.
+ */
+function compareMiddle(left: string, right: string, options: CompareOptions, time: Time): [Omit<Line, 'number'>, Omit<Line, 'number'>] {
+  const shorter = Math.min(left.length, right.length);
+  let before = 0;
+  while (before < shorter && left.charCodeAt(before) === right.charCodeAt(before)) before++;
+  let after = 0;
+  while (after < shorter - before && left.charCodeAt(left.length - 1 - after) === right.charCodeAt(right.length - 1 - after)) after++;
+  // A word stays in one piece, as in any other line, and so does an emoji. Without spaces a word may never end.
+  const isInWord = (at: number) => /[\p{L}\p{M}\p{N}_]/u.test(left[at] ?? '');
+  for (let most = 1000; most > 0 && before > 0 && isInWord(before - 1); most--) before--;
+  for (let most = 1000; most > 0 && after > 0 && isInWord(left.length - after); most--) after--;
+  if ((left.charCodeAt(before - 1) & 0xfc00) === 0xd800) before--;
+  if (after > 0 && (left.charCodeAt(left.length - after) & 0xfc00) === 0xdc00) after--;
+
+  const [one, other] = [left.slice(before, left.length - after), right.slice(before, right.length - after)];
+  // To get here can take all the time there is. A moment for the words is left in any case, because as a rule there are only a few.
+  const found = one.length + other.length > LARGE ? [markedWhole(one), markedWhole(other)] as const
+    : compareWords(one, other, options, { ...time, deadline: Math.max(time.deadline, performance.now() + 200) });
+  const same = (text: string): Part[] => (text === '' ? [] : [{ text, changed: false }]);
+  const inLine = (line: string, { parts, ...named }: Omit<Line, 'number'>) =>
+    ({ ...named, parts: [...same(line.slice(0, before)), ...parts, ...same(line.slice(line.length - after))] });
+  return [inLine(left, found[0]), inLine(right, found[1])];
 }
 
 const withoutSpaces = (line: string) => lookOf(line).replace(/\s+/g, '');

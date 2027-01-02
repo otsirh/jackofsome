@@ -2702,6 +2702,18 @@ are too different. After that they go into detail, and the clock is looked at be
 that are left are shown as removed and added, or marked from start to end. A line can be as long as a book, so there is no
 telling how long the next few of them take.
 
+Two texts with more than 6 million characters together are compared in steps (`compareLarge()`). What is the same in
+both to the last character is passed over without a look at its lines. Around a difference a thousand lines are
+compared like those of any other text, or four times as many, and so on, until ten in a row are the same again. With
+one changed line in 100 MB, that takes one to two seconds, together with reading the second file. The two seconds are
+then for each such place, and after twenty for all of them the page says that the texts are too different.
+`test/large.test.ts` compares the outcome with that of `compare()`.
+
+A JSON as a program writes it is a single line, and with an object for each word in hundreds of megabytes the tab would close.
+So of two lines with more than 6 million characters together only what is between the first difference and the last one is
+compared by words (`compareMiddle()`). And of each line in a large text the table shows no more than about 10,000 characters:
+what has changed, and a little of what is beside it, with "…" for the rest.
+
 Each line is read in its own direction, whatever that of the page is. Chromium and Firefox scroll a text box only to the
 side where the lines end that are read like the page, and nobody would see the end of a long one that is read the other
 way. So a text with a line in Arabic or Hebrew wraps, and in the Arabic interface every text (`direction.ts` in the kit).

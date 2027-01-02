@@ -1,12 +1,13 @@
 import {
-  awaiting, broughtByKeyboard, composed, direction, emptyBox, hasUnsavedText, isFromRight, keep, lookOf, pieces, Sentence, setApart, TextPane,
+  awaiting, breathe, broughtByKeyboard, composed, direction, emptyBox, hasUnsavedText, isFromRight, keep, kitMessages, lookOf, pieces,
+  Sentence, setApart, TextPane,
   useLang, useMessages, useNameOf, usePrinting, useSettled, type TextBox, type ToolProps,
 } from '@jackofsome/kit';
 import { memo, useDeferredValue, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
-import { compare, type Line, type Odd, type Part, type Row } from './compare.ts';
+import { compare, compareLarge, LARGE, type CompareOptions, type Comparison, type Line, type Odd, type Part, type Row } from './compare.ts';
 import css from './diff.module.css';
-import { otherEnds, versionsOf } from './files.ts';
+import { otherEnds, versionsOf, type Versions } from './files.ts';
 import { messages } from './messages.ts';
 import { olderFirst } from './order.ts';
 import { places } from './places.ts';
@@ -37,6 +38,7 @@ const useKept = keep<Kept>(
 
 export default function DiffTool({ initialFiles }: ToolProps) {
   const t = useMessages(messages);
+  const kit = useMessages(kitMessages);
   const [isWide] = useState(() => !window.matchMedia(NARROW).matches);
   const [{ sides, ignoreCase, ignoreSpaces, split = isWide }, change] = useKept();
   const { text: left } = sides[0]!.box;
@@ -54,17 +56,15 @@ export default function DiffTool({ initialFiles }: ToolProps) {
   const [older, newer] = [sides[0]!.box, sides[1]!.box];
   const input = useSettled(useMemo(() => versionsOf(older, newer), [left, older.from, older.edited, right, newer.from, newer.edited]), 200);
   const ready = input.left !== '' && input.right !== '';
-  const result = useMemo(
-    () => (ready ? compare(input.left, input.right, { ignoreCase, ignoreSpaces }) : null),
-    [ready, input, ignoreCase, ignoreSpaces],
-  );
+  const result = useComparison(input, useMemo(() => ({ ignoreCase, ignoreSpaces }), [ignoreCase, ignoreSpaces]));
   const differs = result && result.added + result.removed + result.changed > 0;
   const compared = useDeferredValue(useMemo(() => (differs ? { left: input.left, right: input.right, rows: result.rows } : null), [differs, input, result]));
   const ends = useMemo(() => (differs && input.areFiles ? otherEnds(input.left, input.right, result.rows) : []), [differs, input, result]);
 
   let status = t.empty;
   if (ready) {
-    if (!result) status = t.tooDifferent;
+    if (result === undefined) status = kit.opening;
+    else if (!result) status = t.tooDifferent;
     else if (differs) status = t.summary(result.changed, result.added, result.removed);
     else if (result.inPieces) status = t.none;
     else if (input.left !== input.right) status = t.equivalent;
@@ -113,6 +113,37 @@ export default function DiffTool({ initialFiles }: ToolProps) {
       {differs && compared && <Table compared={compared} split={split} />}
     </main>
   );
+}
+
+/**
+ * What comes of two texts, and null if they cannot be compared. Large ones are compared bit by bit, while the page goes on, and
+ * until that is done it is undefined.
+ */
+function useComparison(input: Versions, options: CompareOptions): Comparison | null | undefined {
+  const { left, right } = input;
+  const ready = left !== '' && right !== '';
+  const isLarge = ready && left.length + right.length > LARGE;
+  const atOnce = useMemo(() => (ready && !isLarge ? compare(left, right, options) : null), [ready, isLarge, input, options]);
+  const [inSteps, setInSteps] = useState<{ input: Versions; options: CompareOptions; result: Comparison | null }>();
+  useEffect(() => {
+    if (!isLarge) return;
+    let isWanted = true;
+    void (async () => {
+      const steps = compareLarge(left, right, options);
+      while (isWanted) {
+        const step = steps.next();
+        if (step.done) return setInSteps({ input, options, result: step.value });
+        await breathe();
+      }
+    })();
+    return () => {
+      isWanted = false;
+      // Or the texts would stay in memory after "Clear" as well.
+      setInSteps(undefined);
+    };
+  }, [isLarge, input, options]);
+  if (!isLarge) return atOnce;
+  return inSteps?.input === input && inSteps.options === options ? inSteps.result : undefined;
 }
 
 /**
