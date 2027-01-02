@@ -420,7 +420,7 @@ export class Site {
    * Presses a key for an input method, which is how Japanese, Chinese and Korean are typed. `letters` is what stands in
    * the text box after it, until the next key. Enter accepts them, and with none left the input method is done as well.
    * Chromium lets a test do this for real. In the others the text and the events are made by hand, the way each of
-   * them was measured to tell a page: Firefox 162 and Safari's engine in macOS 27, on 2026-12-25.
+   * them was measured to tell a page: Firefox 159 and Safari's engine in macOS 27, on 2026-12-25.
    */
   async compose(key: string, letters: string): Promise<void> {
     const field = this.page.locator('input:focus, textarea:focus');

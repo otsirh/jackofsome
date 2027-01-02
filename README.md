@@ -1793,9 +1793,8 @@ stored, and then checks that https://jackofsome.com answers with it. All of it t
 fails before the upload, the site stays as it was. What a browser test that failed has seen can be downloaded from
 the page of that run for a while.
 
-Once a week `.github/workflows/random.yml` tries the promises (see "Made-up inputs") in the tests called `random` and
-`left-out` for about half an hour, on what is in `main` and with inputs that no run had before. It changes nothing and
-has no key. If it fails, its log has the `SEED`.
+Once a week `.github/workflows/random.yml` tries every promise (see "Made-up inputs") for some minutes, on what is in
+`main` and with inputs that no run had before. It changes nothing and has no key. If it fails, its log has the `SEED`.
 
 Once a week as well, `.github/workflows/aloud.yml` has NVDA go through every tool on Windows, in Chromium and in Firefox
 (`packages/e2e/src/tryAloud.ts`). Each step names what has to be heard of it, and the log has all that was said. If a
