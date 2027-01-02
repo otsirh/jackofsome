@@ -69,6 +69,15 @@ export function packed(objects: Objects, before = HEADER, more = ''): string {
   return `${file}21 0 obj\n<< ${says} ${more} /Length ${table.length} >>\nstream\n${table}\nendstream\nendobj\n${endOf(file.length)}`;
 }
 
+/** A packed file whose list of contents has of each number only how far it is from the one before it in its row, as in a TIFF. */
+function byDistance(file: string): Uint8Array {
+  const at = file.lastIndexOf(' /Length ');
+  const [, table] = /stream\n([^]*)\nendstream/.exec(file.slice(at))!;
+  const rows = Buffer.from(table!, 'latin1').map((byte, index, all) => byte - (index % 4 ? all[index - 1]! : 0));
+  const body = asText(deflateSync(rows));
+  return asBytes(`${file.slice(0, at)} /Filter /FlateDecode /DecodeParms << /Predictor 2 /Columns 4 >>${file.slice(at).replace(table!, () => body).replace(/\d+/, String(body.length))}`);
+}
+
 /** A file without the "endobj" after this object. Nothing else in it moves. */
 function unended(number: number, file: string): string {
   const at = file.indexOf('endobj', file.lastIndexOf(`\n${number} 0 obj\n`));
@@ -229,6 +238,7 @@ export const damaged: Damaged[] = [
   ['it does not say which PDF it is', asBytes(asText(written()).replace('%PDF-1.7', '%PDF-???')), ALL],
   ['it begins with something else', asBytes(`HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\n\r\n${asText(written())}`), ALL],
   ['it says wrong where its list of contents is', asBytes(asText(written()).replace(/startxref\n\d+/, 'startxref\n12')), ALL],
+  ['its list of contents is packed as hardly any program does it', byDistance(packed(SOUND)), ALL],
   ['it is cut off in its last line', cutBefore(asText(written()), `\n${asText(written()).lastIndexOf('xref\n0 ')}`), ALL],
   ['it is cut off in its last change', cutBefore(changed(asText(written())), 'trailer'), ALL],
   ['it is cut off in its trailer', cutBefore(asText(written()), ' >>\nstartxref'), ALL],

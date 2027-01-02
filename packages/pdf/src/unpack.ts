@@ -34,7 +34,8 @@ export function unpack({ dict, contents }: PDFRawStream, around: Around): Uint8A
 
 /**
  * The rows themselves, if of each byte only the distance from a guess is stored. pdf-lib does not undo that. Nearly every
- * packed list of contents is stored so, in PNG's way: before each row a byte says how the guesses were made.
+ * packed list of contents is stored so, in PNG's way: before each row a byte says how the guesses were made. In TIFF's way the
+ * guess is always the byte to the left.
  */
 function withoutGuesses(rows: Uint8Array, parms: PDFObject | undefined, around: Around): Uint8Array {
   const setting = (missing: number, ...names: string[]): number => {
@@ -46,11 +47,17 @@ function withoutGuesses(rows: Uint8Array, parms: PDFObject | undefined, around: 
   if (way <= 1) return rows;
   // pdf.js does not know these, and to it there is nothing in the stream.
   if ((way > 2 && way < 10) || way > 15) return new Uint8Array();
-  const pixel = setting(1, 'Colors') * setting(8, 'BPC', 'BitsPerComponent');
+  const bits = setting(8, 'BPC', 'BitsPerComponent');
+  const pixel = setting(1, 'Colors') * bits;
   /** How far back the byte to the left is, and how many bytes a row has. */
   const step = (pixel + 7) >> 3;
   const length = (setting(1, 'Columns') * pixel + 7) >> 3;
-  if (way === 2 || step < 1 || length < 1) throw new Error('Rows are not stored like this in a list of contents');
+  if (step < 1 || length < 1 || (way === 2 && bits !== 8)) throw new Error('Rows are not stored like this in a list of contents');
+  if (way === 2) {
+    const plain = rows.slice();
+    for (let at = 0; at < plain.length; at++) if (at % length >= step) plain[at]! += plain[at - step]!;
+    return plain;
+  }
 
   const out = new Uint8Array(Math.ceil(rows.length / (length + 1)) * length);
   let size = 0;
