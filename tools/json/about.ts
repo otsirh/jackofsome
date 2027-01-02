@@ -7,7 +7,7 @@ export const name: Localized<string> = {
   es: 'Formatear y validar JSON',
   fr: 'Formater et vérifier du JSON',
   it: 'Formatta e verifica JSON',
-  pl: 'Formatuj i sprawdź JSON',
+  pl: 'Sformatuj i sprawdź JSON',
   pt: 'Formatar e validar JSON',
   ro: 'Formatează și verifică JSON',
   tr: 'JSON biçimlendir ve denetle',

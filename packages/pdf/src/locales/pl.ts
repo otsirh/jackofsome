@@ -16,7 +16,7 @@ const texts: Texts = {
   portfolio: 'Ten PDF to portfolio: dokumenty w nim są załącznikami, a to narzędzie pracuje tylko na jego okładce. Zapisz te, których potrzebujesz, w programie Adobe Reader i otwórz je tutaj.',
   wrapper: 'Ten PDF to tylko okładka. Właściwy dokument jest w środku i jest zabezpieczony: mogą go otworzyć tylko określone osoby lub programy, a to narzędzie nie. Jeśli otwiera się u Ciebie w innym programie, a właściciel na to pozwala, zapisz tam kopię bez tego zabezpieczenia lub wydrukuj go do PDF i otwórz nowy plik tutaj.',
   lockedFiles: 'Pliki załączone do tego dokumentu PDF są chronione hasłem. Nie będzie ich w nowym pliku, ale nadal możesz je otworzyć z oryginału, na przykład w programie Adobe Reader.',
-  formStopped: (pages: string) => `Na stronie ${pages} formularz nie robi już wszystkiego sam, na przykład nie oblicza sumy. Jeśli coś tam zmienisz, popraw ręcznie także to, co od tego zależy.`,
+  formStopped: (pages: string) => `Na ${/,/.test(pages) ? 'stronach' : 'stronie'} ${pages} formularz nie robi już wszystkiego sam, na przykład nie oblicza sumy. Jeśli coś tam zmienisz, popraw ręcznie także to, co od tego zależy.`,
 };
 
 export default texts;

@@ -77,10 +77,10 @@ export const builtIn: Localized<Texts> = {
     language: 'Lingua',
   },
   pl: {
-    slow: 'Część serwisu jeszcze się nie wczytała. Być może połączenie jest wolne. Gdy tylko się wczyta, strona sama ruszy dalej.',
+    slow: 'Część witryny jeszcze się nie wczytała. Być może połączenie jest wolne. Gdy tylko reszta się wczyta, strona sama ruszy dalej.',
     offline: 'Brak połączenia. Spróbujemy ponownie, gdy tylko wróci.',
-    updated: 'Pojawiła się nowa wersja serwisu. Odśwież stronę, aby ją otworzyć.',
-    failed: 'Część serwisu się nie wczytała. Sprawdź połączenie i spróbuj ponownie.',
+    updated: 'Pojawiła się nowa wersja witryny. Odśwież stronę, aby ją otworzyć.',
+    failed: 'Część witryny się nie wczytała. Sprawdź połączenie i spróbuj ponownie.',
     crashed: 'Coś się popsuło. Odśwież stronę i spróbuj ponownie.',
     again: 'Spróbuj ponownie',
     reload: 'Odśwież stronę',

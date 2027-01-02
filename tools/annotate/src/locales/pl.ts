@@ -8,8 +8,8 @@ const texts: Texts = {
   choose: 'Wybierz obraz',
   paste: 'Wklej',
   local: 'Obraz zostaje w Twojej przeglądarce. Nigdzie nie jest wysyłany.',
-  openFailed: 'Ta przeglądarka nie może otworzyć tego obrazu. Spróbuj PNG lub JPG.',
-  nothingToPaste: 'Brak skopiowanego obrazu albo przeglądarka nie daje do niego dostępu. Spróbuj ⌘V lub Ctrl+V.',
+  openFailed: 'Ta przeglądarka nie może otworzyć tego obrazu. Spróbuj z plikiem PNG lub JPG.',
+  nothingToPaste: 'Brak skopiowanego obrazu albo przeglądarka nie daje do niego dostępu. Naciśnij ⌘V lub Ctrl+V.',
   tools: {
     select: 'Zaznacz', arrow: 'Strzałka', box: 'Ramka', ellipse: 'Okrąg', marker: 'Zakreślacz',
     pen: 'Pióro', text: 'Tekst', step: 'Numer', hide: 'Ukryj', crop: 'Przytnij',
@@ -33,8 +33,8 @@ const texts: Texts = {
     tap: 'Teraz dotknij przeciwległego rogu.',
   },
   target: {
-    click: 'Teraz kliknij to, na co ma wskazywać. Esc anuluje.',
-    tap: 'Teraz dotknij tego, na co ma wskazywać.',
+    click: 'Teraz kliknij to, na co ma wskazywać strzałka. Esc anuluje.',
+    tap: 'Teraz dotknij tego, na co ma wskazywać strzałka.',
   },
 
   keys: {
@@ -43,7 +43,7 @@ const texts: Texts = {
     select: 'Bez myszy: przejdź do niego klawiszem Tab.',
     pen: 'Do rysowania potrzebna jest mysz, palec lub rysik.',
     typing: 'Gdy skończysz, naciśnij Esc.',
-    arrow: `${move} Klawisz Tab prowadzi do obu jej końców. ${leave}`,
+    arrow: `${move} Klawisz Tab prowadzi do obu końców strzałki. ${leave}`,
     area: `${move} Klawisz Tab prowadzi do rogów. ${leave}`,
     text: `Enter otwiera tekst. ${move} ${leave}`,
     other: `${move} ${leave}`,
@@ -66,9 +66,9 @@ const texts: Texts = {
   copied: 'Skopiowano',
   copyFailed: 'Przeglądarka nie pozwoliła na kopiowanie. Zamiast tego pobierz obraz.',
   download: 'Pobierz',
-  downloadFailed: 'Nie udało się zapisać obrazu. Twoje zmiany nadal tu są. Spróbuj przyciąć mniejszy fragment.',
-  tooLarge: 'Ten obraz jest za duży dla tej przeglądarki. Twoje zmiany nadal tu są. Spróbuj przyciąć mniejszy fragment.',
-  capped: 'Ta przeglądarka nie ma miejsca na tak duży obraz, dlatego wyszedł mniejszy.',
+  downloadFailed: 'Nie udało się zapisać obrazu. Twoje zmiany nadal tu są. Spróbuj przyciąć go do mniejszego fragmentu.',
+  tooLarge: 'Ten obraz jest za duży dla tej przeglądarki. Twoje zmiany nadal tu są. Spróbuj przyciąć go do mniejszego fragmentu.',
+  capped: 'Obraz jest za duży dla tej przeglądarki, dlatego wyszedł mniejszy.',
   tooLong: 'Tekst jest za długi i nie zmieści się na obrazie, więc zabraknie jego końca. Skróć go.',
   unsaved: 'Masz zmiany, które nie zostały skopiowane ani pobrane. Odrzucić je?',
   canvas: 'Obraz z adnotacjami',

@@ -1,6 +1,9 @@
 import { plural } from '@jackofsome/kit';
 import type { Texts } from './en.ts';
 
+/** Several pages come as "3, 5". */
+const areSeveral = (pages: string) => /,/.test(pages);
+
 const texts: Texts = {
   dropTitle: 'Upuść tu plik PDF',
   choose: 'Wybierz PDF',
@@ -8,7 +11,7 @@ const texts: Texts = {
   why: 'Czarny prostokąt narysowany na tekście go nie usuwa: tekst zostaje w pliku i nadal można go skopiować. Tutaj każda zaznaczona strona jest rysowana od nowa jako obraz, więc pod prostokątami nie zostaje nic.',
   opening: 'Otwieranie…',
   openErrors: {
-    invalid: 'Tego pliku nie można otworzyć jako PDF. Może być uszkodzony lub to inny rodzaj pliku. Jeśli otwiera się w innym programie, wydrukuj go tam do PDF i spróbuj z nowym plikiem.',
+    invalid: 'Tego pliku nie można otworzyć jako PDF. Być może jest uszkodzony albo to inny rodzaj pliku. Jeśli otwiera się w innym programie, wydrukuj go tam do PDF i spróbuj z nowym plikiem.',
     word: 'To plik Word. Otwórz go w programie Word, Pages lub Dokumentach Google, zapisz jako PDF i upuść tutaj.',
     xfa: 'To formularz XFA, który otworzy tylko Adobe Reader. Wydrukuj go tam do PDF i spróbuj z nowym plikiem.',
     'no-pages': 'W tym pliku PDF nie znaleziono żadnych stron. Utwórz go ponownie lub poproś o przesłanie nowego.',
@@ -40,7 +43,9 @@ const texts: Texts = {
 
   digitallySigned: 'Ten plik ma podpis cyfrowy. W nowym pliku nie jest on już ważny.',
   unlocked: 'Pobrany plik nie będzie miał hasła. Uważaj, komu go wysyłasz.',
-  unreadable: (pages: string) => `Strony ${pages} nie da się odczytać w całości, więc nie wiadomo na pewno, co ze sobą niesie. Umieść prostokąt także na niej, choćby mały i w pustym miejscu: wtedy też stanie się obrazem.`,
+  unreadable: (pages: string) => (areSeveral(pages)
+    ? `Stron ${pages} nie da się odczytać w całości, więc nie wiadomo na pewno, co ze sobą niosą. Umieść prostokąt także na każdej z nich, choćby mały i w pustym miejscu: wtedy też staną się obrazami.`
+    : `Strony ${pages} nie da się odczytać w całości, więc nie wiadomo na pewno, co ze sobą niesie. Umieść prostokąt także na niej, choćby mały i w pustym miejscu: wtedy też stanie się obrazem.`),
   undrawn: (page: number) => `Plik nie został zapisany. Strony ${page} nie można tu pokazać w całości i część jej treści by przepadła. Wydrukuj dokument do PDF z innego programu i spróbuj z nowym plikiem.`,
   noRoom: 'Przeglądarce zabrakło pamięci podczas rysowania strony. Zamknij inne karty i spróbuj ponownie.',
   saveFailed: 'Nie udało się zapisać pliku. Twoje prostokąty nadal tu są. Spróbuj ponownie.',
@@ -71,11 +76,11 @@ const texts: Texts = {
   closedFiles: 'Otwórz załączniki i przejrzyj je samodzielnie.',
   closedNext: 'Jeśli umieścisz prostokąt także na tej samej stronie, choćby mały i w pustym miejscu, i pobierzesz ponownie, strona stanie się obrazem i nic z tego nie trafi do nowego pliku.',
   fontTells: 'W nowym pliku jest jeszcze czcionka, która zdradza, jakie litery były pod prostokątami. Ktoś może na tej podstawie odgadnąć, co zakryto:',
-  searched: 'W nowym pliku wyszukano tekst, który był pod prostokątami. Nie ma go:',
-  searchedRest: 'W pozostałej części nowego pliku wyszukano tekst, który był pod prostokątami. Tam go nie ma:',
-  tooShort: 'Pojedyncza litera lub cyfra występuje na prawie każdej stronie, dlatego nie była wyszukiwana. Te sprawdź samodzielnie:',
+  searched: 'W nowym pliku szukano tekstu, który był pod prostokątami. Nie ma go tam:',
+  searchedRest: 'W pozostałej części nowego pliku szukano tekstu, który był pod prostokątami. Nie ma go tam:',
+  tooShort: 'Pojedyncza litera lub cyfra występuje na prawie każdej stronie, dlatego jej nie szukano. Te sprawdź samodzielnie:',
   unread: 'Plik nie podaje, jaką literą jest „\ufffd”, dlatego wyszukiwanie mogło pominąć te teksty. Sprawdź je samodzielnie:',
-  unreadOn: (pages: string) => `Na stronie ${pages} plik nie przy każdej literze podaje, jaka to litera, dlatego wyszukiwanie mogło coś pominąć. Przejrzyj ją samodzielnie.`,
+  unreadOn: (pages: string) => `Na ${areSeveral(pages) ? 'stronach' : 'stronie'} ${pages} plik nie przy każdej literze podaje, jaka to litera, dlatego wyszukiwanie mogło coś pominąć. Przejrzyj ${areSeveral(pages) ? 'je' : 'ją'} samodzielnie.`,
   nothingToSearch: 'Pod prostokątami nie było tekstu do wyszukania: strona jest skanem albo prostokąty zakrywają tylko obrazy i puste miejsca.',
   renamed: 'Nazwa pliku zawierała to, co zakryto, dlatego nowy plik ma inną nazwę.',
   blind: 'Tekstu w obrazach i na zeskanowanych stronach nie da się wyszukać. Przejrzyj je samodzielnie.',
@@ -97,7 +102,7 @@ const texts: Texts = {
   shareAnyway: 'Udostępnij bez zmian',
 
   unseen: 'Nie wszystko można pokazać',
-  unseenOn: (pages: string) => `Na stronie ${pages} jest coś, czego nie można tu pokazać, więc być może nic o tym nie wiesz. Pozostaje to w pliku, który pobierasz. Otwórz oryginał w innym programie i przejrzyj tę stronę. Jeśli coś ma z niej zniknąć, wydrukuj dokument do PDF z tamtego programu i zacznij od nowa z nowym plikiem.`,
+  unseenOn: (pages: string) => `Na ${areSeveral(pages) ? 'stronach' : 'stronie'} ${pages} jest coś, czego nie można tu pokazać, więc być może nic o tym nie wiesz. Pozostaje to w pliku, który pobierasz. Otwórz oryginał w innym programie i przejrzyj ${areSeveral(pages) ? 'te strony' : 'tę stronę'}. Jeśli coś ma stamtąd zniknąć, wydrukuj dokument do PDF z tamtego programu i zacznij od nowa z nowym plikiem.`,
 };
 
 export default texts;

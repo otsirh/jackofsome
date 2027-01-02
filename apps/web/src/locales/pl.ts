@@ -5,7 +5,7 @@ const texts: Texts = {
   lead: 'Bez instalacji, konta i opłat. Pliki są przetwarzane w przeglądarce i nigdzie nie są wysyłane.',
   drop: 'Upuść pliki tutaj',
   choose: 'Wybierz pliki',
-  word: 'Plików Word nie można tu jeszcze otworzyć. Otwórz go w programie Word, Pages lub Dokumentach Google, zapisz jako PDF i upuść ponownie.',
+  word: 'Plików Word nie można tu jeszcze otworzyć. Otwórz plik w programie Word, Pages lub Dokumentach Google, zapisz go jako PDF i upuść ponownie.',
   office: 'Nie ma jeszcze narzędzia do tego rodzaju plików. Otwórz plik w programie, w którym powstał, zapisz go jako PDF i upuść ponownie.',
   image: 'Nie ma jeszcze narzędzia do tego rodzaju obrazów. Otwórz obraz w innym programie, zapisz go jako PDF, JPG lub PNG i upuść ponownie.',
   unsupported: 'Nie ma jeszcze narzędzia do tego rodzaju plików.',

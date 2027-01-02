@@ -15,8 +15,8 @@ const texts: Texts = {
     open: 'Ta przeglądarka nie potrafi otworzyć tego obrazu.',
     tooLarge: 'Ten obraz jest za duży dla tej przeglądarki. Ustaw mniejszy limit dłuższego boku.',
   },
-  capped: 'Ta przeglądarka nie ma miejsca na tak duży obraz, dlatego wyszedł mniejszy.',
-  clean: 'Nowe pliki nie zawierają niczego z aparatu, na przykład miejsca zrobienia zdjęcia.',
+  capped: 'Obraz jest za duży dla tej przeglądarki, dlatego wyszedł mniejszy.',
+  clean: 'Nowe pliki nie zawierają niczego z aparatu, nawet miejsca zrobienia zdjęcia.',
 };
 
 export default texts;
