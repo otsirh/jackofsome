@@ -68,9 +68,10 @@ for (const where of ['in a browser of today', 'in an old one']) {
     const sheet = page.getByRole('region', { name: 'Page 1' });
     if (where === 'in an old one') await ageBrowser(page);
     await site.open('/pdf-sign');
-    // Whatever it takes to open a file is here from then on.
+    // Whatever it takes to open a file and to save it is here from then on.
     await site.drop(await pdf('first.pdf', ['First']));
     await expect(sheet).toBeVisible();
+    await site.download(download(page));
     await page.getByRole('link', { name: 'jackofsome' }).click();
     const connect = await disconnect(page, where);
     await site.drop(rawPdf('letter.pdf', {
