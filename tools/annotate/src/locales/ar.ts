@@ -4,14 +4,14 @@ const move = 'استخدم مفاتيح الأسهم للتحريك، ومع Shi
 const leave = 'يحذفه مفتاح Delete، ويعيدك Esc إلى الأدوات.';
 
 const texts: Texts = {
-  dropTitle: 'الصق لقطة شاشة باستخدام ⌘V أو Ctrl+V، أو أفلِت صورة هنا',
+  dropTitle: 'الصق لقطة شاشة باستخدام \u200e⌘V أو Ctrl+V، أو أفلِت صورة هنا',
   choose: 'اختيار صورة',
   paste: 'لصق',
   local: 'تبقى الصورة في متصفحك ولا تُرفع أبدًا.',
   openFailed: 'لا يستطيع هذا المتصفح فتح الصورة. يُرجى تجربة PNG أو JPG.',
-  nothingToPaste: 'لا توجد صورة منسوخة، أو أن المتصفح لا يسمح بالوصول إليها. يُرجى تجربة ⌘V أو Ctrl+V.',
+  nothingToPaste: 'لا توجد صورة منسوخة، أو أن المتصفح لا يسمح بالوصول إليها. يُرجى تجربة \u200e⌘V أو Ctrl+V.',
   tools: {
-    select: 'تحديد', arrow: 'سهم', box: 'مربع', ellipse: 'دائرة', marker: 'تمييز',
+    select: 'تحديد', arrow: 'سهم', box: 'مستطيل', ellipse: 'دائرة', marker: 'تمييز',
     pen: 'قلم', text: 'نص', step: 'ترقيم', hide: 'إخفاء', crop: 'اقتصاص',
   },
   hints: {

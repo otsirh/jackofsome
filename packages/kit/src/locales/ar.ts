@@ -16,7 +16,7 @@ const texts: Texts = {
   saveFirst: 'إذا كنت تعمل على شيء ما، فيُرجى حفظه قبل إعادة التحميل.',
   outdated: 'أُنشئ الملف من دون تغييراتك الأخيرة. نزِّله من جديد.',
   onlyTaken: (names: string, count: number) => `يمكن هنا فتح ${count > 1 ? 'ملفين فقط' : 'ملف واحد فقط'} في كل مرة. تُرك كل ما عدا ${names} جانبًا.`,
-  others: (count: number) => `${count} أخرى`,
+  others: (count: number) => `غيرها (${count})`,
   fileFailures: {
     folder: 'هذا مجلد. يُرجى فتحه وإفلات الملف المطلوب منه.',
     nothing: 'لا يوجد في هذا المجلد ما يمكن فتحه هنا.',
