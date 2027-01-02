@@ -15,7 +15,13 @@ const texts: Texts = {
 
   box: 'Riquadro',
   remove: 'Elimina',
-  resize: 'Ridimensiona',
+  corners: ['Angolo in alto a sinistra', 'Angolo in alto a destra', 'Angolo in basso a destra', 'Angolo in basso a sinistra'],
+  removed: 'Eliminato.',
+  /** What the keyboard does with a box, and with a corner of it. */
+  keys: {
+    box: 'Per spostare usa i tasti freccia, con Maiusc a passi più grandi. Con Tab raggiungi gli angoli. Canc elimina ed Esc riporta agli strumenti.',
+    corner: 'Per spostare usa i tasti freccia, con Maiusc a passi più grandi.',
+  },
   undo: 'Annulla',
   redo: 'Ripristina',
   zoomIn: 'Ingrandisci',

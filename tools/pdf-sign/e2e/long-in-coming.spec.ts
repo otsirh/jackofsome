@@ -48,5 +48,5 @@ test('whoever places a typed signature is told when its font is long in coming, 
 
   font.letGo();
   await expect(dialog).toBeHidden();
-  await expect(sheet(page).getByRole('group', { name: 'Signature', exact: true })).toBeVisible();
+  await expect(sheet(page).getByRole('application', { name: 'Signature', exact: true })).toBeVisible();
 });

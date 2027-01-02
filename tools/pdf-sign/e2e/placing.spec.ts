@@ -31,7 +31,7 @@ async function openContract(page: Page, site: Site): Promise<void> {
 
 async function sign(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: 'Signature', exact: true }).click();
-  return page.getByRole('group', { name: 'Signature' });
+  return page.getByRole('application', { name: 'Signature' });
 }
 
 /** Clicks on page 1, at a place in points, and types there. Until Escape, more can be typed. */
@@ -44,7 +44,7 @@ async function startText(page: Page, site: Site, place: Place, text: string): Pr
 async function write(page: Page, site: Site, place: Place, text: string): Promise<Locator> {
   await startText(page, site, place, text);
   await page.keyboard.press('Escape');
-  return page.getByRole('group', { name: text });
+  return page.getByRole('application', { name: text });
 }
 
 /** How large something is, and how far each of its sides is from the same side of the page. Past the edge, that is less than 0. */
@@ -162,7 +162,7 @@ test('the arrow keys go on with a signature that was let go on another page', as
   const signature = await sign(page);
   const { x, y } = (await paper(page, 2).boundingBox())!;
   await drag(page, signature, { x: x + 150, y: y + 100 });
-  await expect(paper(page, 2).getByRole('group', { name: 'Signature' })).toBeFocused();
+  await expect(paper(page, 2).getByRole('application', { name: 'Signature' })).toBeFocused();
   const { left, top } = await onScreen(page, 2, signature);
   await page.keyboard.press('Shift+ArrowRight');
   await expect.poll(() => onScreen(page, 2, signature)).toBeNear({ left: left + 10, top }, 0.5);
@@ -275,7 +275,7 @@ test('the buttons over what stands at the right edge of a page are all in sight 
   await page.setViewportSize({ width: 390, height: 844 });
   await openContract(page, site);
   const remove = page.getByRole('button', { name: 'Delete', exact: true });
-  const check = page.getByRole('group', { name: 'Check' });
+  const check = page.getByRole('application', { name: 'Check' });
   const draft = page.getByRole('textbox', { name: 'Text' });
 
   await page.getByRole('button', { name: 'Check' }).click();

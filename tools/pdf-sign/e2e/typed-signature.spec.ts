@@ -17,7 +17,7 @@ test('Enter in the field for the name places the signature, once the input metho
 
   await name.press('Enter');
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('group', { name: 'Signature', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('application', { name: 'Signature', exact: true })).toHaveCount(1);
 });
 
 test('a name is written in one typeface, and offered only in a font that has all of its letters', async ({ page, site }) => {
@@ -45,5 +45,5 @@ test('a name is written in one typeface, and offered only in a font that has all
   await name.fill('Əliyev');
   await expect.poll(offered).toEqual(['one typeface']);
   await name.press('Enter');
-  await expect(page.getByRole('group', { name: 'Signature', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('application', { name: 'Signature', exact: true })).toHaveCount(1);
 });

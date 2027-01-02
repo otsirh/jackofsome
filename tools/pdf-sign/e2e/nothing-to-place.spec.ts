@@ -1,7 +1,7 @@
 import { expect, pdf, png, test, type Locator, type Page, type Site } from '@jackofsome/e2e';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const signatures = (page: Page) => page.getByRole('group', { name: 'Signature', exact: true });
+const signatures = (page: Page) => page.getByRole('application', { name: 'Signature', exact: true });
 
 /** Opens the dialog over a contract, for a signature that is made in this way. */
 async function sign(page: Page, site: Site, way: 'Draw' | 'Type' | 'Photo'): Promise<Locator> {

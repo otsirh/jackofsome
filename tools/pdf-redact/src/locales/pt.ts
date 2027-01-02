@@ -15,7 +15,13 @@ const texts: Texts = {
 
   box: 'Tarja',
   remove: 'Excluir',
-  resize: 'Redimensionar',
+  corners: ['Canto superior esquerdo', 'Canto superior direito', 'Canto inferior direito', 'Canto inferior esquerdo'],
+  removed: 'Excluído.',
+  /** What the keyboard does with a box, and with a corner of it. */
+  keys: {
+    box: 'Use as setas do teclado para mover, com Shift em passos maiores. Com Tab você chega aos cantos. Delete exclui, e Esc leva de volta às ferramentas.',
+    corner: 'Use as setas do teclado para mover, com Shift em passos maiores.',
+  },
   undo: 'Desfazer',
   redo: 'Refazer',
   zoomIn: 'Aumentar zoom',

@@ -15,7 +15,13 @@ const texts: Texts = {
 
   box: 'Recuadro',
   remove: 'Eliminar',
-  resize: 'Cambiar tamaño',
+  corners: ['Esquina superior izquierda', 'Esquina superior derecha', 'Esquina inferior derecha', 'Esquina inferior izquierda'],
+  removed: 'Eliminado.',
+  /** What the keyboard does with a box, and with a corner of it. */
+  keys: {
+    box: 'Usa las flechas del teclado para mover, con Mayús en pasos más grandes. Con Tab llegas a las esquinas. Supr elimina y Esc lleva de vuelta a las herramientas.',
+    corner: 'Usa las flechas del teclado para mover, con Mayús en pasos más grandes.',
+  },
   undo: 'Deshacer',
   redo: 'Rehacer',
   zoomIn: 'Acercar',

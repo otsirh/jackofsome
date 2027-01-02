@@ -54,5 +54,5 @@ test('where the button finds nothing more to cover, it says so', async ({ page, 
   await cover(page, site, SECOND);
   await again.click();
   await expect(page.getByText('No boxes were added. If any of it is still uncovered, cover it by hand')).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Box' })).toHaveCount(2);
+  await expect(page.getByRole('application', { name: 'Box' })).toHaveCount(2);
 });

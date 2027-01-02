@@ -26,7 +26,7 @@ async function redact(page: Page, site: Site, file: TestFile, width: number, box
     await page.keyboard.press('Escape');
     drawn.push({ x: (left - place.x) / point, y: (top - place.y) / point, width: (right - left) / point, height: (bottom - top) / point });
   }
-  await expect(page.getByRole('group', { name: 'Box' })).toHaveCount(boxes.length);
+  await expect(page.getByRole('application', { name: 'Box' })).toHaveCount(boxes.length);
   return { drawn, saved: await site.download(page.getByRole('button', { name: 'Download PDF' })) };
 }
 

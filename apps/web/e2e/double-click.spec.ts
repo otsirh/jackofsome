@@ -46,7 +46,7 @@ test.describe('a double click does what one click does', () => {
     await site.open('/pdf-redact');
     await site.drop(await contract('One'));
     await button(page, 'Box').dblclick();
-    await expect(page.getByRole('group', { name: 'Box' })).toHaveCount(1);
+    await expect(page.getByRole('application', { name: 'Box' })).toHaveCount(1);
   });
 
   test('pdf-sign: there is one signature, and not a second one over it', async ({ page, site }) => {

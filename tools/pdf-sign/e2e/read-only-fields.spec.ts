@@ -49,7 +49,7 @@ test('a click of a tool goes through a field that nobody can fill in, and onto t
   await page.getByRole('button', { name: 'Check', exact: true }).click();
   for (const [index, place] of Object.values(PLACES).entries()) {
     await site.clickAt(sheet, at(place), WIDTH);
-    await expect(page.getByRole('group', { name: 'Check', exact: true })).toHaveCount(index + 1);
+    await expect(page.getByRole('application', { name: 'Check', exact: true })).toHaveCount(index + 1);
   }
   await page.getByRole('button', { name: 'Text', exact: true }).click();
   await site.clickAt(sheet, [200, PLACES.kind.y + 15], WIDTH);

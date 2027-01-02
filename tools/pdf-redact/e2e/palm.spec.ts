@@ -6,7 +6,7 @@ test.use({ hasTouch: true });
 const WIDTH = 595;
 
 const paper = (page: Page) => page.getByRole('region', { name: 'Page 1', exact: true });
-const box = (page: Page) => page.getByRole('group', { name: 'Box' });
+const box = (page: Page) => page.getByRole('application', { name: 'Box' });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 /** Straight from one place to another, with a step for everything that a palm does meanwhile. */

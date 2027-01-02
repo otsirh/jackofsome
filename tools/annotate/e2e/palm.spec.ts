@@ -13,13 +13,13 @@ const WAVE = Array.from({ length: 25 }, (_, step): Place => [60 + step * 12, 120
 const canvas = (page: Page) => page.getByRole('img', { name: 'Image with annotations' });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 /** Everything that is drawn on the picture. */
-const shapes = (page: Page) => page.getByRole('group');
+const shapes = (page: Page) => page.getByRole('application');
 
 /** Draws a box with the mouse, which leaves it selected, and says where it is on the screen. */
 async function drawBox(page: Page, site: Site) {
   await button(page, 'Box').click();
   await site.drag(canvas(page), [100, 100], [300, 200], WIDTH);
-  const box = page.getByRole('group', { name: 'Box', exact: true });
+  const box = page.getByRole('application', { name: 'Box', exact: true });
   await expect(button(page, 'Top left corner')).toBeVisible();
   return { box, place: (await box.boundingBox())! };
 }

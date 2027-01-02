@@ -15,7 +15,13 @@ const texts: Texts = {
 
   box: 'Balken',
   remove: 'Löschen',
-  resize: 'Größe ändern',
+  corners: ['Ecke oben links', 'Ecke oben rechts', 'Ecke unten rechts', 'Ecke unten links'],
+  removed: 'Gelöscht.',
+  /** What the keyboard does with a box, and with a corner of it. */
+  keys: {
+    box: 'Zum Verschieben nimm die Pfeiltasten, mit der Umschalttaste geht es in größeren Schritten. Mit Tab kommst du zu den Ecken. Entf löscht, und Esc führt zurück zu den Werkzeugen.',
+    corner: 'Zum Verschieben nimm die Pfeiltasten, mit der Umschalttaste geht es in größeren Schritten.',
+  },
   undo: 'Rückgängig',
   redo: 'Wiederholen',
   zoomIn: 'Vergrößern',

@@ -13,7 +13,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 
 /** Where something is on the page of the screen, in points. */
 async function placeOf(page: Page, name: string) {
-  const [box, paper] = [(await page.getByRole('group', { name, exact: true }).boundingBox())!, (await sheet(page).boundingBox())!];
+  const [box, paper] = [(await page.getByRole('application', { name, exact: true }).boundingBox())!, (await sheet(page).boundingBox())!];
   const scale = paper.width / WIDTH;
   return { x: (box.x - paper.x) / scale, y: (box.y - paper.y) / scale, width: box.width / scale, height: box.height / scale };
 }

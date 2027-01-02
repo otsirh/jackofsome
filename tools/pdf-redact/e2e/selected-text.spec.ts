@@ -7,7 +7,7 @@ async function openSelected(page: Page, site: Site): Promise<{ paper: Locator; b
   await site.drop(await pdf('contract.pdf', ['Tenant: Maria Petrova', {}, {}, {}, {}]));
   const paper = page.getByRole('region', { name: 'Page 1', exact: true });
   await site.selectAll(paper);
-  return { paper, box: page.getByRole('group', { name: 'Box' }) };
+  return { paper, box: page.getByRole('application', { name: 'Box' }) };
 }
 
 test('a box is drawn and moved while everything on the page is selected', async ({ page, site }) => {

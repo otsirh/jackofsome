@@ -16,7 +16,13 @@ const texts: Texts = {
 
   box: 'Dreptunghi',
   remove: 'Șterge',
-  resize: 'Redimensionează',
+  corners: ['Colțul din stânga sus', 'Colțul din dreapta sus', 'Colțul din dreapta jos', 'Colțul din stânga jos'],
+  removed: 'Șters.',
+  /** What the keyboard does with a box, and with a corner of it. */
+  keys: {
+    box: 'Mută cu săgețile de pe tastatură, iar cu Shift în pași mai mari. Cu Tab ajungi la colțuri. Delete șterge, iar Esc te duce înapoi la instrumente.',
+    corner: 'Mută cu săgețile de pe tastatură, iar cu Shift în pași mai mari.',
+  },
   undo: 'Anulează',
   redo: 'Refă',
   zoomIn: 'Mărește',

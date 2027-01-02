@@ -15,7 +15,13 @@ const texts: Texts = {
 
   box: '黒塗り',
   remove: '削除',
-  resize: 'サイズ変更',
+  corners: ['左上の角', '右上の角', '右下の角', '左下の角'],
+  removed: '削除しました。',
+  /** What the keyboard does with a box, and with a corner of it. */
+  keys: {
+    box: '矢印キーで移動します。Shiftキーを押しながらだと大きく動きます。Tabキーで四隅に移ります。Deleteキーで削除し、Escキーでツールに戻ります。',
+    corner: '矢印キーで移動します。Shiftキーを押しながらだと大きく動きます。',
+  },
   undo: '取り消す',
   redo: 'やり直す',
   zoomIn: '拡大',

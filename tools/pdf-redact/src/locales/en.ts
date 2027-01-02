@@ -13,7 +13,13 @@ const texts = {
 
   box: 'Box',
   remove: 'Delete',
-  resize: 'Resize',
+  corners: ['Top left corner', 'Top right corner', 'Bottom right corner', 'Bottom left corner'],
+  removed: 'Deleted.',
+  /** What the keyboard does with a box, and with a corner of it. */
+  keys: {
+    box: 'The arrow keys move it, with Shift in larger steps. Tab takes you to its corners. Delete removes it, and Esc leads back to the tools.',
+    corner: 'The arrow keys move it, with Shift in larger steps.',
+  },
   undo: 'Undo',
   redo: 'Redo',
   zoomIn: 'Zoom in',

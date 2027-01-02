@@ -15,7 +15,7 @@ async function writeAddress(page: Page, site: Site): Promise<Locator> {
   await site.clickAt(layer(page), [100, 200], WIDTH);
   await page.keyboard.type(['Maria Petrova', 'Jack of Some Limited', '12 Alexander Nevsky Square', 'Third floor, second door', '1000 Sofia', 'Bulgaria'].join('\n'));
   await page.keyboard.press('Escape');
-  return page.getByRole('group', { name: 'Maria Petrova' });
+  return page.getByRole('application', { name: 'Maria Petrova' });
 }
 
 /** Where it lies on its page, in points. */
@@ -42,7 +42,7 @@ test('a pen and a mouse take a text elsewhere, whatever else lies on the screen'
   const take = async (tool: 'pen' | 'mouse', palm?: Palm, at = onText) => {
     await hands.write(tool, way, palm?.(hands, at));
     const after = await placeOf(text, layer(page));
-    await expect(page.getByRole('group')).toHaveCount(1);
+    await expect(page.getByRole('application')).toHaveCount(1);
     await button(page, 'Undo').click();
     await expect.poll(() => placeOf(text, layer(page))).toBeNear({ x, y });
     return after;

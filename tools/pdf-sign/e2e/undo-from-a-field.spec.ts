@@ -8,7 +8,7 @@ test('Ctrl+Z takes back what was done last, wherever the focus is: a tick in the
   }]));
   await page.getByRole('button', { name: 'Check', exact: true }).click();
   await site.clickAt(page.getByRole('region', { name: 'Page 1' }), [200, 300]);
-  const mark = page.getByRole('group', { name: 'Check' });
+  const mark = page.getByRole('application', { name: 'Check' });
   await expect(mark).toHaveCount(1);
 
   // After a click the focus is on the tick, and in Safari on nothing. The space bar is pressed where it is.

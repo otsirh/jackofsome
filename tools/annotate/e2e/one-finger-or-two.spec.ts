@@ -8,7 +8,7 @@ const TWO_FINGERS = 'Two fingers move the image.';
 const picture = (page: Page) => page.getByRole('img', { name: 'Image with annotations' });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 /** Everything that is drawn on the picture. */
-const marks = (page: Page) => page.getByRole('group');
+const marks = (page: Page) => page.getByRole('application');
 const hint = (page: Page) => page.locator('.hint');
 const scrolled = (page: Page) => page.evaluate(() => window.scrollY);
 /** And waits a moment. A finger that comes down while the page still moves only stops it. */

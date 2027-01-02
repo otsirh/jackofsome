@@ -112,7 +112,7 @@ test.describe('a text that is being typed is in the file, and the person goes on
     await expect(box).toBeHidden();
     expect(await isAsked(page)).toBe(false);
     await button(page, 'Undo').click();
-    await expect(page.getByRole('group', { name: 'Maria Petrova' })).toBeHidden();
+    await expect(page.getByRole('application', { name: 'Maria Petrova' })).toBeHidden();
     expect(await isAsked(page)).toBe(false);
   });
 

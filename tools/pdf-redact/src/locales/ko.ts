@@ -15,7 +15,13 @@ const texts: Texts = {
 
   box: '가림 상자',
   remove: '삭제',
-  resize: '크기 조절',
+  corners: ['왼쪽 위 모서리', '오른쪽 위 모서리', '오른쪽 아래 모서리', '왼쪽 아래 모서리'],
+  removed: '삭제했어요.',
+  /** What the keyboard does with a box, and with a corner of it. */
+  keys: {
+    box: '화살표 키로 옮기고, Shift 키를 함께 누르면 더 크게 움직여요. Tab 키를 누르면 모서리로 가요. Delete 키를 누르면 삭제되고, Esc 키를 누르면 도구로 돌아가요.',
+    corner: '화살표 키로 옮기고, Shift 키를 함께 누르면 더 크게 움직여요.',
+  },
   undo: '실행 취소',
   redo: '다시 실행',
   zoomIn: '확대',

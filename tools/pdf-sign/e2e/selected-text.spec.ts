@@ -10,7 +10,7 @@ test('a text is written and moved while everything on the page is selected', asy
   await page.getByRole('textbox', { name: 'Text' }).fill('Maria Petrova');
   await page.keyboard.press('Escape');
 
-  const text = page.getByRole('group', { name: 'Maria Petrova' });
+  const text = page.getByRole('application', { name: 'Maria Petrova' });
   const { x, y } = (await text.boundingBox())!;
   await site.selectAll(text);
   await site.drag(paper, [160, 203], [260, 303]);

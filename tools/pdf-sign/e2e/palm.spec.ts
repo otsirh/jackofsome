@@ -50,7 +50,7 @@ test('two fingers make the page larger, and leave what is under one of them wher
   const sheet = page.getByRole('region', { name: 'Page 1' });
   await page.getByRole('button', { name: 'Check', exact: true }).click();
   await site.clickAt(sheet.locator('[data-tool]'), [250, 200], 595);
-  const tick = page.getByRole('group', { name: 'Check' });
+  const tick = page.getByRole('application', { name: 'Check' });
   /** On the sheet, which moves under the glass when it is made larger. */
   const place = async () => {
     const [inner, outer] = [(await tick.boundingBox())!, (await sheet.boundingBox())!];

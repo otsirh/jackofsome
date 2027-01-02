@@ -10,8 +10,8 @@ const shot = png('screen.png', WIDTH, HEIGHT, (x, y) => (isName(x, y) && (x + y)
 const canvas = (page: Page) => page.getByRole('img', { name: 'Image with annotations' });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 /** What is drawn on the picture, by the name that a screen reader says. */
-const shape = (page: Page, name: string) => page.getByRole('group', { name, exact: true });
-const shapes = (page: Page) => page.getByRole('group');
+const shape = (page: Page, name: string) => page.getByRole('application', { name, exact: true });
+const shapes = (page: Page) => page.getByRole('application');
 const hint = (page: Page) => page.locator('main p').last();
 
 /** Opens a picture the way a person does who has only a keyboard. */

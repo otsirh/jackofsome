@@ -15,7 +15,13 @@ const texts: Texts = {
 
   box: 'Kutu',
   remove: 'Sil',
-  resize: 'Yeniden boyutlandır',
+  corners: ['Sol üst köşe', 'Sağ üst köşe', 'Sağ alt köşe', 'Sol alt köşe'],
+  removed: 'Silindi.',
+  /** What the keyboard does with a box, and with a corner of it. */
+  keys: {
+    box: 'Ok tuşlarıyla taşıyın, daha büyük adımlar için Shift tuşunu basılı tutun. Tab tuşu köşelerine götürür. Delete siler, Esc araçlara geri götürür.',
+    corner: 'Ok tuşlarıyla taşıyın, daha büyük adımlar için Shift tuşunu basılı tutun.',
+  },
   undo: 'Geri al',
   redo: 'Yinele',
   zoomIn: 'Yakınlaştır',

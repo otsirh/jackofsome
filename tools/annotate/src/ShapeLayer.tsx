@@ -70,7 +70,10 @@ export function keysFor(shape: Shape): Keys {
   return isArea(shape) ? 'area' : shape.kind === 'arrow' || shape.kind === 'text' ? shape.kind : 'other';
 }
 
-/** One shape. While it is selected, its corners or its ends can be gone to as well. The arrow keys that move the whole of it are for the window. */
+/**
+ * One shape. While it is selected, its corners or its ends can be gone to as well. The arrow keys that move the whole of it are
+ * for the window. Only in an `application` a screen reader leaves them to the page, and does not read the next letter with them.
+ */
 export function ShapeElement({ shape, place, name, keys, selected, className = '', view, scale, keysId, onSelect, onEnter, onChange }: Shown & {
   shape: Shape;
   place: Rect;
@@ -101,7 +104,7 @@ export function ShapeElement({ shape, place, name, keys, selected, className = '
     <div
       className={`${css.shape} ${className}`} data-shape={shape.id} data-outlined={(selected && points.length === 0) || undefined}
       style={{ left: (box.x - view.x) * scale, top: (box.y - view.y) * scale, width: box.width * scale, height: box.height * scale }}
-      role="group" tabIndex={0} aria-label={name} aria-describedby={`${keysId}-${keys}`}
+      role="application" tabIndex={0} aria-label={name} aria-describedby={`${keysId}-${keys}`}
       onFocus={onSelect}
       onKeyDown={(event) => {
         if (event.key !== 'Enter' || !onEnter) return;

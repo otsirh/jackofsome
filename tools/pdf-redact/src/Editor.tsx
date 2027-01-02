@@ -5,7 +5,7 @@ import {
   useUnsavedGuard, useUpToDate, type History, type Way,
 } from '@jackofsome/kit';
 import { ACTUAL_SIZE, PageCanvas, pdfMessages, PrintInstead, useZoom, visibleCenter } from '@jackofsome/pdf';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { moveWithin, type Box, type Rect } from './boxes.ts';
 import { Icon } from './Icon.tsx';
 import { messages } from './messages.ts';
@@ -218,6 +218,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
 
   // ----------------------------------------------------------------- render
 
+  const zoom = formatPercent(scale / ACTUAL_SIZE, lang);
+  const keysId = useId();
   const busy = progress === 'checking' ? t.checking : progress && t.redacting(progress.page, progress.pages);
 
   return (
@@ -273,6 +275,8 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
         <p>{t.pictures}</p>
         <HintPlace next={waiting && (waiting === 'mouse' ? t.opposite.click : t.opposite.tap)}><p>{t.hint}</p></HintPlace>
       </Notices>
+      <span id={`${keysId}-box`} hidden>{t.keys.box}</span>
+      <span id={`${keysId}-corner`} hidden>{t.keys.corner}</span>
 
       <div className={css.viewer} ref={viewer}>
         {pdf.pages.map((size, page) => {
@@ -295,6 +299,7 @@ export function Editor({ pdf, onClose }: { pdf: OpenedPdf; onClose: () => void }
                 onShown={(shown) => void (shown === 'whole' ? notWhole.current.delete(page) : notWhole.current.add(page))}
               />
               <PageLayer
+                keysId={keysId}
                 size={size}
                 scale={scale}
                 boxes={own}
