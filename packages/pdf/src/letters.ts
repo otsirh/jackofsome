@@ -121,6 +121,30 @@ export function lookUpFonts({ prototype }: { prototype: TextReader }): void {
   };
 }
 
+/** What the worker takes two fonts for one by. */
+interface FontChooser {
+  /** `hash` is short for what the fonts are compared by, and empty if they are not compared. */
+  preEvaluateFont: (font: Dict) => { dict: Dict; composite: boolean; hash: string };
+}
+
+/**
+ * Has pdf.js tell two fonts apart that differ only in how wide their letters are if nothing else is said, or in where they
+ * stand in a line that goes down. What a file says of a font as a whole, several fonts can share. pdf.js takes those for one if
+ * they are the same in what it compares, and it does not compare any of that. The letters of the one then stood where those of
+ * the other belong.
+ *
+ * This runs in the worker as well.
+ */
+export function tellFontsApart({ prototype }: { prototype: FontChooser }): void {
+  const { preEvaluateFont } = prototype;
+  const say = (value: unknown): string => (Array.isArray(value) ? `[${value.map(say)}]` : String(value));
+  prototype.preEvaluateFont = function (font) {
+    const found = preEvaluateFont.call(this, font);
+    if (found.hash && found.composite) found.hash += say(['DW', 'DW2', 'W2'].map((key) => found.dict.get(key)));
+    return found;
+  };
+}
+
 /** What draws in pdf.js, as far as it is about letters. */
 export interface Writer {
   ctx: CanvasRenderingContext2D;

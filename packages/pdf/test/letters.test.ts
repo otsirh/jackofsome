@@ -1,4 +1,4 @@
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { afterEach, expect, test, vi } from 'vitest';
 import { outsideFont, rawPages, rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';
 import { changedPages } from '../src/changed.ts';
@@ -118,4 +118,29 @@ test.each(['Anything', '3'])('a page is not taken for another one because the ne
     ...outsideFont(10, { ...ANY, name }),
   }).bytes)) as [Uint8Array, Uint8Array];
   expect(await changedPages({ bytes: original, password: null }, made, [0])).toEqual([]);
+});
+
+test.each([
+  ['how wide their letters are', 'H', '', '/DW 500'],
+  ['how far a line goes down with each letter', 'V', '', '/DW2 [880 -500]'],
+  ['where the letters stand in such a line', 'V', '/W2 [0 65535 -1000 500 880]', '/W2 [0 65535 -1000 100 880]'],
+])('two fonts that share what the file says of them as a whole are two if they differ in %s', async (_, way, one, other) => {
+  const encoding = `UniJIS-UCS2-${way}`;
+  const [first, second] = [outsideFont(10, { ...JAPANESE, encoding, widths: one }), outsideFont(20, { ...JAPANESE, encoding, widths: other })];
+  // The second has no description of its own. Of what is said twice, the last one counts.
+  second[21] = second[21]!.replace('/FontDescriptor 22 0 R', '/FontDescriptor 12 0 R').replace('/DW 1000', other.startsWith('/DW ') ? '' : '/DW 1000');
+  const { bytes } = rawPdf('two-fonts.pdf', {
+    1: '<< /Type /Catalog /Pages 2 0 R >>',
+    2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R /Resources << /Font << /F1 10 0 R /F2 20 0 R >> >> >>',
+    4: stream('BT /F1 10 Tf <76F4> Tj ET BT /F2 10 Tf <76F4> Tj ET'),
+    ...first,
+    ...second,
+  });
+  const opened = await getDocument({ data: bytes, verbosity: 0, cMapUrl: `${PDFJS}cmaps/` }).promise;
+  const { fnArray, argsArray } = await (await opened.getPage(1)).getOperatorList();
+  const shown = argsArray.filter((_, step) => fnArray[step] === OPS.showText).map(([[{ width, vmetric }]]) => ({ width, vmetric: vmetric && [...vmetric] }));
+  await opened.loadingTask.destroy();
+  expect(shown).toHaveLength(2);
+  expect(shown[1]).not.toEqual(shown[0]);
 });

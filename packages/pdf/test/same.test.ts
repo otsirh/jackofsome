@@ -136,6 +136,27 @@ test.each(Object.entries(OTHER))('two pages that differ in %s share all but that
   expect(count(before) - count(after)).toBe(gone);
 });
 
+test('what a font says of itself as a whole goes only to fonts that are the same in everything else', async () => {
+  /** A font in Japanese for lines that go down. It is not in the file. */
+  const font = (doc: PDFDocument, entries: Entries) => {
+    const descriptor = put(doc, { Type: 'FontDescriptor', FontName: 'MS-Mincho', Flags: 6 });
+    const below = put(doc, { Type: 'Font', Subtype: 'CIDFontType0', BaseFont: 'MS-Mincho', FontDescriptor: descriptor, W2: put(doc, [1, [-500, 500, 880]]), ...entries });
+    return put(doc, { Type: 'Font', Subtype: 'Type0', BaseFont: 'MS-Mincho', Encoding: 'UniJIS-UCS2-V', DescendantFonts: [below] });
+  };
+  const { before, after } = await onceIn((doc) => {
+    for (const entries of [{}, { DW2: [880, -500] }, {}, { DW2: [880, -500] }]) pageWith(doc, { Font: { F1: font(doc, entries) } });
+  });
+  expectTheSame(before, after);
+  const fonts = after.getPages().map(({ node }) => node.Resources()!.lookup(n('Font'), PDFDict).get(n('F1')));
+  expect(fonts[2]).toBe(fonts[0]);
+  expect(fonts[3]).toBe(fonts[1]);
+  const descriptors = fonts.slice(0, 2).map((ref) => after.context.lookup(ref, PDFDict).lookup(n('DescendantFonts'), PDFArray).lookup(0, PDFDict).get(n('FontDescriptor')));
+  // pdf.js takes two fonts for one that share this, and does not see what is different about them.
+  expect(descriptors[1]).not.toBe(descriptors[0]);
+  // All else is there once: two of the four fonts are gone, with what they say of themselves, and of the other two one list.
+  expect(count(before) - count(after)).toBe(2 * 4 + 1);
+});
+
 test('drawings on different layers stay apart, and on the same layer they do not', async () => {
   const { before, after } = await onceIn((doc) => {
     const layers = [0, 1].map(() => put(doc, { Type: 'OCG', Name: PDFString.of('Draft') }));

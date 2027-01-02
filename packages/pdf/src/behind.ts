@@ -1,5 +1,5 @@
 import { REFUSING } from './endless.ts';
-import { lookUpFonts, tellLanguages, tellUnknown } from './letters.ts';
+import { lookUpFonts, tellFontsApart, tellLanguages, tellUnknown } from './letters.ts';
 import { areCounted, isOnlyRoom, markUnnamed } from './unnamed.ts';
 
 /**
@@ -11,5 +11,6 @@ export const BEHIND = [
   `(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, FontRendererFactory, ${areCounted}, ${isOnlyRoom});`,
   `(${tellUnknown})(PartialEvaluator);`,
   `(${lookUpFonts})(PartialEvaluator);`,
+  `(${tellFontsApart})(PartialEvaluator);`,
   REFUSING,
 ].join('\n');

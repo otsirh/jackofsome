@@ -6,6 +6,8 @@ const name = PDFName.of;
 
 /** Behind these entries is what pages and drawings are drawn with: fonts, pictures, other drawings, colour spaces. */
 const DRAWN_WITH = ['Resources', 'DR', 'Group'].map(name);
+/** What a font says of itself as a whole: its name, its file, how high its letters are. */
+const DESCRIPTOR = name('FontDescriptor');
 /** Objects point to others, and those to others again. Nothing real goes as deep as this. */
 const DEEPEST = 100;
 
@@ -18,6 +20,10 @@ const DEEPEST = 100;
  * same if they say the same and hold the same bytes, and if all that they point to is the same as well. A page, a note,
  * a field, a layer or a part of the structure is told from another by which object it is, however alike the two are. So
  * those stay apart, and what points to one of them is never the same as what points to another.
+ *
+ * What a font says of itself as a whole goes only to fonts that are the same in everything else. If two fonts share it, pdf.js,
+ * and with it Firefox, can take them for one: it compares some of what they say, and not how wide their letters are if nothing
+ * else is said, nor where they stand in a line that goes down. The letters of the one then stood where those of the other belong.
  */
 export async function keepOnce({ context }: PDFDocument): Promise<void> {
   const apart = await findApart(context);
@@ -27,25 +33,30 @@ export async function keepOnce({ context }: PDFDocument): Promise<void> {
   const firsts = new Map<string, PDFRef>();
   const kept = new Map<PDFRef, PDFRef>();
 
-  /** What is kept in the place of an object: the first that is the same, or the object itself. */
-  const keptFor = (ref: PDFRef, depth: number): PDFRef => {
+  /** What is kept in the place of an object: the first that is the same, and for the same `use`, or the object itself. */
+  const keptFor = (ref: PDFRef, depth: number, use: string): PDFRef => {
     if (apart.has(ref) || kept.has(ref) || depth > DEEPEST) return kept.get(ref) ?? ref;
     // It stands for itself until more is known. So what leads back to itself is like nothing else.
     kept.set(ref, ref);
     const object = context.lookup(ref);
     pointToFirsts(object, depth);
     if (isLikeNoOther(object)) return ref;
-    const said = object instanceof PDFRawStream ? `${inShort(object.contents) ?? ref} ${object.dict}` : String(object);
+    const said = `${object instanceof PDFRawStream ? `${inShort(object.contents) ?? ref} ${object.dict}` : object}${use}`;
     const first = firsts.get(said) ?? ref;
     firsts.set(said, first);
     kept.set(ref, first);
     return first;
   };
   /** Gives back what is to stand in the place of an object. By then all that is in it points to the first of its kind, so that the same words mean the same. */
-  const pointToFirsts = (object: PDFObject | undefined, depth: number): PDFObject | undefined => {
-    if (object instanceof PDFRef) return keptFor(object, depth + 1);
+  const pointToFirsts = (object: PDFObject | undefined, depth: number, use = ''): PDFObject | undefined => {
+    if (object instanceof PDFRef) return keptFor(object, depth + 1, use);
     if (object instanceof PDFStream) pointToFirsts(object.dict, depth);
-    if (object instanceof PDFDict) for (const [key, value] of object.entries()) object.set(key, pointToFirsts(value, depth + 1)!);
+    if (object instanceof PDFDict) {
+      const entries = object.entries().filter(([key]) => key !== DESCRIPTOR);
+      for (const [key, value] of entries) object.set(key, pointToFirsts(value, depth + 1)!);
+      const descriptor = object.get(DESCRIPTOR);
+      if (descriptor) object.set(DESCRIPTOR, pointToFirsts(descriptor, depth + 1, entries.map(([key]) => `${key} ${object.get(key)}`).join(' '))!);
+    }
     if (object instanceof PDFArray) for (const [index, value] of object.asArray().entries()) object.set(index, pointToFirsts(value, depth + 1)!);
     return object;
   };

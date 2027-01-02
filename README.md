@@ -817,7 +817,10 @@ While it reads the text of a page, pdf.js keeps a font for as long as its name a
 on the page has fonts of its own, and its `F1` is mostly another one than that of the page around it. So its letters
 were read as others. pdf-redact did not find a name in there, or not the one that was covered there on the other pages,
 and said that it was gone. Now the fonts of a drawing are looked up anew (`lookUpFonts()` in `letters.ts`). What is
-drawn was always right. All that is put behind pdf.js like this is in `behind.ts`. The unit tests read PDFs with it too
+drawn was always right. pdf.js also takes two fonts for one if they share what the file says of them as a whole and do
+not differ in what it compares. It does not compare how wide all letters are without a width of their own, nor where
+they stand in a line that goes down, so the letters of the one could stand where those of the other belong. Now it does
+(`tellFontsApart()`). All that is put behind pdf.js like this is in `behind.ts`. The unit tests read PDFs with it too
 (`packages/pdf/test/ownWorker.ts`), and one that takes the plain worker of pdf.js instead fails.
 
 Some programs fill in the fields of a form and leave the drawing of that to whoever opens the file. Preview does it,
@@ -2743,6 +2746,8 @@ quick, by a few rules:
 - Only what pages are drawn with is taken together, and only if everything that it leads to is the same as well, to the
   last byte. A page, a note, a field, a layer or a part of the structure is told from another by which object it is. So
   these stay apart however alike they are, and so does a drawing that the structure finds by its number.
+- What a font says of itself as a whole goes only to fonts that are the same in everything else. Firefox shows PDFs with
+  pdf.js too, and can take two fonts that share it for one. Japanese letters in lines that go down had moved like that.
 - A stream says in its second byte how much effort went into packing it. If it was the usual effort, packing it again
   would gain about 1 %, so it is not even unpacked.
 - A stream that is damaged or breaks off stays byte for byte, because each reader makes something else of it. So does
