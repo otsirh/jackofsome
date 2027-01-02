@@ -1,7 +1,7 @@
 import { PDFDict, PDFName } from '@cantoo/pdf-lib';
 import { load } from '@jackofsome/pdf/write';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
-import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { expect, test, vi } from 'vitest';
 import { rawPages, rawPdf, stream } from '../../../packages/e2e/src/samples/rawPdf.ts';
 import { exportPdf } from '../src/engine/export.ts';

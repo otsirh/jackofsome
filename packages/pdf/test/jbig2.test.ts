@@ -1,7 +1,7 @@
 import { drawObject, PDFDocument } from '@cantoo/pdf-lib';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
-import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import './ownWorker.ts';
 import { expect, test } from 'vitest';
 import { jbig2 } from '../src/jbig2.ts';
 import { TOLD_APART } from '../src/shown.ts';

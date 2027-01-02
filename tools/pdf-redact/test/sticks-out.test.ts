@@ -3,7 +3,7 @@ import { LangContext } from '@jackofsome/kit';
 import { stepsOf } from '@jackofsome/pdf';
 import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
-import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { createElement } from 'react';
 import { prerender } from 'react-dom/static';
 import { describe, expect, test, vi } from 'vitest';

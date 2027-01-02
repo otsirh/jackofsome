@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { PDFDocument, PDFHexString, PDFName, PDFString, StandardFonts } from '@cantoo/pdf-lib';
 import { AnnotationMode, getDocument, OPS, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
-import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import './ownWorker.ts';
 import { afterEach, expect, test, vi } from 'vitest';
 import { outsideFont, rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';
 import { draw, stepsOf } from '../src/draw.ts';

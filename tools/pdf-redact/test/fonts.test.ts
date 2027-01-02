@@ -1,5 +1,5 @@
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
-import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
 import { changedPages } from '@jackofsome/pdf/changed';
 import { PageCopier } from '@jackofsome/pdf/copy';

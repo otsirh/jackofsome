@@ -1,5 +1,4 @@
 import { decodePDFRawStream, PDFDocument, PDFRawStream, type PDFObject } from '@cantoo/pdf-lib';
-import { readFileSync } from 'node:fs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, test, vi } from 'vitest';
 import { stream } from '../../e2e/src/samples/rawPdf.ts';
@@ -8,17 +7,13 @@ import { Cff } from '../src/fonts/cff.ts';
 import { cutFonts } from '../src/fonts/index.ts';
 import { TrueType } from '../src/fonts/truetype.ts';
 import { Type1 } from '../src/fonts/type1.ts';
-import { tellUnknown } from '../src/letters.ts';
 import { shownIn, TOLD_APART } from '../src/shown.ts';
-import { areCounted, markUnnamed } from '../src/unnamed.ts';
 import { cff } from './cff.ts';
 import { advanceOf, box, called, descriptor, document, fontFile, inOrder, join, lookup, outlines, PROGRAMS, sizeOf, toUnicode, trueType, words } from './fonts.ts';
+import './ownWorker.ts';
 import { numbers, type1 } from './type1.ts';
 
 vi.stubGlobal('document', { baseURI: 'https://jackofsome.example/' });
-// Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself, here with what the site adds to it.
-const script = `${readFileSync(`${process.cwd()}/node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs`, 'utf8')}\n(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, ${areCounted}, FontRendererFactory);\n(${tellUnknown})(PartialEvaluator);\n//# sourceURL=worker.js`;
-await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(script).toString('base64')}`);
 
 type Objects = Parameters<typeof document>[2];
 

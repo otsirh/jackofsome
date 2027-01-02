@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
-import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import './ownWorker.ts';
 import { describe, expect, test, vi } from 'vitest';
 import { grain, jpeg } from '../../e2e/src/samples/pictures.ts';
 import { rawPages, rawPdf, stream, type RawOptions } from '../../e2e/src/samples/rawPdf.ts';

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { AnnotationMode, getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
-import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { describe, expect, test, vi } from 'vitest';
 import { exportPdf, LeftOutError } from '../src/engine/export.ts';
 import { openPdf, type OpenedPdf } from '../src/engine/open.ts';

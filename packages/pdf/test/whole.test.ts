@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { deflateSync } from 'node:zlib';
 import { getDocument, PDFWorker, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
-import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import './ownWorker.ts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { rawPdf, stream, type Stream } from '../../e2e/src/samples/rawPdf.ts';
 import { lyingOn, tellValues } from '../src/lying.ts';

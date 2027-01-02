@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
-import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import '../../../packages/pdf/test/ownWorker.ts';
 import { changedPages } from '@jackofsome/pdf/changed';
 import { describe, expect, test, vi } from 'vitest';
 import { damaged, lacking, overlooked, repeated, turnedDown } from '../../../packages/pdf/test/damaged.ts';

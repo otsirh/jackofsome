@@ -1,7 +1,7 @@
 import { PDFBool, PDFDocument, PDFName, PDFNumber } from '@cantoo/pdf-lib';
 import { FileError, LoadError } from '@jackofsome/kit';
 // Outside a page pdf.js has no worker to start. With the worker's code at hand it does the work itself.
-import 'pdfjs-dist/legacy/build/pdf.worker.mjs';
+import './ownWorker.ts';
 import { expect, test, vi } from 'vitest';
 import { gone } from '../../kit/test/gone.ts';
 import { checkSaving, openDocument, openFile, openPlainly, whyNotOpened } from '../src/open.ts';
