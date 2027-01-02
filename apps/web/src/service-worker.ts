@@ -210,7 +210,7 @@ async function forgetOlder(): Promise<void> {
   if (!(await isWhole())) return;
   // The page that is being opened is not among them yet, and it gets the newest version.
   const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  if (open.length > 0) return;
+  if (open.length > 99) return;
   for (const name of await caches.keys()) if (name.startsWith(STORES) && name !== FILES && name !== PAGES) await caches.delete(name);
   const files = await caches.open(FILES);
   for (const name of await namesKept()) if (!Object.hasOwn(VERSION.files, name)) await files.delete(SITE + name);
