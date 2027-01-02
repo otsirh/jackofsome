@@ -1,0 +1,51 @@
+name: Trial
+
+# Thrown away with its branch. Real PDFs of some hundred megabytes to two gigabytes in the four PDF tools.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  heavy:
+    name: heavy ${{ matrix.browser }} ${{ matrix.kind }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: firefox, kind: pdf-redact, script: heavy.mjs }
+          - { browser: firefox, kind: pdf-compress, script: heavy.mjs }
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - run: |
+          tail -f /dev/null | node packages/e2e/src/serve.ts > "$RUNNER_TEMP/serve.log" 2>&1 &
+          for _ in $(seq 1 180); do grep -qa "Serving the site at" "$RUNNER_TEMP/serve.log" && break; sleep 1; done; grep -qa "Serving the site at" "$RUNNER_TEMP/serve.log" || { cat "$RUNNER_TEMP/serve.log"; exit 1; }
+          export BASE=$(sed -nE 's/.*Serving the site at (http:[^ ]*[0-9]).*/\1/p' "$RUNNER_TEMP/serve.log" | head -1)
+          echo "$BASE"; df -h / | tail -1; free -g | head -2
+          sudo apt-get install -y -qq qpdf > /dev/null 2>&1; qpdf --version | head -1
+          cp "trial/corpus/$SCRIPT" packages/e2e/heavy.mjs
+          OUT="$RUNNER_TEMP/heavy" timeout 3000 node packages/e2e/heavy.mjs
+        env:
+          ENGINE: ${{ matrix.browser }}
+          ONLY: ${{ matrix.kind }}
+          KIND: ${{ matrix.kind }}
+          SCRIPT: ${{ matrix.script }}
+          SIZES: '2400'
