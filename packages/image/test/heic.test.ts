@@ -17,6 +17,9 @@ let asked: string[];
 let workers: StandInWorker[];
 /** Whether this browser can run libheif's program. */
 let runs: boolean;
+/** How many times the program has been started, and how many photos it breaks at. */
+let starts: number;
+let breaks: number;
 
 const PROGRAM = [0, 0x61, 0x73, 0x6d, 1, 0, 0, 0];
 const FIRST_SCRIPT = '/assets/index-old.js';
@@ -30,12 +33,22 @@ vi.mock('react', async (original) => ({ ...(await original<object>()), useSyncEx
 vi.mock('libheif-js/libheif-wasm/libheif.js', () => ({
   default({ wasmBinary }: { wasmBinary: ArrayBuffer }) {
     if (!runs || new Uint8Array(wasmBinary)[1] !== PROGRAM[1]) throw new Error('Aborted(CompileError)');
-    return { HeifDecoder: class {
-      /** A photo is as wide as its first byte says. In a broken one there is no picture. */
-      decode([width]: Uint8Array) {
-        return width ? [{ get_width: () => width, get_height: () => 1, is_primary: () => true, display: (target: unknown, done: (result: unknown) => void) => done(target), free() {} }] : [];
-      }
-    } };
+    starts++;
+    return {
+      HeifDecoder: class {
+        /** A photo is as wide as its first byte says. In a broken one there is no picture. */
+        decode([width]: Uint8Array) {
+          return width ? [{ handle: width, get_width: () => width, get_height: () => 1, is_primary: () => true, free() {} }] : [];
+        }
+      },
+      heif_js_decode_image2(width: number) {
+        if (breaks-- > 0) throw new Error('memory access out of bounds');
+        return { channels: [{ data: new Uint8Array(width * 4), stride: width * 4 }] };
+      },
+      heif_image_release() {},
+      heif_colorspace: {},
+      heif_chroma: {},
+    };
   },
 }));
 
@@ -85,7 +98,7 @@ let decodeHeic: (file: Blob, givenUp?: AbortSignal) => Promise<{ width: number }
 let useMissing: () => LoadError | null;
 
 beforeEach(async () => {
-  [script, program, latest, asked, workers, runs, meanwhile] = ['file', 'file', FIRST_SCRIPT, [], [], true, () => {}];
+  [script, program, latest, asked, workers, runs, starts, breaks, meanwhile] = ['file', 'file', FIRST_SCRIPT, [], [], true, 0, 0, () => {}];
   vi.stubGlobal('Worker', StandInWorker);
   vi.stubGlobal('ImageData', class { constructor(readonly data: unknown, readonly width: number) {} });
   vi.stubGlobal('createImageBitmap', async ({ width }: { width: number }) => ({ width }));
@@ -128,6 +141,20 @@ test('a photo that is broken is not blamed on the network, and the next one open
   expect(await outcome(broken())).toBe('cannot be opened');
   expect(await outcome(photo(3))).toBe(3);
   expect(workers).toHaveLength(1);
+});
+
+test('a decoder that breaks at a photo is started anew and has another try, without a word', async () => {
+  breaks = 1;
+  expect(await Promise.all([outcome(photo(3)), outcome(photo(4))])).toEqual([3, 4]);
+  expect(starts).toBe(2);
+  expect(workers).toHaveLength(1);
+});
+
+test('a photo that breaks it each time cannot be opened, and the next one opens', async () => {
+  breaks = 2;
+  expect(await outcome(photo(3))).toBe('cannot be opened');
+  expect(await outcome(photo(4))).toBe(4);
+  expect(starts).toBe(3);
 });
 
 test('nor is a browser that cannot run the decoder', async () => {

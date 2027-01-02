@@ -5,52 +5,104 @@ import { heicColorSpace } from './sniff.ts';
 export type Message = ArrayBuffer | { id: number; bytes: ArrayBuffer };
 export type Reply = { id: number; bitmap: ImageBitmap } | { id: number; error: string };
 
-/** The part of libheif's JavaScript layer used here. Its own types describe only the layer below it. */
+/** The parts of libheif's JavaScript layer used here, and of the one below it. The types that come with it describe only the latter. */
 interface HeifImage {
+  readonly handle: unknown;
   get_width(): number;
   get_height(): number;
   is_primary(): boolean;
-  /** Fills `target.data` with RGBA, then calls back with the target, or with null on failure. */
-  display(target: { data: Uint8ClampedArray; width: number; height: number }, done: (result: unknown) => void): void;
   free(): void;
 }
+interface HeifDecoder {
+  /** What it was given before is freed then. */
+  decode(bytes: Uint8Array): HeifImage[];
+}
 interface Libheif {
-  HeifDecoder: new () => { decode(bytes: Uint8Array): HeifImage[] };
+  HeifDecoder: new () => HeifDecoder;
+  heif_colorspace: { heif_colorspace_RGB: unknown };
+  heif_chroma: { heif_chroma_interleaved_RGBA: unknown };
+  /** The pixels of an image, or what is wrong with it. They are in one channel, and its rows can be longer than they are wide. */
+  heif_js_decode_image2(handle: unknown, colors: unknown, order: unknown): Decoded | { code: unknown } | undefined;
+  heif_image_release(image: unknown): void;
+}
+interface Decoded {
+  image: unknown;
+  channels: { data: Uint8Array; stride: number }[];
 }
 
-async function decode(libheif: Libheif, bytes: Uint8Array): Promise<ImageBitmap> {
-  const images = new libheif.HeifDecoder().decode(bytes);
-  try {
-    // A file can hold several pictures, such as the frames of a burst. One of them is the main one.
-    const image = images.find((candidate) => candidate.is_primary()) ?? images[0];
-    if (!image) throw new Error('libheif found no image in the file');
-    // Already turned the right way up: libheif applies the rotation the file asks for.
-    const width = image.get_width();
-    const height = image.get_height();
-    const data = new Uint8ClampedArray(width * height * 4);
-    await new Promise<void>((resolve, reject) => {
-      image.display({ data, width, height }, (result) => (result ? resolve() : reject(new Error('libheif could not decode the image'))));
-    });
-    return await createImageBitmap(new ImageData(data, width, height, { colorSpace: heicColorSpace(bytes) }));
-  } finally {
-    for (const image of images) image.free();
+/** The file is to blame, and not libheif. */
+class Unreadable extends Error {}
+
+/** One decoder reads all files, one after another. Each new one would keep its file until the worker ends. */
+class Program {
+  private readonly libheif: Libheif;
+  private readonly decoder: HeifDecoder;
+
+  constructor(wasmBinary: ArrayBuffer) {
+    // The build starts at once when it is handed the program.
+    this.libheif = factory({ wasmBinary }) as unknown as Libheif;
+    this.decoder = new this.libheif.HeifDecoder();
+  }
+
+  read(bytes: Uint8Array): ImageData {
+    const images = this.decoder.decode(bytes);
+    try {
+      // A file can hold several pictures, such as the frames of a burst. One of them is the main one.
+      const image = images.find((candidate) => candidate.is_primary()) ?? images[0];
+      if (!image) throw new Unreadable('libheif found no image in the file');
+      return this.pixelsOf(image, heicColorSpace(bytes));
+    } finally {
+      for (const image of images) image.free();
+    }
+  }
+
+  /**
+   * Already turned the right way up: libheif applies the rotation the file asks for. Its JavaScript layer has a `display()` for
+   * this. That one begins later, by itself, and if it fails on the way nobody is told. Whoever waits for the photo would wait forever.
+   */
+  private pixelsOf(image: HeifImage, colorSpace: PredefinedColorSpace): ImageData {
+    const { libheif } = this;
+    const [width, height] = [image.get_width(), image.get_height()];
+    const decoded = libheif.heif_js_decode_image2(image.handle, libheif.heif_colorspace.heif_colorspace_RGB, libheif.heif_chroma.heif_chroma_interleaved_RGBA);
+    if (!decoded || 'code' in decoded) throw new Unreadable('libheif could not decode the image');
+    try {
+      const [{ data, stride } = { data: new Uint8Array(), stride: 0 }] = decoded.channels;
+      const row = width * 4;
+      // In a damaged file the image may be there, but not how large it is.
+      if (row === 0 || stride < row || data.length < stride * height) throw new Unreadable('libheif could not tell the size of the image');
+      const pixels = new Uint8ClampedArray(row * height);
+      for (let y = 0; y < height; y++) pixels.set(data.subarray(y * stride, y * stride + row), y * row);
+      return new ImageData(pixels, width, height, { colorSpace });
+    } finally {
+      libheif.heif_image_release(decoded.image);
+    }
   }
 }
 
-let program: ArrayBuffer;
-let libheif: Libheif | null = null;
+let wasm: ArrayBuffer;
+let program: Program | null = null;
+
+/** Where libheif itself breaks, there is no telling what is left of it. It is started anew then, and has another try. */
+function read(bytes: Uint8Array, isLastTry = false): ImageData {
+  try {
+    return (program ??= new Program(wasm)).read(bytes);
+  } catch (error) {
+    if (error instanceof Unreadable) throw error;
+    program = null;
+    if (isLastTry) throw error;
+    return read(bytes, true);
+  }
+}
 
 self.onmessage = async ({ data }: MessageEvent<Message>) => {
   if (data instanceof ArrayBuffer) {
-    program = data;
+    wasm = data;
     return;
   }
   const { id, bytes } = data;
   let reply: Reply;
   try {
-    // The build starts at once when it is handed the program.
-    libheif ??= factory({ wasmBinary: program }) as unknown as Libheif;
-    reply = { id, bitmap: await decode(libheif, new Uint8Array(bytes)) };
+    reply = { id, bitmap: await createImageBitmap(read(new Uint8Array(bytes))) };
   } catch (error) {
     reply = { id, error: error instanceof Error ? error.message : String(error) };
   }
