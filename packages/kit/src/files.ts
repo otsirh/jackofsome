@@ -1,4 +1,5 @@
 import { keepWhole, wholeBlob } from './blobs.ts';
+import { breathe } from './breathe.ts';
 import { crc32 } from './crc32.ts';
 import { orHalf } from './half.ts';
 import type { Lang } from './i18n.ts';
@@ -254,6 +255,8 @@ export async function readText(file: File, lang: Lang, { keepLineEnds = false } 
     throw error;
   });
   if (isNoText(bytes)) throw new NotTextError();
+  // To read it takes a while if it is large, and before that the page has to have its turn to say so.
+  if (bytes.length > SOME) await breathe();
   let decoded;
   try {
     decoded = decode(bytes, lang);
@@ -263,9 +266,18 @@ export async function readText(file: File, lang: Lang, { keepLineEnds = false } 
   const { text, encoding } = decoded;
   const hasMark = utf16Of(bytes) !== undefined || (encoding === 'UTF-8' && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf);
   const isPlain = encoding === 'UTF-8' && !hasMark && !/[^\0-\x7f]/.test(text);
-  writings.set(file, { encoding, hasMark, isPlain, checksum: crc32(bytes) });
-  return keepLineEnds ? text : text.replace(/\r\n?/g, '\n');
+  let checksum = 0;
+  for (let start = 0; start < bytes.length; start += SOME) {
+    // All this takes a second with 100 MB, and meanwhile the page can go on.
+    if (start > 0) await breathe();
+    checksum = crc32(bytes.subarray(start, start + SOME), checksum);
+  }
+  writings.set(file, { encoding, hasMark, isPlain, checksum });
+  return keepLineEnds || !text.includes('\r') ? text : text.replace(/\r\n?/g, '\n');
 }
+
+/** Bytes that are summed up at a time. */
+const SOME = 10_000_000;
 
 /** How a text is written in its file. The text itself does not show any of this, and yet a program can fail because of it. */
 export interface Writing {

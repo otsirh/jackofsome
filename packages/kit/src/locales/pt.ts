@@ -9,6 +9,7 @@ const texts: Texts = {
   clear: 'Limpar',
   earlier: 'Seu texto anterior não se perdeu.',
   bringBack: 'Trazer de volta',
+  onlyPart: (file: string) => `Este texto é grande demais para editar aqui${file && ` (${file})`}. A caixa mostra só uma parte dele, mas todo o resto da página usa o texto inteiro.`,
   show: 'Mostrar',
   close: 'Fechar',
   notText: 'Este não é um arquivo de texto.',

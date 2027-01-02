@@ -9,6 +9,7 @@ const texts: Texts = {
   clear: 'Leeren',
   earlier: 'Dein vorheriger Text ist nicht verloren.',
   bringBack: 'Zurückholen',
+  onlyPart: (file: string) => `Dieser Text ist zu groß, um ihn hier zu bearbeiten${file && ` (${file})`}. Das Feld zeigt nur einen Teil davon, aber alles andere auf dieser Seite arbeitet mit dem ganzen Text.`,
   show: 'Anzeigen',
   close: 'Schließen',
   notText: 'Das ist keine Textdatei.',

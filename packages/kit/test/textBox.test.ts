@@ -1,5 +1,7 @@
-import { expect, test } from 'vitest';
-import { broughtBack, changed, cleared, emptyBox, hasUnsavedText, opened, savedElsewhere, type TextBox } from '../src/textBox.ts';
+import { expect, test, vi } from 'vitest';
+import {
+  broughtBack, changed, cleared, emptyBox, hasUnsavedText, isLarge, opened, pasted, rewritten, savedElsewhere, showing, type TextBox,
+} from '../src/textBox.ts';
 
 const report = new File([], 'report.json');
 const invoice = new File([], 'invoice.json');
@@ -98,4 +100,60 @@ test('the box knows the file its text was read from until another text is in it'
   expect(box(open('file'), type(''), type('n')).from).toBeUndefined();
   expect(box(open('file'), cleared, type('n')).from).toBeUndefined();
   expect(box(type('typed'), open('file'), broughtBack).from).toBeUndefined();
+});
+
+const LINE = 'a line of some length, as there are many\n';
+const lines = LINE.repeat(100_000);
+const oneLine = '[1,2,3],'.repeat(200_000);
+
+test('a text is large by its size, or by its longest line', () => {
+  expect([LINE.repeat(50_000), lines, oneLine, 'x'.repeat(900_000), '', `${'x'.repeat(900_000)}\r`.repeat(3)].map(isLarge)).toEqual([false, true, true, false, false, false]);
+  expect(isLarge(`${LINE.repeat(1000)}${'x'.repeat(1_100_000)}`)).toBe(true);
+  // On a phone much less is large.
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  expect([LINE.repeat(20_000), LINE.repeat(50_000), 'x'.repeat(300_000), 'x'.repeat(600_000)].map(isLarge)).toEqual([false, true, false, true]);
+  vi.unstubAllGlobals();
+});
+
+test('of a large text the box has the beginning, or whole lines around a place in it', () => {
+  const now = box(open(lines));
+  const shown = ({ text, part }: TextBox) => text.slice(part!.start, part!.end);
+  expect(now.part!.start).toBe(0);
+  for (const place of [0, 41, 2_000_000, lines.length - 1]) {
+    const { start, end } = showing(now, place).part!;
+    expect(start <= place && place < end && end - start <= 100_000, String(place)).toBe(true);
+    expect(shown(showing(now, place))).toMatch(/^(?:a line of some length, as there are many\n)+$/);
+  }
+  // Half of an emoji is no character.
+  const faces = box(open('😀'.repeat(1_000_000)));
+  for (const place of [0, 700_000, 700_001, 1_999_999]) expect(shown(showing(faces, place))).toMatch(/^(?:😀)+$/u);
+  // Any other is in the box as a whole.
+  const small = box(open('[1]'));
+  expect(small.part).toBeUndefined();
+  expect(showing(small, 2)).toBe(small);
+});
+
+test('a large text that is pasted comes as from a file, and what somebody typed is not lost', () => {
+  const pasteLarge = (text: string, isAll = true) => (box: TextBox) => pasted(box, text, isAll);
+  const over = box(type('typed'), pasteLarge(lines));
+  expect(over).toMatchObject({ text: lines, before: { text: 'typed' }, part: { start: 0 } });
+  // Only the button still has what was typed.
+  expect(hasUnsavedText(over)).toBe(true);
+  expect(broughtBack(over)).toMatchObject({ text: 'typed', part: undefined });
+  expect(hasUnsavedText(box(pasteLarge(lines)))).toBe(false);
+  expect(hasUnsavedText(box(open('file'), pasteLarge(lines)))).toBe(false);
+  // What was typed is a part of it now, and there it is nowhere else.
+  const around = box(type('typed'), pasteLarge(`typed${lines}`, false));
+  expect([hasUnsavedText(around), broughtBack(around).text]).toEqual([true, 'typed']);
+  // The one that gives way can be the large one.
+  expect(box(open(oneLine), (box) => rewritten(box, `${oneLine}1`), cleared, broughtBack)).toMatchObject({ text: `${oneLine}1`, part: { start: 0 } });
+  expect(box(open(oneLine), cleared).part).toBeUndefined();
+  expect(box(open(lines), open('small')).part).toBeUndefined();
+});
+
+test('a large text that was changed as a whole is nowhere else', () => {
+  const now = box(open(oneLine), (box) => showing(box, 500_000), (box) => rewritten(box, `${oneLine}1`));
+  expect(now.part).toEqual({ start: 450_000, end: 550_000 });
+  expect(hasUnsavedText(now)).toBe(true);
+  expect(now.edited).toBe(true);
 });

@@ -1,5 +1,6 @@
 import {
-  useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type RefObject,
+  useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, type ClipboardEvent, type DragEvent, type KeyboardEvent, type MouseEvent,
+  type RefObject,
 } from 'react';
 import { hasToWrap } from './direction.ts';
 import { readText } from './files.ts';
@@ -7,16 +8,20 @@ import { direction, useLang, useMessages } from './i18n.ts';
 import { broughtByKeyboard } from './keyboard.ts';
 import { historyShortcut, ignoreHeldKey } from './keys.ts';
 import { useLate } from './late.ts';
-import { useLineEnds } from './lineEnds.ts';
+import { afterChange, inBox, opened as asOpened, useLineEnds } from './lineEnds.ts';
 import { messages } from './messages.ts';
+import { formatBytes } from './numbers.ts';
 import { FileError } from './reading.ts';
-import type { Elements } from './Sentence.tsx';
+import { Sentence, setApart, type Elements } from './Sentence.tsx';
 import { STAYS_HERE } from './staysHere.ts';
-import { awaiting, broughtBack, changed, cleared, notOpened, opened, savedElsewhere, type TextBox } from './textBox.ts';
+import { awaiting, broughtBack, changed, cleared, isLarge, notOpened, opened, pasted, savedElsewhere, type TextBox } from './textBox.ts';
 import { usePageFiles } from './usePageFiles.ts';
 import { useSettled } from './useSettled.ts';
 
 type Step = (box: TextBox) => TextBox;
+
+/** Bytes. A file with more is not open at once. */
+const LARGE = 3_000_000;
 
 interface Props {
   label: string;
@@ -37,9 +42,11 @@ interface Props {
  * or pasted anywhere on the page. A text that is in it gives way only to a file dropped on the box itself.
  *
  * A text that somebody has typed gives way to nothing for good: under the box is a button that brings it back.
+ *
+ * Of a large text the box has only a part, and it cannot be written in, see `isLarge()`. All else goes by the whole text.
  */
 export function TextPane({ label, placeholder, box, onChange, keepLineEnds, onPair, inputRef, children }: Props) {
-  const { text, awaited, failure, before, edited, filled } = box;
+  const { text, from, awaited, failure, before, edited, filled, part } = box;
   const t = useMessages(messages);
   const lang = useLang();
   const id = useId();
@@ -47,10 +54,12 @@ export function TextPane({ label, placeholder, box, onChange, keepLineEnds, onPa
   const picker = useRef<HTMLInputElement>(null);
   const opening = awaited !== undefined;
   // It is there at once, unless it has to come from iCloud or a network drive first.
-  const slow = useSettled(opening, 400) && opening;
+  // A large one takes a while in any case, and some of that time the page cannot say anything.
+  const slow = (useSettled(opening, 400) && opening) || (awaited !== undefined && awaited.size > LARGE);
   const isLate = useLate(awaited);
 
-  const typing = useLineEnds(text, (text, how) => onChange((box) => changed(box, text, how)));
+  const shown = useMemo(() => (part ? text.slice(part.start, part.end) : text), [text, part]);
+  const typing = useLineEnds(shown, (text, how) => onChange((box) => changed(box, text, how)));
   const wraps = useMemo(() => hasToWrap(typing.value, direction(lang)), [typing.value, lang]);
 
   const read = useEffectEvent((file: File) => {
@@ -95,7 +104,24 @@ export function TextPane({ label, placeholder, box, onChange, keepLineEnds, onPa
     onChange(broughtBack);
   };
   const onCopy = ({ currentTarget: { selectionStart, selectionEnd, value } }: ClipboardEvent<HTMLTextAreaElement>) => {
-    if (selectionStart === 0 && selectionEnd === value.length) onChange((box) => savedElsewhere(box, box.text));
+    if (!part && selectionStart === 0 && selectionEnd === value.length) onChange((box) => savedElsewhere(box, box.text));
+  };
+  /** A large text does not get into the box, which would hold the page for seconds or close the tab. It comes as from a file. */
+  const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const { selectionStart, selectionEnd, value } = event.currentTarget;
+    const put = inBox(event.clipboardData.getData('text/plain'));
+    const whole = part ? put : value.slice(0, selectionStart) + put + value.slice(selectionEnd);
+    // A text that became so large while somebody typed stays in the box, whatever little is added to it.
+    if (!isLarge(isLarge(text) ? put : whole)) return typing.onPaste(event);
+    event.preventDefault();
+    const now = part ? put : afterChange(asOpened(text), whole, put).text;
+    onChange((box) => pasted(box, now, whole === put));
+  };
+  const onDrop = (event: DragEvent<HTMLTextAreaElement>) => {
+    const put = event.dataTransfer.files.length > 0 ? '' : inBox(event.dataTransfer.getData('text/plain'));
+    if (!isLarge(put)) return;
+    event.preventDefault();
+    onChange((box) => pasted(box, put, true));
   };
 
   return (
@@ -118,13 +144,18 @@ export function TextPane({ label, placeholder, box, onChange, keepLineEnds, onPa
       {/* A new box for every text that nobody has typed. In one that is filled anew, Chromium and Safari still know the steps
           that led to the old text, and "Redo" would write its letters into the new one. */}
       <textarea
-        key={filled} ref={attach} id={id} placeholder={placeholder} data-wrap={wraps || undefined} {...typing}
-        onKeyDown={onKeyDown} onCopy={onCopy} onCut={onCopy}
+        key={filled} ref={attach} id={id} placeholder={placeholder} data-wrap={wraps || undefined} readOnly={part !== undefined} {...typing}
+        onKeyDown={onKeyDown} onCopy={onCopy} onCut={onCopy} onPaste={onPaste} onDrop={onDrop}
         {...STAYS_HERE} autoCapitalize="off" autoCorrect="off"
       />
       {slow ? <p role="status">{isLate ? t.late(1) : t.opening}</p>
         : failure && <p className="error" role="alert">{failure === 'notText' ? t.notText : t.fileFailures[failure]}</p>}
       <div aria-live="polite">
+        {part && (
+          <div className="notice text-pane-before">
+            <p><Sentence>{t.onlyPart(from ? `${setApart(from.name)}, ${formatBytes(from.size, lang)}` : '')}</Sentence></p>
+          </div>
+        )}
         {before && (
           <div className="notice text-pane-before">
             <p>{t.earlier}</p>

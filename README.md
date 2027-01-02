@@ -161,6 +161,27 @@ There is no `share_target`, with which a phone would offer the site for sharing 
 file to the address of the site, only a service worker can keep it from leaving, and if the browser has let go of that
 one, the file goes to the server.
 
+### Large texts
+
+A log or an export can have hundreds of megabytes, and a text box lays out every line of it, anew at each letter typed.
+With 100 MB that took Chromium 12 seconds and Firefox 13, and Chromium needed 7 GB of memory for it. If all of it was
+one line, as programs write JSON, the tab was gone, and Safari's engine took 42 seconds for half as much (measured in
+January 2027). So a box takes no more than 3 million characters, and no line of more than a million, which are the
+harder ones for Safari. On a phone it is half of that, which nobody has measured on a real one (`isLarge()` in
+`textBox.ts`).
+
+Of a larger text the box shows a part of 100,000 characters and cannot be written in, and a sentence below it says so.
+Everything else goes by the whole text: the comparison, the tree, "Formatted", "Copy" and "Download". A large text that
+is pasted does not get into the box either. It comes like a file, and what somebody had typed there can be brought
+back. Nothing changes for other texts, and one that grows while somebody types stays as it is.
+
+Reading a file, parsing and comparing have the page's turn in between (`breathe()`), and the page says "Opening…"
+meanwhile. With 100 MB it stands still for less than half a second at a time, and with 500 MB for less than two seconds
+(measured on 2027-01-02 in Chromium, Firefox and Safari's engine on Linux). Only a single line is compared in one go:
+two JSONs of 100 MB, each on one line, hold `diff` for up to 1.3 seconds, or 2.3 if case does not count, and with 500
+MB it is five times as much. What a browser has no room for at all, such as more than half a billion characters in
+Chrome, is refused with a sentence.
+
 ### Names of finished files
 
 A finished file is called after the one it was made from: `newFileName()` from `@jackofsome/kit` puts the new ending,

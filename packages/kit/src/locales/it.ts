@@ -9,6 +9,7 @@ const texts: Texts = {
   clear: 'Cancella',
   earlier: 'Il tuo testo precedente non è andato perso.',
   bringBack: 'Recuperalo',
+  onlyPart: (file: string) => `Questo testo è troppo grande per modificarlo qui${file && ` (${file})`}. Il riquadro ne mostra solo una parte, ma tutto il resto della pagina usa il testo intero.`,
   show: 'Mostra',
   close: 'Chiudi',
   notText: 'Questo non è un file di testo.',

@@ -9,6 +9,7 @@ const texts: Texts = {
   clear: 'Golește',
   earlier: 'Textul tău anterior nu s-a pierdut.',
   bringBack: 'Adu-l înapoi',
+  onlyPart: (file: string) => `Acest text este prea mare pentru a fi editat aici${file && ` (${file})`}. Caseta arată doar o parte din el, dar tot restul paginii folosește textul întreg.`,
   show: 'Arată',
   close: 'Închide',
   notText: 'Acesta nu este un fișier text.',

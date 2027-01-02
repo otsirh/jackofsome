@@ -9,6 +9,7 @@ const texts: Texts = {
   clear: '消去',
   earlier: '前のテキストは消えていません。',
   bringBack: '元に戻す',
+  onlyPart: (file: string) => `このテキストは大きすぎるため、ここでは編集できません${file && `（${file}）`}。入力欄に表示されているのは一部だけですが、このページのほかの機能はすべて全文を使います。`,
   show: '表示',
   close: '閉じる',
   notText: 'テキストファイルではありません。',

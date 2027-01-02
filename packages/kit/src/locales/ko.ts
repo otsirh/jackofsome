@@ -9,6 +9,7 @@ const texts: Texts = {
   clear: '지우기',
   earlier: '이전 텍스트는 사라지지 않았어요.',
   bringBack: '되돌리기',
+  onlyPart: (file: string) => `텍스트가 너무 커서 여기서는 수정할 수 없어요${file && ` (${file})`}. 입력란에는 일부만 보이지만, 이 페이지의 나머지 기능은 모두 전체 텍스트를 사용해요.`,
   show: '보기',
   close: '닫기',
   notText: '텍스트 파일이 아니에요.',

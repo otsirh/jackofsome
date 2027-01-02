@@ -21,6 +21,53 @@ export interface TextBox {
   before?: { text: string; from?: File };
   /** How many times the box was filled with a text that nobody typed or pasted into it. */
   filled: number;
+  /** The part of a large text that the box shows. Nobody can write in it then. Undefined if it has all of the text. */
+  part?: Part;
+}
+
+export interface Part {
+  start: number;
+  end: number;
+}
+
+/*
+ * A browser lays out every line of a text box, and begins anew at every letter typed. With more than this, that takes a second in
+ * the slowest of them. One line of 100 MB closes the tab in Chrome, and as many lines need 7 GB of memory there (measured on
+ * 2027-01-02). Safari takes more than twice as long for a text in a single line, as programs write JSON.
+ */
+const MOST = 3_000_000;
+const MOST_IN_LINE = 1_000_000;
+/** A phone is slower and has less memory. Nobody has measured how much on a real one, so this is only a guess. */
+const ON_PHONE = 0.5;
+/** So much is shown of one that is larger. */
+const SHOWN = 100_000;
+
+/** Whether a text is too much for a box. */
+export function isLarge(text: string): boolean {
+  const room = globalThis.matchMedia?.('(pointer: coarse)').matches ? ON_PHONE : 1;
+  if (text.length > MOST * room) return true;
+  const longest = MOST_IN_LINE * room;
+  for (let start = 0; text.length - start > longest;) {
+    const end = Math.max(text.lastIndexOf('\n', start + longest), text.lastIndexOf('\r', start + longest));
+    if (end < start) return true;
+    start = end + 1;
+  }
+  return false;
+}
+
+/** The part of a large text around a place in it, in whole lines if they are not too long. */
+function partOf(text: string, place = 0): Part | undefined {
+  if (!isLarge(text)) return undefined;
+  const from = Math.max(0, Math.min(place - SHOWN / 2, text.length - SHOWN));
+  const to = Math.min(text.length, from + SHOWN);
+  const firstEnd = text.indexOf('\n', from - 1);
+  const lastEnd = text.lastIndexOf('\n', to - 1);
+  // Half of an emoji is no character.
+  const whole = (at: number) => (/[\udc00-\udfff]/.test(text[at] ?? '') ? at + 1 : at);
+  return {
+    start: from === 0 ? 0 : firstEnd !== -1 && firstEnd < place ? firstEnd + 1 : whole(from),
+    end: to === text.length ? to : lastEnd > place ? lastEnd + 1 : whole(to),
+  };
 }
 
 export const emptyBox: TextBox = { text: '', safe: '', edited: false, filled: 0 };
@@ -54,8 +101,27 @@ export function changed(box: TextBox, text: string, how: Change): TextBox {
 export const awaiting = (box: TextBox, file: File): TextBox => ({ ...box, awaited: file });
 
 export function opened(box: TextBox, text: string, from: File): TextBox {
-  return { text, safe: text, from, edited: false, before: isBlank(box.text) ? undefined : givenWay(box), filled: box.filled + 1 };
+  return { text, safe: text, from, edited: false, before: isBlank(box.text) ? undefined : givenWay(box), filled: box.filled + 1, part: partOf(text) };
 }
+
+/**
+ * A large text that somebody has pasted, or dropped as a text. The box itself never gets it, so that its Undo knows nothing of
+ * it, and what has given way can be brought back as after a file. `isAll` is whether nothing of that is left.
+ */
+export function pasted(box: TextBox, text: string, isAll: boolean): TextBox {
+  const isElsewhere = isAll || !isNowhereElse(box);
+  return {
+    text, safe: isElsewhere ? text : box.safe, from: isAll ? undefined : box.from, edited: !isAll,
+    before: isBlank(box.text) ? undefined : givenWay(box), filled: box.filled + 1, part: partOf(text),
+  };
+}
+
+/** A large text with another part of it in the box: the one around this place. Of any other the box has all. */
+export const showing = (box: TextBox, place: number): TextBox => (box.part ? { ...box, part: partOf(box.text, place) } : box);
+
+/** A large text after a change that was not made in the box. What is seen of it stays where it is. */
+export const rewritten = (box: TextBox, text: string): TextBox =>
+  ({ ...box, text, edited: true, filled: box.filled + 1, part: partOf(text, box.part && box.part.start + SHOWN / 2) });
 
 export const notOpened = (box: TextBox, failure: TextBox['failure']): TextBox => ({ ...box, awaited: undefined, failure });
 
@@ -67,7 +133,7 @@ export function cleared(box: TextBox): TextBox {
 /** The text that was in the box before. If the one that is there now is nowhere else either, the two change places. */
 export function broughtBack(box: TextBox): TextBox {
   const { text, from } = box.before!;
-  return { ...emptyBox, text, from, edited: true, before: isNowhereElse(box) ? givenWay(box) : undefined, filled: box.filled + 1 };
+  return { ...emptyBox, text, from, edited: true, before: isNowhereElse(box) ? givenWay(box) : undefined, filled: box.filled + 1, part: partOf(text) };
 }
 
 /** Once a text of the box has been copied or downloaded. By then the box may have another one, which is not `text`. */

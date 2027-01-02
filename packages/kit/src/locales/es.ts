@@ -9,6 +9,7 @@ const texts: Texts = {
   clear: 'Borrar',
   earlier: 'Tu texto anterior no se ha perdido.',
   bringBack: 'Recuperarlo',
+  onlyPart: (file: string) => `Este texto es demasiado grande para editarlo aquí${file && ` (${file})`}. El cuadro muestra solo una parte, pero todo lo demás en esta página usa el texto entero.`,
   show: 'Ver',
   close: 'Cerrar',
   notText: 'Este no es un archivo de texto.',
