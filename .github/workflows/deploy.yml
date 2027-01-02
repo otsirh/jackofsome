@@ -119,14 +119,13 @@ jobs:
 
   # The oldest browsers that the site is made for, the real ones ("Which browsers" in README). Chrome 109 has all the tests of
   # `browsers`, in parts again. The other two speak only with the Playwright of their time, and have a round through every tool.
-  # Their Playwright knows no newer Ubuntu.
   oldest:
     needs: build
     strategy:
       fail-fast: false
       matrix:
-        browser: [chrome_1, chrome_2, chrome_3, chrome_4, firefox, safari]
-    runs-on: ubuntu-22.04
+        browser: [chrome_1, chrome_2, chrome_3, firefox, safari]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -142,25 +141,11 @@ jobs:
         with:
           artifact-ids: ${{ needs.build.outputs.site }}
           path: stored-site
-      # Says in OLDEST_CHROME, or whichever it is, where the browser is. If nobody has it any more, it gives a warning instead, and
-      # what follows is passed over: that is no reason to keep a mended site from going live.
-      - run: node packages/e2e/src/fetchOldest.ts "${BROWSER%_*}"
+      # Each has an image with a system of its time, and the tests run in there. It is not the `container` of this job: once nobody
+      # has that image any more, the job would fail before its first step, and no mended site could go live.
+      - run: node packages/e2e/src/tryOldest.ts "$BROWSER"
         env:
           BROWSER: ${{ matrix.browser }}
-      - run: npm run e2e -- --project=chrome109 --shard="${BROWSER#chrome_}/4"
-        if: env.OLDEST_CHROME
-        env:
-          BROWSER: ${{ matrix.browser }}
-          E2E_SITE: stored-site
-      - run: npm run e2e -- --project=firefox115
-        if: env.OLDEST_FIREFOX
-        env:
-          E2E_SITE: stored-site
-      # With a window on a screen that is not there. Without a window it writes no JPEG. The mouse of such a screen rests in its middle.
-      # The screen is so large that this is outside the window, or the page would hear of that mouse, too, now and then.
-      - run: xvfb-run -a -s "-screen 0 4000x4000x24" npm run e2e -- --project=safari16
-        if: env.OLDEST_SAFARI
-        env:
           E2E_SITE: stored-site
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()

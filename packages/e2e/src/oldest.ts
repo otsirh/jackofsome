@@ -1,9 +1,13 @@
-import type { BrowserContext, Page } from '@playwright/test';
-import { engineOf } from './oldBrowser.ts';
+import { createRequire } from 'node:module';
+import type { BrowserContext, BrowserType, Page } from '@playwright/test';
 import { test } from './test.ts';
 
-/** The one that the tests run in now, if `fetchOldest.ts` has fetched it and it does not understand today's Playwright. */
-export const OLD_ENGINE = (['firefox', 'safari'] as const).find((browser) => process.env[`OLDEST_${browser.toUpperCase()}`]);
+/** The one that the tests run in now, if it is one of the oldest (`container.ts`) and does not understand today's Playwright. */
+export const OLD_ENGINE = (['firefox', 'safari'] as const).find((browser) => browser === process.env.E2E_OLDEST);
+
+/** From the Playwright of their time, which `npm ci --prefix packages/e2e/oldest` installs. */
+const engineOf = (browser: 'firefox' | 'safari'): BrowserType =>
+  createRequire(import.meta.url)(`../oldest/node_modules/${browser}`)[browser === 'safari' ? 'webkit' : browser];
 
 /**
  * `test`, and in Firefox 115 and Safari 16.4 the same with a page from the Playwright of their time. Today's one does not know

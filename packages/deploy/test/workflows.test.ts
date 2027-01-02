@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { userInfo } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import browserTests from '../../../playwright.config.ts';
-import { OLDEST } from '../../e2e/src/oldBrowser.ts';
+import { CHROME_PARTS, testsIn } from '../../e2e/src/container.ts';
+import { IMAGES, type Oldest } from '../../e2e/src/oldBrowser.ts';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const WORKFLOWS = join(ROOT, '.github/workflows');
@@ -83,8 +85,17 @@ function read(text: string): Workflow {
 const what = (step: Step) => step.run ?? step.uses!.replace(/@\w+ # .*/, '');
 /** Only `npm ci` keeps to the lock file. `npx` and `npm install` bring whatever the registry has. */
 const isOtherNpm = (command: string) => /\bnp[mx]\b(?! (ci --ignore-scripts|audit signatures|test|run)\b)/.test(command);
+/** A container can hold any code, and can be shown the whole computer. Only `container.ts` in packages/e2e starts some. */
+const isContainer = (command: string) => /\b(docker|podman)\b/.test(command);
 /** In whatever way: `secrets.NAME`, `Secrets['NAME']`, or all of them at once. */
 const isKey = (value: string) => /secrets/i.test(value);
+
+/** What is wrong with a command, in a step or in a container. */
+const wrongIn = (command: string) => [
+  ...(command.includes('${{') ? [`runs text from outside: ${command}`] : []),
+  ...(isOtherNpm(command) ? [`a package past the lock file or with its scripts: ${command}`] : []),
+  ...(isContainer(command) ? [`starts a container: ${command}`] : []),
+];
 
 function problems(text: string): string[] {
   const found = text.split('\n')
@@ -102,11 +113,12 @@ function problems(text: string): string[] {
     if (isKey(value)) found.push(`sees the key: ${place}`);
     // It gets every command, and could do something else with it.
     if (place.endsWith('.shell') && value !== 'bash') found.push(`another shell: ${value}`);
+    // GitHub takes every version of a system away one day, and the last job would wait in vain for whatever runs on it.
+    if (place.endsWith('.runs-on') && /\d/.test(value)) found.push(`runs on a system that will be gone one day: ${value}`);
   }
   for (const [job, jobSteps] of Object.entries(steps)) {
     const does = jobSteps.map(what);
-    found.push(...does.filter((each) => each.includes('${{')).map((each) => `runs text from outside: ${each}`));
-    found.push(...does.filter(isOtherNpm).map((each) => `a package past the lock file or with its scripts: ${each}`));
+    found.push(...does.flatMap(wrongIn));
     const withKey = jobSteps.filter((step) => Object.values(step).some(isKey)).map(what);
     if (withKey.length === 0) continue;
     found.push(...withKey.filter((each) => each !== UPLOAD).map((each) => `sees the key: ${each}`));
@@ -140,10 +152,9 @@ test('the browsers try the very files that are uploaded', () => {
   expect(workflow.steps.build!.at(-1)).toMatchObject({ id: 'site', 'with.path': 'apps/web/dist' });
   expect(workflow.settings['jobs.build.outputs.site']).toBe('${{ steps.site.outputs.artifact-id }}');
   const into = (path: string) => ({ uses: expect.any(String), 'with.artifact-ids': '${{ needs.build.outputs.site }}', 'with.path': path });
-  for (const job of ['browsers', 'oldest']) {
+  for (const [job, tests] of [['browsers', 'npm run e2e'], ['oldest', 'node packages/e2e/src/tryOldest.ts']] as const) {
     expect(stepOf(workflow, job, 'actions/download-artifact')).toEqual(into('stored-site'));
-    const tests = workflow.steps[job]!.filter((step) => what(step).includes('npm run e2e'));
-    expect(tests.map((step) => step['env.E2E_SITE'])).toEqual(tests.map(() => 'stored-site'));
+    expect(stepOf(workflow, job, tests)).toMatchObject({ 'env.E2E_SITE': 'stored-site' });
   }
   expect(stepOf(workflow, 'deploy', 'actions/download-artifact')).toEqual(into('apps/web/dist'));
 });
@@ -188,19 +199,38 @@ test('once a week the promises are tried with inputs of their own, and only that
   expect(steps.promises!.at(-1)).toMatchObject({ 'env.SEED': '${{ github.run_number }}0000000', 'env.SECONDS': expect.stringMatching(/^\d+$/) });
 });
 
-test('the oldest browsers are tried as well, and only one that nobody has any more is passed over', () => {
-  const workflow = read(deploy);
-  const run = workflow.steps.oldest!.filter((step) => step.run);
-  const listed = workflow.settings['jobs.oldest.strategy.matrix.browser']!.slice(1, -1).split(', ');
-  const parts = listed.filter((browser) => browser.startsWith('chrome_'));
-  expect(listed).toEqual([...parts.map((_, index) => `chrome_${index + 1}`), ...Object.keys(OLDEST).filter((browser) => browser !== 'chrome')]);
-  const env = { 'env.BROWSER': '${{ matrix.browser }}' };
-  expect(run.slice(2)).toEqual([
-    { run: 'node packages/e2e/src/fetchOldest.ts "${BROWSER%_*}"', ...env },
-    // `fetchOldest.ts` sets these. One that is misspelled here would pass over the tests for good.
-    { run: `npm run e2e -- --project=chrome109 --shard="\${BROWSER#chrome_}/${parts.length}"`, if: 'env.OLDEST_CHROME', ...env, 'env.E2E_SITE': 'stored-site' },
-    { run: 'npm run e2e -- --project=firefox115', if: 'env.OLDEST_FIREFOX', 'env.E2E_SITE': 'stored-site' },
-    { run: 'xvfb-run -a -s "-screen 0 4000x4000x24" npm run e2e -- --project=safari16', if: 'env.OLDEST_SAFARI', 'env.E2E_SITE': 'stored-site' },
+test('the oldest browsers are tried as well', () => {
+  const { settings, steps } = read(deploy);
+  const parts = Array.from({ length: CHROME_PARTS }, (_, index) => String(index + 1));
+  expect(settings['jobs.oldest.strategy.matrix.browser']).toBe(`[${[...parts.map((part) => `chrome_${part}`), 'firefox', 'safari'].join(', ')}]`);
+  // With an `if`, the step could be passed over.
+  const env = { 'env.BROWSER': '${{ matrix.browser }}', 'env.E2E_SITE': 'stored-site' };
+  expect(steps.oldest).toContainEqual({ run: 'node packages/e2e/src/tryOldest.ts "$BROWSER"', ...env });
+  const PLAYWRIGHT = 'node_modules/.bin/playwright test --project=';
+  for (const part of parts) expect(inContainer('chrome', part).command).toBe(`${PLAYWRIGHT}chrome109 --shard=${part}/${parts.length}`);
+  expect(inContainer('firefox').command).toBe(`${PLAYWRIGHT}firefox115`);
+  expect(inContainer('safari').command).toBe(`xvfb-run -a -s -screen 0 4000x4000x24 ${PLAYWRIGHT}safari16`);
+});
+
+/** What docker is told for one of the oldest browsers: about the container, and what to do in it. */
+function inContainer(browser: Oldest, part?: string): { options: string[]; command: string } {
+  const told = testsIn(browser, part);
+  const at = told.indexOf(IMAGES[browser]);
+  return { options: told.slice(0, at), command: told.slice(at + 1).join(' ') };
+}
+
+test.each(Object.keys(IMAGES) as Oldest[])('the container for %s runs only code that is named exactly, and sees what the tests need', (browser) => {
+  // The version is there for people. An image of another name or with other content has another digest.
+  expect(IMAGES[browser]).toMatch(/^mcr\.microsoft\.com\/playwright:v\d+\.\d+\.\d+-jammy@sha256:[0-9a-f]{64}$/);
+  const { options, command } = inContainer(browser);
+  expect(wrongIn(command)).toEqual([]);
+  // Whatever is added here can bring something in or let something out: a network, a folder, a key among the variables.
+  const { uid, gid } = userInfo();
+  expect(options).toEqual([
+    'run', '--rm', '--init', '--ipc=host', '--network=none', `--user=${uid}:${gid}`, '--env=HOME=/tmp',
+    `--volume=${ROOT}:${ROOT}`, `--workdir=${ROOT}`, `--volume=${process.execPath}:/usr/local/bin/node:ro`,
+    `--volume=${ROOT}/packages/e2e/oldest/node_modules/dejavu-fonts-ttf/ttf:/usr/share/fonts/truetype/dejavu:ro`,
+    '--env=LANG=C.UTF-8', '--env=CI', '--env=E2E_SITE', `--env=E2E_OLDEST=${browser}`,
   ]);
 });
 
@@ -222,6 +252,12 @@ test.each<[string, string | RegExp, string, RegExp]>([
   ['a list on one line', '    steps:\n', '    steps: [run: npm test]\n', /cannot be read: steps/],
   ['a list with more in it than names', '[1, 2]', '[1, { a: b }]', /cannot be read: part/],
   ['an image to run in', '    runs-on: ubuntu-latest', '$&\n    container: node:24', /cannot be read: container/],
+  ['an image in place of an action', CHECKOUT, '- uses: docker://node:24', /not named .*docker:/],
+  ['a container that a step starts', '- run: npm test', '- run: docker run node:24 npm test', /starts a container: docker run node:24/],
+  ['a package from outside in a container', '- run: npm test', `- run: docker run ${IMAGES.chrome} npx cowsay`, /past the lock file or with its scripts: docker run/],
+  ['text from outside in a container', '- run: npm test', `- run: docker run ${IMAGES.chrome} echo \${{ github.head_ref }}`, /text from outside: docker run/],
+  ['the key in a container', '- run: npm test', `- run: docker run --env CLOUDFLARE_API_TOKEN ${IMAGES.chrome} npm test\n${KEY}`, /sees the key: docker run/],
+  ['a system that GitHub takes away one day', '    runs-on: ubuntu-latest', '    runs-on: ubuntu-22.04', /gone one day: ubuntu-22\.04/],
   ['a shell that does more than a command says', 'shell: bash', 'shell: curl example.com {0}', /another shell: curl/],
   ['a failed test that does not count', '- run: npm test', '$&\n        continue-on-error: true', /cannot be read: continue-on-error/],
   ['a job that is there twice', '  deploy:', '  build:', /cannot be read: build/],

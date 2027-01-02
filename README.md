@@ -1389,17 +1389,22 @@ To see how long something takes there, a text has to be pasted. `fill()` puts it
 that browser up: 30,000 digits for 1.3 seconds, while 200,000 pasted ones take 0.1.
 
 The old browsers come from old versions of Playwright: 1.29.2 brings Chromium 109, 1.36.2 Firefox 115, and 1.34.3 the
-WebKit of Safari 16.4, built for Linux. These have a folder of their own with a lock file, `packages/e2e/oldest`, and
-`packages/e2e/src/fetchOldest.ts` fetches the browser of one of them. They are not among the packages of the project,
-because each has a command called `playwright`, and an old one would take the place of today's. Dependabot does not look
-there, so they stay as they are.
+WebKit of Safari 16.4, built for Linux. They need a system of their time. Microsoft keeps an image for every version of
+Playwright, with such a system and the browsers in it, and the tests run in a container made of that one
+(`packages/e2e/src/tryOldest.ts`): with today's Node, and without a network. Which images these are stands in
+`packages/e2e/src/oldBrowser.ts`, each with its digest, which no other image can have.
 
-One day nobody will hand these browsers out any more. Then the job says so in a warning on the page of the run and
-passes, because a mended site should not have to wait for that. But once GitHub has no Ubuntu 22.04 any more, the job
-cannot run, and nothing is uploaded: newer ones do not have all that these browsers need. Either way its time is over
-then. Take `oldest` out of `deploy.yml`, also where `deploy` needs it, its test out of
-`packages/deploy/test/workflows.test.ts`, and the folder out of `packages/e2e`. What is left is `ageBrowser()` and the
-list.
+What the images lack has a folder of its own with a lock file, `packages/e2e/oldest`: the letters that Linux has in the
+other browser tests, and for Firefox and Safari that old version of Playwright itself. Dependabot does not look there,
+so all of it stays as it is.
+
+One day Microsoft may take such an image away. Then the job says so in a warning on the page of the run and passes,
+because a mended site should not have to wait for that. Look in the release notes of Playwright whether another version
+has the same browser. If one has, `docker buildx imagetools inspect mcr.microsoft.com/playwright:v1.36.1-jammy` tells
+the digest of its image, and for Firefox and Safari the version in the folder changes with it. If none has, the time of
+that browser is over, and nothing has to be done. Once all three are gone, take `oldest` out of `deploy.yml`, also where
+`deploy` needs it, what is about it out of `packages/deploy/test/workflows.test.ts`, and out of `packages/e2e` the
+folder, `container.ts` and `tryOldest.ts`. What is left is `ageBrowser()` and the list.
 
 A file is called damaged only if pdf.js has said so (`packages/pdf/src/blame.ts`), and if it does not have a lock that
 nobody can open here (see [Locked PDF files](#locked-pdf-files)). Whatever else goes wrong while a PDF is opened comes
@@ -1562,10 +1567,10 @@ in `wrangler.jsonc`, together with the domain.
 Every push to `main` deploys by itself (`.github/workflows/deploy.yml`). `build` makes the site and stores it. `unit`
 runs the unit tests on Linux and on Windows, and `browsers` the browser tests on what was stored, on twelve computers at
 once: two for each browser, with half of the tests. `oldest` tries the same files in the oldest browsers that the site
-is made for, on six more: four share the tests for Chrome 109 (see "Which browsers"). `deploy` uploads what was stored,
-and then checks that https://jackofsome.com answers with it. All of it takes less than half an hour. If anything fails
-before the upload, the site stays as it was. What the browser tests saw can be downloaded from the page of that run for
-a while.
+is made for, on five more: three share the tests for Chrome 109 (see "Which browsers"). `deploy` uploads what was
+stored, and then checks that https://jackofsome.com answers with it. All of it takes less than half an hour. If anything
+fails before the upload, the site stays as it was. What the browser tests saw can be downloaded from the page of that
+run for a while.
 
 Once a week `.github/workflows/random.yml` tries the promises (see "Made-up inputs") for about half an hour, on what is
 in `main` and with inputs that no run had before. It changes nothing and has no key. If it fails, its log has the
@@ -1575,7 +1580,8 @@ At times GitHub has no Mac to spare (seen on 2027-01-01). A job that has waited 
 cancelled, with the words "The job was not acquired by Runner", and nothing is uploaded. Nothing is wrong with the site
 then: "Re-run failed jobs", on the page of that run, tries only those again, and goes on to the upload. The Macs with a
 processor by Intel (`macos-15-intel`) are no way out, although there were enough of them on that day: they take three
-times as long, and some twenty tests fail there.
+times as long, and some twenty tests fail there. And no job may run on a system with a number in its name: GitHub takes
+every one of them away some day, and from then on nothing would be uploaded.
 
 A pull request goes through all but the last, and so does any other branch that is started by hand: Actions → Deploy →
 Run workflow. This is how to try a change without touching the site. Safari's engine runs on a Mac there, Chromium on
@@ -1591,10 +1597,12 @@ workflow keeps to these rules, and the tests in `packages/deploy` fail when a ch
   its own for that, `packages/deploy`.
 - **What is uploaded is what was tested.** The browsers try the site as it is stored. GitHub lets nobody change what is
   stored, and every job asks for it by its number.
-- **All code is named exactly:** the actions by their commit, because a tag can be moved to other code, and the packages
-  by the lock file, with their checksums. Their install scripts do not run. Once a month Dependabot proposes newer
-  versions (`.github/dependabot.yml`), and its pull requests are tested like any other. Whether a commit really is the
-  version written behind it, `git ls-remote https://github.com/actions/checkout v7.0.1` tells.
+- **All code is named exactly:** the actions by their commit, because a tag can be moved to other code, the images of
+  the oldest browsers by their digest, and the packages by the lock file, with their checksums. Their install scripts do
+  not run. Only `packages/e2e/src/container.ts` starts containers, and shows them nothing but what the tests need. Once
+  a month Dependabot proposes newer versions (`.github/dependabot.yml`), and its pull requests are tested like any
+  other. Whether a commit really is the version written behind it, `git ls-remote https://github.com/actions/checkout
+  v7.0.1` tells.
 
 On GitHub the key belongs in the environment `production` (Settings → Environments), with `main` as the only branch that
 may use it. As a secret of the whole repository it works too, but then a changed workflow on any branch can read it.

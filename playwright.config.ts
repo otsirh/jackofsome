@@ -1,3 +1,4 @@
+import { globSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
@@ -55,14 +56,17 @@ export default defineConfig({
     },
     { name: 'webkit', grepInvert: SAME_IN_SAFARI, use: devices['Desktop Safari'] },
     { name: 'phone', use: { ...devices['iPhone 14'], viewport: { width: 390, height: 844 } } },
-    // The oldest one that the site is made for. It is there only where OLDEST_CHROME says so, as on GitHub ("Which browsers" in README).
-    ...(process.env.OLDEST_CHROME ? [{
+    // The oldest one that the site is made for. It is there only in a container, which GitHub starts ("Which browsers" in README).
+    ...(process.env.E2E_OLDEST === 'chrome' ? [{
       name: 'chrome109',
-      use: { launchOptions: { executablePath: process.env.OLDEST_CHROME, args: ['--font-render-hinting=slight'] }, ...devices['Desktop Chrome'] },
+      use: {
+        launchOptions: { executablePath: globSync('/ms-playwright/chromium-*/chrome-linux/chrome')[0], args: ['--font-render-hinting=slight'] },
+        ...devices['Desktop Chrome'],
+      },
     }] : []),
     // The other two of that age speak only with the Playwright of their time, and these tests know how (`oldest.ts` in packages/e2e).
-    ...(process.env.OLDEST_FIREFOX ? [{ name: 'firefox115', testMatch: EVERY_TOOL }] : []),
-    ...(process.env.OLDEST_SAFARI ? [{ name: 'safari16', testMatch: EVERY_TOOL }] : []),
+    ...(process.env.E2E_OLDEST === 'firefox' ? [{ name: 'firefox115', testMatch: EVERY_TOOL }] : []),
+    ...(process.env.E2E_OLDEST === 'safari' ? [{ name: 'safari16', testMatch: EVERY_TOOL }] : []),
     // The one that comes with Windows. Nothing is installed for it, and other computers have none.
     ...(process.platform === 'win32' ? [{ name: 'edge', use: { ...devices['Desktop Edge'], channel: 'msedge' } }] : []),
   ],

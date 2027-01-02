@@ -1,15 +1,19 @@
-import { createRequire } from 'node:module';
-import { join } from 'node:path';
-import type { BrowserType, Page, Request } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 
 /** The oldest browsers that the site is made for. README names them as well, and says who still has them. */
 export const OLDEST = { chrome: 109, firefox: 115, safari: 16.4 };
-type Oldest = keyof typeof OLDEST;
+export type Oldest = keyof typeof OLDEST;
 
-/** The real ones come with the Playwright of their time. `npm ci --prefix packages/e2e/oldest` installs that, and `fetchOldest.ts` the browser. */
-export const ENGINES = { chrome: 'chromium', firefox: 'firefox', safari: 'webkit' } as const;
-export const folderOf = (browser: Oldest): string => join(import.meta.dirname, '../oldest/node_modules', browser);
-export const engineOf = (browser: Oldest): BrowserType => createRequire(import.meta.url)(folderOf(browser))[ENGINES[browser]];
+/**
+ * Where the real ones are: each in the image that Microsoft has made for the Playwright of its time, together with a system that
+ * it runs on. A name can be given to something else one day, the digest behind it cannot. Firefox and Safari also need that same
+ * version of Playwright in `packages/e2e/oldest`.
+ */
+export const IMAGES: Record<Oldest, string> = {
+  chrome: 'mcr.microsoft.com/playwright:v1.29.2-jammy@sha256:2df913ba3ec87ae38fcb86e8a44df3dc74490f2349db86786a23a2ace7119cd1',
+  firefox: 'mcr.microsoft.com/playwright:v1.36.2-jammy@sha256:5fbb29ea76328b5d07b3c545011378048f65056b942214fad0c5c231a67fbf85',
+  safari: 'mcr.microsoft.com/playwright:v1.34.3-jammy@sha256:3efdf7b8df138c007310fc769c3e3432ea2362777b6e648b7b9ce0ba3ec89bcb',
+};
 
 /**
  * What browsers have learned since: the place where a script finds it, its names, and the first version of Chrome,
