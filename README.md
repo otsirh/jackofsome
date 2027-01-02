@@ -42,18 +42,18 @@ The rules that keep it simple:
    one, the person chooses. Several files at once are routed by `acceptsMany`, and by `atMost` where a tool takes only
    so many. With a folder it is what is in it that counts. A name may say nothing, or something wrong, so `realType()`
    in `packages/kit/src/files.ts` looks at how the file begins. Text that is of no other kind, such as a log or source
-   code, counts as `text/plain`. A drawing (SVG) is text too, but goes where pictures go, unless it is called `.txt`. The
-   tools go by the contents too: a PDF called `.docx` opens, and a Word file called `.pdf` is told what it is.
+   code, counts as `text/plain`. A drawing (SVG) is text too, but goes where pictures go, unless it is called `.txt`.
+   The tools go by the contents too: a PDF called `.docx` opens, and a Word file called `.pdf` is told what it is.
 
 ### A new tool
 
-1. A folder `tools/<id>/` with `package.json` (named `@jackofsome/<id>`) and `manifest.ts`. The `id` field must match the
-   folder, and `accent` must be a color on which white can be read. The tints and texts that are made of it can then be
-   read as well: `packages/kit/test/accent.test.ts` computes them for every tool.
-2. A React component as the `default` export, taking `ToolProps`, and beside it its `messages` (see "The first visit to a
-   tool"). In its styles, whatever has letters in it or is pressed counts in `rem` (see "Larger letters"). Its button for
-   the finished file is a `DownloadButton` from `@jackofsome/kit`, which Ctrl+S presses too (see "Without a mouse"), and
-   which has one for sharing beside it on a phone (see "Shared from a phone").
+1. A folder `tools/<id>/` with `package.json` (named `@jackofsome/<id>`) and `manifest.ts`. The `id` field must match
+   the folder, and `accent` must be a color on which white can be read. The tints and texts that are made of it can then
+   be read as well: `packages/kit/test/accent.test.ts` computes them for every tool.
+2. A React component as the `default` export, taking `ToolProps`, and beside it its `messages` (see "The first visit to
+   a tool"). In its styles, whatever has letters in it or is pressed counts in `rem` (see "Larger letters"). Its button
+   for the finished file is a `DownloadButton` from `@jackofsome/kit`, which Ctrl+S presses too (see "Without a mouse"),
+   and which has one for sharing beside it on a phone (see "Shared from a phone").
 3. The name and description in all languages are in `about.ts`, and the on-screen texts in `src/locales/<language>.ts`.
 4. `npm install`.
 5. A test in `e2e/` that goes from a file dropped on the home page to what the tool gives back (see "Browser tests").
@@ -69,11 +69,11 @@ that the tool cannot do its work without are named in `jackofsome.ahead` too, an
 ### Dropped and pasted files
 
 A file may be dropped or pasted anywhere on the page. `usePageFiles()` from `@jackofsome/kit` takes both, and `Dropzone`
-and `TextPane` have it inside, so a new tool need not do anything for it. The box lights up as soon as a file is over the
-page. Of two boxes the nearest one takes the file, and a pasted one goes where the cursor is, or else into the first.
-If another file is still on its way to that box, the new one goes into the other, as long as that is empty and the file
-was not dropped right on the first.
-What is pasted where a password goes is for that field, and never a file to open.
+and `TextPane` have it inside, so a new tool need not do anything for it. The box lights up as soon as a file is over
+the page. Of two boxes the nearest one takes the file, and a pasted one goes where the cursor is, or else into the
+first. If another file is still on its way to that box, the new one goes into the other, as long as that is empty and
+the file was not dropped right on the first. What is pasted where a password goes is for that field, and never a file to
+open.
 
 Work that is open must not be lost to a file that was dropped by mistake. So with something on the page every tool
 says for itself what it still takes: `resize`, `pdf-pages` and `pdf-compress` add the files, `annotate` goes over to the
@@ -100,26 +100,28 @@ two apart, so `openImage()` asks the file itself. What was there before stays: `
 it has opened, and with several, as `resize` does, the last result of each.
 
 A file may also be too large, and that too every browser says in its own way, or not at all. Chrome takes none of 2 GB
-and more, Firefox gives a part of one of 4 GB and more, and a text of more than half a billion characters comes out empty
-in Chrome. So if something goes wrong with a file of more than 200 MB, and the file is there up to its last byte, its
-size is taken for the reason (`orNoRoom()` in `reading.ts`). A smaller one may just as well have met another trouble. The
-four PDF tools have been tried with files of up to 1.9 GB.
+and more, Firefox gives a part of one of 4 GB and more, and a text of more than half a billion characters comes out
+empty in Chrome. So if something goes wrong with a file of more than 200 MB, and the file is there up to its last byte,
+its size is taken for the reason (`orNoRoom()` in `reading.ts`). A smaller one may just as well have met another
+trouble. The four PDF tools have been tried with files of up to 1.9 GB.
 
-Nor is there always room for what a tool makes. Chromium keeps such files in a store of its own. In a private window that
-has 2 GB on a computer, and on a phone with 4 GB of memory 40 MB for all private tabs together. A file without room is made
-all the same, with its size and its type, and nobody hears that there is nothing in it. What nobody has any more goes on
-taking up room, and a full store does not make the browser look for it: the sixth photo of 12 megapixels came out empty,
-though the five before it were long gone (measured on 2027-01-02 in Chrome 113 on Android 14 and in Chrome 134 on Android
-16). So no tool makes a file with `new Blob()` or `toBlob()` by itself. `wholeBlob()` and `withRoom()` (`blobs.ts` in the
-kit) look whether all of it is there. If not, they ask for memory, upon which the browser throws away what nobody has any
-more, and make the file again. That it has looked they know from something that nobody had from the start, and that is gone
-by then: after 20 milliseconds, or after seconds on a busy computer. Until it has looked they ask again, for a page that has just taken hundreds of megabytes is not heard the first time. What still has no room goes to the place that a browser keeps for the files of a site, where
-neither another site nor the person comes across it. In a private window that place is only in memory, too, and has more
-room: 230 MB on those phones, and 10 GB on a Mac. Otherwise it is on the disk, in a folder of the page, which takes it away
-when it is left. If a phone has ended the page before that, the next one that is opened does so
-(`jackofsome:files:aside` tells it that there may be something). If there is no room anywhere, the page says so, and the work
-stays as it is. So a tool first asks for the `finishedFile()` of its bytes, hands that over with `downloadBlob()`, and only
-then says anything of a new file: "Downloaded and checked" must not stand there if there is none.
+Nor is there always room for what a tool makes. Chromium keeps such files in a store of its own. In a private window
+that has 2 GB on a computer, and on a phone with 4 GB of memory 40 MB for all private tabs together. A file without room
+is made all the same, with its size and its type, and nobody hears that there is nothing in it. What nobody has any more
+goes on taking up room, and a full store does not make the browser look for it: the sixth photo of 12 megapixels came
+out empty, though the five before it were long gone (measured on 2027-01-02 in Chrome 113 on Android 14 and in Chrome
+134 on Android 16). So no tool makes a file with `new Blob()` or `toBlob()` by itself. `wholeBlob()` and `withRoom()`
+(`blobs.ts` in the kit) look whether all of it is there. If not, they ask for memory, upon which the browser throws away
+what nobody has any more, and make the file again. That it has looked they know from something that nobody had from the
+start, and that is gone by then: after 20 milliseconds, or after seconds on a busy computer. Until it has looked they
+ask again, for a page that has just taken hundreds of megabytes is not heard the first time. What still has no room goes
+to the place that a browser keeps for the files of a site, where neither another site nor the person comes across it. In
+a private window that place is only in memory, too, and has more room: 230 MB on those phones, and 10 GB on a Mac.
+Otherwise it is on the disk, in a folder of the page, which takes it away when it is left. If a phone has ended the page
+before that, the next one that is opened does so (`jackofsome:files:aside` tells it that there may be something). If
+there is no room anywhere, the page says so, and the work stays as it is. So a tool first asks for the `finishedFile()`
+of its bytes, hands that over with `downloadBlob()`, and only then says anything of a new file: "Downloaded and checked"
+must not stand there if there is none.
 
 In a tool with room for one file, the last one that comes counts: nobody should have to wait until the wrong one is
 open. So the box stays on the screen while a file is being opened, and a file that is ready later than the one that came
@@ -133,11 +135,11 @@ does so only after 0.4 seconds, because a message that comes and goes would only
 A file can be there to be chosen, and still has to come from iCloud or from a network drive first. That takes minutes,
 or never ends, and no browser says so. So when not a byte of a file is here after ten seconds (the same `SLOW` as for
 the files of the site), the page says that it has not arrived yet, and that it will go on with it as soon as it is here.
-Nothing is given up. All of this is in `packages/kit/src/late.ts`. Whoever waits for a single file has `useLate()`, which
-looks into it only if it is not open by then. The box that a tool starts with has it inside, and the tool tells the box
-what is being opened (`opening`): the file may have come before the tool. A tool that opens several files one after
-another calls `arrivalOf()` before it begins with one, and gets a `LateError` if that one is late: then the others go
-first, and this one has its turn once it is here. As long as one is late, the next ones are waited for only a second,
+Nothing is given up. All of this is in `packages/kit/src/late.ts`. Whoever waits for a single file has `useLate()`,
+which looks into it only if it is not open by then. The box that a tool starts with has it inside, and the tool tells
+the box what is being opened (`opening`): the file may have come before the tool. A tool that opens several files one
+after another calls `arrivalOf()` before it begins with one, and gets a `LateError` if that one is late: then the others
+go first, and this one has its turn once it is here. As long as one is late, the next ones are waited for only a second,
 because they may all lie in the same place. Of several files on the home page a late one goes by its name, so that the
 tool can go on with the others. Only the beginning of a file is looked at: one that stops half-way is not noticed, and
 neither is a folder of which not even the list arrives.
@@ -191,10 +193,10 @@ itself, to 230 bytes together with the ending: Linux and Android take 255, and a
 saves. Control characters, direction marks and the characters that Windows refuses go out too, and a name that Windows
 keeps for a device, such as `aux.png`, gets a `_` in front of it.
 
-`json` gives a file back under its own name, laid out as well as in one line (`fileName.ts` there). The data in it is the
-same, and whatever reads a file such as `manifest.json` looks for exactly that name. The original does not suffer from
-it: a browser puts a number behind a name that is taken. A file with another ending gets `.json`. A text that was typed,
-or pasted over all of a file, is called `data.json`.
+`json` gives a file back under its own name, laid out as well as in one line (`fileName.ts` there). The data in it is
+the same, and whatever reads a file such as `manifest.json` looks for exactly that name. The original does not suffer
+from it: a browser puts a number behind a name that is taken. A file with another ending gets `.json`. A text that was
+typed, or pasted over all of a file, is called `data.json`.
 
 Several files are handed over in one ZIP, which `zip()` from the same package writes itself. The names in it are made in
 the same way, and one that is there already gets a number (`uniqueNames()`). The archive passes for one made under Unix:
@@ -232,8 +234,8 @@ one ZIP. To be shared, they all stay as they are.
 - A row that is taken off the list lets go of everything that belongs to it, and the work on it is given up. Opening a
   file cannot be called off, and one that first has to come from iCloud or a network drive may take minutes, or never
   come. So the next one waits three seconds for it to let go of its memory, and then goes on without it (`orGivenUp()`).
-- A file that does not arrive lets the others go first (see "Dropped and pasted files"). Its row says so, and all that is
-  finished can be downloaded without it.
+- A file that does not arrive lets the others go first (see "Dropped and pasted files"). Its row says so, and all that
+  is finished can be downloaded without it.
 
 ### Files on an iPhone
 
@@ -349,32 +351,32 @@ left out. That may come a while after the button was pressed, and it would push 
 being drawn over a name. So these messages stand in `<Notices>` from `@jackofsome/kit`, in the tools and in the shell,
 and the work keeps its place on the screen:
 
-- **As long as the mouse, a pen or a finger is down, nothing comes there and nothing goes.** What the toolbar of pdf-sign
-  says is in `<Still>`, which does the same. And a page that glides somewhere by itself stops at a press: whatever
-  leads it there does so through `glide()`.
-- **What a message does, it does with the work as it is by then.** While nothing changes there, its buttons know only the
-  work from before, and a palm may lie on a tablet for minutes. So a press on one of them lets go of everything else
+- **As long as the mouse, a pen or a finger is down, nothing comes there and nothing goes.** What the toolbar of
+  pdf-sign says is in `<Still>`, which does the same. And a page that glides somewhere by itself stops at a press:
+  whatever leads it there does so through `glide()`.
+- **What a message does, it does with the work as it is by then.** While nothing changes there, its buttons know only
+  the work from before, and a palm may lie on a tablet for minutes. So a press on one of them lets go of everything else
   first. And a font that has arrived starts the download of pdf-sign (`Trouble`) only once nothing is held. Before that,
   a text that was just being moved was in the file in its old place.
 - **What comes and what goes moves the page along,** so that the work stays where it is. Browsers do that too, but not
   near the top of a page: measured on 2026-12-26 in Chromium, Firefox and WebKit. At the very top a page cannot be
-  scrolled up any further, and the place of what has gone stays empty until something else is said. A page that is all in
-  the window cannot be scrolled at all, and gets longer by as much as it takes. Only what changes on the page counts for
-  that. When a page gets shorter, or another one comes in its place, the browser scrolls by itself, and whoever chose a
-  tool far down on the home page would see an empty page if that were made up for. A page that was just gliding somewhere
-  stops half-way when it is moved. So it sets out again, or a text that somebody types would stay under the keyboard of
-  a phone.
-- **Whoever has done nothing since the button was pressed is led to the message:** `ref={bringIntoView}`. Whoever has gone
-  on, which is to scroll, to type or to press something on the page, stays there. `UnseenNotice` then shows at the bottom
-  how the message begins, with a button that leads there. A screen reader reads the message itself when it comes, and not
-  this.
+  scrolled up any further, and the place of what has gone stays empty until something else is said. A page that is all
+  in the window cannot be scrolled at all, and gets longer by as much as it takes. Only what changes on the page counts
+  for that. When a page gets shorter, or another one comes in its place, the browser scrolls by itself, and whoever
+  chose a tool far down on the home page would see an empty page if that were made up for. A page that was just gliding
+  somewhere stops half-way when it is moved. So it sets out again, or a text that somebody types would stay under the
+  keyboard of a phone.
+- **Whoever has done nothing since the button was pressed is led to the message:** `ref={bringIntoView}`. Whoever has
+  gone on, which is to scroll, to type or to press something on the page, stays there. `UnseenNotice` then shows at the
+  bottom how the message begins, with a button that leads there. A screen reader reads the message itself when it comes,
+  and not this.
 
 The bottom of the window is not always in sight: the keyboard of a phone covers it, and the page may have been made
-larger. So what floats there has `ref={floatInSight}`, which keeps it at the bottom of what is seen, and off whatever has
-the focus. A phone with its keyboard up leaves 370 pixels, and a message of four lines lay over the field that somebody
-was filling in. Now it stands under the toolbar if there is more room, says less if there is little, and waits under the
-keyboard if there is none. What has buttons of its own around a text that is being typed says `data-draft`, and then they
-stay free too.
+larger. So what floats there has `ref={floatInSight}`, which keeps it at the bottom of what is seen, and off whatever
+has the focus. A phone with its keyboard up leaves 370 pixels, and a message of four lines lay over the field that
+somebody was filling in. Now it stands under the toolbar if there is more room, says less if there is little, and waits
+under the keyboard if there is none. What has buttons of its own around a text that is being typed says `data-draft`,
+and then they stay free too.
 
 The box for a text on a page or on a picture opens where somebody has pressed, and a phone brings its keyboard up over
 that place. `useAboveKeyboard()` takes the page along, by no more than it has to. Safari does not do so by itself: such
@@ -383,13 +385,13 @@ up to 18 pixels over the keyboard's end of the window for its own bar, where a p
 text stops 24 pixels above it. This was tried in iOS 27.3 on 2026-12-26. Browsers also go to the end of a long text that
 is pasted, but only as far as if there were no keyboard, and Firefox does so when the page is on its way already, which
 ends that way. So once the page is at rest, it is seen whether the text is still covered. That is asked only after the
-page has been drawn: a busy one that is sent the same way again and again before that goes nowhere in Safari's engine on a
-Mac. And it stays where it is for as long as a finger is down: many press twice where once is enough, and the second press
-would meet something else.
+page has been drawn: a busy one that is sent the same way again and again before that goes nowhere in Safari's engine on
+a Mac. And it stays where it is for as long as a finger is down: many press twice where once is enough, and the second
+press would meet something else.
 
-`packages/kit/src/atWork.ts` knows what the hands are at, for the whole site at once. A button that asks for something is
-known by its looks: the one that stands out and the one right before it, or one in a message. New files ask for something
-as well, and so does another language.
+`packages/kit/src/atWork.ts` knows what the hands are at, for the whole site at once. A button that asks for something
+is known by its looks: the one that stands out and the one right before it, or one in a message. New files ask for
+something as well, and so does another language.
 
 An iPhone does not always say that a finger was lifted. If a touch in a text brings up the menu with "Paste", or
 selects a word, the page hears that the finger came down, and of its end only with the next touch, or never. That next
@@ -408,16 +410,17 @@ history with where it was when the last file that the person has got was asked f
 - What is on the screen counts, unless it is what went into that file. That goes for less than the file has as well:
   whoever takes a step back after the download probably wants another file.
 - An empty screen stands for what undo would bring back to it.
-- What redo leads to counts too, unless it was a step of the history by then: it is in the file, or was taken back before
-  the file was made.
+- What redo leads to counts too, unless it was a step of the history by then: it is in the file, or was taken back
+  before the file was made.
 
 So nobody is asked who has only opened a file, nor who has downloaded the work and undone all of it after that. Each
 tool says for itself which states are blank: no boxes, no marks, or the pages as they were when they were opened.
 
 Some files take a while to be made, and the page goes on meanwhile. Whoever deletes a page by then, or chooses another
-format, gets a file without that, and nothing about it would look wrong. So every tool with such a file keeps what it was
-made from, and says so if the work has changed by the time that the person has it (`<Outdated>`). It says nothing more
-once the work is again as it is in the file. What is changed later is not in the file either, and everybody knows it.
+format, gets a file without that, and nothing about it would look wrong. So every tool with such a file keeps what it
+was made from, and says so if the work has changed by the time that the person has it (`<Outdated>`). It says nothing
+more once the work is again as it is in the file. What is changed later is not in the file either, and everybody knows
+it.
 
 A phone loads the page anew when somebody pulls it down past its top, which is soon done by mistake while scrolling up.
 An iPhone does not even ask before that: Safari has no `beforeunload` there. So as long as there is something to lose,
@@ -452,11 +455,11 @@ into a box is no step for it. Worse, in Chromium and Safari the steps before it 
 the old text into the new one. So `TextPane` puts up a new box for every text that nobody has typed into it.
 
 A selected text can be dragged from one box into another. Safari has changed both before it tells the page of the first,
-and React writes what it knows into every box that it draws anew: the text would be in neither. So `keepChanges.ts` in the
-shell sees to it that the page hears of the first box before the second one changes. With Undo, Chromium too changes both
-at once, and then React has to hear of both together. In Safari and Firefox the page hears only of the box that the text
-was dragged into, and puts it back into the other one itself. A text that is dragged about within its box is left to the
-browser. When the tab is closed, what was dragged from box to box counts as typed: it is nowhere else.
+and React writes what it knows into every box that it draws anew: the text would be in neither. So `keepChanges.ts` in
+the shell sees to it that the page hears of the first box before the second one changes. With Undo, Chromium too changes
+both at once, and then React has to hear of both together. In Safari and Firefox the page hears only of the box that the
+text was dragged into, and puts it back into the other one itself. A text that is dragged about within its box is left
+to the browser. When the tab is closed, what was dragged from box to box counts as typed: it is nowhere else.
 
 ### What a browser would keep
 
@@ -484,18 +487,19 @@ field whose letters CSS turns into dots is without it, but there a screen reader
 Firefox look for them in an `aria-label` too, but not in a `title`. So a field of a form has its name only there, and
 for a screen reader it is the same name (`FormField.tsx` in pdf-sign).
 
-**A longer text**, such as the notes in a contract, JSON or a text to compare, a browser writes to the disk, into the file
-with which it brings its tabs back. It is still there after the browser is closed, and nobody has any use of it, because
-in these tools a text does not come back with its tab. `autocomplete="off"` does keep a browser from this. The name that
-is typed for a signature, a single line, was not found there. But no browser promises that, so every field has it.
+**A longer text**, such as the notes in a contract, JSON or a text to compare, a browser writes to the disk, into the
+file with which it brings its tabs back. It is still there after the browser is closed, and nobody has any use of it,
+because in these tools a text does not come back with its tab. `autocomplete="off"` does keep a browser from this. The
+name that is typed for a signature, a single line, was not found there. But no browser promises that, so every field has
+it.
 
-**What is sent away while somebody types** goes past every rule of the page, because it is the browser that sends it. Edge
-looks at the spelling with the help of Microsoft, unless a person has switched that off, and it can guess the next words
-of a sentence there as well. Chrome asks Google, if a person has chosen the "enhanced" spell check. That is what
+**What is sent away while somebody types** goes past every rule of the page, because it is the browser that sends it.
+Edge looks at the spelling with the help of Microsoft, unless a person has switched that off, and it can guess the next
+words of a sentence there as well. Chrome asks Google, if a person has chosen the "enhanced" spell check. That is what
 [Microsoft](https://learn.microsoft.com/en-us/legal/microsoft-edge/privacy) and
 [Google](https://support.google.com/chrome/answer/12027911) say themselves. `spellcheck="false"` and
-`writingsuggestions="false"` tell them to leave a field alone. So every field that a person writes in gets all three from
-`STAYS_HERE` in the kit, and a test looks for one that does not (`packages/kit/test/not-kept.test.ts`).
+`writingsuggestions="false"` tell them to leave a field alone. So every field that a person writes in gets all three
+from `STAYS_HERE` in the kit, and a test looks for one that does not (`packages/kit/test/not-kept.test.ts`).
 
 ### Printing
 
@@ -510,18 +514,19 @@ mode too. Each tool says so in its own styles, under `@media print`, and what ho
 - An iPhone prints backgrounds. So what is gray around the work on the screen is white on paper (`--sunken`).
 - A list that the screen shows in parts is printed whole. The tool puts the rest on the page while `usePrinting()` from
   the kit is true, up to 10,000 rows. After that the paper says how many are missing. What is folded stays folded. Of a
-  text in `json` there are up to 500,000 characters, and if there are more, the paper says that this is only the beginning.
-- At the end of a sheet, Firefox and Safari cut through the letters of what stands in a grid, and Safari through those in
-  a button. Nothing that may run on to the next sheet is in one of them there.
+  text in `json` there are up to 500,000 characters, and if there are more, the paper says that this is only the
+  beginning.
+- At the end of a sheet, Firefox and Safari cut through the letters of what stands in a grid, and Safari through those
+  in a button. Nothing that may run on to the next sheet is in one of them there.
 - Nothing is `sticky` on paper. Safari has it stay at the top of the window there too, and if the page was scrolled, it
   lies over what is in the middle of a sheet.
 - Afterwards the page is still where it was (`stayWhenPrinted()` in the kit). On paper it is often only a sheet long,
   and Chromium and an iPhone leave it scrolled no further than that, also when somebody has only looked at the preview.
   A slow phone tells the page so only when it is on the screen again. So from `beforeprint` on it is not the person who
   scrolls.
-- A canvas that is drawn anew while the page is on its way to the printer, Chromium puts into a PDF stroke by stroke, and
-  with it what the later strokes cover. The file would have the whole photo in it, with everything that is hidden. So
-  `annotate` leaves the picture as it is then, and only puts a text that is still being typed on top.
+- A canvas that is drawn anew while the page is on its way to the printer, Chromium puts into a PDF stroke by stroke,
+  and with it what the later strokes cover. The file would have the whole photo in it, with everything that is hidden.
+  So `annotate` leaves the picture as it is then, and only puts a text that is still being typed on top.
 - `pdf-sign`, `pdf-redact` and `pdf-pages` do not print what they show: it has fewer pixels than paper has dots, and
   pages far from the screen are not drawn. In its place there is a sentence, `PrintInstead` from `packages/pdf`, that
   says to download the PDF and to print that. They cannot do it by themselves: a browser that has begun to print does
@@ -529,28 +534,27 @@ mode too. Each tool says so in its own styles, under `@media print`, and what ho
 
 ### Images
 
-The tools open images with `openImage()` from `packages/image`. Whatever the browser can read, the browser reads.
-Only Safari reads HEIC from an iPhone, so the others get a decoder: libheif, compiled to WebAssembly. It runs in a
-separate worker, under the page's policy (rule 3), and is downloaded (about 1.5 MB) only when such a file shows up.
-iPhone photos are in Display P3, and `sniff.ts` recognizes that from the file itself. Otherwise the colors come out paler.
-Firefox cannot be told what colors the pixels are in that a page hands over, so there the worker turns them into sRGB
-(`displayP3.ts`).
-Cameras by Canon, Sony and Nikon also take photos for HDR: HEIC with ten bits, in which light goes by another curve (PQ or
-HLG) and far beyond white. libheif hands that over as it is, and read as sRGB it is flat and dark. So the worker turns it
-into light, and the light into the colors of a normal screen (`signal.ts`): up to three quarters of the light of white
-paper nothing changes, and everything brighter shares the steps that are left. Safari does this by itself, with about half
-the light, as all programs of Apple do. Safari 18 does it only for what it shows in a page, and opens the file much too
-dark, so `openImage()` gives it such a photo by way of an `<img>`.
-Photos from phones also hold a second image, a gain map: how much brighter than white each place may get on a screen for
-HDR. Here it is never wanted. Safari knows that (measured on 2027-01-02 on iPhones with 26.2 to 27.2 and on a Mac with
-27.3), but the build of its engine that the tests run in (Playwright's WebKit 27.2) puts the map on top when a page asks
-for the pixels: bright places burn out, and the colors come out pale. No later Safari shall do that here, so `openImage()`
-gives the browser a copy of such a file in which nothing leads to the map (`gainMap.ts`).
-A decoder that does not come says nothing about the photo, which then waits for it (see "When a file of the site does
-not arrive"). For that `openImage()` takes a signal, which says when the photo is not wanted any more. `resize` does the
-other images first, so it gives none, gets a `LoadError`, also when the decoder is not here after a second, and waits for
-`loadDecoder()` itself. In `pdf-pages` the HEIC photos stand in a line of their own, so that no other file waits for the
-decoder, which a filter in an office may never let through. When they come, their pages go to where they were given.
+The tools open images with `openImage()` from `packages/image`. Whatever the browser can read, the browser reads. Only
+Safari reads HEIC from an iPhone, so the others get a decoder: libheif, compiled to WebAssembly. It runs in a separate
+worker, under the page's policy (rule 3), and is downloaded (about 1.5 MB) only when such a file shows up. iPhone photos
+are in Display P3, and `sniff.ts` recognizes that from the file itself. Otherwise the colors come out paler. Firefox
+cannot be told what colors the pixels are in that a page hands over, so there the worker turns them into sRGB
+(`displayP3.ts`). Cameras by Canon, Sony and Nikon also take photos for HDR: HEIC with ten bits, in which light goes by
+another curve (PQ or HLG) and far beyond white. libheif hands that over as it is, and read as sRGB it is flat and dark.
+So the worker turns it into light, and the light into the colors of a normal screen (`signal.ts`): up to three quarters
+of the light of white paper nothing changes, and everything brighter shares the steps that are left. Safari does this by
+itself, with about half the light, as all programs of Apple do. Safari 18 does it only for what it shows in a page, and
+opens the file much too dark, so `openImage()` gives it such a photo by way of an `<img>`. Photos from phones also hold
+a second image, a gain map: how much brighter than white each place may get on a screen for HDR. Here it is never
+wanted. Safari knows that (measured on 2027-01-02 on iPhones with 26.2 to 27.2 and on a Mac with 27.3), but the build of
+its engine that the tests run in (Playwright's WebKit 27.2) puts the map on top when a page asks for the pixels: bright
+places burn out, and the colors come out pale. No later Safari shall do that here, so `openImage()` gives the browser a
+copy of such a file in which nothing leads to the map (`gainMap.ts`). A decoder that does not come says nothing about
+the photo, which then waits for it (see "When a file of the site does not arrive"). For that `openImage()` takes a
+signal, which says when the photo is not wanted any more. `resize` does the other images first, so it gives none, gets a
+`LoadError`, also when the decoder is not here after a second, and waits for `loadDecoder()` itself. In `pdf-pages` the
+HEIC photos stand in a line of their own, so that no other file waits for the decoder, which a filter in an office may
+never let through. When they come, their pages go to where they were given.
 
 A file may be cut off: a download or a copy that stopped half-way. No browser says so. Measured on 2026-12-25 with half
 a JPEG: Chrome refuses it without a reason, Firefox leaves the missing part white, and in Safari's engine the whole
@@ -560,8 +564,8 @@ of an animation, the second image in a HEIC, the end marker of a JPEG. That mark
 without it some browsers lose the last rows and others refuse the file. For a photo that has the marker, all this takes
 no longer than reading the file. One without it is followed block by block, as a decoder does it, to tell two missing
 bytes from a missing half. A large photo may also lack a part of its very last block, 16 by 16 pixels at most: some
-phones wrote them like that, and nobody sees it. Two things cannot be told: a BMP or a WebP that was filled up with zeros to its full length,
-and damage in the middle of a file that has its end.
+phones wrote them like that, and nobody sees it. Two things cannot be told: a BMP or a WebP that was filled up with
+zeros to its full length, and damage in the middle of a file that has its end.
 
 Of an animated image, only the first frame is opened. `resize` and `annotate` say so, because their file takes the place
 of one that moved. The PDF tools do not: on a page, a still image is what a person expects. Whether an image moves is
@@ -618,13 +622,12 @@ worker does it (`packPng.ts`):
 What is on a canvas is drawn for one screen. When the window is dragged to a sharper one, or the browser zooms in, it is
 blurred beside a text that is not. So whoever draws for the screen goes by `usePixelRatio()` from the kit and draws anew
 when that changes: a page or a thumbnail only while it is near, and the old picture stays until the new one is finished.
-What is near is told by `watchNear()` from the kit. A browser that has much to do tells several things of one page at once,
-and of these only the last is still true.
-The pages do not ask the browser one by one. With 3000 of them open, nothing would move for three seconds then. Safari
-says nothing of its zoom when it is asked about the screen (measured in the WebKit of macOS 27.3), so the hook looks at
-the ratio each time the page gets another size as well. The small pages in pdf-pages are drawn for their boxes, which go
-by the window. While somebody pulls at its edge, the old pictures are only stretched. Once it has kept still for 0.2
-seconds, those near the screen are drawn anew.
+What is near is told by `watchNear()` from the kit. A browser that has much to do tells several things of one page at
+once, and of these only the last is still true. The pages do not ask the browser one by one. With 3000 of them open,
+nothing would move for three seconds then. Safari says nothing of its zoom when it is asked about the screen (measured
+in the WebKit of macOS 27.3), so the hook looks at the ratio each time the page gets another size as well. The small
+pages in pdf-pages are drawn for their boxes, which go by the window. While somebody pulls at its edge, the old pictures
+are only stretched. Once it has kept still for 0.2 seconds, those near the screen are drawn anew.
 
 An image that is drawn and saved anew may come out worse than it was: some programs pack a PNG for minutes, and a photo
 that was saved roughly takes more room when it is saved finely, and still loses a little more. So `barePicture()`
@@ -775,12 +778,12 @@ A form may be written down a second time, as XFA (XML Forms Architecture), and A
 in should then stand in both. But a program of an office that fills in a form for somebody may write it only as XFA, and
 this part of a form does not last: in the new file of pdf-pages or pdf-redact there is none, and when pdf-sign fills in
 the fields, pdf-lib leaves it out, or the old values would be shown there. So `keepFilledIn()` writes into the fields
-what was filled in only there, before that is gone. pdf.js does show such values, but it looks for them by the last
-part of the name of a field alone. Where a form asks for the name of an employer and for another name further down, both
-by a field called "Name", and only the first is filled in, it showed that one in both. Now it is told to go by the whole
-name (`findFilledIn()`). Both read the values with the same code, `xfa.ts`, so that what is shown is what is kept. A group
-of fields may be missing among the values. Then a value counts only if there is no other one with its name: an empty
-field is better than what was meant for another one.
+what was filled in only there, before that is gone. pdf.js does show such values, but it looks for them by the last part
+of the name of a field alone. Where a form asks for the name of an employer and for another name further down, both by a
+field called "Name", and only the first is filled in, it showed that one in both. Now it is told to go by the whole name
+(`findFilledIn()`). Both read the values with the same code, `xfa.ts`, so that what is shown is what is kept. A group of
+fields may be missing among the values. Then a value counts only if there is no other one with its name: an empty field
+is better than what was meant for another one.
 
 ### Damaged PDF files
 
@@ -802,8 +805,9 @@ pdf.js does it, also where a step is odd:
   itself. Then this does so too, by the same rules. What no list leads to is not in the new file.
 - `objects.ts` reads the objects as the classes `Lexer` and `Parser` do. What pdf.js cannot read cannot be read in the
   new file either: if it were left out, a page could show more than it did. How a stream is packed may be said by the
-  short names that are for small pictures among drawing commands, `/F` for `/Filter` and `/DP` for `/DecodeParms`. pdf.js
-  goes by them first, and Preview and Chrome not at all: to them such a page is empty. In the new file it is said in full.
+  short names that are for small pictures among drawing commands, `/F` for `/Filter` and `/DP` for `/DecodeParms`.
+  pdf.js goes by them first, and Preview and Chrome not at all: to them such a page is empty. In the new file it is said
+  in full.
 - `unpack.ts` and `inflate.ts` unpack the lists and the packs. If one of them is damaged, pdf.js goes on with what
   comes before the damage, to the byte.
 - `page-tree.ts` is told which objects of the file the shown pages are (`page.ref` in pdf.js). If the list of pages has
@@ -885,8 +889,8 @@ A picture in a PDF can be too large for any canvas, like a screenshot of a long 
 writes many of those as a BMP and leaves it to the browser to read that in a smaller size. But Chrome reads none with a
 side of more than 32,767 dots where pdf.js tries first. When it tries elsewhere, it has taken red for blue and blue for
 red. No browser reads one that is wider than 65,535. A plan of A1, scanned in black and white with 600 dots an inch, was
-white in Safari without a word, and one of A0 was missing everywhere. So `smaller.ts` makes them smaller itself. Each dot
-is as much as all those that it stands for. At most 80 million are left, more than 200 to an inch on a sheet of A0.
+white in Safari without a word, and one of A0 was missing everywhere. So `smaller.ts` makes them smaller itself. Each
+dot is as much as all those that it stands for. At most 80 million are left, more than 200 to an inch on a sheet of A0.
 
 While it reads the text of a page, pdf.js keeps a font for as long as its name and its size stay the same. But a drawing
 on the page has fonts of its own, and its `F1` is mostly another one than that of the page around it. So its letters
@@ -902,9 +906,10 @@ Some programs fill in the fields of a form and leave the drawing of that to whoe
 pdf.js does it only if the form says so, and leaves the fields empty otherwise. So `draw()` tells it what is in them
 (`lying.ts`), and it can be seen, and in pdf-redact covered.
 
-pdf.js reads what a field or a stamp looks like from one and the same place in the file each time. If that is not packed,
-two that read it at once each miss what the other one has read. So a tool that wants to know what lies on a page that is
-shown does not ask pdf.js but `lyingOn()`, and `draw()` has such a page read to its end even if the drawing is called off.
+pdf.js reads what a field or a stamp looks like from one and the same place in the file each time. If that is not
+packed, two that read it at once each miss what the other one has read. So a tool that wants to know what lies on a page
+that is shown does not ask pdf.js but `lyingOn()`, and `draw()` has such a page read to its end even if the drawing is
+called off.
 
 There are losses that nothing tells of, so such a page has no note: a scan in JBIG2 or fax that is damaged comes out
 white, or white from some line on, and drawing commands or a font that can still be unpacked after a few wrong bytes,
@@ -918,13 +923,13 @@ table, which makes hundreds of thousands. So nothing may go through all of them 
 many that takes a hundred times as long. pdf-lib does so where it writes the list of contents, both the packed one and
 the table, and where it puts a page to the end. `packages/pdf/src/write.ts` replaces these three. To save a structure of
 200,000 objects took more than a minute and a half, and now takes two seconds. The files are the same, to the last byte.
-And before pdf-lib puts something on a page, it writes the lists that this goes into straight into the page. One that all
-the pages share would be in the file once for every page with initials on it, and one that leads back to the page, as it
-may in a damaged file, had no end. So `write.ts` has the page go on referring to them.
+And before pdf-lib puts something on a page, it writes the lists that this goes into straight into the page. One that
+all the pages share would be in the file once for every page with initials on it, and one that leads back to the page,
+as it may in a damaged file, had no end. So `write.ts` has the page go on referring to them.
 
 What to look out for: whatever is looked for more than once stands in a `Map` or a `Set`. And no list that comes from a
-file is handed to a call as its arguments, as in `push(...list)`: with more than about 120,000 Chromium ends in an error.
-The tests for that are called `many*.test.ts`. They have so much to do that the slow way would take minutes.
+file is handed to a call as its arguments, as in `push(...list)`: with more than about 120,000 Chromium ends in an
+error. The tests for that are called `many*.test.ts`. They have so much to do that the slow way would take minutes.
 
 Measured on 2026-12-26 on a computer and outside a browser: with 100,000 objects (parts of a structure, links, fields,
 small drawings or bookmarks) each of the four tools reads the file in under a second and writes it in under two and a
@@ -982,17 +987,17 @@ and for good if they do not come. `npm test` says which ones a tool has left out
 
 The chosen language also decides how a text file that is not UTF-8 is read: in the old encoding of that language
 (`readText` in `packages/kit/src/files.ts`), for example Windows-1251 for Bulgarian. What a tool gets is the text alone.
-How it is written in the file, `writingOf(file)` says after that: in which encoding it was read, whether it starts with a
-byte order mark, and a checksum of all its bytes.
+How it is written in the file, `writingOf(file)` says after that: in which encoding it was read, whether it starts with
+a byte order mark, and a checksum of all its bytes.
 
 Keyboard shortcuts are recognized by the letter the key types, and on a layout without Latin letters by the key's
 position (`packages/kit/src/keys.ts`). So Ctrl+Z works on both a German and a Bulgarian keyboard.
 
 A key pressed in a field is for that field: the arrows in the language menu choose a language, and do not move what is
 selected on the page. So whoever listens for keys on the window first asks `belongsToField()`, in the same file. A menu
-and a check box have no undo of their own, and leave Ctrl+Z to the page. In pdf-sign a text field of the form does so too
-as long as nobody is typing in it. Who gets which key is written down as a table in `packages/kit/test/keys.test.ts`. As
-long as a dialog is open, the page behind it gets none.
+and a check box have no undo of their own, and leave Ctrl+Z to the page. In pdf-sign a text field of the form does so
+too as long as nobody is typing in it. Who gets which key is written down as a table in
+`packages/kit/test/keys.test.ts`. As long as a dialog is open, the page behind it gets none.
 
 Japanese, Chinese and Korean are typed with an input method. While it is at work, Escape takes a suggestion back and
 Enter accepts it, and neither of them is for the page. So whoever acts on a key in a text box first asks
@@ -1055,9 +1060,9 @@ Some characters cannot be seen, and some look like others: a no-break space, a s
 letters, the wide ： of a Chinese keyboard. Because of them two texts differ that look the same, and a program turns down
 a text that looks right. `packages/kit/src/characters.ts` is the one place that knows them. `lookOf()` is for comparing
 only: two texts have the same look if a reader could not tell them apart. `useNameOf()` says what to call a character in
-the language of the page: "no-break space (U+00A0)", "Cyrillic", "wide form". The browser knows the names of the alphabets
-(`Intl.DisplayNames`). For the rest there are a few short texts. What has no name that people know comes with its number,
-by which it can be looked up.
+the language of the page: "no-break space (U+00A0)", "Cyrillic", "wide form". The browser knows the names of the
+alphabets (`Intl.DisplayNames`). For the rest there are a few short texts. What has no name that people know comes with
+its number, by which it can be looked up.
 
 A new entry in the table has to look like the other one at any size, and two letters of one language are never in it for
 each other: a change from one to the other is a change like any. `test/characters.test.ts` checks that for the languages
@@ -1070,8 +1075,8 @@ enough. Enter or the space bar on the button of a tool chooses it, and pressed o
 of what is seen. (In pdf-redact, "Box" does this at once.) The thing then has the focus: the arrow keys move it, Tab
 leads to its corners or to its buttons, Enter opens a text, Delete removes it, and Esc leads back to the tool.
 
-All three use `useKeyboard()` for this, from `packages/kit/src/keyboard.ts`, and so do pdf-pages, resize and pdf-compress
-for their lists:
+All three use `useKeyboard()` for this, from `packages/kit/src/keyboard.ts`, and so do pdf-pages, resize and
+pdf-compress for their lists:
 
 - A person is using the keyboard from the moment when it moves the focus, as the browser itself decides for
   `:focus-visible`, until a mouse or a finger is pressed. A screen reader that presses a button is neither, whatever the
@@ -1079,15 +1084,15 @@ for their lists:
   then may the page move the focus. So for a mouse nothing is different. Whoever has just clicked a
   tool and presses the space bar to scroll does not find a new arrow in the picture.
 - When what has the focus goes away (deleted, undone, or a text that is done), a browser leaves the focus on nothing: no
-  frame shows where one is, and Enter does nothing. Here it goes to the thing in the hand, or else to the tool. In a list
-  it goes to the page or the image that has taken the place of the one that was deleted. For what a tool does not think
-  of, the shell watches over the whole page (`keepKeyboard.ts`): when a file has opened, a message has gone or a tool has
-  come in the place of the home page, the focus goes to the next thing that is there now.
+  frame shows where one is, and Enter does nothing. Here it goes to the thing in the hand, or else to the tool. In a
+  list it goes to the page or the image that has taken the place of the one that was deleted. For what a tool does not
+  think of, the shell watches over the whole page (`keepKeyboard.ts`): when a file has opened, a message has gone or a
+  tool has come in the place of the home page, the focus goes to the next thing that is there now.
 - The toolbar stays at the top while everything else goes by beneath it, and a browser does not know that it covers what
   the keyboard goes to. So whatever can have the focus there has a `scroll-margin` a little higher than the toolbar:
-  `var(--below-toolbar, 10.625rem)`, with a number of its own in each tool. In a low window every toolbar is one low row, and
-  there `tokens.css` sets the property. In a list whose things say in `data-number` where they stand, the kit has seen to
-  that.
+  `var(--below-toolbar, 10.625rem)`, with a number of its own in each tool. In a low window every toolbar is one low
+  row, and there `tokens.css` sets the property. In a list whose things say in `data-number` where they stand, the kit
+  has seen to that.
 - A key that is held down repeats itself, also in the place where its first press has led. There it is ignored until it
   is pressed anew, or Enter would fill the text box that it has opened with empty lines. Pressed anew at once, it does
   not press a button there either, and writes nothing into a text box: see "Everything else pressed twice".
@@ -1100,22 +1105,23 @@ keeps the focus and does nothing. `packages/kit/test/button.test.ts` finds a but
 
 Everywhere else Ctrl+S, or ⌘S on a Mac, saves what one is working on. A browser offers to save the web page with it, as
 "Sign a PDF.html", and whoever presses Enter there out of habit takes that for the signed contract. So as soon as
-something is open in a tool, the key presses its button for the finished file, wherever the focus is. This is one rule in
-one place (`saveWithKey()` in the kit), and it presses that very button. So whatever holds for a press holds for the key: a
-button that is off does nothing, a second press in a row gives no second file, and a question stays a question. What is
-just being drawn or moved goes into the file as soon as it is let go. In an open dialog the key does nothing.
+something is open in a tool, the key presses its button for the finished file, wherever the focus is. This is one rule
+in one place (`saveWithKey()` in the kit), and it presses that very button. So whatever holds for a press holds for the
+key: a button that is off does nothing, a second press in a row gives no second file, and a question stays a question.
+What is just being drawn or moved goes into the file as soon as it is let go. In an open dialog the key does nothing.
 
 All that a tool does for it is to have a `<DownloadButton>` where it would have a `<Button>`. That one shows to a mouse
 which key it is, and tells screen readers in `aria-keyshortcuts`, by which the rule finds it. The browser keeps the key
-where nothing is open, in `diff`, which has nothing to save, and with Shift. If something is open that no file can be made
-of, such as a JSON text with a mistake in it, there is no such button. Then `data-no-file` says so, and the browser does
-not get the key either.
+where nothing is open, in `diff`, which has nothing to save, and with Shift. If something is open that no file can be
+made of, such as a JSON text with a mistake in it, there is no such button. Then `data-no-file` says so, and the browser
+does not get the key either.
 
-Neither this key nor somebody who presses a button by voice takes the focus from the text that is being typed, as a mouse
-does. That text is in the finished file all the same, as far as it goes, and its box stays open: the next letters are for
-it. In pdf-sign and annotate `now` is the history as if the text was done. So nobody is asked about a text that is in the
-file already (see "Work that is in no file"). The box stays open as well while another window or tab is in front, where
-the person may be copying a number: the page hears of a `blur` then, but `document.activeElement` is still the box.
+Neither this key nor somebody who presses a button by voice takes the focus from the text that is being typed, as a
+mouse does. That text is in the finished file all the same, as far as it goes, and its box stays open: the next letters
+are for it. In pdf-sign and annotate `now` is the history as if the text was done. So nobody is asked about a text that
+is in the file already (see "Work that is in no file"). The box stays open as well while another window or tab is in
+front, where the person may be copying a number: the page hears of a `blur` then, but `document.activeElement` is still
+the box.
 
 ### For somebody who does not see the screen
 
@@ -1133,8 +1139,8 @@ them. It asks the browser to press the button, and the browser makes up a mouse 
 | both, a key | none | none | `detail: 0` |
 
 Whoever goes by the `click` alone takes it for a mouse, leaves the focus on what has just gone, and the person is
-nowhere. So nothing asks for `detail` or listens to `pointerdown` to find out who is there: `isPressByHand()` and `onHand()`
-in `packages/kit/src/atWork.ts` know.
+nowhere. So nothing asks for `detail` or listens to `pointerdown` to find out who is there: `isPressByHand()` and
+`onHand()` in `packages/kit/src/atWork.ts` know.
 
 **It says only what comes into a place that it knows.** A message that is put on the page together with its
 `role="status"` or `aria-live` is not said at all, and one that was hidden and is shown is not either. Only a
@@ -1176,19 +1182,21 @@ either browser. `site.expectAccessible()` finds words that run together, and mes
 
 Whoever writes with a pen on a tablet lays the hand on the glass, and the page hears of both. So wherever something is
 drawn or dragged by hand, one rule says whose it is (`useOnePointer()` in the kit): in annotate, with the boxes of
-pdf-redact and the pages of pdf-pages, and in pdf-sign with what is placed on a page and in the dialog for the signature.
+pdf-redact and the pages of pdf-pages, and in pdf-sign with what is placed on a page and in the dialog for the
+signature.
 
-- A line or a drag belongs to the pointer that began it. Nobody else adds to it or ends it, and a touch beside it presses
-  nothing. It goes to where that pointer lets go, also if a busy phone tells the page of nothing in between.
+- A line or a drag belongs to the pointer that began it. Nobody else adds to it or ends it, and a touch beside it
+  presses nothing. It goes to where that pointer lets go, also if a busy phone tells the page of nothing in between.
 - A pen and a mouse go before a touch, which may be the palm. As soon as one of them comes, what the touch has begun is
   dropped. As long as a pen is near the glass, and for two seconds after that, a touch begins nothing.
 - What the system takes back (`pointercancel`) does not count: it does so with a palm that it has recognized. And two
   fingers that move the page or make it larger leave nothing of what the first of them has begun. They can do so also on
   what one finger takes along (`touch-action: pinch-zoom`, not `none`), for a signature is half as wide as the screen of
-  a phone. Chromium leaves the page where it is if the first one had moved before the second was there, and Safari as long
-  as the two keep their distance. So until a browser takes over, the hook moves the page. In Safari the screen follows a
-  script only after a while, and until then a finger seems to go wherever the page went: `twoFingers.ts` in the kit tells
-  the two apart. `packages/kit/test/safariGlass.ts` does what an iPad was seen to do, so that this can be tested.
+  a phone. Chromium leaves the page where it is if the first one had moved before the second was there, and Safari as
+  long as the two keep their distance. So until a browser takes over, the hook moves the page. In Safari the screen
+  follows a script only after a while, and until then a finger seems to go wherever the page went: `twoFingers.ts` in
+  the kit tells the two apart. `packages/kit/test/safariGlass.ts` does what an iPad was seen to do, so that this can be
+  tested.
 - Escape gives up what is being drawn or dragged.
 - Not everybody can hold a button down while they move, or a finger on the glass (2.5.7 in WCAG 2.2). So where something
   is drawn, two clicks or taps do what a drag from the one to the other does (`useTwoClicks()` in the kit). In pdf-sign
@@ -1196,24 +1204,24 @@ pdf-redact and the pages of pdf-pages, and in pdf-sign with what is placed on a 
   it down. Until the second click, the hint says what to do next. Escape, Undo, any button, two fingers, a drag and a
   double click give it up, but not scrolling or zooming, for a box can be higher than the window. What is no press by
   the rules above, such as the palm beside a pen, is no click either.
-- Whoever has no pen draws with a finger. Where that scrolls the page, on the pages of pdf-redact and of pdf-pages, it has
-  to rest for a moment first, and then the page stays still under it. While pages are being drawn, the page hears late of
-  a finger, before its own timers or after them. So whether it had rested goes by the times that the browser has noted
-  for its places, and before the page takes a finger for one that rests, it lets two more frames go by. In annotate a
-  finger draws at once, and two move the picture, which the hint says to whoever needs it. With a tool that takes only a
-  tap one finger scrolls, unless it has something to take along. And wherever it can scroll, a finger that stops a gliding
-  page does nothing else.
-- A quick finger is still on its way when it is lifted. Chromium sets off to glide then, also where nothing scrolls, and all
-  that the next tap does is stop that: whoever had just signed tapped "Place signature" in vain. So there the moves of a
-  finger that draws are held back as well. On a Mac it does not do that, and `apps/web/e2e/quick-strokes.spec.ts` says
-  something only on Linux and on Windows.
+- Whoever has no pen draws with a finger. Where that scrolls the page, on the pages of pdf-redact and of pdf-pages, it
+  has to rest for a moment first, and then the page stays still under it. While pages are being drawn, the page hears
+  late of a finger, before its own timers or after them. So whether it had rested goes by the times that the browser has
+  noted for its places, and before the page takes a finger for one that rests, it lets two more frames go by. In
+  annotate a finger draws at once, and two move the picture, which the hint says to whoever needs it. With a tool that
+  takes only a tap one finger scrolls, unless it has something to take along. And wherever it can scroll, a finger that
+  stops a gliding page does nothing else.
+- A quick finger is still on its way when it is lifted. Chromium sets off to glide then, also where nothing scrolls, and
+  all that the next tap does is stop that: whoever had just signed tapped "Place signature" in vain. So there the moves
+  of a finger that draws are held back as well. On a Mac it does not do that, and `apps/web/e2e/quick-strokes.spec.ts`
+  says something only on Linux and on Windows.
 
-What is dropped must leave no trace. So a press changes nothing before the release: until then, what it will add or change
-is only shown.
+What is dropped must leave no trace. So a press changes nothing before the release: until then, what it will add or
+change is only shown.
 
-A document can have thousands of pages, and each of them can be drawn on. If each listened on the window for itself, every
-move of the mouse would take some 10 ms. So a page hears of the moves only while it has a pointer in hand, and for what
-all of them have to know they share one listener: `onWindow()` in the kit.
+A document can have thousands of pages, and each of them can be drawn on. If each listened on the window for itself,
+every move of the mouse would take some 10 ms. So a page hears of the moves only while it has a pointer in hand, and for
+what all of them have to know they share one listener: `onWindow()` in the kit.
 
 ### On a page that has been made larger
 
@@ -1273,31 +1281,30 @@ button is pressed, whether a box is checked, where a page ends.
 - What is about its color keeps it, with `forced-color-adjust: none`: the inks, and the colors to draw with. So does
   whatever has the class `paper`: a page of a document or a picture, with everything that lies on it.
 
-The extension Dark Reader knows no such exceptions. It would turn black letters light on the white page of a PDF, and the
-ink of a signature would not be seen on its pad any more. The site has a dark look of its own, for whoever has chosen
-that in the system. So `index.html` has the tag `darkreader-lock`, with which a page
-[asks that extension](https://github.com/darkreader/darkreader/blob/main/src/inject/dynamic-theme/index.ts) to leave it
-alone.
+The extension Dark Reader knows no such exceptions. It would turn black letters light on the white page of a PDF, and
+the ink of a signature would not be seen on its pad any more. The site has a dark look of its own, for whoever has
+chosen that in the system. So `index.html` has the tag `darkreader-lock`, with which a page [asks that
+extension](https://github.com/darkreader/darkreader/blob/main/src/inject/dynamic-theme/index.ts) to leave it alone.
 
 ### Larger letters
 
 Whoever sees badly can tell the browser how large letters usually are to be, have it draw none smaller than they can
-read, or enlarge the letters and nothing else. The buttons and the messages follow that. A text on a page of a document or
-on a picture does not, because it shows what comes out: larger than in the file, it would have other lines, and lie over
-what is next to it.
+read, or enlarge the letters and nothing else. The buttons and the messages follow that. A text on a page of a document
+or on a picture does not, because it shows what comes out: larger than in the file, it would have other lines, and lie
+over what is next to it.
 
-- The usual size is 1 `rem`, and as long as nobody has set another one that is 16 pixels. Whatever has letters in it or is
-  pressed counts in `rem`. What is only between and around that stays in pixels, because wider gaps help nobody and leave
-  less room. What is drawn on a page goes by the page.
-- Whether a window is narrow or low is asked in `em`, and there that is the usual size too. So with letters twice as large
-  a window looks as one half as wide and half as high does with the usual ones.
+- The usual size is 1 `rem`, and as long as nobody has set another one that is 16 pixels. Whatever has letters in it or
+  is pressed counts in `rem`. What is only between and around that stays in pixels, because wider gaps help nobody and
+  leave less room. What is drawn on a page goes by the page.
+- Whether a window is narrow or low is asked in `em`, and there that is the usual size too. So with letters twice as
+  large a window looks as one half as wide and half as high does with the usual ones.
 - `useExactLetters()` in the kit asks the browser what it makes of small letters, and hears of it when that changes. It
   gives a size that no setting touches, and how many times larger than wanted the text comes out with it. The box of the
-  text is made as many times larger too, and then brought down again as a whole. The fields of a form, the texts on a page
-  and the box for typing (`typingBox()`) go by this. Where the browser enlarges nothing, they are as they would be without
-  it. Only the cursor gets thinner. A canvas needs none of this, because no setting touches its letters.
-- An iPhone has no such setting, but it enlarges the page for a field with small letters (see above). For the fields of a
-  form that is a help, because nobody could read them otherwise. The boxes of json and diff have letters of 16 pixels
+  text is made as many times larger too, and then brought down again as a whole. The fields of a form, the texts on a
+  page and the box for typing (`typingBox()`) go by this. Where the browser enlarges nothing, they are as they would be
+  without it. Only the cursor gets thinner. A canvas needs none of this, because no setting touches its letters.
+- An iPhone has no such setting, but it enlarges the page for a field with small letters (see above). For the fields of
+  a form that is a help, because nobody could read them otherwise. The boxes of json and diff have letters of 16 pixels
   wherever a finger is what points, so that the page stays as it is.
 - Lying on its side, an iPhone enlarges the letters of a wide text by itself, up to 1.6 times, and nothing around them.
   In `diff` the numbers of the lines no longer fitted the lines then, and whoever was at line 45 came to line 18.
@@ -1305,26 +1312,28 @@ what is next to it.
 
 ### Narrow and low windows
 
-On a page 320 pixels wide everything fits, in every tool, state and language: nothing sticks out, is cut off, or makes the
-page scroll sideways. That is a small phone, and also what is left of a window 1280 pixels wide for a person who enlarges
-the page to 400 %. It holds as well with letters, words and lines spread out as WCAG 1.4.12 describes it, and with text
-twice as large. What can be as wide as it likes, such as an enlarged page of a PDF, scrolls in a box of its own.
+On a page 320 pixels wide everything fits, in every tool, state and language: nothing sticks out, is cut off, or makes
+the page scroll sideways. That is a small phone, and also what is left of a window 1280 pixels wide for a person who
+enlarges the page to 400 %. It holds as well with letters, words and lines spread out as WCAG 1.4.12 describes it, and
+with text twice as large. What can be as wide as it likes, such as an enlarged page of a PDF, scrolls in a box of its
+own.
 
 - Texts wrap everywhere, also those of buttons. A word is broken only where it has no room in a line of its own.
 - The buttons at the top of a tool stay there while the page is scrolled. That is the class `toolbar` in
   `packages/kit/src/tokens.css`. What belongs together, such as Undo and Redo, goes on in the next row together.
 - Nothing up there gets wider by itself. It could go to the next row, and all that is under it would move, just when
   somebody presses it. The class `btn-steady` keeps room for what a button says only for a moment, such as "Copied", and
-  `data-room` keeps it for what is no button, such as the size of all files. While a file is being made, `busy` of `Button`
-  says how far it has got, in the room of the usual words. A word that can be wider than those has a mark in its text
-  (`\u00ad`) where it may be parted. Only a low window has no room to keep, and there it is one row whatever they say.
+  `data-room` keeps it for what is no button, such as the size of all files. While a file is being made, `busy` of
+  `Button` says how far it has got, in the room of the usual words. A word that can be wider than those has a mark in
+  its text (`\u00ad`) where it may be parted. Only a low window has no room to keep, and there it is one row whatever
+  they say.
 - In a low window, such as that of a phone lying on its side, they are one row, no more than 60 pixels high. What gives
   way for that, each tool says in its own styles: words beside an icon, the link to another file. In annotate the colors
-  go to the side of the image, and in the dialog for a signature they go to the side of the pad. So all of that dialog is
-  seen in 265 pixels too, which is what Safari leaves of a small iPhone on its side.
+  go to the side of the image, and in the dialog for a signature they go to the side of the pad. So all of that dialog
+  is seen in 265 pixels too, which is what Safari leaves of a small iPhone on its side.
 - Low means up to 480 pixels high and between 560 and 1000 wide, and with larger letters all of that is more. A phone
-  upright is narrower, and most tablets on their side are wider. So the row does not change while somebody types, although
-  the keyboard makes the window lower in some browsers.
+  upright is narrower, and most tablets on their side are wider. So the row does not change while somebody types,
+  although the keyboard makes the window lower in some browsers.
 - A window that is narrow as well as low has no room for even one row, so there the buttons scroll away with the page. A
   phone is left out of that, again because of its keyboard: it has no mouse, and `pointer: fine` is asked for.
 
@@ -1375,9 +1384,9 @@ A request can also hang. On a train or between two cells the connection is there
 minutes to call that a failure. So after ten seconds without an answer (`SLOW` in `packages/kit/src/slow.ts`) the page
 says that a part of the site has not loaded yet, that the connection may be slow, and that it goes on by itself. Nothing
 is cut off, because a large file may be on its way all the time, and there is no button, because nobody can do more than
-wait. `untilHere()` and `Trouble` see to that by themselves. Whoever waits in another way asks `useSlow()`: the shell for
-a tool and for a language, and pdf-sign for what it needs before it can save a file. What has failed is said first, since
-something can be done about it.
+wait. `untilHere()` and `Trouble` see to that by themselves. Whoever waits in another way asks `useSlow()`: the shell
+for a tool and for a language, and pdf-sign for what it needs before it can save a file. What has failed is said first,
+since something can be done about it.
 
 To ask for the same file again would not help: a browser does not ask twice for a script that is on its way, and the
 second request would go down the same dead connection. Measured on 2026-12-26, over HTTP/2 and with a connection through
@@ -1448,12 +1457,12 @@ told the browser to save data gets nothing ahead, and has the site as it was bef
 opened again appears as quickly as without one, give or take 50 ms, and in WebKit sooner (measured on 2026-12-26).
 
 **A page works with the files of its own version.** The name of a file comes from its content, so the files of all
-versions lie side by side in one store, and a page always gets the right one. A page that was opened before a deploy goes
-on like that for as long as it is open, also days later and beside newer ones. What only an older version needs is thrown
-away when the site is opened and no page of it was open before. The pages themselves come from the site whenever it
-answers within three seconds. So a new version is there at the next visit, and never before it. What is kept takes over
-only when the site does not answer. The pages are stored after everything that they need, so they always come from a
-version that is here as a whole.
+versions lie side by side in one store, and a page always gets the right one. A page that was opened before a deploy
+goes on like that for as long as it is open, also days later and beside newer ones. What only an older version needs is
+thrown away when the site is opened and no page of it was open before. The pages themselves come from the site whenever
+it answers within three seconds. So a new version is there at the next visit, and never before it. What is kept takes
+over only when the site does not answer. The pages are stored after everything that they need, so they always come from
+a version that is here as a whole.
 
 **The risk, and why there is a worker all the same.** A service worker stays in a browser until another one takes its
 place, and everything that a page asks for goes through it. One with a mistake in it could keep the site broken for
@@ -1461,9 +1470,9 @@ people whom no reload helps. Weighed against a site that is only gone when the n
 the way out were not certain. It is, for these reasons:
 
 - The browser itself asks for `/service-worker.js` at every visit, past the worker and past its own cache. Tried on
-  2026-12-26 in Chromium, Firefox and WebKit, with an old page open all the time: a worker that fails every request, that
-  answers with errors, that gives out an old page for good, that throws or that does not start any more was replaced by
-  the next deploy, and the third visit at the latest got the new page.
+  2026-12-26 in Chromium, Firefox and WebKit, with an old page open all the time: a worker that fails every request,
+  that answers with errors, that gives out an old page for good, that throws or that does not start any more was
+  replaced by the next deploy, and the third visit at the latest got the new page.
 - One that never answers is the exception. No browser even asks for a newer one then. So in ours every page has its
   answer after a minute at the latest, be it an error, and no request waits for the store without an end.
 - It never waits to take over from an older one, for nothing at all, not even for its own files.
@@ -1518,11 +1527,11 @@ What holds it:
   falls apart. So a pattern with the flag `u` asks for half of a character only by `HALF` or `orHalf()` from the kit,
   which look whether the other half is there. What fits anything else leaves halves out by name: `[^\p{L}\p{Cs}]`. A
   unit test sees to the first of the two. Nothing but the real browser shows the second.
-- A rule that is left out takes with it whatever stands in the same list, and the build makes one rule of several that say
-  the same. It parts them again if it is told the browsers by name: by `es2023` it understands a Firefox of 2025 where
-  styles are concerned. What an old browser has to do without can be asked with `@supports`. Chrome 109 cannot mix colors,
-  so whatever has a `color-mix()` asks for `--plain` or `--plain-tint` first. `ageBrowser()` makes of the styles what an
-  old browser makes of them, and `apps/web/test/dist.test.ts` goes through all that the build has written.
+- A rule that is left out takes with it whatever stands in the same list, and the build makes one rule of several that
+  say the same. It parts them again if it is told the browsers by name: by `es2023` it understands a Firefox of 2025
+  where styles are concerned. What an old browser has to do without can be asked with `@supports`. Chrome 109 cannot mix
+  colors, so whatever has a `color-mix()` asks for `--plain` or `--plain-tint` first. `ageBrowser()` makes of the styles
+  what an old browser makes of them, and `apps/web/test/dist.test.ts` goes through all that the build has written.
 
 - **The real ones try the site in every whole check on GitHub,** before anything is uploaded (the job `oldest`, see
   "Deployment"). Chrome 109 goes through the browser tests of today, all but a few that ask for something that came
@@ -1536,10 +1545,10 @@ there on that day for the first time. Apart from the rules about styles this cam
 now:
 
 - Before version 119 Chrome asks before a tab is closed only if the event has been given a `returnValue`.
-- Before 118 nothing floats to `inline-start` there, and before 115 it reads `safe center` but centers all the same: what
-  is wider than its box then begins where nobody can scroll to.
-- Before 123 it reads `paint-order` as well, and paints the outline of a letter over the letter all the same. In `annotate`
-  nobody could read what they were typing.
+- Before 118 nothing floats to `inline-start` there, and before 115 it reads `safe center` but centers all the same:
+  what is wider than its box then begins where nobody can scroll to.
+- Before 123 it reads `paint-order` as well, and paints the outline of a letter over the letter all the same. In
+  `annotate` nobody could read what they were typing.
 - Chrome 109 cuts a `scroll-margin` off where a box begins that scrolls by itself. `keepInSight()` and `leadToStart()`
   in the kit know of it. And when it takes something back in another box than the one with the cursor, it says that it
   does so in that one (`NAMES_WRONG_BOX` in pdf-sign). These two `ageBrowser()` does not do.
@@ -1653,8 +1662,8 @@ up at every key. It has to begin where the row does: `/(?<!\s)\s+$/`.
 ### Browser tests
 
 `npm run e2e` builds the site and uses it the way a person does, in Chromium, in Firefox, in WebKit, which is the engine
-of Safari, and in WebKit once more as a phone. On Windows it does so in Edge too, in the one that is there. The others are
-downloaded once, with `npx playwright install chromium firefox webkit`. What follows `--` picks some of the tests:
+of Safari, and in WebKit once more as a phone. On Windows it does so in Edge too, in the one that is there. The others
+are downloaded once, with `npx playwright install chromium firefox webkit`. What follows `--` picks some of the tests:
 
 ```bash
 npm run e2e -- tools/resize --project=chromium     # one tool in one browser: chromium, firefox, webkit or phone
@@ -1696,27 +1705,27 @@ test('a page is turned', async ({ page, site }) => {
   files in it, which only Chromium lets a test do. `site.giveFromDisk()` gives files that lie on the disk, and what it
   returns takes them away from there. A WebP or an AVIF is a `png()` that sharp has packed
   (`tools/annotate/e2e/photo-weight.spec.ts`).
-- **No room for what the page makes:** after `leaveRoom(page, 120_000)` Chromium behaves as its store does in a private window
-  of a phone, with room for so many bytes. It gives back a way to change that while the page is open. Every tool goes its
-  round without any room in `every-tool.spec.ts`.
+- **No room for what the page makes:** after `leaveRoom(page, 120_000)` Chromium behaves as its store does in a private
+  window of a phone, with room for so many bytes. It gives back a way to change that while the page is open. Every tool
+  goes its round without any room in `every-tool.spec.ts`.
 - **Files of the site get lost in the test:** with `loseFiles()` they get no answer, the home page comes in their place,
   or a new version of the site has taken them away. With `holdFiles()` they are long in coming, and after
   `page.clock.runFor(10_000)` the page has noticed. Without any connection there is `context.setOffline()`. A file of
   the person is held back in the same way with `site.holdFile()`.
 - **Chromium itself is asked** whether it would keep the password of a file, or an address from a contract
   (`apps/web/e2e/kept-by-chromium.spec.ts`). Only the whole Chromium keeps such things. The command above fetches it
-  together with the small one, in which all other tests run. GitHub fetches only the small one, and there these tests are
-  left out.
+  together with the small one, in which all other tests run. GitHub fetches only the small one, and there these tests
+  are left out.
 - **Without a mouse:** `site.tabTo()` goes to something with the Tab key, and knows that Safari stops at buttons only
   with Option held down. After `site.putMouseAway()` a test fails if the page hears of a mouse or a finger.
-- **With a pen, and the hand on the glass:** `site.hands()` has a pen or a mouse on the screen together with fingers, and
-  `PALMS` tells what a palm does there. With `flick()` the page hears only of the two ends of a stroke. Only Chromium lets
-  a test do this.
-- **With larger letters set in the browser:** `firefoxUserPrefs`, as in `apps/web/e2e/usual-size.spec.ts` for how large they
-  usually are, and in `tools/pdf-sign/e2e/larger-letters.spec.ts` also for the smallest that the browser draws. In WebKit a
-  test cannot set them, and Chromium reads them from a profile, which only the whole one does.
-- **On another screen:** `site.moveToScreen()` drags the window to one with more or fewer pixels, and `site.zoom()` zooms
-  the browser. Only Chromium lets a test do this.
+- **With a pen, and the hand on the glass:** `site.hands()` has a pen or a mouse on the screen together with fingers,
+  and `PALMS` tells what a palm does there. With `flick()` the page hears only of the two ends of a stroke. Only
+  Chromium lets a test do this.
+- **With larger letters set in the browser:** `firefoxUserPrefs`, as in `apps/web/e2e/usual-size.spec.ts` for how large
+  they usually are, and in `tools/pdf-sign/e2e/larger-letters.spec.ts` also for the smallest that the browser draws. In
+  WebKit a test cannot set them, and Chromium reads them from a profile, which only the whole one does.
+- **On another screen:** `site.moveToScreen()` drags the window to one with more or fewer pixels, and `site.zoom()`
+  zooms the browser. Only Chromium lets a test do this.
 - **An older browser:** `ageBrowser(page)` before the page is opened (see "Which browsers"). The real ones are only on
   GitHub, as the projects `chrome109`, `firefox115` and `safari16`. What cannot be in Chrome 109 is left out there with
   its reason, `test.skip(project.name === 'chrome109', '…')`. The other two are given a page by the Playwright of their
@@ -1743,28 +1752,29 @@ test('a page is turned', async ({ page, site }) => {
 - **There is no service worker in the tests,** because what goes through one cannot be taken away from the page in every
   browser. The tests that are about it use `testWithWorker` instead of `test`. Each of them has a host of its own, which
   can go away, fall silent or get a new version of the site (`packages/e2e/src/host.ts`).
-- **It waits for what a person would wait for,** and never for a while. A test that passes only sometimes is a mistake to
-  be found, so nothing is tried a second time. Where the time itself counts, because the page must not stand still, the
-  limit is multiplied by `site.slowness()`. That lays out a plain text and says how many times as long as usual it took.
-- **It is faster than a person.** From a button to a place on a page or a picture a hand needs a moment, and only then has
-  the tool said above it what can be done now. So `site.clickAt()` and `site.drag()` wait as long, and so does
+- **It waits for what a person would wait for,** and never for a while. A test that passes only sometimes is a mistake
+  to be found, so nothing is tried a second time. Where the time itself counts, because the page must not stand still,
+  the limit is multiplied by `site.slowness()`. That lays out a plain text and says how many times as long as usual it
+  took.
+- **It is faster than a person.** From a button to a place on a page or a picture a hand needs a moment, and only then
+  has the tool said above it what can be done now. So `site.clickAt()` and `site.drag()` wait as long, and so does
   `site.dragText()`, which drags a text from box to box.
 - **Two presses in one place** right after each other are a double click, of which only the first one counts. A test
   that means both lets the clock of the page go on in between: `page.clock.install()` before the page is opened, and
   then `page.clock.runFor(600)`.
 - **Accessibility:** `site.expectAccessible()` checks what is on the screen against WCAG 2.2 AA, in light and in dark
   colors, in English and in Arabic. It also asks for a heading, a main part and a name for every toolbar and row of
-  tabs, and that a screen reader has read out every message (see "For somebody who does not see the screen").
-  Every field needs a frame that stands out from what it lies on, by 3 to 1 (`--frame` in `tokens.css`).
-  In high contrast it checks whether the texts can still be read, whether what is chosen looks different from what is
-  not, and whether what floats over the page has a line around it. What it cannot tell, such as whether text on a picture
-  can be read, fails too, until a person has looked and the test leaves that place out with `except`. A test with nothing
-  else in it is tagged `@accessibility` and does not run in the Safari of a Mac. What it looks at does not depend on the
-  browser, but the phone has a narrow page, and in high contrast Chromium and Firefox each have colors of their own.
-  That nothing takes a drag is for `two-clicks.spec.ts` in annotate, pdf-redact and pdf-sign.
-- **Narrow pages:** `site.expectToFit('what is on the screen')` names everything that sticks out, is cut off, squeezed, lies
-  on something else, or is torn from what it belongs to. In every language it looks at the page as it is, with the text
-  spread out, and with the usual size of letters twice as large, and there it also names those that do not follow.
+  tabs, and that a screen reader has read out every message (see "For somebody who does not see the screen"). Every
+  field needs a frame that stands out from what it lies on, by 3 to 1 (`--frame` in `tokens.css`). In high contrast it
+  checks whether the texts can still be read, whether what is chosen looks different from what is not, and whether what
+  floats over the page has a line around it. What it cannot tell, such as whether text on a picture can be read, fails
+  too, until a person has looked and the test leaves that place out with `except`. A test with nothing else in it is
+  tagged `@accessibility` and does not run in the Safari of a Mac. What it looks at does not depend on the browser, but
+  the phone has a narrow page, and in high contrast Chromium and Firefox each have colors of their own. That nothing
+  takes a drag is for `two-clicks.spec.ts` in annotate, pdf-redact and pdf-sign.
+- **Narrow pages:** `site.expectToFit('what is on the screen')` names everything that sticks out, is cut off, squeezed,
+  lies on something else, or is torn from what it belongs to. In every language it looks at the page as it is, with the
+  text spread out, and with the usual size of letters twice as large, and there it also names those that do not follow.
   `apps/web/e2e/narrow.spec.ts` goes through all tools with it, and a new message belongs in there.
 - **A mistake of the site that is not mended yet** has a test of how it should be, marked `test.fail()`. Once it is
   mended, the run says that the test passes, and the mark goes.
@@ -1799,17 +1809,17 @@ come up is only a warning on the page of the run.
 At times GitHub has no Mac to spare (seen on 2027-01-01). A job that has waited a quarter of an hour for one in vain is
 cancelled, with the words "The job was not acquired by Runner", and nothing is uploaded. Nothing is wrong with the site
 then: "Re-run failed jobs", on the page of that run, tries only those again, and goes on to the upload. A run has the
-site of its own commit, so if `main` has gone on since, it is the run of the newest one that has to be tried again. An older
-one uploads nothing (`packages/deploy/src/newest.ts`), or its site would take the place of a newer one. Whoever wants to
-go back to an older site undoes the commit in `main` with another one (`git revert`). The Macs with a
-processor by Intel (`macos-15-intel`) are no way out, although there were enough of them on that day: they take three
-times as long, and some twenty tests fail there. And no job may run on a system with a number in its name: GitHub takes
-every one of them away some day, and from then on nothing would be uploaded.
+site of its own commit, so if `main` has gone on since, it is the run of the newest one that has to be tried again. An
+older one uploads nothing (`packages/deploy/src/newest.ts`), or its site would take the place of a newer one. Whoever
+wants to go back to an older site undoes the commit in `main` with another one (`git revert`). The Macs with a processor
+by Intel (`macos-15-intel`) are no way out, although there were enough of them on that day: they take three times as
+long, and some twenty tests fail there. And no job may run on a system with a number in its name: GitHub takes every one
+of them away some day, and from then on nothing would be uploaded.
 
 A pull request goes through all but the last, and so does any other branch that is started by hand: Actions → Deploy →
 Run workflow. This is how to try a change without touching the site. Safari's engine runs on a Mac there, Chromium on
-Linux, Edge on Windows, and Firefox on both. The same browser is not the same everywhere: the fonts are others, letters have
-coloured edges, a finger does other things, and it is Ctrl in place of ⌘.
+Linux, Edge on Windows, and Firefox on both. The same browser is not the same everywhere: the fonts are others, letters
+have coloured edges, a finger does other things, and it is Ctrl in place of ⌘.
 
 The key to the site is the secret `CLOUDFLARE_API_TOKEN`: the Cloudflare token "jackofsome GitHub deploy", which can
 only upload Workers and attach them to this domain. Whoever has it can put another site in the place of this one. So the
@@ -1863,10 +1873,10 @@ asks for a window with a button for reloading, and after a deploy the site may n
 ### Licenses
 
 `licenses.txt` says whose work goes out with the site besides our own, with the notices and the licenses that ask to go
-along, and the home page has a link to it. The build writes it from what is really in the site: the scripts, the workers,
-the fonts and what is only copied (`apps/web/licenses.ts`). If a font has a copyright notice inside that its license does
-not have, that is listed as well. A package without a license that is known there stops the build, and so does one that
-asks for more than to go along, until somebody has read what it asks for.
+along, and the home page has a link to it. The build writes it from what is really in the site: the scripts, the
+workers, the fonts and what is only copied (`apps/web/licenses.ts`). If a font has a copyright notice inside that its
+license does not have, that is listed as well. A package without a license that is known there stops the build, and so
+does one that asks for more than to go along, until somebody has read what it asks for.
 
 ### Headers
 
@@ -1890,34 +1900,32 @@ and Netlify read it themselves. On another host, the same headers are set in tha
 
 ### pdf-sign: fill in and sign a PDF
 
-pdf.js shows the pages and reads the fields, pdf-lib writes the changes into the original file. Opening with pdf-lib
-is in `packages/pdf/src/write.ts`, shared by all PDF tools. Saving is there too, shared with pdf-compress and pdf-pages.
+pdf.js shows the pages and reads the fields, pdf-lib writes the changes into the original file. Opening with pdf-lib is
+in `packages/pdf/src/write.ts`, shared by all PDF tools. Saving is there too, shared with pdf-compress and pdf-pages.
 The Arimo font is embedded because the standard PDF fonts have no Cyrillic. It has Greek and Hebrew too. The other
 scripts have a Noto Sans font each: Arabic; Devanagari (Hindi, Marathi), Bengali, Gurmukhi (Punjabi), Gujarati, Tamil,
-Telugu, Kannada, Malayalam and Sinhala; Thai, Lao and Khmer; Georgian, Armenian and Ethiopic (Amharic); Chinese, Japanese
-and Korean. A font is downloaded only when such a character appears in the text, and only the characters used go into the
-file. Most of them weigh 50 to 370 kB, those for Japanese and Korean 6 MB, and the Chinese one 10 MB. Which font is for
-what is in `engine/scripts.ts`, shared by the screen and the file.
-Signs that belong to no script, such as ①, ★ or ∅, are in three more fonts, of 185 kB to 1.2 MB. In a text with Chinese,
-Japanese or Korean letters they come from the font of the letters, which has the usual ones as wide as a letter.
-A font is fetched once for both (`fonts.ts`), at the first character that needs it: when the file is saved, the
-connection may be gone. `engine/needed.ts` tells which fonts the file will take. What was in a field before counts only
-if the field is drawn anew, and is shown in a font of the system until then. If the person is faster than the network,
-the button says that the font is still coming.
-Check marks, crosses, boxes and most arrows are missing in Arimo. `engine/marks.ts` draws them and makes them into a
-small font, so they are text like any other and nothing is downloaded for them.
-A copied text brings characters along that nobody can see. `engine/characters.ts` puts what they stand for in place of
-some, such as the line break of Shift+Enter in Word or the private codes of its bullets, and takes the rest out (`UNSEEN`
-in the kit). What is typed, what is measured and what is written into the file all go through it, so the file has what
-the screen shows.
-`engine/writer.ts` lays out the lines: direction, joining of letters and the exact place of every character. A font
-draws an Arabic letter with several shapes: its body, its dots, its vowel signs. Here they are put together into one
-glyph that says which letter it is. Without that a name could be read in the file, but neither found nor copied. Firefox
-takes a line from the right for finished where the font changes, and gives its words back in another order. So in a text
-that starts with Arabic letters the numbers come from the Arabic font too, or nobody would find a house number after its
-street. In Bengali the font makes some letters wider by a fifth of the size. That goes into the width of the glyph,
-because so much room between two of them is a space to other programs, and চক্রবর্তী (Chakraborty) would be two words. How
-programs make a text out of the glyphs of a line, and what they need for it, is in `test/reading.test.ts`.
+Telugu, Kannada, Malayalam and Sinhala; Thai, Lao and Khmer; Georgian, Armenian and Ethiopic (Amharic); Chinese,
+Japanese and Korean. A font is downloaded only when such a character appears in the text, and only the characters used
+go into the file. Most of them weigh 50 to 370 kB, those for Japanese and Korean 6 MB, and the Chinese one 10 MB. Which
+font is for what is in `engine/scripts.ts`, shared by the screen and the file. Signs that belong to no script, such as
+①, ★ or ∅, are in three more fonts, of 185 kB to 1.2 MB. In a text with Chinese, Japanese or Korean letters they come
+from the font of the letters, which has the usual ones as wide as a letter. A font is fetched once for both
+(`fonts.ts`), at the first character that needs it: when the file is saved, the connection may be gone.
+`engine/needed.ts` tells which fonts the file will take. What was in a field before counts only if the field is drawn
+anew, and is shown in a font of the system until then. If the person is faster than the network, the button says that
+the font is still coming. Check marks, crosses, boxes and most arrows are missing in Arimo. `engine/marks.ts` draws them
+and makes them into a small font, so they are text like any other and nothing is downloaded for them. A copied text
+brings characters along that nobody can see. `engine/characters.ts` puts what they stand for in place of some, such as
+the line break of Shift+Enter in Word or the private codes of its bullets, and takes the rest out (`UNSEEN` in the kit).
+What is typed, what is measured and what is written into the file all go through it, so the file has what the screen
+shows. `engine/writer.ts` lays out the lines: direction, joining of letters and the exact place of every character. A
+font draws an Arabic letter with several shapes: its body, its dots, its vowel signs. Here they are put together into
+one glyph that says which letter it is. Without that a name could be read in the file, but neither found nor copied.
+Firefox takes a line from the right for finished where the font changes, and gives its words back in another order. So
+in a text that starts with Arabic letters the numbers come from the Arabic font too, or nobody would find a house number
+after its street. In Bengali the font makes some letters wider by a fifth of the size. That goes into the width of the
+glyph, because so much room between two of them is a space to other programs, and চক্রবর্তী (Chakraborty) would be two
+words. How programs make a text out of the glyphs of a line, and what they need for it, is in `test/reading.test.ts`.
 Where a vowel sign goes on its letter is written in the font, and fontkit reads some of that wrongly: for a sign at the
 end of the word for God in Arabic it fails, and nothing could be saved. `mendSigns()` puts that right from outside. A
 font also wants the signs of a letter in a certain order, or the dot of a Hebrew one comes out on its other side, which
@@ -1925,283 +1933,260 @@ makes another letter of it. `compose()` in `engine/scripts.ts` sees to that. So 
 as `test/reading.test.ts` checks, and `test/layout.test.ts` lays out words of every script with signs in any number and
 order. A text that somebody made for fun can have a hundred thousand of them on one letter. Each is looked at once, or
 saving would take minutes (`test/many-signs.test.ts`), and what is stacked many times as high as a letter is left out of
-the drawing: a font has no number for a place that high.
-In the scripts of India, in Sinhala and in Khmer the letters of a syllable join, hang below each other and change places.
-fontkit does some of this otherwise than browsers do, and a name would have other shapes in the file than on the screen.
-`engine/syllables.ts` puts that right, from outside too. It goes by HarfBuzz, with which Chromium and Firefox lay out text:
-the names that ICU has for countries, languages and units in these scripts, about 16,400 words, were the same with both on
-2026-12-26, to the unit of the font.
-On a click on a row of dots or dashes, the text aligns to it (`engine/blanks.ts`). This does not apply to scanned
-documents or to lines drawn as graphics: there the text lands exactly where you click.
-Coordinates everywhere are relative to the page as a person sees it. Only `engine/export.ts` turns them into PDF
-coordinates.
-Whatever is placed on a page stays whole on it (`editor/place.ts`). It can touch the edge of the sheet, which a
-signature sometimes has to, but not go past it: the file ends there, and the rest would be missing without a word. This
-holds for texts, marks and signatures alike, however they are moved or resized. Dragged, an item belongs to the page
-under the pointer, or to the nearest one in sight.
-A text that comes to the edge of the page goes on in the next line, from where the person has clicked. Next to the edge
-that would be a column of single letters. So there the text first moves away from it, until a line has room for some
-thirty letters (`roomFor()` in the kit). Moving a text does not break its lines anew, and larger letters do only if they
-would go over the edge. A text that is too high for the page gets smaller letters, down to 5 points. If there is no room
-even then, the tool says so, and asks before it makes the file.
-Most printers leave four millimeters of a sheet white along its edges. So lines end before that, and a text that has no
-room where it was begun keeps clear of it as well. Whoever moves one by hand can take it up to the very edge, and it
-stays there, also with more letters or larger ones (`moved()` in `place.ts`).
-A text in Arabic or Hebrew begins where the person has clicked, like any other, and grows to the left from there. The
-forms for it have their labels at the right, and a dotted line goes on from its label to the left, so near its right end
-a click means its start. Which way a text is read shows only with its first letter. So it knows both places, `x` and
-`right`, and that letter settles which one counts (`growsLeft()` in `place.ts`). At the left end of a printed line such
-a text goes along the line like any other, as there the label of something else may stand beside it. A number and a date
-have no letters that say how they are read. On a line of such a form they end where it begins, or they would go over its
-label. That it is one shows in the label beside it, or else in the rest of the page (`begins` in `blanks.ts`). A form in
-two languages has a label at either end, and there they do so only near the right one. Anywhere else they begin at the
-click.
-A click puts something on a page only if the press was on the page too. Whoever chooses a part of a text with the mouse
-often lets go beside its box, and then Chromium and Safari's engine send the click to the page. And whatever opens the
-next text keeps the one that is open (`openDraft()` in `Editor.tsx`). The bin on a text that is being typed can be
-undone like any other: one step brings back what was on the screen.
-A form can turn a field (`/MK /R`), and then a signature in it is turned as well, as the texts of such fields are. On a
-page that is itself turned many forms do not say how their field for a signature stands, as nobody sees it while it is
-empty. There it stays upright.
-A signature drawn by hand stays whole on its pad when the phone is turned or the window gets narrower: what does not fit
-any more is shown smaller (`signature/fit.ts`), and what is added lands under the finger all the same. The strokes keep
-the size in which they were drawn, so the signature on the page does not depend on that. For a screen with more pixels
-the pad is drawn anew (`usePixelRatio()` in the kit).
-From a photo of a signature, the paper is taken away (`signature/image.ts`). In even light, one brightness is that of
-all the paper, and a stroke is what is clearly darker. But a lamp stands at one side, a hand holds the sheet or throws a
-shadow on it, the sheet has been folded, or the table can be seen beside it. If a photo shows signs of that, the
-brightness of the paper is estimated for each place of it (`signature/paper.ts`), and a stroke is what is clearly darker
-than the paper around it. A stroke is narrow, with light paper beside it. A shadow is wide, and so is a table, and both
-go with the paper. But what is wide and dark, has a sharp edge and hardly touches the sides of the photo is ink, as from
-a brush. What comes in from a side is none if it is far wider than the strokes of this pen, or wider and of another
-color: a shadow, in which the ink stays, or a hand. A hand, light or dark, is warmer than paper or darker than a shadow,
-with hardly a stroke on it, and it goes as a whole, with the shadow around it. Right beside it a stroke can end a little
-early. The grain of a table and the edge of the sheet are left out, and ink in a shadow gets the color that it has in
-the light. A trace can stay where a hard shadow ends in a point, and so can the edge of a sheet on a table that is about
-as bright as the sheet. A signature that comes without paper, saved by another program or lifted out of a photo on an
-iPhone, stays as it is. If no ink is left, the dialog says what helps, and that the photo can be used with its
-background. A few specks count as no ink, or the dust on an empty sheet would be blown up to the size of a signature.
-The photo is read only once, and its pixels are kept, at most 1400 a side: the background can be had back even if the
-file has gone since. If another photo is chosen and does not open, the signature from the first one stays.
-One press of "Place signature" places one signature, or it is said why there is none. A dot is not taken for one, as it
-would become a blot of three centimeters on the page. If the font for a typed name is still on its way, the button is off
-and says so, and whoever closes the dialog or changes something meanwhile has called the signature off.
-Before anything is drawn on a page, `engine/settle.ts` closes what the page's own drawing leaves open: a
-transformation, a clip, a hidden layer. Readers show such a page all the same, so nobody notices until something is
-added, and that then comes out somewhere else, in another size, or not at all. Commands without a space between them,
-as in `fQ`, are put apart there: pdf.js tells them from each other, but Chrome and Preview take them for one word and
-step over it, and would then miss the end of a transformation. A page that closes everything itself keeps its content
-as it is stored. So does one whose content pdf-lib cannot unpack: it is taken for well made. Where a page has something
-else in place of its list of fonts or pictures, pdf.js draws nothing from the first text or picture on. A signature
-needs such a list, and with it all that nobody has seen would be there at once. So everything that such a page draws is
-put into a drawing of its own, which keeps what the page had. The drawing commands are read by
-`packages/pdf/src/content.ts` the way pdf.js reads them. If a damaged page has more numbers before a command than it
-takes, pdf.js keeps the rest for the next one that has too few, and so does this. The other PDF tools look at pages with
-it, too.
-A figure or a pattern on the page, the look of a note, or a letter in a font whose letters are drawings may also close
-more than it opens. Other readers pass over that. pdf.js then goes back to what the page around it has kept, and once
-something is added, the rest of the page would come out in another place, upside down or not at all. So that is put
-right as well, in all that the page draws.
-pdf.js also gives a page up at the first command that it cannot carry out, such as one that asks for a pattern that is
-not there. What a person adds comes last on the page. So the signature would be in the file, and nobody would see it in
-Firefox, on the many sites that show files with pdf.js, or here. That is why the finished file is looked at before the
-person gets it (`engine/look.ts`): pdf.js opens it and reads the pages that got something, and every text, mark and
-picture has to be there and in its place, whatever layers of the file are switched on, and every field has to hold and
-show what was entered. If something is missing on a page, the file is made once more, and there all that the page draws
-by itself goes into a drawing of its own: when pdf.js gives up a drawing, it goes on with what comes after it. Every
-other page keeps its content as it is stored. If that does not help, the person hears which page it is, and is asked
-before there is a file. The look does not go by the reason, so it finds mistakes of ours as well. Nothing is drawn for
-it, and pictures larger than those that were added are not unpacked, unless a note that lies over one of them has some:
-with 300 pages, and something on three of them, it takes 0.1 to 0.3 seconds (measured on 2026-12-26 in Chromium, on a
-busy computer).
-Readers draw the fields of a form and the notes over their page, and so over all that is added to it as well. On the screen
-it is the other way round: a signature stands on a white field, or across a stamp. In the file it would lie under them, and
-nobody would see it. Every form made with pdf-lib has white fields, so this happens often. So whatever would hide something
-goes onto the page itself first, and what lies under it goes along (`engine/lower.ts`). The field or the note stays where it
-is, but without its ground, and without the colors that Firefox and Preview would paint it with anew. It can still be filled
-in. What is written in a field stays there, over what was added: some readers write it anew, and on the page it would be
-there twice. That goes as well for a field that only lies under the one that was signed, as where the lines of a form are
-higher than they are apart. Its letters are cut to what could be seen of them before, so nothing that was hidden comes to
-light. Of a password nothing goes onto the page at all, or everybody could read it there. Of a box to tick or a round
-button only that goes onto the page which it shows in every state, such as its ground and its frame. The tick or the dot stays
-in the field: somebody may untick the box in another program, and must not see the old tick then. A tick hides nothing. A dot
-does, so whoever puts something on one is asked, as above. A field or a note that nothing lies on is left alone, and letters,
-thin lines and what a highlighter leaves hide nothing (`packages/pdf/src/copy/over.ts`).
-Some cannot go onto the page: if the file leaves it to the reader how they look or whether they are there, or if another page
-has them too. And in a list, some readers paint the line that is chosen anew each time. Then the person hears which page it
-is, and is asked, as above. The same happens if the look at the finished file finds anything over what was added. It follows
-what pdf.js paints for each field and note there, and does not go by what `lower.ts` made of them (`engine/painted.ts`).
-A file may list one page in several places, and what is drawn on it in one of them would come out in all. So first
-`engine/separate.ts` gives each of its places a page of its own, with the same content. A form on it stays one form:
-what is filled in on one of these pages is on the others too.
-Form fields are found by `engine/fields.ts` rather than by pdf-lib's own traversal, which refuses the whole form
-because of one broken spot (a field outside the list, a reference to nothing, a field without an appearance). This
-way, forms that were not made by the rules can be filled in too, and every field on the screen is written to its own
-field in the file.
-A field is the object in the file that has a name, and not the name. Programs that join files put two filled copies of
-one form into one and leave every name in there twice. pdf.js tells only the names, so `tellApart()` in
-`engine/closer-look.ts` looks at the objects. Each copy shows its own answers and is filled in by itself. That also
-goes for a field with the same answer in both: whoever filled in two copies has the same town in them by chance, and a
-change that went over to the other copy would overwrite an answer without a word. If a program has written a single
-field as several objects, they have to be filled in one by one, and everybody can see that. Acrobat and Firefox do
-take all fields of a name for one. So where one of them is filled in here, the first on the pages keeps the name, and
-the others get a number, as they do in pdf-pages. A script that computes something knows only the names as well. In a
-later copy it would do so with the numbers of the first, so it no longer runs in a field that has got another name.
-Only for round buttons the name counts: if each is an object by itself, those of a name still exclude each other, until
-another page has the same ones again.
-A field that the form marks as one for a password is switched off, and a message says why: a PDF holds what is in its
-fields for everyone to read. What the file already has in it stays there, but is shown nowhere. The field has dots in its
-place, the same number for every password, on the screen and in the file if that asks for all its fields to be drawn
+the drawing: a font has no number for a place that high. In the scripts of India, in Sinhala and in Khmer the letters of
+a syllable join, hang below each other and change places. fontkit does some of this otherwise than browsers do, and a
+name would have other shapes in the file than on the screen. `engine/syllables.ts` puts that right, from outside too. It
+goes by HarfBuzz, with which Chromium and Firefox lay out text: the names that ICU has for countries, languages and
+units in these scripts, about 16,400 words, were the same with both on 2026-12-26, to the unit of the font. On a click
+on a row of dots or dashes, the text aligns to it (`engine/blanks.ts`). This does not apply to scanned documents or to
+lines drawn as graphics: there the text lands exactly where you click. Coordinates everywhere are relative to the page
+as a person sees it. Only `engine/export.ts` turns them into PDF coordinates. Whatever is placed on a page stays whole
+on it (`editor/place.ts`). It can touch the edge of the sheet, which a signature sometimes has to, but not go past it:
+the file ends there, and the rest would be missing without a word. This holds for texts, marks and signatures alike,
+however they are moved or resized. Dragged, an item belongs to the page under the pointer, or to the nearest one in
+sight. A text that comes to the edge of the page goes on in the next line, from where the person has clicked. Next to
+the edge that would be a column of single letters. So there the text first moves away from it, until a line has room for
+some thirty letters (`roomFor()` in the kit). Moving a text does not break its lines anew, and larger letters do only if
+they would go over the edge. A text that is too high for the page gets smaller letters, down to 5 points. If there is no
+room even then, the tool says so, and asks before it makes the file. Most printers leave four millimeters of a sheet
+white along its edges. So lines end before that, and a text that has no room where it was begun keeps clear of it as
+well. Whoever moves one by hand can take it up to the very edge, and it stays there, also with more letters or larger
+ones (`moved()` in `place.ts`). A text in Arabic or Hebrew begins where the person has clicked, like any other, and
+grows to the left from there. The forms for it have their labels at the right, and a dotted line goes on from its label
+to the left, so near its right end a click means its start. Which way a text is read shows only with its first letter.
+So it knows both places, `x` and `right`, and that letter settles which one counts (`growsLeft()` in `place.ts`). At the
+left end of a printed line such a text goes along the line like any other, as there the label of something else may
+stand beside it. A number and a date have no letters that say how they are read. On a line of such a form they end where
+it begins, or they would go over its label. That it is one shows in the label beside it, or else in the rest of the page
+(`begins` in `blanks.ts`). A form in two languages has a label at either end, and there they do so only near the right
+one. Anywhere else they begin at the click. A click puts something on a page only if the press was on the page too.
+Whoever chooses a part of a text with the mouse often lets go beside its box, and then Chromium and Safari's engine send
+the click to the page. And whatever opens the next text keeps the one that is open (`openDraft()` in `Editor.tsx`). The
+bin on a text that is being typed can be undone like any other: one step brings back what was on the screen. A form can
+turn a field (`/MK /R`), and then a signature in it is turned as well, as the texts of such fields are. On a page that
+is itself turned many forms do not say how their field for a signature stands, as nobody sees it while it is empty.
+There it stays upright. A signature drawn by hand stays whole on its pad when the phone is turned or the window gets
+narrower: what does not fit any more is shown smaller (`signature/fit.ts`), and what is added lands under the finger all
+the same. The strokes keep the size in which they were drawn, so the signature on the page does not depend on that. For
+a screen with more pixels the pad is drawn anew (`usePixelRatio()` in the kit). From a photo of a signature, the paper
+is taken away (`signature/image.ts`). In even light, one brightness is that of all the paper, and a stroke is what is
+clearly darker. But a lamp stands at one side, a hand holds the sheet or throws a shadow on it, the sheet has been
+folded, or the table can be seen beside it. If a photo shows signs of that, the brightness of the paper is estimated for
+each place of it (`signature/paper.ts`), and a stroke is what is clearly darker than the paper around it. A stroke is
+narrow, with light paper beside it. A shadow is wide, and so is a table, and both go with the paper. But what is wide
+and dark, has a sharp edge and hardly touches the sides of the photo is ink, as from a brush. What comes in from a side
+is none if it is far wider than the strokes of this pen, or wider and of another color: a shadow, in which the ink
+stays, or a hand. A hand, light or dark, is warmer than paper or darker than a shadow, with hardly a stroke on it, and
+it goes as a whole, with the shadow around it. Right beside it a stroke can end a little early. The grain of a table and
+the edge of the sheet are left out, and ink in a shadow gets the color that it has in the light. A trace can stay where
+a hard shadow ends in a point, and so can the edge of a sheet on a table that is about as bright as the sheet. A
+signature that comes without paper, saved by another program or lifted out of a photo on an iPhone, stays as it is. If
+no ink is left, the dialog says what helps, and that the photo can be used with its background. A few specks count as no
+ink, or the dust on an empty sheet would be blown up to the size of a signature. The photo is read only once, and its
+pixels are kept, at most 1400 a side: the background can be had back even if the file has gone since. If another photo
+is chosen and does not open, the signature from the first one stays. One press of "Place signature" places one
+signature, or it is said why there is none. A dot is not taken for one, as it would become a blot of three centimeters
+on the page. If the font for a typed name is still on its way, the button is off and says so, and whoever closes the
+dialog or changes something meanwhile has called the signature off. Before anything is drawn on a page,
+`engine/settle.ts` closes what the page's own drawing leaves open: a transformation, a clip, a hidden layer. Readers
+show such a page all the same, so nobody notices until something is added, and that then comes out somewhere else, in
+another size, or not at all. Commands without a space between them, as in `fQ`, are put apart there: pdf.js tells them
+from each other, but Chrome and Preview take them for one word and step over it, and would then miss the end of a
+transformation. A page that closes everything itself keeps its content as it is stored. So does one whose content
+pdf-lib cannot unpack: it is taken for well made. Where a page has something else in place of its list of fonts or
+pictures, pdf.js draws nothing from the first text or picture on. A signature needs such a list, and with it all that
+nobody has seen would be there at once. So everything that such a page draws is put into a drawing of its own, which
+keeps what the page had. The drawing commands are read by `packages/pdf/src/content.ts` the way pdf.js reads them. If a
+damaged page has more numbers before a command than it takes, pdf.js keeps the rest for the next one that has too few,
+and so does this. The other PDF tools look at pages with it, too. A figure or a pattern on the page, the look of a note,
+or a letter in a font whose letters are drawings may also close more than it opens. Other readers pass over that. pdf.js
+then goes back to what the page around it has kept, and once something is added, the rest of the page would come out in
+another place, upside down or not at all. So that is put right as well, in all that the page draws. pdf.js also gives a
+page up at the first command that it cannot carry out, such as one that asks for a pattern that is not there. What a
+person adds comes last on the page. So the signature would be in the file, and nobody would see it in Firefox, on the
+many sites that show files with pdf.js, or here. That is why the finished file is looked at before the person gets it
+(`engine/look.ts`): pdf.js opens it and reads the pages that got something, and every text, mark and picture has to be
+there and in its place, whatever layers of the file are switched on, and every field has to hold and show what was
+entered. If something is missing on a page, the file is made once more, and there all that the page draws by itself goes
+into a drawing of its own: when pdf.js gives up a drawing, it goes on with what comes after it. Every other page keeps
+its content as it is stored. If that does not help, the person hears which page it is, and is asked before there is a
+file. The look does not go by the reason, so it finds mistakes of ours as well. Nothing is drawn for it, and pictures
+larger than those that were added are not unpacked, unless a note that lies over one of them has some: with 300 pages,
+and something on three of them, it takes 0.1 to 0.3 seconds (measured on 2026-12-26 in Chromium, on a busy computer).
+Readers draw the fields of a form and the notes over their page, and so over all that is added to it as well. On the
+screen it is the other way round: a signature stands on a white field, or across a stamp. In the file it would lie under
+them, and nobody would see it. Every form made with pdf-lib has white fields, so this happens often. So whatever would
+hide something goes onto the page itself first, and what lies under it goes along (`engine/lower.ts`). The field or the
+note stays where it is, but without its ground, and without the colors that Firefox and Preview would paint it with
+anew. It can still be filled in. What is written in a field stays there, over what was added: some readers write it
+anew, and on the page it would be there twice. That goes as well for a field that only lies under the one that was
+signed, as where the lines of a form are higher than they are apart. Its letters are cut to what could be seen of them
+before, so nothing that was hidden comes to light. Of a password nothing goes onto the page at all, or everybody could
+read it there. Of a box to tick or a round button only that goes onto the page which it shows in every state, such as
+its ground and its frame. The tick or the dot stays in the field: somebody may untick the box in another program, and
+must not see the old tick then. A tick hides nothing. A dot does, so whoever puts something on one is asked, as above. A
+field or a note that nothing lies on is left alone, and letters, thin lines and what a highlighter leaves hide nothing
+(`packages/pdf/src/copy/over.ts`). Some cannot go onto the page: if the file leaves it to the reader how they look or
+whether they are there, or if another page has them too. And in a list, some readers paint the line that is chosen anew
+each time. Then the person hears which page it is, and is asked, as above. The same happens if the look at the finished
+file finds anything over what was added. It follows what pdf.js paints for each field and note there, and does not go by
+what `lower.ts` made of them (`engine/painted.ts`). A file may list one page in several places, and what is drawn on it
+in one of them would come out in all. So first `engine/separate.ts` gives each of its places a page of its own, with the
+same content. A form on it stays one form: what is filled in on one of these pages is on the others too. Form fields are
+found by `engine/fields.ts` rather than by pdf-lib's own traversal, which refuses the whole form because of one broken
+spot (a field outside the list, a reference to nothing, a field without an appearance). This way, forms that were not
+made by the rules can be filled in too, and every field on the screen is written to its own field in the file. A field
+is the object in the file that has a name, and not the name. Programs that join files put two filled copies of one form
+into one and leave every name in there twice. pdf.js tells only the names, so `tellApart()` in `engine/closer-look.ts`
+looks at the objects. Each copy shows its own answers and is filled in by itself. That also goes for a field with the
+same answer in both: whoever filled in two copies has the same town in them by chance, and a change that went over to
+the other copy would overwrite an answer without a word. If a program has written a single field as several objects,
+they have to be filled in one by one, and everybody can see that. Acrobat and Firefox do take all fields of a name for
+one. So where one of them is filled in here, the first on the pages keeps the name, and the others get a number, as they
+do in pdf-pages. A script that computes something knows only the names as well. In a later copy it would do so with the
+numbers of the first, so it no longer runs in a field that has got another name. Only for round buttons the name counts:
+if each is an object by itself, those of a name still exclude each other, until another page has the same ones again. A
+field that the form marks as one for a password is switched off, and a message says why: a PDF holds what is in its
+fields for everyone to read. What the file already has in it stays there, but is shown nowhere. The field has dots in
+its place, the same number for every password, on the screen and in the file if that asks for all its fields to be drawn
 anew. The drawing that the file itself has of the field is not shown either, because the letters can be in it. One place
-that is marked is enough for all the places of that name. It may be on the last page, so such a form is read twice.
-What nobody can see, nobody can fill in. So there is no box for a field that the form hides, that is on a layer which
-is off on a screen, or that is outside the part of its page that readers show. What is written there would be missing
-in one program, and lie over other letters in the next. Such a field keeps what it holds. If it has another place that
-can be seen, what is filled in there goes for all of them.
-A field that is filled in is drawn anew, and its frame with it. pdf-lib knows only plain frames, and leaves out one whose
-width the file does not say. `engine/frame.ts` draws them the way readers do for a field without a drawing of its own:
-dashed, underlined or shaded, and turned with the field. So the frames do not give away which fields were filled in here.
-The lines between the cells of a number or a date are another matter: the file does not describe them, and no two
-programs draw the same ones. So where a field with cells has a drawing, all of it stays but the letters
-(`withoutLetters()` in `engine/lower.ts`). Without one it gets the lines that Chrome would show: in a solid or a dashed
-frame that has a color, and in no other.
-How a text goes into its field is in `engine/text.ts`. The screen and the file both ask there, so the file has the same
-lines in the same place. A text has the size that the form asks for as long as there is room. After that its letters get
-smaller, down to 5 points: that does no harm, and half a text does. If there is no room even then, the tool says so at
-the field, and asks before it makes the file. The whole text is in the file in any case, as the value of the field. In
-some scripts signs stand on each other or letters hang below others, and go further up or down than those of Arimo. In a
-low field they would be cut off, so there the letters get as much smaller as they have to.
-The lines come from `breakLines()` in `packages/kit`. It ends them where the browser does that it runs in, so whatever
-draws or writes a text with several lines can have it from there. A text on the page or on a picture has its lines from
-`fitBlock()` next to it, in this tool and in annotate. There the browser breaks none: the screen shows the lines that go
-into the file. Only the box for typing breaks its own, and `typingBox()` makes it just as wide as it has to be for the
-same ones, with room on all sides for signs that stand far above or below their letters.
-Some of what a browser does to a text cannot be turned off by its style, such as lines that stand on whole pixels.
-`editor/quirks.ts` asks the browser about that, and fields and texts on the page make up for it. What remains is less than
-a pixel: Chromium moves the line of a field only by whole ones. Browsers also round the widths of letters, which could take
-a word to another line. So where one only just has room on its line, or only just has none, there is a little more or less
-room on the screen than in the file.
-A form can turn its fields, and a page can be turned as well. What is written in a field then reads the way both
-together say. So the box that it is typed into is turned like that too, whichever kind of field it is (`placeOf()` in
-`FormField.tsx`): what is seen is what the file will have, and the cursor, what is selected and every click go along
-with the letters, in all engines. Firefox shows its forms like that as well. An upright box would be easier to read, but
-it would have other lines and another size than the file. And where the letters run across a narrow field, it would hide
-that they have no room there.
-Preview and Safari do not show the drawing of a text, but draw it anew by the style that is stored with it in `/DA`. So
-the color has to be there in a way that they can read, and the font has to be one that they have: Arial, whose letters
-are as wide as Arimo's. How far apart the lines are is up to them alone, so here they are just as far apart. They also
-end some lines elsewhere, going by the language of the Mac, and leave out the last one without a word if it does not
-fit. So a text has to have room in their lines as well. On one line they leave out the last word if the text comes closer
-to the edge than three points, and a name would be without its surname. The letters that a Mac has are wider than ours in
-some scripts besides, by up to a third in Ethiopic. So where a text has no room in their letters, the style asks for
-smaller ones than those in the drawing (`sizeToRedraw()`). The size that the form had asked for is kept next to that
-style (`ASKED` in `engine/fields.ts`). Otherwise whoever fills in the saved file again would begin with the small
-letters, also for a short text. That a field is turned they do not see: they write a text
-along the page as it was before it was turned. In a field on its side it is tiny there, or lacks its end, whatever
-program has filled it in. They show the drawing only of a field that nobody can change any more, and of lists. All of
-this was measured on macOS 27.
-A field with a cell for each letter, as for a number or a date, goes by what a person counts as one
-(`engine/letters.ts`): with its accents, also where they are stored by themselves, and in the scripts of India with
-the letters that it is joined to. By characters, "й" from a Mac would be "и" and a mark in the next cell, and the
-signs of Hindi and Thai would stand alone. Not every browser has `Intl.Segmenter`, and it does not join what belongs
-together in all of these scripts. So as many letters go in as the form has cells, which is how Preview counts too, and
-the value is what was typed.
-The cells are filled as the line is read: one in Hebrew or Arabic begins at the right end of those that it takes, and
-a number in it keeps its own order. On which side of the field they are, the form says (`/Q`), as in Preview and in
-Chrome. Arabic letters have the shapes that they have by themselves there. Joined ones would be cut by the lines
-between the cells, and Chrome does not join them either.
-On the screen no style puts letters into cells, but for those that are all as wide as each other. So the box to write
-in has a font without shapes, in which every letter is as wide as a cell (`editor/cell-font.ts`). There the browser
-shows the cursor and what is selected. The letters lie over it as `inCells()` places them, for the file as well, and
-nothing that a browser marks in the box can hide them. Behind the last cell there is no room for the cursor. A browser
-makes some, and the first digit of a number would go out of sight as soon as the last one is typed. The field puts it
-back at once. Only a text that came with the form and is longer than its field still moves, or its end could not be
-seen.
-A list that looks as the browser likes is at least 18 pixels high in Safari, and 15 on an iPhone, whatever its style
-says. It would lie on the field under it, and in a narrow one there would be no room for what is chosen. So a list has
-no look of the browser's, and the arrow in it is ours.
-What a list holds need not be one of its options: a program has put it there, or somebody has written it. So whatever
-it is, the list shows it as one more, for as long as it is chosen. Where the form lets other texts be written too, the
-field is one of text that has the options at hand. A list lies over it, of which only the arrow can be seen and
-pressed. Browsers do have a field like that (`<datalist>`), but it offers only what begins with the letters that are
-in it already. Whoever writes the name of an option has chosen that option, and the file says so (`optionFor()` in
-`engine/read.ts`). The same goes for what the form keeps it under, which may be a code of two letters. Readers show
-the name for that, and so does the field as soon as it is left. If several options stand for the same, it is the name of
-the first. Where two options have the same name, nobody could tell which one is meant, so such a list stays one to
-choose from.
-A form can work out its totals by itself. It has scripts for that, and they come from a stranger. They run in QuickJS,
-an engine for JavaScript that pdf.js has for Firefox, in a worker of their own (`engine/form-scripts.ts`). In there they
-see nothing of the page, and of all that they ask for only one thing is done: what they put into a field. No message is
-shown, no address is opened, nothing is printed or sent, and what they put off for later never comes. If there is no
-answer after five seconds, the worker is ended, and no script gets more than 256 MB. Only for a form with scripts is any
-of this fetched, about 260 kB in all.
-As soon as a field is left, a box is ticked or something is chosen, the form is asked what comes of it, one step after
-the other (`editor/useScripts.ts`). The answer becomes a part of the step that was asked about (`amend` in
-`useHistory()`), wherever Undo has been since. So Undo takes back a number together with its totals, and whoever asks
-for the file gets it as soon as all the answers are there. What a form fills in by itself when it is opened is no step,
-and nobody is asked about it when they leave. A total that the form lets people write over stays what they have written
-until something else is filled in, and then it is the form's again.
-A field can hold one text and show another, such as `1234.5` and `1,234.50`. The file has both, the second one in its
-drawing. On the page the first is there while somebody writes in the field, and else the second (`editor/answer.ts`).
-What a person has typed stays as it was typed. A form takes a number in one way of writing only, so one that it refuses
-it is asked about again in the other ways to write the same number (`engine/numbers.ts`). What it does not take even
-then stays in the field and counts for nothing, and the page says which field that is. It also says where a script has
-put something else in the place of what was typed. A screen reader hears of every new total (`newTotals()`), after the
-name of the field that somebody has gone on to: a total stands elsewhere, and only the eyes would tell.
-In some things pdf.js does not do what Acrobat does and people expect. The list is at the top of
-`engine/form-scripts.ts`.
-If the engine does not arrive, or a script fails or never ends, the totals can be filled in by hand, also those that the
-form itself locks, and a message says so.
-Undo goes back through everything in the order in which it was done, on the pages and in the form (`editor/entry.ts`). A
-tick or a choice in a list is one step, without the options that the arrows went past on the way. A text is one step too,
-from its first letter until the field is left. Only when much of it is cleared at once, or one letter after the other,
-is that a step of its own: then even an answer that was only just typed can be had back. What Undo changes may be out of
-sight by now, and is brought into view.
-While somebody types, Ctrl+Z is the browser's own undo, for a slip within the text. Back at the start of the text it has
-nothing more to do, and the next press is for the page. But the browser would go on, into fields that were left long ago,
-and it does not know what has been put into them since: Chromium and Safari then mix old letters into the new ones. So
-the page stops it there, and takes its own step instead. That goes for "Undo" in the menu of the browser as well. What
-the browser has not put into a field itself, it cannot take back at all: a character that the page has replaced, or a
-text from a program that fills in forms. After those, Ctrl+Z is for the page at once.
-A text that is dragged from one field into another, or from the page into a field, is one step for both
-(`editor/useDragged.ts`). The browser would take it out of the one also if the other has no room for all of it. So then it
-stays where it was, and the other gets as much of it as fits.
-To make a long file takes a while, and the person can go on working meanwhile. What they do in that time is not in it,
-and they hear that as soon as they have the file. When Undo leads back to what is in it, the message goes.
-Where a form lets nobody fill in a field, a text or a tick still goes onto the page under it, and "Sign here" signs, as
-what is placed there is a picture on the page and changes nothing in the field. Only next to a field for a password a
-click does nothing: on the page, everybody could read what is written there.
-An odd entry in a field, such as a word where a number belongs, spoils nothing but itself. `engine/entries.ts` reads
-what a form says as readers do: an entry of the wrong kind is as good as none. A text that is not written as it should
-be says what pdf.js makes of it, since that is what the person has seen on the screen. Only a color that goes up to 255
-is taken by that scale, because cut off at 1, as readers do it, most colors turn almost white. A field that cannot be
-written all the same stays as it was, everything else is saved, and the tool says which field it is and on which page.
-Of radio buttons that stand for the same, or have one name in the file, pdf.js cannot tell which one is on. Then
-`engine/closer-look.ts` looks into the file with pdf-lib while it is opened. That is fetched only for a file with fields.
-A signature that the person asks to be remembered stays in this browser only (`signature/store.ts`). It is used again
-only if it is exactly as it was written, which the checksums in the PNG tell, and its size is taken from the picture,
-not from what is written next to it. That a picture opens says too little: browsers show a damaged one as well as they
-can, and pdf-lib looks at no checksum, so one wrong bit would put a garbled signature into the file without a word. A
-damaged one counts as none, and the dialog says why a new one is needed. If a signature cannot be written into the
-file all the same, the tool says which page it is on.
-Whoever takes the tick from "Remember my signature" has it deleted at that moment, and is told so. It does not wait for
-another signature, as on a shared computer a person may have come for this alone, and leave by "Cancel". The file that
-is open can still be signed with it, as with any that was not remembered. Other tabs hear of all this: a signature that
-is remembered or changed in one of them is there in the others, unless another was made for the file there, and one that
-was forgotten is not remembered again by a dialog that was open before, and that dialog says so.
+that is marked is enough for all the places of that name. It may be on the last page, so such a form is read twice. What
+nobody can see, nobody can fill in. So there is no box for a field that the form hides, that is on a layer which is off
+on a screen, or that is outside the part of its page that readers show. What is written there would be missing in one
+program, and lie over other letters in the next. Such a field keeps what it holds. If it has another place that can be
+seen, what is filled in there goes for all of them. A field that is filled in is drawn anew, and its frame with it.
+pdf-lib knows only plain frames, and leaves out one whose width the file does not say. `engine/frame.ts` draws them the
+way readers do for a field without a drawing of its own: dashed, underlined or shaded, and turned with the field. So the
+frames do not give away which fields were filled in here. The lines between the cells of a number or a date are another
+matter: the file does not describe them, and no two programs draw the same ones. So where a field with cells has a
+drawing, all of it stays but the letters (`withoutLetters()` in `engine/lower.ts`). Without one it gets the lines that
+Chrome would show: in a solid or a dashed frame that has a color, and in no other. How a text goes into its field is in
+`engine/text.ts`. The screen and the file both ask there, so the file has the same lines in the same place. A text has
+the size that the form asks for as long as there is room. After that its letters get smaller, down to 5 points: that
+does no harm, and half a text does. If there is no room even then, the tool says so at the field, and asks before it
+makes the file. The whole text is in the file in any case, as the value of the field. In some scripts signs stand on
+each other or letters hang below others, and go further up or down than those of Arimo. In a low field they would be cut
+off, so there the letters get as much smaller as they have to. The lines come from `breakLines()` in `packages/kit`. It
+ends them where the browser does that it runs in, so whatever draws or writes a text with several lines can have it from
+there. A text on the page or on a picture has its lines from `fitBlock()` next to it, in this tool and in annotate.
+There the browser breaks none: the screen shows the lines that go into the file. Only the box for typing breaks its own,
+and `typingBox()` makes it just as wide as it has to be for the same ones, with room on all sides for signs that stand
+far above or below their letters. Some of what a browser does to a text cannot be turned off by its style, such as lines
+that stand on whole pixels. `editor/quirks.ts` asks the browser about that, and fields and texts on the page make up for
+it. What remains is less than a pixel: Chromium moves the line of a field only by whole ones. Browsers also round the
+widths of letters, which could take a word to another line. So where one only just has room on its line, or only just
+has none, there is a little more or less room on the screen than in the file. A form can turn its fields, and a page can
+be turned as well. What is written in a field then reads the way both together say. So the box that it is typed into is
+turned like that too, whichever kind of field it is (`placeOf()` in `FormField.tsx`): what is seen is what the file will
+have, and the cursor, what is selected and every click go along with the letters, in all engines. Firefox shows its
+forms like that as well. An upright box would be easier to read, but it would have other lines and another size than the
+file. And where the letters run across a narrow field, it would hide that they have no room there. Preview and Safari do
+not show the drawing of a text, but draw it anew by the style that is stored with it in `/DA`. So the color has to be
+there in a way that they can read, and the font has to be one that they have: Arial, whose letters are as wide as
+Arimo's. How far apart the lines are is up to them alone, so here they are just as far apart. They also end some lines
+elsewhere, going by the language of the Mac, and leave out the last one without a word if it does not fit. So a text has
+to have room in their lines as well. On one line they leave out the last word if the text comes closer to the edge than
+three points, and a name would be without its surname. The letters that a Mac has are wider than ours in some scripts
+besides, by up to a third in Ethiopic. So where a text has no room in their letters, the style asks for smaller ones
+than those in the drawing (`sizeToRedraw()`). The size that the form had asked for is kept next to that style (`ASKED`
+in `engine/fields.ts`). Otherwise whoever fills in the saved file again would begin with the small letters, also for a
+short text. That a field is turned they do not see: they write a text along the page as it was before it was turned. In
+a field on its side it is tiny there, or lacks its end, whatever program has filled it in. They show the drawing only of
+a field that nobody can change any more, and of lists. All of this was measured on macOS 27. A field with a cell for
+each letter, as for a number or a date, goes by what a person counts as one (`engine/letters.ts`): with its accents,
+also where they are stored by themselves, and in the scripts of India with the letters that it is joined to. By
+characters, "й" from a Mac would be "и" and a mark in the next cell, and the signs of Hindi and Thai would stand alone.
+Not every browser has `Intl.Segmenter`, and it does not join what belongs together in all of these scripts. So as many
+letters go in as the form has cells, which is how Preview counts too, and the value is what was typed. The cells are
+filled as the line is read: one in Hebrew or Arabic begins at the right end of those that it takes, and a number in it
+keeps its own order. On which side of the field they are, the form says (`/Q`), as in Preview and in Chrome. Arabic
+letters have the shapes that they have by themselves there. Joined ones would be cut by the lines between the cells, and
+Chrome does not join them either. On the screen no style puts letters into cells, but for those that are all as wide as
+each other. So the box to write in has a font without shapes, in which every letter is as wide as a cell
+(`editor/cell-font.ts`). There the browser shows the cursor and what is selected. The letters lie over it as `inCells()`
+places them, for the file as well, and nothing that a browser marks in the box can hide them. Behind the last cell there
+is no room for the cursor. A browser makes some, and the first digit of a number would go out of sight as soon as the
+last one is typed. The field puts it back at once. Only a text that came with the form and is longer than its field
+still moves, or its end could not be seen. A list that looks as the browser likes is at least 18 pixels high in Safari,
+and 15 on an iPhone, whatever its style says. It would lie on the field under it, and in a narrow one there would be no
+room for what is chosen. So a list has no look of the browser's, and the arrow in it is ours. What a list holds need not
+be one of its options: a program has put it there, or somebody has written it. So whatever it is, the list shows it as
+one more, for as long as it is chosen. Where the form lets other texts be written too, the field is one of text that has
+the options at hand. A list lies over it, of which only the arrow can be seen and pressed. Browsers do have a field like
+that (`<datalist>`), but it offers only what begins with the letters that are in it already. Whoever writes the name of
+an option has chosen that option, and the file says so (`optionFor()` in `engine/read.ts`). The same goes for what the
+form keeps it under, which may be a code of two letters. Readers show the name for that, and so does the field as soon
+as it is left. If several options stand for the same, it is the name of the first. Where two options have the same name,
+nobody could tell which one is meant, so such a list stays one to choose from. A form can work out its totals by itself.
+It has scripts for that, and they come from a stranger. They run in QuickJS, an engine for JavaScript that pdf.js has
+for Firefox, in a worker of their own (`engine/form-scripts.ts`). In there they see nothing of the page, and of all that
+they ask for only one thing is done: what they put into a field. No message is shown, no address is opened, nothing is
+printed or sent, and what they put off for later never comes. If there is no answer after five seconds, the worker is
+ended, and no script gets more than 256 MB. Only for a form with scripts is any of this fetched, about 260 kB in all. As
+soon as a field is left, a box is ticked or something is chosen, the form is asked what comes of it, one step after the
+other (`editor/useScripts.ts`). The answer becomes a part of the step that was asked about (`amend` in `useHistory()`),
+wherever Undo has been since. So Undo takes back a number together with its totals, and whoever asks for the file gets
+it as soon as all the answers are there. What a form fills in by itself when it is opened is no step, and nobody is
+asked about it when they leave. A total that the form lets people write over stays what they have written until
+something else is filled in, and then it is the form's again. A field can hold one text and show another, such as
+`1234.5` and `1,234.50`. The file has both, the second one in its drawing. On the page the first is there while somebody
+writes in the field, and else the second (`editor/answer.ts`). What a person has typed stays as it was typed. A form
+takes a number in one way of writing only, so one that it refuses it is asked about again in the other ways to write the
+same number (`engine/numbers.ts`). What it does not take even then stays in the field and counts for nothing, and the
+page says which field that is. It also says where a script has put something else in the place of what was typed. A
+screen reader hears of every new total (`newTotals()`), after the name of the field that somebody has gone on to: a
+total stands elsewhere, and only the eyes would tell. In some things pdf.js does not do what Acrobat does and people
+expect. The list is at the top of `engine/form-scripts.ts`. If the engine does not arrive, or a script fails or never
+ends, the totals can be filled in by hand, also those that the form itself locks, and a message says so. Undo goes back
+through everything in the order in which it was done, on the pages and in the form (`editor/entry.ts`). A tick or a
+choice in a list is one step, without the options that the arrows went past on the way. A text is one step too, from its
+first letter until the field is left. Only when much of it is cleared at once, or one letter after the other, is that a
+step of its own: then even an answer that was only just typed can be had back. What Undo changes may be out of sight by
+now, and is brought into view. While somebody types, Ctrl+Z is the browser's own undo, for a slip within the text. Back
+at the start of the text it has nothing more to do, and the next press is for the page. But the browser would go on,
+into fields that were left long ago, and it does not know what has been put into them since: Chromium and Safari then
+mix old letters into the new ones. So the page stops it there, and takes its own step instead. That goes for "Undo" in
+the menu of the browser as well. What the browser has not put into a field itself, it cannot take back at all: a
+character that the page has replaced, or a text from a program that fills in forms. After those, Ctrl+Z is for the page
+at once. A text that is dragged from one field into another, or from the page into a field, is one step for both
+(`editor/useDragged.ts`). The browser would take it out of the one also if the other has no room for all of it. So then
+it stays where it was, and the other gets as much of it as fits. To make a long file takes a while, and the person can
+go on working meanwhile. What they do in that time is not in it, and they hear that as soon as they have the file. When
+Undo leads back to what is in it, the message goes. Where a form lets nobody fill in a field, a text or a tick still
+goes onto the page under it, and "Sign here" signs, as what is placed there is a picture on the page and changes nothing
+in the field. Only next to a field for a password a click does nothing: on the page, everybody could read what is
+written there. An odd entry in a field, such as a word where a number belongs, spoils nothing but itself.
+`engine/entries.ts` reads what a form says as readers do: an entry of the wrong kind is as good as none. A text that is
+not written as it should be says what pdf.js makes of it, since that is what the person has seen on the screen. Only a
+color that goes up to 255 is taken by that scale, because cut off at 1, as readers do it, most colors turn almost white.
+A field that cannot be written all the same stays as it was, everything else is saved, and the tool says which field it
+is and on which page. Of radio buttons that stand for the same, or have one name in the file, pdf.js cannot tell which
+one is on. Then `engine/closer-look.ts` looks into the file with pdf-lib while it is opened. That is fetched only for a
+file with fields. A signature that the person asks to be remembered stays in this browser only (`signature/store.ts`).
+It is used again only if it is exactly as it was written, which the checksums in the PNG tell, and its size is taken
+from the picture, not from what is written next to it. That a picture opens says too little: browsers show a damaged one
+as well as they can, and pdf-lib looks at no checksum, so one wrong bit would put a garbled signature into the file
+without a word. A damaged one counts as none, and the dialog says why a new one is needed. If a signature cannot be
+written into the file all the same, the tool says which page it is on. Whoever takes the tick from "Remember my
+signature" has it deleted at that moment, and is told so. It does not wait for another signature, as on a shared
+computer a person may have come for this alone, and leave by "Cancel". The file that is open can still be signed with
+it, as with any that was not remembered. Other tabs hear of all this: a signature that is remembered or changed in one
+of them is there in the others, unless another was made for the file there, and one that was forgotten is not remembered
+again by a dialog that was open before, and that dialog says so.
 
 Limitations:
 
 - The signature is an image, not an electronic signature (such as a qualified one).
 - XFA forms do not open, and a field for a password cannot be filled in. There is a message for each.
 - Of the scripts of a form only those run that belong to its fields or to its opening, and what they would show, hide or
-  color stays as it is. A button that is there for a script does nothing. In a later copy of a form nothing is worked out,
-  and its totals can be filled in by hand.
+  color stays as it is. A button that is there for a script does nothing. In a later copy of a form nothing is worked
+  out, and its totals can be filled in by hand.
 - Word files do not open. They have to be saved as PDF first, and the tool says so.
 - A file with a password is downloaded without the password.
-- You can write in all the languages in the menu, and in others that use the same scripts or one of those named above. For
-  a character that the fonts do not have (an emoji, or a letter of Odia, Burmese or Tibetan), the tool says which one it
-  is, and shows the text that it is in. It would do the same for a word that cannot be laid out, but none is known.
+- You can write in all the languages in the menu, and in others that use the same scripts or one of those named above.
+  For a character that the fonts do not have (an emoji, or a letter of Odia, Burmese or Tibetan), the tool says which
+  one it is, and shows the text that it is in. It would do the same for a word that cannot be laid out, but none is
+  known.
 - A typed signature is a picture of what the browser draws. The two fonts for it have the Latin and Cyrillic letters of
   the languages in the menu, and the second one also the Bulgarian ѝ and those of Azerbaijani, Kazakh, Kyrgyz, Tatar,
   Mongolian and Sami. A name that only this one can write is offered in it alone. All other letters, and many of
@@ -2287,9 +2272,9 @@ no connection is needed. What is in the files stays in memory for all of them, b
 and by then somebody may have moved the file on their disk.
 
 Files made by one program bring the same logo, letterhead and color profile, each its own. In the new file these are
-there once (`packages/pdf/src/same.ts`, shared with pdf-compress): forty invoices of 120 kB each, saved on a Mac, come to
-265 kB instead of 4.8 MB. A font that was cut down to the letters of one file is another one in the next, so each keeps
-its own. A photo that was added twice is there once too.
+there once (`packages/pdf/src/same.ts`, shared with pdf-compress): forty invoices of 120 kB each, saved on a Mac, come
+to 265 kB instead of 4.8 MB. A font that was cut down to the letters of one file is another one in the next, so each
+keeps its own. A photo that was added twice is there once too.
 
 A page brings along what it shows and does, and nothing else. Programs keep things of their own in a PDF: Illustrator
 hangs its whole document on the first page, with all of its pages, packed so that no search sees into it, and a deleted
@@ -2360,24 +2345,24 @@ nearest pixels that they show in the place of all the others. What can be seen s
 does one more pixel all around it, because readers mix those at an edge with the next ones. The picture keeps its size,
 so nothing moves and no seam appears, and rows that are all alike take up next to nothing. The masks of a picture are
 done in the same way, each in its own pixels. Rows are read and written one after another, so a picture of 1200 by 30000
-pixels, which is 108 MB unpacked, never has to be in memory as a whole, and meanwhile the page can draw and take a click.
-What a kept page shows all of, such as a letterhead, stays as it is.
+pixels, which is 108 MB unpacked, never has to be in memory as a whole, and meanwhile the page can draw and take a
+click. What a kept page shows all of, such as a letterhead, stays as it is.
 
 A JPEG is not unpacked to pixels for this, because packing it anew would cost some of its sharpness. It is stored in
 blocks of 8 by 8 pixels, each as a color and how its pixels differ from that. `blankJpeg.ts` in `packages/image` follows
-the codes from block to block. Those of a block that can be seen are copied bit by bit, and each of the others becomes an
-even square in the color of the nearest one that can. So about ten rows of the deleted page stay next to the edge of a
-kept one, and of their colors, where those are stored at half the height, up to 18.
+the codes from block to block. Those of a block that can be seen are copied bit by bit, and each of the others becomes
+an even square in the color of the nearest one that can. So about ten rows of the deleted page stay next to the edge of
+a kept one, and of their colors, where those are stored at half the height, up to 18.
 
 This works for JPEGs and for pictures whose samples can be read right here, whatever their colors and however many bits
 they have. In others (JPEG 2000, JBIG2, fax, damaged ones), and in texts and lines that several pages draw, the part of
 the deleted page stays. Then the tool says on which pages, and asks before the file is handed over, because one that was
-sent cannot be taken back. Such a page can be saved as a picture. It looks the same and carries nothing else, but its text
-and its links are gone, so that is for the person to decide, and the file can also be had as it is. The same goes for a
-page that cannot be read, if it has any of what a deleted one draws.
+sent cannot be taken back. Such a page can be saved as a picture. It looks the same and carries nothing else, but its
+text and its links are gone, so that is for the person to decide, and the file can also be had as it is. The same goes
+for a page that cannot be read, if it has any of what a deleted one draws.
 
-A kept page may also have such a picture where nobody sees it now: in a hidden note or one that is only for paper, in how
-a button looks under the pointer, pressed or in another state, in its icon, or in a letter that is a small drawing.
+A kept page may also have such a picture where nobody sees it now: in a hidden note or one that is only for paper, in
+how a button looks under the pointer, pressed or in another state, in its icon, or in a letter that is a small drawing.
 Nobody could tell there what is missing, and readers do not agree on where some of it goes. So nothing is blanked, and
 the page is named as well, unless a kept page shows all of the picture to everybody. How a note itself looks in another
 state is its own: a box may be ticked on the deleted page and not on this one. And letters that are little pictures, as
@@ -2418,8 +2403,8 @@ Limitations:
   does.
 - Illustrator and other programs that keep their own copy in a file open the new one as any PDF, without that copy.
 - An electronic signature stays only as a picture, because it is valid for the whole original file.
-- Of a picture that several pages draw, all that a kept page draws counts as shown, also where something else lies on top
-  of it, or where a round shape or a layer that is switched off hides it.
+- Of a picture that several pages draw, all that a kept page draws counts as shown, also where something else lies on
+  top of it, or where a round shape or a layer that is switched off hides it.
 - What a script says besides the names of fields goes along as it is written, also if it is about a deleted page. In a
   form that is not whole any more, or not the only one, some scripts are taken out that would have gone on working.
 - A font that has to stay whole keeps the letters of deleted pages, for whoever takes the file as it is. And scans that
@@ -2436,34 +2421,34 @@ text under the box, only black pixels. The color is solid for the same reason as
 sometimes be recovered. Before saving, the picture is read back from the canvas and every pixel under a box is checked
 to be black (`engine/pixels.ts`): a browser that is out of memory may accept the drawing and keep nothing of it.
 
-Whatever is drawn for a file is drawn on a canvas that is see-through (`seeThrough()`), also in `pdf-pages`. On any other,
-Linux and Windows draw letters with coloured edges, which make them sharper on their own screen and nowhere else.
+Whatever is drawn for a file is drawn on a canvas that is see-through (`seeThrough()`), also in `pdf-pages`. On any
+other, Linux and Windows draw letters with coloured edges, which make them sharper on their own screen and nowhere else.
 
 A box lies exactly on what it was drawn over, on a page of any size, and covers every pixel that it touches. The page
 and its boxes are measured by the same two scales, one across and one down (`engine/raster.ts`): both sides of the
 picture are in whole pixels, so the two are seldom quite the same, and on a long page that adds up.
 
-For that, the page on the screen has to show everything where the file has it. pdf.js does not, with a pattern whose cell
-is larger than the page: it draws only a part of the cell, and stretches that or lets the next one begin too soon. A
-number could then be seen in one place, get a box there, and come out beside it. So `draw()`, which shows the pages in all
-PDF tools, has such a pattern drawn cell by cell, each where it belongs (`packages/pdf/src/patterns.ts`).
+For that, the page on the screen has to show everything where the file has it. pdf.js does not, with a pattern whose
+cell is larger than the page: it draws only a part of the cell, and stretches that or lets the next one begin too soon.
+A number could then be seen in one place, get a box there, and come out beside it. So `draw()`, which shows the pages in
+all PDF tools, has such a pattern drawn cell by cell, each where it belongs (`packages/pdf/src/patterns.ts`).
 
 A long page keeps its 200 dots per inch, too. All of its pixels at once are more than some browsers can draw, and more
-than a phone has room for. So it is drawn and saved in several pictures, one below the other (on a wide page also side by
-side), with only one of them in memory at a time (`partsOf()`). Each goes on for 8 millimetres under the next. If they
-only touched, many programs would show a light line between them.
+than a phone has room for. So it is drawn and saved in several pictures, one below the other (on a wide page also side
+by side), with only one of them in memory at a time (`partsOf()`). Each goes on for 8 millimetres under the next. If
+they only touched, many programs would show a light line between them.
 
 Nor does anything beside the box, or on any other page, tell what is under it: two files that differ only there give the
 same new file to the byte. That does not come by itself. A scan has other pixels than the page and is made larger or
 smaller to fit, and the browser then mixes the ones that lie next to each other. A letter is drawn a little bolder than
 its outline. So along the edge of a box there would be traces, too faint to see, but enough to tell one digit from
-another. A box therefore comes out larger than it was drawn, by one to two and a half pixels (less than a point), and on a
-picture by as much more as its pixels are mixed on the way, which is seldom more than a point: `drawing.ts` looks on while
-pdf.js draws and counts it (`engine/reach.ts`).
+another. A box therefore comes out larger than it was drawn, by one to two and a half pixels (less than a point), and on
+a picture by as much more as its pixels are mixed on the way, which is seldom more than a point: `drawing.ts` looks on
+while pdf.js draws and counts it (`engine/reach.ts`).
 
 The new file is a new document (`engine/redact.ts`), not the original with pages swapped. So there is no way for it to
-keep the old page, an earlier version of the file, or something that nothing refers to any more. Pages without a box
-go through the shared copying from `packages/pdf`, the same as in pdf-pages, and stay text. What programs keep in them for
+keep the old page, an earlier version of the file, or something that nothing refers to any more. Pages without a box go
+through the shared copying from `packages/pdf`, the same as in pdf-pages, and stay text. What programs keep in them for
 themselves does not come along: it may hold the pages with a box as well.
 
 The fonts of these pages would tell something too. Most programs put only the letters that a document uses into its
@@ -2527,18 +2512,18 @@ The picture of such a page would still tell something. The browser brings all of
 and only then cuts off what the page does not show, so the first pixels of one page are mixed with the last ones of the
 page before. `beyondOf` says where something from under a box goes on beyond the edge of what a page shows. That may be
 the edge of the page, of one of two columns, of a picture that is cut to a part of the page, or of a white margin, also
-where something see-through lies over it. The pixels there that it can reach, usually less than a millimetre of them, get
-the color of the nearest ones that it cannot (`mend()` in `engine/pixels.ts`). In black they would be a line that nobody
-has drawn. With a picture this happens as soon as pdf.js has drawn it, before anything else comes on top of it
+where something see-through lies over it. The pixels there that it can reach, usually less than a millimetre of them,
+get the color of the nearest ones that it cannot (`mend()` in `engine/pixels.ts`). In black they would be a line that
+nobody has drawn. With a picture this happens as soon as pdf.js has drawn it, before anything else comes on top of it
 (`drawing.ts`). So the lines and the words of a table on a patterned paper stay whole.
 
 A page that stays text has been seen too, and nobody looks at it again. That it comes out as it was shown is not left to
 the reading and the copying alone. Once the new file is made, `changedPages()` (`packages/pdf/src/changed.ts`) opens it
 and the original, and compares what pdf.js would draw each of these pages with: all the commands, the lines of every
 letter and what it stands for, the dots of every picture, and what the fields and notes say (`shown.ts`). Nothing is
-drawn for that, since some browsers alter what is read back from a canvas. Nor are large pictures unpacked: in both files
-a tiny one takes the place of each, with dots that stand for all the bytes of the large one (`swatches.ts`). A page that
-has come out otherwise becomes a picture of what was shown, and the tool says how many did.
+drawn for that, since some browsers alter what is read back from a canvas. Nor are large pictures unpacked: in both
+files a tiny one takes the place of each, with dots that stand for all the bytes of the large one (`swatches.ts`). A
+page that has come out otherwise becomes a picture of what was shown, and the tool says how many did.
 
 Measured on 2026-12-26 on a busy computer: with this, 300 pages are ready after 3.5 seconds instead of 2.3 in Chromium,
 1.3 instead of 0.9 in WebKit and 5.9 instead of 5.1 in Firefox, and 100 MB of scans after 3.5 instead of 2.6 in Chromium
@@ -2595,9 +2580,9 @@ above and below never count, and neither does a letter that nobody sees, such as
 button puts go by what a font says of its letters, and not every font says the truth, so they are looked at in the same
 way.
 
-A box also goes over letters that it was not meant for, and those may stay in sight: a letter of the word beside it or of
-the line below, or the huge ones of a "DRAFT" behind the text. A box that only just misses the middle of a line was meant
-for it all the same (`engine/covered.ts`).
+A box also goes over letters that it was not meant for, and those may stay in sight: a letter of the word beside it or
+of the line below, or the huge ones of a "DRAFT" behind the text. A box that only just misses the middle of a line was
+meant for it all the same (`engine/covered.ts`).
 
 Measured on 2026-12-26 on 957 words in 22 printed documents in as many languages, 80 odd files and 99 documents of
 macOS: of 3828 boxes that hid all of a word, 37 brought a warning. Each time something of what it named could really
@@ -2623,13 +2608,13 @@ turns up. So it finds everything that the check found on a page. If all of that 
 Limitations:
 
 - A page with a box becomes a picture at 200 dots per inch, as from an office scanner: its text can no longer be
-  selected or searched, and its links, comments and fields disappear. Pages without a box stay as they are, but for those
-  that would bring along what is under one (see above).
+  selected or searched, and its links, comments and fields disappear. Pages without a box stay as they are, but for
+  those that would bring along what is under one (see above).
 - A page of more than two square metres gets fewer dots, down to 58 per inch for the largest that there can be. A chat
-  that a phone has saved as one page, 5 metres long, still gets all 200 and weighs about 5 MB. A long page also gets fewer
-  if there is a picture on it that is as long and has only one color, or more than 400 dots per inch: pdf.js draws all of
-  such a picture at once. One that is 32768 dots long or more it makes half as large before it shows it, on the screen
-  too.
+  that a phone has saved as one page, 5 metres long, still gets all 200 and weighs about 5 MB. A long page also gets
+  fewer if there is a picture on it that is as long and has only one color, or more than 400 dots per inch: pdf.js draws
+  all of such a picture at once. One that is 32768 dots long or more it makes half as large before it shows it, on the
+  screen too.
 - The same picture saved twice is known by its bytes. If a program saved it once more with fewer pixels, or packed it in
   another way, and a page without a box shows a part of that, the rest of it stays in the file.
 - If something else already hid a place under a box, and hides it in the same way on another page, that page stays as it
@@ -2645,13 +2630,14 @@ Limitations:
   400 KB, depending on how dense the text is and whether there is color; as JPEG it would be two to three times heavier
   and with blurred letter edges. A scanned page or a photo stays JPEG, about half a megabyte. So the file may come out
   larger than the original.
-- A scan that was saved as a JPEG keeps its dots in blocks of 8 by 8 or 16 by 16, and ink leaves faint marks all over its
-  block. Where a box ends in the middle of one, those in the rest of it are a part of the original picture, and stay.
-- A very coarse picture (fewer than about 35 dots per inch) that the file wants smooth comes out in squares if there is a
-  box on it, or if what is under one goes on right beyond the edge of what the page shows. Smooth, it would be mixed from
-  so far away that the box would have to cover the letters next to it.
-- If a page shows a part of something in an outline that is no upright rectangle, through a mask, or again and again as a
-  pattern, or if what lies on top of it is round or turned, or very many things, the pixels along that edge may keep a
+- A scan that was saved as a JPEG keeps its dots in blocks of 8 by 8 or 16 by 16, and ink leaves faint marks all over
+  its block. Where a box ends in the middle of one, those in the rest of it are a part of the original picture, and
+  stay.
+- A very coarse picture (fewer than about 35 dots per inch) that the file wants smooth comes out in squares if there is
+  a box on it, or if what is under one goes on right beyond the edge of what the page shows. Smooth, it would be mixed
+  from so far away that the box would have to cover the letters next to it.
+- If a page shows a part of something in an outline that is no upright rectangle, through a mask, or again and again as
+  a pattern, or if what lies on top of it is round or turned, or very many things, the pixels along that edge may keep a
   trace of what lies next to it, even if that is under a box elsewhere.
 - The light noise that some browsers add when a canvas is read (see "Images") stays in the page's picture. Under the
   box, exact black is written.
@@ -2664,8 +2650,8 @@ Limitations:
 - A form that used these scripts, or a field on a page that is a picture now, does not do everything by itself any more.
   What works and what does not is as in [pdf-pages](#pdf-pages-arrange-pdf-pages), and here too the tool names the
   pages.
-- If pages are missing in the file, the tool says so and works on those that are left. The new file is made only of pages
-  that were shown, so nothing of a missing one is in it, also if parts of that are still in the original.
+- If pages are missing in the file, the tool says so and works on those that are left. The new file is made only of
+  pages that were shown, so nothing of a missing one is in it, also if parts of that are still in the original.
 - What cannot be shown on a page (see [Damaged PDF files](#damaged-pdf-files)) nobody knows to put a box on, and it
   stays in the new file. The page on the screen has a note. The new file is also asked, and if there is something like
   that on a page without a box, the tool names the page and hands the file over only if the person wants it all the
@@ -2719,19 +2705,19 @@ Limitations:
   everywhere, and the text can be read. But some programs number them as they come, from 1 or from 33 on, and pdf.js
   would read "Иван" as `!"#$`. Such a font is known by its numbers, which follow one another without a gap, and its
   letters are "�" too (`packages/pdf/src/unnamed.ts`). If a program leaves gaps, they are taken for what they are not.
-- And some files say it for every letter but the space: there is nothing to see of it, so their program did not mind. But
-  then "Иван Петров" would be "Иван�Петров", and not be found anywhere. So what a file does not name is a space if there is
-  nothing to see of it. The fonts that are made anew say so themselves, for the programs that do not look.
+- And some files say it for every letter but the space: there is nothing to see of it, so their program did not mind.
+  But then "Иван Петров" would be "Иван�Петров", and not be found anywhere. So what a file does not name is a space if
+  there is nothing to see of it. The fonts that are made anew say so themselves, for the programs that do not look.
 - The figures of an old style and the small capitals of some fonts have signs of their own, and are read as the figures
   and letters that they are. Any other sign that only a font knows is "�" in a word. On its own, or the same one again
   and again, it is taken for the dot before a line or a little picture, and not mentioned. A letter that the file calls
   a space, to keep others from copying it, is "�" as well if it has a shape.
 - pdf.js 6.5 does not know what the fonts of TeX call the signs in formulas. It took their numbers for letters, and read
   "⌊x⌋" as "bxc". So a list says what they stand for (`packages/pdf/src/named.ts`).
-- For the search, a letter counts as covered when its middle is under the box. Whether something of it still shows beside
-  the box is asked of the page, but only if it is text. How much of a word a box leaves on a scanned page or a photo, the
-  tool cannot tell, also where text from recognition (OCR) lies under it. It does not ask about a single letter that a
-  box catches of a longer word, nor about commas and dots, but it never says of those that they are gone.
+- For the search, a letter counts as covered when its middle is under the box. Whether something of it still shows
+  beside the box is asked of the page, but only if it is text. How much of a word a box leaves on a scanned page or a
+  photo, the tool cannot tell, also where text from recognition (OCR) lies under it. It does not ask about a single
+  letter that a box catches of a longer word, nor about commas and dots, but it never says of those that they are gone.
 - The button for the other places covers the text as it is shown: for "Maria Petrova" it will not find "M. Petrova".
   It leaves a margin around the letters, measured from their shapes in documents in more than thirty languages. If a
   long flourish from a handwriting font sticks out, the tool says so and covers that too. On a scanned page with
@@ -2763,11 +2749,11 @@ and "IŞIK", "Αθήνα" and "ΑΘΗΝΑ", which has no accent. Small letters s
 is not "πού". So SS is the same as ß and as ss, which are not the same. An equal key cannot say that: wherever two texts
 could have the same capitals, `areSame()` looks at both.
 
-Two lines that look the same and are not come out as one changed line. What differs has a frame, and some width if it has
-none of its own. Below the line stands what it is, for example "no-break space (U+00A0)" or "Cyrillic". There nobody takes
-it for a part of the text, it needs no mouse, a screen reader comes by it, and it is not copied with the text. Lines and
-words are matched by their look, but what is marked goes by the characters alone, so nothing that differs can pass for
-the same. Wide letters and digits, such as １２ and ＰＤＦ, are a difference too.
+Two lines that look the same and are not come out as one changed line. What differs has a frame, and some width if it
+has none of its own. Below the line stands what it is, for example "no-break space (U+00A0)" or "Cyrillic". There nobody
+takes it for a part of the text, it needs no mouse, a screen reader comes by it, and it is not copied with the text.
+Lines and words are matched by their look, but what is marked goes by the characters alone, so nothing that differs can
+pass for the same. Wide letters and digits, such as １２ and ＰＤＦ, are a difference too.
 
 What nobody can see is called by its name where two lines differ in nothing else, whatever stands beside it, and so is
 every mark with nothing else in it. Of more than twelve different characters in a line twelve are named, and three dots
@@ -2777,9 +2763,9 @@ they are not mentioned (`AT_HOME` in `compare.ts`), but more of them than belong
 them. `test/named.test.ts` puts all kinds of such characters in all kinds of places, and `test/every-difference.test.ts`
 compares thousands of texts made up by chance: if two differ, something is seen or named.
 
-A letter such as é, й or 한 can be one character or several, and a Mac, a PDF and Windows differ in that. A few, such as the
-Greek ά, Unicode simply has twice. To whoever reads it, it is the same letter, and it is not marked. A program can tell the
-two apart, so the page says in a sentence that there are such letters, and in which lines.
+A letter such as é, й or 한 can be one character or several, and a Mac, a PDF and Windows differ in that. A few, such as
+the Greek ά, Unicode simply has twice. To whoever reads it, it is the same letter, and it is not marked. A program can
+tell the two apart, so the page says in a sentence that there are such letters, and in which lines.
 
 Chinese, Japanese, Thai, Lao, Khmer and Burmese put no spaces between words, so there the browser's own dictionary
 (`Intl.Segmenter`) says where a word ends. Every browser has its own, so in these languages the marks may differ a
@@ -2788,39 +2774,41 @@ line of more than 10,000 characters, or when looking words up takes too long, si
 Korean has spaces, so a line with Korean letters is cut only at them, even if it is Chinese that quotes Korean.
 
 Two files that differ only in their line ends are not called the same, so this tool gets the text of a file with the
-line ends it has (`keepLineEnds`). The box gives every line back with `\n`, so while a person types, `lineEnds.ts` in the
-kit puts back what was there. New lines get the same line ends, and another text pasted over the file gets none of them.
-A text that is dragged into an empty box has the line ends that it had in the other one.
-For the other tools `readText` turns them into `\n` too, and a place in the text is then the same place in the box.
-If something else differs as well, the page says so of the line ends in addition, with the lines, also if it is only the
-last one that has none in one of the files. Nothing of it is marked, and whoever makes only the marked lines the same would
-still see others changed in git.
+line ends it has (`keepLineEnds`). The box gives every line back with `\n`, so while a person types, `lineEnds.ts` in
+the kit puts back what was there. New lines get the same line ends, and another text pasted over the file gets none of
+them. A text that is dragged into an empty box has the line ends that it had in the other one. For the other tools
+`readText` turns them into `\n` too, and a place in the text is then the same place in the box. If something else
+differs as well, the page says so of the line ends in addition, with the lines, also if it is only the last one that has
+none in one of the files. Nothing of it is marked, and whoever makes only the marked lines the same would still see
+others changed in git.
 
-Two files can have the same text and not be the same. `files.ts` finds out what is different about them, and the page says it
-above the lines, because it is in none of them:
+Two files can have the same text and not be the same. `files.ts` finds out what is different about them, and the page
+says it above the lines, because it is in none of them:
 
-- **Only one starts with a byte order mark.** `readText` leaves it out of the text, where nobody would see it. But Excel does
-  not read Cyrillic in a CSV without it, and PHP, a shell or `JSON.parse` fails because of it.
-- **They are in different encodings.** In an old file nothing says which one it is in, so the page says what it was read as.
-  If one of them has nothing but Latin letters without accents, digits and the usual signs, it is the same in all of them but
-  UTF-16, and nothing is said.
-- **Something else,** such as another broken letter that is shown as the same �. Then the page says only that the files are not
-  the same, which it knows by their checksums.
+- **Only one starts with a byte order mark.** `readText` leaves it out of the text, where nobody would see it. But Excel
+  does not read Cyrillic in a CSV without it, and PHP, a shell or `JSON.parse` fails because of it.
+- **They are in different encodings.** In an old file nothing says which one it is in, so the page says what it was read
+  as. If one of them has nothing but Latin letters without accents, digits and the usual signs, it is the same in all of
+  them but UTF-16, and nothing is said.
+- **Something else,** such as another broken letter that is shown as the same �. Then the page says only that the files
+  are not the same, which it knows by their checksums.
 
-What is typed or pasted is no file, so it has neither an encoding nor line ends of its own to speak of. A byte order mark can
-come along with it. Then it is its first character, the same as the mark of a file on the other side, and a difference in the
-first line if there is none. A screen reader hears of all this once, and not again with every letter that is typed.
+What is typed or pasted is no file, so it has neither an encoding nor line ends of its own to speak of. A byte order
+mark can come along with it. Then it is its first character, the same as the mark of a file on the other side, and a
+difference in the first line if there is none. A screen reader hears of all this once, and not again with every letter
+that is typed.
 
-The table has the first thousand rows, and at its end a button says how many more there are and brings a thousand at a press
-(`shown.ts`). Rows that somebody unfolds do not count, so they push nothing off the page, and they stay unfolded while that
-person types: a new line moves the numbers of all below it in one text, and in the other one the rows keep theirs. All rows
-stand in one `<tbody>`. With one for each stretch between two changes, 5,000 small changes in 30,000 lines held Firefox for
-23 seconds and Safari's engine for 9, and again for a second at every letter typed (measured on 2026-12-27).
+The table has the first thousand rows, and at its end a button says how many more there are and brings a thousand at a
+press (`shown.ts`). Rows that somebody unfolds do not count, so they push nothing off the page, and they stay unfolded
+while that person types: a new line moves the numbers of all below it in one text, and in the other one the rows keep
+theirs. All rows stand in one `<tbody>`. With one for each stretch between two changes, 5,000 small changes in 30,000
+lines held Firefox for 23 seconds and Safari's engine for 9, and again for a second at every letter typed (measured on
+2026-12-27).
 
-The comparison has two seconds. If they are not enough to find out what the two texts have in common, the page says that they
-are too different. After that they go into detail, and the clock is looked at before every line: once the time is up, the lines
-that are left are shown as removed and added, or marked from start to end. A line can be as long as a book, so there is no
-telling how long the next few of them take.
+The comparison has two seconds. If they are not enough to find out what the two texts have in common, the page says that
+they are too different. After that they go into detail, and the clock is looked at before every line: once the time is
+up, the lines that are left are shown as removed and added, or marked from start to end. A line can be as long as a
+book, so there is no telling how long the next few of them take.
 
 Two texts with more than 6 million characters together are compared in steps (`compareLarge()`). What is the same in
 both to the last character is passed over without a look at its lines. Around a difference a thousand lines are
@@ -2829,14 +2817,15 @@ one changed line in 100 MB, that takes one to two seconds, together with reading
 then for each such place, and after twenty for all of them the page says that the texts are too different.
 `test/large.test.ts` compares the outcome with that of `compare()`.
 
-A JSON as a program writes it is a single line, and with an object for each word in hundreds of megabytes the tab would close.
-So of two lines with more than 6 million characters together only what is between the first difference and the last one is
-compared by words (`compareMiddle()`). And of each line in a large text the table shows no more than about 10,000 characters:
-what has changed, and a little of what is beside it, with "…" for the rest.
+A JSON as a program writes it is a single line, and with an object for each word in hundreds of megabytes the tab would
+close. So of two lines with more than 6 million characters together only what is between the first difference and the
+last one is compared by words (`compareMiddle()`). And of each line in a large text the table shows no more than about
+10,000 characters: what has changed, and a little of what is beside it, with "…" for the rest.
 
 Each line is read in its own direction, whatever that of the page is. Chromium and Firefox scroll a text box only to the
 side where the lines end that are read like the page, and nobody would see the end of a long one that is read the other
-way. So a text with a line in Arabic or Hebrew wraps, and in the Arabic interface every text (`direction.ts` in the kit).
+way. So a text with a line in Arabic or Hebrew wraps, and in the Arabic interface every text (`direction.ts` in the
+kit).
 
 ### json: format and check JSON
 
@@ -2854,10 +2843,10 @@ what is found in this way with what `JSON.parse` makes of the same text.
 A document or a photo can be kept as text in a JSON. So a row of the tree shows no more than 250,000 characters of a
 value, and 10,000 in a large text. "Copy value" gives all of it.
 
-A byte order mark at the start is no mistake: whoever writes JSON must not put one there, and whoever reads it may pass over it
-([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259#section-8.1)). Many programs do not, and refuse the file. So the JSON
-is valid, and a note says that the mark is there. What is copied or downloaded has none. The same RFC wants all JSON in
-UTF-8. A file in an old encoding or in UTF-16 is read all the same, and a note says what it was read as.
+A byte order mark at the start is no mistake: whoever writes JSON must not put one there, and whoever reads it may pass
+over it ([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259#section-8.1)). Many programs do not, and refuse the file. So
+the JSON is valid, and a note says that the mark is there. What is copied or downloaded has none. The same RFC wants all
+JSON in UTF-8. A file in an old encoding or in UTF-16 is read all the same, and a note says what it was read as.
 
 The line and the column of a mistake are the ones a person sees in the box: an emoji is one character, and a byte order
 mark at the start is none. `showInText` in `packages/kit` brings the place into view, because most browsers do not
@@ -2882,31 +2871,32 @@ text that was deleted by mistake. When the language is changed to Arabic or from
 there Firefox does forget it. The text itself stays.
 
 An Arabic or a Hebrew word draws the signs and the numbers beside it over to its other side, and after such a key -12.5
-would read "12.5-". So in the tree, in a path, in the formatted text and in the excerpt with a mistake every text with such
-letters has an element of its own (`inOrder.tsx`, `Tree.tsx`). It is read in the direction of its first letter. Everything
-around it is read from the left, and so are the escapes in it. Unicode has marks for the same purpose, but they would be
-copied along, and what is copied has to be the text and nothing else. In the box nothing can be set apart, and there the
-signs stand where the browser puts them.
+would read "12.5-". So in the tree, in a path, in the formatted text and in the excerpt with a mistake every text with
+such letters has an element of its own (`inOrder.tsx`, `Tree.tsx`). It is read in the direction of its first letter.
+Everything around it is read from the left, and so are the escapes in it. Unicode has marks for the same purpose, but
+they would be copied along, and what is copied has to be the text and nothing else. In the box nothing can be set apart,
+and there the signs stand where the browser puts them.
 
-Parsing and showing a large text takes a while, and typing does not wait for it. A button that is pressed before the page
-has caught up goes by the text in the box, and not by the one that is still shown. `parseLater()` parses each text once,
-for the page or for the button, whichever comes first. If it is no JSON any more, nothing is handed over, and the page says
-what is wrong with it. With every change in the text the selected row goes, so its path and value are not copied either.
+Parsing and showing a large text takes a while, and typing does not wait for it. A button that is pressed before the
+page has caught up goes by the text in the box, and not by the one that is still shown. `parseLater()` parses each text
+once, for the page or for the button, whichever comes first. If it is no JSON any more, nothing is handed over, and the
+page says what is wrong with it. With every change in the text the selected row goes, so its path and value are not
+copied either.
 
-"Formatted" and "One line" show only the beginning of a large text, and "Show more" adds to it. All of 5 MB at once held the
-page for up to half a minute, at the press and again at every letter typed. "Copy" and "Download" write out the whole text
-when they are pressed, whatever is shown.
+"Formatted" and "One line" show only the beginning of a large text, and "Show more" adds to it. All of 5 MB at once held
+the page for up to half a minute, at the press and again at every letter typed. "Copy" and "Download" write out the
+whole text when they are pressed, whatever is shown.
 
 A long line is hard on a browser wherever it stands, also in a row of the tree and in diff. One text of a megabyte, in
-Bulgarian and English, held Chromium for 10 seconds and Safari's engine for 36 (measured on 2026-12-26). So the tools put
-it on the page through `pieces()` from the kit: in text nodes of about five thousand characters, with a `<wbr>` between
-them. The `<wbr>` keeps Chromium from taking the nodes together again where a font has no letters of the script, such as
-Arabic or Hindi. It also lets a row end there, so a node ends only where one can end in any case: after a space, before the
-bracket of the next item, or between two Chinese characters.
+Bulgarian and English, held Chromium for 10 seconds and Safari's engine for 36 (measured on 2026-12-26). So the tools
+put it on the page through `pieces()` from the kit: in text nodes of about five thousand characters, with a `<wbr>`
+between them. The `<wbr>` keeps Chromium from taking the nodes together again where a font has no letters of the script,
+such as Arabic or Hindi. It also lets a row end there, so a node ends only where one can end in any case: after a space,
+before the bracket of the next item, or between two Chinese characters.
 
-Marks are hard on Safari where a line has no place for a row to end, as with no-break spaces: for each row it looks through all
-the marks that are left. Ten thousand of them in one line held it for two seconds, and at the width of a phone for fifteen
-(measured on 2026-12-27). So in diff a row can end after every 250th mark (`diff.module.css`).
+Marks are hard on Safari where a line has no place for a row to end, as with no-break spaces: for each row it looks
+through all the marks that are left. Ten thousand of them in one line held it for two seconds, and at the width of a
+phone for fifteen (measured on 2026-12-27). So in diff a row can end after every 250th mark (`diff.module.css`).
 
 A click in the tree moves nothing in it, or a second one would meet another row. So the line above it, with the path of
 the selected row and the buttons that copy, is there from the start and always as high (`SelectedRow.tsx`). With no row
@@ -2915,11 +2905,12 @@ scrolled. For the same reason the box does not give up any of its height on a na
 a button that says for two seconds what came of it, "Copied" or "Failed", stays as wide as it was.
 
 If a key is repeated in an object, programs take its last value, and that is where a path leads. The rows before it have
-none, and neither has what is in them. The line above the tree then says so, and only the value can be copied, which is that
-of the row that was clicked (`selection.ts`).
+none, and neither has what is in them. The line above the tree then says so, and only the value can be copied, which is
+that of the row that was clicked (`selection.ts`).
 
 A key is called by its name, but one that nobody could see all of is called what JSON writes for it: `""`, `"name "`,
-`"first\nname"`, `"id\u200b"` (`names.ts`). That goes for the tree, for a path, and for whatever the page says about a key.
+`"first\nname"`, `"id\u200b"` (`names.ts`). That goes for the tree, for a path, and for whatever the page says about a
+key.
 
 In the tree a value is shown as it reads. If there is something in it that nobody can see, such as a space without any
 width in a number that is found nowhere, its code stands beside it in a frame (`withCodes()` in `inOrder.tsx`). The
@@ -2949,11 +2940,11 @@ A mark keeps the unit that it was made with, also when the crop is taken back, a
 for the sizes of that unit. So "Thick" makes every mark thicker than "Medium" does, and two arrows from before the crop
 can always be made alike again.
 
-A text that comes to the edge of the picture goes on in the next line, as in pdf-sign (`withRoom()` and `settle()`). If it
-is too high for the picture, it gets the next smaller one of the three sizes, and if that does not help either, the tool
-says that the end is missing. A canvas breaks no lines, and does not find out by itself which way one is read. Firefox
-can be told only since version 126, so `drawText()` puts two marks around a line of Arabic or Hebrew that have the same
-effect everywhere.
+A text that comes to the edge of the picture goes on in the next line, as in pdf-sign (`withRoom()` and `settle()`). If
+it is too high for the picture, it gets the next smaller one of the three sizes, and if that does not help either, the
+tool says that the end is missing. A canvas breaks no lines, and does not find out by itself which way one is read.
+Firefox can be told only since version 126, so `drawText()` puts two marks around a line of Arabic or Hebrew that have
+the same effect everywhere.
 
 What is pasted into a text is cleaned at once, here and in pdf-sign (`typed()` and `plainLines()` in the kit). A tab
 becomes four spaces, whatever another program ends a line with becomes an ordinary line break, and soft hyphens go. In
@@ -3036,10 +3027,10 @@ Before an image is touched, everything comes off that costs nothing, and sometim
 another program, and the remains of earlier versions of the file. No reader shows them, but they take up space. This is
 shared with pdf-sign and pdf-pages (`packages/pdf/src/write.ts`). What is there several times is kept once
 (`packages/pdf/src/same.ts`): a program that puts files together often leaves every page a font, a logo and a letterhead
-of its own, all the same. And whatever is packed loosely is packed again (`engine/pack.ts`). Some programs do not pack at
-all, old ones write letters, runs or LZW, and macOS and iOS pack every PDF in haste: such a file gets 5 to 25 % smaller.
-The same bytes come out of it afterwards, so every reader shows, prints and finds the same. It stays that way, and
-quick, by a few rules:
+of its own, all the same. And whatever is packed loosely is packed again (`engine/pack.ts`). Some programs do not pack
+at all, old ones write letters, runs or LZW, and macOS and iOS pack every PDF in haste: such a file gets 5 to 25 %
+smaller. The same bytes come out of it afterwards, so every reader shows, prints and finds the same. It stays that way,
+and quick, by a few rules:
 
 - Only what pages are drawn with is taken together, and only if everything that it leads to is the same as well, to the
   last byte. A page, a note, a field, a layer or a part of the structure is told from another by which object it is. So
@@ -3060,10 +3051,11 @@ quick, by a few rules:
   more of an image than its pixels take: a few kilobytes may hold far more than that.
 
 If that is not enough, the next thing to go is what programs keep in the file for themselves (`PieceInfo`), before any
-image gets coarser. No reader shows it. Illustrator puts its whole drawing there, and Photoshop all of the layers: in the
-134 drawings from Illustrator that come with macOS it takes 73 % of the bytes. But whoever wants to go on with a drawing
-needs it. So it is left out only if the file fits into the limit without it, or gets at least a twentieth smaller, and
-the tool then says so. The small images of the pages that some programs add (`Thumb`) stay: they take 1 to 3 %.
+image gets coarser. No reader shows it. Illustrator puts its whole drawing there, and Photoshop all of the layers: in
+the 134 drawings from Illustrator that come with macOS it takes 73 % of the bytes. But whoever wants to go on with a
+drawing needs it. So it is left out only if the file fits into the limit without it, or gets at least a twentieth
+smaller, and the tool then says so. The small images of the pages that some programs add (`Thumb`) stay: they take 1 to
+3 %.
 
 Among the remains that are thrown away is the old list of objects of a locked file, which says that the file is locked.
 If it stays in the unlocked one, every reader opens the file, but pdf-lib takes it for locked and refuses. Our files do
@@ -3137,11 +3129,11 @@ pages and measures each image against a sheet as wide as Letter and as tall as A
 page size in the file is no measure: a phone makes the page as large as the photo, sometimes over a meter.
 
 Nobody reads a page that is much longer than a sheet as a whole. Fitted onto one, a chat or a web page that was saved in
-one piece would be a strip a finger wide. It is read piece by piece, so its width fills the sheet, and of a wide page its
-height (`unitOnSheet()` in `packages/pdf/src/sheet.ts`). The line is where a page is as long as two sheets, one below the
-other: 2.75 times as long as it is wide. A slide, a page in Legal and all that a phone has on its screen are shorter and
-are seen whole. So that a hair more of length does not double what the images keep, the width begins to count before
-that, and more and more, from almost twice as long as wide.
+one piece would be a strip a finger wide. It is read piece by piece, so its width fills the sheet, and of a wide page
+its height (`unitOnSheet()` in `packages/pdf/src/sheet.ts`). The line is where a page is as long as two sheets, one
+below the other: 2.75 times as long as it is wide. A slide, a page in Legal and all that a phone has on its screen are
+shorter and are seen whole. So that a hair more of length does not double what the images keep, the width begins to
+count before that, and more and more, from almost twice as long as wide.
 
 If an image is shown in several places, the largest one counts. Where that cannot be measured, it is taken to fill a
 sheet: in a note or a field, in a pattern, in a letter of a font, and on a page that cannot be read.
@@ -3180,8 +3172,8 @@ Limitations:
   smallest it can and says how much of the file does not depend on the images. It never gives a file larger than the
   original.
 - It does not go below 72 pixels per inch and quality 0.6: small text in a scan stops being readable.
-- A large poster is measured as a sheet, and a long banner as several, so their images come out coarser than they need to
-  be for printing at full size.
+- A large poster is measured as a sheet, and a long banner as several, so their images come out coarser than they need
+  to be for printing at full size.
 - A long image that stands on a page of the usual shape, as a strip a finger wide, is measured as it stands there, and
   whoever enlarges the strip to read it finds less than before.
 - An image in a note, a field, a pattern or a letter of a font keeps as many pixels as if it filled a sheet, however

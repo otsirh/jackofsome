@@ -549,8 +549,8 @@ test('no file brings along its title, its author or what else it says about itse
     const description = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><dc:title>About ${title}</dc:title><dc:creator>By ${author}</dc:creator></x:xmpmeta>`;
     doc.catalog.set(n('Metadata'), doc.context.register(doc.context.stream(description, { Type: 'Metadata', Subtype: 'XML' })));
   });
-  const files = [await about('Dismissal', 'Petrova'), await about('Salaries', 'Ivanov')] as const;
-  const words = ['Dismissal', 'Petrova', 'Salaries', 'Ivanov', 'xmpmeta'];
+  const files = [await about('Dismissal', 'Petrova'), await about('Salaries', 'Dimitrov')] as const;
+  const words = ['Dismissal', 'Petrova', 'Salaries', 'Dimitrov', 'xmpmeta'];
   const before = (await Promise.all(files.map(everything))).join('\n');
   for (const word of words) expect(contains(before, word), word).toBe(true);
 
