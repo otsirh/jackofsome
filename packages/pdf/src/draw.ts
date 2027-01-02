@@ -142,6 +142,21 @@ export async function stepsOf(page: PDFPageProxy): Promise<Steps> {
 }
 
 /**
+ * Draws a page without what some of its fields show, each named by its id: without the letters, or without all of it. This is for
+ * a tool that shows that itself. To be given to `draw()` as the `operationsFilter`.
+ */
+export function leavingOut(fields: ReadonlyMap<string, 'letters' | 'all'>): (index: number, steps: Steps) => boolean {
+  let what: 'letters' | 'all' | undefined;
+  return (index, { fnArray, argsArray }) => {
+    const step = fnArray[index];
+    if (step === OPS.beginAnnotation) what = fields.get((argsArray[index] as [id: string])[0]);
+    else if (step === OPS.endAnnotation) what = undefined;
+    else if (what) return what === 'letters' && step !== OPS.showText;
+    return true;
+  };
+}
+
+/**
  * Has pdf.js read a page to its end, whatever becomes of the drawing that it is read for. When that is called off, because
  * somebody zooms or scrolls on, pdf.js soon gives up what the page itself draws. But it goes on with the looks of all that lies
  * on it, and for whoever comes back to the page it would read on from there: only half of a stamp would be drawn, or none of

@@ -5,7 +5,7 @@ import { AnnotationMode, getDocument, OPS, type PDFPageProxy } from 'pdfjs-dist/
 import './ownWorker.ts';
 import { afterEach, expect, test, vi } from 'vitest';
 import { outsideFont, rawPdf, stream } from '../../e2e/src/samples/rawPdf.ts';
-import { draw, stepsOf } from '../src/draw.ts';
+import { draw, leavingOut, stepsOf } from '../src/draw.ts';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -63,6 +63,24 @@ async function drawn(doc: PDFDocument | Uint8Array, { before, ...how }: Pick<Par
 test.each(['page', 'pattern', 'letter'] as const)('a picture that cannot be read is told of, also in a %s', async (place) => {
   expect(await isWhole(place, false)).toBe(true);
   expect(await isWhole(place, true)).toBe(false);
+});
+
+test('a field can be drawn without its letters, for a tool that shows them itself, and its ground stays', async () => {
+  const doc = await PDFDocument.create();
+  const { context } = doc;
+  // In this font the n is a black square.
+  const shown = context.register(context.stream('0.5 g 0 0 100 100 re f BT /Za 100 Tf 0 g 12 14 Td (n) Tj ET', {
+    Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 100, 100], Resources: { Font: { Za: (await doc.embedFont(StandardFonts.ZapfDingbats)).ref } },
+  }));
+  const field = context.register(context.obj({ Type: 'Annot', Subtype: 'Widget', FT: 'Tx', T: PDFString.of('sum'), F: 4, Rect: [0, 0, 100, 100], AP: { N: shown } }));
+  doc.addPage([100, 100]).node.set(PDFName.of('Annots'), context.obj([field]));
+  doc.catalog.set(PDFName.of('AcroForm'), context.obj({ Fields: [field] }));
+  const without = async (what?: 'letters' | 'all', id = `${field.objectNumber}R`) =>
+    drawn(doc, { annotationMode: AnnotationMode.ENABLE, ...(what && { operationsFilter: leavingOut(new Map([[id, what]])) }) });
+  expect((await without()).middle).toEqual([0, 0, 0]);
+  expect((await without('letters')).middle).toEqual([128, 128, 128]);
+  expect((await without('all')).isEmpty).toBe(true);
+  expect((await without('all', 'another')).middle).toEqual([0, 0, 0]);
 });
 
 test('a page that pdf.js gives up in the middle is not taken for drawn', async () => {

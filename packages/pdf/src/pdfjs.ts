@@ -17,6 +17,6 @@ export const loadPdfjs = loadOnce((_: void) => import('pdfjs-dist/legacy/build/p
  */
 
 /** The steps that a page is drawn in. */
-export const OPS = { dependency: 1, showText: 44, paintFormXObjectBegin: 74, paintFormXObjectEnd: 75 };
+export const OPS = { dependency: 1, showText: 44, paintFormXObjectBegin: 74, paintFormXObjectEnd: 75, beginAnnotation: 80, endAnnotation: 81 };
 /** What is drawn of the notes and fields on a page: all of them, all but the fields, or all with the values that it was told. */
 export const AnnotationMode = { ENABLE: 1, ENABLE_FORMS: 2, ENABLE_STORAGE: 3 };

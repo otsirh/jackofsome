@@ -1,7 +1,7 @@
 import { freeCanvas, showCanvas, usePixelRatio, watchNear } from '@jackofsome/kit';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { useEffect, useRef, useState } from 'react';
-import { draw, type Drawing } from './draw.ts';
+import { draw, leavingOut, type Drawing } from './draw.ts';
 import { PageNote, type Shown } from './PageNote.tsx';
 import { AnnotationMode } from './pdfjs.ts';
 
@@ -16,6 +16,8 @@ interface Props {
   scale: number;
   /** False leaves the form fields out, for a tool that puts real inputs on top of them. */
   fields?: boolean;
+  /** What the tool shows by itself of the fields that are drawn all the same. See `leavingOut()`. */
+  without?: Parameters<typeof leavingOut>[0];
   /** For the holder. The tool gives it its place and size, and stretches the canvas inside over it. */
   className?: string;
   /** Told what there is to see of the page, each time that this changes. */
@@ -23,7 +25,7 @@ interface Props {
 }
 
 /** Draws a page of an open document, and only while it is near the screen. If it cannot be shown whole, that stands on it. */
-export function PageCanvas({ doc, page, scale, fields = true, className, onShown }: Props) {
+export function PageCanvas({ doc, page, scale, fields = true, without, className, onShown }: Props) {
   const holder = useRef<HTMLDivElement>(null);
   const drawn = useRef<PDFPageProxy | null>(null);
   const [near, setNear] = useState(false);
@@ -63,7 +65,8 @@ export function PageCanvas({ doc, page, scale, fields = true, className, onShown
       const canvas = document.createElement('canvas');
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
-      drawing = draw(proxy, { canvas, viewport, annotationMode: fields ? AnnotationMode.ENABLE : AnnotationMode.ENABLE_FORMS });
+      const annotationMode = fields ? AnnotationMode.ENABLE : AnnotationMode.ENABLE_FORMS;
+      drawing = draw(proxy, { canvas, viewport, annotationMode, ...(without?.size && { operationsFilter: leavingOut(without) }) });
       await drawing.drawn.finally(() => {
         if (stale) freeCanvas(canvas);
       });
@@ -83,7 +86,7 @@ export function PageCanvas({ doc, page, scale, fields = true, className, onShown
       stale = true;
       drawing?.cancel();
     };
-  }, [doc, page, scale, fields, near, ratio]);
+  }, [doc, page, scale, fields, without, near, ratio]);
 
   return (
     <>
