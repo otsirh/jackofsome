@@ -1,0 +1,80 @@
+name: Trial
+
+# Thrown away with its branch. The two jobs of deploy.yml that go from the site of before to the new one, as they are there.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      site: ${{ steps.site.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      # On Linux only esbuild and workerd have an install script. Both work without it: their programs come as packages.
+      - run: npm ci --ignore-scripts
+      # Did the registry sign these packages? The run also stops when npm or sigstore does not answer. A check that lets
+      # everything through when it cannot ask is none, and waiting does no harm: the site stays as it was.
+      - run: npm audit signatures
+      - run: npm run build
+      # Once it is stored, nobody can change it any more. The browsers try the site as it comes back from there, and the last
+      # job uploads the same one. All of them ask for it by its number.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: site
+        with:
+          name: site
+          path: apps/web/dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  upgrade:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The commit of before has to be there too, and it is not always the one right before this one.
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.site }}
+          path: stored-site
+      # After a push to main, GitHub says what was there. In any other run it is what is in main now.
+      - run: node packages/e2e/src/buildEarlier.ts earlier-site
+        env:
+          BEFORE: ''
+      - run: node_modules/.bin/playwright install --with-deps --only-shell chromium firefox webkit
+      - run: npm run e2e -- --project=chromium --project=firefox --project=webkit apps/web/e2e/upgrade.spec.ts
+        env:
+          E2E_SITE: stored-site
+          E2E_EARLIER: earlier-site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: failed-tests-upgrade
+          path: test-results
+          if-no-files-found: ignore
+
