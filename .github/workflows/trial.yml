@@ -1,0 +1,60 @@
+name: Trial
+
+# Thrown away with its branch. Random clicks, drags, keys and files in every tool.
+on:
+  push:
+    branches: ['trial/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  monkeys:
+    name: monkeys ${{ matrix.browser }} ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+        part: [1, 2]
+        include:
+          - { part: 1, tools: 'pdf-sign pdf-pages annotate diff' }
+          - { part: 2, tools: 'pdf-redact pdf-compress resize json' }
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - run: |
+          tail -f /dev/null | node packages/e2e/src/serve.ts > "$RUNNER_TEMP/serve.log" 2>&1 &
+          for _ in $(seq 1 180); do grep -qa "Serving the site at" "$RUNNER_TEMP/serve.log" && break; sleep 1; done; grep -qa "Serving the site at" "$RUNNER_TEMP/serve.log" || { cat "$RUNNER_TEMP/serve.log"; exit 1; }
+          export BASE=$(sed -nE 's/.*Serving the site at (http:[^ ]*[0-9]).*/\1/p' "$RUNNER_TEMP/serve.log" | head -1)
+          export ROOT=$PWD LAB=$PWD/trial/corpus
+          # Two at a time: the computer has four processors.
+          for tool in $TOOLS; do echo $tool; done | xargs -P 2 -I{} sh -c 'TOOL={} node trial/corpus/monkey.mjs > "$RUNNER_TEMP/monkey-{}.log" 2>&1; cat "$RUNNER_TEMP/monkey-{}.log"'
+        env:
+          ENGINE: ${{ matrix.browser }}
+          TOOLS: ${{ matrix.tools }}
+          SEED: 1100001
+          COUNT: 100000
+          STEPS: 110
+          MINUTES: 24
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: monkeys-${{ matrix.browser }}-${{ matrix.part }}
+          path: trial/corpus/out/*.png
+          if-no-files-found: ignore
+          retention-days: 3
