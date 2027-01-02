@@ -94,6 +94,7 @@ const texts: Texts = {
   onlyDot: 'Kropka jest za mała na podpis. Narysuj swój podpis, a potem go wstaw.',
   clear: 'Wyczyść',
   yourName: 'Imię i nazwisko',
+  handwriting: (number) => `Pismo ${number}`,
   unseenName: 'Z wpisanego imienia i nazwiska nic nie widać. Wpisz je ponownie.',
   choosePhoto: 'Wybierz zdjęcie swojego podpisu',
   photoHint: 'Podpisz się na białej kartce i zrób zdjęcie z bliska.',

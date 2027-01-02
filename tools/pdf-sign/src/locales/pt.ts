@@ -93,6 +93,7 @@ const texts: Texts = {
   onlyDot: 'Um ponto é pequeno demais para uma assinatura. Desenhe sua assinatura e depois insira-a.',
   clear: 'Limpar',
   yourName: 'Nome',
+  handwriting: (number) => `Letra ${number}`,
   unseenName: 'Não dá para ver nada deste nome. Digite-o de novo.',
   choosePhoto: 'Escolher uma foto da sua assinatura',
   photoHint: 'Assine em um papel branco e fotografe de perto.',

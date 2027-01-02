@@ -93,6 +93,7 @@ const texts: Texts = {
   onlyDot: 'Un punto es demasiado pequeño para una firma. Dibuja tu firma y luego colócala.',
   clear: 'Borrar',
   yourName: 'Nombre',
+  handwriting: (number) => `Letra ${number}`,
   unseenName: 'De este nombre no se ve nada. Escríbelo de nuevo.',
   choosePhoto: 'Elige una foto de tu firma',
   photoHint: 'Firma en papel blanco y tómale una foto de cerca.',

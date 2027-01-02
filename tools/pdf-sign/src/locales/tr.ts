@@ -94,6 +94,7 @@ const texts: Texts = {
   onlyDot: 'Bir nokta imza için çok küçük. İmzanızı çizin, sonra yerleştirin.',
   clear: 'Temizle',
   yourName: 'Ad Soyad',
+  handwriting: (number) => `El yazısı ${number}`,
   unseenName: 'Yazdığınız ad görünmüyor. Yeniden yazın.',
   choosePhoto: 'İmzanızın fotoğrafını seçin',
   photoHint: 'Beyaz kâğıda imza atıp yakından fotoğrafını çekin.',

@@ -93,6 +93,7 @@ const texts: Texts = {
   onlyDot: '점은 서명으로 쓰기에 너무 작아요. 서명을 그린 다음 넣어 주세요.',
   clear: '지우기',
   yourName: '이름',
+  handwriting: (number) => `필체 ${number}`,
   unseenName: '이 이름에는 보이는 글자가 없어요. 다시 입력해 주세요.',
   choosePhoto: '서명 사진 선택',
   photoHint: '흰 종이에 서명하고 가까이에서 찍어 주세요.',
