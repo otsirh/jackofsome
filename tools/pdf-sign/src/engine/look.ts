@@ -1,4 +1,5 @@
 import type { openPlainly } from '@jackofsome/pdf';
+import { load } from '@jackofsome/pdf/write';
 import { areOver, around, hide, isFrameOver, meet, PEN, type Box } from '@jackofsome/pdf/over';
 import { AnnotationMode, getDocument, OPS, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { fieldText } from './characters.ts';
@@ -33,6 +34,8 @@ export interface Made {
   enclosed: ReadonlySet<number>;
   /** The places in the form that were filled in. */
   filled: Widget[];
+  /** Those of them in which there is nothing to be seen. */
+  blank: ReadonlySet<Widget>;
   /** The file leaves it to readers to draw what its fields hold. */
   isFormUndrawn: boolean;
 }
@@ -343,13 +346,22 @@ interface Look {
 
 /** The places on a page that do not hold what was entered there when the form is read once more, or do not show it. */
 async function unfilledOn(
-  page: PDFPageProxy, index: number, { bytes, filled, isFormUndrawn }: Made, { widgets, changes }: Form, layers: Layers,
+  page: PDFPageProxy, index: number, { bytes, filled, blank, isFormUndrawn }: Made, { widgets, changes }: Form, layers: Layers,
 ): Promise<Widget[]> {
   const again: Widget[] = [];
   const values: Record<string, FieldValue> = {};
-  // What only scripts could fill in is in the same list here.
-  await readPage(page, index, again, values, [], { layers, aside: { widgets: again, values, hasScripts: false } });
-  await findOn({ widgets: again, values }, () => readStates(bytes, null));
+  const unseen: Record<string, FieldValue> = {};
+  // What only scripts could fill in is in the same list here. But a place that nobody sees can be of another kind than the next one.
+  await readPage(page, index, again, values, [], { layers, aside: { widgets: again, values: unseen, hasScripts: false } });
+  for (const [field, value] of Object.entries(unseen)) {
+    // One button of a group can be on where nobody sees it. All else holds the same in all of its places.
+    if (typeof value === 'string') values[field] ||= value;
+    else values[field] ??= value;
+  }
+  // A group in which nothing was chosen has nothing that could be missing.
+  const chosen = new Set(filled.filter(({ field }) => changes[field] !== '').map((widget) => idIn(bytes, widget)));
+  const fields = new Set(again.filter(({ id }) => chosen.has(id)).map(({ field }) => field));
+  await findOn({ widgets: again.filter(({ field }) => fields.has(field)), values }, async () => readStates(await load(bytes, null)));
   const looks = new Map((await page.getAnnotations() as Look[]).map((look) => [look.id, look]));
   const isFilled = (widget: Widget): boolean => {
     // If the page is in the file twice, the fields in its second place are new ones by now. They are still where they were.
@@ -357,15 +369,17 @@ async function unfilledOn(
       ?? again.find(({ kind, rect }) => kind === widget.kind && isNear([rect.x, rect.y], [widget.rect.x, widget.rect.y]));
     if (found?.kind !== widget.kind) return false;
     const { hasAppearance, textContent } = looks.get(found.id)!;
-    const [entered, held] = [changes[widget.field]!, values[found.field]!];
-    if (widget.kind === 'checkbox' || widget.kind === 'radio') {
+    const isButton = widget.kind === 'checkbox' || widget.kind === 'radio';
+    const [entered, held] = [changes[widget.field]!, (found.isHidden && !isButton ? unseen : values)[found.field]!];
+    if (isButton) {
       const wasChosen = isOn(widget, chosenIn(widgets, entered));
       return wasChosen === isOn(found as ButtonWidget, chosenIn(again, held)) && (!wasChosen || hasAppearance);
     }
     if (widget.kind !== 'text') return [...entered].sort().join('\n') === [...held].sort().join('\n') && (entered.length === 0 || hasAppearance);
     const text = optionFor(widget, entered as string)?.label ?? fieldText(widget, entered as string);
     // What is drawn in a list pdf.js does not tell.
-    return text === held && (widget.isHidden === true || !/\S/.test(text) || (hasAppearance && (isFormUndrawn || Boolean(widget.options) || textContent !== undefined)));
+    // One place of a field can have a single line, and the next one several.
+    return text === (widget.options ? held : fieldText(widget, held as string)) && (widget.isHidden === true || blank.has(widget) || (hasAppearance && (isFormUndrawn || Boolean(widget.options) || textContent !== undefined)));
   };
   return filled.filter((widget) => widget.page === index && !isFilled(widget));
 }

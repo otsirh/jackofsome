@@ -186,6 +186,19 @@ describe('the texts of a form', () => {
     expect(await fontsFor(list, { language: ['English'] })).toEqual(only('arabic', 'base'));
   });
 
+  test('what a list holds besides its options counts, for as long as it is chosen', async () => {
+    const holding = (tools: Tools) => {
+      const { acroField } = choice(tools, 'createOptionList', ['English', 'Deutsch']);
+      acroField.dict.set(PDFName.of('V'), PDFHexString.fromText('العربية'));
+      acroField.dict.set(PDFName.of('Ff'), PDFNumber.of(1 << 21));
+      tools.form.getTextField('name').acroField.dict.set(PDFName.of('V'), PDFHexString.fromText('Ivan'));
+    };
+    const list = await makeForm(holding);
+    expect(await fontsFor(list, { language: ['العربية', 'English'] })).toEqual(only('arabic', 'base'));
+    expect(await fontsFor(list, { language: ['English'] })).toEqual(only('base'));
+    expect(await fontsFor(await makeForm(holding, true), { name: 'Ivan Petrov' })).toEqual(only('arabic', 'base'));
+  });
+
   test('a list decides as a whole whose shapes its characters take', async () => {
     const list = await makeForm((tools) => void choice(tools, 'createOptionList', ['東京', 'さくら']));
     // By itself, the first one would be taken for Chinese.

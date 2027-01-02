@@ -9,7 +9,8 @@ interface PdfjsWidget {
   fieldType: 'Tx' | 'Btn' | 'Ch' | 'Sig' | null;
   fieldName: string;
   fieldFlags: number;
-  fieldValue: string | string[] | null;
+  /** An option that is nothing at all has nothing for a value. */
+  fieldValue: string | (string | null)[] | null;
   alternativeText: string;
   rect: number[];
   /** By how much the file turns it on its page, against the clock. */
@@ -93,17 +94,17 @@ export async function readPage(
     if (data.fieldType === 'Tx' && data.password) passwords.add(data.fieldName);
     const isPassword = data.fieldType === 'Tx' && passwords.has(data.fieldName);
     const field = keyOf(data, keys, apart);
-    const stored = [data.fieldValue ?? []].flat();
+    const stored = [data.fieldValue ?? []].flat().map((value) => value ?? '');
     const options = (data.options ?? []).map(({ exportValue, displayValue }) => ({
       value: exportValue ?? displayValue ?? '',
       label: displayValue ?? exportValue ?? '',
     }));
-    const shown = stored.map((value) => options.find((option) => option.value === value)?.label ?? value);
+    const shown = stored.map((value) => heldOption(options, value)?.label ?? value);
     const { id, isOnlyInXfa } = data;
     if (data.fieldType === 'Tx' && data.fieldValue && !isPassword) {
       written.push({ id, field, texts: stored, ...(isOnlyInXfa ? { isOnlyInXfa } : { drawn: !data.hasAppearance || data.textContent !== undefined }) });
     } else if (data.fieldType === 'Ch') {
-      written.push({ id, field, texts: data.combo ? shown : [options.map(({ label }) => label).join('\n')], ...(isOnlyInXfa && { isOnlyInXfa }) });
+      written.push({ id, field, texts: data.combo ? shown : [rowsIn(options, stored)], ...(isOnlyInXfa && { isOnlyInXfa }) });
     }
     if (aside && !data.pushButton && EVENTS.some((event) => data.actions?.has(event))) aside.hasScripts = true;
     const [left, bottom, right, top] = data.rect as [number, number, number, number];
@@ -121,7 +122,9 @@ export async function readPage(
     const add = (widget: Widget) => (isAside ? aside!.widgets : widgets).push(isHidden ? { ...widget, isHidden } : widget);
     const turn = (viewport.rotation - data.rotation + 360) % 360;
     const base = { id: data.id, field, label: data.alternativeText || data.fieldName, page: index, rect, turn, readOnly: data.readOnly, ...(data.actions?.has('Calculate') && { isTotal: true as const }) };
-    const takesOthers = data.fieldType === 'Ch' && data.combo && (data.fieldFlags & TAKES_OTHERS) !== 0 && !data.readOnly && haveOwnNames(options);
+    // All the places of a field hold the same. So where the first of them takes other texts, the next ones do, whatever they say.
+    const takesOthers = data.fieldType === 'Ch' && (held[field] === undefined
+      ? data.combo && (data.fieldFlags & TAKES_OTHERS) !== 0 && !data.readOnly && haveOwnNames(options) : typeof held[field] === 'string');
 
     if (isPassword) {
       add({ ...base, kind: 'password', isFilled: Boolean(data.fieldValue) });
@@ -149,14 +152,12 @@ export async function readPage(
       const onValue = (data.checkBox ? data.exportValue : data.buttonValue) ?? '';
       // A radio button that has no drawing has no value either, so it cannot be told to have the same one as another.
       const inUnison = !data.radioButton || (onValue !== '' && (data.fieldFlags & RADIOS_IN_UNISON) !== 0);
-      add({ ...base, kind: data.checkBox ? 'checkbox' : 'radio', onValue, inUnison });
-      const holdsValue = onValue !== '' && data.fieldValue === onValue;
-      held[field] ||= holdsValue ? data.id : '';
+      const isHeld = onValue !== '' && data.fieldValue === onValue;
+      add({ ...base, kind: data.checkBox ? 'checkbox' : 'radio', onValue, inUnison, ...(isHeld && { isHeld }) });
+      held[field] ||= isHeld ? data.id : '';
     } else if (data.fieldType === 'Ch') {
       add({ ...base, kind: 'choice', list: !data.combo, multiple: data.multiSelect ?? false, options });
-      const current = Array.isArray(data.fieldValue) ? data.fieldValue : [];
-      // Some writers store the visible label instead of the option's value.
-      held[field] ??= current.map((value) => options.find((option) => option.value === value || option.label === value)?.value ?? value);
+      held[field] ??= stored.map((value) => heldOption(options, value)?.value ?? value);
     } else if (data.fieldType === 'Sig') {
       // An empty field looks the same whichever way it is turned. So on a turned page many forms forget to say that this one is
       // not, and only what is said counts.
@@ -183,10 +184,14 @@ const TYPES: Record<Widget['kind'], string> = { text: 'Tx', password: 'Tx', chec
 /** What pdf.js calls its type. */
 const typeOf = (widget: Widget): string => (widget.kind === 'text' && widget.options ? 'Ch' : TYPES[widget.kind]);
 
-/** Whether the name of each option says which one is meant. An empty name means an empty field, and nothing else does. */
+/**
+ * Whether the name of each option says which one is meant, and what the file has for it as well. An empty name means an empty
+ * field, and nothing else does.
+ */
 function haveOwnNames(options: Option[]): boolean {
   const named = new Map(options.map(({ label, value }) => [label, value]));
-  return options.every(({ label, value }) => named.get(label) === value && (label === '') === (value === ''));
+  const kept = new Map(options.map(({ label, value }) => [value, label]));
+  return options.every(({ label, value }) => named.get(label) === value && kept.get(value) === label && (label === '') === (value === ''));
 }
 
 /**
@@ -195,6 +200,17 @@ function haveOwnNames(options: Option[]): boolean {
  */
 export const optionFor = ({ options = [] }: TextWidget, text: string): Option | undefined =>
   (text === '' ? undefined : options.find(({ label }) => label === text) ?? options.find(({ value }) => value === text));
+
+/**
+ * The option that a list holds. Some programs write down the name of it instead of what it stands for. But that can also be the
+ * name of another one, as where the first of them is called 1 and stands for 0.
+ */
+export const heldOption = (options: Option[], value: string): Option | undefined =>
+  options.find((option) => option.value === value) ?? options.find(({ label }) => label === value);
+
+/** All the rows of a list as one text. What it holds besides its options comes first, for as long as it is chosen. */
+export const rowsIn = (options: Option[], held: string[]): string =>
+  [...held.filter((value) => !heldOption(options, value)), ...options.map(({ label }) => label)].join('\n');
 
 /**
  * What the value of a field is kept under. That is its name, unless another field had it first: one of another type, or the same
@@ -211,10 +227,13 @@ function keyOf({ id, fieldName, fieldType }: PdfjsWidget, keys: Map<string, stri
 /** Whether a field shares its name with another one that had it first. The scripts of a form mean that other one. */
 export const isApart = (field: string): boolean => field.includes('\0');
 
+/** The button that was chosen where all of these are on: the one that takes all others along. It need not go along with them. */
+const leading = (buttons: ButtonWidget[], on: ButtonWidget[]) => buttons.find((chosen) => on.every((button) => isOn(button, chosen)));
+
 /**
  * Finds the radio button that is on where pdf.js does not know. It goes by a value alone, and takes
  * that from the object above the button. But buttons can exclude each other and still stand for the
- * same, and then the value fits all of them. And one can be a field of its own below another one,
+ * same, or have the same name in the file, and then the value fits all of them. And one can be a field of its own below another one,
  * whose value is not about it. In both cases the drawing that the file shows for each of them tells.
  */
 export async function findOn(
@@ -222,21 +241,25 @@ export async function findOn(
 ): Promise<void> {
   const groups = new Map<string, ButtonWidget[]>();
   for (const widget of widgets) {
-    if (widget.kind !== 'radio' || widget.inUnison) continue;
+    if (widget.kind !== 'radio') continue;
     const group = groups.get(widget.field) ?? [];
     group.push(widget);
     groups.set(widget.field, group);
   }
   const unclear = [...groups].flatMap(([field, group]) => {
     const on = group.find(({ id }) => id === values[field]);
-    if (!on) return group.length === 1 ? [group] : [];
-    const alike = group.filter(({ onValue }) => onValue === on.onValue);
-    return alike.length > 1 ? [alike] : [];
+    // A form can also leave out the value, and only show which one is on.
+    if (!on) return [group];
+    const alike = group.filter(({ isHeld }) => isHeld);
+    const chosen = leading([on, ...alike], alike);
+    if (chosen) values[field] = chosen.id;
+    return chosen ? [] : [alike];
   });
   if (unclear.length === 0) return;
   const isShownOn = await readStates();
   for (const group of unclear) {
-    const on = group.find(isShownOn);
+    const shown = group.filter(isShownOn);
+    const on = leading(shown, shown) ?? shown[0];
     if (on) values[on.field] = on.id;
   }
 }

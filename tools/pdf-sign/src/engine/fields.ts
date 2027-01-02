@@ -3,10 +3,10 @@ import {
   PDFRef,
   type PDFDocument, type PDFObject,
 } from '@cantoo/pdf-lib';
-import { unpacked } from '@jackofsome/pdf/content';
+import { Commands, unpacked } from '@jackofsome/pdf/content';
 import { FreeNames } from '@jackofsome/pdf/names';
 import { refIn } from '@jackofsome/pdf/write';
-import { count, entry, inherited, numbers, sizeOf, text, upFrom } from './entries.ts';
+import { colorOf, count, entry, inherited, numbers, sizeOf, text, upFrom, worded } from './entries.ts';
 import { isComb, MASK } from './text.ts';
 import type { Widget } from './types.ts';
 
@@ -234,11 +234,8 @@ export function valueIn({ kind, isPassword }: Pick<FormField, 'kind' | 'isPasswo
     return numbers(listed).flatMap((index) => options[index]?.value ?? []);
   }
   const values = kind === 'choice' && value instanceof PDFArray ? value.asArray().map((_, index) => value.lookup(index)) : [value];
-  const texts = values.flatMap((one) => {
-    if (one instanceof PDFName) return one.decodeText();
-    // A long text can be a stream, which pdf.js does not read.
-    return (one instanceof PDFRawStream ? text(PDFHexString.fromBytes(unpacked(one))) : text(one)) ?? [];
-  });
+  // A long text can be a stream, which pdf.js does not read.
+  const texts = values.flatMap((one) => (one instanceof PDFRawStream ? text(PDFHexString.fromBytes(unpacked(one))) : worded(one)) ?? []);
   return isPassword && texts.some(Boolean) ? [MASK] : texts;
 }
 
@@ -248,9 +245,45 @@ export function optionsOf(place: PDFDict): { value: string; label: string }[] {
   if (!(list instanceof PDFArray)) return [];
   return list.asArray().map((_, index) => {
     const option = list.lookup(index);
-    const [value, label] = option instanceof PDFArray ? [text(option.lookup(0)), text(option.lookup(1))] : [text(option), text(option)];
+    const [value, label] = (option instanceof PDFArray ? [option.lookup(0), option.lookup(1)] : [option, option]).map(worded);
     return { value: value ?? label ?? '', label: label ?? value ?? '' };
   });
+}
+
+/**
+ * A text that is too long for its field gets smaller letters, and the field says so to those who draw it anew. What the form had
+ * asked for is kept here, next to the size that was given instead of it. Otherwise the next text that somebody writes into the
+ * saved file would begin with those small letters. By the standard, names with these two letters are free for use.
+ */
+export const ASKED = 'XXAskedSize';
+
+/** Color operators, by the number of components they take. */
+const COLORS = new Map([['g', 1], ['rg', 3], ['k', 4]]);
+
+/**
+ * The color and the size that the file asks for, in drawing commands such as `/Helv 12 Tf 0 0 1 rg`. The size is 0 if it leaves
+ * that open.
+ */
+export function styleOf(form: PDFDict, place: PDFDict): { color: number[]; size: number } {
+  const own = inherited(place, 'DA');
+  const commands = new Commands(new TextEncoder().encode(text(own === undefined || text(own) === '' ? entry(form, 'DA') : own)));
+  const { numbers: taken } = commands;
+  let color = [0];
+  let size = 0;
+  let kept = 0;
+  for (let command = commands.next(); command; command = commands.next()) {
+    // What comes after a q is over with its Q, and is not about the text.
+    if (command === 'q') kept++;
+    if (command === 'Q') kept = Math.max(0, kept - 1);
+    if (kept > 0) continue;
+    if (command === 'Tf' && taken.at(-1)! > 0) size = taken.at(-1)!;
+    const components = COLORS.get(command);
+    if (components && taken.length >= components) color = colorOf(taken.slice(-components));
+  }
+  const [asked, given] = numbers(entry(place, ASKED));
+  // Another program may have given it another size since.
+  const isOurs = asked !== undefined && given !== undefined && Math.abs(given - size) < 0.001;
+  return { color, size: isOurs ? asked : size };
 }
 
 /** The drawings of a box, by the name of the state that each is for. */

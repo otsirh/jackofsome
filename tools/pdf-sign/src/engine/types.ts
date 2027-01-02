@@ -76,6 +76,8 @@ export interface ButtonWidget extends WidgetBase {
   onValue: string;
   /** Whether it is on and off together with the ones in its field that stand for the same. Checkboxes always are, radio buttons if the form says so. */
   inUnison: boolean;
+  /** pdf.js says that it is on. It can say so of several, of which only one is. See `findOn()`. */
+  isHeld?: true;
 }
 
 export interface ChoiceWidget extends WidgetBase {

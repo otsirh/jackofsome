@@ -401,11 +401,10 @@ describe('the text of a field with a frame', () => {
 test('the screen knows of the same room in a field as the file', async () => {
   const frames = [
     '', '/BS << >>', '/BS << /W 2 >>', '/BS << /W 0.5 >>', '/BS << /W 2 /S /B >>', '/BS << /W 3 /S /I >>', '/BS << /W 1 /S /U >>', '/BS << /W 9 /S /B >>', '/BS << /W -1 >>',
-    '/Border [0 0 4]', '/Border [0 0 99]',
+    '/Border [0 0 4]', '/Border [0 0 99]', '/Border [0 0 0]', '/BS << /W 0 >>', '/BS << /W 0 /S /B >>', '/BS 5',
   ];
   const looks = ['', '/MK << /R 90 >>', '/MK << /R -90 /BC [0] >>', '/MK << /R 180 >>', '/MK << /R 45 >>'];
-  // A frame of no width that has a color is left out here. pdf.js does not tell it from one that is 1 wide.
-  const fields = [...frames.flatMap((frame) => looks.map((look) => `/FT /Tx ${frame} ${look}`)), '/FT /Tx /Border [0 0 0]'];
+  const fields = frames.flatMap((frame) => looks.map((look) => `/FT /Tx ${frame} ${look}`));
   const bytes = await file(...fields);
   const widgets: Widget[] = [];
   await readPage(await (await getDocument({ data: bytes.slice(), verbosity: 0 }).promise).getPage(1), 0, widgets, {});

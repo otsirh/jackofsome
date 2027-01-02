@@ -11,7 +11,7 @@ import { keepFilledIn } from '@jackofsome/pdf/xfa';
 import { fieldText, plainText, seenWith } from './characters.ts';
 import { count, entry, inherited } from './entries.ts';
 import { contentFor, layOut, nameFont, wholeText, type Drawing, type LaidOut } from './field-text.ts';
-import { drawnStates, findFields, flagsOf, nameApart, optionsOf, secretsIn, valueIn, widgetDict, type FormField } from './fields.ts';
+import { ASKED, drawnStates, findFields, flagsOf, nameApart, optionsOf, secretsIn, valueIn, widgetDict, type FormField } from './fields.ts';
 import { draw, frameOf, placeOf, toDraw } from './frame.ts';
 import { boxIn, invert, multiply, pointIn } from './geometry.ts';
 import { touchedIn, unseenIn, type Drawn, type Made } from './look.ts';
@@ -149,6 +149,7 @@ function writtenTexts({ widgets, changes, looks = {}, items }: ExportInput): Wri
 
 const VALUE = PDFName.of('V');
 const INDICES = PDFName.of('I');
+const STYLED = PDFName.of('RV');
 const STYLE = PDFName.of('DA');
 const OFF = PDFName.of('Off');
 
@@ -158,7 +159,7 @@ interface LaidOutFields {
   /**
    * Fills them in. Returns the places that hold what was entered there, those that lack it, and the first thing that went wrong.
    */
-  fill: () => Pick<Made, 'filled' | 'isFormUndrawn'> & { leftOut: Widget[]; cause?: unknown };
+  fill: () => Pick<Made, 'filled' | 'blank' | 'isFormUndrawn'> & { leftOut: Widget[]; cause?: unknown };
 }
 
 /**
@@ -167,7 +168,7 @@ interface LaidOutFields {
  */
 async function layOutFields(doc: PDFDocument, writer: TextWriter, { widgets, changes, looks = {} }: ExportInput): Promise<LaidOutFields> {
   const changed = widgets.filter((widget) => changes[widget.field] !== undefined);
-  if (changed.length === 0) return { lines: [], fill: () => ({ filled: [], leftOut: [], isFormUndrawn: false }) };
+  if (changed.length === 0) return { lines: [], fill: () => ({ filled: [], blank: new Set(), leftOut: [], isFormUndrawn: false }) };
   // Before pdf-lib is asked for the form.
   const kept = keepFilledIn(doc);
   const found = findFields(doc, changed);
@@ -186,9 +187,12 @@ async function layOutFields(doc: PDFDocument, writer: TextWriter, { widgets, cha
   };
 
   const asked = new Map(changed.map((widget) => [widget.field, widget]));
+  /** Those with several lines in any of the boxes that it was written in. */
+  const inLines = new Set(changed.flatMap((widget) => (widget.kind === 'text' && widget.multiline ? widget.field : [])));
   const filled = new Set<FormField>();
   /** What was entered into the fields of text and of choices. */
   const entered = new Map<FormField, string[]>();
+  const typed = new Set<FormField>();
   for (const [key, fields] of holders) {
     const value = changes[key]!;
     for (const field of fields) {
@@ -198,8 +202,9 @@ async function layOutFields(doc: PDFDocument, writer: TextWriter, { widgets, cha
       } else if (typeof value === 'string') {
         const maxLength = count(inherited(field.dict, 'MaxLen'));
         const text = optionFor(asked.get(key) as TextWidget, value)?.value
-          ?? fieldText({ maxLength, multiline: (flagsOf(field.dict) & AcroTextFlags.Multiline) !== 0 }, value);
+          ?? fieldText({ maxLength, multiline: inLines.has(key) }, value);
         entered.set(field, text ? [text] : []);
+        typed.add(field);
       } else {
         entered.set(field, value);
       }
@@ -213,7 +218,7 @@ async function layOutFields(doc: PDFDocument, writer: TextWriter, { widgets, cha
   const toDraw = isNeeded ? all : all.filter((field) => entered.has(field) || (kept.has(field.dict) && field.kind !== 'button'));
   /** Also of fields that stay as they are. They may have to be drawn anew. */
   const lookOf = new Map(Object.keys(looks).length === 0 ? [] : widgets.map((widget) => [widgetDict(doc, widget), looks[widget.field]]));
-  const contentOf = (field: FormField, place: PDFDict) => lookOf.get(place) ?? contentFor(field, place, entered.get(field) ?? valueIn(field, place));
+  const contentOf = (field: FormField, place: PDFDict) => lookOf.get(place) ?? contentFor(field, place, entered.get(field) ?? valueIn(field, place), typed.has(field));
 
   const texts: string[] = [];
   for (const field of toDraw) {
@@ -259,7 +264,9 @@ async function layOutFields(doc: PDFDocument, writer: TextWriter, { widgets, cha
     // Readers show some fields that nothing can be written into. They still have to draw those themselves.
     if (isNeeded && drawn.size === all.length && without(drawn, widgets).every(({ kind }) => kind === 'signature')) form.delete(flag);
     const leftOut = without(filled, changed);
-    return { filled: changed.filter((widget) => !leftOut.includes(widget)), leftOut, cause, isFormUndrawn: form.has(flag) };
+    const empty = new Set<PDFDict | undefined>([...ready.values()].flat().flatMap(({ place, isBlank }) => (isBlank ? place : [])));
+    const blank = new Set(changed.filter((widget) => empty.has(widgetDict(doc, widget))));
+    return { filled: changed.filter((widget) => !leftOut.includes(widget)), blank, leftOut, cause, isFormUndrawn: form.has(flag) };
   };
   return { lines: [...ready.values()].flat().flatMap(({ lines }) => lines), fill };
 }
@@ -272,15 +279,17 @@ function show(place: PDFDict, drawings: PDFDict | undefined): void {
 function store(form: PDFDict, field: FormField, value: string[], drawings: Drawing[]): void {
   const { context } = form;
   const { kind, dict, parts, widgets } = field;
-  // A place can have a value of its own in the file, and readers would go on showing that one.
-  for (const part of parts) for (const key of [VALUE, INDICES]) part.delete(key);
+  // A place can have a value of its own in the file, and readers would go on showing that one. A text with styles has its value once more.
+  for (const part of parts) for (const key of [VALUE, INDICES, STYLED]) part.delete(key);
   const texts = value.map((text) => PDFHexString.fromText(text));
   if (texts.length > 0) dict.set(VALUE, texts.length === 1 ? texts[0]! : context.obj(texts));
   // Without any, the field would show what one above it holds, or what it had to begin with.
   else if (widgets.some((widget) => inherited(widget, 'V', 'DV'))) dict.set(VALUE, kind === 'text' ? PDFHexString.fromText('') : context.obj([]));
   if (texts.length > 1) {
     const options = optionsOf(dict).map((option) => option.value);
-    dict.set(INDICES, context.obj(value.map((text) => options.indexOf(text)).filter((index) => index >= 0).sort((a, b) => a - b)));
+    const indices = value.map((text) => options.indexOf(text)).sort((a, b) => a - b);
+    // Readers go by these alone. So what is none of the options would be lost, if the others were listed here.
+    if (indices.every((index) => index >= 0)) dict.set(INDICES, context.obj(indices));
   }
 
   const flags = flagsOf(dict);
@@ -288,7 +297,11 @@ function store(form: PDFDict, field: FormField, value: string[], drawings: Drawi
 
   // A field may leave its text style and its length limit to a parent, and the style to the form as a whole.
   // pdf-lib, and so any program made with it, looks for them in the field alone.
-  for (const { place, style } of drawings) place.set(STYLE, PDFString.of(style));
+  for (const { place, style, sizes } of drawings) {
+    place.set(STYLE, PDFString.of(style));
+    if (sizes[0] === sizes[1]) place.delete(PDFName.of(ASKED));
+    else place.set(PDFName.of(ASKED), context.obj(sizes));
+  }
   if (drawings[0]) dict.set(STYLE, PDFString.of(drawings[0].style));
   for (const [name, said] of [['Q', inherited(dict, 'Q') ?? entry(form, 'Q')], ['MaxLen', inherited(dict, 'MaxLen')]] as const) {
     if (said instanceof PDFNumber) dict.set(PDFName.of(name), said);
@@ -312,12 +325,15 @@ function fillButton(doc: PDFDocument, field: FormField, own: ButtonWidget[], cho
   };
   // One field can be split over several objects; the chosen widget may be in another one.
   const first = chosen && (targets.find((target) => shown.get(target) === chosen) ?? targets.find(wanted));
-  const on = first ? onState(first) ?? newState(targets, first, chosen.onValue) : OFF;
+  const on = first ? onState(first, chosen) ?? newState(targets, first, chosen.onValue) : OFF;
   const changes = targets.map((target) => {
-    const name = onState(target);
+    const widget = shown.get(target);
+    const name = onState(target, widget);
     // A box that is not on the screen goes with the others by its state.
-    const state = first && (wanted(target) || (name === on && inUnison(target))) ? name ?? on : OFF;
-    return { target, state, drawings: state === OFF ? undefined : drawState(doc, target, state) };
+    const state = first && (widget ? wanted(target) : name === on && inUnison(target)) ? name ?? on : OFF;
+    // One that has no drawing for being on would lose the name of that state as it is switched off.
+    const lacking = state === OFF && !name && widget?.onValue ? newState(targets, target, widget.onValue) : state;
+    return { target, state, drawings: lacking === OFF ? undefined : drawState(doc, target, lacking) };
   });
 
   for (const part of field.parts) part.delete(VALUE);
@@ -331,15 +347,19 @@ function fillButton(doc: PDFDocument, field: FormField, own: ButtonWidget[], cho
 /** Whether a button goes along with those of its state. A radio button does so only if the form says it. */
 const inUnison = (target: PDFDict): boolean => !(flagsOf(target) & AcroButtonFlags.Radio) || (flagsOf(target) & AcroButtonFlags.RadiosInUnison) !== 0;
 
-/** The name of the state in which a box is on: the one it has a drawing for. */
-function onState(target: PDFDict): PDFName | undefined {
-  return drawnStates(target)?.keys().find((name) => name !== OFF);
+/** The name of the state in which a box is on: the one it has a drawing for. If it has several, it is the one that was seen. */
+function onState(target: PDFDict, seen?: ButtonWidget): PDFName | undefined {
+  const names = drawnStates(target)?.keys().filter((name) => name !== OFF) ?? [];
+  return names.find((name) => name.decodeText() === seen?.onValue) ?? names[0];
 }
 
 /** A name for a state the file lacks: the box's value, or for a radio button, which has none, one of its own. */
 function newState(targets: PDFDict[], target: PDFDict, value: string): PDFName {
+  // It can have been on without a drawing. Then the file has a name for that, and the buttons that go with it may have the same.
+  const own = entry(target, 'AS');
+  if (own instanceof PDFName && own !== OFF) return own;
   if (/^[\w-]+$/.test(value)) return PDFName.of(value);
-  const taken = new Set(targets.map(onState));
+  const taken = new Set(targets.map((target) => onState(target)));
   for (let index = targets.indexOf(target); ; index++) {
     const name = PDFName.of(String(index));
     if (!taken.has(name)) return name;

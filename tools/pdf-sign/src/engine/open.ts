@@ -45,9 +45,13 @@ export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Pr
     if (contents.widgets.length > 0) {
       // Without this the fields are called by their names, as pdf.js does it. That is no reason not to open the file.
       const closer = await untilHere(() => import('./closer-look.ts'), givenUp).catch(() => undefined);
-      const named = (widget: Widget) => ({ ...widget, label: closer?.hintOf(written, widget) ?? widget.label });
+      const named = (widget: Widget) => ({
+        ...widget, label: closer?.hintOf(written, widget) ?? widget.label,
+        ...(widget.kind === 'text' && { fontSize: closer?.sizeAsked(written, widget) ?? widget.fontSize }),
+      });
       contents.widgets = contents.widgets.map(named);
       contents.aside = contents.aside.map(named);
+      for (const widget of contents.widgets) contents.values[widget.field] ||= closer?.longTextIn(written, widget) ?? contents.values[widget.field]!;
     }
     const { isSigned } = await untilHere(() => import('@jackofsome/pdf/signatures'), givenUp);
     const digitallySigned = isSigned(written);
@@ -56,9 +60,8 @@ export async function openPdf(file: File, typed = '', givenUp?: AbortSignal): Pr
       // A signed field shows its signature, and nobody is asked to sign there. Others may still have to sign in theirs.
       contents.widgets = contents.widgets.filter((widget) => widget.kind !== 'signature' || !isSignedIn(written, widget));
     }
-    // Seldom needed, and it takes a library of its own, so it is fetched only then. If it cannot be told, the buttons stay
-    // as pdf.js has them.
-    await findOn(contents, () => untilHere(() => import('./closer-look.ts'), givenUp).then(({ readStates }) => readStates(bytes, password))).catch(() => {});
+    // If it cannot be told, the buttons stay as pdf.js has them.
+    await findOn(contents, () => untilHere(() => import('./closer-look.ts'), givenUp).then(({ readStates }) => readStates(written))).catch(() => {});
     return { fileName: file.name, bytes, password, doc, lacksPages, ...contents, digitallySigned, cover: await coverOf(doc, () => written, givenUp), close };
   } catch (error) {
     close();
