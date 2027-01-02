@@ -11,6 +11,16 @@ interface Answer {
   body: Buffer;
 }
 
+/** What a test puts before the site. */
+interface InFront {
+  /** Gets every request first, and says whether it answers it. */
+  answers: (request: IncomingMessage, response: ServerResponse) => boolean;
+  /** What every page has at the end of its head. At the beginning, Safari's engine would not open the tool. */
+  head: string;
+  /** Hears what the site answers. */
+  sees: (request: IncomingMessage, status: number, type: string) => void;
+}
+
 /** The site as one deploy leaves it: what it answers for an address. */
 type Version = (path: string) => Promise<Answer>;
 
@@ -28,7 +38,10 @@ export class Host {
   private readonly versions: Version[];
   private state: 'answers' | 'is gone' | 'is silent' = 'answers';
   private readonly replaced: [files: RegExp, change: (answer: Answer) => Answer][] = [];
-  private readonly server = createServer((request, response) => void this.answer(request, response));
+  private inFront: InFront | null = null;
+  // While a test makes a large file, nothing is heard here for seconds. A connection that has been quiet for that long would be closed
+  // then, also if a question has just come on it.
+  private readonly server = createServer({ keepAliveTimeout: 0 }, (request, response) => void this.answer(request, response));
 
   private constructor(private readonly origin: string) {
     this.versions = [(path) => ask(origin + path)];
@@ -78,6 +91,10 @@ export class Host {
   /** Answers with this in the place of the files whose names match, whatever the version. The last one that matches counts. */
   replace(files: RegExp, body: string, { type = 'text/javascript', status = 200 }: { type?: string; status?: number } = {}): void {
     this.replaced.push([files, ({ headers }) => ({ status, headers: { ...headers, 'content-type': type }, body: Buffer.from(body) })]);
+  }
+
+  putInFront(inFront: InFront): void {
+    this.inFront = inFront;
   }
 
   /** Takes back all that `replace` has done. */
@@ -133,6 +150,7 @@ export class Host {
   }
 
   private async answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    if (this.inFront?.answers(request, response)) return;
     const path = request.url!;
     const name = path.slice(1).replace(/\?.*/, '');
     // The page does without the web manifest. But WebKit asks for it with every page, waits for it, and complains if it
@@ -140,9 +158,12 @@ export class Host {
     if (this.state !== 'answers' && name !== 'manifest.webmanifest') return void (this.state === 'is gone' && request.socket.destroy());
     this.asked.push(name);
     const real = await this.versions.at(-1)!(path);
-    const { status, headers, body } = this.replaced.findLast(([files]) => files.test(name))?.[1](real) ?? real;
+    const { status, headers, body: found } = this.replaced.findLast(([files]) => files.test(name))?.[1](real) ?? real;
+    const type = headers['content-type'] ?? '';
+    const body = this.inFront && type.startsWith('text/html') ? Buffer.from(found.toString().replace('</head>', `${this.inFront.head}</head>`)) : found;
+    this.inFront?.sees(request, status, type);
     // Packed, as Cloudflare does it. Otherwise no test would notice if what is kept were unpacked once more.
-    const isPacked = /text|javascript|json/.test(headers['content-type'] ?? '') && /\bgzip\b/.test(String(request.headers['accept-encoding']));
+    const isPacked = /text|javascript|json/.test(type) && /\bgzip\b/.test(String(request.headers['accept-encoding']));
     response.writeHead(status, isPacked ? { ...headers, 'content-encoding': 'gzip' } : headers).end(isPacked ? gzipSync(body, { level: 1 }) : body);
   }
 }

@@ -18,6 +18,7 @@ const SAME_IN_SAFARI = /@accessibility/;
 // folders are parted by a backslash.
 const SPECS = new RegExp(`^${[ROOT.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'), '(apps|packages|tools)', '[^\\\\/]+', 'e2e', '.*\\.spec\\.ts'].join('[\\\\/]')}$`);
 const EVERY_TOOL = /[\\/]every-tool\.spec\.ts$/;
+const ON_IPHONE = /[\\/]iphone\.spec\.ts$/;
 
 export default defineConfig({
   testMatch: SPECS,
@@ -67,10 +68,13 @@ export default defineConfig({
     // The other two of that age speak only with the Playwright of their time, and these tests know how (`oldest.ts` in packages/e2e).
     ...(process.env.E2E_OLDEST === 'firefox' ? [{ name: 'firefox115', testMatch: EVERY_TOOL }] : []),
     ...(process.env.E2E_OLDEST === 'safari' ? [{ name: 'safari16', testMatch: EVERY_TOOL }] : []),
+    // The Safari of an iPhone, which Xcode plays on a Mac (`tryIphones.ts` in packages/e2e). Everything there takes its time.
+    ...(process.env.E2E_IPHONE ? [{ name: 'iphone', testMatch: [EVERY_TOOL, ON_IPHONE], timeout: 300_000, expect: { timeout: 60_000 } }] : []),
     // The one that comes with Windows. Nothing is installed for it, and other computers have none.
     ...(process.platform === 'win32' ? [{ name: 'edge', use: { ...devices['Desktop Edge'], channel: 'msedge' } }] : []),
   ],
-  webServer: {
+  // For all the iPhones together there is one already.
+  webServer: process.env.E2E_ORIGIN ? undefined : {
     command: 'node packages/e2e/src/serve.ts',
     wait: { stdout: /Serving the site at (?<E2E_ORIGIN>http:\/\/127\.0\.0\.1:\d+)/ },
     gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
