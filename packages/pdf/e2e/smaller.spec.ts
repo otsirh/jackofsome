@@ -30,6 +30,7 @@ const SCANS: Scan[] = [
   { name: 'a roll of paper', width: 64, height: 200_000, ...inBits('/ColorSpace /DeviceGray', '#000000') },
   { name: 'one with a print on all of it', width: 200_000, height: 64, ...inBits('/ColorSpace /DeviceGray /Decode [1 0]', '#000000') },
   { name: 'a plan', width: 14_032, height: 19_860, ...inBits('/ImageMask true', '#dc281e') },
+  { name: 'a plan that says nothing of what its bits mean', width: 14_032, height: 19_860, ...inBits('/ImageMask true /Decode null', '#dc281e') },
   { name: 'a large plan', width: 19_856, height: 28_080, ...inBits('/ImageMask true /Decode [1 0]', '#dc281e') },
 ];
 

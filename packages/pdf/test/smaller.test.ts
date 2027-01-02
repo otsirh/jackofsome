@@ -116,6 +116,10 @@ test('a stencil takes no four bytes for each of its bits', async () => {
   await pictures.createMask.call(pictures, ...([{ image, isOffscreenCanvasSupported: true }] as unknown as []));
   expect(asked).toEqual([72_000_000]);
   expect(createImage.mock.calls.map(([{ width, height, kind }, isReversed]) => [width, height, kind, isReversed])).toEqual([[24_000, 24_000, STENCIL, true]]);
+  // A file can also say that it says nothing of them.
+  entries.Decode = null;
+  await pictures.createMask.call(pictures, ...([{ image, isOffscreenCanvasSupported: true }] as unknown as []));
+  expect(createImage.mock.lastCall?.[1]).toBe(false);
   // All others are left to pdf.js.
   expect(await pictures.createMask.call(pictures, ...([{ image, isOffscreenCanvasSupported: false }] as unknown as []))).toBe('by pdf.js');
   entries.Height = 100;

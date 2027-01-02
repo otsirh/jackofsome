@@ -131,7 +131,7 @@ export function makeSmaller(resizer: Resizer, pictures: { createMask(stencil: St
     const [width, height] = [image.dict.get('W', 'Width'), image.dict.get('H', 'Height')] as [number, number];
     if (!isOffscreenCanvasSupported || !resizer.needsToBeResized(width, height)) return createMask.call(this, stencil);
     const data = await image.getImageData(Math.ceil(width / 8) * height);
-    const decode = image.dict.getArray('D', 'Decode') as number[] | undefined;
-    return resizer.createImage({ data, width, height, kind: 0, interpolate: image.dict.get('I', 'Interpolate') }, decode !== undefined && decode[0]! > 0);
+    const decode = image.dict.getArray('D', 'Decode') as number[] | null | undefined;
+    return resizer.createImage({ data, width, height, kind: 0, interpolate: image.dict.get('I', 'Interpolate') }, (decode?.[0] ?? 0) > 0);
   };
 }
