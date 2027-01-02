@@ -1,7 +1,15 @@
-import type { Page, Request } from '@playwright/test';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import type { BrowserType, Page, Request } from '@playwright/test';
 
 /** The oldest browsers that the site is made for. README names them as well, and says who still has them. */
 export const OLDEST = { chrome: 109, firefox: 115, safari: 16.4 };
+type Oldest = keyof typeof OLDEST;
+
+/** The real ones come with the Playwright of their time. `npm ci --prefix packages/e2e/oldest` installs that, and `fetchOldest.ts` the browser. */
+export const ENGINES = { chrome: 'chromium', firefox: 'firefox', safari: 'webkit' } as const;
+export const folderOf = (browser: Oldest): string => join(import.meta.dirname, '../oldest/node_modules', browser);
+export const engineOf = (browser: Oldest): BrowserType => createRequire(import.meta.url)(folderOf(browser))[ENGINES[browser]];
 
 /**
  * What browsers have learned since: the place where a script finds it, its names, and the first version of Chrome,
@@ -118,6 +126,25 @@ export const MISSING_SELECTORS = LEARNED_SELECTORS
 export const MISSING_VALUES = LEARNED_VALUES
   .filter(([, , ...since]) => isMissing(...since))
   .map(([part, example]) => ({ part, example }));
+
+/**
+ * What the list says that this one of the oldest browsers has, and it does not have. The other way round does no harm: `ageBrowser()`
+ * takes away more than it would have to. WebKit 16.4 has twelve such things, among them `URL.canParse()`.
+ */
+export function findOverrated(page: Page, browser: Oldest): Promise<string[]> {
+  const at = Object.keys(OLDEST).indexOf(browser);
+  const has = (since: number[]) => since[at]! <= OLDEST[browser];
+  const functions = LEARNED.filter(([, , ...since]) => has(since)).flatMap(([where, names]) => names.split(' ').map((name) => [where, name] as const));
+  const selectors = LEARNED_SELECTORS.filter(([, , ...since]) => has(since)).map(([, selector]) => `selector(${selector})`);
+  const values = LEARNED_VALUES.filter(([, , ...since]) => has(since)).map(([, example]) => `(${example})`);
+  return page.evaluate(({ functions, styles }) => {
+    const find = (path: string) => path.split('.').reduce<unknown>((place, name) => place && Reflect.get(Object(place), name), globalThis);
+    return [
+      ...functions.filter(([where, name]) => !(((name.startsWith('Symbol.') ? find(name) : name) as PropertyKey) in Object(find(where) ?? {}))).map((one) => one.join('.')),
+      ...styles.filter((style) => !CSS.supports(style)),
+    ];
+  }, { functions, styles: [...selectors, ...values] });
+}
 
 /**
  * What an old browser makes of a style, which has to be in the form that the build gives it. A rule with a selector that it does

@@ -16,6 +16,7 @@ const SAME_IN_SAFARI = /@accessibility/;
 // From the root on, because another checkout may sit in a folder inside this one, with the same tests in it. On Windows
 // folders are parted by a backslash.
 const SPECS = new RegExp(`^${[ROOT.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'), '(apps|packages|tools)', '[^\\\\/]+', 'e2e', '.*\\.spec\\.ts'].join('[\\\\/]')}$`);
+const EVERY_TOOL = /[\\/]every-tool\.spec\.ts$/;
 
 export default defineConfig({
   testMatch: SPECS,
@@ -54,6 +55,14 @@ export default defineConfig({
     },
     { name: 'webkit', grepInvert: SAME_IN_SAFARI, use: devices['Desktop Safari'] },
     { name: 'phone', use: { ...devices['iPhone 14'], viewport: { width: 390, height: 844 } } },
+    // The oldest one that the site is made for. It is there only where OLDEST_CHROME says so, as on GitHub ("Which browsers" in README).
+    ...(process.env.OLDEST_CHROME ? [{
+      name: 'chrome109',
+      use: { launchOptions: { executablePath: process.env.OLDEST_CHROME, args: ['--font-render-hinting=slight'] }, ...devices['Desktop Chrome'] },
+    }] : []),
+    // The other two of that age speak only with the Playwright of their time, and these tests know how (`oldest.ts` in packages/e2e).
+    ...(process.env.OLDEST_FIREFOX ? [{ name: 'firefox115', testMatch: EVERY_TOOL }] : []),
+    ...(process.env.OLDEST_SAFARI ? [{ name: 'safari16', testMatch: EVERY_TOOL }] : []),
     // The one that comes with Windows. Nothing is installed for it, and other computers have none.
     ...(process.platform === 'win32' ? [{ name: 'edge', use: { ...devices['Desktop Edge'], channel: 'msedge' } }] : []),
   ],

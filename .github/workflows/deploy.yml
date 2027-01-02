@@ -19,7 +19,7 @@ concurrency:
 # Actions are named by their commit, because a tag can be moved to other code. Dependabot renews the commit and the
 # version behind it together. The tests in packages/deploy watch over this file.
 jobs:
-  # Runs the code of all our packages, so it never sees the key. The same goes for `unit` and `browsers`.
+  # Runs the code of all our packages, so it never sees the key. The same goes for `unit`, `browsers` and `oldest`.
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -117,9 +117,61 @@ jobs:
           path: test-results
           if-no-files-found: ignore
 
+  # The oldest browsers that the site is made for, the real ones ("Which browsers" in README). Chrome 109 has all the tests of
+  # `browsers`, in parts again. The other two speak only with the Playwright of their time, and have a round through every tool.
+  # Their Playwright knows no newer Ubuntu.
+  oldest:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome_1, chrome_2, chrome_3, chrome_4, firefox, safari]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix packages/e2e/oldest
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.site }}
+          path: stored-site
+      # Says in OLDEST_CHROME, or whichever it is, where the browser is. If nobody has it any more, it gives a warning instead, and
+      # what follows is passed over: that is no reason to keep a mended site from going live.
+      - run: node packages/e2e/src/fetchOldest.ts "${BROWSER%_*}"
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - run: npm run e2e -- --project=chrome109 --shard="${BROWSER#chrome_}/4"
+        if: env.OLDEST_CHROME
+        env:
+          BROWSER: ${{ matrix.browser }}
+          E2E_SITE: stored-site
+      - run: npm run e2e -- --project=firefox115
+        if: env.OLDEST_FIREFOX
+        env:
+          E2E_SITE: stored-site
+      # With a window on a screen that is not there. Without a window it writes no JPEG. The mouse of such a screen rests in its middle.
+      # The screen is so large that this is outside the window, or the page would hear of that mouse, too, now and then.
+      - run: xvfb-run -a -s "-screen 0 4000x4000x24" npm run e2e -- --project=safari16
+        if: env.OLDEST_SAFARI
+        env:
+          E2E_SITE: stored-site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: failed-tests-oldest-${{ matrix.browser }}
+          path: test-results
+          if-no-files-found: ignore
+
   # The only job with the key, so it does nothing but upload. README says where the key belongs ("Deployment").
   deploy:
-    needs: [build, unit, browsers]
+    needs: [build, unit, browsers, oldest]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10

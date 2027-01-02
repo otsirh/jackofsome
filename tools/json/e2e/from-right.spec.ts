@@ -25,7 +25,8 @@ async function seen(element: Locator): Promise<string> {
         range.setStart(node, index);
         range.setEnd(node, index + text.length);
         const { x, y, width, height } = range.getBoundingClientRect();
-        if (width > 0) found.push({ text: isMarked ? `«${text}»` : text, x, y: y + height / 2 });
+        // Chrome 109 has a place on the screen for a sign that sets a direction, and nothing to see there.
+        if (width > 0 && !/\p{Cf}/u.test(text)) found.push({ text: isMarked ? `«${text}»` : text, x, y: y + height / 2 });
       }
     }
     // Letters of another font are a little higher or lower, but never by half a line.

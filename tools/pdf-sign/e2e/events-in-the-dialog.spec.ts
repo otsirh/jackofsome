@@ -32,7 +32,8 @@ async function openPickerAndCancel(page: Page): Promise<void> {
   await expect.poll(() => heard.evaluate(({ cancel }) => cancel), 'How often the field said that nothing was chosen').toBe(1);
 }
 
-test('a picker closed without a photo leaves the dialog open, with the name typed in it', async ({ page, site }) => {
+test('a picker closed without a photo leaves the dialog open, with the name typed in it', async ({ page, site }, { project }) => {
+  test.skip(project.name === 'chrome109', 'It does not tell a page that nothing was chosen');
   await openDialog(page, site);
   await dialog(page).getByRole('tab', { name: 'Type' }).click();
   const name = dialog(page).getByRole('textbox', { name: 'Name' });

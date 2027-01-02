@@ -1354,9 +1354,16 @@ What holds it:
   so whatever has a `color-mix()` asks for `--plain` or `--plain-tint` first. `ageBrowser()` makes of the styles what an
   old browser makes of them, and `apps/web/test/dist.test.ts` goes through all that the build has written.
 
+- **The real ones try the site in every whole check on GitHub,** before anything is uploaded (the job `oldest`, see
+  "Deployment"). Chrome 109 goes through the browser tests of today, all but a few that ask for something that came
+  later. Firefox 115 and the WebKit of Safari 16.4 understand only the Playwright of their time, so they have a check of
+  their own: every tool once, from a file to what is saved, and then into what was saved
+  (`packages/e2e/e2e/every-tool.spec.ts`).
+
 The list was written from memory on 2026-12-25. On 2027-01-02 it was held against Chromium 109 and Firefox 115
-themselves, as old versions of Playwright bring them, and all of it was right. The site was tried there too, every tool
-from the file to what is saved. Apart from the rules about styles this came out, and `ageBrowser()` does the same now:
+themselves, and all of it was right. Every whole check does that again, and with Safari 16.4 too. The site was tried
+there on that day for the first time. Apart from the rules about styles this came out, and `ageBrowser()` does the same
+now:
 
 - Before version 119 Chrome asks before a tab is closed only if the event has been given a `returnValue`.
 - Before 118 nothing floats to `inline-start` there, and before 115 it reads `safe center` but centers all the same: what
@@ -1380,6 +1387,19 @@ Firefox 115 lacks the most, and a person can see some of it. That is how it stay
 
 To see how long something takes there, a text has to be pasted. `fill()` puts it in as an input method does, which holds
 that browser up: 30,000 digits for 1.3 seconds, while 200,000 pasted ones take 0.1.
+
+The old browsers come from old versions of Playwright: 1.29.2 brings Chromium 109, 1.36.2 Firefox 115, and 1.34.3 the
+WebKit of Safari 16.4, built for Linux. These have a folder of their own with a lock file, `packages/e2e/oldest`, and
+`packages/e2e/src/fetchOldest.ts` fetches the browser of one of them. They are not among the packages of the project,
+because each has a command called `playwright`, and an old one would take the place of today's. Dependabot does not look
+there, so they stay as they are.
+
+One day nobody will hand these browsers out any more. Then the job says so in a warning on the page of the run and
+passes, because a mended site should not have to wait for that. But once GitHub has no Ubuntu 22.04 any more, the job
+cannot run, and nothing is uploaded: newer ones do not have all that these browsers need. Either way its time is over
+then. Take `oldest` out of `deploy.yml`, also where `deploy` needs it, its test out of
+`packages/deploy/test/workflows.test.ts`, and the folder out of `packages/e2e`. What is left is `ageBrowser()` and the
+list.
 
 A file is called damaged only if pdf.js has said so (`packages/pdf/src/blame.ts`), and if it does not have a lock that
 nobody can open here (see [Locked PDF files](#locked-pdf-files)). Whatever else goes wrong while a PDF is opened comes
@@ -1488,7 +1508,12 @@ test('a page is turned', async ({ page, site }) => {
   test cannot set them, and Chromium reads them from a profile, which only the whole one does.
 - **On another screen:** `site.moveToScreen()` drags the window to one with more or fewer pixels, and `site.zoom()` zooms
   the browser. Only Chromium lets a test do this.
-- **An older browser:** `ageBrowser(page)` before the page is opened (see "Which browsers").
+- **An older browser:** `ageBrowser(page)` before the page is opened (see "Which browsers"). The real ones are only on
+  GitHub, as the projects `chrome109`, `firefox115` and `safari16`. What cannot be in Chrome 109 is left out there with
+  its reason, `test.skip(project.name === 'chrome109', '…')`. The other two are given a page by the Playwright of their
+  time, which has no `expect(locator)` and no `site.open()`. Tests made with `testInOldest` do without
+  (`packages/e2e/src/oldest.ts`), and `every-tool.spec.ts` is made so. It runs in today's Chromium and Firefox as well:
+  whoever changes a tool sees there whether it is still right.
 - **Inside another app:** after `beInsideAnApp(page)` a page has the name of a view in an app, and a share sheet of the
   test's own. `sheet.next('too late')` says what becomes of the next file there, and `sheet.files()` is what was shared.
   A link to a file fails the test, because in some apps the file would take the place of the page.
@@ -1534,11 +1559,13 @@ test('a page is turned', async ({ page, site }) => {
 The site is at https://jackofsome.com, as static files on Cloudflare Workers, with no code on the server. The setup is
 in `wrangler.jsonc`, together with the domain.
 
-Every push to `main` deploys by itself (`.github/workflows/deploy.yml`). `build` makes the site and stores it. `unit` runs
-the unit tests on Linux and on Windows, and `browsers` the browser tests on what was stored, on twelve computers at once:
-two for each browser, with half of the tests. `deploy` uploads what was stored, and then checks that https://jackofsome.com
-answers with it. All of it takes less than half an hour. If anything fails before the upload, the site stays as it was.
-What the browser tests saw can be downloaded from the page of that run for a while.
+Every push to `main` deploys by itself (`.github/workflows/deploy.yml`). `build` makes the site and stores it. `unit`
+runs the unit tests on Linux and on Windows, and `browsers` the browser tests on what was stored, on twelve computers at
+once: two for each browser, with half of the tests. `oldest` tries the same files in the oldest browsers that the site
+is made for, on six more: four share the tests for Chrome 109 (see "Which browsers"). `deploy` uploads what was stored,
+and then checks that https://jackofsome.com answers with it. All of it takes less than half an hour. If anything fails
+before the upload, the site stays as it was. What the browser tests saw can be downloaded from the page of that run for
+a while.
 
 Once a week `.github/workflows/random.yml` tries the promises (see "Made-up inputs") for about half an hour, on what is
 in `main` and with inputs that no run had before. It changes nothing and has no key. If it fails, its log has the
