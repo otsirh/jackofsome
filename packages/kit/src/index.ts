@@ -24,6 +24,7 @@ export * from './takeHold.ts';
 export * from './breathe.ts';
 export * from './worker.ts';
 export { afterAwake } from './awake.ts';
+export * from './later.ts';
 export * from './loading.ts';
 export { useSlow } from './slow.ts';
 export * from './late.ts';
