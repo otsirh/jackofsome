@@ -293,6 +293,9 @@ keeps it away, for the whole site at once.
   without saying so: asked twice, a browser may show the picker again once it is closed.
 - Half a second after a press that counted, the next one does. So whoever deletes page after page in the same place gets
   on, but by no more than two in a second. Pressing once more is little against a page that is missing unnoticed.
+- The click that browsers send after something was dragged has pressed nothing, and the next one is no second press. The
+  tool that was dragged in says so with `nothingPressed()`, or a page that is clicked right after it was moved would not
+  be chosen.
 
 A check box goes on and off with a double click, as it does everywhere else.
 
