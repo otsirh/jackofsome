@@ -1,6 +1,6 @@
 import { isSpace } from '../content.ts';
 import type { Box } from '../copy/geometry.ts';
-import { around } from './around.ts';
+import { around, limitsOf } from './around.ts';
 import type { Letter } from './cff.ts';
 import { MANY_STEPS, together } from './charstring.ts';
 import { standardName } from './encodings.ts';
@@ -246,7 +246,6 @@ export class Type1 {
     const shared = Array.from({ length: Math.max(-1, ...pieces) + 1 }, (_, index) => entry(`dup ${index}`, pieces.has(index) ? this.pieces[index]! : nothing(11), 'piece'));
     const shapes = [{ name: '.notdef', bytes: hasMissing ? this.letters[0]! : nothing(139, 139, 13, 14) }, ...all.map(({ id, name }) => ({ name, bytes: this.letters[id]! }))];
     const safe = title.replace(/[^\w+.-]/g, '-');
-    const sides = box.map((side, index) => (index < 2 ? Math.floor(side) : Math.ceil(side)));
 
     const clear = latin(`%!PS-AdobeFont-1.0: ${safe}
 11 dict begin
@@ -255,7 +254,7 @@ export class Type1 {
 /PaintType 0 def
 /FontType 1 def
 /FontMatrix [${this.matrix}] readonly def
-/FontBBox {${sides.join(' ')}} readonly def
+/FontBBox {${limitsOf(box).join(' ')}} readonly def
 /Encoding 256 array
 0 1 255 {1 index exch /.notdef put} for
 ${codes.map((code, index) => `dup ${code} /${all[index]!.name} put\n`).join('')}readonly def

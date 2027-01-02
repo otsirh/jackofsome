@@ -1,5 +1,6 @@
 import { REFUSING } from './endless.ts';
 import { lookUpFonts, tellFontsApart, tellLanguages, tellUnknown } from './letters.ts';
+import { NAMED } from './named.ts';
 import { areCounted, isOnlyRoom, markUnnamed } from './unnamed.ts';
 import { filledIn, findFilledIn, valuesAmong } from './xfa.ts';
 
@@ -9,7 +10,7 @@ import { filledIn, findFilledIn, valuesAmong } from './xfa.ts';
  */
 export const BEHIND = [
   `(${tellLanguages})(PartialEvaluator);`,
-  `(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, FontRendererFactory, ${areCounted}, ${isOnlyRoom});`,
+  `(${markUnnamed})(PartialEvaluator, IdentityToUnicodeMap, FontRendererFactory, ${areCounted}, ${isOnlyRoom}, ${JSON.stringify([...NAMED])});`,
   `(${tellUnknown})(PartialEvaluator);`,
   `(${lookUpFonts})(PartialEvaluator);`,
   `(${tellFontsApart})(PartialEvaluator);`,

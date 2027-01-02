@@ -1,5 +1,5 @@
 import type { Box } from '../copy/geometry.ts';
-import { around } from './around.ts';
+import { around, limitsOf } from './around.ts';
 import { inCharstring, inOnePiece, together, type Outline, type Shared } from './charstring.ts';
 import { STANDARD_NAMES, standardName } from './encodings.ts';
 
@@ -229,7 +229,6 @@ export class Cff {
       const { own } = this.parts[part]!;
       return together(FITTING.flatMap((key) => (own.has(key) ? [own.get(key)!.written, keyOf(key)] : [])));
     });
-    const limits = box.map((side, index) => (index < 2 ? Math.floor(side) : Math.ceil(side)));
 
     // Where things are is written at the front, and how long that is must not depend on it. So these numbers always take five bytes.
     const place = (at: number) => Uint8Array.of(29, at >> 24, at >> 16, at >> 8, at);
@@ -237,7 +236,7 @@ export class Cff {
     const write = (starts: { charset: number; encoding: number; outlines: number; fontOf: number; privates: number[]; fonts: number }) => {
       const where = (index: number) => [inEntry(privates[index]!.length), place(starts.privates[index]!), keyOf(PRIVATE)];
       const top = together([
-        ...(this.hasNumbers ? [...collection.map(inEntry), keyOf(COLLECTION)] : []), ...said(this.top, MATRIX), ...limits.map(inEntry), keyOf(BOX),
+        ...(this.hasNumbers ? [...collection.map(inEntry), keyOf(COLLECTION)] : []), ...said(this.top, MATRIX), ...limitsOf(box).map(inEntry), keyOf(BOX),
         ...(this.hasNumbers ? [inEntry(Math.max(0, ...all.map(({ cid }) => cid)) + 1), keyOf(COUNT)] : []),
         place(starts.charset), keyOf(CHARSET), ...(codes ? [place(starts.encoding), keyOf(ENCODING)] : []), place(starts.outlines), keyOf(LETTERS),
         ...(this.hasNumbers ? [place(starts.fonts), keyOf(FONTS), place(starts.fontOf), keyOf(FONT_OF)] : where(0)),

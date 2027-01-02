@@ -91,7 +91,8 @@ export function isOnlyRoom(commands: string): boolean {
  * Many a file says it of every letter but the space. There is nothing to see of it, so its program did not mind. But "Иван
  * Петров" would be "Иван\ufffdПетров" then, and nobody who looks for the name would find it. So where a file does not say what
  * something is, and there is nothing to see of it, it is read as a space. It says nothing either if it has a character there that
- * no writing has, such as U+0003 or U+F020.
+ * no writing has, such as U+0003 or U+F020. But some of these stand for an old figure or a small capital in any document: Adobe has
+ * given each of them a name once, and pdf.js reads the name as that character. They are read as the figure or the letter.
  *
  * A hyphen that is there only because a word did not fit in its line can have a sign of its own. pdf.js leaves that out of the
  * text, as if it could not be seen, and nobody could tell a part of a word from a word. So it is read as what it looks like.
@@ -100,17 +101,26 @@ export function isOnlyRoom(commands: string): boolean {
  *
  * A letter that the font has in more than one shape can have a name like `eight.oldstyle` or `p.sc`, and some that are written
  * together one like `f_j`. pdf.js does not know these names, and takes the number of the letter again. They are read as what
- * the parts of the name say.
+ * the parts of the name say. So are others that it does not know, by a list of what they stand for (`NAMED`).
  *
  * What is drawn stays as it is. This runs in the worker, after pdf.js, and goes there as text, so it can use nothing from
  * outside but what it is given: `ByNumber`, the table that pdf.js makes up for a font with two bytes for each letter that has
- * none, `shapesOf`, which reads the file of a font, `doCount`, which is `areCounted`, and `isRoom`, which is `isOnlyRoom`.
+ * none, `shapesOf`, which reads the file of a font, `doCount`, which is `areCounted`, `isRoom`, which is `isOnlyRoom`, and the list.
  */
 export function markUnnamed(
   { prototype }: { prototype: FontReader }, ByNumber: new () => unknown, shapesOf: Shapes, doCount: typeof areCounted, isRoom: typeof isOnlyRoom,
+  list: [name: string, meaning: string][],
 ): void {
+  const meanings = new Map(list);
   /** `g12`, `G1F`, `a65` and `cid34` only count the shapes. In `uni0416` and `afii10024` the number is that of a letter. */
-  const isWord = (name: string) => !/\d|^G[\dA-F]{2}$/.test(name) || /^(uni|u|afii)[\dA-F]{4}/.test(name);
+  const isWord = (name: string) => meanings.has(name) || !/\d|^G[\dA-F]{2}$/.test(name) || /^(uni|u|afii)[\dA-F]{4}/.test(name);
+  /** What pdf.js takes names for, by the same numbers. */
+  const lettersOf = (names: string[] | Map<number, string>) =>
+    prototype._simpleFontToUnicode({ composite: false, defaultEncoding: [], baseEncodingName: null, differences: new Map(names.entries()) });
+
+  const numbers = lettersOf(list.map(([name]) => name));
+  /** What the characters that no writing has stand for, if pdf.js has one of them for the name. */
+  const named = new Map(list.flatMap(([, meaning], index) => (/^\p{Co}$/u.test(numbers.get(index) ?? '') ? [[numbers.get(index)!, meaning]] : [])));
 
   /** What pdf.js leaves out of the text. */
   const isBlank = (letter: string) => /^[\s\p{Cf}]*$/u.test(letter);
@@ -150,11 +160,15 @@ export function markUnnamed(
       builtInEncoding.forEach(add);
       if (baseEncodingName) defaultEncoding.forEach(add);
       differences.forEach(add);
+      const known = lettersOf(names);
       for (const [code, name] of names) {
-        const parts = name.split('.')[0]!.split('_');
-        if (toUnicode.has(code) || parts[0] === name || !parts.every(isWord)) continue;
-        const letters = this._simpleFontToUnicode({ composite: false, defaultEncoding: [], baseEncodingName: null, differences: new Map(parts.entries()) });
-        if (parts.every((_, index) => letters.has(index))) variants.set(code, parts.map((_, index) => letters.get(index)).join(''));
+        // Without a table pdf.js can have something for a code and not know the name: the letter that most fonts have there.
+        if (known.has(code) || (hasTable && toUnicode.has(code))) continue;
+        const parts = meanings.has(name) ? [name] : name.split('.')[0]!.split('_');
+        if (!parts.every(isWord)) continue;
+        const letters = lettersOf(parts);
+        const read = parts.map((part, index) => meanings.get(part) ?? letters.get(index));
+        if (read.every(Boolean)) variants.set(code, read.join(''));
       }
       // In a TrueType font the shapes tell which codes there are, in any other one the names of the shapes.
       const isHere = (code: number) => (font.isType3Font || builtInEncoding.length > 0 ? names.has(code) : toFontChar.has(code) && Number(widths[code]) > 0);
@@ -194,7 +208,7 @@ export function markUnnamed(
 
     /** What a letter is read as. */
     const readingOf = (code: number, glyph: Glyph): string => {
-      const letter = variants.get(code) ?? glyph.unicode;
+      const letter = variants.get(code) ?? named.get(glyph.unicode) ?? glyph.unicode;
       const isSaid = isKnown(code) && (variants.has(code) || Boolean(toUnicode.get(code))) && !isNothing(letter);
       if (!isSaid && isSeen(glyph) === false) return ' ';
       if (!isKnown(code) || (isBlank(letter) && letter !== '\u00ad' && (isSeen(glyph) ?? !isSaid))) return '\ufffd';

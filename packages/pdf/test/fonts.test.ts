@@ -334,9 +334,9 @@ describe('a name that nobody knows is not read as the letter of its new code', (
   });
 
   test.each<[what: string, font: Objects, codes: number[], text: string, name: string]>([
-    // In the fonts of TeX that is a sign for a space. Its own code would say that it is one.
-    ['the code of a space', curved({ 66: 'B', 32: 'visiblespace', 86: 'V' }, list({ 66: 'B', 32: 'visiblespace', 86: 'V' }), 4), [86, 32, 86], 'V�V', 'visiblespace'],
-    ['among drawings', drawn({ 66: 'B', 32: 'visiblespace', 86: 'V' }), [86, 32, 86], 'V�V', 'visiblespace'],
+    // Its own code would say that it is a space.
+    ['the code of a space', curved({ 66: 'B', 32: 'swash', 86: 'V' }, list({ 66: 'B', 32: 'swash', 86: 'V' }), 4), [86, 32, 86], 'V�V', 'swash'],
+    ['among drawings', drawn({ 66: 'B', 32: 'swash', 86: 'V' }), [86, 32, 86], 'V�V', 'swash'],
     ['beside codes that stay', curved({ 66: 'B', 200: 'swash', 86: 'V' }, list({ 200: 'swash' }, '/BaseEncoding /WinAnsiEncoding'), 32), [86, 200, 86], 'V�V', 'swash'],
     ['beside more letters than most codes', drawn({ 5: 'g5', ...Object.fromEntries(MANY.map((name, index) => [128 + index, name])), 66: 'B' }), [5, ...MANY.map((_, index) => 128 + index)],
       `�${MANY.map((name) => letterNamed(name)).join('')}`, 'uni0410'],
@@ -346,6 +346,16 @@ describe('a name that nobody knows is not read as the letter of its new code', (
     expect([made.telling, made.before, made.text]).toEqual([[], text, text]);
     // A reader that knows more names than this one still finds it.
     expect(said(made.doc)).toContain(`/${name}`);
+  });
+
+  const SIGNS = { 1: 'floorleft', 2: 'x', 3: 'epsilon1', 4: 'oneoldstyle' };
+  test.each<[string, Objects]>([
+    ['in the font file', curved(SIGNS, '', 4)],
+    ['in the encoding', curved(SIGNS, list(SIGNS), 4)],
+    ['of drawings', drawn(SIGNS)],
+  ])('but what TeX calls its signs has a meaning, and the new font has a table of these for every reader: names %s', async (_, font) => {
+    const { telling, before, text, doc } = await cut(document(['BT /F1 1 Tf 50 700 Td <02> Tj ET', 'BT /F1 1 Tf 50 700 Td <01020304> Tj ET'], '/F1 20 0 R', font));
+    expect([telling, before, text, [...table(doc, 1)].sort()]).toEqual([[], '⌊xϵ1', '⌊xϵ1', [...'⌊xϵ1'].sort()]);
   });
 });
 
@@ -486,6 +496,19 @@ test('what a font counts over its letters is counted anew', () => {
   expect([10, 34].map((at) => table('hhea').getUint16(at))).toEqual([advanceOf('m'), 2]);
   // When it was made, and when it was changed.
   expect([20, 24, 28, 32].map((at) => table('head').getUint32(at))).toEqual([0, 0, 0, 0]);
+});
+
+// The Mac's own viewer takes a 0 there for no number at all, and finds nothing in any text that is written with such a font.
+test('the file of a font does not say that its letters begin right at the line', () => {
+  const [width, height] = sizeOf('a');
+  const letter = { id: 1, name: 'a', cid: 0 };
+  const outline = [...numbers(50, 600), 13, ...numbers(width), 6, ...numbers(height), 7, ...numbers(-width), 6, 9, 14];
+  const inPostScript = new Type1(type1({ a: outline }).bytes).with([letter], { title: 'Own', codes: [33] });
+  const compact = new Cff(cff(['a'], { names: ['a'] })).with([letter], { title: 'Own', codes: [33] });
+  expect(/\/FontBBox .*\}/.exec(Buffer.from(inPostScript.bytes).toString('latin1'))?.[0]).toBe(`/FontBBox {50 -1 ${50 + width} ${height}}`);
+  expect((new Cff(compact.bytes) as unknown as { top: Map<number, { values: number[] }> }).top.get(5)!.values).toEqual([50, -1, 50 + width, height]);
+  // Where the letters are in truth, for all that goes by it.
+  expect([inPostScript.box, compact.box]).toEqual([[50, 0, 50 + width, height], [50, 0, 50 + width, height]]);
 });
 
 test.each<[string, (font: Buffer) => number]>([

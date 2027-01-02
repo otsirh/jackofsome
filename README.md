@@ -2428,8 +2428,10 @@ letters, because macOS fits small letters to the dots of a screen by both.
 This is for fonts with the outlines of TrueType or with the curves of PostScript (CFF and Type 1), with one byte or two
 for each letter, and for those whose letters are small drawings (Type 3). Chrome writes the font of the system like
 that. As a reader it never asks what such a drawing is called, and takes the codes for the letters. So the new font also
-says in a table which letters it has, if it is known of all of them. A font that is not in the file, because everybody has it, as Arial and Times New Roman in many files of Word,
-tells the letters by its list of widths, and that is cut in the same way. A page without a box must not look other than
+says in a table which letters it has, if it is known of all of them. Preview on a Mac finds nothing in any text whose
+font says that its letters begin right at their line, so the box in a font file begins a little below it. A font that is
+not in the file, because everybody has it, as Arial and Times New Roman in many files of Word, tells the letters by its
+list of widths, and that is cut in the same way. A page without a box must not look other than
 before, so whatever is not certain stays as it is: fonts of other kinds, damaged ones, and those of which nobody can
 tell whether a code is a letter or only its number. So does a font that a field without a box is filled in with, because
 whoever does that may need any letter of it. One that only covered fields name does not come along at all. If a page
@@ -2672,6 +2674,8 @@ Limitations:
   and letters that they are. Any other sign that only a font knows is "�" in a word. On its own, or the same one again
   and again, it is taken for the dot before a line or a little picture, and not mentioned. A letter that the file calls
   a space, to keep others from copying it, is "�" as well if it has a shape.
+- pdf.js 6.5 does not know what the fonts of TeX call the signs in formulas. It took their numbers for letters, and read
+  "⌊x⌋" as "bxc". So a list says what they stand for (`packages/pdf/src/named.ts`).
 - For the search, a letter counts as covered when its middle is under the box. Whether something of it still shows beside
   the box is asked of the page, but only if it is text. How much of a word a box leaves on a scanned page or a photo, the
   tool cannot tell, also where text from recognition (OCR) lies under it. It does not ask about a single letter that a

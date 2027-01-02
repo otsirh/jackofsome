@@ -1,4 +1,5 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, type PDFObject } from '@cantoo/pdf-lib';
+import { NAMED } from '../named.ts';
 
 /**
  * The names of letters that every font of this kind knows by a number, from 1 on (Adobe Technical Note 5176, appendix A). Those
@@ -42,7 +43,7 @@ const CYRILLIC = ([[10017, 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШ
   [`afii${first + index}`, letter], [`afii${first + index + 48}`, letter.toLowerCase()],
 ]).flat());
 
-const LETTER_OF: ReadonlyMap<string, string> = new Map([...LATIN, ...CYRILLIC, ['afii61352', '№']]);
+const LETTER_OF: ReadonlyMap<string, string> = new Map([...NAMED, ...LATIN, ...CYRILLIC, ['afii61352', '№']]);
 const NAME_OF: ReadonlyMap<string, string> = new Map(LATIN.map(([name, letter]) => [letter, name]));
 
 /** Names with a number of which readers believe that it says which letter it is. In some fonts it only says how many there were before. */

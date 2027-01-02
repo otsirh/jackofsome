@@ -95,6 +95,10 @@ const curved = (kind: 'cff' | 'type1', letters: string, names: string[]): Font =
     12: own ?? stream(bytes, lengths),
   };
 };
+/** Such a font with something else said of it. */
+const saying = (font: Font, more: string): Font => ({ ...font, 10: String(font[10]).replace('/FontDescriptor', `${more} /FontDescriptor`) });
+/** One of which the file says that it has the letters of the usual encoding, and nothing else. */
+const withLetters = (font: Font): Font => ({ ...font, 11: String(font[11]).replace('/Flags 4', '/Flags 32') });
 /** The letter as a box, or only how wide it is. */
 const outlineOf = (letter: string) => {
   const [width, height] = sizeOf(letter);
@@ -143,6 +147,12 @@ test.each<[what: string, codes: string, font: Font | Promise<Font>, text: string
   ['names that nobody knows', '(AB)', drawn({ 65: 'swash', 66: 'swash.b' }), 'AB'],
   ['a name that says which shape of a letter it is', '<010203>', drawn({ 1: 'eight.oldstyle', 2: 'p.sc', 3: 'uni0416.alt' }), '8pЖ'],
   ['a name for letters that are written together', '<010203>', drawn({ 1: 'f_j', 2: 's_t.swash', 3: 's' }), 'fjsts'],
+  // pdf.js would take the numbers of these for letters, or has a number for them that no writing has.
+  ['signs of TeX', '<010203040506>', drawn({ 1: 'floorleft', 2: 'x', 3: 'floorright', 4: 'notlessorslnteql', 5: 'epsilon1', 6: 'theta1' }), '⌊x⌋⩽\u0338ϵϑ'],
+  ['signs of TeX in a font that is said to have only letters', '<010203>', withLetters(curved('type1', 'Мая', ['floorleft', 'x', 'eight.oldstyle'])), '⌊x8'],
+  ['an old figure, a small capital and a piece of a bracket', '<010203>', drawn({ 1: 'oneoldstyle', 2: 'Asmall', 3: 'parenlefttp' }), '1a⎛'],
+  ['a table that has the numbers of such letters', '<0102>', { ...(await insideFont(10, from(1, 'Ма'), { says: '/ToUnicode 14 0 R' })), 14: table('<01> <F731>', '<02> <F761>') }, '1a'],
+  ['a table without what the font itself calls a sign', '<0102>', { ...saying(curved('cff', 'Ма', ['floorleft', 'x']), '/ToUnicode 14 0 R'), 14: table('<02> <0078>') }, '⌊x'],
   ['the codes for names, as pdfTeX has them', '(Contra!)', drawn(Object.fromEntries(Array.from('!Canort', (letter) => [letter.charCodeAt(0), `a${letter.charCodeAt(0)}`]))), 'Contra!'],
   ['a table', '<2122232425>', { ...(await insideFont(10, from(33, 'Мария'), { says: '/ToUnicode 14 0 R' })), 14: table(...Array.from('Мария', (letter, index) => `<${(33 + index).toString(16)}> <0${letter.charCodeAt(0).toString(16)}>`)) }, 'Мария'],
   ['a collection of letters', '<76F47B2C>', wide('', { ordering: 'Japan1', encoding: 'UniJIS-UCS2-H' }), '直第'],

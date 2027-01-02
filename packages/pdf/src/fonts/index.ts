@@ -5,6 +5,7 @@ import { unpacked } from '../content.ts';
 import type { Box } from '../copy/geometry.ts';
 import { FONT_FILES, isInside } from '../copy/resources.ts';
 import { Digest } from '../digest.ts';
+import { NAMED } from '../named.ts';
 import { areCounted } from '../unnamed.ts';
 import { Cff } from './cff.ts';
 import { encodingOf, isNumber, isTelling, letterNamed, listed, nameIn, nameOfLetter, standardName, type Encoding } from './encodings.ts';
@@ -274,7 +275,9 @@ function simple(context: PDFContext, font: PDFDict, shown: Shown): Made {
     if (said) return said;
     const own = outerName(code);
     const called = own ?? (meanings || program instanceof TrueType ? undefined : inside);
-    const letter = called === undefined ? undefined : letterNamed(called);
+    // What pdf.js does not know of itself goes by the name in the font file also where the table has nothing.
+    if (called === undefined && inside && isTelling(inside) && /[._]/.test(inside)) throw new Error(`${inside} is read by the parts of this name`);
+    const letter = called === undefined ? NAMED.get(inside ?? '') : letterNamed(called);
     if (letter && !isTrue && code !== SPACE && called === nameIn(encoding.base ?? 'StandardEncoding', code)) throw new Error('It may be that the codes of this font only count its letters');
     if (letter) return letter;
     const isNamed = called !== undefined && called !== '.notdef' && !isNumber(called);
