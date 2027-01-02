@@ -1,0 +1,43 @@
+// The site inside an app on a real Android: a view as messengers have one, with and without what some of them add to it.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { _android as android } from '@playwright/test';
+const { ADDRESS, OUT } = process.env;
+mkdirSync(OUT, { recursive: true });
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 2 ** 26 });
+const shot = (name) => writeFileSync(`${OUT}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 2 ** 26 }));
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+let kind = '';
+const step = async (what, act) => { const from = Date.now(); try { const said = await act(); console.log(`${kind} · ${what}: ${JSON.stringify(said ?? 'done')} (${Date.now() - from} ms)`); return said; } catch (error) { console.log(`${kind} · ${what}: FAILED ${String(error).slice(0, 600)}`); shot(`failed-${kind}-${what}`.replace(/\W+/g, '-').slice(0, 60)); } };
+const front = () => (/mCurrentFocus=Window\{\S+ \S+ ([^}]+)\}/.exec(adb('shell', 'dumpsys window')) ?? [])[1] ?? 'unknown';
+const aPdf = async () => { const { PDFDocument, StandardFonts } = await import('@cantoo/pdf-lib'); const doc = await PDFDocument.create(); const sheet = doc.addPage([595, 842]); sheet.drawText('A contract', { x: 50, y: 750, size: 20, font: await doc.embedFont(StandardFonts.Helvetica) }); doc.addPage([595, 842]); return { name: 'contract.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await doc.save()) }; };
+const logged = () => adb('logcat', '-d', '-s', 'VIEWER').split('\n').map((line) => line.split('VIEWER')[1]?.replace(/^\s*:\s*/, '').trim()).filter(Boolean);
+const [device] = await android.devices();
+console.log('device', device.model(), 'Android', adb('shell', 'getprop ro.build.version.release').trim(), adb('shell', 'dumpsys package com.google.android.webview | grep -m1 versionName').trim());
+for (const [name, extras] of [['an app that adds nothing', []], ['an app that adds all', ['downloads', 'storage', 'dialogs']], ['an app that hears of downloads', ['downloads', 'storage']]]) {
+  kind = name;
+  adb('shell', 'am force-stop test.view'); adb('logcat', '-c');
+  await step('opens', async () => { adb('shell', `am start -W -n test.view/.MainActivity -d ${ADDRESS}/pdf-sign ${extras.map((extra) => `--ez ${extra} true`).join(' ')}`); await wait(5000); return front(); });
+  let view; let page;
+  if (!(await step('can be asked', async () => { view = await device.webView({ pkg: 'test.view' }, { timeout: 60000 }); page = await view.page(); return true; }))) continue;
+  const log = []; page.on('console', (message) => message.type() === 'error' && log.push(message.text().slice(0, 300))); page.on('pageerror', (error) => log.push(`PAGEERROR ${String(error).slice(0, 300)}`));
+  await step('what it is', () => page.evaluate(() => ({ agent: navigator.userAgent, share: 'share' in navigator, worker: 'serviceWorker' in navigator, clipboard: Boolean(navigator.clipboard?.writeText), storage: (() => { try { return String(Boolean(localStorage)); } catch (error) { return String(error); } })(), width: innerWidth, height: innerHeight })));
+  await step('the tool is there', () => page.locator('[data-files-from]').first().waitFor({ state: 'attached', timeout: 60000 }));
+  const notice = () => page.locator('.shell-notice').allInnerTexts();
+  await step('what the site says', async () => { await page.locator('.shell-notice').first().waitFor({ timeout: 15000 }); shot(`notice-${extras.length}`); return notice(); });
+  await step('copies its address', async () => { await page.locator('.shell-notice .btn').first().tap(); await wait(1000); return notice(); });
+  await step('a PDF', async () => { await page.locator('input[type=file]').first().setInputFiles(await aPdf()); await page.getByRole('region').first().waitFor({ timeout: 60000 }); await page.locator('.paper canvas').first().waitFor({ timeout: 60000 }); });
+  await step('a cross', async () => { await page.locator('[data-tool=cross]').tap(); await wait(300); await page.locator('.paper').first().tap({ position: { x: 100, y: 100 } }); await wait(700); return page.locator('[data-item]').count(); });
+  await step('the notice is closed', async () => { await page.locator('.shell-notice [data-once]').last().tap(); await wait(500); return notice(); });
+  await step('Download', async () => { await page.getByRole('button', { name: 'Download PDF' }).tap(); await wait(5000); shot(`download-${extras.length}`); return { front: front(), address: page.url(), says: await notice(), alerts: await page.locator('[role=alert]').allInnerTexts(), crosses: await page.locator('[data-item]').count(), files: adb('shell', 'ls /sdcard/Download').trim().split('\n') }; });
+  await step('Download once more', async () => { await page.getByRole('button', { name: 'Download PDF' }).tap(); await wait(3000); return { address: page.url(), crosses: await page.locator('[data-item]').count() }; });
+  await step('the home page, with work that is not saved', async () => { const [asked] = await Promise.all([new Promise((done) => { page.once('dialog', async (dialog) => { done(`${dialog.type()}: ${dialog.message()}`); await dialog.accept(); }); setTimeout(() => done('nobody asked'), 4000); }), page.getByRole('link', { name: 'jackofsome' }).first().tap()]); await wait(800); return { asked, address: page.url() }; });
+  if (extras.includes('dialogs')) await step('the choice of a file', async () => { await page.goto(`${ADDRESS}/resize`); await page.getByRole('button', { name: 'Choose images' }).tap(); await wait(4000); shot('chooser'); const where = front(); adb('shell', 'input keyevent KEYCODE_BACK'); await wait(1500); return [where, front()]; });
+  await step('other tools', async () => { const seen = []; for (const tool of ['annotate', 'diff', 'json', 'pdf-compress', 'pdf-pages', 'pdf-redact', 'resize']) { await page.goto(`${ADDRESS}/${tool}`); await page.locator('[data-files-from]').first().waitFor({ state: 'attached', timeout: 60000 }); seen.push([tool, (await notice()).length, await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)]); } return seen; });
+  await step('a list that is saved', async () => { await page.goto(`${ADDRESS}/json`); await page.locator('main textarea').first().fill('{"a": [1, 2]}'); await wait(600); const all = await page.locator('main button').evaluateAll((buttons) => buttons.filter((one) => one.offsetParent).map((one) => one.getAttribute('aria-label') || one.textContent)); await page.getByRole('button', { name: /^Copy/ }).first().tap(); await wait(800); return { all, after: await page.locator('main button').evaluateAll((buttons) => buttons.filter((one) => one.offsetParent).map((one) => one.textContent).slice(0, 8)) }; });
+  console.log(`${kind} · said:`, JSON.stringify([...new Set(log)].slice(0, 12)));
+  console.log(`${kind} · the app heard:`, JSON.stringify(logged().slice(0, 30)));
+  await view.close?.().catch?.(() => {});
+}
+await device.close();
+process.exit(0);
